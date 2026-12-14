@@ -29,6 +29,19 @@ cargo nextest run --profile agent    # quiet unless something fails
 Use `cargo nextest`, not `cargo test`. The `agent` profile in
 `.config/nextest.toml` prints only failures, grouped at the end.
 
+## Tooling for testing and debugging: build it
+
+Don't hesitate to build whatever tooling or functionality you need to test
+or debug something: test helpers, fixtures, a debug view or command in the
+app, a headless driver, a command-line tool that inspects a project. If you
+can't see or check something, make a way to, rather than guessing or
+settling for less coverage.
+
+Write such tooling **in Rust**, like the rest of the project: a test
+helper, an example (`crates/*/examples/`), a binary in the workspace, or a
+feature of the app itself. Avoid shell, Python or other scripts beyond a
+line or two of glue.
+
 ## Third-party dependencies: vendor without hesitation
 
 If a dependency gets in the way — a missing feature, a bug, or a performance
