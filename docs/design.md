@@ -414,9 +414,9 @@ Kinds:
   is "fix diagnostic", as code actions are in Helix). In Standard they are
   `Ctrl+Alt+…` chords (`M` comment, `Shift+M` suggest, `.`/`,` next and
   previous) and `Ctrl+Shift+O` opens the picker.
-- The bottom panel (Review, Diagnostics) comes with milestone 5's Review
-  panel; until then the inspector lists annotations and the status bar
-  counts diagnostics.
+- The bottom panel (Review, Diagnostics; milestone 5, §8 Layout) also
+  lists agents' and Harper's open notes across all scenes, and the open
+  scene's diagnostics.
 
 ### Provenance
 
@@ -856,6 +856,32 @@ from the keyboard.
   lists the open scene's diagnostics; activating one moves the cursor
   there. The status bar counts open proposals. History (per-scene history,
   restore, "undo this agent task") is not scheduled yet.
+  - The panel sits under the editor (between binder and inspector),
+    resizable, hidden at first; whether it's shown and its tab are kept
+    in UI state. A proposal row shows the record, its type, the author
+    and note, and "changed since" or "record gone"; the selected one's
+    details and diff are beside the list, with Accept and Reject. Notes
+    include Harper's suggestions. Activating a proposal opens its record
+    and keeps the keyboard in the panel.
+  - Accepting saves the record first if it's open with unsaved edits (and
+    refuses, saying why, if it can't be saved), then asks if the record
+    differs from the proposal's base. The open sheet or type is reloaded.
+  - The diff (`longhand_core::diff`): fields in the new file's order (the
+    removed ones last), values written on one line (lists as `a, b`),
+    compared as values, so reformatting isn't a change; `provenance` is
+    left out, since accepting keeps it. Lines with two of context, the
+    rest counted ("7 unchanged lines"); words inside a changed line are
+    marked when the old and new line share at least 30% of their words.
+    Removed and added text have red and green backgrounds and `−`/`+`/`~`
+    markers; changed words are underlined too.
+  - Keys: `Ctrl+Alt+J` toggles the panel, `Ctrl+4` focuses it,
+    `Ctrl+Shift+R` opens Review and `Ctrl+Shift+D` Diagnostics (`leader r`
+    and `leader d` in Helix and Vim), `F7`/`Shift+F7` (`]r`/`[r`) go to the
+    next and previous item to review (a note opens in its scene; a
+    proposal is selected in the panel). In the panel: Up/Down (`j`/`k`),
+    Enter, Left/Right (`h`/`l`) switch tabs, Escape back to the editor;
+    Accept and Reject are `Ctrl+Alt+A`/`Ctrl+Alt+X` (as Apply and Reject
+    for a suggestion), `a`/`x` in Helix and Vim.
 
 ### Views
 

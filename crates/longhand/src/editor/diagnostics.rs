@@ -406,6 +406,18 @@ impl SceneEditor {
         });
     }
 
+    /// Move the cursor to the start of diagnostic `index` and show its
+    /// card (the bottom panel's Diagnostics tab).
+    pub fn reveal_diagnostic(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(range) = self.diagnostics.diagnostics.get(index).map(|d| d.range.clone()) else { return };
+        self.set_cursor(range.start, window, cx);
+        cx.defer_in(window, move |this, _, cx| {
+            if this.diagnostics.diagnostics.get(index).is_some_and(|d| d.range == range) {
+                this.show_card(Target::Diagnostic { range, index }, cx);
+            }
+        });
+    }
+
     fn on_next_diagnostic(&mut self, _: &NextDiagnostic, window: &mut Window, cx: &mut Context<Self>) {
         self.go_to_diagnostic(true, window, cx);
     }

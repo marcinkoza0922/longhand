@@ -1,14 +1,412 @@
-//! The bottom panel's Review tab: proposals, and suggestions and comments
-//! by agents and Harper (`docs/design.md` §8, Layout).
+//! The bottom panel in the workspace (`docs/design.md` §8, Layout): its
+//! place under the editor, the Review tab's items (proposals, and
+//! suggestions and comments by agents and Harper), accepting and rejecting
+//! proposals, and the status bar's count of them.
 
+use std::rc::Rc;
+
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::resizable::{resizable_panel, v_resizable};
+use gpui_kit::component::{Sizable as _, WindowExt as _};
 use gpui_kit::*;
+use longhand_core::Slug;
+use longhand_core::annotation::{AUTHOR_HUMAN, Kind};
+use longhand_core::proposal::{Proposal, ProposalState, Target};
 
-use super::Workspace;
+use super::{CONTEXT, SaveState, Workspace};
+use crate::binder::BinderRef;
+use crate::bottom_panel::{BottomPanel, BottomPanelEvent, NoteItem, ProposalItem, ReviewItem, Tab};
+use crate::editor::annotations::{author_label, excerpt, time_label};
+
+actions!(
+    workspace,
+    [
+        /// Show or hide the bottom panel (Review, Diagnostics).
+        ToggleBottomPanel,
+        /// Show the bottom panel and move the keyboard to it.
+        FocusBottomPanel,
+        /// Proposals, and comments and suggestions from agents, to review.
+        ShowReview,
+        /// The open document's spelling and grammar issues, as a list.
+        ShowDiagnostics,
+        /// Accept the proposal selected in Review: write it over its record.
+        AcceptProposal,
+        /// Reject the proposal selected in Review: delete it.
+        RejectProposal,
+        /// Go to the next proposal, comment or suggestion to review.
+        NextReviewItem,
+        /// Go to the previous proposal, comment or suggestion to review.
+        PreviousReviewItem,
+    ]
+);
+
+/// How much of the annotated text a Review row quotes.
+const QUOTE_CHARS: usize = 80;
 
 impl Workspace {
     /// Proposals or annotations changed (on disk or in the app): refresh
     /// what the Review panel shows. Called by the folder watcher.
     pub(crate) fn review_changed(&mut self, cx: &mut Context<Self>) {
+        self.review_dirty = true;
         cx.notify();
+    }
+
+    /// Bring the bottom panel up to date before drawing: the editor whose
+    /// diagnostics it lists, and Review's items if they're stale (the
+    /// status bar counts proposals even while the panel is hidden).
+    pub(super) fn sync_bottom_panel(&mut self, cx: &mut Context<Self>) {
+        let editor = self.prose_editor(cx);
+        self.bottom_panel.update(cx, |panel, cx| panel.set_editor(editor, cx));
+        if self.review_dirty {
+            self.refresh_review(cx);
+        }
+    }
+
+    fn refresh_review(&mut self, cx: &mut Context<Self>) {
+        self.review_dirty = false;
+        let (proposals, problems) = self.project.proposals();
+        let mut items: Vec<ReviewItem> = proposals.iter().map(|p| ReviewItem::Proposal(self.proposal_item(p))).collect();
+        items.extend(self.note_items(cx).into_iter().map(ReviewItem::Note));
+        let root = self.project.root().to_path_buf();
+        let problems = problems
+            .into_iter()
+            .map(|p| format!("{}: {}", p.path.strip_prefix(&root).unwrap_or(&p.path).display(), p.message))
+            .collect();
+        self.bottom_panel.update(cx, |panel, cx| panel.set_review(items, problems, cx));
+    }
+
+    fn proposal_item(&self, p: &Proposal) -> ProposalItem {
+        let (record, kind, target) = match &p.target {
+            Target::Entity(id) => {
+                let entity = self.project.entity(id);
+                let name = entity.map_or_else(|| id.to_string(), |e| e.meta().name.clone());
+                let kind = entity
+                    .and_then(|e| self.project.entity_type(&e.meta().kind))
+                    .map_or_else(|| "Entity".to_owned(), |t| t.name.clone());
+                (name, kind, entity.map(|_| BinderRef::Entity(id.clone())))
+            }
+            Target::EntityType(id) => {
+                let ty = self.project.entity_type(id);
+                let name = ty.map_or_else(|| id.to_string(), |t| t.name.clone());
+                (name, "Entity type".to_owned(), ty.map(|_| BinderRef::EntityType(id.clone())))
+            }
+        };
+        ProposalItem {
+            id: p.id.clone(),
+            record,
+            kind,
+            author: author_label(&p.author),
+            created: time_label(&p.created),
+            task: p.task.clone(),
+            note: p.note.trim().to_owned(),
+            state: self.project.proposal_state(p),
+            is_type: matches!(p.target, Target::EntityType(_)),
+            target,
+            diff: Rc::new(self.project.proposal_diff(p)),
+        }
+    }
+
+    /// Open comments and suggestions not written by the writer, in reading
+    /// order: scenes as the manuscript orders them (unplaced ones last),
+    /// and in each, by place in the text (orphans last). The open scene's
+    /// come live from its editor.
+    fn note_items(&self, cx: &App) -> Vec<NoteItem> {
+        let open = self.open_scene_id().cloned();
+        let live = self.annotated_editor().map(|editor| {
+            let editor = editor.read(cx);
+            (editor.annotations().clone(), editor.text(cx))
+        });
+        let mut unplaced: Vec<Slug> = self.project.unplaced_scenes().into_iter().cloned().collect();
+        unplaced.sort();
+        let scenes: Vec<Slug> = self.project.structure.scenes().cloned().chain(unplaced).collect();
+        let mut out = Vec::new();
+        for scene in scenes {
+            let saved;
+            let (annotations, text) = match (&open, &live) {
+                (Some(id), Some((annotations, text))) if *id == scene => (annotations, text.as_str()),
+                _ => {
+                    saved = self.project.annotations(&scene);
+                    (&saved, self.project.scene(&scene).map_or("", |s| s.prose()))
+                }
+            };
+            let title = self.scene_title(&scene);
+            let mut notes: Vec<(usize, NoteItem)> = Vec::new();
+            for (a, range) in annotations.iter() {
+                let note = matches!(a.kind, Kind::Comment | Kind::Suggestion) && !a.is_reply();
+                let writers = a.author.is_empty() || a.author == AUTHOR_HUMAN;
+                if !note || writers || !a.status.is_open() || (a.anchor.is_none() && range.is_none()) {
+                    continue;
+                }
+                let quote = range
+                    .and_then(|r| text.get(r.clone()))
+                    .map(str::to_owned)
+                    .or_else(|| a.anchor.as_ref().map(|q| q.quote.clone()))
+                    .unwrap_or_default();
+                let item = NoteItem {
+                    scene: scene.clone(),
+                    scene_title: title.clone(),
+                    id: a.id.clone(),
+                    suggestion: a.kind == Kind::Suggestion,
+                    author: author_label(&a.author),
+                    created: time_label(&a.created),
+                    quote: excerpt(&quote, QUOTE_CHARS),
+                    body: a.body.clone(),
+                    replacement: (a.kind == Kind::Suggestion).then(|| a.replacement.clone().unwrap_or_default()),
+                    replies: annotations.replies(&a.id).count(),
+                    placed: range.is_some(),
+                };
+                notes.push((range.map_or(usize::MAX, |r| r.start), item));
+            }
+            notes.sort_by_key(|(at, _)| *at);
+            out.extend(notes.into_iter().map(|(_, note)| note));
+        }
+        out
+    }
+
+    // ---- Events and actions -----------------------------------------------
+
+    pub(super) fn on_bottom_panel_event(
+        &mut self,
+        _: &Entity<BottomPanel>,
+        event: &BottomPanelEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            BottomPanelEvent::Activate(item) => self.activate_review_item(item, window, cx),
+            BottomPanelEvent::Accept(id) => self.accept_proposal(id.clone(), window, cx),
+            BottomPanelEvent::Reject(id) => self.reject_proposal(id, cx),
+        }
+    }
+
+    /// A note: open its scene at it (where Apply and Reject work, with
+    /// undo). A proposal: open its record, keeping the keyboard in Review.
+    fn activate_review_item(&mut self, item: &ReviewItem, window: &mut Window, cx: &mut Context<Self>) {
+        match item {
+            ReviewItem::Note(note) => {
+                if self.project.scene(&note.scene).is_none() {
+                    return self.review_changed(cx);
+                }
+                self.open_scene(note.scene.clone(), true, window, cx);
+                self.jump_to_annotation(&note.id, window, cx);
+            }
+            ReviewItem::Proposal(proposal) => match &proposal.target {
+                Some(target) => self.open_item(target.clone(), false, window, cx),
+                None => self.report("The record this proposal changes no longer exists.".into(), cx),
+            },
+        }
+    }
+
+    /// Accept a proposal. Unsaved edits to its record are saved first (and
+    /// if they can't be, nothing happens); if the record changed since the
+    /// proposal was made, ask first.
+    fn accept_proposal(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        let Ok(proposal) = self.project.proposal(&id) else {
+            self.report("That proposal is gone.".into(), cx);
+            return self.review_changed(cx);
+        };
+        let target = match &proposal.target {
+            Target::Entity(id) => BinderRef::Entity(id.clone()),
+            Target::EntityType(id) => BinderRef::EntityType(id.clone()),
+        };
+        if self.is_open(&target) && !self.save_open_record(cx) {
+            return;
+        }
+        match self.project.proposal_state(&proposal) {
+            ProposalState::TargetMissing => {
+                self.report("The record this proposal changes no longer exists; reject it instead.".into(), cx)
+            }
+            ProposalState::Current => self.finish_accept(&id, &target, window, cx),
+            ProposalState::TargetChanged => {
+                let name = self.title_of(&target).unwrap_or_else(|| target.id().to_string());
+                let this = cx.entity().downgrade();
+                window.open_alert_dialog(cx, move |alert, _, _| {
+                    let (this, id, target) = (this.clone(), id.clone(), target.clone());
+                    alert
+                        .confirm()
+                        .title(format!("“{name}” changed since this was proposed"))
+                        .description(
+                            "Accepting replaces the record with the proposed version, so changes made to it \
+                             since the proposal are lost. The record is in the project's history either way.",
+                        )
+                        .ok_text("Accept anyway")
+                        .on_ok(move |_, window, cx| {
+                            this.update(cx, |this, cx| this.finish_accept(&id, &target, window, cx)).ok();
+                            true
+                        })
+                });
+            }
+        }
+    }
+
+    /// Save the open document (the proposal's record); `false`, with a note
+    /// in the status bar, if it can't be saved.
+    fn save_open_record(&mut self, cx: &mut Context<Self>) -> bool {
+        self.save_now(cx);
+        if matches!(self.save_state, SaveState::Saved) {
+            return true;
+        }
+        let name = self.open.as_ref().and_then(|open| self.title_of(&open.target)).unwrap_or_default();
+        self.report(format!("“{name}” has edits that can't be saved; resolve them before accepting a change to it.").into(), cx);
+        false
+    }
+
+    fn finish_accept(&mut self, id: &str, target: &BinderRef, window: &mut Window, cx: &mut Context<Self>) {
+        // The record may have been edited while the dialog was open.
+        let open = self.is_open(target);
+        if open && !self.save_open_record(cx) {
+            return;
+        }
+        match self.project.accept_proposal(id) {
+            Ok(()) => {
+                self.notice = None;
+                if open {
+                    self.reopen(target.clone(), window, cx);
+                }
+                self.bible_changed(cx);
+                self.schedule_commit(cx);
+            }
+            Err(e) => self.report_error(e, cx),
+        }
+        self.review_changed(cx);
+    }
+
+    /// Open a record again from the project after it changed under its
+    /// editor, keeping the cursor and where the keyboard is.
+    fn reopen(&mut self, target: BinderRef, window: &mut Window, cx: &mut Context<Self>) {
+        let cursor = self.prose_editor(cx).map(|editor| editor.read(cx).cursor(cx));
+        let focused = self.prose_editor(cx).is_some_and(|editor| editor.read(cx).is_focused(window, cx));
+        self.close_open(cx);
+        self.open_item(target, focused, window, cx);
+        if let (Some(cursor), Some(editor)) = (cursor, self.prose_editor(cx)) {
+            editor.update(cx, |editor, cx| editor.set_cursor(cursor, window, cx));
+        }
+    }
+
+    fn reject_proposal(&mut self, id: &str, cx: &mut Context<Self>) {
+        match self.project.reject_proposal(id) {
+            Ok(()) => {
+                self.notice = None;
+                self.schedule_commit(cx);
+            }
+            Err(e) => self.report_error(e, cx),
+        }
+        self.review_changed(cx);
+    }
+
+    /// The proposal selected in Review, or a note in the status bar.
+    fn selected_proposal(&mut self, cx: &mut Context<Self>) -> Option<String> {
+        self.sync_bottom_panel(cx);
+        match self.bottom_panel.read(cx).selected_review() {
+            Some(ReviewItem::Proposal(p)) => Some(p.id.clone()),
+            _ => {
+                self.report("Select a proposal in Review first.".into(), cx);
+                None
+            }
+        }
+    }
+
+    pub(super) fn on_accept_proposal(&mut self, _: &AcceptProposal, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(id) = self.selected_proposal(cx) {
+            self.accept_proposal(id, window, cx);
+        }
+    }
+
+    pub(super) fn on_reject_proposal(&mut self, _: &RejectProposal, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(id) = self.selected_proposal(cx) {
+            self.reject_proposal(&id, cx);
+        }
+    }
+
+    pub(super) fn on_toggle_bottom_panel(&mut self, _: &ToggleBottomPanel, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_bottom_panel = !self.show_bottom_panel;
+        if !self.show_bottom_panel && self.bottom_panel.read(cx).focus_handle(cx).contains_focused(window, cx) {
+            self.on_focus_editor(&super::FocusEditor, window, cx);
+        }
+        self.persist_ui_state(cx);
+        cx.notify();
+    }
+
+    pub(super) fn on_focus_bottom_panel(&mut self, _: &FocusBottomPanel, window: &mut Window, cx: &mut Context<Self>) {
+        let tab = self.bottom_panel.read(cx).tab();
+        self.show_bottom_panel_at(tab, window, cx);
+    }
+
+    pub(super) fn on_show_review(&mut self, _: &ShowReview, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_bottom_panel_at(Tab::Review, window, cx);
+    }
+
+    pub(super) fn on_show_diagnostics(&mut self, _: &ShowDiagnostics, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_bottom_panel_at(Tab::Diagnostics, window, cx);
+    }
+
+    /// Show the panel at a tab, with the keyboard in it.
+    fn show_bottom_panel_at(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_bottom_panel = true;
+        self.sync_bottom_panel(cx);
+        self.bottom_panel.update(cx, |panel, cx| {
+            panel.set_tab(tab, cx);
+            panel.focus(window, cx);
+        });
+        self.persist_ui_state(cx);
+        cx.notify();
+    }
+
+    pub(super) fn on_next_review_item(&mut self, _: &NextReviewItem, window: &mut Window, cx: &mut Context<Self>) {
+        self.step_review(true, window, cx);
+    }
+
+    pub(super) fn on_previous_review_item(&mut self, _: &PreviousReviewItem, window: &mut Window, cx: &mut Context<Self>) {
+        self.step_review(false, window, cx);
+    }
+
+    /// Go to the next (or previous) Review item: a note opens in its scene;
+    /// a proposal is shown in the panel, with the keyboard there to accept
+    /// or reject it.
+    fn step_review(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.sync_bottom_panel(cx);
+        let item = self.bottom_panel.update(cx, |panel, cx| {
+            panel.set_tab(Tab::Review, cx);
+            panel.step_review(forward, cx)
+        });
+        match item {
+            None => self.report("Nothing to review.".into(), cx),
+            Some(ReviewItem::Proposal(_)) => self.show_bottom_panel_at(Tab::Review, window, cx),
+            Some(item @ ReviewItem::Note(_)) => self.activate_review_item(&item, window, cx),
+        }
+    }
+
+    // ---- Rendering ----------------------------------------------------------
+
+    /// The editor, with the bottom panel under it when it's shown.
+    pub(super) fn render_center(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let editor = self.render_editor(cx);
+        if !self.show_bottom_panel {
+            return editor;
+        }
+        v_resizable("editor-area")
+            .child(resizable_panel().child(editor))
+            .child(resizable_panel().size(px(300.)).size_range(px(120.)..px(900.)).child(self.bottom_panel.clone()))
+            .into_any_element()
+    }
+
+    /// "2 proposals" in the status bar, if there are any; clicking it opens
+    /// Review.
+    pub(super) fn render_proposal_count(&self, cx: &App) -> Option<impl IntoElement + use<>> {
+        let count = self.bottom_panel.read(cx).proposal_count();
+        if count == 0 {
+            return None;
+        }
+        let label = if count == 1 { "1 proposal".to_owned() } else { format!("{count} proposals") };
+        Some(
+            div().debug_selector(|| "proposal-count".into()).child(
+                Button::new("proposal-count")
+                    .ghost()
+                    .xsmall()
+                    .label(label)
+                    .tooltip_with_action("Review changes agents proposed", &ShowReview, Some(CONTEXT))
+                    .on_click(|_, window, cx| window.dispatch_action(ShowReview.boxed_clone(), cx)),
+            ),
+        )
     }
 }
