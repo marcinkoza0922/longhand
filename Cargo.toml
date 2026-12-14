@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/longhand-core", "crates/longhand"]
+members = ["crates/longhand-core", "crates/longhand", "crates/xtask"]
 # Vendored crates are patched in below, not built or tested as members.
 exclude = ["vendor"]
 

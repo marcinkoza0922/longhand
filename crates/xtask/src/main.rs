@@ -1,0 +1,246 @@
+//! Development tools for Longhand, run as `cargo xtask <command>`.
+//!
+//! - `shot`: launch the app on a project, open one item per run, and
+//!   screenshot the window. See `.claude/skills/run-longhand/SKILL.md`.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode, Stdio};
+use std::time::Duration;
+use std::{env, fs, thread};
+
+use longhand_core::Project;
+
+type Result<T, E = Box<dyn std::error::Error>> = std::result::Result<T, E>;
+
+const USAGE: &str = "\
+cargo xtask <command>
+
+Commands:
+  shot [OPTIONS] [ITEM...]   Launch Longhand on each ITEM in turn and screenshot the window.
+                             ITEM is a binder id: scene:<id>, entity:<id> or type:<id>
+                             (default scene:untitled-scene). Prints each PNG's path.
+      --out DIR              Where screenshots go (default: a new temp dir)
+      --project DIR          An existing project (default: a fresh copy of the sample)
+      --view VIEW            source | preview | rendered (default source)
+      --wait SECONDS         How long the window gets before the shot (default 4)
+  help                       Show this.
+";
+
+fn main() -> ExitCode {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let result = match args.first().map(String::as_str) {
+        Some("shot") => ShotArgs::parse(&args[1..]).and_then(shot),
+        Some("help" | "-h" | "--help") | None => {
+            print!("{USAGE}");
+            Ok(())
+        }
+        Some(other) => Err(format!("unknown command {other:?}\n\n{USAGE}").into()),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("xtask: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+// ---- shot ---------------------------------------------------------------
+
+#[derive(Debug, PartialEq)]
+struct ShotArgs {
+    items: Vec<String>,
+    out: Option<PathBuf>,
+    project: Option<PathBuf>,
+    view: String,
+    wait: Duration,
+}
+
+impl ShotArgs {
+    fn parse(args: &[String]) -> Result<Self> {
+        let mut parsed = Self {
+            items: Vec::new(),
+            out: None,
+            project: None,
+            view: "source".into(),
+            wait: Duration::from_secs(4),
+        };
+        let mut args = args.iter();
+        while let Some(arg) = args.next() {
+            let mut value = |name: &str| args.next().cloned().ok_or_else(|| format!("{name} needs a value"));
+            match arg.as_str() {
+                "--out" => parsed.out = Some(value("--out")?.into()),
+                "--project" => parsed.project = Some(value("--project")?.into()),
+                "--view" => {
+                    let view = value("--view")?;
+                    if !["source", "preview", "rendered"].contains(&view.as_str()) {
+                        return Err(format!("--view must be source, preview or rendered, not {view:?}").into());
+                    }
+                    parsed.view = view;
+                }
+                "--wait" => {
+                    let seconds: f64 = value("--wait")?.parse().map_err(|_| "--wait takes a number of seconds")?;
+                    parsed.wait = Duration::from_secs_f64(seconds.max(0.));
+                }
+                flag if flag.starts_with("--") => return Err(format!("unknown option {flag}").into()),
+                item => {
+                    if !["scene:", "entity:", "type:"].iter().any(|p| item.starts_with(p)) {
+                        return Err(format!("{item:?} isn't scene:<id>, entity:<id> or type:<id>").into());
+                    }
+                    parsed.items.push(item.to_owned());
+                }
+            }
+        }
+        if parsed.items.is_empty() {
+            parsed.items.push("scene:untitled-scene".into());
+        }
+        Ok(parsed)
+    }
+}
+
+/// Nothing can type or click into a window on KDE Wayland here, so each run
+/// starts the app on the item to look at: Longhand reopens what its UI state
+/// says was open, and the state lives in a private `XDG_STATE_HOME`, so the
+/// writer's own is never touched.
+fn shot(args: ShotArgs) -> Result<()> {
+    which("spectacle").ok_or("spectacle (KDE) is needed for screenshots")?;
+    let root = workspace_root();
+    let out = match args.out {
+        Some(out) => out,
+        None => env::temp_dir().join(format!("longhand-shot-{}", std::process::id())),
+    };
+    fs::create_dir_all(&out)?;
+    let out = out.canonicalize()?;
+
+    let status = Command::new(env::var_os("CARGO").unwrap_or("cargo".into()))
+        .args(["build", "--quiet", "--package", "longhand"])
+        .current_dir(&root)
+        .status()?;
+    if !status.success() {
+        return Err("building longhand failed".into());
+    }
+    let target = env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), PathBuf::from);
+    let app = target.join("debug/longhand");
+
+    let project = match args.project {
+        Some(dir) => dir.canonicalize()?,
+        None => sample_project(&out.join("Harbour"))?,
+    };
+    let uuid = Project::open(&project)?.manifest.id;
+    let state = out.join("state");
+    let ui = state.join("longhand").join(uuid.to_string()).join("ui.toml");
+    fs::create_dir_all(ui.parent().expect("has a parent"))?;
+    let log = out.join("app.log");
+
+    for item in &args.items {
+        fs::write(&ui, ui_state(item, &args.view))?;
+        let mut child = Command::new(&app)
+            .arg(&project)
+            .env("XDG_STATE_HOME", &state)
+            .stdout(fs::File::create(&log)?)
+            .stderr(Stdio::from(fs::File::options().append(true).open(&log)?))
+            .spawn()?;
+        thread::sleep(args.wait);
+        if let Some(status) = child.try_wait()? {
+            let log_text = fs::read_to_string(&log).unwrap_or_default();
+            return Err(format!("longhand exited early ({status}); {}:\n{log_text}", log.display()).into());
+        }
+        let png = out.join(format!("{}.png", item.replace(':', "-")));
+        // The new window has focus; -a takes the active window.
+        let shot = Command::new("spectacle").args(["-b", "-n", "-a", "-o"]).arg(&png).status();
+        child.kill()?;
+        child.wait()?;
+        if !shot?.success() {
+            return Err("spectacle failed".into());
+        }
+        println!("{}", png.display());
+    }
+    eprintln!("project: {}", project.display());
+    Ok(())
+}
+
+/// A fresh project with the current default types, plus the sample bible
+/// and scene from `crates/xtask/sample`.
+fn sample_project(dir: &Path) -> Result<PathBuf> {
+    if dir.exists() {
+        fs::remove_dir_all(dir)?;
+    }
+    let project = Project::create(dir, "Harbour")?;
+    copy_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("sample"), project.root())?;
+    Ok(project.root().canonicalize()?)
+}
+
+/// The UI state file that makes Longhand open `item`.
+fn ui_state(item: &str, view: &str) -> String {
+    let mut table = toml::Table::new();
+    table.insert("item".into(), item.into());
+    table.insert("cursor".into(), 0.into());
+    table.insert("view".into(), view.into());
+    table.insert("hide_binder".into(), false.into());
+    table.insert("hide_inspector".into(), false.into());
+    toml::to_string(&table).expect("plain values serialize")
+}
+
+fn copy_dir(from: &Path, to: &Path) -> Result<()> {
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            fs::create_dir_all(&target)?;
+            copy_dir(&entry.path(), &target)?;
+        } else {
+            fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
+}
+
+fn workspace_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).expect("crates/xtask is two levels down").to_path_buf()
+}
+
+fn which(program: &str) -> Option<PathBuf> {
+    env::split_paths(&env::var_os("PATH")?).map(|dir| dir.join(program)).find(|p| p.is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn parses_shot_arguments() {
+        let parsed = ShotArgs::parse(&args(&["entity:mara-voss", "--view", "preview", "--wait", "1.5", "type:faction"]))
+            .unwrap();
+        assert_eq!(parsed.items, vec!["entity:mara-voss", "type:faction"]);
+        assert_eq!(parsed.view, "preview");
+        assert_eq!(parsed.wait, Duration::from_millis(1500));
+        assert_eq!(ShotArgs::parse(&[]).unwrap().items, vec!["scene:untitled-scene"]);
+        assert!(ShotArgs::parse(&args(&["mara-voss"])).is_err());
+        assert!(ShotArgs::parse(&args(&["--view", "fancy"])).is_err());
+        assert!(ShotArgs::parse(&args(&["--out"])).is_err());
+    }
+
+    #[test]
+    fn the_sample_project_opens_cleanly() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = sample_project(&dir.path().join("Harbour")).unwrap();
+        let project = Project::open(&root).unwrap();
+        assert!(project.problems.is_empty(), "{:?}", project.problems);
+        let mara = longhand_core::Slug::new("mara-voss").unwrap();
+        assert!(project.entity(&mara).is_some());
+        let scene = longhand_core::Slug::new("untitled-scene").unwrap();
+        assert!(!project.mentions().entities_in(&scene).is_empty(), "the scene mentions the bible");
+        assert_eq!(project.linker().ambiguous().len(), 1, "“Hale” is ambiguous");
+    }
+
+    #[test]
+    fn ui_state_names_the_item() {
+        let table: toml::Table = toml::from_str(&ui_state("type:faction", "rendered")).unwrap();
+        assert_eq!(table["item"].as_str(), Some("type:faction"));
+        assert_eq!(table["view"].as_str(), Some("rendered"));
+    }
+}
