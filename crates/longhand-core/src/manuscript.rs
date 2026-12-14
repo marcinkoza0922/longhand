@@ -12,6 +12,8 @@ use uuid::Uuid;
 use crate::scene::SceneStatus;
 use crate::{Project, Slug};
 
+mod parse;
+
 /// The book to export.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Book {
@@ -21,7 +23,8 @@ pub struct Book {
     pub author: String,
     /// The name on the cover: `[export] byline`, else the author.
     pub byline: String,
-    /// BCP 47, from `[language] dialect` (`en-US` when unset).
+    /// BCP 47, from `[language] dialect` (`british` is `en-GB`; `en-US`
+    /// when unset).
     pub language: String,
     /// Between scenes of a chapter, outside a standard manuscript:
     /// `[export] scene_break`, default `* * *`.
@@ -109,16 +112,12 @@ pub struct BookOptions {
     pub min_status: Option<SceneStatus>,
 }
 
-/// Parse one scene's prose.
+/// Parse one scene's prose (its Markdown, without the frontmatter).
+/// Typographic characters are kept as written; syntax outside the dialect
+/// is kept verbatim as [`Block::Raw`] or [`Inline::Raw`]; soft line breaks
+/// inside a paragraph become spaces.
 pub fn parse(prose: &str) -> SceneContent {
-    // Placeholder until the parser lands: each paragraph as plain text.
-    let blocks = prose
-        .split("\n\n")
-        .map(str::trim)
-        .filter(|p| !p.is_empty())
-        .map(|p| Block::Paragraph(vec![Inline::Text(p.to_owned())]))
-        .collect();
-    SceneContent { blocks, notes: Vec::new() }
+    parse::parse(prose)
 }
 
 impl Book {
@@ -134,7 +133,7 @@ impl Book {
             title: manifest.title.clone(),
             author: manifest.author.clone(),
             byline: if settings.byline.is_empty() { manifest.author.clone() } else { settings.byline.clone() },
-            language: manifest.language.dialect.clone().unwrap_or_else(|| "en-US".into()),
+            language: language_tag(manifest.language.dialect.as_deref()),
             scene_break: settings.scene_break.clone().unwrap_or_else(|| "* * *".into()),
             chapters: Vec::new(),
             notes: Vec::new(),
@@ -150,7 +149,11 @@ impl Book {
                 let content = parse(file.prose());
                 let offset = book.notes.len();
                 let index = book.chapters.len();
-                book.notes.extend(content.notes.into_iter().map(|blocks| Note { chapter: index, blocks }));
+                book.notes.extend(content.notes.into_iter().map(|mut blocks| {
+                    // A note may refer to another of the scene's notes.
+                    renumber_notes(&mut blocks, offset);
+                    Note { chapter: index, blocks }
+                }));
                 let mut blocks = content.blocks;
                 renumber_notes(&mut blocks, offset);
                 scenes.push(Scene {
@@ -174,8 +177,29 @@ impl Book {
     }
 }
 
+/// The BCP 47 tag for `[language] dialect`, which names an English
+/// spelling (`american`, `british`…); a dialect that is already a tag
+/// (`en-NZ`) is kept.
+fn language_tag(dialect: Option<&str>) -> String {
+    let dialect = dialect.map(str::trim).unwrap_or_default();
+    let tag = match dialect.to_ascii_lowercase().as_str() {
+        "" | "american" => "en-US",
+        "british" => "en-GB",
+        "canadian" => "en-CA",
+        "australian" => "en-AU",
+        "indian" => "en-IN",
+        _ if dialect.starts_with(|c: char| c.is_ascii_alphabetic())
+            && dialect.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') =>
+        {
+            dialect
+        }
+        _ => "en-US",
+    };
+    tag.to_owned()
+}
+
 /// Turn a scene's note indices (from 0) into book numbers (from `offset + 1`).
-fn renumber_notes(blocks: &mut [Block], offset: usize) {
+pub(crate) fn renumber_notes(blocks: &mut [Block], offset: usize) {
     fn inlines(content: &mut [Inline], offset: usize) {
         for inline in content {
             match inline {
@@ -193,3 +217,6 @@ fn renumber_notes(blocks: &mut [Block], offset: usize) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
