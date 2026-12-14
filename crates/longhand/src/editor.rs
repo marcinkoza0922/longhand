@@ -13,7 +13,7 @@
 //! deletes whole (tokens in the code editor are a vendored change,
 //! `vendor/gpui-base/LONGHAND.md`). The code
 //! editor adds what the textarea lacks: the overview ruler and spacers
-//! (`marks`, `spacing`). See `docs/spikes/prose-editor.md`.
+//! (`marks`, `spacing`). See `docs/spikes/prose-editor/README.md`.
 
 use std::ops::Range;
 

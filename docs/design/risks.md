@@ -3,7 +3,7 @@
 These need to be checked early, mostly as part of the milestone 0 spike.
 
 1. **Prose editor.** Spike done in milestone 0; see
-   [`docs/spikes/prose-editor.md`](../spikes/prose-editor.md). GPUI Kit's
+   [`docs/spikes/prose-editor/`](../spikes/prose-editor/README.md). GPUI Kit's
    Milestone 1 settled it: all three views use one GPUI Kit `TextareaState`,
    with hidden markers as inline tokens. Milestone 4 moved it to the
    code-editor mode (`EditorState`) for the overview ruler and spacers.

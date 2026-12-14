@@ -68,4 +68,4 @@ closed annotation, spelling, grammar).
   at the start or end of the scene and beside a scene break stay full
   rows. The caret on a short row is as short as the row. The setting is
   read on each change and when it differs at render, and kept from 0.1 to
-  3 rows. See `docs/spikes/prose-editor.md`, "Milestone 7".
+  3 rows. See `docs/spikes/prose-editor/milestone-7.md`.

@@ -13,8 +13,8 @@
 //!   and where the Markdown has none (`para\n***\npara`) a spacer adds the
 //!   row, which the cursor never stands on.
 //!
-//! Source shows neither. See `docs/spikes/prose-editor.md`, "Milestone 4" and
-//! "Milestone 7: paragraph spacing".
+//! Source shows neither. See `docs/spikes/prose-editor/milestone-4.md` and
+//! `docs/spikes/prose-editor/milestone-7.md`.
 
 use std::cell::RefCell;
 use std::ops::Range;
