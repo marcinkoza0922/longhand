@@ -263,6 +263,32 @@ impl SceneEditor {
         &self.annotations.annotations
     }
 
+    /// Take in a change to the scene's annotations made elsewhere (an
+    /// agent's comment, merged into the file on save), keeping the ones
+    /// here, unsaved changes included, with their exact ranges: a
+    /// three-way merge ([`SceneAnnotations::merge`]) with `base` the
+    /// annotations as the project held them before and `theirs` after,
+    /// both attached to `saved`, the scene's prose as last saved. No prompt,
+    /// and nothing to save: the workspace saves if there were changes here.
+    pub fn merge_annotations(
+        &mut self,
+        base: &SceneAnnotations,
+        theirs: &SceneAnnotations,
+        saved: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let text = self.text(cx);
+        let mut theirs = theirs.clone();
+        if text != saved {
+            // Their ranges are in the saved prose: place them in this text.
+            theirs.reanchor(saved);
+            theirs.attach(&text);
+        }
+        self.annotations.annotations.merge(base, &theirs, &text);
+        self.hide_card(cx);
+        self.refresh_annotations(cx);
+    }
+
     /// The `link` and `no-link` overrides, for linking names.
     pub(super) fn link_overrides(&self) -> Vec<LinkOverride> {
         self.annotations.annotations.link_overrides()
