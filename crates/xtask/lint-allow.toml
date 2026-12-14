@@ -53,7 +53,6 @@ rs_files = [
     "crates/longhand-mcp/src/tools.rs",
     "crates/longhand-theme/src/bundle.rs",
     "crates/longhand-theme/src/derive.rs",
-    "crates/longhand/src/editor/diagnostics.rs",
     "crates/longhand/src/editor/modal.rs",
     "crates/longhand/src/editor/revision.rs",
     "crates/longhand/src/export.rs",
