@@ -82,6 +82,17 @@ const TITLES: &[(&str, &str)] = &[
     ("scene_editor::DontLinkHere", "Don't link here"),
     ("scene_editor::RemoveLinkOverride", "Remove link override"),
     ("scene_editor::DeleteAnnotation", "Delete comment or suggestion"),
+    ("scene_editor::NextRevisionMark", "Next revision mark"),
+    ("scene_editor::PreviousRevisionMark", "Previous revision mark"),
+    ("scene_editor::AcceptRevisionMark", "Accept revision mark"),
+    ("scene_editor::RevertRevisionMark", "Revert revision mark"),
+    ("workspace::StartRevisionPass", "Start revision pass…"),
+    ("workspace::StopRevisionPass", "Stop revision pass"),
+    ("workspace::AcceptAllMarksOfPass", "Accept all marks of pass…"),
+    ("workspace::RenameRevisionPass", "Rename revision pass…"),
+    ("workspace::RecolorRevisionPass", "Change revision pass color…"),
+    ("workspace::DeleteRevisionPass", "Delete revision pass…"),
+    ("workspace::ToggleRevisionMarks", "Show or hide revision marks"),
     ("record_sheet::FocusForm", "Go to record fields"),
     ("record_sheet::MoveItemUp", "Move list item up"),
     ("record_sheet::MoveItemDown", "Move list item down"),
@@ -181,6 +192,7 @@ const ALIASES: &[(&str, &[&str])] = &[
     ("workspace::OpenThreads", &["threads"]),
     ("workspace::Help", &["help", "h"]),
     ("workspace::OpenProgress", &["progress"]),
+    ("workspace::StartRevisionPass", &["pass"]),
 ];
 
 pub struct Command {

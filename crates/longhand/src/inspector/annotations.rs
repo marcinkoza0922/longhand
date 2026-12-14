@@ -1,6 +1,7 @@
 //! The inspector's annotation sections for a scene (`docs/design.md` §3,
 //! Annotations, "In the app"): open comments and suggestions in text order,
-//! orphans with "Place at selection", and closed ones (collapsed).
+//! revision marks by pass (§6), orphans with "Place at selection", and
+//! closed ones (collapsed).
 //!
 //! The workspace builds an [`AnnotationList`] from the open editor's live
 //! annotations, so the list follows the writer's edits.
@@ -13,6 +14,7 @@ use longhand_core::annotation::{Annotation, Kind, SceneAnnotations, Status};
 
 use super::{Colors, Inspector, InspectorEvent, Section, empty_note};
 use crate::editor::annotations::{author_label, excerpt};
+use crate::editor::revision::{PassInfo, mark_summary, pass_color};
 
 /// How much of the annotated text a row shows.
 const EXCERPT_CHARS: usize = 60;
@@ -52,6 +54,20 @@ pub struct AnnotationList {
     pub orphaned: Vec<AnnotationRow>,
     /// Resolved comments and applied or rejected suggestions.
     pub closed: Vec<AnnotationRow>,
+    /// Revision marks that are placed, by pass (in the order passes were
+    /// made, unknown ones last), each in text order.
+    pub revisions: Vec<PassMarks>,
+}
+
+/// One pass's marks in a scene.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PassMarks {
+    pub pass: String,
+    /// The pass's name, or its id if the project has no such pass.
+    pub name: String,
+    /// Its palette slot.
+    pub color: Option<String>,
+    pub rows: Vec<AnnotationRow>,
 }
 
 impl AnnotationList {
@@ -61,6 +77,7 @@ impl AnnotationList {
             let quoted = range.and_then(|r| text.get(r.clone())).map(str::to_owned);
             let quoted = quoted.or_else(|| a.anchor.as_ref().map(|q| q.quote.clone())).unwrap_or_default();
             let summary = match a.kind {
+                Kind::Revision => mark_summary(a, &quoted, EXCERPT_CHARS),
                 Kind::Suggestion => match a.replacement.as_deref() {
                     Some("") | None => "→ (delete)".to_owned(),
                     Some(r) => format!("→ {}", excerpt(r, EXCERPT_CHARS)),
@@ -83,6 +100,7 @@ impl AnnotationList {
         let mut open: Vec<(usize, AnnotationRow)> = Vec::new();
         let mut closed: Vec<(usize, AnnotationRow)> = Vec::new();
         let mut orphaned = Vec::new();
+        let mut revisions: Vec<PassMarks> = Vec::new();
         for (a, range) in annotations.iter() {
             if a.is_reply() || a.anchor.is_none() && range.is_none() {
                 continue;
@@ -96,15 +114,48 @@ impl AnnotationList {
                 orphaned.push(row(a, range));
             } else if notes(a) {
                 open.push((at, row(a, range)));
+            } else if a.is_revision() {
+                let pass = a.pass.clone().unwrap_or_default();
+                let group = match revisions.iter().position(|g| g.pass == pass) {
+                    Some(ix) => &mut revisions[ix],
+                    None => {
+                        revisions.push(PassMarks { name: pass.clone(), pass, color: None, rows: Vec::new() });
+                        revisions.last_mut().expect("just pushed")
+                    }
+                };
+                group.rows.push(row(a, range));
             }
         }
         open.sort_by_key(|(at, _)| *at);
         closed.sort_by_key(|(at, _)| *at);
+        for group in &mut revisions {
+            let start = |r: &AnnotationRow| annotations.range(&r.id).map_or(usize::MAX, |r| r.start);
+            group.rows.sort_by_cached_key(start);
+        }
         Self {
             open: open.into_iter().map(|(_, r)| r).collect(),
             orphaned,
             closed: closed.into_iter().map(|(_, r)| r).collect(),
+            revisions,
         }
+    }
+
+    /// Name the revision passes, and put them in the project's order.
+    pub fn with_passes(mut self, passes: &[PassInfo]) -> Self {
+        for group in &mut self.revisions {
+            if let Some(pass) = passes.iter().find(|p| p.id == group.pass) {
+                group.name = pass.name.clone();
+                group.color = Some(pass.color.clone());
+            }
+        }
+        let order = |g: &PassMarks| passes.iter().position(|p| p.id == g.pass).unwrap_or(usize::MAX);
+        self.revisions.sort_by_key(order);
+        self
+    }
+
+    /// How many revision marks there are, placed.
+    pub fn revision_count(&self) -> usize {
+        self.revisions.iter().map(|g| g.rows.len()).sum()
     }
 }
 
@@ -143,6 +194,34 @@ impl Inspector {
             let rows: Vec<_> = list.open.iter().map(|row| this.annotation_row(row, c, cx)).collect();
             v_flex().children(rows).into_any_element()
         }));
+        if !list.revisions.is_empty() {
+            let total = list.revision_count();
+            sections.push(self.section(Section::Revisions, count(total), c, cx, |this, cx| {
+                let groups: Vec<_> = list
+                    .revisions
+                    .iter()
+                    .map(|group| {
+                        let color = group.color.as_deref().map_or(c.muted, |slot| pass_color(slot, cx));
+                        let header = h_flex()
+                            .px_1()
+                            .pt_1()
+                            .gap_1p5()
+                            .items_center()
+                            .text_xs()
+                            .debug_selector({
+                                let pass = group.pass.clone();
+                                move || format!("revision-pass-{pass}")
+                            })
+                            .child(div().flex_none().size(px(8.)).rounded_full().bg(color))
+                            .child(div().flex_1().min_w_0().truncate().text_color(c.fg).child(group.name.clone()))
+                            .child(div().flex_none().text_color(c.muted).child(group.rows.len().to_string()));
+                        let rows: Vec<_> = group.rows.iter().map(|row| this.annotation_row(row, c, cx)).collect();
+                        v_flex().child(header).children(rows).into_any_element()
+                    })
+                    .collect();
+                v_flex().gap_1().children(groups).into_any_element()
+            }));
+        }
         if !list.orphaned.is_empty() {
             sections.push(self.section(Section::Orphaned, count(list.orphaned.len()), c, cx, |this, cx| {
                 let note = div()
@@ -186,7 +265,10 @@ impl Inspector {
             .cursor_pointer()
             .hover(|s| s.bg(c.hover))
             .focus(|s| s.border_color(c.ring))
-            .child(div().text_sm().truncate().child(format!("“{}”", row.excerpt)))
+            // A deleted passage's mark has no text; its summary says what was there.
+            .when(!row.excerpt.is_empty() || row.kind != Kind::Revision, |this| {
+                this.child(div().text_sm().truncate().child(format!("“{}”", row.excerpt)))
+            })
             .when(!row.summary.is_empty(), |this| this.child(div().text_sm().truncate().child(row.summary.clone())))
             .child(div().text_xs().text_color(c.muted).truncate().child(byline))
             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {

@@ -47,6 +47,7 @@ mod links;
 pub mod marks;
 mod modal;
 mod prose_keys;
+pub mod revision;
 mod spacing;
 #[cfg(test)]
 mod tests;
@@ -157,6 +158,11 @@ pub struct SceneEditor {
     /// `[prose] paragraph_spacing` as last applied.
     paragraph_spacing: f32,
     annotations: annotations::AnnotationLayer,
+    /// Revision passes: marking edits, drawing marks (`revision`).
+    revision: revision::RevisionLayer,
+    /// The text an edit the editor made itself ([`Self::apply`]) applies
+    /// to: `text` already holds the result when its edit event arrives.
+    edit_base: Option<String>,
     diagnostics: diagnostics::DiagnosticLayer,
     _subscriptions: Vec<Subscription>,
 }
@@ -193,7 +199,10 @@ impl SceneEditor {
             }),
             cx.observe(&state, |this, _, cx| this.state_notified(cx)),
             // After the change it replayed.
-            cx.subscribe(&state, |this, _, event: &InputHistoryEvent, cx| this.history_replayed(event, cx)),
+            cx.subscribe(&state, |this, _, event: &InputHistoryEvent, cx| {
+                this.history_replayed(event, cx);
+                this.revision_history_replayed(event, cx);
+            }),
         ];
         let mut this = Self {
             state,
@@ -213,6 +222,8 @@ impl SceneEditor {
             spacing,
             paragraph_spacing: paragraph_spacing(cx),
             annotations: annotations::AnnotationLayer::default(),
+            revision: revision::RevisionLayer::default(),
+            edit_base: None,
             diagnostics: diagnostics::DiagnosticLayer::default(),
             _subscriptions: subscriptions,
         };
@@ -284,6 +295,7 @@ impl SceneEditor {
     // ---- Formatting -----------------------------------------------------
 
     fn apply(&mut self, edit: Edit, window: &mut Window, cx: &mut Context<Self>) {
+        self.edit_base = Some(self.text.clone());
         self.state.update(cx, |state, cx| {
             // Tokens must not cut through the range being replaced; they are
             // recomputed from the new text right after.
@@ -329,17 +341,28 @@ impl SceneEditor {
     ///
     /// Each edit is narrowed to what really changed first: an IME commit
     /// arrives as one whole-text replacement, which would orphan everything.
-    fn text_edited(&mut self, event: &InputEditsEvent, _cx: &mut Context<Self>) {
+    /// With a revision pass active, the writer's edits are marked (not undo
+    /// and redo: `revision`).
+    fn text_edited(&mut self, event: &InputEditsEvent, cx: &mut Context<Self>) {
         let edits = event.edits();
-        let mut before: Option<String> = None;
+        let base = self.edit_base.take().filter(|base| edits.first().is_some_and(|(edit, after)| fits(base, edit, after)));
+        let mut before = base.unwrap_or_else(|| self.text.clone());
+        let pass = self.begin_revision_edits(event.is_replay(), cx);
         for (ix, (edit, after)) in edits.iter().enumerate() {
-            let (range, new_len) = narrow_edit(before.as_deref().unwrap_or(&self.text), edit, after);
-            self.annotations.edited(range.clone(), new_len);
+            let (range, new_len) = narrow_edit(&before, edit, after);
+            match &pass {
+                Some(pass) => {
+                    let new_text = after.slice(range.start..range.start + new_len).to_string();
+                    self.mark_revision_edit(&before, range.clone(), &new_text, pass);
+                }
+                None => self.follow_edit(range.clone(), new_len),
+            }
             self.diagnostics.edited(range, new_len);
             if ix + 1 < edits.len() {
-                before = Some(after.to_string());
+                before = after.to_string();
             }
         }
+        self.end_revision_edits(event.is_replay());
     }
 
     fn text_changed(&mut self, cx: &mut Context<Self>) {
@@ -414,6 +437,7 @@ impl SceneEditor {
             decorations.extend(links.decorations(theme));
         }
         decorations.extend(self.annotations.decorations(theme));
+        decorations.extend(self.revision_decorations(cx));
         decorations.extend(self.diagnostics.decorations(theme));
         decorations
     }
@@ -527,6 +551,11 @@ fn style_for(kind: SpanKind, theme: &Theme) -> Option<HighlightStyle> {
     })
 }
 
+/// Whether `before` can be the text `edit` applied to: the lengths agree.
+fn fits(before: &str, edit: &gpui_kit::component::input::InputEdit, after: &gpui_kit::component::input::Rope) -> bool {
+    before.len() + (edit.new_end_byte - edit.start_byte) == after.len() + (edit.old_end_byte - edit.start_byte)
+}
+
 /// An input edit as the range it replaced (bytes, before) and the length of
 /// its new text, without the text it left as it was: the common prefix and
 /// suffix of the old and new text. `before` is the text the edit applies
@@ -633,6 +662,7 @@ impl Render for SceneEditor {
             .capture_key_down(cx.listener(Self::on_modal_key_down));
         let root = Self::diagnostic_actions(root, cx);
         let root = Self::prose_key_actions(root, cx);
+        let root = Self::revision_actions(root, cx);
         Self::annotation_actions(Self::modal_actions(root, cx), cx)
             .on_action(cx.listener(Self::on_toggle_italic))
             .on_action(cx.listener(Self::on_toggle_bold))
@@ -671,7 +701,9 @@ impl Render for SceneEditor {
                             .left(px(GUTTER_RIGHT - marks::GUTTER_WIDTH))
                             .w(px(marks::GUTTER_WIDTH))
                             .child(self.render_gutter(cx)),
-                    ),
+                    )
+                    // Empty revision marks, over the text.
+                    .child(div().absolute().top_0().bottom_0().left_0().right_0().child(self.render_caret_marks(cx))),
                 ),
             )
             .children(self.render_card(window, cx))

@@ -603,6 +603,7 @@ mod diagnostics;
 mod external;
 mod manual;
 mod records;
+mod revision;
 mod review;
 mod story_inspector;
 mod writing;

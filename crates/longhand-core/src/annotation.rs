@@ -13,6 +13,8 @@
 //!   is edited in the app.
 //! - [`SceneAnnotations::to_jsonl`] rewrites each anchor (quote, prefix,
 //!   suffix, hint) from the current prose before writing.
+//! - [`SceneAnnotations::mark_edit`] marks an edit made during a revision
+//!   pass (`revision`).
 //!
 //! Lines that don't parse are kept verbatim and written back unchanged, so a
 //! hand-edit gone wrong never loses anything. Unknown keys (in the record
@@ -27,6 +29,8 @@ use crate::mentions::LinkOverride;
 
 mod attach;
 mod merge;
+mod revision;
+pub use revision::MarkSnapshot;
 #[cfg(test)]
 mod tests;
 
@@ -153,6 +157,13 @@ pub struct Annotation {
     /// For a reply: the id of the comment that starts the thread.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reply_to: Option<String>,
+    /// For a revision mark: the id of its pass.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pass: Option<String>,
+    /// For a revision mark: the text before the pass touched it (empty for
+    /// text the pass added).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original: Option<String>,
     #[serde(default, skip_serializing_if = "Status::is_open")]
     pub status: Status,
     /// Keys this version doesn't know, kept so they survive a save.
@@ -174,6 +185,8 @@ impl Annotation {
             replacement: None,
             target: None,
             reply_to: None,
+            pass: None,
+            original: None,
             status: Status::Open,
             extra: serde_json::Map::new(),
         }
@@ -309,12 +322,26 @@ impl SceneAnnotations {
     /// An empty range is a point: it moves like a range's start and is
     /// orphaned only when deleted text surrounds it. Replies, which have no
     /// range of their own, are unaffected.
-    pub fn apply_edit(&mut self, range: Range<usize>, new_len: usize) {
-        for slot in &mut self.ranges {
-            if let Some(r) = slot.clone() {
+    ///
+    /// Revision marks are never orphaned: where another annotation would be,
+    /// a mark becomes empty, at the edit's start, keeping its `original`.
+    /// Returns the ids of the revision marks the edit did more to than move
+    /// (see [`Self::restore_revision_marks`]).
+    pub fn apply_edit(&mut self, range: Range<usize>, new_len: usize) -> Vec<String> {
+        let mut touched = Vec::new();
+        for (item, slot) in self.items.iter().zip(&mut self.ranges) {
+            let Some(r) = slot.clone() else { continue };
+            if item.kind != Kind::Revision {
                 *slot = edited(r, &range, new_len);
+                continue;
+            }
+            let moved_only = range.end <= r.start || range.start >= r.end;
+            *slot = Some(edited(r, &range, new_len).unwrap_or(range.start..range.start));
+            if !moved_only {
+                touched.push(item.id.clone());
             }
         }
+        touched
     }
 
     pub fn is_empty(&self) -> bool {

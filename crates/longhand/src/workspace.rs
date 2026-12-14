@@ -212,6 +212,10 @@ pub struct Workspace {
     stale_ids: Rc<HashMap<SharedString, usize>>,
     /// The running writing session (`writing`).
     writing: writing::Writing,
+    /// The active revision pass's id (`revision`); kept in UI state.
+    revision_pass: Option<String>,
+    /// Revision marks are drawn in the editor; kept in UI state.
+    show_revision_marks: bool,
     _dialog_subscription: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
@@ -285,6 +289,8 @@ impl Workspace {
             stale: Vec::new(),
             stale_ids: Rc::default(),
             writing: writing::Writing::new(),
+            revision_pass: restored.revision_pass.clone(),
+            show_revision_marks: !restored.hide_revision_marks,
             _dialog_subscription: None,
             _subscriptions: subscriptions,
         };
@@ -301,6 +307,9 @@ impl Workspace {
         // A session the last run didn't get to write down (a crash).
         if let Some(session) = restored.session.clone() {
             this.recover_session(session, cx);
+        }
+        if this.revision_pass.as_deref().is_some_and(|p| this.project.revision_pass(p).is_none()) {
+            this.revision_pass = None;
         }
         this.update_stale(cx);
         match (last, first) {
@@ -424,6 +433,7 @@ impl Workspace {
             SceneEditorEvent::OpenEntity(id) => this.open_entity(id.clone(), true, window, cx),
             SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
         });
+        self.configure_revision(&editor, cx);
         if focus {
             editor.update(cx, |editor, cx| editor.focus(window, cx));
         }
@@ -733,9 +743,8 @@ impl Workspace {
             recent_commands: self.recent_commands.clone(),
             recent: self.recent_items.clone(),
             views: self.current_view_states(cx),
-            // Milestone 7 fills these: the revision pass (§6).
-            revision_pass: None,
-            hide_revision_marks: false,
+            revision_pass: self.revision_pass.clone(),
+            hide_revision_marks: !self.show_revision_marks,
             session: self.writing.running.clone(),
         });
     }
@@ -1613,6 +1622,7 @@ impl Workspace {
             .children(counts.chapter.map(|w| format!("Chapter: {}", format_count(w))))
             .child(format!("Manuscript: {} words", format_count(counts.manuscript)))
             .children(self.render_session_status(cx))
+            .children(self.render_revision_status(cx))
             .child(div().flex_1())
             .children(self.notice.clone().map(|n| div().text_color(theme.danger).truncate().child(n)))
             .when(problems > 0, |this| {
@@ -1719,8 +1729,7 @@ impl Render for Workspace {
         } else {
             self.render_center(cx)
         };
-        v_flex()
-            .id("workspace")
+        Self::revision_actions(v_flex().id("workspace"), cx)
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::on_new_scene))
@@ -1825,6 +1834,7 @@ mod pickers;
 mod prompt;
 mod records;
 mod review;
+mod revision;
 mod story;
 mod story_info;
 mod writing;

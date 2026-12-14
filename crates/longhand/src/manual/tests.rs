@@ -9,9 +9,6 @@ const M7_PENDING: &[&str] = &[
     "workspace::ToggleTypewriter",
     "picker::Themes",
     "workspace::ImportTheme",
-    "workspace::StartRevisionPass",
-    "workspace::StopRevisionPass",
-    "workspace::AcceptAllRevisionMarks",
 ];
 
 #[test]

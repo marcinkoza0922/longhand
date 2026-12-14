@@ -99,11 +99,15 @@ always has the current default types (a test checks it opens cleanly). It holds:
 - Arrival's annotations (`annotations/untitled-scene.jsonl`): comments `c1a7f3`
   (an agent's, with a reply) and `c3d401` (several lines), suggestion `s2c9e1`, a `no-link`
   on the second "Hale", an orphan `o5f312` and a resolved comment. E.g.
-  `cargo xtask shot --annotation s2c9e1 --collapse scene,facts,mentions,+closed`.
+  `cargo xtask shot --annotation s2c9e1 --collapse scene,facts,mentions,+closed`;
 - goals (`[goals]`: 60,000 words, a deadline six months from today, 600 a
   day, sessions of 500) and 38 writing sessions over six weeks
   (`stats/sessions.jsonl`), moved by whole days so the last one is today,
-  for `view:progress`.
+  for `view:progress`;
+- revision passes `trim` ("Pass 1 – trim") and `dialogue` ("Pass 2 –
+  dialogue") in `longhand.toml`, and marks of both in Arrival: `v1a004`
+  (changed), `v1a003` (empty: deleted text), `v2b001` (added), `v2b002`
+  (changed). `--pass dialogue` starts with that pass active (status bar).
 
 That shows links, the ambiguous-name style, the inspector's scene form,
 mentions and backlinks, an unreviewed sheet and a type with references.

@@ -431,6 +431,36 @@ fn lists_annotations_and_proposals() {
     assert!(h.ok("list_proposals", json!({ "all": true })).contains("p-0001"));
 }
 
+#[test]
+fn revision_marks_are_not_listed_and_survive_agent_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("novel");
+    let mut project = sample_project(&root);
+    let dockside = slug("dockside");
+    let mut annotations = project.annotations(&dockside);
+    let at = PROSE.find("evening").unwrap();
+    annotations.add(Annotation::revision("dialogue", "morning"), Some(at..at + "evening".len()), PROSE);
+    // An empty mark: text the writer deleted.
+    let at = PROSE.find(" The harbourmaster").unwrap();
+    annotations.add(Annotation::revision("dialogue", " Nobody else."), Some(at..at), PROSE);
+    project.set_annotations(&dockside, annotations).unwrap();
+    let mut h = Harness::serve(dir, root.clone(), Project::open(&root).unwrap(), Options::default());
+
+    let listed = h.ok("list_annotations", json!({ "scene": "dockside", "include_closed": true }));
+    assert!(!listed.contains("revision") && !listed.contains("morning"), "{listed}");
+    assert!(listed.contains("Too bleak?"), "{listed}");
+    let all = h.ok("list_annotations", json!({}));
+    assert!(!all.contains("revision"), "{all}");
+
+    h.ok("add_annotation", json!({ "scene": "dockside", "kind": "comment", "quote": "quay", "body": "Which quay?" }));
+    let file = fs::read_to_string(root.join("annotations/dockside.jsonl")).unwrap();
+    assert_eq!(file.matches(r#""kind":"revision""#).count(), 2, "{file}");
+    assert!(file.contains(r#""original":"morning""#) && file.contains(r#""original":" Nobody else.""#), "{file}");
+    let id = file.lines().find(|l| l.contains("morning")).and_then(|l| l.split('"').nth(3)).unwrap().to_owned();
+    let refused = h.err("resolve_annotation", json!({ "scene": "dockside", "id": id }));
+    assert!(refused.contains("the writer"), "{refused}");
+}
+
 // ---- Refused writes ---------------------------------------------------------
 
 #[test]

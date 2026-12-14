@@ -253,7 +253,7 @@ Every command, with its key in your keymap.
 | **Set session goal…** | {workspace::SetSessionGoal} |
 | **Start revision pass…** | {workspace::StartRevisionPass} |
 | **Stop revision pass** | {workspace::StopRevisionPass} |
-| **Accept all marks of pass…** | {workspace::AcceptAllRevisionMarks} |
+| **Accept all marks of pass…** | {workspace::AcceptAllMarksOfPass} |
 
 ### The editor
 

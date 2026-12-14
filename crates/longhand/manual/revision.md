@@ -74,7 +74,7 @@ pass and showing the original text struck through, with **Accept** and
 - **Revert** puts the original text back and removes the mark
   ({scene_editor::RejectSuggestion}, the same key as rejecting a
   suggestion).
-- **Accept all marks of pass…** ({workspace::AcceptAllRevisionMarks})
+- **Accept all marks of pass…** ({workspace::AcceptAllMarksOfPass})
   accepts every mark of a pass, across the whole manuscript.
 
 To go from mark to mark, use `] v` and `[ v` in Helix and Vim, or
@@ -93,7 +93,7 @@ your project's history.
 |---|---|
 | Start or switch pass | {workspace::StartRevisionPass} |
 | Stop the pass | {workspace::StopRevisionPass} |
-| Accept all marks of a pass | {workspace::AcceptAllRevisionMarks} |
+| Accept all marks of a pass | {workspace::AcceptAllMarksOfPass} |
 | Accept the mark at the cursor | {scene_editor::ApplySuggestion} |
 | Revert the mark at the cursor | {scene_editor::RejectSuggestion} |
 | Next and previous mark | `Ctrl+Alt+]` and `Ctrl+Alt+[`; `] v` and `[ v` in Helix and Vim |

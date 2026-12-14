@@ -207,6 +207,9 @@ impl Workspace {
         if changes.proposals || !changes.annotations.is_empty() {
             self.review_changed(cx);
         }
+        if changes.manifest {
+            self.revision_passes_changed(cx);
+        }
         // Scenes count too: their times, threads and prose (staleness).
         let story = !changes.calendars.is_empty()
             || !changes.events.is_empty()

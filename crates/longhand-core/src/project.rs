@@ -1455,6 +1455,8 @@ impl Project {
 
 mod refresh;
 pub use refresh::ExternalChanges;
+mod revision;
+pub use revision::next_pass_color;
 pub(crate) mod story;
 pub use story::{Stored, StoryReference, StoryStore, StoryTarget};
 

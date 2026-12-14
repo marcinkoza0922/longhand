@@ -157,12 +157,21 @@ pub enum InputEvent {
 #[derive(Clone)]
 pub struct InputEditsEvent {
     edits: Vec<(InputEdit, Rope)>,
+    // longhand: see `is_replay`.
+    replay: bool,
 }
 
 impl InputEditsEvent {
     /// The edits and the text after each edit, in application order.
     pub fn edits(&self) -> &[(InputEdit, Rope)] {
         &self.edits
+    }
+
+    /// longhand: whether undo or redo made these edits (replaying a step of
+    /// the history) rather than the writer, so a host that reacts to edits
+    /// (Longhand marks them in a revision pass) can tell them apart.
+    pub fn is_replay(&self) -> bool {
+        self.replay
     }
 }
 
@@ -476,6 +485,9 @@ pub struct InputBaseState<M: InputModeKind> {
     pub(super) inline_tokens: Option<Box<super::inline_tokens::InlineTokenStore>>,
     pub(super) pending_token: Option<super::InlineToken>,
     pub(super) replaying_history: bool,
+    // longhand: set while undo or redo replays a step, for
+    // `InputEditsEvent::is_replay`.
+    pub(super) replaying_step: bool,
     pub(super) validated_token_edit: bool,
     pub(super) document_revision: u64,
     /// The document and decorations revisions, and whether masked, that soft wrap's font
@@ -1080,6 +1092,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             inline_tokens: None,
             pending_token: None,
             replaying_history: false,
+            replaying_step: false,
             validated_token_edit: false,
             document_revision: 0,
             font_spans_key: None,
@@ -1847,6 +1860,7 @@ impl<M: InputModeKind> InputBaseState<M> {
         }
         cx.emit(InputEditsEvent {
             edits: self.last_input_edits.clone(),
+            replay: self.replaying_step,
         });
         cx.emit(InputEvent::Change);
     }
@@ -3762,6 +3776,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             self.last_input_edits.clear();
         }
         self.replaying_history = token_aware;
+        self.replaying_step = true;
         self.undo_manager.set_ignoring(true);
         for change in &replay.changes {
             let (range, text) = if undo {
@@ -3792,6 +3807,7 @@ impl<M: InputModeKind> InputBaseState<M> {
                 self.last_input_edits.clear();
             }
         }
+        self.replaying_step = false;
         // longhand: after the change, so the host sees the replayed text.
         cx.emit(InputHistoryEvent { step, undo });
         cx.notify();

@@ -33,7 +33,7 @@ use crate::picker::{Picker, PickerItem};
 
 mod annotations;
 mod story;
-pub use annotations::{AnnotationList, AnnotationRequest};
+pub use annotations::{AnnotationList, AnnotationRequest, AnnotationRow};
 pub use story::{Link, RecordInfo, StaleScene, TimeShown};
 
 pub const CONTEXT: &str = "Inspector";
@@ -135,6 +135,8 @@ enum Section {
     BasedOn,
     Details,
     Stale,
+    /// Revision marks, by pass.
+    Revisions,
 }
 
 impl Section {
@@ -153,6 +155,7 @@ impl Section {
             Self::BasedOn => "Based on this scene",
             Self::Details => "Details",
             Self::Stale => "Stale",
+            Self::Revisions => "Revision marks",
         }
     }
 
@@ -171,6 +174,7 @@ impl Section {
             Self::BasedOn => "based-on",
             Self::Details => "details",
             Self::Stale => "stale",
+            Self::Revisions => "revisions",
         }
     }
 
@@ -189,6 +193,7 @@ impl Section {
             Self::BasedOn,
             Self::Details,
             Self::Stale,
+            Self::Revisions,
         ];
         all.into_iter().find(|s| s.key() == key)
     }

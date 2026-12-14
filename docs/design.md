@@ -1297,6 +1297,58 @@ status bar shows the count; clicking it goes to the next one.
   stops it and `leader p A` accepts all of a pass; in Standard they are
   palette commands, with `Ctrl+K P` to start or switch.
 
+Settled while building it:
+
+- **Which marks an edit joins.** An edit takes in every mark of the active
+  pass it overlaps or touches at an edge (so typing on at the end of a mark,
+  or backspacing into the text just before it, extends it, and an edit
+  between two marks joins them), and every mark of *another* pass it
+  overlaps strictly: those are taken over into the active pass (the edit
+  rewrites text that pass changed; one mark per stretch of text keeps it
+  readable). A mark of another pass the edit only touches at an edge stays
+  separate. The result is one mark over the union, whose `original` is the
+  text before any pass touched it: the old prose there with each taken
+  mark's own original in its place. If the text comes back to the original
+  (typing a word and deleting it again), the mark is dropped.
+- **Narrowing.** An edit is narrowed to what actually changed (common
+  prefix and suffix trimmed) before it's marked, so typing over a selection
+  whose first letter is the same, or a modal change of a word, marks only
+  the difference. A change made as a deletion and then typing (Helix `c`)
+  marks the deleted text as the original, its spaces included.
+- **Without a pass**, edits move marks as they move other annotations, but
+  a mark whose text is deleted becomes empty rather than orphaned (marks
+  are never orphaned in the app). On disk, an empty mark re-attaches where
+  its prefix and suffix meet, nearest the hint; failing that, at the end of
+  its prefix or the start of its suffix if one alone matches confidently;
+  otherwise it's an orphan.
+- **Undo.** Edits that undo and redo replay aren't marked (the vendored
+  input tells them apart, `gpui-base` change 7). Each undo step keeps a
+  snapshot of the marks it touched, from before and after it; undoing or
+  redoing the step restores them. Accepting a mark is an undo step of its
+  own (an empty step marker); reverting is an edit that isn't marked and
+  drops the mark in the same step. "Accept all marks of pass…" is one undo
+  step in the open scene; other scenes' marks are accepted on disk, which
+  undo doesn't reach (the dialog says so).
+- **Hidden marks** are still made while a pass is active; hiding only stops
+  drawing them, and the suggestion keys and next/previous skip them.
+- **Agents** don't see revision marks: MCP's `list_annotations` leaves them
+  out, they survive an agent's writes to the annotations file, and an agent
+  can't resolve one. They're the writer's record of their own pass.
+- **Drawing.** The underline is 2 px in the pass's color (thinner link
+  underlines stay 1 px); the gutter icon is a highlighter, ranked below
+  spelling and above closed annotations; an empty mark is a 2 px bar with a
+  short foot so it doesn't read as the cursor, hovered a few pixels either
+  side. A mark of a pass that no longer exists is drawn muted, and its card
+  says the pass was deleted.
+- The status bar's pass label says "(marks hidden)" when they are. The
+  inspector's "Revision marks" section groups marks by pass in the order
+  passes were made, each row summarizing the change ("added", "deleted
+  …", "was …"). Recoloring picks one of the eight `thread-N` slots, listing
+  which passes use each. Typing an existing pass's exact name in "Start
+  revision pass…" picks it instead of making a second one.
+- `Ctrl+K P` in Standard is a chord on `Ctrl+K`, which alone deletes to the
+  end of the line: that still works after the chord's timeout.
+
 ---
 
 ## 7. Version control
