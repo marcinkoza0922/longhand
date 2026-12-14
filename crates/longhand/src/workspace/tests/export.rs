@@ -92,7 +92,7 @@ fn markdown_exports_to_the_projects_exports_folder(cx: &mut TestAppContext) {
     assert_eq!(folder, root.join("exports"), "the project's exports/, at first");
     let file = root.join("exports/Novel.md");
     let text = fs::read_to_string(&file).expect("exported, with the extension added");
-    assert!(text.contains("# Novel"), "{text}");
+    assert!(text.contains("title: \"Novel\"") && text.contains("The ship came in."), "{text}");
     assert!(fs::read_to_string(root.join(".gitignore")).unwrap().lines().any(|l| l == "exports/"));
     assert_eq!(notice(&workspace, cx), None);
     assert_eq!(info(&workspace, cx), Some(("Exported 4 words to Novel.md".into(), Some(file.display().to_string()))));
