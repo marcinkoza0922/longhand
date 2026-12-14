@@ -25,6 +25,7 @@ use serde_json::{Map, Value};
 
 use crate::bible::Cards;
 use crate::editor::{SceneEditor, SceneEditorEvent, ViewMode};
+use crate::inspector::StaleScene;
 use crate::picker::{Picker, PickerItem};
 
 mod fields;
@@ -59,6 +60,8 @@ pub enum EntitySheetEvent {
     OpenEntity(Slug),
     /// The writer asked to accept a word as spelled right in this project.
     AddToDictionary(String),
+    /// The writer checked the stale entity against its changed scenes.
+    MarkUpToDate(Slug),
 }
 
 /// One choice in a select: a label and the value it stands for (`None` for
@@ -135,6 +138,8 @@ pub struct EntitySheet {
     /// Fields the type doesn't define, as `(label, text)`.
     others: Vec<(String, String)>,
     body: Entity<SceneEditor>,
+    /// The scenes that changed since the entity was derived from them.
+    stale: Vec<StaleScene>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -190,7 +195,8 @@ impl EntitySheet {
             .map(|(key, text)| (fields::humanize(&key), text))
             .collect();
 
-        let mut this = Self { meta, ty, cards, name, fields, others, body, _subscriptions: subscriptions };
+        let mut this =
+            Self { meta, ty, cards, name, fields, others, body, stale: Vec::new(), _subscriptions: subscriptions };
         // Show why a stored number won't parse, without changing it.
         for ix in 0..this.fields.len() {
             if this.fields[ix].def.kind == FieldKind::Number
@@ -295,6 +301,20 @@ impl EntitySheet {
     pub fn set_provenance(&mut self, provenance: Provenance, cx: &mut Context<Self>) {
         self.meta.provenance = provenance;
         cx.notify();
+    }
+
+    /// Whether the entity is stale: the scenes that changed since it was
+    /// derived from them (none if it isn't).
+    pub fn set_stale(&mut self, stale: Vec<StaleScene>, cx: &mut Context<Self>) {
+        if self.stale != stale {
+            self.stale = stale;
+            cx.notify();
+        }
+    }
+
+    #[cfg(test)]
+    pub fn stale_scenes(&self) -> &[StaleScene] {
+        &self.stale
     }
 
     /// Focus the prose.
@@ -472,6 +492,31 @@ impl EntitySheet {
             None => format!("{} (type not found)", self.meta.kind),
         };
         let badge = provenance_badge(self.meta.provenance, cx);
+        let stale = (!self.stale.is_empty()).then(|| {
+            let scenes: Vec<String> = (self.stale.iter())
+                .map(|s| if s.missing { format!("{} (deleted)", s.title) } else { s.title.clone() })
+                .collect();
+            let id = self.meta.id.clone();
+            h_flex()
+                .debug_selector(|| "sheet-stale".into())
+                .gap_2()
+                .text_xs()
+                .text_color(theme.warning)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(format!("● Scenes changed since this was written: {}", scenes.join(", "))),
+                )
+                .child(
+                    Button::new("sheet-mark-up-to-date")
+                        .outline()
+                        .xsmall()
+                        .label("Mark up to date")
+                        .tooltip("It has been checked against these scenes")
+                        .on_click(cx.listener(move |_, _, _, cx| cx.emit(EntitySheetEvent::MarkUpToDate(id.clone())))),
+                )
+        });
         v_flex()
             .gap_1()
             .child(Input::new(&self.name).appearance(false).large().px_0().text_2xl().font_semibold())
@@ -484,6 +529,7 @@ impl EntitySheet {
                     .child(self.meta.id.to_string())
                     .child(badge),
             )
+            .children(stale)
     }
 
     fn render_field(&self, ix: usize, cx: &mut Context<Self>) -> impl IntoElement {

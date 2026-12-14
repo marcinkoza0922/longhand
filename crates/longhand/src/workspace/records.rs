@@ -7,7 +7,7 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::Provenance;
 use longhand_core::project::StoryTarget;
-use longhand_core::story::{Event, Fact, RecordKind, RecordRef, StoryRecord as _, Thread};
+use longhand_core::story::{Event, Fact, RecordKind, StoryRecord as _, Thread};
 
 use super::{Doc, Workspace};
 use crate::binder::BinderRef;
@@ -212,19 +212,6 @@ impl Workspace {
             RecordKind::Thread => self.project.set_record_provenance::<Thread>(&id, Provenance::Confirmed),
         };
         match result {
-            Ok(()) => {
-                self.notice = None;
-                self.story_changed(cx);
-                self.schedule_commit(cx);
-            }
-            Err(e) => self.report_error(e, cx),
-        }
-    }
-
-    /// The record sheet's Mark up to date: restamp the scenes that changed.
-    pub(super) fn mark_record_up_to_date(&mut self, record: &RecordRef, cx: &mut Context<Self>) {
-        self.save_now(cx);
-        match self.project.mark_up_to_date(record) {
             Ok(()) => {
                 self.notice = None;
                 self.story_changed(cx);

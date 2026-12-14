@@ -114,9 +114,14 @@ impl Workspace {
     fn on_story_event(&mut self, event: &StoryEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             StoryEvent::Open(item) => self.open_item(item.clone(), true, window, cx),
-            StoryEvent::Selected(_) => {
-                self.inspector_dirty = true;
-                cx.notify();
+            StoryEvent::Selected(selection) => {
+                if self.story_selection != *selection {
+                    // Edits to the scene shown before are written first.
+                    self.save_now(cx);
+                    self.story_selection = selection.clone();
+                    self.inspector_dirty = true;
+                    cx.notify();
+                }
             }
             StoryEvent::Changed => self.schedule_save(window, cx),
             StoryEvent::SaveFact(fact) => match self.project.save_record(fact.clone()) {
@@ -126,7 +131,7 @@ impl Workspace {
                 }
                 Err(e) => self.report_error(e, cx),
             },
-            StoryEvent::MarkUpToDate(record) => self.mark_record_up_to_date(record, cx),
+            StoryEvent::MarkUpToDate(record) => self.mark_up_to_date(record.clone(), cx),
             StoryEvent::StateChanged => self.persist_ui_state(cx),
         }
     }
@@ -147,6 +152,7 @@ impl Workspace {
         }
         self.inspector_dirty = true;
         self.review_dirty = true;
+        self.update_stale(cx);
         self.refresh_binder(cx);
     }
 
@@ -255,7 +261,12 @@ impl Workspace {
         self.new_calendar(window, cx);
     }
 
+    /// Mark up to date the binder's selection, or the open record or
+    /// entity, or the record selected in the open view.
     pub(super) fn on_mark_up_to_date(&mut self, _: &MarkUpToDate, _: &mut Window, cx: &mut Context<Self>) {
-        self.report("Mark up to date: not built yet (milestone 6).".into(), cx);
+        match self.up_to_date_target(cx) {
+            Some(record) => self.mark_up_to_date(record, cx),
+            None => self.report("Select a record or an entity to mark up to date.".into(), cx),
+        }
     }
 }

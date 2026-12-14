@@ -159,10 +159,10 @@ impl Lookup {
         if who == READER { ("The reader".into(), true) } else { self.label(Target::Entity, who) }
     }
 
-    /// Whether a bare id in a relative time is a scene: no event has it,
-    /// but a scene does.
-    pub fn is_scene(&self, id: &Slug) -> bool {
-        self.get(Target::Event, id.as_str()).is_none() && self.get(Target::Scene, id.as_str()).is_some()
+    /// Whether a bare id in a relative time is a scene: a scene has it
+    /// (as `story::time_text` decides).
+    pub fn is_scene(&self, id: &str) -> bool {
+        self.get(Target::Scene, id).is_some()
     }
 
     /// Resolve an event's time as the project would (`Project::resolve_time`),

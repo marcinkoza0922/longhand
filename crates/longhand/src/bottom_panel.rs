@@ -3,7 +3,8 @@
 //!
 //! Review lists open proposals, with the selected one's diff beside the
 //! list, then open comments and suggestions not written by the writer,
-//! grouped by scene in reading order. The workspace builds the items
+//! grouped by scene in reading order, then stale records (derived from
+//! scenes that changed since). The workspace builds the items
 //! ([`ReviewItem`]) and acts on them ([`BottomPanelEvent`]). Diagnostics
 //! lists the open document's spelling and grammar issues, read live from its
 //! prose editor.
@@ -26,6 +27,7 @@ use longhand_core::proposal::ProposalState;
 
 use crate::binder::BinderRef;
 use crate::editor::SceneEditor;
+use crate::inspector::StaleScene;
 use crate::workspace::{AcceptProposal, RejectProposal, ToggleBottomPanel};
 
 mod diff_view;
@@ -109,10 +111,24 @@ pub struct NoteItem {
     pub placed: bool,
 }
 
+/// A stale record: derived from scenes that changed (or were deleted) since.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StaleItem {
+    /// The record's binder id (`event:mara-arrives`), which keeps it selected.
+    pub key: String,
+    pub name: String,
+    /// "Event", "Character".
+    pub kind: String,
+    /// The record, if it still exists.
+    pub target: Option<BinderRef>,
+    pub scenes: Vec<StaleScene>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum ReviewItem {
     Proposal(ProposalItem),
     Note(NoteItem),
+    Stale(StaleItem),
 }
 
 impl ReviewItem {
@@ -121,6 +137,17 @@ impl ReviewItem {
         match self {
             Self::Proposal(p) => ("proposal", &p.id),
             Self::Note(n) => (n.scene.as_str(), &n.id),
+            Self::Stale(s) => ("@stale", &s.key),
+        }
+    }
+
+    /// Rows are grouped under a header per group: proposals, each scene's
+    /// notes, stale records.
+    fn group(&self) -> &str {
+        match self {
+            Self::Proposal(_) => "",
+            Self::Note(n) => n.scene.as_str(),
+            Self::Stale(_) => "@stale",
         }
     }
 }
@@ -382,10 +409,7 @@ impl BottomPanel {
         let mut row = 0;
         let mut last_group: Option<&str> = None;
         for (ix, item) in self.review.iter().enumerate() {
-            let group = match item {
-                ReviewItem::Proposal(_) => "",
-                ReviewItem::Note(n) => n.scene.as_str(),
-            };
+            let group = item.group();
             if last_group != Some(group) {
                 row += 1;
                 last_group = Some(group);
@@ -508,16 +532,17 @@ impl BottomPanel {
 
     fn render_review(&mut self, focused: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         if self.review.is_empty() && self.problems.is_empty() {
-            return empty("Nothing to review: no proposals, and no open comments or suggestions from agents.", c);
+            return empty(
+                "Nothing to review: no proposals, no open comments or suggestions from agents, and no stale records.",
+                c,
+            );
         }
         let mut rows: Vec<AnyElement> = Vec::new();
         let mut last_group: Option<String> = None;
         let proposals = self.proposal_count();
+        let stale = self.review.iter().filter(|i| matches!(i, ReviewItem::Stale(_))).count();
         for (ix, item) in self.review.iter().enumerate() {
-            let group = match item {
-                ReviewItem::Proposal(_) => String::new(),
-                ReviewItem::Note(n) => n.scene.to_string(),
-            };
+            let group = item.group().to_owned();
             if last_group.as_ref() != Some(&group) {
                 let title = match item {
                     ReviewItem::Proposal(_) => format!("Proposals · {proposals}"),
@@ -525,6 +550,7 @@ impl BottomPanel {
                         let count = self.review.iter().filter(|i| matches!(i, ReviewItem::Note(m) if m.scene == n.scene)).count();
                         format!("{} · {count}", n.scene_title)
                     }
+                    ReviewItem::Stale(_) => format!("Stale · {stale}"),
                 };
                 rows.push(group_header(title, c));
                 last_group = Some(group);
@@ -533,6 +559,7 @@ impl BottomPanel {
             let row = match item {
                 ReviewItem::Proposal(p) => proposal_row(p, c),
                 ReviewItem::Note(n) => note_row(n, c),
+                ReviewItem::Stale(s) => stale_row(s, c),
             };
             let click_item = item.clone();
             rows.push(
@@ -542,8 +569,9 @@ impl BottomPanel {
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         this.focus(window, cx);
                         this.select_review(ix, cx);
-                        // A note opens at once; a proposal is read here first.
-                        if matches!(click_item, ReviewItem::Note(_)) {
+                        // A note or a stale record opens at once; a proposal
+                        // is read here first.
+                        if !matches!(click_item, ReviewItem::Proposal(_)) {
                             this.activate(window, cx);
                         }
                     }))
@@ -573,6 +601,7 @@ impl BottomPanel {
         let detail = match self.selected_review().cloned() {
             Some(ReviewItem::Proposal(p)) => self.render_proposal(&p, c, cx),
             Some(ReviewItem::Note(n)) => self.render_note(&n, c, cx),
+            Some(ReviewItem::Stale(s)) => render_stale(&s, c),
             None => empty("", c),
         };
         h_flex()
@@ -796,6 +825,59 @@ fn proposal_row(p: &ProposalItem, c: Colors) -> AnyElement {
                 .truncate()
                 .child(if p.note.is_empty() { p.author.clone() } else { format!("{} — {}", p.author, p.note) }),
         )
+        .into_any_element()
+}
+
+fn stale_row(s: &StaleItem, c: Colors) -> AnyElement {
+    let scenes: Vec<String> = (s.scenes.iter())
+        .map(|scene| if scene.missing { format!("{} (deleted)", scene.title) } else { scene.title.clone() })
+        .collect();
+    v_flex()
+        .w_full()
+        .child(
+            h_flex()
+                .w_full()
+                .gap_1p5()
+                .text_sm()
+                .child(div().flex_none().max_w(relative(0.6)).truncate().font_medium().child(s.name.clone()))
+                .child(div().flex_none().text_xs().text_color(c.muted).child(s.kind.clone()))
+                .child(div().flex_1())
+                .when(s.target.is_none(), |this| {
+                    this.child(div().flex_none().text_xs().text_color(c.danger).child("record gone"))
+                }),
+        )
+        .child(
+            div()
+                .w_full()
+                .text_xs()
+                .text_color(c.warning)
+                .truncate()
+                .child(format!("Changed since: {}", scenes.join(", "))),
+        )
+        .into_any_element()
+}
+
+fn render_stale(s: &StaleItem, c: Colors) -> AnyElement {
+    let scenes = s.scenes.iter().map(|scene| {
+        let what = if scene.missing { "deleted" } else { "changed" };
+        h_flex()
+            .gap_2()
+            .text_sm()
+            .child(div().child(scene.title.clone()))
+            .child(div().text_xs().text_color(c.muted).child(what))
+    });
+    v_flex()
+        .px_3()
+        .py_2()
+        .gap_2()
+        .child(div().text_sm().font_semibold().child(s.name.clone()))
+        .child(div().text_xs().text_color(c.muted).child(format!("{} · stale", s.kind)))
+        .child(div().text_sm().child("It was derived from these scenes, which changed since:"))
+        .child(v_flex().gap_0p5().children(scenes))
+        .child(div().text_xs().text_color(c.muted).child(
+            "Enter opens it. Once it's checked against the scenes (or an agent has updated it), \
+             Mark up to date clears this.",
+        ))
         .into_any_element()
 }
 

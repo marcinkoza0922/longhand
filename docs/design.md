@@ -938,6 +938,39 @@ happen with bible, timeline, knowledge and thread files.
 - `project_info` counts events, facts, threads and stale records;
   `read_entity` and `list_entities` say which are stale. `AGENTS.md`
   explains the story records, times and the staleness loop.
+- Settled while building it:
+  - **Dates in results** show as the default calendar formats them; a
+    `label` comes first with those dates in brackets ("the summer of
+    1157 (Highsun – Reaping 1157 AC)"), and a time stored in another
+    calendar adds it (`[in `gregorian`: 1 January 1985]`). The stored
+    form is the TOML of the record, `time = { … }` on one line. Story
+    order shows the gap from the previous dated item ("3 hours later").
+  - `get_timeline`: `who` keeps events it takes part in and scenes from
+    its POV; `thread` keeps the thread's members and the scenes that
+    belong to it. In reading order each event follows the first scene
+    that depicts it; events no placed scene depicts and unplaced scenes
+    are listed after, apart. `id` is for events only (a scene's id is
+    refused, pointing to `read_scene`).
+  - `get_knowledge` without `at_scene` marks changes that can't be
+    placed in reading order; `at_scene` needs a placed scene. A false
+    fact is shown as such.
+  - `get_threads`' links between threads are `leads_to` links whose two
+    events don't belong to the same threads.
+  - **Sources.** A source that is neither an existing scene nor already
+    among the record's sources is refused (a typo, not a deleted scene).
+    The result says which sources were stamped or dropped and, if the
+    record is still stale, from which scenes. An event write also shows
+    the event's time as resolved.
+  - **Commit lines.** A write that changes only source hashes is
+    "Updated the sources of <kind> <id>" (any provenance); one that only
+    withdraws the agent's proposal (taking its changes back) is "Withdrew
+    proposal <p> for <kind> <id>", and the result says so.
+  - `list_stale` lists scenes in reading order (deleted and unplaced ones
+    after), each record under every scene that makes it stale, with the
+    tool that updates it.
+  - Schemas: values that `null` removes have `null` among their JSON
+    Schema types (`["string", "null"]`), so a client that checks
+    arguments lets it through.
 
 ---
 
@@ -1304,6 +1337,128 @@ events, facts, threads and calendars.
   with the scenes that changed; activating one opens it.
 - The open view and its modes (order, lanes, scrubber position) are kept
   in UI state.
+
+**Times as text.** Wherever a time is typed (a scene's in the inspector,
+an event's sheet), it is one line, read and written by
+`crate::story::time_text` (`parse(text, is_scene)`, `format(spec)`):
+
+- `1182-01-14T18:00`, `1182-01`, `1182`: `at`.
+- `1157-05 to 1157-07`: `from` and `to`.
+- `after the-wedding + 2d`, `before the-letter - 1d 6h`: relative; the
+  offset is optional, and its sign decides (`after x - 2d` is `before x
+  2d`). A bare id is a scene's if a scene has it, else an event's;
+  `event:<id>` or `scene:<id>` says which.
+- Then optionally `in <calendar id>`, and a label in double quotes:
+  `1182-03 to 1182-05 in calder "spring of 1182"`.
+- Empty means no time. What doesn't parse is shown under the field and
+  not applied; keys Longhand doesn't know survive an edit.
+
+Settled while building it (inspector, binder, Review, staleness):
+
+- **Inspector subject.** The open document; with a story view open, the
+  item selected in it (`StoryEvent::Selected`), kept in the workspace and
+  cleared when another document opens. A scene selected in a view is
+  edited in the inspector like the open one (its edits are saved with the
+  next save, before the selection moves on). An event, fact or thread
+  shows a header (kind, provenance), **Stale** if it is (the changed
+  scenes as links, deleted ones as text, and Mark up to date),
+  **Details** (event: when, participants, location, threads, shown in,
+  leads to, summary; fact: truth, each character with their last state;
+  thread: kind, members in thread order, summary) and **Referenced by**
+  (`story_references_to`, each row "kind · field": "event · leads to").
+  An entity adds Stale above its sections, and its story references after
+  the others.
+- **A scene's story** in the inspector: Time (the text, and under it the
+  resolved date in the default calendar, with the time's own calendar in
+  brackets when it's another; "from the events it shows" when it has no
+  time of its own; or why it doesn't resolve), Threads (a chip per thread
+  that opens it or takes the scene out, Add… with the fuzzy picker, and
+  the threads its events put it in), then **Events shown** and **Based on
+  this scene** (records whose `source_hashes` name it, stale ones marked
+  with a dot and "stale"), each only when not empty. A new time is
+  resolved as soon as it's typed (against the project, before it is
+  saved); scene edits are saved after a pause and then `story_changed`
+  runs, so the views follow.
+- **Staleness** is kept as a set in the workspace, recomputed after a
+  scene's prose is saved, after story, bible, structure and outside
+  changes, and after Mark up to date; only when the set differs do the
+  binder's marks, the inspector, Review and the open entity sheet
+  change. The binder isn't rebuilt for it: a stale record's row shows
+  "● stale" (the word, so color isn't the only sign), and a collapsed
+  group "● N stale".
+- **Mark up to date** applies to the binder's selection if it's a record
+  or an entity, else to what the inspector shows; the inspector's and the
+  entity sheet's buttons name their record. The open document is saved
+  first; a record that isn't stale is said to be up to date. Saving an
+  entity sheet keeps the project's `source_hashes`, not the sheet's copy
+  (the writer's edits don't touch them).
+- **Entity sheet header**: "● Scenes changed since this was written: …"
+  and a Mark up to date button, under the type and provenance.
+- **Review's Stale section** comes after the notes: a row per stale
+  record (name, kind, "Changed since: …"), entities first, then events,
+  facts and threads, each by id; the detail lists the scenes, changed or
+  deleted. Activating a row opens the record with the keyboard left in
+  Review (as for a proposal); `F7`/`]r` opens it with the keyboard in it
+  (as for a note).
+- **Binder**: events in story order (`Project::timeline().story`): dated
+  ones by time, then the undated in reading order, then those no scene
+  shows, by title.
+
+Settled while building it (record sheets, calendar editor, commands):
+
+- **Record sheet layout**, like an entity sheet: the title (a fact's
+  statement) large, then kind · id · file · provenance badge, then, if
+  stale, a box with the changed scenes (each opens the scene) and **Mark
+  up to date** (`StoryEvent::MarkUpToDate`, the workspace's
+  `mark_up_to_date`). An empty title keeps the last one. Reference fields
+  are chips (click opens, × removes) and **Add…** opens the fuzzy picker
+  of what isn't there yet (an event can't lead to itself; Location's
+  picker has None). Keys Longhand doesn't know, in the record and in its
+  time, survive every edit.
+- **Event time**: the field holds `time_text::format` of the stored time;
+  under it the resolved date in the default calendar (the time's own
+  calendar in brackets when it's another), or what's wrong: a text that
+  doesn't parse is shown and not applied; one that parses but doesn't
+  resolve (no such month, an unknown event, relative to itself) is
+  applied and says why, as the timeline would.
+- **Thread sheet**: Kind and Color are choices (Color: Automatic or Color
+  1–8, with a swatch; an unknown value is kept and offered). Events is a
+  numbered list with each event's date; ↑/↓/× per row, and from the
+  keyboard: Tab to a row, `Alt+Up`/`Alt+Down` (`Alt+k`/`Alt+j` in Helix
+  and Vim) move it, `Delete` (`x`) removes it. **Also in it** lists the
+  events that name the thread but aren't in its order (read-only), each
+  with + to put it in the order.
+- **Fact sheet**: Truth (True/False), then **Who knows**: per character
+  (or the reader) their changes, each a row with a left border in the
+  state's color: the state (icon and word), the anchor as a button (the
+  picker of From the start, the scenes and the events), ×, then belief and
+  source (typed, or **Entity…** picks one). **Change…** adds a change
+  (Knows, then asks where); **Add character…** adds someone as Unaware
+  from the start. A person's only change can't be removed (remove the
+  person instead). What the form doesn't show (a change's `note`) stays.
+- **Sheet keys** (`RecordSheet` context): Tab/Shift-Tab between controls,
+  `Ctrl+Alt+F` to the first field, Escape leaves a field for the sheet,
+  and from the sheet goes to the binder.
+- **Calendar editor**: the TOML in the code editor (line numbers, soft
+  wrap), saved as typed (comments kept) after a pause, only while
+  `Calendar::parse` accepts it; meanwhile the header says it isn't saved.
+  Beside it: **What's wrong** (the line and message; `F8` puts the cursor
+  there) or **Months** (with leap days), **Year** (length, the leap rule
+  in words, the day's hours), **Week**, and **On the time line** (the
+  default calendar's day 0 in this one, or this one's 1-01-01 in the
+  default; for the default, each other calendar's 1-01-01). The built-in
+  Gregorian opens read-only with a note on how to replace it.
+- **Commands** on events, facts, threads and calendars: New… asks for
+  the title (statement, name), creates, opens and focuses the form (a new
+  calendar is twelve months of 30 days); **Rename…** focuses the title of
+  an open sheet, else asks; renaming a calendar rewrites only its
+  `name`; **Change ID…** rewrites the references (`change_record_id`,
+  `change_calendar_id`) and reopens what's open; **Delete…** says how
+  many references are left (`story_references_to`), commits first, and
+  for the default calendar says the default falls back to Gregorian;
+  **Mark reviewed** (the palette's name for `MarkConfirmed`, for entities
+  too) confirms an `agent` record. The binder's context menu has them on
+  each story record and group.
 
 ### Startup
 

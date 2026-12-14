@@ -81,7 +81,7 @@ impl RecordSheet {
         let text = form.time.read(cx).value().to_string();
         let parsed = match text.trim() {
             "" => Ok(None),
-            text => time_text::parse_with(text, |id| self.lookup.is_scene(id)).map(Some),
+            text => time_text::parse(text, |id| self.lookup.is_scene(id)).map(Some),
         };
         let Form::Event(form) = &mut self.form else { return };
         match parsed {

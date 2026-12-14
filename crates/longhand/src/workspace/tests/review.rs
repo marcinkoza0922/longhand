@@ -91,7 +91,7 @@ fn run(cx: &mut VisualTestContext, keys: &str) {
     cx.run_until_parked();
 }
 
-/// Review's rows as `proposal:<id>` or `<scene>:<note id>`.
+/// Review's rows as `proposal:<id>`, `<scene>:<note id>` or `stale:<binder id>`.
 fn rows(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<String> {
     workspace.update(cx, |ws, cx| {
         ws.sync_bottom_panel(cx);
@@ -102,6 +102,7 @@ fn rows(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<String
             .map(|item| match item {
                 ReviewItem::Proposal(p) => format!("proposal:{}", p.id),
                 ReviewItem::Note(n) => format!("{}:{}", n.scene, n.id),
+                ReviewItem::Stale(s) => format!("stale:{}", s.key),
             })
             .collect()
     })
