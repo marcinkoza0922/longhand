@@ -56,6 +56,9 @@ pub struct Project {
     /// Every scene's annotations, attached to its prose as last loaded or
     /// saved. A scene without any has no entry.
     annotations: BTreeMap<Slug, SceneAnnotations>,
+    /// Each annotations file as last read or written, to tell whether it
+    /// changed on disk since.
+    annotation_files: BTreeMap<Slug, String>,
     pub problems: Vec<Problem>,
 }
 
@@ -132,6 +135,7 @@ impl Project {
             linker: Linker::default(),
             mentions: MentionIndex::default(),
             annotations: BTreeMap::new(),
+            annotation_files: BTreeMap::new(),
             problems: Vec::new(),
         };
         project.load_scenes(&mut problems);
@@ -193,9 +197,18 @@ impl Project {
 
     /// Like [`Self::save_scene_prose`], but writes even if the file changed
     /// on disk.
+    ///
+    /// The scene's annotations in memory are re-attached to the new prose,
+    /// as if it had been edited outside the app, so their ranges stay
+    /// valid; the annotations file isn't written. The app, which knows the
+    /// exact ranges, calls [`Self::set_annotations`] right after.
     pub fn overwrite_scene_prose(&mut self, id: &Slug, prose: &str) -> Result<()> {
         let path = self.scene_path(id);
         let scene = self.scenes.get_mut(id).ok_or_else(|| no_scene(id))?;
+        if let Some(annotations) = self.annotations.get_mut(id) {
+            annotations.reanchor(scene.prose());
+            annotations.attach(prose);
+        }
         scene.set_prose(prose);
         write_atomic(&path, scene.to_text().as_bytes())?;
         self.words.insert(id.clone(), crate::text::word_count(prose));
@@ -203,7 +216,10 @@ impl Project {
         Ok(())
     }
 
-    /// Read a scene from disk again, replacing what's in memory.
+    /// Read a scene from disk again, replacing what's in memory, and its
+    /// annotations file, attached to the prose read. Lines of the
+    /// annotations file that don't parse replace the file's old entries in
+    /// [`Self::problems`].
     pub fn reload_scene(&mut self, id: &Slug) -> Result<()> {
         let path = self.scene_path(id);
         let text = read_to_string(&path)?;
@@ -211,6 +227,11 @@ impl Project {
         let scene = SceneFile::parse(&path, &text, || SceneMeta::new(fallback.0, fallback.1))?;
         self.words.insert(id.clone(), crate::text::word_count(scene.prose()));
         self.scenes.insert(id.clone(), scene);
+        let notes = self.annotations_path(id);
+        self.problems.retain(|p| p.path != notes);
+        let mut problems = Vec::new();
+        self.load_scene_annotations(id, &mut problems);
+        self.problems.extend(problems);
         self.update_scene_mentions(id);
         Ok(())
     }
@@ -247,6 +268,12 @@ impl Project {
         if self.scenes.contains_key(new_id) || self.scene_path(new_id).exists() {
             return Err(Error::Invalid(format!("a scene with the id {new_id} already exists")));
         }
+        if self.annotations_path(new_id).exists() {
+            return Err(Error::Invalid(format!(
+                "{} already exists; move it away to use the id {new_id}",
+                self.annotations_path(new_id).display()
+            )));
+        }
         self.check_unchanged_on_disk(id)?;
         let old_path = self.scene_path(id);
         let mut scene = self.scenes.remove(id).ok_or_else(|| no_scene(id))?;
@@ -261,15 +288,19 @@ impl Project {
         if let Some(words) = self.words.remove(id) {
             self.words.insert(new_id.clone(), words);
         }
+        if let Some(annotations) = self.annotations.remove(id) {
+            self.annotations.insert(new_id.clone(), annotations);
+        }
+        if let Some(text) = self.annotation_files.remove(id) {
+            self.annotation_files.insert(new_id.clone(), text);
+        }
         self.mentions.remove_scene(id);
         self.update_scene_mentions(new_id);
         if let Some((c, s)) = self.structure.position(id) {
             self.structure.chapters[c].scenes[s] = new_id.clone();
             self.save_structure()?;
         }
-        let annotations = self.root.join(ANNOTATIONS_DIR);
-        let (old_notes, new_notes) =
-            (annotations.join(format!("{id}.jsonl")), annotations.join(format!("{new_id}.jsonl")));
+        let (old_notes, new_notes) = (self.annotations_path(id), self.annotations_path(new_id));
         if old_notes.exists() {
             fs::rename(&old_notes, &new_notes).map_err(|e| Error::io(&old_notes, e))?;
         }
@@ -289,7 +320,10 @@ impl Project {
             return Err(Error::Invalid(format!("no chapter {chapter}")));
         }
         let base = Slug::from_title(title).unwrap_or_else(|| Slug::new("scene").expect("valid"));
-        let id = Slug::unique(base, |s| self.scenes.contains_key(s) || self.scene_path(s).exists());
+        // A stray annotations file would otherwise be taken for the new scene's.
+        let id = Slug::unique(base, |s| {
+            self.scenes.contains_key(s) || self.scene_path(s).exists() || self.annotations_path(s).exists()
+        });
         let scene = SceneFile::new(SceneMeta::new(id.clone(), title), "")?;
         write_atomic(&self.scene_path(&id), scene.to_text().as_bytes())?;
         self.scenes.insert(id.clone(), scene);
@@ -332,10 +366,11 @@ impl Project {
         self.save_structure()
     }
 
-    /// Delete a scene's file and remove it from the manuscript.
+    /// Delete a scene's file and its annotations file, and remove it from
+    /// the manuscript.
     ///
-    /// The file is gone from the folder but not from history: callers commit
-    /// a snapshot first, so the scene can be restored.
+    /// The files are gone from the folder but not from history: callers
+    /// commit a snapshot first, so the scene can be restored.
     pub fn delete_scene(&mut self, id: &Slug) -> Result<()> {
         let path = self.scene_path(id);
         if self.structure.unplace(id) {
@@ -344,6 +379,9 @@ impl Project {
         self.scenes.remove(id);
         self.words.remove(id);
         self.mentions.remove_scene(id);
+        self.annotations.remove(id);
+        self.annotation_files.remove(id);
+        remove_file_if_exists(&self.annotations_path(id))?;
         remove_file_if_exists(&path)
     }
 
@@ -546,9 +584,10 @@ impl Project {
         Ok(())
     }
 
-    /// Change an entity's id: its file name, frontmatter `id`, and every
-    /// [`Reference`] to it (scene `pov`, `ref` fields of other entities).
-    /// Returns how many references were updated.
+    /// Change an entity's id: its file name, frontmatter `id`, every
+    /// [`Reference`] to it (scene `pov`, `ref` fields of other entities) and
+    /// every `link` annotation to it. Returns how many references were
+    /// updated (link annotations not counted).
     pub fn change_entity_id(&mut self, id: &Slug, new_id: &Slug) -> Result<usize> {
         let old_path = self.entity_path(id).ok_or_else(|| no_entity(id))?;
         if id == new_id {
@@ -566,6 +605,10 @@ impl Project {
                 Reference::EntityField { entity, .. } => self.check_entity_unchanged_on_disk(entity)?,
             }
         }
+        let linking = self.scenes_linking_to(id);
+        for scene in &linking {
+            self.check_annotations_unchanged_on_disk(scene)?;
+        }
 
         let mut entity = self.entities.remove(id).expect("entity_path checked");
         let mut meta = entity.meta().clone();
@@ -579,9 +622,30 @@ impl Project {
         self.entities.insert(new_id.clone(), entity);
         remove_file_if_exists(&old_path)?;
 
-        let result = self.retarget_references(&refs, id, new_id);
+        let result = self
+            .retarget_references(&refs, id, new_id)
+            .and_then(|()| self.retarget_links(&linking, id, new_id));
         self.rebuild_mentions();
         result.map(|()| refs.len())
+    }
+
+    /// Scenes with a `link` annotation to an entity.
+    fn scenes_linking_to(&self, id: &Slug) -> Vec<Slug> {
+        self.annotations
+            .iter()
+            .filter(|(_, set)| set.iter().any(|(a, _)| a.target.as_ref() == Some(id)))
+            .map(|(scene, _)| scene.clone())
+            .collect()
+    }
+
+    /// Point the `link` annotations of `scenes` at `new`, writing each file.
+    fn retarget_links(&mut self, scenes: &[Slug], old: &Slug, new: &Slug) -> Result<()> {
+        for scene in scenes {
+            let Some(mut set) = self.annotations.get(scene).cloned() else { continue };
+            set.retarget(old, new);
+            self.set_annotations(scene, set)?;
+        }
+        Ok(())
     }
 
     /// Point `refs` (to `old`) at `new`, writing each file.
@@ -631,8 +695,10 @@ impl Project {
         out.into_iter().collect()
     }
 
-    /// Delete an entity's file. References to it are left as they are
-    /// (callers warn first). Callers commit a snapshot first.
+    /// Delete an entity's file. References to it, and `link` annotations to
+    /// it, are left as they are (callers warn first); such links are no
+    /// longer mentions ([`Linker::has_entity`]). Callers commit a snapshot
+    /// first.
     pub fn delete_entity(&mut self, id: &Slug) -> Result<()> {
         let path = self.entity_path(id).ok_or_else(|| no_entity(id))?;
         remove_file_if_exists(&path)?;
@@ -880,38 +946,88 @@ impl Project {
     }
 
     /// Replace a scene's annotations and write them. Their ranges must
-    /// refer to the scene's prose as last saved (save the prose first). An
-    /// empty set removes the file.
-    pub fn set_annotations(&mut self, scene: &Slug, annotations: SceneAnnotations) -> Result<()> {
+    /// refer to the scene's prose as last saved (save the prose first). The
+    /// file is written only if its content changes; the anchors are
+    /// rewritten from the prose, in memory too.
+    ///
+    /// An empty set removes the file, unless the file holds annotations
+    /// Longhand never read (written there since). A file that can't be read
+    /// as text is never overwritten: that fails instead.
+    pub fn set_annotations(&mut self, scene: &Slug, mut annotations: SceneAnnotations) -> Result<()> {
         let prose = self.scenes.get(scene).ok_or_else(|| no_scene(scene))?.prose();
         let path = self.annotations_path(scene);
+        let on_disk = read_if_exists(&path)?;
         if annotations.is_empty() {
-            remove_file_if_exists(&path)?;
+            let unseen = on_disk.as_deref().is_some_and(|text| {
+                Some(text) != self.annotation_files.get(scene).map(String::as_str)
+                    && !SceneAnnotations::parse(text).0.is_empty()
+            });
+            if !unseen {
+                remove_file_if_exists(&path)?;
+            }
             self.annotations.remove(scene);
+            self.annotation_files.remove(scene);
         } else {
+            annotations.reanchor(prose);
             let text = annotations.to_jsonl(prose);
-            if read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
+            if on_disk.as_deref() != Some(text.as_str()) {
                 write_atomic(&path, text.as_bytes())?;
             }
             self.annotations.insert(scene.clone(), annotations);
+            self.annotation_files.insert(scene.clone(), text);
         }
         self.update_scene_mentions(scene);
         Ok(())
     }
 
-    /// Load every scene's annotations file and attach it to the prose.
+    /// Fail if a scene's annotations file no longer holds what Longhand
+    /// last read or wrote. A missing file is not a conflict.
+    fn check_annotations_unchanged_on_disk(&self, scene: &Slug) -> Result<()> {
+        let expected = self.annotation_files.get(scene).map_or("", String::as_str);
+        check_file_unchanged(&self.annotations_path(scene), expected)
+    }
+
+    /// Load every scene's annotations file and attach it to the prose. A
+    /// file for a scene that doesn't exist is reported, and left alone.
     fn load_annotations(&mut self, problems: &mut Vec<Problem>) {
-        for (id, scene) in &self.scenes {
-            let path = self.root.join(ANNOTATIONS_DIR).join(format!("{id}.jsonl"));
-            let Ok(text) = fs::read_to_string(&path) else { continue };
-            let (mut annotations, bad) = SceneAnnotations::parse(&text);
-            for b in bad {
-                problems.push(Problem { path: path.clone(), message: format!("line {}: {}", b.line, b.message) });
+        let ids: Vec<Slug> = self.scenes.keys().cloned().collect();
+        for id in &ids {
+            self.load_scene_annotations(id, problems);
+        }
+        for (id, path) in files_with_extension(&self.root.join(ANNOTATIONS_DIR), "jsonl", problems) {
+            if !self.scenes.contains_key(&id) {
+                problems.push(Problem {
+                    path,
+                    message: format!("annotations for scene {id}, which doesn't exist (or didn't load); not loaded"),
+                });
             }
-            annotations.attach(scene.prose());
-            if !annotations.is_empty() {
-                self.annotations.insert(id.clone(), annotations);
+        }
+    }
+
+    /// Read one scene's annotations file (if any) and attach it to the
+    /// scene's prose in memory, replacing what was loaded before. Lines
+    /// that don't parse are reported, and kept.
+    fn load_scene_annotations(&mut self, id: &Slug, problems: &mut Vec<Problem>) {
+        self.annotations.remove(id);
+        self.annotation_files.remove(id);
+        let Some(scene) = self.scenes.get(id) else { return };
+        let path = self.annotations_path(id);
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
+            Err(e) => {
+                problems.push(Problem { path, message: format!("can't read annotations: {e}") });
+                return;
             }
+        };
+        let (mut annotations, bad) = SceneAnnotations::parse(&text);
+        for b in bad {
+            problems.push(Problem { path: path.clone(), message: format!("line {}: {}", b.line, b.message) });
+        }
+        annotations.attach(scene.prose());
+        if !annotations.is_empty() {
+            self.annotations.insert(id.clone(), annotations);
+            self.annotation_files.insert(id.clone(), text);
         }
     }
 
@@ -1134,6 +1250,15 @@ fn check_file_unchanged(path: &Path, expected: &str) -> Result<()> {
     }
 }
 
+/// A file's text, or `None` if it doesn't exist.
+fn read_if_exists(path: &Path) -> Result<Option<String>> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(Error::io(path, e)),
+    }
+}
+
 fn remove_file_if_exists(path: &Path) -> Result<()> {
     match fs::remove_file(path) {
         Ok(()) => Ok(()),
@@ -1190,6 +1315,9 @@ fn write_toml<T: serde::Serialize>(path: &Path, value: &T, what: &'static str) -
     let text = toml::to_string_pretty(value).map_err(|e| Error::serialize(what, e))?;
     write_atomic(path, text.as_bytes())
 }
+
+#[cfg(test)]
+mod annotation_tests;
 
 #[cfg(test)]
 mod tests {
