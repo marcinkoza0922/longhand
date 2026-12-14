@@ -1,6 +1,6 @@
 ---
 name: run-longhand
-description: Launch the Longhand desktop app on a sample project and screenshot a scene, an entity sheet or an entity type editor, to check UI changes in the real window (KDE Wayland, no input injection).
+description: Launch the Longhand desktop app on a sample project and screenshot a scene, an entity sheet, an entity type editor, a story record sheet, a calendar or a story view (timeline, knowledge matrix, thread graph), to check UI changes in the real window (KDE Wayland, no input injection).
 ---
 
 # Running Longhand and looking at it
@@ -29,7 +29,10 @@ cargo xtask shot --project ~/Novels/Mine entity:some-id
 The tool is `crates/xtask` (`cargo xtask help`); extend it rather than
 adding scripts.
 
-- Each argument is a binder id: `scene:<id>`, `entity:<id>`, `type:<id>`.
+- Each argument is a binder id: `scene:<id>`, `entity:<id>`, `type:<id>`,
+  `event:<id>`, `fact:<id>`, `thread:<id>`, `calendar:<id>` (`gregorian`
+  is the built-in one), or `view:timeline`, `view:knowledge`,
+  `view:threads`.
   One launch and one screenshot per item; the tool prints each PNG path.
   **Read the screenshots**: a blank or welcome-screen frame means the item
   didn't open (wrong id, or the project failed to load: see `app.log` in
@@ -72,9 +75,21 @@ always has the current default types (a test checks it opens cleanly). It holds:
   `tobin-hale` and `admiral-hale` (both use the alias "Hale", so it's
   ambiguous), location `dockside`, faction `the-tide-guild` (a `members`
   reference);
-- the scene `untitled-scene` ("Arrival"), POV Mara, with a goal and a
-  synopsis, mentioning all of them;
-- its annotations (`annotations/untitled-scene.jsonl`): comments `c1a7f3`
+- five scenes: chapter 1 "Port Calder" has `untitled-scene` ("Arrival",
+  POV Mara, with a goal and a synopsis, mentioning all of them) and
+  `the-lantern`; chapter 2 "The Admiralty" has `the-summer-house` (a
+  flashback to 1157, POV the admiral), `the-audience` and `the-letter`
+  (timed relative to an event);
+- story records, dated in the project's own calendar `calder`
+  (`[timeline] calendar = "calder"`; its epoch lines it up with the
+  Gregorian): 8 events (one undated, one relative, fuzzy ones), threads
+  `the-inheritance` and `smuggling-ring` (the latter agent-written), facts
+  `admiral-is-maras-father` (states for several characters and the
+  reader) and `tobin-owes-the-guild`. Event `mara-arrives` and fact
+  `tobin-owes-the-guild` are **stale** on purpose (their `source_hashes`
+  don't match the scenes), for the stale marks, Review's Stale section and
+  Mark up to date;
+- Arrival's annotations (`annotations/untitled-scene.jsonl`): comments `c1a7f3`
   (an agent's, with a reply) and `c3d401` (several lines), suggestion `s2c9e1`, a `no-link`
   on the second "Hale", an orphan `o5f312` and a resolved comment. E.g.
   `cargo xtask shot --annotation s2c9e1 --collapse scene,facts,mentions,+closed`.
