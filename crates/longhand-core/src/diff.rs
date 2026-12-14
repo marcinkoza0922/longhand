@@ -109,16 +109,25 @@ pub fn entity(old: &str, new: &str) -> Diff {
     diff
 }
 
-/// Diff two texts line by line, marking the changed words in lines that
-/// were edited rather than replaced.
 /// A story record's diff (events, facts, threads): top-level keys one per
 /// row as for entities, long text by line, a fact's states one row per
 /// character; `provenance` and `source_hashes` left out.
+///
+/// The long text is `summary`, diffed as [`Diff::hunks`]. A state's row is
+/// keyed by its `who` and reads like "unaware from the start; knows at
+/// scene the-letter (source: her mother's letter)". If either side doesn't
+/// parse, the whole files are diffed by line.
 pub fn record(old: &str, new: &str) -> Diff {
-    let _ = (old, new);
-    todo!("milestone 6: diff::record")
+    let (Some((old_fields, old_text)), Some((new_fields, new_text))) = (record_fields(old), record_fields(new)) else {
+        return lines(old, new);
+    };
+    let mut diff = lines(&old_text, &new_text);
+    diff.fields = field_changes(&old_fields, &new_fields);
+    diff
 }
 
+/// Diff two texts line by line, marking the changed words in lines that
+/// were edited rather than replaced.
 pub fn lines(old: &str, new: &str) -> Diff {
     let diff = TextDiff::configure().algorithm(Algorithm::Patience).diff_lines(old, new);
     let old_lines: Vec<&str> = diff.iter_old_slices().map(trim_newline).collect();
@@ -333,6 +342,68 @@ fn top_level_keys(yaml: &str) -> Vec<String> {
         }
     }
     keys
+}
+
+/// The long text of a story record, diffed by line rather than as a row.
+const RECORD_LONG_TEXT: &str = "summary";
+
+/// Keys of a story record left out of its diff.
+const RECORD_IGNORED_KEYS: &[&str] = &["provenance", "source_hashes"];
+
+/// A record file's rows in the file's order (each `[[state]]` a row keyed
+/// by its `who`), and its long text with a final line break; `None` if it
+/// doesn't parse.
+fn record_fields(text: &str) -> Option<(Vec<(String, serde_json::Value)>, String)> {
+    let doc: toml_edit::DocumentMut = text.parse().ok()?;
+    let table: toml::Table = toml::from_str(text).ok()?;
+    let mut rows = Vec::new();
+    let mut long_text = String::new();
+    for (key, _) in doc.iter() {
+        let Some(value) = table.get(key) else { continue };
+        match (key, value) {
+            (k, _) if RECORD_IGNORED_KEYS.contains(&k) => {}
+            (RECORD_LONG_TEXT, toml::Value::String(s)) => {
+                long_text = s.clone();
+                if !long_text.is_empty() && !long_text.ends_with('\n') {
+                    long_text.push('\n');
+                }
+            }
+            ("state", toml::Value::Array(states)) if states.iter().all(|s| s.get("who").is_some_and(|w| w.is_str())) => {
+                for state in states {
+                    let who = state["who"].as_str().expect("checked").to_owned();
+                    let changes = state.get("changes").and_then(toml::Value::as_array).map(Vec::as_slice);
+                    rows.push((who, serde_json::Value::String(changes_text(changes.unwrap_or_default()))));
+                }
+            }
+            (key, value) => rows.push((key.to_owned(), serde_json::to_value(value).ok()?)),
+        }
+    }
+    Some((rows, long_text))
+}
+
+/// A character's changes on one line: "unaware from the start; suspects at
+/// scene the-audience (belief: …)".
+fn changes_text(changes: &[toml::Value]) -> String {
+    let text = |v: &toml::Value| v.as_str().map_or_else(|| v.to_string(), str::to_owned);
+    let one = |change: &toml::Value| {
+        let Some(change) = change.as_table() else { return text(change) };
+        let mut out = change.get("state").map(text).unwrap_or_else(|| "?".into()).replace('_', " ");
+        let mut notes = Vec::new();
+        for (key, value) in change {
+            match key.as_str() {
+                "state" => {}
+                "from" if value.as_str() == Some("start") => out.push_str(" from the start"),
+                "at_scene" => out.push_str(&format!(" at scene {}", text(value))),
+                "at_event" => out.push_str(&format!(" at event {}", text(value))),
+                other => notes.push(format!("{other}: {}", text(value))),
+            }
+        }
+        if !notes.is_empty() {
+            out.push_str(&format!(" ({})", notes.join(", ")));
+        }
+        out
+    };
+    changes.iter().map(one).collect::<Vec<_>>().join("; ")
 }
 
 /// The fields that differ: in the new file's order, then removed ones in
@@ -550,6 +621,57 @@ mod tests {
         let diff = entity("Old.\n", "New.\n");
         assert!(diff.fields.is_empty());
         assert_eq!(texts(&diff), vec![(LineKind::Removed, "Old.".into()), (LineKind::Added, "New.".into())]);
+    }
+
+    #[test]
+    fn records_diff_by_key_with_the_summary_by_line() {
+        let old = "id = \"arrival\"\ntitle = \"Arrival\"\nsummary = \"\"\"\nShe comes in.\nNobody waits.\"\"\"\nparticipants = [\"mara\"]\nlocation = \"harbour\"\nprovenance = \"human\"\nsource_hashes = { dockside = \"b3:0\" }\n";
+        let new = "id = \"arrival\"\ntitle = \"Arrival at dusk\"\nsummary = \"\"\"\nShe comes in.\nTobin waits.\"\"\"\nparticipants = [\"mara\", \"tobin\"]\ntime = { at = \"1182\" }\nprovenance = \"agent\"\nsource_hashes = { dockside = \"b3:1\" }\n";
+        let diff = record(old, new);
+        assert_eq!(
+            diff.fields,
+            vec![
+                field("title", Some("Arrival"), Some("Arrival at dusk")),
+                field("participants", Some("mara"), Some("mara, tobin")),
+                field("time", None, Some("{at: 1182}")),
+                field("location", Some("harbour"), None),
+            ],
+            "provenance and source_hashes left out"
+        );
+        let changed: Vec<_> = texts(&diff).into_iter().filter(|(k, _)| *k != LineKind::Same).collect();
+        assert_eq!(
+            changed,
+            vec![(LineKind::Removed, "Nobody waits.".into()), (LineKind::Added, "Tobin waits.".into())]
+        );
+        assert!(record(old, old).is_empty());
+        let reformatted = "title = 'Arrival'\nid = 'arrival'\nlocation = 'harbour'\nparticipants = [ 'mara' ]\nsummary = \"She comes in.\\nNobody waits.\"\n";
+        assert!(record(old, reformatted).is_empty(), "the same values written differently");
+    }
+
+    #[test]
+    fn a_facts_states_are_one_row_per_character() {
+        let old = "id = \"f\"\nstatement = \"S\"\n\n[[state]]\nwho = \"mara\"\nchanges = [ { state = \"unaware\", from = \"start\" } ]\n\n[[state]]\nwho = \"tobin\"\nchanges = [ { state = \"knows\", from = \"start\" } ]\n";
+        let new = "id = \"f\"\nstatement = \"S\"\ntruth = false\n\n[[state]]\nwho = \"mara\"\nchanges = [\n  { state = \"unaware\", from = \"start\" },\n  { state = \"believes_false\", at_scene = \"the-letter\", belief = \"He died.\", source = \"lira\" },\n]\n\n[[state]]\nwho = \"@reader\"\nchanges = [ { state = \"knows\", at_event = \"the-wedding\" } ]\n";
+        assert_eq!(
+            record(old, new).fields,
+            vec![
+                field("truth", None, Some("false")),
+                field(
+                    "mara",
+                    Some("unaware from the start"),
+                    Some("unaware from the start; believes false at scene the-letter (belief: He died., source: lira)")
+                ),
+                field("@reader", None, Some("knows at event the-wedding")),
+                field("tobin", Some("knows from the start"), None),
+            ]
+        );
+    }
+
+    #[test]
+    fn unparsable_records_fall_back_to_lines() {
+        let diff = record("id = \"a\"\ntitle = [\n", "id = \"a\"\ntitle = \"A\"\n");
+        assert!(diff.fields.is_empty());
+        assert!(texts(&diff).contains(&(LineKind::Added, "title = \"A\"".into())));
     }
 
     #[test]
