@@ -1,0 +1,239 @@
+//! Drawing an entity sheet: the header, the fields (references as chips),
+//! the fields its type doesn't define, and the prose under them.
+
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::{Input, Textarea};
+use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::select::Select;
+use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use longhand_core::Slug;
+
+use super::{
+    CONTEXT, Control, EntitySheet, EntitySheetEvent, FIELDS_CONTEXT, fields, form_row, provenance_badge,
+    tab_moves_focus,
+};
+
+impl EntitySheet {
+    fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let type_name = match &self.ty {
+            Some(ty) => ty.name.clone(),
+            None => format!("{} (type not found)", self.meta.kind),
+        };
+        let badge = provenance_badge(self.meta.provenance, cx);
+        let stale = (!self.stale.is_empty()).then(|| {
+            let scenes: Vec<String> = (self.stale.iter())
+                .map(|s| if s.missing { format!("{} (deleted)", s.title) } else { s.title.clone() })
+                .collect();
+            let id = self.meta.id.clone();
+            h_flex()
+                .debug_selector(|| "sheet-stale".into())
+                .gap_2()
+                .text_xs()
+                .text_color(theme.warning)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(format!("● Scenes changed since this was written: {}", scenes.join(", "))),
+                )
+                .child(
+                    Button::new("sheet-mark-up-to-date")
+                        .outline()
+                        .xsmall()
+                        .label("Mark up to date")
+                        .tooltip("It has been checked against these scenes")
+                        .on_click(cx.listener(move |_, _, _, cx| cx.emit(EntitySheetEvent::MarkUpToDate(id.clone())))),
+                )
+        });
+        v_flex()
+            .gap_1()
+            .child(Input::new(&self.name).appearance(false).large().px_0().text_2xl().font_semibold())
+            .child(
+                h_flex()
+                    .gap_2()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(div().text_color(theme.foreground).child(type_name))
+                    .child(self.meta.id.to_string())
+                    .child(badge),
+            )
+            .children(stale)
+    }
+
+    fn render_field(&self, ix: usize, cx: &mut Context<Self>) -> impl IntoElement {
+        let field = &self.fields[ix];
+        let theme = cx.theme();
+        let (muted, danger) = (theme.muted_foreground, theme.danger);
+        let control = match &field.control {
+            Control::Line(input) => Input::new(input).small().into_any_element(),
+            Control::Long(input) => Textarea::new(input).small().into_any_element(),
+            Control::Choice(select) => {
+                div().w(px(220.)).child(Select::new(select).small().menu_width(px(220.))).into_any_element()
+            }
+            Control::Ref => self.render_ref(ix, cx).into_any_element(),
+        };
+        form_row(fields::humanize(&field.def.key), cx)
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .gap_0p5()
+                    .child(control)
+                    .children(field.error.clone().map(|e| div().text_xs().text_color(danger).child(e)))
+                    .when(!field.def.help.is_empty(), |this| {
+                        this.child(div().text_xs().text_color(muted).child(field.def.help.clone()))
+                    }),
+            )
+    }
+
+    /// The name to show for a referenced id, and whether the entity exists.
+    pub(super) fn ref_label(&self, id: &str) -> (SharedString, bool) {
+        match Slug::new(id).ok().and_then(|slug| self.cards.get(&slug)) {
+            Some(card) => (card.name.clone().into(), true),
+            None => (format!("{id} (missing)").into(), false),
+        }
+    }
+
+    fn render_ref(&self, ix: usize, cx: &mut Context<Self>) -> impl IntoElement {
+        let def = &self.fields[ix].def;
+        let ids = self.ref_ids(ix);
+        let theme = cx.theme();
+        let (danger, border) = (theme.danger, theme.border);
+        let pick = cx.listener(move |this, _: &ClickEvent, window, cx| this.pick_ref(ix, window, cx));
+        if def.multiple {
+            let chips = ids.into_iter().enumerate().map(|(n, id)| {
+                let (label, found) = self.ref_label(&id);
+                let open = id.clone();
+                let remove = id.clone();
+                h_flex()
+                    .gap_0p5()
+                    .pl_1()
+                    .rounded(px(4.))
+                    .border_1()
+                    .border_color(border)
+                    .child(
+                        Button::new(SharedString::from(format!("ref-{ix}-open-{n}")))
+                            .ghost()
+                            .xsmall()
+                            .label(label)
+                            .when(!found, |this| this.text_color(danger))
+                            .tooltip("Open")
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open_entity(&open, cx))),
+                    )
+                    .child(
+                        Button::new(SharedString::from(format!("ref-{ix}-remove-{n}")))
+                            .ghost()
+                            .xsmall()
+                            .icon(IconName::Close)
+                            .tooltip("Remove")
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.remove_ref(ix, &remove, cx))),
+                    )
+            });
+            h_flex().flex_wrap().gap_1().children(chips).child(
+                Button::new(SharedString::from(format!("ref-{ix}-add")))
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Plus)
+                    .label("Add…")
+                    .tooltip("Choose an entry to add")
+                    .on_click(pick),
+            )
+        } else {
+            let current = ids.into_iter().next();
+            let (label, found) = match &current {
+                Some(id) => self.ref_label(id),
+                None => ("None".into(), true),
+            };
+            h_flex()
+                .gap_1()
+                .child(
+                    Button::new(SharedString::from(format!("ref-{ix}")))
+                        .outline()
+                        .small()
+                        .label(label)
+                        .when(!found, |this| this.text_color(danger))
+                        .tooltip("Choose…")
+                        .on_click(pick),
+                )
+                .children(current.map(|id| {
+                    Button::new(SharedString::from(format!("ref-{ix}-open")))
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::ExternalLink)
+                        .tooltip("Open")
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open_entity(&id, cx)))
+                }))
+        }
+    }
+
+    fn render_others(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let muted = cx.theme().muted_foreground;
+        let note = if self.ty.is_some() {
+            "Not part of the type; kept as they are."
+        } else {
+            "The type file is missing; fields are kept as they are."
+        };
+        v_flex()
+            .gap_1()
+            .pt_2()
+            .child(
+                h_flex()
+                    .gap_2()
+                    .text_xs()
+                    .child(div().text_color(cx.theme().foreground).font_semibold().child("Other fields"))
+                    .child(div().text_color(muted).child(note)),
+            )
+            .children(self.others.iter().map(|(label, text)| {
+                form_row(label.clone(), cx).child(div().flex_1().min_w_0().py_0p5().text_sm().child(text.clone()))
+            }))
+    }
+}
+
+impl Render for EntitySheet {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let border = cx.theme().border;
+        let rows: Vec<_> = (0..self.fields.len()).map(|ix| self.render_field(ix, cx).into_any_element()).collect();
+        let column = v_flex()
+            .w_full()
+            .max_w(crate::editor::prose_column_width(cx))
+            .px_6()
+            .gap_2()
+            .children(rows)
+            .when(!self.others.is_empty(), |this| this.child(self.render_others(cx)));
+        let header = h_flex()
+            .debug_selector(|| "entity-sheet-header".into())
+            .flex_none()
+            .justify_center()
+            .key_context(FIELDS_CONTEXT)
+            .child(div().w_full().max_w(crate::editor::prose_column_width(cx)).px_6().pt_4().pb_2().child(self.render_header(cx)));
+        // As tall as the fields, at most 40% of the sheet, so the prose
+        // always has room; the fields scroll inside it. (The scrollbar
+        // wrapper takes this element's height, which would otherwise be
+        // 100%.)
+        let fields = div()
+            .id("entity-sheet-fields")
+            .key_context(FIELDS_CONTEXT)
+            .flex_none()
+            .h_auto()
+            .max_h(relative(0.4))
+            .pb_3()
+            .flex()
+            .justify_center()
+            .child(column);
+        let show_form = !self.body.read(cx).focus_mode() || self.form_open;
+        v_flex()
+            .size_full()
+            .key_context(CONTEXT)
+            .on_action(cx.listener(Self::on_focus_fields))
+            .on_action(cx.listener(Self::on_focus_prose))
+            .when(show_form, |this| {
+                this.child(tab_moves_focus(header))
+                    .child(tab_moves_focus(fields).overflow_y_scrollbar())
+                    .child(div().flex_none().h(px(1.)).bg(border))
+            })
+            .child(div().flex_1().min_h_0().child(self.body.clone()))
+    }
+}
