@@ -59,7 +59,9 @@ impl Structure {
     pub fn unplace(&mut self, scene: &Slug) -> bool {
         match self.position(scene) {
             Some((c, s)) => {
-                self.chapters[c].scenes.remove(s);
+                if let Some(chapter) = self.chapters.get_mut(c) {
+                    chapter.scenes.remove(s);
+                }
                 true
             }
             None => false,
@@ -78,20 +80,23 @@ impl Structure {
             }
             return false;
         };
-        let len = self.chapters[c].scenes.len();
+        // `position` found the scene at `(c, s)`, so these lookups succeed.
+        let len = self.chapters.get(c).map_or(0, |chapter| chapter.scenes.len());
         match (up, s) {
             (true, 0) if c > 0 => {
-                let id = self.chapters[c].scenes.remove(0);
-                self.chapters[c - 1].scenes.push(id);
+                let Some([previous, chapter]) = self.chapters.get_mut(c - 1..=c) else { return false };
+                previous.scenes.push(chapter.scenes.remove(0));
             }
             (true, 0) => return false,
-            (true, s) => self.chapters[c].scenes.swap(s, s - 1),
             (false, s) if s + 1 == len && c + 1 < self.chapters.len() => {
-                let id = self.chapters[c].scenes.remove(s);
-                self.chapters[c + 1].scenes.insert(0, id);
+                let Some([chapter, next]) = self.chapters.get_mut(c..=c + 1) else { return false };
+                next.scenes.insert(0, chapter.scenes.remove(s));
             }
             (false, s) if s + 1 == len => return false,
-            (false, s) => self.chapters[c].scenes.swap(s, s + 1),
+            (up, s) => {
+                let Some(chapter) = self.chapters.get_mut(c) else { return false };
+                chapter.scenes.swap(s, if up { s - 1 } else { s + 1 });
+            }
         }
         true
     }

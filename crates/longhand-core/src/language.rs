@@ -223,10 +223,10 @@ impl Checker {
             .filter(|p| {
                 p.iter().any(|t| !(t.kind.is_whitespace() || t.kind.is_unlintable() || t.kind.is_heading_start()))
             })
-            .map(|p| {
-                let start = p[0].span.start;
+            .filter_map(|p| {
+                let start = p.first()?.span.start;
                 let end = p.iter().map(|t| t.span.end).max().unwrap_or(start);
-                (start..end, ParagraphKey::new(&chars[start..end], p, start), p)
+                Some((start..end, ParagraphKey::new(chars.get(start..end)?, p, start), p))
             })
             .collect();
 

@@ -82,7 +82,9 @@ pub fn around_cursor(text: &Text, at: usize, object: Object) -> Option<Range<usi
     let spans = match object {
         Object::Sentence => sentences(text),
         Object::Paragraph => paragraphs(text),
-        other => return self::object(text, at, other, false),
+        other @ (Object::Word | Object::LongWord | Object::Dialogue | Object::Line | Object::Scene) => {
+            return self::object(text, at, other, false);
+        }
     };
     let span = spans.iter().find(|s| s.contains(&i)).or_else(|| spans.iter().find(|s| s.end == i))?;
     Some(text.range(span.clone()))

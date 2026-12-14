@@ -159,7 +159,7 @@ impl Project {
     /// `p-` and six hex digits, not used by a proposal file.
     fn new_proposal_id(&self) -> String {
         loop {
-            let id = format!("p-{}", &uuid::Uuid::new_v4().simple().to_string()[..6]);
+            let id = format!("p-{}", uuid::Uuid::new_v4().simple().to_string().chars().take(6).collect::<String>());
             if !self.root().join(Proposal::file_path(&id)).exists() {
                 return id;
             }

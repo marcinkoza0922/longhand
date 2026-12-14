@@ -23,8 +23,9 @@ pub(super) fn hold_back(files: &mut Vec<FileEntry>, committed: &BTreeMap<String,
     // Binaries already committed or explicitly allowed count first; new ones
     // are admitted smallest first while they fit.
     let mut binaries: u64 = files.iter().filter(|f| f.binary && exempt(f)).map(|f| f.size).sum();
-    let mut candidates: Vec<usize> = (0..files.len()).filter(|&i| files[i].binary && !exempt(&files[i])).collect();
-    candidates.sort_by_key(|&i| files[i].size);
+    let mut candidates: Vec<(usize, &FileEntry)> =
+        files.iter().enumerate().filter(|(_, f)| f.binary && !exempt(f)).collect();
+    candidates.sort_by_key(|(_, f)| f.size);
 
     let mut held = Vec::new();
     let mut drop = BTreeSet::new();
@@ -34,15 +35,15 @@ pub(super) fn hold_back(files: &mut Vec<FileEntry>, committed: &BTreeMap<String,
             drop.insert(i);
         }
     }
-    for i in candidates {
+    for (i, file) in candidates {
         if drop.contains(&i) {
             continue;
         }
-        if binaries + files[i].size > max_binaries {
-            held.push(HeldBack { path: files[i].path.clone(), size: files[i].size, reason: HoldReason::BinariesTooLarge });
+        if binaries + file.size > max_binaries {
+            held.push(HeldBack { path: file.path.clone(), size: file.size, reason: HoldReason::BinariesTooLarge });
             drop.insert(i);
         } else {
-            binaries += files[i].size;
+            binaries += file.size;
         }
     }
     let mut ix = 0;
@@ -64,11 +65,11 @@ pub(super) fn sniff_binary(path: &Path) -> bool {
     let mut buf = [0u8; 8000];
     let Ok(mut file) = fs::File::open(path) else { return false };
     let mut filled = 0;
-    while filled < buf.len() {
-        match file.read(&mut buf[filled..]) {
+    while let Some(rest) = buf.get_mut(filled..).filter(|rest| !rest.is_empty()) {
+        match file.read(rest) {
             Ok(0) | Err(_) => break,
             Ok(n) => filled += n,
         }
     }
-    is_binary(&buf[..filled])
+    is_binary(buf.get(..filled).unwrap_or(&buf))
 }

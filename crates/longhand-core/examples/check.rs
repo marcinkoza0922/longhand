@@ -78,10 +78,11 @@ fn main() {
     } else if let Some(rule) = only {
         for d in diagnostics.iter().filter(|d| d.rule == rule) {
             let (line, _) = line_col(&text, d.range.start);
-            let before = text[..d.range.start].chars().rev().take(50).collect::<Vec<_>>();
+            let before = text.get(..d.range.start).unwrap_or("").chars().rev().take(50).collect::<Vec<_>>();
             let before: String = before.into_iter().rev().collect();
-            let after: String = text[d.range.end..].chars().take(50).collect();
-            let context = format!("{before}⟦{}⟧{after}", &text[d.range.clone()]).replace('\n', " ");
+            let after: String = text.get(d.range.end..).unwrap_or("").chars().take(50).collect();
+            let quote = text.get(d.range.clone()).unwrap_or("");
+            let context = format!("{before}⟦{quote}⟧{after}").replace('\n', " ");
             println!("{line:6}: {context}\n        {}", d.message);
         }
     } else {
@@ -92,7 +93,7 @@ fn main() {
                 "{path}:{line}:{col}: {:?} [{}] “{}”: {}{}",
                 d.kind,
                 d.rule,
-                &text[d.range.clone()],
+                text.get(d.range.clone()).unwrap_or(""),
                 d.message,
                 if fixes.is_empty() { String::new() } else { format!(" ({})", fixes.join("; ")) }
             );
@@ -124,7 +125,7 @@ fn list_rules() {
 }
 
 fn line_col(text: &str, offset: usize) -> (usize, usize) {
-    let before = &text[..offset];
+    let before = text.get(..offset).unwrap_or(text);
     let line = before.matches('\n').count() + 1;
     let col = before.rsplit('\n').next().unwrap_or("").chars().count() + 1;
     (line, col)

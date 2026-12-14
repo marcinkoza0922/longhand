@@ -63,7 +63,7 @@ pub(super) fn relative_slash_path(path: &Path) -> Option<String> {
         match component {
             Component::Normal(part) => parts.push(part.to_str()?),
             Component::CurDir => {}
-            _ => return None,
+            Component::Prefix(_) | Component::RootDir | Component::ParentDir => return None,
         }
     }
     (!parts.is_empty()).then(|| parts.join("/"))
