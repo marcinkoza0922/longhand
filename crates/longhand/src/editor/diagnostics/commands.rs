@@ -9,8 +9,11 @@ use longhand_core::language::{DiagnosticKind, Fix};
 use super::super::SceneEditor;
 use super::super::SceneEditorEvent;
 use super::super::links::Target;
+use super::{
+    AddWordToDictionary, FixDiagnostic, NextDiagnostic, PreviousDiagnostic, TurnDiagnosticsIntoSuggestions, kind_label,
+    word_at,
+};
 use crate::picker::{Picker, PickerItem};
-use super::{AddWordToDictionary, FixDiagnostic, NextDiagnostic, PreviousDiagnostic, TurnDiagnosticsIntoSuggestions, kind_label, word_at};
 
 /// What the fix picker offers.
 #[derive(Clone)]
