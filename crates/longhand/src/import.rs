@@ -1,0 +1,321 @@
+//! Import in the app (`docs/design.md` §9, "In the app (milestone 8)",
+//! Import): what both imports share, the Scrivener preview
+//! ([`ScrivenerPreview`]) and the split view for a manuscript
+//! ([`view::ImportView`]). The app runs the Scrivener import (`app.rs`), the
+//! workspace the manuscript's (`workspace/import.rs`).
+//!
+//! Both read their source off the UI thread into a plan
+//! (`longhand_core::import`), show it, and only write it when the writer
+//! says Import; the import is then one commit, with the summary's message
+//! ("Imported 42 scenes from Harbour.scriv").
+
+pub mod view;
+
+use std::path::Path;
+
+use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use longhand_core::import::split::{self, SourceDoc};
+use longhand_core::import::{ImportPlan, PlannedChapter, docx};
+
+use crate::workspace::format_count;
+
+actions!(
+    workspace,
+    [
+        /// Add the chapters of a Word or Markdown manuscript to the project, split as you choose.
+        ImportManuscript,
+    ]
+);
+
+/// The Scrivener preview's key context.
+pub const SCRIVENER_CONTEXT: &str = "ScrivenerPreview";
+/// The manual's section about importing a Scrivener project, for F1.
+pub const SCRIVENER_HELP: &str = "export.md#importing-a-scrivener-project";
+
+/// The kinds of manuscript Import manuscript… reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ManuscriptKind {
+    Docx,
+    /// Markdown, or plain text read as Markdown.
+    Text,
+}
+
+impl ManuscriptKind {
+    /// By the file's extension: `.docx`, or `.md`, `.markdown`, `.txt`.
+    pub fn of(path: &Path) -> Option<Self> {
+        let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+        match extension.as_str() {
+            "docx" => Some(Self::Docx),
+            "md" | "markdown" | "txt" => Some(Self::Text),
+            _ => None,
+        }
+    }
+}
+
+/// Read a manuscript into blocks to split. Off the UI thread: a novel's
+/// DOCX is a few megabytes of XML.
+pub fn read_manuscript(path: &Path) -> Result<SourceDoc, String> {
+    let kind = ManuscriptKind::of(path)
+        .ok_or_else(|| format!("{} isn't a Word (.docx), Markdown (.md) or text (.txt) file", file_name(path)))?;
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    match kind {
+        ManuscriptKind::Docx => docx::read(&bytes).map_err(|e| e.to_string()),
+        ManuscriptKind::Text => Ok(split::read_markdown(&longhand_core::import::rtf::decode_text(&bytes))),
+    }
+}
+
+/// A path's last part, as the writer reads it.
+pub fn file_name(path: &Path) -> String {
+    path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
+}
+
+fn plural(n: usize, one: &str, many: &str) -> String {
+    format!("{} {}", format_count(n), if n == 1 { one } else { many })
+}
+
+/// "14 chapters, 52 scenes, 84,210 words".
+pub fn totals(plan: &ImportPlan) -> String {
+    format!(
+        "{}, {}, {}",
+        plural(plan.chapters.len(), "chapter", "chapters"),
+        plural(plan.scene_count(), "scene", "scenes"),
+        plural(plan.word_count(), "word", "words")
+    )
+}
+
+/// The notes an import writes: the plan's, and the scenes' own.
+pub fn note_count(plan: &ImportPlan) -> usize {
+    let scene_notes = plan
+        .chapters
+        .iter()
+        .flat_map(|c| &c.scenes)
+        .filter(|s| s.notes.as_deref().is_some_and(|n| !n.trim().is_empty()))
+        .count();
+    plan.notes.len() + scene_notes
+}
+
+/// A chapter's words.
+pub fn chapter_words(chapter: &PlannedChapter) -> usize {
+    chapter.scenes.iter().map(|s| longhand_core::text::word_count(&s.prose)).sum()
+}
+
+/// The first `n` words of a scene's prose, without Markdown's marks, and
+/// "…" if there are more.
+pub fn first_words(prose: &str, n: usize) -> String {
+    let mut words = prose
+        .split_whitespace()
+        .map(|w| without_footnotes(w).trim_start_matches(['>', '#']).replace(['*', '_', '\\'], ""))
+        .filter(|w| !w.is_empty());
+    let mut out: Vec<String> = words.by_ref().take(n).collect();
+    if words.next().is_some()
+        && let Some(last) = out.last_mut()
+    {
+        last.push('…');
+    }
+    out.join(" ")
+}
+
+/// `word` without footnote references (`in[^1]` → `in`).
+fn without_footnotes(word: &str) -> String {
+    let mut out = String::with_capacity(word.len());
+    let mut rest = word;
+    while let Some(start) = rest.find("[^") {
+        let Some(end) = rest[start..].find(']') else { break };
+        out.push_str(&rest[..start]);
+        rest = &rest[start + end + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+// ---- The Scrivener preview -------------------------------------------------
+
+/// What a Scrivener project would become, in the dialog shown before
+/// importing it: the title, the counts, the chapters and the warnings.
+pub struct ScrivenerPreview {
+    /// The `.scriv` folder's name, "Harbour.scriv".
+    pub source: String,
+    /// The new project's title.
+    pub title: String,
+    pub plan: ImportPlan,
+    /// Whether a project is open, so F1 can open the manual (the welcome
+    /// screen has no manual).
+    in_project: bool,
+    focus: FocusHandle,
+    scroll: ScrollHandle,
+}
+
+impl ScrivenerPreview {
+    pub fn new(source: String, title: String, plan: ImportPlan, in_project: bool, cx: &mut Context<Self>) -> Self {
+        Self { source, title, plan, in_project, focus: cx.focus_handle(), scroll: ScrollHandle::new() }
+    }
+
+    /// "12 notes, 3 research files", or `None` with neither.
+    pub fn extras(&self) -> Option<String> {
+        let notes = note_count(&self.plan);
+        let research = self.plan.research.len();
+        let mut parts = Vec::new();
+        if notes > 0 {
+            parts.push(plural(notes, "note", "notes"));
+        }
+        if research > 0 {
+            parts.push(plural(research, "research file", "research files"));
+        }
+        (!parts.is_empty()).then(|| parts.join(", "))
+    }
+
+    fn on_help(&mut self, _: &crate::workspace::Help, window: &mut Window, cx: &mut Context<Self>) {
+        if self.in_project {
+            crate::export::help(SCRIVENER_HELP, window, cx);
+        } else {
+            cx.propagate();
+        }
+    }
+}
+
+impl Focusable for ScrivenerPreview {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl Render for ScrivenerPreview {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let (fg, muted, border) = (theme.foreground, theme.muted_foreground, theme.border);
+        let chapters = self.plan.chapters.iter().enumerate().map(|(ix, chapter)| {
+            h_flex()
+                .gap_3()
+                .py_1()
+                .border_b_1()
+                .border_color(border)
+                .text_sm()
+                .child(div().w(px(28.)).flex_none().text_right().text_color(muted).child(format!("{}", ix + 1)))
+                .child(div().flex_1().min_w_0().truncate().text_color(fg).child(chapter.title.clone()))
+                .child(div().w(px(90.)).flex_none().text_right().text_color(muted).child(plural(
+                    chapter.scenes.len(),
+                    "scene",
+                    "scenes",
+                )))
+                .child(div().w(px(100.)).flex_none().text_right().text_color(muted).child(plural(
+                    chapter_words(chapter),
+                    "word",
+                    "words",
+                )))
+        });
+        let empty = self.plan.chapters.is_empty().then(|| {
+            div().text_sm().text_color(muted).child("The project's Draft folder is empty: there is nothing to import.")
+        });
+        v_flex()
+            .id("scrivener-preview")
+            .key_context(SCRIVENER_CONTEXT)
+            .track_focus(&self.focus)
+            .on_action(cx.listener(Self::on_help))
+            .gap_3()
+            .child(
+                v_flex()
+                    .gap_0p5()
+                    .child(div().text_lg().font_semibold().text_color(fg).child(self.title.clone()))
+                    .child(div().text_sm().text_color(muted).child(format!("From {}", self.source))),
+            )
+            .child(
+                v_flex()
+                    .gap_0p5()
+                    .child(div().debug_selector(|| "scrivener-totals".into()).text_sm().child(totals(&self.plan)))
+                    .children(self.extras().map(|e| div().text_sm().text_color(muted).child(e))),
+            )
+            .child(
+                div()
+                    .id("scrivener-preview-scroll")
+                    // Framed, so a list that runs on reads as scrolling (the
+                    // scrollbar shows only while it moves).
+                    .max_h(px(460.))
+                    .py_2()
+                    .border_y_1()
+                    .border_color(cx.theme().border)
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .child(
+                        v_flex()
+                            .gap_4()
+                            .pr_3()
+                            .child(v_flex().child(heading("Chapters", cx)).children(chapters).children(empty))
+                            .when(!self.plan.warnings.is_empty(), |this| {
+                                this.child(
+                                    v_flex()
+                                        .gap_1()
+                                        .child(heading(&format!("Warnings ({})", self.plan.warnings.len()), cx))
+                                        .children(warning_list(&self.plan, cx)),
+                                )
+                            }),
+                    )
+                    .vertical_scrollbar(&self.scroll),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .child("Import asks where to create the new project. Your Scrivener project isn't changed."),
+            )
+    }
+}
+
+/// A plan's warnings, one row each, marked in the theme's warning color.
+pub(crate) fn warning_list(plan: &ImportPlan, cx: &App) -> Vec<Div> {
+    let warning = cx.theme().warning;
+    let row = |w: &String| {
+        h_flex()
+            .items_start()
+            .gap_2()
+            .text_sm()
+            .child(div().flex_none().text_color(warning).child("●"))
+            .child(div().flex_1().min_w_0().child(w.clone()))
+    };
+    plan.warnings.iter().map(row).collect()
+}
+
+/// A small heading in capitals, as in the Export dialog.
+pub(crate) fn heading(text: &str, cx: &App) -> Div {
+    div().pb_1().text_xs().font_semibold().text_color(cx.theme().muted_foreground).child(text.to_uppercase())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use longhand_core::import::{ImportPlan, PlannedChapter, PlannedScene};
+
+    use super::{ManuscriptKind, first_words, totals};
+
+    #[test]
+    fn manuscripts_are_known_by_extension() {
+        assert_eq!(ManuscriptKind::of(Path::new("Draft.docx")), Some(ManuscriptKind::Docx));
+        assert_eq!(ManuscriptKind::of(Path::new("Draft.DOCX")), Some(ManuscriptKind::Docx));
+        assert_eq!(ManuscriptKind::of(Path::new("draft.md")), Some(ManuscriptKind::Text));
+        assert_eq!(ManuscriptKind::of(Path::new("draft.markdown")), Some(ManuscriptKind::Text));
+        assert_eq!(ManuscriptKind::of(Path::new("draft.txt")), Some(ManuscriptKind::Text));
+        assert_eq!(ManuscriptKind::of(Path::new("draft.odt")), None);
+        assert_eq!(ManuscriptKind::of(Path::new("draft")), None);
+    }
+
+    #[test]
+    fn first_words_drop_marks() {
+        assert_eq!(first_words("The *ship* came in[^1] on the tide.", 4), "The ship came in…");
+        assert_eq!(first_words("> **Dear** Mara,", 5), "Dear Mara,");
+        assert_eq!(first_words("", 5), "");
+    }
+
+    #[test]
+    fn totals_count_and_pluralize() {
+        let scene = |prose: &str| PlannedScene { prose: prose.into(), ..Default::default() };
+        let plan = ImportPlan {
+            chapters: vec![PlannedChapter { title: "One".into(), scenes: vec![scene("One two."), scene("Three.")] }],
+            ..Default::default()
+        };
+        assert_eq!(totals(&plan), "1 chapter, 2 scenes, 3 words");
+        assert_eq!(totals(&ImportPlan::default()), "0 chapters, 0 scenes, 0 words");
+    }
+}

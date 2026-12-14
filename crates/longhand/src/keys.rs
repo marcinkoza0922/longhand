@@ -59,6 +59,7 @@ fn places(modal: bool) -> Vec<Vec<KeyContext>> {
         &["Manual", "ManualPage"],
         &["Manual", "Input"],
         &["Progress"],
+        &["ImportView"],
     ] {
         places.push(within(names));
     }

@@ -461,3 +461,52 @@ context = "Progress > Input"
 "leader ?" = false
 "leader h" = false
 ":" = false
+
+[[section]]
+# The palette on the welcome screen, as in a project.
+context = "Welcome"
+
+[section.bindings]
+":" = "picker::Commands"
+"leader ?" = "picker::Commands"
+
+[[section]]
+# Import manuscript's split view: j and k scroll the result, Ctrl+D and
+# Ctrl+U by a screen, `g g` and `G` to the ends. The Standard keys work
+# too (Enter or Ctrl+Enter imports, Escape cancels, Ctrl+Alt+F goes to the
+# rules, Tab between them).
+context = "ImportView"
+
+[section.bindings]
+"j" = "import_view::ScrollDown"
+"k" = "import_view::ScrollUp"
+"ctrl-d" = "import_view::ScrollPageDown"
+"ctrl-u" = "import_view::ScrollPageUp"
+"g g" = "import_view::ScrollToTop"
+"G" = "import_view::ScrollToBottom"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader b" = "picker::Recent"
+"leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
+":" = "picker::Commands"
+
+[[section]]
+# Typing a pattern types: none of the view's keys apply there.
+context = "ImportView > Input"
+
+[section.bindings]
+"j" = false
+"k" = false
+"ctrl-d" = false
+"ctrl-u" = false
+"g g" = false
+"G" = false
+"leader f" = false
+"leader e" = false
+"leader o" = false
+"leader b" = false
+"leader ?" = false
+"leader h" = false
+":" = false

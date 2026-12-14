@@ -11,6 +11,7 @@ mod desktop;
 mod editor;
 mod export;
 mod fuzzy;
+mod import;
 mod inspector;
 mod keymap;
 mod keys;

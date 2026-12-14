@@ -50,6 +50,7 @@ pub const CONTEXT_HELP: &[(&str, &str)] = &[
     ("Picker", "keyboard.md#pickers"),
     ("Manual", "getting-started.md#getting-help"),
     ("Progress", "goals.md#the-progress-view"),
+    ("ImportView", "export.md#importing-a-manuscript"),
     ("CalendarEditor", "story.md#calendars"),
     ("RecordSheet", "story.md#record-sheets"),
     ("TimelineView", "story.md#the-timeline"),

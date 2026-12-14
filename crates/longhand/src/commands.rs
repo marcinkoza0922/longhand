@@ -24,6 +24,7 @@ const NAMESPACES: &[&str] = &[
     "calendar_editor",
     "manual",
     "progress",
+    "import_view",
 ];
 
 /// Titles that don't follow from the command's name. A title ends in `…`
@@ -32,6 +33,7 @@ const TITLES: &[(&str, &str)] = &[
     ("longhand::NewProject", "New project…"),
     ("longhand::OpenProject", "Open project…"),
     ("longhand::OpenArchive", "Open project archive…"),
+    ("longhand::ImportScrivener", "Import Scrivener project…"),
     ("longhand::Quit", "Quit Longhand"),
     ("longhand::UseStandardKeymap", "Use the Standard keymap"),
     ("longhand::UseHelixKeymap", "Use the Helix keymap"),
@@ -109,6 +111,10 @@ const TITLES: &[(&str, &str)] = &[
     ("workspace::ImportTheme", "Import theme…"),
     ("workspace::Export", "Export…"),
     ("workspace::ExportArchive", "Export project archive…"),
+    ("workspace::ImportManuscript", "Import manuscript…"),
+    ("import_view::Import", "Import: add the chapters to the project"),
+    ("import_view::Cancel", "Import: cancel"),
+    ("import_view::FocusRules", "Import: go to the rules"),
     ("timeline_view::OpenSelected", "Timeline: open the selected row"),
     ("timeline_view::CycleOrder", "Timeline: switch order (story, reading, both)"),
     ("timeline_view::CycleLanes", "Timeline: switch lanes (none, POV, thread)"),
@@ -178,6 +184,14 @@ const HIDDEN: &[&str] = &[
     "progress::ScrollPageDown",
     "progress::ScrollToTop",
     "progress::ScrollToBottom",
+    "import_view::Confirm",
+    "import_view::LeaveField",
+    "import_view::ScrollUp",
+    "import_view::ScrollDown",
+    "import_view::ScrollPageUp",
+    "import_view::ScrollPageDown",
+    "import_view::ScrollToTop",
+    "import_view::ScrollToBottom",
 ];
 
 /// Exact names for commands, as typed after `:` in the Helix and Vim
@@ -200,6 +214,7 @@ const ALIASES: &[(&str, &[&str])] = &[
     ("workspace::StartRevisionPass", &["pass"]),
     ("picker::Themes", &["theme", "colorscheme"]),
     ("workspace::Export", &["export"]),
+    ("workspace::ImportManuscript", &["import"]),
 ];
 
 pub struct Command {

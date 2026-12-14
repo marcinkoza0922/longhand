@@ -272,6 +272,7 @@ impl Workspace {
             BinderRef::Fact(id) => self.project.record::<Fact>(id).map(|r| r.statement.clone()),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).map(|r| r.title.clone()),
             BinderRef::Manual => Some("Manual".to_owned()),
+            BinderRef::Import => self.import.as_ref().map(|i| format!("Import: {}", i.name)),
         }
     }
 

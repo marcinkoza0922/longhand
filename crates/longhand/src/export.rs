@@ -614,7 +614,7 @@ fn heading(text: &'static str, cx: &App) -> Div {
 
 /// Close the open dialog and open the manual at `section`, the way a picker
 /// hands F1 to the workspace.
-fn help(section: &'static str, window: &mut Window, cx: &mut App) {
+pub(crate) fn help(section: &'static str, window: &mut Window, cx: &mut App) {
     window.close_dialog(cx);
     cx.set_global(crate::manual::HelpRequest(section));
     // The dialog gives focus back to where it was, in the workspace, a

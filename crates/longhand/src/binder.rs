@@ -23,6 +23,8 @@ pub enum BinderRef {
     Thread(Slug),
     /// The manual, open in the editor area (not in the binder).
     Manual,
+    /// A manuscript being imported, in the split view (not in the binder).
+    Import,
 }
 
 /// The views that open in the editor area, from the binder's Timeline,
@@ -76,6 +78,7 @@ impl BinderRef {
             Self::Fact(id) => format!("fact:{id}").into(),
             Self::Thread(id) => format!("thread:{id}").into(),
             Self::Manual => "manual:".into(),
+            Self::Import => "import:".into(),
         }
     }
 
@@ -93,6 +96,7 @@ impl BinderRef {
             "fact" => Self::Fact(slug()?),
             "thread" => Self::Thread(slug()?),
             "manual" => Self::Manual,
+            "import" => Self::Import,
             _ => return None,
         })
     }

@@ -123,9 +123,10 @@ pub(crate) fn plain_to_markdown(text: &str) -> String {
     markdown::write(&atoms)
 }
 
-/// Text from a file Scrivener wrote: UTF-8 (without its byte-order mark),
-/// or Windows-1252 if it isn't valid UTF-8. Line ends become `\n`.
-pub(crate) fn decode_text(bytes: &[u8]) -> String {
+/// Text from a file Scrivener (or another program) wrote: UTF-8 (without
+/// its byte-order mark), or Windows-1252 if it isn't valid UTF-8. Line
+/// ends become `\n`. The app reads Markdown and text manuscripts with it.
+pub fn decode_text(bytes: &[u8]) -> String {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     let text = match std::str::from_utf8(bytes) {
         Ok(s) => s.to_owned(),

@@ -131,6 +131,8 @@ enum Doc {
     Manual(Entity<ManualView>),
     /// Goals, words a day and sessions (`progress`).
     Progress(Entity<ProgressView>),
+    /// A manuscript being imported: the split view (`import`).
+    Import(Entity<crate::import::view::ImportView>),
 }
 
 struct OpenDoc {
@@ -201,6 +203,8 @@ pub struct Workspace {
     /// The Export and archive dialogs, while open.
     export_dialog: Option<WeakEntity<crate::export::ExportDialog>>,
     archive_dialog: Option<WeakEntity<crate::export::ArchiveDialog>>,
+    /// The manuscript being imported, while the split view is open.
+    import: Option<import::ImportSession>,
     ui_state: UiStateStore,
     /// Command names, most recently run first.
     recent_commands: Vec<String>,
@@ -231,8 +235,9 @@ pub struct Workspace {
 }
 
 impl Workspace {
-    pub fn new(project: Project, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let store = UiStateStore::for_project(project.manifest.id);
+    /// The workspace for `project`, its UI state kept in `store`, following
+    /// changes to its folder.
+    pub fn new(project: Project, store: UiStateStore, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut this = Self::with_ui_state(project, store, window, cx);
         this.watch_folder(window, cx);
         this
@@ -293,6 +298,7 @@ impl Workspace {
             export_state: restored.export.clone(),
             export_dialog: None,
             archive_dialog: None,
+            import: None,
             ui_state,
             recent_commands: restored.recent_commands.clone(),
             recent_items: restored.recent.clone(),
@@ -360,6 +366,8 @@ impl Workspace {
             BinderRef::Fact(id) => self.project.record::<Fact>(id).is_some(),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).is_some(),
             BinderRef::Manual => true,
+            // The split view's manuscript isn't kept.
+            BinderRef::Import => false,
         }
     }
 
@@ -406,6 +414,7 @@ impl Workspace {
             BinderRef::Thread(id) => self.open_record(RecordKind::Thread, id, focus, window, cx),
             BinderRef::Calendar(id) => self.open_calendar(id, focus, window, cx),
             BinderRef::Manual => self.open_manual(None, focus, window, cx),
+            BinderRef::Import => {}
             other => {
                 self.show_binder = true;
                 self.select_in_binder(&other, cx);
@@ -470,13 +479,20 @@ impl Workspace {
         self.inspector_dirty = true;
         self.push_sheet_staleness(cx);
         self.select_in_binder(&target, cx);
-        self.remember_item(&target, cx);
+        if target == BinderRef::Import {
+            self.persist_ui_state(cx);
+        } else {
+            // Opening something else closes the split view: its import is dropped.
+            self.import = None;
+            self.remember_item(&target, cx);
+        }
         cx.notify();
     }
 
     fn close_open(&mut self, cx: &mut Context<Self>) {
         self.pending_save = None;
         self.open = None;
+        self.import = None;
         self.story_selection = None;
         self.save_state = SaveState::Saved;
         self.inspector_dirty = true;
@@ -746,7 +762,14 @@ impl Workspace {
     }
 
     fn persist_ui_state(&self, cx: &App) {
-        let item = self.open.as_ref().map(|open| open.target.id().to_string());
+        // With the split view open, what was open before it: the import
+        // isn't reopened.
+        let item = match (&self.open, &self.import) {
+            (Some(open), Some(import)) if open.target == BinderRef::Import => {
+                import.previous.as_ref().map(|p| p.id().to_string())
+            }
+            (open, _) => open.as_ref().map(|open| open.target.id().to_string()),
+        };
         let cursor = self.prose_editor(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
         // Not focus mode's hidden panels: it isn't remembered.
         let (show_binder, show_inspector, show_bottom_panel) = self.chosen_panels();
@@ -1253,6 +1276,7 @@ impl Workspace {
             Some(Doc::Calendar(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
             Some(Doc::Manual(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Progress(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
+            Some(Doc::Import(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             None => {}
         }
     }
@@ -1288,7 +1312,7 @@ impl Workspace {
 
     /// Report something done (not an error) in the status bar, with
     /// `detail` in its tooltip.
-    fn report_info(&mut self, message: SharedString, detail: Option<SharedString>, cx: &mut Context<Self>) {
+    pub(crate) fn report_info(&mut self, message: SharedString, detail: Option<SharedString>, cx: &mut Context<Self>) {
         self.info = Some((message, detail));
         self.notice = None;
         cx.notify();
@@ -1603,6 +1627,7 @@ impl Workspace {
             Some(Doc::Calendar(editor)) => editor.clone().into_any_element(),
             Some(Doc::Manual(v)) => v.clone().into_any_element(),
             Some(Doc::Progress(v)) => v.clone().into_any_element(),
+            Some(Doc::Import(v)) => v.clone().into_any_element(),
             None => div()
                 .size_full()
                 .flex()
@@ -1795,6 +1820,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_import_theme))
             .on_action(cx.listener(Self::on_export))
             .on_action(cx.listener(Self::on_export_archive))
+            .on_action(cx.listener(Self::on_import_manuscript))
             .on_action(cx.listener(Self::on_add_comment))
             .on_action(cx.listener(Self::on_add_suggestion))
             .on_action(cx.listener(Self::on_reply_to_comment))
@@ -1873,6 +1899,7 @@ mod diagnostics;
 mod export;
 mod external;
 mod focus;
+mod import;
 mod manual;
 mod pickers;
 mod prompt;
