@@ -208,6 +208,8 @@ impl InputModeKind for EditorMode {
         cx: &mut gpui::Context<InputBaseState<Self>>,
     ) {
         state.handle_completion_trigger(range, text, window, cx);
+        // longhand: tell the host what was typed (see `InputTypedEvent`).
+        cx.emit(super::InputTypedEvent { text: text.to_owned().into() });
     }
 
     fn clear_inline_completion(

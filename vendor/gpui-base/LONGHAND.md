@@ -63,6 +63,21 @@ Each is marked with a `// longhand:` comment.
    statuses to them: undoing an applied suggestion opens it again, and
    rejects and resolves are undo steps. Files:
    `src/input/base/undo_manager.rs`, `src/input/base/state.rs`.
+7. **What was typed.** `InputTypedEvent { text }` is emitted by a code
+   editor after a change made by typing (keys, an IME commit), never by a
+   paste, undo or redo, or a programmatic edit: from the mode's
+   `on_text_typed` hook, which upstream uses only for completion triggers.
+   Longhand's typographic autocorrect acts on it. Files:
+   `src/input/editor/mod.rs`, `src/input/base/state.rs`.
+8. **Revealing the cursor with its surrounding lines.**
+   `InputBaseState::reveal_cursor` scrolls the active cursor into view
+   keeping `cursor_surrounding_lines` clear, as a vertical move does; a
+   programmatic move (`set_selected_range`, `set_selections`,
+   `set_cursor_position`) reveals only minimally. Longhand's typewriter
+   scrolling asks for more surrounding lines than fit (clamped to half the
+   viewport) and reveals after every selection change. A wrapper around
+   `scroll_to_with_padding`; nothing in the row ↔ y mapping changed. File:
+   `src/input/base/state.rs`.
 
 ## Upstream
 
@@ -70,4 +85,5 @@ Not yet proposed upstream. A cursor-shape option would help any modal
 editor built on GPUI Kit; worth an issue once the API has settled here.
 The same goes for tokens in the code editor (with a `token()` builder on the
 styled `Editor`, which would make change 3 unnecessary), an active-line
-switch, clickable overview-ruler marks and undo-step ids.
+switch, clickable overview-ruler marks and undo-step ids, a typed-text
+event and a public cursor reveal.
