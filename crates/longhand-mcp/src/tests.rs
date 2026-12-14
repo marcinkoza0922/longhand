@@ -551,7 +551,6 @@ fn finds_the_project_above() {
 // ---- Writes through longhand-core ---------------------------------------------
 
 #[test]
-#[ignore = "needs longhand-core agent writes"]
 fn upserts_entities_and_proposes_changes_to_the_writers() {
     let mut h = Harness::new();
     let created = h.ok("upsert_entity", json!({
@@ -561,7 +560,7 @@ fn upserts_entities_and_proposes_changes_to_the_writers() {
     }));
     assert!(created.contains("Created character `captain-reyes`"), "{created}");
     let reyes = h.ok("read_entity", json!({ "id": "captain-reyes" }));
-    assert!(reyes.contains("Provenance: `agent`") && reyes.contains("aliases = [\"Reyes\", \"the captain\"]"), "{reyes}");
+    assert!(reyes.contains("Provenance: `agent`") && reyes.contains("\"Reyes\",") && reyes.contains("\"the captain\","), "{reyes}");
 
     let updated = h.ok("upsert_entity", json!({ "type": "character", "id": "tobin", "fields": { "role": "minor" } }));
     assert!(updated.contains("Updated character `tobin`"), "{updated}");
@@ -589,7 +588,6 @@ fn upserts_entities_and_proposes_changes_to_the_writers() {
 }
 
 #[test]
-#[ignore = "needs longhand-core agent writes"]
 fn creates_types_and_proposes_type_changes() {
     let mut h = Harness::new();
     let created = h.ok("upsert_entity_type", json!({
@@ -606,7 +604,6 @@ fn creates_types_and_proposes_type_changes() {
 }
 
 #[test]
-#[ignore = "needs longhand-core agent writes"]
 fn annotates_and_resolves() {
     let mut h = Harness::new();
     h.ok("begin_task", json!({ "title": "Read-through" }));
