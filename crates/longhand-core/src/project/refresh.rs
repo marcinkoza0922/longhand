@@ -40,6 +40,8 @@ impl Project {
     /// before every tool call. Neither has unsaved state in `Project`: the
     /// app compares the result with its open editor (`docs/design.md` §4).
     pub fn refresh(&mut self) -> ExternalChanges {
-        todo!("milestone 5: external changes")
+        // Placeholder until milestone 5's external changes land: callers
+        // (the MCP server) may already call it.
+        ExternalChanges::default()
     }
 }

@@ -1521,5 +1521,6 @@ mod bible;
 mod diagnostics;
 mod pickers;
 mod prompt;
+mod review;
 #[cfg(test)]
 mod tests;
