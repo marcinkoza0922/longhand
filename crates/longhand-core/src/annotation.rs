@@ -26,6 +26,7 @@ use crate::Slug;
 use crate::mentions::LinkOverride;
 
 mod attach;
+mod merge;
 #[cfg(test)]
 mod tests;
 
@@ -464,18 +465,6 @@ impl SceneAnnotations {
     }
 
     /// A short hex id not used in this file.
-    /// Merge a version of the file changed by someone else (`theirs`, read
-    /// from disk and attached to `prose`) into these annotations (`ours`),
-    /// three ways by id against `base` (the file as last read). Added on
-    /// either side are kept; changed on one side take that side; changed on
-    /// both, ours wins; deleted on one side and unchanged on the other are
-    /// deleted (`docs/design.md` §4, Conflicts). Unparsed lines of
-    /// `theirs` are kept. `self` and `theirs` must be attached to `prose`.
-    pub fn merge(&mut self, base: &SceneAnnotations, theirs: &SceneAnnotations, prose: &str) {
-        let _ = (base, theirs, prose);
-        todo!("milestone 5: external changes")
-    }
-
     pub fn new_id(&self) -> String {
         loop {
             let id = uuid::Uuid::new_v4().simple().to_string()[..6].to_owned();

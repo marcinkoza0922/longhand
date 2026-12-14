@@ -47,6 +47,12 @@ adding scripts.
   with `\n` for Enter. E.g. the comment dialog with text in it:
   `--wait 12 --keys 'ctrl-alt-m "Two\nlines"'` (typing takes ~60 ms a key,
   so give it time). Standard keymap keys.
+- `--external PATH=FILE` (repeatable) writes FILE's contents to PATH in the
+  project two seconds after opening, as an agent would (temp file, then
+  rename), so the shot shows the app following a change from outside (the
+  folder watcher): e.g. an edited `bible/characters/mara-voss.md` with
+  `entity:mara-voss` open, or an extra line in
+  `annotations/untitled-scene.jsonl` with the scene open.
 - The tool builds `longhand` first and stops each app it starts. Don't
   stop leftovers with `pkill -f <project path>`: that matches the calling
   shell's own command line too.

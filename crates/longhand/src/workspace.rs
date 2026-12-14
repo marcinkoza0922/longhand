@@ -155,6 +155,8 @@ pub struct Workspace {
     /// Binder ids of recently opened items, most recent first.
     recent_items: Vec<String>,
     focus: FocusHandle,
+    /// Follows changes to the project folder made outside the app.
+    folder_watcher: Option<external::FolderWatcher>,
     _dialog_subscription: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
@@ -162,7 +164,9 @@ pub struct Workspace {
 impl Workspace {
     pub fn new(project: Project, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let store = UiStateStore::for_project(project.manifest.id);
-        Self::with_ui_state(project, store, window, cx)
+        let mut this = Self::with_ui_state(project, store, window, cx);
+        this.watch_folder(window, cx);
+        this
     }
 
     pub fn with_ui_state(project: Project, ui_state: UiStateStore, window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -214,6 +218,7 @@ impl Workspace {
             recent_commands: restored.recent_commands.clone(),
             recent_items: restored.recent.clone(),
             focus: cx.focus_handle(),
+            folder_watcher: None,
             _dialog_subscription: None,
             _subscriptions: subscriptions,
         };
@@ -456,9 +461,15 @@ impl Workspace {
                 let result = self
                     .project
                     .save_scene_prose(&id, &text)
-                    .and_then(|()| self.project.set_annotations(&id, annotations));
+                    .and_then(|()| self.project.set_annotations(&id, annotations.clone()));
                 if result.is_ok() {
                     self.inspector_dirty = true;
+                    // Someone else's annotations merged in on the way to disk.
+                    let saved = self.project.annotations(&id);
+                    if saved.to_jsonl(&text) != annotations.to_jsonl(&text) {
+                        editor.update(cx, |editor, cx| editor.merge_annotations(&annotations, &saved, &text, cx));
+                        self.review_changed(cx);
+                    }
                 }
                 result.map_err(SaveError::from)
             }
@@ -515,7 +526,6 @@ impl Workspace {
     fn reload_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(open) = &self.open else { return };
         let target = open.target.clone();
-        let cursor = open.prose(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
         let result = match &target {
             BinderRef::Scene(id) => self.project.reload_scene(id),
             BinderRef::Entity(id) => self.project.reload_entity(id),
@@ -525,11 +535,7 @@ impl Workspace {
             self.save_state = SaveState::Failed(e.to_string().into());
             return cx.notify();
         }
-        self.close_open(cx);
-        self.open_item(target.clone(), true, window, cx);
-        if let Some(editor) = self.prose_editor(cx) {
-            editor.update(cx, |editor, cx| editor.set_cursor(cursor, window, cx));
-        }
+        self.reopen(true, window, cx);
         if matches!(target, BinderRef::Entity(_)) {
             self.bible_changed(cx);
         } else {
@@ -538,20 +544,32 @@ impl Workspace {
     }
 
     /// Resolve a conflict by writing Longhand's version over the file.
+    /// Writes even though the project, having followed the change on disk
+    /// (`external.rs`), no longer sees one.
     fn keep_open(&mut self, cx: &mut Context<Self>) {
         let Some(open) = &self.open else { return };
         let result = match &open.doc {
             Doc::Scene(editor) => {
                 let id = open.scene_id().expect("a scene").clone();
                 let text = editor.read(cx).text(cx);
-                self.project.overwrite_scene_prose(&id, &text)
+                let annotations = editor.read(cx).annotations().clone();
+                self.project
+                    .overwrite_scene_prose(&id, &text)
+                    .and_then(|()| self.project.set_annotations(&id, annotations))
             }
             Doc::Entity(sheet) => {
                 let sheet = sheet.read(cx);
                 let (meta, prose) = (sheet.meta(cx), sheet.prose(cx));
                 self.project.overwrite_entity(meta, &prose)
             }
-            Doc::Type(_) => Ok(()),
+            Doc::Type(editor) => {
+                let editor = editor.read(cx);
+                let id = editor.id().clone();
+                match editor.entity_type(cx) {
+                    Ok(ty) => self.project.save_entity_type(&id, ty),
+                    Err(message) => Err(Error::Invalid(message)),
+                }
+            }
         };
         self.save_state = match result {
             Ok(()) => SaveState::Saved,
@@ -1519,6 +1537,7 @@ fn same_type(a: &longhand_core::entity::EntityType, b: &longhand_core::entity::E
 mod annotations;
 mod bible;
 mod diagnostics;
+mod external;
 mod pickers;
 mod prompt;
 mod review;

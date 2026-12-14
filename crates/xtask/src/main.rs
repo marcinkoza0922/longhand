@@ -33,6 +33,10 @@ Commands:
       --collapse KEYS        Inspector sections to start collapsed, comma-separated
                              (scene, facts, mentions, ambiguous, annotations, orphaned,
                              closed; +key expands one), to show those below
+      --external PATH=FILE   Two seconds after opening, write FILE's contents to PATH
+                             (relative to the project) as an agent would (temp file,
+                             then rename), to see the app follow a change from
+                             outside; may be repeated
   help                       Show this.
 ";
 
@@ -70,7 +74,13 @@ struct ShotArgs {
     collapse: Option<String>,
     /// Keys to press once the window is up.
     keys: Option<String>,
+    /// Files to write into the project while the app runs: (path in the
+    /// project, file whose contents to write).
+    external: Vec<(PathBuf, PathBuf)>,
 }
+
+/// How long after opening `--external` writes happen.
+const EXTERNAL_AFTER: Duration = Duration::from_secs(2);
 
 impl ShotArgs {
     fn parse(args: &[String]) -> Result<Self> {
@@ -83,6 +93,7 @@ impl ShotArgs {
             annotation: None,
             collapse: None,
             keys: None,
+            external: Vec::new(),
         };
         let mut args = args.iter();
         while let Some(arg) = args.next() {
@@ -93,6 +104,11 @@ impl ShotArgs {
                 "--annotation" => parsed.annotation = Some(value("--annotation")?),
                 "--collapse" => parsed.collapse = Some(value("--collapse")?),
                 "--keys" => parsed.keys = Some(value("--keys")?),
+                "--external" => {
+                    let spec = value("--external")?;
+                    let (path, file) = spec.split_once('=').ok_or("--external takes PATH=FILE")?;
+                    parsed.external.push((path.into(), file.into()));
+                }
                 "--view" => {
                     let view = value("--view")?;
                     if !["source", "preview", "rendered"].contains(&view.as_str()) {
@@ -172,7 +188,15 @@ fn shot(args: ShotArgs) -> Result<()> {
             .stdout(fs::File::create(&log)?)
             .stderr(Stdio::from(fs::File::options().append(true).open(&log)?))
             .spawn()?;
-        thread::sleep(args.wait);
+        if args.external.is_empty() {
+            thread::sleep(args.wait);
+        } else {
+            thread::sleep(EXTERNAL_AFTER);
+            for (path, file) in &args.external {
+                write_external(&project.join(path), &fs::read(file)?)?;
+            }
+            thread::sleep(args.wait.saturating_sub(EXTERNAL_AFTER).max(Duration::from_secs(1)));
+        }
         if let Some(status) = child.try_wait()? {
             let log_text = fs::read_to_string(&log).unwrap_or_default();
             return Err(format!("longhand exited early ({status}); {}:\n{log_text}", log.display()).into());
@@ -225,6 +249,16 @@ fn ui_state(item: &str, view: &str) -> String {
     toml::to_string(&table).expect("plain values serialize")
 }
 
+/// Write a file into the project as an agent does: a temp file, then a rename.
+fn write_external(path: &Path, contents: &[u8]) -> Result<()> {
+    fs::create_dir_all(path.parent().ok_or("a path in the project")?)?;
+    let name = path.file_name().ok_or("a file name")?.to_string_lossy();
+    let tmp = path.with_file_name(format!(".{name}.xtask.tmp"));
+    fs::write(&tmp, contents)?;
+    fs::rename(&tmp, path)?;
+    Ok(())
+}
+
 fn copy_dir(from: &Path, to: &Path) -> Result<()> {
     for entry in fs::read_dir(from)? {
         let entry = entry?;
@@ -269,6 +303,9 @@ mod tests {
         let parsed = ShotArgs::parse(&args(&["--annotation", "c1a7f3", "--keys", "ctrl-alt-m"])).unwrap();
         assert_eq!(parsed.annotation.as_deref(), Some("c1a7f3"));
         assert_eq!(parsed.keys.as_deref(), Some("ctrl-alt-m"));
+        let parsed = ShotArgs::parse(&args(&["--external", "bible/x.md=/tmp/x.md"])).unwrap();
+        assert_eq!(parsed.external, vec![(PathBuf::from("bible/x.md"), PathBuf::from("/tmp/x.md"))]);
+        assert!(ShotArgs::parse(&args(&["--external", "bible/x.md"])).is_err());
     }
 
     #[test]
