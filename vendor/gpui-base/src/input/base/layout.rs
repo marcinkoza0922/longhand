@@ -4,7 +4,10 @@ use gpui::{Bounds, Pixels, ShapedLine, TextAlign, px};
 
 use crate::Side;
 
-use super::{WrappingIndent, display_map::LineLayout};
+use super::{
+    WrappingIndent,
+    display_map::{LineLayout, RowHeights},
+};
 
 #[derive(Clone, Default)]
 pub(crate) struct WhitespaceIndicators {
@@ -98,6 +101,8 @@ pub(super) struct LastLayout {
     pub(super) visible_range_offset: Range<usize>,
     pub(super) lines: Rc<Vec<LineLayout>>,
     pub(super) line_height: Pixels,
+    /// longhand: the heights of the display rows as laid out, in line heights.
+    pub(super) row_heights: RowHeights,
     pub(super) wrap_width: Option<Pixels>,
     pub(super) wrapping_indent: WrappingIndent,
     pub(super) line_number_width: Pixels,
@@ -204,7 +209,14 @@ impl LastLayout {
     }
 
     pub(super) fn display_row_y(&self, display_row: usize) -> Pixels {
-        let delta = display_row as f64 - self.anchor_display_row as f64;
+        // longhand: rows of different heights; `top` is `row` when they are not.
+        let delta =
+            self.row_heights.top(display_row) - self.row_heights.top(self.anchor_display_row);
         self.visible_top + px((f64::from(f32::from(self.line_height)) * delta) as f32)
+    }
+
+    /// longhand: the height of a display row.
+    pub(super) fn display_row_height(&self, display_row: usize) -> Pixels {
+        self.line_height * self.row_heights.height(display_row)
     }
 }

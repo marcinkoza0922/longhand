@@ -1023,12 +1023,9 @@ closed annotation, spelling, grammar).
 - Clicking a gutter icon or a ruler tick puts the cursor at the mark's
   start and focuses the editor.
 - **Spacing**: in live preview and rendered, a scene break always has a
-  row of space above and below it, added with spacers where the Markdown
-  has no blank line. Blank lines between paragraphs still show as a full
-  row: the editor's rows are all one height, so a spacer can add whole rows
-  but can't make a blank line shorter. Real paragraph spacing (less than a
-  row) needs rows of different heights in the vendored engine; see
-  `docs/spikes/prose-editor.md`, "Milestone 4".
+  row of space above and below it: the blank lines beside it stay full
+  rows, and spacers add the row where the Markdown has no blank line.
+  Blank lines between paragraphs are shorter (below).
 - **Paragraph spacing** (milestone 7): in live preview and rendered, a
   blank line between paragraphs is drawn `[prose] paragraph_spacing` rows
   tall (`config.toml`; default 0.5), and in Source as a full row. It stays
@@ -1037,7 +1034,13 @@ closed annotation, spelling, grammar).
   (the line height unless the editor's spacing hook says otherwise) and a
   prefix sum for row ↔ y, used by scrolling, the visible range, revealing
   the cursor, mouse hits and the overview ruler. Scene-break spacers stay
-  whole rows.
+  whole rows. *Done:* the heights come from the editor's spacer provider
+  (`LineHeight`), per buffer line; a run of blank lines with a paragraph
+  (or heading) on both sides is short, every line of it, while blank lines
+  at the start or end of the scene and beside a scene break stay full
+  rows. The caret on a short row is as short as the row. The setting is
+  read on each change and when it differs at render, and kept from 0.1 to
+  3 rows. See `docs/spikes/prose-editor.md`, "Milestone 7".
 
 ### Automatic entity links
 
@@ -2020,8 +2023,8 @@ These need to be checked early, mostly as part of the milestone 0 spike.
    with hidden markers as inline tokens. Milestone 4 moved it to the
    code-editor mode (`EditorState`) for the overview ruler and spacers.
    `gpui-base` is vendored since milestone 2 (block caret, tokens in the code
-   editor; `vendor/gpui-base/LONGHAND.md`). Paragraph spacing of less than a
-   row is still open (§5; milestone 7).
+   editor; `vendor/gpui-base/LONGHAND.md`). Milestone 7 added rows of
+   different heights, for paragraph spacing (§5).
 2. **Git push.** Push runs the system `git` binary (see §7). If `gix`'s own
    push support turns out to be mature enough, that could change later; it
    isn't needed for anything else.

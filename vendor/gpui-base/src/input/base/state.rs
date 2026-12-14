@@ -1394,7 +1394,8 @@ impl<M: InputModeKind> InputBaseState<M> {
                 let pos = line
                     .position_for_index(local_offset, last_layout, false)
                     .unwrap_or_else(|| point(px(0.), px(0.)));
-                let sub_line_index = (pos.y / line_height) as usize;
+                // longhand: rows are this line's row height tall.
+                let sub_line_index = (pos.y / line.row_height(line_height)) as usize;
                 let adjusted_pos = point(pos.x + last_layout.text_origin_x, pos.y + y_offset);
                 return (vi, sub_line_index, Some(adjusted_pos));
             }
@@ -3405,7 +3406,10 @@ impl<M: InputModeKind> InputBaseState<M> {
             .display_map
             .offset_to_display_row(offset, self.line_end_affinity_at(offset));
         let line_height_f64 = f64::from(f32::from(line_height));
-        let row_offset_y_f64 = line_height_f64 * (display_row as f64);
+        // longhand: the row's top and height through the row heights.
+        let row_offset_y_f64 = line_height_f64 * self.display_map.display_row_top(display_row);
+        let row_height_f64 =
+            line_height_f64 * f64::from(self.display_map.display_row_height(display_row));
 
         // For Right alignment use 0 margin: the cursor indicator is clamped inside bounds
         // in layout_cursors, so shifting the text here would cause a first-click visual jump.
@@ -3451,7 +3455,7 @@ impl<M: InputModeKind> InputBaseState<M> {
         let mut target_y_f64 = super::element::reveal_row_f64(
             was_y_f64,
             row_offset_y_f64,
-            line_height_f64,
+            row_height_f64,
             f64::from(f32::from(bounds.size.height)),
             f64::from(f32::from(edge_height)),
         );
@@ -4184,7 +4188,8 @@ impl<M: InputModeKind> InputBaseState<M> {
             if pos.y < px(0.) && pos.y >= -spacer_above {
                 pos.y = px(0.);
             } else if pos.y >= height && pos.y < height + ghost_height + spacer_below {
-                pos.y = height - line_height;
+                // longhand: the last row, at this line's row height.
+                pos.y = height - line_layout.row_height(line_height);
             }
 
             // Return offset by use closest_index_for_x if is single line mode.
@@ -4224,7 +4229,10 @@ impl<M: InputModeKind> InputBaseState<M> {
             .zip(last_line_pos)
             .zip(last_layout.visible_line_byte_offsets.last())
             .map(|((line_layout, pos), line_start)| {
-                let last_row_top = (line_layout.size(line_height).height - line_height).max(px(0.));
+                // longhand: the last row, at this line's row height.
+                let last_row_top = (line_layout.size(line_height).height
+                    - line_layout.row_height(line_height))
+                .max(px(0.));
                 let pos = point(pos.x, last_row_top);
                 (
                     self.resolve_index(line_start + line_layout.len()),
@@ -4736,7 +4744,7 @@ impl<M: InputModeKind> InputBaseState<M> {
         };
 
         let (_, _, start_pos) = self.line_and_position_for_offset(range.start);
-        let (_, _, end_pos) = self.line_and_position_for_offset(range.end);
+        let (end_line, _, end_pos) = self.line_and_position_for_offset(range.end);
 
         let Some(start_pos) = start_pos else {
             return None;
@@ -4744,10 +4752,17 @@ impl<M: InputModeKind> InputBaseState<M> {
         let Some(end_pos) = end_pos else {
             return None;
         };
+        // longhand: down to the bottom of the end's row, at its line's height.
+        let end_row_height = last_layout
+            .lines
+            .get(end_line)
+            .map_or(last_layout.line_height, |line| {
+                line.row_height(last_layout.line_height)
+            });
 
         Some(Bounds::from_corners(
             last_bounds.origin + start_pos,
-            last_bounds.origin + end_pos + point(px(0.), last_layout.line_height),
+            last_bounds.origin + end_pos + point(px(0.), end_row_height),
         ))
     }
 

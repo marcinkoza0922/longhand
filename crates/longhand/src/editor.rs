@@ -152,8 +152,10 @@ pub struct SceneEditor {
     hover: links::Hover,
     /// Gutter and overview-ruler marks, by layer.
     marks: marks::Marks,
-    /// The editor's spacers (`spacing`).
+    /// The editor's spacers and line heights (`spacing`).
     spacing: std::rc::Rc<spacing::Spacing>,
+    /// `[prose] paragraph_spacing` as last applied.
+    paragraph_spacing: f32,
     annotations: annotations::AnnotationLayer,
     diagnostics: diagnostics::DiagnosticLayer,
     _subscriptions: Vec<Subscription>,
@@ -209,6 +211,7 @@ impl SceneEditor {
             hover: links::Hover::default(),
             marks: marks::Marks::default(),
             spacing,
+            paragraph_spacing: paragraph_spacing(cx),
             annotations: annotations::AnnotationLayer::default(),
             diagnostics: diagnostics::DiagnosticLayer::default(),
             _subscriptions: subscriptions,
@@ -415,13 +418,18 @@ impl SceneEditor {
         decorations
     }
 
-    /// Space around scene breaks in live preview and rendered (`spacing`).
+    /// Paragraph spacing and space around scene breaks in live preview and
+    /// rendered (`spacing`).
     fn sync_spacing(&mut self, cx: &mut Context<Self>) {
-        let spacers = match self.view {
-            ViewMode::Source => Vec::new(),
-            ViewMode::Preview | ViewMode::Rendered => spacing::spacers(&self.text, &self.concealed),
+        self.paragraph_spacing = paragraph_spacing(cx);
+        let (spacers, heights) = match self.view {
+            ViewMode::Source => (Vec::new(), Vec::new()),
+            ViewMode::Preview | ViewMode::Rendered => (
+                spacing::spacers(&self.text, &self.concealed),
+                spacing::paragraph_heights(&self.text, &self.concealed, self.paragraph_spacing),
+            ),
         };
-        if self.spacing.set(spacers) {
+        if self.spacing.set(spacers, heights) {
             self.state.update(cx, |state, cx| state.refresh_spacers(cx));
         }
     }
@@ -558,6 +566,13 @@ fn longhand_core_position(text: &str, offset: usize) -> gpui_kit::component::inp
     gpui_kit::component::input::Position::new(line as u32, character as u32)
 }
 
+/// Rows between paragraphs in live preview and rendered: `[prose]
+/// paragraph_spacing`, kept from a tenth of a row to three rows.
+fn paragraph_spacing(cx: &App) -> f32 {
+    let spacing = cx.try_global::<crate::config::Config>().map_or(0.5, |c| c.prose.paragraph_spacing);
+    if spacing.is_finite() { spacing.clamp(0.1, 3.) } else { 0.5 }
+}
+
 /// Serif families to try for prose, in order. A setting replaces this in
 /// milestone 7; `LONGHAND_PROSE_FONT` overrides it until then.
 const PROSE_FONTS: &[&str] = &["Noto Serif", "Source Serif 4", "Literata", "Libertinus Serif", "Liberation Serif", "DejaVu Serif"];
@@ -594,6 +609,9 @@ fn toolbar_button(
 impl Render for SceneEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_modal(cx);
+        if self.paragraph_spacing != paragraph_spacing(cx) {
+            self.sync_spacing(cx);
+        }
         let key_context = self.key_context(cx);
         let theme = cx.theme();
         let toolbar = h_flex()

@@ -13,6 +13,9 @@ mod inline_line;
 pub(crate) use inline_line::{InlineFragment, InputLine};
 mod fold_map;
 mod folding;
+// longhand: rows of different heights.
+mod row_heights;
+pub(crate) use row_heights::RowHeights;
 mod spacer_map;
 mod text_wrapper;
 mod wrap_map;
