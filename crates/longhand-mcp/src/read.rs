@@ -464,12 +464,14 @@ pub fn list_annotations(server: &mut Server, args: &Args) -> ToolResult {
 }
 
 /// Write a scene's annotations (threads with their replies), returning how
-/// many top-level ones were listed.
+/// many top-level ones were listed. Revision marks are left out: they are
+/// the writer's record of their own revision pass, not notes for agents
+/// (`docs/design.md` §6), and there can be hundreds.
 fn write_annotations(out: &mut String, all: &SceneAnnotations, prose: &str, include_closed: bool, me: &str) -> usize {
     let paras = paragraphs(prose);
     let mut listed = 0;
     for (a, range) in all.iter() {
-        if a.is_reply() || (!include_closed && !a.status.is_open()) {
+        if a.is_reply() || a.is_revision() || (!include_closed && !a.status.is_open()) {
             continue;
         }
         listed += 1;
