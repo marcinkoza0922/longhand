@@ -127,7 +127,7 @@ fn card_shown(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> Optio
 /// The styles on exactly `range`, as (background, underline).
 fn styles_on(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, range: Range<usize>) -> Vec<(bool, bool)> {
     editor.read_with(cx, |editor, cx| {
-        (editor.state.read(cx).decorations().iter())
+        (editor.decorations(cx).iter())
             .filter(|d| d.range == range)
             .map(|d| (d.style.background_color.is_some(), d.style.underline.is_some()))
             .collect()

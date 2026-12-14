@@ -4718,6 +4718,34 @@ impl<M: InputModeKind> InputBaseState<M> {
         ))
     }
 
+    /// longhand: the overview ruler marks as last painted, in window
+    /// coordinates, each across the whole track, with the first byte offset
+    /// of the decorations it shows.
+    pub fn overview_ruler_marks(&self) -> Vec<(Bounds<Pixels>, usize)> {
+        self.overview_ruler_rows.borrow().hits.clone()
+    }
+
+    /// longhand: the overview ruler mark at `position`, in window coordinates,
+    /// as last painted: the first byte offset of the decorations it shows. A
+    /// mark counts across the whole track and `slop` above and below, so a
+    /// short one is easy to hit. The nearest mark wins.
+    pub fn overview_ruler_mark_at(&self, position: Point<Pixels>, slop: Pixels) -> Option<usize> {
+        let rows = self.overview_ruler_rows.borrow();
+        rows.hits
+            .iter()
+            .filter(|(bounds, _)| {
+                position.x >= bounds.left()
+                    && position.x < bounds.right()
+                    && position.y >= bounds.top() - slop
+                    && position.y < bounds.bottom() + slop
+            })
+            .min_by(|(a, _), (b, _)| {
+                let distance = |b: &Bounds<Pixels>| (b.center().y - position.y).abs();
+                f32::from(distance(a)).total_cmp(&f32::from(distance(b)))
+            })
+            .map(|(_, offset)| *offset)
+    }
+
     /// Return the rendered bounds of a zero-based buffer row, across its soft wraps.
     ///
     /// The bounds span the input from the gutter to the right edge, and follow the
@@ -14980,6 +15008,17 @@ impl InputBaseState<crate::input::EditorMode> {
         } = &mut self.mode
         {
             *a = active_line_only_when_focused;
+        }
+        self
+    }
+
+    /// longhand: set whether the cursor's line is highlighted. Default: true.
+    pub fn active_line(mut self, active_line: bool) -> Self {
+        if let LayoutMode::CodeEditor {
+            active_line: a, ..
+        } = &mut self.mode
+        {
+            *a = active_line;
         }
         self
     }

@@ -122,6 +122,11 @@ pub(crate) struct InlineTokenPresentation {
     listener: Option<InlineTokenClickListener>,
     hover_listener: Option<InlineTokenHoverListener>,
     secret: bool,
+    /// longhand: a renderer set on the state itself
+    /// ([`InputBaseState::set_token_renderer`]), which wins over the one a
+    /// styled control installs on every render. The styled `Editor` has no
+    /// way to pass a renderer, so a code editor with tokens sets it here.
+    state_renderer: Option<InlineTokenRenderer>,
 }
 impl InlineTokenPresentation {
     pub(crate) fn token<R: IntoElement>(
@@ -159,7 +164,8 @@ impl InlineTokenPresentation {
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
-        if let Some(render) = &self.renderer {
+        // longhand: the state's own renderer first.
+        if let Some(render) = self.state_renderer.as_ref().or(self.renderer.as_ref()) {
             render(token, window, cx)
         } else {
             gpui::div()
@@ -182,7 +188,26 @@ pub(super) struct TokenLayoutCache {
 impl<M: InputModeKind> InputBaseState<M> {
     /// Inject presentation from a view without editing or notifying the document.
     pub(crate) fn set_token_presentation(&mut self, presentation: InlineTokenPresentation) {
-        self.token_presentation = presentation;
+        // longhand: keep the state's own renderer.
+        let state_renderer = self.token_presentation.state_renderer.take();
+        self.token_presentation = InlineTokenPresentation {
+            state_renderer,
+            ..presentation
+        };
+    }
+    /// longhand: set the element every token renders as, for any view of this
+    /// state. It wins over a renderer the view passes (`Textarea::token`),
+    /// and is the only way to give the styled `Editor` one. `None` goes back
+    /// to the view's.
+    pub fn set_token_renderer<R: IntoElement>(
+        &mut self,
+        render: Option<impl Fn(&InlineTokenContext, &mut Window, &mut App) -> R + 'static>,
+    ) {
+        self.token_presentation.state_renderer = render.map(|render| {
+            Rc::new(move |token: &InlineTokenContext, window: &mut Window, cx: &mut App| {
+                render(token, window, cx).into_any_element()
+            }) as InlineTokenRenderer
+        });
     }
     /// Install a styled control's renderer, click listener and secrecy without
     /// editing or notifying the document. Not part of the supported API.
@@ -198,6 +223,8 @@ impl<M: InputModeKind> InputBaseState<M> {
             listener,
             hover_listener: self.token_presentation.hover_listener.clone(),
             secret,
+            // longhand: keep the state's own renderer.
+            state_renderer: self.token_presentation.state_renderer.take(),
         };
     }
     /// Install a styled control's token hover listener without editing or

@@ -747,7 +747,12 @@ fn visible_buffer_span(
 #[derive(Default)]
 pub(super) struct OverviewRulerRows {
     key: Option<OverviewRulerKey>,
-    rows: Vec<(OverviewRulerLane, Option<Hsla>, Range<usize>)>,
+    // longhand: each mark's first byte offset too, for `hits`.
+    rows: Vec<(OverviewRulerLane, Option<Hsla>, Range<usize>, usize)>,
+    /// longhand: the marks as last painted, each across the whole track, with
+    /// the first byte offset of the decorations it shows (see
+    /// `InputBaseState::overview_ruler_mark_at`).
+    pub(super) hits: Vec<(Bounds<Pixels>, usize)>,
 }
 
 #[derive(PartialEq)]
@@ -816,11 +821,12 @@ fn layout_overview_ruler<M: InputModeKind>(
                         DecorationRows::Lines { rows, .. } => rows,
                         DecorationRows::Boundary(row) => row..row,
                     };
-                (decoration.lane(), decoration.color(), rows)
+                (decoration.lane(), decoration.color(), rows, decoration.range().start)
             })
             .collect();
-        rows.sort_by_key(|(lane, _, rows)| (lane_index(*lane), rows.start));
+        rows.sort_by_key(|(lane, _, rows, offset)| (lane_index(*lane), rows.start, *offset));
         *cache = OverviewRulerRows {
+            hits: Vec::new(),
             key: Some(OverviewRulerKey {
                 decorations: state.extras.overview_ruler_revision(),
                 document: state.document_revision,
@@ -833,6 +839,7 @@ fn layout_overview_ruler<M: InputModeKind>(
         };
     }
     if cache.rows.is_empty() {
+        cache.hits.clear();
         return Vec::new();
     }
 
@@ -855,7 +862,9 @@ fn layout_overview_ruler<M: InputModeKind>(
     };
     let foreground = state.editor_style.foreground;
     let mut merged: Vec<(OverviewRulerLane, Hsla, Pixels, Pixels)> = Vec::new();
-    for (lane, color, rows) in &cache.rows {
+    // longhand: where each merged mark is, and the first offset it shows.
+    let mut offsets: Vec<usize> = Vec::new();
+    for (lane, color, rows, offset) in &cache.rows {
         let (top, bottom) = (y(rows.start), y(rows.end));
         // A short mark grows around its centre and stays inside the track.
         let height = (bottom - top).max(MIN_OVERVIEW_RULER_MARK_HEIGHT);
@@ -865,10 +874,27 @@ fn layout_overview_ruler<M: InputModeKind>(
         match merged.last_mut() {
             Some(last) if last.0 == *lane && last.1 == color && top <= last.3 + px(1.) => {
                 last.3 = last.3.max(top + height);
+                let first = offsets.last_mut().expect("one per merged mark");
+                *first = (*first).min(*offset);
             }
-            _ => merged.push((*lane, color, top, top + height)),
+            _ => {
+                merged.push((*lane, color, top, top + height));
+                offsets.push(*offset);
+            }
         }
     }
+    // longhand: remember the marks for `overview_ruler_mark_at`.
+    let hits = merged
+        .iter()
+        .zip(&offsets)
+        .map(|((_, _, top, bottom), offset)| {
+            (
+                Bounds::from_corners(point(track.left(), *top), point(track.right(), *bottom)),
+                *offset,
+            )
+        })
+        .collect();
+    cache.hits = hits;
 
     let third = track.size.width / 3.;
     merged
@@ -4402,8 +4428,10 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
         let active_row = {
             let state = self.state.read(cx);
             current_row.filter(|_| {
-                !state.mode.is_active_line_only_when_focused()
-                    || state.has_selection_focus(window, cx)
+                // longhand: `has_active_line` can turn the band off.
+                state.mode.has_active_line()
+                    && (!state.mode.is_active_line_only_when_focused()
+                        || state.has_selection_focus(window, cx))
             })
         };
         // Ghost lines follow the cursor row's text, so they push down the

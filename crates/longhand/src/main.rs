@@ -1,6 +1,7 @@
 //! Longhand: a desktop application for writing novels.
 
 mod app;
+mod assets;
 mod bible;
 mod binder;
 mod commands;
@@ -23,7 +24,7 @@ fn main() {
     // `longhand [PROJECT]`: a project folder or its longhand.toml.
     let path = std::env::args_os().nth(1).map(PathBuf::from);
 
-    gpui_kit::application().with_assets(gpui_kit::assets::Assets).run(move |cx| {
+    gpui_kit::application().with_assets(assets::Assets).run(move |cx| {
         gpui_kit::init(cx);
         app::init(cx);
 

@@ -4,19 +4,23 @@
 //! - **Live preview**: markers hidden, except in the paragraph with the cursor.
 //! - **Rendered**: markers always hidden, with a formatting toolbar.
 //!
-//! All three use one GPUI Kit `TextareaState`, so switching views keeps the
-//! text, the selection and the undo history. Hidden markers are *inline
-//! tokens*: atomic ranges drawn by our own (empty) element, which the cursor
-//! steps over in one keypress and backspace deletes whole. See
-//! `docs/spikes/prose-editor.md`.
+//! All three use one GPUI Kit `EditorState` (the code-editor mode, set up for
+//! prose: soft wrap, a serif font, no line numbers, folding, indent guides,
+//! auto-closing or active-line band), so switching views keeps the text, the
+//! selection and the undo history. Hidden markers are *inline tokens*:
+//! atomic ranges drawn by our own (empty) element, which the cursor steps
+//! over in one keypress and backspace deletes whole (tokens in the code
+//! editor are a vendored change, `vendor/gpui-base/LONGHAND.md`). The code
+//! editor adds what the textarea lacks: the overview ruler and spacers
+//! (`marks`, `spacing`). See `docs/spikes/prose-editor.md`.
 
 use std::ops::Range;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{
-    InlineToken, InlineTokenContext, InputContent, InputEditsEvent, InputEvent, TextDecoration, Textarea,
-    TextareaState,
+    Editor, EditorState, InlineToken, InlineTokenContext, InputContent, InputEditsEvent, InputEvent, TextDecoration,
+    TextDecorationCollection,
 };
 use gpui_kit::component::theme::Theme;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
@@ -31,12 +35,18 @@ use longhand_core::text::word_count;
 const MEASURE: f32 = 720.;
 const PROSE_SIZE: f32 = 17.;
 const PROSE_LINE_HEIGHT: f32 = 1.6;
+/// Where the mark gutter ends, from the left of the text column: just short
+/// of the text, which starts after the editor's 24 px padding.
+const GUTTER_RIGHT: f32 = 20.;
 
 pub mod annotations;
 mod diagnostics;
 mod links;
 pub mod marks;
 mod modal;
+mod spacing;
+#[cfg(test)]
+mod tests;
 
 pub const CONTEXT: &str = "SceneEditor";
 
@@ -118,7 +128,10 @@ pub struct Links {
 }
 
 pub struct SceneEditor {
-    state: Entity<TextareaState>,
+    state: Entity<EditorState>,
+    /// The one collection `restyle` fills: Markdown, links, annotations and
+    /// diagnostics, composed.
+    decorations: TextDecorationCollection,
     view: ViewMode,
     /// The text as of the last change, and what was derived from it.
     text: String,
@@ -136,6 +149,8 @@ pub struct SceneEditor {
     hover: links::Hover,
     /// Gutter and overview-ruler marks, by layer.
     marks: marks::Marks,
+    /// The editor's spacers (`spacing`).
+    spacing: std::rc::Rc<spacing::Spacing>,
     annotations: annotations::AnnotationLayer,
     diagnostics: diagnostics::DiagnosticLayer,
     _subscriptions: Vec<Subscription>,
@@ -146,7 +161,23 @@ impl EventEmitter<SceneEditorEvent> for SceneEditor {}
 impl SceneEditor {
     pub fn new(prose: &str, view: ViewMode, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let prose = prose.to_owned();
-        let state = cx.new(|cx| TextareaState::new(window, cx).searchable(true).default_value(prose));
+        let state = cx.new(|cx| {
+            let mut state = EditorState::new(window, cx)
+                .line_number(false)
+                .folding(false)
+                .indent_guides(false)
+                .auto_close(false)
+                .smart_indent(false)
+                .active_line(false)
+                .soft_wrap(true)
+                .searchable(true)
+                .default_value(prose);
+            state.set_token_renderer(Some(render_token));
+            state
+        });
+        let spacing = std::rc::Rc::new(spacing::Spacing::default());
+        state.update(cx, |state, cx| state.set_spacer_provider(Some(spacing.clone()), cx));
+        let decorations = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
         let subscriptions = vec![
             // Emitted before the `Change` that follows it.
             cx.subscribe(&state, |this, _, event: &InputEditsEvent, cx| this.text_edited(event, cx)),
@@ -159,6 +190,7 @@ impl SceneEditor {
         ];
         let mut this = Self {
             state,
+            decorations,
             view,
             text: String::new(),
             concealed: Vec::new(),
@@ -171,6 +203,7 @@ impl SceneEditor {
             links: None,
             hover: links::Hover::default(),
             marks: marks::Marks::default(),
+            spacing,
             annotations: annotations::AnnotationLayer::default(),
             diagnostics: diagnostics::DiagnosticLayer::default(),
             _subscriptions: subscriptions,
@@ -203,6 +236,7 @@ impl SceneEditor {
         self.revealed = None;
         self.restyle(cx);
         self.sync_tokens(cx);
+        self.sync_spacing(cx);
         cx.notify();
     }
 
@@ -230,7 +264,7 @@ impl SceneEditor {
     }
 
     #[cfg(test)]
-    pub fn state(&self) -> &Entity<TextareaState> {
+    pub fn state(&self) -> &Entity<EditorState> {
         &self.state
     }
 
@@ -308,6 +342,7 @@ impl SceneEditor {
         self.restyle(cx);
         self.update_selection(cx);
         self.sync_tokens(cx);
+        self.sync_spacing(cx);
         self.diagnostics_text_changed(cx);
         cx.emit(SceneEditorEvent::Changed);
     }
@@ -346,6 +381,17 @@ impl SceneEditor {
     }
 
     fn restyle(&mut self, cx: &mut Context<Self>) {
+        let decorations = self.composed_decorations(cx);
+        self.decorations.set(decorations, cx);
+    }
+
+    /// The text decorations of every layer, as `restyle` applies them.
+    #[cfg(test)]
+    pub(crate) fn decorations(&self, cx: &App) -> Vec<TextDecoration> {
+        self.composed_decorations(cx)
+    }
+
+    fn composed_decorations(&self, cx: &App) -> Vec<TextDecoration> {
         let theme = cx.theme();
         let mut decorations: Vec<_> = markdown::spans(&self.text)
             .into_iter()
@@ -356,7 +402,18 @@ impl SceneEditor {
         }
         decorations.extend(self.annotations.decorations(theme));
         decorations.extend(self.diagnostics.decorations(theme));
-        self.state.update(cx, |state, cx| state.set_decorations(decorations, cx));
+        decorations
+    }
+
+    /// Space around scene breaks in live preview and rendered (`spacing`).
+    fn sync_spacing(&mut self, cx: &mut Context<Self>) {
+        let spacers = match self.view {
+            ViewMode::Source => Vec::new(),
+            ViewMode::Preview | ViewMode::Rendered => spacing::spacers(&self.text, &self.concealed),
+        };
+        if self.spacing.set(spacers) {
+            self.state.update(cx, |state, cx| state.refresh_spacers(cx));
+        }
     }
 
     /// Hide the markers the current view hides.
@@ -562,9 +619,10 @@ impl Render for SceneEditor {
                     .justify_center()
                     .on_mouse_move(cx.listener(Self::on_pointer_move))
                     .on_hover(cx.listener(Self::on_text_hover))
+                    .capture_any_mouse_down(cx.listener(Self::on_ruler_mouse_down))
                     .child(
-                    div().h_full().w_full().max_w(px(MEASURE)).child(
-                        Textarea::new(&self.state)
+                    div().relative().h_full().w_full().max_w(px(MEASURE)).child(
+                        Editor::new(&self.state)
                             .appearance(false)
                             .bordered(false)
                             .h_full()
@@ -572,8 +630,17 @@ impl Render for SceneEditor {
                             .py_4()
                             .font_family(prose_font(cx))
                             .text_size(px(PROSE_SIZE))
-                            .line_height(relative(PROSE_LINE_HEIGHT))
-                            .token(render_token),
+                            .line_height(relative(PROSE_LINE_HEIGHT)),
+                    )
+                    // After the editor, so it lays out from this frame's text.
+                    .child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .bottom_0()
+                            .left(px(GUTTER_RIGHT - marks::GUTTER_WIDTH))
+                            .w(px(marks::GUTTER_WIDTH))
+                            .child(self.render_gutter(cx)),
                     ),
                 ),
             )

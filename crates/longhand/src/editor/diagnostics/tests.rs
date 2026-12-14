@@ -120,7 +120,7 @@ impl Setup<'_> {
     /// Wavy underlines, as (range, wavy).
     fn squiggles(&mut self) -> Vec<Range<usize>> {
         self.editor.read_with(self.cx, |e, cx| {
-            (e.state.read(cx).decorations().iter())
+            (e.decorations(cx).iter())
                 .filter(|d| d.style.underline.is_some_and(|u| u.wavy))
                 .map(|d| d.range.clone())
                 .collect()

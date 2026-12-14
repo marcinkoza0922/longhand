@@ -11,8 +11,10 @@
 
 Milestone 2's modal keymaps (Helix and Vim) need a block caret in normal
 mode, so the writer can see which mode they are in and which character a
-command acts on. The text input only draws a bar. Milestone 4 needs the
-vendored copy too (inline tokens in editor mode; see `docs/design.md` §5).
+command acts on. The text input only draws a bar. Milestone 4 moved the
+prose editor to the code-editor mode (`EditorState`) for its overview
+ruler and spacers, which needed inline tokens there and a few small hooks
+(see `docs/design.md` §5 and `docs/spikes/prose-editor.md`).
 
 ## Changes
 
@@ -25,8 +27,38 @@ Each is marked with a `// longhand:` comment.
    readable. Only the active caret becomes a block, and never during IME
    composition. Files: `src/input/base/cursor.rs`, `src/input/mod.rs`,
    `src/input/base/state.rs`, `src/input/base/element.rs`.
+2. **Inline tokens in the code editor.** Upstream refuses tokens when
+   `M::CODE_EDITOR` (`check_token_mode`, `install_tokens`) and implements the
+   token API (`set_tokens`, `tokens`, `content`, `replace_with_token`, …) only
+   for the single-line input and the textarea. Both checks are gone and the
+   API is implemented for `EditorMode` too. The token layout path was
+   already mode-agnostic (it handles soft wrap and spacers); with folding
+   off, nothing else needed changing. File: `src/input/base/inline_tokens.rs`.
+3. **A token renderer on the state.** `InputBaseState::set_token_renderer`
+   sets the element every token renders as, and wins over the one a styled
+   control installs on each render. The styled `Editor` (gpui-component)
+   has no `.token()` like `Textarea`, and installs the default chip
+   renderer every frame, so this is how a code editor gets its own token
+   look without vendoring gpui-component too. File:
+   `src/input/base/token_presentation.rs`.
+4. **Turning the active-line band off.** `EditorState::active_line(false)`
+   (a field on `LayoutMode::CodeEditor`). In a prose editor a line is a
+   whole paragraph, so the band would light up the paragraph. Files:
+   `src/input/base/mode.rs`, `src/input/base/state.rs`,
+   `src/input/base/element.rs`.
+5. **Overview ruler hit testing.** The ruler remembers its painted marks,
+   each across the whole track with the first byte offset of the
+   decorations it shows: `InputBaseState::overview_ruler_marks` and
+   `overview_ruler_mark_at(position, slop)`. Longhand catches a click on a
+   tick (in a capture-phase mouse-down listener, before the scrollbar) and
+   moves the cursor there. Files: `src/input/base/element.rs`
+   (`OverviewRulerRows::hits`, `layout_overview_ruler`),
+   `src/input/base/state.rs`.
 
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal
 editor built on GPUI Kit; worth an issue once the API has settled here.
+The same goes for tokens in the code editor (with a `token()` builder on the
+styled `Editor`, which would make change 3 unnecessary), an active-line
+switch and clickable overview-ruler marks.

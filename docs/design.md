@@ -497,31 +497,41 @@ view. In live preview and rendered views, motions count visible characters.
 > prose, hidden markers and inline decorations, and whether a custom prose
 > editor component is needed.
 
-#### Planned: editor-mode features in the prose editor
+#### Gutter, overview ruler and spacing
 
-Milestone 1 built all three views on GPUI Kit's `TextareaState`, the only
-mode with inline tokens (used to hide markers). That mode lacks three
-features of the code-editor mode (`EditorState`) that Longhand wants:
+Milestone 1 built all three views on GPUI Kit's `TextareaState`, then the
+only mode with inline tokens (used to hide markers). Milestone 4 moved the
+prose editor to the code-editor mode (`EditorState`), for its overview
+ruler and spacers: `gpui-base` is vendored (see `AGENTS.md`) with inline
+tokens allowed in that mode, plus a few small hooks
+(`vendor/gpui-base/LONGHAND.md`). The editor is set up for prose (soft wrap,
+serif font, no line numbers, folding, indent guides, auto-closing or
+active-line band) and still keeps one buffer, selection and undo history
+for all three views.
 
-- **Gutter**: icons beside paragraphs for comments, suggestions and
-  revision marks.
-- **Overview ruler**: marks along the scrollbar showing where annotations,
-  diagnostics and search hits are in a long scene.
-- **Spacers**: vertical space instead of blank rows, for paragraph spacing
-  and space around scene breaks in live preview and rendered.
+The editor takes **marks** in layers (annotations, diagnostics), each set
+whole by its owner: a mark is a range and a kind (comment, suggestion,
+closed annotation, spelling, grammar).
 
-Plan: **vendor GPUI Kit** (see `AGENTS.md`) and remove the restriction that
-disables inline tokens in editor mode (`install_tokens`), then move the
-prose editor to `EditorState`. If that turns out deeper than it looks, the
-fallback is to port the three features to textarea mode in the vendored
-copy. Either way the editor keeps one buffer for all three views. Scheduled
-with milestone 4, which is the first to need the gutter and ruler.
-
-The editor takes **marks** in layers (annotations, diagnostics): each mark
-is a range and a kind. It draws a gutter icon beside the line where a mark
-starts (kind shown by icon and color) and a tick on the overview ruler;
-clicking either moves the cursor there. Live preview and rendered show
-paragraph spacing instead of blank rows.
+- **Gutter**: a narrow column left of the text, outside the measure, so
+  the prose doesn't move when marks come and go. An icon sits beside the
+  *visual* row where a mark starts; the kind shows by icon and color.
+  Marks starting on one row share one icon, of the most important kind
+  (open comment, suggestion, grammar, spelling, closed), with a count badge
+  and a tooltip listing them. It is Longhand's own element, laid out from
+  the editor's text positions in the same frame: the editor's own gutter
+  icons are per buffer line, which here is a whole paragraph.
+- **Overview ruler**: the editor's own, on the scrollbar track: a tick per
+  mark, annotations in the left lane and diagnostics in the right.
+- Clicking a gutter icon or a ruler tick puts the cursor at the mark's
+  start and focuses the editor.
+- **Spacing**: in live preview and rendered, a scene break always has a
+  row of space above and below it, added with spacers where the Markdown
+  has no blank line. Blank lines between paragraphs still show as a full
+  row: the editor's rows are all one height, so a spacer can add whole rows
+  but can't make a blank line shorter. Real paragraph spacing (less than a
+  row) needs rows of different heights in the vendored engine; see
+  `docs/spikes/prose-editor.md`, "Milestone 4".
 
 ### Automatic entity links
 
@@ -895,7 +905,7 @@ context = "SceneEditor && mode == normal > Input"
 | 1 | Writing | Scene editor (three views), structure editing, word counts, autosave, git auto-commit — *done* |
 | 2 | Keyboard | Keymap system, Helix and Vim presets, pickers, command palette, prose text objects — *done* (annotation picker moves to milestone 4) |
 | 3 | Bible | Entity types and sheets, auto-linking, inspector — *done* (`link`/`no-link` overrides move to milestone 4) |
-| 4 | Annotations | Comments, suggestions, link overrides, re-anchoring, Harper; gutter, overview ruler and paragraph spacers in the prose editor (vendored GPUI Kit, §5) |
+| 4 | Annotations | Comments, suggestions, link overrides, re-anchoring, Harper; gutter, overview ruler and spacing in the prose editor (vendored GPUI Kit, §5) |
 | 5 | Agents | `longhand mcp`, AGENTS.md/.mcp.json generation, provenance, proposals, Review panel |
 | 6 | Story views | Calendars, timeline, knowledge matrix, thread graph, staleness |
 | 7 | Polish | Themes (bundled kitty, Ghostty and Helix collections, theme picker, user import), manual, stats and goals, revision passes, focus mode |
@@ -910,10 +920,11 @@ These need to be checked early, mostly as part of the milestone 0 spike.
 1. **Prose editor.** Spike done in milestone 0; see
    [`docs/spikes/prose-editor.md`](spikes/prose-editor.md). GPUI Kit's
    Milestone 1 settled it: all three views use one GPUI Kit `TextareaState`,
-   with hidden markers as inline tokens. The trade-offs (no gutter, overview
-   ruler or spacers) are listed in the spike notes. `gpui-base` is vendored
-   since milestone 2, for a block caret in modal normal mode
-   (`vendor/gpui-base/LONGHAND.md`).
+   with hidden markers as inline tokens. Milestone 4 moved it to the
+   code-editor mode (`EditorState`) for the overview ruler and spacers.
+   `gpui-base` is vendored since milestone 2 (block caret, tokens in the code
+   editor; `vendor/gpui-base/LONGHAND.md`). Paragraph spacing of less than a
+   row is still open (§5).
 2. **Git push.** Push runs the system `git` binary (see §7). If `gix`'s own
    push support turns out to be mature enough, that could change later; it
    isn't needed for anything else.
