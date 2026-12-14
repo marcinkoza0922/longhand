@@ -87,6 +87,10 @@ fn mb_to_bytes(mb: f64) -> u64 {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LanguageSettings {
+    /// English spelling to check against: `american` (the default),
+    /// `british`, `canadian`, `australian` or `indian`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dialect: Option<String>,
     /// Words accepted as spelled right, besides entity names and aliases.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub dictionary: Vec<String>,
@@ -94,7 +98,8 @@ pub struct LanguageSettings {
     /// `crate::language::DEFAULT_DISABLED_RULES`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub disabled_rules: Vec<String>,
-    /// Default rules to turn back on.
+    /// Rules to turn on: defaults turned off, or Harper rules that are off
+    /// by default. `disabled_rules` wins over this.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub enabled_rules: Vec<String>,
 }
