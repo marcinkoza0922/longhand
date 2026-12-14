@@ -56,6 +56,28 @@ pub struct EntityInput {
     pub fields: BTreeMap<String, serde_json::Value>,
     /// Replaces the body if given.
     pub prose: Option<String>,
+    /// Scenes the write is based on: each is stamped in `source_hashes`
+    /// with its current hash; a scene that doesn't exist is removed.
+    pub sources: Vec<Slug>,
+    /// Why; kept on a proposal.
+    pub note: String,
+}
+
+/// `upsert_event`, `upsert_fact` and `upsert_thread`'s input.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RecordInput {
+    pub kind: crate::story::RecordKind,
+    /// `None` when creating: made from the title (a fact's statement),
+    /// unique.
+    pub id: Option<Slug>,
+    /// Merged into the record: a key given replaces that value, `null`
+    /// removes it, keys not given stay. The keys of the kind's file
+    /// (`docs/design.md` §4, "In the app (milestone 6)"), except `id`,
+    /// `provenance` and `source_hashes`; a fact's `states` maps `who` to
+    /// that character's complete list of changes (`null` removes them).
+    pub fields: serde_json::Map<String, serde_json::Value>,
+    /// As for [`EntityInput::sources`].
+    pub sources: Vec<Slug>,
     /// Why; kept on a proposal.
     pub note: String,
 }
@@ -900,6 +922,8 @@ fn where_(paras: &[usize]) -> String {
         counts.iter().filter(|(_, n)| **n > 1).map(|(p, n)| format!("{} in {p}", times(*n))).collect();
     if repeats.is_empty() { list } else { format!("{list} ({})", repeats.join(", ")) }
 }
+
+mod story;
 
 #[cfg(test)]
 mod tests;

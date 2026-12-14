@@ -144,17 +144,29 @@ pub struct EntityMeta {
     pub aliases: Vec<String>,
     #[serde(default)]
     pub provenance: Provenance,
+    /// Scenes this sheet was derived from, with their hashes then
+    /// (`docs/design.md` §3, "Staleness").
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub source_hashes: crate::story::records::SourceHashes,
     /// Type-specific fields (see [`EntityType::fields`]) and anything else.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
 }
 
 /// Keys of [`EntityMeta`] that aren't type fields.
-pub const RESERVED_KEYS: &[&str] = &["id", "type", "name", "provenance"];
+pub const RESERVED_KEYS: &[&str] = &["id", "type", "name", "provenance", "source_hashes"];
 
 impl EntityMeta {
     pub fn new(id: Slug, kind: Slug, name: impl Into<String>) -> Self {
-        Self { id, kind, name: name.into(), aliases: Vec::new(), provenance: Provenance::Human, extra: BTreeMap::new() }
+        Self {
+            id,
+            kind,
+            name: name.into(),
+            aliases: Vec::new(),
+            provenance: Provenance::Human,
+            source_hashes: BTreeMap::new(),
+            extra: BTreeMap::new(),
+        }
     }
 
     /// The value of a type field. `aliases` is a field like any other here,

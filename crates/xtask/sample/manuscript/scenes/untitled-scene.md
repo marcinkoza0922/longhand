@@ -4,6 +4,8 @@ title: Arrival
 pov: mara-voss
 synopsis: Mara arrives in Port Calder and is met by no one.
 goal_words: 1500
+time: { at: "1182-01-14T18:00" }
+threads: [the-inheritance]
 ---
 
 The ship came in on the evening tide, and *nobody* was waiting. Mara stood on the quay at Dockside with her one bag and watched the lamps come on.

@@ -21,6 +21,9 @@ pub const PROPOSALS_DIR: &str = "proposals";
 pub enum Target {
     Entity(Slug),
     EntityType(Slug),
+    Event(Slug),
+    Fact(Slug),
+    Thread(Slug),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -118,6 +121,18 @@ impl Project {
                 self.entity_type(id)?;
                 self.entity_type_path(id)
             }
+            Target::Event(id) => {
+                self.record::<crate::story::Event>(id)?;
+                self.record_path::<crate::story::Event>(id)
+            }
+            Target::Fact(id) => {
+                self.record::<crate::story::Fact>(id)?;
+                self.record_path::<crate::story::Fact>(id)
+            }
+            Target::Thread(id) => {
+                self.record::<crate::story::Thread>(id)?;
+                self.record_path::<crate::story::Thread>(id)
+            }
         };
         abs.strip_prefix(self.root()).ok().map(Path::to_path_buf)
     }
@@ -165,8 +180,18 @@ impl Project {
                     .map_err(|e| Error::Invalid(format!("proposal {id} isn't a valid entity type: {e}")))?;
                 self.save_entity_type(target, ty)?;
             }
+            Target::Event(target) => self.accept_record_proposal::<crate::story::Event>(&proposal, target)?,
+            Target::Fact(target) => self.accept_record_proposal::<crate::story::Fact>(&proposal, target)?,
+            Target::Thread(target) => self.accept_record_proposal::<crate::story::Thread>(&proposal, target)?,
         }
         self.reject_proposal(id)
+    }
+
+    /// Accept a proposal for an event, fact or thread: the id can't change
+    /// and the record keeps its provenance.
+    fn accept_record_proposal<R: crate::project::Stored>(&mut self, proposal: &Proposal, target: &Slug) -> Result<()> {
+        let _ = (proposal, target);
+        todo!("milestone 6: accept_record_proposal")
     }
 
     /// Delete the proposal file.

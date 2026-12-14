@@ -24,6 +24,9 @@ pub struct Manifest {
     /// Spelling and grammar settings (`[language]`).
     #[serde(default, skip_serializing_if = "LanguageSettings::is_default")]
     pub language: LanguageSettings,
+    /// Timeline settings (`[timeline]`).
+    #[serde(default, skip_serializing_if = "TimelineSettings::is_default")]
+    pub timeline: TimelineSettings,
     /// Keys this version doesn't know, kept so they survive a save.
     #[serde(flatten)]
     pub extra: toml::Table,
@@ -38,8 +41,27 @@ impl Manifest {
             author: String::new(),
             versioning: Versioning::default(),
             language: LanguageSettings::default(),
+            timeline: TimelineSettings::default(),
             extra: toml::Table::new(),
         }
+    }
+}
+
+/// `[timeline]` in `longhand.toml`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TimelineSettings {
+    /// The default calendar's id; the built-in `gregorian` if absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub calendar: Option<crate::Slug>,
+    /// Keys this version doesn't know.
+    #[serde(flatten)]
+    pub extra: toml::Table,
+}
+
+impl TimelineSettings {
+    pub fn is_default(&self) -> bool {
+        self == &Self::default()
     }
 }
 

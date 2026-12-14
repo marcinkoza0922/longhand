@@ -2,6 +2,8 @@
 
 use gpui_kit::SharedString;
 use gpui_kit::component::tree::TreeItem;
+use longhand_core::proposal::Target;
+use longhand_core::story::RecordKind;
 use longhand_core::{Project, Slug};
 
 /// What a binder row refers to. Encoded in the tree item id as `kind:slug`.
@@ -12,6 +14,45 @@ pub enum BinderRef {
     Scene(Slug),
     EntityType(Slug),
     Entity(Slug),
+    /// The timeline, knowledge matrix or thread graph.
+    View(StoryView),
+    Calendar(Slug),
+    Event(Slug),
+    Fact(Slug),
+    Thread(Slug),
+}
+
+/// The story views, opened from the binder's Timeline, Knowledge and
+/// Threads rows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum StoryView {
+    Timeline,
+    Knowledge,
+    Threads,
+}
+
+impl StoryView {
+    pub const ALL: [StoryView; 3] = [Self::Timeline, Self::Knowledge, Self::Threads];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Timeline => "timeline",
+            Self::Knowledge => "knowledge",
+            Self::Threads => "threads",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|v| v.key() == key)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Timeline => "Timeline",
+            Self::Knowledge => "Knowledge",
+            Self::Threads => "Threads",
+        }
+    }
 }
 
 impl BinderRef {
@@ -22,6 +63,11 @@ impl BinderRef {
             Self::Scene(id) => format!("scene:{id}").into(),
             Self::EntityType(id) => format!("type:{id}").into(),
             Self::Entity(id) => format!("entity:{id}").into(),
+            Self::View(view) => format!("view:{}", view.key()).into(),
+            Self::Calendar(id) => format!("calendar:{id}").into(),
+            Self::Event(id) => format!("event:{id}").into(),
+            Self::Fact(id) => format!("fact:{id}").into(),
+            Self::Thread(id) => format!("thread:{id}").into(),
         }
     }
 
@@ -33,8 +79,33 @@ impl BinderRef {
             "scene" => Self::Scene(slug()?),
             "type" => Self::EntityType(slug()?),
             "entity" => Self::Entity(slug()?),
+            "view" => Self::View(StoryView::from_key(rest)?),
+            "calendar" => Self::Calendar(slug()?),
+            "event" => Self::Event(slug()?),
+            "fact" => Self::Fact(slug()?),
+            "thread" => Self::Thread(slug()?),
             _ => return None,
         })
+    }
+
+    /// An event, fact or thread.
+    pub fn story(kind: RecordKind, id: Slug) -> Self {
+        match kind {
+            RecordKind::Event => Self::Event(id),
+            RecordKind::Fact => Self::Fact(id),
+            RecordKind::Thread => Self::Thread(id),
+        }
+    }
+
+    /// The record a proposal changes.
+    pub fn of_proposal(target: &Target) -> Self {
+        match target {
+            Target::Entity(id) => Self::Entity(id.clone()),
+            Target::EntityType(id) => Self::EntityType(id.clone()),
+            Target::Event(id) => Self::Event(id.clone()),
+            Target::Fact(id) => Self::Fact(id.clone()),
+            Target::Thread(id) => Self::Thread(id.clone()),
+        }
     }
 }
 

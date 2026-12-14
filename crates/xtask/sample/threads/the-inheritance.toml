@@ -1,0 +1,7 @@
+id = "the-inheritance"
+title = "The Inheritance"
+kind = "main"
+color = "thread-1"
+summary = "Who Mara's father is, and what she is owed."
+events = ["the-affair", "mara-is-born", "mara-arrives", "the-audience-held", "mara-reads-the-letter"]
+provenance = "human"

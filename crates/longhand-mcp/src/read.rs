@@ -508,6 +508,9 @@ fn proposal_line(out: &mut String, project: &Project, p: &Proposal) {
     let target = match &p.target {
         Target::Entity(id) => format!("entity `{id}`"),
         Target::EntityType(id) => format!("entity type `{id}`"),
+        Target::Event(id) => format!("event `{id}`"),
+        Target::Fact(id) => format!("fact `{id}`"),
+        Target::Thread(id) => format!("thread `{id}`"),
     };
     let state = match project.proposal_state(p) {
         ProposalState::Current => "waiting for the writer",

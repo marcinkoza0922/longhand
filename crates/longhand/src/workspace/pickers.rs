@@ -2,6 +2,7 @@
 
 use gpui_kit::*;
 use longhand_core::Slug;
+use longhand_core::story::{Event, Fact, Thread};
 
 use super::{MoveSceneToChapter, Workspace};
 use crate::binder::BinderRef;
@@ -236,6 +237,11 @@ impl Workspace {
             BinderRef::Entity(id) => self.project.entity(id).map(|e| e.meta().name.clone()),
             BinderRef::EntityType(id) => self.project.entity_type(id).map(|t| format!("{} (type)", t.name)),
             BinderRef::Group(_) => None,
+            BinderRef::View(view) => Some(view.label().to_owned()),
+            BinderRef::Calendar(id) => self.project.calendars().get(id).map(|c| format!("{} (calendar)", c.name)),
+            BinderRef::Event(id) => self.project.record::<Event>(id).map(|r| r.title.clone()),
+            BinderRef::Fact(id) => self.project.record::<Fact>(id).map(|r| r.statement.clone()),
+            BinderRef::Thread(id) => self.project.record::<Thread>(id).map(|r| r.title.clone()),
         }
     }
 

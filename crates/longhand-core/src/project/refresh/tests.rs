@@ -335,6 +335,7 @@ fn agent_writes_are_own_writes_too() {
         name: Some(name.into()),
         fields: Default::default(),
         prose: Some("From the agent.".into()),
+        sources: Vec::new(),
         note: String::new(),
     };
     // A new entity, then a change to it (still `agent`): written.

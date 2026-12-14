@@ -324,6 +324,156 @@ provenance = "human"
 The thread graph is generated from `events` order plus the `leads_to` links on
 events.
 
+### Story records in the app (milestone 6)
+
+Calendars, events, facts and threads load with the project, follow
+external changes (`ExternalChanges` gains `calendars`, `events`, `facts`,
+`threads`), and are edited in the app and by agents. They live in
+`longhand_core::story` (`calendar`, `time`, `records`, `timeline`,
+`knowledge`, `stale`). A file that doesn't parse is reported as a problem
+and left alone, as for scenes and sheets; unknown keys survive a save.
+Records are written with `toml::to_string_pretty` (comments in them are
+not kept, as for entity types); calendars are the exception, saved as the
+text the writer typed.
+
+**Calendars.**
+
+```toml
+# timeline/calendars/calder.toml
+name = "Calder Reckoning"
+epoch_label = "AC"         # written after the year: "14 Thaw 1182 AC"
+hours_per_day = 24         # default 24; an hour is always 60 minutes of 60 seconds
+weekdays = ["Firstday", "Tideday", "Midweek", "Marketday", "Restday"]   # optional
+first_weekday = "Tideday"  # the weekday of 1-01-01; default the first
+epoch = { at = "1-03-21", calendar = "gregorian" }   # optional, see below
+
+[[month]]
+name = "Thaw"
+days = 30
+
+[leap]                     # optional
+every = 4                  # years divisible by 4…
+except_every = 100         # …except those divisible by 100…
+but_every = 400            # …but including those divisible by 400
+month = "Thaw"
+extra_days = 1
+```
+
+- **The tick line.** A tick is a second. Tick 0 is the start of year 1,
+  month 1, day 1 in the **default calendar**: `[timeline] calendar = "<id>"`
+  in `longhand.toml`, or the built-in `gregorian` if none is set. Another
+  calendar's `epoch` says where its own 1-01-01 falls in some other
+  calendar (resolved through it, so chains work; a cycle is a problem);
+  without one, it starts at tick 0 too. The default calendar's `epoch` is
+  ignored.
+- **Gregorian** (proleptic, with the 100/400 leap rule, weekdays from
+  Monday on 1-01-01) is built in (`defaults/calendars/gregorian.toml`), so
+  a novel set in our world needs no calendar file; a project file named
+  `gregorian.toml` replaces it. New projects get no calendar files.
+- Years are integers and may be 0 or negative (year 0 is the year before
+  year 1). Months and days count from 1.
+
+**Times.** Scenes (`time:` in the frontmatter), events (`time`) and
+entity `date` fields share one format, a table with:
+
+- `at = "<date>"`, where a date is `Y`, `Y-MM`, `Y-MM-DD`, `Y-MM-DDTHH:MM`
+  or `Y-MM-DDTHH:MM:SS` (`Y` is one or more digits, with an optional `-`).
+  It means the whole unit given: a year, a month, a day, or an instant
+  for a time of day. That unit is the time's **precision**.
+- or `from` and `to`, two dates: from the start of `from` to the end of
+  `to` (a fuzzy time, such as "spring of 1182" = `from = "1182-03", to =
+  "1182-05"`).
+- or `after` / `before = { event = "<id>", offset = "2d" }` (or `scene =`
+  instead of `event =`): the referenced time moved later or earlier by
+  the offset, keeping its length and precision ("two days after the
+  wedding" is a day if the wedding is a day). An offset is one or more
+  `<n><unit>` with units `w` (7 days), `d`, `h`, `m`, `s`, such as `1d 6h`;
+  a day is the time's calendar's `hours_per_day`. A missing reference or
+  a cycle leaves the time unresolved, reported as a problem.
+- `calendar = "<id>"`: the calendar the dates are in; default calendar if
+  absent. Ignored for `after`/`before` except to size days.
+- `label = "spring of 1182"`: optional text shown instead of the dates.
+
+Every time resolves to a **span** of ticks, `[start, end)` (an instant
+has `start == end`), with its precision. Dates are displayed in the
+default calendar ("14 Thaw 1182 AC", "Thaw 1182 AC", "14 Thaw 1182 AC,
+18:00"; a range as "Thaw – Seedfall 1182 AC"; a `label` as written), and
+with the record's own calendar in brackets when that is a different one.
+
+**Events.** `timeline/events/<id>.toml`: `id`, `title`, `time`
+(optional), `summary` (optional text), `participants` (entity ids),
+`location` (an entity id), `threads`, `depicted_in` (scene ids),
+`leads_to` (event ids), `provenance`, `source_hashes`.
+
+**Story order.** An event's story time is its `time`. A scene's is its
+own `time`, or else the smallest span covering the events that depict it
+(`depicted_in`), or else none. Items with a story time are sorted by
+start, then end, then reading order (scenes) or title (events); the rest
+are **undated** and come after, in reading order. Reading order is
+`structure.toml`'s.
+
+**Threads.** `threads/<id>.toml`: `id`, `title`, `kind` (`main`,
+`subplot` — the default — or `arc`), `color` (`thread-1` … `thread-8`;
+by default the next unused one), `summary`, `events`, `provenance`,
+`source_hashes`.
+
+- **Membership** is the union of the events whose `threads` name the
+  thread and the events in its `events` list; `events` gives the order
+  (listed ones first, as listed, then the other members in story order).
+  So an event joins a thread by naming it, without writing the thread's
+  file. A scene belongs to the threads in its frontmatter `threads` and
+  those of the events it depicts.
+- The thread graph's edges are consecutive members of a thread, plus
+  `leads_to`, which may cross threads.
+
+**Knowledge.** As above, with these details:
+
+- A change has `state` and one anchor: `from = "start"`, `at_scene` or
+  `at_event`. Optional: `belief` (what they believe instead, for
+  `believes_false`; or what they suspect), `source` (who or what they
+  learned it from: an entity id, or free text), `note`. `truth` defaults
+  to `true`. `who` is an entity id or `@reader`.
+- **Positions.** The knowledge view steps through the story in reading
+  order (scene by scene) or story order (dated scenes and events). A
+  change at a scene takes effect *at* that scene (it shows from that
+  step on); `from = "start"` before the first. In reading order, a change
+  at an event happens at the first scene that depicts the event; in story
+  order, a change at a scene happens at the scene's story start. A change
+  that can't be placed in the current order (an event nobody depicts, an
+  undated scene) is ignored there and its cell is marked. Before a
+  character's first change their state is `unaware`.
+
+**Staleness.**
+
+- `source_hashes` maps scene ids to `"b3:"` and the first 16 hex digits
+  of the BLAKE3 hash of the scene's prose (the body, not the
+  frontmatter, so changing a scene's status doesn't make anything
+  stale). Entities have it too (a reserved key, like `provenance`).
+- A record is **stale** when a scene in its `source_hashes` has a
+  different hash now, or no longer exists.
+- Agents never write hashes: every upsert takes `sources` (scene ids);
+  the server stamps each with the scene's current hash and keeps the
+  others; naming a scene that no longer exists removes it. A write to a
+  `human` or `confirmed` record that changes only its hashes is written
+  directly (it changes nothing the writer wrote); any other change is a
+  proposal, which carries the new hashes.
+- The writer's edits in the app don't touch `source_hashes`. **Mark up to
+  date** (on a stale record) restamps the changed scenes and drops the
+  missing ones, without changing provenance.
+
+**Ids.** Changing an id updates every reference: a scene's in
+`depicted_in`, `at_scene`, `after`/`before` and `source_hashes`; an
+entity's in `participants`, `location`, `who` and `source`; an event's in
+`leads_to`, thread `events`, `at_event` and `after`/`before`; a thread's
+in events' and scenes' `threads`; a calendar's in every `calendar` key
+and the manifest. Deleting a record leaves references in place and says
+how many there are.
+
+**Proposals** gain the targets `event`, `fact` and `thread`. Their diff is
+fields one per row as for entities (long text by line); a fact's states
+are one row per character. `provenance` and `source_hashes` are left out
+of the diff.
+
 ### Annotations
 
 Annotations are stored **outside the scene file**, one JSONL file per scene,
@@ -670,6 +820,42 @@ happen with bible, timeline, knowledge and thread files.
   entries are left alone (a file that isn't valid JSON is reported, not
   touched).
 
+### In the app (milestone 6)
+
+- **Tools:** `get_timeline`, `get_knowledge`, `get_threads`,
+  `upsert_event`, `upsert_fact`, `upsert_thread`, `list_stale`; and
+  `sources` on `upsert_entity`.
+- `get_timeline` lists events and dated scenes in story order (or
+  `order: "reading"`), each with its date as displayed and as stored, id,
+  title, participants, threads, `depicted_in`, provenance and whether it
+  is stale; then undated items and times that didn't resolve; and the
+  calendars (the default first; with `calendars: true`, each one in full
+  as TOML). `thread` and `who` (a participant or POV) narrow it; `id`
+  shows one event in full, as TOML, with its open proposals.
+- `get_knowledge` lists facts (statement, truth, provenance) with each
+  character's changes; `at_scene` gives everyone's state as of that scene
+  instead; `fact` and `who` narrow it.
+- `get_threads` lists threads with their members in order (events, and
+  the scenes depicting them), and `leads_to` links between threads; `id`
+  shows one in full.
+- `upsert_event` (`id`, `title`, `time`, `summary`, `participants`,
+  `location`, `threads`, `depicted_in`, `leads_to`), `upsert_thread`
+  (`id`, `title`, `kind`, `color`, `summary`, `events`) and `upsert_fact`
+  (`id`, `statement`, `truth`, `states`) merge like `upsert_entity`: a key
+  given replaces that value, `null` removes it, others stay; `id` is made
+  from the title (statement) when creating, with the same duplicate
+  check. `states` maps `who` to that character's complete list of
+  changes (`null` removes the character). References must exist (ids of
+  entities, scenes, events, threads, calendars), times must parse and
+  resolve, states and kinds must be known; the error lists what's
+  allowed. All take `sources` and `note`.
+- `list_stale` lists stale records, grouped by the scene that changed (or
+  was deleted), so an agent can re-read each scene once and pass it as a
+  source when updating the records.
+- `project_info` counts events, facts, threads and stale records;
+  `read_entity` and `list_entities` say which are stale. `AGENTS.md`
+  explains the story records, times and the staleness loop.
+
 ---
 
 ## 5. Editor
@@ -969,6 +1155,72 @@ from the keyboard.
 
 The outline and corkboard are views of the manuscript structure, so planning
 first and discovery writing use the same data.
+
+**In the app (milestone 6).** The timeline, the knowledge matrix and the
+thread graph open in the editor area, like scenes and sheets, and so do
+events, facts, threads and calendars.
+
+- **Binder.** After the bible: **Timeline** (activating it opens the
+  timeline view) with a **Calendars** group and the events in story
+  order; **Knowledge** (the matrix) with the facts; **Threads** (the
+  graph) with the threads. Stale records are marked. Commands: open each
+  view; new event, fact, thread, calendar; rename, change id and delete,
+  as for entities; Mark reviewed (`agent` → `confirmed`) and Mark up to
+  date. Each view is a palette command with a key: Standard
+  `Ctrl+Alt+V` then `T` (timeline), `K` (knowledge) or `G` (threads);
+  `leader v t`, `leader v k`, `leader v g` in Helix and Vim. (Single
+  chords such as `Ctrl+Alt+T` and `Ctrl+Alt+L` are taken by desktops.)
+- **Record sheets.** An event, fact or thread opens as a form, saved
+  after a pause like a sheet, with a header giving its provenance, and,
+  if stale, the scenes that changed and **Mark up to date**. Editing an
+  `agent` record makes it `human`. Event: title, time (typed as text, with
+  the resolved date beside it or what's wrong), summary, participants,
+  location, threads, depicted in, leads to. Thread: title, kind, color,
+  summary, its events in order (move up and down, add, remove) and the
+  members that only name it. Fact: statement, truth, and per character
+  their changes (state, anchor — start, a scene or an event — belief,
+  source), with add and remove. References are picked with the fuzzy
+  picker. A **calendar** opens as its TOML text in the code editor, with
+  what's wrong or a preview (months, days, a year's length, today's tick
+  0 date) beside it; it is saved only while it is valid.
+- **Timeline view.** Time runs down the page, one row per event or dated
+  scene, in **story order** or **reading order** (`o` switches), with the
+  gap from the previous row ("3 days later") and, in story order, each
+  scene's place in reading order (chapter and number), marked when it
+  goes back (a flashback) or forward. **Lanes** (`l` cycles: none, POV,
+  thread) are columns with a marker in each lane the row belongs to;
+  fuzzy times are bars from the row of their start to the row of their
+  end. A third layout, **Both**, sets the scenes in story order beside
+  the same scenes in reading order, with lines joining each pair, to
+  show non-linear structure. Undated items are listed at the end. Up and
+  down (`j`/`k`) select, Enter opens the record, and the inspector shows
+  the selected row's details.
+- **Knowledge matrix.** Facts are rows and characters (who have changes,
+  `@reader` last) columns; each cell shows the state at the current
+  position, as color *and* icon. The **scrubber** above it steps through
+  positions in reading or story order (`o` switches; `[`/`]` step, Home
+  and End jump), showing the current scene or event. Arrows (`hjkl`) move
+  between cells; the selected cell's history is listed below the grid.
+  Enter on a cell sets the character's state at the current position (a
+  change at that scene, or event), from a small menu; a fact's row opens
+  the fact. Where the reader knows something a character doesn't, the
+  cell is outlined (dramatic irony).
+- **Thread graph.** Each thread is a horizontal lane in its color; its
+  members are nodes, placed left to right by story order (undated ones
+  after its last dated member), joined in thread order. An event in more
+  than one thread has a node in each lane, joined by a thin vertical
+  line. `leads_to` links are dashed arrows. Arrows move between nodes
+  (along a lane, and to the nearest node in the lane above or below),
+  Enter opens the event, and the view scrolls to keep the selection in
+  sight.
+- **Inspector.** For a scene: its time (editable, with the resolved
+  date), its threads (editable), the events it depicts, and the records
+  based on it (with stale ones marked). For an event, fact or thread:
+  what refers to it.
+- **Review** gains a **Stale** section after the notes: each stale record
+  with the scenes that changed; activating one opens it.
+- The open view and its modes (order, lanes, scrubber position) are kept
+  in UI state.
 
 ### Startup
 

@@ -44,7 +44,7 @@ pub fn upsert_entity(server: &mut Server, args: &Args) -> ToolResult {
     }
 
     let before = own_proposals(server);
-    let input = EntityInput { kind: kind.clone(), id, name, fields, prose, note };
+    let input = EntityInput { kind: kind.clone(), id, name, fields, prose, sources: Vec::new(), note };
     let outcome = server.project.agent_upsert_entity(&server.agent, input).map_err(refused)?;
     Ok(report(server, outcome, &kind.to_string(), before))
 }

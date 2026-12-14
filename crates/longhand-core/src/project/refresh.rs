@@ -45,6 +45,10 @@ pub struct ExternalChanges {
     pub manifest: bool,
     /// Anything under `proposals/`.
     pub proposals: bool,
+    pub calendars: BTreeSet<Slug>,
+    pub events: BTreeSet<Slug>,
+    pub facts: BTreeSet<Slug>,
+    pub threads: BTreeSet<Slug>,
 }
 
 impl ExternalChanges {
@@ -508,6 +512,7 @@ impl Project {
                     kind,
                     aliases: Vec::new(),
                     provenance: Default::default(),
+                    source_hashes: Default::default(),
                     extra: Default::default(),
                 }
             };

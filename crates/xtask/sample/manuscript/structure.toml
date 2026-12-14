@@ -1,0 +1,9 @@
+[[chapter]]
+id = "chapter-1"
+title = "Port Calder"
+scenes = ["untitled-scene", "the-lantern"]
+
+[[chapter]]
+id = "the-admiralty"
+title = "The Admiralty"
+scenes = ["the-summer-house", "the-audience", "the-letter"]

@@ -63,6 +63,8 @@ pub struct Project {
     pub problems: Vec<Problem>,
     /// What [`Self::refresh`] last saw of each file.
     disk: refresh::DiskCache,
+    /// Calendars, events, facts and threads.
+    story: story::StoryStore,
 }
 
 impl Project {
@@ -141,6 +143,7 @@ impl Project {
             annotation_files: BTreeMap::new(),
             problems: Vec::new(),
             disk: Default::default(),
+            story: Default::default(),
         };
         project.load_scenes(&mut problems);
         project.load_bible(&mut problems);
@@ -1194,6 +1197,7 @@ impl Project {
                         kind,
                         aliases: Vec::new(),
                         provenance: Default::default(),
+                        source_hashes: Default::default(),
                         extra: Default::default(),
                     }
                 };
@@ -1428,6 +1432,8 @@ impl Project {
 
 mod refresh;
 pub use refresh::ExternalChanges;
+mod story;
+pub use story::{Stored, StoryReference, StoryStore, StoryTarget};
 
 #[cfg(test)]
 mod annotation_tests;

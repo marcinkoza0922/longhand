@@ -17,6 +17,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use gpui_base::actions::{SelectFirst, SelectLast};
 use longhand_core::vcs::{CommitOutcome, HeldBack, Vcs};
+use longhand_core::story::{Event, Fact, Thread};
 use longhand_core::{Error, Project, Slug};
 
 use crate::bible::{self as bible_data, Cards};
@@ -270,6 +271,11 @@ impl Workspace {
             BinderRef::EntityType(id) => self.project.entity_type(id).is_some(),
             BinderRef::Chapter(id) => self.project.structure.chapter(id).is_some(),
             BinderRef::Group(_) => false,
+            BinderRef::View(_) => true,
+            BinderRef::Calendar(id) => self.project.calendars().get(id).is_some(),
+            BinderRef::Event(id) => self.project.record::<Event>(id).is_some(),
+            BinderRef::Fact(id) => self.project.record::<Fact>(id).is_some(),
+            BinderRef::Thread(id) => self.project.record::<Thread>(id).is_some(),
         }
     }
 

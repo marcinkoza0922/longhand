@@ -111,6 +111,14 @@ pub fn entity(old: &str, new: &str) -> Diff {
 
 /// Diff two texts line by line, marking the changed words in lines that
 /// were edited rather than replaced.
+/// A story record's diff (events, facts, threads): top-level keys one per
+/// row as for entities, long text by line, a fact's states one row per
+/// character; `provenance` and `source_hashes` left out.
+pub fn record(old: &str, new: &str) -> Diff {
+    let _ = (old, new);
+    todo!("milestone 6: diff::record")
+}
+
 pub fn lines(old: &str, new: &str) -> Diff {
     let diff = TextDiff::configure().algorithm(Algorithm::Patience).diff_lines(old, new);
     let old_lines: Vec<&str> = diff.iter_old_slices().map(trim_newline).collect();
@@ -285,6 +293,7 @@ impl Project {
         match proposal.target {
             Target::Entity(_) => entity(&current, &proposal.proposed),
             Target::EntityType(_) => lines(&current, &proposal.proposed),
+            Target::Event(_) | Target::Fact(_) | Target::Thread(_) => record(&current, &proposal.proposed),
         }
     }
 }

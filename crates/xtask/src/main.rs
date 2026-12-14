@@ -236,8 +236,8 @@ fn shot(args: ShotArgs) -> Result<()> {
     Ok(())
 }
 
-/// A fresh project with the current default types, plus the sample bible
-/// and scene from `crates/xtask/sample`.
+/// A fresh project with the current default types, plus the sample bible,
+/// scenes and story records from `crates/xtask/sample`.
 fn sample_project(dir: &Path) -> Result<PathBuf> {
     if dir.exists() {
         fs::remove_dir_all(dir)?;
@@ -248,6 +248,8 @@ fn sample_project(dir: &Path) -> Result<PathBuf> {
     let manifest = project.root().join(longhand_core::manifest::MANIFEST_FILE);
     let mut table: toml::Table = fs::read_to_string(&manifest)?.parse()?;
     table.insert("language".into(), toml::Table::from_iter([("dialect".to_owned(), "british".into())]).into());
+    // Dates are in the sample's own calendar (timeline/calendars/calder.toml).
+    table.insert("timeline".into(), toml::Table::from_iter([("calendar".to_owned(), "calder".into())]).into());
     fs::write(&manifest, toml::to_string(&table)?)?;
     Ok(project.root().canonicalize()?)
 }

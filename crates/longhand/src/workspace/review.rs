@@ -10,6 +10,8 @@ use gpui_kit::component::resizable::{resizable_panel, v_resizable};
 use gpui_kit::component::{Sizable as _, WindowExt as _};
 use gpui_kit::*;
 use longhand_core::Slug;
+use longhand_core::project::Stored;
+use longhand_core::story::{Event, Fact, Thread};
 use longhand_core::annotation::{AUTHOR_HUMAN, Kind};
 use longhand_core::proposal::{Proposal, ProposalState, Target};
 
@@ -75,6 +77,13 @@ impl Workspace {
         self.bottom_panel.update(cx, |panel, cx| panel.set_review(items, problems, cx));
     }
 
+    /// A story record's name, kind and binder item, for a proposal row.
+    fn record_target<R: Stored>(&self, id: &Slug) -> (String, String, Option<BinderRef>) {
+        let record = self.project.record::<R>(id);
+        let name = record.map_or_else(|| id.to_string(), |r| r.title().to_owned());
+        (name, R::KIND.label().to_owned(), record.map(|_| BinderRef::story(R::KIND, id.clone())))
+    }
+
     fn proposal_item(&self, p: &Proposal) -> ProposalItem {
         let (record, kind, target) = match &p.target {
             Target::Entity(id) => {
@@ -90,6 +99,9 @@ impl Workspace {
                 let name = ty.map_or_else(|| id.to_string(), |t| t.name.clone());
                 (name, "Entity type".to_owned(), ty.map(|_| BinderRef::EntityType(id.clone())))
             }
+            Target::Event(id) => self.record_target::<Event>(id),
+            Target::Fact(id) => self.record_target::<Fact>(id),
+            Target::Thread(id) => self.record_target::<Thread>(id),
         };
         ProposalItem {
             id: p.id.clone(),
@@ -205,10 +217,7 @@ impl Workspace {
             self.report("That proposal is gone.".into(), cx);
             return self.review_changed(cx);
         };
-        let target = match &proposal.target {
-            Target::Entity(id) => BinderRef::Entity(id.clone()),
-            Target::EntityType(id) => BinderRef::EntityType(id.clone()),
-        };
+        let target = BinderRef::of_proposal(&proposal.target);
         if self.is_open(&target) && !self.save_open_record(cx) {
             return;
         }
