@@ -191,6 +191,11 @@ fn sample_project(dir: &Path) -> Result<PathBuf> {
     }
     let project = Project::create(dir, "Harbour")?;
     copy_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("sample"), project.root())?;
+    // The sample's prose is British ("harbourmaster", "quarrelled").
+    let manifest = project.root().join(longhand_core::manifest::MANIFEST_FILE);
+    let mut table: toml::Table = fs::read_to_string(&manifest)?.parse()?;
+    table.insert("language".into(), toml::Table::from_iter([("dialect".to_owned(), "british".into())]).into());
+    fs::write(&manifest, toml::to_string(&table)?)?;
     Ok(project.root().canonicalize()?)
 }
 

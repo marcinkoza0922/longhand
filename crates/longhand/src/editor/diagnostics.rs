@@ -195,10 +195,7 @@ impl SceneEditor {
 
     /// Check the text with `checker` from now on; `None` turns checking off.
     pub fn set_checker(&mut self, checker: Option<Arc<Checker>>, cx: &mut Context<Self>) {
-        let lint = checker.map(|c| c as Arc<dyn Lint>);
-        #[cfg(debug_assertions)]
-        let lint = lint.map(debug_lint);
-        self.set_lint(lint, cx);
+        self.set_lint(checker.map(|c| c as Arc<dyn Lint>), cx);
     }
 
     pub(super) fn set_lint(&mut self, lint: Option<Arc<dyn Lint>>, cx: &mut Context<Self>) {
@@ -515,35 +512,4 @@ impl SceneEditor {
             .on_action(cx.listener(Self::on_add_word))
             .on_action(cx.listener(Self::on_turn_into_suggestions))
     }
-}
-
-/// With `LONGHAND_DEBUG_LINT=1` (debug builds only), flag every "teh" as a
-/// spelling mistake and every "could of" as grammar, besides what the real
-/// checker finds: a way to see squiggles and cards before Harper is wired in.
-#[cfg(debug_assertions)]
-fn debug_lint(lint: Arc<dyn Lint>) -> Arc<dyn Lint> {
-    struct DebugLint(Arc<dyn Lint>);
-
-    impl Lint for DebugLint {
-        fn check(&self, text: &str) -> Vec<Diagnostic> {
-            let mut found = self.0.check(text);
-            for (word, kind, rule, message, fixes) in [
-                ("teh", DiagnosticKind::Spelling, "SpellCheck", "Did you mean to spell “teh” this way?", &["the", "ten", "tea"][..]),
-                ("could of", DiagnosticKind::Grammar, "CouldOf", "Did you mean “could have”?", &["could have"][..]),
-            ] {
-                for (at, _) in text.match_indices(word) {
-                    let range = at..at + word.len();
-                    let fixes = fixes
-                        .iter()
-                        .map(|f| Fix { range: range.clone(), text: (*f).into(), label: format!("Replace with “{f}”") })
-                        .collect();
-                    found.push(Diagnostic { range, kind, rule: rule.into(), message: message.into(), fixes });
-                }
-            }
-            found.sort_by_key(|d| d.range.start);
-            found
-        }
-    }
-
-    if std::env::var_os("LONGHAND_DEBUG_LINT").is_some_and(|v| v == "1") { Arc::new(DebugLint(lint)) } else { lint }
 }
