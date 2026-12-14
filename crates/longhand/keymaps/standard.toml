@@ -170,3 +170,33 @@ context = "BottomPanel"
 "ctrl-alt-a" = "workspace::AcceptProposal"
 "ctrl-alt-x" = "workspace::RejectProposal"
 "escape" = "workspace::FocusEditor"
+
+[[section]]
+# Milestone 6: the timeline view (filled in by its module).
+context = "TimelineView"
+
+[section.bindings]
+
+[[section]]
+# Milestone 6: the knowledge matrix.
+context = "KnowledgeView"
+
+[section.bindings]
+
+[[section]]
+# Milestone 6: the thread graph.
+context = "ThreadGraph"
+
+[section.bindings]
+
+[[section]]
+# Milestone 6: event, fact and thread sheets.
+context = "RecordSheet"
+
+[section.bindings]
+
+[[section]]
+# Milestone 6: the calendar editor.
+context = "CalendarEditor"
+
+[section.bindings]

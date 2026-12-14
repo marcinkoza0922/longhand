@@ -11,7 +11,18 @@ use gpui_kit::{Action, App, SharedString};
 /// Namespaces whose actions are commands. GPUI Kit's own actions (text
 /// input, lists) and the modal editing primitives (`modal::NextWordStart`)
 /// are bound in keymaps but not listed.
-const NAMESPACES: &[&str] = &["longhand", "workspace", "scene_editor", "entity_sheet", "picker"];
+const NAMESPACES: &[&str] = &[
+    "longhand",
+    "workspace",
+    "scene_editor",
+    "entity_sheet",
+    "picker",
+    "timeline_view",
+    "knowledge_view",
+    "thread_graph",
+    "record_sheet",
+    "calendar_editor",
+];
 
 /// Titles that don't follow from the command's name. A title ends in `…`
 /// when the command asks for something before it acts.
