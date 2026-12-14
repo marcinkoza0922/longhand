@@ -234,6 +234,7 @@ impl Workspace {
             (None, Some(item)) => this.open_item(item, true, window, cx),
             (None, None) => this.focus.focus(window, cx),
         }
+        this.show_annotation_from_env(window, cx);
         this
     }
 
@@ -318,7 +319,8 @@ impl Workspace {
             editor
         });
         let subscription = cx.subscribe_in(&editor, window, |this, _, event, window, cx| match event {
-            SceneEditorEvent::Changed | SceneEditorEvent::AnnotationsChanged => this.schedule_save(window, cx),
+            SceneEditorEvent::Changed => this.schedule_save(window, cx),
+            SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
             SceneEditorEvent::SelectionChanged => cx.notify(),
             SceneEditorEvent::OpenEntity(id) => this.open_entity(id.clone(), true, window, cx),
             SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
@@ -1417,6 +1419,10 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_pick_entity))
             .on_action(cx.listener(Self::on_pick_anything))
             .on_action(cx.listener(Self::on_pick_recent))
+            .on_action(cx.listener(Self::on_pick_annotation))
+            .on_action(cx.listener(Self::on_add_comment))
+            .on_action(cx.listener(Self::on_add_suggestion))
+            .on_action(cx.listener(Self::on_reply_to_comment))
             .on_action(cx.listener(Self::on_new_entity))
             .on_action(cx.listener(Self::on_new_entity_type))
             .on_action(cx.listener(Self::on_edit_entity_type))
@@ -1447,6 +1453,7 @@ fn same_type(a: &longhand_core::entity::EntityType, b: &longhand_core::entity::E
     toml::to_string(a).ok() == toml::to_string(b).ok()
 }
 
+mod annotations;
 mod bible;
 mod diagnostics;
 mod pickers;

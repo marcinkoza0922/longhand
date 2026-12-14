@@ -1,0 +1,245 @@
+//! Annotations end to end: made with the keys and prompts, saved with the
+//! scene, anchored again on reopening; suggestions applied; link overrides
+//! reaching the mention index; orphans placed from the inspector.
+
+use std::fs;
+use std::path::PathBuf;
+
+use gpui::{Entity, TestAppContext, VisualTestContext};
+use longhand_core::annotation::{Kind, Status};
+use longhand_core::{Project, Slug};
+
+use super::{init, open_with_root as open};
+use crate::inspector::{AnnotationRequest, InspectorEvent};
+use crate::ui_state::UiStateStore;
+use crate::workspace::Workspace;
+
+const SCENE: &str = "manuscript/scenes/untitled-scene.md";
+const NOTES: &str = "annotations/untitled-scene.jsonl";
+const PROSE: &str = "Mara walked to Dockside. Mara's hands were cold.";
+
+fn slug(s: &str) -> Slug {
+    Slug::new(s).unwrap()
+}
+
+/// A project with Mara and a scene that names her twice.
+fn project(dir: &tempfile::TempDir) -> PathBuf {
+    let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    fs::create_dir_all(root.join("bible/characters")).unwrap();
+    fs::write(
+        root.join("bible/characters/mara-voss.md"),
+        "---\nid: mara-voss\ntype: character\nname: Mara Voss\naliases: [Mara]\n---\n\nA smuggler's daughter.\n",
+    )
+    .unwrap();
+    fs::write(root.join(SCENE), format!("---\nid: untitled-scene\ntitle: Untitled scene\n---\n\n{PROSE}\n")).unwrap();
+    root
+}
+
+fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspace>, &mut VisualTestContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(&dir);
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    (dir, root, workspace, cx)
+}
+
+fn select(workspace: &Entity<Workspace>, range: std::ops::Range<usize>, cx: &mut VisualTestContext) {
+    workspace.update(cx, |ws, cx| {
+        let editor = ws.annotated_editor().unwrap();
+        editor.update(cx, |editor, cx| editor.state().update(cx, |s, cx| s.set_selected_range(range, cx)));
+    });
+    cx.run_until_parked();
+}
+
+fn text(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
+    workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).text(cx))
+}
+
+/// An annotation as the tests look at it: id, kind, status, range, body.
+type Row = (String, Kind, Status, Option<std::ops::Range<usize>>, String);
+
+/// Every annotation of the open scene.
+fn annotations(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<Row> {
+    workspace.read_with(cx, |ws, cx| {
+        let editor = ws.annotated_editor().unwrap();
+        let all = editor.read(cx).annotations();
+        all.iter().map(|(a, r)| (a.id.clone(), a.kind.clone(), a.status, r.cloned(), a.body.clone())).collect()
+    })
+}
+
+fn notice(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<String> {
+    workspace.read_with(cx, |ws, _| ws.notice.as_ref().map(|n| n.to_string()))
+}
+
+fn run(cx: &mut VisualTestContext, keys: &str) {
+    cx.simulate_keystrokes(keys);
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn a_comment_follows_edits_and_is_anchored_after_reopening(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(&dir);
+    let id = {
+        let (workspace, cx) = open(cx, &root, UiStateStore::none());
+        select(&workspace, 15..23, cx); // "Dockside"
+        run(cx, "ctrl-alt-m");
+        cx.simulate_input("Where is this?");
+        run(cx, "enter");
+        assert_eq!(notice(&workspace, cx), None);
+        let all = annotations(&workspace, cx);
+        assert_eq!(all.len(), 1);
+        let (id, kind, _, range, body) = all[0].clone();
+        assert_eq!((kind, range, body.as_str()), (Kind::Comment, Some(15..23), "Where is this?"));
+
+        // Typing before it moves it.
+        select(&workspace, 0..0, cx);
+        cx.simulate_input("Then ");
+        cx.run_until_parked();
+        assert_eq!(annotations(&workspace, cx)[0].3, Some(20..28));
+
+        // A reply, with the cursor in the comment.
+        select(&workspace, 22..22, cx);
+        run(cx, "ctrl-alt-r");
+        cx.simulate_input("The old quarter.");
+        run(cx, "enter");
+        let all = annotations(&workspace, cx);
+        assert_eq!(all.len(), 2);
+        assert_eq!((all[1].1.clone(), all[1].3.clone()), (Kind::Comment, None), "a reply has no range of its own");
+
+        // The inspector lists it live, with its reply.
+        let list = workspace.read_with(cx, |ws, cx| ws.annotation_list(cx)).unwrap();
+        assert_eq!(list.open.len(), 1);
+        assert_eq!((list.open[0].excerpt.as_str(), list.open[0].replies), ("Dockside", 1));
+
+        run(cx, "ctrl-s");
+        let saved = fs::read_to_string(root.join(NOTES)).unwrap();
+        assert!(saved.contains(r#""quote":"Dockside""#) && saved.contains(r#""hint":20"#), "{saved}");
+        assert!(fs::read_to_string(root.join(SCENE)).unwrap().contains("Then Mara walked"));
+        workspace.update(cx, |ws, cx| ws.shutdown(cx));
+        id
+    };
+
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    let all = annotations(&workspace, cx);
+    let comment = all.iter().find(|a| a.0 == id).expect("loaded");
+    assert_eq!(comment.3, Some(20..28));
+    assert_eq!(&text(&workspace, cx)[20..28], "Dockside");
+    let marks = workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).marks());
+    assert_eq!(marks.len(), 1, "its mark is set on opening");
+}
+
+#[gpui::test]
+fn suggestions_apply_as_one_undo_step_and_ask_when_the_text_changed(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    select(&workspace, 43..47, cx); // "cold"
+    run(cx, "ctrl-alt-shift-m");
+    // The prompt starts with the text, selected, so typing replaces it.
+    cx.simulate_input("numb");
+    run(cx, "enter");
+    let (id, kind, ..) = annotations(&workspace, cx)[0].clone();
+    assert_eq!(kind, Kind::Suggestion);
+
+    select(&workspace, 44..44, cx);
+    run(cx, "ctrl-alt-a");
+    assert_eq!(text(&workspace, cx), "Mara walked to Dockside. Mara's hands were numb.\n");
+    assert_eq!(annotations(&workspace, cx)[0].2, Status::Applied);
+    run(cx, "ctrl-z");
+    assert_eq!(text(&workspace, cx), format!("{PROSE}\n"), "one undo restores the text");
+    run(cx, "ctrl-s");
+    assert!(fs::read_to_string(root.join(NOTES)).unwrap().contains(r#""status":"applied""#));
+
+    // A suggestion whose text was edited since asks before applying.
+    workspace.update(cx, |ws, cx| ws.annotated_editor().unwrap().update(cx, |e, cx| e.remove_annotation(&id, cx)));
+    select(&workspace, 15..23, cx);
+    run(cx, "ctrl-alt-shift-m");
+    cx.simulate_input("the docks");
+    run(cx, "enter");
+    select(&workspace, 20..20, cx);
+    cx.simulate_input("x"); // "Docksxide"
+    cx.run_until_parked();
+    select(&workspace, 17..17, cx);
+    run(cx, "ctrl-alt-a");
+    assert!(text(&workspace, cx).contains("Docksxide"), "not applied without asking");
+    run(cx, "enter");
+    assert_eq!(text(&workspace, cx), "Mara walked to the docks. Mara's hands were cold.\n");
+}
+
+#[gpui::test]
+fn dont_link_here_unlinks_the_name_and_the_mention_after_saving(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    let mentions = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
+        workspace.read_with(cx, |ws, cx| ws.scene_info(&slug("untitled-scene"), cx).unwrap().mentions)
+    };
+    assert_eq!(mentions(&workspace, cx), vec![(slug("mara-voss"), 2)]);
+    select(&workspace, 1..1, cx);
+    run(cx, "ctrl-alt-shift-k");
+    let linked = workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).mention_at(1));
+    assert_eq!(linked, None, "the editor stops linking it at once");
+    run(cx, "ctrl-s");
+    assert_eq!(mentions(&workspace, cx), vec![(slug("mara-voss"), 1)], "the mention index follows on save");
+    assert!(fs::read_to_string(root.join(NOTES)).unwrap().contains(r#""kind":"no-link""#));
+
+    // "Link selection to entity…" picks the entity in a picker.
+    select(&workspace, 15..23, cx); // "Dockside"
+    run(cx, "ctrl-alt-k");
+    cx.simulate_input("Mara");
+    run(cx, "enter");
+    let linked = workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).mention_at(17));
+    assert_eq!(linked, Some(slug("mara-voss")));
+    run(cx, "ctrl-s");
+    assert_eq!(mentions(&workspace, cx), vec![(slug("mara-voss"), 2)]);
+}
+
+#[gpui::test]
+fn orphans_are_placed_from_the_inspector(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(&dir);
+    fs::create_dir_all(root.join("annotations")).unwrap();
+    fs::write(
+        root.join(NOTES),
+        concat!(
+            r#"{"id":"a1","kind":"comment","author":"agent:claude","anchor":{"quote":"the harbourmaster","hint":3},"body":"Cut?"}"#,
+            "\n",
+            r#"{"id":"b2","kind":"comment","anchor":{"quote":"hands","hint":32},"body":"Gloves?"}"#,
+            "\n",
+        ),
+    )
+    .unwrap();
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    let list = workspace.read_with(cx, |ws, cx| ws.annotation_list(cx)).unwrap();
+    assert_eq!(list.orphaned.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), vec!["a1"]);
+    assert_eq!(list.orphaned[0].author, "claude (agent)");
+    assert_eq!(list.open.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), vec!["b2"]);
+
+    let inspector = workspace.read_with(cx, |ws, _| ws.inspector.clone());
+    let request = |cx: &mut VisualTestContext, request: AnnotationRequest| {
+        inspector.update(cx, |_, cx| cx.emit(InspectorEvent::Annotation(request)));
+        cx.run_until_parked();
+    };
+    select(&workspace, 15..23, cx);
+    request(cx, AnnotationRequest::Place("a1".into()));
+    let a1 = annotations(&workspace, cx).into_iter().find(|a| a.0 == "a1").unwrap();
+    assert_eq!(a1.3, Some(15..23));
+    let list = workspace.read_with(cx, |ws, cx| ws.annotation_list(cx)).unwrap();
+    assert!(list.orphaned.is_empty());
+    assert_eq!(list.open.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), vec!["a1", "b2"], "text order");
+
+    // Jumping from the inspector puts the cursor there.
+    request(cx, AnnotationRequest::Jump("b2".into()));
+    assert_eq!(workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).cursor(cx)), 32);
+
+    // So does the annotation picker.
+    select(&workspace, 0..0, cx);
+    run(cx, "ctrl-shift-o");
+    cx.simulate_input("Cut");
+    run(cx, "enter");
+    assert_eq!(workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).cursor(cx)), 15);
+
+    request(cx, AnnotationRequest::Delete("a1".into()));
+    run(cx, "ctrl-s");
+    let saved = fs::read_to_string(root.join(NOTES)).unwrap();
+    assert!(!saved.contains("a1") && saved.contains("b2"), "{saved}");
+}

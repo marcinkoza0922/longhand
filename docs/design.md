@@ -395,6 +395,13 @@ Kinds:
   Annotation-only changes (adding a comment) schedule a save too.
 - `link` and `no-link` are made from the editor ("Link selection to
   entity…", "Don't link here") and removed from the hover card.
+- Keys: in Helix and Vim, annotation commands are a `leader c` group
+  (`c` comment, `s` suggest, `r` reply, `d` resolve, `a` apply, `x`
+  reject, `l` link, `n` don't link, `u` remove link, `D` delete), `]c`/`[c`
+  move between them, and `leader A` opens the annotation picker (`leader a`
+  is "fix diagnostic", as code actions are in Helix). In Standard they are
+  `Ctrl+Alt+…` chords (`M` comment, `Shift+M` suggest, `.`/`,` next and
+  previous) and `Ctrl+Shift+O` opens the picker.
 - The bottom panel (Review, Diagnostics) comes with milestone 5's Review
   panel; until then the inspector lists annotations and the status bar
   counts diagnostics.

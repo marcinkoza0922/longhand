@@ -108,6 +108,42 @@ impl Workspace {
         self.open_go_to("Go to recent…", targets, items, window, cx);
     }
 
+    /// The open scene's comments and suggestions, open ones first, in text
+    /// order; Enter shows one in the editor.
+    pub(super) fn on_pick_annotation(&mut self, _: &picker::Annotations, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(list) = self.annotation_list(cx) else {
+            return self.report("Open a scene to find its comments and suggestions.".into(), cx);
+        };
+        let rows: Vec<_> = list.open.into_iter().chain(list.closed).collect();
+        if rows.is_empty() {
+            return self.report("This scene has no comments or suggestions.".into(), cx);
+        }
+        let (ids, items): (Vec<String>, Vec<PickerItem>) = rows
+            .into_iter()
+            .map(|row| {
+                let kind = match (&row.kind, row.status.is_open()) {
+                    (longhand_core::annotation::Kind::Suggestion, true) => "Suggestion",
+                    (longhand_core::annotation::Kind::Suggestion, false) => "Closed suggestion",
+                    (_, true) => "Comment",
+                    (_, false) => "Resolved comment",
+                };
+                let detail = format!("{kind} · {} · {}", row.author, row.summary);
+                (row.id, PickerItem::new(format!("“{}”", row.excerpt)).detail(detail))
+            })
+            .unzip();
+        let this = cx.entity().downgrade();
+        Picker::open(
+            "Go to annotation…",
+            items,
+            move |ix, window, cx| {
+                let id = ids[ix].clone();
+                this.update(cx, |ws, cx| ws.jump_to_annotation(&id, window, cx)).ok();
+            },
+            window,
+            cx,
+        );
+    }
+
     pub(super) fn on_move_to_chapter(&mut self, _: &MoveSceneToChapter, window: &mut Window, cx: &mut Context<Self>) {
         let Some(BinderRef::Scene(scene)) = self.target(cx) else {
             return self.report("Select a scene to move.".into(), cx);

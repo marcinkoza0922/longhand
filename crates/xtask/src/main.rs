@@ -23,6 +23,11 @@ Commands:
       --project DIR          An existing project (default: a fresh copy of the sample)
       --view VIEW            source | preview | rendered (default source)
       --wait SECONDS         How long the window gets before the shot (default 4)
+      --annotation ID        In a scene, show this annotation with its hover card
+                             (sets LONGHAND_SHOW_ANNOTATION for the app)
+      --collapse KEYS        Inspector sections to start collapsed, comma-separated
+                             (scene, facts, mentions, ambiguous, annotations, orphaned,
+                             closed; +key expands one), to show those below
   help                       Show this.
 ";
 
@@ -54,6 +59,10 @@ struct ShotArgs {
     project: Option<PathBuf>,
     view: String,
     wait: Duration,
+    /// An annotation to show, with its card.
+    annotation: Option<String>,
+    /// Inspector sections to collapse (or, with `+`, expand).
+    collapse: Option<String>,
 }
 
 impl ShotArgs {
@@ -64,6 +73,8 @@ impl ShotArgs {
             project: None,
             view: "source".into(),
             wait: Duration::from_secs(4),
+            annotation: None,
+            collapse: None,
         };
         let mut args = args.iter();
         while let Some(arg) = args.next() {
@@ -71,6 +82,8 @@ impl ShotArgs {
             match arg.as_str() {
                 "--out" => parsed.out = Some(value("--out")?.into()),
                 "--project" => parsed.project = Some(value("--project")?.into()),
+                "--annotation" => parsed.annotation = Some(value("--annotation")?),
+                "--collapse" => parsed.collapse = Some(value("--collapse")?),
                 "--view" => {
                     let view = value("--view")?;
                     if !["source", "preview", "rendered"].contains(&view.as_str()) {
@@ -134,7 +147,14 @@ fn shot(args: ShotArgs) -> Result<()> {
 
     for item in &args.items {
         fs::write(&ui, ui_state(item, &args.view))?;
-        let mut child = Command::new(&app)
+        let mut command = Command::new(&app);
+        if let Some(id) = &args.annotation {
+            command.env("LONGHAND_SHOW_ANNOTATION", id);
+        }
+        if let Some(keys) = &args.collapse {
+            command.env("LONGHAND_INSPECTOR_COLLAPSE", keys);
+        }
+        let mut child = command
             .arg(&project)
             .env("XDG_STATE_HOME", &state)
             .stdout(fs::File::create(&log)?)
@@ -145,7 +165,11 @@ fn shot(args: ShotArgs) -> Result<()> {
             let log_text = fs::read_to_string(&log).unwrap_or_default();
             return Err(format!("longhand exited early ({status}); {}:\n{log_text}", log.display()).into());
         }
-        let png = out.join(format!("{}.png", item.replace(':', "-")));
+        let name = match &args.annotation {
+            Some(id) => format!("{}-{id}", item.replace(':', "-")),
+            None => item.replace(':', "-"),
+        };
+        let png = out.join(format!("{name}.png"));
         // The new window has focus; -a takes the active window.
         let shot = Command::new("spectacle").args(["-b", "-n", "-a", "-o"]).arg(&png).status();
         child.kill()?;
@@ -222,6 +246,8 @@ mod tests {
         assert!(ShotArgs::parse(&args(&["mara-voss"])).is_err());
         assert!(ShotArgs::parse(&args(&["--view", "fancy"])).is_err());
         assert!(ShotArgs::parse(&args(&["--out"])).is_err());
+        let parsed = ShotArgs::parse(&args(&["--annotation", "c1a7f3"])).unwrap();
+        assert_eq!(parsed.annotation.as_deref(), Some("c1a7f3"));
     }
 
     #[test]
@@ -235,6 +261,14 @@ mod tests {
         let scene = longhand_core::Slug::new("untitled-scene").unwrap();
         assert!(!project.mentions().entities_in(&scene).is_empty(), "the scene mentions the bible");
         assert_eq!(project.linker().ambiguous().len(), 1, "“Hale” is ambiguous");
+        // Annotations: all placed but one orphan; the no-link is on the
+        // second “Hale”, not Tobin's.
+        let notes = project.annotations(&scene);
+        let orphans: Vec<_> = notes.orphans().map(|a| a.id.as_str()).collect();
+        assert_eq!(orphans, vec!["o5f312"]);
+        let prose = project.scene(&scene).unwrap().prose();
+        let no_link = notes.range("n4e877").unwrap();
+        assert!(prose[no_link.start..].starts_with("Hale said"), "{no_link:?}");
     }
 
     #[test]

@@ -114,7 +114,7 @@ impl Setup<'_> {
     }
 
     fn card(&mut self) -> Option<Target> {
-        self.editor.read_with(self.cx, |e, _| e.card_target().cloned())
+        self.editor.read_with(self.cx, |e, _| e.shown_card().cloned())
     }
 
     /// Wavy underlines, as (range, wavy).

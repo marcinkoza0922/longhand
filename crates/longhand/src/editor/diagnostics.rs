@@ -275,7 +275,7 @@ impl SceneEditor {
         self.set_marks(MarkLayer::Diagnostics, marks, cx);
         self.restyle(cx);
         // A card shown for a diagnostic follows it, or goes with it.
-        if let Some(Target::Diagnostic { range, .. }) = self.card_target().cloned() {
+        if let Some(Target::Diagnostic { range, .. }) = self.shown_card().cloned() {
             match self.diagnostics.diagnostics.iter().position(|d| d.range == range) {
                 Some(index) => self.show_card(Target::Diagnostic { range, index }, cx),
                 None => self.hide_card(cx),

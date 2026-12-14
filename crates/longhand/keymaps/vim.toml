@@ -93,6 +93,23 @@ context = "SceneEditor && (mode == normal || mode == select) > Input"
 "leader o" = "picker::Everything"
 "leader b" = "picker::Recent"
 "leader ?" = "picker::Commands"
+# Annotations: `leader c` then c (comment), s (suggest), r (reply),
+# d (resolve: done), a (apply), x (reject), D (delete), l (link to entity),
+# n (don't link here), u (remove link override); `] c` and `[ c` move
+# between comments and suggestions.
+"] c" = "scene_editor::NextAnnotation"
+"[ c" = "scene_editor::PreviousAnnotation"
+"leader c c" = "scene_editor::AddComment"
+"leader c s" = "scene_editor::AddSuggestion"
+"leader c r" = "scene_editor::ReplyToComment"
+"leader c d" = "scene_editor::ResolveComment"
+"leader c a" = "scene_editor::ApplySuggestion"
+"leader c x" = "scene_editor::RejectSuggestion"
+"leader c D" = "scene_editor::DeleteAnnotation"
+"leader c l" = "scene_editor::LinkSelectionToEntity"
+"leader c n" = "scene_editor::DontLinkHere"
+"leader c u" = "scene_editor::RemoveLinkOverride"
+"leader A" = "picker::Annotations"
 
 [[section]]
 context = "SceneEditor && mode == normal > Input"
@@ -163,6 +180,7 @@ context = "Binder > Tree"
 "leader o" = "picker::Everything"
 "leader b" = "picker::Recent"
 "leader ?" = "picker::Commands"
+"leader A" = "picker::Annotations"
 
 [[section]]
 # In an entity sheet's prose: `g f` goes to the form above it.
