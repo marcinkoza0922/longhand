@@ -1,0 +1,119 @@
+//! The write tools: writes refused before anything is written, and
+//! entity, type and annotation writes through `longhand_core::agent`.
+
+use serde_json::json;
+
+use super::{Harness, git_log, head_file};
+
+#[test]
+fn refuses_bad_writes_before_writing() {
+    let mut h = Harness::new();
+    let unknown = h.err("upsert_entity", json!({ "type": "ship", "name": "The Gull" }));
+    assert!(unknown.contains("no entity type `ship`") && unknown.contains("upsert_entity_type"), "{unknown}");
+    assert!(h.err("upsert_entity", json!({ "type": "character" })).contains("give its `name`"));
+    assert!(h.err("upsert_entity", json!({ "type": "character", "id": "nobody" })).contains("no entity `nobody`"));
+    assert!(h.err("upsert_entity", json!({ "type": "character", "name": "X", "fields": [] })).contains("object"));
+
+    assert!(h.err("add_annotation", json!({ "scene": "dockside", "kind": "edit", "quote": "tide" })).contains("`kind`"));
+    assert!(h.err("add_annotation", json!({ "scene": "dockside", "kind": "comment", "body": "Hm" })).contains("`quote` is required"));
+    assert!(h.err("add_annotation", json!({ "scene": "dockside", "kind": "comment", "quote": "tide" })).contains("needs a `body`"));
+    assert!(h.err("add_annotation", json!({ "scene": "dockside", "kind": "suggestion", "quote": "tide" })).contains("`replacement`"));
+    assert!(h.err("add_annotation", json!({ "scene": "dockside", "kind": "link", "quote": "Mara" })).contains("`target`"));
+    assert!(h.err("add_annotation", json!({ "scene": "dockside", "kind": "link", "quote": "Mara", "target": "nobody" })).contains("no entity"));
+    assert!(h.err("add_annotation", json!({ "scene": "nowhere", "kind": "comment", "quote": "x", "body": "y" })).contains("no scene"));
+    assert!(h.err("add_annotation", json!({ "scene": "dockside", "kind": "comment", "quote": "tide", "body": "y", "reply_to": "abcd" })).contains("without `quote`"));
+
+    assert!(h.err("upsert_entity_type", json!({ "id": "ship", "fields": [] })).contains("give its `name`"));
+    let kind = h.err("upsert_entity_type", json!({ "id": "ship", "name": "Ship", "fields": [{ "key": "tonnage", "kind": "weight" }] }));
+    assert!(kind.contains("field 1 isn't valid") && kind.contains("unknown variant"), "{kind}");
+    let key = h.err("upsert_entity_type", json!({ "id": "ship", "name": "Ship", "fields": [{ "key": "x", "kind": "text", "colour": "red" }] }));
+    assert!(key.contains("unknown key `colour`"), "{key}");
+
+    assert!(h.err("resolve_annotation", json!({ "scene": "dockside", "id": "zzzz" })).contains("no annotation `zzzz`"));
+    // There's no tool that writes to a scene at all.
+    assert!(h.request("tools/call", json!({ "name": "write_scene", "arguments": {} }))["error"].is_object());
+    assert!(h.server.work.paths.is_empty(), "nothing was written");
+}
+
+#[test]
+fn upserts_entities_and_proposes_changes_to_the_writers() {
+    let mut h = Harness::new();
+    let created = h.ok("upsert_entity", json!({
+        "type": "character", "name": "Captain Reyes",
+        "fields": { "aliases": ["Reyes", "the captain"], "role": "supporting" },
+        "prose": "Commands the *Gull*.",
+    }));
+    assert!(created.contains("Created character `captain-reyes`"), "{created}");
+    let reyes = h.ok("read_entity", json!({ "id": "captain-reyes" }));
+    assert!(reyes.contains("Provenance: `agent`") && reyes.contains("\"Reyes\",") && reyes.contains("\"the captain\","), "{reyes}");
+
+    let updated = h.ok("upsert_entity", json!({ "type": "character", "id": "tobin", "fields": { "role": "minor" } }));
+    assert!(updated.contains("Updated character `tobin`"), "{updated}");
+    let same = h.ok("upsert_entity", json!({ "type": "character", "id": "tobin", "fields": { "role": "minor" } }));
+    assert!(same.contains("No change"), "{same}");
+
+    let proposed = h.ok("upsert_entity", json!({
+        "type": "character", "id": "mara-voss", "fields": { "role": "antagonist" }, "note": "Scene 9.",
+    }));
+    assert!(proposed.contains("proposal `p-"), "{proposed}");
+    let mara = h.ok("read_entity", json!({ "id": "mara-voss" }));
+    assert!(mara.contains("role = \"protagonist\""), "the writer's record is unchanged: {mara}");
+
+    let refused = h.err("upsert_entity", json!({ "type": "character", "id": "tobin", "fields": { "role": "villain" } }));
+    assert!(refused.contains("protagonist") && refused.contains("Nothing was written"), "{refused}");
+
+    let ended = {
+        h.ok("begin_task", json!({ "title": "Characters" }));
+        h.ok("upsert_entity", json!({ "type": "location", "name": "The Quay" }));
+        h.ok("end_task", json!({}))
+    };
+    assert!(ended.contains("Created location the-quay"), "{ended}");
+    assert_eq!(git_log(&h.root)[0].0, "test-client (agent)");
+    assert!(head_file(&h.root, "bible/locations/the-quay.md").is_some());
+}
+
+#[test]
+fn creates_types_and_proposes_type_changes() {
+    let mut h = Harness::new();
+    let created = h.ok("upsert_entity_type", json!({
+        "id": "ship", "name": "Ship",
+        "fields": [{ "key": "home_port", "kind": "ref", "to": "location" }, { "key": "rig", "kind": "enum", "options": ["brig", "sloop"] }],
+    }));
+    assert!(created.contains("Created entity type `ship`"), "{created}");
+    assert!(h.ok("list_entity_types", json!({})).contains("bible/ships/"));
+    h.ok("upsert_entity", json!({ "type": "ship", "name": "The Gull", "fields": { "home_port": "port-calder", "rig": "sloop" } }));
+
+    let proposed = h.ok("upsert_entity_type", json!({ "id": "character", "fields": [{ "key": "aliases", "kind": "list" }], "note": "Simpler." }));
+    assert!(proposed.contains("proposal `p-"), "{proposed}");
+    assert!(h.ok("list_proposals", json!({})).contains("entity type `character`"));
+}
+
+#[test]
+fn annotates_and_resolves() {
+    let mut h = Harness::new();
+    h.ok("begin_task", json!({ "title": "Read-through" }));
+    let added = h.ok("add_annotation", json!({
+        "scene": "dockside", "kind": "comment", "quote": "quay", "body": "Which quay?",
+    }));
+    assert!(added.contains("Added comment `") && added.contains("paragraph 2"), "{added}");
+    let ambiguous = h.err("add_annotation", json!({ "scene": "dockside", "kind": "comment", "quote": "ship", "body": "x" }));
+    assert!(ambiguous.contains('1') && ambiguous.contains('3'), "names the paragraphs: {ambiguous}");
+    h.ok("add_annotation", json!({ "scene": "dockside", "kind": "comment", "quote": "ship", "paragraph": 3, "body": "Same ship?" }));
+    h.ok("add_annotation", json!({ "scene": "dockside", "kind": "link", "quote": "Mara", "paragraph": 3, "target": "mara-voss" }));
+
+    let listed = h.ok("list_annotations", json!({ "scene": "dockside" }));
+    assert!(listed.contains("comment by agent:test-client (you), ¶2: \"quay\""), "{listed}");
+    let id = listed.lines().find(|l| l.contains("\"quay\"")).unwrap().split('`').nth(1).unwrap().to_owned();
+    let human = listed.lines().find(|l| l.contains("Too bleak") || l.contains("by human")).unwrap().split('`').nth(1).unwrap().to_owned();
+    assert!(h.err("resolve_annotation", json!({ "scene": "dockside", "id": human })).contains("Nothing was written"));
+    assert!(h.ok("resolve_annotation", json!({ "scene": "dockside", "id": id })).contains("Resolved comment"));
+    let suggestion = listed.lines().find(|l| l.contains("suggestion")).unwrap().split('`').nth(1).unwrap().to_owned();
+    assert!(h.ok("resolve_annotation", json!({ "scene": "dockside", "id": suggestion })).contains("Withdrew suggestion"));
+
+    h.ok("end_task", json!({}));
+    let log = git_log(&h.root);
+    assert_eq!(log[0].0, "test-client (agent)");
+    assert!(log[0].3.starts_with("Read-through\n\n- Added a comment on scene dockside"), "{}", log[0].3);
+    assert!(head_file(&h.root, "annotations/dockside.jsonl").unwrap().contains("Which quay?"));
+    assert_eq!(head_file(&h.root, "manuscript/scenes/dockside.md").unwrap().matches("nobody").count(), 1, "prose untouched");
+}
