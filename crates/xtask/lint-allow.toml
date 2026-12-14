@@ -54,8 +54,6 @@ rs_files = [
     "crates/longhand-theme/src/bundle.rs",
     "crates/longhand-theme/src/derive.rs",
     "crates/longhand/src/export.rs",
-    "crates/longhand/src/inspector.rs",
-    "crates/longhand/src/inspector/tests.rs",
     "crates/longhand/src/manual/view.rs",
     "crates/longhand/src/progress.rs",
     "crates/longhand/src/sheet.rs",
