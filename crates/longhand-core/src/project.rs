@@ -1037,11 +1037,21 @@ impl Project {
     /// settings plus every entity name and alias. Rebuild it when those
     /// change.
     pub fn language_checker(&self) -> crate::language::Checker {
-        let names = self
+        self.language_checker_builder()()
+    }
+
+    /// Like [`Self::language_checker`], but returns the work of building it,
+    /// to run on another thread: the first checker in a process takes a few
+    /// hundred milliseconds while Harper loads its dictionary.
+    pub fn language_checker_builder(&self) -> impl FnOnce() -> crate::language::Checker + Send + 'static {
+        let settings = self.manifest.language.clone();
+        let names: Vec<String> = self
             .entities
             .values()
-            .flat_map(|e| std::iter::once(e.meta().name.as_str()).chain(e.meta().aliases.iter().map(String::as_str)));
-        crate::language::Checker::new(&self.manifest.language, names)
+            .flat_map(|e| std::iter::once(&e.meta().name).chain(&e.meta().aliases))
+            .cloned()
+            .collect();
+        move || crate::language::Checker::new(&settings, names.iter().map(String::as_str))
     }
 
     /// Accept `word` as correctly spelled in this project: add it to

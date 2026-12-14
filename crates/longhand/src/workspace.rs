@@ -133,8 +133,11 @@ pub struct Workspace {
     /// Entity names for links, and short descriptions of entities.
     linker: Rc<longhand_core::mentions::Linker>,
     cards: Cards,
-    /// Spelling and grammar; rebuilt when the bible or the dictionary changes.
-    checker: Arc<longhand_core::language::Checker>,
+    /// Spelling and grammar, built on a background thread; rebuilt when the
+    /// bible or the dictionary changes. `None` until the first build is done.
+    checker: Option<Arc<longhand_core::language::Checker>>,
+    /// The checker being built; replacing it drops an out-of-date build.
+    building_checker: Option<Task<()>>,
     save_state: SaveState,
     pending_save: Option<Task<()>>,
     /// Scene metadata edited in the inspector, written with the next save.
@@ -185,7 +188,6 @@ impl Workspace {
         };
         let restored = ui_state.load();
         let linker = Rc::new(project.linker().clone());
-        let checker = Arc::new(project.language_checker());
         let mut this = Self {
             project,
             binder,
@@ -198,7 +200,8 @@ impl Workspace {
             inspector_dirty: true,
             linker,
             cards,
-            checker,
+            checker: None,
+            building_checker: None,
             save_state: SaveState::Saved,
             pending_save: None,
             pending_meta: None,
@@ -235,6 +238,9 @@ impl Workspace {
             (None, None) => this.focus.focus(window, cx),
         }
         this.show_annotation_from_env(window, cx);
+        // After the first item opened, so it shows at once; it gets the
+        // checker when the build is done.
+        this.language_changed(cx);
         this
     }
 
@@ -315,7 +321,7 @@ impl Workspace {
             let mut editor = SceneEditor::new(scene.prose(), view_mode, window, cx);
             editor.set_links(Some(links), cx);
             editor.set_annotations(annotations, cx);
-            editor.set_checker(Some(checker), cx);
+            editor.set_checker(checker, cx);
             editor
         });
         let subscription = cx.subscribe_in(&editor, window, |this, _, event, window, cx| match event {
@@ -391,14 +397,23 @@ impl Workspace {
         self.refresh_binder(cx);
     }
 
-    /// After the dictionary or the bible's names changed: a new checker for
-    /// the open editor (a scene's, or an entity sheet's body).
+    /// After the dictionary or the bible's names changed (and when the
+    /// project opens): build a new checker on a background thread, then give
+    /// it to the open editor (a scene's, or an entity sheet's body). The old
+    /// checker stays in use until then.
     fn language_changed(&mut self, cx: &mut Context<Self>) {
-        self.checker = Arc::new(self.project.language_checker());
-        if let Some(editor) = self.prose_editor(cx) {
-            let checker = self.checker.clone();
-            editor.update(cx, |editor, cx| editor.set_checker(Some(checker), cx));
-        }
+        let build = self.project.language_checker_builder();
+        let task = cx.background_spawn(async move { Arc::new(build()) });
+        self.building_checker = Some(cx.spawn(async move |this, cx| {
+            let checker = task.await;
+            let _ = this.update(cx, |this, cx| {
+                this.building_checker = None;
+                this.checker = Some(checker.clone());
+                if let Some(editor) = this.prose_editor(cx) {
+                    editor.update(cx, |editor, cx| editor.set_checker(Some(checker), cx));
+                }
+            });
+        }));
     }
 
     fn add_to_dictionary(&mut self, word: &str, cx: &mut Context<Self>) {

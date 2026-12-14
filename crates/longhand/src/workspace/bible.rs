@@ -33,7 +33,7 @@ impl Workspace {
             let sheet = EntitySheet::new(meta, &prose, ty, cards, view, window, cx);
             sheet.body().update(cx, |body, cx| {
                 body.set_links(Some(links), cx);
-                body.set_checker(Some(checker), cx);
+                body.set_checker(checker, cx);
             });
             sheet
         });
