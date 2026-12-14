@@ -28,6 +28,7 @@ mod view_state;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use longhand_core::Project;
+use longhand_core::num::LossyFrom as _;
 use longhand_core::story::knowledge::{Order, Step};
 
 use super::StoryEvent;
@@ -251,9 +252,9 @@ impl KnowledgeView {
                 offset
             }
         };
-        offset.y = px(fit(f32::from(offset.y), self.selection.row as f32 * ROW_H, ROW_H, vh));
+        offset.y = px(fit(f32::from(offset.y), f32::lossy_from(self.selection.row) * ROW_H, ROW_H, vh));
         if let Some(col) = self.selection.col.filter(|&col| col < self.scrolling_columns()) {
-            offset.x = px(fit(f32::from(offset.x), col as f32 * COL_W, COL_W, vw));
+            offset.x = px(fit(f32::from(offset.x), f32::lossy_from(col) * COL_W, COL_W, vw));
         }
         self.grid_scroll.set_offset(offset);
     }

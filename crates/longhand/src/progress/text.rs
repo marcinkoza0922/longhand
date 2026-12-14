@@ -2,13 +2,19 @@
 //! durations, the summary lines and the streak.
 
 use jiff::civil::Date;
+use longhand_core::num::{LossyFrom as _, LossyInto as _};
 use longhand_core::stats::{self, PACE_DAYS};
 
 use crate::workspace::format_count;
 
 /// `412`, `-30` → `−30`.
 pub(super) fn signed(n: i64) -> String {
-    if n < 0 { format!("−{}", format_count(n.unsigned_abs() as usize)) } else { format_count(n as usize) }
+    if n < 0 { format!("−{}", format_count(n.unsigned_abs().lossy_into())) } else { format_count(n.lossy_into()) }
+}
+
+/// A word count kept as `u64`, as [`format_count`] writes it.
+pub(super) fn format_u64(n: u64) -> String {
+    format_count(n.lossy_into())
 }
 
 pub(super) fn plural(n: impl Into<i64>, one: &str, many: &str) -> String {
@@ -42,10 +48,10 @@ pub fn duration(d: jiff::SignedDuration) -> String {
 pub fn summary_lines(p: &stats::Progress) -> Vec<String> {
     let mut lines = Vec::new();
     match (p.target, p.words_left) {
-        (Some(target), Some(0)) => lines.push(format!("Target of {} words reached.", format_count(target as usize))),
+        (Some(target), Some(0)) => lines.push(format!("Target of {} words reached.", format_u64(target))),
         (Some(target), Some(left)) => {
-            let percent = (p.manuscript as f64 / target as f64 * 100.).floor();
-            lines.push(format!("{} words left ({percent}% written).", format_count(left as usize)))
+            let percent = (f64::lossy_from(p.manuscript) / f64::lossy_from(target) * 100.).floor();
+            lines.push(format!("{} words left ({percent}% written).", format_u64(left)))
         }
         _ => lines.push("Set a manuscript target below to see the words left and a projected finish.".into()),
     }
@@ -58,7 +64,7 @@ pub fn summary_lines(p: &stats::Progress) -> Vec<String> {
             "Deadline {}: {} to go, {} words a day needed.",
             long_date(*date),
             plural(days, "day", "days"),
-            format_count(needed as usize)
+            format_u64(needed)
         )),
         (Some(Ok(date)), Some(days), _) => {
             lines.push(format!("Deadline {}: {} to go.", long_date(*date), plural(days, "day", "days")))
@@ -66,7 +72,7 @@ pub fn summary_lines(p: &stats::Progress) -> Vec<String> {
         _ => {}
     }
     if p.words_left.is_some_and(|left| left > 0) {
-        let pace = p.pace.round() as i64;
+        let pace: i64 = p.pace.round().lossy_into();
         lines.push(match p.projected_finish {
             Some(date) => format!(
                 "At {} words a day (the last {PACE_DAYS} days), you'd finish on {}.",

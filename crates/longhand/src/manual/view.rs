@@ -12,7 +12,7 @@ use gpui_kit::component::input::InputState;
 use gpui_kit::component::text::TextViewState;
 use gpui_kit::*;
 
-use super::{Section, chapters, locate, resolve_link, sections};
+use super::{Chapter, Section, chapters, locate, resolve_link, sections};
 
 mod find;
 mod render;
@@ -120,12 +120,18 @@ impl ManualView {
 
     /// Where the page is: the chapter, and the section at the top.
     pub fn location(&self) -> String {
-        let file = chapters()[self.chapter].file;
+        let file = self.shown_chapter().file;
         let section = self.current_section();
         match self.parts.get(section).map(|p| p.section.anchor.as_str()) {
             Some(anchor) if !anchor.is_empty() => format!("{file}#{anchor}"),
             _ => file.to_owned(),
         }
+    }
+
+    /// The chapter shown. `chapter` only ever holds an index into
+    /// [`chapters`] ([`Self::load_chapter`] checks), so the fallback is never used.
+    fn shown_chapter(&self) -> &'static Chapter {
+        chapters().get(self.chapter).or_else(|| chapters().first()).expect("the manual has chapters")
     }
 
     /// The section the page is at: the one gone to, until the page
@@ -172,9 +178,10 @@ impl ManualView {
 
     /// Show `chapter`, with its keys in the active keymap.
     fn load_chapter(&mut self, chapter: usize, cx: &mut Context<Self>) {
+        let Some(source) = chapters().get(chapter).map(|c| c.source) else { return };
         self.chapter = chapter;
         self.keymap = Some(cx.key_bindings().borrow().version());
-        let text = super::expand(chapters()[chapter].source, cx);
+        let text = super::expand(source, cx);
         self.parts = sections(&text)
             .into_iter()
             .map(|section| {
@@ -189,7 +196,7 @@ impl ManualView {
 
     /// Follow a link on the page: in the manual, or out to the browser.
     fn follow_link(&mut self, url: &str, cx: &mut Context<Self>) {
-        match resolve_link(chapters()[self.chapter].file, url) {
+        match resolve_link(self.shown_chapter().file, url) {
             Some((chapter, anchor)) => self.go_to_place(chapter, anchor.as_deref(), true, cx),
             None => cx.open_url(url),
         }

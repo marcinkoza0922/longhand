@@ -125,7 +125,7 @@ impl RecordSheet {
     pub(super) fn fact(&self) -> Option<&FactForm> {
         match &self.form {
             Form::Fact(f) => Some(f),
-            _ => None,
+            Form::Event(_) | Form::Thread(_) => None,
         }
     }
 

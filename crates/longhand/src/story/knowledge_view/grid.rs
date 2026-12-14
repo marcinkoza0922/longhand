@@ -7,6 +7,7 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use longhand_core::num::{LossyFrom as _, LossyInto as _};
 use longhand_core::story::records::KnowledgeState;
 
 use super::view_state::order_key;
@@ -48,9 +49,9 @@ impl KnowledgeView {
         let offset = self.grid_scroll.offset();
         let (ox, oy) = (-f32::from(offset.x), -f32::from(offset.y));
         let visible = |start: f32, view: f32, size: f32, count: usize| {
-            let first = ((start / size).floor().max(0.) as usize).min(count);
-            let last = (((start + view) / size).ceil().max(0.) as usize + 1).min(count);
-            first..last
+            let first: usize = (start / size).floor().max(0.).lossy_into();
+            let last: usize = ((start + view) / size).ceil().max(0.).lossy_into();
+            first.min(count)..last.saturating_add(1).min(count)
         };
         let row_range = visible(oy, f32::from(viewport.height), ROW_H, rows);
         let col_range = visible(ox, f32::from(viewport.width), COL_W, cols);
@@ -60,13 +61,14 @@ impl KnowledgeView {
         let mut cells: Vec<AnyElement> = Vec::new();
         for row in row_range.clone() {
             for col in col_range.clone() {
-                cells.push(self.render_cell(row, col, col as f32 * COL_W, row as f32 * ROW_H, focused, c, cx));
+                let (x, y) = (f32::lossy_from(col) * COL_W, f32::lossy_from(row) * ROW_H);
+                cells.extend(self.render_cell(row, col, x, y, focused, c, cx));
             }
         }
         let reader_cells: Vec<AnyElement> = match reader {
             Some(col) => row_range
                 .clone()
-                .map(|row| self.render_cell(row, col, 0., row as f32 * ROW_H - oy, focused, c, cx))
+                .filter_map(|row| self.render_cell(row, col, 0., f32::lossy_from(row) * ROW_H - oy, focused, c, cx))
                 .collect(),
             None => Vec::new(),
         };
@@ -77,7 +79,9 @@ impl KnowledgeView {
             .h_full()
             .overflow_scroll()
             .track_scroll(&self.grid_scroll)
-            .child(div().relative().w(px(cols as f32 * COL_W)).h(px(rows as f32 * ROW_H)).children(cells))
+            .child(
+                div().relative().w(px(f32::lossy_from(cols) * COL_W)).h(px(f32::lossy_from(rows) * ROW_H)).children(cells),
+            )
             .scrollbar(&self.grid_scroll, ScrollbarAxis::Both);
         let reader_strip = reader.map(|_| {
             div()
@@ -94,7 +98,7 @@ impl KnowledgeView {
         });
 
         let headers: Vec<AnyElement> =
-            col_range.map(|col| self.render_column_header(col, col as f32 * COL_W - ox, c)).collect();
+            col_range.filter_map(|col| self.render_column_header(col, f32::lossy_from(col) * COL_W - ox, c)).collect();
         let header_row = h_flex()
             .flex_none()
             .w_full()
@@ -121,11 +125,12 @@ impl KnowledgeView {
                     .h_full()
                     .border_l_1()
                     .border_color(c.border)
-                    .child(self.render_column_header(col, 0., c))
+                    .children(self.render_column_header(col, 0., c))
             }));
 
         // Fact headers, moved along with the grid.
-        let facts: Vec<AnyElement> = row_range.map(|row| self.render_fact_header(row, oy, focused, c, cx)).collect();
+        let facts: Vec<AnyElement> =
+            row_range.filter_map(|row| self.render_fact_header(row, oy, focused, c, cx)).collect();
         let fact_strip = div()
             .id("knowledge-facts")
             .relative()
@@ -177,7 +182,7 @@ impl KnowledgeView {
             .into_any_element()
     }
 
-    /// A cell at `x`, `y` in its strip.
+    /// A cell at `x`, `y` in its strip; `None` past the last row or column.
     #[expect(clippy::too_many_arguments, reason = "a render helper: colors and the GPUI context take two of the slots")]
     fn render_cell(
         &self,
@@ -188,11 +193,11 @@ impl KnowledgeView {
         focused: bool,
         c: Colors,
         cx: &mut Context<Self>,
-    ) -> AnyElement {
+    ) -> Option<AnyElement> {
         let (order, step) = (self.order, self.step);
         let knowledge = &self.matrix.order(order).knowledge;
-        let fact = &self.matrix.facts[row];
-        let character = &self.matrix.characters[col];
+        let fact = self.matrix.facts.get(row)?;
+        let character = self.matrix.characters.get(col)?;
         let cell = self.matrix.cell(order, row, col, step);
         let tracked = fact.states.iter().any(|s| s.who == character.who);
         let irony = self.matrix.irony(order, row, col, step);
@@ -216,7 +221,7 @@ impl KnowledgeView {
         }
         let menu = (selected && self.menu.is_some()).then(|| self.render_menu(c, cx));
         let cols = self.matrix.characters.len();
-        div()
+        let element = div()
             .id(("knowledge-cell", row * cols + col))
             .debug_selector(move || format!("knowledge-cell-{row}-{col}"))
             .absolute()
@@ -287,12 +292,14 @@ impl KnowledgeView {
                 }
             }))
             .children(menu)
-            .into_any_element()
+            .into_any_element();
+        Some(element)
     }
 
-    /// A character's name over their column, at `x` in its strip.
-    fn render_column_header(&self, col: usize, x: f32, c: Colors) -> AnyElement {
-        let character = &self.matrix.characters[col];
+    /// A character's name over their column, at `x` in its strip; `None`
+    /// past the last column.
+    fn render_column_header(&self, col: usize, x: f32, c: Colors) -> Option<AnyElement> {
+        let character = self.matrix.characters.get(col)?;
         let crossed = self.selection.col == Some(col);
         let tip = if character.is_reader() {
             "The reader: what the story has told them so far. A character's cell is outlined where the reader knows \
@@ -303,7 +310,7 @@ impl KnowledgeView {
         } else {
             character.name.clone()
         };
-        h_flex()
+        let header = h_flex()
             .id(("knowledge-column", col))
             .absolute()
             .left(px(x))
@@ -324,23 +331,32 @@ impl KnowledgeView {
             })
             .child(div().min_w_0().truncate().child(character.name.clone()))
             .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
-            .into_any_element()
+            .into_any_element();
+        Some(header)
     }
 
-    /// A fact's statement and truth at the left of its row.
-    fn render_fact_header(&self, row: usize, oy: f32, focused: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let fact = &self.matrix.facts[row];
+    /// A fact's statement and truth at the left of its row; `None` past the
+    /// last row.
+    fn render_fact_header(
+        &self,
+        row: usize,
+        oy: f32,
+        focused: bool,
+        c: Colors,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let fact = self.matrix.facts.get(row)?;
         let selected = self.selection.row == row && self.selection.col.is_none();
         let crossed = self.selection.row == row;
         let statement = fact.statement.clone();
         let tip = if fact.truth { statement.clone() } else { format!("{statement}\nNot true in the story.") };
-        h_flex()
+        let header = h_flex()
             .id(("knowledge-fact", row))
             .debug_selector(move || format!("knowledge-fact-{row}"))
             .absolute()
             .left_0()
             .right_0()
-            .top(px(row as f32 * ROW_H - oy))
+            .top(px(f32::lossy_from(row) * ROW_H - oy))
             .h(px(ROW_H))
             .pl_3()
             .pr_2()
@@ -375,7 +391,8 @@ impl KnowledgeView {
                     this.open_fact(cx);
                 }
             }))
-            .into_any_element()
+            .into_any_element();
+        Some(header)
     }
 }
 

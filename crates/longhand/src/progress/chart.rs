@@ -6,10 +6,11 @@ use gpui_kit::component::{StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::civil::Date;
+use longhand_core::num::{LossyFrom as _, LossyInto as _};
 use longhand_core::stats::{self, DayTotal};
 
 use super::render::{Colors, section};
-use super::text::{short_date, signed};
+use super::text::{format_u64, short_date, signed};
 use super::{CHART_DAYS, CHART_H, ProgressView};
 use crate::workspace::format_count;
 
@@ -17,14 +18,14 @@ impl ProgressView {
     pub(super) fn render_chart(&self, c: Colors) -> Div {
         let p = &self.data.progress;
         let days = stats::last_days(&p.days, p.today, CHART_DAYS);
-        let max_day = days.iter().map(|(_, d)| d.net()).max().unwrap_or(0).max(0) as f64;
-        let goal = p.daily.map(|g| g as f64);
+        let max_day = f64::lossy_from(days.iter().map(|(_, d)| d.net()).max().unwrap_or(0).max(0));
+        let goal = p.daily.map(f64::lossy_from);
         let top = nice_max(max_day.max(goal.unwrap_or(0.) * 1.15));
         let daily = p.daily;
         let bars = days.iter().enumerate().map(|(ix, (date, day))| {
             let net = day.net();
-            let met = daily.is_some_and(|g| net >= g as i64) || (daily.is_none() && net > 0);
-            let height = if top > 0. { (net.max(0) as f64 / top) as f32 } else { 0. };
+            let met = daily.is_some_and(|g| net >= i64::lossy_from(g)) || (daily.is_none() && net > 0);
+            let height = if top > 0. { f32::lossy_from(f64::lossy_from(net.max(0)) / top) } else { 0. };
             let tip = day_tooltip(*date, day, daily);
             let bar = div().w_full().h(relative(height)).min_h(px(if net != 0 { 2. } else { 0. })).rounded_t(px(2.));
             let bar = match net {
@@ -42,7 +43,7 @@ impl ProgressView {
                 .child(bar)
         });
         // The goal: a line across the bars, its number on the axis.
-        let goal_at = goal.filter(|_| top > 0.).map(|g| (g, (g / top) as f32));
+        let goal_at = goal.filter(|_| top > 0.).map(|g| (g, f32::lossy_from(g / top)));
         let goal_line = goal_at.map(|(_, at)| {
             div().absolute().left_0().right_0().bottom(relative(at)).h(px(0.)).border_t_1().border_color(c.goal)
         });
@@ -55,7 +56,7 @@ impl ProgressView {
                 .text_xs()
                 .font_semibold()
                 .text_color(c.fg)
-                .child(format_count(g as usize))
+                .child(format_count(g.lossy_into()))
         });
         let labels = days.iter().enumerate().map(|(ix, (date, _))| {
             // Every week back from today.
@@ -79,7 +80,7 @@ impl ProgressView {
                     h_flex()
                         .gap_1()
                         .child(div().w(px(12.)).h(px(0.)).border_t_1().border_color(c.goal))
-                        .child(format!("daily goal, {} words", format_count(daily.unwrap_or(0) as usize))),
+                        .child(format!("daily goal, {} words", format_u64(daily.unwrap_or(0)))),
                 )
             })
             .child(h_flex().gap_1().child(swatch(c.danger)).child("more removed than added"));
@@ -94,7 +95,7 @@ impl ProgressView {
                         .w(px(44.))
                         // Unless the goal's number would sit on it.
                         .when(goal_at.is_none_or(|(_, at)| at < 0.8), |this| {
-                            this.child(div().absolute().top_0().right_0().child(axis(format_count(top as usize))))
+                            this.child(div().absolute().top_0().right_0().child(axis(format_count(top.lossy_into()))))
                         })
                         .child(div().absolute().bottom_0().right_0().child(axis("0".into())))
                         .children(goal_label),
@@ -137,12 +138,12 @@ fn day_tooltip(date: Date, day: &DayTotal, daily: Option<u64>) -> SharedString {
         let sessions = if day.sessions == 1 { "session".to_owned() } else { format!("{} sessions", day.sessions) };
         text.push_str(&format!(
             " (+{} / −{}, {sessions})",
-            format_count(day.added as usize),
-            format_count(day.removed as usize)
+            format_u64(day.added),
+            format_u64(day.removed)
         ));
     }
     if let Some(goal) = daily {
-        text.push_str(if day.net() >= goal as i64 { ", goal met" } else { "" });
+        text.push_str(if day.net() >= i64::lossy_from(goal) { ", goal met" } else { "" });
     }
     text.into()
 }

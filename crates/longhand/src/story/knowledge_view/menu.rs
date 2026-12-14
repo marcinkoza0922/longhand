@@ -68,11 +68,13 @@ impl KnowledgeView {
         let (Some(row), Some(col)) = (Some(self.selection.row), self.selection.col) else {
             return div().into_any_element();
         };
+        let Some(who) = self.matrix.characters.get(col).map(|c| c.name.clone()) else {
+            return div().into_any_element();
+        };
         let current = self.matrix.cell(self.order, row, col, self.step).state;
-        let who = self.matrix.characters[col].name.clone();
-        let at = match self.current_step() {
-            Some(Step::Start) | None => "from the start".to_owned(),
-            Some(_) => format!("at {}", self.matrix.order(self.order).steps[self.step].title),
+        let at = match (self.current_step(), self.matrix.order(self.order).steps.get(self.step)) {
+            (Some(Step::Start) | None, _) | (_, None) => "from the start".to_owned(),
+            (Some(_), Some(info)) => format!("at {}", info.title),
         };
         let item = |ix: usize, key: String, icon: Option<(&'static str, Hsla)>, label: String, check: bool| {
             h_flex()

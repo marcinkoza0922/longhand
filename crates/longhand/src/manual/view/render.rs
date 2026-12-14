@@ -110,7 +110,7 @@ impl ManualView {
                     .px_2()
                     .text_sm()
                     .text_color(theme.muted_foreground)
-                    .child(chapters()[self.chapter].title.clone()),
+                    .child(self.shown_chapter().title.clone()),
             )
             .when(self.find_open, |this| {
                 this.child(div().w(px(220.)).child(Input::new(&self.find).small()))
