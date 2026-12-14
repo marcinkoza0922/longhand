@@ -165,7 +165,7 @@ fn push_op(op: &DiffOp, old: &[&str], new: &[&str], out: &mut Vec<Line>) {
             let mut added = Vec::new();
             for (i, (o, n)) in old_range.clone().zip(new_range.clone()).enumerate() {
                 debug_assert!(i < pairs);
-                let (old_spans, new_spans) = word_spans(old[o], new[n]);
+                let (old_spans, new_spans) = words(old[o], new[n]);
                 removed.push(Line { kind: LineKind::Removed, old_number: Some(o + 1), new_number: None, spans: old_spans });
                 added.push(Line { kind: LineKind::Added, old_number: None, new_number: Some(n + 1), spans: new_spans });
             }
@@ -177,15 +177,16 @@ fn push_op(op: &DiffOp, old: &[&str], new: &[&str], out: &mut Vec<Line>) {
     }
 }
 
-/// Split an edited line and its new version into spans, marking the words
-/// that differ. Lines with little in common are left unmarked: the whole
-/// line changed.
-fn word_spans(old: &str, new: &str) -> (Vec<Span>, Vec<Span>) {
-    let diff = TextDiff::configure().algorithm(Algorithm::Patience).diff_words(old, new);
+/// Split an edited line (or value) and its new version into spans, marking
+/// the words that differ. Lines with little in common are left unmarked:
+/// the whole line changed.
+pub fn words(old: &str, new: &str) -> (Vec<Span>, Vec<Span>) {
+    let (old_tokens, new_tokens) = (tokens(old), tokens(new));
+    let diff = TextDiff::configure().algorithm(Algorithm::Patience).diff_slices(&old_tokens, &new_tokens);
     // Similarity by words, not counting the spaces between them.
-    let words = |text: &str| text.split_whitespace().count();
+    let count = |text: &str| text.split_whitespace().count();
     let same = diff.iter_all_changes().filter(|c| c.tag() == ChangeTag::Equal && !c.value().trim().is_empty()).count();
-    let total = words(old) + words(new);
+    let total = count(old) + count(new);
     if total == 0 || (2 * same) as f32 / (total as f32) < MIN_WORD_RATIO {
         let whole = |text: &str| vec![Span { text: text.to_owned(), changed: false }];
         return (whole(old), whole(new));
@@ -203,6 +204,45 @@ fn word_spans(old: &str, new: &str) -> (Vec<Span>, Vec<Span>) {
         }
     }
     (absorb_spaces(old_spans), absorb_spaces(new_spans))
+}
+
+/// Words (letters and digits, with apostrophes inside), runs of spaces,
+/// and single other characters: "Hale," is "Hale" and ",", so adding to a
+/// list doesn't mark the item before the new one.
+fn tokens(text: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    let kind = |c: char| match c {
+        c if c.is_alphanumeric() => 0,
+        c if c.is_whitespace() => 1,
+        _ => 2,
+    };
+    let chars: Vec<(usize, char)> = text.char_indices().collect();
+    for (i, &(at, c)) in chars.iter().enumerate() {
+        if at == start {
+            continue;
+        }
+        let prev = chars[i - 1].1;
+        let next = chars.get(i + 1).map(|&(_, n)| n);
+        // An apostrophe between letters stays in the word (didn't, Mara's).
+        let apostrophe = |c: char| c == '\'' || c == '’';
+        let in_word = |c: char, before: char, after: Option<char>| {
+            kind(c) == 0 || (apostrophe(c) && before.is_alphanumeric() && after.is_some_and(char::is_alphanumeric))
+        };
+        let same = match kind(prev) {
+            0 => in_word(c, prev, next),
+            1 => kind(c) == 1,
+            _ => apostrophe(prev) && kind(c) == 0 && i >= 2 && chars[i - 2].1.is_alphanumeric(),
+        };
+        if !same {
+            out.push(&text[start..at]);
+            start = at;
+        }
+    }
+    if start < text.len() {
+        out.push(&text[start..]);
+    }
+    out
 }
 
 /// Add text to the last span if it is marked the same way, else start one.
@@ -423,12 +463,21 @@ mod tests {
 
     #[test]
     fn adjacent_changed_words_join_into_one_mark() {
-        let (old, new) = word_spans("She had brown eyes then.", "She had very grey eyes then.");
+        let (old, new) = words("She had brown eyes then.", "She had very grey eyes then.");
         assert_eq!(old.iter().filter(|s| s.changed).count(), 1);
         let marked: Vec<_> = new.iter().filter(|s| s.changed).map(|s| s.text.as_str()).collect();
         assert_eq!(marked, ["very grey"]);
         let joined: String = new.iter().map(|s| s.text.as_str()).collect();
         assert_eq!(joined, "She had very grey eyes then.", "spans make up the line");
+    }
+
+    #[test]
+    fn punctuation_is_not_part_of_a_word() {
+        assert_eq!(tokens("Tobin, Hale's  boat."), ["Tobin", ",", " ", "Hale's", "  ", "boat", "."]);
+        let (old, new) = words("Tobin, Hale", "Tobin, Hale, the clerk");
+        assert!(old.iter().all(|s| !s.changed), "{old:?}");
+        let marked: Vec<_> = new.iter().filter(|s| s.changed).map(|s| s.text.as_str()).collect();
+        assert_eq!(marked, [", the clerk"]);
     }
 
     #[test]
