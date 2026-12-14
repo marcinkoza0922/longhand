@@ -2272,6 +2272,166 @@ Settled while building it:
   (headings, scene-break markers) and previews the resulting chapters and
   scenes before importing.
 
+**In the app (milestone 8).**
+
+*The manuscript model.* Every export goes through one model,
+`longhand_core::manuscript`, built from `structure.toml` and the scenes
+with no GUI: a `Book` (title, byline, language, chapters) whose chapters
+hold scenes, and whose scenes hold blocks. Blocks: paragraph, heading
+(levels 2–6), block quote, scene break, centered block (`::: centered`),
+footnote definition, raw (anything outside the dialect, kept verbatim).
+Inlines: text, emphasis, strong, small caps (`[x]{.smallcaps}`), footnote
+reference, raw. The parser is pulldown-cmark plus a small pass for the
+Pandoc fenced divs and bracketed spans, which `markdown::spans` doesn't
+recognize yet (the editor can use the same pass later). Footnote labels are
+local to a scene; the model numbers them through the book, so two scenes'
+`[^1]` don't collide. Each writer (Markdown, DOCX, ODT, EPUB, Typst for
+PDF) takes a `Book` and options, and is tested on the model without files.
+
+*What is exported.* The chapters and scenes of `structure.toml`, in order.
+Scenes outside the structure are never exported. A **status filter**
+leaves out scenes below a status (default: none left out; "Final only",
+"Revised and up" are the common choices). Chapter titles are headings;
+scene titles are not exported (they are the writer's labels), and
+consecutive scenes of a chapter are separated by a scene break. Synopses,
+annotations, revision marks and story records are never exported.
+
+*Settings.* Per project, in `longhand.toml`, committed with the book:
+
+```toml
+[export]
+byline = "M. K. Hale"           # the name on the cover; default: author
+scene_break = "* * *"           # between scenes, except in a manuscript (#)
+include = "draft"               # the lowest status exported; default: all
+cover = "research/cover.jpg"    # the EPUB's cover image, optional
+```
+
+Per writer, in `config.toml`, because it is personal and isn't for the
+project's history or its agents: the contact block of a standard
+manuscript (`[export] legal_name`, `contact` as lines: address, email,
+phone). Empty is allowed; the cover then has the byline only.
+
+*The Export dialog* (`workspace::Export`, "Export…", `Ctrl+Shift+X`;
+`leader x`) asks for the format and, for each, its few options, with the
+filter; Export then asks for the file with the system save dialog, in the
+folder used last (UI state), first `exports/` in the project. New
+projects' `.gitignore` lists `exports/`; an existing project gets the line
+the first time it exports there. The status bar reports "Exported 84,210
+words to Harbour.docx", with the path in its tooltip. Exporting runs off
+the UI thread; errors are reported, never half-written files (write to a
+temporary file, then rename).
+
+*Formats.*
+
+- **Markdown**: one file, Pandoc-compatible. YAML metadata (`title`,
+  `author`, `lang`), `# ` chapter headings, the scene break as `* * *`,
+  fenced divs and bracketed spans as written, footnotes renumbered.
+- **DOCX in Standard Manuscript Format**, with `docx-rs` (writer only;
+  MIT, it reuses the `zip` the tree already has). Letter or A4 (from the
+  locale, changeable), 1-inch margins; Times New Roman 12 pt, or Courier
+  New (an option); double-spaced, half-inch first-line indents, no space
+  between paragraphs. Cover page with no header: legal name and contact
+  block top left, approximate word count top right ("about 84,000 words":
+  nearest 1,000 from 10,000 words, nearest 100 below), title and byline
+  centered halfway down. Every other page has the header "Surname / TITLE /
+  page" at the right, with a real page-number field. Each chapter starts
+  on a new page, a third of the way down, its title centered. Scene breaks
+  are a centered `#`. Italics stay italics. "END" closes the manuscript.
+  Block quotes are indented half an inch more on both sides; footnotes are
+  Word footnotes.
+- **ODT**, the same layout, written by hand (no crate writes ODT):
+  `mimetype` first and stored, `META-INF/manifest.xml`, `meta.xml` (with
+  the word count), `styles.xml` (page layouts, a first-page master for the
+  cover, the header with `<text:page-number>`), `content.xml`.
+- **EPUB 3**, written by hand (`epub-builder` would pull in another `zip`
+  major and defaults to EPUB 2): `mimetype` first and stored,
+  `container.xml`, the OPF (`dc:identifier` is `urn:uuid:` + the project
+  id, `dc:language` from `[language] dialect`, `dcterms:modified`),
+  `nav.xhtml`, one XHTML file per chapter, a small stylesheet (first-line
+  indents, no indent after a heading or scene break, the scene break
+  centered), the cover image if set. Footnotes are endnotes per chapter,
+  linked both ways (`epub:type="noteref"`/`"footnote"`).
+- **PDF**, by generating Typst markup and compiling it with Typst (0.15)
+  embedded. Two layouts: **Book** (a reading copy: 5.5 × 8.5 in or A5,
+  Libertinus Serif, running heads, chapter openings on a new page) and
+  **Manuscript** (the DOCX layout above, in Courier Prime, OFL, bundled).
+  Typst is a large dependency (about 135 crates the tree doesn't have) and
+  its embedding API changes with every minor release, so it lives in its
+  own crate, `longhand-pdf`, which the app uses behind the `pdf` cargo
+  feature (on by default). `longhand-core` and `longhand-mcp` never build
+  it. Without the feature the dialog doesn't offer PDF.
+
+*Project archive.* "Export project archive…" (`workspace::ExportArchive`)
+zips the project folder into `<Title>.longhand`: the files under one
+folder named like the project's, without `.git` unless "Include history"
+is checked, and never `exports/`. Opening a `.longhand` (Open project…,
+the command line, or a double-click) asks where to unpack it (default:
+beside the archive, in a folder named after it; an existing folder is
+never overwritten, " (2)" is added), unpacks, starts a git repository if
+the archive had none (first commit "Unpacked from Harbour.longhand") and
+opens the project. The project id is kept: it is the same book. Entries
+that would land outside the folder (`..`, absolute paths, links) are
+refused. Desktop integration: `longhand install-desktop` writes a desktop
+entry and a shared-mime-info package for `application/x-longhand`
+(`*.longhand`) and `longhand.toml` under `~/.local/share` and runs
+`update-mime-database` and `update-desktop-database`; the manual explains
+it. On Linux only, for now; other systems are for packaging.
+
+*Import.* Both kinds of import first build a plan (chapters, scenes with
+their Markdown and metadata, notes, research files, and warnings) without
+touching anything, show it, and only then write it. Scenes get ids from
+their titles like new scenes do. The import is one commit ("Imported 42
+scenes from Harbour.scriv").
+
+- **Scrivener** (`app::ImportScrivener`, "Import Scrivener project…", on
+  the welcome screen and in the palette) makes a **new project**. It reads
+  the `.scrivx` with `roxmltree`, Scrivener 3 (`Files/Data/<UUID>/`) and 2
+  (`Files/Docs/<n>.rtf`) alike, picking the layout from the ids the binder
+  actually has. The Draft folder becomes the manuscript: each top-level
+  folder, or text with children, is a chapter (its own text, if any, is
+  its first scene); its texts are scenes, deeper levels flattened into it
+  in order; each top-level text with no children is a chapter of one
+  scene. Folders that hold only folders (parts) are flattened, their
+  titles lost, with a warning (structure has no parts yet). Synopsis →
+  `synopsis`; status → `status` when its name matches one of ours
+  (otherwise `scrivener_status`, kept), label → `label`;
+  `IncludeInCompile = No` → `compile: false`, kept and warned about.
+  Document notes become `notes/<scene>.md`. The Research folder: texts to
+  `notes/`, other files (images, PDFs) copied to `research/`, keeping the
+  folder tree. Trash is skipped. RTF goes to Markdown through our own
+  converter (no crate handles Scrivener's RTF: code pages, `\uN` with
+  `\ucN`, Cocoa line breaks, pictures to skip): paragraphs, italic, bold,
+  page breaks dropped, typographic characters kept as Unicode; anything
+  else is plain text. Inline comments and footnotes in the RTF are dropped
+  with a warning for now.
+- **DOCX or Markdown** (`workspace::ImportManuscript`, "Import
+  manuscript…") adds chapters to the **open project**, after the last
+  chapter (a new project is New project… then this). DOCX is read with our
+  own forgiving reader over `word/document.xml` and `styles.xml` with
+  `quick-xml` (docx-rs's reader hangs on some damaged files): paragraphs,
+  heading levels from the style's outline level, italic, bold, page
+  breaks, centered paragraphs, block quotes from Quote styles, footnotes.
+  The **split** view (in the editor area) shows the rules on the left and
+  the result on the right, updated as the rules change: chapters start at
+  a heading of level 1 (or 2), or at a line matching a pattern ("Chapter
+  12", "XII"); scenes start at a scene-break line (`***`, `* * *`, `#`,
+  a centered short line of symbols), at a heading one level down, or at a
+  page break. Chapter titles come from the heading or line that starts
+  them; scene titles from a scene heading, or "<chapter> – <n>". Each
+  chapter and scene shows its word count and first words; Import writes
+  the result.
+
+*Agents.* No MCP tools for import and export in this milestone.
+
+*Testing.* Writers have golden tests over a small `Book` (the XML parts
+compared after normalizing). Opt-in tests run `epubcheck` and LibreOffice
+(`soffice --convert-to pdf`) when installed, to catch files that are
+well-formed but rejected. The sample project gets a footnote, a centered
+block, small caps and a block quote; `cargo xtask` gains `export
+<format>` (export the sample headlessly, for looking at the files) and
+fixtures for imports: a small Scrivener 3 and Scrivener 2 project and a
+DOCX, made by hand.
+
 ---
 
 ## 10. Milestones (proposed)
@@ -2286,7 +2446,7 @@ Settled while building it:
 | 5 | Agents | `longhand mcp`, AGENTS.md/.mcp.json generation, provenance, proposals, Review panel, watching the project folder — *done* (timeline, knowledge and thread tools, and `list_stale`, move to milestone 6; History is unscheduled) |
 | 6 | Story views | Calendars, timeline, knowledge matrix, thread graph, staleness; their MCP tools (`get_timeline`, `get_knowledge`, `get_threads`, `upsert_event`, `upsert_fact`, `upsert_thread`, `list_stale`) — *done* (a thread graph drawn to scale, with zoom, is unscheduled; long values in the inspector's detail rows are cut off instead of wrapping, for milestone 7) |
 | 7 | Polish | Themes (bundled kitty, Ghostty and Helix collections, theme picker, user import), manual, stats and goals, revision passes, focus mode, typewriter scrolling, typographic autocorrect, paragraph spacing in the prose editor, wrapping long values in the inspector — *done* |
-| 8 | Interchange | Export formats, project archive, Scrivener and DOCX import |
+| 8 | Interchange | The manuscript model; export to Markdown, DOCX and ODT (Standard Manuscript Format), EPUB 3, PDF (Typst, book or manuscript); the `.longhand` project archive and desktop integration; Scrivener import; DOCX and Markdown import with an assisted split — *in progress* |
 
 ---
 
@@ -2313,6 +2473,10 @@ These need to be checked early, mostly as part of the milestone 0 spike.
    not an afterthought.
 5. **Typst as a library.** It is a large dependency and its embedding API
    changes between versions. It could be put behind a cargo feature.
+   *Milestone 8:* Typst 0.15 lives in its own crate, `longhand-pdf`, behind
+   the app's `pdf` feature (§9). Its embedding API has broken at every
+   minor release (0.13, 0.14, 0.15), so expect a small port every few
+   months; the `World` is ours (about 150 lines), with no wrapper crate.
 6. **Theme licenses.** The kitty, Ghostty and Helix theme sets are collections
    of themes by many authors, under several licenses. Redistribution needs to
    be checked per theme, and attribution kept, before they are bundled.
