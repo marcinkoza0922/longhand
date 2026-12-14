@@ -1,6 +1,6 @@
 //! User configuration: `~/.config/longhand/config.toml` (`docs/design.md` §2, §8).
 //!
-//! Only the keymap settings exist so far. A missing file means the defaults;
+//! A missing file means the defaults;
 //! a broken one is reported and the defaults are used, because a typo in the
 //! config must never stop the writer from opening their novel.
 
@@ -13,6 +13,10 @@ use serde::Deserialize;
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub keymap: KeymapConfig,
+    pub theme: ThemeConfig,
+    pub prose: ProseConfig,
+    pub editor: EditorConfig,
+    pub focus: FocusConfig,
 }
 
 impl Global for Config {}
@@ -52,6 +56,81 @@ impl Preset {
     }
 }
 
+/// `[theme]`: `name` picks one theme; otherwise `light` and `dark` follow
+/// the system's appearance (`docs/design.md` §8, Themes).
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ThemeConfig {
+    pub name: Option<String>,
+    /// Default: Longhand Light.
+    pub light: Option<String>,
+    /// Default: Longhand Dark.
+    pub dark: Option<String>,
+}
+
+/// `[prose]`: typography of the prose editor, separate from the theme.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ProseConfig {
+    /// A font family; `None` is the platform's serif.
+    pub font: Option<String>,
+    /// In px.
+    pub size: f32,
+    /// A multiple of the size.
+    pub line_height: f32,
+    /// Characters per line, of the prose font.
+    pub measure: f32,
+    /// Rows between paragraphs in live preview and rendered (`docs/design.md` §5).
+    pub paragraph_spacing: f32,
+}
+
+impl Default for ProseConfig {
+    fn default() -> Self {
+        Self { font: None, size: 17., line_height: 1.6, measure: 70., paragraph_spacing: 0.5 }
+    }
+}
+
+/// `[editor]`: writing aids (`docs/design.md` §5, Writing aids).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct EditorConfig {
+    /// Keep the cursor's row in the middle of the editor.
+    pub typewriter: bool,
+    /// Curly quotes, dashes and ellipses as you type.
+    pub autocorrect: bool,
+}
+
+impl Default for EditorConfig {
+    fn default() -> Self {
+        Self { typewriter: false, autocorrect: true }
+    }
+}
+
+/// `[focus]`: focus mode.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FocusConfig {
+    /// Make the window fullscreen in focus mode.
+    pub fullscreen: bool,
+    /// What stays undimmed around the cursor.
+    pub dim: FocusDim,
+}
+
+impl Default for FocusConfig {
+    fn default() -> Self {
+        Self { fullscreen: true, dim: FocusDim::Paragraph }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FocusDim {
+    #[default]
+    Paragraph,
+    Sentence,
+    None,
+}
+
 /// Where the configuration lives; `None` in tests, so nothing is written.
 pub struct ConfigDir(pub Option<PathBuf>);
 
@@ -84,6 +163,12 @@ pub fn load(dir: Option<&std::path::Path>) -> (Config, Option<String>) {
 /// Set the keymap preset in `config.toml`, keeping the rest of the file
 /// (comments and all) as it is.
 pub fn save_preset(dir: &Path, preset: Preset) -> Result<(), String> {
+    save_setting(dir, "keymap", "preset", toml_edit::value(preset.key()))
+}
+
+/// Set `[section] key = value` in `config.toml`, keeping the rest of the
+/// file (comments and all) as it is.
+pub fn save_setting(dir: &Path, section: &str, key: &str, value: toml_edit::Item) -> Result<(), String> {
     let path = dir.join("config.toml");
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
@@ -91,11 +176,11 @@ pub fn save_preset(dir: &Path, preset: Preset) -> Result<(), String> {
         Err(e) => return Err(format!("{}: {e}", path.display())),
     };
     let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e| format!("{}: {e}", path.display()))?;
-    let keymap = doc.entry("keymap").or_insert(toml_edit::table());
-    let Some(keymap) = keymap.as_table_like_mut() else {
-        return Err(format!("{}: `keymap` isn't a table", path.display()));
+    let table = doc.entry(section).or_insert(toml_edit::table());
+    let Some(table) = table.as_table_like_mut() else {
+        return Err(format!("{}: `{section}` isn't a table", path.display()));
     };
-    keymap.insert("preset", toml_edit::value(preset.key()));
+    table.insert(key, value);
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     std::fs::write(&path, doc.to_string()).map_err(|e| format!("{}: {e}", path.display()))
 }

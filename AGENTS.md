@@ -10,6 +10,9 @@ novel projects.
   milestone plan. Read it before proposing or implementing anything, and
   update it when a decision changes.
 - `docs/spikes/` holds technical investigations and their conclusions.
+- `crates/longhand/manual/` is the user manual, shown in the app. When a
+  change alters what the writer sees or does (a command, a key, a setting,
+  a file format), update the manual in the same change.
 
 ## Layout
 
@@ -17,7 +20,8 @@ novel projects.
 |---|---|
 | `crates/longhand-core` | Project model and file formats. No GUI dependencies. |
 | `crates/longhand-mcp` | `longhand mcp`: the MCP server for agents. No GUI dependencies. |
-| `crates/longhand` | The desktop app (GPUI Kit). |
+| `crates/longhand` | The desktop app (GPUI Kit). Its user manual is `crates/longhand/manual/`. |
+| `crates/longhand-theme` | Theme format, Helix/kitty/Ghostty conversion, semantic palette. No GUI dependencies. |
 | `crates/xtask` | Development tools: `cargo xtask help` (e.g. `cargo xtask shot` screenshots the app). |
 | `vendor/` | Vendored third-party crates, if any (see below). |
 

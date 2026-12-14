@@ -27,6 +27,12 @@ pub struct Manifest {
     /// Timeline settings (`[timeline]`).
     #[serde(default, skip_serializing_if = "TimelineSettings::is_default")]
     pub timeline: TimelineSettings,
+    /// Word goals (`[goals]`).
+    #[serde(default, skip_serializing_if = "Goals::is_default")]
+    pub goals: Goals,
+    /// Revision passes (`[revision]`).
+    #[serde(default, skip_serializing_if = "RevisionSettings::is_default")]
+    pub revision: RevisionSettings,
     /// Keys this version doesn't know, kept so they survive a save.
     #[serde(flatten)]
     pub extra: toml::Table,
@@ -42,6 +48,8 @@ impl Manifest {
             versioning: Versioning::default(),
             language: LanguageSettings::default(),
             timeline: TimelineSettings::default(),
+            goals: Goals::default(),
+            revision: RevisionSettings::default(),
             extra: toml::Table::new(),
         }
     }
@@ -63,6 +71,65 @@ impl TimelineSettings {
     pub fn is_default(&self) -> bool {
         self == &Self::default()
     }
+}
+
+/// `[goals]` in `longhand.toml`: word goals (`docs/design.md` §5, Writing
+/// aids). All optional; a scene's own goal is its `goal_words`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Goals {
+    /// The manuscript's target, in words.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub words: Option<u64>,
+    /// The date the manuscript should be done, `YYYY-MM-DD`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deadline: Option<String>,
+    /// Words a day.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub daily: Option<u64>,
+    /// The goal a new writing session starts with.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session: Option<u64>,
+    /// Keys this version doesn't know.
+    #[serde(flatten)]
+    pub extra: toml::Table,
+}
+
+impl Goals {
+    pub fn is_default(&self) -> bool {
+        self == &Self::default()
+    }
+}
+
+/// `[revision]` in `longhand.toml`: the project's revision passes
+/// (`docs/design.md` §6).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RevisionSettings {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub passes: Vec<RevisionPass>,
+    /// Keys this version doesn't know.
+    #[serde(flatten)]
+    pub extra: toml::Table,
+}
+
+impl RevisionSettings {
+    pub fn is_default(&self) -> bool {
+        self == &Self::default()
+    }
+}
+
+/// A named revision pass: edits made while it is active are marked with
+/// `revision` annotations that name its `id`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RevisionPass {
+    pub id: crate::Slug,
+    pub name: String,
+    /// A semantic palette slot, `thread-1` … `thread-8`.
+    pub color: String,
+    /// Keys this version doesn't know.
+    #[serde(flatten)]
+    pub extra: toml::Table,
 }
 
 /// `[versioning]` in `longhand.toml`: limits that keep large files out of

@@ -58,7 +58,7 @@ struct Setup<'a> {
 fn setup<'a>(cx: &'a mut TestAppContext, preset: Preset, text: &str) -> Setup<'a> {
     cx.update(|cx| {
         gpui_kit::init(cx);
-        let config = Config { keymap: KeymapConfig { preset, ..Default::default() } };
+        let config = Config { keymap: KeymapConfig { preset, ..Default::default() }, ..Default::default() };
         crate::app::init_with(config, None, cx);
         cx.set_reduce_motion(true);
     });

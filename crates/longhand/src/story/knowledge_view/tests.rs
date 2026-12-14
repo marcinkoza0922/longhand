@@ -339,6 +339,7 @@ fn vim_keys_move_between_cells(cx: &mut TestAppContext) {
         gpui_kit::init(cx);
         let config = crate::config::Config {
             keymap: crate::config::KeymapConfig { preset: crate::config::Preset::Vim, ..Default::default() },
+            ..Default::default()
         };
         crate::app::init_with(config, None, cx);
     });

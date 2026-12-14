@@ -1028,7 +1028,16 @@ closed annotation, spelling, grammar).
   row: the editor's rows are all one height, so a spacer can add whole rows
   but can't make a blank line shorter. Real paragraph spacing (less than a
   row) needs rows of different heights in the vendored engine; see
-  `docs/spikes/prose-editor.md`, "Milestone 4". Scheduled with milestone 7.
+  `docs/spikes/prose-editor.md`, "Milestone 4".
+- **Paragraph spacing** (milestone 7): in live preview and rendered, a
+  blank line between paragraphs is drawn `[prose] paragraph_spacing` rows
+  tall (`config.toml`; default 0.5), and in Source as a full row. It stays
+  a real row of the buffer that the cursor can stand on and type in. The
+  vendored engine gets rows of different heights: a height per display row
+  (the line height unless the editor's spacing hook says otherwise) and a
+  prefix sum for row ↔ y, used by scrolling, the visible range, revealing
+  the cursor, mouse hits and the overview ruler. Scene-break spacers stay
+  whole rows.
 
 ### Automatic entity links
 
@@ -1113,6 +1122,73 @@ status bar shows the count; clicking it goes to the next one.
 - Focus mode (hides all panels) and typewriter scrolling.
 - Typographic autocorrect (quotes, dashes, ellipses) that can be turned off.
 
+**In the app (milestone 7).**
+
+- **Counts.** The status bar already counts the selection, scene, chapter
+  and manuscript (`longhand_core::text::word_count`). A chapter's goal is
+  the sum of its scenes' `goal_words`; it is shown, never stored.
+- **Goals** live in `longhand.toml`; all are optional:
+
+  ```toml
+  [goals]
+  words = 90000            # the manuscript's target
+  deadline = "2027-06-30"  # a date, for "words a day needed"
+  daily = 1000             # words a day
+  session = 500            # the default goal of a new session
+  ```
+
+- **Sessions.** A session starts with the first change to scene prose
+  after the project opens, or after 30 minutes without one, and ends after
+  30 minutes without one or when the project closes. Entity sheets don't
+  count. On each autosave, a scene's word count minus its count at the last
+  save goes to the session's `added` (if positive) or `removed`, and to
+  that scene's net. The running session lives in UI state
+  (`~/.local/state`); it is appended to `stats/sessions.jsonl` when it
+  ends, so the file only grows by whole lines and merges cleanly in git. A
+  session left in UI state by a crash is appended the next time the
+  project opens. A line:
+
+  ```json
+  {"start":"2026-12-14T09:02:11Z","end":"2026-12-14T10:15:40Z","added":1320,"removed":210,
+   "scenes":{"dockside":980,"customs-house":130},"goal":500}
+  ```
+
+  Days are local days, by a session's start. Lines that don't parse are
+  reported and skipped. `longhand_core::stats` reads, appends and
+  aggregates (words per day, streaks, pace, projections), with no GUI.
+- **Status bar:** the session's words, against its goal if there is one
+  ("412 / 500 today"); clicking opens Progress. "Set session goal…" asks
+  for a number in the palette.
+- **Progress view** (`Ctrl+Alt+V` then `P`; `leader v p`), in the editor
+  area like the story views: the manuscript against `words` (bar, words
+  left); with a `deadline`, the words a day needed; at the pace of the last
+  14 days, the projected finish date; words per day for the last 30 days as
+  a bar chart, with the daily goal as a line; the streak (days in a row
+  meeting the daily goal, or writing at all if there is none); chapters
+  with their words and goals; the last 20 sessions. The goals are editable
+  there and saved to `longhand.toml`.
+- MCP `project_info` reports the manuscript's words and the goals.
+- **Focus mode** ("Toggle focus mode": `Ctrl+Alt+Z`; `leader z`) hides
+  the binder, inspector, bottom panel, status bar and the editor's header,
+  keeps the prose column centered, and makes the window fullscreen
+  (`[focus] fullscreen = true` in `config.toml`). The same command leaves
+  it and restores what was shown; panel toggles still work inside it.
+  Text outside the cursor's paragraph is dimmed (`[focus] dim =
+  "paragraph"`; `"sentence"` or `"none"`). Focus mode isn't remembered
+  between runs.
+- **Typewriter scrolling** ("Toggle typewriter scrolling"; palette only,
+  saved as `[editor] typewriter` in `config.toml`) keeps the cursor's row
+  at the middle of the editor as it moves, with room after the last line so
+  the end of a scene can reach the middle too. It works in and out of
+  focus mode.
+- **Typographic autocorrect** (`[editor] autocorrect = true`, the default)
+  applies as you type in prose, in every view, but not in inline code,
+  code blocks or frontmatter: `"` and `'` become curly, opening after a
+  space, the start of a line, an opening bracket or a dash, and closing
+  otherwise (an apostrophe in or after a word is `’`); `--` becomes `—`;
+  `...` becomes `…`. Backspace (or undo) right after a replacement puts back
+  what was typed.
+
 ---
 
 ## 6. Revision tools
@@ -1124,6 +1200,55 @@ status bar shows the count; clicking it goes to the next one.
   Edits made while a pass is active are marked so they can be reviewed.
 - **Snapshots**: provided by git (§7). You can compare any scene with an
   earlier version.
+
+**Revision passes in the app (milestone 7).**
+
+- Passes are defined in `longhand.toml`; `color` is a slot of the semantic
+  palette (§8 Themes), so it stays readable in every theme:
+
+  ```toml
+  [[revision.passes]]
+  id = "dialogue"
+  name = "Pass 2 – dialogue"
+  color = "thread-3"
+  ```
+
+- The **active pass** is the writer's, kept in UI state, and shown in the
+  status bar with its color ("● Pass 2 – dialogue"; clicking changes it).
+  "Start revision pass…" picks one or, typing a new name, creates it with
+  the next free color; "Stop revision pass" ends it. Passes are renamed,
+  recolored and deleted from the palette; deleting one accepts its marks.
+- **Marks** are `revision` annotations in the scene's annotations file:
+
+  ```json
+  {"id":"e91c","kind":"revision","pass":"dialogue","author":"human","created":"2026-12-14T09:10:00Z",
+   "anchor":{"quote":"Nobody came.","prefix":"evening tide. ","suffix":" She","hint":142},
+   "original":"nobody was waiting"}
+  ```
+
+  While a pass is active, every edit to scene prose is marked: the new text
+  is covered by a mark of that pass, and an edit touching a mark of the
+  same pass extends it, keeping the mark's `original` (the text before the
+  pass touched it). A deletion leaves an empty mark (`quote` empty), drawn
+  as a thin caret-shaped marker; it re-anchors by its prefix and suffix. A
+  mark's edit and the mark change are one undo step. Entity sheets aren't
+  marked.
+- **Display.** A mark's text is underlined in its pass's color, with a
+  gutter icon and an overview-ruler tick in the annotation lane; its hover
+  card names the pass and shows the original struck through, with
+  **Accept** (keep the text, drop the mark) and **Revert** (put the
+  original back, drop the mark). "Show revision marks" (on by default)
+  hides or shows them. The inspector lists the open scene's marks by pass;
+  the annotation picker includes them.
+- Accepted and reverted marks are removed from the file, not kept closed
+  like comments: a pass can leave hundreds, and git has the history.
+  "Accept all marks of pass…" does a whole pass across the manuscript.
+- **Keys.** Accept and Revert are the suggestion keys (`Ctrl+Alt+A` and
+  `Ctrl+Alt+X`; `leader c a`, `leader c x`) on a mark. `]v`/`[v` (Helix,
+  Vim) and `Ctrl+Alt+]`/`Ctrl+Alt+[` go to the next and previous mark. In
+  Helix and Vim, `leader p p` starts or switches the pass, `leader p s`
+  stops it and `leader p A` accepts all of a pass; in Standard they are
+  palette commands, with `Ctrl+K P` to start or switch.
 
 ---
 
@@ -1715,6 +1840,94 @@ context = "SceneEditor && mode == normal > Input"
   a separate, colorblind-safe palette that every theme adjusts for contrast.
   Information is never conveyed by color alone.
 
+**In the app (milestone 7).**
+
+- **`crates/longhand-theme`** (no GUI dependencies) holds the theme
+  format, the Helix, kitty and Ghostty converters, the color math and the
+  semantic palette. The app uses it, and so does the app's `build.rs`,
+  which converts the bundled snapshots and embeds the result.
+- **Format.** A Longhand theme sets a small set of base tokens; the rest of
+  GPUI Kit's theme colors are derived from them, and any GPUI Kit color key
+  can also be set directly to override what is derived:
+
+  ```toml
+  name = "Gruvbox Dark"
+  mode = "dark"                  # light | dark
+  author = "…"
+  license = "MIT"
+  source = "helix:gruvbox"       # collection:name; absent for hand-written themes
+
+  [colors]                       # base tokens
+  background = "#282828"
+  foreground = "#ebdbb2"
+  # muted, border, panel, accent, selection, cursor, status_bar,
+  # info, success, warning, danger,
+  # red, green, yellow, blue, magenta, cyan (and bright_*)
+
+  [overrides]                    # GPUI Kit theme keys, as in its JSON themes
+  # "tab_bar.background" = "#1d2021"
+
+  [semantic]                     # optional; derived when absent
+  # thread-1 … thread-8
+  ```
+
+- **Defaults.** Longhand Light and Longhand Dark are hand-written. With no
+  theme set, Longhand follows the system's light or dark appearance.
+  `config.toml`:
+
+  ```toml
+  [theme]
+  name = "Gruvbox Dark"   # one theme, always; or:
+  light = "Longhand Light"
+  dark = "Longhand Dark"  # follow the system with these two
+  ```
+
+- **Snapshots** of the upstream sets live in
+  `crates/longhand-theme/upstream/{helix,kitty,ghostty}/`, theme files and
+  license files only, with `upstream/SOURCES.toml` naming each repository
+  and the commit taken. `cargo xtask themes update` refreshes them and
+  rewrites the license report.
+- **Licenses.** Each theme's license is taken from its file's header
+  (kitty), its collection's per-theme credits, or its collection's license.
+  A theme whose license can't be established as allowing redistribution is
+  left out, and listed with the reason in `upstream/EXCLUDED.md`.
+- **Duplicates** are matched on the name, lowercased, without punctuation
+  or a trailing "theme"; Helix wins, then kitty, then Ghostty.
+- **Terminal palettes** (kitty, Ghostty): panels and borders mix the
+  background toward the foreground (about 4% and 12%), muted text about
+  55%; the accent is the ANSI blue, or the cursor color if it's distinct;
+  the selection is the palette's own or the background mixed 30% toward
+  the accent; info, success, warning and danger are the ANSI blue, green,
+  yellow and red.
+- **The semantic palette** starts from Okabe–Ito (colorblind-safe), eight
+  slots `thread-1` … `thread-8`. Each theme shifts their lightness (in
+  OKLCH) until each has at least 3:1 contrast with the background. Thread
+  colors, revision passes and knowledge states use it; knowledge states
+  keep their icons.
+- **Theme picker** ("Choose theme…": `Ctrl+K Ctrl+T`; `leader T`): every
+  theme, bundled and user, with its mode, collection and author, filtered
+  as you type. Moving through the list previews the theme live; Enter
+  keeps it and writes `[theme] name` to `config.toml`; Escape restores
+  the one before.
+- **User themes.** "Import theme…" asks for a file (Helix `.toml`, kitty
+  `.conf`, Ghostty), detects the format, converts it, writes it to
+  `~/.config/longhand/themes/<slug>.toml` and applies it. Longhand theme
+  files put there by hand load too; a user theme with a bundled theme's
+  name wins. A file that can't be read is reported and skipped.
+- **About themes** is a page of the manual, generated by `build.rs`:
+  every bundled theme with its collection, author, license and upstream,
+  and the excluded ones with the reason.
+- **Prose typography** in `config.toml`, separate from the theme:
+
+  ```toml
+  [prose]
+  font = "Literata"          # default: the platform's serif
+  size = 17                  # px
+  line_height = 1.6
+  measure = 70               # characters per line, of the prose font
+  paragraph_spacing = 0.5    # rows, between paragraphs (§5)
+  ```
+
 ### Help
 
 - **In-app manual**: Markdown bundled into the binary, shown in its own view,
@@ -1723,6 +1936,36 @@ context = "SceneEditor && mode == normal > Input"
 - **Tooltips** on every control, showing the keybinding for the active
   keymap.
 - **Fuzzy search and filtering** everywhere a list appears.
+
+**In the app (milestone 7).**
+
+- **The manual** is Markdown in `crates/longhand/manual/`, one file per
+  chapter, embedded in the binary. It is written for writers, not as a
+  design record: how to do things, every command and setting, and the
+  defaults (Harper's rules that are off, for instance). Chapters: Getting
+  started; Writing (scenes, the three views, the Markdown dialect,
+  autocorrect); Structure and the binder; Keyboard (presets, keymap files,
+  pickers, the palette); The story bible; Annotations, spelling and
+  grammar; Story records and views; Revision; Goals and progress; Agents
+  (MCP, provenance, proposals, Review); Files and version control;
+  Appearance (themes, typography, focus mode); Configuration reference;
+  About themes (generated).
+- It opens as a read-only page in the editor area, rendered with GPUI
+  Kit's Markdown view, with the chapter list beside it. Links between
+  chapters work (`[pickers](keyboard.md#pickers)`).
+- **Keys in the manual** are written as the command's name in braces,
+  `{workspace::Save}`, and shown as its binding in the active keymap
+  (`Ctrl+S`; `leader w` in Helix), or "not bound".
+- **F1** (every preset) opens the section for the focused panel: a table
+  from key context (SceneEditor, EntitySheet, Binder, Inspector,
+  BottomPanel, the story views, record sheets, the calendar and type
+  editors, Progress, the pickers) to a section. "Search the manual"
+  (`Shift+F1`; `leader h`) is a picker over every section (chapter ›
+  heading), matching headings and text; Enter opens it there.
+- **Tooltips.** Every button and control has one; for a command it shows
+  the binding in the active keymap, from one helper, so it follows
+  keymap changes.
+- When behavior changes, the manual changes with it (`AGENTS.md`).
 
 ---
 
@@ -1762,7 +2005,7 @@ context = "SceneEditor && mode == normal > Input"
 | 4 | Annotations | Comments, suggestions, link overrides, re-anchoring, Harper; gutter, overview ruler and spacing in the prose editor (vendored GPUI Kit, §5) — *done* (paragraph spacing of less than a row moves to milestone 7) |
 | 5 | Agents | `longhand mcp`, AGENTS.md/.mcp.json generation, provenance, proposals, Review panel, watching the project folder — *done* (timeline, knowledge and thread tools, and `list_stale`, move to milestone 6; History is unscheduled) |
 | 6 | Story views | Calendars, timeline, knowledge matrix, thread graph, staleness; their MCP tools (`get_timeline`, `get_knowledge`, `get_threads`, `upsert_event`, `upsert_fact`, `upsert_thread`, `list_stale`) — *done* (a thread graph drawn to scale, with zoom, is unscheduled; long values in the inspector's detail rows are cut off instead of wrapping, for milestone 7) |
-| 7 | Polish | Themes (bundled kitty, Ghostty and Helix collections, theme picker, user import), manual, stats and goals, revision passes, focus mode, paragraph spacing in the prose editor |
+| 7 | Polish | Themes (bundled kitty, Ghostty and Helix collections, theme picker, user import), manual, stats and goals, revision passes, focus mode, typewriter scrolling, typographic autocorrect, paragraph spacing in the prose editor, wrapping long values in the inspector — *in progress* |
 | 8 | Interchange | Export formats, project archive, Scrivener and DOCX import |
 
 ---

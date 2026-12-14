@@ -31,6 +31,13 @@ pub struct UiState {
     /// What each story view remembers (order, lanes, position), by view key
     /// (`timeline`, `knowledge`, `threads`).
     pub views: std::collections::BTreeMap<String, toml::Table>,
+    /// The active revision pass's id (`docs/design.md` §6).
+    pub revision_pass: Option<String>,
+    /// Revision marks are hidden.
+    pub hide_revision_marks: bool,
+    /// The writing session in progress, a `stats/sessions.jsonl` line not
+    /// written yet (`docs/design.md` §5, Writing aids).
+    pub session: Option<toml::Table>,
 }
 
 /// Where a project's UI state lives. `None` keeps nothing (used by tests).

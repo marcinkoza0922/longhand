@@ -9,7 +9,7 @@ use crate::config::{Config, KeymapConfig, Preset};
 fn editor<'a>(cx: &'a mut TestAppContext, view: ViewMode, text: &str) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
-        let config = Config { keymap: KeymapConfig { preset: Preset::Standard, ..Default::default() } };
+        let config = Config { keymap: KeymapConfig { preset: Preset::Standard, ..Default::default() }, ..Default::default() };
         crate::app::init_with(config, None, cx);
     });
     let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(text, view, window, cx));

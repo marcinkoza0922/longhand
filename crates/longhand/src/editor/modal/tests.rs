@@ -19,7 +19,7 @@ fn editor_in<'a>(
 ) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
-        let config = Config { keymap: KeymapConfig { preset, ..Default::default() } };
+        let config = Config { keymap: KeymapConfig { preset, ..Default::default() }, ..Default::default() };
         crate::app::init_with(config, None, cx);
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(String::new()));
     });

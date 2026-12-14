@@ -17,7 +17,7 @@ pub(crate) fn long_paragraph() -> String {
 fn editor<'a>(cx: &'a mut TestAppContext, marked: &str) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
-        let config = Config { keymap: KeymapConfig { preset: Preset::Standard, ..Default::default() } };
+        let config = Config { keymap: KeymapConfig { preset: Preset::Standard, ..Default::default() }, ..Default::default() };
         crate::app::init_with(config, None, cx);
     });
     let at = marked.find('|').expect("a | marks the cursor");

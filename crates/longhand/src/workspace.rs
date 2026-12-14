@@ -694,6 +694,11 @@ impl Workspace {
             recent_commands: self.recent_commands.clone(),
             recent: self.recent_items.clone(),
             views: self.current_view_states(cx),
+            // Milestone 7 fills these: the revision pass (§6) and the
+            // writing session (§5).
+            revision_pass: None,
+            hide_revision_marks: false,
+            session: None,
         });
     }
 
