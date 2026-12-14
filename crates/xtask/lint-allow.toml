@@ -69,5 +69,4 @@ rs_files = [
     "crates/longhand/src/workspace.rs",
     "crates/longhand/src/workspace/bible.rs",
     "crates/longhand/src/workspace/tests.rs",
-    "crates/xtask/src/main.rs",
 ]
