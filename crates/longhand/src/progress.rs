@@ -32,7 +32,6 @@ use longhand_core::stats::{self, Session};
 use longhand_core::{Project, Slug};
 
 use crate::story::StoryEvent;
-use crate::workspace::format_count;
 
 pub const CONTEXT: &str = "Progress";
 
@@ -153,7 +152,7 @@ impl GoalField {
     fn placeholder(self) -> &'static str {
         match self {
             Self::Deadline => "YYYY-MM-DD",
-            _ => "None",
+            Self::Words | Self::Daily | Self::Session => "None",
         }
     }
 
@@ -168,7 +167,7 @@ impl GoalField {
 
     /// The field's text for `goals`.
     fn text(self, goals: &Goals) -> String {
-        let count = |n: Option<u64>| n.map(|n| format_count(n as usize)).unwrap_or_default();
+        let count = |n: Option<u64>| n.map(text::format_u64).unwrap_or_default();
         match self {
             Self::Words => count(goals.words),
             Self::Deadline => goals.deadline.clone().unwrap_or_default(),

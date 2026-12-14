@@ -130,9 +130,9 @@ impl Matrix {
                 },
                 Step::Scene(id) => {
                     let scene = project.scene(id);
-                    let place = project.structure.position(id).map(|(c, s)| {
-                        let chapter = &project.structure.chapters[c];
-                        format!("{} · {}", chapter.title, s + 1)
+                    let place = project.structure.position(id).and_then(|(c, s)| {
+                        let chapter = project.structure.chapters.get(c)?;
+                        Some(format!("{} · {}", chapter.title, s + 1))
                     });
                     StepInfo {
                         step: step.clone(),
@@ -195,33 +195,38 @@ impl Matrix {
         }
     }
 
-    /// The state of row `fact`, column `character` at `step`.
+    /// The state of row `fact`, column `character` at `step`; unaware, with
+    /// no changes, for a row or column that isn't there.
     pub fn cell(&self, order: Order, fact: usize, character: usize, step: usize) -> Cell {
-        self.order(order).knowledge.cell(&self.facts[fact], &self.characters[character].who, step)
+        match (self.facts.get(fact), self.characters.get(character)) {
+            (Some(fact), Some(character)) => self.order(order).knowledge.cell(fact, &character.who, step),
+            _ => Cell { state: KnowledgeState::Unaware, change: None, unplaced: 0 },
+        }
     }
 
     /// Whether the reader knows or suspects more than the character does
     /// (dramatic irony). Only for characters the fact has states for: the
     /// others aren't involved in it.
     pub fn irony(&self, order: Order, fact: usize, character: usize, step: usize) -> bool {
-        let who = &self.characters[character];
-        if who.is_reader() || !self.facts[fact].states.iter().any(|s| s.who == who.who) {
+        let (Some(who), Some(fact)) = (self.characters.get(character), self.facts.get(fact)) else { return false };
+        if who.is_reader() || !fact.states.iter().any(|s| s.who == who.who) {
             return false;
         }
         let k = &self.order(order).knowledge;
-        let reader = k.cell(&self.facts[fact], READER, step).state;
-        let theirs = k.cell(&self.facts[fact], &self.characters[character].who, step).state;
+        let reader = k.cell(fact, READER, step).state;
+        let theirs = k.cell(fact, &who.who, step).state;
         rank(reader) > rank(theirs)
     }
 
     /// Where a character's change lands in an order, or why it can't be
     /// placed.
     pub fn placement(&self, order: Order, fact: usize, who: &str, change: usize) -> Placement {
+        let Some(fact) = self.facts.get(fact) else { return Placement::Unplaced("no such fact".into()) };
         let k = &self.order(order).knowledge;
-        if let Some(step) = k.change_step(&self.facts[fact].id, who, change) {
+        if let Some(step) = k.change_step(&fact.id, who, change) {
             return Placement::At(step);
         }
-        let Some(states) = self.facts[fact].states.iter().find(|s| s.who == who) else {
+        let Some(states) = fact.states.iter().find(|s| s.who == who) else {
             return Placement::Unplaced("no such change".into());
         };
         let reason = match states.changes.get(change).and_then(Change::anchor) {
@@ -307,7 +312,7 @@ pub fn set_state(fact: &Fact, who: &str, knowledge: &Knowledge, step: usize, sta
     let mut fact = fact.clone();
     if let Some(i) = change_at(knowledge, &fact, who, step) {
         let states = fact.states.iter_mut().find(|s| s.who == who)?;
-        let change = &mut states.changes[i];
+        let change = states.changes.get_mut(i)?;
         if change.state == state {
             return None;
         }
@@ -322,13 +327,13 @@ pub fn set_state(fact: &Fact, who: &str, knowledge: &Knowledge, step: usize, sta
     }
     let anchor = anchor_of(knowledge.steps.get(step)?);
     let new = Change::new(state, anchor);
-    match fact.states.iter().position(|s| s.who == who) {
-        Some(ix) => {
-            let count = fact.states[ix].changes.len();
+    match fact.states.iter_mut().find(|s| s.who == who) {
+        Some(states) => {
+            let count = states.changes.len();
             let at = (0..count)
                 .find(|&i| knowledge.change_step(&fact.id, who, i).is_some_and(|s| s > step))
                 .unwrap_or(count);
-            fact.states[ix].changes.insert(at, new);
+            states.changes.insert(at, new);
         }
         None => {
             let states = CharacterStates { who: who.to_owned(), changes: vec![new], extra: toml::Table::new() };
@@ -347,8 +352,12 @@ pub fn remove_change(fact: &Fact, who: &str, knowledge: &Knowledge, step: usize)
     let i = change_at(knowledge, fact, who, step)?;
     let mut fact = fact.clone();
     let ix = fact.states.iter().position(|s| s.who == who)?;
-    fact.states[ix].changes.remove(i);
-    if fact.states[ix].changes.is_empty() && fact.states[ix].extra.is_empty() {
+    let states = fact.states.get_mut(ix)?;
+    if i >= states.changes.len() {
+        return None;
+    }
+    states.changes.remove(i);
+    if states.changes.is_empty() && states.extra.is_empty() {
         fact.states.remove(ix);
     }
     Some(fact)

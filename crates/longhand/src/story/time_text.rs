@@ -87,13 +87,12 @@ pub fn format(spec: &TimeSpec) -> String {
 /// The text without its quoted label, and the label: from the first `"` to
 /// the last.
 fn split_label(text: &str) -> Result<(String, Option<String>), String> {
-    let Some(open) = text.find('"') else { return Ok((text.to_owned(), None)) };
-    let close = text.rfind('"').expect("found one");
-    if close == open {
+    let Some((before, quoted)) = text.split_once('"') else { return Ok((text.to_owned(), None)) };
+    let Some((label, after)) = quoted.rsplit_once('"') else {
         return Err("The label has no closing quote: write it as \"spring of 1182\".".into());
-    }
-    let label = text[open + 1..close].trim();
-    let rest = format!("{} {}", &text[..open], &text[close + 1..]);
+    };
+    let label = label.trim();
+    let rest = format!("{before} {after}");
     Ok((rest, (!label.is_empty()).then(|| label.to_owned())))
 }
 
@@ -133,7 +132,8 @@ fn parse_relative(after: bool, words: &[&str], is_scene: &dyn Fn(&str) -> bool) 
         // `+2d` written together.
         [first, more @ ..] if first.starts_with(['+', '-']) => {
             after = first.starts_with('+');
-            Some(std::iter::once(&first[1..]).chain(more.iter().copied()).collect::<Vec<_>>().join(" "))
+            let amount = first.strip_prefix(['+', '-']).unwrap_or(first);
+            Some(std::iter::once(amount).chain(more.iter().copied()).collect::<Vec<_>>().join(" "))
         }
         amounts => Some(amounts.join(" ")),
     };

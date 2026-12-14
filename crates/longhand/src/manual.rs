@@ -159,8 +159,9 @@ pub fn headings(text: &str) -> Vec<Heading> {
     lines(text)
         .filter(|(_, _, code)| !code)
         .filter_map(|(offset, line, _)| {
-            let level = line.bytes().take_while(|b| *b == b'#').count();
-            let rest = line[level..].strip_prefix(' ')?;
+            let after_marks = line.trim_start_matches('#');
+            let level = line.len() - after_marks.len();
+            let rest = after_marks.strip_prefix(' ')?;
             (1..=3).contains(&level).then(|| {
                 let title = plain(rest.trim());
                 Heading { level, anchor: slug(&title), title, offset }
@@ -208,7 +209,8 @@ pub fn resolve_link(from: &str, href: &str) -> Option<(usize, Option<String>)> {
 pub fn locate(location: &str) -> Option<(usize, Option<String>)> {
     let file = location.split_once('#').map_or(location, |(f, _)| f);
     let (chapter, anchor) = resolve_link(file, location)?;
-    let anchor = anchor.filter(|a| headings(chapters()[chapter].source).iter().any(|h| &h.anchor == a));
+    let source = chapters().get(chapter)?.source;
+    let anchor = anchor.filter(|a| headings(source).iter().any(|h| &h.anchor == a));
     Some((chapter, anchor))
 }
 
@@ -295,27 +297,29 @@ fn expand_with(text: &str, mut keys: impl FnMut(&str) -> Option<String>) -> Stri
                 out.push_str(rest);
                 break;
             };
-            out.push_str(&rest[..ix]);
-            rest = &rest[ix..];
-            if rest.starts_with('`') {
+            let (before, after) = rest.split_at_checked(ix).expect("`find` gives a char boundary");
+            out.push_str(before);
+            if let Some(after_tick) = after.strip_prefix('`') {
                 in_code = !in_code;
                 out.push('`');
-                rest = &rest[1..];
+                rest = after_tick;
                 continue;
             }
-            let name = rest[1..].find('}').map(|end| &rest[1..end + 1]).filter(|n| !in_code && is_command_name(n));
+            // `after` starts with the `{` found above.
+            let inner = after.strip_prefix('{').unwrap_or_default();
+            let name = inner.split_once('}').filter(|(n, _)| !in_code && is_command_name(n));
             match name {
-                Some(name) => {
+                Some((name, tail)) => {
                     match keys(name) {
                         Some(keys) if keys.contains('`') => out.push_str(&format!("`` {keys} ``")),
                         Some(keys) => out.push_str(&format!("`{keys}`")),
                         None => out.push_str("*not bound*"),
                     }
-                    rest = &rest[name.len() + 2..];
+                    rest = tail;
                 }
                 None => {
                     out.push('{');
-                    rest = &rest[1..];
+                    rest = inner;
                 }
             }
         }
@@ -330,15 +334,13 @@ fn strip_comments(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(start) = rest.find("<!--") {
-        let Some(len) = rest[start..].find("-->") else { break };
-        let end = start + len + 3;
-        let before = &rest[..start];
+        let (before, comment) = rest.split_at_checked(start).expect("`find` gives a char boundary");
+        let Some((_, after)) = comment.split_once("-->") else { break };
         let line_start = before.rfind('\n').map_or(0, |i| i + 1);
-        let after = &rest[end..];
-        let alone =
-            before[line_start..].trim().is_empty() && after.split('\n').next().is_some_and(|l| l.trim().is_empty());
+        let (earlier_lines, line_before) = before.split_at_checked(line_start).expect("just after a newline");
+        let alone = line_before.trim().is_empty() && after.split('\n').next().is_some_and(|l| l.trim().is_empty());
         if alone {
-            out.push_str(&before[..line_start]);
+            out.push_str(earlier_lines);
             rest = after.split_once('\n').map_or("", |(_, r)| r);
         } else {
             out.push_str(before);
@@ -370,11 +372,12 @@ pub fn sections(text: &str) -> Vec<Section> {
     let mut sections = Vec::with_capacity(starts.len());
     for (i, (start, level, title, anchor)) in starts.iter().enumerate() {
         let end = starts.get(i + 1).map_or(text.len(), |s| s.0);
-        let text = text[*start..end].trim().to_owned();
+        // Heading offsets are line starts in `text`, so the range is always there.
+        let text = text.get(*start..end).unwrap_or_default().trim().to_owned();
         sections.push(Section { level: *level, title: title.clone(), anchor: anchor.clone(), text });
     }
     // A chapter that starts with a `##` has nothing before it.
-    if sections.len() > 1 && sections[0].text.is_empty() {
+    if sections.len() > 1 && sections.first().is_some_and(|s| s.text.is_empty()) {
         sections.remove(0);
     }
     sections

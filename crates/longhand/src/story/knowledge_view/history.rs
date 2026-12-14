@@ -45,9 +45,8 @@ impl KnowledgeView {
                         "not true"
                     }))
                     .into_any_element();
-                let rows = (0..self.matrix.characters.len())
-                    .map(|col| {
-                        let character = &self.matrix.characters[col];
+                let rows = self.matrix.characters.iter().enumerate()
+                    .map(|(col, character)| {
                         let cell = self.matrix.cell(self.order, row, col, self.step);
                         let color = state_color(cell.state, cx);
                         h_flex()
