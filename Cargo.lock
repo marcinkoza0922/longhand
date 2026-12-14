@@ -6707,6 +6707,7 @@ dependencies = [
  "gpui-pre",
  "longhand-core",
  "longhand-mcp",
+ "longhand-theme",
  "notify",
  "nucleo-matcher",
  "serde",

@@ -7,33 +7,23 @@ use gpui_kit::{App, Hsla};
 use longhand_core::story::records::{KnowledgeState, THREAD_COLORS};
 
 /// A thread's color: its `color` key (`thread-1` … `thread-8`), or by its
-/// index among the threads if it has none.
+/// index among the threads if it has none. From the theme's semantic
+/// palette (`docs/design.md` §8, Themes).
 pub fn thread_color(key: Option<&str>, index: usize, cx: &App) -> Hsla {
-    let theme = cx.theme();
-    let palette = [
-        theme.blue,
-        theme.magenta,
-        theme.green,
-        theme.yellow,
-        theme.cyan,
-        theme.red,
-        theme.chart_3,
-        theme.chart_5,
-    ];
-    let slot = key.and_then(|k| THREAD_COLORS.iter().position(|c| *c == k)).unwrap_or(index % palette.len());
-    palette[slot]
+    let slot = key.and_then(|k| THREAD_COLORS.iter().position(|c| *c == k)).unwrap_or(index % THREAD_COLORS.len());
+    crate::theme::semantic_color_at(slot, cx)
 }
 
-/// A knowledge state's color.
+/// A knowledge state's color, from the semantic palette; unaware is muted.
 pub fn state_color(state: KnowledgeState, cx: &App) -> Hsla {
-    let theme = cx.theme();
-    match state {
-        KnowledgeState::Unaware => theme.muted_foreground,
-        KnowledgeState::Suspects => theme.yellow,
-        KnowledgeState::Knows => theme.green,
-        KnowledgeState::BelievesFalse => theme.red,
-        KnowledgeState::Forgot => theme.magenta,
-    }
+    let slot = match state {
+        KnowledgeState::Unaware => return cx.theme().muted_foreground,
+        KnowledgeState::Suspects => "thread-7",
+        KnowledgeState::Knows => "thread-3",
+        KnowledgeState::BelievesFalse => "thread-2",
+        KnowledgeState::Forgot => "thread-4",
+    };
+    crate::theme::semantic_color(slot, cx)
 }
 
 /// A knowledge state's icon, a character that reads in any font.

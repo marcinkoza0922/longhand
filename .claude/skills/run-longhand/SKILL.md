@@ -63,11 +63,17 @@ adding scripts.
   --view-state scroll_x=600`, or the timeline's `--view-state order=both`
   / `lanes=pov`. Surer than `--keys`, which are pressed a second after the
   workspace opens and may not show in the first frame.
+- `--theme NAME` (repeatable) shoots each item in that color theme (e.g.
+  `--theme "Longhand Dark" --theme "Solarized Light"`), set through a
+  private `XDG_CONFIG_HOME`, so your own `config.toml` isn't read; the
+  file name ends in the theme's slug.
 - Before the shot, the tool makes the app's window the active one (a KWin
   script through `qdbus`), since another app may have taken focus.
 - The shot is of the *active* window: if another Longhand (another
   agent's) is up and the activation fails, it may be that one. Check the
-  shot is yours and retry.
+  shot is yours and retry. Spectacle handles one shot at a time; while
+  another agent's is pending, yours can take minutes, or write nothing
+  (the tool retries that a few times).
 - The tool builds `longhand` first and stops each app it starts. Don't
   stop leftovers with `pkill -f <project path>`: that matches the calling
   shell's own command line too.

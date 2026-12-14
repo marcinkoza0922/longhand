@@ -76,6 +76,8 @@ impl PickerItem {
 }
 
 type OnPick = Box<dyn FnOnce(usize, &mut Window, &mut App)>;
+type OnPreview = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+type OnDismiss = Box<dyn FnOnce(&mut App)>;
 
 struct Match {
     item: usize,
@@ -89,6 +91,10 @@ pub struct Picker {
     matches: Vec<Match>,
     placeholder: SharedString,
     on_pick: Option<OnPick>,
+    /// Runs as the selection moves onto an item (the theme picker's preview).
+    on_preview: Option<OnPreview>,
+    /// Runs if the picker closes without a pick.
+    on_dismiss: Option<OnDismiss>,
     /// Where focus goes back to when the picker closes.
     restore_focus: Option<FocusHandle>,
 }
@@ -103,16 +109,55 @@ impl Picker {
         window: &mut Window,
         cx: &mut App,
     ) -> Entity<Picker> {
+        Self::open_inner(placeholder.into(), items, Box::new(on_pick), None, None, window, cx)
+    }
+
+    /// Like [`Self::open`], and `on_preview` runs with the index of each
+    /// item the selection moves onto; `on_dismiss` runs if the picker closes
+    /// without a pick (Escape, a click outside).
+    pub fn open_with_preview(
+        placeholder: impl Into<SharedString>,
+        items: Vec<PickerItem>,
+        on_preview: impl Fn(usize, &mut Window, &mut App) + 'static,
+        on_pick: impl FnOnce(usize, &mut Window, &mut App) + 'static,
+        on_dismiss: impl FnOnce(&mut App) + 'static,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Entity<Picker> {
+        let (preview, dismiss): (OnPreview, OnDismiss) = (Rc::new(on_preview), Box::new(on_dismiss));
+        Self::open_inner(placeholder.into(), items, Box::new(on_pick), Some(preview), Some(dismiss), window, cx)
+    }
+
+    fn open_inner(
+        placeholder: SharedString,
+        items: Vec<PickerItem>,
+        on_pick: OnPick,
+        on_preview: Option<OnPreview>,
+        on_dismiss: Option<OnDismiss>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Entity<Picker> {
         let restore_focus = window.focused(cx);
         let picker = cx.new(|cx| {
             let haystacks = items.iter().map(PickerItem::haystack).collect();
+            // Closing without a pick: the dialog drops the picker.
+            cx.on_release(|picker: &mut Picker, cx| {
+                if picker.on_pick.is_some()
+                    && let Some(on_dismiss) = picker.on_dismiss.take()
+                {
+                    on_dismiss(cx);
+                }
+            })
+            .detach();
             let mut picker = Self {
                 state: cx.new(|cx| CommandState::new(window, cx)),
                 items,
                 haystacks,
                 matches: Vec::new(),
-                placeholder: placeholder.into(),
-                on_pick: Some(Box::new(on_pick)),
+                placeholder,
+                on_pick: Some(on_pick),
+                on_preview,
+                on_dismiss,
                 restore_focus,
             };
             picker.set_query("");
@@ -140,6 +185,12 @@ impl Picker {
         if let Some(item) = self.items.iter().position(|i| i.aliases.contains(&typed)) {
             self.matches.retain(|m| m.item != item);
             self.matches.insert(0, Match { item, positions: Vec::new() });
+        }
+    }
+
+    fn preview(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if let (Some(item), Some(on_preview)) = (self.matches.get(row).map(|m| m.item), self.on_preview.clone()) {
+            on_preview(item, window, cx);
         }
     }
 
@@ -176,18 +227,28 @@ impl Render for Picker {
         let this = cx.entity().downgrade();
         let on_query = {
             let this = this.clone();
-            move |query: &str, _: &mut Window, cx: &mut App| {
+            move |query: &str, window: &mut Window, cx: &mut App| {
                 this.update(cx, |picker, cx| {
                     picker.set_query(query);
+                    // The selection is back on the first row, which is now
+                    // another item: GPUI Kit doesn't count that as a move.
+                    picker.preview(0, window, cx);
                     cx.notify();
                 })
                 .ok();
+            }
+        };
+        let on_select = {
+            let this = this.clone();
+            move |index: component::IndexPath, window: &mut Window, cx: &mut App| {
+                this.update(cx, |picker, cx| picker.preview(index.row, window, cx)).ok();
             }
         };
         let on_confirm = Rc::new(move |index: component::IndexPath, window: &mut Window, cx: &mut App| {
             this.update(cx, |picker, cx| picker.pick(index.row, window, cx)).ok();
         });
         Command::new(&self.state)
+            .when(self.on_preview.is_some(), |this| this.on_select(on_select))
             .filterable(false)
             .bordered(false)
             .large()

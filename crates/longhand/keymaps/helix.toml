@@ -112,6 +112,7 @@ context = "SceneEditor && (mode == normal || mode == select) > Input"
 "leader o" = "picker::Everything"
 "leader b" = "picker::Recent"
 "leader ?" = "picker::Commands"
+"leader T" = "picker::Themes"
 "leader a" = "scene_editor::FixDiagnostic"
 # Annotations: `leader c` then c (comment), s (suggest), r (reply),
 # d (resolve: done), a (apply), x (reject), D (delete), l (link to entity),
@@ -158,6 +159,7 @@ context = "Binder > Tree"
 "leader o" = "picker::Everything"
 "leader b" = "picker::Recent"
 "leader ?" = "picker::Commands"
+"leader T" = "picker::Themes"
 "leader A" = "picker::Annotations"
 "leader r" = "workspace::ShowReview"
 "leader d" = "workspace::ShowDiagnostics"
@@ -198,6 +200,7 @@ context = "BottomPanel"
 "leader e" = "picker::Entities"
 "leader o" = "picker::Everything"
 "leader ?" = "picker::Commands"
+"leader T" = "picker::Themes"
 ":" = "picker::Commands"
 
 [[section]]
@@ -220,6 +223,7 @@ context = "TimelineView"
 "leader e" = "picker::Entities"
 "leader o" = "picker::Everything"
 "leader ?" = "picker::Commands"
+"leader T" = "picker::Themes"
 ":" = "picker::Commands"
 
 [[section]]
@@ -248,6 +252,7 @@ context = "KnowledgeView"
 "leader o" = "picker::Everything"
 "leader b" = "picker::Recent"
 "leader ?" = "picker::Commands"
+"leader T" = "picker::Themes"
 ":" = "picker::Commands"
 
 [[section]]
@@ -272,6 +277,7 @@ context = "ThreadGraph"
 "leader e" = "picker::Entities"
 "leader o" = "picker::Everything"
 "leader ?" = "picker::Commands"
+"leader T" = "picker::Themes"
 ":" = "picker::Commands"
 
 [[section]]

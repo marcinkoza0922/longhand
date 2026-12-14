@@ -88,6 +88,8 @@ const TITLES: &[(&str, &str)] = &[
     ("picker::Everything", "Go to anything…"),
     ("picker::Recent", "Go to recent…"),
     ("picker::Annotations", "Go to annotation…"),
+    ("picker::Themes", "Choose theme…"),
+    ("workspace::ImportTheme", "Import theme…"),
     ("timeline_view::OpenSelected", "Timeline: open the selected row"),
     ("timeline_view::CycleOrder", "Timeline: switch order (story, reading, both)"),
     ("timeline_view::CycleLanes", "Timeline: switch lanes (none, POV, thread)"),
@@ -150,6 +152,7 @@ const ALIASES: &[(&str, &[&str])] = &[
     ("workspace::OpenTimeline", &["timeline"]),
     ("workspace::OpenKnowledge", &["knowledge"]),
     ("workspace::OpenThreads", &["threads"]),
+    ("picker::Themes", &["theme", "colorscheme"]),
 ];
 
 pub struct Command {

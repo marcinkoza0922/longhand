@@ -32,11 +32,12 @@ use longhand_core::format::{self, Edit, Inline};
 use longhand_core::markdown::{self, ConcealKind, Concealed, SpanKind};
 use longhand_core::text::word_count;
 
-/// Width of the text column. Roughly 70–80 characters at the prose size,
-/// a comfortable measure for long reading.
-const MEASURE: f32 = 720.;
-const PROSE_SIZE: f32 = 17.;
-const PROSE_LINE_HEIGHT: f32 = 1.6;
+/// The editor's padding on each side of the text (`px_6`).
+const TEXT_PADDING: f32 = 24.;
+/// Prose of typical letter frequencies, to measure a font's average
+/// character width by: the measure counts characters, spaces included.
+const MEASURE_SAMPLE: &str = "It was the best of times, it was the worst of times, it was the age of wisdom, \
+                              it was the age of foolishness; she said nothing, and the harbour lights went out.";
 /// Where the mark gutter ends, from the left of the text column: just short
 /// of the text, which starts after the editor's 24 px padding.
 const GUTTER_RIGHT: f32 = 20.;
@@ -558,12 +559,16 @@ fn longhand_core_position(text: &str, offset: usize) -> gpui_kit::component::inp
     gpui_kit::component::input::Position::new(line as u32, character as u32)
 }
 
-/// Serif families to try for prose, in order. A setting replaces this in
-/// milestone 7; `LONGHAND_PROSE_FONT` overrides it until then.
+/// Serif families to try for prose, in order, when `[prose] font` doesn't
+/// name one.
 const PROSE_FONTS: &[&str] = &["Noto Serif", "Source Serif 4", "Literata", "Libertinus Serif", "Liberation Serif", "DejaVu Serif"];
 
-/// The prose font: the first installed family from [`PROSE_FONTS`], else the UI font.
-fn prose_font(cx: &App) -> SharedString {
+/// The prose font: `[prose] font`, else `LONGHAND_PROSE_FONT`, else the
+/// first installed family from [`PROSE_FONTS`], else the UI font.
+pub(crate) fn prose_font(cx: &App) -> SharedString {
+    if let Some(font) = cx.global::<crate::config::Config>().prose.font.as_deref().filter(|f| !f.is_empty()) {
+        return font.to_owned().into();
+    }
     static FONT: std::sync::OnceLock<Option<SharedString>> = std::sync::OnceLock::new();
     FONT.get_or_init(|| {
         if let Some(font) = std::env::var("LONGHAND_PROSE_FONT").ok().filter(|f| !f.is_empty()) {
@@ -574,6 +579,38 @@ fn prose_font(cx: &App) -> SharedString {
     })
     .clone()
     .unwrap_or_else(|| cx.theme().font_family.clone())
+}
+
+/// `[prose]` size and line height, with sane bounds.
+pub(crate) fn prose_size(cx: &App) -> (Pixels, f32) {
+    let prose = &cx.global::<crate::config::Config>().prose;
+    (px(prose.size.clamp(8., 72.)), prose.line_height.clamp(1., 3.))
+}
+
+/// The width of the prose column, padding included: `[prose] measure`
+/// characters of the prose font at the prose size. A character's width is
+/// the average advance over [`MEASURE_SAMPLE`], as the font draws it;
+/// half the size if the font can't be measured.
+pub(crate) fn prose_column_width(cx: &App) -> Pixels {
+    type Cache = std::collections::HashMap<(SharedString, u32), f32>;
+    thread_local!(static AVERAGE: std::cell::RefCell<Cache> = Default::default());
+    let (size, _) = prose_size(cx);
+    let font = prose_font(cx);
+    let key = (font.clone(), f32::from(size).to_bits());
+    let average = AVERAGE.with(|cache| {
+        *cache.borrow_mut().entry(key).or_insert_with(|| {
+            let text_system = cx.text_system();
+            let id = text_system.resolve_font(&gpui_kit::font(font.clone()));
+            let total: f32 = MEASURE_SAMPLE
+                .chars()
+                .map(|c| text_system.advance(id, size, c).map_or(0., |a| f32::from(a.width)))
+                .sum();
+            let average = total / MEASURE_SAMPLE.chars().count() as f32;
+            if average > 0. { average } else { f32::from(size) * 0.5 }
+        })
+    });
+    let measure = cx.global::<crate::config::Config>().prose.measure.clamp(20., 200.);
+    px((measure * average).round() + 2. * TEXT_PADDING)
 }
 
 fn toolbar_button(
@@ -632,16 +669,16 @@ impl Render for SceneEditor {
                     .on_hover(cx.listener(Self::on_text_hover))
                     .capture_any_mouse_down(cx.listener(Self::on_ruler_mouse_down))
                     .child(
-                    div().relative().h_full().w_full().max_w(px(MEASURE)).child(
+                    div().relative().h_full().w_full().max_w(prose_column_width(cx)).child(
                         Editor::new(&self.state)
                             .appearance(false)
                             .bordered(false)
                             .h_full()
-                            .px_6()
+                            .px(px(TEXT_PADDING))
                             .py_4()
                             .font_family(prose_font(cx))
-                            .text_size(px(PROSE_SIZE))
-                            .line_height(relative(PROSE_LINE_HEIGHT)),
+                            .text_size(prose_size(cx).0)
+                            .line_height(relative(prose_size(cx).1)),
                     )
                     // After the editor, so it lays out from this frame's text.
                     .child(

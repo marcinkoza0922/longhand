@@ -297,6 +297,7 @@ impl Workspace {
         // checker when the build is done.
         this.language_changed(cx);
         this.press_keys_from_env(window, cx);
+        this.report_theme_problems(cx);
         this
     }
 
@@ -1695,6 +1696,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_pick_anything))
             .on_action(cx.listener(Self::on_pick_recent))
             .on_action(cx.listener(Self::on_pick_annotation))
+            .on_action(cx.listener(Self::on_import_theme))
             .on_action(cx.listener(Self::on_add_comment))
             .on_action(cx.listener(Self::on_add_suggestion))
             .on_action(cx.listener(Self::on_reply_to_comment))
@@ -1770,6 +1772,7 @@ mod records;
 mod review;
 mod story;
 mod story_info;
+mod themes;
 pub use review::{AcceptProposal, RejectProposal, ToggleBottomPanel};
 #[cfg(test)]
 mod tests;

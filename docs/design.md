@@ -1928,6 +1928,83 @@ context = "SceneEditor && mode == normal > Input"
   paragraph_spacing = 0.5    # rows, between paragraphs (§5)
   ```
 
+- Settled while building it:
+  - **Where Ghostty's themes come from.** Ghostty keeps none of its own:
+    its `build.zig.zon` pins a release tarball of
+    [iTerm2-Color-Schemes](https://github.com/mbadolato/iTerm2-Color-Schemes)
+    (`iterm2_themes`), whose `ghostty/` directory is what Ghostty ships.
+    The snapshot takes the release tag Ghostty pins (checked: the
+    tarball's files are the same as `ghostty/` at that tag), and
+    `SOURCES.toml` records the Ghostty commit it was read from.
+  - **Licenses, per collection** (`crates/longhand-theme/src/license.rs`):
+    - *Helix* (repository MPL-2.0): a theme's own `# License:` comment,
+      else a file in `runtime/themes/licenses/` named after it, else
+      MPL-2.0. A few themes ported from GPL sources say so only
+      upstream; those are recorded by hand after reading their sources
+      (Modus, Kaolin, Naysayer, Emacs: GPL-3.0).
+    - *kitty* (kitty-themes, GPL-3.0): a theme's `## license:` header,
+      else the repository's GPL-3.0. 190 files have no header.
+    - *Ghostty*: iTerm2-Color-Schemes is MIT as a collection, but its
+      `licenses.yml` records research into each theme's own license;
+      what it marks `unknown` or `nonfree` is left out (582 unknown, 18
+      nonfree, and one theme missing from it). A theme it marks nonfree
+      is left out of the other collections too (Monokai Pro: five Helix
+      variants).
+  - **Copyleft themes aren't bundled.** Compiled into the binary, a
+    GPL, LGPL, AGPL or CC-BY-SA theme would put Longhand (Apache-2.0)
+    under its terms, so those are left out like unlicensed ones (275,
+    most of them kitty themes without a header). MPL-2.0 is file-level
+    and its source ships in the repository, so Helix's themes are in.
+    Anyone can still import a copyleft theme for themselves.
+  - **Counts** at the first snapshot: Helix 189 bundled (29 left out),
+    kitty 211 (273), Ghostty 488 (757); 888 in all, plus Longhand's two.
+    Left out: 606 for their license, 275 copyleft, 10 Helix themes that
+    can't be converted (they have no `ui.background` and show the
+    terminal's own), 168 duplicates. `upstream/EXCLUDED.md` lists each
+    with the reason, and "About themes" repeats it. A Helix theme whose
+    parent (`inherits`) is left out is left out too. The snapshots hold
+    only the bundled themes and the license files (4.6 MB).
+  - **Legibility is enforced, not trusted.** Derivation keeps text at
+    4.5:1 against the background (12 bundled themes have their
+    foreground adjusted, e.g. Poimandres White), muted text at 4:1, the
+    accent at 3:1, and selected text at 2.5:1 against the selection
+    (trying smaller mixes toward the accent when a theme's own selection
+    is too strong). A test checks every bundled theme.
+  - **What derivation leaves to GPUI Kit.** Button variants
+    (`button.primary.*` etc.) unless overridden; GPUI Kit derives them
+    from the base colors. `chart.1`–`chart.5` are the semantic palette's
+    first five slots.
+  - **The semantic palette.** Okabe–Ito's black is `thread-8`; dark
+    themes lighten it to a gray. Knowledge states: Suspects `thread-7`
+    (yellow), Knows `thread-3` (green), Believes falsely `thread-2`
+    (vermilion), Forgot `thread-4` (pink); Unaware is muted text.
+    `theme::semantic_color("thread-N")` gives a slot's color, for
+    revision passes.
+  - **Picker.** The theme in use is listed first. Typing previews the
+    top match, as moving does. Closing the picker any way but Enter
+    restores the theme from before.
+  - **Names.** `[theme]` names match exactly, else ignoring case and
+    punctuation (`gruvbox_dark_hard` finds "Gruvbox Dark Hard"). An
+    unknown name is reported in the status bar and Longhand's own theme
+    for the appearance is used.
+  - **The themes directory** (`$XDG_CONFIG_HOME/longhand/themes/`)
+    holds Longhand theme files only; a Helix, kitty or Ghostty file put
+    there is reported as needing "Import theme…". Import writes the
+    converted theme with a comment naming the file it came from; a
+    Helix theme's `inherits` is looked up beside the file, then among
+    Helix's own themes (all of them, bundled or not). "Reload keymaps"
+    reads the themes directory again too.
+  - **Measure.** Characters are measured as the average advance of a
+    sample of English prose (letters, spaces, punctuation) in the prose
+    font at the prose size, as GPUI's text system shapes it; the column
+    is `measure` of those plus the editor's padding. Entity and record
+    sheets use the same width. `[prose] font` wins over the
+    `LONGHAND_PROSE_FONT` variable, which wins over the built-in list of
+    serifs. Size is clamped to 8–72 px, line height to 1–3, measure to
+    20–200.
+  - `cargo xtask shot --theme NAME` (repeatable) screenshots in a theme,
+    through a private `XDG_CONFIG_HOME`.
+
 ### Help
 
 - **In-app manual**: Markdown bundled into the binary, shown in its own view,
@@ -2036,5 +2113,13 @@ These need to be checked early, mostly as part of the milestone 0 spike.
 6. **Theme licenses.** The kitty, Ghostty and Helix theme sets are collections
    of themes by many authors, under several licenses. Redistribution needs to
    be checked per theme, and attribution kept, before they are bundled.
+   *Milestone 7:* checked per theme from what each collection records
+   (headers, Helix's license files, iTerm2-Color-Schemes' `licenses.yml`),
+   plus by hand for a few Helix themes ported from GPL sources; what can't
+   be established, and copyleft themes, are left out and listed
+   (§8, Themes). Residual risk: the per-theme records are the collections'
+   own, not legal review, and a theme's header can be wrong; a theme's
+   name and author are kept in "About themes", and `cargo xtask themes
+   update` redoes the check on every refresh.
 7. **Harper coverage.** English only; rules tuned for fiction (dialogue,
    deliberate fragments) may need configuration, or a vendored fork.

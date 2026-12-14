@@ -19,6 +19,8 @@
 "ctrl-shift-n" = "longhand::NewProject"
 "ctrl-o" = "longhand::OpenProject"
 "ctrl-q" = "longhand::Quit"
+# Ctrl+K, then Ctrl+T: choose a color theme.
+"ctrl-k ctrl-t" = "picker::Themes"
 
 [[section]]
 context = "Workspace"
