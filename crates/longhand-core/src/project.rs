@@ -150,6 +150,9 @@ impl Project {
                 });
             }
         }
+        // AGENTS.md, CLAUDE.md and .mcp.json: written if missing or out of
+        // date (`docs/design.md` §4), so new projects get them too.
+        problems.extend(crate::generated::update_agent_files(&project.root));
         project.problems = problems;
         project.rebuild_mentions();
         Ok(project)

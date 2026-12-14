@@ -12,6 +12,7 @@ pub mod format;
 pub mod error;
 pub mod frontmatter;
 mod fsutil;
+pub mod generated;
 pub mod id;
 pub mod language;
 pub mod manifest;
