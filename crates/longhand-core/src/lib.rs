@@ -6,6 +6,7 @@
 
 pub mod agent;
 pub mod annotation;
+pub mod diff;
 pub mod document;
 pub mod entity;
 pub mod format;
