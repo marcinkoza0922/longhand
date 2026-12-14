@@ -29,12 +29,16 @@ const CLAUDE_TEXT: &str = "@AGENTS.md\n";
 /// The name of Longhand's entry in `.mcp.json`'s `mcpServers`.
 pub const MCP_SERVER_NAME: &str = "longhand";
 
+/// A file's new text given its current text (`None`: missing), or `None`
+/// if it needs no change; `Err` if Longhand can't safely change it.
+type Update = fn(Option<&str>) -> Result<Option<String>, String>;
+
 /// Bring the generated files in `root` up to date. Returns problems (a
 /// file that couldn't be read or written, or that Longhand can't safely
 /// change), which never stop a project from opening.
 pub fn update_agent_files(root: &Path) -> Vec<Problem> {
     let mut problems = Vec::new();
-    let files: [(&str, fn(Option<&str>) -> Result<Option<String>, String>); 3] =
+    let files: [(&str, Update); 3] =
         [(AGENTS_FILE, updated_agents_md), (CLAUDE_FILE, updated_claude_md), (MCP_FILE, updated_mcp_json)];
     for (name, update) in files {
         let path = root.join(name);
