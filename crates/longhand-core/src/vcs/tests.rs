@@ -2,6 +2,7 @@
 //! command line.
 
 use super::*;
+use super::tree::tree_files;
 use crate::scene::SCENES_DIR;
 use crate::structure::STRUCTURE_FILE;
 

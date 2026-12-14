@@ -312,7 +312,7 @@ mod tree;
 
 use changes::Changes;
 use large_files::{hold_back, is_binary, sniff_binary};
-use tree::{head_files, relative_slash_path, tree_files, write_commit};
+use tree::{head_files, relative_slash_path, write_commit};
 
 pub use gitignore::ensure_ignored;
 
