@@ -28,7 +28,7 @@ use gpui_kit::component::{ActiveTheme as _, StyledExt as _, ThemeStyled as _, h_
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::mentions::{Ambiguous, AmbiguousMention, Linker, Mention};
+use longhand_core::mentions::{Ambiguous, AmbiguousMention, LinkOverride, Linker, Mention};
 
 use super::{GoToEntity, Links, SceneEditor, SceneEditorEvent};
 
@@ -47,6 +47,22 @@ pub(super) trait Finder {
     fn find(&self, text: &str) -> Vec<Mention>;
     fn find_ambiguous(&self, text: &str) -> Vec<AmbiguousMention>;
     fn ambiguous(&self) -> &[Ambiguous];
+
+    /// [`Self::find`] with `link` and `no-link` overrides applied (see
+    /// [`Linker::find_with`]).
+    fn find_with(&self, text: &str, overrides: &[LinkOverride]) -> Vec<Mention> {
+        let covered = |r: &Range<usize>| overrides.iter().any(|o| o.range.start < r.end && r.start < o.range.end);
+        let mut out: Vec<Mention> = self.find(text).into_iter().filter(|m| !covered(&m.range)).collect();
+        out.extend(overrides.iter().filter_map(|o| Some(Mention { range: o.range.clone(), entity: o.target.clone()? })));
+        out.sort_by_key(|m| (m.range.start, m.range.end));
+        out
+    }
+
+    /// [`Self::find_ambiguous`] without the names an override covers.
+    fn find_ambiguous_with(&self, text: &str, overrides: &[LinkOverride]) -> Vec<AmbiguousMention> {
+        let covered = |r: &Range<usize>| overrides.iter().any(|o| o.range.start < r.end && r.start < o.range.end);
+        self.find_ambiguous(text).into_iter().filter(|m| !covered(&m.range)).collect()
+    }
 }
 
 impl Finder for Linker {
@@ -60,6 +76,14 @@ impl Finder for Linker {
 
     fn ambiguous(&self) -> &[Ambiguous] {
         Linker::ambiguous(self)
+    }
+
+    fn find_with(&self, text: &str, overrides: &[LinkOverride]) -> Vec<Mention> {
+        Linker::find_with(self, text, overrides)
+    }
+
+    fn find_ambiguous_with(&self, text: &str, overrides: &[LinkOverride]) -> Vec<AmbiguousMention> {
+        Linker::find_ambiguous_with(self, text, overrides)
     }
 }
 
@@ -99,10 +123,13 @@ pub(super) struct LinkState {
 }
 
 impl LinkState {
-    pub(super) fn refresh(&mut self, text: &str) {
+    /// Find the names in `text` again, with the annotations' `link` and
+    /// `no-link` overrides (sorted by start).
+    pub(super) fn refresh(&mut self, text: &str, overrides: &[LinkOverride]) {
         let exclude = self.links.exclude.as_ref();
-        self.mentions = self.finder.find(text).into_iter().filter(|m| Some(&m.entity) != exclude).collect();
-        self.ambiguous = self.finder.find_ambiguous(text);
+        let found = self.finder.find_with(text, overrides);
+        self.mentions = found.into_iter().filter(|m| Some(&m.entity) != exclude).collect();
+        self.ambiguous = self.finder.find_ambiguous_with(text, overrides);
     }
 
     /// Underlines for the names, to add to the Markdown styles. Decorations
@@ -179,7 +206,7 @@ impl SceneEditor {
     pub(super) fn install_links(&mut self, links: Option<(Links, Rc<dyn Finder>)>, cx: &mut Context<Self>) {
         self.links = links.map(|(links, finder)| {
             let mut state = LinkState { links, finder, mentions: Vec::new(), ambiguous: Vec::new() };
-            state.refresh(&self.text);
+            state.refresh(&self.text, &self.link_overrides());
             state
         });
         self.hide_card(cx);
@@ -206,7 +233,30 @@ impl SceneEditor {
         }
     }
 
+    /// Every entity's card, when links are set.
+    pub(super) fn entity_cards(&self) -> Option<crate::bible::Cards> {
+        self.links.as_ref().map(|l| l.links.cards.clone())
+    }
+
+    /// The entities that use an ambiguous name (by its index).
+    pub(super) fn ambiguous_entities(&self, name: usize) -> Vec<Slug> {
+        let ambiguous = self.links.as_ref().and_then(|l| l.finder.ambiguous().get(name).cloned());
+        ambiguous.map(|a| a.entities).unwrap_or_default()
+    }
+
     // ---- Hover card -------------------------------------------------------
+
+    /// What the shown card is for, if one is shown.
+    pub(super) fn shown_card(&self) -> Option<&Target> {
+        self.hover.card.as_ref()
+    }
+
+    /// Show the card for `target` now, as `GoToEntity` does on an ambiguous name.
+    pub(super) fn show_card(&mut self, target: Target, cx: &mut Context<Self>) {
+        self.hover.task = None;
+        self.hover.card = Some(target);
+        cx.notify();
+    }
 
     pub(super) fn hide_card(&mut self, cx: &mut Context<Self>) {
         self.hover.task = None;
@@ -217,7 +267,6 @@ impl SceneEditor {
         }
     }
 
-    /// The name under a window position, if the pointer is over its glyphs.
     /// What a card can show at `offset`, smallest first: a diagnostic (a
     /// word), a name, then an annotation (often a phrase or more).
     pub(super) fn target_at(&self, offset: usize) -> Option<Target> {
@@ -226,6 +275,7 @@ impl SceneEditor {
             .or_else(|| self.annotation_target_at(offset))
     }
 
+    /// What is under a window position, if the pointer is over its glyphs.
     fn target_at_point(&self, position: Point<Pixels>, cx: &App) -> Option<Target> {
         let state = self.state.read(cx);
         let InputHitArea::Text { offset, .. } = state.hit_test(position)?.area else {
@@ -347,7 +397,7 @@ impl SceneEditor {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
         let card = match target {
-            Target::Entity { id, .. } => {
+            Target::Entity { id, range } => {
                 let (name, type_name, aliases, summary) = match links.links.cards.get(id) {
                     Some(c) => (c.name.clone(), c.type_name.clone(), c.aliases.clone(), c.summary.clone()),
                     None => (id.to_string(), String::new(), Vec::new(), String::new()),
@@ -367,6 +417,7 @@ impl SceneEditor {
                     })
                     .when(!summary.is_empty(), |card| card.child(div().pt_1().line_height(relative(1.4)).child(summary)))
                     .child(div().pt_1().text_xs().text_color(muted).child(self.open_hint(window, cx)))
+                    .children(self.render_link_override_footer(range, window, cx))
             }
             Target::Ambiguous { name, .. } => {
                 let ambiguous = links.finder.ambiguous().get(*name)?;

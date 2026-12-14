@@ -29,6 +29,8 @@ actions!(
         Everything,
         /// Return to a recently opened item.
         Recent,
+        /// Find a comment or suggestion in the open scene.
+        Annotations,
     ]
 );
 

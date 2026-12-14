@@ -56,4 +56,4 @@ It was dark when she came down. The lamps along the quay had been lit, each in i
 
 “The Lantern,” said Mara. “You said the fire was honest.”
 
-[^1]: The red ink is the harbourmaster's own; nobody else in Port Calder is allowed it.
+[^1]: Red ink belongs to the tower; nobody else in Port Calder is allowed it.

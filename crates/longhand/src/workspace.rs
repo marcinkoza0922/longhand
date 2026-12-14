@@ -234,6 +234,7 @@ impl Workspace {
             (None, Some(item)) => this.open_item(item, true, window, cx),
             (None, None) => this.focus.focus(window, cx),
         }
+        this.show_annotation_from_env(window, cx);
         this
     }
 
@@ -318,7 +319,8 @@ impl Workspace {
             editor
         });
         let subscription = cx.subscribe_in(&editor, window, |this, _, event, window, cx| match event {
-            SceneEditorEvent::Changed | SceneEditorEvent::AnnotationsChanged => this.schedule_save(window, cx),
+            SceneEditorEvent::Changed => this.schedule_save(window, cx),
+            SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
             SceneEditorEvent::SelectionChanged => cx.notify(),
             SceneEditorEvent::OpenEntity(id) => this.open_entity(id.clone(), true, window, cx),
             SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
@@ -390,10 +392,10 @@ impl Workspace {
     }
 
     /// After the dictionary or the bible's names changed: a new checker for
-    /// the open editor.
+    /// the open editor (a scene's, or an entity sheet's body).
     fn language_changed(&mut self, cx: &mut Context<Self>) {
         self.checker = Arc::new(self.project.language_checker());
-        if let Some(Doc::Scene(editor)) = self.open.as_ref().map(|open| &open.doc) {
+        if let Some(editor) = self.prose_editor(cx) {
             let checker = self.checker.clone();
             editor.update(cx, |editor, cx| editor.set_checker(Some(checker), cx));
         }
@@ -1303,6 +1305,7 @@ impl Workspace {
                         .child(format!("{held} large file{} not versioned (see terminal)", plural(held))),
                 )
             })
+            .children(self.render_diagnostic_count(cx))
             .children(commit.map(|(label, color)| div().max_w(px(320.)).truncate().text_color(color).child(label)))
             .child(
                 Button::new("view-mode")
@@ -1416,6 +1419,10 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_pick_entity))
             .on_action(cx.listener(Self::on_pick_anything))
             .on_action(cx.listener(Self::on_pick_recent))
+            .on_action(cx.listener(Self::on_pick_annotation))
+            .on_action(cx.listener(Self::on_add_comment))
+            .on_action(cx.listener(Self::on_add_suggestion))
+            .on_action(cx.listener(Self::on_reply_to_comment))
             .on_action(cx.listener(Self::on_new_entity))
             .on_action(cx.listener(Self::on_new_entity_type))
             .on_action(cx.listener(Self::on_edit_entity_type))
@@ -1446,7 +1453,9 @@ fn same_type(a: &longhand_core::entity::EntityType, b: &longhand_core::entity::E
     toml::to_string(a).ok() == toml::to_string(b).ok()
 }
 
+mod annotations;
 mod bible;
+mod diagnostics;
 mod pickers;
 #[cfg(test)]
 mod tests;

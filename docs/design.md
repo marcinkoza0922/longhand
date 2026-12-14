@@ -373,6 +373,17 @@ Kinds:
   prefix and suffix match best, then a fuzzy match of the quote (edit
   distance at most a quarter of its length, with the prefix and suffix
   breaking ties); otherwise orphaned.
+  - Edges: inserting exactly at a range's start shifts it and at its end
+    leaves it alone (neither grows it); an edit overlapping one side from
+    outside trims that side; replacing exactly the range's text keeps the
+    annotation on the new text.
+  - Away from the hint, a place must be *confident*: about two words of
+    the prefix and suffix match (or all of one side, at the scene's start
+    or end), or the quote is long (32 bytes or more). Otherwise a comment
+    on a deleted "Mara" would jump to the next "Mara"; it is orphaned
+    instead.
+  - Saving new prose re-attaches the scene's annotations in memory the
+    same way; the editor then saves them with their exact ranges.
 - In the editor, a comment's range gets a faint background and a gutter
   icon; a suggestion shows its replacement struck-through-and-inserted on
   hover, with **Apply** and **Reject**. Annotations for the open scene are
@@ -384,6 +395,13 @@ Kinds:
   Annotation-only changes (adding a comment) schedule a save too.
 - `link` and `no-link` are made from the editor ("Link selection to
   entity…", "Don't link here") and removed from the hover card.
+- Keys: in Helix and Vim, annotation commands are a `leader c` group
+  (`c` comment, `s` suggest, `r` reply, `d` resolve, `a` apply, `x`
+  reject, `l` link, `n` don't link, `u` remove link, `D` delete), `]c`/`[c`
+  move between them, and `leader A` opens the annotation picker (`leader a`
+  is "fix diagnostic", as code actions are in Helix). In Standard they are
+  `Ctrl+Alt+…` chords (`M` comment, `Shift+M` suggest, `.`/`,` next and
+  previous) and `Ctrl+Shift+O` opens the picker.
 - The bottom panel (Review, Diagnostics) comes with milestone 5's Review
   panel; until then the inspector lists annotations and the status bar
   counts diagnostics.
@@ -523,7 +541,11 @@ paragraph spacing instead of blank rows.
 - An alias shared by two entities is **not** linked automatically; it is
   listed as ambiguous (in the inspector).
 - `link` and `no-link` annotations override the matching (with annotations,
-  milestone 4).
+  milestone 4). An override claims its range first, and automatic matching
+  runs around it, so a `link` also settles an ambiguous name. A `link` to an
+  entity that no longer exists (deleted; changing an entity's id retargets
+  links) isn't a mention, and still keeps automatic links out of its range;
+  the editor shows it as broken.
 - The mention index (which scenes mention which entities) is always rebuilt
   from the files. Through milestone 3 it is built in memory when a project
   opens, which takes milliseconds for a novel; it moves into the SQLite
@@ -553,9 +575,13 @@ by default; the defaults live in `language` and are listed in the manual.
 Checking runs on a background thread after typing pauses, and diagnostics
 follow edits until the next check. A squiggle's hover card lists the fixes
 and "Add to dictionary"; `]d`/`[d` (Helix/Vim) and `F8`/`Shift+F8` move
-between diagnostics; "Turn diagnostics into suggestions" adds one
-`suggestion` annotation (author `harper`) per diagnostic with a fix. The
-status bar shows the count.
+between diagnostics and show the card. "Fix spelling or grammar issue"
+(`Ctrl+.`; `Space a` in Helix, `z=` in Vim) picks a fix for the one at the
+cursor, or applies it if there is only one; "Add word to dictionary" (`zg`
+in Vim) takes the misspelling or word at the cursor. "Turn diagnostics into
+suggestions" adds one `suggestion` annotation (author `harper`) per
+diagnostic with a fix, skipping changes an open one already proposes. The
+status bar shows the count; clicking it goes to the next one.
 
 ### Writing aids
 

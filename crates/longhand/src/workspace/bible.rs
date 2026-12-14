@@ -28,9 +28,13 @@ impl Workspace {
         let (meta, prose) = (entity.meta().clone(), entity.prose().to_owned());
         let ty = self.project.entity_type(&meta.kind).cloned();
         let (cards, view, links) = (self.cards.clone(), self.view_mode, self.links(Some(id.clone())));
+        let checker = self.checker.clone();
         let sheet = cx.new(|cx| {
             let sheet = EntitySheet::new(meta, &prose, ty, cards, view, window, cx);
-            sheet.body().update(cx, |body, cx| body.set_links(Some(links), cx));
+            sheet.body().update(cx, |body, cx| {
+                body.set_links(Some(links), cx);
+                body.set_checker(Some(checker), cx);
+            });
             sheet
         });
         let subscription = cx.subscribe_in(&sheet, window, |this, _, event, window, cx| match event {
@@ -371,7 +375,11 @@ impl Workspace {
             _ => Subject::None,
         };
         let cards = self.cards.clone();
-        self.inspector.update(cx, |inspector, cx| inspector.set_subject(subject, cards, window, cx));
+        let annotations = self.annotation_list(cx);
+        self.inspector.update(cx, |inspector, cx| {
+            inspector.set_subject(subject, cards, window, cx);
+            inspector.set_annotations(annotations, cx);
+        });
     }
 
     pub(super) fn scene_info(&self, id: &Slug, cx: &App) -> Option<SceneInfo> {
@@ -383,7 +391,8 @@ impl Workspace {
         // Ambiguous names, grouped by name, in the order they first occur.
         let linker = self.project.linker();
         let mut ambiguous: Vec<(String, Vec<Slug>, usize)> = Vec::new();
-        for found in linker.find_ambiguous(scene.prose()) {
+        let overrides = self.project.annotations(id).link_overrides();
+        for found in linker.find_ambiguous_with(scene.prose(), &overrides) {
             let name = &linker.ambiguous()[found.name];
             match ambiguous.iter_mut().find(|(n, _, _)| n == &name.name) {
                 Some((_, _, count)) => *count += 1,
@@ -455,6 +464,7 @@ impl Workspace {
                 }
             }
             InspectorEvent::Open(target) => self.go_to(target.clone(), window, cx),
+            InspectorEvent::Annotation(request) => self.on_annotation_request(request, window, cx),
         }
     }
 }

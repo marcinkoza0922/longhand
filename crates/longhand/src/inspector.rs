@@ -3,9 +3,10 @@
 //!
 //! For a scene: its metadata as a form, a few facts (chapter, words toward
 //! the goal), the story-bible entries its prose mentions and the names it
-//! can't link. For an entity: the scenes that mention it and what refers to
-//! it. Every edit in the form is applied at once and reported to the
-//! workspace as the scene's whole new metadata.
+//! can't link, and its annotations (`annotations`). For an entity: the
+//! scenes that mention it and what refers to it. Every edit in the form is
+//! applied at once and reported to the workspace as the scene's whole new
+//! metadata.
 //!
 //! Keyboard: every control, section header and row that leads somewhere is a
 //! tab stop (Tab and Shift-Tab come from GPUI Kit's root); Enter or Space
@@ -26,6 +27,9 @@ use longhand_core::scene::{SceneMeta, SceneStatus};
 use crate::bible::Cards;
 use crate::binder::BinderRef;
 use crate::picker::{Picker, PickerItem};
+
+mod annotations;
+pub use annotations::{AnnotationList, AnnotationRequest};
 
 pub const CONTEXT: &str = "Inspector";
 
@@ -66,6 +70,8 @@ pub enum InspectorEvent {
     SceneMetaChanged(SceneMeta),
     /// The writer picked something to open.
     Open(BinderRef),
+    /// The writer acted on an annotation of the open scene.
+    Annotation(AnnotationRequest),
 }
 
 const STATUSES: [SceneStatus; 5] =
@@ -96,6 +102,9 @@ enum Section {
     Ambiguous,
     MentionedIn,
     ReferencedBy,
+    Annotations,
+    Orphaned,
+    Closed,
 }
 
 impl Section {
@@ -107,6 +116,9 @@ impl Section {
             Self::Ambiguous => "Ambiguous names",
             Self::MentionedIn => "Mentioned in",
             Self::ReferencedBy => "Referenced by",
+            Self::Annotations => "Comments & suggestions",
+            Self::Orphaned => "Orphaned",
+            Self::Closed => "Closed",
         }
     }
 
@@ -118,8 +130,40 @@ impl Section {
             Self::Ambiguous => "ambiguous",
             Self::MentionedIn => "mentioned-in",
             Self::ReferencedBy => "referenced-by",
+            Self::Annotations => "annotations",
+            Self::Orphaned => "orphaned",
+            Self::Closed => "closed",
         }
     }
+
+    fn from_key(key: &str) -> Option<Self> {
+        let all = [
+            Self::Scene,
+            Self::Facts,
+            Self::Mentions,
+            Self::Ambiguous,
+            Self::MentionedIn,
+            Self::ReferencedBy,
+            Self::Annotations,
+            Self::Orphaned,
+            Self::Closed,
+        ];
+        all.into_iter().find(|s| s.key() == key)
+    }
+}
+
+/// The sections that start collapsed: "Closed", changed for screenshots
+/// (`cargo xtask shot --collapse`) by `LONGHAND_INSPECTOR_COLLAPSE`, a
+/// comma-separated list of section keys to collapse, or with `+` to expand.
+fn initially_collapsed() -> HashSet<Section> {
+    let mut collapsed = HashSet::from([Section::Closed]);
+    for key in std::env::var("LONGHAND_INSPECTOR_COLLAPSE").unwrap_or_default().split(',') {
+        match key.trim().strip_prefix('+') {
+            Some(key) => Section::from_key(key).map(|s| collapsed.remove(&s)),
+            None => Section::from_key(key.trim()).map(|s| collapsed.insert(s)),
+        };
+    }
+    collapsed
 }
 
 /// Theme colors used while rendering, copied out so `cx` stays free.
@@ -167,6 +211,8 @@ pub struct Inspector {
     /// Why the goal field's text isn't applied.
     goal_error: Option<SharedString>,
     collapsed: HashSet<Section>,
+    /// The open scene's annotations, when a scene is shown.
+    annotations: Option<AnnotationList>,
     /// Focus handles for section headers and rows, in the order they're
     /// drawn; the first is always there, for [`Inspector::focus`].
     stops: Vec<FocusHandle>,
@@ -199,7 +245,9 @@ impl Inspector {
             goal,
             title_empty: false,
             goal_error: None,
-            collapsed: HashSet::new(),
+            // Closed annotations are history; shown on request.
+            collapsed: initially_collapsed(),
+            annotations: None,
             stops: vec![cx.focus_handle().tab_stop(true)],
             next_stop: 0,
             _subscriptions: subscriptions,
@@ -503,6 +551,7 @@ impl Inspector {
                 this.render_ambiguous(info, c, cx)
             }));
         }
+        body = body.children(self.render_annotations(c, cx));
         body.into_any_element()
     }
 

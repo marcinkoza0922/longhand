@@ -413,36 +413,3 @@ impl MarkGutter {
             .into_any_element()
     }
 }
-
-/// `LONGHAND_DEBUG_MARKS`: until annotations and diagnostics set marks, mark
-/// every fifth paragraph with each kind in turn (and two kinds on one of
-/// them), to look at the gutter and the ruler. Debugging only.
-pub(super) fn debug_marks(text: &str) -> Option<(Vec<Mark>, Vec<Mark>)> {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    if !*ON.get_or_init(|| std::env::var_os("LONGHAND_DEBUG_MARKS").is_some_and(|v| !v.is_empty())) {
-        return None;
-    }
-    let mut annotations = Vec::new();
-    let mut diagnostics = Vec::new();
-    let mut offset = 0;
-    let paragraphs = text.split_inclusive('\n').filter_map(|line| {
-        let start = offset;
-        offset += line.len();
-        (!line.trim().is_empty() && !line.starts_with("---")).then_some(start..start + line.trim_end().len())
-    });
-    for (index, range) in paragraphs.enumerate().filter(|(i, _)| i % 5 == 0) {
-        let kind = MarkKind::ALL[(index / 5) % MarkKind::ALL.len()];
-        // A few words in, so it isn't always at the paragraph's start.
-        let start = text[range.clone()].match_indices(' ').nth(3).map_or(range.start, |(i, _)| range.start + i + 1);
-        let mark = Mark { range: start..(start + 4).min(range.end), kind };
-        match kind {
-            MarkKind::Spelling | MarkKind::Grammar => diagnostics.push(mark.clone()),
-            _ => annotations.push(mark.clone()),
-        }
-        if index % 10 == 5 {
-            // A second, lesser mark on the same row.
-            diagnostics.push(Mark { range: mark.range.clone(), kind: MarkKind::Spelling });
-        }
-    }
-    Some((annotations, diagnostics))
-}

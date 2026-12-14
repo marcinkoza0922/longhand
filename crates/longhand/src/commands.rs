@@ -32,16 +32,34 @@ const TITLES: &[(&str, &str)] = &[
     ("workspace::NewEntityType", "New entity type…"),
     ("workspace::MarkConfirmed", "Mark entity reviewed"),
     ("scene_editor::GoToEntity", "Go to entity under cursor"),
+    ("scene_editor::NextDiagnostic", "Next spelling or grammar issue"),
+    ("scene_editor::PreviousDiagnostic", "Previous spelling or grammar issue"),
+    ("scene_editor::FixDiagnostic", "Fix spelling or grammar issue…"),
+    ("scene_editor::AddWordToDictionary", "Add word to dictionary"),
+    ("scene_editor::TurnDiagnosticsIntoSuggestions", "Turn spelling and grammar issues into suggestions"),
     ("entity_sheet::FocusFields", "Go to sheet fields"),
     ("entity_sheet::FocusProse", "Go to sheet prose"),
     ("scene_editor::ToggleItalic", "Italic"),
     ("scene_editor::ToggleBold", "Bold"),
     ("scene_editor::ToggleQuote", "Block quote"),
+    ("scene_editor::AddComment", "Add comment…"),
+    ("scene_editor::AddSuggestion", "Suggest a replacement…"),
+    ("scene_editor::ReplyToComment", "Reply to comment…"),
+    ("scene_editor::ResolveComment", "Resolve comment"),
+    ("scene_editor::ApplySuggestion", "Apply suggestion"),
+    ("scene_editor::RejectSuggestion", "Reject suggestion"),
+    ("scene_editor::NextAnnotation", "Next comment or suggestion"),
+    ("scene_editor::PreviousAnnotation", "Previous comment or suggestion"),
+    ("scene_editor::LinkSelectionToEntity", "Link selection to entity…"),
+    ("scene_editor::DontLinkHere", "Don't link here"),
+    ("scene_editor::RemoveLinkOverride", "Remove link override"),
+    ("scene_editor::DeleteAnnotation", "Delete comment or suggestion"),
     ("picker::Commands", "Command palette"),
     ("picker::Scenes", "Go to scene…"),
     ("picker::Entities", "Go to entity…"),
     ("picker::Everything", "Go to anything…"),
     ("picker::Recent", "Go to recent…"),
+    ("picker::Annotations", "Go to annotation…"),
 ];
 
 /// Commands that aren't listed: ones that only make sense from a key.
@@ -57,6 +75,7 @@ const ALIASES: &[(&str, &[&str])] = &[
     ("workspace::RenameItem", &["rename"]),
     ("workspace::CycleEditorView", &["view"]),
     ("workspace::NewEntity", &["entity"]),
+    ("scene_editor::AddComment", &["comment"]),
 ];
 
 pub struct Command {
