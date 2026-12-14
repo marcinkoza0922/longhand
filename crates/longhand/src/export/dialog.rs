@@ -1,0 +1,215 @@
+//! The Export dialog's state: the choices it starts from ([`DialogInit`]),
+//! and what they amount to: the settings to keep, the [`Request`] to run,
+//! the [`Summary`] of what goes in.
+
+use std::path::PathBuf;
+
+use gpui_kit::component::input::{InputState, TextareaState};
+use gpui_kit::component::select::{SelectItem, SelectState};
+use gpui_kit::*;
+use longhand_core::export::{Format, ManuscriptFont, ManuscriptOptions, PageSize};
+use longhand_core::manuscript::Book;
+use longhand_core::scene::SceneStatus;
+
+use super::{HELP, PdfLayout, Request, Summary, Trim, format_from_key, formats, help};
+use crate::config::{ExportConfig, FontConfig, PageConfig};
+use crate::ui_state::ExportState;
+
+mod render;
+
+/// The status filter's choices.
+const FILTERS: [Option<SceneStatus>; 5] =
+    [None, Some(SceneStatus::Outline), Some(SceneStatus::Draft), Some(SceneStatus::Revised), Some(SceneStatus::Final)];
+
+#[derive(Clone)]
+struct Filter(Option<SceneStatus>);
+
+impl Filter {
+    fn label(min: Option<SceneStatus>) -> &'static str {
+        match min {
+            None | Some(SceneStatus::Idea) => "All scenes",
+            Some(SceneStatus::Outline) => "Outline and up",
+            Some(SceneStatus::Draft) => "Draft and up",
+            Some(SceneStatus::Revised) => "Revised and up",
+            Some(SceneStatus::Final) => "Final only",
+        }
+    }
+}
+
+impl SelectItem for Filter {
+    type Value = Option<SceneStatus>;
+
+    fn title(&self) -> SharedString {
+        Self::label(self.0).into()
+    }
+
+    fn value(&self) -> &Self::Value {
+        &self.0
+    }
+}
+
+/// What the dialog starts from.
+pub struct DialogInit {
+    pub config: ExportConfig,
+    pub state: ExportState,
+    /// The project's `[export] include`.
+    pub include: Option<SceneStatus>,
+    /// The project's `[export] cover`, as written, and the file it names.
+    pub cover: Option<(String, PathBuf)>,
+    /// Every scene of the structure, for the summary.
+    pub book: Book,
+}
+
+pub struct ExportDialog {
+    formats: Vec<Format>,
+    format: Format,
+    page: PageSize,
+    font: ManuscriptFont,
+    pdf_layout: PdfLayout,
+    trim: Trim,
+    filter: Entity<SelectState<Vec<Filter>>>,
+    legal_name: Entity<InputState>,
+    contact: Entity<TextareaState>,
+    config: ExportConfig,
+    cover: Option<(String, PathBuf)>,
+    book: Book,
+    focus: FocusHandle,
+}
+
+impl ExportDialog {
+    pub fn new(init: DialogInit, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let DialogInit { config, state, include, cover, book } = init;
+        let formats = formats();
+        let format = state.format.as_deref().and_then(format_from_key).unwrap_or(formats[0]);
+        let filter = cx.new(|cx| {
+            let mut select = SelectState::new(FILTERS.map(Filter).to_vec(), None, window, cx);
+            let min = include.filter(|s| *s != SceneStatus::Idea);
+            select.set_selected_value(&min, window, cx);
+            select
+        });
+        // Changing the filter changes the summary.
+        cx.observe(&filter, |_, _, cx| cx.notify()).detach();
+        let legal_name = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("Your legal name").default_value(config.legal_name.clone())
+        });
+        let contact = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(3, 6)
+                .placeholder("Address, email, phone: one per line")
+                .default_value(config.contact.join("\n"))
+        });
+        Self {
+            formats,
+            format,
+            page: config.page(),
+            font: config.font(),
+            pdf_layout: state.pdf_layout.as_deref().and_then(PdfLayout::from_key).unwrap_or_default(),
+            trim: state.trim.as_deref().and_then(Trim::from_key).unwrap_or_default(),
+            filter,
+            legal_name,
+            contact,
+            config,
+            cover,
+            book,
+            focus: cx.focus_handle(),
+        }
+    }
+
+    pub fn focus_handle(&self) -> &FocusHandle {
+        &self.focus
+    }
+
+    pub fn set_format(&mut self, format: Format, cx: &mut Context<Self>) {
+        self.format = format;
+        cx.notify();
+    }
+
+    /// Type a name and contact lines, as the writer would.
+    #[cfg(test)]
+    pub fn set_contact(&mut self, name: &str, lines: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.legal_name.update(cx, |input, cx| input.set_value(name, window, cx));
+        self.contact.update(cx, |input, cx| input.set_value(lines, window, cx));
+    }
+
+    fn min_status(&self, cx: &App) -> Option<SceneStatus> {
+        self.filter.read(cx).selected_value().copied().flatten()
+    }
+
+    /// The writer's `[export]` settings as the dialog has them now.
+    pub fn config(&self, cx: &App) -> ExportConfig {
+        let contact = self.contact.read(cx).value().to_string();
+        ExportConfig {
+            legal_name: self.legal_name.read(cx).value().trim().to_owned(),
+            contact: contact.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect(),
+            // Only written when chosen here, so the locale keeps deciding.
+            page: if self.page == self.config.page() {
+                self.config.page
+            } else {
+                Some(match self.page {
+                    PageSize::Letter => PageConfig::Letter,
+                    PageSize::A4 => PageConfig::A4,
+                })
+            },
+            font: match self.font {
+                ManuscriptFont::Times => FontConfig::Times,
+                ManuscriptFont::Courier => FontConfig::Courier,
+            },
+        }
+    }
+
+    /// The `[export]` settings that changed since the dialog opened, to save.
+    pub fn config_changes(&self, cx: &App) -> Vec<(&'static str, toml_edit::Item)> {
+        let (old, new) = (&self.config, self.config(cx));
+        let mut changes = Vec::new();
+        if new.legal_name != old.legal_name {
+            changes.push(("legal_name", toml_edit::value(new.legal_name.clone())));
+        }
+        if new.contact != old.contact {
+            changes.push(("contact", toml_edit::value(toml_edit::Array::from_iter(new.contact.iter()))));
+        }
+        if new.page != old.page
+            && let Some(page) = new.page
+        {
+            changes.push(("page", toml_edit::value(if page == PageConfig::A4 { "a4" } else { "letter" })));
+        }
+        if new.font != old.font {
+            changes.push(("font", toml_edit::value(if new.font == FontConfig::Courier { "courier" } else { "times" })));
+        }
+        changes
+    }
+
+    /// What to export.
+    pub fn request(&self, cx: &App) -> Request {
+        let config = self.config(cx);
+        Request {
+            format: self.format,
+            min_status: self.min_status(cx),
+            manuscript: ManuscriptOptions { contact: config.contact(), page: self.page, font: self.font },
+            pdf_layout: self.pdf_layout,
+            trim: self.trim,
+            cover: self.cover.as_ref().map(|(_, path)| path.clone()),
+        }
+    }
+
+    /// The choices kept in UI state, onto `state`.
+    pub fn remember(&self, state: &mut ExportState) {
+        state.format = Some(self.format.extension().to_owned());
+        state.pdf_layout = Some(self.pdf_layout.key().to_owned());
+        state.trim = Some(self.trim.key().to_owned());
+    }
+
+    pub fn summary(&self, cx: &App) -> Summary {
+        Summary::of(&self.book, self.min_status(cx))
+    }
+
+    /// F1: close the dialog and open the manual at its section.
+    fn on_help(&mut self, _: &crate::workspace::Help, window: &mut Window, cx: &mut Context<Self>) {
+        help(HELP, window, cx);
+    }
+}
+
+impl Focusable for ExportDialog {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
