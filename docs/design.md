@@ -1157,7 +1157,7 @@ status bar shows the count; clicking it goes to the next one.
   reported and skipped. `longhand_core::stats` reads, appends and
   aggregates (words per day, streaks, pace, projections), with no GUI.
 - **Status bar:** the session's words, against its goal if there is one
-  ("412 / 500 today"); clicking opens Progress. "Set session goal…" asks
+  ("Session: 412 / 500"); clicking opens Progress. "Set session goal…" asks
   for a number in the palette.
 - **Progress view** (`Ctrl+Alt+V` then `P`; `leader v p`), in the editor
   area like the story views: the manuscript against `words` (bar, words
@@ -1168,6 +1168,50 @@ status bar shows the count; clicking it goes to the next one.
   with their words and goals; the last 20 sessions. The goals are editable
   there and saved to `longhand.toml`.
 - MCP `project_info` reports the manuscript's words and the goals.
+
+**Settled while building it (goals and progress).**
+
+- Dates and time zones use `jiff`. A day is a local day in the system's
+  time zone, by a session's start; a day's words are its sessions' net
+  words (added minus removed), so a day of cutting can be negative.
+- A session's `end` is its last change, not the idle check. A session
+  with nothing added or removed (typing undone before the autosave) isn't
+  written. Ending a session schedules the auto-commit like a save; its
+  summary says "Recorded writing sessions". The folder watcher doesn't
+  read `stats/`, so the app's own append is no external change.
+- Streak: days in a row back from yesterday that meet the daily goal (net
+  words ≥ `daily`), or that have any session without one; today joins once
+  it qualifies, and an unfinished today never breaks it.
+- Pace: net words of the last 14 days, today included, over 14. Projected
+  finish: words left over pace, today counting as day one; none at a pace
+  of zero or less, and at most a century out. Words a day needed: words
+  left over the days to the deadline, today and the deadline included; none
+  once it has passed.
+- Status bar: "Session: 412 / 500" with a goal (in the success color once
+  met), "Session: 412 words" without; hidden while no session runs and no
+  session goal is set (`[goals] session`).
+- "Set session goal…" (`workspace::SetSessionGoal`, palette and the
+  Progress row's context menu) sets the running session's goal, or the
+  next one's if none runs; it doesn't change `[goals] session`. Empty is no
+  goal. The goal a session had is kept in its line.
+- Progress (`workspace::OpenProgress`, "Open progress") is also a row at
+  the end of the binder, after Threads; Enter on any view row opens it. Its
+  key context is `Progress` (its goal fields: `Progress > Input`).
+  Up/Down/PageUp/PageDown/Home/End scroll it (Helix/Vim: `j`/`k`,
+  `Ctrl+D`/`Ctrl+U`, `g g`, and `g e` or `G`); `Ctrl+Alt+F` ("Progress:
+  edit goals") goes to the goal fields, Escape leaves them. The running
+  session counts in it and heads the session list ("so far").
+- Goals are edited in the view's fields (numbers may have thousands
+  separators; deadline `YYYY-MM-DD`; empty for none), checked as typed,
+  and saved with the autosave through `Project::set_goals`; a field that
+  doesn't parse shows why and isn't saved.
+- The chart is drawn from divs, not GPUI Kit's bar chart, which has no
+  reference line: a bar per day, green where the daily goal was met, red
+  where more was removed than added, the goal as a line with its number on
+  the axis, and a legend.
+- MCP `project_info` has a "Goals" line (target, words left, deadline and
+  words a day needed, daily and session goals) and a "Writing sessions"
+  line (today's words, streak, 14-day pace and the finish it projects).
 - **Focus mode** ("Toggle focus mode": `Ctrl+Alt+Z`; `leader z`) hides
   the binder, inspector, bottom panel, status bar and the editor's header,
   keeps the prose column centered, and makes the window fullscreen
