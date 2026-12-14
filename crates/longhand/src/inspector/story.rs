@@ -1,5 +1,5 @@
-//! The inspector's story parts (`docs/design.md` §8, "In the app (milestone
-//! 6)", Inspector): a scene's time and threads in its form, the events it
+//! The inspector's story parts (`docs/design/ui/views/README.md`,
+//! "Inspector"): a scene's time and threads in its form, the events it
 //! shows and the records based on it; an event's, fact's or thread's
 //! summary and what refers to it; and staleness, for records and entities.
 
@@ -305,7 +305,7 @@ impl Inspector {
     }
 
     /// A link row with a stale marker.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "a render helper: colors and the GPUI context take two of the slots")]
     fn marked_row(
         &mut self,
         selector: String,
@@ -350,7 +350,7 @@ impl Inspector {
                         .px_1()
                         .gap_2()
                         .text_sm()
-                        .child(div().flex_1().min_w_0().truncate().child(scene.title.clone()))
+                        .child(div().flex_1().min_w_0().child(scene.title.clone()))
                         .child(div().flex_none().text_xs().text_color(c.muted).child("deleted"))
                         .into_any_element()
                 } else {
@@ -390,17 +390,20 @@ impl Inspector {
             let mut body = v_flex().gap_1().px_1();
             for (n, (label, links)) in info.details.iter().enumerate() {
                 // Links are underlined, so they need no commas between them.
+                // A value longer than the column wraps inside it rather than
+                // running past the panel's edge.
                 let mut value = h_flex().flex_1().min_w_0().flex_wrap().gap_x_2();
                 if links.is_empty() {
                     value = value.child(div().text_color(c.muted).child("None"));
                 }
                 for (i, link) in links.iter().enumerate() {
-                    value = value.child(match &link.target {
+                    let item = match &link.target {
                         Some(target) => {
                             this.inline_link_to(format!("detail-{n}-{i}"), target.clone(), link.label.clone(), c, cx)
                         }
                         None => div().child(link.label.clone()).into_any_element(),
-                    });
+                    };
+                    value = value.child(div().max_w_full().child(item));
                 }
                 body = body.child(
                     h_flex()

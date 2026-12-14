@@ -1,5 +1,5 @@
 //! The entity type editor: a type's name and its fields
-//! (`bible/types/<id>.toml`, `docs/design.md` §3).
+//! (`bible/types/<id>.toml`, `docs/design/file-formats/entity-sheets.md`).
 //!
 //! Each field is a row: key, kind, the kind's settings (options for a
 //! choice; target type and "multiple" for a reference) and help text, with
@@ -299,6 +299,7 @@ impl TypeEditor {
                     .child(
                         Checkbox::new(("multiple", uid))
                             .label("Multiple")
+                            .tooltip("The field can link to more than one entry")
                             .checked(row.def.multiple)
                             .on_click(cx.listener(move |this, checked: &bool, _, cx| this.set_multiple(uid, *checked, cx))),
                     )
@@ -429,6 +430,7 @@ impl Render for TypeEditor {
                         .outline()
                         .icon(IconName::Plus)
                         .label("Add field")
+                        .tooltip("Add a field to entries of this type")
                         .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.add_field(window, cx))),
                 ),
             );

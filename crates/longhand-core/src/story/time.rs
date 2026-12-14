@@ -1,5 +1,5 @@
 //! Times as written in records and resolved on the tick line
-//! (`docs/design.md` §3, "Times").
+//! (`docs/design/file-formats/calendars-and-times.md`, "Times").
 //!
 //! A [`TimeSpec`] is what a file says (`at`, `from`/`to`, `after`/`before`,
 //! `calendar`, `label`), kept as written so it round-trips; a [`Span`] is

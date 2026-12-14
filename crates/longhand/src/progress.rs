@@ -1,0 +1,359 @@
+//! The Progress view (`docs/design/editor/writing-aids.md`, "In the app
+//! (milestone 7)"): the manuscript against its target, the words a day
+//! a deadline needs, the finish projected at the last 14 days' pace,
+//! words a day for the last 30 days against the daily goal, the streak,
+//! the chapters with their words and goals, the last sessions, and the
+//! goals themselves, editable.
+//!
+//! It opens in the editor area like the story views (`view:progress`).
+//! The workspace gives it a [`Data`] snapshot (`new`, `set_data`) and saves
+//! the goals it reads back with [`ProgressView::goals`], after a pause
+//! ([`StoryEvent::Changed`]), like a record sheet.
+//!
+//! Keyboard: Up and Down scroll, Page Up and Page Down by a screen, Home
+//! and End to the ends; `progress::FocusGoals` goes to the first goal; Tab
+//! moves between the goals; Escape leaves a goal for the view, and from the
+//! view goes to the binder.
+
+mod chart;
+mod render;
+#[cfg(test)]
+mod tests;
+mod text;
+
+use std::collections::HashMap;
+
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::*;
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
+use longhand_core::manifest::Goals;
+use longhand_core::stats::{self, Session};
+use longhand_core::{Project, Slug};
+
+use crate::story::StoryEvent;
+use crate::workspace::format_count;
+
+pub const CONTEXT: &str = "Progress";
+
+/// Days in the chart.
+pub const CHART_DAYS: i64 = 30;
+/// Sessions listed.
+pub const RECENT_SESSIONS: usize = 20;
+
+const WIDTH: f32 = 860.;
+const CHART_H: f32 = 150.;
+/// Scrolled by Up and Down.
+const LINE: f32 = 40.;
+
+actions!(
+    progress,
+    [
+        /// Go to the first goal.
+        FocusGoals,
+        /// Leave the goal for the view, so the view's keys apply.
+        LeaveField,
+        ScrollUp,
+        ScrollDown,
+        ScrollPageUp,
+        ScrollPageDown,
+        ScrollToTop,
+        ScrollToBottom,
+    ]
+);
+
+/// What the view shows, worked out by the workspace at one moment.
+#[derive(Debug, Clone)]
+pub struct Data {
+    pub progress: stats::Progress,
+    pub chapters: Vec<ChapterRow>,
+    /// The last sessions, newest first: the running one (if it has words)
+    /// first, marked `true`.
+    pub sessions: Vec<(Session, bool)>,
+    /// Scene titles, for the sessions' scenes.
+    pub scene_titles: HashMap<String, String>,
+    /// Lines of `stats/sessions.jsonl` that couldn't be read, or why the
+    /// file couldn't be.
+    pub problems: Vec<String>,
+    pub tz: TimeZone,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChapterRow {
+    pub id: Slug,
+    pub title: String,
+    pub words: usize,
+    /// The sum of its scenes' `goal_words`, if any has one.
+    pub goal: Option<u64>,
+}
+
+impl Data {
+    /// From the project (its sessions file, goals and word counts) and the
+    /// running session, at `now` in `tz`.
+    pub fn build(project: &Project, running: Option<&Session>, now: Timestamp, tz: TimeZone) -> Self {
+        let (mut sessions, problems) = match stats::read(project.root()) {
+            Ok((sessions, problems)) => (sessions, problems.into_iter().map(|p| p.message).collect()),
+            Err(e) => (Vec::new(), vec![e.to_string()]),
+        };
+        let running = running.filter(|s| !s.is_empty()).cloned();
+        if let Some(running) = &running {
+            sessions.push(running.clone());
+        }
+        let progress = stats::progress(&sessions, &project.manifest.goals, project.manuscript_word_count(), now, &tz);
+        let chapters = project
+            .structure
+            .chapters
+            .iter()
+            .map(|chapter| {
+                let goals: Vec<u64> = (chapter.scenes.iter())
+                    .filter_map(|id| project.scene(id)?.meta().goal_words.map(u64::from))
+                    .collect();
+                ChapterRow {
+                    id: chapter.id.clone(),
+                    title: chapter.title.clone(),
+                    words: project.chapter_word_count(&chapter.id),
+                    goal: (!goals.is_empty()).then(|| goals.iter().sum()),
+                }
+            })
+            .collect();
+        // Newest first, by start: the file's order is the order they ended
+        // in, and merges can interleave.
+        let mut recent: Vec<(Session, bool)> = sessions.into_iter().map(|s| (s, false)).collect();
+        if let (Some(last), true) = (recent.last_mut(), running.is_some()) {
+            last.1 = true;
+        }
+        recent.sort_by_key(|(s, running)| std::cmp::Reverse((*running, s.start)));
+        recent.truncate(RECENT_SESSIONS);
+        let scene_titles = project.scenes().map(|(id, s)| (id.to_string(), s.meta().title.clone())).collect();
+        Self { progress, chapters, sessions: recent, scene_titles, problems, tz }
+    }
+}
+
+/// A goal the view edits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GoalField {
+    Words,
+    Deadline,
+    Daily,
+    Session,
+}
+
+impl GoalField {
+    pub const ALL: [GoalField; 4] = [Self::Words, Self::Deadline, Self::Daily, Self::Session];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Words => "Manuscript target",
+            Self::Deadline => "Deadline",
+            Self::Daily => "Daily goal",
+            Self::Session => "Session goal",
+        }
+    }
+
+    fn placeholder(self) -> &'static str {
+        match self {
+            Self::Deadline => "YYYY-MM-DD",
+            _ => "None",
+        }
+    }
+
+    fn hint(self) -> &'static str {
+        match self {
+            Self::Words => "Words in the finished manuscript.",
+            Self::Deadline => "The day it should be done, for the words a day needed.",
+            Self::Daily => "Words a day; the streak counts days that meet it.",
+            Self::Session => "The goal a new writing session starts with (Set session goal… changes one).",
+        }
+    }
+
+    /// The field's text for `goals`.
+    fn text(self, goals: &Goals) -> String {
+        let count = |n: Option<u64>| n.map(|n| format_count(n as usize)).unwrap_or_default();
+        match self {
+            Self::Words => count(goals.words),
+            Self::Deadline => goals.deadline.clone().unwrap_or_default(),
+            Self::Daily => count(goals.daily),
+            Self::Session => count(goals.session),
+        }
+    }
+
+    /// Put the field's text into `goals`, or say what's wrong with it.
+    fn apply(self, text: &str, goals: &mut Goals) -> Result<(), String> {
+        match self {
+            Self::Words => goals.words = parse_words(text)?,
+            Self::Daily => goals.daily = parse_words(text)?,
+            Self::Session => goals.session = parse_words(text)?,
+            Self::Deadline => {
+                let text = text.trim();
+                if !text.is_empty() {
+                    stats::parse_deadline(text)?;
+                }
+                goals.deadline = (!text.is_empty()).then(|| text.to_owned());
+            }
+        }
+        Ok(())
+    }
+}
+
+/// A number of words as typed: empty for none, else a positive whole
+/// number (thousands separators allowed).
+pub fn parse_words(text: &str) -> Result<Option<u64>, String> {
+    let digits: String = text.chars().filter(|c| !matches!(c, ',' | '_' | ' ' | '\u{a0}' | '\u{202f}')).collect();
+    if digits.is_empty() {
+        return Ok(None);
+    }
+    match digits.parse::<u64>() {
+        Ok(0) | Err(_) => Err("Enter a whole number of words, or leave it empty for none.".into()),
+        Ok(n) => Ok(Some(n)),
+    }
+}
+
+pub struct ProgressView {
+    focus: FocusHandle,
+    scroll: ScrollHandle,
+    data: Data,
+    /// The goals as saved; keys Longhand doesn't know stay in `extra`.
+    goals: Goals,
+    fields: Vec<(GoalField, Entity<InputState>)>,
+    /// The goals changed: the fields follow on the next render.
+    fields_stale: bool,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl EventEmitter<StoryEvent> for ProgressView {}
+
+impl ProgressView {
+    pub fn new(data: Data, goals: Goals, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut fields = Vec::new();
+        let mut subscriptions = Vec::new();
+        for field in GoalField::ALL {
+            let input = cx.new(|cx| {
+                InputState::new(window, cx).placeholder(field.placeholder()).default_value(field.text(&goals))
+            });
+            subscriptions.push(cx.subscribe(&input, |_, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.emit(StoryEvent::Changed);
+                    cx.notify();
+                }
+            }));
+            fields.push((field, input));
+        }
+        Self {
+            focus: cx.focus_handle(),
+            scroll: ScrollHandle::new(),
+            data,
+            goals,
+            fields,
+            fields_stale: false,
+            _subscriptions: subscriptions,
+        }
+    }
+
+    /// How far the view is scrolled: 0 at the top, negative further down.
+    #[cfg(test)]
+    pub fn scroll_offset(&self) -> f32 {
+        self.scroll.offset().y.as_f32()
+    }
+
+    #[cfg(test)]
+    pub fn data(&self) -> &Data {
+        &self.data
+    }
+
+    /// New data, and the goals as saved now. The goal fields follow when
+    /// the view is next drawn ([`Self::sync_fields`]).
+    pub fn set_data(&mut self, data: Data, goals: Goals, cx: &mut Context<Self>) {
+        self.data = data;
+        self.goals = goals;
+        self.fields_stale = true;
+        cx.notify();
+    }
+
+    /// Show the saved goals in the fields. A goal being typed keeps its
+    /// text, and so does one whose text already means the saved value.
+    fn sync_fields(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.fields_stale = false;
+        for (field, input) in &self.fields {
+            let (focused, text) = {
+                let input = input.read(cx);
+                (input.focus_handle(cx).is_focused(window), input.value().to_string())
+            };
+            let mut typed = self.goals.clone();
+            let same = field.apply(&text, &mut typed).is_ok() && typed == self.goals;
+            if !focused && !same {
+                let text = field.text(&self.goals);
+                input.update(cx, |input, cx| input.set_value(text, window, cx));
+            }
+        }
+    }
+
+    /// The goals as typed, if every field reads.
+    pub fn goals(&self, cx: &App) -> Option<Goals> {
+        let mut goals = self.goals.clone();
+        for (field, input) in &self.fields {
+            field.apply(&input.read(cx).value(), &mut goals).ok()?;
+        }
+        Some(goals)
+    }
+
+    fn field_error(&self, field: GoalField, cx: &App) -> Option<String> {
+        let (_, input) = self.fields.iter().find(|(f, _)| *f == field)?;
+        field.apply(&input.read(cx).value(), &mut self.goals.clone()).err()
+    }
+
+    pub(crate) fn field(&self, field: GoalField) -> &Entity<InputState> {
+        &self.fields.iter().find(|(f, _)| *f == field).expect("every field").1
+    }
+
+    pub fn focus(&self, window: &mut Window, cx: &mut App) {
+        self.focus.focus(window, cx);
+    }
+
+    // ---- Actions --------------------------------------------------------
+
+    fn on_focus_goals(&mut self, _: &FocusGoals, window: &mut Window, cx: &mut Context<Self>) {
+        let input = self.field(GoalField::Words).clone();
+        input.update(cx, |input, cx| input.focus(window, cx));
+        // The goals are below the fold on a small window.
+        cx.notify();
+    }
+
+    fn on_leave_field(&mut self, _: &LeaveField, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus.focus(window, cx);
+    }
+
+    fn scroll_by(&mut self, dy: f32, cx: &mut Context<Self>) {
+        let max = self.scroll.max_offset().y.as_f32();
+        let y = (self.scroll.offset().y.as_f32() - dy).clamp(-max, 0.);
+        self.scroll.set_offset(point(px(0.), px(y)));
+        cx.notify();
+    }
+
+    fn page(&self) -> f32 {
+        (self.scroll.bounds().size.height.as_f32() - LINE).max(LINE)
+    }
+
+    fn on_scroll_up(&mut self, _: &ScrollUp, _: &mut Window, cx: &mut Context<Self>) {
+        self.scroll_by(-LINE, cx);
+    }
+
+    fn on_scroll_down(&mut self, _: &ScrollDown, _: &mut Window, cx: &mut Context<Self>) {
+        self.scroll_by(LINE, cx);
+    }
+
+    fn on_page_up(&mut self, _: &ScrollPageUp, _: &mut Window, cx: &mut Context<Self>) {
+        self.scroll_by(-self.page(), cx);
+    }
+
+    fn on_page_down(&mut self, _: &ScrollPageDown, _: &mut Window, cx: &mut Context<Self>) {
+        self.scroll_by(self.page(), cx);
+    }
+
+    fn on_top(&mut self, _: &ScrollToTop, _: &mut Window, cx: &mut Context<Self>) {
+        self.scroll_by(f32::NEG_INFINITY, cx);
+    }
+
+    fn on_bottom(&mut self, _: &ScrollToBottom, _: &mut Window, cx: &mut Context<Self>) {
+        self.scroll_by(f32::INFINITY, cx);
+    }
+}

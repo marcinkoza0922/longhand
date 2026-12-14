@@ -1,3 +1,4 @@
+//! Tests for story order, reading order and thread membership.
 use super::*;
 use crate::story::time::Precision;
 

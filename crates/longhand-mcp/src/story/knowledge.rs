@@ -1,0 +1,165 @@
+//! get_knowledge: who knows what, and when, as the knowledge matrix holds it.
+
+use std::fmt::Write as _;
+
+use longhand_core::proposal::Target;
+use longhand_core::story::knowledge::{Order, Step};
+use longhand_core::story::records::{Anchor, Change, KnowledgeState, READER};
+use longhand_core::story::{Fact, RecordRef};
+use longhand_core::{Project, Slug};
+
+use super::{Story, find_record, record_header, record_toml};
+use crate::read::{find_entity, find_scene, one_line, provenance_key};
+use crate::server::{Server, plural};
+use crate::tools::{Args, ToolResult};
+
+pub fn get_knowledge(server: &mut Server, args: &Args) -> ToolResult {
+    let project = &server.project;
+    let only_fact = args.slug("fact")?;
+    let who = args.str("who")?.map(|w| w.trim().to_owned()).filter(|w| !w.is_empty());
+    let at_scene = args.slug("at_scene")?;
+    if let Some(fact) = &only_fact {
+        find_record::<Fact>(project, fact)?;
+    }
+    if let Some(who) = who.as_deref().filter(|w| *w != READER) {
+        let id = Slug::new(who).map_err(|e| format!("`who`: {e}"))?;
+        find_entity(project, &id)?;
+    }
+    let story = Story::new(project);
+    let knowledge = project.knowledge(Order::Reading, &story.timeline);
+    let step = match &at_scene {
+        Some(scene) => {
+            let title = find_scene(project, scene)?.meta().title.clone();
+            let step = knowledge.step_of(&Step::Scene(scene.clone())).ok_or_else(|| {
+                format!("scene `{scene}` isn't placed in any chapter, so it has no place in reading order")
+            })?;
+            Some((scene, title, step))
+        }
+        None => None,
+    };
+
+    let facts: Vec<&Fact> = (project.records::<Fact>().values())
+        .filter(|f| only_fact.as_ref().is_none_or(|id| &f.id == id))
+        .filter(|f| only_fact.is_some() || who.as_ref().is_none_or(|w| f.states.iter().any(|s| &s.who == w)))
+        .collect();
+
+    let mut out = match &step {
+        Some((scene, title, step)) => format!(
+            "# Knowledge as of scene `{scene}` ({title}), scene {step} of {} in reading order\n\n",
+            knowledge.steps.len() - 1
+        ),
+        None => "# Knowledge: who knows what, when\n\n".to_owned(),
+    };
+    let total = project.records::<Fact>().len();
+    let _ = writeln!(
+        out,
+        "{} of {total} fact{}{}. States: {}. A character is unaware before their first change.",
+        facts.len(),
+        plural(total),
+        who.as_ref().map(|w| format!(", only `{w}`")).unwrap_or_default(),
+        KnowledgeState::ALL.map(KnowledgeState::key).join(", ")
+    );
+    if facts.is_empty() {
+        out.push_str(if total == 0 { "\nNo facts yet. Create them with upsert_fact.\n" } else { "\nNone.\n" });
+    }
+    for fact in facts {
+        let _ = writeln!(out, "\n## `{}`: {}\n", fact.id, fact.statement.trim());
+        let mut about = vec![if fact.truth { "True".to_owned() } else { "**Not true** (`truth = false`)".to_owned() }];
+        about.push(format!("provenance `{}`", provenance_key(fact.provenance)));
+        if let Some(stale) = story.stale_of(&RecordRef::Fact(fact.id.clone())) {
+            about.push(format!("**stale**: {stale}"));
+        }
+        if only_fact.is_none() {
+            let proposals = project.proposals().0.into_iter().filter(|p| p.target == Target::Fact(fact.id.clone()));
+            for p in proposals {
+                about.push(format!("open proposal `{}` by {}", p.id, p.author));
+            }
+        }
+        let _ = writeln!(out, "{}.", about.join("; "));
+        let mut listed = 0;
+        for states in &fact.states {
+            if who.as_ref().is_some_and(|w| &states.who != w) {
+                continue;
+            }
+            listed += 1;
+            let name = who_name(project, &states.who);
+            match &step {
+                Some((_, _, step)) => {
+                    let cell = knowledge.cell(fact, &states.who, *step);
+                    let now = match cell.change.and_then(|i| states.changes.get(i)) {
+                        Some(change) => {
+                            let since = match change.anchor() {
+                                Some(Anchor::Start) => "from the start".to_owned(),
+                                Some(Anchor::Scene(s)) => format!("since scene `{s}`"),
+                                Some(Anchor::Event(e)) => format!("since event `{e}`"),
+                                None => String::new(),
+                            };
+                            format!("**{}**, {since}{}", change.state.key(), change_notes(change))
+                        }
+                        None => "**unaware** (no change yet)".to_owned(),
+                    };
+                    let _ = write!(out, "- `{}`{name}: {now}", states.who);
+                    if cell.unplaced > 0 {
+                        let _ = write!(
+                            out,
+                            "; {} change{} can't be placed in reading order",
+                            cell.unplaced,
+                            plural(cell.unplaced)
+                        );
+                    }
+                    out.push('\n');
+                }
+                None => {
+                    let changes: Vec<String> = (states.changes.iter().enumerate())
+                        .map(|(i, change)| {
+                            let mut text = change_text(change);
+                            if knowledge.change_step(&fact.id, &states.who, i).is_none() {
+                                text.push_str(" [can't be placed in reading order]");
+                            }
+                            text
+                        })
+                        .collect();
+                    let changes = if changes.is_empty() { "no changes".to_owned() } else { changes.join("; ") };
+                    let _ = writeln!(out, "- `{}`{name}: {changes}", states.who);
+                }
+            }
+        }
+        if listed == 0 {
+            out.push_str("No character's states recorded.\n");
+        }
+        if only_fact.is_some() {
+            out.push('\n');
+            record_header(&mut out, &story, fact);
+            let _ = write!(out, "\n{}", record_toml(fact));
+        }
+    }
+    Ok(out)
+}
+
+/// " (Mara Voss)", " (the reader)", or nothing for an unknown id.
+fn who_name(project: &Project, who: &str) -> String {
+    if who == READER {
+        return " (the reader)".into();
+    }
+    Slug::new(who).ok().and_then(|id| project.entity(&id)).map_or(String::new(), |e| format!(" ({})", e.meta().name))
+}
+
+/// "knows at scene `the-letter` (source: her mother's letter)".
+fn change_text(change: &Change) -> String {
+    let anchor = match change.anchor() {
+        Some(Anchor::Start) => " from the start".to_owned(),
+        Some(Anchor::Scene(scene)) => format!(" at scene `{scene}`"),
+        Some(Anchor::Event(event)) => format!(" at event `{event}`"),
+        None => " (needs exactly one of from = \"start\", at_scene and at_event)".to_owned(),
+    };
+    format!("{}{anchor}{}", change.state.key(), change_notes(change))
+}
+
+/// " (belief: …; source: …; note: …)", if any.
+fn change_notes(change: &Change) -> String {
+    let notes: Vec<String> = [("belief", &change.belief), ("source", &change.source), ("note", &change.note)]
+        .into_iter()
+        .filter_map(|(key, value)| Some(format!("{key}: {}", one_line(value.as_deref()?))))
+        .collect();
+    if notes.is_empty() { String::new() } else { format!(" ({})", notes.join("; ")) }
+}

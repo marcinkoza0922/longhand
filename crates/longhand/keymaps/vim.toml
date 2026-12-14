@@ -93,6 +93,8 @@ context = "SceneEditor && (mode == normal || mode == select) > Input"
 "leader o" = "picker::Everything"
 "leader b" = "picker::Recent"
 "leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
+"leader T" = "picker::Themes"
 # Annotations: `leader c` then c (comment), s (suggest), r (reply),
 # d (resolve: done), a (apply), x (reject), D (delete), l (link to entity),
 # n (don't link here), u (remove link override); `] c` and `[ c` move
@@ -117,8 +119,19 @@ context = "SceneEditor && (mode == normal || mode == select) > Input"
 "leader v t" = "workspace::OpenTimeline"
 "leader v k" = "workspace::OpenKnowledge"
 "leader v g" = "workspace::OpenThreads"
+"leader v p" = "workspace::OpenProgress"
+"leader z" = "workspace::ToggleFocusMode"
+"leader x" = "workspace::Export"
 "] r" = "workspace::NextReviewItem"
 "[ r" = "workspace::PreviousReviewItem"
+# Revision passes: `leader p` then p (start or switch pass), s (stop),
+# A (accept all marks of a pass); `] v` and `[ v` move between marks, and
+# `leader c a` / `leader c x` accept or revert the mark under the cursor.
+"] v" = "scene_editor::NextRevisionMark"
+"[ v" = "scene_editor::PreviousRevisionMark"
+"leader p p" = "workspace::StartRevisionPass"
+"leader p s" = "workspace::StopRevisionPass"
+"leader p A" = "workspace::AcceptAllMarksOfPass"
 
 [[section]]
 context = "SceneEditor && mode == normal > Input"
@@ -189,12 +202,20 @@ context = "Binder > Tree"
 "leader o" = "picker::Everything"
 "leader b" = "picker::Recent"
 "leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
+"leader T" = "picker::Themes"
 "leader A" = "picker::Annotations"
+"leader p p" = "workspace::StartRevisionPass"
+"leader p s" = "workspace::StopRevisionPass"
+"leader p A" = "workspace::AcceptAllMarksOfPass"
 "leader r" = "workspace::ShowReview"
 "leader d" = "workspace::ShowDiagnostics"
 "leader v t" = "workspace::OpenTimeline"
 "leader v k" = "workspace::OpenKnowledge"
 "leader v g" = "workspace::OpenThreads"
+"leader v p" = "workspace::OpenProgress"
+"leader z" = "workspace::ToggleFocusMode"
+"leader x" = "workspace::Export"
 
 [[section]]
 # In an entity sheet's prose: `g f` goes to the form above it.
@@ -225,10 +246,15 @@ context = "BottomPanel"
 "leader v t" = "workspace::OpenTimeline"
 "leader v k" = "workspace::OpenKnowledge"
 "leader v g" = "workspace::OpenThreads"
+"leader v p" = "workspace::OpenProgress"
+"leader z" = "workspace::ToggleFocusMode"
+"leader x" = "workspace::Export"
 "leader f" = "picker::Scenes"
 "leader e" = "picker::Entities"
 "leader o" = "picker::Everything"
 "leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
+"leader T" = "picker::Themes"
 ":" = "picker::Commands"
 
 [[section]]
@@ -250,10 +276,15 @@ context = "TimelineView"
 "leader v t" = "workspace::OpenTimeline"
 "leader v k" = "workspace::OpenKnowledge"
 "leader v g" = "workspace::OpenThreads"
+"leader v p" = "workspace::OpenProgress"
+"leader z" = "workspace::ToggleFocusMode"
+"leader x" = "workspace::Export"
 "leader f" = "picker::Scenes"
 "leader e" = "picker::Entities"
 "leader o" = "picker::Everything"
 "leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
+"leader T" = "picker::Themes"
 ":" = "picker::Commands"
 
 [[section]]
@@ -277,11 +308,16 @@ context = "KnowledgeView"
 "leader v t" = "workspace::OpenTimeline"
 "leader v k" = "workspace::OpenKnowledge"
 "leader v g" = "workspace::OpenThreads"
+"leader v p" = "workspace::OpenProgress"
+"leader z" = "workspace::ToggleFocusMode"
+"leader x" = "workspace::Export"
 "leader f" = "picker::Scenes"
 "leader e" = "picker::Entities"
 "leader o" = "picker::Everything"
 "leader b" = "picker::Recent"
 "leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
+"leader T" = "picker::Themes"
 ":" = "picker::Commands"
 
 [[section]]
@@ -303,10 +339,15 @@ context = "ThreadGraph"
 "leader v t" = "workspace::OpenTimeline"
 "leader v k" = "workspace::OpenKnowledge"
 "leader v g" = "workspace::OpenThreads"
+"leader v p" = "workspace::OpenProgress"
+"leader z" = "workspace::ToggleFocusMode"
+"leader x" = "workspace::Export"
 "leader f" = "picker::Scenes"
 "leader e" = "picker::Entities"
 "leader o" = "picker::Everything"
 "leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
+"leader T" = "picker::Themes"
 ":" = "picker::Commands"
 
 [[section]]
@@ -333,3 +374,139 @@ context = "RecordSheet > Input"
 context = "CalendarEditor"
 
 [section.bindings]
+
+[[section]]
+# The manual's page: j and k scroll, Ctrl+D and Ctrl+U by a page,
+# `g g` and `G` go to the ends, / finds in the chapter and n and N go to the
+# next and previous match; Ctrl+O and Ctrl+I go back and forward after
+# following a link.
+context = "ManualPage"
+
+[section.bindings]
+"j" = "manual::ScrollDown"
+"k" = "manual::ScrollUp"
+"ctrl-d" = "manual::PageDown"
+"ctrl-u" = "manual::PageUp"
+"g g" = "manual::Top"
+"G" = "manual::Bottom"
+"/" = "manual::Find"
+"n" = "manual::FindNext"
+"N" = "manual::FindPrevious"
+"ctrl-o" = "manual::Back"
+"ctrl-i" = "manual::Forward"
+# Space is the leader here, not Standard's page down.
+"space" = false
+"leader r" = "workspace::ShowReview"
+"leader d" = "workspace::ShowDiagnostics"
+"leader v t" = "workspace::OpenTimeline"
+"leader v k" = "workspace::OpenKnowledge"
+"leader v g" = "workspace::OpenThreads"
+"leader v p" = "workspace::OpenProgress"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader b" = "picker::Recent"
+"leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
+":" = "picker::Commands"
+
+[[section]]
+# Progress: j and k scroll, Ctrl+D and Ctrl+U by a screen, `g g` and `G`
+# to the ends. The Standard keys work too (Ctrl+Alt+F to the goals, Tab
+# between them, Escape).
+context = "Progress"
+
+[section.bindings]
+"j" = "progress::ScrollDown"
+"k" = "progress::ScrollUp"
+"ctrl-d" = "progress::ScrollPageDown"
+"ctrl-u" = "progress::ScrollPageUp"
+"g g" = "progress::ScrollToTop"
+"G" = "progress::ScrollToBottom"
+"leader r" = "workspace::ShowReview"
+"leader d" = "workspace::ShowDiagnostics"
+"leader v t" = "workspace::OpenTimeline"
+"leader v k" = "workspace::OpenKnowledge"
+"leader v g" = "workspace::OpenThreads"
+"leader v p" = "workspace::OpenProgress"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader b" = "picker::Recent"
+"leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
+":" = "picker::Commands"
+
+[[section]]
+# Typing in a goal types: none of the view's keys apply there.
+context = "Progress > Input"
+
+[section.bindings]
+"j" = false
+"k" = false
+"ctrl-d" = false
+"ctrl-u" = false
+"g g" = false
+"G" = false
+"leader r" = false
+"leader d" = false
+"leader v t" = false
+"leader v k" = false
+"leader v g" = false
+"leader v p" = false
+"leader f" = false
+"leader e" = false
+"leader o" = false
+"leader b" = false
+"leader ?" = false
+"leader h" = false
+":" = false
+
+[[section]]
+# The palette on the welcome screen, as in a project.
+context = "Welcome"
+
+[section.bindings]
+":" = "picker::Commands"
+"leader ?" = "picker::Commands"
+
+[[section]]
+# Import manuscript's split view: j and k scroll the result, Ctrl+D and
+# Ctrl+U by a screen, `g g` and `G` to the ends. The Standard keys work
+# too (Enter or Ctrl+Enter imports, Escape cancels, Ctrl+Alt+F goes to the
+# rules, Tab between them).
+context = "ImportView"
+
+[section.bindings]
+"j" = "import_view::ScrollDown"
+"k" = "import_view::ScrollUp"
+"ctrl-d" = "import_view::ScrollPageDown"
+"ctrl-u" = "import_view::ScrollPageUp"
+"g g" = "import_view::ScrollToTop"
+"G" = "import_view::ScrollToBottom"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader b" = "picker::Recent"
+"leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
+":" = "picker::Commands"
+
+[[section]]
+# Typing a pattern types: none of the view's keys apply there.
+context = "ImportView > Input"
+
+[section.bindings]
+"j" = false
+"k" = false
+"ctrl-d" = false
+"ctrl-u" = false
+"g g" = false
+"G" = false
+"leader f" = false
+"leader e" = false
+"leader o" = false
+"leader b" = false
+"leader ?" = false
+"leader h" = false
+":" = false

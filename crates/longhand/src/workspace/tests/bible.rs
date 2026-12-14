@@ -321,6 +321,7 @@ fn vim_g_d_and_g_f_in_sheets(cx: &mut TestAppContext) {
         gpui_kit::init(cx);
         let config = crate::config::Config {
             keymap: crate::config::KeymapConfig { preset: crate::config::Preset::Vim, ..Default::default() },
+            ..Default::default()
         };
         crate::app::init_with(config, None, cx);
     });

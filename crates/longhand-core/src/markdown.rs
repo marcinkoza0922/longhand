@@ -1,4 +1,5 @@
-//! Styling spans for the Markdown subset Longhand uses (see `docs/design.md`).
+//! Styling spans for the Markdown subset Longhand uses (see
+//! `docs/design/file-formats/scenes.md#markdown-dialect`).
 //!
 //! These are byte ranges into the prose, for the editor to style. Pandoc
 //! fenced divs (`::: centered`) and bracketed spans (`[x]{.smallcaps}`) are

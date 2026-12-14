@@ -14,7 +14,8 @@ mode, so the writer can see which mode they are in and which character a
 command acts on. The text input only draws a bar. Milestone 4 moved the
 prose editor to the code-editor mode (`EditorState`) for its overview
 ruler and spacers, which needed inline tokens there and a few small hooks
-(see `docs/design.md` §5 and `docs/spikes/prose-editor.md`).
+(see `docs/design/editor/README.md#gutter-overview-ruler-and-spacing` and
+`docs/spikes/prose-editor/milestone-4.md`).
 
 ## Changes
 
@@ -63,6 +64,67 @@ Each is marked with a `// longhand:` comment.
    statuses to them: undoing an applied suggestion opens it again, and
    rejects and resolves are undo steps. Files:
    `src/input/base/undo_manager.rs`, `src/input/base/state.rs`.
+7. **Telling replayed edits apart.** `InputEditsEvent::is_replay` is true
+   for the edits undo and redo make (a `replaying_step` flag on the state
+   while a step is replayed), so a host that reacts to the writer's edits
+   can leave those alone: Longhand marks edits made during a revision pass,
+   but not undoing them. File: `src/input/base/state.rs`.
+
+8. **Rows of different heights.** A display row was always one line
+   height tall: scroll height was rows × line height, and the visible
+   range, `display_row_y`, revealing the cursor, the overview ruler and
+   scroll-to positions multiplied or divided by it. Now a buffer line's rows
+   can be any multiple of the line height (`LineHeight { line, height }`,
+   asked from the `SpacerProvider` with the spacers, by a new
+   `line_heights` method that defaults to none). The display map projects
+   them onto display rows after the spacers (`RowHeights`: sorted runs of
+   rows that are not one line height, each with its top, so row → y and
+   y → row are binary searches over the runs; rebuilt only when the display
+   rows or the heights change) and answers `display_row_top`,
+   `display_row_height`, `display_row_at_y` and `buffer_line_height`, all
+   in line heights. Each laid-out line (`LineLayout::height`) lays out,
+   paints and hit-tests its rows at its own height, so the code that walks
+   lines (`row_extents`, mouse hits, `range_to_bounds`, tokens, IME origins)
+   follows without change; what used the line height for a row directly now
+   uses the row's: scroll height (less `row_height_shortfall`), the visible
+   range, `LastLayout::display_row_y`, revealing the cursor (in prepaint and
+   `scroll_to_with_padding`), the caret's height, selection and search
+   corners, vertical moves, page up/down, gutter decorations and icons,
+   fold icons and folded lines, indent guides, the active-line band and the
+   overview ruler. The display map's `version()` moves with the heights.
+   Spacer rows keep the line height. With no heights, every result is what
+   it was. Files: `src/input/editor/display_map/row_heights.rs` (new),
+   `display_map.rs`, `mod.rs`, `text_wrapper.rs`,
+   `src/input/editor/spacers.rs`, `src/input/editor/indent.rs`,
+   `src/input/mod.rs`, `src/input/base/layout.rs`, `element.rs`,
+   `state.rs`, `movement.rs`. Longhand uses it for paragraph spacing: the
+   blank line between paragraphs is half a row tall in live preview and
+   rendered (`docs/spikes/prose-editor/milestone-7.md`).
+
+   Not changed: line numbers on a shorter or taller row are still drawn at
+   the line height (Longhand shows none); the touch caret handles, the
+   placeholder of a folded line, a fold icon's centering and the IME panel's
+   offset below the caret still use the line height; the auto-grow
+   textarea, which has no spacer provider, counts whole rows. The crate's own tests were not run
+   here (its dev-dependencies build a second GPUI); the test-only
+   `LastLayout` literals were given the new field so they still compile.
+   Longhand's tests (`crates/longhand/src/editor/tests.rs`) cover it.
+
+9. **What was typed.** `InputTypedEvent { text }` is emitted by a code
+   editor after a change made by typing (keys, an IME commit), never by a
+   paste, undo or redo, or a programmatic edit: from the mode's
+   `on_text_typed` hook, which upstream uses only for completion triggers.
+   Longhand's typographic autocorrect acts on it. Files:
+   `src/input/editor/mod.rs`, `src/input/base/state.rs`.
+10. **Revealing the cursor with its surrounding lines.**
+   `InputBaseState::reveal_cursor` scrolls the active cursor into view
+   keeping `cursor_surrounding_lines` clear, as a vertical move does; a
+   programmatic move (`set_selected_range`, `set_selections`,
+   `set_cursor_position`) reveals only minimally. Longhand's typewriter
+   scrolling asks for more surrounding lines than fit (clamped to half the
+   viewport) and reveals after every selection change. A wrapper around
+   `scroll_to_with_padding`; nothing in the row ↔ y mapping changed. File:
+   `src/input/base/state.rs`.
 
 ## Upstream
 
@@ -70,4 +132,15 @@ Not yet proposed upstream. A cursor-shape option would help any modal
 editor built on GPUI Kit; worth an issue once the API has settled here.
 The same goes for tokens in the code editor (with a `token()` builder on the
 styled `Editor`, which would make change 3 unnecessary), an active-line
-switch, clickable overview-ruler marks and undo-step ids.
+switch, clickable overview-ruler marks, undo-step ids, a typed-text event
+and a public cursor reveal.
+
+Rows of different heights (change 8) would suit an upstream pull request:
+it is general (any editor can make lines shorter or taller, e.g. for
+headings or spacing in a Markdown or notebook editor), self-contained,
+additive (a default trait method and new accessors; no existing signature
+changed) and a no-op without heights. Before proposing it: run the crate's
+own test suite, add unit tests for `RowHeights` beside `spacer_map`'s and
+element tests beside the spacer ones, finish the line-height uses listed as
+not changed, and settle whether the provider belongs on `SpacerProvider` or
+a trait of its own.

@@ -9,6 +9,8 @@ use crate::agent::EntityInput;
 use crate::proposal::{Proposal, ProposalState};
 use crate::story::records::RecordRef;
 use crate::story::records::Anchor;
+use crate::story::records::{KnowledgeState, READER, ThreadKind};
+use crate::story::time::TimeSpec;
 use crate::{Error, Project};
 
 fn slug(s: &str) -> Slug {

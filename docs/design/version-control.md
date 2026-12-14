@@ -1,0 +1,74 @@
+# Version control
+
+Every project is a git repository, managed through `gix`. The writer doesn't
+need to know git is there, and it still works with normal git tooling.
+
+**Automatic commits** happen:
+- when a session ends or the app closes;
+- after N minutes idle following edits;
+- before and after each agent task (`begin_task` / `end_task`, or after an
+  idle timeout in the MCP server);
+- on demand ("Checkpoint…", with an optional message).
+
+Commit messages are readable ("Edited 3 scenes: dockside, …").
+Agent commits have the agent as their author, which makes them easy to spot
+and to revert.
+
+**History UI**: a per-scene history with diffs, restore, and "undo this agent
+task".
+
+**Remotes**: optional, set up in project settings. When a remote is
+configured, Longhand can push on demand and, if enabled, automatically after
+commits. Push failures are reported without interrupting your writing.
+
+Push and fetch **run the system `git` binary**; all local operations use
+`gix`. This way push uses exactly the user's own SSH config, SSH agent and
+credential helpers, with no authentication code of Longhand's own. If `git` isn't
+installed, remotes are disabled and the settings screen explains why.
+
+## Images and large files
+
+**Adding images.** Images added through the app (drag and drop, "Add
+research…") are always *copied* into `research/`; Longhand never moves or
+changes the original. Each time an image is added, Longhand asks two
+**separate** questions, because a writer may accept one and not the other:
+
+1. **Format**: keep it as is, or convert to WebP or JPEG.
+   - WebP is the suggested default: it's smaller than JPEG at the same
+     quality and keeps transparency.
+   - Converting an image with transparency to JPEG shows a warning first.
+2. **Resolution**: keep it as is, or scale it down to a chosen maximum size
+   (e.g. 1920 px or 1280 px on the long edge). Images are never scaled up.
+
+The dialog shows the original and estimated sizes for each choice, for example
+"`map.png`: 3840×2160, 24 MB → WebP 1280×720, ~180 KB". It also states that
+only the project's copy is affected.
+
+Both answers can be remembered: "always do this" or "don't ask again" sets
+defaults in the config, and these can be changed later.
+
+```toml
+# ~/.config/longhand/config.toml (also overridable per project)
+[images]
+convert = "ask"          # ask | keep | webp | jpeg
+downscale = "ask"        # ask | keep | <max long edge in px>, e.g. 1920
+quality = 85
+```
+
+Vector formats (SVG) and PDFs aren't converted.
+
+**Size limits.** Binaries are committed like everything else, as long as they
+stay within limits set in `longhand.toml`: one for a single file and one for
+the total size of all binaries. The defaults are to be decided, around 10 MB per
+file and 200 MB in total.
+
+The check runs **before a file is first committed**, because shrinking a file
+after it has been committed doesn't make the repository smaller; the
+original stays in git history.
+
+- Files that exceed a limit are **held back from automatic commits**, and the
+  writer sees a list of the largest files.
+- For each one the options are: shrink it (images only, the same two
+  questions as above), commit anyway, or exclude it with `.gitignore`. An
+  excluded file stays in the folder but isn't versioned and isn't included in
+  the project archive.

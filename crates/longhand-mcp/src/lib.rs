@@ -1,11 +1,15 @@
-//! `longhand mcp`: an MCP server over stdio that gives agents access to a
-//! project, with the rules of `docs/design.md` §4. No GUI dependencies; the
-//! `longhand` binary hands over to [`main`] before starting the GUI.
+//! `longhand mcp`: an MCP server over stdio that gives agents access
+//! to a project, with the rules of `docs/design/agents/README.md`. No
+//! GUI dependencies; the `longhand` binary hands over to [`main`] before
+//! starting the GUI.
 //!
 //! The protocol is written by hand: newline-delimited JSON-RPC 2.0 on
 //! `serde_json`, tools only. [`Server`] handles one message at a time and
 //! owns the project; [`serve`] runs it over a reader and a writer, with the
 //! idle commit timer in the same loop.
+
+// Stdout is the protocol channel: a stray `println!` would corrupt it.
+#![warn(clippy::print_stdout)]
 
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};

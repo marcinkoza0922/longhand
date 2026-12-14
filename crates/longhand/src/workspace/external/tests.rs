@@ -37,13 +37,15 @@ fn the_watcher_signals_changes_and_ignores_noise() {
     settle(&signal);
 
     // Noise: reading every file (what `refresh` does), git's folder, temp
-    // and swap files.
+    // and swap files, exports.
     assert!(project.refresh().is_empty());
     fs::create_dir_all(root.join(".git/objects")).unwrap();
     fs::write(root.join(".git/objects/x"), "blob").unwrap();
     fs::write(root.join("manuscript/scenes/.untitled-scene.md.123.tmp"), "half").unwrap();
     fs::write(root.join("manuscript/scenes/.untitled-scene.md.swp"), "vim").unwrap();
     fs::write(root.join("manuscript/scenes/untitled-scene.md~"), "backup").unwrap();
+    fs::create_dir_all(root.join("exports")).unwrap();
+    fs::write(root.join("exports/Novel.md"), "# Novel").unwrap();
     assert!(!raised_within(&signal, Duration::from_millis(500)), "noise raised the signal");
 
     // An agent's write (atomic, like Longhand's own), in a nested folder.

@@ -1,7 +1,7 @@
 //! The story's records besides the bible: calendars, times, events, facts
 //! (who knows what, when) and threads, and what's derived from them: the
 //! timeline, knowledge at a point in the story, and staleness
-//! (`docs/design.md` §3, "Story records in the app").
+//! (`docs/design/file-formats/story-records.md`).
 //!
 //! - [`calendar`]: calendar files and the tick line they map to.
 //! - [`time`]: dates, times as written in records, and resolved spans.

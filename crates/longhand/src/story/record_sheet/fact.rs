@@ -470,6 +470,7 @@ pub(super) fn render(sheet: &mut RecordSheet, _window: &mut Window, cx: &mut Con
                             .outline()
                             .icon(IconName::Plus)
                             .label("Add character…")
+                            .tooltip("Choose a character, to follow what they know of this fact")
                             .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.pick_character(window, cx))),
                     ),
                 ),

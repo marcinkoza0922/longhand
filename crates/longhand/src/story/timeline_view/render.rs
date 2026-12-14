@@ -1,0 +1,131 @@
+//! Drawing the timeline as a whole: the toolbar, the column header and the
+//! virtualized list of rows with the painted overlay, with the view's
+//! keyboard actions; or what shows when there's nothing to list.
+
+use std::rc::Rc;
+
+use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{StyledExt as _, h_flex, v_flex};
+use gpui_kit::*;
+
+use super::model::Order;
+use super::{CONTEXT, Colors, DATE_W, GUTTER, Geometry, PAD_X, PLACE_W, TimelineView, paint};
+use crate::story::colors::thread_color;
+
+impl TimelineView {
+    pub(super) fn geometry(&self) -> Geometry {
+        match self.order {
+            Order::Both => Geometry { order: Order::Both, lanes: 0, slots: 0 },
+            order => Geometry {
+                order,
+                lanes: self.data.lanes(self.lanes).len(),
+                slots: if order == Order::Story { self.data.story.slots } else { 0 },
+            },
+        }
+    }
+
+    fn lane_colors(&self, cx: &App) -> Vec<Hsla> {
+        let lanes = self.data.lanes(self.lanes);
+        lanes.iter().map(|lane| thread_color(lane.color.as_deref(), lane.color_index, cx)).collect()
+    }
+
+    fn render_column_header(&self, g: Geometry, lane_colors: &[Hsla], c: Colors) -> AnyElement {
+        let label = |text: &'static str| div().truncate().text_xs().font_medium().text_color(c.muted).child(text);
+        let header = h_flex().flex_none().h(px(24.)).border_b_1().border_color(c.border);
+        if g.order == Order::Both {
+            return header
+                .child(div().flex_1().pl(px(PAD_X)).child(label("STORY ORDER")))
+                .child(div().w(px(GUTTER)))
+                .child(div().flex_1().pl(px(PAD_X)).child(label("READING ORDER")))
+                .into_any_element();
+        }
+        let lanes = self.data.lanes(self.lanes);
+        header
+            .pl(px(PAD_X))
+            .pr(px(PAD_X))
+            .child(div().flex_none().w(px(DATE_W)).child(label("DATE")))
+            .child(div().flex_none().w(px(g.bars_w())))
+            .children(lanes.iter().zip(lane_colors).enumerate().map(|(i, (lane, &color))| {
+                let name = lane.name.clone();
+                h_flex()
+                    .id(("lane", i))
+                    .tooltip(move |window, cx| Tooltip::new(name.clone()).build(window, cx))
+                    .flex_none()
+                    .w(px(g.lane_w()))
+                    .px_1()
+                    .gap_1()
+                    .justify_center()
+                    .child(div().flex_none().size(px(8.)).rounded_full().bg(color))
+                    .child(div().min_w_0().truncate().text_xs().font_medium().text_color(c.fg).child(lane.name.clone()))
+            }))
+            .child(div().flex_1().min_w_0().pl_1().child(label("EVENT OR SCENE")))
+            .child(div().flex_none().w(px(PLACE_W)).pl_2().child(label("CHAPTER")))
+            .into_any_element()
+    }
+
+    fn empty_message(&self) -> Option<&'static str> {
+        if self.data.entries.is_empty() {
+            return Some(
+                "Nothing on the timeline yet. Give a scene a time (time: in its frontmatter) or add an event, \
+                 and it shows here.",
+            );
+        }
+        (self.order == Order::Both && self.layout().rows.is_empty())
+            .then_some("No scenes yet: Both sets scenes in story order beside the same scenes in reading order.")
+    }
+}
+
+impl Render for TimelineView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let c = Colors::new(cx);
+        let g = self.geometry();
+        let lane_colors = self.lane_colors(cx);
+        let toolbar = self.render_toolbar(c, window, cx);
+        let body = match self.empty_message() {
+            Some(message) => div().p_4().text_sm().text_color(c.muted).child(message).into_any_element(),
+            None => {
+                let header = self.render_column_header(g, &lane_colors, c);
+                let decoration = paint::Overlay {
+                    data: self.data.clone(),
+                    order: self.order,
+                    lanes: self.lanes,
+                    geometry: g,
+                    lane_colors: Rc::new(lane_colors),
+                    selected: self.selected_entry(),
+                    colors: c,
+                };
+                let list = uniform_list("timeline-rows", self.layout().rows.len(), cx.processor(Self::render_rows))
+                    .with_decoration(decoration)
+                    .track_scroll(&self.scroll)
+                    .size_full()
+                    .pb_4();
+                v_flex()
+                    .size_full()
+                    .child(header)
+                    .child(div().relative().flex_1().min_h_0().child(list).vertical_scrollbar(&self.scroll))
+                    .into_any_element()
+            }
+        };
+        v_flex()
+            .id("timeline_view")
+            .key_context(CONTEXT)
+            .track_focus(&self.focus)
+            .on_action(cx.listener(Self::on_select_next))
+            .on_action(cx.listener(Self::on_select_previous))
+            .on_action(cx.listener(Self::on_select_first))
+            .on_action(cx.listener(Self::on_select_last))
+            .on_action(cx.listener(Self::on_page_down))
+            .on_action(cx.listener(Self::on_page_up))
+            .on_action(cx.listener(Self::on_open_selected))
+            .on_action(cx.listener(Self::on_cycle_order))
+            .on_action(cx.listener(Self::on_cycle_lanes))
+            .on_action(cx.listener(Self::on_story_column))
+            .on_action(cx.listener(Self::on_reading_column))
+            .size_full()
+            .bg(c.background)
+            .text_color(c.fg)
+            .child(toolbar)
+            .child(div().flex_1().min_h_0().child(body))
+    }
+}

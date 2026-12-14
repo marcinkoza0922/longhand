@@ -1,0 +1,28 @@
+# Longhand Light: Longhand's own light theme. Warm paper, ink-dark text,
+# one blue accent. See docs/design/ui/themes.md.
+name = "Longhand Light"
+mode = "light"
+author = "Longhand"
+license = "Apache-2.0"
+source = "longhand:longhand-light"
+
+[colors]
+background = "#fcfbf9"
+foreground = "#1f1e1c"
+muted = "#67645f"
+border = "#e1ded8"
+panel = "#f4f2ee"
+accent = "#2457b8"
+selection = "#cddcf5"
+cursor = "#1f1e1c"
+status_bar = "#f4f2ee"
+info = "#2457b8"
+success = "#2e7d32"
+warning = "#946400"
+danger = "#c0392b"
+red = "#c0392b"
+green = "#2e7d32"
+yellow = "#946400"
+blue = "#2457b8"
+magenta = "#8e44ad"
+cyan = "#00808a"

@@ -1,6 +1,6 @@
 //! Events (`timeline/events/<id>.toml`), facts (`knowledge/<id>.toml`) and
 //! threads (`threads/<id>.toml`): the story records besides the bible
-//! (`docs/design.md` §3).
+//! (`docs/design/file-formats/story-records.md`).
 //!
 //! They share [`StoryRecord`], so the project stores, saves, renames and
 //! deletes them in one way (`Project::records`, `Project::save_record`, …).
@@ -289,7 +289,7 @@ pub struct Thread {
     pub color: Option<String>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub summary: String,
-    /// Members in order; see `docs/design.md` §3 for membership.
+    /// Members in order (`docs/design/file-formats/story-records.md`, "Threads").
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub events: Vec<Slug>,
     #[serde(default)]
@@ -403,8 +403,8 @@ story_record!(Thread, RecordKind::Thread, title, |id, title| Thread {
     extra: toml::Table::new(),
 });
 
-/// A record's file text, as Longhand writes it: `time` and
-/// `source_hashes` as inline tables, as in `docs/design.md`.
+/// A record's file text, as Longhand writes it: `time` and `source_hashes`
+/// as inline tables, as in `docs/design/file-formats/story-records.md`.
 pub fn to_toml<R: StoryRecord>(record: &R) -> crate::Result<String> {
     use toml_edit::{DocumentMut, Item, Value};
     let what = R::KIND.key();

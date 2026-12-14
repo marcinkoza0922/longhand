@@ -1,0 +1,62 @@
+//! PDF export (`docs/design/import-export/export.md`): a [`Book`] as Typst
+//! markup, compiled with Typst embedded as a library. Its own crate, behind
+//! the app's `pdf` feature, because Typst is large and its embedding API
+//! changes with every minor release; `longhand-core` and `longhand-mcp`
+//! never build it.
+//!
+//! The fonts are bundled (Libertinus Serif for a book, Courier Prime for a
+//! manuscript) and nothing is read from disk or the network, so the same
+//! book gives the same PDF anywhere. [`pdf`] runs headless and can be
+//! called from any thread.
+
+mod markup;
+mod world;
+
+use longhand_core::export::ManuscriptOptions;
+use longhand_core::manuscript::Book;
+use typst::foundations::Smart;
+use typst_layout::PagedDocument;
+
+/// The page layout.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Layout {
+    /// A reading copy: Libertinus Serif, running heads, chapters on a new
+    /// page.
+    Book { trim: Trim },
+    /// Standard Manuscript Format, in Courier Prime (bundled, OFL).
+    Manuscript(ManuscriptOptions),
+}
+
+/// A book's page size.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Trim {
+    /// 5.5 × 8.5 in.
+    #[default]
+    Digest,
+    A5,
+}
+
+/// The Typst markup for `book` (also for looking at, and for tests).
+pub fn typst_source(book: &Book, layout: &Layout) -> String {
+    markup::source(book, layout)
+}
+
+/// Compile `book` to PDF. Errors are Typst's diagnostics, as text.
+pub fn pdf(book: &Book, layout: &Layout) -> Result<Vec<u8>, String> {
+    let document = compile(book, layout)?;
+    let options = typst_pdf::PdfOptions {
+        // A stable document id: the same book keeps its PDF identity.
+        ident: Smart::Custom(book.id.to_string()),
+        ..Default::default()
+    };
+    typst_pdf::pdf(&document, &options)
+        .map_err(|errors| errors.iter().map(|e| e.message.to_string()).collect::<Vec<_>>().join("\n"))
+}
+
+/// The laid-out pages, before PDF export.
+fn compile(book: &Book, layout: &Layout) -> Result<PagedDocument, String> {
+    world::compile(typst_source(book, layout))
+}
+
+#[cfg(test)]
+mod tests;

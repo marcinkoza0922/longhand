@@ -10,7 +10,8 @@
 # SceneEditor (the prose editor, in scenes and in entity sheets),
 # EntitySheet (an entity's form and prose), TypeEditor (an entity type),
 # Inspector (the right panel), BottomPanel (Review and Diagnostics, under
-# the editor).
+# the editor), Manual (the manual: its page and chapter list are
+# `Manual > ManualPage`, its find field `Manual > Input`).
 
 [[section]]
 # Everywhere, including the welcome screen.
@@ -19,6 +20,18 @@
 "ctrl-shift-n" = "longhand::NewProject"
 "ctrl-o" = "longhand::OpenProject"
 "ctrl-q" = "longhand::Quit"
+# Help for whatever has the keyboard: the manual at the section about it.
+"f1" = "workspace::Help"
+# Ctrl+K, then Ctrl+T: choose a color theme.
+"ctrl-k ctrl-t" = "picker::Themes"
+
+[[section]]
+# The welcome screen: the command palette, with the commands that work
+# there (in a project, the Workspace section's key opens the full one).
+context = "Welcome"
+
+[section.bindings]
+"ctrl-shift-p" = "picker::Commands"
 
 [[section]]
 context = "Workspace"
@@ -43,13 +56,18 @@ context = "Workspace"
 "shift-f7" = "workspace::PreviousReviewItem"
 "ctrl-alt-e" = "workspace::NewEntity"
 "ctrl-alt-enter" = "workspace::MarkConfirmed"
-# Story views: Ctrl+Alt+V, then T (timeline), K (knowledge) or G (threads).
+# Views: Ctrl+Alt+V, then T (timeline), K (knowledge), G (threads) or P (progress).
 "ctrl-alt-v t" = "workspace::OpenTimeline"
 "ctrl-alt-v k" = "workspace::OpenKnowledge"
 "ctrl-alt-v g" = "workspace::OpenThreads"
+"ctrl-alt-v p" = "workspace::OpenProgress"
+# Focus mode: only the text, dimmed away from the cursor.
+"ctrl-alt-z" = "workspace::ToggleFocusMode"
 "f2" = "workspace::RenameItem"
 "shift-f2" = "workspace::ChangeItemId"
 "ctrl-shift-m" = "workspace::MoveSceneToChapter"
+# Export the manuscript: Word, OpenDocument, EPUB, PDF or Markdown.
+"ctrl-shift-x" = "workspace::Export"
 # Pickers
 "ctrl-shift-p" = "picker::Commands"
 "ctrl-p" = "picker::Scenes"
@@ -57,6 +75,9 @@ context = "Workspace"
 "ctrl-t" = "picker::Everything"
 "ctrl-r" = "picker::Recent"
 "ctrl-shift-o" = "picker::Annotations"
+"shift-f1" = "picker::Manual"
+# Revision passes: Ctrl+K, then P starts or switches the pass.
+"ctrl-k p" = "workspace::StartRevisionPass"
 
 [[section]]
 # Reordering and deleting only from the binder's tree, so they can't happen
@@ -102,6 +123,10 @@ context = "SceneEditor"
 "ctrl-alt-," = "scene_editor::PreviousAnnotation"
 "ctrl-alt-k" = "scene_editor::LinkSelectionToEntity"
 "ctrl-alt-shift-k" = "scene_editor::DontLinkHere"
+# Revision marks: next and previous; Ctrl+Alt+A and Ctrl+Alt+X (apply and
+# reject) accept and revert the mark under the cursor.
+"ctrl-alt-]" = "scene_editor::NextRevisionMark"
+"ctrl-alt-[" = "scene_editor::PreviousRevisionMark"
 
 [[section]]
 # Takes precedence over the text box's own Ctrl+. (code actions, which
@@ -268,3 +293,93 @@ context = "CalendarEditor"
 
 [section.bindings]
 "f8" = "calendar_editor::GoToProblem"
+
+[[section]]
+# The manual's page: arrows scroll, Page Up and Page Down by a page, Home
+# and End to the ends; [ and ] go to the previous and next chapter; Alt+Left
+# and Alt+Right back and forward after following a link. Escape goes back to
+# the binder.
+context = "ManualPage"
+
+[section.bindings]
+"up" = "manual::ScrollUp"
+"down" = "manual::ScrollDown"
+"space" = "manual::PageDown"
+"pageup" = "manual::PageUp"
+"pagedown" = "manual::PageDown"
+"home" = "manual::Top"
+"end" = "manual::Bottom"
+"[" = "manual::PreviousChapter"
+"]" = "manual::NextChapter"
+"escape" = "workspace::FocusBinder"
+
+[[section]]
+# The manual, its find field included: Ctrl+F finds in the chapter, F3 and
+# Shift+F3 (or Enter and Shift+Enter in the field) go to the next and
+# previous match.
+context = "Manual"
+
+[section.bindings]
+"ctrl-f" = "manual::Find"
+"f3" = "manual::FindNext"
+"shift-f3" = "manual::FindPrevious"
+"alt-left" = "manual::Back"
+"alt-right" = "manual::Forward"
+
+[[section]]
+# Escape leaves the find field.
+context = "Manual > Input"
+
+[section.bindings]
+"escape" = "manual::CloseFind"
+
+[[section]]
+# Progress (goals, words a day, sessions): Up and Down scroll, Page Up and
+# Page Down by a screen, Home and End to the ends; Ctrl+Alt+F goes to the
+# goals, Tab moves between them. Escape goes back to the binder.
+context = "Progress"
+
+[section.bindings]
+"up" = "progress::ScrollUp"
+"down" = "progress::ScrollDown"
+"pageup" = "progress::ScrollPageUp"
+"pagedown" = "progress::ScrollPageDown"
+"home" = "progress::ScrollToTop"
+"end" = "progress::ScrollToBottom"
+"ctrl-alt-f" = "progress::FocusGoals"
+"escape" = "workspace::FocusBinder"
+
+[[section]]
+# Escape leaves a goal for the view, so its keys apply.
+context = "Progress > Input"
+
+[section.bindings]
+"escape" = "progress::LeaveField"
+
+[[section]]
+# Import manuscript's split view: Enter imports (a focused checkbox, radio
+# or button gets Enter first), Ctrl+Enter imports from anywhere in it,
+# Escape cancels. Up and Down scroll the result, Page Up and Page Down by a
+# screen, Home and End to the ends (while a radio has the keyboard, Up and
+# Down choose the rule). Ctrl+Alt+F goes to the rules, Tab moves between
+# them.
+context = "ImportView"
+
+[section.bindings]
+"enter" = "import_view::Confirm"
+"ctrl-enter" = "import_view::Import"
+"escape" = "import_view::Cancel"
+"ctrl-alt-f" = "import_view::FocusRules"
+"up" = "import_view::ScrollUp"
+"down" = "import_view::ScrollDown"
+"pageup" = "import_view::ScrollPageUp"
+"pagedown" = "import_view::ScrollPageDown"
+"home" = "import_view::ScrollToTop"
+"end" = "import_view::ScrollToBottom"
+
+[[section]]
+# Escape leaves the pattern for the view; Ctrl+Enter still imports.
+context = "ImportView > Input"
+
+[section.bindings]
+"escape" = "import_view::LeaveField"

@@ -1,4 +1,4 @@
-//! The command palette and the workspace's pickers (`docs/design.md` §8).
+//! The command palette and the workspace's pickers (`docs/design/ui/keymaps.md`).
 
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -37,7 +37,8 @@ impl Workspace {
             },
             window,
             cx,
-        );
+        )
+        .update(cx, |picker, _| picker.set_help("keyboard.md#the-command-palette"));
     }
 
     pub(super) fn on_pick_scene(&mut self, _: &picker::Scenes, window: &mut Window, cx: &mut Context<Self>) {
@@ -72,8 +73,24 @@ impl Workspace {
             entries.push((BinderRef::Scene(id.clone()), PickerItem::new(self.scene_title(id)).detail("Unplaced scene")));
         }
         entries.extend(self.entity_items());
-        let (targets, items) = entries.into_iter().unzip();
-        self.open_go_to("Go to anything…", targets, items, window, cx);
+        let (targets, mut items): (Vec<BinderRef>, Vec<PickerItem>) = entries.into_iter().unzip();
+        // Then the manual's sections, after the novel's own items.
+        let (sections, manual): (Vec<String>, Vec<PickerItem>) = super::manual::manual_items(false, cx).into_iter().unzip();
+        items.extend(manual);
+        let this = cx.entity().downgrade();
+        Picker::open(
+            "Go to anything…",
+            items,
+            move |ix, window, cx| {
+                this.update(cx, |ws, cx| match targets.get(ix) {
+                    Some(target) => ws.go_to(target.clone(), window, cx),
+                    None => ws.open_manual(Some(&sections[ix - targets.len()]), true, window, cx),
+                })
+                .ok();
+            },
+            window,
+            cx,
+        );
     }
 
     pub(super) fn on_pick_recent(&mut self, _: &picker::Recent, window: &mut Window, cx: &mut Context<Self>) {
@@ -110,13 +127,20 @@ impl Workspace {
     }
 
     /// The open scene's comments and suggestions, open ones first, in text
-    /// order; Enter shows one in the editor.
+    /// order, then its revision marks by pass (while they are shown);
+    /// Enter shows one in the editor.
     pub(super) fn on_pick_annotation(&mut self, _: &picker::Annotations, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.annotation_list(cx) else {
             return self.report("Open a scene to find its comments and suggestions.".into(), cx);
         };
+        let marks: Vec<(String, crate::inspector::AnnotationRow)> = match self.show_revision_marks {
+            true => (list.revisions.iter())
+                .flat_map(|group| group.rows.iter().map(|row| (group.name.clone(), row.clone())))
+                .collect(),
+            false => Vec::new(),
+        };
         let rows: Vec<_> = list.open.into_iter().chain(list.closed).collect();
-        if rows.is_empty() {
+        if rows.is_empty() && marks.is_empty() {
             return self.report("This scene has no comments or suggestions.".into(), cx);
         }
         let (ids, items): (Vec<String>, Vec<PickerItem>) = rows
@@ -131,6 +155,11 @@ impl Workspace {
                 let detail = format!("{kind} · {} · {}", row.author, row.summary);
                 (row.id, PickerItem::new(format!("“{}”", row.excerpt)).detail(detail))
             })
+            .chain(marks.into_iter().map(|(pass, row)| {
+                let label = if row.excerpt.is_empty() { row.summary.clone() } else { format!("“{}”", row.excerpt) };
+                let detail = format!("Revision mark · {pass} · {}", row.summary);
+                (row.id, PickerItem::new(label).detail(detail))
+            }))
             .unzip();
         let this = cx.entity().downgrade();
         Picker::open(
@@ -242,6 +271,8 @@ impl Workspace {
             BinderRef::Event(id) => self.project.record::<Event>(id).map(|r| r.title.clone()),
             BinderRef::Fact(id) => self.project.record::<Fact>(id).map(|r| r.statement.clone()),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).map(|r| r.title.clone()),
+            BinderRef::Manual => Some("Manual".to_owned()),
+            BinderRef::Import => self.import.as_ref().map(|i| format!("Import: {}", i.name)),
         }
     }
 

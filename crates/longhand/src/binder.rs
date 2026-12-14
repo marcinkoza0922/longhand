@@ -21,25 +21,32 @@ pub enum BinderRef {
     Event(Slug),
     Fact(Slug),
     Thread(Slug),
+    /// The manual, open in the editor area (not in the binder).
+    Manual,
+    /// A manuscript being imported, in the split view (not in the binder).
+    Import,
 }
 
-/// The story views, opened from the binder's Timeline, Knowledge and
-/// Threads rows.
+/// The views that open in the editor area, from the binder's Timeline,
+/// Knowledge, Threads and Progress rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum StoryView {
     Timeline,
     Knowledge,
     Threads,
+    /// Goals, words a day and sessions (`crate::progress`).
+    Progress,
 }
 
 impl StoryView {
-    pub const ALL: [StoryView; 3] = [Self::Timeline, Self::Knowledge, Self::Threads];
+    pub const ALL: [StoryView; 4] = [Self::Timeline, Self::Knowledge, Self::Threads, Self::Progress];
 
     pub fn key(self) -> &'static str {
         match self {
             Self::Timeline => "timeline",
             Self::Knowledge => "knowledge",
             Self::Threads => "threads",
+            Self::Progress => "progress",
         }
     }
 
@@ -52,6 +59,7 @@ impl StoryView {
             Self::Timeline => "Timeline",
             Self::Knowledge => "Knowledge",
             Self::Threads => "Threads",
+            Self::Progress => "Progress",
         }
     }
 }
@@ -69,6 +77,8 @@ impl BinderRef {
             Self::Event(id) => format!("event:{id}").into(),
             Self::Fact(id) => format!("fact:{id}").into(),
             Self::Thread(id) => format!("thread:{id}").into(),
+            Self::Manual => "manual:".into(),
+            Self::Import => "import:".into(),
         }
     }
 
@@ -85,6 +95,8 @@ impl BinderRef {
             "event" => Self::Event(slug()?),
             "fact" => Self::Fact(slug()?),
             "thread" => Self::Thread(slug()?),
+            "manual" => Self::Manual,
+            "import" => Self::Import,
             _ => return None,
         })
     }
@@ -173,10 +185,13 @@ pub fn items(project: &Project, filter: &str) -> Vec<TreeItem> {
         roots.push(TreeItem::new(BIBLE.id(), "Story bible").expanded(true).children(types));
     }
     roots.extend(story_items(project, filtering, &hit));
+    if !filtering || hit(StoryView::Progress.label()) {
+        roots.push(TreeItem::new(BinderRef::View(StoryView::Progress).id(), StoryView::Progress.label()));
+    }
     roots
 }
 
-/// The story views and their records (`docs/design.md` §8, milestone 6):
+/// The story views and their records (`docs/design/ui/views/README.md`):
 /// Timeline (calendars, then events in story order), Knowledge (facts) and
 /// Threads. A view's row opens the view.
 fn story_items(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) -> Vec<TreeItem> {

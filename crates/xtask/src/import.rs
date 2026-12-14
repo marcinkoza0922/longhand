@@ -1,0 +1,123 @@
+//! `cargo xtask shot --import SOURCE`: what the app imports, without its
+//! file dialog (the app reads `LONGHAND_IMPORT`). SOURCE is a `.scriv`
+//! folder (the Scrivener preview, on the welcome screen), a manuscript file
+//! (the split view, in the sample project), or `sample-md` / `sample-docx`:
+//! a generated manuscript of eight chapters, written as Markdown or, through
+//! the app's own exporter, as a Standard Manuscript Format DOCX (cover page
+//! and all, so the split view has text before the first chapter to warn
+//! about).
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use longhand_core::Project;
+use longhand_core::export::{self, Contact, ManuscriptOptions};
+use longhand_core::manuscript::{Book, BookOptions};
+
+use crate::Result;
+
+/// The file or folder to import for `spec`, writing a sample under `out`
+/// if it names one.
+pub fn source(spec: &str, out: &Path) -> Result<PathBuf> {
+    match spec {
+        "sample-md" => sample(out, false),
+        "sample-docx" => sample(out, true),
+        path => Ok(Path::new(path).canonicalize().map_err(|e| format!("--import {path}: {e}"))?),
+    }
+}
+
+/// Whether the app imports `path` as a new project (on the welcome screen).
+pub fn is_scrivener(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("scriv") || e.eq_ignore_ascii_case("scrivx"))
+}
+
+const CHAPTERS: &[(&str, &[&str])] = &[
+    ("The Harbour", &["Arrival", "The Harbourmaster", "Lamps"]),
+    ("Tide Tables", &["Morning", "The Ledger"]),
+    ("The Admiralty", &["Waiting Rooms", "The Audience", "Stairs", "Outside"]),
+    ("Salt", &["The Warehouse", "Night Work"]),
+    ("The Letter", &["Ink", "Seal", "Delivery"]),
+    ("Weather", &["Squall", "After"]),
+    ("The Summer House", &["1157", "Return", "Keys"]),
+    ("Departure", &["Dawn", "The Quay"]),
+];
+
+const SENTENCES: &[&str] = &[
+    "The ship came in on the evening tide, low in the water and quiet.",
+    "Mara counted the lamps along the quay and lost count twice.",
+    "Somewhere behind the warehouses a bell rang for the change of watch.",
+    "*Not yet*, she told herself, and kept walking.",
+    "Hale had written the letter in a hand that leaned forward, as if in a hurry.",
+    "The harbourmaster's ledger smelled of tar and old rain.",
+    "Nobody at the Admiralty would say who had sent for her.",
+    "Gulls argued over something on the slipway.",
+    "She folded the map along its old creases and put it away.",
+    "The wind came round to the west before midnight.",
+];
+
+/// A manuscript of [`CHAPTERS`], from a throwaway project, as Markdown
+/// or DOCX.
+fn sample(out: &Path, docx: bool) -> Result<PathBuf> {
+    let dir = out.join("import-sample");
+    if dir.exists() {
+        fs::remove_dir_all(&dir)?;
+    }
+    let mut project = Project::create(dir.join("project"), "Harbour")?;
+    let first = project.structure.chapters[0].id.clone();
+    project.rename_chapter(&first, CHAPTERS[0].0)?;
+    let untitled = project.structure.chapters[0].scenes[0].clone();
+    let mut n = 0;
+    for (ix, (title, scenes)) in CHAPTERS.iter().enumerate() {
+        let chapter = if ix == 0 { first.clone() } else { project.create_chapter(title)? };
+        for (at, scene) in scenes.iter().enumerate() {
+            let paragraphs: Vec<String> = (0..4 + (n % 3))
+                .map(|p| (0..3).map(|s| SENTENCES[(n + p * 3 + s) % SENTENCES.len()]).collect::<Vec<_>>().join(" "))
+                .collect();
+            let prose = paragraphs.join("\n\n");
+            if n == 0 {
+                // The new project's own first scene.
+                project.rename_scene(&untitled, scene)?;
+                project.save_scene_prose(&untitled, &prose)?;
+            } else {
+                project.create_scene_with(&chapter, at, scene, &prose, |_| {})?;
+            }
+            n += 1;
+        }
+    }
+    let book = Book::from_project(&project, &BookOptions::default());
+    let (name, bytes) = if docx {
+        let contact = Contact { legal_name: "Margaret Hale".into(), lines: vec!["1 Quay Street, Calder".into()] };
+        let options = ManuscriptOptions { contact, ..Default::default() };
+        ("Draft.docx", export::docx(&book, &options)?)
+    } else {
+        ("Draft.md", export::markdown(&book).into_bytes())
+    };
+    let path = dir.join(name);
+    fs::write(&path, bytes)?;
+    Ok(path.canonicalize()?)
+}
+
+#[cfg(test)]
+mod tests {
+    use longhand_core::import::split;
+
+    use super::*;
+
+    #[test]
+    fn the_samples_split_into_their_chapters() {
+        let dir = tempfile::tempdir().unwrap();
+        let scenes: usize = CHAPTERS.iter().map(|(_, scenes)| scenes.len()).sum();
+        let md = source("sample-md", dir.path()).unwrap();
+        let doc = split::read_markdown(&fs::read_to_string(&md).unwrap());
+        let plan = split::split(&doc, &split::guess_rules(&doc));
+        assert_eq!(plan.chapters.len(), CHAPTERS.len());
+        assert_eq!(plan.scene_count(), scenes);
+
+        let docx = source("sample-docx", dir.path()).unwrap();
+        let doc = longhand_core::import::docx::read(&fs::read(&docx).unwrap()).unwrap();
+        let plan = split::split(&doc, &split::guess_rules(&doc));
+        // The cover page before the first chapter is a chapter of its own.
+        assert_eq!(plan.chapters.len(), CHAPTERS.len() + 1);
+        assert!(is_scrivener(Path::new("Harbour.scriv")) && !is_scrivener(&docx));
+    }
+}

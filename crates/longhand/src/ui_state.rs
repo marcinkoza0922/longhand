@@ -1,7 +1,8 @@
 //! Per-project UI state: `~/.local/state/longhand/<project-uuid>/ui.toml`.
 //!
-//! Losing this file is harmless (`docs/design.md` §2): it only lets Longhand
-//! reopen the last scene with the cursor where the writer left it.
+//! Losing this file is harmless
+//! (`docs/design/project-layout.md#outside-the-project-xdg`): it only lets
+//! Longhand reopen the last scene with the cursor where the writer left it.
 
 use std::path::{Path, PathBuf};
 
@@ -31,6 +32,43 @@ pub struct UiState {
     /// What each story view remembers (order, lanes, position), by view key
     /// (`timeline`, `knowledge`, `threads`).
     pub views: std::collections::BTreeMap<String, toml::Table>,
+    /// The active revision pass's id (`docs/design/revision-tools.md`).
+    pub revision_pass: Option<String>,
+    /// Revision marks are hidden.
+    pub hide_revision_marks: bool,
+    /// The writing session in progress, a `stats/sessions.jsonl` line not
+    /// written yet (`docs/design/editor/writing-aids.md`).
+    pub session: Option<longhand_core::stats::Session>,
+    /// What the Export dialog had chosen, and where it last exported.
+    #[serde(skip_serializing_if = "ExportState::is_default")]
+    pub export: ExportState,
+}
+
+/// The Export dialog's choices, remembered per project
+/// (`docs/design/import-export/export.md`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ExportState {
+    /// The folder exported to last; the project's `exports/` at first.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder: Option<PathBuf>,
+    /// The format, by its extension (`docx`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
+    /// A PDF's layout: `book` or `manuscript`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pdf_layout: Option<String>,
+    /// A book PDF's trim: `digest` or `a5`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trim: Option<String>,
+    /// The project archive includes the history.
+    pub archive_history: bool,
+}
+
+impl ExportState {
+    pub fn is_default(&self) -> bool {
+        self == &Self::default()
+    }
 }
 
 /// Where a project's UI state lives. `None` keeps nothing (used by tests).

@@ -1,0 +1,98 @@
+# Getting started
+
+Longhand is a desktop application for writing a novel. You write scenes, arrange them into chapters, and keep a story bible of characters, places and everything else your book needs. AI agents can help maintain the bible, but they never change your prose: they leave notes and suggestions that you accept or reject.
+
+A few ideas run through the whole app:
+
+- **One novel per project.** A project is an ordinary folder on your disk.
+- **Your files are the book.** Scenes, sheets and records are plain text files (Markdown and TOML) that any text editor can open. Nothing important lives only inside Longhand. See [Files and version control](files.md).
+- **History is automatic.** Every project is a git repository, and Longhand commits your work for you. You don't need to know git is there.
+- **Agents assist, you decide.** See [Agents](agents.md).
+- **The keyboard comes first.** Everything you do often has a key, and you can choose Standard, Helix or Vim keys. See [Keyboard](keyboard.md).
+
+## Creating or opening a project
+
+When Longhand starts without a project, it shows a welcome screen with four buttons:
+
+- **New project…** ({longhand::NewProject}) asks for a new folder. Longhand creates it with a first chapter, an empty scene called "Untitled scene", the default entity types (character, location, item, faction and concept) and a first commit. The folder's name becomes the project's title.
+- **Open project…** ({longhand::OpenProject}) asks for an existing project folder.
+- **Open project archive…** ({longhand::OpenArchive}) asks for a `.longhand` file, a whole project in one file, and unpacks it into a folder (see [Project archives](export.md#project-archives)).
+- **Import Scrivener project…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
+
+These commands also work from inside a project; opening another project saves the current one first. The [command palette](keyboard.md#the-command-palette) works on the welcome screen too, with the commands that apply there.
+
+You can also start Longhand on a project from a terminal, giving the folder, its `longhand.toml` file or a `.longhand` archive:
+
+```
+longhand path/to/MyNovel
+```
+
+When a project opens, Longhand reopens the item you last had open, with the cursor where you left it. A new project opens its first scene.
+
+## The window
+
+The project window has five parts:
+
+- **The binder**, on the left: the manuscript's chapters and scenes, the story bible grouped by type, and the timeline, knowledge and threads. See [the binder](structure.md#the-binder).
+- **The editor area**, in the middle: the open scene, entity sheet, story view or record. See [Writing](writing.md).
+- **The inspector**, on the right: details of what is open, such as a scene's title, status and point of view, the characters it mentions and its comments. See [the inspector](structure.md#the-inspector).
+- **The bottom panel**, under the editor, hidden at first: **Review** (agents' proposals and notes) and **Diagnostics** (spelling and grammar). See [Review](agents.md#review) and [spelling and grammar](annotations.md#spelling-and-grammar).
+- **The status bar**, along the bottom.
+
+Each panel can be shown, hidden and focused from the keyboard:
+
+| Panel | Show or hide | Focus |
+|---|---|---|
+| Binder | {workspace::ToggleBinder} | {workspace::FocusBinder} |
+| Editor | | {workspace::FocusEditor} |
+| Inspector | {workspace::ToggleInspector} | {workspace::FocusInspector} |
+| Bottom panel | {workspace::ToggleBottomPanel} | {workspace::FocusBottomPanel} |
+
+Longhand remembers which panels were shown the next time you open the project.
+
+### The status bar
+
+From left to right, the status bar shows:
+
+- in the Helix and Vim keymaps, the editing mode (`NORMAL`, `INSERT`, `SELECT` or `VISUAL`) and any count or command you are typing;
+- the title of what is open;
+- word counts: the selection (when there is one), the scene, its chapter and the whole manuscript;
+- messages, such as why a command couldn't run, and warnings about files Longhand couldn't read or large files it didn't commit;
+- the number of spelling and grammar issues in the open scene (click to go to the next one) and of open proposals from agents (click to review them);
+- the latest commit;
+- the editor view (click to switch, as {workspace::CycleEditorView} does);
+- whether your work is saved.
+
+## Saving and history
+
+You never need to save. Longhand writes a scene to disk a moment after you stop typing, and when you open something else or quit. {workspace::Save} saves at once if you want to be sure.
+
+Longhand also commits your work to the project's history after a few minutes without edits, when you quit, and whenever you ask with **Checkpoint…** ({workspace::Checkpoint}). See [version control](files.md#version-control).
+
+If a file you are editing changes on disk while you have unsaved edits in Longhand (an agent or another editor changed it), the status bar says **Changed on disk** and offers **Reload from disk** or **Keep mine**. Saving waits until you choose.
+
+## Getting help
+
+This manual is built into Longhand.
+
+- **Help for the focused panel** ({workspace::Help}) opens the manual at the section about where you are: in the binder, the binder's section; in a scene, the chapter on writing; in the timeline, the timeline's section; in a picker, the section on pickers.
+- **Search the manual…** ({picker::Manual}) lists every section of the manual as *chapter › heading*. Type to filter: it matches headings and the text under them. Enter opens the manual there.
+- **Open the manual**, from the [command palette](keyboard.md#the-command-palette), opens it where you last left it.
+
+The manual opens in the editor area, like a scene, with the list of chapters beside the page. Click a chapter to read it. Links between chapters and to sections work as on a web page. Keys in the manual are shown as they are in the keymap you use, so if you change your keymap the manual changes with it; a command with no key says "not bound".
+
+While the manual has the keyboard:
+
+| To | Press |
+|---|---|
+| Scroll down or up | {manual::ScrollDown} / {manual::ScrollUp} |
+| Scroll by a page | {manual::PageDown} / {manual::PageUp} |
+| Go to the top or the bottom | {manual::Top} / {manual::Bottom} |
+| Read the next or previous chapter | {manual::NextChapter} / {manual::PreviousChapter} |
+| Go back after following a link, or forward again | {manual::Back} / {manual::Forward} |
+| Find text on the page | {manual::Find} |
+| Go to the next or previous match | {manual::FindNext} / {manual::FindPrevious} |
+
+`Escape` closes the find field; pressed again, it goes back to the binder.
+
+**Tooltips.** Hover over a button or control to see what it does. When it runs a command, the tooltip shows the command's key in your keymap.

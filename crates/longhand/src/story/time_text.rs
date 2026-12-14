@@ -1,6 +1,6 @@
 //! A story time as one line of text, for typing it in a form (the
-//! inspector's scene time, an event's sheet). `docs/design.md` §8, "Times
-//! as text":
+//! inspector's scene time, an event's sheet). `docs/design/ui/views/README.md`,
+//! "Times as text":
 //!
 //! - `1182-01-14T18:00`, `1182-01`, `1182`: `at`
 //! - `1157-05 to 1157-07`: `from` and `to`

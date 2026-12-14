@@ -1,3 +1,4 @@
+//! File system helpers: atomic writes.
 use std::fs;
 use std::io::Write as _;
 use std::path::Path;

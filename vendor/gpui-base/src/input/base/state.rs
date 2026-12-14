@@ -157,12 +157,21 @@ pub enum InputEvent {
 #[derive(Clone)]
 pub struct InputEditsEvent {
     edits: Vec<(InputEdit, Rope)>,
+    // longhand: see `is_replay`.
+    replay: bool,
 }
 
 impl InputEditsEvent {
     /// The edits and the text after each edit, in application order.
     pub fn edits(&self) -> &[(InputEdit, Rope)] {
         &self.edits
+    }
+
+    /// longhand: whether undo or redo made these edits (replaying a step of
+    /// the history) rather than the writer, so a host that reacts to edits
+    /// (Longhand marks them in a revision pass) can tell them apart.
+    pub fn is_replay(&self) -> bool {
+        self.replay
     }
 }
 
@@ -175,6 +184,15 @@ pub struct InputHistoryEvent {
     pub step: u64,
     /// `true` for undo, `false` for redo.
     pub undo: bool,
+}
+
+/// longhand: text was typed into a code editor: keys, or an IME commit;
+/// not a paste, an undo or redo, or a programmatic edit. Emitted after the
+/// change, with the cursor just after `text`, so a host can act on what
+/// the writer typed (Longhand's typographic autocorrect).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InputTypedEvent {
+    pub text: SharedString,
 }
 
 pub(super) const CONTEXT: &str = "Input";
@@ -476,6 +494,9 @@ pub struct InputBaseState<M: InputModeKind> {
     pub(super) inline_tokens: Option<Box<super::inline_tokens::InlineTokenStore>>,
     pub(super) pending_token: Option<super::InlineToken>,
     pub(super) replaying_history: bool,
+    // longhand: set while undo or redo replays a step, for
+    // `InputEditsEvent::is_replay`.
+    pub(super) replaying_step: bool,
     pub(super) validated_token_edit: bool,
     pub(super) document_revision: u64,
     /// The document and decorations revisions, and whether masked, that soft wrap's font
@@ -807,6 +828,8 @@ impl<M: InputModeKind> EventEmitter<InputEvent> for InputBaseState<M> {}
 impl<M: InputModeKind> EventEmitter<InputEditsEvent> for InputBaseState<M> {}
 // longhand: see `InputHistoryEvent`.
 impl<M: InputModeKind> EventEmitter<InputHistoryEvent> for InputBaseState<M> {}
+// longhand: see `InputTypedEvent`.
+impl<M: InputModeKind> EventEmitter<InputTypedEvent> for InputBaseState<M> {}
 
 impl<M: InputModeKind> InputBaseState<M> {
     #[doc(hidden)]
@@ -1080,6 +1103,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             inline_tokens: None,
             pending_token: None,
             replaying_history: false,
+            replaying_step: false,
             validated_token_edit: false,
             document_revision: 0,
             font_spans_key: None,
@@ -1394,7 +1418,8 @@ impl<M: InputModeKind> InputBaseState<M> {
                 let pos = line
                     .position_for_index(local_offset, last_layout, false)
                     .unwrap_or_else(|| point(px(0.), px(0.)));
-                let sub_line_index = (pos.y / line_height) as usize;
+                // longhand: rows are this line's row height tall.
+                let sub_line_index = (pos.y / line.row_height(line_height)) as usize;
                 let adjusted_pos = point(pos.x + last_layout.text_origin_x, pos.y + y_offset);
                 return (vi, sub_line_index, Some(adjusted_pos));
             }
@@ -1846,6 +1871,7 @@ impl<M: InputModeKind> InputBaseState<M> {
         }
         cx.emit(InputEditsEvent {
             edits: self.last_input_edits.clone(),
+            replay: self.replaying_step,
         });
         cx.emit(InputEvent::Change);
     }
@@ -3405,7 +3431,10 @@ impl<M: InputModeKind> InputBaseState<M> {
             .display_map
             .offset_to_display_row(offset, self.line_end_affinity_at(offset));
         let line_height_f64 = f64::from(f32::from(line_height));
-        let row_offset_y_f64 = line_height_f64 * (display_row as f64);
+        // longhand: the row's top and height through the row heights.
+        let row_offset_y_f64 = line_height_f64 * self.display_map.display_row_top(display_row);
+        let row_height_f64 =
+            line_height_f64 * f64::from(self.display_map.display_row_height(display_row));
 
         // For Right alignment use 0 margin: the cursor indicator is clamped inside bounds
         // in layout_cursors, so shifting the text here would cause a first-click visual jump.
@@ -3451,7 +3480,7 @@ impl<M: InputModeKind> InputBaseState<M> {
         let mut target_y_f64 = super::element::reveal_row_f64(
             was_y_f64,
             row_offset_y_f64,
-            line_height_f64,
+            row_height_f64,
             f64::from(f32::from(bounds.size.height)),
             f64::from(f32::from(edge_height)),
         );
@@ -3758,6 +3787,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             self.last_input_edits.clear();
         }
         self.replaying_history = token_aware;
+        self.replaying_step = true;
         self.undo_manager.set_ignoring(true);
         for change in &replay.changes {
             let (range, text) = if undo {
@@ -3788,6 +3818,7 @@ impl<M: InputModeKind> InputBaseState<M> {
                 self.last_input_edits.clear();
             }
         }
+        self.replaying_step = false;
         // longhand: after the change, so the host sees the replayed text.
         cx.emit(InputHistoryEvent { step, undo });
         cx.notify();
@@ -3921,6 +3952,17 @@ impl<M: InputModeKind> InputBaseState<M> {
         let current_x = self.scroll_handle.offset().x;
         let next_y = self.effective_scroll_y_f64() + delta_y;
         self.update_scroll_offset_parts(current_x, next_y, cx);
+    }
+
+    /// longhand: scroll the active cursor into view, keeping
+    /// [`Self::cursor_surrounding_lines`] clear around it as a vertical move
+    /// does. A programmatic move (`set_selected_range`, `set_selections`,
+    /// `set_cursor_position`) only scrolls as far as it must. With surrounding
+    /// lines of half the viewport, the cursor's row comes to the middle:
+    /// Longhand's typewriter scrolling. Applied at the next layout.
+    pub fn reveal_cursor(&mut self, cx: &mut Context<Self>) {
+        let cursor = self.cursor();
+        self.scroll_to_with_padding(cursor, None, ScrollPadding::SurroundingLines, cx);
     }
 
     /// Authoritative vertical scrollable content height in `f64` pixels.
@@ -4184,7 +4226,8 @@ impl<M: InputModeKind> InputBaseState<M> {
             if pos.y < px(0.) && pos.y >= -spacer_above {
                 pos.y = px(0.);
             } else if pos.y >= height && pos.y < height + ghost_height + spacer_below {
-                pos.y = height - line_height;
+                // longhand: the last row, at this line's row height.
+                pos.y = height - line_layout.row_height(line_height);
             }
 
             // Return offset by use closest_index_for_x if is single line mode.
@@ -4224,7 +4267,10 @@ impl<M: InputModeKind> InputBaseState<M> {
             .zip(last_line_pos)
             .zip(last_layout.visible_line_byte_offsets.last())
             .map(|((line_layout, pos), line_start)| {
-                let last_row_top = (line_layout.size(line_height).height - line_height).max(px(0.));
+                // longhand: the last row, at this line's row height.
+                let last_row_top = (line_layout.size(line_height).height
+                    - line_layout.row_height(line_height))
+                .max(px(0.));
                 let pos = point(pos.x, last_row_top);
                 (
                     self.resolve_index(line_start + line_layout.len()),
@@ -4736,7 +4782,7 @@ impl<M: InputModeKind> InputBaseState<M> {
         };
 
         let (_, _, start_pos) = self.line_and_position_for_offset(range.start);
-        let (_, _, end_pos) = self.line_and_position_for_offset(range.end);
+        let (end_line, _, end_pos) = self.line_and_position_for_offset(range.end);
 
         let Some(start_pos) = start_pos else {
             return None;
@@ -4744,10 +4790,17 @@ impl<M: InputModeKind> InputBaseState<M> {
         let Some(end_pos) = end_pos else {
             return None;
         };
+        // longhand: down to the bottom of the end's row, at its line's height.
+        let end_row_height = last_layout
+            .lines
+            .get(end_line)
+            .map_or(last_layout.line_height, |line| {
+                line.row_height(last_layout.line_height)
+            });
 
         Some(Bounds::from_corners(
             last_bounds.origin + start_pos,
-            last_bounds.origin + end_pos + point(px(0.), last_layout.line_height),
+            last_bounds.origin + end_pos + point(px(0.), end_row_height),
         ))
     }
 

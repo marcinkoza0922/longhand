@@ -1,0 +1,99 @@
+//! The manual: F1 opens the section about the focused panel (from a
+//! picker too), and the manual remembers its place.
+
+use gpui::{Entity, TestAppContext, VisualTestContext};
+
+use super::{setup, setup_with_root};
+use crate::binder::BinderRef;
+use crate::workspace::{Doc, Workspace};
+
+/// Where the open manual is, if the manual is open.
+fn manual_at(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<String> {
+    workspace.read_with(cx, |ws, cx| match &ws.open.as_ref()?.doc {
+        Doc::Manual(view) => Some(view.read(cx).location()),
+        _ => None,
+    })
+}
+
+#[gpui::test]
+fn f1_opens_the_section_for_the_focused_panel(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    // The scene editor has the keyboard.
+    cx.simulate_keystrokes("f1");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("writing.md"));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open.as_ref().map(|o| &o.target), Some(&BinderRef::Manual)));
+
+    // In the manual, F1 is about the manual.
+    cx.simulate_keystrokes("f1");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("getting-started.md#getting-help"));
+
+    // The binder.
+    cx.simulate_keystrokes("ctrl-1 f1");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("structure.md#the-binder"));
+
+    // Back returns to where the manual was before.
+    cx.simulate_keystrokes("alt-left");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("getting-started.md#getting-help"));
+}
+
+#[gpui::test]
+fn the_manual_reopens_where_it_was(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    cx.simulate_keystrokes("ctrl-1 f1");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("structure.md#the-binder"));
+    // The next chapter, then a scene, then the manual again.
+    cx.simulate_keystrokes("]");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("keyboard.md"));
+    workspace.update_in(cx, |ws, window, cx| {
+        let scene = longhand_core::Slug::new("untitled-scene").unwrap();
+        ws.open_item(BinderRef::Scene(scene), true, window, cx);
+    });
+    assert_eq!(manual_at(&workspace, cx), None);
+    workspace.update_in(cx, |ws, window, cx| ws.open_manual(None, true, window, cx));
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("keyboard.md"));
+}
+
+#[gpui::test]
+fn f1_in_a_picker_opens_its_section(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_keystrokes("ctrl-shift-p");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("f1");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("keyboard.md#the-command-palette"));
+    cx.update(|window, cx| {
+        assert!(!gpui_kit::component::WindowExt::has_active_dialog(window, cx), "the palette closed")
+    });
+
+    // The manual picker finds a section by its text, and opens it there.
+    cx.simulate_keystrokes("shift-f1");
+    cx.run_until_parked();
+    cx.simulate_input("Ctrl+Alt+V");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let at = manual_at(&workspace, cx).unwrap();
+    assert!(at.contains('#'), "a section: {at}");
+}
+
+#[gpui::test]
+fn the_manual_opens_again_at_startup_with_the_keyboard(cx: &mut TestAppContext) {
+    super::init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let state = dir.path().join("ui.toml");
+    std::fs::write(&state, "item = \"manual:\"\n[views.manual]\nlocation = \"keyboard.md#pickers\"\n").unwrap();
+    let (workspace, cx) = super::open_with_root(cx, &root, crate::ui_state::UiStateStore::at(state));
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("keyboard.md#pickers"));
+    // The manual has the keyboard: F1 is about the manual.
+    cx.simulate_keystrokes("f1");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("getting-started.md#getting-help"));
+}

@@ -1,3 +1,4 @@
+//! Tests for the calendar editor.
 use std::cell::RefCell;
 use std::fs;
 use std::rc::Rc;

@@ -1,6 +1,6 @@
 ---
 name: run-longhand
-description: Launch the Longhand desktop app on a sample project and screenshot a scene, an entity sheet, an entity type editor, a story record sheet, a calendar or a story view (timeline, knowledge matrix, thread graph), to check UI changes in the real window (KDE Wayland, no input injection).
+description: Launch the Longhand desktop app on a sample project and screenshot a scene, an entity sheet, an entity type editor, a story record sheet, a calendar, a story view (timeline, knowledge matrix, thread graph), Progress, the manual or the Export dialog, to check UI changes in the real window (KDE Wayland, no input injection).
 ---
 
 # Running Longhand and looking at it
@@ -32,7 +32,8 @@ adding scripts.
 - Each argument is a binder id: `scene:<id>`, `entity:<id>`, `type:<id>`,
   `event:<id>`, `fact:<id>`, `thread:<id>`, `calendar:<id>` (`gregorian`
   is the built-in one), or `view:timeline`, `view:knowledge`,
-  `view:threads`.
+  `view:threads`, `view:progress`; or `manual:<chapter>[#<section>]` for the manual there
+  (`manual:keyboard.md#pickers`; `manual:` alone for its start).
   One launch and one screenshot per item; the tool prints each PNG path.
   **Read the screenshots**: a blank or welcome-screen frame means the item
   didn't open (wrong id, or the project failed to load: see `app.log` in
@@ -50,6 +51,25 @@ adding scripts.
   with `\n` for Enter. E.g. the comment dialog with text in it:
   `--wait 12 --keys 'ctrl-alt-m "Two\nlines"'` (typing takes ~60 ms a key,
   so give it time). Standard keymap keys.
+- `--export FORMAT` opens the Export dialog (`ctrl-shift-x`, before any
+  `--keys`) with that format chosen: `docx`, `odt`, `epub`, `pdf` or `md`;
+  `pdf:manuscript` for a PDF in the manuscript layout. To look at the
+  exported files themselves, `cargo xtask export <format>` writes one
+  headlessly and prints its path.
+- `--import SOURCE` starts an import without the file dialog (the app reads
+  `LONGHAND_IMPORT`). A `.scriv` folder opens the Scrivener preview on the
+  welcome screen (fixtures: `crates/longhand-core/tests/fixtures/scrivener/
+  Harbour.scriv`, `Lighthouse.scriv`); a `.docx`, `.md` or `.txt` file opens
+  Import manuscript's split view in the sample project; `sample-md` or
+  `sample-docx` generates an eight-chapter manuscript (the DOCX through the
+  app's own exporter, with its cover page) and opens it. `--keys 'end'`
+  scrolls the result, `--keys 'ctrl-enter'` imports it. Keys don't run on
+  the welcome screen. Shots are named `import-<file>-<ext>.png`.
+- `--config FILE` starts the app with FILE as its `config.toml`, in a
+  private `XDG_CONFIG_HOME` (so the writer's config is neither read nor
+  written): e.g. `[focus]\nfullscreen = false` with `--keys 'ctrl-alt-z'`
+  to see focus mode in the window, `[editor]\ntypewriter = true`, or a
+  Vim/Helix `[keymap] preset`.
 - `--external PATH=FILE` (repeatable) writes FILE's contents to PATH in the
   project two seconds after opening, as an agent would (temp file, then
   rename), so the shot shows the app following a change from outside (the
@@ -63,11 +83,17 @@ adding scripts.
   --view-state scroll_x=600`, or the timeline's `--view-state order=both`
   / `lanes=pov`. Surer than `--keys`, which are pressed a second after the
   workspace opens and may not show in the first frame.
+- `--theme NAME` (repeatable) shoots each item in that color theme (e.g.
+  `--theme "Longhand Dark" --theme "Solarized Light"`), set through a
+  private `XDG_CONFIG_HOME`, so your own `config.toml` isn't read; the
+  file name ends in the theme's slug.
 - Before the shot, the tool makes the app's window the active one (a KWin
   script through `qdbus`), since another app may have taken focus.
 - The shot is of the *active* window: if another Longhand (another
   agent's) is up and the activation fails, it may be that one. Check the
-  shot is yours and retry.
+  shot is yours and retry. Spectacle handles one shot at a time; while
+  another agent's is pending, yours can take minutes, or write nothing
+  (the tool retries that a few times).
 - The tool builds `longhand` first and stops each app it starts. Don't
   stop leftovers with `pkill -f <project path>`: that matches the calling
   shell's own command line too.
@@ -98,7 +124,15 @@ always has the current default types (a test checks it opens cleanly). It holds:
 - Arrival's annotations (`annotations/untitled-scene.jsonl`): comments `c1a7f3`
   (an agent's, with a reply) and `c3d401` (several lines), suggestion `s2c9e1`, a `no-link`
   on the second "Hale", an orphan `o5f312` and a resolved comment. E.g.
-  `cargo xtask shot --annotation s2c9e1 --collapse scene,facts,mentions,+closed`.
+  `cargo xtask shot --annotation s2c9e1 --collapse scene,facts,mentions,+closed`;
+- goals (`[goals]`: 60,000 words, a deadline six months from today, 600 a
+  day, sessions of 500) and 38 writing sessions over six weeks
+  (`stats/sessions.jsonl`), moved by whole days so the last one is today,
+  for `view:progress`;
+- revision passes `trim` ("Pass 1 – trim") and `dialogue` ("Pass 2 –
+  dialogue") in `longhand.toml`, and marks of both in Arrival: `v1a004`
+  (changed), `v1a003` (empty: deleted text), `v2b001` (added), `v2b002`
+  (changed). `--pass dialogue` starts with that pass active (status bar).
 
 That shows links, the ambiguous-name style, the inspector's scene form,
 mentions and backlinks, an unreviewed sheet and a type with references.

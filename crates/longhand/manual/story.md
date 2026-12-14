@@ -1,0 +1,333 @@
+# Story records and views
+
+Beyond the manuscript and the story bible, Longhand keeps four kinds of
+**story record**, each a small file in the project:
+
+- **Events**: things that happen in the story's world, with a time, the
+  people involved, a place, and the scenes that show them.
+- **Facts**: things that are true (or believed), and who knows them when.
+- **Threads**: plotlines and subplots, as an ordered list of events.
+- **Calendars**: how dates are counted in the story's world.
+
+Three **views** draw them: the **timeline**, the **knowledge matrix** and the
+**thread graph**. Views and records open in the editor area, like scenes.
+
+In the binder, after the story bible, **Timeline** holds the **Calendars**
+and the events in story order, **Knowledge** the facts, and **Threads** the
+threads. Records written from scenes that have changed since are marked
+"● stale".
+
+## Calendars
+
+Every date in a project is counted in a calendar. A novel set in our world
+needs nothing: the Gregorian calendar is built in. For an invented world,
+make your own with **New calendar…**: give it a name, and it starts as
+twelve months of 30 days, ready to edit.
+
+### The calendar editor
+
+A calendar opens as text in an editor, with a preview beside it:
+**Months** (with leap days), **Year** (its length and the leap rule in
+words), **Week**, and **On the time line** (how it lines up with the
+project's other calendars). While the text has a mistake, the preview says
+what is wrong and on which line instead, and the calendar isn't saved: the
+file keeps its last valid version. {calendar_editor::GoToProblem} puts the
+cursor on the problem.
+
+The built-in Gregorian calendar opens read-only. To change it, make a
+calendar and change its ID to `gregorian`: a project file of that name
+replaces the built-in one.
+
+### Writing a calendar
+
+A calendar is a file in `timeline/calendars/`:
+
+```toml
+name = "Calder Reckoning"
+epoch_label = "AC"         # written after the year: "14 Thaw 1182 AC"
+hours_per_day = 24         # an hour is always 60 minutes
+weekdays = ["Firstday", "Tideday", "Midweek", "Marketday", "Restday"]
+first_weekday = "Tideday"  # the weekday of the first day of year 1
+epoch = { at = "1-03-21", calendar = "gregorian" }
+
+[[month]]
+name = "Thaw"
+days = 30
+
+[[month]]
+name = "Seedfall"
+days = 31
+
+[leap]
+every = 4                  # years divisible by 4…
+except_every = 100         # …except those divisible by 100…
+but_every = 400            # …but including those divisible by 400
+month = "Thaw"
+extra_days = 1
+```
+
+- `name` and at least one `[[month]]` are required; month and weekday
+  names must differ. Everything else is optional.
+- `epoch` says where this calendar's first day (year 1, month 1, day 1)
+  falls in another calendar. Without one, a calendar starts where the
+  project's default calendar starts.
+- `[leap]` adds `extra_days` to `month` in leap years. `except_every` and
+  `but_every` refine the rule as the Gregorian calendar does.
+- Years can be 0 or negative; year 0 is the year before year 1.
+
+Comments and layout are kept as you typed them.
+
+### The default calendar
+
+Dates are shown in the project's **default calendar**, set in
+`longhand.toml`:
+
+```toml
+[timeline]
+calendar = "calder"
+```
+
+Without it, the default is the Gregorian calendar. A date written in
+another calendar is shown in the default one, with its own calendar named
+in brackets.
+
+## Times
+
+Scenes, events and entity dates all use the same kind of time. Wherever
+you type one (an event's **Time**, a scene's time in the inspector), it is a
+single line:
+
+| You type | It means |
+|---|---|
+| `1182-03-14T18:00` | a moment |
+| `1182-03-14`, `1182-03`, `1182` | a whole day, month or year |
+| `1182-03 to 1182-05` | from the start of one to the end of the other: "spring of 1182" |
+| `after the-wedding + 2d` | two days after the event or scene `the-wedding` |
+| `before the-letter - 1d 6h` | a day and six hours before it |
+| `after event:the-wedding` | the same time as the event, when a scene has the same ID |
+
+Offsets are numbers with `w` (weeks), `d` (days), `h` (hours), `m`
+(minutes) or `s` (seconds), and may be combined: `1d 6h`. A relative time
+keeps the length of what it refers to, so "two days after the wedding" is a
+whole day if the wedding is.
+
+At the end you can add:
+
+- `in <calendar>` for a date written in another calendar:
+  `1182-03 in calder`.
+- A label in double quotes, shown instead of the dates:
+  `1182-03 to 1182-05 "spring of 1182"`.
+
+Beside the field, Longhand shows the date as it resolves, or what is wrong
+with it. An empty field means no time.
+
+## Events, facts and threads
+
+Make them with **New event…**, **New fact…** and **New thread…** from the
+command palette, or from the binder's context menu on **Timeline**,
+**Knowledge** or **Threads**. Give the title (for a fact, its statement),
+and the new record opens with its first field ready to type in.
+
+Open a record from a view (select it and press Enter), from the inspector,
+from Review, or by clicking a reference to it on another sheet.
+
+### Record sheets
+
+A record opens as a form, saved after a pause like an entity sheet. At the
+top: its title, its kind and ID, and who wrote it; if it is stale, the
+scenes that changed and **Mark up to date** (see [Staleness](#staleness)).
+
+**Event**: Title; **Time** (see [Times](#times)); Summary; **Participants**
+(entities); **Location** (one entity); **Threads**; **Depicted in** (the
+scenes that show it on the page); **Leads to** (events it causes, in any
+thread).
+
+**Thread**: Title; **Kind** (Main plot, Subplot or Arc; a new thread is a
+subplot); **Color** (Automatic, or one of eight colors); Summary; **Events**,
+numbered in the
+thread's order, each with its date, and with buttons to move it up or down
+or remove it; **Add event…**. Under **Also in it** are events that name the
+thread in their own **Threads** but aren't in its order yet; **+** puts one
+at the end.
+
+**Fact**: the statement; **Truth** (True or False: a fact can be a lie
+that characters believe); and **Who knows**: for each character (or **The
+reader**, for dramatic irony), the changes in what they know:
+
+- the **state**: Unaware, Suspects, Knows, Believes otherwise or Forgot;
+- **when**: from the start, at a scene, or at an event (click to choose);
+- what they believe or suspect instead, and who or what they learned it
+  from (typed, or **Entity…** to pick one).
+
+**Change…** adds a change to a character, **Add character…** adds someone
+(unaware from the start), and × removes a change or a character. A
+character keeps at least one change; to take them out, remove the
+character.
+
+References are chips: click one to open it, × to remove it, and **Add…**
+to pick another with a fuzzy picker.
+
+Editing a record that an agent wrote makes it yours (see
+[Provenance](agents.md#provenance)).
+
+### Keys in a record sheet
+
+- Tab and Shift+Tab move between the fields and buttons.
+- {record_sheet::FocusForm} goes to the first field.
+- Escape leaves a field for the sheet; Escape again goes back to the
+  binder.
+- With an item of a list focused (Tab to it): {record_sheet::MoveItemUp}
+  and {record_sheet::MoveItemDown} move one of a thread's events up and
+  down its order, and {record_sheet::RemoveItem} removes it.
+
+### A scene's place in the story
+
+The inspector shows a scene's **Time** (typed as above, with the date
+under it; a scene with no time of its own takes it from the events it
+shows), its **Threads** (chips; **Add…** puts the scene in a thread), the
+**Events shown** in it, and the records **Based on this scene**.
+
+For an event, fact or thread, the inspector shows its details and
+**Referenced by**: every record that refers to it.
+
+### Renaming, changing IDs, deleting
+
+As for entities, from the binder's context menu or with the record
+selected:
+
+- **Rename…** ({workspace::RenameItem}) puts the cursor in the title of an
+  open sheet, or asks. Renaming a calendar changes its `name`.
+- **Change ID…** ({workspace::ChangeItemId}) renames the file and updates
+  every reference to the record (in scenes, events, facts, threads and
+  `longhand.toml`).
+- **Delete…** ({workspace::DeleteItem}) commits a snapshot first and says
+  how many references are left pointing nowhere. If you delete the default
+  calendar, dates are shown in the Gregorian calendar until you name
+  another in `longhand.toml`.
+
+## The timeline
+
+Open it with **Open the timeline** ({workspace::OpenTimeline}). Time runs
+down the page, one row per event or dated scene, with the date, the gap
+since the row before ("3 days later") and, for a scene, its place in the
+book ("Ch 2, sc 1").
+
+It has three **orders**; {timeline_view::CycleOrder} switches between them,
+or click one in the toolbar:
+
+- **Story**: in the order things happen. A scene told out of sequence is
+  marked as a **flashback** or **flash-forward**. Events and scenes known
+  only to a year, a month or a range are drawn as bars down to where they
+  end. At the end, **Undated** lists what has no time yet, and
+  **Unresolved** what has a time that doesn't work out (with why).
+- **Reading**: in the order of the manuscript, each event after the first
+  scene that shows it. **Not in reading order** lists events no scene
+  shows, and scenes outside the manuscript.
+- **Both**: the scenes in story order beside the same scenes in reading
+  order, joined by lines, so you can see the shape of a non-linear book.
+  Left and Right choose the column that Up and Down move in.
+
+**Lanes** ({timeline_view::CycleLanes}) add columns: none, one per POV
+character (a filled marker for the scene's POV, a ring for an event the
+character takes part in), or one per thread, in its color.
+
+Up and Down (`j` and `k` in Helix and Vim) select a row, Page Up and Page
+Down move a page, Home and End go to the ends (`g g` and `g e`, or `G` in
+Vim). {timeline_view::OpenSelected} opens the selected event or scene, and
+Escape goes back to the binder. A click selects a row; a double click
+opens it. The inspector shows the selected row.
+
+## The knowledge matrix
+
+Open it with **Open the knowledge matrix** ({workspace::OpenKnowledge}). It
+is a grid of facts (rows) and characters (columns), with the reader's
+column at the right. Each cell shows what that character knows of the fact
+at the current point in the story, as an icon and a word: unaware,
+suspects, knows, mistaken (believes otherwise) or forgot. A cell where the
+reader knows more than the character has a dashed outline: dramatic irony.
+A legend under the grid explains the marks.
+
+### Stepping through the story
+
+The **scrubber** above the grid is the current point: the start, a scene
+or an event, with its title, chapter and date. Step through it in
+**reading order** or **story order** ({knowledge_view::SwitchOrder}):
+
+| | Keys |
+|---|---|
+| **Knowledge: step forward** | {knowledge_view::StepForward} |
+| **Knowledge: step back** | {knowledge_view::StepBack} |
+| **Knowledge: go to the start** | {knowledge_view::FirstStep} |
+| **Knowledge: go to the end** | {knowledge_view::LastStep} |
+
+A cell whose state changes at this step is highlighted. Click the track
+under the scrubber to jump.
+
+### Setting what a character knows
+
+Move between cells with the arrow keys (`h` `j` `k` `l` in Helix and Vim);
+Ctrl+Home and Ctrl+End go to the first and last fact (`g g` and `g e` in
+Helix, `g g` and `G` in Vim). The selected cell's
+history is listed under the grid.
+
+- {knowledge_view::Activate} on a cell opens a menu of states; the one you
+  choose takes effect at the scrubber's step.
+- Or set it directly: {knowledge_view::SetUnaware} unaware,
+  {knowledge_view::SetSuspects} suspects, {knowledge_view::SetKnows} knows,
+  {knowledge_view::SetBelievesFalse} believes otherwise,
+  {knowledge_view::SetForgot} forgot.
+- {knowledge_view::RemoveChange} removes the change at this step.
+- Escape closes the menu.
+
+Left from the first column selects the fact itself; Enter then opens it.
+{knowledge_view::OpenFact} opens the selected fact from any cell, and
+{knowledge_view::OpenCharacter} the column's character.
+
+A change that can't be placed in the current order (at an event no scene
+shows, or a scene with no time) has a warning mark in its cell; the
+history says why.
+
+## The thread graph
+
+Open it with **Open the thread graph** ({workspace::OpenThreads}). Each
+thread is a lane in its color: main plots first, then subplots, then arcs.
+Its events are nodes, left to right in story order (undated ones after a
+dashed line), joined in the thread's order. An event in two threads has a
+node in each, joined by a thin vertical line. **Leads to** links are
+dashed arrows, across threads too. Events in no thread are in an
+**Unthreaded** lane at the bottom. A stale event has a warning mark.
+
+The arrow keys (`h` `j` `k` `l` in Helix and Vim) move between nodes: along
+a lane, and to the nearest node in the lane above or below. Left from a
+lane's first node selects the lane's title. Home and End go to the lane's
+first and last node (`g h` and `g l` in Helix, `0` and `$` in Vim).
+
+- {thread_graph::OpenSelected} opens the selected event, or the thread
+  whose title is selected.
+- {thread_graph::OpenThread} opens the selected node's thread.
+- Escape goes back to the binder.
+
+A click selects, a double click opens. Scroll with the wheel (Shift for
+sideways) or by dragging.
+
+## Staleness
+
+When an agent writes a record from your scenes, the record remembers the
+text of those scenes. If you then change one of them, the record is
+**stale**: it may no longer match what you wrote. Stale records are marked
+"● stale" in the binder and listed in the Stale section of
+[Review](agents.md#review); their sheets and the inspector name the scenes
+that changed.
+
+Check the record against those scenes and fix what needs fixing. Then
+**Mark record up to date** ({workspace::MarkUpToDate}), or the **Mark up to
+date** button on the sheet, tells Longhand it has been checked. Changing a
+scene's status or title doesn't make anything stale; only its prose counts.
+
+## Reviewing what agents wrote
+
+Records an agent wrote are marked "Generated, not reviewed" until you
+check them. **Mark reviewed** ({workspace::MarkConfirmed}) on the selected
+event, fact or thread marks it as reviewed; editing it marks it as yours.
+After that, agents can only propose changes to it. See
+[Provenance](agents.md#provenance).

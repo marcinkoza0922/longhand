@@ -1,0 +1,181 @@
+# Export
+
+**In the app (milestone 8).**
+
+*The manuscript model.* Every export goes through one model,
+`longhand_core::manuscript`, built from `structure.toml` and the scenes
+with no GUI: a `Book` (title, byline, language, chapters) whose chapters
+hold scenes, and whose scenes hold blocks. Blocks: paragraph, heading
+(levels 2–6), block quote, scene break, centered block (`::: centered`),
+footnote definition, raw (anything outside the dialect, kept verbatim).
+Inlines: text, emphasis, strong, small caps (`[x]{.smallcaps}`), footnote
+reference, raw. The parser is pulldown-cmark plus a small pass for the
+Pandoc fenced divs and bracketed spans, which `markdown::spans` doesn't
+recognize yet (the editor can use the same pass later). Footnote labels are
+local to a scene; the model numbers them through the book, so two scenes'
+`[^1]` don't collide. Each writer (Markdown, DOCX, ODT, EPUB, Typst for
+PDF) takes a `Book` and options, and is tested on the model without files.
+
+*What is exported.* The chapters and scenes of `structure.toml`, in order.
+Scenes outside the structure are never exported. A **status filter**
+leaves out scenes below a status (default: none left out; "Final only",
+"Revised and up" are the common choices). Chapter titles are headings;
+scene titles are not exported (they are the writer's labels), and
+consecutive scenes of a chapter are separated by a scene break. Synopses,
+annotations, revision marks and story records are never exported.
+
+*Settings.* Per project, in `longhand.toml`, committed with the book:
+
+```toml
+[export]
+byline = "M. K. Hale"           # the name on the cover; default: author
+scene_break = "* * *"           # between scenes, except in a manuscript (#)
+include = "draft"               # the lowest status exported; default: all
+cover = "research/cover.jpg"    # the EPUB's cover image, optional
+```
+
+Per writer, in `config.toml`, because it is personal and isn't for the
+project's history or its agents: the contact block of a standard
+manuscript (`[export] legal_name`, `contact` as lines: address, email,
+phone). Empty is allowed; the cover then has the byline only.
+
+*The Export dialog* (`workspace::Export`, "Export…", `Ctrl+Shift+X`;
+`leader x`) asks for the format and, for each, its few options, with the
+filter; Export then asks for the file with the system save dialog, in the
+folder used last (UI state), first `exports/` in the project. New
+projects' `.gitignore` lists `exports/`; an existing project gets the line
+the first time it exports there. The status bar reports "Exported 84,210
+words to Harbour.docx", with the path in its tooltip. Exporting runs off
+the UI thread; errors are reported, never half-written files (write to a
+temporary file, then rename).
+
+*Formats.*
+
+- **Markdown**: one file, Pandoc-compatible. YAML metadata (`title`,
+  `author`, `lang`), `# ` chapter headings, the scene break as `* * *`,
+  fenced divs and bracketed spans as written, footnotes renumbered.
+- **DOCX in Standard Manuscript Format**, with `docx-rs` (writer only;
+  MIT, it reuses the `zip` the tree already has). Letter or A4 (from the
+  locale, changeable), 1-inch margins; Times New Roman 12 pt, or Courier
+  New (an option); double-spaced, half-inch first-line indents, no space
+  between paragraphs. Cover page with no header: legal name and contact
+  block top left, approximate word count top right ("about 84,000 words":
+  nearest 1,000 from 10,000 words, nearest 100 below), title and byline
+  centered halfway down. Every other page has the header "Surname / TITLE /
+  page" at the right, with a real page-number field. Each chapter starts
+  on a new page, a third of the way down, its title centered. Scene breaks
+  are a centered `#`. Italics stay italics. "END" closes the manuscript.
+  Block quotes are indented half an inch more on both sides; footnotes are
+  Word footnotes.
+- **ODT**, the same layout, written by hand (no crate writes ODT):
+  `mimetype` first and stored, `META-INF/manifest.xml`, `meta.xml` (with
+  the word count), `styles.xml` (page layouts, a first-page master for the
+  cover, the header with `<text:page-number>`), `content.xml`.
+- **EPUB 3**, written by hand (`epub-builder` would pull in another `zip`
+  major and defaults to EPUB 2): `mimetype` first and stored,
+  `container.xml`, the OPF (`dc:identifier` is `urn:uuid:` + the project
+  id, `dc:language` from `[language] dialect`, `dcterms:modified`),
+  `nav.xhtml`, one XHTML file per chapter, a small stylesheet (first-line
+  indents, no indent after a heading or scene break, the scene break
+  centered), the cover image if set. Footnotes are endnotes per chapter,
+  linked both ways (`epub:type="noteref"`/`"footnote"`).
+- **PDF**, by generating Typst markup and compiling it with Typst (0.15)
+  embedded. Two layouts: **Book** (a reading copy: 5.5 × 8.5 in or A5,
+  Libertinus Serif, running heads, chapter openings on a new page) and
+  **Manuscript** (the DOCX layout above, in Courier Prime, OFL, bundled).
+  Typst is a large dependency (about 135 crates the tree doesn't have) and
+  its embedding API changes with every minor release, so it lives in its
+  own crate, `longhand-pdf`, which the app uses behind the `pdf` cargo
+  feature (on by default). `longhand-core` and `longhand-mcp` never build
+  it. Without the feature the dialog doesn't offer PDF.
+
+*Project archive.* "Export project archive…" (`workspace::ExportArchive`)
+zips the project folder into `<Title>.longhand`: the files under one
+folder named like the project's, without `.git` unless "Include history"
+is checked, and never `exports/`. Opening a `.longhand` (Open project…,
+the command line, or a double-click) asks where to unpack it (default:
+beside the archive, in a folder named after it; an existing folder is
+never overwritten, " (2)" is added), unpacks, starts a git repository if
+the archive had none (first commit "Unpacked from Harbour.longhand") and
+opens the project. The project id is kept: it is the same book. Entries
+that would land outside the folder (`..`, absolute paths, links) are
+refused. Desktop integration: `longhand install-desktop` writes a desktop
+entry and a shared-mime-info package for `application/x-longhand`
+(`*.longhand`) and `longhand.toml` under `~/.local/share` and runs
+`update-mime-database` and `update-desktop-database`; the manual explains
+it. On Linux only, for now; other systems are for packaging.
+
+*Agents.* No MCP tools for import and export in this milestone.
+
+*Testing.* Writers have golden tests over a small `Book` (the XML parts
+compared after normalizing). Opt-in tests (`#[ignore]`d) open the files
+in real readers when they're installed, to catch files that are
+well-formed but rejected or laid out wrongly: WordCraft (`wordcraft-cli`
+validates the DOCX, reads both manuscripts and renders their pages) and
+LibreOffice (converts both to PDF) for DOCX and ODT; epubcheck and
+calibre's Check Book (`calibre-debug`) for EPUB; PDFCraft (`pdfcraft-cli
+check`) for PDF. They're in `longhand_core::export::external_checks` and
+`longhand-pdf`'s tests: `cargo nextest run --run-ignored only
+external_checks` (and `pdfcraft`). A missing tool is skipped with a note;
+`LONGHAND_REQUIRE_CHECKERS=1` makes it fail, and `LONGHAND_EXPORT_KEEP`
+keeps the files and renders. The sample project gets a footnote, a centered
+block, small caps and a block quote; `cargo xtask` gains `export
+<format>` (export the sample headlessly, for looking at the files) and
+fixtures for imports: a small Scrivener 3 and Scrivener 2 project and a
+DOCX, made by hand.
+
+**Settled while building it (milestone 8).**
+
+- *Manuscript model.* `[language] dialect` holds a spelling name
+  (`british`), so `Book.language` maps it to a tag (`en-GB`); a value
+  shaped like a tag is kept, anything else is `en-US`. Soft line breaks
+  are spaces; empty quotes and centered blocks are dropped. Fenced divs are
+  found at the top level and in block quotes, not in lists or footnotes;
+  a span of another class than `smallcaps` stays raw. A `#` alone on a
+  line is a scene break (CommonMark reads it as an empty heading).
+  `BookOptions { min_status: None }` keeps every scene;
+  `BookOptions::for_project` gives the project's `[export] include`.
+- *Markdown.* Thematic breaks are written as they are, any other scene
+  break as an escaped paragraph (`\#`). A footnote reference with no
+  definition is written escaped, so it can't take another scene's number.
+  Straight quotes and `--` aren't escaped: Pandoc's smart typography may
+  act on them.
+- *All three manuscripts (DOCX, ODT, PDF) agree.* The cover is unnumbered
+  and the first page of text is page 1. Every paragraph is indented, the
+  first after a title or break too. The running head is "Surname / TITLE /
+  n", the title in capitals, shortened past 30 characters (subtitle, then a
+  leading article, then whole words). The cover shows the title as typed
+  and "by <byline>", left out when the byline is empty. Headings inside a
+  scene are centered paragraphs, level 2 bold and deeper italic; chapter
+  titles are real level-1 headings (navigation panes, PDF bookmarks). Raw
+  blocks are plain text with their line breaks. Footnotes are single-spaced.
+  In a PDF manuscript, small caps are capitals (Courier Prime has none).
+- *DOCX.* `docx-rs` is vendored (`vendor/docx-rs/LONGHAND.md`) for small
+  caps, the footnote mark (`w:footnoteRef`, without which Word shows no
+  number), core properties (title, creator, language) and `w:lang`. The
+  created and modified dates are the export time.
+- *ODT* is ODF 1.2, with a `settings.xml` so LibreOffice keeps the space
+  above a chapter title at the top of a page; `meta:word-count` is exact.
+- *EPUB.* Each chapter's notes are `<aside epub:type="footnote">` in an
+  endnotes section at its end, linked both ways; a second reference to a
+  note gets its own id. Navigation labels are English.
+- *PDF.* Typst 0.15.1 with `typst-assets`' fonts (no typst-kit, no system
+  fonts, no network) and Courier Prime 3.018 (OFL, `crates/longhand-pdf/
+  fonts/`). Every text the writer typed is emitted as a Typst string, never
+  parsed as markup. No creation date, so the same book gives the same
+  bytes. Book layout: page numbers run from the title page, chapters open
+  on odd pages, no running head on openings or blanks. Comemo's cache is
+  evicted after each export.
+- *Archive.* Symlinks, special files and non-UTF-8 names are skipped and
+  listed (`ArchiveSummary::skipped`). Unpacking treats a history from an
+  archive as untrusted: its `.git/config` is replaced by a fresh default
+  (remotes aren't carried over), and `hooks/`, `info/attributes`,
+  `config.worktree`, `worktrees/`, `commondir` and object alternates are
+  left out; a `.git` that is a file starts a fresh history.
+- *In the app.* Page size defaults from the locale (Letter in the US,
+  Canada and most of Latin America). `install-desktop` also registers
+  `application/x-longhand-project` for `longhand.toml`. Because the Linux
+  portal can't pick files and folders together, "Open project archive…"
+  is its own command. The folder watcher ignores `exports/`. The welcome
+  screen has its own palette. The book is built on the UI thread
+  (`Project` isn't `Clone`) and written on a background one.

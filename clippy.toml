@@ -1,0 +1,12 @@
+# Clippy settings; lint levels are in the root Cargo.toml ([workspace.lints]).
+
+# Tests may unwrap, panic and index freely: a panic there is a failed test.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-dbg-in-tests = true
+allow-print-in-tests = true
+
+# Nothing is published, so lints may suggest changing `pub` signatures too.
+avoid-breaking-exported-api = false

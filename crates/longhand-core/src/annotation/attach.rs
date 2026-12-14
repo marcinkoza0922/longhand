@@ -1,6 +1,6 @@
 //! Placing an anchor in prose read from disk ([`super::SceneAnnotations::attach`]).
 //!
-//! In order (`docs/design.md` §3, Annotations):
+//! In order (`docs/design/file-formats/annotations.md`):
 //!
 //! 1. the quote at the hint;
 //! 2. else the occurrence of the quote whose prefix and suffix match best,
@@ -97,18 +97,33 @@ pub(super) fn locate(prose: &Prose, anchor: &Anchor) -> Option<Range<usize>> {
         .or_else(|| fuzzy(prose, anchor))
 }
 
-/// An empty quote marks a point: where the prefix ends and the suffix
-/// starts, closest to the hint.
+/// An empty quote marks a point (an empty revision mark, where text was
+/// deleted): where the prefix ends and the suffix starts, closest to the
+/// hint. Failing that, where only one of them still is (the end of the
+/// prefix, or the start of the suffix), if it is a confident place: the
+/// most context matching, then closest to the hint.
 fn locate_point(text: &str, anchor: &Anchor) -> Option<Range<usize>> {
     let context = format!("{}{}", anchor.prefix, anchor.suffix);
     if context.is_empty() {
         let at = anchor.hint;
         return (at <= text.len() && text.is_char_boundary(at)).then_some(at..at);
     }
-    occurrences(text, &context)
+    let exact = occurrences(text, &context)
         .map(|start| start + anchor.prefix.len())
-        .min_by_key(|&at| (at.abs_diff(anchor.hint), at))
+        .min_by_key(|&at| (at.abs_diff(anchor.hint), at));
+    if let Some(at) = exact {
+        return Some(at..at);
+    }
+    let after_prefix = (!anchor.prefix.is_empty())
+        .then(|| occurrences(text, &anchor.prefix).map(|start| start + anchor.prefix.len()))
+        .into_iter()
+        .flatten();
+    let before_suffix = (!anchor.suffix.is_empty()).then(|| occurrences(text, &anchor.suffix)).into_iter().flatten();
+    after_prefix
+        .chain(before_suffix)
         .map(|at| at..at)
+        .filter(|r| context_score(text, anchor, r) >= CONFIDENT_CONTEXT)
+        .min_by_key(|r| rank(text, anchor, r))
 }
 
 /// Sort key for a candidate range: best context first, then closest to the
@@ -433,5 +448,23 @@ mod tests {
         assert_eq!(locate(&Prose::new(text), &anchor("", "", "", 4)), Some(4..4));
         assert_eq!(locate(&Prose::new("é"), &anchor("", "", "", 1)), None);
         assert_eq!(locate(&Prose::new(text), &anchor("", "Four", "", 0)), None);
+    }
+
+    #[test]
+    fn an_empty_quote_falls_back_to_one_side_of_its_context() {
+        let a = anchor("", "the evening tide, and ", " was waiting at the dock", 30);
+        // Its prefix and suffix as they were: between them.
+        let text = "The ship came in on the evening tide, and  was waiting at the dock.";
+        assert_eq!(locate(&Prose::new(text), &a), Some(42..42));
+        // The text after it was edited outside the app: after the prefix.
+        let text = "The ship came in on the evening tide, and somebody stood there.";
+        assert_eq!(locate(&Prose::new(text), &a), Some(42..42));
+        // The text before it: before the suffix.
+        let text = "It was late. Nobody was waiting at the dock.";
+        assert_eq!(locate(&Prose::new(text), &a), Some(19..19));
+        // Too little of either: orphaned.
+        let short = anchor("", "and ", " was", 0);
+        assert_eq!(locate(&Prose::new("Tide and  was all."), &short), Some(9..9), "both together, still exact");
+        assert_eq!(locate(&Prose::new("Tide and time is all."), &short), None);
     }
 }

@@ -1,3 +1,4 @@
+//! Tests for the thread graph's layout.
 use std::collections::BTreeMap;
 
 use longhand_core::Slug;

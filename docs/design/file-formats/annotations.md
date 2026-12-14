@@ -1,0 +1,93 @@
+# Annotations
+
+Annotations are stored **outside the scene file**, one JSONL file per scene,
+in the style of the W3C Web Annotation text-quote selector.
+
+```json
+{"id":"a7f3","kind":"comment","author":"agent:claude","created":"2026-12-13T10:02:00Z",
+ "anchor":{"quote":"nobody was waiting","prefix":"evening tide, and *","suffix":"*.","hint":142},
+ "body":"Earlier draft had the harbourmaster here — intentional cut?","status":"open"}
+{"id":"b210","kind":"suggestion","author":"harper","anchor":{…},"replacement":"its","status":"open"}
+{"id":"c004","kind":"link","anchor":{…},"target":"captain-reyes"}
+{"id":"c005","kind":"no-link","anchor":{…}}
+```
+
+Kinds:
+- `comment`: a margin note.
+- `suggestion`: carries a `replacement` and has an **Apply** button. Apply
+  only works if the anchored text still matches exactly; otherwise it asks.
+- `link`: a manual entity link.
+- `no-link`: suppresses an automatic link.
+- `revision`: a revision-pass mark (see [Revision tools](../revision-tools.md)).
+
+**Re-anchoring.**
+- When text is edited inside the app, annotation positions are updated exactly.
+- When files change outside the app, annotations re-attach by fuzzy matching
+  on the quote plus its prefix and suffix. Anything that can't be placed
+  confidently goes to an **Orphaned annotations** list for manual placement.
+
+**In the app** (milestone 4):
+
+- Annotations belong to scenes only. A project loads every scene's
+  annotations when it opens and attaches them to the prose, so `link` and
+  `no-link` overrides apply in the mention index for every scene, not only
+  the open one. A line that doesn't parse is reported as a problem and kept
+  verbatim on save; unknown keys and kinds survive a round trip.
+- Fields: `id` (short random hex, unique in its file), `kind`, `author`
+  (`human` for the writer, `harper`, `agent:<name>`), `created` (RFC 3339,
+  UTC), `anchor`, `body`, `replacement` (suggestions), `target` (links),
+  `reply_to` and `status` (`open`, `resolved`, `applied`, `rejected`).
+  `anchor.hint` is the byte offset of the quote in the prose.
+- **Threads**: a reply is a `comment` with `reply_to` set to the first
+  comment's id and no anchor of its own. Resolving resolves the thread.
+- **Re-anchoring.** An edit before an anchored range shifts it; an edit
+  inside it grows or shrinks it; an edit that removes all of it orphans
+  the annotation (nothing is deleted). The stored quote, prefix, suffix and
+  hint are rewritten from the prose on every save. Attaching runs in
+  order: the quote at the hint, then the occurrence of the quote whose
+  prefix and suffix match best, then a fuzzy match of the quote (edit
+  distance at most a quarter of its length, with the prefix and suffix
+  breaking ties); otherwise orphaned.
+  - Edges: inserting exactly at a range's start shifts it and at its end
+    leaves it alone (neither grows it); an edit overlapping one side from
+    outside trims that side; replacing exactly the range's text keeps the
+    annotation on the new text.
+  - Away from the hint, a place must be *confident*: about two words of
+    the prefix and suffix match (or all of one side, at the scene's start
+    or end), or the quote is long (32 bytes or more). Otherwise a comment
+    on a deleted "Mara" would jump to the next "Mara"; it is orphaned
+    instead.
+  - Saving new prose re-attaches the scene's annotations in memory the
+    same way; the editor then saves them with their exact ranges.
+- In the editor, a comment's range gets a faint background and a gutter
+  icon; a suggestion shows its replacement struck-through-and-inserted on
+  hover, with **Apply** and **Reject**. Annotations for the open scene are
+  listed in the inspector (with the orphans, each with **Place at
+  selection**) and in the annotation picker. Comments and suggestions
+  hidden by `resolved`, `applied` or `rejected` are kept in the file and
+  shown in the inspector under "Closed".
+- The editor saves annotations with the scene: same autosave, same commit.
+  Annotation-only changes (adding a comment) schedule a save too.
+- **Undo.** Applying, rejecting and resolving are steps of the editor's
+  undo history: an apply goes with its text edit, a reject or resolve is a
+  step that changes no text. Undoing one puts the annotation's status and
+  place back (an applied suggestion is open again on its original text);
+  redo does it again. Adding, placing and deleting are not undo steps.
+- **Deleting** a comment that has replies, or a note whose body someone
+  else wrote (an agent, Harper), asks first, from every way of deleting
+  (card, command, inspector). The writer's own notes go at once.
+- Comments, replies and suggestions may run to several lines: in their
+  dialog Enter starts a new line, Ctrl+Enter (or the button) submits and
+  Escape cancels. Cards show every line; the inspector, the first.
+- `link` and `no-link` are made from the editor ("Link selection to
+  entity…", "Don't link here") and removed from the hover card.
+- Keys: in Helix and Vim, annotation commands are a `leader c` group
+  (`c` comment, `s` suggest, `r` reply, `d` resolve, `a` apply, `x`
+  reject, `l` link, `n` don't link, `u` remove link, `D` delete), `]c`/`[c`
+  move between them, and `leader A` opens the annotation picker (`leader a`
+  is "fix diagnostic", as code actions are in Helix). In Standard they are
+  `Ctrl+Alt+…` chords (`M` comment, `Shift+M` suggest, `.`/`,` next and
+  previous) and `Ctrl+Shift+O` opens the picker.
+- The bottom panel (Review, Diagnostics; milestone 5, [UI, Layout](../ui/README.md#layout)) also
+  lists agents' and Harper's open notes across all scenes, and the open
+  scene's diagnostics.

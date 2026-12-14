@@ -1,5 +1,6 @@
-//! Spelling and grammar in the workspace (`docs/design.md` §5, Language
-//! tools): the status bar's count of the open document's issues.
+//! Spelling and grammar in the workspace
+//! (`docs/design/editor/language-tools.md`): the status bar's count of the
+//! open document's issues.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::Sizable as _;
@@ -23,7 +24,7 @@ impl Workspace {
                 .ghost()
                 .xsmall()
                 .label(label)
-                .tooltip_with_action("Go to the next spelling or grammar issue", &NextDiagnostic, Some(crate::editor::CONTEXT))
+                .tooltip(crate::keys::tooltip("Go to the next spelling or grammar issue", &NextDiagnostic, cx))
                 .on_click(move |_, window, cx| {
                     editor.update(cx, |editor, cx| {
                         editor.focus(window, cx);

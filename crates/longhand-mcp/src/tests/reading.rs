@@ -1,0 +1,210 @@
+//! The read tools: the overview, the manuscript, the bible, search,
+//! mentions, annotations and proposals.
+
+use std::fs;
+
+use longhand_core::Project;
+use longhand_core::annotation::Annotation;
+use serde_json::json;
+
+use super::{Harness, PROSE, sample_project, slug};
+use crate::Options;
+
+#[test]
+fn project_info_and_structure() {
+    let mut h = Harness::new();
+    let info = h.ok("project_info", json!({}));
+    assert!(info.starts_with("# The Tide\n"), "{info}");
+    assert!(info.contains("1 chapter, 2 scenes"), "{info}");
+    assert!(info.contains("3 entities (2 characters, 1 location)"), "{info}");
+    assert!(info.contains("1 not reviewed yet"), "{info}");
+    assert!(info.contains("Open comments and suggestions: 2 (1 yours)"), "{info}");
+    assert!(info.contains("Open proposals: 1 (1 yours)"), "{info}");
+    assert!(info.contains("You are `agent:test-client`"), "{info}");
+    assert!(info.contains("No task in progress"), "{info}");
+
+    let structure = h.ok("list_structure", json!({}));
+    assert!(structure.contains("## 1. Chapter 1 (`chapter-1`)"), "{structure}");
+    assert!(structure.contains("1. `untitled-scene`: Untitled scene (draft, 0 words)"), "{structure}");
+    assert!(
+        structure.contains("2. `dockside`: Dockside (draft, 32 words, POV `mara-voss`): Mara arrives in Port Calder"),
+        "{structure}"
+    );
+}
+
+#[test]
+fn project_info_reports_goals_and_writing() {
+    let mut h = Harness::new();
+    let info = h.ok("project_info", json!({}));
+    assert!(info.contains("- Manuscript: 1 chapter, 2 scenes, 32 words\n"), "{info}");
+    assert!(info.contains("- Goals: none set (`[goals]` in longhand.toml)"), "{info}");
+    assert!(info.contains("- Writing sessions (stats/sessions.jsonl): none recorded yet"), "{info}");
+
+    let manifest = h.root.join("longhand.toml");
+    let text = fs::read_to_string(&manifest).unwrap();
+    let goals = "[goals]\nwords = 1000\ndeadline = \"2026-12-23\"\ndaily = 10\nsession = 5\n";
+    fs::write(&manifest, format!("{text}\n{goals}")).unwrap();
+    let mut session = longhand_core::stats::Session::start("2026-12-14T09:00:00Z".parse().unwrap(), None);
+    session.record("dockside", 0, 32);
+    longhand_core::stats::append(&h.root, &session).unwrap();
+    // The tool works it out at the time it's called; the lines at a fixed time:
+    h.ok("project_info", json!({}));
+    let lines = crate::read::progress_lines(
+        &h.server.project,
+        "2026-12-14T18:00:00Z".parse().unwrap(),
+        &jiff::tz::TimeZone::UTC,
+    );
+    assert_eq!(
+        lines,
+        [
+            "Goals: manuscript 1000 words (32 written, 968 left); deadline 2026-12-23 (10 days left, 97 words a day \
+             needed); 10 words a day; sessions of 5 words",
+            "Writing sessions (stats/sessions.jsonl): 32 words today; 1 day in a row meeting the daily goal; 2 words a \
+             day over the last 14 days (the 968 words left at that pace: done on 2028-02-10)",
+        ]
+    );
+    let info = h.ok("project_info", json!({}));
+    assert!(info.contains("- Goals: manuscript 1000 words (32 written, 968 left)"), "{info}");
+}
+
+#[test]
+fn reads_scenes() {
+    let mut h = Harness::new();
+    let plain = h.ok("read_scene", json!({ "scene": "dockside" }));
+    assert!(plain.starts_with("# Scene `dockside`: Dockside\n"), "{plain}");
+    assert!(plain.contains("Scene 2 of 2 in chapter 1, Chapter 1 (`chapter-1`); 32 words; 2 open"), "{plain}");
+    assert!(plain.contains("Mentions: Mara Voss (`mara-voss`) ×2."), "{plain}");
+    assert!(plain.contains("```toml\nid = \"dockside\"\ntitle = \"Dockside\"\npov = \"mara-voss\""), "{plain}");
+    assert!(plain.contains(PROSE.trim_end()), "{plain}");
+
+    let numbered = h.ok("read_scene", json!({ "scene": "dockside", "numbered": true }));
+    assert!(numbered.contains("[1] The ship came in"), "{numbered}");
+    assert!(numbered.contains("\n[2] Mara Voss stood on the quay."), "{numbered}");
+    assert!(numbered.contains("\n[3] Mara’s trunk"), "{numbered}");
+
+    let missing = h.err("read_scene", json!({ "scene": "docksid" }));
+    assert!(missing.contains("no scene `docksid`") && missing.contains("Did you mean `dockside`?"), "{missing}");
+}
+
+#[test]
+fn reads_the_bible() {
+    let mut h = Harness::new();
+    let types = h.ok("list_entity_types", json!({}));
+    assert!(types.contains("## Character (`character`): 2 sheets in bible/characters/"), "{types}");
+    assert!(types.contains("key = \"role\"\nkind = \"enum\""), "{types}");
+
+    let all = h.ok("list_entities", json!({}));
+    assert!(all.contains("- `mara-voss`: Mara Voss (aliases: Mara); provenance `human`; A young woman"), "{all}");
+    assert!(all.contains("- `tobin`: Tobin; provenance `agent`"), "{all}");
+    assert!(all.contains("`port-calder`"), "{all}");
+    let places = h.ok("list_entities", json!({ "type": "location" }));
+    assert!(places.contains("port-calder") && !places.contains("mara-voss"), "{places}");
+    assert!(h.err("list_entities", json!({ "type": "ship" })).contains("`character`"));
+
+    let mara = h.ok("read_entity", json!({ "id": "mara-voss" }));
+    assert!(mara.starts_with("# Mara Voss (`mara-voss`), a character\n"), "{mara}");
+    assert!(mara.contains("File: bible/characters/mara-voss.md"), "{mara}");
+    assert!(mara.contains("Provenance: `human`: written or edited by the writer; your changes become proposals"), "{mara}");
+    assert!(mara.contains("Open proposal `p-0001` by agent:test-client"), "{mara}");
+    assert!(mara.contains("Mentioned 2 times in 1 scene"), "{mara}");
+    assert!(mara.contains("role = \"protagonist\""), "{mara}");
+    assert!(mara.contains("Grey eyes, a sailor's walk."), "{mara}");
+    assert!(mara.contains("- `role` (enum: one of protagonist, antagonist, supporting, minor)"), "{mara}");
+    assert!(h.err("read_entity", json!({ "id": "mara" })).contains("Did you mean `mara-voss`?"));
+}
+
+#[test]
+fn searches() {
+    let mut h = Harness::new();
+    let phrase = h.ok("search", json!({ "query": "Nobody Was" }));
+    assert!(phrase.starts_with("1 match for"), "{phrase}");
+    assert!(phrase.contains("- scene `dockside` ¶1: The ship came in on the evening tide, and *nobody* was waiting."), "{phrase}");
+
+    let quotes = h.ok("search", json!({ "query": "mara's trunk" }));
+    assert!(quotes.contains("scene `dockside` ¶3"), "{quotes}");
+
+    let mara = h.ok("search", json!({ "query": "mara" }));
+    assert!(mara.contains("scene `dockside` synopsis") && mara.contains("entity `mara-voss` (character) name"), "{mara}");
+    let only = h.ok("search", json!({ "query": "mara", "in": "entities", "limit": 1 }));
+    assert!(only.contains("entity `mara-voss`") && !only.contains("scene `"), "{only}");
+    assert!(only.contains("more result"), "{only}");
+
+    let words = h.ok("search", json!({ "query": "home harbourmaster" }));
+    assert!(words.starts_with("No exact matches for the phrase") && words.contains("¶2"), "{words}");
+    let fuzzy = h.ok("search", json!({ "query": "harbormaster" }));
+    assert!(fuzzy.contains("approximate") && fuzzy.contains("The harbourmaster had gone home"), "{fuzzy}");
+    let field = h.ok("search", json!({ "query": "inheritance" }));
+    assert!(field.contains("entity `mara-voss` (character) field `summary`"), "{field}");
+    assert!(h.ok("search", json!({ "query": "zeppelin" })).starts_with("No matches"));
+    assert!(h.err("search", json!({ "query": "x", "in": "notes" })).contains("`in`"));
+}
+
+#[test]
+fn lists_mentions() {
+    let mut h = Harness::new();
+    let scene = h.ok("list_mentions", json!({ "scene": "dockside" }));
+    assert!(scene.contains("- `mara-voss`: Mara Voss (character), 2 times"), "{scene}");
+    let entity = h.ok("list_mentions", json!({ "entity": "mara-voss" }));
+    assert!(entity.contains("- `dockside`: Dockside (chapter `chapter-1`), 2 times"), "{entity}");
+    let none = h.ok("list_mentions", json!({ "entity": "tobin" }));
+    assert!(none.contains("No scene mentions Tobin"), "{none}");
+    assert!(h.err("list_mentions", json!({})).contains("either `scene`"));
+    assert!(h.err("list_mentions", json!({ "scene": "dockside", "entity": "tobin" })).contains("either"));
+}
+
+#[test]
+fn lists_annotations_and_proposals() {
+    let mut h = Harness::new();
+    let scene = h.ok("list_annotations", json!({ "scene": "dockside" }));
+    assert!(scene.contains("comment by human (the writer), ¶1: \"nobody\"\n  Too bleak?"), "{scene}");
+    assert!(
+        scene.contains("suggestion by agent:test-client (you), ¶2: \"harbourmaster\" → \"harbour-master\""),
+        "{scene}"
+    );
+    let all = h.ok("list_annotations", json!({}));
+    assert!(all.contains("## Scene `dockside` (Dockside)") && all.contains("Too bleak?"), "{all}");
+    let empty = h.ok("list_annotations", json!({ "scene": "untitled-scene" }));
+    assert!(empty.contains("No open annotations."), "{empty}");
+
+    let mine = h.ok("list_proposals", json!({}));
+    assert!(mine.contains("- `p-0001` by agent:test-client"), "{mine}");
+    assert!(mine.contains("entity `mara-voss` (bible/characters/mara-voss.md); waiting for the writer"), "{mine}");
+    assert!(mine.contains("Note: Her eyes are green in scene 3."), "{mine}");
+    let one = h.ok("list_proposals", json!({ "id": "p-0001" }));
+    assert!(one.contains("Green eyes, a sailor's walk."), "{one}");
+    assert!(h.err("list_proposals", json!({ "id": "p-9999" })).contains("no open proposal"));
+
+    h.request("initialize", json!({ "clientInfo": { "name": "other" } }));
+    assert!(h.ok("list_proposals", json!({})).contains("You (agent:other) have no open proposals"));
+    assert!(h.ok("list_proposals", json!({ "all": true })).contains("p-0001"));
+}
+
+#[test]
+fn revision_marks_are_not_listed_and_survive_agent_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("novel");
+    let mut project = sample_project(&root);
+    let dockside = slug("dockside");
+    let mut annotations = project.annotations(&dockside);
+    let at = PROSE.find("evening").unwrap();
+    annotations.add(Annotation::revision("dialogue", "morning"), Some(at..at + "evening".len()), PROSE);
+    // An empty mark: text the writer deleted.
+    let at = PROSE.find(" The harbourmaster").unwrap();
+    annotations.add(Annotation::revision("dialogue", " Nobody else."), Some(at..at), PROSE);
+    project.set_annotations(&dockside, annotations).unwrap();
+    let mut h = Harness::serve(dir, root.clone(), Project::open(&root).unwrap(), Options::default());
+
+    let listed = h.ok("list_annotations", json!({ "scene": "dockside", "include_closed": true }));
+    assert!(!listed.contains("revision") && !listed.contains("morning"), "{listed}");
+    assert!(listed.contains("Too bleak?"), "{listed}");
+    let all = h.ok("list_annotations", json!({}));
+    assert!(!all.contains("revision"), "{all}");
+
+    h.ok("add_annotation", json!({ "scene": "dockside", "kind": "comment", "quote": "quay", "body": "Which quay?" }));
+    let file = fs::read_to_string(root.join("annotations/dockside.jsonl")).unwrap();
+    assert_eq!(file.matches(r#""kind":"revision""#).count(), 2, "{file}");
+    assert!(file.contains(r#""original":"morning""#) && file.contains(r#""original":" Nobody else.""#), "{file}");
+    let id = file.lines().find(|l| l.contains("morning")).and_then(|l| l.split('"').nth(3)).unwrap().to_owned();
+    let refused = h.err("resolve_annotation", json!({ "scene": "dockside", "id": id }));
+    assert!(refused.contains("the writer"), "{refused}");
+}

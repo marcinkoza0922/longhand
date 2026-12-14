@@ -1,0 +1,281 @@
+//! The manual as a read-only page in the editor area: the chapter list
+//! beside the page, links between chapters and to sections, keys for the
+//! active keymap, keyboard scrolling and find in the page
+//! (`docs/design/ui/help.md`).
+//!
+//! A chapter is drawn as one Markdown view per section, in a scrolling
+//! column, so a section can be scrolled to the top and found again.
+
+use std::ops::Range;
+
+use gpui_kit::component::input::InputState;
+use gpui_kit::component::text::TextViewState;
+use gpui_kit::*;
+
+use super::{Section, chapters, locate, resolve_link, sections};
+
+mod find;
+mod render;
+
+actions!(
+    manual,
+    [
+        ScrollDown,
+        ScrollUp,
+        PageDown,
+        PageUp,
+        /// Go to the top of the page.
+        Top,
+        /// Go to the bottom of the page.
+        Bottom,
+        NextChapter,
+        PreviousChapter,
+        /// Go back to where you were before following a link.
+        Back,
+        Forward,
+        /// Find text in this chapter.
+        Find,
+        FindNext,
+        FindPrevious,
+        CloseFind,
+    ]
+);
+
+pub const CONTEXT: &str = "Manual";
+/// The chapter list and the page, not the find field: the keys that move
+/// around the page (and in Helix and Vim, letters) apply only here.
+pub const PAGE_CONTEXT: &str = "ManualPage";
+
+/// How far a line's scroll moves.
+const LINE: f32 = 48.;
+/// The width of the page's text column.
+const MEASURE: f32 = 760.;
+
+/// A place in the manual: a chapter and one of its sections.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Place {
+    chapter: usize,
+    section: usize,
+}
+
+struct Part {
+    section: Section,
+    state: Entity<TextViewState>,
+}
+
+pub struct ManualView {
+    focus: FocusHandle,
+    chapter: usize,
+    parts: Vec<Part>,
+    scroll: ScrollHandle,
+    /// The section to scroll to once the page is laid out.
+    pending: Option<usize>,
+    /// The section last gone to: until the page scrolls, that is where it
+    /// is, even if the end of the chapter keeps it from the top of the page.
+    anchored: Option<usize>,
+    /// The keymap the page's keys were written for.
+    keymap: Option<KeymapVersion>,
+    back: Vec<Place>,
+    forward: Vec<Place>,
+    find: Entity<InputState>,
+    find_open: bool,
+    /// Matches of the find query: part and range in its rendered text.
+    matches: Vec<(usize, Range<usize>)>,
+    current: Option<usize>,
+    /// The matches need finding again (the query or the page changed).
+    find_dirty: bool,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl ManualView {
+    /// Open at `location` (`keyboard.md#pickers`), or at the start.
+    pub fn new(location: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let find = cx.new(|cx| InputState::new(window, cx).placeholder("Find in this chapter"));
+        let subscriptions = vec![cx.subscribe_in(&find, window, Self::on_find_event)];
+        let mut this = Self {
+            focus: cx.focus_handle(),
+            chapter: 0,
+            parts: Vec::new(),
+            scroll: ScrollHandle::new(),
+            pending: None,
+            anchored: None,
+            keymap: None,
+            back: Vec::new(),
+            forward: Vec::new(),
+            find,
+            find_open: false,
+            matches: Vec::new(),
+            current: None,
+            find_dirty: false,
+            _subscriptions: subscriptions,
+        };
+        this.load_chapter(0, cx);
+        this.go_to(location, false, cx);
+        this
+    }
+
+    pub fn focus(&self, window: &mut Window, cx: &mut App) {
+        self.focus.focus(window, cx);
+    }
+
+    /// Where the page is: the chapter, and the section at the top.
+    pub fn location(&self) -> String {
+        let file = chapters()[self.chapter].file;
+        let section = self.current_section();
+        match self.parts.get(section).map(|p| p.section.anchor.as_str()) {
+            Some(anchor) if !anchor.is_empty() => format!("{file}#{anchor}"),
+            _ => file.to_owned(),
+        }
+    }
+
+    /// The section the page is at: the one gone to, until the page
+    /// scrolls; then the one at the top.
+    fn current_section(&self) -> usize {
+        self.pending.or(self.anchored).unwrap_or_else(|| self.top_section())
+    }
+
+    /// The section at the top of the page.
+    fn top_section(&self) -> usize {
+        let top = self.scroll.bounds().top();
+        (0..self.parts.len())
+            .take_while(|ix| {
+                self.scroll.bounds_for_item(*ix).is_some_and(|b| b.top() + self.scroll.offset().y <= top + px(1.))
+            })
+            .last()
+            .unwrap_or(0)
+    }
+
+    fn place(&self) -> Place {
+        Place { chapter: self.chapter, section: self.current_section() }
+    }
+
+    /// Go to `location` (`chapter.md`, `chapter.md#anchor`). With
+    /// `remember`, Back returns to where the page was.
+    pub fn go_to(&mut self, location: &str, remember: bool, cx: &mut Context<Self>) {
+        let Some((chapter, anchor)) = locate(location) else { return };
+        self.go_to_place(chapter, anchor.as_deref(), remember, cx);
+    }
+
+    fn go_to_place(&mut self, chapter: usize, anchor: Option<&str>, remember: bool, cx: &mut Context<Self>) {
+        if remember {
+            self.back.push(self.place());
+            self.forward.clear();
+        }
+        if chapter != self.chapter {
+            self.load_chapter(chapter, cx);
+        }
+        let section = anchor.and_then(|a| self.parts.iter().position(|p| p.section.anchor == a)).unwrap_or(0);
+        self.pending = Some(section);
+        self.anchored = Some(section);
+        cx.notify();
+    }
+
+    /// Show `chapter`, with its keys in the active keymap.
+    fn load_chapter(&mut self, chapter: usize, cx: &mut Context<Self>) {
+        self.chapter = chapter;
+        self.keymap = Some(cx.key_bindings().borrow().version());
+        let text = super::expand(chapters()[chapter].source, cx);
+        self.parts = sections(&text)
+            .into_iter()
+            .map(|section| {
+                let state = cx.new(|cx| TextViewState::markdown(&section.text, cx));
+                Part { section, state }
+            })
+            .collect();
+        self.scroll.set_offset(point(px(0.), px(0.)));
+        self.find_dirty = true;
+        cx.notify();
+    }
+
+    /// Follow a link on the page: in the manual, or out to the browser.
+    fn follow_link(&mut self, url: &str, cx: &mut Context<Self>) {
+        match resolve_link(chapters()[self.chapter].file, url) {
+            Some((chapter, anchor)) => self.go_to_place(chapter, anchor.as_deref(), true, cx),
+            None => cx.open_url(url),
+        }
+    }
+
+    // ---- Scrolling ------------------------------------------------------
+
+    fn scroll_by(&mut self, delta: Pixels, cx: &mut Context<Self>) {
+        self.pending = None;
+        self.anchored = None;
+        let mut offset = self.scroll.offset();
+        let max = self.scroll.max_offset().y;
+        offset.y = (offset.y - delta).clamp(-max, px(0.));
+        self.scroll.set_offset(offset);
+        cx.notify();
+    }
+
+    fn page(&self) -> Pixels {
+        (self.scroll.bounds().size.height - px(LINE)).max(px(LINE))
+    }
+
+    fn on_scroll_down(&mut self, _: &ScrollDown, _: &mut Window, cx: &mut Context<Self>) {
+        self.scroll_by(px(LINE), cx);
+    }
+
+    fn on_scroll_up(&mut self, _: &ScrollUp, _: &mut Window, cx: &mut Context<Self>) {
+        self.scroll_by(px(-LINE), cx);
+    }
+
+    fn on_page_down(&mut self, _: &PageDown, _: &mut Window, cx: &mut Context<Self>) {
+        let page = self.page();
+        self.scroll_by(page, cx);
+    }
+
+    fn on_page_up(&mut self, _: &PageUp, _: &mut Window, cx: &mut Context<Self>) {
+        let page = self.page();
+        self.scroll_by(-page, cx);
+    }
+
+    fn on_top(&mut self, _: &Top, _: &mut Window, cx: &mut Context<Self>) {
+        self.pending = None;
+        self.anchored = None;
+        self.scroll.set_offset(point(px(0.), px(0.)));
+        cx.notify();
+    }
+
+    fn on_bottom(&mut self, _: &Bottom, _: &mut Window, cx: &mut Context<Self>) {
+        self.pending = None;
+        self.anchored = None;
+        self.scroll.set_offset(point(px(0.), -self.scroll.max_offset().y));
+        cx.notify();
+    }
+
+    fn on_next_chapter(&mut self, _: &NextChapter, _: &mut Window, cx: &mut Context<Self>) {
+        if self.chapter + 1 < chapters().len() {
+            self.go_to_place(self.chapter + 1, None, true, cx);
+        }
+    }
+
+    fn on_previous_chapter(&mut self, _: &PreviousChapter, _: &mut Window, cx: &mut Context<Self>) {
+        if self.chapter > 0 {
+            self.go_to_place(self.chapter - 1, None, true, cx);
+        }
+    }
+
+    fn on_back(&mut self, _: &Back, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(place) = self.back.pop() {
+            self.forward.push(self.place());
+            self.show_place(place, cx);
+        }
+    }
+
+    fn on_forward(&mut self, _: &Forward, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(place) = self.forward.pop() {
+            self.back.push(self.place());
+            self.show_place(place, cx);
+        }
+    }
+
+    fn show_place(&mut self, place: Place, cx: &mut Context<Self>) {
+        if place.chapter != self.chapter {
+            self.load_chapter(place.chapter, cx);
+        }
+        let section = place.section.min(self.parts.len().saturating_sub(1));
+        self.pending = Some(section);
+        self.anchored = Some(section);
+        cx.notify();
+    }
+}

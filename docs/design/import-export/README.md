@@ -1,0 +1,25 @@
+# Import and export
+
+- [Export](export.md): the manuscript model, the Export dialog, Markdown, DOCX, ODT, EPUB and PDF, the project archive.
+- [Import](import.md): Scrivener projects, and DOCX or Markdown manuscripts with an assisted split.
+
+**Export**
+- **Project archive**: the project folder zipped, without `.git` by default.
+  It uses the `.longhand` extension and its own MIME type
+  (`application/x-longhand`), so it opens with a double-click and is unpacked
+  into a folder.
+- **Manuscript**: produced natively, without Pandoc as a dependency:
+  - DOCX in Standard Manuscript Format, plus ODT, via Rust writer crates
+    chosen in milestone 8;
+  - EPUB, built natively;
+  - PDF, by generating Typst markup and compiling it with Typst embedded as a
+    library;
+  - a single Markdown file (Pandoc-compatible, so Pandoc can still be used
+    by hand for anything else).
+
+**Import**
+- **Scrivener `.scriv`**: parse `.scrivx` for structure, convert the RTF
+  documents into scenes, and map synopses and labels into frontmatter.
+- **DOCX / Markdown**: an assisted split. The user chooses split rules
+  (headings, scene-break markers) and previews the resulting chapters and
+  scenes before importing.

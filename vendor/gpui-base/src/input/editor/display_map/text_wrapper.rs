@@ -1554,6 +1554,10 @@ pub(crate) struct LineLayout {
     /// Whether any run of this line carries a background color, so [`Self::paint_background`]
     /// can skip the glyph walk for the common case of a line without highlights.
     has_background: bool,
+    /// longhand: how tall each of its rows is, in line heights (see
+    /// [`crate::input::LineHeight`]). Every method that takes the line height
+    /// lays the rows out at this multiple of it.
+    pub(crate) height: f32,
 }
 
 impl LineLayout {
@@ -1567,6 +1571,17 @@ impl LineLayout {
             whitespace_chars: Vec::new(),
             whitespace_indicators: None,
             has_background: false,
+            height: 1.0,
+        }
+    }
+
+    /// longhand: the height of each of its rows, for the editor's line height.
+    #[inline]
+    pub(crate) fn row_height(&self, line_height: Pixels) -> Pixels {
+        if self.height == 1.0 {
+            line_height
+        } else {
+            line_height * self.height
         }
     }
 
@@ -1729,7 +1744,8 @@ impl LineLayout {
             // Always advance by actual line length. The last line gets +1 so the
             // cursor can be placed after the final character.
             acc_len += if is_last { line.len + 1 } else { line.len };
-            offset_y += last_layout.line_height;
+            // longhand: at this line's row height.
+            offset_y += self.row_height(last_layout.line_height);
         }
 
         None
@@ -1767,7 +1783,8 @@ impl LineLayout {
         let mut line_top = px(0.);
 
         for (i, line) in self.wrapped_lines.iter().enumerate() {
-            let line_bottom = line_top + last_layout.line_height;
+            // longhand: at this line's row height.
+            let line_bottom = line_top + self.row_height(last_layout.line_height);
             if pos.y >= line_top && pos.y < line_bottom {
                 return Some((i, offset, pos.x - self.row_x(i, last_layout.content_width)));
             }
@@ -1844,6 +1861,8 @@ impl LineLayout {
     }
 
     pub(crate) fn size(&self, line_height: Pixels) -> Size<Pixels> {
+        // longhand: at this line's row height.
+        let line_height = self.row_height(line_height);
         let width = self
             .wrapped_lines
             .iter()
@@ -1871,6 +1890,8 @@ impl LineLayout {
         if !self.has_background {
             return;
         }
+        // longhand: at this line's row height.
+        let line_height = self.row_height(line_height);
 
         for (ix, line) in self.wrapped_lines.iter().enumerate() {
             _ = line.paint_background(
@@ -1892,6 +1913,8 @@ impl LineLayout {
         window: &mut Window,
         cx: &mut App,
     ) {
+        // longhand: at this line's row height.
+        let line_height = self.row_height(line_height);
         for (ix, line) in self.wrapped_lines.iter().enumerate() {
             _ = line.paint(
                 pos + point(self.row_x(ix, content_width), ix * line_height),
@@ -2515,6 +2538,7 @@ mod tests {
             visible_range_offset: 0..0,
             lines: Rc::new(vec![]),
             line_height,
+            row_heights: Default::default(),
             wrap_width: None,
             wrapping_indent: WrappingIndent::default(),
             line_number_width: px(0.),
@@ -2859,6 +2883,7 @@ mod tests {
             visible_range_offset: 0..0,
             lines: Rc::new(vec![]),
             line_height: px(20.0),
+            row_heights: Default::default(),
             wrap_width: Some(px(10.)),
             wrapping_indent: WrappingIndent::Same,
             line_number_width: px(0.),

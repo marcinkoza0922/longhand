@@ -1,0 +1,173 @@
+//! Packing tests for the `.longhand` archive: round trips with and without
+//! history, what is left out, and the file metadata that survives.
+use std::io::{Cursor, Write as _};
+
+use zip::write::SimpleFileOptions;
+
+use super::*;
+
+#[test]
+fn round_trip_without_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(dir.path());
+    let archive = dir.path().join("out/Harbour.longhand");
+    let summary = write(&root, &archive, ArchiveOptions::default()).unwrap();
+
+    let names = names(&archive);
+    assert!(names.iter().all(|n| n.starts_with("Harbour/")), "{names:?}");
+    assert!(names.contains(&"Harbour/longhand.toml".to_owned()));
+    assert!(names.contains(&"Harbour/research/map.txt".to_owned()));
+    assert!(names.contains(&"Harbour/timeline/events/".to_owned()), "empty folders are kept");
+    assert!(!names.iter().any(|n| n.starts_with("Harbour/.git/") || n == "Harbour/.git/"), "{names:?}");
+    assert!(!names.iter().any(|n| n.starts_with("Harbour/exports")), "{names:?}");
+    assert_eq!(summary.files, names.iter().filter(|n| !n.ends_with('/')).count());
+    assert_eq!(summary.bytes, fs::metadata(&archive).unwrap().len());
+    assert!(summary.skipped.is_empty());
+    let leftovers: Vec<_> = fs::read_dir(dir.path().join("out")).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert_eq!(leftovers, ["Harbour.longhand"], "no temporary file left behind");
+
+    // Every entry is deflated, with a Unix-style relative path.
+    let mut zip = ZipArchive::new(fs::File::open(&archive).unwrap()).unwrap();
+    let manifest = zip.by_name("Harbour/longhand.toml").unwrap();
+    assert_eq!(manifest.compression(), CompressionMethod::Deflated);
+    drop(manifest);
+
+    let dest = dir.path().join("Unpacked Harbour");
+    let unpacked = unpack(&archive, &dest).unwrap();
+    assert_eq!(unpacked, dest);
+    let original = Project::open(&root).unwrap();
+    let copy = Project::open(&dest).unwrap();
+    assert_eq!(copy.manifest.id, original.manifest.id, "the same book");
+    assert_eq!(fs::read_to_string(dest.join("research/map.txt")).unwrap(), "The harbour, drawn by hand.");
+    assert!(dest.join("timeline/events").is_dir());
+    assert!(!dest.join("exports").exists());
+    assert!(fs::read_to_string(dest.join(".gitignore")).unwrap().lines().any(|l| l == "exports/"));
+
+    // A new history, of one commit, holding every file.
+    assert_eq!(history(&dest), ["Unpacked from Harbour.longhand"]);
+    let mut files: Vec<String> = tree(&dest).into_iter().filter(|p| !p.starts_with(".git/")).collect();
+    files.sort();
+    let mut expected: Vec<String> =
+        tree(&root).into_iter().filter(|p| !p.starts_with(".git/") && !p.starts_with("exports/")).collect();
+    expected.sort();
+    assert_eq!(files, expected);
+}
+
+#[test]
+fn round_trip_with_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(dir.path());
+    commit(&root, "Drew a map");
+    let before = history(&root);
+    assert_eq!(before.len(), 2);
+
+    let archive = dir.path().join("Harbour.longhand");
+    write(&root, &archive, ArchiveOptions { include_history: true }).unwrap();
+    let names = names(&archive);
+    assert!(names.contains(&"Harbour/.git/HEAD".to_owned()), "{names:?}");
+    assert!(!names.iter().any(|n| n.starts_with("Harbour/exports")));
+
+    let dest = dir.path().join("Copy");
+    unpack(&archive, &dest).unwrap();
+    assert_eq!(history(&dest), before, "the history as it was, with no commit added");
+    assert_eq!(fs::read_to_string(dest.join("research/map.txt")).unwrap(), "The harbour, drawn by hand.");
+}
+
+#[test]
+fn an_archive_inside_the_project_leaves_itself_out() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(dir.path());
+    let archive = root.join("research/Harbour.longhand");
+    write(&root, &archive, ArchiveOptions::default()).unwrap();
+    // Again, over the first: neither the old archive nor the new one's
+    // temporary file goes in.
+    write(&root, &archive, ArchiveOptions::default()).unwrap();
+    let names = names(&archive);
+    assert!(!names.iter().any(|n| n.ends_with(".longhand") || n.ends_with(".tmp")), "{names:?}");
+    assert!(names.contains(&"Harbour/research/map.txt".to_owned()));
+    let research: Vec<_> = fs::read_dir(root.join("research")).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert_eq!(research.len(), 2, "{research:?}");
+}
+
+#[test]
+fn a_relative_project_path_still_names_the_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(dir.path());
+    let archive = dir.path().join("a.longhand");
+    write(&root.join("research/.."), &archive, ArchiveOptions::default()).unwrap();
+    assert!(names(&archive).iter().all(|n| n.starts_with("Harbour/")));
+}
+
+#[test]
+fn only_projects_are_archived() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("loose")).unwrap();
+    let err = write(&dir.path().join("loose"), &dir.path().join("x.longhand"), ArchiveOptions::default()).unwrap_err();
+    assert!(matches!(err, Error::NotAProject(_)), "{err}");
+    assert!(!dir.path().join("x.longhand").exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn links_are_skipped_and_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(dir.path());
+    fs::write(dir.path().join("secret.txt"), "outside").unwrap();
+    std::os::unix::fs::symlink(dir.path().join("secret.txt"), root.join("research/secret.txt")).unwrap();
+    std::os::unix::fs::symlink(dir.path(), root.join("notes/everything")).unwrap();
+    let archive = dir.path().join("Harbour.longhand");
+    let summary = write(&root, &archive, ArchiveOptions::default()).unwrap();
+    assert_eq!(summary.skipped, ["notes/everything", "research/secret.txt"]);
+    let names = names(&archive);
+    assert!(!names.iter().any(|n| n.contains("secret") || n.contains("everything")), "{names:?}");
+}
+
+#[test]
+fn modification_times_and_permissions_survive() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(dir.path());
+    let at: jiff::Timestamp = "2020-05-06T07:08:09Z".parse().unwrap();
+    let map = fs::File::options().write(true).open(root.join("research/map.txt")).unwrap();
+    map.set_modified(SystemTime::try_from(at).unwrap()).unwrap();
+    drop(map);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        fs::write(root.join("research/tool.sh"), "#!/bin/sh\n").unwrap();
+        fs::set_permissions(root.join("research/tool.sh"), fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    let archive = dir.path().join("Harbour.longhand");
+    write(&root, &archive, ArchiveOptions::default()).unwrap();
+    let mut zip = ZipArchive::new(fs::File::open(&archive).unwrap()).unwrap();
+    let entry = zip.by_name("Harbour/research/map.txt").unwrap();
+    let dos = entry.last_modified().unwrap();
+    let local = jiff::tz::TimeZone::system().to_datetime(at);
+    assert_eq!((dos.year(), dos.month(), dos.day()), (2020, 5, local.day().unsigned_abs()));
+    drop(entry);
+
+    let dest = dir.path().join("Copy");
+    unpack(&archive, &dest).unwrap();
+    let modified = fs::metadata(dest.join("research/map.txt")).unwrap().modified().unwrap();
+    assert_eq!(jiff::Timestamp::try_from(modified).unwrap(), at);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let mode = fs::metadata(dest.join("research/tool.sh")).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o755);
+    }
+}
+
+#[test]
+fn dos_times_are_read_as_local_time_without_the_extended_field() {
+    let at = DateTime::from_date_and_time(2021, 3, 4, 5, 6, 8).unwrap();
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    zip.start_file("Harbour/longhand.toml", SimpleFileOptions::default().last_modified_time(at)).unwrap();
+    zip.write_all(b"x").unwrap();
+    let bytes = zip.finish().unwrap().into_inner();
+    let mut zip = ZipArchive::new(Cursor::new(bytes)).unwrap();
+    let entry = zip.by_index(0).unwrap();
+    let modified = jiff::Timestamp::try_from(modified_time(&entry).unwrap()).unwrap();
+    let local = jiff::tz::TimeZone::system().to_datetime(modified);
+    assert_eq!(local.to_string(), "2021-03-04T05:06:08");
+}
