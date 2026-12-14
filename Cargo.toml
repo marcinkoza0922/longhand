@@ -28,3 +28,31 @@ harper-core = "3.2"
 # Vendored third-party crates; see AGENTS.md and each crate's LONGHAND.md.
 [patch.crates-io]
 gpui-base = { path = "vendor/gpui-base" }
+
+# Harper (spelling and grammar) is ~10x slower unoptimized: seconds to build
+# a checker and to check a long scene. Optimize it and its hot dependencies
+# in dev builds too.
+[profile.dev.package]
+harper-core = { opt-level = 3, debug-assertions = false, overflow-checks = false }
+harper-brill.opt-level = 3
+harper-pos-utils.opt-level = 3
+harper-thesaurus.opt-level = 3
+fst.opt-level = 3
+levenshtein_automata.opt-level = 3
+trie-rs.opt-level = 3
+louds-rs.opt-level = 3
+fid-rs.opt-level = 3
+burn.opt-level = 3
+burn-core.opt-level = 3
+burn-tensor.opt-level = 3
+burn-ndarray.opt-level = 3
+burn-nn.opt-level = 3
+ndarray.opt-level = 3
+matrixmultiply.opt-level = 3
+unicode-script.opt-level = 3
+serde_json.opt-level = 3
+rmp-serde.opt-level = 3
+ruzstd.opt-level = 3
+zip.opt-level = 3
+miniz_oxide.opt-level = 3
+regex-automata.opt-level = 3
