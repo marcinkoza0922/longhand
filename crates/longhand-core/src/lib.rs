@@ -1,0 +1,22 @@
+//! Project model and file formats for Longhand.
+//!
+//! This crate has no GUI dependencies. The desktop app and the (future)
+//! `longhand mcp` server both build on it. See `docs/design.md` for the
+//! formats it implements.
+
+pub mod document;
+pub mod entity;
+pub mod error;
+pub mod frontmatter;
+mod fsutil;
+pub mod id;
+pub mod manifest;
+pub mod markdown;
+pub mod project;
+pub mod scene;
+pub mod structure;
+pub mod text;
+
+pub use error::{Error, Result};
+pub use id::Slug;
+pub use project::{Problem, Project};

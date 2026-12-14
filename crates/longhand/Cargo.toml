@@ -1,0 +1,20 @@
+[package]
+name = "longhand"
+description = "A desktop application for writing novels"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+longhand-core.workspace = true
+anyhow.workspace = true
+gpui-kit = "0.13"
+
+[dev-dependencies]
+# GPUI's headless test platform. `gpui` must name the same crate gpui-kit uses,
+# because the `#[gpui::test]` macro refers to it by that name.
+gpui = { package = "gpui-pre", version = "0.3.16", features = ["test-support"] }
+gpui-kit = { version = "0.13", features = ["test-support"] }
+tempfile = "3"

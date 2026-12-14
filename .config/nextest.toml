@@ -1,0 +1,19 @@
+# Test runner configuration: https://nexte.st/docs/configuration/
+#
+#   cargo nextest run                   # humans: default profile
+#   cargo nextest run --profile agent   # agents and scripts: quiet unless something fails
+
+[profile.default]
+slow-timeout = { period = "30s", terminate-after = 4 }
+
+[profile.agent]
+# Run everything, so one run reports every failure.
+fail-fast = false
+# Print nothing per passing test; only failures, during the run and in the summary.
+status-level = "fail"
+final-status-level = "fail"
+# Show each failing test's captured output once, grouped at the end.
+failure-output = "final"
+success-output = "never"
+# Don't let a hung test stall the run.
+slow-timeout = { period = "20s", terminate-after = 3 }

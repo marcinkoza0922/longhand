@@ -1,0 +1,17 @@
+name = "Concept"
+plural = "concepts"
+icon = "lightbulb"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names for this concept. Used for automatic links."
+
+[[field]]
+key = "kind"
+kind = "enum"
+options = ["theme", "motif", "magic", "technology", "custom", "other"]
+
+[[field]]
+key = "summary"
+kind = "longtext"

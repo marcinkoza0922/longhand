@@ -1,0 +1,17 @@
+name = "Faction"
+plural = "factions"
+icon = "users"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names for this group. Used for automatic links."
+
+[[field]]
+key = "members"
+kind = "list"
+help = "Ids of characters who belong to this faction."
+
+[[field]]
+key = "summary"
+kind = "longtext"

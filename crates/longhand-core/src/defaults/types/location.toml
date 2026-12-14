@@ -1,0 +1,17 @@
+name = "Location"
+plural = "locations"
+icon = "map"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names for this place. Used for automatic links."
+
+[[field]]
+key = "within"
+kind = "ref"
+help = "The larger location this one is part of."
+
+[[field]]
+key = "summary"
+kind = "longtext"

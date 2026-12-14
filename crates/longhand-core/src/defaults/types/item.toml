@@ -1,0 +1,16 @@
+name = "Item"
+plural = "items"
+icon = "box"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names for this item. Used for automatic links."
+
+[[field]]
+key = "owner"
+kind = "ref"
+
+[[field]]
+key = "summary"
+kind = "longtext"

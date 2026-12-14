@@ -1,0 +1,22 @@
+name = "Character"
+plural = "characters"
+icon = "user"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names the manuscript uses for this character. Used for automatic links."
+
+[[field]]
+key = "role"
+kind = "enum"
+options = ["protagonist", "antagonist", "supporting", "minor"]
+
+[[field]]
+key = "born"
+kind = "date"
+
+[[field]]
+key = "summary"
+kind = "longtext"
+help = "One or two sentences: who they are and what they want."

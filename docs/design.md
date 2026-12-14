@@ -659,7 +659,7 @@ There are three keymap presets: **Standard** (CUA-style), **Helix** and
 
 | # | Milestone | Contents |
 |---|---|---|
-| 0 | Skeleton and spike | GPUI Kit window, open/create project, manifest, binder; **prose editor spike** |
+| 0 | Skeleton and spike | GPUI Kit window, open/create project, manifest, binder; **prose editor spike** — *done* |
 | 1 | Writing | Scene editor (three views), structure editing, word counts, autosave, git auto-commit |
 | 2 | Keyboard | Keymap system, Helix and Vim presets, pickers, command palette, prose text objects |
 | 3 | Bible | Entity types and sheets, auto-linking, inspector |
@@ -675,11 +675,13 @@ There are three keymap presets: **Standard** (CUA-style), **Helix** and
 
 These need to be checked early, mostly as part of the milestone 0 spike.
 
-1. **Prose editor.** Three views of one buffer (source, live preview,
-   rendered), hidden markers, inline decorations for annotations and links,
-   and modal editing with prose text objects. GPUI Kit's editor is built for
-   code. We may need a custom editor component built on GPUI text layout.
-   This is the biggest single piece of work in the project.
+1. **Prose editor.** Spike done in milestone 0; see
+   [`docs/spikes/prose-editor.md`](spikes/prose-editor.md). GPUI Kit's
+   `EditorState` covers the Source view and has the hooks later milestones
+   need. The open problem is *hiding* Markdown markers for a true live preview
+   and for the rendered view. Three options are listed there: Textarea with
+   inline tokens, a "concealed ranges" feature upstream, or a projection
+   buffer.
 2. **Git push.** Push runs the system `git` binary (see §7). If `gix`'s own
    push support turns out to be mature enough, that could change later; it
    isn't needed for anything else.

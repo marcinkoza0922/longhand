@@ -1,0 +1,144 @@
+//! Styling spans for the Markdown subset Longhand uses (see `docs/design.md`).
+//!
+//! These are byte ranges into the prose, for the editor to style. Pandoc
+//! fenced divs (`::: centered`) and bracketed spans (`[x]{.smallcaps}`) are
+//! not recognized yet.
+
+use std::ops::Range;
+
+use pulldown_cmark::{Event, Options, Parser, Tag};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpanKind {
+    /// Text inside `*…*` or `_…_`, markers included.
+    Emphasis,
+    /// Text inside `**…**` or `__…__`, markers included.
+    Strong,
+    /// Formatting syntax: emphasis delimiters, heading `#`s, quote `>`s.
+    Marker,
+    /// A heading line inside a scene.
+    Heading,
+    /// A block quote (epigraphs, letters).
+    BlockQuote,
+    /// A scene break (`***`, `---`, `* * *`).
+    SceneBreak,
+    /// A footnote reference such as `[^1]`.
+    FootnoteRef,
+    /// A footnote definition block.
+    FootnoteDef,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Span {
+    pub range: Range<usize>,
+    pub kind: SpanKind,
+}
+
+/// Styling spans for `text`, ordered by start offset.
+pub fn spans(text: &str) -> Vec<Span> {
+    let mut out = Vec::new();
+    let mut push = |range: Range<usize>, kind| {
+        if range.start < range.end {
+            out.push(Span { range, kind });
+        }
+    };
+    let parser = Parser::new_ext(text, Options::ENABLE_FOOTNOTES).into_offset_iter();
+    for (event, range) in parser {
+        match event {
+            Event::Start(Tag::Emphasis) => {
+                push(range.clone(), SpanKind::Emphasis);
+                delimiters(text, &range, 1, &mut push);
+            }
+            Event::Start(Tag::Strong) => {
+                push(range.clone(), SpanKind::Strong);
+                delimiters(text, &range, 2, &mut push);
+            }
+            Event::Start(Tag::Heading { .. }) => {
+                let range = trim_newline(text, range);
+                push(range.clone(), SpanKind::Heading);
+                let line = &text[range.clone()];
+                let hashes = line.len() - line.trim_start_matches('#').len();
+                if hashes > 0 {
+                    let marker_end = range.start + hashes + usize::from(line[hashes..].starts_with(' '));
+                    push(range.start..marker_end, SpanKind::Marker);
+                }
+            }
+            Event::Start(Tag::BlockQuote(_)) => {
+                push(range.clone(), SpanKind::BlockQuote);
+                quote_markers(text, &range, &mut push);
+            }
+            Event::Start(Tag::FootnoteDefinition(_)) => push(range, SpanKind::FootnoteDef),
+            Event::FootnoteReference(_) => push(range, SpanKind::FootnoteRef),
+            Event::Rule => push(trim_newline(text, range), SpanKind::SceneBreak),
+            _ => {}
+        }
+    }
+    out.sort_by_key(|s| (s.range.start, std::cmp::Reverse(s.range.end)));
+    out
+}
+
+/// Push markers for the `n`-byte delimiters at both ends of `range`.
+fn delimiters(text: &str, range: &Range<usize>, n: usize, push: &mut impl FnMut(Range<usize>, SpanKind)) {
+    let s = &text[range.clone()];
+    let is_delim = |b: u8| b == b'*' || b == b'_';
+    if s.len() >= 2 * n && s.bytes().take(n).all(is_delim) && s.bytes().rev().take(n).all(is_delim) {
+        push(range.start..range.start + n, SpanKind::Marker);
+        push(range.end - n..range.end, SpanKind::Marker);
+    }
+}
+
+/// Push markers for the leading `>` (and one following space) of each line.
+fn quote_markers(text: &str, range: &Range<usize>, push: &mut impl FnMut(Range<usize>, SpanKind)) {
+    let mut offset = range.start;
+    for line in text[range.clone()].split_inclusive('\n') {
+        let indent = line.len() - line.trim_start_matches([' ', '\t']).len();
+        let rest = &line[indent..];
+        if let Some(after) = rest.strip_prefix('>') {
+            let len = 1 + usize::from(after.starts_with(' '));
+            push(offset + indent..offset + indent + len, SpanKind::Marker);
+        }
+        offset += line.len();
+    }
+}
+
+fn trim_newline(text: &str, range: Range<usize>) -> Range<usize> {
+    let trimmed = text[range.clone()].trim_end_matches(['\n', '\r']);
+    range.start..range.start + trimmed.len()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use SpanKind::*;
+
+    fn kinds(text: &str) -> Vec<(&str, SpanKind)> {
+        spans(text).into_iter().map(|s| (&text[s.range], s.kind)).collect()
+    }
+
+    #[test]
+    fn emphasis_and_markers() {
+        assert_eq!(
+            kinds("A *quiet* **loud** day."),
+            vec![
+                ("*quiet*", Emphasis),
+                ("*", Marker),
+                ("*", Marker),
+                ("**loud**", Strong),
+                ("**", Marker),
+                ("**", Marker),
+            ]
+        );
+    }
+
+    #[test]
+    fn blocks() {
+        let text = "## Interlude\n\n> Dear Mara,\n> come home.\n\n***\n\nText[^1].\n\n[^1]: A note.\n";
+        let got = kinds(text);
+        assert!(got.contains(&("## Interlude", Heading)));
+        assert!(got.contains(&("## ", Marker)));
+        assert!(got.contains(&("> ", Marker)));
+        assert!(got.contains(&("***", SceneBreak)));
+        assert!(got.contains(&("[^1]", FootnoteRef)));
+        assert!(got.iter().any(|(_, k)| *k == FootnoteDef));
+    }
+}
