@@ -1,16 +1,39 @@
 //! The `.longhand` project archive (`docs/design.md` §9): the project
 //! folder zipped under one folder named like it, without `.git` unless
 //! asked, never `exports/`; and unpacking one safely.
-//! Placeholder: lands in milestone 8.
+//!
+//! An archive is a plain zip, so any unzip tool opens it. Entries carry
+//! their modification times twice: as the zip's local DOS time, and as an
+//! extended-timestamp field in UTC, which [`unpack`] prefers.
 
-use std::path::{Path, PathBuf};
+use std::fs;
+use std::io::{self, BufReader, BufWriter, Read, Seek};
+use std::path::{Component, Path, PathBuf};
+use std::time::SystemTime;
 
+use zip::write::{FullFileOptions, SimpleFileOptions};
+use zip::{CompressionMethod, DateTime, ExtraField, ZipArchive, ZipWriter};
+
+use crate::manifest::{MANIFEST_FILE, Manifest};
+use crate::vcs::Vcs;
 use crate::{Error, Result};
+
+#[cfg(test)]
+mod tests;
 
 /// The archive's file extension, without the dot.
 pub const EXTENSION: &str = "longhand";
 /// Its MIME type.
 pub const MIME_TYPE: &str = "application/x-longhand";
+
+/// The project's own folders an archive never holds: its history unless
+/// asked for, and the exports made from it.
+const GIT_DIR: &str = ".git";
+const EXPORTS_DIR: &str = "exports";
+
+/// The extended-timestamp extra field (Info-ZIP "UT"): the modification
+/// time in UTC seconds, so unpacking restores it whatever the time zone.
+const EXTENDED_TIMESTAMP: u16 = 0x5455;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ArchiveOptions {
@@ -24,24 +47,370 @@ pub struct ArchiveSummary {
     pub files: usize,
     /// The archive's size.
     pub bytes: u64,
+    /// What was left out because an archive can't safely hold it: symbolic
+    /// links (never followed), other special files, and names that aren't
+    /// valid UTF-8. Paths relative to the project folder, `/`-separated.
+    pub skipped: Vec<String>,
 }
 
 /// Zip the project at `root` into `dest` (atomically).
-pub fn write(_root: &Path, _dest: &Path, _options: ArchiveOptions) -> Result<ArchiveSummary> {
-    Err(Error::Invalid("project archives aren't built yet".into()))
+pub fn write(root: &Path, dest: &Path, options: ArchiveOptions) -> Result<ArchiveSummary> {
+    let root = fs::canonicalize(root).map_err(|e| Error::io(root, e))?;
+    if !root.join(MANIFEST_FILE).is_file() {
+        return Err(Error::NotAProject(root));
+    }
+    let top = root
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| Error::Invalid(format!("{}: the project folder's name can't be archived", root.display())))?
+        .to_owned();
+
+    let file_name = dest.file_name().ok_or_else(|| Error::Invalid(format!("{} isn't a file name", dest.display())))?;
+    let dir = match dest.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    };
+    fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
+    let dir = fs::canonicalize(dir).map_err(|e| Error::io(dir, e))?;
+    let dest = dir.join(file_name);
+    let tmp = dir.join(format!(".{}.{}.tmp", file_name.to_string_lossy(), std::process::id()));
+
+    let mut walk = Walk {
+        // The archive itself, when it's written inside the project.
+        leave_out: vec![dest.clone(), tmp.clone()],
+        include_history: options.include_history,
+        summary: ArchiveSummary::default(),
+    };
+    let result = (|| -> Result<()> {
+        let file = fs::File::create(&tmp).map_err(|e| Error::io(&tmp, e))?;
+        let mut zip = ZipWriter::new(BufWriter::new(file));
+        walk.dir(&mut zip, &root, &top, "")?;
+        let file = zip.finish().map_err(|e| zip_error(&tmp, e))?;
+        let file = file.into_inner().map_err(|e| Error::io(&tmp, e.into_error()))?;
+        file.sync_all().map_err(|e| Error::io(&tmp, e))?;
+        fs::rename(&tmp, &dest).map_err(|e| Error::io(&dest, e))
+    })();
+    if let Err(e) = result {
+        let _ = fs::remove_file(&tmp);
+        return Err(e);
+    }
+    let mut summary = walk.summary;
+    summary.bytes = fs::metadata(&dest).map_err(|e| Error::io(&dest, e))?.len();
+    Ok(summary)
+}
+
+/// The walk through the project folder that [`write`] zips.
+struct Walk {
+    leave_out: Vec<PathBuf>,
+    include_history: bool,
+    summary: ArchiveSummary,
+}
+
+impl Walk {
+    /// Add the directory `path` as `name/` (`rel` relative to the project),
+    /// then everything in it, in name order so archives are reproducible.
+    fn dir<W: io::Write + Seek>(&mut self, zip: &mut ZipWriter<W>, path: &Path, name: &str, rel: &str) -> Result<()> {
+        let meta = fs::symlink_metadata(path).map_err(|e| Error::io(path, e))?;
+        zip.add_directory(format!("{name}/"), entry_options(&meta)?).map_err(|e| zip_error(path, e))?;
+
+        let mut entries = fs::read_dir(path)
+            .and_then(|entries| entries.collect::<io::Result<Vec<_>>>())
+            .map_err(|e| Error::io(path, e))?;
+        entries.sort_by_key(|e| e.file_name());
+        for entry in entries {
+            let path = entry.path();
+            let child_rel = |n: &str| if rel.is_empty() { n.to_owned() } else { format!("{rel}/{n}") };
+            let Some(file_name) = entry.file_name().to_str().map(str::to_owned) else {
+                self.summary.skipped.push(child_rel(&entry.file_name().to_string_lossy()));
+                continue;
+            };
+            if self.leave_out.contains(&path) {
+                continue;
+            }
+            if rel.is_empty() && (file_name == EXPORTS_DIR || (file_name == GIT_DIR && !self.include_history)) {
+                continue;
+            }
+            let meta = fs::symlink_metadata(&path).map_err(|e| Error::io(&path, e))?;
+            let child_name = format!("{name}/{file_name}");
+            if meta.is_dir() {
+                self.dir(zip, &path, &child_name, &child_rel(&file_name))?;
+            } else if meta.is_file() {
+                let options = entry_options(&meta)?.compression_method(CompressionMethod::Deflated);
+                let options = options.large_file(meta.len() >= u64::from(u32::MAX));
+                zip.start_file(child_name, options).map_err(|e| zip_error(&path, e))?;
+                let mut file = fs::File::open(&path).map_err(|e| Error::io(&path, e))?;
+                io::copy(&mut file, zip).map_err(|e| Error::io(&path, e))?;
+                self.summary.files += 1;
+            } else {
+                // A symbolic link (which could point anywhere, and which
+                // unpacking refuses) or a device, socket or pipe.
+                self.summary.skipped.push(child_rel(&file_name));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// An entry's options: its modification time, both ways, and on Unix its
+/// permissions.
+fn entry_options(meta: &fs::Metadata) -> Result<FullFileOptions<'static>> {
+    let mut options = SimpleFileOptions::default().into_full_options();
+    if let Some(modified) = meta.modified().ok().and_then(|m| jiff::Timestamp::try_from(m).ok()) {
+        options = options.last_modified_time(dos_time(modified));
+        if let Ok(seconds) = u32::try_from(modified.as_second()) {
+            let mut field = vec![1u8];
+            field.extend_from_slice(&seconds.to_le_bytes());
+            options.add_extra_data(EXTENDED_TIMESTAMP, field, false).map_err(|e| Error::Invalid(e.to_string()))?;
+        }
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        options = options.unix_permissions(meta.permissions().mode() & 0o777);
+    }
+    Ok(options)
+}
+
+/// A zip's DOS date and time: local, to two seconds, 1980 to 2107.
+fn dos_time(at: jiff::Timestamp) -> DateTime {
+    let local = jiff::tz::TimeZone::system().to_datetime(at);
+    DateTime::from_date_and_time(
+        u16::try_from(local.year()).unwrap_or(0),
+        local.month().unsigned_abs(),
+        local.day().unsigned_abs(),
+        local.hour().unsigned_abs(),
+        local.minute().unsigned_abs(),
+        local.second().unsigned_abs(),
+    )
+    .unwrap_or_default()
+}
+
+fn zip_error(path: &Path, e: impl std::fmt::Display) -> Error {
+    Error::parse(path, e)
 }
 
 /// Where [`unpack`] puts an archive by default: beside it, in a folder
 /// named after it, with " (2)", " (3)"… added if that exists.
 pub fn default_destination(archive: &Path) -> PathBuf {
     let stem = archive.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "Project".into());
-    archive.with_file_name(stem)
+    let taken = |path: &Path| fs::symlink_metadata(path).is_ok();
+    let first = archive.with_file_name(&stem);
+    if !taken(&first) {
+        return first;
+    }
+    (2..)
+        .map(|n| archive.with_file_name(format!("{stem} ({n})")))
+        .find(|candidate| !taken(candidate))
+        .expect("some number is free")
 }
 
 /// Unpack `archive` into `dest`, which must not exist or be empty.
 /// Refuses entries that would land outside it (`..`, absolute paths,
 /// links). If the archive holds no `.git`, starts a repository with the
 /// first commit "Unpacked from <file name>". Returns the project folder.
-pub fn unpack(_archive: &Path, _dest: &Path) -> Result<PathBuf> {
-    Err(Error::Invalid("project archives aren't built yet".into()))
+/// A history's hooks (`.git/hooks/`) are left out: they are programs, and
+/// an archive may come from anyone.
+///
+/// Every entry is checked before anything is written; if unpacking fails
+/// after that, what was unpacked is removed again.
+pub fn unpack(archive: &Path, dest: &Path) -> Result<PathBuf> {
+    let created = match fs::symlink_metadata(dest) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => true,
+        Err(e) => return Err(Error::io(dest, e)),
+        Ok(meta) if meta.is_dir() => {
+            let mut entries = fs::read_dir(dest).map_err(|e| Error::io(dest, e))?;
+            if entries.next().is_some() {
+                return Err(Error::AlreadyExists(dest.to_path_buf()));
+            }
+            false
+        }
+        Ok(_) => return Err(Error::AlreadyExists(dest.to_path_buf())),
+    };
+
+    let file = fs::File::open(archive).map_err(|e| Error::io(archive, e))?;
+    let mut zip = ZipArchive::new(BufReader::new(file)).map_err(|e| zip_error(archive, e))?;
+    let plan = plan(&mut zip, archive)?;
+
+    let result = (|| {
+        fs::create_dir_all(dest).map_err(|e| Error::io(dest, e))?;
+        let dest = fs::canonicalize(dest).map_err(|e| Error::io(dest, e))?;
+        extract(&mut zip, &plan, &dest)?;
+        if !dest.join(GIT_DIR).exists() {
+            let name = archive.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            start_history(&dest, &format!("Unpacked from {name}"))?;
+        }
+        Ok(())
+    })();
+    if let Err(e) = result {
+        remove_unpacked(dest, created);
+        return Err(e);
+    }
+    Ok(dest.to_path_buf())
+}
+
+/// One entry to unpack: where it goes, relative to the project folder.
+struct Planned {
+    index: usize,
+    path: PathBuf,
+    dir: bool,
+}
+
+/// Check every entry, and work out where each goes. Refuses the whole
+/// archive if any entry is unsafe, or if it isn't one project folder.
+fn plan<R: Read + Seek>(zip: &mut ZipArchive<R>, archive: &Path) -> Result<Vec<Planned>> {
+    let refuse = |message: String| Error::Invalid(format!("{} can't be unpacked: {message}", archive.display()));
+    let mut top: Option<String> = None;
+    let mut plan = Vec::new();
+    let mut has_manifest = false;
+    for index in 0..zip.len() {
+        let entry = zip.by_index_raw(index).map_err(|e| zip_error(archive, e))?;
+        let name = entry.name().to_owned();
+        if entry.encrypted() {
+            return Err(refuse(format!("{name:?} is encrypted")));
+        }
+        if name.contains('\\') || name.contains('\0') {
+            return Err(refuse(format!("{name:?} isn't a plain path")));
+        }
+        let dir = entry.is_dir();
+        if entry.is_symlink() {
+            return Err(refuse(format!("{name:?} is a link")));
+        }
+        if let Some(mode) = entry.unix_mode() {
+            let kind = mode & 0o170_000;
+            if kind != 0 && kind != 0o100_000 && kind != 0o040_000 {
+                return Err(refuse(format!("{name:?} is a special file")));
+            }
+        }
+        // The zip crate's check, then our own, stricter one: only plain
+        // names, no `.`, `..`, root or empty components.
+        let enclosed = entry.enclosed_name().ok_or_else(|| refuse(format!("{name:?} lies outside the folder")))?;
+        let parts: Vec<&str> = name.strip_suffix('/').unwrap_or(&name).split('/').collect();
+        if parts.iter().any(|p| p.is_empty() || *p == "." || *p == "..") {
+            return Err(refuse(format!("{name:?} lies outside the folder")));
+        }
+        let components: Vec<_> = enclosed.components().collect();
+        if components.len() != parts.len() || !components.iter().all(|c| matches!(c, Component::Normal(_))) {
+            return Err(refuse(format!("{name:?} lies outside the folder")));
+        }
+
+        match &top {
+            None => top = Some(parts[0].to_owned()),
+            Some(top) if top != parts[0] => {
+                return Err(refuse(format!("it holds more than one folder ({top:?} and {:?})", parts[0])));
+            }
+            Some(_) => {}
+        }
+        if parts.len() == 1 {
+            if !dir {
+                return Err(refuse(format!("{name:?} isn't inside the project folder")));
+            }
+            continue;
+        }
+        let path: PathBuf = parts[1..].iter().collect();
+        // Git hooks are programs git runs by itself: never from an archive.
+        if !dir && parts.len() > 3 && parts[1] == GIT_DIR && parts[2] == "hooks" {
+            continue;
+        }
+        if !dir && path == Path::new(MANIFEST_FILE) {
+            has_manifest = true;
+        }
+        plan.push(Planned { index, path, dir });
+    }
+    if top.is_none() {
+        return Err(refuse("it's empty".into()));
+    }
+    if !has_manifest {
+        return Err(refuse(format!("it isn't a Longhand project (no {MANIFEST_FILE} in its folder)")));
+    }
+    Ok(plan)
+}
+
+/// Write the planned entries under `dest` (canonical), with their
+/// modification times and (on Unix) permissions.
+fn extract<R: Read + Seek>(zip: &mut ZipArchive<R>, plan: &[Planned], dest: &Path) -> Result<()> {
+    for planned in plan {
+        let out = dest.join(&planned.path);
+        if planned.dir {
+            fs::create_dir_all(&out).map_err(|e| Error::io(&out, e))?;
+            continue;
+        }
+        let parent = out.parent().unwrap_or(dest);
+        fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
+        // Checked again on disk: nothing on the way may lead elsewhere.
+        let real_parent = fs::canonicalize(parent).map_err(|e| Error::io(parent, e))?;
+        if !real_parent.starts_with(dest) {
+            return Err(Error::Invalid(format!("{} lies outside {}", out.display(), dest.display())));
+        }
+        let mut entry = zip.by_index(planned.index).map_err(|e| zip_error(&out, e))?;
+        let mut file =
+            fs::OpenOptions::new().write(true).create_new(true).open(&out).map_err(|e| Error::io(&out, e))?;
+        io::copy(&mut entry, &mut file).map_err(|e| Error::io(&out, e))?;
+        if let Some(modified) = modified_time(&entry) {
+            let _ = file.set_modified(modified);
+        }
+        #[cfg(unix)]
+        if let Some(mode) = entry.unix_mode() {
+            use std::os::unix::fs::PermissionsExt as _;
+            // Never setuid and the like; always readable and writable by
+            // the writer.
+            let _ = file.set_permissions(fs::Permissions::from_mode((mode & 0o777) | 0o600));
+        }
+    }
+    Ok(())
+}
+
+/// An entry's modification time: the UTC extended timestamp if it has one,
+/// else its DOS time, read as local time.
+fn modified_time<R: Read>(entry: &zip::read::ZipFile<'_, R>) -> Option<SystemTime> {
+    let utc = entry.extra_data_fields().find_map(|field| match field {
+        ExtraField::ExtendedTimestamp(ts) => ts.mod_time(),
+        _ => None,
+    });
+    let timestamp = match utc {
+        Some(seconds) => jiff::Timestamp::from_second(i64::from(seconds)).ok()?,
+        None => {
+            let dos = entry.last_modified()?;
+            let civil = jiff::civil::DateTime::new(
+                i16::try_from(dos.year()).ok()?,
+                i8::try_from(dos.month()).ok()?,
+                i8::try_from(dos.day()).ok()?,
+                i8::try_from(dos.hour()).ok()?,
+                i8::try_from(dos.minute()).ok()?,
+                i8::try_from(dos.second()).ok()?,
+                0,
+            )
+            .ok()?;
+            jiff::tz::TimeZone::system().to_timestamp(civil).ok()?
+        }
+    };
+    SystemTime::try_from(timestamp).ok()
+}
+
+/// Start the unpacked project's history: a repository and a first commit
+/// of everything, by whoever the writer's own commits are by.
+fn start_history(root: &Path, message: &str) -> Result<()> {
+    let manifest_path = root.join(MANIFEST_FILE);
+    let manifest: Option<Manifest> =
+        fs::read_to_string(&manifest_path).ok().and_then(|text| toml::from_str(&text).ok());
+    let mut vcs = Vcs::open_or_init(root)?;
+    let author = vcs.author(manifest.as_ref().map_or("", |m| m.author.as_str()));
+    let versioning = manifest.map(|m| m.versioning).unwrap_or_default();
+    vcs.commit_all(Some(message), &author, &versioning)?;
+    Ok(())
+}
+
+/// Undo a failed unpack: remove the folder if it was made for it, else
+/// empty it again.
+fn remove_unpacked(dest: &Path, created: bool) {
+    if created {
+        let _ = fs::remove_dir_all(dest);
+        return;
+    }
+    if let Ok(entries) = fs::read_dir(dest) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let is_dir = entry.file_type().is_ok_and(|t| t.is_dir());
+            let _ = if is_dir { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+        }
+    }
 }
