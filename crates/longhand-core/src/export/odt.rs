@@ -287,7 +287,9 @@ fn styles(book: &Book, options: &ManuscriptOptions) -> String {
         "Footnote",
         "Standard",
         r#" style:class="extra""#,
-        &format!("{no_indent} {single}"),
+        // A hanging indent, as in LibreOffice's own Footnote style: the
+        // note's number sits in it, apart from the text.
+        &format!(r#"fo:margin-left="0.2in" fo:margin-right="{zero}" fo:text-indent="-0.2in" {single}"#),
     );
     // The footnote's number: superscript in the text, plain in the note.
     xml.push_str(concat!(

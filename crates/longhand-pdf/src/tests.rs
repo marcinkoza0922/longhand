@@ -460,3 +460,31 @@ fn the_pdf_text_extracts_when_pdftotext_is_installed() {
     let text = squeeze(&String::from_utf8_lossy(&output.stdout));
     assert!(text.matches(&squeeze(NASTY)).count() >= 10, "{text}");
 }
+
+/// PDFCraft's `check` opens both layouts and finds nothing wrong, and its
+/// `info` sees the chapters as bookmarks. Opt-in, like longhand-core's
+/// `export::external_checks`: `cargo nextest run -p longhand-pdf
+/// --run-ignored all pdfcraft`.
+#[test]
+#[ignore = "needs PDFCraft (pdfcraft-cli) installed"]
+fn pdfcraft_checks_both_layouts() {
+    use std::process::Command;
+    if Command::new("pdfcraft-cli").arg("--help").output().is_err() {
+        assert!(std::env::var_os("LONGHAND_REQUIRE_CHECKERS").is_none(), "PDFCraft (pdfcraft-cli) isn't installed");
+        return eprintln!("PDFCraft (pdfcraft-cli) isn't installed; skipping");
+    }
+    let dir = std::env::temp_dir().join(format!("longhand-pdfcraft-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, layout) in [("book", book_layout()), ("manuscript", Layout::Manuscript(manuscript_options()))] {
+        let path = dir.join(format!("{name}.pdf"));
+        std::fs::write(&path, pdf(&sample(), &layout).unwrap()).unwrap();
+        let checked = Command::new("pdfcraft-cli").arg("check").arg(&path).output().unwrap();
+        let report = format!("{}{}", String::from_utf8_lossy(&checked.stdout), String::from_utf8_lossy(&checked.stderr));
+        assert!(checked.status.success() && report.contains(r#"{"ok": 1}"#), "{name}: {report}");
+        let info = Command::new("pdfcraft-cli").arg("info").arg(&path).output().unwrap();
+        let info = String::from_utf8_lossy(&info.stdout);
+        let bookmarks = format!(r#""bookmarks": {},"#, sample().chapters.len());
+        assert!(info.contains(&bookmarks), "{name}: {info}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}

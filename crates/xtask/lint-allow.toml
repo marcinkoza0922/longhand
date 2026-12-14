@@ -29,7 +29,6 @@ rs_files = [
     "crates/longhand-core/src/export/epub/tests.rs",
     "crates/longhand-core/src/export/markdown.rs",
     "crates/longhand-core/src/export/odt.rs",
-    "crates/longhand-core/src/export/smf.rs",
     "crates/longhand-core/src/import/docx.rs",
     "crates/longhand-core/src/import/rtf.rs",
     "crates/longhand-core/src/import/scrivener.rs",

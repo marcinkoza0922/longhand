@@ -108,9 +108,17 @@ it. On Linux only, for now; other systems are for packaging.
 *Agents.* No MCP tools for import and export in this milestone.
 
 *Testing.* Writers have golden tests over a small `Book` (the XML parts
-compared after normalizing). Opt-in tests run `epubcheck` and LibreOffice
-(`soffice --convert-to pdf`) when installed, to catch files that are
-well-formed but rejected. The sample project gets a footnote, a centered
+compared after normalizing). Opt-in tests (`#[ignore]`d) open the files
+in real readers when they're installed, to catch files that are
+well-formed but rejected or laid out wrongly: WordCraft (`wordcraft-cli`
+validates the DOCX, reads both manuscripts and renders their pages) and
+LibreOffice (converts both to PDF) for DOCX and ODT; epubcheck and
+calibre's Check Book (`calibre-debug`) for EPUB; PDFCraft (`pdfcraft-cli
+check`) for PDF. They're in `longhand_core::export::external_checks` and
+`longhand-pdf`'s tests: `cargo nextest run --run-ignored only
+external_checks` (and `pdfcraft`). A missing tool is skipped with a note;
+`LONGHAND_REQUIRE_CHECKERS=1` makes it fail, and `LONGHAND_EXPORT_KEEP`
+keeps the files and renders. The sample project gets a footnote, a centered
 block, small caps and a block quote; `cargo xtask` gains `export
 <format>` (export the sample headlessly, for looking at the files) and
 fixtures for imports: a small Scrivener 3 and Scrivener 2 project and a

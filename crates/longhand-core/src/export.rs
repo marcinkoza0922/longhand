@@ -14,6 +14,8 @@ use crate::manuscript::Book;
 pub mod archive;
 mod docx;
 mod epub;
+#[cfg(test)]
+mod external_checks;
 mod markdown;
 mod odt;
 mod smf;

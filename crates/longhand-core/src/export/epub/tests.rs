@@ -486,44 +486,8 @@ fn stylesheet() {
     assert!(css.contains("p.break { text-indent: 0; text-align: center"));
 }
 
-/// Validates an EPUB with `epubcheck`, when it's installed: `epubcheck` on
-/// the path, or `java -jar $EPUBCHECK_JAR`. Run with
-/// `cargo nextest run -p longhand-core --run-ignored all epubcheck`.
-#[test]
-#[ignore = "needs epubcheck"]
-fn epubcheck_accepts_it() {
-    let command = || {
-        if let Ok(jar) = std::env::var("EPUBCHECK_JAR") {
-            let mut c = std::process::Command::new("java");
-            c.arg("-jar").arg(jar);
-            Some(c)
-        } else if std::process::Command::new("epubcheck").arg("--version").output().is_ok() {
-            Some(std::process::Command::new("epubcheck"))
-        } else {
-            None
-        }
-    };
-    if command().is_none() {
-        eprintln!("epubcheck isn't installed (nor EPUBCHECK_JAR set); skipping");
-        return;
-    }
-    let dir = tempfile::tempdir().unwrap();
-    let cases = [
-        ("plain.epub", options()),
-        ("cover.epub", EpubOptions { cover: Some((tiny_png(), "image/png".into())), ..options() }),
-    ];
-    for (name, options) in cases {
-        let path = dir.path().join(name);
-        std::fs::write(&path, write(&sample_book(), &options).unwrap()).unwrap();
-        let out = command().unwrap().arg(&path).output().unwrap();
-        let report = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-        assert!(out.status.success(), "{name}:\n{report}");
-        assert!(!report.contains("WARNING"), "{name}:\n{report}");
-    }
-}
-
 /// A valid 1×1 PNG.
-fn tiny_png() -> Vec<u8> {
+pub(in crate::export) fn tiny_png() -> Vec<u8> {
     vec![
         0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00,
         0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
