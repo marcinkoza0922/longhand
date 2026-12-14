@@ -32,6 +32,8 @@ Thumbs.db
 .*.swp
 # Longhand's own temporary files
 *.tmp
+# Exported manuscripts and archives: made from the project, so not versioned
+exports/
 ";
 
 /// Who a commit is attributed to.
