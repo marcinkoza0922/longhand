@@ -3,6 +3,7 @@
 use gpui_kit::SharedString;
 use gpui_kit::component::tree::TreeItem;
 use longhand_core::proposal::Target;
+use longhand_core::story::time::TimeRef;
 use longhand_core::story::{Event, Fact, RecordKind, Thread};
 use longhand_core::{Project, Slug};
 
@@ -182,10 +183,13 @@ fn story_items(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) -
     let record_item = |item: BinderRef, title: &str| TreeItem::new(item.id(), title.to_owned());
     let mut roots = Vec::new();
 
-    // Events by title. (Milestone 6: in story order, once `Project::timeline` is in.)
-    let mut events: Vec<&Event> = project.records::<Event>().values().collect();
-    events.sort_by(|a, b| a.title.cmp(&b.title));
-    let event_ids: Vec<Slug> = events.into_iter().map(|e| e.id.clone()).collect();
+    // Events in story order: dated ones by time, then the undated.
+    let event_ids: Vec<Slug> = (project.timeline().story.into_iter())
+        .filter_map(|item| match item.item {
+            TimeRef::Event(id) => Some(id),
+            TimeRef::Scene(_) => None,
+        })
+        .collect();
     let all = !filtering || hit(StoryView::Timeline.label());
     // The project's calendars, and the built-in Gregorian when it's the
     // default (the default first).

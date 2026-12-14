@@ -14,6 +14,7 @@ pub mod colors;
 pub mod knowledge_view;
 pub mod record_sheet;
 pub mod thread_graph;
+pub mod time_text;
 pub mod timeline_view;
 
 use longhand_core::Slug;

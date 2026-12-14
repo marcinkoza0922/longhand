@@ -598,3 +598,4 @@ mod bible;
 mod diagnostics;
 mod external;
 mod review;
+mod story_inspector;

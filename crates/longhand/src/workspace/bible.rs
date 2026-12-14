@@ -42,6 +42,9 @@ impl Workspace {
             EntitySheetEvent::SelectionChanged => cx.notify(),
             EntitySheetEvent::OpenEntity(id) => this.open_entity(id.clone(), true, window, cx),
             EntitySheetEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
+            EntitySheetEvent::MarkUpToDate(id) => {
+                this.mark_up_to_date(longhand_core::story::RecordRef::Entity(id.clone()), cx)
+            }
         });
         if focus {
             sheet.update(cx, |sheet, cx| sheet.focus(window, cx));
@@ -366,12 +369,16 @@ impl Workspace {
 
     // ---- Inspector ------------------------------------------------------
 
-    /// Show the open item's context in the inspector.
+    /// Show the open item's context in the inspector, or the item selected
+    /// in the open story view.
     pub(super) fn refresh_inspector(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.inspector_dirty = false;
-        let subject = match self.open.as_ref().map(|open| open.target.clone()) {
+        let subject = match self.inspected() {
             Some(BinderRef::Scene(id)) => self.scene_info(&id, cx).map_or(Subject::None, Subject::Scene),
-            Some(BinderRef::Entity(id)) => Subject::Entity(self.entity_info(&id)),
+            Some(BinderRef::Entity(id)) if self.project.entity(&id).is_some() => Subject::Entity(self.entity_info(&id)),
+            Some(target @ (BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_))) => {
+                self.record_info(&target).map_or(Subject::None, Subject::Record)
+            }
             _ => Subject::None,
         };
         let cards = self.cards.clone();
@@ -384,10 +391,16 @@ impl Workspace {
 
     pub(super) fn scene_info(&self, id: &Slug, cx: &App) -> Option<SceneInfo> {
         let scene = self.project.scene(id)?;
-        let words = match self.open.as_ref().map(|open| &open.doc) {
-            Some(Doc::Scene(editor)) => editor.read(cx).words(),
+        let words = match self.open.as_ref().map(|open| (&open.target, &open.doc)) {
+            Some((BinderRef::Scene(open), Doc::Scene(editor))) if open == id => editor.read(cx).words(),
             _ => self.project.scene_word_count(id),
         };
+        // Edits not written yet are what the writer sees.
+        let meta = match &self.pending_meta {
+            Some(meta) if &meta.id == id => meta.clone(),
+            _ => scene.meta().clone(),
+        };
+        let story = self.scene_story(id, &meta);
         // Ambiguous names, grouped by name, in the order they first occur.
         let linker = self.project.linker();
         let mut ambiguous: Vec<(String, Vec<Slug>, usize)> = Vec::new();
@@ -400,11 +413,17 @@ impl Workspace {
             }
         }
         Some(SceneInfo {
-            meta: scene.meta().clone(),
+            meta,
             chapter: self.project.structure.chapter_of(id).map(|c| c.title.clone()),
             words,
             mentions: self.project.mentions().entities_in(id),
             ambiguous,
+            time: story.time,
+            threads: story.threads,
+            event_threads: story.event_threads,
+            depicted: story.depicted,
+            based_on: story.based_on,
+            scenes: story.scenes,
         })
     }
 
@@ -414,35 +433,36 @@ impl Workspace {
         // Reading order; unplaced scenes last.
         mentioned_in.sort_by_key(|(scene, _)| structure.position(scene).unwrap_or((usize::MAX, usize::MAX)));
         let mentioned_in = mentioned_in.into_iter().map(|(scene, n)| { let title = self.scene_title(&scene); (scene, title, n) }).collect();
-        let referenced_by = self
+        let mut referenced_by: Vec<_> = self
             .project
             .references_to(id)
             .into_iter()
             .map(|reference| match reference {
                 Reference::ScenePov(scene) => {
                     let label = format!("POV of {}", self.scene_title(&scene));
-                    (BinderRef::Scene(scene), label)
+                    (BinderRef::Scene(scene), label, String::new())
                 }
                 Reference::EntityField { entity, field } => {
                     let name = self.project.entity(&entity).map_or(entity.to_string(), |e| e.meta().name.clone());
-                    (BinderRef::Entity(entity), format!("{} of {name}", field.replace('_', " ")))
+                    (BinderRef::Entity(entity), format!("{} of {name}", field.replace('_', " ")), String::new())
                 }
             })
             .collect();
-        EntityInfo { id: id.clone(), mentioned_in, referenced_by }
+        let target = longhand_core::project::StoryTarget::Entity(id.clone());
+        referenced_by.extend(self.story_references(&target));
+        let stale = self.stale_scenes(&longhand_core::story::RecordRef::Entity(id.clone()));
+        EntityInfo { id: id.clone(), mentioned_in, referenced_by, stale }
     }
 
-    /// Write scene metadata edited in the inspector. Part of saving.
+    /// Write scene metadata edited in the inspector. Part of saving. Times
+    /// and threads change the story, so the views follow.
     pub(super) fn save_pending_meta(&mut self, cx: &mut Context<Self>) {
         let Some(meta) = self.pending_meta.take() else { return };
-        if self.open_scene_id() != Some(&meta.id) {
+        if self.inspected_scene().as_ref() != Some(&meta.id) {
             return;
         }
         match self.project.set_scene_meta(meta) {
-            Ok(()) => {
-                self.inspector_dirty = true;
-                self.refresh_binder(cx);
-            }
+            Ok(()) => self.story_changed(cx),
             Err(longhand_core::Error::ChangedOnDisk(_)) => self.save_state = SaveState::Conflict,
             Err(e) => self.save_state = SaveState::Failed(e.to_string().into()),
         }
@@ -457,10 +477,23 @@ impl Workspace {
     ) {
         match event {
             InspectorEvent::SceneMetaChanged(meta) => {
-                if self.open_scene_id() == Some(&meta.id) {
+                if self.inspected_scene().as_ref() == Some(&meta.id) {
+                    // A new time is resolved at once, beside the field.
+                    let before = match &self.pending_meta {
+                        Some(pending) if pending.id == meta.id => pending.time.clone(),
+                        _ => self.project.scene(&meta.id).and_then(|s| s.meta().time.clone()),
+                    };
+                    if before != meta.time {
+                        self.inspector_dirty = true;
+                    }
                     // Every keystroke sends one; write after a pause, like prose.
                     self.pending_meta = Some(meta.clone());
                     self.schedule_save(window, cx);
+                }
+            }
+            InspectorEvent::MarkUpToDate(target) => {
+                if let Some(record) = super::story_info::record_ref(target) {
+                    self.mark_up_to_date(record, cx);
                 }
             }
             InspectorEvent::Open(target) => self.go_to(target.clone(), window, cx),

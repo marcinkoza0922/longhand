@@ -1,6 +1,6 @@
 //! The bottom panel in the workspace (`docs/design.md` §8, Layout): its
-//! place under the editor, the Review tab's items (proposals, and
-//! suggestions and comments by agents and Harper), accepting and rejecting
+//! place under the editor, the Review tab's items (proposals, suggestions
+//! and comments by agents and Harper, and stale records), accepting and rejecting
 //! proposals, and the status bar's count of them.
 
 use std::rc::Rc;
@@ -69,6 +69,7 @@ impl Workspace {
         let (proposals, problems) = self.project.proposals();
         let mut items: Vec<ReviewItem> = proposals.iter().map(|p| ReviewItem::Proposal(self.proposal_item(p))).collect();
         items.extend(self.note_items(cx).into_iter().map(ReviewItem::Note));
+        items.extend(self.stale_items().into_iter().map(ReviewItem::Stale));
         let root = self.project.root().to_path_buf();
         let problems = problems
             .into_iter()
@@ -205,6 +206,11 @@ impl Workspace {
             ReviewItem::Proposal(proposal) => match &proposal.target {
                 Some(target) => self.open_item(target.clone(), false, window, cx),
                 None => self.report("The record this proposal changes no longer exists.".into(), cx),
+            },
+            // Like a proposal: the keyboard stays in Review, to step on.
+            ReviewItem::Stale(stale) => match &stale.target {
+                Some(target) => self.open_item(target.clone(), false, window, cx),
+                None => self.review_changed(cx),
             },
         }
     }
@@ -361,7 +367,7 @@ impl Workspace {
 
     /// Go to the next (or previous) Review item: a note opens in its scene;
     /// a proposal is shown in the panel, with the keyboard there to accept
-    /// or reject it.
+    /// or reject it; a stale record opens.
     fn step_review(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.sync_bottom_panel(cx);
         let item = self.bottom_panel.update(cx, |panel, cx| {
@@ -372,6 +378,11 @@ impl Workspace {
             None => self.report("Nothing to review.".into(), cx),
             Some(ReviewItem::Proposal(_)) => self.show_bottom_panel_at(Tab::Review, window, cx),
             Some(item @ ReviewItem::Note(_)) => self.activate_review_item(&item, window, cx),
+            // Opened with the keyboard in it, as a note's scene is.
+            Some(ReviewItem::Stale(stale)) => match stale.target {
+                Some(target) => self.open_item(target, true, window, cx),
+                None => self.review_changed(cx),
+            },
         }
     }
 

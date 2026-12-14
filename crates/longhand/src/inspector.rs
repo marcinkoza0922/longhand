@@ -3,16 +3,19 @@
 //!
 //! For a scene: its metadata as a form, a few facts (chapter, words toward
 //! the goal), the story-bible entries its prose mentions and the names it
-//! can't link, and its annotations (`annotations`). For an entity: the
-//! scenes that mention it and what refers to it. Every edit in the form is
-//! applied at once and reported to the workspace as the scene's whole new
-//! metadata.
+//! can't link, its annotations (`annotations`), and its story: its time and
+//! threads in the form, the events it shows and the records based on it
+//! (`story`). For an entity: whether it's stale, the scenes that mention it
+//! and what refers to it. For an event, fact or thread: a summary, whether
+//! it's stale and what refers to it. Every edit in the form is applied at
+//! once and reported to the workspace as the scene's whole new metadata.
 //!
 //! Keyboard: every control, section header and row that leads somewhere is a
 //! tab stop (Tab and Shift-Tab come from GPUI Kit's root); Enter or Space
 //! activates a row or toggles a section.
 
 use std::collections::{BTreeMap, HashSet};
+use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
@@ -29,7 +32,9 @@ use crate::binder::BinderRef;
 use crate::picker::{Picker, PickerItem};
 
 mod annotations;
+mod story;
 pub use annotations::{AnnotationList, AnnotationRequest};
+pub use story::{Link, RecordInfo, StaleScene, TimeShown};
 
 pub const CONTEXT: &str = "Inspector";
 
@@ -39,6 +44,8 @@ pub enum Subject {
     None,
     Scene(SceneInfo),
     Entity(EntityInfo),
+    /// An event, fact or thread.
+    Record(RecordInfo),
 }
 
 #[derive(Clone)]
@@ -52,6 +59,19 @@ pub struct SceneInfo {
     /// Names in the prose that more than one entity uses: the name, the
     /// entities, and how often it occurs.
     pub ambiguous: Vec<(String, Vec<Slug>, usize)>,
+    /// Its story time, resolved.
+    pub time: TimeShown,
+    /// Every thread in the project, `(id, title)`, for the threads field.
+    pub threads: Vec<(Slug, String)>,
+    /// Threads it's in through the events it shows, besides its own.
+    pub event_threads: Vec<Slug>,
+    /// The events it shows (`depicted_in`), in story order: id, title.
+    pub depicted: Vec<(Slug, String)>,
+    /// Records derived from it (`source_hashes`): target, title, kind
+    /// ("Event", "Character"), and whether it's stale.
+    pub based_on: Vec<(BinderRef, String, String, bool)>,
+    /// Every scene id, to read a relative time's bare id as a scene's.
+    pub scenes: Rc<HashSet<Slug>>,
 }
 
 #[derive(Clone)]
@@ -59,9 +79,12 @@ pub struct EntityInfo {
     pub id: Slug,
     /// Scenes that mention the entity, in reading order: id, title, count.
     pub mentioned_in: Vec<(Slug, String, usize)>,
-    /// What refers to the entity: where to go, and a label such as
-    /// "POV of Dockside" or "owner of The Brass Key".
-    pub referenced_by: Vec<(BinderRef, String)>,
+    /// What refers to the entity: where to go, a label such as "POV of
+    /// Dockside" or "owner of The Brass Key", and how, for story records
+    /// ("event · participants").
+    pub referenced_by: Vec<(BinderRef, String, String)>,
+    /// The scenes that changed since it was written, if it's stale.
+    pub stale: Vec<StaleScene>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -72,6 +95,9 @@ pub enum InspectorEvent {
     Open(BinderRef),
     /// The writer acted on an annotation of the open scene.
     Annotation(AnnotationRequest),
+    /// The writer checked a stale record (an entity, event, fact or
+    /// thread) against its changed scenes.
+    MarkUpToDate(BinderRef),
 }
 
 const STATUSES: [SceneStatus; 5] =
@@ -105,6 +131,10 @@ enum Section {
     Annotations,
     Orphaned,
     Closed,
+    Depicts,
+    BasedOn,
+    Details,
+    Stale,
 }
 
 impl Section {
@@ -119,6 +149,10 @@ impl Section {
             Self::Annotations => "Comments & suggestions",
             Self::Orphaned => "Orphaned",
             Self::Closed => "Closed",
+            Self::Depicts => "Events shown",
+            Self::BasedOn => "Based on this scene",
+            Self::Details => "Details",
+            Self::Stale => "Stale",
         }
     }
 
@@ -133,6 +167,10 @@ impl Section {
             Self::Annotations => "annotations",
             Self::Orphaned => "orphaned",
             Self::Closed => "closed",
+            Self::Depicts => "depicts",
+            Self::BasedOn => "based-on",
+            Self::Details => "details",
+            Self::Stale => "stale",
         }
     }
 
@@ -147,6 +185,10 @@ impl Section {
             Self::Annotations,
             Self::Orphaned,
             Self::Closed,
+            Self::Depicts,
+            Self::BasedOn,
+            Self::Details,
+            Self::Stale,
         ];
         all.into_iter().find(|s| s.key() == key)
     }
@@ -175,6 +217,7 @@ struct Colors {
     ring: Hsla,
     link: Hsla,
     danger: Hsla,
+    warning: Hsla,
     success: Hsla,
     bar: Hsla,
     bar_track: Hsla,
@@ -190,6 +233,7 @@ impl Colors {
             ring: theme.ring,
             link: theme.link,
             danger: theme.danger,
+            warning: theme.warning,
             success: theme.success,
             bar: theme.progress_bar,
             bar_track: theme.border,
@@ -206,6 +250,10 @@ pub struct Inspector {
     pov_focus: FocusHandle,
     synopsis: Entity<TextareaState>,
     goal: Entity<InputState>,
+    /// The scene's story time as text (`crate::story::time_text`).
+    time: Entity<InputState>,
+    /// Why the time field's text isn't applied.
+    time_error: Option<SharedString>,
     /// The title field is empty, so the last title is kept.
     title_empty: bool,
     /// Why the goal field's text isn't applied.
@@ -228,11 +276,13 @@ impl Inspector {
         let status = cx.new(|cx| SelectState::new(STATUSES.map(StatusItem).to_vec(), None, window, cx));
         let synopsis = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 10).placeholder("What happens"));
         let goal = cx.new(|cx| InputState::new(window, cx).placeholder("None"));
+        let time = cx.new(|cx| InputState::new(window, cx).placeholder("Undated, or 1182-01-14T18:00, after …"));
         let subscriptions = vec![
             cx.subscribe_in(&title, window, Self::on_title_event),
             cx.subscribe_in(&status, window, Self::on_status_event),
             cx.subscribe_in(&synopsis, window, Self::on_synopsis_event),
             cx.subscribe_in(&goal, window, Self::on_goal_event),
+            cx.subscribe_in(&time, window, Self::on_time_event),
         ];
         Self {
             subject: Subject::None,
@@ -243,6 +293,8 @@ impl Inspector {
             pov_focus: cx.focus_handle(),
             synopsis,
             goal,
+            time,
+            time_error: None,
             title_empty: false,
             goal_error: None,
             // Closed annotations are history; shown on request.
@@ -260,6 +312,7 @@ impl Inspector {
         if let Subject::Scene(info) = &subject {
             let same = matches!(&self.subject, Subject::Scene(old) if old.meta.id == info.meta.id);
             self.load_scene(&info.meta, !same, window, cx);
+            self.load_time(info, !same, window, cx);
         }
         self.subject = subject;
         self.cards = cards;
@@ -271,9 +324,14 @@ impl Inspector {
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
         match &self.subject {
             Subject::Scene(_) => self.title.update(cx, |input, cx| input.focus(window, cx)),
-            Subject::Entity(_) => self.stops[0].focus(window, cx),
+            Subject::Entity(_) | Subject::Record(_) => self.stops[0].focus(window, cx),
             Subject::None => self.focus.focus(window, cx),
         }
+    }
+
+    #[cfg(test)]
+    pub fn subject(&self) -> &Subject {
+        &self.subject
     }
 
     /// The scene's metadata as last applied, if a scene is shown.
@@ -516,9 +574,21 @@ impl Inspector {
 
     /// An inline link to an entity, inside running text.
     fn inline_link(&mut self, selector: String, id: Slug, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+        let name = self.card_name(&id);
+        self.inline_link_to(selector, BinderRef::Entity(id), name, c, cx)
+    }
+
+    /// An inline link to anything, inside running text.
+    fn inline_link_to(
+        &mut self,
+        selector: String,
+        target: BinderRef,
+        name: String,
+        c: Colors,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let handle = self.next_stop(cx);
         let ix = self.next_stop;
-        let name = self.card_name(&id);
         div()
             .id(("inspector-row", ix))
             .debug_selector(move || selector)
@@ -533,9 +603,7 @@ impl Inspector {
             .hover(|s| s.bg(c.hover))
             .focus(|s| s.border_color(c.ring))
             .child(name)
-            .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                cx.emit(InspectorEvent::Open(BinderRef::Entity(id.clone())))
-            }))
+            .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| cx.emit(InspectorEvent::Open(target.clone()))))
             .into_any_element()
     }
 
@@ -551,6 +619,7 @@ impl Inspector {
                 this.render_ambiguous(info, c, cx)
             }));
         }
+        body = body.children(self.render_scene_story(info, c, cx));
         body = body.children(self.render_annotations(c, cx));
         body.into_any_element()
     }
@@ -589,17 +658,8 @@ impl Inspector {
                 )
             });
 
-        let threads = if meta.threads.is_empty() {
-            div().text_sm().text_color(c.muted).child("None").into_any_element()
-        } else {
-            h_flex()
-                .flex_wrap()
-                .gap_1()
-                .children(meta.threads.iter().map(|t| {
-                    div().px_1().rounded_sm().border_1().border_color(c.bar_track).text_xs().child(t.to_string())
-                }))
-                .into_any_element()
-        };
+        let time = self.render_time_field(info, c);
+        let threads = self.render_threads_field(info, c, cx);
 
         v_flex()
             .gap_2()
@@ -617,15 +677,8 @@ impl Inspector {
                 goal_note,
                 c,
             ))
-            .child(field(
-                "Threads",
-                v_flex()
-                    .gap_1()
-                    .child(threads)
-                    .child(div().text_xs().text_color(c.muted).child("Editing threads comes with a later milestone.")),
-                None,
-                c,
-            ))
+            .child(time)
+            .child(threads)
             .into_any_element()
     }
 
@@ -689,6 +742,7 @@ impl Inspector {
             .px_1()
             .child(div().text_base().font_semibold().truncate().child(name))
             .child(div().text_xs().text_color(c.muted).child(type_name));
+        let stale = self.render_stale(&BinderRef::Entity(info.id.clone()), &info.stale, c, cx);
 
         let detail = (!info.mentioned_in.is_empty()).then(|| info.mentioned_in.len().to_string());
         let mentioned = self.section(Section::MentionedIn, detail, c, cx, |this, cx| {
@@ -706,21 +760,9 @@ impl Inspector {
             v_flex().children(rows).into_any_element()
         });
 
-        let detail = (!info.referenced_by.is_empty()).then(|| info.referenced_by.len().to_string());
-        let referenced = self.section(Section::ReferencedBy, detail, c, cx, |this, cx| {
-            if info.referenced_by.is_empty() {
-                return empty_note("Nothing refers to this entry yet.", c);
-            }
-            let rows: Vec<_> = info
-                .referenced_by
-                .iter()
-                .enumerate()
-                .map(|(i, (target, label))| this.link_row(format!("reference-{i}"), target.clone(), label.clone(), None, c, cx))
-                .collect();
-            v_flex().children(rows).into_any_element()
-        });
+        let referenced = self.render_referenced_by(&info.referenced_by, "Nothing refers to this entry yet.", c, cx);
 
-        v_flex().gap_3().child(header).child(mentioned).child(referenced).into_any_element()
+        v_flex().gap_3().child(header).children(stale).child(mentioned).child(referenced).into_any_element()
     }
 }
 
@@ -739,6 +781,7 @@ impl Render for Inspector {
                 .into_any_element(),
             Subject::Scene(info) => self.render_scene(info, c, cx),
             Subject::Entity(info) => self.render_entity(info, c, cx),
+            Subject::Record(info) => self.render_record(info, c, cx),
         };
         let theme = cx.theme();
         v_flex()

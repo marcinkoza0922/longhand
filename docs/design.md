@@ -1338,6 +1338,72 @@ events, facts, threads and calendars.
 - The open view and its modes (order, lanes, scrubber position) are kept
   in UI state.
 
+**Times as text.** Wherever a time is typed (a scene's in the inspector,
+an event's sheet), it is one line, read and written by
+`crate::story::time_text` (`parse(text, is_scene)`, `format(spec)`):
+
+- `1182-01-14T18:00`, `1182-01`, `1182`: `at`.
+- `1157-05 to 1157-07`: `from` and `to`.
+- `after the-wedding + 2d`, `before the-letter - 1d 6h`: relative; the
+  offset is optional, and its sign decides (`after x - 2d` is `before x
+  2d`). A bare id is a scene's if a scene has it, else an event's;
+  `event:<id>` or `scene:<id>` says which.
+- Then optionally `in <calendar id>`, and a label in double quotes:
+  `1182-03 to 1182-05 in calder "spring of 1182"`.
+- Empty means no time. What doesn't parse is shown under the field and
+  not applied; keys Longhand doesn't know survive an edit.
+
+Settled while building it (inspector, binder, Review, staleness):
+
+- **Inspector subject.** The open document; with a story view open, the
+  item selected in it (`StoryEvent::Selected`), kept in the workspace and
+  cleared when another document opens. A scene selected in a view is
+  edited in the inspector like the open one (its edits are saved with the
+  next save, before the selection moves on). An event, fact or thread
+  shows a header (kind, provenance), **Stale** if it is (the changed
+  scenes as links, deleted ones as text, and Mark up to date),
+  **Details** (event: when, participants, location, threads, shown in,
+  leads to, summary; fact: truth, each character with their last state;
+  thread: kind, members in thread order, summary) and **Referenced by**
+  (`story_references_to`, each row "kind · field": "event · leads to").
+  An entity adds Stale above its sections, and its story references after
+  the others.
+- **A scene's story** in the inspector: Time (the text, and under it the
+  resolved date in the default calendar, with the time's own calendar in
+  brackets when it's another; "from the events it shows" when it has no
+  time of its own; or why it doesn't resolve), Threads (a chip per thread
+  that opens it or takes the scene out, Add… with the fuzzy picker, and
+  the threads its events put it in), then **Events shown** and **Based on
+  this scene** (records whose `source_hashes` name it, stale ones marked
+  with a dot and "stale"), each only when not empty. A new time is
+  resolved as soon as it's typed (against the project, before it is
+  saved); scene edits are saved after a pause and then `story_changed`
+  runs, so the views follow.
+- **Staleness** is kept as a set in the workspace, recomputed after a
+  scene's prose is saved, after story, bible, structure and outside
+  changes, and after Mark up to date; only when the set differs do the
+  binder's marks, the inspector, Review and the open entity sheet
+  change. The binder isn't rebuilt for it: a stale record's row shows
+  "● stale" (the word, so color isn't the only sign), and a collapsed
+  group "● N stale".
+- **Mark up to date** applies to the binder's selection if it's a record
+  or an entity, else to what the inspector shows; the inspector's and the
+  entity sheet's buttons name their record. The open document is saved
+  first; a record that isn't stale is said to be up to date. Saving an
+  entity sheet keeps the project's `source_hashes`, not the sheet's copy
+  (the writer's edits don't touch them).
+- **Entity sheet header**: "● Scenes changed since this was written: …"
+  and a Mark up to date button, under the type and provenance.
+- **Review's Stale section** comes after the notes: a row per stale
+  record (name, kind, "Changed since: …"), entities first, then events,
+  facts and threads, each by id; the detail lists the scenes, changed or
+  deleted. Activating a row opens the record with the keyboard left in
+  Review (as for a proposal); `F7`/`]r` opens it with the keyboard in it
+  (as for a note).
+- **Binder**: events in story order (`Project::timeline().story`): dated
+  ones by time, then the undated in reading order, then those no scene
+  shows, by title.
+
 ### Startup
 
 By default, opening a project restores the last scene you edited, with the

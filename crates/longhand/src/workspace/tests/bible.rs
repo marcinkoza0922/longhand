@@ -145,7 +145,7 @@ fn inspector_data_for_scenes_and_entities(cx: &mut TestAppContext) {
         assert_eq!(mara.mentioned_in, vec![(slug("untitled-scene"), "Untitled scene".to_owned(), 2)]);
         assert_eq!(
             mara.referenced_by,
-            vec![(BinderRef::Scene(slug("untitled-scene")), "POV of Untitled scene".to_owned())]
+            vec![(BinderRef::Scene(slug("untitled-scene")), "POV of Untitled scene".to_owned(), String::new())]
         );
     });
 }
