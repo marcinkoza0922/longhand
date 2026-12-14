@@ -6,6 +6,19 @@
 //! - `themes update`: refresh the bundled theme snapshots ([`themes`]).
 //! - `lint`: check the size and structure rules of `AGENTS.md` ([`lint`]).
 
+// Tests may slice strings, cast with `as` and match with `_`: a panic or a
+// wrong value there is a failed test. Non-test code is still checked, in the
+// build without `cfg(test)`. (clippy.toml exempts tests from the rest.)
+#![cfg_attr(
+    test,
+    allow(
+        clippy::string_slice,
+        clippy::as_conversions,
+        clippy::wildcard_enum_match_arm,
+        reason = "a panic or a wrong value in a test is a failed test"
+    )
+)]
+
 mod export;
 mod import;
 mod lint;
