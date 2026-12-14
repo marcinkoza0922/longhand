@@ -2,6 +2,9 @@
 //!
 //! - `shot`: launch the app on a project, open one item per run, and
 //!   screenshot the window. See `.claude/skills/run-longhand/SKILL.md`.
+//! - `themes update`: refresh the bundled theme snapshots ([`themes`]).
+
+mod themes;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
@@ -48,6 +51,10 @@ Commands:
                              (relative to the project) as an agent would (temp file,
                              then rename), to see the app follow a change from
                              outside; may be repeated
+  themes update              Refresh the theme snapshots in crates/longhand-theme/upstream/
+                             from Helix, kitty-themes and the iTerm2-Color-Schemes release
+                             Ghostty pins; rewrite SOURCES.toml and EXCLUDED.md. Needs git
+                             and the network.
   help                       Show this.
 ";
 
@@ -55,6 +62,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some("shot") => ShotArgs::parse(&args[1..]).and_then(shot),
+        Some("themes") => themes::run(&args[1..]),
         Some("help" | "-h" | "--help") | None => {
             print!("{USAGE}");
             Ok(())
