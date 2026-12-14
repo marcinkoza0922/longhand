@@ -163,14 +163,15 @@ impl Project {
             file.set_meta(meta)?;
             write_atomic(&path, file.to_text().as_bytes())?;
         }
-        let mut retargeted = Vec::new();
-        for (other_id, other) in &mut self.entity_types {
-            if other_id != new_id && retarget_fields(other, id, new_id) {
-                retargeted.push((other_id.clone(), other.clone()));
+        // One type at a time, written as it changes, so a failed write leaves
+        // the types after it unchanged in memory as on disk.
+        let others: Vec<Slug> = self.entity_types.iter().map(|(t, _)| t.clone()).filter(|t| t != new_id).collect();
+        for other_id in others {
+            let Ok((_, other)) = self.entity_type_slot(&other_id) else { continue };
+            if retarget_fields(other, id, new_id) {
+                let other = other.clone();
+                write_toml(&self.entity_type_path(&other_id), &other, "entity type")?;
             }
-        }
-        for (other_id, other) in retargeted {
-            write_toml(&self.entity_type_path(&other_id), &other, "entity type")?;
         }
         self.sort_entity_types();
         Ok(())
