@@ -437,11 +437,42 @@ impl Calendars {
             None => {}
         }
         out.offsets = BTreeMap::from([(out.default.clone(), 0)]);
+        out.place_by_default_epoch(&mut problems);
         let ids: Vec<Slug> = out.calendars.keys().cloned().collect();
         for id in &ids {
             out.place(id, &mut Vec::new(), &mut problems);
         }
         (out, problems)
+    }
+
+    /// The default calendar's `epoch` (where its 1-01-01 falls in another
+    /// calendar) places that other calendar, if it has no epoch of its own:
+    /// so a project in its own calendar can still say how it lines up with
+    /// the Gregorian.
+    fn place_by_default_epoch(&mut self, problems: &mut Vec<(Slug, String)>) {
+        let default = self.default.clone();
+        let Some(epoch) = self.calendars.get(&default).and_then(|c| c.epoch.clone()) else { return };
+        let Some(other) = self.calendars.get(&epoch.calendar) else {
+            problems.push((
+                default,
+                format!(
+                    "Its epoch is in the calendar \"{}\", which doesn't exist (the calendars are: {}).",
+                    epoch.calendar,
+                    self.list()
+                ),
+            ));
+            return;
+        };
+        if epoch.calendar == default || other.epoch.is_some() {
+            return;
+        }
+        let span = Date::parse(&epoch.at).and_then(|date| other.local_span(&date));
+        match span {
+            Ok(span) => {
+                self.offsets.insert(epoch.calendar.clone(), -span.start);
+            }
+            Err(e) => problems.push((default, format!("Its epoch \"{}\" isn't a date in {}: {e}", epoch.at, other.name))),
+        }
     }
 
     /// Place a calendar on the tick line by its epoch, placing the calendar

@@ -364,8 +364,10 @@ extra_days = 1
   in `longhand.toml`, or the built-in `gregorian` if none is set. Another
   calendar's `epoch` says where its own 1-01-01 falls in some other
   calendar (resolved through it, so chains work; a cycle is a problem);
-  without one, it starts at tick 0 too. The default calendar's `epoch` is
-  ignored.
+  without one, it starts at tick 0 too. The default calendar's `epoch`
+  places the calendar it names instead (if that one has no epoch of its
+  own), so a project in its own calendar can say how it lines up with the
+  Gregorian.
 - **Gregorian** (proleptic, with the 100/400 leap rule, weekdays from
   Monday on 1-01-01) is built in (`defaults/calendars/gregorian.toml`), so
   a novel set in our world needs no calendar file; a project file named

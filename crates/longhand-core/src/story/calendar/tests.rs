@@ -240,11 +240,26 @@ fn an_epoch_places_a_calendar_in_another() {
 }
 
 #[test]
-fn the_default_calendars_epoch_is_ignored() {
+fn the_default_calendars_epoch_places_the_calendar_it_names() {
+    // Calder is the default and says its 1-01-01 is 21 March 803: the
+    // Gregorian is placed by it, the other way round.
     let calendars = calder_default();
     assert_eq!(calendars.offset(&slug("calder")), Some(0));
-    assert_eq!(calendars.offset(&slug("gregorian")), Some(0));
+    assert_eq!(calendars.offset(&slug("gregorian")), Some(-293_003 * DAY));
     assert_eq!(calendars.span("1-01-01", None).unwrap().start, 0);
+    let arrival = calendars.span("1182-01-14", None).unwrap();
+    let (gregorian, _) = Calendars::new(None, BTreeMap::from([(slug("calder"), calder())]));
+    let same_day = gregorian.span("1182-01-14", Some(&slug("calder"))).unwrap();
+    assert_eq!(calendars.format(&arrival, Some(&slug("gregorian"))), gregorian.format(&same_day, None));
+    // A calendar with an epoch of its own keeps it: the default's doesn't
+    // override it.
+    let other = small(10, 30, Some(("5", "gregorian")));
+    let (calendars, problems) = Calendars::new(
+        Some(&slug("small")),
+        BTreeMap::from([(slug("small"), small(10, 30, Some(("1", "other")))), (slug("other"), other)]),
+    );
+    assert_eq!(problems, []);
+    assert_eq!(calendars.offset(&slug("small")), Some(0));
 }
 
 #[test]

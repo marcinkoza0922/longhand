@@ -146,10 +146,10 @@ fn the_sample_dates_as_shown() {
     assert_eq!(s.calendars.gap(at("mara-arrives"), at("supper-at-the-lantern")), "3 hours later");
     assert_eq!(s.calendars.gap(at("mara-arrives"), at("the-audience-held")), "1 day later");
     assert_eq!(s.calendars.gap(at("mara-arrives"), at("mara-is-born")), "23 years earlier");
-    // In the Gregorian calendar, which starts with Calder's (the default's
-    // epoch is ignored) but has 9 fewer leap days by then.
+    // In the Gregorian calendar, placed by Calder's epoch (1 Thaw 1 AC is
+    // 21 March 803), which has 9 fewer leap days by then.
     let arrival = s.timeline.span(&TimeRef::Event(slug("mara-arrives"))).unwrap();
-    assert_eq!(s.calendars.format(&arrival, Some(&slug("gregorian"))), "23 January 1182, 18:00");
+    assert_eq!(s.calendars.format(&arrival, Some(&slug("gregorian"))), "11 April 1984, 18:00");
 }
 
 #[test]
