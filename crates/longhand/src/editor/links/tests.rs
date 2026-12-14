@@ -101,7 +101,7 @@ fn editor<'a>(cx: &'a mut TestAppContext, text: &str) -> (Entity<SceneEditor>, &
 /// The decorations on `range`, as (has underline, has background, italic).
 fn styles_on(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, range: Range<usize>) -> Vec<(bool, bool, bool)> {
     editor.read_with(cx, |editor, cx| {
-        (editor.state.read(cx).decorations().iter())
+        (editor.decorations(cx).iter())
             .filter(|d| d.range == range)
             .map(|d| {
                 let s = d.style;
@@ -155,7 +155,7 @@ fn names_are_underlined_alongside_markdown_styles(cx: &mut TestAppContext) {
     let mara = 1..5;
     assert!(styles_on(&editor, cx, mara.clone()).contains(&(true, false, false)), "linked: an underline");
     let italic = editor.read_with(cx, |e, cx| {
-        (e.state.read(cx).decorations().iter())
+        (e.decorations(cx).iter())
             .any(|d| d.range.start <= mara.start && mara.end <= d.range.end && d.style.font_style.is_some())
     });
     assert!(italic, "the emphasis is still there");
@@ -199,7 +199,7 @@ fn links_off(cx: &mut TestAppContext) {
     editor.update(cx, |e, cx| e.set_links(None, cx));
     assert_eq!(editor.read_with(cx, |e, _| e.mention_at(2)), None);
     assert!(styles_on(&editor, cx, 1..5).is_empty());
-    let italic = editor.read_with(cx, |e, cx| e.state.read(cx).decorations().iter().any(|d| d.style.font_style.is_some()));
+    let italic = editor.read_with(cx, |e, cx| e.decorations(cx).iter().any(|d| d.style.font_style.is_some()));
     assert!(italic, "Markdown styles stay");
 }
 
