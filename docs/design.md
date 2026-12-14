@@ -475,8 +475,10 @@ with milestone 4, which is the first to need the gutter and ruler.
   aliases, the `summary` field or the sheet's first paragraph), and a key
   jumps to the entity (`F12`; `g d` in Helix and Vim). Entity sheets link
   other entities too.
+- An ambiguous name is marked differently (a warning-colored underline and a
+  faint tint); its card, and the jump key on it, list the candidates.
 - An alias shared by two entities is **not** linked automatically; it is
-  listed as ambiguous.
+  listed as ambiguous (in the inspector).
 - `link` and `no-link` annotations override the matching (with annotations,
   milestone 4).
 - The mention index (which scenes mention which entities) is always rebuilt

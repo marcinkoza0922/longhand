@@ -38,7 +38,7 @@ fn bible_project(dir: &tempfile::TempDir) -> PathBuf {
     .unwrap();
     fs::write(
         root.join("bible/locations/dockside.md"),
-        "---\nid: dockside\ntype: location\nname: Dockside\n---\n\n",
+        "---\nid: dockside\ntype: location\nname: Dockside\n---\n\nDockside, where Mara grew up.\n",
     )
     .unwrap();
     fs::write(
@@ -252,4 +252,29 @@ fn new_entity_type_opens_the_type_editor(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(root.join("bible/types/ship.toml").is_file());
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::EntityType(slug("ship"))));
+}
+
+#[gpui::test]
+fn go_to_entity_follows_a_name_in_the_prose(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    let editor = workspace.read_with(cx, |ws, _| ws.scene_editor().unwrap().clone());
+    // "Mara walked to Dockside. Mara's hands were cold."
+    editor.read_with(cx, |editor, _| {
+        assert_eq!(editor.mention_at(1), Some(slug("mara-voss")));
+        assert_eq!(editor.mention_at(17), Some(slug("dockside")));
+    });
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.scene_editor().unwrap().update(cx, |editor, cx| editor.set_cursor(17, window, cx));
+    });
+    cx.simulate_keystrokes("f12");
+    cx.run_until_parked();
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("dockside"))));
+
+    // A sheet doesn't link its own name; other names are linked.
+    workspace.read_with(cx, |ws, cx| {
+        let Some(Doc::Entity(sheet)) = ws.open.as_ref().map(|o| &o.doc) else { panic!("not a sheet") };
+        let body = sheet.read(cx).body().read(cx);
+        assert_eq!(body.mention_at(0), None, "its own name");
+        assert_eq!(body.mention_at(17), Some(slug("mara-voss")));
+    });
 }
