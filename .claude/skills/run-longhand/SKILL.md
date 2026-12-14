@@ -53,6 +53,12 @@ adding scripts.
   folder watcher): e.g. an edited `bible/characters/mara-voss.md` with
   `entity:mara-voss` open, or an extra line in
   `annotations/untitled-scene.jsonl` with the scene open.
+- `--view-state KEY=VALUE` (repeatable) opens a `view:` item in a mode,
+  as UI state keeps it: e.g. `view:timeline --view-state order=both` or
+  `--view-state lanes=pov`. Surer than `--keys`, which are pressed a
+  second after the workspace opens and may come after a short `--wait`.
+- The shot is of the *active* window: if another Longhand (another
+  agent's) is up, it may be that one. Check the shot is yours and retry.
 - The tool builds `longhand` first and stops each app it starts. Don't
   stop leftovers with `pkill -f <project path>`: that matches the calling
   shell's own command line too.

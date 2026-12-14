@@ -172,10 +172,25 @@ context = "BottomPanel"
 "escape" = "workspace::FocusEditor"
 
 [[section]]
-# Milestone 6: the timeline view (filled in by its module).
+# The timeline view: move through the rows, open the selected one; `o`
+# switches the order (story, reading, both side by side), `l` the lanes
+# (none, POV, thread). In Both, Left and Right choose the column Up and Down
+# follow. Escape returns to the binder.
 context = "TimelineView"
 
 [section.bindings]
+"up" = "timeline_view::SelectPrevious"
+"down" = "timeline_view::SelectNext"
+"home" = "timeline_view::SelectFirst"
+"end" = "timeline_view::SelectLast"
+"pageup" = "timeline_view::SelectPageUp"
+"pagedown" = "timeline_view::SelectPageDown"
+"enter" = "timeline_view::OpenSelected"
+"left" = "timeline_view::SelectStoryColumn"
+"right" = "timeline_view::SelectReadingColumn"
+"o" = "timeline_view::CycleOrder"
+"l" = "timeline_view::CycleLanes"
+"escape" = "workspace::FocusBinder"
 
 [[section]]
 # Milestone 6: the knowledge matrix.
