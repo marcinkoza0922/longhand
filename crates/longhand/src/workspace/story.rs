@@ -57,9 +57,22 @@ impl Workspace {
                 }
             };
             self.set_open(OpenDoc { target, doc, _subscription: subscription }, cx);
+            // The view starts with a row selected: the inspector shows it
+            // from the start, not only once the selection moves.
+            self.story_selection = self.view_selection(cx);
+            self.inspector_dirty = true;
         }
         if focus {
             self.focus_open(window, cx);
+        }
+    }
+
+    /// What the open story view has selected, if a view is open.
+    fn view_selection(&self, cx: &App) -> Option<BinderRef> {
+        match &self.open.as_ref()?.doc {
+            Doc::Timeline(v) => v.read(cx).selected(),
+            Doc::Knowledge(v) => v.read(cx).selected(),
+            _ => None,
         }
     }
 

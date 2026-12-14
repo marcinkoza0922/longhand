@@ -258,11 +258,19 @@ fn editing_a_scenes_time_and_threads(cx: &mut TestAppContext) {
 fn a_scene_selected_in_a_story_view_is_inspected_and_edited(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     open(&workspace, BinderRef::View(StoryView::Timeline), cx);
-    assert!(matches!(subject(&workspace, cx), Subject::None), "nothing selected yet");
     let view = workspace.read_with(cx, |ws, _| match &ws.open.as_ref().unwrap().doc {
         Doc::Timeline(view) => view.clone(),
         _ => panic!("the timeline is open"),
     });
+    // The view opens with its first row selected, and the inspector shows it
+    // from the start.
+    let first = view.read_with(cx, |view, _| view.selected()).expect("a row is selected");
+    let shown = match subject(&workspace, cx) {
+        Subject::Scene(info) => BinderRef::Scene(info.meta.id),
+        Subject::Record(info) => info.target,
+        _ => panic!("the selected row is inspected"),
+    };
+    assert_eq!(shown, first);
 
     view.update(cx, |_, cx| cx.emit(StoryEvent::Selected(Some(BinderRef::Event(slug("born"))))));
     cx.run_until_parked();
