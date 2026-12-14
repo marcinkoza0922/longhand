@@ -10,9 +10,26 @@ It is meant to work with AI agents: an agent can build and maintain the story
 bible (characters, timelines, who knows what and when), and can suggest
 changes to the prose, but never edits it directly.
 
-**Status:** early development. Milestone 0 is done: you can create and open a
-project, browse it in the binder, and write and autosave scenes. See
-[`docs/design.md`](docs/design.md) for the design and roadmap.
+**Status:** early development. Milestones 0 and 1 are done: you can create and
+open a project, write scenes in three editor views (source, live preview,
+rendered), organize chapters and scenes in the binder, and follow live word
+counts. Scenes autosave, and the project is committed to git automatically.
+See [`docs/design.md`](docs/design.md) for the design and roadmap.
+
+### Keys (Standard keymap; Helix and Vim come in milestone 2)
+
+| Key | Action |
+|---|---|
+| `Ctrl+N` / `Ctrl+Alt+N` | New scene (after the selected one) / new chapter |
+| `Ctrl+E` | Switch editor view: Source → Live preview → Rendered |
+| `Ctrl+I` / `Ctrl+B` | Italic / bold |
+| `Ctrl+Shift+Enter` / `Ctrl+Alt+Q` | Scene break / block quote |
+| `F2` / `Shift+F2` | Rename / change the ID of the selected scene or chapter |
+| `Alt+Up` / `Alt+Down` (binder) | Move the selected scene or chapter |
+| `Delete` (binder) | Delete the selected scene or chapter (asks first) |
+| `Ctrl+S` / `Ctrl+Alt+S` | Save now / checkpoint (commit with a message) |
+| `Ctrl+1` / `Ctrl+2` | Focus binder / editor |
+| `Ctrl+Alt+B` | Show or hide the binder |
 
 ## Building
 

@@ -3,6 +3,7 @@
 mod app;
 mod binder;
 mod editor;
+mod ui_state;
 mod workspace;
 
 use std::path::PathBuf;

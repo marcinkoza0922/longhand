@@ -18,6 +18,9 @@ pub struct Manifest {
     pub title: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub author: String,
+    /// Version-control settings (`[versioning]`).
+    #[serde(default, skip_serializing_if = "Versioning::is_default")]
+    pub versioning: Versioning,
     /// Keys this version doesn't know, kept so they survive a save.
     #[serde(flatten)]
     pub extra: toml::Table,
@@ -30,7 +33,47 @@ impl Manifest {
             id: Uuid::new_v4(),
             title: title.into(),
             author: String::new(),
+            versioning: Versioning::default(),
             extra: toml::Table::new(),
         }
     }
+}
+
+/// `[versioning]` in `longhand.toml`: limits that keep large files out of
+/// automatic commits (see `docs/design.md` §7).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Versioning {
+    /// Largest single file committed automatically, in MB.
+    pub max_file_mb: f64,
+    /// Largest total size of all binary files, in MB.
+    pub max_binaries_mb: f64,
+    /// Files the writer chose to commit even though they exceed a limit,
+    /// relative to the project root with `/` separators.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub allow_large: Vec<String>,
+}
+
+impl Default for Versioning {
+    fn default() -> Self {
+        Self { max_file_mb: 10., max_binaries_mb: 200., allow_large: Vec::new() }
+    }
+}
+
+impl Versioning {
+    pub fn is_default(&self) -> bool {
+        self == &Self::default()
+    }
+
+    pub fn max_file_bytes(&self) -> u64 {
+        mb_to_bytes(self.max_file_mb)
+    }
+
+    pub fn max_binaries_bytes(&self) -> u64 {
+        mb_to_bytes(self.max_binaries_mb)
+    }
+}
+
+fn mb_to_bytes(mb: f64) -> u64 {
+    (mb.max(0.) * 1024. * 1024.) as u64
 }

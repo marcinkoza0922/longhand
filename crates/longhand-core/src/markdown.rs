@@ -77,6 +77,58 @@ pub fn spans(text: &str) -> Vec<Span> {
     out
 }
 
+/// Syntax that the live-preview and rendered views hide or replace.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Concealed {
+    pub range: Range<usize>,
+    pub kind: ConcealKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConcealKind {
+    /// Formatting syntax with no visible replacement: `*`, `**`, `## `.
+    Marker,
+    /// A block quote's `> `, shown as a quote bar.
+    Quote,
+    /// A scene break, shown as a centered ornament.
+    SceneBreak,
+    /// A footnote reference, shown as its label (`[^1]` shows `1`).
+    FootnoteRef(String),
+}
+
+/// Ranges to conceal, sorted and non-overlapping. None of them spans a line
+/// break, so each can be replaced by one inline element.
+pub fn concealed(text: &str) -> Vec<Concealed> {
+    let mut out: Vec<Concealed> = spans(text)
+        .into_iter()
+        .filter_map(|span| {
+            let kind = match span.kind {
+                SpanKind::Marker if text[span.range.clone()].starts_with('>') => ConcealKind::Quote,
+                SpanKind::Marker => ConcealKind::Marker,
+                SpanKind::SceneBreak => ConcealKind::SceneBreak,
+                SpanKind::FootnoteRef => {
+                    let raw = &text[span.range.clone()];
+                    let label = raw.trim_start_matches("[^").trim_end_matches(']');
+                    ConcealKind::FootnoteRef(label.to_owned())
+                }
+                _ => return None,
+            };
+            Some(Concealed { range: span.range, kind })
+        })
+        .filter(|c| !text[c.range.clone()].contains('\n'))
+        .collect();
+    out.sort_by_key(|c| c.range.start);
+    let mut end = 0;
+    out.retain(|c| {
+        let keep = c.range.start >= end;
+        if keep {
+            end = c.range.end;
+        }
+        keep
+    });
+    out
+}
+
 /// Push markers for the `n`-byte delimiters at both ends of `range`.
 fn delimiters(text: &str, range: &Range<usize>, n: usize, push: &mut impl FnMut(Range<usize>, SpanKind)) {
     let s = &text[range.clone()];
@@ -140,5 +192,22 @@ mod tests {
         assert!(got.contains(&("***", SceneBreak)));
         assert!(got.contains(&("[^1]", FootnoteRef)));
         assert!(got.iter().any(|(_, k)| *k == FootnoteDef));
+    }
+
+    #[test]
+    fn concealed_ranges() {
+        let text = "## Interlude\n\nA *quiet* day[^n].\n\n***\n\n> Dear Mara,\n\n[^n]: A note.\n";
+        let got: Vec<_> = concealed(text).into_iter().map(|c| (&text[c.range], c.kind)).collect();
+        assert_eq!(
+            got,
+            vec![
+                ("## ", ConcealKind::Marker),
+                ("*", ConcealKind::Marker),
+                ("*", ConcealKind::Marker),
+                ("[^n]", ConcealKind::FootnoteRef("n".into())),
+                ("***", ConcealKind::SceneBreak),
+                ("> ", ConcealKind::Quote),
+            ]
+        );
     }
 }

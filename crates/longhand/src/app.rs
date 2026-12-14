@@ -8,6 +8,7 @@ use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use longhand_core::Project;
 
+use crate::editor;
 use crate::workspace::{self, Workspace};
 
 actions!(longhand, [NewProject, OpenProject, Quit]);
@@ -25,6 +26,7 @@ pub fn init(cx: &mut App) {
         }
     })
     .detach();
+    editor::init(cx);
     workspace::init(cx);
 }
 
@@ -67,7 +69,7 @@ impl LonghandApp {
     fn show_project(&mut self, project: Project, window: &mut Window, cx: &mut Context<Self>) {
         // Opening a second project replaces the first; save what's pending.
         if let Screen::Workspace(old) = &self.screen {
-            old.update(cx, |ws, cx| ws.save_now(cx));
+            old.update(cx, |ws, cx| ws.shutdown(cx));
         }
         window.set_window_title(&format!("{} — Longhand", project.title()));
         let workspace = cx.new(|cx| Workspace::new(project, window, cx));

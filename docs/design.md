@@ -603,16 +603,43 @@ There are three keymap presets: **Standard** (CUA-style), **Helix** and
   - commands
   - annotations
   - recent items
-- A **command palette** and `:` command line in every keymap.
+- A **command palette** in every keymap (`Ctrl+Shift+P` in Standard, a leader
+  key in Helix and Vim), plus a `:` command line in the modal keymaps.
+  - It lists **every command** in the app, with its keybinding in the active
+    keymap and fuzzy matching on the name. Recently used commands come first.
+  - Commands are registered in one place, so a new feature is in the palette
+    as soon as it exists. The palette, the keymap files and the menus all use
+    the same command names.
+  - Commands that need an argument (such as "Move scene to chapter…") ask for
+    it in the palette itself, with a second fuzzy list.
 - Every frequent action is keyboard-reachable. Settings screens are allowed to
   be mouse-first.
 
 ### Themes
 
-- Themes are TOML files. Several are bundled (e.g. Gruvbox, Dracula,
-  Solarized light and dark, plus a default light and dark).
-- **Helix themes can be imported** by mapping Helix scopes to Longhand UI
-  tokens.
+- Themes are TOML files. Longhand has its own default light and dark themes.
+- **Bundled theme collections.** Every color theme that ships out of the box
+  with **kitty**, **Ghostty** and **Helix** is bundled, converted to Longhand
+  themes, and can be picked by name from a fuzzy theme picker with live
+  preview.
+  - Helix themes map Helix scopes (`ui.background`, `ui.selection`,
+    `ui.statusline`, `markup.italic`, `diagnostic.error`, …) to Longhand UI
+    tokens.
+  - kitty and Ghostty themes are terminal palettes: background, foreground,
+    cursor, selection and the 16 ANSI colors. Longhand derives its UI tokens
+    from them (panels and borders by mixing background and foreground; accents
+    and the semantic palette from the ANSI colors).
+  - The conversion runs at **build time** from pinned snapshots of the
+    upstream theme sets. The generated themes are embedded in the binary, so
+    nothing is fetched at runtime.
+  - Each theme keeps its upstream name, author and license, shown in the
+    picker and in an "About themes" page. Themes whose license doesn't allow
+    redistribution are left out.
+  - Where one theme exists in more than one collection (Gruvbox, Dracula,
+    Catppuccin, …), the Helix version is preferred because it carries the most
+    UI detail. Duplicates are listed once.
+- **User themes**: Helix, kitty (`.conf`) and Ghostty theme files can also be
+  imported by the user with the same conversion.
 - **Prose typography** (font, size, line height, measure) is configured
   separately from the color theme.
 - **The semantic palette** (thread colors, entity types, knowledge states) is
@@ -660,13 +687,13 @@ There are three keymap presets: **Standard** (CUA-style), **Helix** and
 | # | Milestone | Contents |
 |---|---|---|
 | 0 | Skeleton and spike | GPUI Kit window, open/create project, manifest, binder; **prose editor spike** — *done* |
-| 1 | Writing | Scene editor (three views), structure editing, word counts, autosave, git auto-commit |
+| 1 | Writing | Scene editor (three views), structure editing, word counts, autosave, git auto-commit — *done* |
 | 2 | Keyboard | Keymap system, Helix and Vim presets, pickers, command palette, prose text objects |
 | 3 | Bible | Entity types and sheets, auto-linking, inspector |
 | 4 | Annotations | Comments, suggestions, link overrides, re-anchoring, Harper |
 | 5 | Agents | `longhand mcp`, AGENTS.md/.mcp.json generation, provenance, proposals, Review panel |
 | 6 | Story views | Calendars, timeline, knowledge matrix, thread graph, staleness |
-| 7 | Polish | Themes and Helix theme import, manual, stats and goals, revision passes, focus mode |
+| 7 | Polish | Themes (bundled kitty, Ghostty and Helix collections, theme picker, user import), manual, stats and goals, revision passes, focus mode |
 | 8 | Interchange | Export formats, project archive, Scrivener and DOCX import |
 
 ---
@@ -677,11 +704,9 @@ These need to be checked early, mostly as part of the milestone 0 spike.
 
 1. **Prose editor.** Spike done in milestone 0; see
    [`docs/spikes/prose-editor.md`](spikes/prose-editor.md). GPUI Kit's
-   `EditorState` covers the Source view and has the hooks later milestones
-   need. The open problem is *hiding* Markdown markers for a true live preview
-   and for the rendered view. Three options are listed there: Textarea with
-   inline tokens, a "concealed ranges" feature upstream, or a projection
-   buffer.
+   Milestone 1 settled it: all three views use one GPUI Kit `TextareaState`,
+   with hidden markers as inline tokens. The trade-offs (no gutter, overview
+   ruler or spacers) are listed in the spike notes.
 2. **Git push.** Push runs the system `git` binary (see §7). If `gix`'s own
    push support turns out to be mature enough, that could change later; it
    isn't needed for anything else.
@@ -693,5 +718,8 @@ These need to be checked early, mostly as part of the milestone 0 spike.
    not an afterthought.
 5. **Typst as a library.** It is a large dependency and its embedding API
    changes between versions. It could be put behind a cargo feature.
-6. **Harper coverage.** English only; rules tuned for fiction (dialogue,
+6. **Theme licenses.** The kitty, Ghostty and Helix theme sets are collections
+   of themes by many authors, under several licenses. Redistribution needs to
+   be checked per theme, and attribution kept, before they are bundled.
+7. **Harper coverage.** English only; rules tuned for fiction (dialogue,
    deliberate fragments) may need configuration, or a vendored fork.

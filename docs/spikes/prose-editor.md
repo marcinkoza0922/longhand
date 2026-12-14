@@ -78,6 +78,40 @@ Options, cheapest first:
 **Plan:** try A at the start of M1, since it's an afternoon's work. File B
 upstream in parallel. Build C for the rendered view regardless.
 
+### Outcome (milestone 1)
+
+**Option A works, for both live preview and the rendered view, so C wasn't
+needed.** `crates/longhand/src/editor.rs`:
+
+- All three views use **one `TextareaState`**, not `EditorState`. Switching
+  views keeps the text, selection and undo history, which two separate
+  states couldn't.
+- Hidden markers are inline tokens, refreshed with `set_tokens` after every
+  change and, in live preview, whenever the cursor moves to another line
+  (there's no selection event, so the editor observes the state). A token
+  renders as an empty element. GPUI Kit gives every token at least 1 px; that
+  isn't visible in practice.
+- Tokens also replace syntax with something better than nothing: `***` draws
+  as a centered ⁂, `> ` as a quote bar, `[^1]` as a small `1`.
+- The toolbar and shortcuts (italic, bold, scene break, quote) are pure
+  functions in `longhand_core::format`, each returning one replacement, so
+  each is one undo step in every view.
+
+**What Textarea gives up** compared with `EditorState`: decoration
+collections (it has a single `set_decorations` list), line decorations,
+gutter icons, the overview ruler, folding and `Spacer`s. Spellcheck
+(`SpellChecker`), `InputEditsEvent` and search work in every mode. M4
+annotations can use `TextDecoration` backgrounds and underlines. If the
+missing pieces turn out to matter, the path is to vendor GPUI Kit and enable
+tokens in editor mode (see `AGENTS.md`), not to split the buffer.
+
+Still open:
+- Paragraph spacing: blank lines still show as blank rows in live preview and
+  rendered (`Spacer` is editor-only).
+- Headings can only be bold (no font size in decorations, see §2).
+- Typing at a hidden marker's edge: the cursor is either inside or outside the
+  emphasis with no visual difference. Arrow keys step over the marker.
+
 ## 4. Not verified yet
 
 - **Typing latency on long scenes.** No input injection tool is available on

@@ -1,0 +1,51 @@
+# Working on Longhand
+
+Guidance for agents (and people) working on this repository. This is about
+developing Longhand itself, not the `AGENTS.md` that Longhand generates inside
+novel projects.
+
+## Start here
+
+- `docs/design.md` is the source of truth for product decisions and the
+  milestone plan. Read it before proposing or implementing anything, and
+  update it when a decision changes.
+- `docs/spikes/` holds technical investigations and their conclusions.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `crates/longhand-core` | Project model and file formats. No GUI dependencies. |
+| `crates/longhand` | The desktop app (GPUI Kit). |
+| `vendor/` | Vendored third-party crates, if any (see below). |
+
+## Building and testing
+
+```sh
+cargo run -p longhand -- path/to/project
+cargo nextest run --profile agent    # quiet unless something fails
+```
+
+Use `cargo nextest`, not `cargo test`. The `agent` profile in
+`.config/nextest.toml` prints only failures, grouped at the end.
+
+## Third-party dependencies: vendor without hesitation
+
+If a dependency gets in the way — a missing feature, a bug, or a performance
+problem — **don't hesitate to vendor it** and fix it in place, rather than
+building workarounds around it or settling for a worse design. This applies to
+GPUI Kit and GPUI as much as to small crates.
+
+How:
+
+1. Copy the crate at the exact version in use into `vendor/<crate>/`, as an
+   unmodified first commit, so later diffs show only our changes.
+2. Point the workspace at it with `[patch.crates-io]` in the root
+   `Cargo.toml`, so every crate that depends on it gets the fix.
+3. Keep changes small and focused. Mark them with a `// longhand:` comment that
+   says what changed and why.
+4. Add `vendor/<crate>/LONGHAND.md` recording the upstream version, the reason
+   for vendoring, and a list of our changes. Keep the crate's own license file.
+5. Where the fix would help upstream, open an issue or pull request there, and
+   link it from `LONGHAND.md`. When upstream releases the fix, drop the vendored
+   copy.

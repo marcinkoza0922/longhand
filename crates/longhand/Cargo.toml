@@ -11,6 +11,9 @@ publish.workspace = true
 longhand-core.workspace = true
 anyhow.workspace = true
 gpui-kit = "0.13"
+serde.workspace = true
+toml.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 # GPUI's headless test platform. `gpui` must name the same crate gpui-kit uses,
@@ -18,3 +21,4 @@ gpui-kit = "0.13"
 gpui = { package = "gpui-pre", version = "0.3.16", features = ["test-support"] }
 gpui-kit = { version = "0.13", features = ["test-support"] }
 tempfile = "3"
+gix.workspace = true

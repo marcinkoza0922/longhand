@@ -9,7 +9,10 @@ use crate::fsutil::{read_to_string, write_atomic};
 use crate::manifest::{FORMAT_VERSION, MANIFEST_FILE, Manifest};
 use crate::scene::{SCENES_DIR, SceneFile, SceneMeta};
 use crate::structure::{Chapter, STRUCTURE_FILE, Structure};
+use crate::vcs::Vcs;
 use crate::{Error, Result, Slug};
+
+pub const ANNOTATIONS_DIR: &str = "annotations";
 
 /// Folders every new project starts with.
 const SCAFFOLD_DIRS: &[&str] = &[
@@ -19,7 +22,7 @@ const SCAFFOLD_DIRS: &[&str] = &[
     "timeline/events",
     "knowledge",
     "threads",
-    "annotations",
+    ANNOTATIONS_DIR,
     "notes",
     "research",
     "stats",
@@ -44,6 +47,8 @@ pub struct Project {
     entity_types: Vec<(Slug, EntityType)>,
     /// Entities by id. Ids are unique across all types.
     entities: BTreeMap<Slug, EntityFile>,
+    /// Word counts of all scenes, as last loaded or saved.
+    words: BTreeMap<Slug, usize>,
     pub problems: Vec<Problem>,
 }
 
@@ -73,6 +78,10 @@ impl Project {
         let mut project = Self::open(&root)?;
         let chapter = project.create_chapter("Chapter 1")?;
         project.create_scene(&chapter, "Untitled scene")?;
+
+        let mut vcs = Vcs::open_or_init(&root)?;
+        let author = vcs.author(&project.manifest.author);
+        vcs.commit_all(None, &author, &project.manifest.versioning)?;
         Ok(project)
     }
 
@@ -112,6 +121,7 @@ impl Project {
             scenes: BTreeMap::new(),
             entity_types: Vec::new(),
             entities: BTreeMap::new(),
+            words: BTreeMap::new(),
             problems: Vec::new(),
         };
         project.load_scenes(&mut problems);
@@ -157,21 +167,114 @@ impl Project {
     }
 
     /// Replace a scene's prose and write it to disk.
+    ///
+    /// Fails with [`Error::ChangedOnDisk`] if the file was changed by someone
+    /// else since Longhand read or wrote it; nothing is written then. Use
+    /// [`Self::reload_scene`] or [`Self::overwrite_scene_prose`] to resolve it.
     pub fn save_scene_prose(&mut self, id: &Slug, prose: &str) -> Result<()> {
-        let path = self.scene_path(id);
-        let scene = self
-            .scenes
-            .get_mut(id)
-            .ok_or_else(|| Error::Invalid(format!("no scene {id}")))?;
-        if scene.prose() == prose {
+        if self.scene(id).is_some_and(|s| s.prose() == prose) {
             return Ok(());
         }
+        self.check_unchanged_on_disk(id)?;
+        self.overwrite_scene_prose(id, prose)
+    }
+
+    /// Like [`Self::save_scene_prose`], but writes even if the file changed
+    /// on disk.
+    pub fn overwrite_scene_prose(&mut self, id: &Slug, prose: &str) -> Result<()> {
+        let path = self.scene_path(id);
+        let scene = self.scenes.get_mut(id).ok_or_else(|| no_scene(id))?;
         scene.set_prose(prose);
+        write_atomic(&path, scene.to_text().as_bytes())?;
+        self.words.insert(id.clone(), crate::text::word_count(prose));
+        Ok(())
+    }
+
+    /// Read a scene from disk again, replacing what's in memory.
+    pub fn reload_scene(&mut self, id: &Slug) -> Result<()> {
+        let path = self.scene_path(id);
+        let text = read_to_string(&path)?;
+        let fallback = (id.clone(), id.to_string());
+        let scene = SceneFile::parse(&path, &text, || SceneMeta::new(fallback.0, fallback.1))?;
+        self.words.insert(id.clone(), crate::text::word_count(scene.prose()));
+        self.scenes.insert(id.clone(), scene);
+        Ok(())
+    }
+
+    /// Fail if the scene's file no longer holds what Longhand last read or
+    /// wrote. A missing file is not a conflict: saving recreates it.
+    fn check_unchanged_on_disk(&self, id: &Slug) -> Result<()> {
+        let path = self.scene_path(id);
+        let scene = self.scenes.get(id).ok_or_else(|| no_scene(id))?;
+        match fs::read_to_string(&path) {
+            Ok(on_disk) if on_disk != scene.to_text() => Err(Error::ChangedOnDisk(path)),
+            Ok(_) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(Error::io(path, e)),
+        }
+    }
+
+    /// Change a scene's title. Its id, and so its file name, stay the same.
+    pub fn rename_scene(&mut self, id: &Slug, title: &str) -> Result<()> {
+        let title = title.trim();
+        if title.is_empty() {
+            return Err(Error::Invalid("a scene needs a title".into()));
+        }
+        self.check_unchanged_on_disk(id)?;
+        let path = self.scene_path(id);
+        let scene = self.scenes.get_mut(id).ok_or_else(|| no_scene(id))?;
+        let mut meta = scene.meta().clone();
+        meta.title = title.to_owned();
+        scene.set_meta(meta)?;
         write_atomic(&path, scene.to_text().as_bytes())
+    }
+
+    /// Change a scene's id: its file name, its frontmatter `id`, and every
+    /// reference to it. In this version the references are the place in
+    /// `structure.toml` and the scene's annotations file.
+    pub fn change_scene_id(&mut self, id: &Slug, new_id: &Slug) -> Result<()> {
+        if id == new_id {
+            return Ok(());
+        }
+        if self.scenes.contains_key(new_id) || self.scene_path(new_id).exists() {
+            return Err(Error::Invalid(format!("a scene with the id {new_id} already exists")));
+        }
+        self.check_unchanged_on_disk(id)?;
+        let old_path = self.scene_path(id);
+        let mut scene = self.scenes.remove(id).ok_or_else(|| no_scene(id))?;
+        let mut meta = scene.meta().clone();
+        meta.id = new_id.clone();
+        scene.set_meta(meta)?;
+        if let Err(e) = write_atomic(&self.scene_path(new_id), scene.to_text().as_bytes()) {
+            self.scenes.insert(id.clone(), scene);
+            return Err(e);
+        }
+        self.scenes.insert(new_id.clone(), scene);
+        if let Some(words) = self.words.remove(id) {
+            self.words.insert(new_id.clone(), words);
+        }
+        if let Some((c, s)) = self.structure.position(id) {
+            self.structure.chapters[c].scenes[s] = new_id.clone();
+            self.save_structure()?;
+        }
+        let annotations = self.root.join(ANNOTATIONS_DIR);
+        let (old_notes, new_notes) =
+            (annotations.join(format!("{id}.jsonl")), annotations.join(format!("{new_id}.jsonl")));
+        if old_notes.exists() {
+            fs::rename(&old_notes, &new_notes).map_err(|e| Error::io(&old_notes, e))?;
+        }
+        fs::remove_file(&old_path).map_err(|e| Error::io(&old_path, e))
     }
 
     /// Create an empty scene at the end of `chapter`.
     pub fn create_scene(&mut self, chapter: &Slug, title: &str) -> Result<Slug> {
+        let len = self.structure.chapter(chapter).map(|c| c.scenes.len());
+        let len = len.ok_or_else(|| Error::Invalid(format!("no chapter {chapter}")))?;
+        self.create_scene_at(chapter, len, title)
+    }
+
+    /// Create an empty scene at `index` in `chapter`.
+    pub fn create_scene_at(&mut self, chapter: &Slug, index: usize, title: &str) -> Result<Slug> {
         if self.structure.chapter(chapter).is_none() {
             return Err(Error::Invalid(format!("no chapter {chapter}")));
         }
@@ -180,20 +283,119 @@ impl Project {
         let scene = SceneFile::new(SceneMeta::new(id.clone(), title), "")?;
         write_atomic(&self.scene_path(&id), scene.to_text().as_bytes())?;
         self.scenes.insert(id.clone(), scene);
-        self.structure.chapter_mut(chapter).expect("checked").scenes.push(id.clone());
+        self.words.insert(id.clone(), 0);
+        let scenes = &mut self.structure.chapter_mut(chapter).expect("checked").scenes;
+        scenes.insert(index.min(scenes.len()), id.clone());
         self.save_structure()?;
         Ok(id)
+    }
+
+    /// Move a scene one step in reading order (see [`Structure::step_scene`]).
+    pub fn step_scene(&mut self, id: &Slug, up: bool) -> Result<bool> {
+        if !self.scenes.contains_key(id) && self.structure.position(id).is_none() {
+            return Err(no_scene(id));
+        }
+        let moved = self.structure.step_scene(id, up);
+        if moved {
+            self.save_structure()?;
+        }
+        Ok(moved)
+    }
+
+    /// Place a scene at `index` in `chapter`, or take it out of the
+    /// manuscript (keeping its file) with `None`.
+    pub fn place_scene(&mut self, id: &Slug, target: Option<(&Slug, usize)>) -> Result<()> {
+        if !self.scenes.contains_key(id) {
+            return Err(no_scene(id));
+        }
+        if let Some((chapter, _)) = target
+            && self.structure.chapter(chapter).is_none()
+        {
+            return Err(Error::Invalid(format!("no chapter {chapter}")));
+        }
+        self.structure.unplace(id);
+        if let Some((chapter, index)) = target {
+            let scenes = &mut self.structure.chapter_mut(chapter).expect("checked").scenes;
+            scenes.insert(index.min(scenes.len()), id.clone());
+        }
+        self.save_structure()
+    }
+
+    /// Delete a scene's file and remove it from the manuscript.
+    ///
+    /// The file is gone from the folder but not from history: callers commit
+    /// a snapshot first, so the scene can be restored.
+    pub fn delete_scene(&mut self, id: &Slug) -> Result<()> {
+        let path = self.scene_path(id);
+        if self.structure.unplace(id) {
+            self.save_structure()?;
+        }
+        self.scenes.remove(id);
+        self.words.remove(id);
+        match fs::remove_file(&path) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(Error::io(path, e)),
+        }
     }
 
     // ---- Chapters -------------------------------------------------------
 
     /// Add an empty chapter at the end of the manuscript.
     pub fn create_chapter(&mut self, title: &str) -> Result<Slug> {
+        self.create_chapter_at(self.structure.chapters.len(), title)
+    }
+
+    /// Add an empty chapter at `index`.
+    pub fn create_chapter_at(&mut self, index: usize, title: &str) -> Result<Slug> {
         let base = Slug::from_title(title).unwrap_or_else(|| Slug::new("chapter").expect("valid"));
         let id = Slug::unique(base, |s| self.structure.chapter(s).is_some());
-        self.structure.chapters.push(Chapter { id: id.clone(), title: title.to_owned(), scenes: Vec::new() });
+        let chapter = Chapter { id: id.clone(), title: title.to_owned(), scenes: Vec::new() };
+        let index = index.min(self.structure.chapters.len());
+        self.structure.chapters.insert(index, chapter);
         self.save_structure()?;
         Ok(id)
+    }
+
+    pub fn rename_chapter(&mut self, id: &Slug, title: &str) -> Result<()> {
+        let title = title.trim();
+        if title.is_empty() {
+            return Err(Error::Invalid("a chapter needs a title".into()));
+        }
+        let chapter = self.structure.chapter_mut(id).ok_or_else(|| no_chapter(id))?;
+        chapter.title = title.to_owned();
+        self.save_structure()
+    }
+
+    pub fn change_chapter_id(&mut self, id: &Slug, new_id: &Slug) -> Result<()> {
+        if id == new_id {
+            return Ok(());
+        }
+        if self.structure.chapter(new_id).is_some() {
+            return Err(Error::Invalid(format!("a chapter with the id {new_id} already exists")));
+        }
+        let chapter = self.structure.chapter_mut(id).ok_or_else(|| no_chapter(id))?;
+        chapter.id = new_id.clone();
+        self.save_structure()
+    }
+
+    pub fn step_chapter(&mut self, id: &Slug, up: bool) -> Result<bool> {
+        if self.structure.chapter(id).is_none() {
+            return Err(no_chapter(id));
+        }
+        let moved = self.structure.step_chapter(id, up);
+        if moved {
+            self.save_structure()?;
+        }
+        Ok(moved)
+    }
+
+    /// Remove a chapter. Its scenes are kept, as unplaced scenes; returns them.
+    pub fn delete_chapter(&mut self, id: &Slug) -> Result<Vec<Slug>> {
+        let ix = self.structure.chapter_index(id).ok_or_else(|| no_chapter(id))?;
+        let chapter = self.structure.chapters.remove(ix);
+        self.save_structure()?;
+        Ok(chapter.scenes)
     }
 
     pub fn save_structure(&self) -> Result<()> {
@@ -221,13 +423,19 @@ impl Project {
 
     // ---- Statistics -----------------------------------------------------
 
+    /// Words in one scene, as last loaded or saved.
+    pub fn scene_word_count(&self, id: &Slug) -> usize {
+        self.words.get(id).copied().unwrap_or(0)
+    }
+
+    /// Words in a chapter's scenes.
+    pub fn chapter_word_count(&self, id: &Slug) -> usize {
+        self.structure.chapter(id).map(|c| c.scenes.iter().map(|s| self.scene_word_count(s)).sum()).unwrap_or(0)
+    }
+
     /// Words in all placed scenes.
     pub fn manuscript_word_count(&self) -> usize {
-        self.structure
-            .scenes()
-            .filter_map(|id| self.scenes.get(id))
-            .map(|s| crate::text::word_count(s.prose()))
-            .sum()
+        self.structure.scenes().map(|s| self.scene_word_count(s)).sum()
     }
 
     // ---- Loading --------------------------------------------------------
@@ -251,6 +459,7 @@ impl Project {
                             ),
                         });
                     }
+                    self.words.insert(id.clone(), crate::text::word_count(scene.prose()));
                     self.scenes.insert(id, scene);
                 }
                 Err(e) => problems.push(Problem { path, message: e.to_string() }),
@@ -332,6 +541,14 @@ fn files_with_extension(dir: &Path, ext: &str, problems: &mut Vec<Problem>) -> V
     }
     out.sort();
     out
+}
+
+fn no_scene(id: &Slug) -> Error {
+    Error::Invalid(format!("no scene {id}"))
+}
+
+fn no_chapter(id: &Slug) -> Error {
+    Error::Invalid(format!("no chapter {id}"))
 }
 
 fn read_toml<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
@@ -428,5 +645,93 @@ mod tests {
         assert_eq!(chars.len(), 1);
         assert_eq!(chars[0].meta().aliases, vec!["Mara".to_string()]);
         assert_eq!(chars[0].meta().extra["role"], serde_json::json!("protagonist"));
+    }
+
+    #[test]
+    fn create_commits_the_new_project() {
+        let (_dir, project) = temp_project();
+        let repo = gix::open(project.root()).unwrap();
+        let head = repo.head_commit().unwrap();
+        assert_eq!(head.message().unwrap().summary().to_string(), "Created project");
+    }
+
+    #[test]
+    fn refuses_to_overwrite_changes_made_on_disk() {
+        let (_dir, mut project) = temp_project();
+        let id = project.structure.chapters[0].scenes[0].clone();
+        let path = project.scene_path(&id);
+        fs::write(&path, "---\nid: untitled-scene\ntitle: Untitled scene\n---\n\nWritten elsewhere.\n").unwrap();
+
+        let err = project.save_scene_prose(&id, "Mine.").unwrap_err();
+        assert!(matches!(err, Error::ChangedOnDisk(_)), "{err}");
+        assert!(fs::read_to_string(&path).unwrap().contains("Written elsewhere."));
+
+        project.reload_scene(&id).unwrap();
+        assert_eq!(project.scene(&id).unwrap().prose(), "Written elsewhere.\n");
+        assert_eq!(project.scene_word_count(&id), 2);
+        project.save_scene_prose(&id, "Mine now.").unwrap();
+        assert!(fs::read_to_string(&path).unwrap().ends_with("\nMine now."));
+    }
+
+    #[test]
+    fn structure_editing() {
+        let (_dir, mut project) = temp_project();
+        let one = project.structure.chapters[0].id.clone();
+        let a = project.structure.chapters[0].scenes[0].clone();
+        let two = project.create_chapter("Chapter 2").unwrap();
+        let b = project.create_scene(&two, "Second").unwrap();
+        let c = project.create_scene_at(&two, 0, "First of two").unwrap();
+        assert_eq!(project.structure.chapter(&two).unwrap().scenes, vec![c.clone(), b.clone()]);
+
+        project.rename_chapter(&one, "  The Arrival ").unwrap();
+        project.rename_scene(&a, "Dockside").unwrap();
+        assert!(project.step_scene(&c, true).unwrap());
+        assert!(project.step_chapter(&two, true).unwrap());
+
+        let reopened = Project::open(project.root()).unwrap();
+        assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
+        assert_eq!(reopened.structure.chapters[0].id, two);
+        assert_eq!(reopened.structure.chapters[1].title, "The Arrival");
+        assert_eq!(reopened.structure.chapters[1].scenes, vec![a.clone(), c.clone()]);
+        assert_eq!(reopened.scene(&a).unwrap().meta().title, "Dockside");
+        assert_eq!(reopened.scene(&a).unwrap().meta().id, a, "renaming keeps the id");
+
+        let unplaced = project.delete_chapter(&two).unwrap();
+        assert_eq!(unplaced, vec![b.clone()]);
+        assert_eq!(project.unplaced_scenes(), vec![&b]);
+        project.place_scene(&b, Some((&one, 0))).unwrap();
+        assert_eq!(project.structure.chapters[0].scenes, vec![b.clone(), a.clone(), c.clone()]);
+
+        project.delete_scene(&c).unwrap();
+        assert!(!project.scene_path(&c).exists());
+        assert!(project.structure.position(&c).is_none());
+    }
+
+    #[test]
+    fn changing_ids_updates_references() {
+        let (_dir, mut project) = temp_project();
+        let chapter = project.structure.chapters[0].id.clone();
+        let old = project.structure.chapters[0].scenes[0].clone();
+        let new = Slug::new("dockside").unwrap();
+        let notes = project.root().join(ANNOTATIONS_DIR);
+        fs::write(notes.join(format!("{old}.jsonl")), "{}\n").unwrap();
+        project.save_scene_prose(&old, "Some prose here.").unwrap();
+
+        project.change_scene_id(&old, &new).unwrap();
+        assert!(!project.scene_path(&old).exists());
+        assert!(notes.join("dockside.jsonl").is_file());
+        let reopened = Project::open(project.root()).unwrap();
+        assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
+        assert_eq!(reopened.structure.chapters[0].scenes, vec![new.clone()]);
+        assert_eq!(reopened.scene(&new).unwrap().meta().id, new);
+        assert_eq!(reopened.scene(&new).unwrap().prose(), "Some prose here.");
+        assert_eq!(reopened.chapter_word_count(&chapter), 3);
+
+        let taken = project.create_scene(&chapter, "Other").unwrap();
+        assert!(project.change_scene_id(&taken, &new).is_err());
+
+        let arrival = Slug::new("arrival").unwrap();
+        project.change_chapter_id(&chapter, &arrival).unwrap();
+        assert_eq!(Project::open(project.root()).unwrap().structure.chapters[0].id, arrival);
     }
 }

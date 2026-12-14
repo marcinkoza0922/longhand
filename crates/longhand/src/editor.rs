@@ -1,14 +1,28 @@
-//! The scene editor: GPUI Kit's `Editor` set up for prose.
+//! The scene editor: one Markdown buffer shown three ways (`docs/design.md` §5).
 //!
-//! This is the milestone 0 spike (see `docs/spikes/prose-editor.md`): soft
-//! wrapping, a proportional font in a centered column, and Markdown styling
-//! through text decorations.
+//! - **Source**: raw Markdown, formatting markers in a muted color.
+//! - **Live preview**: markers hidden, except in the paragraph with the cursor.
+//! - **Rendered**: markers always hidden, with a formatting toolbar.
+//!
+//! All three use one GPUI Kit `TextareaState`, so switching views keeps the
+//! text, the selection and the undo history. Hidden markers are *inline
+//! tokens*: atomic ranges drawn by our own (empty) element, which the cursor
+//! steps over in one keypress and backspace deletes whole. See
+//! `docs/spikes/prose-editor.md`.
+
+use std::ops::Range;
 
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::input::{Editor, EditorState, InputEvent, TextDecoration, TextDecorationCollection};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::{
+    InlineToken, InlineTokenContext, InputContent, InputEvent, TextDecoration, Textarea, TextareaState,
+};
 use gpui_kit::component::theme::Theme;
+use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::markdown::{self, SpanKind};
+use longhand_core::format::{self, Edit, Inline};
+use longhand_core::markdown::{self, ConcealKind, Concealed, SpanKind};
 use longhand_core::text::word_count;
 
 /// Width of the text column. Roughly 70–80 characters at the prose size,
@@ -17,42 +31,76 @@ const MEASURE: f32 = 720.;
 const PROSE_SIZE: f32 = 17.;
 const PROSE_LINE_HEIGHT: f32 = 1.6;
 
+pub const CONTEXT: &str = "SceneEditor";
+
+actions!(scene_editor, [ToggleItalic, ToggleBold, InsertSceneBreak, ToggleQuote]);
+
+pub fn init(cx: &mut App) {
+    cx.bind_keys([
+        KeyBinding::new("ctrl-i", ToggleItalic, Some(CONTEXT)),
+        KeyBinding::new("ctrl-b", ToggleBold, Some(CONTEXT)),
+        KeyBinding::new("ctrl-shift-enter", InsertSceneBreak, Some(CONTEXT)),
+        KeyBinding::new("ctrl-alt-q", ToggleQuote, Some(CONTEXT)),
+    ]);
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViewMode {
-    /// Raw Markdown; formatting markers shown in a muted color.
     Source,
-    /// Formatting markers faded out. True hiding needs editor support; see
-    /// the spike notes.
     Preview,
+    Rendered,
 }
 
 impl ViewMode {
     pub fn label(self) -> &'static str {
         match self {
             Self::Source => "Source",
-            Self::Preview => "Preview",
+            Self::Preview => "Live preview",
+            Self::Rendered => "Rendered",
         }
     }
 
     pub fn next(self) -> Self {
         match self {
             Self::Source => Self::Preview,
-            Self::Preview => Self::Source,
+            Self::Preview => Self::Rendered,
+            Self::Rendered => Self::Source,
         }
+    }
+
+    /// Stable name for the UI state file.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Source => "source",
+            Self::Preview => "preview",
+            Self::Rendered => "rendered",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        [Self::Source, Self::Preview, Self::Rendered].into_iter().find(|v| v.key() == key)
     }
 }
 
 pub enum SceneEditorEvent {
     /// The text changed.
     Changed,
+    /// The selection moved; word counts for the selection may differ.
+    SelectionChanged,
 }
 
 pub struct SceneEditor {
-    state: Entity<EditorState>,
-    decorations: TextDecorationCollection,
+    state: Entity<TextareaState>,
     view: ViewMode,
+    /// The text as of the last change, and what was derived from it.
+    text: String,
+    concealed: Vec<Concealed>,
     words: usize,
-    _subscription: Subscription,
+    selection: Range<usize>,
+    selection_words: usize,
+    /// In live preview: the lines whose markers are shown, as last applied.
+    revealed: Option<Range<usize>>,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl EventEmitter<SceneEditorEvent> for SceneEditor {}
@@ -60,22 +108,27 @@ impl EventEmitter<SceneEditorEvent> for SceneEditor {}
 impl SceneEditor {
     pub fn new(prose: &str, view: ViewMode, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let prose = prose.to_owned();
-        let state = cx.new(|cx| {
-            EditorState::new(window, cx)
-                .line_number(false)
-                .soft_wrap(true)
-                .searchable(true)
-                .default_value(prose)
-        });
-        let decorations = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
-        let subscription = cx.subscribe_in(&state, window, |this, _, event: &InputEvent, _, cx| {
-            if matches!(event, InputEvent::Change) {
-                this.refresh(cx);
-                cx.emit(SceneEditorEvent::Changed);
-            }
-        });
-        let mut this = Self { state, decorations, view, words: 0, _subscription: subscription };
-        this.refresh(cx);
+        let state = cx.new(|cx| TextareaState::new(window, cx).searchable(true).default_value(prose));
+        let subscriptions = vec![
+            cx.subscribe_in(&state, window, |this, _, event: &InputEvent, _, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.text_changed(cx);
+                }
+            }),
+            cx.observe(&state, |this, _, cx| this.state_notified(cx)),
+        ];
+        let mut this = Self {
+            state,
+            view,
+            text: String::new(),
+            concealed: Vec::new(),
+            words: 0,
+            selection: 0..0,
+            selection_words: 0,
+            revealed: None,
+            _subscriptions: subscriptions,
+        };
+        this.text_changed(cx);
         this
     }
 
@@ -87,9 +140,21 @@ impl SceneEditor {
         self.words
     }
 
+    /// Words in the selection; zero without one.
+    pub fn selection_words(&self) -> usize {
+        self.selection_words
+    }
+
+    #[cfg(test)]
+    pub fn view(&self) -> ViewMode {
+        self.view
+    }
+
     pub fn set_view(&mut self, view: ViewMode, cx: &mut Context<Self>) {
         self.view = view;
-        self.refresh(cx);
+        self.revealed = None;
+        self.restyle(cx);
+        self.sync_tokens(cx);
         cx.notify();
     }
 
@@ -97,34 +162,221 @@ impl SceneEditor {
         self.state.update(cx, |state, cx| state.focus(window, cx));
     }
 
-    /// Recompute word count and Markdown styling from the current text.
-    fn refresh(&mut self, cx: &mut Context<Self>) {
-        let text = self.text(cx);
-        self.words = word_count(&text);
+    /// The cursor, as a byte offset into the Markdown source.
+    pub fn cursor(&self, cx: &App) -> usize {
+        self.state.read(cx).cursor()
+    }
+
+    /// Put the cursor at a byte offset (clamped to the text) and scroll to it.
+    pub fn set_cursor(&self, offset: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.state.update(cx, |state, cx| {
+            let text = state.text();
+            let mut offset = offset.min(text.len());
+            let source = text.to_string();
+            while !source.is_char_boundary(offset) {
+                offset -= 1;
+            }
+            let position = longhand_core_position(&source, offset);
+            state.set_cursor_position(position, window, cx);
+        });
+    }
+
+    #[cfg(test)]
+    pub fn state(&self) -> &Entity<TextareaState> {
+        &self.state
+    }
+
+    // ---- Formatting -----------------------------------------------------
+
+    fn apply(&mut self, edit: Edit, window: &mut Window, cx: &mut Context<Self>) {
+        self.state.update(cx, |state, cx| {
+            // Tokens must not cut through the range being replaced; they are
+            // recomputed from the new text right after.
+            let _ = state.set_tokens(InputContent::new(state.value()), cx);
+            state.set_selected_range(edit.range.clone(), cx);
+            state.replace(edit.text.clone(), window, cx);
+            state.set_selected_range(edit.selection.clone(), cx);
+        });
+        self.revealed = None;
+        self.text_changed(cx);
+    }
+
+    fn toggle_inline(&mut self, style: Inline, window: &mut Window, cx: &mut Context<Self>) {
+        let selection = self.state.read(cx).selected_range();
+        let edit = format::toggle_inline(&self.text, selection, style);
+        self.apply(edit, window, cx);
+    }
+
+    fn on_toggle_italic(&mut self, _: &ToggleItalic, window: &mut Window, cx: &mut Context<Self>) {
+        self.toggle_inline(Inline::Emphasis, window, cx);
+    }
+
+    fn on_toggle_bold(&mut self, _: &ToggleBold, window: &mut Window, cx: &mut Context<Self>) {
+        self.toggle_inline(Inline::Strong, window, cx);
+    }
+
+    fn on_scene_break(&mut self, _: &InsertSceneBreak, window: &mut Window, cx: &mut Context<Self>) {
+        let cursor = self.state.read(cx).selected_range().end;
+        let edit = format::insert_scene_break(&self.text, cursor);
+        self.apply(edit, window, cx);
+    }
+
+    fn on_toggle_quote(&mut self, _: &ToggleQuote, window: &mut Window, cx: &mut Context<Self>) {
+        let selection = self.state.read(cx).selected_range();
+        let edit = format::toggle_quote(&self.text, selection);
+        self.apply(edit, window, cx);
+    }
+
+    // ---- Derived state --------------------------------------------------
+
+    fn text_changed(&mut self, cx: &mut Context<Self>) {
+        self.text = self.text(cx);
+        self.words = word_count(&self.text);
+        self.concealed = markdown::concealed(&self.text);
+        self.restyle(cx);
+        self.update_selection(cx);
+        self.sync_tokens(cx);
+        cx.emit(SceneEditorEvent::Changed);
+    }
+
+    /// Called whenever the state notifies: cursor moves, selection, focus.
+    fn state_notified(&mut self, cx: &mut Context<Self>) {
+        if self.update_selection(cx) {
+            if self.view == ViewMode::Preview && Some(self.reveal_range()) != self.revealed {
+                self.sync_tokens(cx);
+            }
+            cx.emit(SceneEditorEvent::SelectionChanged);
+        }
+    }
+
+    /// Re-read the selection. Returns whether it changed.
+    fn update_selection(&mut self, cx: &mut Context<Self>) -> bool {
+        let selection = self.state.read(cx).selected_range();
+        if selection == self.selection {
+            return false;
+        }
+        self.selection_words = self.text.get(selection.clone()).map(word_count).unwrap_or(0);
+        self.selection = selection;
+        true
+    }
+
+    /// The whole lines the selection touches.
+    fn reveal_range(&self) -> Range<usize> {
+        let text = &self.text;
+        let start = self.selection.start.min(text.len());
+        let end = self.selection.end.min(text.len()).max(start);
+        let line_start = text.get(..start).and_then(|t| t.rfind('\n')).map_or(0, |i| i + 1);
+        let line_end = text.get(end..).and_then(|t| t.find('\n')).map_or(text.len(), |i| end + i);
+        line_start..line_end
+    }
+
+    fn restyle(&mut self, cx: &mut Context<Self>) {
         let theme = cx.theme();
-        let decorations = markdown::spans(&text)
+        let decorations = markdown::spans(&self.text)
             .into_iter()
-            .filter_map(|span| style_for(span.kind, self.view, theme).map(|style| TextDecoration::new(span.range, style)))
+            .filter_map(|span| style_for(span.kind, theme).map(|style| TextDecoration::new(span.range, style)))
             .collect();
-        self.decorations.set(decorations, cx);
+        self.state.update(cx, |state, cx| state.set_decorations(decorations, cx));
+    }
+
+    /// Hide the markers the current view hides.
+    fn sync_tokens(&mut self, cx: &mut Context<Self>) {
+        let revealed = match self.view {
+            ViewMode::Source => None,
+            ViewMode::Preview => Some(self.reveal_range()),
+            ViewMode::Rendered => Some(usize::MAX..usize::MAX),
+        };
+        self.revealed = revealed.clone().filter(|_| self.view == ViewMode::Preview);
+        let state_text = self.state.read(cx).value();
+        if state_text.as_ref() != self.text {
+            return; // A change event is on its way and will call us again.
+        }
+        let mut content = InputContent::new(state_text);
+        if let Some(revealed) = revealed {
+            let selection = &self.selection;
+            let cuts = |r: &Range<usize>, at: usize| r.start < at && at < r.end;
+            for concealed in &self.concealed {
+                let r = &concealed.range;
+                let on_cursor_line = r.start <= revealed.end && revealed.start <= r.end;
+                if on_cursor_line || cuts(r, selection.start) || cuts(r, selection.end) {
+                    continue;
+                }
+                let raw = &self.text[r.clone()];
+                let token = match &concealed.kind {
+                    ConcealKind::Marker => InlineToken::new(TOKEN_MARKER, raw),
+                    ConcealKind::Quote => InlineToken::new(TOKEN_QUOTE, raw).with_label("Quote"),
+                    ConcealKind::SceneBreak => InlineToken::new(TOKEN_BREAK, raw).with_label("Scene break"),
+                    ConcealKind::FootnoteRef(label) => InlineToken::new(TOKEN_FOOTNOTE, raw).with_label(label.as_str()),
+                };
+                content = match content.clone().with_token(r.clone(), token) {
+                    Ok(content) => content,
+                    Err(_) => continue,
+                };
+            }
+        }
+        self.state.update(cx, |state, cx| {
+            // Fails only if a token would split the selection or during IME
+            // composition; the markers then stay visible until the next change.
+            let _ = state.set_tokens(content, cx);
+        });
     }
 }
 
-fn style_for(kind: SpanKind, view: ViewMode, theme: &Theme) -> Option<HighlightStyle> {
+const TOKEN_MARKER: &str = "md-marker";
+const TOKEN_QUOTE: &str = "md-quote";
+const TOKEN_BREAK: &str = "md-scene-break";
+const TOKEN_FOOTNOTE: &str = "md-footnote";
+
+/// How a hidden marker is drawn in place of its text.
+fn render_token(token: &InlineTokenContext, _: &mut Window, cx: &mut App) -> AnyElement {
+    let theme = cx.theme();
+    match token.token().id().as_ref() {
+        TOKEN_BREAK => div()
+            .w(token.available_width())
+            .h(token.line_height())
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_color(theme.muted_foreground)
+            .child("⁂")
+            .into_any_element(),
+        TOKEN_QUOTE => div()
+            .w(px(18.))
+            .h(token.line_height())
+            .py(px(3.))
+            .child(div().h_full().w(px(3.)).rounded(px(1.5)).bg(theme.border))
+            .into_any_element(),
+        TOKEN_FOOTNOTE => div()
+            .px(px(1.))
+            .text_xs()
+            .text_color(theme.blue)
+            .child(token.token().label().clone())
+            .into_any_element(),
+        // Markers take no space; layout gives every token at least 1 px.
+        _ => div().w(px(0.)).into_any_element(),
+    }
+}
+
+fn style_for(kind: SpanKind, theme: &Theme) -> Option<HighlightStyle> {
     let muted = HighlightStyle { color: Some(theme.muted_foreground), ..Default::default() };
     Some(match kind {
         SpanKind::Emphasis => HighlightStyle { font_style: Some(FontStyle::Italic), ..Default::default() },
         SpanKind::Strong | SpanKind::Heading => {
             HighlightStyle { font_weight: Some(FontWeight::BOLD), ..Default::default() }
         }
-        SpanKind::Marker => match view {
-            ViewMode::Source => muted,
-            ViewMode::Preview => HighlightStyle { fade_out: Some(0.75), ..muted },
-        },
-        SpanKind::SceneBreak | SpanKind::FootnoteDef => muted,
+        SpanKind::Marker | SpanKind::SceneBreak | SpanKind::FootnoteDef => muted,
         SpanKind::FootnoteRef => HighlightStyle { color: Some(theme.blue), ..Default::default() },
         SpanKind::BlockQuote => return None,
     })
+}
+
+/// Line and UTF-16 column of a byte offset, as the editor's cursor API takes them.
+fn longhand_core_position(text: &str, offset: usize) -> gpui_kit::component::input::Position {
+    let before = &text[..offset];
+    let line = before.matches('\n').count();
+    let line_start = before.rfind('\n').map_or(0, |i| i + 1);
+    let character = before[line_start..].encode_utf16().count();
+    gpui_kit::component::input::Position::new(line as u32, character as u32)
 }
 
 /// Serif families to try for prose, in order. A setting replaces this in
@@ -145,20 +397,59 @@ fn prose_font(cx: &App) -> SharedString {
     .unwrap_or_else(|| cx.theme().font_family.clone())
 }
 
+fn toolbar_button(
+    id: &'static str,
+    label: &'static str,
+    tooltip: &'static str,
+    action: impl Action + Clone,
+) -> Button {
+    let dispatch = action.boxed_clone();
+    Button::new(id)
+        .ghost()
+        .xsmall()
+        .label(label)
+        .tooltip_with_action(tooltip, &action, Some(CONTEXT))
+        .on_click(move |_, window, cx| window.dispatch_action(dispatch.boxed_clone(), cx))
+}
+
 impl Render for SceneEditor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().flex().justify_center().child(
-            div().h_full().w_full().max_w(px(MEASURE)).child(
-                Editor::new(&self.state)
-                    .appearance(false)
-                    .bordered(false)
-                    .h_full()
-                    .px_6()
-                    .py_4()
-                    .font_family(prose_font(cx))
-                    .text_size(px(PROSE_SIZE))
-                    .line_height(relative(PROSE_LINE_HEIGHT)),
-            ),
-        )
+        let theme = cx.theme();
+        let toolbar = h_flex()
+            .flex_none()
+            .justify_center()
+            .gap_1()
+            .py_1()
+            .border_b_1()
+            .border_color(theme.border)
+            .child(toolbar_button("fmt-italic", "Italic", "Italic", ToggleItalic))
+            .child(toolbar_button("fmt-bold", "Bold", "Bold", ToggleBold))
+            .child(toolbar_button("fmt-break", "Scene break", "Insert a scene break", InsertSceneBreak))
+            .child(toolbar_button("fmt-quote", "Quote", "Block quote", ToggleQuote));
+
+        v_flex()
+            .size_full()
+            .key_context(CONTEXT)
+            .on_action(cx.listener(Self::on_toggle_italic))
+            .on_action(cx.listener(Self::on_toggle_bold))
+            .on_action(cx.listener(Self::on_scene_break))
+            .on_action(cx.listener(Self::on_toggle_quote))
+            .when(self.view == ViewMode::Rendered, |this| this.child(toolbar))
+            .child(
+                div().flex_1().min_h_0().flex().justify_center().child(
+                    div().h_full().w_full().max_w(px(MEASURE)).child(
+                        Textarea::new(&self.state)
+                            .appearance(false)
+                            .bordered(false)
+                            .h_full()
+                            .px_6()
+                            .py_4()
+                            .font_family(prose_font(cx))
+                            .text_size(px(PROSE_SIZE))
+                            .line_height(relative(PROSE_LINE_HEIGHT))
+                            .token(render_token),
+                    ),
+                ),
+            )
     }
 }

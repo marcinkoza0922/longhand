@@ -6,6 +6,7 @@
 
 pub mod document;
 pub mod entity;
+pub mod format;
 pub mod error;
 pub mod frontmatter;
 mod fsutil;
@@ -16,6 +17,7 @@ pub mod project;
 pub mod scene;
 pub mod structure;
 pub mod text;
+pub mod vcs;
 
 pub use error::{Error, Result};
 pub use id::Slug;
