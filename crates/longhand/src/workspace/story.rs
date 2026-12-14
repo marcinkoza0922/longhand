@@ -72,6 +72,7 @@ impl Workspace {
         match &self.open.as_ref()?.doc {
             Doc::Timeline(v) => v.read(cx).selected(),
             Doc::Knowledge(v) => v.read(cx).selected(),
+            Doc::Threads(v) => v.read(cx).selected(),
             _ => None,
         }
     }

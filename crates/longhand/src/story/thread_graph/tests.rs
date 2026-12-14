@@ -99,7 +99,7 @@ fn press(cx: &mut VisualTestContext, keys: &str) {
 }
 
 fn selected(graph: &Entity<ThreadGraph>, cx: &mut VisualTestContext) -> Option<BinderRef> {
-    graph.read_with(cx, |g, _| g.selected_item())
+    graph.read_with(cx, |g, _| g.selected())
 }
 
 fn event(id: &str) -> Option<BinderRef> {
@@ -321,7 +321,7 @@ fn the_selection_and_scroll_survive_a_round_trip(cx: &mut TestAppContext) {
         })
     });
     restored.read_with(cx, |g, _| {
-        assert_eq!(g.selected_item(), item);
+        assert_eq!(g.selected(), item);
         assert_eq!(g.scroll, scroll);
     });
     assert_eq!(selected_lane(&restored, cx), lane);

@@ -231,7 +231,7 @@ impl ThreadGraph {
         self.selected = selected;
         let item = |key: Option<SelectionKey>| key.map(|key| (key.event, key.thread));
         if item(self.selection_key()) != item(before) {
-            cx.emit(StoryEvent::Selected(self.selected_item()));
+            cx.emit(StoryEvent::Selected(self.selected()));
         }
         self.clamp_scroll();
         self.reveal();
@@ -247,7 +247,7 @@ impl ThreadGraph {
     }
 
     /// The selected event or thread, for the inspector.
-    pub fn selected_item(&self) -> Option<BinderRef> {
+    pub fn selected(&self) -> Option<BinderRef> {
         let graph = &self.model.graph;
         match self.selected? {
             Selection::Node(n) => Some(BinderRef::Event(graph.nodes[n].event.clone())),
@@ -328,7 +328,7 @@ impl ThreadGraph {
     fn select(&mut self, selection: Option<Selection>, cx: &mut Context<Self>) {
         if selection != self.selected {
             self.selected = selection;
-            cx.emit(StoryEvent::Selected(self.selected_item()));
+            cx.emit(StoryEvent::Selected(self.selected()));
         }
         self.reveal();
         cx.notify();
