@@ -131,6 +131,7 @@ impl Workspace {
                 }
                 Err(e) => self.report_error(e, cx),
             },
+            StoryEvent::MarkUpToDate(record) => self.mark_up_to_date(record.clone(), cx),
             StoryEvent::StateChanged => self.persist_ui_state(cx),
         }
     }
@@ -244,20 +245,20 @@ impl Workspace {
         self.open_view(StoryView::Threads, true, window, cx);
     }
 
-    pub(super) fn on_new_event(&mut self, _: &NewEvent, _: &mut Window, cx: &mut Context<Self>) {
-        self.report("New event: not built yet (milestone 6).".into(), cx);
+    pub(super) fn on_new_event(&mut self, _: &NewEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.new_record(RecordKind::Event, window, cx);
     }
 
-    pub(super) fn on_new_fact(&mut self, _: &NewFact, _: &mut Window, cx: &mut Context<Self>) {
-        self.report("New fact: not built yet (milestone 6).".into(), cx);
+    pub(super) fn on_new_fact(&mut self, _: &NewFact, window: &mut Window, cx: &mut Context<Self>) {
+        self.new_record(RecordKind::Fact, window, cx);
     }
 
-    pub(super) fn on_new_thread(&mut self, _: &NewThread, _: &mut Window, cx: &mut Context<Self>) {
-        self.report("New thread: not built yet (milestone 6).".into(), cx);
+    pub(super) fn on_new_thread(&mut self, _: &NewThread, window: &mut Window, cx: &mut Context<Self>) {
+        self.new_record(RecordKind::Thread, window, cx);
     }
 
-    pub(super) fn on_new_calendar(&mut self, _: &NewCalendar, _: &mut Window, cx: &mut Context<Self>) {
-        self.report("New calendar: not built yet (milestone 6).".into(), cx);
+    pub(super) fn on_new_calendar(&mut self, _: &NewCalendar, window: &mut Window, cx: &mut Context<Self>) {
+        self.new_calendar(window, cx);
     }
 
     /// Mark up to date the binder's selection, or the open record or

@@ -491,20 +491,7 @@ impl EntitySheet {
             Some(ty) => ty.name.clone(),
             None => format!("{} (type not found)", self.meta.kind),
         };
-        let provenance = self.meta.provenance;
-        let (badge_fg, badge_border) = match provenance {
-            Provenance::Agent => (theme.warning, theme.warning),
-            Provenance::Confirmed => (theme.success, theme.border),
-            Provenance::Human => (theme.muted_foreground, theme.border),
-        };
-        let badge = div()
-            .px_1p5()
-            .rounded(px(3.))
-            .border_1()
-            .border_color(badge_border)
-            .text_color(badge_fg)
-            .when(provenance == Provenance::Agent, |this| this.bg(theme.warning.opacity(0.12)).font_semibold())
-            .child(provenance.label());
+        let badge = provenance_badge(self.meta.provenance, cx);
         let stale = (!self.stale.is_empty()).then(|| {
             let scenes: Vec<String> = (self.stale.iter())
                 .map(|s| if s.missing { format!("{} (deleted)", s.title) } else { s.title.clone() })
@@ -671,6 +658,25 @@ impl EntitySheet {
                 form_row(label.clone(), cx).child(div().flex_1().min_w_0().py_0p5().text_sm().child(text.clone()))
             }))
     }
+}
+
+/// Who wrote a record, as sheets show it in their header: an unreviewed
+/// (`agent`) one stands out.
+pub(crate) fn provenance_badge(provenance: Provenance, cx: &App) -> Div {
+    let theme = cx.theme();
+    let (fg, border) = match provenance {
+        Provenance::Agent => (theme.warning, theme.warning),
+        Provenance::Confirmed => (theme.success, theme.border),
+        Provenance::Human => (theme.muted_foreground, theme.border),
+    };
+    div()
+        .px_1p5()
+        .rounded(px(3.))
+        .border_1()
+        .border_color(border)
+        .text_color(fg)
+        .when(provenance == Provenance::Agent, |this| this.bg(theme.warning.opacity(0.12)).font_semibold())
+        .child(provenance.label())
 }
 
 /// A form row: a label column, then whatever the caller adds.

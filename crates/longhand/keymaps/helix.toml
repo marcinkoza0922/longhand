@@ -235,13 +235,26 @@ context = "ThreadGraph"
 [section.bindings]
 
 [[section]]
-# Milestone 6: event, fact and thread sheets.
+# An event's, fact's or thread's sheet: as in Standard (Tab between fields,
+# Escape out of one, then back to the binder); with a list item focused,
+# `alt-k` and `alt-j` move it, `x` removes it.
 context = "RecordSheet"
 
 [section.bindings]
+"alt-k" = "record_sheet::MoveItemUp"
+"alt-j" = "record_sheet::MoveItemDown"
+"x" = "record_sheet::RemoveItem"
 
 [[section]]
-# Milestone 6: the calendar editor.
+# Typing `x` in a field types it.
+context = "RecordSheet > Input"
+
+[section.bindings]
+"x" = false
+
+[[section]]
+# A calendar's text is edited as in Standard (it isn't modal): F8 goes to
+# its problem.
 context = "CalendarEditor"
 
 [section.bindings]

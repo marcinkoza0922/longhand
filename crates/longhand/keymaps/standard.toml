@@ -205,13 +205,28 @@ context = "ThreadGraph"
 [section.bindings]
 
 [[section]]
-# Milestone 6: event, fact and thread sheets.
+# An event's, fact's or thread's sheet. Tab to an item of a list (a
+# thread's events, an event's participants) to move it (a thread's events)
+# or remove it. Escape goes back to the binder.
 context = "RecordSheet"
 
 [section.bindings]
+"ctrl-alt-f" = "record_sheet::FocusForm"
+"alt-up" = "record_sheet::MoveItemUp"
+"alt-down" = "record_sheet::MoveItemDown"
+"delete" = "record_sheet::RemoveItem"
+"escape" = "workspace::FocusBinder"
 
 [[section]]
-# Milestone 6: the calendar editor.
+# Escape leaves a field for the sheet, so its keys apply.
+context = "RecordSheet > Input"
+
+[section.bindings]
+"escape" = "record_sheet::LeaveField"
+
+[[section]]
+# A calendar's text: F8 goes to its problem, as to a spelling issue in prose.
 context = "CalendarEditor"
 
 [section.bindings]
+"f8" = "calendar_editor::GoToProblem"

@@ -18,7 +18,7 @@ pub mod time_text;
 pub mod timeline_view;
 
 use longhand_core::Slug;
-use longhand_core::story::{Event, Fact, RecordKind, Thread};
+use longhand_core::story::{Event, Fact, RecordKind, RecordRef, Thread};
 
 use crate::binder::BinderRef;
 
@@ -36,6 +36,9 @@ pub enum StoryEvent {
     /// A view changed a fact (the knowledge matrix sets a cell's state):
     /// save it now.
     SaveFact(Fact),
+    /// Mark a stale record up to date (a record sheet's header button):
+    /// restamp the scenes that changed.
+    MarkUpToDate(RecordRef),
     /// The view changed a mode worth remembering (order, lanes, scrubber
     /// position): persist the UI state.
     StateChanged,

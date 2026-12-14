@@ -5,6 +5,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::{Provenance, Reference};
+use longhand_core::story::RecordKind;
 
 use super::{
     Doc, EditEntityType, MarkConfirmed, NewEntity, NewEntityType, OpenDoc, SaveState, Workspace,
@@ -198,8 +199,14 @@ impl Workspace {
     // ---- Changing -------------------------------------------------------
 
     pub(super) fn on_mark_confirmed(&mut self, _: &MarkConfirmed, _: &mut Window, cx: &mut Context<Self>) {
+        match self.target(cx) {
+            Some(BinderRef::Event(id)) => return self.mark_record_reviewed(RecordKind::Event, id, cx),
+            Some(BinderRef::Fact(id)) => return self.mark_record_reviewed(RecordKind::Fact, id, cx),
+            Some(BinderRef::Thread(id)) => return self.mark_record_reviewed(RecordKind::Thread, id, cx),
+            _ => {}
+        }
         let Some(id) = self.target_entity(cx) else {
-            return self.report("Select an entity to mark as reviewed.".into(), cx);
+            return self.report("Select an entity, event, fact or thread to mark as reviewed.".into(), cx);
         };
         let Some(current) = self.project.entity(&id).map(|e| e.meta().provenance) else { return };
         if current != Provenance::Agent {
