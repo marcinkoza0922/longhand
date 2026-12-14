@@ -31,6 +31,7 @@ const MEASURE: f32 = 720.;
 const PROSE_SIZE: f32 = 17.;
 const PROSE_LINE_HEIGHT: f32 = 1.6;
 
+mod links;
 mod modal;
 
 pub const CONTEXT: &str = "SceneEditor";
@@ -119,6 +120,9 @@ pub struct SceneEditor {
     /// The ranges hidden as tokens, which motions skip.
     hidden: Vec<Range<usize>>,
     modal: modal::Modal,
+    /// Entity links, when set (`set_links`).
+    links: Option<links::LinkState>,
+    hover: links::Hover,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -147,6 +151,8 @@ impl SceneEditor {
             revealed: None,
             hidden: Vec::new(),
             modal: modal::Modal::new(Self::initial_mode(cx)),
+            links: None,
+            hover: links::Hover::default(),
             _subscriptions: subscriptions,
         };
         this.text_changed(cx);
@@ -203,12 +209,6 @@ impl SceneEditor {
         });
     }
 
-    /// Link entity names from now on; `None` turns links off.
-    /// STUB: implemented by the editor agent.
-    pub fn set_links(&mut self, links: Option<Links>, cx: &mut Context<Self>) {
-        let _ = (links, cx);
-    }
-
     #[cfg(test)]
     pub fn state(&self) -> &Entity<TextareaState> {
         &self.state
@@ -261,6 +261,10 @@ impl SceneEditor {
         self.text = self.text(cx);
         self.words = word_count(&self.text);
         self.concealed = markdown::concealed(&self.text);
+        if let Some(links) = &mut self.links {
+            links.refresh(&self.text);
+        }
+        self.hide_card(cx);
         self.restyle(cx);
         self.update_selection(cx);
         self.sync_tokens(cx);
@@ -270,6 +274,7 @@ impl SceneEditor {
     /// Called whenever the state notifies: cursor moves, selection, focus.
     fn state_notified(&mut self, cx: &mut Context<Self>) {
         if self.update_selection(cx) {
+            self.hide_card(cx);
             self.modal_selection_changed(cx);
             if self.view == ViewMode::Preview && Some(self.reveal_range()) != self.revealed {
                 self.sync_tokens(cx);
@@ -301,10 +306,13 @@ impl SceneEditor {
 
     fn restyle(&mut self, cx: &mut Context<Self>) {
         let theme = cx.theme();
-        let decorations = markdown::spans(&self.text)
+        let mut decorations: Vec<_> = markdown::spans(&self.text)
             .into_iter()
             .filter_map(|span| style_for(span.kind, theme).map(|style| TextDecoration::new(span.range, style)))
             .collect();
+        if let Some(links) = &self.links {
+            decorations.extend(links.decorations(theme));
+        }
         self.state.update(cx, |state, cx| state.set_decorations(decorations, cx));
     }
 
@@ -444,7 +452,7 @@ fn toolbar_button(
 }
 
 impl Render for SceneEditor {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_modal(cx);
         let key_context = self.key_context(cx);
         let theme = cx.theme();
@@ -469,9 +477,20 @@ impl Render for SceneEditor {
             .on_action(cx.listener(Self::on_toggle_bold))
             .on_action(cx.listener(Self::on_scene_break))
             .on_action(cx.listener(Self::on_toggle_quote))
+            .on_action(cx.listener(Self::on_go_to_entity))
             .when(self.view == ViewMode::Rendered, |this| this.child(toolbar))
             .child(
-                div().flex_1().min_h_0().flex().justify_center().child(
+                div()
+                    .id("scene-text")
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .justify_center()
+                    .when(self.links.is_some(), |this| {
+                        this.on_mouse_move(cx.listener(Self::on_pointer_move))
+                            .on_hover(cx.listener(Self::on_text_hover))
+                    })
+                    .child(
                     div().h_full().w_full().max_w(px(MEASURE)).child(
                         Textarea::new(&self.state)
                             .appearance(false)
@@ -486,5 +505,6 @@ impl Render for SceneEditor {
                     ),
                 ),
             )
+            .children(self.render_card(window, cx))
     }
 }
