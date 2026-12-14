@@ -1,0 +1,295 @@
+//! `content.xml` for the ODT export: the cover and the manuscript as
+//! paragraphs, with the automatic paragraph and text styles they use, and
+//! the text writer that keeps the spaces ODF would collapse.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+use super::{NAMESPACES, VERSION, style};
+use crate::export::ManuscriptOptions;
+use crate::export::smf::{self, Content, Cover, INDENT, Para, Role, inches};
+use crate::manuscript::{Block, Book, Inline};
+
+/// Plain text for ODF: escaped, with spaces ODF would collapse kept.
+pub(super) fn escaped_text(text: &str) -> String {
+    let mut writer = TextWriter::default();
+    writer.text(text, true);
+    writer.out
+}
+
+/// `content.xml`: the cover, then the manuscript.
+pub(super) fn content(book: &Book, options: &ManuscriptOptions) -> String {
+    let mut body = Body { book, text: TextWriter::default(), paragraph_styles: BTreeMap::new(), notes: 0 };
+
+    // The cover, on the "First Page" master.
+    let cover = Cover::new(book, options);
+    let first_style = body.automatic(style::COVER, Some(style::FIRST_PAGE), "");
+    body.text.open("p", &first_style, None);
+    body.text.text(cover.contact.first().map(String::as_str).unwrap_or(""), false);
+    body.text.out.push_str("<text:tab/>");
+    body.text.text(&cover.words, false);
+    body.text.close("p");
+    for line in cover.contact.iter().skip(1) {
+        body.text.open("p", style::COVER, None);
+        body.text.text(line, false);
+        body.text.close("p");
+    }
+    let drop = smf::cover_title_drop(options.page, cover.top_lines());
+    let title_style = body.automatic(style::COVER_TITLE, None, &format!(r#"fo:margin-top="{}""#, inches(drop)));
+    body.text.open("p", &title_style, None);
+    body.text.text(&cover.title, false);
+    body.text.close("p");
+    if !cover.byline.is_empty() {
+        body.text.open("p", style::COVER_TITLE, None);
+        body.text.text(&cover.byline, false);
+        body.text.close("p");
+    }
+
+    // The manuscript: its first paragraph moves to the "Standard" master,
+    // which starts a new page numbered 1.
+    for (i, para) in smf::body(book).iter().enumerate() {
+        body.paragraph(para, false, i == 0);
+    }
+
+    let mut xml = String::with_capacity(body.text.out.len() + 4096);
+    let _ = write!(
+        xml,
+        r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content {NAMESPACES} office:version="{VERSION}"><office:automatic-styles>"#
+    );
+    for ((parent, master, props), name) in &body.paragraph_styles {
+        let master = master.as_ref().map(|m| format!(r#" style:master-page-name="{m}""#)).unwrap_or_default();
+        let _ = write!(
+            xml,
+            r#"<style:style style:name="{name}" style:family="paragraph" style:parent-style-name="{parent}"{master}><style:paragraph-properties {props}/></style:style>"#
+        );
+    }
+    for (bits, used) in body.text.formats.iter().enumerate() {
+        if *used {
+            let format = Format::from_bits(bits);
+            let mut props = String::new();
+            if format.italic {
+                props.push_str(
+                    r#" fo:font-style="italic" style:font-style-asian="italic" style:font-style-complex="italic""#,
+                );
+            }
+            if format.bold {
+                props.push_str(
+                    r#" fo:font-weight="bold" style:font-weight-asian="bold" style:font-weight-complex="bold""#,
+                );
+            }
+            if format.small_caps {
+                props.push_str(r#" fo:font-variant="small-caps""#);
+            }
+            let _ = write!(
+                xml,
+                r#"<style:style style:name="{}" style:family="text"><style:text-properties{props}/></style:style>"#,
+                format.name()
+            );
+        }
+    }
+    xml.push_str("</office:automatic-styles><office:body><office:text>");
+    xml.push_str(&body.text.out);
+    xml.push_str("</office:text></office:body></office:document-content>");
+    xml
+}
+
+struct Body<'a> {
+    book: &'a Book,
+    text: TextWriter,
+    /// Automatic paragraph styles: (parent, master page, properties) → name.
+    paragraph_styles: BTreeMap<(String, Option<String>, String), String>,
+    /// Footnotes written so far.
+    notes: usize,
+}
+
+impl Body<'_> {
+    /// The name of an automatic paragraph style: `parent` with `props`,
+    /// starting `master` if given.
+    fn automatic(&mut self, parent: &str, master: Option<&str>, props: &str) -> String {
+        let count = self.paragraph_styles.len();
+        self.paragraph_styles
+            .entry((parent.to_owned(), master.map(str::to_owned), props.to_owned()))
+            .or_insert_with(|| format!("P{}", count + 1))
+            .clone()
+    }
+
+    /// One paragraph, in the body or a footnote. `start` makes it the
+    /// first on the manuscript's master page, numbered 1.
+    fn paragraph(&mut self, para: &Para, in_note: bool, start: bool) {
+        let quoted = para.depth > 0;
+        let (element, level, base) = match para.role {
+            Role::ChapterTitle => ("h", Some(1), style::CHAPTER.to_owned()),
+            Role::Heading(..=2) => ("p", None, style::SCENE_HEADING.to_owned()),
+            Role::Heading(_) => ("p", None, style::SCENE_SUBHEADING.to_owned()),
+            Role::Centered => ("p", None, style::CENTERED.to_owned()),
+            Role::SceneBreak => ("p", None, style::SCENE_BREAK.to_owned()),
+            Role::Body | Role::Raw if in_note => ("p", None, style::FOOTNOTE.to_owned()),
+            Role::Body if quoted => ("p", None, style::QUOTE.to_owned()),
+            Role::Body => ("p", None, style::BODY.to_owned()),
+            Role::Raw => ("p", None, style::RAW.to_owned()),
+        };
+        let name = if quoted {
+            // Footnotes' paragraphs have no first-line indent.
+            let first_line = inches(if para.role == Role::Body && !in_note { INDENT } else { 0 });
+            let side = inches(INDENT * i32::try_from(para.depth).unwrap_or(1));
+            let props = format!(r#"fo:margin-left="{side}" fo:margin-right="{side}" fo:text-indent="{first_line}""#);
+            self.automatic(&base, None, &props)
+        } else if start {
+            self.automatic(&base, Some(style::STANDARD), r#"style:page-number="1""#)
+        } else {
+            base
+        };
+        self.text.open(element, &name, level);
+        match para.content {
+            Content::Inlines(inlines) => self.inlines(inlines, Format::default(), in_note),
+            Content::Text(text) => self.text.text(text, true),
+        }
+        self.text.close(element);
+    }
+
+    fn inlines(&mut self, inlines: &[Inline], format: Format, in_note: bool) {
+        for inline in inlines {
+            match inline {
+                Inline::Text(text) | Inline::Raw(text) => self.text.span(text, format),
+                Inline::Emphasis(content) => self.inlines(content, Format { italic: true, ..format }, in_note),
+                Inline::Strong(content) => self.inlines(content, Format { bold: true, ..format }, in_note),
+                Inline::SmallCaps(content) => self.inlines(content, Format { small_caps: true, ..format }, in_note),
+                Inline::LineBreak => {
+                    self.text.out.push_str("<text:line-break/>");
+                    self.text.space = true;
+                }
+                // A note inside a note has nowhere to go.
+                Inline::Note(_) if in_note => {}
+                Inline::Note(n) => match n.checked_sub(1).and_then(|i| self.book.notes.get(i)) {
+                    Some(note) => self.note(&note.blocks),
+                    None => self.text.span(&format!("[{n}]"), format),
+                },
+            }
+        }
+    }
+
+    /// A footnote, where its reference is.
+    fn note(&mut self, blocks: &[Block]) {
+        self.notes += 1;
+        let n = self.notes;
+        let _ = write!(
+            self.text.out,
+            r#"<text:note text:id="ftn{n}" text:note-class="footnote"><text:note-citation>{n}</text:note-citation><text:note-body>"#
+        );
+        let paras = smf::note(blocks);
+        if paras.is_empty() {
+            let _ = write!(self.text.out, r#"<text:p text:style-name="{}"/>"#, style::FOOTNOTE);
+        }
+        for para in &paras {
+            self.paragraph(para, true, false);
+        }
+        self.text.out.push_str("</text:note-body></text:note>");
+        // The note's citation stands before whatever follows: a space after
+        // it is a real one.
+        self.text.space = false;
+    }
+}
+
+/// Run formatting from the inlines around a run.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Format {
+    italic: bool,
+    bold: bool,
+    small_caps: bool,
+}
+
+impl Format {
+    fn bits(self) -> usize {
+        usize::from(self.italic) | usize::from(self.bold) << 1 | usize::from(self.small_caps) << 2
+    }
+
+    fn from_bits(bits: usize) -> Format {
+        Format { italic: bits & 1 != 0, bold: bits & 2 != 0, small_caps: bits & 4 != 0 }
+    }
+
+    /// The automatic text style's name, like `T_ibc` (italic, bold, caps).
+    fn name(self) -> String {
+        let mut name = String::from("T_");
+        for (on, c) in [(self.italic, 'i'), (self.bold, 'b'), (self.small_caps, 'c')] {
+            if on {
+                name.push(c);
+            }
+        }
+        name
+    }
+}
+
+/// Writes paragraphs' text: escaped, with the spaces, tabs and newlines
+/// ODF would otherwise collapse as elements.
+#[derive(Default)]
+struct TextWriter {
+    out: String,
+    /// The last thing written was white space (or the paragraph's start),
+    /// so a space now must be `<text:s/>`.
+    space: bool,
+    /// The formats used, by [`Format::bits`], for the automatic styles.
+    formats: [bool; 8],
+}
+
+impl TextWriter {
+    fn open(&mut self, element: &str, style: &str, level: Option<u8>) {
+        let _ = write!(self.out, r#"<text:{element} text:style-name="{style}""#);
+        if let Some(level) = level {
+            let _ = write!(self.out, r#" text:outline-level="{level}""#);
+        }
+        self.out.push('>');
+        self.space = true;
+    }
+
+    fn close(&mut self, element: &str) {
+        let _ = write!(self.out, "</text:{element}>");
+    }
+
+    /// Text in `format`, as a span when it has any.
+    fn span(&mut self, text: &str, format: Format) {
+        if format == Format::default() {
+            return self.text(text, false);
+        }
+        self.formats[format.bits()] = true;
+        let _ = write!(self.out, r#"<text:span text:style-name="{}">"#, format.name());
+        self.text(text, false);
+        self.out.push_str("</text:span>");
+    }
+
+    /// Text: newlines as line breaks when `breaks`, else as spaces (a
+    /// soft line break in Markdown).
+    fn text(&mut self, text: &str, breaks: bool) {
+        for c in smf::xml_text(text).chars() {
+            match c {
+                '\n' if breaks => {
+                    self.out.push_str("<text:line-break/>");
+                    self.space = true;
+                }
+                ' ' | '\n' => {
+                    if self.space {
+                        self.out.push_str("<text:s/>");
+                    } else {
+                        self.out.push(' ');
+                    }
+                    self.space = true;
+                }
+                '\t' => {
+                    self.out.push_str("<text:tab/>");
+                    self.space = false;
+                }
+                '&' => self.push("&amp;"),
+                '<' => self.push("&lt;"),
+                '>' => self.push("&gt;"),
+                c => {
+                    self.out.push(c);
+                    self.space = false;
+                }
+            }
+        }
+    }
+
+    fn push(&mut self, s: &str) {
+        self.out.push_str(s);
+        self.space = false;
+    }
+}
