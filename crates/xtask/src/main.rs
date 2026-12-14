@@ -4,9 +4,11 @@
 //!   screenshot the window. See `.claude/skills/run-longhand/SKILL.md`.
 //! - `export <format>`: export the sample project headlessly ([`export`]).
 //! - `themes update`: refresh the bundled theme snapshots ([`themes`]).
+//! - `lint`: check the size and structure rules of `AGENTS.md` ([`lint`]).
 
 mod export;
 mod import;
+mod lint;
 mod themes;
 
 use std::path::{Path, PathBuf};
@@ -88,6 +90,13 @@ Commands:
                              from Helix, kitty-themes and the iTerm2-Color-Schemes release
                              Ghostty pins; rewrite SOURCES.toml and EXCLUDED.md. Needs git
                              and the network.
+  lint [--warnings-as-errors]
+                             Check the size and structure rules of AGENTS.md: .rs files at
+                             most 500 lines and starting with a //! doc; docs at most 3,000
+                             words (warning over 2,000); a README.md indexing every directory
+                             under docs/; relative links, #anchors and docs/….md mentions that
+                             resolve. Exceptions: crates/xtask/lint-allow.toml. Prints
+                             path:line: problems and fails on errors.
   help                       Show this.
 ";
 
@@ -97,6 +106,7 @@ fn main() -> ExitCode {
         Some("shot") => ShotArgs::parse(&args[1..]).and_then(shot),
         Some("export") => export::ExportArgs::parse(&args[1..]).and_then(export::run),
         Some("themes") => themes::run(&args[1..]),
+        Some("lint") => lint::run(&args[1..]),
         Some("help" | "-h" | "--help") | None => {
             print!("{USAGE}");
             Ok(())

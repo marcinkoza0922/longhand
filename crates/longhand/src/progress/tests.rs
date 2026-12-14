@@ -1,3 +1,4 @@
+//! Tests for the Progress view.
 use std::fs;
 
 use jiff::civil::date;

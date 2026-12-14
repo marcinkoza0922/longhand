@@ -1,3 +1,4 @@
+//! Tests for Scrivener import, on the fixture projects.
 use std::path::{Path, PathBuf};
 
 use serde_json::json;

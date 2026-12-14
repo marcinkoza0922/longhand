@@ -1,3 +1,4 @@
+//! Tests for the assisted split of an imported manuscript.
 use super::*;
 
 use SourceKind::{Centered, Heading, PageBreak, Paragraph, Quote};

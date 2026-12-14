@@ -1,3 +1,4 @@
+//! Tests for color themes in the app.
 use std::fs;
 use std::path::Path;
 

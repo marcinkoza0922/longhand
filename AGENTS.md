@@ -30,6 +30,7 @@ novel projects.
 ```sh
 cargo run -p longhand -- path/to/project
 cargo nextest run --profile agent    # quiet unless something fails
+cargo xtask lint                     # the size and structure rules below
 ```
 
 Use `cargo nextest`, not `cargo test`. The `agent` profile in
@@ -51,6 +52,9 @@ Use `cargo nextest`, not `cargo test`. The `agent` profile in
   adds, splits, moves or renames a doc.
 - Links, and `docs/….md#anchor` mentions in docs, code comments and config,
   must resolve. Mention a doc a plan will create as `` `docs/x.md` (new)``.
+- `cargo xtask lint` checks all of this and prints `path:line:` problems.
+  Exceptions the rules allow go in `crates/xtask/lint-allow.toml`, each
+  with a reason. A test runs the lint, so `cargo nextest` fails too.
 
 ## Tooling for testing and debugging: build it
 

@@ -1,3 +1,4 @@
+//! Tests for the PDF export: Typst markup and compiling it.
 use longhand_core::Slug;
 use longhand_core::export::{Contact, ManuscriptFont, ManuscriptOptions, PageSize};
 use longhand_core::manuscript::{Block, Book, Chapter, Inline, Note, Scene};

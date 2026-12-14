@@ -1,3 +1,4 @@
+//! Tests for calendars: parsing, checking and converting dates.
 use super::*;
 
 const DAY: i64 = 86_400;

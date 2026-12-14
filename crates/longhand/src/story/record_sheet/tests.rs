@@ -1,3 +1,4 @@
+//! Tests for the record sheets of events, facts and threads.
 use std::cell::RefCell;
 use std::fs;
 use std::rc::Rc;

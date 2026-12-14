@@ -1,3 +1,4 @@
+//! Tests for reading DOCX manuscripts.
 use std::io::Write as _;
 
 use docx_rs::{

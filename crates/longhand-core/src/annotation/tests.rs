@@ -1,3 +1,4 @@
+//! Tests for annotations: parsing, saving, and following edits to the prose.
 // One annotation is often all a test needs: `placed(prose, &[0..4])`.
 #![allow(clippy::single_range_in_vec_init)]
 

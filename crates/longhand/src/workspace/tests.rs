@@ -1,3 +1,4 @@
+//! Tests for the workspace.
 use std::fs;
 use std::path::{Path, PathBuf};
 

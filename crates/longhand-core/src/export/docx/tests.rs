@@ -1,3 +1,4 @@
+//! Tests for the DOCX writer.
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read};
 

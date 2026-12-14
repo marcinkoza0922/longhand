@@ -1,3 +1,4 @@
+//! Tests for import plans and writing them into a project.
 use super::*;
 use crate::Slug;
 

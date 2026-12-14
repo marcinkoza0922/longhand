@@ -1,3 +1,4 @@
+//! Tests for the `.longhand` project archive: packing, and unpacking safely.
 use std::fs;
 use std::io::{Cursor, Write as _};
 use std::path::{Path, PathBuf};

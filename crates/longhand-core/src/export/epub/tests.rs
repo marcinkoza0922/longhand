@@ -1,3 +1,4 @@
+//! Tests for the EPUB writer.
 use std::collections::{BTreeMap, HashSet};
 use std::io::{Cursor, Read as _};
 

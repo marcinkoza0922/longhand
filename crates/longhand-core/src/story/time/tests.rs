@@ -1,3 +1,4 @@
+//! Tests for story times: parsing and resolving.
 use super::*;
 use crate::story::calendar::Calendar;
 

@@ -1,3 +1,4 @@
+//! Tests for parsing scenes into the manuscript model.
 use super::super::{Block, Inline, SceneContent, parse};
 
 fn t(text: &str) -> Inline {
