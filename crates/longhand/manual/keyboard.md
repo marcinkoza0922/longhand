@@ -246,7 +246,7 @@ Every command, with its key in your keymap.
 | Command | Key |
 |---|---|
 | **Toggle focus mode** | {workspace::ToggleFocusMode} |
-| **Toggle typewriter scrolling** | {workspace::ToggleTypewriter} |
+| **Toggle typewriter scrolling** | {workspace::ToggleTypewriterScrolling} |
 | **Choose theme…** | {picker::Themes} |
 | **Import theme…** | {workspace::ImportTheme} |
 | **Open progress** | {workspace::OpenProgress} |

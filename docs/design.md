@@ -1236,6 +1236,54 @@ status bar shows the count; clicking it goes to the next one.
   `...` becomes `…`. Backspace (or undo) right after a replacement puts back
   what was typed.
 
+Settled while building focus mode, typewriter scrolling and autocorrect:
+
+- **Focus mode.** Leaving it restores the panels as they were on entering,
+  or as the writer toggled them inside it. Fullscreen is left on leaving
+  only if focus mode turned it on; a window that was already fullscreen
+  stays so. UI state saved meanwhile (a panel toggle, quitting) records
+  the panels as leaving would restore them, so the next run opens without
+  focus mode and with the writer's panels. The editor's header here means
+  the rendered view's formatting toolbar; an entity sheet in focus mode
+  shows only its prose, until "Focus the fields" (`Ctrl+Alt+F`; `g f`)
+  brings the header and fields back, and "Focus the prose" hides them
+  again. The dimming fades the text color by 70% outside the lit
+  paragraph or sentence (`longhand_core::motion::around_cursor`: the one
+  containing the cursor or ending at it, so typing at its end keeps it
+  lit; on a blank line or between sentences nothing is lit), through a
+  decoration layer of its own, so syntax styling, marks and squiggles
+  stay as they are under it. A selection lights every paragraph or
+  sentence it touches.
+- **Typewriter scrolling** uses the editor's own reveal: the cursor is
+  kept that many rows clear of the edges ("surrounding lines", clamped to
+  half the viewport, which centers it), and every selection change, also a
+  programmatic one (search, a jump, a modal motion), reveals it that way.
+  The default room after the last line (half a viewport) lets the end
+  reach the middle. While the mouse button is down it doesn't center, so a
+  drag doesn't run away; on release, the clicked row comes to the middle.
+  The wheel scrolls freely; the next cursor move recenters. Turning it on
+  centers at once.
+- **Autocorrect** (`longhand_core::autocorrect`, rules and edge cases in
+  its module doc):
+  - After an em or en dash a quote closes if one of its kind is open in
+    the paragraph ("I was going to—" she broke off), else it opens
+    (He stopped—"No!").
+  - An apostrophe at the start of a word can't be told from an opening
+    quote while it is typed: it opens, and a few known elisions become
+    apostrophes when the word ends: ’tis, ’twas, ’twere, ’twould, ’twill,
+    ’twixt, ’em, ’til, ’cause, ’bout, rock ’n’ roll, and two digits with an
+    optional `s` (’90s). A quoted ‘90 days’ thus needs a Backspace.
+  - `—` alone on a line followed by `-` becomes `---` (a thematic break or
+    a YAML fence); `<!--` stays; a backslash-escaped character stays as
+    typed. HTML comments and inline code from an unclosed opening backtick
+    on are left alone too.
+  - Only typing is corrected (keys and IME commits, in any keymap's insert
+    mode), not pastes, undo, Vim/Helix `r` replacements or edits from
+    agents. The correction is its own undo step: undo puts back what was
+    typed, with the cursor after it. Backspace right after it does the
+    same, until the cursor moves or more is typed. Entity sheets' prose is
+    corrected too; sheet fields and dialogs are not.
+
 ---
 
 ## 6. Revision tools
@@ -1711,7 +1759,12 @@ Settled while building it (inspector, binder, Review, staleness):
   thread: kind, members in thread order, summary) and **Referenced by**
   (`story_references_to`, each row "kind · field": "event · leads to").
   An entity adds Stale above its sections, and its story references after
-  the others.
+  the others. Long values wrap in the panel's width rather than being cut
+  off (milestone 7): detail values (a long resolved time, a long name in a
+  list of links), the subject's title, the names in link rows ("Referenced
+  by", Stale, Mentioned in), whose trailing note keeps at most half the
+  row, and the facts' chapter. Section titles and the annotation cards'
+  excerpts stay on one line.
 - **A scene's story** in the inspector: Time (the text, and under it the
   resolved date in the default calendar, with the time's own calendar in
   brackets when it's another; "from the events it shows" when it has no

@@ -124,6 +124,6 @@ The space is set by `paragraph_spacing` under `[prose]` in `config.toml`, in lin
 <!-- m7: check against implementation -->
 ## Typewriter scrolling
 
-**Toggle typewriter scrolling** ({workspace::ToggleTypewriter}) keeps the line you are writing in the middle of the editor as the cursor moves, with room after the last line so the end of a scene can reach the middle too. Longhand remembers the setting (`typewriter` under `[editor]` in `config.toml`).
+**Toggle typewriter scrolling** ({workspace::ToggleTypewriterScrolling}) keeps the line you are writing in the middle of the editor as the cursor moves, with room after the last line so the end of a scene can reach the middle too. Longhand remembers the setting (`typewriter` under `[editor]` in `config.toml`).
 
 It works on its own or together with [focus mode](appearance.md#focus-mode), which hides everything but the page.

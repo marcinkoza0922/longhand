@@ -409,6 +409,21 @@ pub fn object(text: &Text, at: usize, object: Object, around: bool) -> Option<Ra
     Some(text.range(chars))
 }
 
+/// The sentence or paragraph the cursor at byte `at` is in, as focus mode
+/// lights it (`docs/design.md` §5, Writing aids). Unlike [`object`], a
+/// cursor just after one (typing at its end) is in it. `None` on a blank
+/// line or between sentences. Other objects are as [`object`] gives them.
+pub fn around_cursor(text: &Text, at: usize, object: Object) -> Option<Range<usize>> {
+    let i = text.index(at);
+    let spans = match object {
+        Object::Sentence => sentences(text),
+        Object::Paragraph => paragraphs(text),
+        other => return self::object(text, at, other, false),
+    };
+    let span = spans.iter().find(|s| s.contains(&i)).or_else(|| spans.iter().find(|s| s.end == i))?;
+    Some(text.range(span.clone()))
+}
+
 fn word_object(t: &Text, i: usize, long: bool, around: bool) -> Range<usize> {
     let n = t.len();
     let i = i.min(n.saturating_sub(1));
@@ -787,5 +802,25 @@ mod tests {
         assert_eq!(&text[lines(&t, 6, 1, true)], "\nTwo.\nThree.", "at the end, the newline before goes");
         assert_eq!(&text[lines(&t, 6, 1, false)], "One.\nTwo.\n");
         assert_eq!(&text[lines(&t, 0, 0, true)], "One.\n");
+    }
+
+    #[test]
+    fn around_the_cursor_for_focus_mode() {
+        let text = "One. Two is here.\n\nThird para.";
+        let t = Text::new(text, &[]);
+        let at = |s: &str| text.find(s).unwrap();
+        let get = |at: usize, object| around_cursor(&t, at, object).map(|r| &text[r]);
+        assert_eq!(get(at("Two"), Object::Sentence), Some("Two is here."));
+        assert_eq!(get(at("Two") - 1, Object::Sentence), Some("One."), "just after one");
+        let spaced = Text::new("One.  Two.", &[]);
+        assert_eq!(around_cursor(&spaced, 5, Object::Sentence), None, "between sentences");
+        assert_eq!(get(at("\n\n"), Object::Sentence), Some("Two is here."), "just after one");
+        assert_eq!(get(3, Object::Sentence), Some("One."));
+        assert_eq!(get(at("\n\n"), Object::Paragraph), Some("One. Two is here."));
+        assert_eq!(get(at("\n\n") + 1, Object::Paragraph), None, "a blank line");
+        assert_eq!(get(text.len(), Object::Paragraph), Some("Third para."));
+        assert_eq!(get(text.len(), Object::Sentence), Some("Third para."));
+        assert_eq!(get(0, Object::Paragraph), Some("One. Two is here."));
+        assert_eq!(around_cursor(&Text::new("", &[]), 0, Object::Paragraph), None);
     }
 }

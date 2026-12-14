@@ -69,7 +69,7 @@ Each is marked with a `// longhand:` comment.
    can leave those alone: Longhand marks edits made during a revision pass,
    but not undoing them. File: `src/input/base/state.rs`.
 
-7. **Rows of different heights.** A display row was always one line
+8. **Rows of different heights.** A display row was always one line
    height tall: scroll height was rows × line height, and the visible
    range, `display_row_y`, revealing the cursor, the overview ruler and
    scroll-to positions multiplied or divided by it. Now a buffer line's rows
@@ -109,15 +109,32 @@ Each is marked with a `// longhand:` comment.
    `LastLayout` literals were given the new field so they still compile.
    Longhand's tests (`crates/longhand/src/editor/tests.rs`) cover it.
 
+9. **What was typed.** `InputTypedEvent { text }` is emitted by a code
+   editor after a change made by typing (keys, an IME commit), never by a
+   paste, undo or redo, or a programmatic edit: from the mode's
+   `on_text_typed` hook, which upstream uses only for completion triggers.
+   Longhand's typographic autocorrect acts on it. Files:
+   `src/input/editor/mod.rs`, `src/input/base/state.rs`.
+10. **Revealing the cursor with its surrounding lines.**
+   `InputBaseState::reveal_cursor` scrolls the active cursor into view
+   keeping `cursor_surrounding_lines` clear, as a vertical move does; a
+   programmatic move (`set_selected_range`, `set_selections`,
+   `set_cursor_position`) reveals only minimally. Longhand's typewriter
+   scrolling asks for more surrounding lines than fit (clamped to half the
+   viewport) and reveals after every selection change. A wrapper around
+   `scroll_to_with_padding`; nothing in the row ↔ y mapping changed. File:
+   `src/input/base/state.rs`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal
 editor built on GPUI Kit; worth an issue once the API has settled here.
 The same goes for tokens in the code editor (with a `token()` builder on the
 styled `Editor`, which would make change 3 unnecessary), an active-line
-switch, clickable overview-ruler marks and undo-step ids.
+switch, clickable overview-ruler marks, undo-step ids, a typed-text event
+and a public cursor reveal.
 
-Rows of different heights (change 7) would suit an upstream pull request:
+Rows of different heights (change 8) would suit an upstream pull request:
 it is general (any editor can make lines shorter or taller, e.g. for
 headings or spacing in a Markdown or notebook editor), self-contained,
 additive (a default trait method and new accessors; no existing signature

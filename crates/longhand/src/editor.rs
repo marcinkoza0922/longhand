@@ -23,7 +23,7 @@ use gpui_kit::component::input::{
     Editor, EditorState, InlineToken, InlineTokenContext, InputContent, InputEditsEvent, InputEvent, TextDecoration,
     TextDecorationCollection,
 };
-use gpui_base::input::InputHistoryEvent;
+use gpui_base::input::{InputHistoryEvent, InputTypedEvent};
 use gpui_kit::component::theme::Theme;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -42,7 +42,9 @@ const PROSE_LINE_HEIGHT: f32 = 1.6;
 const GUTTER_RIGHT: f32 = 20.;
 
 pub mod annotations;
+mod autocorrect;
 mod diagnostics;
+mod focus;
 mod links;
 pub mod marks;
 mod modal;
@@ -51,6 +53,7 @@ pub mod revision;
 mod spacing;
 #[cfg(test)]
 mod tests;
+mod typewriter;
 
 pub const CONTEXT: &str = "SceneEditor";
 
@@ -164,6 +167,18 @@ pub struct SceneEditor {
     /// to: `text` already holds the result when its edit event arrives.
     edit_base: Option<String>,
     diagnostics: diagnostics::DiagnosticLayer,
+    /// Focus mode (`focus`): the toolbar is hidden and text away from the
+    /// cursor dimmed, by its own decoration collection.
+    focus_mode: bool,
+    dim: TextDecorationCollection,
+    /// The lit range and text length the dimming was last set for.
+    lit: Option<(Range<usize>, usize)>,
+    /// Typewriter scrolling (`typewriter`): whether the engine is set to
+    /// center the cursor, and whether the left button is down in the text.
+    centered: bool,
+    pointer_down: bool,
+    /// Typographic autocorrect's last correction and undo steps.
+    autocorrect: autocorrect::Autocorrect,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -189,6 +204,9 @@ impl SceneEditor {
         let spacing = std::rc::Rc::new(spacing::Spacing::default());
         state.update(cx, |state, cx| state.set_spacer_provider(Some(spacing.clone()), cx));
         let decorations = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
+        // After the styling, which wins where both set a property; dimming
+        // only fades.
+        let dim = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
         let subscriptions = vec![
             // Emitted before the `Change` that follows it.
             cx.subscribe(&state, |this, _, event: &InputEditsEvent, cx| this.text_edited(event, cx)),
@@ -202,6 +220,11 @@ impl SceneEditor {
             cx.subscribe(&state, |this, _, event: &InputHistoryEvent, cx| {
                 this.history_replayed(event, cx);
                 this.revision_history_replayed(event, cx);
+                this.autocorrect_replayed(event, cx);
+            }),
+            // After the change the typing made.
+            cx.subscribe_in(&state, window, |this, _, event: &InputTypedEvent, window, cx| {
+                this.on_typed(event, window, cx)
             }),
         ];
         let mut this = Self {
@@ -225,6 +248,12 @@ impl SceneEditor {
             revision: revision::RevisionLayer::default(),
             edit_base: None,
             diagnostics: diagnostics::DiagnosticLayer::default(),
+            focus_mode: false,
+            dim,
+            lit: None,
+            centered: false,
+            pointer_down: false,
+            autocorrect: autocorrect::Autocorrect::default(),
             _subscriptions: subscriptions,
         };
         this.text_changed(cx);
@@ -379,6 +408,7 @@ impl SceneEditor {
         self.update_selection(cx);
         self.sync_tokens(cx);
         self.sync_spacing(cx);
+        self.sync_dim(cx);
         self.diagnostics_text_changed(cx);
         cx.emit(SceneEditorEvent::Changed);
     }
@@ -391,6 +421,9 @@ impl SceneEditor {
             if self.view == ViewMode::Preview && Some(self.reveal_range()) != self.revealed {
                 self.sync_tokens(cx);
             }
+            self.sync_dim(cx);
+            self.autocorrect_selection_changed();
+            self.typewriter_selection_changed(cx);
             cx.emit(SceneEditorEvent::SelectionChanged);
         }
     }
@@ -642,9 +675,11 @@ impl Render for SceneEditor {
         if self.paragraph_spacing != paragraph_spacing(cx) {
             self.sync_spacing(cx);
         }
+        self.sync_typewriter(window, cx);
         let key_context = self.key_context(cx);
         let theme = cx.theme();
         let toolbar = h_flex()
+            .debug_selector(|| "format-toolbar".into())
             .flex_none()
             .justify_center()
             .gap_1()
@@ -669,7 +704,8 @@ impl Render for SceneEditor {
             .on_action(cx.listener(Self::on_scene_break))
             .on_action(cx.listener(Self::on_toggle_quote))
             .on_action(cx.listener(Self::on_go_to_entity))
-            .when(self.view == ViewMode::Rendered, |this| this.child(toolbar))
+            .capture_action(cx.listener(Self::on_backspace))
+            .when(self.view == ViewMode::Rendered && !self.focus_mode, |this| this.child(toolbar))
             .child(
                 div()
                     .id("scene-text")
@@ -680,6 +716,9 @@ impl Render for SceneEditor {
                     .on_mouse_move(cx.listener(Self::on_pointer_move))
                     .on_hover(cx.listener(Self::on_text_hover))
                     .capture_any_mouse_down(cx.listener(Self::on_ruler_mouse_down))
+                    .capture_any_mouse_down(cx.listener(Self::on_typewriter_mouse_down))
+                    .capture_any_mouse_up(cx.listener(Self::on_typewriter_mouse_up))
+                    .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_typewriter_mouse_up))
                     .child(
                     div().relative().h_full().w_full().max_w(px(MEASURE)).child(
                         Editor::new(&self.state)

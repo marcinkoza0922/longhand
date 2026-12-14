@@ -216,6 +216,8 @@ pub struct Workspace {
     revision_pass: Option<String>,
     /// Revision marks are drawn in the editor; kept in UI state.
     show_revision_marks: bool,
+    /// In focus mode: what was shown before it (`focus`).
+    focus_mode: Option<focus::FocusMode>,
     _dialog_subscription: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
@@ -291,6 +293,7 @@ impl Workspace {
             writing: writing::Writing::new(),
             revision_pass: restored.revision_pass.clone(),
             show_revision_marks: !restored.hide_revision_marks,
+            focus_mode: None,
             _dialog_subscription: None,
             _subscriptions: subscriptions,
         };
@@ -449,6 +452,7 @@ impl Workspace {
         // view's modes), for when it opens again.
         self.view_states = self.current_view_states(cx);
         self.open = Some(item);
+        self.sync_focus_mode(cx);
         self.story_selection = None;
         self.inspector_dirty = true;
         self.push_sheet_staleness(cx);
@@ -731,14 +735,16 @@ impl Workspace {
     fn persist_ui_state(&self, cx: &App) {
         let item = self.open.as_ref().map(|open| open.target.id().to_string());
         let cursor = self.prose_editor(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
+        // Not focus mode's hidden panels: it isn't remembered.
+        let (show_binder, show_inspector, show_bottom_panel) = self.chosen_panels();
         self.ui_state.save(&UiState {
             scene: self.open_scene_id().map(|id| id.to_string()),
             item,
             cursor,
             view: Some(self.view_mode.key().to_owned()),
-            hide_binder: !self.show_binder,
-            hide_inspector: !self.show_inspector,
-            show_bottom_panel: self.show_bottom_panel,
+            hide_binder: !show_binder,
+            hide_inspector: !show_inspector,
+            show_bottom_panel,
             bottom_tab: Some(self.bottom_panel.read(cx).tab().key().to_owned()),
             recent_commands: self.recent_commands.clone(),
             recent: self.recent_items.clone(),
@@ -1785,9 +1791,11 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_help))
             .on_action(cx.listener(Self::on_open_manual))
             .on_action(cx.listener(Self::on_pick_manual))
+            .on_action(cx.listener(Self::on_toggle_focus_mode))
+            .on_action(cx.listener(Self::on_toggle_typewriter))
             .size_full()
             .child(div().flex_1().min_h_0().child(main))
-            .child(self.render_status_bar(&counts, cx))
+            .when(!self.in_focus_mode(), |this| this.child(self.render_status_bar(&counts, cx)))
     }
 }
 
@@ -1829,6 +1837,7 @@ mod annotations;
 mod bible;
 mod diagnostics;
 mod external;
+mod focus;
 mod manual;
 mod pickers;
 mod prompt;

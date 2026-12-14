@@ -130,5 +130,5 @@ of the editor and the text moves instead, as on a typewriter. There is room
 after the last line, so the end of a scene can reach the middle too.
 
 Toggle it with **Toggle typewriter scrolling**
-({workspace::ToggleTypewriter}); the setting is saved as `typewriter` in the
+({workspace::ToggleTypewriterScrolling}); the setting is saved as `typewriter` in the
 `[editor]` section of `config.toml`. It works in and out of focus mode.

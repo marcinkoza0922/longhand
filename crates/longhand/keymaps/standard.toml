@@ -51,6 +51,8 @@ context = "Workspace"
 "ctrl-alt-v k" = "workspace::OpenKnowledge"
 "ctrl-alt-v g" = "workspace::OpenThreads"
 "ctrl-alt-v p" = "workspace::OpenProgress"
+# Focus mode: only the text, dimmed away from the cursor.
+"ctrl-alt-z" = "workspace::ToggleFocusMode"
 "f2" = "workspace::RenameItem"
 "shift-f2" = "workspace::ChangeItemId"
 "ctrl-shift-m" = "workspace::MoveSceneToChapter"

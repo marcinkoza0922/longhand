@@ -186,6 +186,15 @@ pub struct InputHistoryEvent {
     pub undo: bool,
 }
 
+/// longhand: text was typed into a code editor: keys, or an IME commit;
+/// not a paste, an undo or redo, or a programmatic edit. Emitted after the
+/// change, with the cursor just after `text`, so a host can act on what
+/// the writer typed (Longhand's typographic autocorrect).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InputTypedEvent {
+    pub text: SharedString,
+}
+
 pub(super) const CONTEXT: &str = "Input";
 
 pub(crate) fn init(cx: &mut App) {
@@ -819,6 +828,8 @@ impl<M: InputModeKind> EventEmitter<InputEvent> for InputBaseState<M> {}
 impl<M: InputModeKind> EventEmitter<InputEditsEvent> for InputBaseState<M> {}
 // longhand: see `InputHistoryEvent`.
 impl<M: InputModeKind> EventEmitter<InputHistoryEvent> for InputBaseState<M> {}
+// longhand: see `InputTypedEvent`.
+impl<M: InputModeKind> EventEmitter<InputTypedEvent> for InputBaseState<M> {}
 
 impl<M: InputModeKind> InputBaseState<M> {
     #[doc(hidden)]
@@ -3941,6 +3952,17 @@ impl<M: InputModeKind> InputBaseState<M> {
         let current_x = self.scroll_handle.offset().x;
         let next_y = self.effective_scroll_y_f64() + delta_y;
         self.update_scroll_offset_parts(current_x, next_y, cx);
+    }
+
+    /// longhand: scroll the active cursor into view, keeping
+    /// [`Self::cursor_surrounding_lines`] clear around it as a vertical move
+    /// does. A programmatic move (`set_selected_range`, `set_selections`,
+    /// `set_cursor_position`) only scrolls as far as it must. With surrounding
+    /// lines of half the viewport, the cursor's row comes to the middle:
+    /// Longhand's typewriter scrolling. Applied at the next layout.
+    pub fn reveal_cursor(&mut self, cx: &mut Context<Self>) {
+        let cursor = self.cursor();
+        self.scroll_to_with_padding(cursor, None, ScrollPadding::SurroundingLines, cx);
     }
 
     /// Authoritative vertical scrollable content height in `f64` pixels.

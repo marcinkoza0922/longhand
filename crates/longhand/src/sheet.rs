@@ -140,6 +140,9 @@ pub struct EntitySheet {
     body: Entity<SceneEditor>,
     /// The scenes that changed since the entity was derived from them.
     stale: Vec<StaleScene>,
+    /// In focus mode the header and the form are hidden, unless the writer
+    /// went to the form (`FocusFields`) until they go back (`FocusProse`).
+    form_open: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -195,8 +198,18 @@ impl EntitySheet {
             .map(|(key, text)| (fields::humanize(&key), text))
             .collect();
 
-        let mut this =
-            Self { meta, ty, cards, name, fields, others, body, stale: Vec::new(), _subscriptions: subscriptions };
+        let mut this = Self {
+            meta,
+            ty,
+            cards,
+            name,
+            fields,
+            others,
+            body,
+            stale: Vec::new(),
+            form_open: false,
+            _subscriptions: subscriptions,
+        };
         // Show why a stored number won't parse, without changing it.
         for ix in 0..this.fields.len() {
             if this.fields[ix].def.kind == FieldKind::Number
@@ -288,6 +301,13 @@ impl EntitySheet {
     /// The prose editor, for word counts, cursor and modal state.
     pub fn body(&self) -> &Entity<SceneEditor> {
         &self.body
+    }
+
+    /// Enter or leave focus mode: only the prose shows.
+    pub fn set_focus_mode(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.body.update(cx, |body, cx| body.set_focus_mode(on, cx));
+        self.form_open = false;
+        cx.notify();
     }
 
     /// After the project's entities change (names for reference fields, links).
@@ -476,11 +496,15 @@ impl EntitySheet {
     }
 
     fn on_focus_fields(&mut self, _: &FocusFields, window: &mut Window, cx: &mut Context<Self>) {
+        self.form_open = true;
         self.focus_fields(window, cx);
+        cx.notify();
     }
 
     fn on_focus_prose(&mut self, _: &FocusProse, window: &mut Window, cx: &mut Context<Self>) {
+        self.form_open = false;
         self.focus(window, cx);
+        cx.notify();
     }
 
     // ---- Rendering ------------------------------------------------------
@@ -720,6 +744,7 @@ impl Render for EntitySheet {
             .children(rows)
             .when(!self.others.is_empty(), |this| this.child(self.render_others(cx)));
         let header = h_flex()
+            .debug_selector(|| "entity-sheet-header".into())
             .flex_none()
             .justify_center()
             .key_context(FIELDS_CONTEXT)
@@ -738,14 +763,17 @@ impl Render for EntitySheet {
             .flex()
             .justify_center()
             .child(column);
+        let show_form = !self.body.read(cx).focus_mode() || self.form_open;
         v_flex()
             .size_full()
             .key_context(CONTEXT)
             .on_action(cx.listener(Self::on_focus_fields))
             .on_action(cx.listener(Self::on_focus_prose))
-            .child(tab_moves_focus(header))
-            .child(tab_moves_focus(fields).overflow_y_scrollbar())
-            .child(div().flex_none().h(px(1.)).bg(border))
+            .when(show_form, |this| {
+                this.child(tab_moves_focus(header))
+                    .child(tab_moves_focus(fields).overflow_y_scrollbar())
+                    .child(div().flex_none().h(px(1.)).bg(border))
+            })
             .child(div().flex_1().min_h_0().child(self.body.clone()))
     }
 }

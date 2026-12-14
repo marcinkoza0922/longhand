@@ -350,7 +350,7 @@ impl Inspector {
                         .px_1()
                         .gap_2()
                         .text_sm()
-                        .child(div().flex_1().min_w_0().truncate().child(scene.title.clone()))
+                        .child(div().flex_1().min_w_0().child(scene.title.clone()))
                         .child(div().flex_none().text_xs().text_color(c.muted).child("deleted"))
                         .into_any_element()
                 } else {
@@ -390,17 +390,20 @@ impl Inspector {
             let mut body = v_flex().gap_1().px_1();
             for (n, (label, links)) in info.details.iter().enumerate() {
                 // Links are underlined, so they need no commas between them.
+                // A value longer than the column wraps inside it rather than
+                // running past the panel's edge.
                 let mut value = h_flex().flex_1().min_w_0().flex_wrap().gap_x_2();
                 if links.is_empty() {
                     value = value.child(div().text_color(c.muted).child("None"));
                 }
                 for (i, link) in links.iter().enumerate() {
-                    value = value.child(match &link.target {
+                    let item = match &link.target {
                         Some(target) => {
                             this.inline_link_to(format!("detail-{n}-{i}"), target.clone(), link.label.clone(), c, cx)
                         }
                         None => div().child(link.label.clone()).into_any_element(),
-                    });
+                    };
+                    value = value.child(div().max_w_full().child(item));
                 }
                 body = body.child(
                     h_flex()

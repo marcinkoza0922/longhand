@@ -601,6 +601,7 @@ mod annotations;
 mod bible;
 mod diagnostics;
 mod external;
+mod focus;
 mod manual;
 mod records;
 mod revision;
