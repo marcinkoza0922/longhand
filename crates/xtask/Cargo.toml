@@ -9,6 +9,8 @@ publish.workspace = true
 
 [dependencies]
 longhand-core.workspace = true
+# `cargo xtask export pdf`, through the app's PDF writer.
+longhand-pdf.workspace = true
 longhand-theme.workspace = true
 toml.workspace = true
 jiff.workspace = true

@@ -12508,6 +12508,7 @@ version = "0.1.0"
 dependencies = [
  "jiff 1.1.1",
  "longhand-core",
+ "longhand-pdf",
  "longhand-theme",
  "tempfile",
  "toml 1.2.3+spec-1.1.0",

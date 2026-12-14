@@ -2,8 +2,10 @@
 //!
 //! - `shot`: launch the app on a project, open one item per run, and
 //!   screenshot the window. See `.claude/skills/run-longhand/SKILL.md`.
+//! - `export <format>`: export the sample project headlessly ([`export`]).
 //! - `themes update`: refresh the bundled theme snapshots ([`themes`]).
 
+mod export;
 mod themes;
 
 use std::path::{Path, PathBuf};
@@ -48,6 +50,9 @@ Commands:
                              so your own config isn't read; with --config, set in a copy
                              of it); may be repeated: one shot per theme and item
       --hide-panels          Start with the binder and the inspector hidden
+      --export FORMAT        Open the Export dialog (Ctrl+Shift+X, before any --keys) with
+                             FORMAT chosen: docx, odt, epub, pdf or md; pdf:manuscript
+                             for a PDF in the manuscript layout
       --pass ID              Start with this revision pass active (the sample has
                              `trim` and `dialogue`)
       --view-state KEY=VALUE For a view:… item, what the view remembers in UI state
@@ -61,6 +66,17 @@ Commands:
                              (relative to the project) as an agent would (temp file,
                              then rename), to see the app follow a change from
                              outside; may be repeated
+  export FORMAT [OPTIONS]    Export the sample project headlessly, through the same functions
+                             as the app's Export dialog, and print the file's path. FORMAT is
+                             docx, odt, epub, pdf or md. Manuscripts get a sample contact block.
+      --out DIR              Where the file goes (default: a new temp dir)
+      --project DIR          An existing project (default: a fresh copy of the sample)
+      --layout LAYOUT        A PDF's layout: book or manuscript (default book)
+      --trim TRIM            A book PDF's page: digest (5.5 x 8.5 in) or a5 (default digest)
+      --page PAGE            A manuscript's paper: letter or a4 (default letter)
+      --font FONT            A manuscript's font: times or courier (default times)
+      --include STATUS       The lowest status exported: all, idea, outline, draft, revised
+                             or final (default: the project's [export] include, else all)
   themes update              Refresh the theme snapshots in crates/longhand-theme/upstream/
                              from Helix, kitty-themes and the iTerm2-Color-Schemes release
                              Ghostty pins; rewrite SOURCES.toml and EXCLUDED.md. Needs git
@@ -72,6 +88,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some("shot") => ShotArgs::parse(&args[1..]).and_then(shot),
+        Some("export") => export::ExportArgs::parse(&args[1..]).and_then(export::run),
         Some("themes") => themes::run(&args[1..]),
         Some("help" | "-h" | "--help") | None => {
             print!("{USAGE}");
@@ -116,6 +133,8 @@ struct ShotArgs {
     view_state: Vec<(String, String)>,
     /// The active revision pass.
     pass: Option<String>,
+    /// Open the Export dialog with this format (and PDF layout) chosen.
+    export: Option<(String, Option<String>)>,
     /// Color themes to shoot each item in.
     themes: Vec<String>,
 }
@@ -140,6 +159,7 @@ impl ShotArgs {
             hide_panels: false,
             view_state: Vec::new(),
             pass: None,
+            export: None,
             themes: Vec::new(),
         };
         let mut args = args.iter();
@@ -154,6 +174,20 @@ impl ShotArgs {
                 "--config" => parsed.config = Some(value("--config")?.into()),
                 "--hide-panels" => parsed.hide_panels = true,
                 "--pass" => parsed.pass = Some(value("--pass")?),
+                "--export" => {
+                    let spec = value("--export")?;
+                    let (format, layout) = match spec.split_once(':') {
+                        Some((format, layout)) => (format.to_owned(), Some(layout.to_owned())),
+                        None => (spec, None),
+                    };
+                    if !["docx", "odt", "epub", "pdf", "md"].contains(&format.as_str()) {
+                        return Err(format!("--export takes docx, odt, epub, pdf or md, not {format:?}").into());
+                    }
+                    if !matches!(layout.as_deref(), None | Some("book" | "manuscript")) {
+                        return Err("--export pdf: takes book or manuscript".into());
+                    }
+                    parsed.export = Some((format, layout));
+                }
                 "--theme" => parsed.themes.push(value("--theme")?),
                 "--view-state" => {
                     let spec = value("--view-state")?;
@@ -255,6 +289,15 @@ fn shot(args: ShotArgs) -> Result<()> {
             table.insert("revision_pass".into(), pass.as_str().into());
             ui_text = toml::to_string(&table)?;
         }
+        if let Some((format, layout)) = &args.export {
+            let mut table: toml::Table = ui_text.parse()?;
+            let mut export = toml::Table::from_iter([("format".to_owned(), format.as_str().into())]);
+            if let Some(layout) = layout {
+                export.insert("pdf_layout".into(), layout.as_str().into());
+            }
+            table.insert("export".into(), export.into());
+            ui_text = toml::to_string(&table)?;
+        }
         fs::write(&ui, ui_text)?;
         let mut command = Command::new(&app);
         if let Some(id) = &args.annotation {
@@ -263,7 +306,12 @@ fn shot(args: ShotArgs) -> Result<()> {
         if let Some(keys) = &args.collapse {
             command.env("LONGHAND_INSPECTOR_COLLAPSE", keys);
         }
-        if let Some(keys) = &args.keys {
+        let keys = match (&args.export, &args.keys) {
+            (Some(_), Some(keys)) => Some(format!("ctrl-shift-x {keys}")),
+            (Some(_), None) => Some("ctrl-shift-x".to_owned()),
+            (None, keys) => keys.clone(),
+        };
+        if let Some(keys) = &keys {
             command.env("LONGHAND_KEYS", keys);
         }
         if let Some(theme) = theme {
@@ -308,6 +356,12 @@ fn shot(args: ShotArgs) -> Result<()> {
         };
         if let Some(tab) = &args.panel {
             name.push_str(&format!("-{tab}"));
+        }
+        if let Some((format, layout)) = &args.export {
+            name.push_str(&format!("-export-{format}"));
+            if let Some(layout) = layout {
+                name.push_str(&format!("-{layout}"));
+            }
         }
         if args.keys.is_some() {
             name.push_str("-keys");
@@ -551,6 +605,9 @@ mod tests {
         let parsed = ShotArgs::parse(&args(&["--theme", "Nord", "--theme", "Longhand Dark"])).unwrap();
         assert_eq!(parsed.themes, ["Nord", "Longhand Dark"]);
         assert_eq!(theme_slug("Longhand Dark"), "longhand-dark");
+        let parsed = ShotArgs::parse(&args(&["--export", "pdf:manuscript"])).unwrap();
+        assert_eq!(parsed.export, Some(("pdf".into(), Some("manuscript".into()))));
+        assert!(ShotArgs::parse(&args(&["--export", "rtf"])).is_err());
     }
 
     #[test]
