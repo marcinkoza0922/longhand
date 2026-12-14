@@ -60,8 +60,12 @@ impl SceneAnnotations {
     /// edit (see the module docs). Returns the ids of the revision marks it
     /// added, changed or removed, beyond moving them.
     pub fn mark_edit(&mut self, before: &str, edit: Range<usize>, new_text: &str, pass: &str) -> Vec<String> {
-        if edit.is_empty() && new_text.is_empty() || before.get(edit.clone()).is_none() {
+        if edit.is_empty() && new_text.is_empty() {
             return Vec::new();
+        }
+        if before.get(edit.clone()).is_none() {
+            // Not an edit of `before`: move the annotations, mark nothing.
+            return self.apply_edit(edit, new_text.len());
         }
         // The marks the edit takes in, in text order.
         let mut taken: Vec<(String, Range<usize>, String)> = self

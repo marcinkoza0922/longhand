@@ -47,6 +47,7 @@ use super::SceneEditor;
 use super::SceneEditorEvent;
 use super::links::Target;
 use super::marks::{Mark, MarkKind, MarkLayer};
+use super::revision::is_mark;
 use crate::picker::{Picker, PickerItem};
 
 #[cfg(test)]
@@ -109,9 +110,15 @@ struct Placed {
 }
 
 impl AnnotationLayer {
-    /// `range` (before the edit) was replaced by `new_len` bytes.
-    pub(super) fn edited(&mut self, range: Range<usize>, new_len: usize) {
-        self.annotations.apply_edit(range, new_len);
+    /// `range` (before the edit) was replaced by `new_len` bytes. Returns
+    /// the revision marks it did more to than move.
+    pub(super) fn edited(&mut self, range: Range<usize>, new_len: usize) -> Vec<String> {
+        self.annotations.apply_edit(range, new_len)
+    }
+
+    /// Whether this editor takes annotations (a scene's does).
+    pub(super) fn enabled(&self) -> bool {
+        self.enabled
     }
 
     /// Backgrounds for comment ranges, underlines for suggestions.
@@ -153,7 +160,7 @@ impl AnnotationLayer {
 
     /// The placed annotations that `want` accepts and whose range holds
     /// `offset` (counting both edges), smallest range first.
-    fn at(&self, offset: usize, want: impl Fn(&Annotation) -> bool) -> Option<(&Annotation, Range<usize>)> {
+    pub(super) fn at(&self, offset: usize, want: impl Fn(&Annotation) -> bool) -> Option<(&Annotation, Range<usize>)> {
         self.annotations
             .iter()
             .filter(|(a, _)| !a.is_reply() && want(a))
@@ -294,9 +301,12 @@ impl SceneEditor {
         self.annotations.annotations.link_overrides()
     }
 
-    /// After the text changed (the ranges moved already): new marks.
+    /// After the text changed (the ranges moved already): new marks,
+    /// revision marks included.
     pub(super) fn sync_annotation_marks(&mut self, cx: &mut Context<Self>) {
-        let marks = self.annotations.marks();
+        let mut marks = self.annotations.marks();
+        marks.extend(self.revision_marks(cx));
+        marks.sort_by_key(|m| (m.range.start, m.range.end));
         self.set_marks(MarkLayer::Annotations, marks, cx);
     }
 
@@ -313,7 +323,7 @@ impl SceneEditor {
 
     /// The annotations changed without the text changing: redraw, and tell
     /// the workspace (they need saving, and the inspector lists them).
-    fn annotations_changed(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn annotations_changed(&mut self, cx: &mut Context<Self>) {
         self.hide_card(cx);
         self.refresh_annotations(cx);
         cx.emit(SceneEditorEvent::AnnotationsChanged);
@@ -473,10 +483,12 @@ impl SceneEditor {
     // ---- Hover cards -------------------------------------------------------
 
     /// The annotation a hover card can show at `offset` (see
-    /// `links::Target`): an open comment or suggestion, or a `no-link`
-    /// override, whose range holds it.
+    /// `links::Target`): an open comment or suggestion, a `no-link`
+    /// override or a revision mark (while they are shown), whose range
+    /// holds it.
     pub(super) fn annotation_target_at(&self, offset: usize) -> Option<Target> {
-        let want = |a: &Annotation| is_open_note(a) || a.kind == Kind::NoLink;
+        let marks = self.revision.shown();
+        let want = |a: &Annotation| is_open_note(a) || a.kind == Kind::NoLink || marks && is_mark(a);
         let (a, range) = self.annotations.at(offset, want)?;
         Some(Target::Annotation { range, id: a.id.clone() })
     }
@@ -488,7 +500,7 @@ impl SceneEditor {
     }
 
     /// A small button on a card, with its key in the tooltip.
-    fn card_button(
+    pub(super) fn card_button(
         &self,
         id: &'static str,
         label: &'static str,
@@ -593,6 +605,7 @@ impl SceneEditor {
                     })
                     .child(buttons)
             }
+            Kind::Revision => self.render_revision_card(&a, &range, card, window, cx),
             Kind::NoLink => card
                 .child(div().font_semibold().child("Not linked here"))
                 .child(div().text_xs().text_color(muted).child("Entity names in this text aren't linked."))
@@ -718,15 +731,28 @@ impl SceneEditor {
         }
     }
 
+    /// The suggestion or revision mark Apply and Reject (Accept and Revert
+    /// on a mark) act on.
+    fn suggestion_or_mark(&self, cx: &App) -> Option<(String, bool)> {
+        let marks = self.revision.shown();
+        let id = self.annotation_for_command(|a| is_open_suggestion(a) || marks && is_mark(a), cx)?;
+        let mark = self.annotations.annotations.get(&id).is_some_and(is_mark);
+        Some((id, mark))
+    }
+
     fn on_apply_suggestion(&mut self, _: &ApplySuggestion, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(id) = self.annotation_for_command(is_open_suggestion, cx) {
-            self.apply_suggestion(&id, window, cx);
+        match self.suggestion_or_mark(cx) {
+            Some((id, true)) => self.accept_revision_mark(&id, cx),
+            Some((id, false)) => self.apply_suggestion(&id, window, cx),
+            None => {}
         }
     }
 
-    fn on_reject_suggestion(&mut self, _: &RejectSuggestion, _: &mut Window, cx: &mut Context<Self>) {
-        if let Some(id) = self.annotation_for_command(is_open_suggestion, cx) {
-            self.set_annotation_status(&id, Status::Rejected, cx);
+    fn on_reject_suggestion(&mut self, _: &RejectSuggestion, window: &mut Window, cx: &mut Context<Self>) {
+        match self.suggestion_or_mark(cx) {
+            Some((id, true)) => self.revert_revision_mark(&id, window, cx),
+            Some((id, false)) => self.set_annotation_status(&id, Status::Rejected, cx),
+            None => {}
         }
     }
 

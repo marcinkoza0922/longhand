@@ -51,7 +51,7 @@ pub enum MarkLayer {
 
 /// What a mark flags; the gutter shows each kind with its own icon and
 /// color, never color alone.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MarkKind {
     Comment,
     Suggestion,
@@ -59,19 +59,36 @@ pub enum MarkKind {
     Closed,
     Spelling,
     Grammar,
+    /// A revision mark, in its pass's color (`docs/design.md` §6).
+    Revision(Hsla),
 }
 
 impl MarkKind {
     /// Which kind a row's one icon shows when several marks start there:
     /// the highest. Open annotations first (someone wrote them for the
     /// writer), then the checker's findings, then closed annotations.
+    /// Revision marks, which a pass leaves many of, come after the
+    /// checker's findings.
     pub fn importance(self) -> u8 {
         match self {
-            Self::Comment => 5,
-            Self::Suggestion => 4,
-            Self::Grammar => 3,
-            Self::Spelling => 2,
+            Self::Comment => 6,
+            Self::Suggestion => 5,
+            Self::Grammar => 4,
+            Self::Spelling => 3,
+            Self::Revision(_) => 2,
             Self::Closed => 1,
+        }
+    }
+
+    /// Where a kind is counted in a row ([`Self::ALL`]'s order).
+    fn slot(self) -> usize {
+        match self {
+            Self::Comment => 0,
+            Self::Suggestion => 1,
+            Self::Grammar => 2,
+            Self::Spelling => 3,
+            Self::Revision(_) => 4,
+            Self::Closed => 5,
         }
     }
 
@@ -82,6 +99,7 @@ impl MarkKind {
             Self::Closed => IconName::CircleCheck,
             Self::Spelling => IconName::SpellCheck2,
             Self::Grammar => IconName::WholeWord,
+            Self::Revision(_) => IconName::Highlighter,
         }
     }
 
@@ -92,6 +110,7 @@ impl MarkKind {
             Self::Closed => theme.muted_foreground,
             Self::Spelling => theme.danger,
             Self::Grammar => theme.warning,
+            Self::Revision(color) => color,
         }
     }
 
@@ -107,11 +126,21 @@ impl MarkKind {
             (Self::Spelling, false) => "spelling mistakes",
             (Self::Grammar, true) => "grammar issue",
             (Self::Grammar, false) => "grammar issues",
+            (Self::Revision(_), true) => "revision mark",
+            (Self::Revision(_), false) => "revision marks",
         }
     }
 
-    /// Every kind, most important first.
-    const ALL: [Self; 5] = [Self::Comment, Self::Suggestion, Self::Grammar, Self::Spelling, Self::Closed];
+    /// Every kind, most important first; a revision mark's color is a
+    /// placeholder (a row keeps the color of its first one).
+    const ALL: [Self; 6] = [
+        Self::Comment,
+        Self::Suggestion,
+        Self::Grammar,
+        Self::Spelling,
+        Self::Revision(Hsla { h: 0., s: 0., l: 0., a: 0. }),
+        Self::Closed,
+    ];
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -227,15 +256,28 @@ struct Row {
     bounds: Bounds<Pixels>,
     /// Where a click goes: the first mark's start.
     offset: usize,
-    counts: [usize; 5],
+    counts: [usize; 6],
+    /// The color of the row's first revision mark.
+    revision: Option<Hsla>,
 }
 
 impl Row {
     fn kind(&self) -> MarkKind {
-        (MarkKind::ALL.into_iter().zip(self.counts))
+        let kind = (MarkKind::ALL.into_iter().zip(self.counts))
             .filter(|(_, n)| *n > 0)
             .max_by_key(|(k, _)| k.importance())
-            .map_or(MarkKind::Closed, |(k, _)| k)
+            .map_or(MarkKind::Closed, |(k, _)| k);
+        match (kind, self.revision) {
+            (MarkKind::Revision(_), Some(color)) => MarkKind::Revision(color),
+            _ => kind,
+        }
+    }
+
+    fn add(&mut self, kind: MarkKind) {
+        self.counts[kind.slot()] += 1;
+        if let MarkKind::Revision(color) = kind {
+            self.revision.get_or_insert(color);
+        }
     }
 
     fn total(&self) -> usize {
@@ -352,13 +394,12 @@ impl MarkGutter {
             if at.bottom() <= bounds.top() || at.top() >= bounds.bottom() {
                 continue;
             }
-            let kind = MarkKind::ALL.iter().position(|k| *k == mark.kind).unwrap_or(0);
             match rows.iter_mut().find(|r| (r.bounds.top() - at.top()).abs() < px(1.)) {
-                Some(row) => row.counts[kind] += 1,
+                Some(row) => row.add(mark.kind),
                 None => {
-                    let mut counts = [0; 5];
-                    counts[kind] = 1;
-                    rows.push(Row { bounds: at, offset: start, counts });
+                    let mut row = Row { bounds: at, offset: start, counts: [0; 6], revision: None };
+                    row.add(mark.kind);
+                    rows.push(row);
                 }
             }
         }

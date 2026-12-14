@@ -30,6 +30,7 @@ use crate::mentions::LinkOverride;
 mod attach;
 mod merge;
 mod revision;
+pub use revision::MarkSnapshot;
 #[cfg(test)]
 mod tests;
 
