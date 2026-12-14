@@ -48,6 +48,9 @@ pub(crate) enum LayoutMode {
         indent_guides: bool,
         folding: bool,
         active_line_only_when_focused: bool,
+        /// longhand: whether the cursor's line gets the active-line band. A
+        /// prose editor's line is a whole paragraph, so it turns this off.
+        active_line: bool,
         highlighter: Rc<RefCell<Option<Box<dyn InputHighlighter>>>>,
         highlighter_factory: Option<InputHighlighterFactory>,
         diagnostics: DiagnosticSet,
@@ -88,6 +91,7 @@ impl LayoutMode {
             indent_guides: true,
             folding: true,
             active_line_only_when_focused: false,
+            active_line: true, // longhand
             diagnostics: DiagnosticSet::new(&Rope::new()),
             auto_closed_pairs: Default::default(),
             auto_close: true,
@@ -147,6 +151,17 @@ impl LayoutMode {
             self,
             Self::CodeEditor {
                 smart_indent: true,
+                ..
+            }
+        )
+    }
+
+    /// longhand: whether the active line is highlighted at all.
+    pub(super) fn has_active_line(&self) -> bool {
+        matches!(
+            self,
+            Self::CodeEditor {
+                active_line: true,
                 ..
             }
         )
@@ -469,6 +484,7 @@ mod tests {
             indent_guides: false,
             folding: false,
             active_line_only_when_focused: true,
+            active_line: true, // longhand
             rows: 0,
             tab: Default::default(),
             language: Box::default(),
