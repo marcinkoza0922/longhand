@@ -21,6 +21,9 @@ pub struct Manifest {
     /// Version-control settings (`[versioning]`).
     #[serde(default, skip_serializing_if = "Versioning::is_default")]
     pub versioning: Versioning,
+    /// Spelling and grammar settings (`[language]`).
+    #[serde(default, skip_serializing_if = "LanguageSettings::is_default")]
+    pub language: LanguageSettings,
     /// Keys this version doesn't know, kept so they survive a save.
     #[serde(flatten)]
     pub extra: toml::Table,
@@ -34,6 +37,7 @@ impl Manifest {
             title: title.into(),
             author: String::new(),
             versioning: Versioning::default(),
+            language: LanguageSettings::default(),
             extra: toml::Table::new(),
         }
     }
@@ -76,4 +80,27 @@ impl Versioning {
 
 fn mb_to_bytes(mb: f64) -> u64 {
     (mb.max(0.) * 1024. * 1024.) as u64
+}
+
+/// `[language]` in `longhand.toml`: the project dictionary and Harper rules
+/// turned off (see `docs/design.md` §5, Language tools).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LanguageSettings {
+    /// Words accepted as spelled right, besides entity names and aliases.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub dictionary: Vec<String>,
+    /// Harper rule names to turn off, in addition to
+    /// `crate::language::DEFAULT_DISABLED_RULES`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub disabled_rules: Vec<String>,
+    /// Default rules to turn back on.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub enabled_rules: Vec<String>,
+}
+
+impl LanguageSettings {
+    pub fn is_default(&self) -> bool {
+        self == &Self::default()
+    }
 }

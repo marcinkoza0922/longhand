@@ -123,6 +123,7 @@ fn open(
                     EntitySheetEvent::Changed => "changed".into(),
                     EntitySheetEvent::SelectionChanged => "selection".into(),
                     EntitySheetEvent::OpenEntity(id) => format!("open {id}"),
+                    EntitySheetEvent::AddToDictionary(word) => format!("learn {word}"),
                 });
             })
             .detach();

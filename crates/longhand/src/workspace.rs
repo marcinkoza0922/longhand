@@ -133,6 +133,8 @@ pub struct Workspace {
     /// Entity names for links, and short descriptions of entities.
     linker: Rc<longhand_core::mentions::Linker>,
     cards: Cards,
+    /// Spelling and grammar; rebuilt when the bible or the dictionary changes.
+    checker: Arc<longhand_core::language::Checker>,
     save_state: SaveState,
     pending_save: Option<Task<()>>,
     /// Scene metadata edited in the inspector, written with the next save.
@@ -183,6 +185,7 @@ impl Workspace {
         };
         let restored = ui_state.load();
         let linker = Rc::new(project.linker().clone());
+        let checker = Arc::new(project.language_checker());
         let mut this = Self {
             project,
             binder,
@@ -195,6 +198,7 @@ impl Workspace {
             inspector_dirty: true,
             linker,
             cards,
+            checker,
             save_state: SaveState::Saved,
             pending_save: None,
             pending_meta: None,
@@ -304,15 +308,20 @@ impl Workspace {
         let Some(scene) = self.project.scene(&id) else { return };
         let view_mode = self.view_mode;
         let links = self.links(None);
+        let annotations = self.project.annotations(&id);
+        let checker = self.checker.clone();
         let editor = cx.new(|cx| {
             let mut editor = SceneEditor::new(scene.prose(), view_mode, window, cx);
             editor.set_links(Some(links), cx);
+            editor.set_annotations(annotations, cx);
+            editor.set_checker(Some(checker), cx);
             editor
         });
         let subscription = cx.subscribe_in(&editor, window, |this, _, event, window, cx| match event {
-            SceneEditorEvent::Changed => this.schedule_save(window, cx),
+            SceneEditorEvent::Changed | SceneEditorEvent::AnnotationsChanged => this.schedule_save(window, cx),
             SceneEditorEvent::SelectionChanged => cx.notify(),
             SceneEditorEvent::OpenEntity(id) => this.open_entity(id.clone(), true, window, cx),
+            SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
         });
         if focus {
             editor.update(cx, |editor, cx| editor.focus(window, cx));
@@ -350,6 +359,7 @@ impl Workspace {
     /// the binder and the inspector.
     fn bible_changed(&mut self, cx: &mut Context<Self>) {
         self.linker = Rc::new(self.project.linker().clone());
+        self.language_changed(cx);
         self.cards = bible_data::cards(&self.project);
         if let Some(open) = &self.open {
             match &open.doc {
@@ -379,6 +389,23 @@ impl Workspace {
         self.refresh_binder(cx);
     }
 
+    /// After the dictionary or the bible's names changed: a new checker for
+    /// the open editor.
+    fn language_changed(&mut self, cx: &mut Context<Self>) {
+        self.checker = Arc::new(self.project.language_checker());
+        if let Some(Doc::Scene(editor)) = self.open.as_ref().map(|open| &open.doc) {
+            let checker = self.checker.clone();
+            editor.update(cx, |editor, cx| editor.set_checker(Some(checker), cx));
+        }
+    }
+
+    fn add_to_dictionary(&mut self, word: &str, cx: &mut Context<Self>) {
+        match self.project.add_to_dictionary(word) {
+            Ok(()) => self.language_changed(cx),
+            Err(e) => self.report_error(e, cx),
+        }
+    }
+
     fn schedule_save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(self.save_state, SaveState::Conflict) {
             cx.notify();
@@ -405,7 +432,13 @@ impl Workspace {
             Doc::Scene(editor) => {
                 let id = open.scene_id().expect("a scene").clone();
                 let text = editor.read(cx).text(cx);
-                let result = self.project.save_scene_prose(&id, &text);
+                // The annotations' ranges refer to the editor's text, so they
+                // are written after the prose.
+                let annotations = editor.read(cx).annotations().clone();
+                let result = self
+                    .project
+                    .save_scene_prose(&id, &text)
+                    .and_then(|()| self.project.set_annotations(&id, annotations));
                 if result.is_ok() {
                     self.inspector_dirty = true;
                 }

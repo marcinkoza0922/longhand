@@ -57,6 +57,8 @@ pub enum EntitySheetEvent {
     SelectionChanged,
     /// The writer asked to open another entity (a reference field, a link).
     OpenEntity(Slug),
+    /// The writer asked to accept a word as spelled right in this project.
+    AddToDictionary(String),
 }
 
 /// One choice in a select: a label and the value it stands for (`None` for
@@ -155,7 +157,9 @@ impl EntitySheet {
         let mut subscriptions = vec![
             cx.subscribe(&body, |_, _, event: &SceneEditorEvent, cx| {
                 cx.emit(match event {
-                    SceneEditorEvent::Changed => EntitySheetEvent::Changed,
+                    // Sheets have no annotations; nothing else to save.
+                    SceneEditorEvent::Changed | SceneEditorEvent::AnnotationsChanged => EntitySheetEvent::Changed,
+                    SceneEditorEvent::AddToDictionary(word) => EntitySheetEvent::AddToDictionary(word.clone()),
                     SceneEditorEvent::SelectionChanged => EntitySheetEvent::SelectionChanged,
                     SceneEditorEvent::OpenEntity(id) => EntitySheetEvent::OpenEntity(id.clone()),
                 })

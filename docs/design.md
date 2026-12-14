@@ -351,6 +351,43 @@ Kinds:
   on the quote plus its prefix and suffix. Anything that can't be placed
   confidently goes to an **Orphaned annotations** list for manual placement.
 
+**In the app** (milestone 4):
+
+- Annotations belong to scenes only. A project loads every scene's
+  annotations when it opens and attaches them to the prose, so `link` and
+  `no-link` overrides apply in the mention index for every scene, not only
+  the open one. A line that doesn't parse is reported as a problem and kept
+  verbatim on save; unknown keys and kinds survive a round trip.
+- Fields: `id` (short random hex, unique in its file), `kind`, `author`
+  (`human` for the writer, `harper`, `agent:<name>`), `created` (RFC 3339,
+  UTC), `anchor`, `body`, `replacement` (suggestions), `target` (links),
+  `reply_to` and `status` (`open`, `resolved`, `applied`, `rejected`).
+  `anchor.hint` is the byte offset of the quote in the prose.
+- **Threads**: a reply is a `comment` with `reply_to` set to the first
+  comment's id and no anchor of its own. Resolving resolves the thread.
+- **Re-anchoring.** An edit before an anchored range shifts it; an edit
+  inside it grows or shrinks it; an edit that removes all of it orphans
+  the annotation (nothing is deleted). The stored quote, prefix, suffix and
+  hint are rewritten from the prose on every save. Attaching runs in
+  order: the quote at the hint, then the occurrence of the quote whose
+  prefix and suffix match best, then a fuzzy match of the quote (edit
+  distance at most a quarter of its length, with the prefix and suffix
+  breaking ties); otherwise orphaned.
+- In the editor, a comment's range gets a faint background and a gutter
+  icon; a suggestion shows its replacement struck-through-and-inserted on
+  hover, with **Apply** and **Reject**. Annotations for the open scene are
+  listed in the inspector (with the orphans, each with **Place at
+  selection**) and in the annotation picker. Comments and suggestions
+  hidden by `resolved`, `applied` or `rejected` are kept in the file and
+  shown in the inspector under "Closed".
+- The editor saves annotations with the scene: same autosave, same commit.
+  Annotation-only changes (adding a comment) schedule a save too.
+- `link` and `no-link` are made from the editor ("Link selection to
+  entity…", "Don't link here") and removed from the hover card.
+- The bottom panel (Review, Diagnostics) comes with milestone 5's Review
+  panel; until then the inspector lists annotations and the status bar
+  counts diagnostics.
+
 ### Provenance
 
 Every derived record (entity, event, fact, thread) has a `provenance` field:
@@ -462,6 +499,12 @@ fallback is to port the three features to textarea mode in the vendored
 copy. Either way the editor keeps one buffer for all three views. Scheduled
 with milestone 4, which is the first to need the gutter and ruler.
 
+The editor takes **marks** in layers (annotations, diagnostics): each mark
+is a range and a kind. It draws a gutter icon beside the line where a mark
+starts (kind shown by icon and color) and a tick on the overview ruler;
+clicking either moves the cursor there. Live preview and rendered show
+paragraph spacing instead of blank rows.
+
 ### Automatic entity links
 
 - Names and `aliases` from all entities are matched in the manuscript with word
@@ -493,6 +536,26 @@ with milestone 4, which is the first to need the gutter and ruler.
   user dictionary in `longhand.toml`.
 - Harper diagnostics appear as squiggles. Fixes are available inline and as
   `suggestion` annotations if you want to review them in a batch.
+
+**In the app** (milestone 4): `longhand-core` (`language`) wraps Harper:
+it checks a scene's Markdown and returns diagnostics with byte ranges,
+messages and fixes, skipping Markdown syntax, footnote definitions and
+entity names. `longhand.toml` holds the settings:
+
+```toml
+[language]
+dictionary = ["Calder", "harbourmaster"]   # "Add to dictionary" appends here
+disabled_rules = ["SentenceCapitalization"] # Harper rule names
+```
+
+Rules that misfire on fiction (deliberate fragments, dialogue tags) are off
+by default; the defaults live in `language` and are listed in the manual.
+Checking runs on a background thread after typing pauses, and diagnostics
+follow edits until the next check. A squiggle's hover card lists the fixes
+and "Add to dictionary"; `]d`/`[d` (Helix/Vim) and `F8`/`Shift+F8` move
+between diagnostics; "Turn diagnostics into suggestions" adds one
+`suggestion` annotation (author `harper`) per diagnostic with a fix. The
+status bar shows the count.
 
 ### Writing aids
 
@@ -706,7 +769,7 @@ context = "SceneEditor && mode == normal > Input"
   - entities
   - all objects
   - commands
-  - annotations (with milestone 4)
+  - annotations of the open scene (milestone 4)
   - recent items
 - A **command palette** in every keymap (`Ctrl+Shift+P` in Standard, a leader
   key in Helix and Vim), plus a `:` command line in the modal keymaps. The

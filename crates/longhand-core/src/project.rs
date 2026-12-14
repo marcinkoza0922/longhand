@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::annotation::{ANNOTATIONS_DIR, SceneAnnotations};
 use crate::entity::{self, EntityFile, EntityMeta, EntityType, FieldDef, FieldKind, Provenance, Reference};
 use crate::fsutil::{read_to_string, write_atomic};
 use crate::mentions::{Linker, MentionIndex};
@@ -12,8 +13,6 @@ use crate::scene::{SCENES_DIR, SceneFile, SceneMeta};
 use crate::structure::{Chapter, STRUCTURE_FILE, Structure};
 use crate::vcs::Vcs;
 use crate::{Error, Result, Slug};
-
-pub const ANNOTATIONS_DIR: &str = "annotations";
 
 /// Folders every new project starts with.
 const SCAFFOLD_DIRS: &[&str] = &[
@@ -54,6 +53,9 @@ pub struct Project {
     linker: Linker,
     /// Mentions in the prose of every scene, as last loaded or saved.
     mentions: MentionIndex,
+    /// Every scene's annotations, attached to its prose as last loaded or
+    /// saved. A scene without any has no entry.
+    annotations: BTreeMap<Slug, SceneAnnotations>,
     pub problems: Vec<Problem>,
 }
 
@@ -129,10 +131,12 @@ impl Project {
             words: BTreeMap::new(),
             linker: Linker::default(),
             mentions: MentionIndex::default(),
+            annotations: BTreeMap::new(),
             problems: Vec::new(),
         };
         project.load_scenes(&mut problems);
         project.load_bible(&mut problems);
+        project.load_annotations(&mut problems);
         for scene in project.structure.scenes() {
             if !project.scenes.contains_key(scene) {
                 problems.push(Problem {
@@ -848,16 +852,91 @@ impl Project {
         );
         self.mentions = MentionIndex::default();
         for (id, scene) in &self.scenes {
-            self.mentions.update_scene(&self.linker, id, scene.prose());
+            let overrides = self.annotations.get(id).map(SceneAnnotations::link_overrides).unwrap_or_default();
+            self.mentions.update_scene(&self.linker, id, scene.prose(), &overrides);
         }
     }
 
     /// Recount one scene's mentions from its prose in memory.
     fn update_scene_mentions(&mut self, id: &Slug) {
         match self.scenes.get(id) {
-            Some(scene) => self.mentions.update_scene(&self.linker, id, scene.prose()),
+            Some(scene) => {
+                let overrides = self.annotations.get(id).map(SceneAnnotations::link_overrides).unwrap_or_default();
+                self.mentions.update_scene(&self.linker, id, scene.prose(), &overrides)
+            }
             None => self.mentions.remove_scene(id),
         }
+    }
+
+    // ---- Annotations ----------------------------------------------------
+
+    pub fn annotations_path(&self, scene: &Slug) -> PathBuf {
+        self.root.join(ANNOTATIONS_DIR).join(format!("{scene}.jsonl"))
+    }
+
+    /// A scene's annotations, attached to its prose as last loaded or saved.
+    pub fn annotations(&self, scene: &Slug) -> SceneAnnotations {
+        self.annotations.get(scene).cloned().unwrap_or_default()
+    }
+
+    /// Replace a scene's annotations and write them. Their ranges must
+    /// refer to the scene's prose as last saved (save the prose first). An
+    /// empty set removes the file.
+    pub fn set_annotations(&mut self, scene: &Slug, annotations: SceneAnnotations) -> Result<()> {
+        let prose = self.scenes.get(scene).ok_or_else(|| no_scene(scene))?.prose();
+        let path = self.annotations_path(scene);
+        if annotations.is_empty() {
+            remove_file_if_exists(&path)?;
+            self.annotations.remove(scene);
+        } else {
+            let text = annotations.to_jsonl(prose);
+            if read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
+                write_atomic(&path, text.as_bytes())?;
+            }
+            self.annotations.insert(scene.clone(), annotations);
+        }
+        self.update_scene_mentions(scene);
+        Ok(())
+    }
+
+    /// Load every scene's annotations file and attach it to the prose.
+    fn load_annotations(&mut self, problems: &mut Vec<Problem>) {
+        for (id, scene) in &self.scenes {
+            let path = self.root.join(ANNOTATIONS_DIR).join(format!("{id}.jsonl"));
+            let Ok(text) = fs::read_to_string(&path) else { continue };
+            let (mut annotations, bad) = SceneAnnotations::parse(&text);
+            for b in bad {
+                problems.push(Problem { path: path.clone(), message: format!("line {}: {}", b.line, b.message) });
+            }
+            annotations.attach(scene.prose());
+            if !annotations.is_empty() {
+                self.annotations.insert(id.clone(), annotations);
+            }
+        }
+    }
+
+    // ---- Language -------------------------------------------------------
+
+    /// A spelling and grammar checker for this project: its `[language]`
+    /// settings plus every entity name and alias. Rebuild it when those
+    /// change.
+    pub fn language_checker(&self) -> crate::language::Checker {
+        let names = self
+            .entities
+            .values()
+            .flat_map(|e| std::iter::once(e.meta().name.as_str()).chain(e.meta().aliases.iter().map(String::as_str)));
+        crate::language::Checker::new(&self.manifest.language, names)
+    }
+
+    /// Accept `word` as correctly spelled in this project: add it to
+    /// `[language] dictionary` in `longhand.toml` (once).
+    pub fn add_to_dictionary(&mut self, word: &str) -> Result<()> {
+        let word = word.trim();
+        if word.is_empty() || self.manifest.language.dictionary.iter().any(|w| w == word) {
+            return Ok(());
+        }
+        self.manifest.language.dictionary.push(word.to_owned());
+        write_toml(&self.root.join(MANIFEST_FILE), &self.manifest, "manifest")
     }
 
     // ---- Scene metadata -------------------------------------------------
@@ -1265,7 +1344,7 @@ mod tests {
         let old = project.structure.chapters[0].scenes[0].clone();
         let new = Slug::new("dockside").unwrap();
         let notes = project.root().join(ANNOTATIONS_DIR);
-        fs::write(notes.join(format!("{old}.jsonl")), "{}\n").unwrap();
+        fs::write(notes.join(format!("{old}.jsonl")), "{\"id\":\"a1\",\"kind\":\"comment\",\"body\":\"Note\"}\n").unwrap();
         project.save_scene_prose(&old, "Some prose here.").unwrap();
 
         project.change_scene_id(&old, &new).unwrap();

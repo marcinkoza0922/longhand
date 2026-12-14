@@ -29,6 +29,16 @@ pub struct Mention {
     pub entity: Slug,
 }
 
+/// A `link` or `no-link` annotation, as the linker sees it
+/// (`crate::annotation::SceneAnnotations::link_overrides`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinkOverride {
+    /// Byte range in the prose.
+    pub range: Range<usize>,
+    /// `Some`: link this text to the entity. `None`: link nothing here.
+    pub target: Option<Slug>,
+}
+
 /// A name that more than one entity uses, so it isn't linked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ambiguous {
@@ -162,6 +172,23 @@ impl Linker {
             .collect()
     }
 
+    /// Like [`Self::find`], with `link` and `no-link` overrides applied
+    /// (sorted by start): automatic mentions that overlap an override are
+    /// dropped, and each `link` override is a mention of its target.
+    pub fn find_with(&self, text: &str, overrides: &[LinkOverride]) -> Vec<Mention> {
+        let ranges: Vec<Range<usize>> = overrides.iter().map(|o| o.range.clone()).collect();
+        let mut out: Vec<Mention> = self.find(text).into_iter().filter(|m| !overlaps_any(&m.range, &ranges)).collect();
+        out.extend(overrides.iter().filter_map(|o| Some(Mention { range: o.range.clone(), entity: o.target.clone()? })));
+        out.sort_by_key(|m| (m.range.start, m.range.end));
+        out
+    }
+
+    /// Like [`Self::find_ambiguous`], without those an override covers.
+    pub fn find_ambiguous_with(&self, text: &str, overrides: &[LinkOverride]) -> Vec<AmbiguousMention> {
+        let ranges: Vec<Range<usize>> = overrides.iter().map(|o| o.range.clone()).collect();
+        self.find_ambiguous(text).into_iter().filter(|m| !overlaps_any(&m.range, &ranges)).collect()
+    }
+
     /// Names shared by more than one entity, sorted by name.
     pub fn ambiguous(&self) -> &[Ambiguous] {
         &self.ambiguous
@@ -234,10 +261,11 @@ pub struct MentionIndex {
 }
 
 impl MentionIndex {
-    /// Replace the counts for one scene from its prose.
-    pub fn update_scene(&mut self, linker: &Linker, scene: &Slug, prose: &str) {
+    /// Replace the counts for one scene from its prose and its `link` and
+    /// `no-link` annotations.
+    pub fn update_scene(&mut self, linker: &Linker, scene: &Slug, prose: &str, overrides: &[LinkOverride]) {
         let mut counts: BTreeMap<Slug, usize> = BTreeMap::new();
-        for mention in linker.find(prose) {
+        for mention in linker.find_with(prose, overrides) {
             *counts.entry(mention.entity).or_default() += 1;
         }
         if counts.is_empty() {
@@ -408,12 +436,12 @@ mod tests {
         let l = linker(&[("mara", "Mara", &[]), ("tobin", "Tobin", &[])]);
         let (a, b) = (slug("a"), slug("b"));
         let mut index = MentionIndex::default();
-        index.update_scene(&l, &a, "Mara and Tobin. Mara again.");
-        index.update_scene(&l, &b, "Tobin alone.");
+        index.update_scene(&l, &a, "Mara and Tobin. Mara again.", &[]);
+        index.update_scene(&l, &b, "Tobin alone.", &[]);
         assert_eq!(index.entities_in(&a), vec![(slug("mara"), 2), (slug("tobin"), 1)]);
         assert_eq!(index.scenes_mentioning(&slug("tobin")), vec![(a.clone(), 1), (b.clone(), 1)]);
 
-        index.update_scene(&l, &b, "Nobody here.");
+        index.update_scene(&l, &b, "Nobody here.", &[]);
         assert!(index.entities_in(&b).is_empty());
         assert!(!index.by_scene.contains_key(&b), "scenes without mentions are dropped");
         index.remove_scene(&a);

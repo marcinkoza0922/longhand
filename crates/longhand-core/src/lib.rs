@@ -4,6 +4,7 @@
 //! `longhand mcp` server both build on it. See `docs/design.md` for the
 //! formats it implements.
 
+pub mod annotation;
 pub mod document;
 pub mod entity;
 pub mod format;
@@ -11,6 +12,7 @@ pub mod error;
 pub mod frontmatter;
 mod fsutil;
 pub mod id;
+pub mod language;
 pub mod manifest;
 pub mod markdown;
 pub mod mentions;

@@ -15,7 +15,8 @@ use std::ops::Range;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{
-    InlineToken, InlineTokenContext, InputContent, InputEvent, TextDecoration, Textarea, TextareaState,
+    InlineToken, InlineTokenContext, InputContent, InputEditsEvent, InputEvent, TextDecoration, Textarea,
+    TextareaState,
 };
 use gpui_kit::component::theme::Theme;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
@@ -31,7 +32,10 @@ const MEASURE: f32 = 720.;
 const PROSE_SIZE: f32 = 17.;
 const PROSE_LINE_HEIGHT: f32 = 1.6;
 
+mod annotations;
+mod diagnostics;
 mod links;
+pub mod marks;
 mod modal;
 
 pub const CONTEXT: &str = "SceneEditor";
@@ -94,6 +98,11 @@ pub enum SceneEditorEvent {
     /// The writer asked to open a linked entity (`GoToEntity`, or a click
     /// on a hover card).
     OpenEntity(longhand_core::Slug),
+    /// Annotations changed without the text changing (a comment was added,
+    /// a suggestion rejected): they need saving.
+    AnnotationsChanged,
+    /// The writer asked to accept a word as spelled right in this project.
+    AddToDictionary(String),
 }
 
 /// What the editor needs to link entity names (`docs/design.md` §5,
@@ -123,6 +132,10 @@ pub struct SceneEditor {
     /// Entity links, when set (`set_links`).
     links: Option<links::LinkState>,
     hover: links::Hover,
+    /// Gutter and overview-ruler marks, by layer.
+    marks: marks::Marks,
+    annotations: annotations::AnnotationLayer,
+    diagnostics: diagnostics::DiagnosticLayer,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -133,6 +146,8 @@ impl SceneEditor {
         let prose = prose.to_owned();
         let state = cx.new(|cx| TextareaState::new(window, cx).searchable(true).default_value(prose));
         let subscriptions = vec![
+            // Emitted before the `Change` that follows it.
+            cx.subscribe(&state, |this, _, event: &InputEditsEvent, cx| this.text_edited(event, cx)),
             cx.subscribe_in(&state, window, |this, _, event: &InputEvent, _, cx| {
                 if matches!(event, InputEvent::Change) {
                     this.text_changed(cx);
@@ -153,6 +168,9 @@ impl SceneEditor {
             modal: modal::Modal::new(Self::initial_mode(cx)),
             links: None,
             hover: links::Hover::default(),
+            marks: marks::Marks::default(),
+            annotations: annotations::AnnotationLayer::default(),
+            diagnostics: diagnostics::DiagnosticLayer::default(),
             _subscriptions: subscriptions,
         };
         this.text_changed(cx);
@@ -257,6 +275,17 @@ impl SceneEditor {
 
     // ---- Derived state --------------------------------------------------
 
+    /// Exact edits, before the `Change` they belong to: move whatever is
+    /// anchored to the text. `self.text` is still the text before them.
+    fn text_edited(&mut self, event: &InputEditsEvent, _cx: &mut Context<Self>) {
+        for (edit, _) in event.edits() {
+            let range = edit.start_byte..edit.old_end_byte;
+            let new_len = edit.new_end_byte - edit.start_byte;
+            self.annotations.edited(range.clone(), new_len);
+            self.diagnostics.edited(range, new_len);
+        }
+    }
+
     fn text_changed(&mut self, cx: &mut Context<Self>) {
         self.text = self.text(cx);
         self.words = word_count(&self.text);
@@ -313,6 +342,8 @@ impl SceneEditor {
         if let Some(links) = &self.links {
             decorations.extend(links.decorations(theme));
         }
+        decorations.extend(self.annotations.decorations(theme));
+        decorations.extend(self.diagnostics.decorations(theme));
         self.state.update(cx, |state, cx| state.set_decorations(decorations, cx));
     }
 

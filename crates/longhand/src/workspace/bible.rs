@@ -37,6 +37,7 @@ impl Workspace {
             EntitySheetEvent::Changed => this.schedule_save(window, cx),
             EntitySheetEvent::SelectionChanged => cx.notify(),
             EntitySheetEvent::OpenEntity(id) => this.open_entity(id.clone(), true, window, cx),
+            EntitySheetEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
         });
         if focus {
             sheet.update(cx, |sheet, cx| sheet.focus(window, cx));
