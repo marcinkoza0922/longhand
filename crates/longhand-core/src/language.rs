@@ -73,7 +73,8 @@ pub const DEFAULT_DISABLED_RULES: &[&str] = &[
     "RedundantThat",
     // Speech running over several paragraphs leaves all but the last open.
     "UnclosedQuotes",
-    // "..." or "…" is typography; the editor's autocorrect handles it.
+    // "..." or "…" is typography: the editor's autocorrect (`autocorrect`)
+    // types "…" for "...", and a writer who turned it off chose "...".
     "UseEllipsisCharacter",
 ];
 

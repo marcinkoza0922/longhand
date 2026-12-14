@@ -5,6 +5,7 @@
 //! formats it implements.
 
 pub mod agent;
+pub mod autocorrect;
 pub mod annotation;
 pub mod diff;
 pub mod document;
