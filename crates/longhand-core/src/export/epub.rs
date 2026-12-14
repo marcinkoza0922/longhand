@@ -1,8 +1,318 @@
-//! EPUB export (`docs/design.md` §9). Placeholder: the writer lands in milestone 8.
+//! EPUB 3 export (`docs/design.md` §9), written by hand with the `zip`
+//! crate: `mimetype` first and stored, `META-INF/container.xml`, the
+//! package document, `nav.xhtml` (plus `toc.ncx` for older readers), a
+//! small stylesheet, the cover if there is one, a title page and one XHTML
+//! file per chapter, whose footnotes are endnotes at its end.
+
+use std::fmt::Write as _;
+use std::io::{Cursor, Write as _};
+
+use zip::write::SimpleFileOptions;
+use zip::{CompressionMethod, DateTime, ZipWriter};
 
 use crate::manuscript::Book;
 use crate::{Error, Result};
 
-pub(super) fn write(_book: &Book, _options: &super::EpubOptions) -> Result<Vec<u8>> {
-    Err(Error::Invalid("EPUB export isn't built yet".into()))
+mod xhtml;
+
+#[cfg(test)]
+mod tests;
+
+/// Where the publication's files live inside the zip.
+const CONTENT_DIR: &str = "OEBPS";
+const PACKAGE_FILE: &str = "content.opf";
+const NAV_FILE: &str = "nav.xhtml";
+const NCX_FILE: &str = "toc.ncx";
+const STYLESHEET: &str = "style.css";
+const TITLE_FILE: &str = "title.xhtml";
+const COVER_FILE: &str = "cover.xhtml";
+
+const CONTAINER_XML: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
+<container version=\"1.0\" xmlns=\"urn:oasis:names:tc:opendocument:xmlns:container\">
+<rootfiles>
+<rootfile full-path=\"OEBPS/content.opf\" media-type=\"application/oebps-package+xml\"/>
+</rootfiles>
+</container>
+";
+
+/// Book typography: first-line indents, none after a heading, a scene
+/// break or a set-off block; the scene break, the title page and centered
+/// blocks centered.
+const STYLE_CSS: &str = "\
+body { margin: 0 4%; }
+h1 { font-size: 1.6em; font-weight: normal; text-align: center; margin: 3em 0 2em; page-break-before: always; }
+h2, h3, h4, h5, h6 { font-size: 1.1em; text-align: center; margin: 1.5em 0 1em; }
+p { margin: 0; text-indent: 1.5em; text-align: justify; }
+h1 + p, h2 + p, h3 + p, h4 + p, h5 + p, h6 + p, p.break + p, blockquote + p, div.centered + p,
+section.chapter > p:first-child { text-indent: 0; }
+p.break { text-indent: 0; text-align: center; margin: 1em 0; }
+blockquote { margin: 1em 2em; }
+blockquote p:first-child { text-indent: 0; }
+div.centered { margin: 1em 0; }
+div.centered p { text-align: center; text-indent: 0; }
+.smallcaps { font-variant: small-caps; }
+p.raw { text-indent: 0; text-align: left; }
+sup { line-height: 0; }
+a.noteref, a.backlink { text-decoration: none; }
+section.notes { margin-top: 2em; padding-top: 0.5em; border-top: 1px solid; font-size: 0.9em; }
+section.notes p { text-indent: 0; margin-bottom: 0.4em; }
+section.titlepage { text-align: center; margin-top: 30%; }
+section.titlepage h1 { margin: 0 0 1.5em; page-break-before: auto; }
+p.byline { text-align: center; text-indent: 0; font-size: 1.2em; }
+section.cover { text-align: center; margin: 0; padding: 0; }
+section.cover img { max-width: 100%; max-height: 100%; }
+";
+
+pub(super) fn write(book: &Book, options: &super::EpubOptions) -> Result<Vec<u8>> {
+    let modified = options.modified.unwrap_or_else(jiff::Timestamp::now);
+    let cover = options.cover.as_ref().map(|(bytes, media_type)| {
+        let (extension, media_type) = image_type(media_type);
+        Cover { bytes, media_type, href: format!("images/cover.{extension}") }
+    });
+
+    let mut zip = Zip::new(modified);
+    // OCF: `mimetype` first, stored, with no extra field, so readers can
+    // sniff the file type from a fixed offset.
+    zip.file("mimetype", b"application/epub+zip", CompressionMethod::Stored)?;
+    zip.deflated("META-INF/container.xml", CONTAINER_XML.as_bytes())?;
+    zip.deflated(&content(PACKAGE_FILE), package_document(book, modified, cover.as_ref()).as_bytes())?;
+    zip.deflated(&content(NAV_FILE), nav_document(book, cover.is_some()).as_bytes())?;
+    zip.deflated(&content(NCX_FILE), ncx_document(book).as_bytes())?;
+    zip.deflated(&content(STYLESHEET), STYLE_CSS.as_bytes())?;
+    if let Some(cover) = &cover {
+        // Images are compressed already.
+        zip.file(&content(&cover.href), cover.bytes, CompressionMethod::Stored)?;
+        zip.deflated(&content(COVER_FILE), xhtml::cover_page(book, &cover.href).as_bytes())?;
+    }
+    zip.deflated(&content(TITLE_FILE), xhtml::title_page(book).as_bytes())?;
+    let notes = xhtml::NoteMap::new(book);
+    for index in 0..book.chapters.len() {
+        zip.deflated(&content(&chapter_file(index)), xhtml::chapter_page(book, index, &notes).as_bytes())?;
+    }
+    zip.finish()
+}
+
+struct Cover<'a> {
+    bytes: &'a [u8],
+    media_type: String,
+    /// Relative to the package document.
+    href: String,
+}
+
+/// A zip being written in memory, every entry dated `modified`.
+struct Zip {
+    writer: ZipWriter<Cursor<Vec<u8>>>,
+    date: DateTime,
+}
+
+impl Zip {
+    fn new(modified: jiff::Timestamp) -> Self {
+        let utc = jiff::tz::TimeZone::UTC.to_datetime(modified);
+        let date = DateTime::from_date_and_time(
+            utc.year().try_into().unwrap_or(1980),
+            utc.month().unsigned_abs(),
+            utc.day().unsigned_abs(),
+            utc.hour().unsigned_abs(),
+            utc.minute().unsigned_abs(),
+            utc.second().unsigned_abs(),
+        )
+        .unwrap_or_default();
+        Self { writer: ZipWriter::new(Cursor::new(Vec::new())), date }
+    }
+
+    fn file(&mut self, name: &str, bytes: &[u8], method: CompressionMethod) -> Result<()> {
+        let options = SimpleFileOptions::default()
+            .compression_method(method)
+            .last_modified_time(self.date)
+            .unix_permissions(0o644);
+        self.writer.start_file(name, options).map_err(zip_error)?;
+        self.writer.write_all(bytes).map_err(zip_error)
+    }
+
+    fn deflated(&mut self, name: &str, bytes: &[u8]) -> Result<()> {
+        self.file(name, bytes, CompressionMethod::Deflated)
+    }
+
+    fn finish(self) -> Result<Vec<u8>> {
+        Ok(self.writer.finish().map_err(zip_error)?.into_inner())
+    }
+}
+
+fn zip_error(e: impl std::fmt::Display) -> Error {
+    Error::serialize("EPUB", e)
+}
+
+/// A file's path in the zip, from its path relative to the package document.
+fn content(href: &str) -> String {
+    format!("{CONTENT_DIR}/{href}")
+}
+
+/// The file name of chapter `index` (from 0), relative to the package document.
+fn chapter_file(index: usize) -> String {
+    format!("chapter-{}.xhtml", index + 1)
+}
+
+/// The book's title, or "Untitled": EPUB requires one.
+fn title_of(book: &Book) -> String {
+    let title = book.title.trim();
+    if title.is_empty() { "Untitled".into() } else { title.into() }
+}
+
+/// The book's language, or `und` (undetermined): EPUB requires one.
+fn language_of(book: &Book) -> String {
+    let lang = book.language.trim();
+    if lang.is_empty() { "und".into() } else { lang.into() }
+}
+
+/// A chapter's title for the contents, or "Chapter N" if it has none.
+fn chapter_title(book: &Book, index: usize) -> String {
+    let title = book.chapters[index].title.trim();
+    if title.is_empty() { format!("Chapter {}", index + 1) } else { title.into() }
+}
+
+/// An image's file extension and its media type, spelled as EPUB wants
+/// it (`image/jpg` is a common misspelling of `image/jpeg`).
+fn image_type(media_type: &str) -> (&'static str, String) {
+    let media_type = media_type.trim().to_ascii_lowercase();
+    let known = match media_type.as_str() {
+        "image/jpeg" | "image/jpg" => Some(("jpg", "image/jpeg")),
+        "image/png" => Some(("png", "image/png")),
+        "image/webp" => Some(("webp", "image/webp")),
+        "image/gif" => Some(("gif", "image/gif")),
+        "image/svg+xml" => Some(("svg", "image/svg+xml")),
+        _ => None,
+    };
+    match known {
+        Some((extension, media_type)) => (extension, media_type.into()),
+        None => ("img", media_type),
+    }
+}
+
+/// `content.opf`: the metadata, every file of the publication, and the
+/// reading order.
+fn package_document(book: &Book, modified: jiff::Timestamp, cover: Option<&Cover>) -> String {
+    let esc = xhtml::esc;
+    let lang = esc(&language_of(book));
+    let mut opf = String::new();
+    let _ = write!(
+        opf,
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+         <package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"book-id\" xml:lang=\"{lang}\">\n\
+         <metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\">\n\
+         <dc:identifier id=\"book-id\">urn:uuid:{}</dc:identifier>\n\
+         <dc:title>{}</dc:title>\n",
+        book.id,
+        esc(&title_of(book)),
+    );
+    if !book.byline.trim().is_empty() {
+        let _ = writeln!(opf, "<dc:creator id=\"creator\">{}</dc:creator>", esc(book.byline.trim()));
+    }
+    let _ = writeln!(opf, "<dc:language>{lang}</dc:language>");
+    let _ = writeln!(opf, "<meta property=\"dcterms:modified\">{}</meta>", modified_date(modified));
+    if cover.is_some() {
+        // EPUB 2's way of naming the cover, which some readers still use.
+        opf.push_str("<meta name=\"cover\" content=\"cover-image\"/>\n");
+    }
+    opf.push_str("</metadata>\n<manifest>\n");
+
+    let item = |opf: &mut String, id: &str, href: &str, media_type: &str, properties: Option<&str>| {
+        let properties = properties.map(|p| format!(" properties=\"{p}\"")).unwrap_or_default();
+        let _ =
+            writeln!(opf, "<item id=\"{id}\" href=\"{}\" media-type=\"{}\"{properties}/>", esc(href), esc(media_type));
+    };
+    item(&mut opf, "nav", NAV_FILE, "application/xhtml+xml", Some("nav"));
+    item(&mut opf, "ncx", NCX_FILE, "application/x-dtbncx+xml", None);
+    item(&mut opf, "style", STYLESHEET, "text/css", None);
+    if let Some(cover) = cover {
+        item(&mut opf, "cover-image", &cover.href, &cover.media_type, Some("cover-image"));
+        item(&mut opf, "cover", COVER_FILE, "application/xhtml+xml", None);
+    }
+    item(&mut opf, "title-page", TITLE_FILE, "application/xhtml+xml", None);
+    for index in 0..book.chapters.len() {
+        item(&mut opf, &format!("chapter-{}", index + 1), &chapter_file(index), "application/xhtml+xml", None);
+    }
+
+    opf.push_str("</manifest>\n<spine toc=\"ncx\">\n");
+    if cover.is_some() {
+        opf.push_str("<itemref idref=\"cover\"/>\n");
+    }
+    opf.push_str("<itemref idref=\"title-page\"/>\n");
+    for index in 0..book.chapters.len() {
+        let _ = writeln!(opf, "<itemref idref=\"chapter-{}\"/>", index + 1);
+    }
+    opf.push_str("</spine>\n</package>\n");
+    opf
+}
+
+/// `dcterms:modified` wants UTC to the second: `2026-12-14T09:30:00Z`.
+fn modified_date(modified: jiff::Timestamp) -> String {
+    modified.strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
+}
+
+/// The contents, one entry per chapter, or the title page if there are
+/// none (a navigation list can't be empty).
+fn toc_entries(book: &Book) -> Vec<(String, String)> {
+    if book.chapters.is_empty() {
+        return vec![(TITLE_FILE.into(), title_of(book))];
+    }
+    (0..book.chapters.len()).map(|i| (chapter_file(i), chapter_title(book, i))).collect()
+}
+
+/// `nav.xhtml`: the table of contents and the landmarks.
+fn nav_document(book: &Book, has_cover: bool) -> String {
+    let esc = xhtml::esc;
+    let mut body = String::from("<nav epub:type=\"toc\" id=\"toc\">\n<h1>Contents</h1>\n<ol>\n");
+    for (href, title) in toc_entries(book) {
+        let _ = writeln!(body, "<li><a href=\"{}\">{}</a></li>", esc(&href), esc(&title));
+    }
+    body.push_str(
+        "</ol>\n</nav>\n<nav epub:type=\"landmarks\" id=\"landmarks\" hidden=\"hidden\">\n<h2>Landmarks</h2>\n<ol>\n",
+    );
+    if has_cover {
+        let _ = writeln!(body, "<li><a epub:type=\"cover\" href=\"{COVER_FILE}\">Cover</a></li>");
+    }
+    let _ = writeln!(body, "<li><a epub:type=\"titlepage\" href=\"{TITLE_FILE}\">Title page</a></li>");
+    let _ = writeln!(body, "<li><a epub:type=\"toc\" href=\"{NAV_FILE}#toc\">Contents</a></li>");
+    if !book.chapters.is_empty() {
+        let _ =
+            writeln!(body, "<li><a epub:type=\"bodymatter\" href=\"{}\">Start of content</a></li>", chapter_file(0));
+    }
+    body.push_str("</ol>\n</nav>\n");
+    xhtml::page(&language_of(book), &title_of(book), None, &body)
+}
+
+/// `toc.ncx`: the contents again, for EPUB 2 readers.
+fn ncx_document(book: &Book) -> String {
+    let esc = xhtml::esc;
+    let mut ncx = String::new();
+    let _ = write!(
+        ncx,
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+         <ncx xmlns=\"http://www.daisy.org/z3986/2005/ncx/\" version=\"2005-1\" xml:lang=\"{}\">\n\
+         <head>\n\
+         <meta name=\"dtb:uid\" content=\"urn:uuid:{}\"/>\n\
+         <meta name=\"dtb:depth\" content=\"1\"/>\n\
+         <meta name=\"dtb:totalPageCount\" content=\"0\"/>\n\
+         <meta name=\"dtb:maxPageNumber\" content=\"0\"/>\n\
+         </head>\n\
+         <docTitle><text>{}</text></docTitle>\n",
+        esc(&language_of(book)),
+        book.id,
+        esc(&title_of(book)),
+    );
+    if !book.byline.trim().is_empty() {
+        let _ = writeln!(ncx, "<docAuthor><text>{}</text></docAuthor>", esc(book.byline.trim()));
+    }
+    ncx.push_str("<navMap>\n");
+    for (i, (href, title)) in toc_entries(book).into_iter().enumerate() {
+        let _ = writeln!(
+            ncx,
+            "<navPoint id=\"nav-{n}\" playOrder=\"{n}\"><navLabel><text>{}</text></navLabel><content src=\"{}\"/></navPoint>",
+            esc(&title),
+            esc(&href),
+            n = i + 1,
+        );
+    }
+    ncx.push_str("</navMap>\n</ncx>\n");
+    ncx
 }
