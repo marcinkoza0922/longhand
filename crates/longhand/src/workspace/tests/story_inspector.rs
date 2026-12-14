@@ -429,3 +429,21 @@ fn staleness_follows_changes_from_outside(cx: &mut TestAppContext) {
     });
     assert_eq!(sheet.read_with(cx, |sheet, _| sheet.stale_scenes().len()), 1, "the open sheet says so");
 }
+
+#[gpui::test]
+fn enter_in_the_binder_opens_story_records_and_views(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    for item in [
+        BinderRef::Event(slug("arrives")),
+        BinderRef::View(StoryView::Knowledge),
+        BinderRef::Calendar(slug("gregorian")),
+    ] {
+        workspace.update_in(cx, |ws, window, cx| {
+            ws.select_in_binder(&item, cx);
+            ws.on_focus_binder(&super::super::FocusBinder, window, cx);
+        });
+        cx.run_until_parked();
+        run(cx, "enter");
+        assert_eq!(open_target(&workspace, cx), Some(item.clone()));
+    }
+}

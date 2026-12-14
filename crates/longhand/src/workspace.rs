@@ -885,7 +885,8 @@ impl Workspace {
     }
 
     fn on_open_item(&mut self, _: &OpenItem, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(item @ (BinderRef::Scene(_) | BinderRef::Entity(_) | BinderRef::EntityType(_))) = self.target(cx) {
+        // Groups and chapters have nothing to open; everything else opens in the editor area.
+        if let Some(item) = self.target(cx).filter(|item| !matches!(item, BinderRef::Group(_) | BinderRef::Chapter(_))) {
             self.open_item(item, true, window, cx);
             self.on_focus_editor(&FocusEditor, window, cx);
         }
