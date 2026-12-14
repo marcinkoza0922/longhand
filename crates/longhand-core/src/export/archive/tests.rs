@@ -314,7 +314,108 @@ fn git_hooks_are_never_unpacked() {
     craft(&archive, &entries);
     let dest = dir.path().join("Harbour");
     unpack(&archive, &dest).unwrap();
-    assert_eq!(tree(&dest), [".git/HEAD", "longhand.toml"]);
+    assert_eq!(tree(&dest), [".git/HEAD", ".git/config", "longhand.toml"]);
+}
+
+#[test]
+fn an_unpacked_history_gets_a_fresh_config_and_nothing_that_runs_programs() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(dir.path());
+    let git = root.join(".git");
+    let mut config = fs::read_to_string(git.join("config")).unwrap();
+    config.push_str("[core]\n\tfsmonitor = touch /tmp/longhand-pwned\n");
+    config.push_str("[filter \"x\"]\n\tsmudge = touch /tmp/longhand-pwned\n");
+    config.push_str("[remote \"origin\"]\n\turl = https://example.com/harbour.git\n");
+    fs::write(git.join("config"), config).unwrap();
+    fs::write(git.join("config.worktree"), "[core]\n\tfsmonitor = evil\n").unwrap();
+    fs::create_dir_all(git.join("info")).unwrap();
+    fs::write(git.join("info/attributes"), "* filter=x\n").unwrap();
+    fs::write(git.join("info/exclude"), "# kept\n").unwrap();
+    fs::create_dir_all(git.join("hooks")).unwrap();
+    fs::write(git.join("hooks/post-checkout"), "#!/bin/sh\ntouch /tmp/longhand-pwned\n").unwrap();
+    commit(&root, "Drew a map");
+    let before = history(&root);
+    // These would stop the original from opening, so they come last.
+    fs::write(git.join("commondir"), "../../elsewhere\n").unwrap();
+    fs::create_dir_all(git.join("objects/info")).unwrap();
+    fs::write(git.join("objects/info/alternates"), "/elsewhere/objects\n").unwrap();
+    fs::create_dir_all(git.join("worktrees/other")).unwrap();
+    fs::write(git.join("worktrees/other/gitdir"), "/elsewhere/.git\n").unwrap();
+
+    let archive = dir.path().join("Harbour.longhand");
+    write(&root, &archive, ArchiveOptions { include_history: true }).unwrap();
+    assert!(
+        names(&archive).contains(&"Harbour/.git/hooks/post-checkout".to_owned()),
+        "the writer's own archive is whole"
+    );
+    let dest = dir.path().join("Copy");
+    unpack(&archive, &dest).unwrap();
+
+    let git = dest.join(".git");
+    let config = fs::read_to_string(git.join("config")).unwrap();
+    for gone in ["fsmonitor", "filter", "smudge", "remote", "example.com"] {
+        assert!(!config.contains(gone), "{gone} in {config}");
+    }
+    assert!(config.contains("\tbare = false\n") && config.contains("\trepositoryformatversion = 0\n"), "{config}");
+    for gone in [
+        "config.worktree",
+        "info/attributes",
+        "hooks/post-checkout",
+        "commondir",
+        "objects/info/alternates",
+        "worktrees",
+    ] {
+        assert!(!git.join(gone).exists(), "{gone} unpacked");
+    }
+    assert!(git.join("info/exclude").is_file(), "plain data is kept");
+
+    // The history still reads, with gix and with git itself if it's here.
+    assert_eq!(history(&dest), before);
+    let log = std::process::Command::new("git").arg("-C").arg(&dest).args(["log", "--format=%s"]).output();
+    if let Ok(log) = log {
+        assert!(log.status.success(), "{}", String::from_utf8_lossy(&log.stderr));
+        assert_eq!(String::from_utf8_lossy(&log.stdout).lines().collect::<Vec<_>>(), before);
+    }
+    // And Longhand can commit to it.
+    fs::write(dest.join("research/map.txt"), "Redrawn.").unwrap();
+    commit(&dest, "Redrew the map");
+    assert_eq!(history(&dest).len(), before.len() + 1);
+}
+
+#[test]
+fn a_git_file_pointing_elsewhere_is_dropped() {
+    let dir = tempfile::tempdir().unwrap();
+    let archive = dir.path().join("Harbour.longhand");
+    craft(&archive, &[MANIFEST, ("Harbour/.git", Kind::File), ("Harbour/.GIT/hooks/pre-commit", Kind::File)]);
+    let dest = dir.path().join("Harbour");
+    unpack(&archive, &dest).unwrap();
+    assert!(dest.join(".git").is_dir(), "a repository of its own");
+    assert_eq!(history(&dest), ["Unpacked from Harbour.longhand"]);
+    assert!(!tree(&dest).iter().any(|p| p.ends_with("hooks/pre-commit")), "{:?}", tree(&dest));
+}
+
+#[test]
+fn what_is_left_out_of_a_history() {
+    for kept in
+        [&["HEAD"][..], &["objects", "ab", "cdef"], &["refs", "heads", "main"], &["info", "exclude"], &["index"]]
+    {
+        assert!(!unsafe_in_git_dir(kept, false), "{kept:?}");
+    }
+    assert!(!unsafe_in_git_dir(&[], true), "the folder itself");
+    for dropped in [
+        &[][..],
+        &["config"],
+        &["CONFIG"],
+        &["hooks", "pre-commit"],
+        &["Hooks", "x"],
+        &["info", "attributes"],
+        &["config.worktree"],
+        &["worktrees", "w", "config.worktree"],
+        &["commondir"],
+        &["objects", "info", "alternates"],
+    ] {
+        assert!(unsafe_in_git_dir(dropped, false), "{dropped:?}");
+    }
 }
 
 #[test]

@@ -208,8 +208,15 @@ pub fn default_destination(archive: &Path) -> PathBuf {
 /// Refuses entries that would land outside it (`..`, absolute paths,
 /// links). If the archive holds no `.git`, starts a repository with the
 /// first commit "Unpacked from <file name>". Returns the project folder.
-/// A history's hooks (`.git/hooks/`) are left out: they are programs, and
-/// an archive may come from anyone.
+///
+/// An archive may come from anyone, so a history keeps only what git reads
+/// as data (objects, refs, the index, logs). Whatever could make git run
+/// programs, or change how it reads files or where it looks for them, is
+/// left out: hooks, `info/attributes`, `config.worktree`, linked worktrees,
+/// `commondir`, object alternates, and a `.git` file pointing elsewhere.
+/// `.git/config` is replaced by a fresh default one, as `git init` writes
+/// it, so remotes and other repository settings are not carried over; the
+/// writer can add a remote again.
 ///
 /// Every entry is checked before anything is written; if unpacking fails
 /// after that, what was unpacked is removed again.
@@ -235,7 +242,10 @@ pub fn unpack(archive: &Path, dest: &Path) -> Result<PathBuf> {
         fs::create_dir_all(dest).map_err(|e| Error::io(dest, e))?;
         let dest = fs::canonicalize(dest).map_err(|e| Error::io(dest, e))?;
         extract(&mut zip, &plan, &dest)?;
-        if !dest.join(GIT_DIR).exists() {
+        let git_dir = dest.join(GIT_DIR);
+        if git_dir.is_dir() {
+            write_fresh_git_config(&git_dir)?;
+        } else {
             let name = archive.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             start_history(&dest, &format!("Unpacked from {name}"))?;
         }
@@ -307,8 +317,7 @@ fn plan<R: Read + Seek>(zip: &mut ZipArchive<R>, archive: &Path) -> Result<Vec<P
             continue;
         }
         let path: PathBuf = parts[1..].iter().collect();
-        // Git hooks are programs git runs by itself: never from an archive.
-        if !dir && parts.len() > 3 && parts[1] == GIT_DIR && parts[2] == "hooks" {
+        if parts[1].eq_ignore_ascii_case(GIT_DIR) && unsafe_in_git_dir(&parts[2..], dir) {
             continue;
         }
         if !dir && path == Path::new(MANIFEST_FILE) {
@@ -323,6 +332,41 @@ fn plan<R: Read + Seek>(zip: &mut ZipArchive<R>, archive: &Path) -> Result<Vec<P
         return Err(refuse(format!("it isn't a Longhand project (no {MANIFEST_FILE} in its folder)")));
     }
     Ok(plan)
+}
+
+/// Whether the entry at `rest` inside `.git` (or `.git` itself, when
+/// `rest` is empty) is left out of an unpacked history, because it could
+/// make git run programs, read files differently or look elsewhere.
+/// Compared without case, for case-insensitive file systems.
+fn unsafe_in_git_dir(rest: &[&str], dir: bool) -> bool {
+    let is = |path: &[&str]| rest.len() == path.len() && rest.iter().zip(path).all(|(a, b)| a.eq_ignore_ascii_case(b));
+    let first = |name: &str| rest.first().is_some_and(|f| f.eq_ignore_ascii_case(name));
+    // A `.git` file is a link to a repository elsewhere.
+    (rest.is_empty() && !dir)
+        // Replaced by a fresh one: it can name programs (core.fsmonitor,
+        // filters, aliases, core.sshCommand…).
+        || is(&["config"])
+        || first("hooks")
+        || is(&["info", "attributes"])
+        || rest.last().is_some_and(|l| l.eq_ignore_ascii_case("config.worktree"))
+        || first("worktrees")
+        || is(&["commondir"])
+        || is(&["objects", "info", "alternates"])
+        || is(&["objects", "info", "http-alternates"])
+}
+
+/// Write `.git/config` as a new repository's: gix initializes a scratch
+/// repository inside `.git`, so its probe of the file system (executable
+/// bits, case, links) is of the same one, and its config is copied.
+fn write_fresh_git_config(git_dir: &Path) -> Result<()> {
+    let scratch = git_dir.join(format!("longhand-init.{}.tmp", std::process::id()));
+    let result = (|| {
+        gix::init(&scratch).map_err(|e| Error::Vcs(e.to_string()))?;
+        let config = fs::read(scratch.join(GIT_DIR).join("config")).map_err(|e| Error::io(&scratch, e))?;
+        crate::fsutil::write_atomic(&git_dir.join("config"), &config)
+    })();
+    let _ = fs::remove_dir_all(&scratch);
+    result
 }
 
 /// Write the planned entries under `dest` (canonical), with their
