@@ -1,0 +1,695 @@
+# Longhand — Design
+
+A desktop application for writing novels, with first-class support for
+delegating story-bible maintenance to AI agents.
+
+Status: **draft**, assembled from the design interview (2026-12-13).
+All interview questions are resolved. Known technical risks are listed under
+[Risks](#risks).
+
+---
+
+## 1. Principles
+
+1. **Clarity and usability first, aesthetics second.** Longhand should look and
+   feel like a professional tool: dense, legible and predictable, closer to an
+   IDE than a consumer app.
+2. **Files are canonical.** Everything the writer might want to keep lives in
+   plain text files in the project folder. Nothing important exists only in a
+   database.
+3. **Agents assist, the writer decides.** Agents can build and maintain the story
+   bible, but they never change manuscript prose directly. They leave
+   annotations and suggestions that the writer accepts or rejects.
+4. **Everything is editable by hand.** Anything an agent generates can be viewed
+   and edited in the app, and in a text editor.
+5. **Keyboard-first.** Frequent actions never require the mouse. Helix- and
+   Vim-style keymaps are supported across most of the app.
+
+### Scope
+
+- One novel per project. A shared series bible is out of scope for now.
+- Linux is the primary platform; macOS may follow.
+- English only for now, for spelling and grammar.
+
+### Stack
+
+- Rust (edition 2024).
+- UI: [GPUI Kit](https://github.com/longbridge/gpui-kit), built on GPUI.
+- Grammar and spelling: `harper-core`, embedded as a library (may be vendored and
+  extended later).
+- Version control: `gix` (pure-Rust git).
+- Cache: SQLite.
+
+---
+
+## 2. Project layout
+
+A project is a plain folder. The `longhand.toml` manifest marks it as a project
+and is the file the OS associates with Longhand: opening it opens the project.
+
+```
+MyNovel/
+  longhand.toml              # manifest: uuid, title, author, project settings
+  AGENTS.md                  # generated: how agents should work with this project
+  CLAUDE.md                  # generated: "@AGENTS.md"
+  .mcp.json                  # generated: registers `longhand mcp` for agents
+  .gitignore                 # generated
+  manuscript/
+    structure.toml           # the order of parts, chapters and scenes
+    scenes/<slug>.md         # one scene per file: frontmatter + prose
+  bible/
+    types/<type>.toml        # entity type templates (character, location, …)
+    <type-plural>/<slug>.md  # entity sheets: frontmatter fields + free prose
+  timeline/
+    calendars/<slug>.toml    # calendar definitions
+    events/<slug>.toml       # timeline events
+  knowledge/<slug>.toml      # one file per fact, holding each character's state over time
+  threads/<slug>.toml        # plotlines and subplots
+  annotations/<scene>.jsonl  # comments, suggestions, link overrides, per scene
+  notes/                     # free-form notes (Markdown)
+  research/                  # arbitrary reference material
+  stats/sessions.jsonl       # writing session history
+```
+
+### Identity and references
+
+- Every object has a **stable slug ID**, such as `mara-voss` or `dockside`. The ID is
+  the filename stem and is also stored in the file.
+- Renaming an object's *title* does not change its ID. Changing the ID is an
+  explicit refactor that updates every reference.
+- All cross-references use IDs, never paths.
+- **Ordering lives in `structure.toml`, never in filenames.** Reordering
+  chapters changes one file.
+
+```toml
+# manuscript/structure.toml
+[[chapter]]
+id = "arrival"
+title = "The Arrival"
+scenes = ["dockside", "customs-house", "first-night"]
+
+[[chapter]]
+id = "the-admiralty"
+title = "The Admiralty"
+scenes = ["summons", "audience"]
+```
+
+Parts (groups of chapters) are an optional extra level.
+
+### Outside the project (XDG)
+
+| What | Where | Notes |
+|---|---|---|
+| App config, keymaps, themes | `~/.config/longhand/` | TOML |
+| Cache (search index, analysis cache) | `~/.cache/longhand/<project-uuid>/` | SQLite. Can be deleted at any time and is rebuilt from files |
+| UI state (layout, open tabs, cursors) | `~/.local/state/longhand/<project-uuid>/` | Losing it is harmless |
+
+The cache is keyed by the manifest's UUID, so moving the folder doesn't
+invalidate it.
+
+---
+
+## 3. File formats
+
+### Scenes
+
+Markdown body with a YAML frontmatter block. YAML is the convention most
+Markdown tools (Obsidian, Pandoc, static site generators) understand. All other
+Longhand files are TOML.
+
+```markdown
+---
+id: dockside
+title: Dockside
+pov: mara-voss
+status: draft            # idea | outline | draft | revised | final
+synopsis: Mara arrives in Port Calder and is met by no one.
+threads: [the-inheritance, smuggling-ring]
+time: { at: "1182-03-14T18:00", calendar: calder }
+goal_words: 2500
+---
+
+The ship came in on the evening tide, and *nobody* was waiting.
+```
+
+#### Markdown dialect
+
+Longhand uses a deliberately **small subset** of CommonMark. This keeps the
+rendered editor view practical to build and keeps export predictable.
+
+- Paragraphs
+- *Emphasis* and **strong**
+- Scene breaks (`***` on a line by itself, or `#`)
+- Block quotes, used for epigraphs and letters
+- Headings inside a scene (`##` and lower; `#` is reserved for chapter titles on export)
+- Footnotes: `text[^1]` … `[^1]: note`, in GFM/Pandoc syntax
+- Centered blocks: Pandoc fenced divs, `::: centered` … `:::`
+- Small caps: Pandoc bracketed spans, `[The End]{.smallcaps}`
+
+The syntax for centered blocks and small caps follows Pandoc, so the files
+also convert correctly with Pandoc outside Longhand.
+
+Other syntax is preserved verbatim, shown as raw text and passed through on
+export.
+
+Typographic quotes and dashes are stored as Unicode. The editor can
+autocorrect as you type (`--` → `—`, straight quotes → curly quotes).
+
+### Entity sheets
+
+Entity types are **user-defined templates**. A new project comes with
+`character`, `location`, `item`, `faction` and `concept`.
+
+```toml
+# bible/types/character.toml
+name = "Character"
+plural = "characters"
+icon = "person"
+
+[[field]]
+key = "aliases"
+kind = "list"            # text | longtext | number | enum | list | ref | date
+help = "Other names the manuscript uses for this character; used for auto-linking."
+
+[[field]]
+key = "role"
+kind = "enum"
+options = ["protagonist", "antagonist", "supporting", "minor"]
+
+[[field]]
+key = "born"
+kind = "date"
+```
+
+```markdown
+---
+id: mara-voss
+type: character
+name: Mara Voss
+aliases: [Mara, Miss Voss, the Voss girl]
+role: protagonist
+born: { at: "1158-11-02", calendar: calder }
+provenance: human
+---
+
+Free-form notes, history, voice, and so on.
+```
+
+### Timeline
+
+**Time model.** Internally every point in story time is an absolute signed
+64-bit tick count (seconds from a project epoch). Calendars only affect how
+ticks are displayed and entered.
+
+A date can be:
+- **exact**: `at = "1182-03-14T18:00"`
+- **fuzzy**: a range plus a precision, such as "spring of 1182" or "sometime in year 3"
+- **relative**: `after = { event = "the-wedding", offset = "2d" }`, resolved
+  when the timeline loads
+
+```toml
+# timeline/calendars/calder.toml
+name = "Calder Reckoning"
+epoch_label = "AC"
+hours_per_day = 24
+weekdays = ["Firstday", "Tideday", "Midweek", "Marketday", "Restday"]
+
+[[month]]
+name = "Thaw"
+days = 30
+# …
+
+[leap]
+every = 4
+month = "Thaw"
+extra_days = 1
+```
+
+A project has a **default calendar**. More calendars can be added and all of
+them map to the same tick line, so conversion between them is automatic.
+Astronomical cycles (moons, etc.) are a possible later extension.
+
+```toml
+# timeline/events/the-wedding.toml
+id = "the-wedding"
+title = "Lira and Tobin marry"
+time = { at = "1181-09-01", calendar = "calder" }
+participants = ["lira", "tobin"]
+location = "saint-aldric"
+threads = ["the-inheritance"]
+depicted_in = ["the-wedding-scene"]     # scenes that show this event on the page
+leads_to = ["tobin-leaves"]             # causal links, which may cross threads
+provenance = "agent"
+source_hashes = { the-wedding-scene = "b3:9f2c…" }
+```
+
+**Two orders.**
+- *Story order* is the event time.
+- *Reading order* is the scene's position in `structure.toml`.
+
+Scenes have a story time too, either their own `time` field or the times of
+the events they depict. The timeline view can lay items out on either axis and
+draw the mapping between them, which shows flashbacks and non-linear
+structure. **Parallel POVs** appear as swimlanes, grouped by POV character
+or by thread.
+
+### Knowledge (who knows what, when)
+
+One file per **fact**. Each file records how every character's relationship to
+that fact changes over the story.
+
+```toml
+# knowledge/admiral-is-maras-father.toml
+id = "admiral-is-maras-father"
+statement = "Admiral Hale is Mara's father."
+truth = true
+provenance = "agent"
+
+[[state]]
+who = "mara-voss"
+changes = [
+  { state = "unaware",       from = "start" },
+  { state = "suspects",      at_scene = "audience" },
+  { state = "knows",         at_scene = "the-letter" },
+]
+
+[[state]]
+who = "tobin"
+changes = [
+  { state = "believes_false", from = "start", belief = "Mara's father died at sea.", source = "lira" },
+]
+
+[[state]]
+who = "@reader"              # pseudo-character, for dramatic irony
+changes = [ { state = "knows", at_scene = "prologue" } ]
+```
+
+States: `unaware`, `suspects`, `knows`, `believes_false`, `forgot`.
+
+A change can be anchored to a scene (reading order) or an event (story time).
+The knowledge views can step through the story in either order.
+
+Every state has a **color plus an icon**; color is never the only signal.
+
+### Threads
+
+```toml
+# threads/the-inheritance.toml
+id = "the-inheritance"
+title = "The Inheritance"
+kind = "main"            # main | subplot | arc
+color = "thread-1"       # a key in the semantic palette, not a raw color
+events = ["the-wedding", "tobin-leaves", "the-letter"]   # in order
+provenance = "human"
+```
+
+The thread graph is generated from `events` order plus the `leads_to` links on
+events.
+
+### Annotations
+
+Annotations are stored **outside the scene file**, one JSONL file per scene,
+in the style of the W3C Web Annotation text-quote selector.
+
+```json
+{"id":"a7f3","kind":"comment","author":"agent:claude","created":"2026-12-13T10:02:00Z",
+ "anchor":{"quote":"nobody was waiting","prefix":"evening tide, and *","suffix":"*.","hint":142},
+ "body":"Earlier draft had the harbourmaster here — intentional cut?","status":"open"}
+{"id":"b210","kind":"suggestion","author":"harper","anchor":{…},"replacement":"its","status":"open"}
+{"id":"c004","kind":"link","anchor":{…},"target":"captain-reyes"}
+{"id":"c005","kind":"no-link","anchor":{…}}
+```
+
+Kinds:
+- `comment`: a margin note.
+- `suggestion`: carries a `replacement` and has an **Apply** button. Apply
+  only works if the anchored text still matches exactly; otherwise it asks.
+- `link`: a manual entity link.
+- `no-link`: suppresses an automatic link.
+- `revision`: a revision-pass mark (see §6).
+
+**Re-anchoring.**
+- When text is edited inside the app, annotation positions are updated exactly.
+- When files change outside the app, annotations re-attach by fuzzy matching
+  on the quote plus its prefix and suffix. Anything that can't be placed
+  confidently goes to an **Orphaned annotations** list for manual placement.
+
+### Provenance
+
+Every derived record (entity, event, fact, thread) has a `provenance` field:
+
+| Value | Meaning | Agent may… |
+|---|---|---|
+| `agent` | Generated, not reviewed | Overwrite freely |
+| `human` | Written or edited by the writer | Only propose changes |
+| `confirmed` | Agent-generated, then reviewed by the writer | Only propose changes |
+
+Editing an `agent` record in the app automatically changes it to `human`.
+Generated records can be **marked confirmed** with one key.
+
+**Staleness.** Derived records store `source_hashes` of the scenes they were
+derived from. When a scene changes, the records that depend on it are flagged
+**stale** in the UI. Agents can ask for the stale set and re-analyze only those
+scenes.
+
+---
+
+## 4. Agents
+
+### MCP server
+
+`longhand mcp [--project PATH]` runs an MCP server over stdio. It is the same
+binary as the GUI, running headless, so agents work whether or not the GUI is
+open. The GUI watches the project folder and picks up changes.
+
+Every new project generates:
+- `.mcp.json`, so agents launched in the folder discover the server;
+- `AGENTS.md`, which explains the project layout, the provenance rules, the
+  "never edit manuscript files" rule and common tasks;
+- `CLAUDE.md`, containing only `@AGENTS.md`.
+
+**Tools (sketch).**
+
+| Read | Write |
+|---|---|
+| `project_info`, `list_structure` | `upsert_entity`, `upsert_entity_type` |
+| `read_scene` (prose plus metadata, with optional paragraph numbering) | `upsert_event`, `upsert_fact`, `upsert_thread` |
+| `list_entities`, `read_entity` | `add_annotation` (comment, suggestion, link, no-link) |
+| `search` (full text plus fuzzy) | `resolve_annotation` (only for annotations the agent wrote) |
+| `get_timeline`, `get_knowledge`, `get_threads` | `begin_task` / `end_task` (groups writes into one commit) |
+| `list_stale`, `list_mentions` | |
+
+**Rules the server enforces:**
+- Manuscript prose is read-only.
+- Every write is validated against its schema and type templates.
+- Records not marked `agent` can't be overwritten; the attempt becomes a
+  proposal instead.
+- Writes are atomic: write to a temp file, then rename.
+- Every write is stamped `provenance = "agent"` and the author is taken from
+  the MCP client's name.
+
+### Proposals
+
+When an agent changes a `human` or `confirmed` record, the change is stored as
+a proposal. The writer reviews it as a diff in the **Review** panel and accepts
+or rejects it. Manuscript suggestions show up both in the editor and in the
+same panel.
+
+### Conflicts
+
+If an agent changes a file that is open in the GUI with unsaved edits, the GUI
+shows a merge prompt. Because agents can't write to scenes, this can only
+happen with bible, timeline, knowledge and thread files.
+
+---
+
+## 5. Editor
+
+### Three views of one buffer
+
+The buffer is always the Markdown source. The view can be switched per pane
+with a single key:
+
+1. **Source**: raw Markdown with syntax styling.
+2. **Live preview**: formatting markers hidden except on the line with the cursor.
+3. **Rendered**: fully formatted text with a minimal formatting toolbar
+   (italic, bold, scene break, quote) and the usual shortcuts.
+
+Editing commands, motions and annotations work on the same buffer in every
+view. In live preview and rendered views, motions count visible characters.
+
+> ⚠ **Technical risk:** GPUI Kit's editor is built for code. Milestone 0
+> includes a spike to work out how far it can be extended for soft-wrapped
+> prose, hidden markers and inline decorations, and whether a custom prose
+> editor component is needed.
+
+### Automatic entity links
+
+- Names and `aliases` from all entities are matched in the manuscript with word
+  boundaries, including possessives ("Mara's").
+- Matches are highlighted subtly. Hovering shows a summary card, and a key
+  jumps to the entity.
+- An alias shared by two entities is **not** linked automatically; it is
+  listed as ambiguous.
+- `link` and `no-link` annotations override the matching.
+- The mention index lives in the cache and is always rebuilt from the files.
+
+### Language tools
+
+- Spelling and grammar come from embedded `harper-core`.
+- A project dictionary is generated from entity names and aliases, plus a
+  user dictionary in `longhand.toml`.
+- Harper diagnostics appear as squiggles. Fixes are available inline and as
+  `suggestion` annotations if you want to review them in a batch.
+
+### Writing aids
+
+- Word counts for the selection, scene, chapter and manuscript.
+- Goals per scene and per project, plus session goals.
+- Session history goes to `stats/sessions.jsonl`, with a progress view.
+- Focus mode (hides all panels) and typewriter scrolling.
+- Typographic autocorrect (quotes, dashes, ellipses) that can be turned off.
+
+---
+
+## 6. Revision tools
+
+- **Comments**: margin notes (annotations), threaded, resolvable.
+- **Suggestions**: proposed replacements from people, Harper or agents, with
+  Apply and Reject.
+- **Revision passes**: named passes ("Pass 2 – dialogue") with a color.
+  Edits made while a pass is active are marked so they can be reviewed.
+- **Snapshots**: provided by git (§7). You can compare any scene with an
+  earlier version.
+
+---
+
+## 7. Version control
+
+Every project is a git repository, managed through `gix`. The writer doesn't
+need to know git is there, and it still works with normal git tooling.
+
+**Automatic commits** happen:
+- when a session ends or the app closes;
+- after N minutes idle following edits;
+- before and after each agent task (`begin_task` / `end_task`, or after an
+  idle timeout in the MCP server);
+- on demand ("Checkpoint…", with an optional message).
+
+Commit messages are readable ("Edited 3 scenes: dockside, …").
+Agent commits have the agent as their author, which makes them easy to spot
+and to revert.
+
+**History UI**: a per-scene history with diffs, restore, and "undo this agent
+task".
+
+**Remotes**: optional, set up in project settings. When a remote is
+configured, Longhand can push on demand and, if enabled, automatically after
+commits. Push failures are reported without interrupting your writing.
+
+Push and fetch **run the system `git` binary**; all local operations use
+`gix`. This way push uses exactly the user's own SSH config, SSH agent and
+credential helpers, with no authentication code of Longhand's own. If `git` isn't
+installed, remotes are disabled and the settings screen explains why.
+
+### Images and large files
+
+**Adding images.** Images added through the app (drag and drop, "Add
+research…") are always *copied* into `research/`; Longhand never moves or
+changes the original. Each time an image is added, Longhand asks two
+**separate** questions, because a writer may accept one and not the other:
+
+1. **Format**: keep it as is, or convert to WebP or JPEG.
+   - WebP is the suggested default: it's smaller than JPEG at the same
+     quality and keeps transparency.
+   - Converting an image with transparency to JPEG shows a warning first.
+2. **Resolution**: keep it as is, or scale it down to a chosen maximum size
+   (e.g. 1920 px or 1280 px on the long edge). Images are never scaled up.
+
+The dialog shows the original and estimated sizes for each choice, for example
+"`map.png`: 3840×2160, 24 MB → WebP 1280×720, ~180 KB". It also states that
+only the project's copy is affected.
+
+Both answers can be remembered: "always do this" or "don't ask again" sets
+defaults in the config, and these can be changed later.
+
+```toml
+# ~/.config/longhand/config.toml (also overridable per project)
+[images]
+convert = "ask"          # ask | keep | webp | jpeg
+downscale = "ask"        # ask | keep | <max long edge in px>, e.g. 1920
+quality = 85
+```
+
+Vector formats (SVG) and PDFs aren't converted.
+
+**Size limits.** Binaries are committed like everything else, as long as they
+stay within limits set in `longhand.toml`: one for a single file and one for
+the total size of all binaries. The defaults are to be decided, around 10 MB per
+file and 200 MB in total.
+
+The check runs **before a file is first committed**, because shrinking a file
+after it has been committed doesn't make the repository smaller; the
+original stays in git history.
+
+- Files that exceed a limit are **held back from automatic commits**, and the
+  writer sees a list of the largest files.
+- For each one the options are: shrink it (images only, the same two
+  questions as above), commit anyway, or exclude it with `.gitignore`. An
+  excluded file stays in the folder but isn't versioned and isn't included in
+  the project archive.
+
+---
+
+## 8. UI
+
+### Layout
+
+An IDE-style dock layout (using GPUI Kit docks). Every panel can be toggled
+from the keyboard.
+
+- **Left: Binder.** The structure tree (parts, chapters, scenes), the bible
+  grouped by type, notes and research. Filter-as-you-type.
+- **Center: Editor tabs and splits.** Scenes, entity sheets, and the
+  timeline, knowledge and thread views.
+- **Right: Inspector.** Context for the current item: scene metadata, entities
+  mentioned in it, annotations, threads.
+- **Bottom: Review, Diagnostics and History.** Proposals, suggestions, Harper
+  diagnostics, agent activity and git history.
+
+### Views
+
+- **Corkboard**: scene cards (synopsis, POV, status, thread colors) that can
+  be rearranged; this edits `structure.toml`.
+- **Outline**: a table of scenes with sortable and editable metadata columns.
+- **Timeline**: story order or reading order, swimlanes by POV or thread,
+  fuzzy dates drawn as ranges.
+- **Knowledge matrix**: characters × facts, with a scrubber for story or
+  reading position.
+- **Graphs**: threads, and relationships between entities.
+
+The outline and corkboard are views of the manuscript structure, so planning
+first and discovery writing use the same data.
+
+### Startup
+
+By default, opening a project restores the last scene you edited, with the
+cursor and scroll position where you left them (from `~/.local/state`). This
+is configurable:
+
+```toml
+# ~/.config/longhand/config.toml
+[startup]
+open = "last-position"   # last-position | corkboard | outline | overview | none
+```
+
+It can also be overridden per project in `longhand.toml`.
+
+### Keymaps
+
+There are three keymap presets: **Standard** (CUA-style), **Helix** and
+**Vim**. They are defined in TOML files and can be overridden per user.
+
+- Modal editing applies in the prose editor and in list or tree panels:
+  `j`/`k` to move, `/` to filter, and so on.
+- **Prose text objects**: sentence, paragraph, dialogue (a quoted span) and
+  scene, added to the usual word and line objects. In Helix mode, for example,
+  `ms` selects a sentence.
+- **Pickers** (Helix-style `space` leader; in Vim mode a configurable leader;
+  in Standard mode Ctrl-chords):
+  - scenes
+  - entities
+  - all objects
+  - commands
+  - annotations
+  - recent items
+- A **command palette** and `:` command line in every keymap.
+- Every frequent action is keyboard-reachable. Settings screens are allowed to
+  be mouse-first.
+
+### Themes
+
+- Themes are TOML files. Several are bundled (e.g. Gruvbox, Dracula,
+  Solarized light and dark, plus a default light and dark).
+- **Helix themes can be imported** by mapping Helix scopes to Longhand UI
+  tokens.
+- **Prose typography** (font, size, line height, measure) is configured
+  separately from the color theme.
+- **The semantic palette** (thread colors, entity types, knowledge states) is
+  a separate, colorblind-safe palette that every theme adjusts for contrast.
+  Information is never conveyed by color alone.
+
+### Help
+
+- **In-app manual**: Markdown bundled into the binary, shown in its own view,
+  and searchable through the same fuzzy finder. `F1` opens the section for
+  the focused panel.
+- **Tooltips** on every control, showing the keybinding for the active
+  keymap.
+- **Fuzzy search and filtering** everywhere a list appears.
+
+---
+
+## 9. Import and export
+
+**Export**
+- **Project archive**: the project folder zipped, without `.git` by default.
+  It uses the `.longhand` extension and its own MIME type
+  (`application/x-longhand`), so it opens with a double-click and is unpacked
+  into a folder.
+- **Manuscript**: produced natively, without Pandoc as a dependency:
+  - DOCX in Standard Manuscript Format, plus ODT, via Rust writer crates
+    chosen in milestone 8;
+  - EPUB, built natively;
+  - PDF, by generating Typst markup and compiling it with Typst embedded as a
+    library;
+  - a single Markdown file (Pandoc-compatible, so Pandoc can still be used
+    by hand for anything else).
+
+**Import**
+- **Scrivener `.scriv`**: parse `.scrivx` for structure, convert the RTF
+  documents into scenes, and map synopses and labels into frontmatter.
+- **DOCX / Markdown**: an assisted split. The user chooses split rules
+  (headings, scene-break markers) and previews the resulting chapters and
+  scenes before importing.
+
+---
+
+## 10. Milestones (proposed)
+
+| # | Milestone | Contents |
+|---|---|---|
+| 0 | Skeleton and spike | GPUI Kit window, open/create project, manifest, binder; **prose editor spike** |
+| 1 | Writing | Scene editor (three views), structure editing, word counts, autosave, git auto-commit |
+| 2 | Keyboard | Keymap system, Helix and Vim presets, pickers, command palette, prose text objects |
+| 3 | Bible | Entity types and sheets, auto-linking, inspector |
+| 4 | Annotations | Comments, suggestions, link overrides, re-anchoring, Harper |
+| 5 | Agents | `longhand mcp`, AGENTS.md/.mcp.json generation, provenance, proposals, Review panel |
+| 6 | Story views | Calendars, timeline, knowledge matrix, thread graph, staleness |
+| 7 | Polish | Themes and Helix theme import, manual, stats and goals, revision passes, focus mode |
+| 8 | Interchange | Export formats, project archive, Scrivener and DOCX import |
+
+---
+
+## Risks
+
+These need to be checked early, mostly as part of the milestone 0 spike.
+
+1. **Prose editor.** Three views of one buffer (source, live preview,
+   rendered), hidden markers, inline decorations for annotations and links,
+   and modal editing with prose text objects. GPUI Kit's editor is built for
+   code. We may need a custom editor component built on GPUI text layout.
+   This is the biggest single piece of work in the project.
+2. **Git push.** Push runs the system `git` binary (see §7). If `gix`'s own
+   push support turns out to be mature enough, that could change later; it
+   isn't needed for anything else.
+3. **Lossy WebP encoding.** The `image` crate only writes lossless WebP.
+   Lossy WebP needs libwebp, through the `webp` crate (a C dependency). If
+   that's a problem, JPEG becomes the default.
+4. **Re-anchoring annotations after edits made outside the app.** Fuzzy
+   matching can't be perfect, so the orphaned-annotation UI has to be good,
+   not an afterthought.
+5. **Typst as a library.** It is a large dependency and its embedding API
+   changes between versions. It could be put behind a cargo feature.
+6. **Harper coverage.** English only; rules tuned for fiction (dialogue,
+   deliberate fragments) may need configuration, or a vendored fork.
