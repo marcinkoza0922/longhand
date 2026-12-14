@@ -49,7 +49,6 @@ rs_files = [
     "crates/longhand-mcp/src/read.rs",
     "crates/longhand-mcp/src/tests.rs",
     "crates/longhand-mcp/src/tests/story.rs",
-    "crates/longhand-mcp/src/tools.rs",
     "crates/longhand-theme/src/bundle.rs",
     "crates/longhand-theme/src/derive.rs",
     "crates/longhand/src/bottom_panel.rs",
