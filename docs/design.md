@@ -632,7 +632,10 @@ happen with bible, timeline, knowledge and thread files.
   and a list of what changed below it. Writes outside a task are committed
   the same way after 2 minutes without writes, and when the server exits.
   Agent commits take only the paths the agent wrote (`Vcs::commit_paths`),
-  so the writer's concurrent edits are never attributed to an agent.
+  so the writer's concurrent edits aren't attributed to an agent. The
+  exception is an annotations file both touched: it is committed whole, so
+  a note the writer added to the same scene meanwhile goes into the agent's
+  commit.
   - `begin_task` is refused while a task is open. Writes made before it,
     outside a task, are committed on their own first; then the writer's
     outstanding changes (`commit_all`, "Before agent task: <title>").
@@ -1147,7 +1150,7 @@ context = "SceneEditor && mode == normal > Input"
 | 2 | Keyboard | Keymap system, Helix and Vim presets, pickers, command palette, prose text objects — *done* (annotation picker moves to milestone 4) |
 | 3 | Bible | Entity types and sheets, auto-linking, inspector — *done* (`link`/`no-link` overrides move to milestone 4) |
 | 4 | Annotations | Comments, suggestions, link overrides, re-anchoring, Harper; gutter, overview ruler and spacing in the prose editor (vendored GPUI Kit, §5) — *done* (paragraph spacing of less than a row moves to milestone 7) |
-| 5 | Agents | `longhand mcp`, AGENTS.md/.mcp.json generation, provenance, proposals, Review panel, watching the project folder (timeline, knowledge and thread tools, and `list_stale`, move to milestone 6) |
+| 5 | Agents | `longhand mcp`, AGENTS.md/.mcp.json generation, provenance, proposals, Review panel, watching the project folder — *done* (timeline, knowledge and thread tools, and `list_stale`, move to milestone 6; History is unscheduled) |
 | 6 | Story views | Calendars, timeline, knowledge matrix, thread graph, staleness; their MCP tools (`get_timeline`, `get_knowledge`, `get_threads`, `upsert_event`, `upsert_fact`, `upsert_thread`, `list_stale`) |
 | 7 | Polish | Themes (bundled kitty, Ghostty and Helix collections, theme picker, user import), manual, stats and goals, revision passes, focus mode, paragraph spacing in the prose editor |
 | 8 | Interchange | Export formats, project archive, Scrivener and DOCX import |
