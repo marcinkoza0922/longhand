@@ -6708,6 +6708,7 @@ dependencies = [
  "jiff 1.1.1",
  "longhand-core",
  "longhand-mcp",
+ "longhand-theme",
  "notify",
  "nucleo-matcher",
  "serde",
@@ -6749,6 +6750,16 @@ dependencies = [
  "longhand-core",
  "serde",
  "serde_json",
+ "tempfile",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "longhand-theme"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde-saphyr 3.1.0",
  "tempfile",
  "toml 1.2.3+spec-1.1.0",
 ]
@@ -12467,6 +12478,7 @@ version = "0.1.0"
 dependencies = [
  "jiff 1.1.1",
  "longhand-core",
+ "longhand-theme",
  "tempfile",
  "toml 1.2.3+spec-1.1.0",
 ]

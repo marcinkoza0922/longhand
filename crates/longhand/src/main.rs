@@ -17,6 +17,7 @@ mod picker;
 mod progress;
 mod sheet;
 mod story;
+mod theme;
 mod type_editor;
 mod ui_state;
 mod workspace;

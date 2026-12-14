@@ -36,8 +36,6 @@ pub const CONTEXT: &str = "EntitySheet";
 /// The form above the prose, for bindings that apply only there.
 pub const FIELDS_CONTEXT: &str = "EntitySheetFields";
 
-/// Width of the sheet's column, as the scene editor's.
-const MEASURE: f32 = 720.;
 /// Width of the label column in forms.
 pub(crate) const LABEL_WIDTH: f32 = 128.;
 
@@ -738,7 +736,7 @@ impl Render for EntitySheet {
         let rows: Vec<_> = (0..self.fields.len()).map(|ix| self.render_field(ix, cx).into_any_element()).collect();
         let column = v_flex()
             .w_full()
-            .max_w(px(MEASURE))
+            .max_w(crate::editor::prose_column_width(cx))
             .px_6()
             .gap_2()
             .children(rows)
@@ -748,7 +746,7 @@ impl Render for EntitySheet {
             .flex_none()
             .justify_center()
             .key_context(FIELDS_CONTEXT)
-            .child(div().w_full().max_w(px(MEASURE)).px_6().pt_4().pb_2().child(self.render_header(cx)));
+            .child(div().w_full().max_w(crate::editor::prose_column_width(cx)).px_6().pt_4().pb_2().child(self.render_header(cx)));
         // As tall as the fields, at most 40% of the sheet, so the prose
         // always has room; the fields scroll inside it. (The scrollbar
         // wrapper takes this element's height, which would otherwise be

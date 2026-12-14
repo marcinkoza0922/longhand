@@ -1,0 +1,24 @@
+# Where the theme snapshots come from. Written by `cargo xtask themes update`.
+
+[helix]
+repository = "https://github.com/helix-editor/helix"
+commit = "ffcec2edeb996a0169ca50e5d3e707cf1a1fb4b4"
+date = "2026-11-30T15:30:28+09:00"
+path = "runtime/themes"
+license = "MPL-2.0"
+
+[kitty]
+repository = "https://github.com/kovidgoyal/kitty-themes"
+commit = "12bc0054860686b510a81e9ac16d1c6291e593c5"
+date = "2026-12-14T12:49:43+05:30"
+path = "themes"
+license = "GPL-3.0-only"
+
+[ghostty]
+repository = "https://github.com/mbadolato/iTerm2-Color-Schemes"
+commit = "efd3818af3baaee8c9faa8e867abfeea2e6a445c"
+date = "2026-12-06T22:09:26Z"
+path = "ghostty"
+license = "MIT (the collection; each theme's own license is in licenses.yml)"
+tag = "release-20261207-150629-efd3818"
+note = "the release Ghostty's build.zig.zon pins (iterm2_themes), as of https://github.com/ghostty-org/ghostty commit ebb232093749521599599e4f9455b6cad84d7ac8"

@@ -4,10 +4,7 @@ use super::*;
 
 /// Commands milestone 7 is adding on other branches; the manual already
 /// documents them. longhand(m7 merge): empty this once they exist.
-const M7_PENDING: &[&str] = &[
-    "picker::Themes",
-    "workspace::ImportTheme",
-];
+const M7_PENDING: &[&str] = &[];
 
 #[test]
 fn anchors_follow_github() {

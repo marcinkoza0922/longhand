@@ -45,7 +45,8 @@ pub fn init(cx: &mut App) {
 pub fn init_with(config: Config, config_dir: Option<PathBuf>, cx: &mut App) {
     cx.set_global(config);
     let user_keymap = config_dir.as_ref().map(|d| d.join("keymap.toml"));
-    cx.set_global(ConfigDir(config_dir));
+    cx.set_global(ConfigDir(config_dir.clone()));
+    crate::theme::init(config_dir.as_deref(), cx);
     cx.on_action(|_: &UseStandardKeymap, cx| use_preset(Preset::Standard, cx));
     cx.on_action(|_: &UseHelixKeymap, cx| use_preset(Preset::Helix, cx));
     cx.on_action(|_: &UseVimKeymap, cx| use_preset(Preset::Vim, cx));
@@ -57,6 +58,7 @@ pub fn init_with(config: Config, config_dir: Option<PathBuf>, cx: &mut App) {
             }
         }
         keymap::reload(cx);
+        crate::theme::reload(cx);
         cx.refresh_windows();
     });
     cx.on_action(|_: &Quit, cx| cx.quit());
@@ -90,11 +92,17 @@ pub struct LonghandApp {
     screen: Screen,
     error: Option<SharedString>,
     focus: FocusHandle,
+    /// Follows the system's light or dark appearance (`[theme]`).
+    _appearance: Subscription,
 }
 
 impl LonghandApp {
     pub fn new(path: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut this = Self { screen: Screen::Welcome, error: None, focus: cx.focus_handle() };
+        // The window knows the appearance better than the app does on Linux.
+        crate::theme::appearance_changed(window.appearance(), cx);
+        let appearance =
+            cx.observe_window_appearance(window, |_, window, cx| crate::theme::appearance_changed(window.appearance(), cx));
+        let mut this = Self { screen: Screen::Welcome, error: None, focus: cx.focus_handle(), _appearance: appearance };
         match path {
             Some(path) => this.open_path(&path, window, cx),
             None => this.focus.focus(window, cx),
@@ -205,6 +213,7 @@ impl Render for LonghandApp {
             .key_context("Longhand")
             .on_action(cx.listener(Self::on_open_project))
             .on_action(cx.listener(Self::on_new_project))
+            .on_action(|_: &crate::theme::Themes, window, cx| crate::theme::open_picker(window, cx))
             .size_full()
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)

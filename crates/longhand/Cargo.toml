@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 longhand-core.workspace = true
 longhand-mcp.workspace = true
+longhand-theme.workspace = true
 anyhow.workspace = true
 gpui-kit = "0.13"
 # Vendored (vendor/gpui-base); used directly for what gpui-kit doesn't re-export.
@@ -22,6 +23,11 @@ jiff.workspace = true
 nucleo-matcher = "0.3.1"
 toml_edit = "0.25.21"
 notify = "9.0.0"
+
+# build.rs converts the bundled theme snapshots (crates/longhand-theme/upstream).
+[build-dependencies]
+longhand-theme.workspace = true
+toml.workspace = true
 
 [dev-dependencies]
 # GPUI's headless test platform. `gpui` must name the same crate gpui-kit uses,

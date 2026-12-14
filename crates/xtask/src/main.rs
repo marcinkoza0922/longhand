@@ -2,6 +2,9 @@
 //!
 //! - `shot`: launch the app on a project, open one item per run, and
 //!   screenshot the window. See `.claude/skills/run-longhand/SKILL.md`.
+//! - `themes update`: refresh the bundled theme snapshots ([`themes`]).
+
+mod themes;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
@@ -41,6 +44,9 @@ Commands:
       --config FILE          Start with FILE as config.toml, in a private
                              XDG_CONFIG_HOME (default: the writer's own config)
       --panel TAB            Show the bottom panel at a tab: review or diagnostics
+      --theme NAME           Use this color theme (set through a private XDG_CONFIG_HOME,
+                             so your own config isn't read; with --config, set in a copy
+                             of it); may be repeated: one shot per theme and item
       --hide-panels          Start with the binder and the inspector hidden
       --pass ID              Start with this revision pass active (the sample has
                              `trim` and `dialogue`)
@@ -55,6 +61,10 @@ Commands:
                              (relative to the project) as an agent would (temp file,
                              then rename), to see the app follow a change from
                              outside; may be repeated
+  themes update              Refresh the theme snapshots in crates/longhand-theme/upstream/
+                             from Helix, kitty-themes and the iTerm2-Color-Schemes release
+                             Ghostty pins; rewrite SOURCES.toml and EXCLUDED.md. Needs git
+                             and the network.
   help                       Show this.
 ";
 
@@ -62,6 +72,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some("shot") => ShotArgs::parse(&args[1..]).and_then(shot),
+        Some("themes") => themes::run(&args[1..]),
         Some("help" | "-h" | "--help") | None => {
             print!("{USAGE}");
             Ok(())
@@ -105,6 +116,8 @@ struct ShotArgs {
     view_state: Vec<(String, String)>,
     /// The active revision pass.
     pass: Option<String>,
+    /// Color themes to shoot each item in.
+    themes: Vec<String>,
 }
 
 /// How long after opening `--external` writes happen.
@@ -127,6 +140,7 @@ impl ShotArgs {
             hide_panels: false,
             view_state: Vec::new(),
             pass: None,
+            themes: Vec::new(),
         };
         let mut args = args.iter();
         while let Some(arg) = args.next() {
@@ -140,6 +154,7 @@ impl ShotArgs {
                 "--config" => parsed.config = Some(value("--config")?.into()),
                 "--hide-panels" => parsed.hide_panels = true,
                 "--pass" => parsed.pass = Some(value("--pass")?),
+                "--theme" => parsed.themes.push(value("--theme")?),
                 "--view-state" => {
                     let spec = value("--view-state")?;
                     let (key, value) = spec.split_once('=').ok_or("--view-state takes KEY=VALUE")?;
@@ -229,7 +244,10 @@ fn shot(args: ShotArgs) -> Result<()> {
         None => None,
     };
 
-    for item in &args.items {
+    // With themes: each in a config directory of its own.
+    let themes: Vec<Option<&String>> =
+        if args.themes.is_empty() { vec![None] } else { args.themes.iter().map(Some).collect() };
+    for (item, theme) in args.items.iter().flat_map(|i| themes.iter().map(move |t| (i, *t))) {
         let ui_text = ui_state(item, &args.view, args.panel.as_deref());
         let mut ui_text = with_layout(&ui_text, item, args.hide_panels, &args.view_state);
         if let Some(pass) = &args.pass {
@@ -248,7 +266,20 @@ fn shot(args: ShotArgs) -> Result<()> {
         if let Some(keys) = &args.keys {
             command.env("LONGHAND_KEYS", keys);
         }
-        if let Some(home) = &config_home {
+        if let Some(theme) = theme {
+            // The --config file, if any, with the theme set in it.
+            let config = out.join("config-themes").join(theme_slug(theme));
+            fs::create_dir_all(config.join("longhand"))?;
+            let mut table: toml::Table = match &args.config {
+                Some(file) => fs::read_to_string(file)?.parse()?,
+                None => toml::Table::new(),
+            };
+            let section = table.entry("theme").or_insert_with(|| toml::Table::new().into());
+            let Some(section) = section.as_table_mut() else { return Err("[theme] in --config isn't a table".into()) };
+            section.insert("name".into(), theme.as_str().into());
+            fs::write(config.join("longhand/config.toml"), toml::to_string(&table)?)?;
+            command.env("XDG_CONFIG_HOME", &config);
+        } else if let Some(home) = &config_home {
             command.env("XDG_CONFIG_HOME", home);
         }
         let mut child = command
@@ -281,23 +312,48 @@ fn shot(args: ShotArgs) -> Result<()> {
         if args.keys.is_some() {
             name.push_str("-keys");
         }
+        if let Some(theme) = theme {
+            name.push_str(&format!("-{}", theme_slug(theme)));
+        }
         let png = out.join(format!("{name}.png"));
+        fs::remove_file(&png).ok();
         // Other apps (another Longhand) may have taken focus meanwhile: bring
         // this one's window to the front, and give it time to draw.
         if activate_window(child.id(), &out) {
             thread::sleep(Duration::from_millis(800));
         }
-        // -a takes the active window.
-        let shot = Command::new("spectacle").args(["-b", "-n", "-a", "-o"]).arg(&png).status();
+        // -a takes the active window. Spectacle is one instance per
+        // session: while another shot is being taken, it may report success
+        // and write nothing, so check and try again.
+        let mut shot = Ok(());
+        for attempt in 0..4 {
+            if attempt > 0 {
+                thread::sleep(Duration::from_secs(2));
+                activate_window(child.id(), &out);
+                thread::sleep(Duration::from_millis(500));
+            }
+            shot = match Command::new("spectacle").args(["-b", "-n", "-a", "-o"]).arg(&png).status() {
+                Ok(status) if status.success() && png.is_file() => Ok(()),
+                Ok(status) if status.success() => Err("spectacle wrote no screenshot".to_owned()),
+                Ok(_) => Err("spectacle failed".to_owned()),
+                Err(e) => Err(format!("spectacle: {e}")),
+            };
+            if shot.is_ok() {
+                break;
+            }
+        }
         child.kill()?;
         child.wait()?;
-        if !shot?.success() {
-            return Err("spectacle failed".into());
-        }
+        shot?;
         println!("{}", png.display());
     }
     eprintln!("project: {}", project.display());
     Ok(())
+}
+
+/// A theme name as part of a file name.
+fn theme_slug(name: &str) -> String {
+    name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect()
 }
 
 /// A fresh project with the current default types, plus the sample bible,
@@ -492,6 +548,9 @@ mod tests {
         assert!(ShotArgs::parse(&args(&["--external", "bible/x.md"])).is_err());
         assert_eq!(ShotArgs::parse(&args(&["--panel", "review"])).unwrap().panel.as_deref(), Some("review"));
         assert!(ShotArgs::parse(&args(&["--panel", "history"])).is_err());
+        let parsed = ShotArgs::parse(&args(&["--theme", "Nord", "--theme", "Longhand Dark"])).unwrap();
+        assert_eq!(parsed.themes, ["Nord", "Longhand Dark"]);
+        assert_eq!(theme_slug("Longhand Dark"), "longhand-dark");
     }
 
     #[test]
