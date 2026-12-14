@@ -1,6 +1,7 @@
-//! RTF to Markdown, for Scrivener's documents (`docs/design.md` §9):
-//! paragraphs, italic and bold; code pages, `\uN` with `\ucN`, Cocoa line
-//! breaks; pictures, fields' instructions and other destinations skipped.
+//! RTF to Markdown, for Scrivener's documents
+//! (`docs/design/import-export/import.md`): paragraphs, italic and bold;
+//! code pages, `\uN` with `\ucN`, Cocoa line breaks; pictures, fields'
+//! instructions and other destinations skipped.
 //!
 //! No crate reads Scrivener's RTF well, so this is a small reader of our
 //! own, in three steps:

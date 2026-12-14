@@ -116,7 +116,7 @@ impl Lanes {
     }
 }
 
-/// A scene told out of story sequence (`docs/design.md` §8, timeline view).
+/// A scene told out of story sequence (`docs/design/ui/views/timeline.md`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shift {
     /// Read after scenes that happen later: the story goes back.

@@ -1,5 +1,5 @@
 //! Converts the bundled theme snapshots (`crates/longhand-theme/upstream/`)
-//! into Longhand themes and embeds them (`docs/design.md` §8, Themes):
+//! into Longhand themes and embeds them (`docs/design/ui/themes.md`):
 //!
 //! - `$OUT_DIR/themes.rs`: `BUNDLED`, every bundled theme with its metadata
 //!   and its Longhand TOML; `HELIX_SOURCES`, the Helix theme files, which

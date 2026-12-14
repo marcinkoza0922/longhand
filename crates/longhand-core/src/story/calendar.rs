@@ -1,5 +1,5 @@
 //! Calendars: `timeline/calendars/<id>.toml`, and the tick line every
-//! calendar maps to (`docs/design.md` §3, "Calendars").
+//! calendar maps to (`docs/design/file-formats/calendars-and-times.md`).
 //!
 //! A tick is a second. Tick 0 is the start of 1-01-01 in the default
 //! calendar. Each other calendar is placed on the line by its `epoch` (the

@@ -1,5 +1,5 @@
-//! The inspector's story parts (`docs/design.md` §8, "In the app (milestone
-//! 6)", Inspector): a scene's time and threads in its form, the events it
+//! The inspector's story parts (`docs/design/ui/views/README.md`,
+//! "Inspector"): a scene's time and threads in its form, the events it
 //! shows and the records based on it; an event's, fact's or thread's
 //! summary and what refers to it; and staleness, for records and entities.
 

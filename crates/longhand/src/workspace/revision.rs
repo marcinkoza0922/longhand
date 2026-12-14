@@ -1,9 +1,9 @@
-//! Revision passes in the workspace (`docs/design.md` §6, "Revision passes
-//! in the app"): the active pass (UI state) and the status bar's label for
-//! it, the commands that start, stop, rename, recolor and delete passes
-//! (kept in `longhand.toml`), accepting a whole pass across the manuscript,
-//! and showing or hiding the marks. The editor marks the edits
-//! (`editor/revision.rs`).
+//! Revision passes in the workspace (`docs/design/revision-tools.md`,
+//! "Revision passes in the app"): the active pass (UI state) and the status
+//! bar's label for it, the commands that start, stop, rename, recolor and
+//! delete passes (kept in `longhand.toml`), accepting a whole pass across
+//! the manuscript, and showing or hiding the marks. The editor marks the
+//! edits (`editor/revision.rs`).
 
 use gpui_kit::component::button::ButtonVariant;
 use gpui_kit::component::tooltip::Tooltip;

@@ -6,9 +6,10 @@ novel projects.
 
 ## Start here
 
-- `docs/design.md` is the source of truth for product decisions and the
-  milestone plan. Read it before proposing or implementing anything, and
-  update it when a decision changes.
+- `docs/design/` is the source of truth for product decisions and the
+  milestone plan. Start at `docs/design/README.md`, which indexes the
+  parts; read the ones your change touches before proposing or
+  implementing anything, and update them when a decision changes.
 - `docs/spikes/` holds technical investigations and their conclusions.
 - `crates/longhand/manual/` is the user manual, shown in the app. When a
   change alters what the writer sees or does (a command, a key, a setting,

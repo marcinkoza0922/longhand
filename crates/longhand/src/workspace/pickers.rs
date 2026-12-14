@@ -1,4 +1,4 @@
-//! The command palette and the workspace's pickers (`docs/design.md` §8).
+//! The command palette and the workspace's pickers (`docs/design/ui/keymaps.md`).
 
 use gpui_kit::*;
 use longhand_core::Slug;

@@ -1,7 +1,7 @@
-//! The story views and records in the workspace (`docs/design.md` §8, "In
-//! the app (milestone 6)"): opening the timeline, the knowledge matrix, the
-//! thread graph, record sheets and calendars; saving them; the commands
-//! that make, change and review story records.
+//! The story views and records in the workspace
+//! (`docs/design/ui/views/README.md`): opening the timeline, the knowledge
+//! matrix, the thread graph, record sheets and calendars; saving them;
+//! the commands that make, change and review story records.
 
 use gpui_kit::*;
 use longhand_core::Slug;

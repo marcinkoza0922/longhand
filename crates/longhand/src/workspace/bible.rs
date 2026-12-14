@@ -1,5 +1,6 @@
 //! The story bible in the workspace: entity sheets, entity types and the
-//! inspector (`docs/design.md` §3, §8).
+//! inspector (`docs/design/file-formats/entity-sheets.md`,
+//! `docs/design/ui/README.md#layout`).
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;

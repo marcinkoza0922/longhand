@@ -1,4 +1,5 @@
-//! The scene editor: one Markdown buffer shown three ways (`docs/design.md` §5).
+//! The scene editor: one Markdown buffer shown three ways
+//! (`docs/design/editor/README.md`).
 //!
 //! - **Source**: raw Markdown, formatting markers in a muted color.
 //! - **Live preview**: markers hidden, except in the paragraph with the cursor.
@@ -125,8 +126,8 @@ pub enum SceneEditorEvent {
     AddToDictionary(String),
 }
 
-/// What the editor needs to link entity names (`docs/design.md` §5,
-/// Automatic entity links).
+/// What the editor needs to link entity names
+/// (`docs/design/editor/entity-links.md`).
 #[derive(Clone)]
 pub struct Links {
     pub linker: std::rc::Rc<longhand_core::mentions::Linker>,

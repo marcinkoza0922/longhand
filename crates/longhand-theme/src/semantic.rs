@@ -1,6 +1,6 @@
 //! The semantic palette: eight colors for threads, revision passes and
 //! knowledge states, the same in every theme up to lightness
-//! (`docs/design.md` §8, Themes).
+//! (`docs/design/ui/themes.md`).
 //!
 //! It starts from Okabe and Ito's colorblind-safe palette. Each theme shifts
 //! the colors' lightness (in OKLCH, keeping hue and chroma) until each has at

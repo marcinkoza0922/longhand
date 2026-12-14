@@ -1,5 +1,5 @@
 # Longhand Light: Longhand's own light theme. Warm paper, ink-dark text,
-# one blue accent. See docs/design.md §8, Themes.
+# one blue accent. See docs/design/ui/themes.md.
 name = "Longhand Light"
 mode = "light"
 author = "Longhand"

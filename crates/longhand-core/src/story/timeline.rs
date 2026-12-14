@@ -1,5 +1,6 @@
-//! Story order and reading order of events and scenes (`docs/design.md`
-//! §3, "Story order"), and thread membership.
+//! Story order and reading order of events and scenes
+//! (`docs/design/file-formats/story-records.md`, "Story order"), and thread
+//! membership.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 

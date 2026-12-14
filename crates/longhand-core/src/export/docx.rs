@@ -1,5 +1,5 @@
-//! DOCX export in Standard Manuscript Format (`docs/design.md` §9), with
-//! `docx-rs`.
+//! DOCX export in Standard Manuscript Format
+//! (`docs/design/import-export/export.md`), with `docx-rs`.
 //!
 //! The document has two sections: the cover, with no header, and the
 //! manuscript, whose header is the running head with a PAGE field and

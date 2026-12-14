@@ -1,4 +1,4 @@
-//! Color themes in the app (`docs/design.md` §8, Themes).
+//! Color themes in the app (`docs/design/ui/themes.md`).
 //!
 //! The themes are Longhand's own two, the bundled ones (converted from the
 //! Helix, kitty and Ghostty snapshots by `build.rs` and embedded), and the

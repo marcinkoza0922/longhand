@@ -11,7 +11,7 @@ publish.workspace = true
 longhand-core.workspace = true
 longhand-mcp.workspace = true
 longhand-theme.workspace = true
-# PDF export through Typst (`docs/design.md` §9); the `pdf` feature.
+# PDF export through Typst (`docs/design/import-export/export.md`); the `pdf` feature.
 longhand-pdf = { workspace = true, optional = true }
 anyhow.workspace = true
 gpui-kit = "0.13"

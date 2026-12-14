@@ -158,7 +158,8 @@ impl Project {
             }
         }
         // AGENTS.md, CLAUDE.md and .mcp.json: written if missing or out of
-        // date (`docs/design.md` §4), so new projects get them too.
+        // date (`docs/design/agents/milestone-5.md`, "Generated files"),
+        // so new projects get them too.
         problems.extend(crate::generated::update_agent_files(&project.root));
         project.problems = problems;
         project.rebuild_calendars();
@@ -273,7 +274,7 @@ impl Project {
     /// Change a scene's id: its file name, its frontmatter `id`, and every
     /// reference to it: the place in `structure.toml`, the scene's
     /// annotations file, and story records, scenes' times and sheets'
-    /// `source_hashes` (`docs/design.md` §3, "Ids").
+    /// `source_hashes` (`docs/design/file-formats/story-records.md`, "Ids").
     pub fn change_scene_id(&mut self, id: &Slug, new_id: &Slug) -> Result<()> {
         if id == new_id {
             return Ok(());
@@ -543,7 +544,7 @@ impl Project {
     /// Replace an entity's metadata and prose and write its file; a no-op if
     /// nothing changed. `meta.id` and `meta.kind` must not change (use
     /// [`Self::change_entity_id`]). If anything changed and the entity was
-    /// `agent`, it becomes `human` (`docs/design.md` §3, Provenance).
+    /// `agent`, it becomes `human` (`docs/design/file-formats/provenance.md`).
     ///
     /// Fails with [`Error::ChangedOnDisk`] if the file changed on disk since
     /// it was read or written; nothing is written then.
@@ -1129,8 +1130,9 @@ impl Project {
         write_toml(&self.root.join(MANIFEST_FILE), &self.manifest, "manifest")
     }
 
-    /// Replace `[goals]` in `longhand.toml` (`docs/design.md` §5, Writing
-    /// aids) and write the manifest, if they changed.
+    /// Replace `[goals]` in `longhand.toml`
+    /// (`docs/design/editor/writing-aids.md`) and write the manifest,
+    /// if they changed.
     pub fn set_goals(&mut self, goals: crate::manifest::Goals) -> Result<()> {
         if self.manifest.goals == goals {
             return Ok(());

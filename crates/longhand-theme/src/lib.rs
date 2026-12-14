@@ -1,4 +1,4 @@
-//! Longhand's color themes (`docs/design.md` §8, Themes).
+//! Longhand's color themes (`docs/design/ui/themes.md`).
 //!
 //! - [`Theme`]: the Longhand theme format, a TOML file of base tokens with
 //!   optional overrides of GPUI Kit's theme keys and of the semantic palette.

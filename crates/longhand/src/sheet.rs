@@ -1,5 +1,5 @@
 //! Entity sheets in the editor area: a form for the type's fields above the
-//! sheet's prose (`docs/design.md` §3, Entity sheets).
+//! sheet's prose (`docs/design/file-formats/entity-sheets.md`).
 //!
 //! The form edits the sheet's [`EntityMeta`] as the writer types; the
 //! workspace reads it back with [`EntitySheet::meta`] when it saves. Each

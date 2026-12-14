@@ -1,4 +1,5 @@
-//! Markdown export (`docs/design.md` §9): one Pandoc-compatible file.
+//! Markdown export (`docs/design/import-export/export.md`): one
+//! Pandoc-compatible file.
 //!
 //! A YAML metadata block (`title`, `author`, `lang`), then each chapter as
 //! a `# ` heading with its scenes separated by the book's scene break, then

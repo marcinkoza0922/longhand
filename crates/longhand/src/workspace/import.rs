@@ -1,7 +1,8 @@
-//! Import manuscript… in the workspace (`docs/design.md` §9, Import, "DOCX
-//! or Markdown"): ask for the file, read it off the UI thread, open the
-//! split view (`crate::import::view`) in the editor area, and on Import
-//! write its plan into the project as one commit.
+//! Import manuscript… in the workspace
+//! (`docs/design/import-export/import.md`, "DOCX or Markdown"): ask for the
+//! file, read it off the UI thread, open the split view (`crate::import::view`)
+//! in the editor area, and on Import write its plan into the project as
+//! one commit.
 
 use std::path::PathBuf;
 

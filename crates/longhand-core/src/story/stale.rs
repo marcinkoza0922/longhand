@@ -1,6 +1,6 @@
 //! Staleness: records derived from scenes remember a hash of each scene's
 //! prose, and are stale once a scene changes or is deleted
-//! (`docs/design.md` §3, "Staleness").
+//! (`docs/design/file-formats/story-records.md`, "Staleness").
 
 use super::records::{RecordRef, SourceHashes};
 use crate::Slug;

@@ -1,5 +1,5 @@
-//! Annotations in the prose editor (`docs/design.md` §3, Annotations, "In
-//! the app"): comments, suggestions and link overrides on the open scene.
+//! Annotations in the prose editor (`docs/design/file-formats/annotations.md`,
+//! "In the app"): comments, suggestions and link overrides on the open scene.
 //!
 //! The editor owns the scene's live [`SceneAnnotations`]: their ranges
 //! follow every edit exactly ([`AnnotationLayer::edited`]), and the

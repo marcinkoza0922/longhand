@@ -1,7 +1,8 @@
 //! Writes made by agents, with the rules the MCP server enforces
-//! (`docs/design.md` §4): manuscript prose is read-only, writes are checked
-//! against the type templates, records that aren't `agent` get proposals
-//! instead of being overwritten, and everything is stamped with the agent.
+//! (`docs/design/agents/README.md`): manuscript prose is read-only, writes
+//! are checked against the type templates, records that aren't `agent`
+//! get proposals instead of being overwritten, and everything is stamped
+//! with the agent.
 //!
 //! The MCP server (`crates/longhand-mcp`) is a thin layer over these.
 
@@ -72,7 +73,7 @@ pub struct RecordInput {
     pub id: Option<Slug>,
     /// Merged into the record: a key given replaces that value, `null`
     /// removes it, keys not given stay. The keys of the kind's file
-    /// (`docs/design.md` §4, "In the app (milestone 6)"), except `id`,
+    /// (`docs/design/agents/milestone-6.md`), except `id`,
     /// `provenance` and `source_hashes`; a fact's `states` maps `who` to
     /// that character's complete list of changes (`null` removes them).
     pub fields: serde_json::Map<String, serde_json::Value>,
@@ -432,8 +433,8 @@ impl Project {
                     self.reject_proposal(&p.id)?;
                 }
             }
-            // New hashes alone are written in place (`docs/design.md` §3,
-            // Staleness).
+            // New hashes alone are written in place
+            // (`docs/design/file-formats/story-records.md`, "Staleness").
             if updated.meta().source_hashes == current.meta().source_hashes {
                 return Ok(unchanged);
             }

@@ -1,5 +1,6 @@
-//! Spelling and grammar in the prose editor (`docs/design.md` §5, Language
-//! tools, "In the app"): Harper diagnostics as squiggles, with fixes.
+//! Spelling and grammar in the prose editor
+//! (`docs/design/editor/language-tools.md`, "In the app"): Harper diagnostics
+//! as squiggles, with fixes.
 //!
 //! With a checker set, the text is checked on a background thread after
 //! typing pauses ([`CHECK_DELAY`]), and at once when the checker is set. A

@@ -1,4 +1,5 @@
-//! Automatic entity links in the scene editor (`docs/design.md` §5).
+//! Automatic entity links in the scene editor
+//! (`docs/design/editor/entity-links.md`).
 //!
 //! With [`Links`] set, every change finds the entity names in the text
 //! again (a [`Linker`] pass is linear in the text) and underlines them:

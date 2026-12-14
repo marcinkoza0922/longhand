@@ -1,5 +1,5 @@
 //! Spelling and grammar, from Harper (`harper-core`), for prose written in
-//! Longhand's Markdown dialect (`docs/design.md` §5, Language tools).
+//! Longhand's Markdown dialect (`docs/design/editor/language-tools.md`).
 //!
 //! A [`Checker`] is built once per project from its [`LanguageSettings`]
 //! and the bible's names (which are always spelled right), and is cheap to

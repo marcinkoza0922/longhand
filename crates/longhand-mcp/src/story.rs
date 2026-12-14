@@ -1,4 +1,4 @@
-//! The story tools (`docs/design.md` §4, "In the app (milestone 6)"): the
+//! The story tools (`docs/design/agents/milestone-6.md`): the
 //! timeline, knowledge and threads, their upserts, and staleness. The rules
 //! (references, times, provenance, proposals, source hashes) are enforced
 //! by `longhand_core::agent`; this layer reads, explains and records.

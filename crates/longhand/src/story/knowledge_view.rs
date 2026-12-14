@@ -1,4 +1,4 @@
-//! The knowledge matrix (`docs/design.md` §8, "In the app (milestone 6)"):
+//! The knowledge matrix (`docs/design/ui/views/knowledge-matrix.md`):
 //! facts × characters, each cell the character's state at the scrubber's
 //! position, stepping through the story in reading or story order.
 //!

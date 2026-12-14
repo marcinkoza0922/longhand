@@ -1,5 +1,5 @@
-//! Vertical space in live preview and rendered (`docs/design.md` §5, "Gutter,
-//! overview ruler and spacing").
+//! Vertical space in live preview and rendered
+//! (`docs/design/editor/README.md#gutter-overview-ruler-and-spacing`).
 //!
 //! Two kinds, both given to the editor through its spacer provider:
 //!

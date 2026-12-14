@@ -1,5 +1,5 @@
 //! `cargo xtask themes update`: refresh the theme snapshots in
-//! `crates/longhand-theme/upstream/` (`docs/design.md` §8, Themes).
+//! `crates/longhand-theme/upstream/` (`docs/design/ui/themes.md`).
 //!
 //! Clones each upstream collection (shallow, sparse) into a temp dir,
 //! decides which themes may be bundled (`longhand_theme::bundle::collect`),

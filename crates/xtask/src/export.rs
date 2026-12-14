@@ -1,7 +1,7 @@
 //! `cargo xtask export <format>`: export the sample project (or another)
 //! headlessly, through the same functions as the app's Export dialog
 //! (`longhand_core::export`, `longhand_pdf`), and print the file's path, for
-//! looking at what the writers make (`docs/design.md` §9).
+//! looking at what the writers make (`docs/design/import-export/export.md`).
 
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -1,5 +1,5 @@
 //! Agents' writes to story records: events, facts and threads
-//! (`docs/design.md` §4, "In the app (milestone 6)").
+//! (`docs/design/agents/milestone-6.md`).
 
 use std::fs;
 

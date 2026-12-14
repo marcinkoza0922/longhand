@@ -1,4 +1,4 @@
-//! Motions and text objects for modal editing (`docs/design.md` §8).
+//! Motions and text objects for modal editing (`docs/design/ui/keymaps.md`).
 //!
 //! Everything here works on the Markdown source with UTF-8 byte offsets,
 //! like the editor. A [`Text`] can leave out *hidden* ranges, the formatting
@@ -410,7 +410,7 @@ pub fn object(text: &Text, at: usize, object: Object, around: bool) -> Option<Ra
 }
 
 /// The sentence or paragraph the cursor at byte `at` is in, as focus mode
-/// lights it (`docs/design.md` §5, Writing aids). Unlike [`object`], a
+/// lights it (`docs/design/editor/writing-aids.md`). Unlike [`object`], a
 /// cursor just after one (typing at its end) is in it. `None` on a blank
 /// line or between sentences. Other objects are as [`object`] gives them.
 pub fn around_cursor(text: &Text, at: usize, object: Object) -> Option<Range<usize>> {

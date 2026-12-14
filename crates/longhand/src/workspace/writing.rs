@@ -1,5 +1,5 @@
 //! Writing sessions and the Progress view in the workspace
-//! (`docs/design.md` §5, Writing aids, "In the app (milestone 7)").
+//! (`docs/design/editor/writing-aids.md`, "In the app (milestone 7)").
 //!
 //! - A session starts with the first change to a scene's prose (not an
 //!   entity sheet's) after the project opens or after [`stats::IDLE`]

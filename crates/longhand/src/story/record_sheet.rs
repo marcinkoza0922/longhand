@@ -1,5 +1,5 @@
-//! The sheet for an event, a fact or a thread (`docs/design.md` §8, "In the
-//! app (milestone 6)", "Record sheets"): a form, saved after a pause like an
+//! The sheet for an event, a fact or a thread
+//! (`docs/design/ui/views/record-sheets.md`): a form, saved after a pause like an
 //! entity sheet, under a header with the record's provenance and, if it's
 //! stale, the scenes that changed and **Mark up to date**.
 //!

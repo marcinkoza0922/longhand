@@ -1,6 +1,6 @@
-//! Scrivener import (`docs/design.md` §9): a `.scriv` folder (Scrivener 3,
-//! `Files/Data/<UUID>/`, or 2, `Files/Docs/<n>.rtf`) to an
-//! [`ImportPlan`].
+//! Scrivener import (`docs/design/import-export/import.md`): a `.scriv`
+//! folder (Scrivener 3, `Files/Data/<UUID>/`, or 2, `Files/Docs/<n>.rtf`)
+//! to an [`ImportPlan`].
 //!
 //! The Draft folder becomes the manuscript:
 //!

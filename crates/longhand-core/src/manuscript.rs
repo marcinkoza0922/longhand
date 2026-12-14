@@ -1,6 +1,7 @@
-//! The manuscript model every export goes through (`docs/design.md` §9,
-//! "In the app (milestone 8)"): a [`Book`] built from `structure.toml` and
-//! the scenes, whose scenes hold [`Block`]s of [`Inline`]s.
+//! The manuscript model every export goes through
+//! (`docs/design/import-export/export.md`): a [`Book`] built from
+//! `structure.toml` and the scenes, whose scenes hold [`Block`]s of
+//! [`Inline`]s.
 //!
 //! [`parse`] reads one scene's prose (Longhand's Markdown dialect, plus the
 //! Pandoc fenced divs and bracketed spans); [`Book::from_project`] puts the

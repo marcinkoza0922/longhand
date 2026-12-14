@@ -187,6 +187,15 @@ impl Repo {
 mod tests {
     use super::*;
 
+    /// The repository itself keeps the rules: `cargo nextest` fails when it doesn't.
+    #[test]
+    fn the_repository_passes() {
+        let report = check(&workspace_root()).unwrap();
+        let errors: Vec<String> =
+            report.problems.iter().filter(|p| p.severity == Severity::Error).map(|p| p.to_string()).collect();
+        assert!(errors.is_empty(), "cargo xtask lint finds errors:\n{}", errors.join("\n"));
+    }
+
     #[test]
     fn problems_print_as_path_line_message() {
         let problem = Problem::new(Severity::Warning, "docs/a.md", 1, "2,100 words");

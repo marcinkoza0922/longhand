@@ -145,7 +145,7 @@ pub struct EntityMeta {
     #[serde(default)]
     pub provenance: Provenance,
     /// Scenes this sheet was derived from, with their hashes then
-    /// (`docs/design.md` §3, "Staleness").
+    /// (`docs/design/file-formats/story-records.md`, "Staleness").
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub source_hashes: crate::story::records::SourceHashes,
     /// Type-specific fields (see [`EntityType::fields`]) and anything else.

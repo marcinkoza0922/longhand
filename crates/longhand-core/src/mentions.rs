@@ -1,5 +1,6 @@
-//! Automatic entity links (`docs/design.md` §5): finding entity names and
-//! aliases in prose, and the index of which scenes mention which entities.
+//! Automatic entity links (`docs/design/editor/entity-links.md`): finding
+//! entity names and aliases in prose, and the index of which scenes mention
+//! which entities.
 //!
 //! Matching rules:
 //! - A name or alias matches only at word boundaries: the characters before

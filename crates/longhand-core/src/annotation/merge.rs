@@ -1,5 +1,5 @@
 //! Three-way merge of a scene's annotations, for when the file changed on
-//! disk while Longhand held its own version (`docs/design.md` §4, Conflicts).
+//! disk while Longhand held its own version (`docs/design/agents/conflicts.md`).
 
 use std::collections::HashSet;
 use std::ops::Range;
@@ -12,7 +12,7 @@ impl SceneAnnotations {
     /// three ways by id against `base` (the file as last read). Added on
     /// either side are kept; changed on one side take that side; changed on
     /// both, ours wins; deleted on one side and unchanged on the other are
-    /// deleted (`docs/design.md` §4, Conflicts). Unparsed lines of
+    /// deleted (`docs/design/agents/conflicts.md`). Unparsed lines of
     /// `theirs` are kept. `self` and `theirs` must be attached to `prose`.
     ///
     /// - An annotation's record (body, status, replacement…) and its place

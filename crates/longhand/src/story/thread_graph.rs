@@ -1,4 +1,4 @@
-//! The thread graph (`docs/design.md` §8, "In the app (milestone 6)"): a
+//! The thread graph (`docs/design/ui/views/thread-graph.md`): a
 //! lane per thread, its events as nodes left to right in story order,
 //! joined in thread order, with `leads_to` links as dashed arrows.
 //!

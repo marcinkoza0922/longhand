@@ -1,4 +1,4 @@
-//! Export in the app (`docs/design.md` §9, "In the app (milestone 8)"): the
+//! Export in the app (`docs/design/import-export/export.md`): the
 //! Export dialog ([`ExportDialog`]), what it asks for ([`Request`]), and the
 //! work done off the UI thread ([`export`]). The workspace opens the dialog
 //! and runs the export (`workspace/export.rs`).

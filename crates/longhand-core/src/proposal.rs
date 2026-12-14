@@ -1,5 +1,5 @@
 //! Proposals: an agent's change to a record it may not overwrite
-//! (`docs/design.md` §4, Proposals).
+//! (`docs/design/agents/proposals.md`).
 //!
 //! A proposal is a file, `proposals/<id>.toml`, holding the whole file as
 //! it was (`base`) and as the agent wants it (`proposed`). Proposals aren't

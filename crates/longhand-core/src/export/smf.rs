@@ -1,7 +1,7 @@
 //! What the DOCX and ODT writers share for Standard Manuscript Format
-//! (`docs/design.md` §9): the cover's lines, the running head, the page
-//! geometry, and the book flattened into a list of paragraphs with the
-//! role each plays, so both writers lay out the same manuscript.
+//! (`docs/design/import-export/export.md`): the cover's lines, the running
+//! head, the page geometry, and the book flattened into a list of paragraphs
+//! with the role each plays, so both writers lay out the same manuscript.
 //!
 //! Lengths are in twips (1/1440 inch), Word's unit; the ODT writer turns
 //! them into inches.

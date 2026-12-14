@@ -2,7 +2,7 @@
 //!
 //! First the base tokens are completed ([`Resolved`]): what a theme leaves
 //! out is derived from its background, foreground and ANSI colors, and text
-//! colors are made legible (`docs/design.md` §8, Themes). Then every GPUI
+//! colors are made legible (`docs/design/ui/themes.md`). Then every GPUI
 //! Kit color key ([`GPUI_KEYS`]) gets a value, and the theme's
 //! `[overrides]` go over them.
 

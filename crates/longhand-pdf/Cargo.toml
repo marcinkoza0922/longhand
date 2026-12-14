@@ -11,7 +11,7 @@ publish.workspace = true
 longhand-core.workspace = true
 jiff.workspace = true
 # Typst 0.15, embedded; its embedding API changes with every minor release
-# (docs/design.md, Risks #5), so the versions move together. Fonts are
+# (docs/design/risks.md, risk 5), so the versions move together. Fonts are
 # bundled only (Libertinus Serif from typst-assets, Courier Prime from
 # fonts/): no system fonts, no packages, no network.
 typst = "0.15.1"

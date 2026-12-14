@@ -1,5 +1,5 @@
 //! Themes from the workspace: "Import theme…" and reporting theme problems
-//! in the status bar (`docs/design.md` §8, Themes).
+//! in the status bar (`docs/design/ui/themes.md`).
 
 use std::path::PathBuf;
 

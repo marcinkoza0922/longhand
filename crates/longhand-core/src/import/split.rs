@@ -1,6 +1,6 @@
-//! The assisted split (`docs/design.md` §9): a manuscript read into a
-//! [`SourceDoc`] (from DOCX by [`super::docx::read`], from Markdown by
-//! [`read_markdown`]) becomes chapters and scenes by [`SplitRules`].
+//! The assisted split (`docs/design/import-export/import.md`): a manuscript
+//! read into a [`SourceDoc`] (from DOCX by [`super::docx::read`], from Markdown
+//! by [`read_markdown`]) becomes chapters and scenes by [`SplitRules`].
 
 use std::collections::BTreeMap;
 use std::ops::Range;

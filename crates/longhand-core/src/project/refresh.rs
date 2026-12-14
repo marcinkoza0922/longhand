@@ -1,5 +1,5 @@
 //! Picking up changes made to the project folder by someone else: an
-//! agent, a text editor, git (`docs/design.md` §4, Conflicts).
+//! agent, a text editor, git (`docs/design/agents/conflicts.md`).
 //!
 //! [`Project::refresh`] has to be cheap: the MCP server calls it before
 //! every tool call. It lists the project's folders and stats every file,
@@ -190,9 +190,10 @@ impl Project {
     /// - Anything under `proposals/` changing only sets
     ///   [`ExternalChanges::proposals`]: proposals aren't kept in memory.
     ///
-    /// The app calls this when the folder watcher fires; the MCP server
-    /// before every tool call. Neither has unsaved state in `Project`: the
-    /// app compares the result with its open editor (`docs/design.md` §4).
+    /// The app calls this when the folder watcher fires; the MCP
+    /// server before every tool call. Neither has unsaved state in
+    /// `Project`: the app compares the result with its open editor
+    /// (`docs/design/agents/conflicts.md`).
     pub fn refresh(&mut self) -> ExternalChanges {
         let mut changes = ExternalChanges::default();
         let default_calendar = self.manifest.timeline.calendar.clone();

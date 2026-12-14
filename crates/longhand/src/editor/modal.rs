@@ -1,5 +1,5 @@
 //! Modal editing in the scene editor: the Helix and Vim presets' normal,
-//! select and insert modes (`docs/design.md` §8).
+//! select and insert modes (`docs/design/ui/keymaps.md`).
 //!
 //! Keys are bound in the preset keymap files; this module implements the
 //! commands they run. The two presets share one model:

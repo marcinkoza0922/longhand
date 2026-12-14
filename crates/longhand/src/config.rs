@@ -1,4 +1,5 @@
-//! User configuration: `~/.config/longhand/config.toml` (`docs/design.md` §2, §8).
+//! User configuration: `~/.config/longhand/config.toml`
+//! (`docs/design/project-layout.md`, `docs/design/ui/README.md`).
 //!
 //! A missing file means the defaults;
 //! a broken one is reported and the defaults are used, because a typo in the
@@ -59,7 +60,7 @@ impl Preset {
 }
 
 /// `[theme]`: `name` picks one theme; otherwise `light` and `dark` follow
-/// the system's appearance (`docs/design.md` §8, Themes).
+/// the system's appearance (`docs/design/ui/themes.md`).
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ThemeConfig {
@@ -82,7 +83,8 @@ pub struct ProseConfig {
     pub line_height: f32,
     /// Characters per line, of the prose font.
     pub measure: f32,
-    /// Rows between paragraphs in live preview and rendered (`docs/design.md` §5).
+    /// Rows between paragraphs in live preview and rendered
+    /// (`docs/design/editor/README.md#gutter-overview-ruler-and-spacing`).
     pub paragraph_spacing: f32,
 }
 
@@ -92,7 +94,7 @@ impl Default for ProseConfig {
     }
 }
 
-/// `[editor]`: writing aids (`docs/design.md` §5, Writing aids).
+/// `[editor]`: writing aids (`docs/design/editor/writing-aids.md`).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct EditorConfig {
@@ -134,8 +136,8 @@ pub enum FocusDim {
 }
 
 /// `[export]`: the writer's own details for a standard manuscript's cover,
-/// and its page and font (`docs/design.md` §9). Personal, so they are here
-/// and not in the project.
+/// and its page and font (`docs/design/import-export/export.md`). Personal,
+/// so they are here and not in the project.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ExportConfig {

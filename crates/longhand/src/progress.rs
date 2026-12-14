@@ -1,9 +1,9 @@
-//! The Progress view (`docs/design.md` §5, Writing aids, "In the app
-//! (milestone 7)"): the manuscript against its target, the words a day a
-//! deadline needs, the finish projected at the last 14 days' pace, words a
-//! day for the last 30 days against the daily goal, the streak, the
-//! chapters with their words and goals, the last sessions, and the goals
-//! themselves, editable.
+//! The Progress view (`docs/design/editor/writing-aids.md`, "In the app
+//! (milestone 7)"): the manuscript against its target, the words a day
+//! a deadline needs, the finish projected at the last 14 days' pace,
+//! words a day for the last 30 days against the daily goal, the streak,
+//! the chapters with their words and goals, the last sessions, and the
+//! goals themselves, editable.
 //!
 //! It opens in the editor area like the story views (`view:progress`).
 //! The workspace gives it a [`Data`] snapshot (`new`, `set_data`) and saves

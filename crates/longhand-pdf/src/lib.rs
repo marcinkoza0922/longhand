@@ -1,7 +1,8 @@
-//! PDF export (`docs/design.md` §9): a [`Book`] as Typst markup, compiled
-//! with Typst embedded as a library. Its own crate, behind the app's `pdf`
-//! feature, because Typst is large and its embedding API changes with
-//! every minor release; `longhand-core` and `longhand-mcp` never build it.
+//! PDF export (`docs/design/import-export/export.md`): a [`Book`] as Typst
+//! markup, compiled with Typst embedded as a library. Its own crate, behind
+//! the app's `pdf` feature, because Typst is large and its embedding API
+//! changes with every minor release; `longhand-core` and `longhand-mcp`
+//! never build it.
 //!
 //! The fonts are bundled (Libertinus Serif for a book, Courier Prime for a
 //! manuscript) and nothing is read from disk or the network, so the same

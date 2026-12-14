@@ -8,9 +8,9 @@ pub fn word_count(text: &str) -> usize {
     text.split_whitespace().filter(|w| w.chars().any(char::is_alphanumeric)).count()
 }
 
-/// The paragraphs of `prose`: maximal runs of non-blank lines, as byte
-/// ranges without the trailing newline. Agents number paragraphs from 1 in
-/// this order (`read_scene`, `add_annotation`; `docs/design.md` §4).
+/// The paragraphs of `prose`: maximal runs of non-blank lines, as byte ranges
+/// without the trailing newline. Agents number paragraphs from 1 in this
+/// order (`read_scene`, `add_annotation`; `docs/design/agents/milestone-5.md`).
 pub fn paragraphs(prose: &str) -> Vec<std::ops::Range<usize>> {
     let mut out = Vec::new();
     let mut start: Option<usize> = None;

@@ -1,4 +1,4 @@
-//! The timeline view (`docs/design.md` §8, "In the app (milestone 6)"):
+//! The timeline view (`docs/design/ui/views/timeline.md`):
 //! time runs down the page, one row per event or dated scene, in story or
 //! reading order, with lanes by POV or thread, gaps between rows, fuzzy
 //! times as bars, and the "Both" layout that joins each scene's place in

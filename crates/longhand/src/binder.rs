@@ -191,7 +191,7 @@ pub fn items(project: &Project, filter: &str) -> Vec<TreeItem> {
     roots
 }
 
-/// The story views and their records (`docs/design.md` §8, milestone 6):
+/// The story views and their records (`docs/design/ui/views/README.md`):
 /// Timeline (calendars, then events in story order), Knowledge (facts) and
 /// Threads. A view's row opens the view.
 fn story_items(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) -> Vec<TreeItem> {

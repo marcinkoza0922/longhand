@@ -1,5 +1,6 @@
-//! ODT export in Standard Manuscript Format (`docs/design.md` §9),
-//! written by hand: no crate writes ODT.
+//! ODT export in Standard Manuscript Format
+//! (`docs/design/import-export/export.md`), written by hand: no crate
+//! writes ODT.
 //!
 //! The package is `mimetype` (first and stored, as ODF requires),
 //! `META-INF/manifest.xml`, `meta.xml` (title, author, word count),

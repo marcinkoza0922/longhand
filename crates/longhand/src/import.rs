@@ -1,8 +1,7 @@
-//! Import in the app (`docs/design.md` §9, "In the app (milestone 8)",
-//! Import): what both imports share, the Scrivener preview
-//! ([`ScrivenerPreview`]) and the split view for a manuscript
-//! ([`view::ImportView`]). The app runs the Scrivener import (`app.rs`), the
-//! workspace the manuscript's (`workspace/import.rs`).
+//! Import in the app (`docs/design/import-export/import.md`): what both
+//! imports share, the Scrivener preview ([`ScrivenerPreview`]) and the split
+//! view for a manuscript ([`view::ImportView`]). The app runs the Scrivener
+//! import (`app.rs`), the workspace the manuscript's (`workspace/import.rs`).
 //!
 //! Both read their source off the UI thread into a plan
 //! (`longhand_core::import`), show it, and only write it when the writer

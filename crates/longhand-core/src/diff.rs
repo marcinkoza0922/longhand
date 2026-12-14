@@ -1,4 +1,4 @@
-//! Diffs of records for review (`docs/design.md` §4, Proposals): what a
+//! Diffs of records for review (`docs/design/agents/proposals.md`): what a
 //! proposal would change.
 //!
 //! An entity sheet is diffed as its frontmatter fields, one per row (old →

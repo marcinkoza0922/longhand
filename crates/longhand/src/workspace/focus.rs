@@ -1,4 +1,4 @@
-//! Focus mode and typewriter scrolling (`docs/design.md` §5, Writing aids).
+//! Focus mode and typewriter scrolling (`docs/design/editor/writing-aids.md`).
 //!
 //! Focus mode hides the binder, the inspector, the bottom panel and the
 //! status bar, and tells the open document (the editor hides its toolbar

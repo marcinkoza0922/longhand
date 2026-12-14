@@ -1,4 +1,4 @@
-//! The bottom panel, under the editor (`docs/design.md` §8, Layout): two
+//! The bottom panel, under the editor (`docs/design/ui/README.md#layout`): two
 //! tabs, **Review** and **Diagnostics**.
 //!
 //! Review lists open proposals, with the selected one's diff beside the

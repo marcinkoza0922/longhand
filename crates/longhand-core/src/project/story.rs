@@ -1,5 +1,5 @@
 //! The project's story records: calendars, events, facts and threads
-//! (`docs/design.md` §3, "Story records in the app"), the timeline and
+//! (`docs/design/file-formats/story-records.md`), the timeline and
 //! knowledge built from them, and staleness.
 
 use std::collections::BTreeMap;
@@ -297,8 +297,9 @@ impl Project {
     /// `human`. Fails with [`crate::Error::ChangedOnDisk`] if its file
     /// changed since it was read (as for sheets). The id must exist.
     ///
-    /// The record's `source_hashes` are kept as they are in memory: the
-    /// writer's edits don't touch them (`docs/design.md` §3, Staleness).
+    /// The record's `source_hashes` are kept as they are
+    /// in memory: the writer's edits don't touch them
+    /// (`docs/design/file-formats/story-records.md`, "Staleness").
     pub fn save_record<R: Stored>(&mut self, mut record: R) -> Result<()> {
         let id = record.id().clone();
         let current = self.record::<R>(&id).ok_or_else(|| no_record(R::KIND, &id))?;
@@ -345,8 +346,8 @@ impl Project {
     }
 
     /// Change a record's id and every reference to it
-    /// (`docs/design.md` §3, "Ids"). Returns how many files changed
-    /// besides the record's own.
+    /// (`docs/design/file-formats/story-records.md`, "Ids"). Returns how
+    /// many files changed besides the record's own.
     pub fn change_record_id<R: Stored>(&mut self, id: &Slug, new_id: &Slug) -> Result<usize> {
         let current = self.record::<R>(id).cloned().ok_or_else(|| no_record(R::KIND, id))?;
         if id == new_id {

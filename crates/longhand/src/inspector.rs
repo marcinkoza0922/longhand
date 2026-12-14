@@ -1,5 +1,5 @@
 //! The inspector: the right panel, showing context for the open item
-//! (`docs/design.md` §8, Layout).
+//! (`docs/design/ui/README.md#layout`).
 //!
 //! For a scene: its metadata as a form, a few facts (chapter, words toward
 //! the goal), the story-bible entries its prose mentions and the names it

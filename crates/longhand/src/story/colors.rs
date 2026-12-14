@@ -1,6 +1,6 @@
 //! Colors and icons shared by the story views, so a thread or a knowledge
 //! state looks the same everywhere. Color is never the only signal: every
-//! knowledge state also has an icon (`docs/design.md` §3, "Knowledge").
+//! knowledge state also has an icon (`docs/design/file-formats/knowledge.md`).
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::{App, Hsla};
@@ -8,7 +8,7 @@ use longhand_core::story::records::{KnowledgeState, THREAD_COLORS};
 
 /// A thread's color: its `color` key (`thread-1` … `thread-8`), or by its
 /// index among the threads if it has none. From the theme's semantic
-/// palette (`docs/design.md` §8, Themes).
+/// palette (`docs/design/ui/themes.md`).
 pub fn thread_color(key: Option<&str>, index: usize, cx: &App) -> Hsla {
     let slot = key.and_then(|k| THREAD_COLORS.iter().position(|c| *c == k)).unwrap_or(index % THREAD_COLORS.len());
     crate::theme::semantic_color_at(slot, cx)

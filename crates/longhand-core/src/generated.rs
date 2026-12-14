@@ -1,6 +1,6 @@
-//! Files Longhand generates for agents (`docs/design.md` §4): `AGENTS.md`
-//! (how to work with the project), `CLAUDE.md` (`@AGENTS.md`) and
-//! `.mcp.json` (registers `longhand mcp`).
+//! Files Longhand generates for agents (`docs/design/agents/milestone-5.md`,
+//! "Generated files"): `AGENTS.md` (how to work with the project), `CLAUDE.md`
+//! (`@AGENTS.md`) and `.mcp.json` (registers `longhand mcp`).
 //!
 //! They are written when a project is created and checked whenever it
 //! opens. A file is only written when its content changes, and the

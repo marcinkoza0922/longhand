@@ -1,8 +1,9 @@
-//! Annotation commands that need the workspace (`docs/design.md` §3,
-//! Annotations, "In the app"): the ones that ask for text (a comment, a
-//! reply, a replacement: several lines, `Workspace::prompt_text`) and the
-//! inspector's requests (jump to one, place an orphan at the selection,
-//! delete). The rest live in the editor (`editor/annotations.rs`).
+//! Annotation commands that need the workspace
+//! (`docs/design/file-formats/annotations.md`, "In the app"): the ones
+//! that ask for text (a comment, a reply, a replacement: several lines,
+//! `Workspace::prompt_text`) and the inspector's requests (jump to one,
+//! place an orphan at the selection, delete). The rest live in the editor
+//! (`editor/annotations.rs`).
 
 use gpui_kit::*;
 use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind};

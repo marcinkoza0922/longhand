@@ -1,6 +1,6 @@
 //! Annotations: comments, suggestions, link overrides and revision marks,
-//! stored outside the scene in `annotations/<scene>.jsonl` (`docs/design.md`
-//! §3, Annotations).
+//! stored outside the scene in `annotations/<scene>.jsonl`
+//! (`docs/design/file-formats/annotations.md`).
 //!
 //! Each line of the file is one [`Annotation`]. In memory a scene's
 //! annotations are a [`SceneAnnotations`]: the records plus where each one

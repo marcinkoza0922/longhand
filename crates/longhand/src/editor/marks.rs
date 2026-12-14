@@ -1,6 +1,6 @@
 //! Marks: ranges of the text that the editor flags beside the text, with a
 //! gutter icon on the line where each starts and a tick on the overview
-//! ruler (`docs/design.md` §5, "Gutter, overview ruler and spacing").
+//! ruler (`docs/design/editor/README.md#gutter-overview-ruler-and-spacing`).
 //!
 //! Marks come in layers, each set whole by its owner (annotations,
 //! diagnostics) whenever it changes; the owner keeps them in step with
@@ -59,7 +59,7 @@ pub enum MarkKind {
     Closed,
     Spelling,
     Grammar,
-    /// A revision mark, in its pass's color (`docs/design.md` §6).
+    /// A revision mark, in its pass's color (`docs/design/revision-tools.md`).
     Revision(Hsla),
 }
 

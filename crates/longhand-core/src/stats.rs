@@ -1,5 +1,5 @@
-//! Writing sessions and progress towards the goals (`docs/design.md` §5,
-//! Writing aids).
+//! Writing sessions and progress towards the goals
+//! (`docs/design/editor/writing-aids.md`).
 //!
 //! A session is a stretch of writing: it starts with the first change to a
 //! scene's prose and ends after [`IDLE`] without one, or when the project

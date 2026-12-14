@@ -1,8 +1,8 @@
-//! EPUB 3 export (`docs/design.md` §9), written by hand with the `zip`
-//! crate: `mimetype` first and stored, `META-INF/container.xml`, the
-//! package document, `nav.xhtml` (plus `toc.ncx` for older readers), a
-//! small stylesheet, the cover if there is one, a title page and one XHTML
-//! file per chapter, whose footnotes are endnotes at its end.
+//! EPUB 3 export (`docs/design/import-export/export.md`), written by hand with
+//! the `zip` crate: `mimetype` first and stored, `META-INF/container.xml`,
+//! the package document, `nav.xhtml` (plus `toc.ncx` for older readers),
+//! a small stylesheet, the cover if there is one, a title page and one
+//! XHTML file per chapter, whose footnotes are endnotes at its end.
 
 use std::fmt::Write as _;
 use std::io::{Cursor, Write as _};

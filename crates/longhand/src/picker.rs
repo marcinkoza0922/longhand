@@ -1,4 +1,4 @@
-//! Pickers: a fuzzy-filtered list in a dialog (`docs/design.md` §8).
+//! Pickers: a fuzzy-filtered list in a dialog (`docs/design/ui/keymaps.md`).
 //!
 //! One component serves the command palette, the scene and entity pickers,
 //! and the questions a command asks ("Move scene to chapter…"). The opener

@@ -1,4 +1,5 @@
-//! Version control: every project is a git repository (`docs/design.md` §7).
+//! Version control: every project is a git repository
+//! (`docs/design/version-control.md`).
 //!
 //! Longhand commits a snapshot of the whole project folder, the way
 //! `git add --all && git commit` would, respecting `.gitignore`. All local
@@ -44,9 +45,10 @@ pub struct Author {
 }
 
 impl Author {
-    /// An agent, as the author of its commits: `<name> (agent)` with the
-    /// email `<name>@agents.longhand.invalid` (`docs/design.md` §4). `name`
-    /// is the agent's slug, such as `claude-code`.
+    /// An agent, as the author of its commits: `<name>
+    /// (agent)` with the email `<name>@agents.longhand.invalid`
+    /// (`docs/design/agents/milestone-5.md`). `name` is the agent's slug,
+    /// such as `claude-code`.
     pub fn agent(name: &str) -> Self {
         Self { name: format!("{name} (agent)"), email: format!("{name}@agents.longhand.invalid") }
     }
@@ -156,7 +158,7 @@ impl Vcs {
     /// tree, on top of HEAD: a path that no longer exists is deleted, and
     /// every other file stays as it is in HEAD, changed or not. Agents'
     /// commits use this, so the writer's concurrent edits are never
-    /// attributed to an agent (`docs/design.md` §4).
+    /// attributed to an agent (`docs/design/agents/milestone-5.md`).
     ///
     /// `message` is used as is (its first line is the summary), followed by
     /// the list of changed files. `committer` defaults to `author`. Paths

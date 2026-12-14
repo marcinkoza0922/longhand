@@ -1,7 +1,7 @@
-//! `longhand install-desktop` (`docs/design.md` §9, Project archive): a
-//! desktop entry for Longhand, and shared-mime-info types for the
-//! `.longhand` archive and a project's `longhand.toml`, so both open in
-//! Longhand with a double-click. Linux desktops only; under
+//! `longhand install-desktop` (`docs/design/import-export/export.md`,
+//! "Project archive"): a desktop entry for Longhand, and shared-mime-info
+//! types for the `.longhand` archive and a project's `longhand.toml`, so
+//! both open in Longhand with a double-click. Linux desktops only; under
 //! `$XDG_DATA_HOME` (`~/.local/share`).
 
 use std::ffi::OsString;

@@ -1,6 +1,6 @@
-//! Reading a DOCX manuscript into a [`SourceDoc`] (`docs/design.md` §9):
-//! a forgiving reader over `word/document.xml`, `styles.xml` and
-//! `footnotes.xml` with `quick-xml`.
+//! Reading a DOCX manuscript into a [`SourceDoc`]
+//! (`docs/design/import-export/import.md`): a forgiving reader over
+//! `word/document.xml`, `styles.xml` and `footnotes.xml` with `quick-xml`.
 //!
 //! Our own reader, since docx-rs's hangs on some damaged files. It reads
 //! paragraphs and their runs; italic and bold (direct, from the run's

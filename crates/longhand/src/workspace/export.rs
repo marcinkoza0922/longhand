@@ -1,6 +1,6 @@
-//! Export from the workspace (`docs/design.md` §9): the Export dialog, the
-//! project archive, and their reports in the status bar. The dialogs
-//! themselves are in `crate::export`.
+//! Export from the workspace (`docs/design/import-export/export.md`):
+//! the Export dialog, the project archive, and their reports in the status
+//! bar. The dialogs themselves are in `crate::export`.
 
 use std::cell::Cell;
 use std::path::{Path, PathBuf};

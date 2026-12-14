@@ -1,7 +1,7 @@
 //! The manual as a read-only page in the editor area: the chapter list
 //! beside the page, links between chapters and to sections, keys for the
 //! active keymap, keyboard scrolling and find in the page
-//! (`docs/design.md` §8, Help).
+//! (`docs/design/ui/help.md`).
 //!
 //! A chapter is drawn as one Markdown view per section, in a scrolling
 //! column, so a section can be scrolled to the top and found again.

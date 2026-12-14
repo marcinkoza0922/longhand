@@ -1,4 +1,4 @@
-//! The user manual (`docs/design.md` §8, Help): Markdown chapters in
+//! The user manual (`docs/design/ui/help.md`): Markdown chapters in
 //! `crates/longhand/manual/`, built into the binary, shown by [`view`].
 //!
 //! Keys are written as the command's name in braces, `{workspace::Save}`,

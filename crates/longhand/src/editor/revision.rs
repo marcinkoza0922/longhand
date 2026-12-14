@@ -1,6 +1,6 @@
-//! Revision passes in the prose editor (`docs/design.md` §6, "Revision
-//! passes in the app"): marking the writer's edits while a pass is active,
-//! drawing the marks, and accepting or reverting them.
+//! Revision passes in the prose editor (`docs/design/revision-tools.md`,
+//! "Revision passes in the app"): marking the writer's edits while a pass
+//! is active, drawing the marks, and accepting or reverting them.
 //!
 //! - The workspace tells the editor the project's passes, the active one and
 //!   whether marks are shown ([`SceneEditor::set_revision_passes`],
