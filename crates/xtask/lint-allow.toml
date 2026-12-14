@@ -73,8 +73,5 @@ rs_files = [
     "crates/longhand/src/story/timeline_view.rs",
     "crates/longhand/src/story/timeline_view/model.rs",
     "crates/longhand/src/story/timeline_view/tests.rs",
-    "crates/longhand/src/workspace.rs",
-    "crates/longhand/src/workspace/bible.rs",
-    "crates/longhand/src/workspace/tests.rs",
     "crates/xtask/src/main.rs",
 ]
