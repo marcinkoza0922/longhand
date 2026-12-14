@@ -6,6 +6,7 @@
 //! - `themes update`: refresh the bundled theme snapshots ([`themes`]).
 
 mod export;
+mod import;
 mod themes;
 
 use std::path::{Path, PathBuf};
@@ -53,6 +54,12 @@ Commands:
       --export FORMAT        Open the Export dialog (Ctrl+Shift+X, before any --keys) with
                              FORMAT chosen: docx, odt, epub, pdf or md; pdf:manuscript
                              for a PDF in the manuscript layout
+      --import SOURCE        Start an import without the file dialog (sets LONGHAND_IMPORT):
+                             a .scriv folder shows the Scrivener preview on the welcome
+                             screen (crates/longhand-core/tests/fixtures/scrivener/
+                             Harbour.scriv); a .docx, .md or .txt file opens the split
+                             view in the project; sample-md or sample-docx, a generated
+                             eight-chapter manuscript
       --pass ID              Start with this revision pass active (the sample has
                              `trim` and `dialogue`)
       --view-state KEY=VALUE For a view:… item, what the view remembers in UI state
@@ -137,6 +144,8 @@ struct ShotArgs {
     export: Option<(String, Option<String>)>,
     /// Color themes to shoot each item in.
     themes: Vec<String>,
+    /// What to import: a `.scriv`, a manuscript, `sample-md` or `sample-docx`.
+    import: Option<String>,
 }
 
 /// How long after opening `--external` writes happen.
@@ -161,6 +170,7 @@ impl ShotArgs {
             pass: None,
             export: None,
             themes: Vec::new(),
+            import: None,
         };
         let mut args = args.iter();
         while let Some(arg) = args.next() {
@@ -174,6 +184,7 @@ impl ShotArgs {
                 "--config" => parsed.config = Some(value("--config")?.into()),
                 "--hide-panels" => parsed.hide_panels = true,
                 "--pass" => parsed.pass = Some(value("--pass")?),
+                "--import" => parsed.import = Some(value("--import")?),
                 "--export" => {
                     let spec = value("--export")?;
                     let (format, layout) = match spec.split_once(':') {
@@ -278,6 +289,10 @@ fn shot(args: ShotArgs) -> Result<()> {
         None => None,
     };
 
+    // An import: a Scrivener project's preview is on the welcome screen.
+    let import = args.import.as_deref().map(|spec| import::source(spec, &out)).transpose()?;
+    let welcome = import.as_deref().is_some_and(import::is_scrivener);
+
     // With themes: each in a config directory of its own.
     let themes: Vec<Option<&String>> =
         if args.themes.is_empty() { vec![None] } else { args.themes.iter().map(Some).collect() };
@@ -314,6 +329,12 @@ fn shot(args: ShotArgs) -> Result<()> {
         if let Some(keys) = &keys {
             command.env("LONGHAND_KEYS", keys);
         }
+        if let Some(path) = &import {
+            command.env("LONGHAND_IMPORT", path);
+        }
+        if !welcome {
+            command.arg(&project);
+        }
         if let Some(theme) = theme {
             // The --config file, if any, with the theme set in it.
             let config = out.join("config-themes").join(theme_slug(theme));
@@ -331,7 +352,6 @@ fn shot(args: ShotArgs) -> Result<()> {
             command.env("XDG_CONFIG_HOME", home);
         }
         let mut child = command
-            .arg(&project)
             .env("XDG_STATE_HOME", &state)
             .stdout(fs::File::create(&log)?)
             .stderr(Stdio::from(fs::File::options().append(true).open(&log)?))
@@ -362,6 +382,11 @@ fn shot(args: ShotArgs) -> Result<()> {
             if let Some(layout) = layout {
                 name.push_str(&format!("-{layout}"));
             }
+        }
+        if let Some(path) = &import {
+            let stem = path.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+            let kind = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+            name = format!("import-{stem}-{kind}");
         }
         if args.keys.is_some() {
             name.push_str("-keys");
@@ -608,6 +633,7 @@ mod tests {
         let parsed = ShotArgs::parse(&args(&["--export", "pdf:manuscript"])).unwrap();
         assert_eq!(parsed.export, Some(("pdf".into(), Some("manuscript".into()))));
         assert!(ShotArgs::parse(&args(&["--export", "rtf"])).is_err());
+        assert_eq!(ShotArgs::parse(&args(&["--import", "sample-docx"])).unwrap().import.as_deref(), Some("sample-docx"));
     }
 
     #[test]

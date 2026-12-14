@@ -56,6 +56,15 @@ adding scripts.
   `pdf:manuscript` for a PDF in the manuscript layout. To look at the
   exported files themselves, `cargo xtask export <format>` writes one
   headlessly and prints its path.
+- `--import SOURCE` starts an import without the file dialog (the app reads
+  `LONGHAND_IMPORT`). A `.scriv` folder opens the Scrivener preview on the
+  welcome screen (fixtures: `crates/longhand-core/tests/fixtures/scrivener/
+  Harbour.scriv`, `Lighthouse.scriv`); a `.docx`, `.md` or `.txt` file opens
+  Import manuscript's split view in the sample project; `sample-md` or
+  `sample-docx` generates an eight-chapter manuscript (the DOCX through the
+  app's own exporter, with its cover page) and opens it. `--keys 'end'`
+  scrolls the result, `--keys 'ctrl-enter'` imports it. Keys don't run on
+  the welcome screen. Shots are named `import-<file>-<ext>.png`.
 - `--config FILE` starts the app with FILE as its `config.toml`, in a
   private `XDG_CONFIG_HOME` (so the writer's config is neither read nor
   written): e.g. `[focus]\nfullscreen = false` with `--keys 'ctrl-alt-z'`
