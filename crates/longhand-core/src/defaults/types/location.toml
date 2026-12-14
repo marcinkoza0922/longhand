@@ -10,6 +10,7 @@ help = "Other names for this place. Used for automatic links."
 [[field]]
 key = "within"
 kind = "ref"
+to = "location"
 help = "The larger location this one is part of."
 
 [[field]]
