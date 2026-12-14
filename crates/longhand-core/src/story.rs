@@ -20,3 +20,6 @@ pub mod timeline;
 pub use calendar::{Calendar, Calendars};
 pub use records::{Event, Fact, RecordKind, RecordRef, StoryRecord, Thread};
 pub use time::{Date, Span, TimeSpec};
+
+#[cfg(test)]
+mod tests;

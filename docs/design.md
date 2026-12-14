@@ -474,6 +474,54 @@ fields one per row as for entities (long text by line); a fact's states
 are one row per character. `provenance` and `source_hashes` are left out
 of the diff.
 
+Settled while building it:
+
+- **Dates.** Month, day, hour, minute and second may be one or two
+  digits (`1182-3-4T6:05`; shown as `1182-03-04T06:05`). The shape check
+  refuses month or day 0 and minutes or seconds of 60 or more; whether
+  month 13 or hour 30 exists is the calendar's to say. An offset's
+  amounts may be spaced or not (`1d 6h`, `1d6h`); an empty or negative
+  offset is refused (use `before`).
+- **Calendars.** Besides the checks listed in `Calendar::validate`, month
+  and weekday names must be there and differ, and `but_every` needs
+  `except_every`. Leap years before a year are counted in closed form
+  (inclusion–exclusion over the rule's divisors), so any year costs the
+  same. A calendar whose epoch names a missing calendar or a date that
+  doesn't exist, or whose epoch chain loops, is a problem and starts at
+  tick 0; calendars placed through it are placed from there, with no
+  problem of their own.
+- **Display.** A span is shown in the coarsest whole units both its ends
+  fall on, never coarser than its precision: a month written in one
+  calendar shows as the days it covers in another; a range covering a
+  whole year shows as the year ("1182 AC"); a span that doesn't start and
+  end at midnight shows times of day ("14 Thaw 1182 AC, 18:00 – 16 Thaw
+  1182 AC, 10:00", or "…, 18:00 – 21:00" within a day). Seconds show only
+  if not zero or the precision is seconds. The epoch label follows only
+  the last year ("Harvest 1181 – Thaw 1182 AC"); negative years show as
+  "-12".
+- **Gaps.** No gap is "the same day"; under a minute "moments later";
+  then whole minutes, hours and days (rounded down); under a year "about
+  N months" (rounded); then "N years" (rounded). A month is the default
+  calendar's average year over its number of months.
+- **Story order ties.** On the same start, end and reading position, a
+  scene comes before an event (as in reading order), then by title, then
+  id. Items with no reading position (unplaced scenes, events no placed
+  scene depicts) come after those with one on a tie. An event's reading
+  position is its earliest depicting scene in reading order, not the
+  first it lists.
+- **Undated items** are sorted by reading position (an event right after
+  the scene that first depicts it), then unplaced scenes by title, then
+  events no placed scene depicts by title. A time that doesn't resolve
+  makes its item undated.
+- **Scene times.** A scene whose own `time` doesn't resolve stays
+  unresolved; it doesn't fall back to its events. Undated or unresolved
+  depicting events are left out of the hull. A scene's time depends on
+  its depicting events for cycle finding, so an event `after` the scene
+  that depicts it (when the scene has no `time`) is a cycle.
+- **Knowledge.** A change with no anchor, or more than one, can't be
+  placed (it counts in `unplaced`). If a fact lists a character in two
+  `[[state]]` tables, the first counts.
+
 ### Annotations
 
 Annotations are stored **outside the scene file**, one JSONL file per scene,

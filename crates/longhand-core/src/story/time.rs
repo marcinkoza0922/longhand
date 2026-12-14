@@ -40,8 +40,45 @@ impl Date {
     /// Parse a date; the error says which part is wrong. Only the shape is
     /// checked here: whether month 13 exists is up to the calendar.
     pub fn parse(text: &str) -> Result<Self, String> {
-        let _ = text;
-        todo!("milestone 6: Date::parse")
+        let text = text.trim();
+        if text.is_empty() {
+            return Err(format!("The date is empty. {DATE_SHAPES}"));
+        }
+        let wrong = |what: &str| format!("\"{text}\" isn't a date: {what}. {DATE_SHAPES}");
+        let (date, time) = match text.split_once('T') {
+            Some((date, time)) => (date, Some(time)),
+            None => (text, None),
+        };
+        let (negative, date) = match date.strip_prefix('-') {
+            Some(date) => (true, date),
+            None => (false, date),
+        };
+        let mut parts = date.split('-');
+        let year = parts.next().unwrap_or_default();
+        if year.is_empty() || !year.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(wrong("it doesn't start with a year"));
+        }
+        let year: i64 = year.parse().map_err(|_| wrong("the year is too large"))?;
+        let year = if negative { -year } else { year };
+        let mut counted = |name: &str| -> Result<Option<u32>, String> {
+            let Some(part) = parts.next() else { return Ok(None) };
+            match field(part) {
+                None => Err(wrong(&format!("the {name} should be a number of one or two digits"))),
+                Some(0) => Err(wrong(&format!("{name}s count from 1, so there is no {name} 0"))),
+                Some(n) => Ok(Some(n)),
+            }
+        };
+        let month = counted("month")?;
+        let day = counted("day")?;
+        if parts.next().is_some() {
+            return Err(wrong("it has too many parts"));
+        }
+        let time = match time {
+            None => None,
+            Some(_) if day.is_none() => return Err(wrong("a time of day needs a day before it")),
+            Some(time) => Some(parse_clock(time).map_err(|what| wrong(&what))?),
+        };
+        Ok(Self { year, month, day, time })
     }
 
     /// The unit the date names.
@@ -54,6 +91,30 @@ impl Date {
             (.., Some((_, _, Some(_)))) => Precision::Second,
         }
     }
+}
+
+/// How dates are written, for error messages.
+const DATE_SHAPES: &str = "Write a date as YEAR, YEAR-MM, YEAR-MM-DD, YEAR-MM-DDTHH:MM or YEAR-MM-DDTHH:MM:SS, \
+                           such as 1182-03-14T18:00.";
+
+/// One or two digits.
+fn field(text: &str) -> Option<u32> {
+    (matches!(text.len(), 1 | 2) && text.bytes().all(|b| b.is_ascii_digit())).then(|| text.parse().ok())?
+}
+
+/// `HH:MM` or `HH:MM:SS`. Hours are up to the calendar; minutes and
+/// seconds are always 00 to 59.
+fn parse_clock(text: &str) -> Result<(u32, u32, Option<u32>), String> {
+    let shape = || "the time of day should be HH:MM or HH:MM:SS".to_owned();
+    let parts: Vec<&str> = text.split(':').collect();
+    if !matches!(parts.len(), 2 | 3) {
+        return Err(shape());
+    }
+    let fields: Vec<u32> = parts.iter().map(|p| field(p)).collect::<Option<_>>().ok_or_else(shape)?;
+    if fields[1..].iter().any(|&n| n >= 60) {
+        return Err("minutes and seconds go from 00 to 59".to_owned());
+    }
+    Ok((fields[0], fields[1], fields.get(2).copied()))
 }
 
 impl fmt::Display for Date {
@@ -190,7 +251,46 @@ impl TimeSpec {
     /// parse, an offset that parses, a relative time naming exactly one of
     /// `event` and `scene`. References and calendars aren't checked here.
     pub fn check(&self) -> Result<(), String> {
-        // Placeholder until the real one.
+        let ways =
+            [self.at.is_some(), self.from.is_some() || self.to.is_some(), self.after.is_some(), self.before.is_some()];
+        match ways.iter().filter(|&&way| way).count() {
+            0 => {
+                return Err("A time needs one of at, from and to, after or before, such as at = \"1182-03-14\".".into());
+            }
+            1 => {}
+            _ => return Err("A time takes only one of at, from and to, after and before.".into()),
+        }
+        match (&self.from, &self.to) {
+            (Some(_), None) => {
+                return Err("from needs a to: the time runs from the start of from to the end of to.".into());
+            }
+            (None, Some(_)) => {
+                return Err("to needs a from: the time runs from the start of from to the end of to.".into());
+            }
+            _ => {}
+        }
+        for (key, date) in [("at", &self.at), ("from", &self.from), ("to", &self.to)] {
+            if let Some(date) = date {
+                Date::parse(date.as_str()).map_err(|e| format!("{key}: {e}"))?;
+            }
+        }
+        for (key, relative) in [("after", &self.after), ("before", &self.before)] {
+            let Some(relative) = relative else { continue };
+            match (&relative.event, &relative.scene) {
+                (Some(_), Some(_)) => {
+                    return Err(format!("{key} names both an event and a scene; a time is relative to one of them."));
+                }
+                (None, None) => {
+                    return Err(format!(
+                        "{key} needs the event or scene it's relative to, such as {key} = {{ event = \"the-wedding\", offset = \"2d\" }}."
+                    ));
+                }
+                _ => {}
+            }
+            if let Some(offset) = &relative.offset {
+                parse_offset(offset, 86_400).map_err(|e| format!("{key}: {e}"))?;
+            }
+        }
         Ok(())
     }
 
@@ -209,14 +309,84 @@ impl TimeSpec {
     /// Fails, in words, on a bad shape, an unknown calendar, a date the
     /// calendar doesn't have, or a missing reference.
     pub fn resolve(&self, calendars: &Calendars, referenced: Option<&Span>) -> Result<Span, String> {
-        let _ = (calendars, referenced);
-        todo!("milestone 6: TimeSpec::resolve")
+        self.check()?;
+        let calendar = self.calendar.as_ref();
+        if let Some(at) = &self.at {
+            return calendars.span(at.as_str(), calendar);
+        }
+        if let (Some(from), Some(to)) = (&self.from, &self.to) {
+            let start = calendars.span(from.as_str(), calendar)?;
+            let end = calendars.span(to.as_str(), calendar)?;
+            if end.end < start.start {
+                return Err(format!("It ends ({}) before it starts ({}).", to.as_str(), from.as_str()));
+            }
+            return Ok(Span { start: start.start, end: end.end, precision: Precision::Range });
+        }
+        let (relative, sign) = match (&self.after, &self.before) {
+            (Some(after), _) => (after, 1),
+            (None, Some(before)) => (before, -1),
+            (None, None) => unreachable!("check() requires a way of giving the time"),
+        };
+        let Some(referenced) = referenced else {
+            let reference = self.reference().expect("check() requires a reference");
+            return Err(format!("It's relative to {reference}, which has no time."));
+        };
+        let per_day = calendars.lookup(calendar)?.0.seconds_per_day();
+        let offset = match &relative.offset {
+            Some(offset) => parse_offset(offset, per_day)? * sign,
+            None => 0,
+        };
+        let moved = |tick: i64| tick.checked_add(offset).ok_or_else(|| "It's too far away to place.".to_owned());
+        Ok(Span { start: moved(referenced.start)?, end: moved(referenced.end)?, precision: referenced.precision })
+    }
+}
+
+impl fmt::Display for TimeRef {
+    /// `the event "the-wedding"`, for messages.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Event(id) => write!(f, "the event \"{id}\""),
+            Self::Scene(id) => write!(f, "the scene \"{id}\""),
+        }
     }
 }
 
 /// Parse an offset (`2d`, `1d 6h`, `90m`, `1w`) into ticks, a day being
 /// `seconds_per_day`.
 pub fn parse_offset(text: &str, seconds_per_day: i64) -> Result<i64, String> {
-    let _ = (text, seconds_per_day);
-    todo!("milestone 6: parse_offset")
+    let text = text.trim();
+    let wrong = || {
+        format!(
+            "\"{text}\" isn't an offset. Write one or more amounts with units w (weeks), d (days), h (hours), \
+             m (minutes) or s (seconds), such as 2d or 1d 6h."
+        )
+    };
+    let too_large = || format!("The offset \"{text}\" is too large.");
+    if text.is_empty() {
+        return Err(wrong());
+    }
+    let mut rest = text;
+    let mut total: i64 = 0;
+    while !rest.is_empty() {
+        let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        if digits == 0 {
+            return Err(wrong());
+        }
+        let amount: i64 = rest[..digits].parse().map_err(|_| too_large())?;
+        let mut after = rest[digits..].chars();
+        let unit = match after.next() {
+            Some('w') => seconds_per_day.checked_mul(7).ok_or_else(too_large)?,
+            Some('d') => seconds_per_day,
+            Some('h') => 3600,
+            Some('m') => 60,
+            Some('s') => 1,
+            _ => return Err(wrong()),
+        };
+        total = amount.checked_mul(unit).and_then(|n| total.checked_add(n)).ok_or_else(too_large)?;
+        rest = after.as_str().trim_start();
+    }
+    Ok(total)
 }
+
+#[cfg(test)]
+mod tests;
