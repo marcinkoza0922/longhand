@@ -7,7 +7,7 @@ use docx_rs::{
 };
 
 use super::*;
-use crate::import::split::{self, ChapterRule};
+use crate::import::split::{self, ChapterRule, SourceBlock, SourceKind};
 
 use SourceKind::{Centered, Heading, PageBreak, Paragraph as Plain, Quote};
 
