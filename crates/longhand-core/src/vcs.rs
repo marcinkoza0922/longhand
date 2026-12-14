@@ -41,6 +41,15 @@ pub struct Author {
     pub email: String,
 }
 
+impl Author {
+    /// An agent, as the author of its commits: `<name> (agent)` with the
+    /// email `<name>@agents.longhand.invalid` (`docs/design.md` §4). `name`
+    /// is the agent's slug, such as `claude-code`.
+    pub fn agent(name: &str) -> Self {
+        Self { name: format!("{name} (agent)"), email: format!("{name}@agents.longhand.invalid") }
+    }
+}
+
 /// A file left out of a commit because it exceeds a size limit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeldBack {
@@ -122,68 +131,100 @@ impl Vcs {
     pub fn commit_all(&mut self, message: Option<&str>, author: &Author, limits: &Versioning) -> Result<CommitOutcome> {
         let repo = gix::open(&self.root).map_err(vcs)?;
         let head_commit = repo.head_id().ok().map(|id| id.detach());
-        let old = match head_commit {
-            Some(_) => tree_files(&repo, repo.head_tree_id().map_err(vcs)?.detach())?,
-            None => BTreeMap::new(),
-        };
+        let old = head_files(&repo, head_commit)?;
 
         let mut files = self.scan(&repo)?;
         let held_back = hold_back(&mut files, &old, limits);
         let mut new = BTreeMap::new();
-        for file in &mut files {
-            let id = match file.id {
-                Some(id) => id,
-                None => {
-                    let path = self.root.join(&file.path);
-                    let bytes = fs::read(&path).map_err(|e| Error::io(&path, e))?;
-                    let id = repo.write_blob(&bytes).map_err(vcs)?.detach();
-                    if let Ok(meta) = fs::metadata(&path)
-                        && let Ok(modified) = meta.modified()
-                    {
-                        let binary = is_binary(&bytes);
-                        self.hashes
-                            .insert(file.path.clone(), CachedHash { modified, size: meta.len(), id, binary });
-                    }
-                    id
-                }
-            };
-            new.insert(file.path.clone(), (file.kind, id));
+        for file in &files {
+            new.insert(file.path.clone(), (file.kind, self.blob_id(&repo, file)?));
         }
 
         let changes = Changes::between(&old, &new);
         if head_commit.is_some() && changes.is_empty() {
             return Ok(CommitOutcome { commit: None, summary: None, held_back });
         }
-
-        // Objects referenced by the new tree must exist before it is written,
-        // which `write_blob` above made sure of, including unchanged files.
-        let mut editor = repo.empty_tree().edit().map_err(vcs)?;
-        for (path, (kind, id)) in &new {
-            editor.upsert(path.as_str(), *kind, *id).map_err(vcs)?;
-        }
-        let tree = editor.write().map_err(vcs)?.detach();
-
         let summary = if head_commit.is_none() { "Created project".to_owned() } else { changes.summary() };
-        let full_message = match message.map(str::trim).filter(|m| !m.is_empty()) {
-            Some(own) => format!("{own}\n\n{}\n", changes.details()),
-            None => format!("{summary}\n\n{}\n", changes.details()),
-        };
-        let signature = gix::actor::Signature {
-            name: author.name.as_str().into(),
-            email: author.email.as_str().into(),
-            time: gix::date::Time::now_local_or_utc(),
-        };
-        let mut time = gix::date::parse::TimeBuf::default();
-        let sig = signature.to_ref(&mut time);
-        let commit = repo.commit_as(sig, sig, "HEAD", &full_message, tree, head_commit).map_err(vcs)?.detach();
-
-        // Keep the index in step with HEAD, so `git status` in the folder
-        // shows a clean tree instead of every file as staged for deletion.
-        let mut index = repo.index_from_tree(&tree).map_err(vcs)?;
-        index.write(Default::default(), Default::default()).map_err(vcs)?;
-
         let summary = message.map(str::trim).filter(|m| !m.is_empty()).map(str::to_owned).unwrap_or(summary);
+        let commit = write_commit(&repo, &new, &format!("{summary}\n\n{}\n", changes.details()), author, author, head_commit)?;
         Ok(CommitOutcome { commit: Some(commit.to_string()), summary: Some(summary), held_back })
+    }
+
+    /// Commit only `paths` (relative to the root), as they are in the work
+    /// tree, on top of HEAD: a path that no longer exists is deleted, and
+    /// every other file stays as it is in HEAD, changed or not. Agents'
+    /// commits use this, so the writer's concurrent edits are never
+    /// attributed to an agent (`docs/design.md` §4).
+    ///
+    /// `message` is used as is (its first line is the summary), followed by
+    /// the list of changed files. `committer` defaults to `author`. Paths
+    /// that `.gitignore` excludes, or that exceed the size limits (as in
+    /// [`Self::commit_all`]), are left as they are in HEAD. Returns without
+    /// committing if none of the paths changed.
+    pub fn commit_paths(
+        &mut self,
+        paths: &[impl AsRef<Path>],
+        message: &str,
+        author: &Author,
+        committer: Option<&Author>,
+        limits: &Versioning,
+    ) -> Result<CommitOutcome> {
+        let repo = gix::open(&self.root).map_err(vcs)?;
+        let head_commit = repo.head_id().ok().map(|id| id.detach());
+        let old = head_files(&repo, head_commit)?;
+
+        // Scan everything, so size limits (the total of binaries) are
+        // judged exactly as `commit_all` would.
+        let mut files = self.scan(&repo)?;
+        let held = hold_back(&mut files, &old, limits);
+        let wanted: BTreeSet<String> = paths.iter().filter_map(|p| relative_slash_path(p.as_ref())).collect();
+        let held_back: Vec<HeldBack> = held.into_iter().filter(|h| wanted.contains(&h.path)).collect();
+
+        let mut new = old.clone();
+        for path in &wanted {
+            if held_back.iter().any(|h| &h.path == path) {
+                continue;
+            }
+            match files.iter().find(|f| &f.path == path) {
+                Some(file) => {
+                    new.insert(path.clone(), (file.kind, self.blob_id(&repo, file)?));
+                }
+                None => {
+                    new.remove(path);
+                }
+            }
+        }
+
+        let changes = Changes::between(&old, &new);
+        if changes.is_empty() {
+            return Ok(CommitOutcome { commit: None, summary: None, held_back });
+        }
+        let message = message.trim();
+        let summary = message.lines().next().filter(|l| !l.trim().is_empty()).map(str::to_owned);
+        let summary = summary.unwrap_or_else(|| changes.summary());
+        let body = if message.is_empty() { summary.clone() } else { message.to_owned() };
+        let full_message = format!("{body}\n\n{}\n", changes.details());
+        let commit = write_commit(&repo, &new, &full_message, author, committer.unwrap_or(author), head_commit)?;
+        Ok(CommitOutcome { commit: Some(commit.to_string()), summary: Some(summary), held_back })
+    }
+
+    /// The blob id of a scanned file, writing the blob if the file isn't in
+    /// the hash cache. Objects referenced by a new tree must exist before it
+    /// is written, which this makes sure of.
+    fn blob_id(&mut self, repo: &gix::Repository, file: &FileEntry) -> Result<ObjectId> {
+        if let Some(id) = file.id {
+            return Ok(id);
+        }
+        let path = self.root.join(&file.path);
+        let bytes = fs::read(&path).map_err(|e| Error::io(&path, e))?;
+        let id = repo.write_blob(&bytes).map_err(vcs)?.detach();
+        if let Ok(meta) = fs::metadata(&path)
+            && let Ok(modified) = meta.modified()
+        {
+            let binary = is_binary(&bytes);
+            self.hashes.insert(file.path.clone(), CachedHash { modified, size: meta.len(), id, binary });
+        }
+        Ok(id)
     }
 
     /// Who commits are attributed to: the git identity configured for this
@@ -288,6 +329,65 @@ fn hold_back(files: &mut Vec<FileEntry>, committed: &BTreeMap<String, (EntryKind
     });
     held.sort_by(|a, b| b.size.cmp(&a.size).then_with(|| a.path.cmp(&b.path)));
     held
+}
+
+/// All files in HEAD's tree, by path; none if there is no commit yet.
+fn head_files(repo: &gix::Repository, head_commit: Option<ObjectId>) -> Result<BTreeMap<String, (EntryKind, ObjectId)>> {
+    match head_commit {
+        Some(_) => tree_files(repo, repo.head_tree_id().map_err(vcs)?.detach()),
+        None => Ok(BTreeMap::new()),
+    }
+}
+
+/// Write a tree of `files` and commit it on top of `parent`, moving HEAD,
+/// and reset the index to the new tree.
+fn write_commit(
+    repo: &gix::Repository,
+    files: &BTreeMap<String, (EntryKind, ObjectId)>,
+    message: &str,
+    author: &Author,
+    committer: &Author,
+    parent: Option<ObjectId>,
+) -> Result<ObjectId> {
+    let mut editor = repo.empty_tree().edit().map_err(vcs)?;
+    for (path, (kind, id)) in files {
+        editor.upsert(path.as_str(), *kind, *id).map_err(vcs)?;
+    }
+    let tree = editor.write().map_err(vcs)?.detach();
+
+    let now = gix::date::Time::now_local_or_utc();
+    let signature = |who: &Author| gix::actor::Signature {
+        name: who.name.as_str().into(),
+        email: who.email.as_str().into(),
+        time: now,
+    };
+    let (author, committer) = (signature(author), signature(committer));
+    let (mut author_time, mut committer_time) = Default::default();
+    let commit = repo
+        .commit_as(committer.to_ref(&mut committer_time), author.to_ref(&mut author_time), "HEAD", message, tree, parent)
+        .map_err(vcs)?
+        .detach();
+
+    // Keep the index in step with HEAD, so `git status` in the folder
+    // shows a clean tree instead of every file as staged for deletion.
+    let mut index = repo.index_from_tree(&tree).map_err(vcs)?;
+    index.write(Default::default(), Default::default()).map_err(vcs)?;
+    Ok(commit)
+}
+
+/// A relative path as git spells it (`/`-separated, no `.` parts); `None`
+/// for an absolute path or one that leaves the root.
+fn relative_slash_path(path: &Path) -> Option<String> {
+    use std::path::Component;
+    let mut parts = Vec::new();
+    for component in path.components() {
+        match component {
+            Component::Normal(part) => parts.push(part.to_str()?),
+            Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    (!parts.is_empty()).then(|| parts.join("/"))
 }
 
 /// All files in `tree`, by path.
@@ -571,5 +671,74 @@ mod tests {
             "Test Writer <writer@example.com>|Edited scene dockside\n\
              Test Writer <writer@example.com>|Created project\n"
         );
+    }
+
+    fn head_blob(root: &Path, path: &str) -> Option<String> {
+        let repo = gix::open(root).unwrap();
+        let tree = repo.head_tree_id().unwrap().detach();
+        let (_, id) = *tree_files(&repo, tree).unwrap().get(path)?;
+        Some(String::from_utf8(repo.find_object(id).unwrap().data.clone()).unwrap())
+    }
+
+    #[test]
+    fn commits_only_the_given_paths() {
+        let (_dir, root, mut vcs) = setup();
+        let limits = Versioning::default();
+        fs::create_dir_all(root.join("bible/characters")).unwrap();
+        fs::write(root.join("bible/characters/tobin.md"), "Tobin").unwrap();
+        vcs.commit_all(None, &author(), &limits).unwrap();
+
+        // The writer edits a scene while the agent writes two sheets and
+        // deletes one.
+        fs::write(root.join(SCENES_DIR).join("dockside.md"), "The writer's edit.").unwrap();
+        fs::write(root.join("bible/characters/mara.md"), "Mara").unwrap();
+        fs::create_dir_all(root.join("proposals")).unwrap();
+        fs::write(root.join("proposals/p-1.toml"), "id = 'p-1'").unwrap();
+        fs::remove_file(root.join("bible/characters/tobin.md")).unwrap();
+
+        let agent = Author::agent("claude-code");
+        let paths = ["bible/characters/mara.md", "./proposals/p-1.toml", "bible/characters/tobin.md", "notes/never-written.md"];
+        let out = vcs
+            .commit_paths(&paths, "Bible pass\n\n- Created mara", &agent, Some(&author()), &limits)
+            .unwrap();
+        assert!(out.commit.is_some());
+        assert_eq!(out.summary.as_deref(), Some("Bible pass"));
+        assert_eq!(head_blob(&root, "manuscript/scenes/dockside.md").as_deref(), Some("The ship came in."));
+        assert_eq!(head_blob(&root, "bible/characters/mara.md").as_deref(), Some("Mara"));
+        assert!(head_blob(&root, "proposals/p-1.toml").is_some());
+        assert_eq!(head_blob(&root, "bible/characters/tobin.md"), None);
+
+        // Nothing new among the paths: no commit, though the scene changed.
+        let again = vcs.commit_paths(&paths, "Again", &agent, None, &limits).unwrap();
+        assert_eq!(again, CommitOutcome::default());
+
+        // The writer's edit is still there for the writer's own commit.
+        let out = vcs.commit_all(None, &author(), &limits).unwrap();
+        assert_eq!(out.summary.as_deref(), Some("Edited scene dockside"));
+
+        let Some(log) = git(&root, &["log", "--format=%an <%ae>|%cn|%s"]) else { return };
+        assert_eq!(
+            log.lines().nth(1),
+            Some("claude-code (agent) <claude-code@agents.longhand.invalid>|Test Writer|Bible pass")
+        );
+        let body = git(&root, &["log", "-1", "--skip=1", "--format=%B"]).unwrap();
+        assert!(body.contains("- Created mara") && body.contains("bible/characters/mara.md"), "{body}");
+        assert_eq!(git(&root, &["status", "--porcelain"]).as_deref(), Some(""));
+    }
+
+    #[test]
+    fn commit_paths_respects_limits_and_ignores() {
+        let (_dir, root, mut vcs) = setup();
+        let limits = Versioning { max_file_mb: 0.01, ..Versioning::default() };
+        vcs.commit_all(None, &author(), &limits).unwrap();
+        fs::create_dir_all(root.join("research")).unwrap();
+        fs::write(root.join("research/big.txt"), "x".repeat(20_000)).unwrap();
+        fs::write(root.join("notes.tmp"), "ignored").unwrap();
+        fs::write(root.join("small.md"), "small").unwrap();
+        let out = vcs
+            .commit_paths(&["research/big.txt", "notes.tmp", "small.md"], "Agent", &Author::agent("a"), None, &limits)
+            .unwrap();
+        assert_eq!(out.held_back.iter().map(|h| h.path.as_str()).collect::<Vec<_>>(), ["research/big.txt"]);
+        assert_eq!(head_files(&root), vec![".gitignore", "manuscript/scenes/dockside.md", "small.md"]);
     }
 }

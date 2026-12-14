@@ -604,13 +604,39 @@ happen with bible, timeline, knowledge and thread files.
   the same way after 2 minutes without writes, and when the server exits.
   Agent commits take only the paths the agent wrote (`Vcs::commit_paths`),
   so the writer's concurrent edits are never attributed to an agent.
+  - `begin_task` is refused while a task is open. Writes made before it,
+    outside a task, are committed on their own first; then the writer's
+    outstanding changes (`commit_all`, "Before agent task: <title>").
+  - An agent commit's message is the task title (outside a task: the one
+    change, or "<first change>, and N more changes"), a blank line, one
+    `- <change>` line per write ("Created character mara-voss", "Proposed
+    a change to character tobin (p-3fa2)", "Added a comment on scene
+    dockside"), then the changed files, as in the writer's commits. A
+    session that ends mid-task commits under the task's title.
+- **Tool details.** `list_annotations` without `scene` lists open
+  annotations across all scenes in reading order. `list_proposals` shows
+  the agent's own by default (`all` for everyone's; `id` for one in full,
+  with the proposed file). `search` tries the phrase, then all its words in
+  any order, then words spelled approximately (edit distance up to a
+  quarter of the word); it ignores case, Markdown emphasis and curly versus
+  straight quotes. `upsert_entity_type` takes the complete field list;
+  `name`, `plural` and `icon` default to the existing type's (`plural` to
+  the id made plural for a new one). Mistakes in a tool's arguments
+  (unknown keys, wrong types, missing values) are tool errors, so the
+  model can correct itself; a malformed message, an unknown method or an
+  unknown tool are JSON-RPC errors.
 - **Generated files.** `AGENTS.md`, `CLAUDE.md` and `.mcp.json` are written
-  when a project is created and, if missing, when it is opened. `AGENTS.md`
-  keeps Longhand's text between `<!-- longhand:begin -->` and
-  `<!-- longhand:end -->` and refreshes only that part on open, so the
-  writer can add their own instructions around it. `.mcp.json` gets a
-  `longhand` server entry (`"command": "longhand", "args": ["mcp"]`) added
-  if it lacks one; other entries are left alone.
+  when a project is created and checked every time it is opened
+  (`longhand_core::generated`); a file is written only if its content
+  changes. `AGENTS.md` keeps Longhand's text between
+  `<!-- longhand:begin -->` and `<!-- longhand:end -->` and refreshes only
+  that part, so the writer can add their own instructions around it; a
+  file without the markers gets Longhand's part appended, and one with
+  incomplete markers is left alone and reported as a problem. `CLAUDE.md`
+  is written only if missing. `.mcp.json` gets a `longhand` server entry
+  (`"command": "longhand", "args": ["mcp"]`) added if it lacks one; other
+  entries are left alone (a file that isn't valid JSON is reported, not
+  touched).
 
 ---
 

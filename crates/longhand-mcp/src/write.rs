@@ -1,0 +1,305 @@
+//! Write tools and tasks. The rules themselves (read-only manuscript,
+//! provenance, proposals, validation against the types) are enforced by
+//! `longhand_core::agent`; this layer checks the arguments, explains the
+//! outcome and keeps track of what to commit.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use longhand_core::agent::{AnnotationInput, EntityInput, WriteOutcome};
+use longhand_core::annotation::Kind;
+use longhand_core::entity::{EntityType, FieldDef};
+use longhand_core::proposal::Proposal;
+use longhand_core::text::paragraphs;
+use longhand_core::{Error, Slug};
+use serde_json::Value;
+
+use crate::read::{find_entity, find_scene, kind_name, paragraph_of, relative, type_ids};
+use crate::server::{Server, plural};
+use crate::tools::{Args, ToolResult};
+
+pub fn upsert_entity(server: &mut Server, args: &Args) -> ToolResult {
+    let kind = args.required_slug("type")?;
+    let id = args.slug("id")?;
+    let name = args.str("name")?.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty());
+    let fields: BTreeMap<String, Value> =
+        args.object("fields")?.map(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default();
+    let prose = args.str("prose")?.map(str::to_owned);
+    let note = args.str("note")?.unwrap_or_default().trim().to_owned();
+
+    if server.project.entity_type(&kind).is_none() {
+        return Err(format!(
+            "there's no entity type `{kind}`; the types are: {}. To add a type, use upsert_entity_type.",
+            type_ids(&server.project)
+        ));
+    }
+    match &id {
+        Some(id) if server.project.entity(id).is_none() && name.is_none() => {
+            find_entity(&server.project, id)?;
+        }
+        None if name.is_none() => {
+            return Err("to create an entity, give its `name`; to change one, give its `id`".into());
+        }
+        _ => {}
+    }
+
+    let before = own_proposals(server);
+    let input = EntityInput { kind: kind.clone(), id, name, fields, prose, note };
+    let outcome = server.project.agent_upsert_entity(&server.agent, input).map_err(refused)?;
+    Ok(report(server, outcome, &kind.to_string(), before))
+}
+
+pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
+    let id = args.required_slug("id")?;
+    let existing = server.project.entity_type(&id).cloned();
+    let name = match (args.str("name")?.map(str::trim).filter(|n| !n.is_empty()), &existing) {
+        (Some(name), _) => name.to_owned(),
+        (None, Some(ty)) => ty.name.clone(),
+        (None, None) => return Err(format!("to create the type `{id}`, give its `name`")),
+    };
+    let plural = match (args.slug("plural")?, &existing) {
+        (Some(plural), _) => plural,
+        (None, Some(ty)) => ty.plural.clone(),
+        (None, None) => Slug::new(english_plural(id.as_str())).map_err(|e| format!("give a `plural`: {e}"))?,
+    };
+    let icon = match args.str("icon")? {
+        Some(icon) => Some(icon.trim().to_owned()).filter(|i| !i.is_empty()),
+        None => existing.as_ref().and_then(|t| t.icon.clone()),
+    };
+    let items = args.array("fields")?.ok_or("`fields` is required: the type's complete list of fields")?;
+    let mut fields = Vec::new();
+    for (ix, item) in items.iter().enumerate() {
+        let mut field: FieldDef = serde_json::from_value(item.clone())
+            .map_err(|e| format!("field {} isn't valid: {e}. A field has `key` and `kind`, and may have `options`, `help`, `to` and `multiple`.", ix + 1))?;
+        if let Some(unknown) = field.extra.keys().next() {
+            return Err(format!("field `{}` has an unknown key `{unknown}`; a field may have key, kind, options, help, to and multiple", field.key));
+        }
+        // Keys only the writer's tools know about survive the agent's rewrite.
+        if let Some(old) = existing.as_ref().and_then(|t| t.fields.iter().find(|f| f.key == field.key)) {
+            field.extra = old.extra.clone();
+        }
+        fields.push(field);
+    }
+    let note = args.str("note")?.unwrap_or_default().trim().to_owned();
+    let ty = EntityType {
+        id: Some(id.clone()),
+        name,
+        plural,
+        icon,
+        fields,
+        extra: existing.as_ref().map(|t| t.extra.clone()).unwrap_or_default(),
+    };
+
+    let before = own_proposals(server);
+    let outcome = server.project.agent_upsert_entity_type(&server.agent, &id, ty, &note).map_err(refused)?;
+    Ok(report(server, outcome, "entity type", before))
+}
+
+/// Explain a write's outcome to the model and note it for the commit.
+fn report(server: &mut Server, outcome: WriteOutcome, what: &str, before: Vec<(String, PathBuf)>) -> String {
+    let mut paths = outcome.paths();
+    // Proposing again may replace (delete) the agent's earlier proposal.
+    paths.extend(
+        before.into_iter().filter(|(_, path)| !server.project.root().join(path).exists()).map(|(_, path)| path),
+    );
+    let shown = |path: &PathBuf| relative(&server.project, path);
+    let (text, change) = match &outcome {
+        WriteOutcome::Created { id, path } => (
+            format!("Created {what} `{id}` ({}), with provenance `agent`.", shown(path)),
+            Some(format!("Created {what} {id}")),
+        ),
+        WriteOutcome::Updated { id, path } => {
+            (format!("Updated {what} `{id}` ({}).", shown(path)), Some(format!("Updated {what} {id}")))
+        }
+        WriteOutcome::Proposed { id, proposal, path } => (
+            format!(
+                "{what} `{id}` is the writer's (written or reviewed by them), so it wasn't changed: your change \
+                 was saved as proposal `{proposal}` ({}) for the writer to accept or reject. Proposing again \
+                 replaces it; list_proposals shows yours.",
+                shown(path)
+            ),
+            Some(format!("Proposed a change to {what} {id} ({proposal})")),
+        ),
+        WriteOutcome::Unchanged { id } => (format!("No change: {what} `{id}` already says that."), None),
+    };
+    if let Some(change) = change {
+        server.record_write(paths, change);
+    }
+    text
+}
+
+/// The agent's open proposals, by id with their files, before a write.
+fn own_proposals(server: &Server) -> Vec<(String, PathBuf)> {
+    let me = server.agent.author();
+    server.project.proposals().0.into_iter().filter(|p| p.author == me).map(|p| (p.id.clone(), Proposal::file_path(&p.id))).collect()
+}
+
+pub fn add_annotation(server: &mut Server, args: &Args) -> ToolResult {
+    let scene = args.required_slug("scene")?;
+    let kind = match args.required_str("kind")?.trim() {
+        "comment" => Kind::Comment,
+        "suggestion" => Kind::Suggestion,
+        "link" => Kind::Link,
+        "no-link" | "nolink" | "no_link" => Kind::NoLink,
+        other => return Err(format!("`kind` must be comment, suggestion, link or no-link, not `{other}`")),
+    };
+    let quote = args.str("quote")?.unwrap_or_default().to_owned();
+    let body = args.str("body")?.unwrap_or_default().trim().to_owned();
+    let replacement = args.str("replacement")?.map(str::to_owned);
+    let target = args.slug("target")?;
+    let reply_to = args.str("reply_to")?.map(|r| r.trim().to_owned()).filter(|r| !r.is_empty());
+    let paragraph = args.positive("paragraph")?;
+    let occurrence = args.positive("occurrence")?;
+    find_scene(&server.project, &scene)?;
+
+    if reply_to.is_some() {
+        if kind != Kind::Comment {
+            return Err("a reply (`reply_to`) is a comment: use kind `comment`".into());
+        }
+        if !quote.is_empty() {
+            return Err("a reply shares its thread's place: give `reply_to` and `body`, without `quote`".into());
+        }
+    } else if quote.is_empty() {
+        return Err("`quote` is required: the exact text from the scene's prose that the annotation is about".into());
+    }
+    match kind {
+        Kind::Comment if body.is_empty() => return Err("a comment needs a `body`".into()),
+        Kind::Suggestion if replacement.is_none() => {
+            return Err("a suggestion needs a `replacement`: the text to put in place of the quote".into());
+        }
+        Kind::Link if target.is_none() => return Err("a link needs a `target`: the id of the entity".into()),
+        _ => {}
+    }
+    if let Some(target) = &target {
+        find_entity(&server.project, target)?;
+    }
+
+    let label = kind_name(&kind).to_owned();
+    let input = AnnotationInput { scene: scene.clone(), kind, quote, paragraph, occurrence, body, replacement, target, reply_to: reply_to.clone() };
+    let (id, path) = server.project.agent_add_annotation(&server.agent, input).map_err(refused)?;
+
+    let mut text = match &reply_to {
+        Some(parent) => format!("Replied to `{parent}` on scene `{scene}` with comment `{id}`"),
+        None => format!("Added {label} `{id}` on scene `{scene}`"),
+    };
+    if let Some(prose) = server.project.scene(&scene).map(|s| s.prose().to_owned())
+        && let Some(range) = server.project.annotations(&scene).range(&id)
+    {
+        text.push_str(&format!(", paragraph {}", paragraph_of(&paragraphs(&prose), &range)));
+    }
+    text.push('.');
+    server.record_write([path], format!("Added a {label} on scene {scene}"));
+    Ok(text)
+}
+
+pub fn resolve_annotation(server: &mut Server, args: &Args) -> ToolResult {
+    let scene = args.required_slug("scene")?;
+    let id = args.required_str("id")?.trim().to_owned();
+    find_scene(&server.project, &scene)?;
+    let annotations = server.project.annotations(&scene);
+    let annotation = annotations
+        .get(&id)
+        .ok_or_else(|| format!("there's no annotation `{id}` on scene `{scene}`; list_annotations shows them"))?;
+    let kind = annotation.kind.clone();
+    let path = server.project.agent_resolve_annotation(&server.agent, &scene, &id).map_err(refused)?;
+    let (text, change) = match kind {
+        Kind::Suggestion => (format!("Withdrew suggestion `{id}` on scene `{scene}`."), format!("Withdrew a suggestion on scene {scene}")),
+        other => {
+            let label = kind_name(&other).to_owned();
+            (format!("Resolved {label} `{id}` on scene `{scene}`."), format!("Resolved a {label} on scene {scene}"))
+        }
+    };
+    server.record_write([path], change);
+    Ok(text)
+}
+
+pub fn begin_task(server: &mut Server, args: &Args) -> ToolResult {
+    let title = one_line_title(args.required_str("title")?);
+    if title.is_empty() {
+        return Err("`title` is empty".into());
+    }
+    if let Some(current) = &server.agent.task {
+        return Err(format!("task \"{current}\" is still in progress; call end_task first, then begin the next one"));
+    }
+    let mut notes = Vec::new();
+    // Writes made before, outside a task, get their own commit.
+    match server.commit_work(None) {
+        Ok(outcome) if outcome.commit.is_some() => notes.push("Your earlier writes outside a task were committed on their own.".to_owned()),
+        Ok(_) => {}
+        Err(e) => notes.push(format!("Your earlier writes couldn't be committed ({e}); they'll go with this task.")),
+    }
+    match server.commit_writer(&format!("Before agent task: {title}")) {
+        Ok(outcome) if outcome.commit.is_some() => notes.push("The writer's outstanding changes were committed first.".to_owned()),
+        Ok(_) => {}
+        Err(e) => notes.push(format!("The writer's changes couldn't be committed first: {e}.")),
+    }
+    server.agent.task = Some(title.clone());
+    let mut text = format!("Started task \"{title}\". Everything you write until end_task is committed together, as you.");
+    for note in notes {
+        text.push(' ');
+        text.push_str(&note);
+    }
+    Ok(text)
+}
+
+pub fn end_task(server: &mut Server) -> ToolResult {
+    let Some(title) = server.agent.task.clone() else {
+        return Err("no task in progress; begin_task starts one".into());
+    };
+    let changes = server.work.changes.clone();
+    let outcome = server
+        .commit_work(Some(&title))
+        .map_err(|e| format!("couldn't commit the task: {e}. The task is still in progress; try end_task again."))?;
+    server.agent.task = None;
+    let mut text = match &outcome.commit {
+        Some(commit) => {
+            let n = changes.len();
+            let mut text = format!(
+                "Ended task \"{title}\": committed {n} change{} as {}:\n",
+                plural(n),
+                &commit[..commit.len().min(10)]
+            );
+            for change in &changes {
+                text.push_str(&format!("- {change}\n"));
+            }
+            text
+        }
+        None => format!("Ended task \"{title}\". You changed nothing, so there was nothing to commit.\n"),
+    };
+    if !outcome.held_back.is_empty() {
+        let files: Vec<&str> = outcome.held_back.iter().map(|h| h.path.as_str()).collect();
+        text.push_str(&format!("Not committed (over the project's size limits): {}.\n", files.join(", ")));
+    }
+    Ok(text)
+}
+
+/// A refused write: what core said, and that nothing was written.
+fn refused(error: Error) -> String {
+    match error {
+        Error::Invalid(message) => format!("{message}. Nothing was written."),
+        Error::ChangedOnDisk(path) => format!(
+            "{} changed on disk while you were working; read it again and retry. Nothing was written.",
+            path.display()
+        ),
+        other => format!("{other}. Nothing was written."),
+    }
+}
+
+fn one_line_title(title: &str) -> String {
+    title.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// A naive English plural, for a new type's folder: `city` → `cities`,
+/// `class` → `classes`, `ship` → `ships`.
+fn english_plural(word: &str) -> String {
+    let consonant_y = word
+        .strip_suffix('y')
+        .filter(|stem| stem.chars().next_back().is_some_and(|c| c.is_ascii_alphabetic() && !"aeiou".contains(c)));
+    if let Some(stem) = consonant_y {
+        format!("{stem}ies")
+    } else if ["s", "x", "ch", "sh"].iter().any(|end| word.ends_with(end)) {
+        format!("{word}es")
+    } else {
+        format!("{word}s")
+    }
+}
