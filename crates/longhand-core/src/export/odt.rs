@@ -11,6 +11,7 @@
 //! The first page after the cover switches to "Standard" and restarts the
 //! numbering at 1.
 
+// `write!` to a `String` can't fail: its `fmt::Result` is dropped with `.ok()`.
 use std::fmt::Write as _;
 use std::io::{Cursor, Write as _};
 
@@ -89,7 +90,7 @@ fn manifest() -> String {
         r#"<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="{VERSION}"><manifest:file-entry manifest:full-path="/" manifest:version="{VERSION}" manifest:media-type="{MIME_TYPE}"/>"#
     );
     for part in ["content.xml", "styles.xml", "meta.xml", "settings.xml"] {
-        let _ = write!(xml, r#"<manifest:file-entry manifest:full-path="{part}" manifest:media-type="text/xml"/>"#);
+        write!(xml, r#"<manifest:file-entry manifest:full-path="{part}" manifest:media-type="text/xml"/>"#).ok();
     }
     xml.push_str("</manifest:manifest>");
     xml

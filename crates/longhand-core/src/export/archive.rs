@@ -91,7 +91,8 @@ pub fn write(root: &Path, dest: &Path, options: ArchiveOptions) -> Result<Archiv
         fs::rename(&tmp, &dest).map_err(|e| Error::io(&dest, e))
     })();
     if let Err(e) = result {
-        let _ = fs::remove_file(&tmp);
+        // Best effort: the error that matters is the one returned.
+        fs::remove_file(&tmp).ok();
         return Err(e);
     }
     let mut summary = walk.summary;
@@ -295,6 +296,9 @@ fn plan<R: Read + Seek>(zip: &mut ZipArchive<R>, archive: &Path) -> Result<Vec<P
         // names, no `.`, `..`, root or empty components.
         let enclosed = entry.enclosed_name().ok_or_else(|| refuse(format!("{name:?} lies outside the folder")))?;
         let parts: Vec<&str> = name.strip_suffix('/').unwrap_or(&name).split('/').collect();
+        let Some((&first, rest)) = parts.split_first() else {
+            return Err(refuse(format!("{name:?} lies outside the folder")));
+        };
         if parts.iter().any(|p| p.is_empty() || *p == "." || *p == "..") {
             return Err(refuse(format!("{name:?} lies outside the folder")));
         }
@@ -304,20 +308,20 @@ fn plan<R: Read + Seek>(zip: &mut ZipArchive<R>, archive: &Path) -> Result<Vec<P
         }
 
         match &top {
-            None => top = Some(parts[0].to_owned()),
-            Some(top) if top != parts[0] => {
-                return Err(refuse(format!("it holds more than one folder ({top:?} and {:?})", parts[0])));
+            None => top = Some(first.to_owned()),
+            Some(top) if top != first => {
+                return Err(refuse(format!("it holds more than one folder ({top:?} and {first:?})")));
             }
             Some(_) => {}
         }
-        if parts.len() == 1 {
+        let [second, in_second @ ..] = rest else {
             if !dir {
                 return Err(refuse(format!("{name:?} isn't inside the project folder")));
             }
             continue;
-        }
-        let path: PathBuf = parts[1..].iter().collect();
-        if parts[1].eq_ignore_ascii_case(GIT_DIR) && unsafe_in_git_dir(&parts[2..], dir) {
+        };
+        let path: PathBuf = rest.iter().collect();
+        if second.eq_ignore_ascii_case(GIT_DIR) && unsafe_in_git_dir(in_second, dir) {
             continue;
         }
         if !dir && path == Path::new(MANIFEST_FILE) {
@@ -365,7 +369,8 @@ fn write_fresh_git_config(git_dir: &Path) -> Result<()> {
         let config = fs::read(scratch.join(GIT_DIR).join("config")).map_err(|e| Error::io(&scratch, e))?;
         crate::fsutil::write_atomic(&git_dir.join("config"), &config)
     })();
-    let _ = fs::remove_dir_all(&scratch);
+    // Best effort: a leftover scratch folder does no harm.
+    fs::remove_dir_all(&scratch).ok();
     result
 }
 
@@ -389,15 +394,17 @@ fn extract<R: Read + Seek>(zip: &mut ZipArchive<R>, plan: &[Planned], dest: &Pat
         let mut file =
             fs::OpenOptions::new().write(true).create_new(true).open(&out).map_err(|e| Error::io(&out, e))?;
         io::copy(&mut entry, &mut file).map_err(|e| Error::io(&out, e))?;
+        // Times and permissions are restored where the file system allows:
+        // the file's contents are what matters.
         if let Some(modified) = modified_time(&entry) {
-            let _ = file.set_modified(modified);
+            file.set_modified(modified).ok();
         }
         #[cfg(unix)]
         if let Some(mode) = entry.unix_mode() {
             use std::os::unix::fs::PermissionsExt as _;
             // Never setuid and the like; always readable and writable by
             // the writer.
-            let _ = file.set_permissions(fs::Permissions::from_mode((mode & 0o777) | 0o600));
+            file.set_permissions(fs::Permissions::from_mode((mode & 0o777) | 0o600)).ok();
         }
     }
     Ok(())
@@ -444,17 +451,18 @@ fn start_history(root: &Path, message: &str) -> Result<()> {
 }
 
 /// Undo a failed unpack: remove the folder if it was made for it, else
-/// empty it again.
+/// empty it again. Best effort: the error that made the unpack fail is the
+/// one reported.
 fn remove_unpacked(dest: &Path, created: bool) {
     if created {
-        let _ = fs::remove_dir_all(dest);
+        fs::remove_dir_all(dest).ok();
         return;
     }
     if let Ok(entries) = fs::read_dir(dest) {
         for entry in entries.flatten() {
             let path = entry.path();
             let is_dir = entry.file_type().is_ok_and(|t| t.is_dir());
-            let _ = if is_dir { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+            if is_dir { fs::remove_dir_all(&path) } else { fs::remove_file(&path) }.ok();
         }
     }
 }

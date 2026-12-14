@@ -60,9 +60,9 @@ impl<'a> Prose<'a> {
         &self.indexed().0
     }
 
-    /// Byte offset of char `ix` (`text.len()` for `ix == chars().len()`).
+    /// Byte offset of char `ix` (`text.len()` for `ix >= chars().len()`).
     fn byte(&self, ix: usize) -> usize {
-        self.indexed().1[ix]
+        self.indexed().1.get(ix).copied().unwrap_or(self.text.len())
     }
 
     /// Index of the char at or after byte `at`.
@@ -156,8 +156,8 @@ fn context_score(text: &str, anchor: &Anchor, range: &Range<usize>) -> usize {
 /// How many bytes of the anchor's prefix match the prose before `range`,
 /// and of its suffix the prose after it.
 fn context(text: &str, anchor: &Anchor, range: &Range<usize>) -> (usize, usize) {
-    let before = common_len(text[..range.start].chars().rev(), anchor.prefix.chars().rev());
-    let after = common_len(text[range.end..].chars(), anchor.suffix.chars());
+    let before = common_len(text.get(..range.start).unwrap_or_default().chars().rev(), anchor.prefix.chars().rev());
+    let after = common_len(text.get(range.end..).unwrap_or_default().chars(), anchor.suffix.chars());
     (before, after)
 }
 
@@ -171,7 +171,7 @@ fn occurrences<'t>(text: &'t str, needle: &'t str) -> impl Iterator<Item = usize
     let mut from = 0;
     std::iter::from_fn(move || {
         let start = from + text.get(from..)?.find(needle)?;
-        from = start + text[start..].chars().next().map_or(1, char::len_utf8);
+        from = start + text.get(start..).and_then(|t| t.chars().next()).map_or(1, char::len_utf8);
         Some(start)
     })
 }
@@ -254,27 +254,24 @@ fn seeded_starts(prose: &Prose, quote: &[char], budget: usize, hint: usize) -> V
     let pieces = budget + 1;
     // The chunks, each distinct string once with every (chunk, char offset)
     // it stands for, all searched for in one pass.
-    let mut needles: Vec<String> = Vec::new();
-    let mut owners: Vec<Vec<(usize, usize)>> = Vec::new();
+    let mut needles: Vec<(String, Vec<(usize, usize)>)> = Vec::new();
     for chunk in 0..pieces {
         let (from, to) = (chunk * quote.len() / pieces, (chunk + 1) * quote.len() / pieces);
-        let needle: String = quote[from..to].iter().collect();
-        match needles.iter().position(|n| *n == needle) {
-            Some(ix) => owners[ix].push((chunk, from)),
-            None => {
-                needles.push(needle);
-                owners.push(vec![(chunk, from)]);
-            }
+        let needle: String = quote.get(from..to).unwrap_or_default().iter().collect();
+        match needles.iter_mut().find(|(n, _)| *n == needle) {
+            Some((_, owners)) => owners.push((chunk, from)),
+            None => needles.push((needle, vec![(chunk, from)])),
         }
     }
-    let Ok(matcher) = aho_corasick::AhoCorasick::new(&needles) else {
+    let Ok(matcher) = aho_corasick::AhoCorasick::new(needles.iter().map(|(n, _)| n)) else {
         return Vec::new();
     };
     // (implied start, chunk) for every occurrence of every chunk.
     let mut hits: Vec<(usize, usize)> = Vec::new();
     for found in matcher.find_overlapping_iter(prose.text) {
         let at = prose.char_index(found.start());
-        for &(chunk, from) in &owners[found.pattern().as_usize()] {
+        let owners = needles.get(found.pattern().as_usize()).map(|(_, o)| o.as_slice()).unwrap_or_default();
+        for &(chunk, from) in owners {
             hits.push((at.saturating_sub(from), chunk));
         }
     }
@@ -286,14 +283,22 @@ fn seeded_starts(prose: &Prose, quote: &[char], budget: usize, hint: usize) -> V
     let (mut distinct, mut lo, mut hi) = (0, 0, 0);
     let mut ranked: Vec<(usize, usize)> = Vec::with_capacity(hits.len());
     for &(start, _) in &hits {
-        while hi < hits.len() && hits[hi].0 <= start + budget {
-            counts[hits[hi].1] += 1;
-            distinct += usize::from(counts[hits[hi].1] == 1);
+        while let Some(&(at, chunk)) = hits.get(hi)
+            && at <= start + budget
+        {
+            if let Some(n) = counts.get_mut(chunk) {
+                *n += 1;
+                distinct += usize::from(*n == 1);
+            }
             hi += 1;
         }
-        while hits[lo].0 + budget < start {
-            counts[hits[lo].1] -= 1;
-            distinct -= usize::from(counts[hits[lo].1] == 0);
+        while let Some(&(at, chunk)) = hits.get(lo)
+            && at + budget < start
+        {
+            if let Some(n) = counts.get_mut(chunk) {
+                *n -= 1;
+                distinct -= usize::from(*n == 0);
+            }
             lo += 1;
         }
         ranked.push((distinct, start));
@@ -307,30 +312,31 @@ fn seeded_starts(prose: &Prose, quote: &[char], budget: usize, hint: usize) -> V
 /// with the start of its cheapest alignment. Semi-global edit distance:
 /// skipping prose before and after the match is free.
 fn align(quote: &[char], chars: &[char], window: Range<usize>, budget: usize) -> Vec<(Range<usize>, usize)> {
-    let m = quote.len();
-    // Column for the prose position `pos`: cost[i] and start[i] of the
+    // Column for the prose position `pos`: cell i is (cost, start) of the
     // best alignment of quote[..i] ending at `pos`.
-    let mut cost: Vec<usize> = (0..=m).collect();
-    let mut start: Vec<usize> = vec![window.start; m + 1];
+    let mut cells: Vec<(usize, usize)> = (0..=quote.len()).map(|i| (i, window.start)).collect();
     let mut out = Vec::new();
-    for (pos, &c) in chars[window.clone()].iter().enumerate().map(|(i, c)| (window.start + i, c)) {
-        let (mut diag_cost, mut diag_start) = (cost[0], start[0]);
-        cost[0] = 0;
-        start[0] = pos + 1;
-        for i in 1..=m {
-            let (old_cost, old_start) = (cost[i], start[i]);
-            let mut best = (diag_cost + usize::from(quote[i - 1] != c), diag_start);
-            if old_cost + 1 < best.0 {
-                best = (old_cost + 1, old_start); // a prose char the quote lacks
+    let Some((first, rest)) = cells.split_first_mut() else { return out };
+    let prose = chars.get(window.clone()).unwrap_or_default();
+    for (pos, &c) in prose.iter().enumerate().map(|(i, c)| (window.start + i, c)) {
+        let mut diag = *first;
+        *first = (0, pos + 1);
+        // The cell just computed, for quote[..i - 1].
+        let mut up = *first;
+        for (&q, cell) in quote.iter().zip(rest.iter_mut()) {
+            let old = *cell;
+            let mut best = (diag.0 + usize::from(q != c), diag.1);
+            if old.0 + 1 < best.0 {
+                best = (old.0 + 1, old.1); // a prose char the quote lacks
             }
-            if cost[i - 1] + 1 < best.0 {
-                best = (cost[i - 1] + 1, start[i - 1]); // a quote char the prose lacks
+            if up.0 + 1 < best.0 {
+                best = (up.0 + 1, up.1); // a quote char the prose lacks
             }
-            (cost[i], start[i]) = best;
-            (diag_cost, diag_start) = (old_cost, old_start);
+            *cell = best;
+            (up, diag) = (best, old);
         }
-        if cost[m] <= budget {
-            out.push((start[m]..pos + 1, cost[m]));
+        if up.0 <= budget {
+            out.push((up.1..pos + 1, up.0));
         }
     }
     out
@@ -439,6 +445,13 @@ mod tests {
         // A long quote is telling wherever it is.
         let long = Anchor::new(before, 0..37);
         assert_eq!(found("At last. Mara Voss came in. Nobody was waiting", &long), Some(&before[0..37]));
+    }
+
+    #[test]
+    fn stale_ranges_make_empty_anchors_not_panics() {
+        assert_eq!(Anchor::new("é tide", 1..3).quote, "");
+        assert_eq!(Anchor::new("tide", 2..99).quote, "");
+        assert_eq!(Anchor::new("tide", 50..60).prefix, "");
     }
 
     #[test]

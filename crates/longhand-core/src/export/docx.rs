@@ -23,6 +23,7 @@ use docx_rs::{
 use super::smf::{self, Content, Cover, INDENT, MARGIN, Para, Role};
 use super::{ManuscriptFont, ManuscriptOptions};
 use crate::manuscript::{Block, Book, Inline};
+use crate::num::LossyFrom;
 use crate::{Error, Result};
 
 #[cfg(test)]
@@ -89,7 +90,7 @@ pub(super) fn write(book: &Book, options: &ManuscriptOptions) -> Result<Vec<u8>>
         .language(smf::xml_text(&book.language))
         .created_at(&now)
         .updated_at(&now)
-        .page_size(width as u32, height as u32)
+        .page_size(u32::lossy_from(width), u32::lossy_from(height))
         .page_margin(margin.clone())
         .default_fonts(RunFonts::new().ascii(font).hi_ansi(font).cs(font).east_asia(font))
         .default_size(24)
@@ -98,7 +99,7 @@ pub(super) fn write(book: &Book, options: &ManuscriptOptions) -> Result<Vec<u8>>
         .default_lang(smf::xml_text(&book.language))
         .header(Header::new().add_paragraph(head))
         .page_num_type(PageNumType::new().start(1))
-        .default_tab_stop(INDENT as usize);
+        .default_tab_stop(usize::lossy_from(INDENT));
     for style in styles(options) {
         docx = docx.add_style(style);
     }
@@ -126,10 +127,10 @@ pub(super) fn write(book: &Book, options: &ManuscriptOptions) -> Result<Vec<u8>>
 fn cover(book: &Book, options: &ManuscriptOptions, margin: PageMargin) -> Section {
     let cover = Cover::new(book, options);
     let (width, height) = smf::page_twips(options.page);
-    let right = Tab::new().val(TabValueType::Right).pos(smf::text_width(options.page) as usize);
+    let right = Tab::new().val(TabValueType::Right).pos(usize::lossy_from(smf::text_width(options.page)));
     let first = cover.contact.first().map(String::as_str).unwrap_or("");
     let mut section = Section::new()
-        .page_size(docx_rs::PageSize::new().size(width as u32, height as u32))
+        .page_size(docx_rs::PageSize::new().size(u32::lossy_from(width), u32::lossy_from(height)))
         .page_margin(margin)
         .add_paragraph(
             Paragraph::new()
@@ -145,7 +146,7 @@ fn cover(book: &Book, options: &ManuscriptOptions, margin: PageMargin) -> Sectio
     section = section.add_paragraph(
         Paragraph::new()
             .style(style::COVER_TITLE)
-            .line_spacing(LineSpacing::new().before(drop as u32))
+            .line_spacing(LineSpacing::new().before(u32::lossy_from(drop)))
             .add_run(Run::new().add_text(smf::xml_text(&cover.title))),
     );
     if !cover.byline.is_empty() {
@@ -175,7 +176,7 @@ fn styles(options: &ManuscriptOptions) -> Vec<Style> {
 
     let mut chapter = centered(style::CHAPTER, "heading 1")
         .next(style::BODY)
-        .line_spacing(LineSpacing::new().before(smf::chapter_drop(options.page) as u32))
+        .line_spacing(LineSpacing::new().before(u32::lossy_from(smf::chapter_drop(options.page))))
         .outline_lvl(0);
     chapter.paragraph_property = chapter.paragraph_property.keep_next(true);
 

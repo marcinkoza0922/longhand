@@ -3,6 +3,7 @@
 //! the text writer that keeps the spaces ODF would collapse.
 
 use std::collections::BTreeMap;
+// `write!` to a `String` can't fail: its `fmt::Result` is dropped with `.ok()`.
 use std::fmt::Write as _;
 
 use super::{NAMESPACES, VERSION, style};
@@ -52,16 +53,16 @@ pub(super) fn content(book: &Book, options: &ManuscriptOptions) -> String {
     }
 
     let mut xml = String::with_capacity(body.text.out.len() + 4096);
-    let _ = write!(
+    write!(
         xml,
         r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content {NAMESPACES} office:version="{VERSION}"><office:automatic-styles>"#
-    );
+    ).ok();
     for ((parent, master, props), name) in &body.paragraph_styles {
         let master = master.as_ref().map(|m| format!(r#" style:master-page-name="{m}""#)).unwrap_or_default();
-        let _ = write!(
+        write!(
             xml,
             r#"<style:style style:name="{name}" style:family="paragraph" style:parent-style-name="{parent}"{master}><style:paragraph-properties {props}/></style:style>"#
-        );
+        ).ok();
     }
     for (bits, used) in body.text.formats.iter().enumerate() {
         if *used {
@@ -80,11 +81,11 @@ pub(super) fn content(book: &Book, options: &ManuscriptOptions) -> String {
             if format.small_caps {
                 props.push_str(r#" fo:font-variant="small-caps""#);
             }
-            let _ = write!(
+            write!(
                 xml,
                 r#"<style:style style:name="{}" style:family="text"><style:text-properties{props}/></style:style>"#,
                 format.name()
-            );
+            ).ok();
         }
     }
     xml.push_str("</office:automatic-styles><office:body><office:text>");
@@ -172,13 +173,13 @@ impl Body<'_> {
     fn note(&mut self, blocks: &[Block]) {
         self.notes += 1;
         let n = self.notes;
-        let _ = write!(
+        write!(
             self.text.out,
             r#"<text:note text:id="ftn{n}" text:note-class="footnote"><text:note-citation>{n}</text:note-citation><text:note-body>"#
-        );
+        ).ok();
         let paras = smf::note(blocks);
         if paras.is_empty() {
-            let _ = write!(self.text.out, r#"<text:p text:style-name="{}"/>"#, style::FOOTNOTE);
+            write!(self.text.out, r#"<text:p text:style-name="{}"/>"#, style::FOOTNOTE).ok();
         }
         for para in &paras {
             self.paragraph(para, true, false);
@@ -233,16 +234,16 @@ struct TextWriter {
 
 impl TextWriter {
     fn open(&mut self, element: &str, style: &str, level: Option<u8>) {
-        let _ = write!(self.out, r#"<text:{element} text:style-name="{style}""#);
+        write!(self.out, r#"<text:{element} text:style-name="{style}""#).ok();
         if let Some(level) = level {
-            let _ = write!(self.out, r#" text:outline-level="{level}""#);
+            write!(self.out, r#" text:outline-level="{level}""#).ok();
         }
         self.out.push('>');
         self.space = true;
     }
 
     fn close(&mut self, element: &str) {
-        let _ = write!(self.out, "</text:{element}>");
+        write!(self.out, "</text:{element}>").ok();
     }
 
     /// Text in `format`, as a span when it has any.
@@ -250,8 +251,10 @@ impl TextWriter {
         if format == Format::default() {
             return self.text(text, false);
         }
-        self.formats[format.bits()] = true;
-        let _ = write!(self.out, r#"<text:span text:style-name="{}">"#, format.name());
+        if let Some(used) = self.formats.get_mut(format.bits()) {
+            *used = true;
+        }
+        write!(self.out, r#"<text:span text:style-name="{}">"#, format.name()).ok();
         self.text(text, false);
         self.out.push_str("</text:span>");
     }
