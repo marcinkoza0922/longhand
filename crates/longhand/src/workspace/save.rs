@@ -114,7 +114,14 @@ impl Workspace {
                     Err(message) => Err(SaveError::Invalid(message)),
                 }
             }
-            _ => Ok(()),
+            Doc::Timeline(_)
+            | Doc::Knowledge(_)
+            | Doc::Threads(_)
+            | Doc::Record(_)
+            | Doc::Calendar(_)
+            | Doc::Manual(_)
+            | Doc::Progress(_)
+            | Doc::Import(_) => Ok(()),
         };
         self.finish_save(result, bible_changed, cx);
     }
@@ -148,7 +155,13 @@ impl Workspace {
             BinderRef::Event(id) => self.project.reload_record::<Event>(id),
             BinderRef::Fact(id) => self.project.reload_record::<Fact>(id),
             BinderRef::Thread(id) => self.project.reload_record::<Thread>(id),
-            _ => Ok(()),
+            BinderRef::Group(_)
+            | BinderRef::Chapter(_)
+            | BinderRef::EntityType(_)
+            | BinderRef::View(_)
+            | BinderRef::Calendar(_)
+            | BinderRef::Manual
+            | BinderRef::Import => Ok(()),
         };
         if let Err(e) = result {
             self.save_state = SaveState::Failed(e.to_string().into());
@@ -202,7 +215,14 @@ impl Workspace {
                     Err(message) => Err(Error::Invalid(message)),
                 }
             }
-            _ => Ok(()),
+            Doc::Timeline(_)
+            | Doc::Knowledge(_)
+            | Doc::Threads(_)
+            | Doc::Record(_)
+            | Doc::Calendar(_)
+            | Doc::Manual(_)
+            | Doc::Progress(_)
+            | Doc::Import(_) => Ok(()),
         }
     }
 

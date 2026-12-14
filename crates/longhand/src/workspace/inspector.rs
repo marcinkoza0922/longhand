@@ -48,7 +48,7 @@ impl Workspace {
         let mut ambiguous: Vec<(String, Vec<Slug>, usize)> = Vec::new();
         let overrides = self.project.annotations(id).link_overrides();
         for found in linker.find_ambiguous_with(scene.prose(), &overrides) {
-            let name = &linker.ambiguous()[found.name];
+            let Some(name) = linker.ambiguous().get(found.name) else { continue };
             match ambiguous.iter_mut().find(|(n, _, _)| n == &name.name) {
                 Some((_, _, count)) => *count += 1,
                 None => ambiguous.push((name.name.clone(), name.entities.clone(), 1)),

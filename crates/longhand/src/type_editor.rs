@@ -305,7 +305,7 @@ impl TypeEditor {
                     )
                     .into_any_element(),
             ),
-            _ => None,
+            FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::List | FieldKind::Date => None,
         };
         v_flex()
             .gap_1()
@@ -361,10 +361,10 @@ fn split_list(text: &str) -> Vec<String> {
 impl Render for TypeEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if std::mem::take(&mut self.types_changed) {
-            for ix in 0..self.rows.len() {
-                let choices = self.target_choices(self.rows[ix].def.to.as_ref());
-                let value = self.rows[ix].def.to.as_ref().map(|t| t.to_string());
-                self.rows[ix].to.update(cx, |select, cx| {
+            for row in &self.rows {
+                let choices = self.target_choices(row.def.to.as_ref());
+                let value = row.def.to.as_ref().map(|t| t.to_string());
+                row.to.update(cx, |select, cx| {
                     select.set_items(choices, window, cx);
                     select.set_selected_value(&value, window, cx);
                 });

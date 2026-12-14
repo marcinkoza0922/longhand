@@ -8,7 +8,7 @@ use longhand_core::format::Edit;
 use longhand_core::motion::{self, Motion};
 
 use super::super::SceneEditor;
-use super::{Flavor, Mode, Operator, char_len_not_newline, flavor, line_end, line_start, prev_char};
+use super::{Flavor, Mode, Operator, char_at, char_len_not_newline, flavor, line_end, line_start, prev_char};
 
 impl SceneEditor {
     /// `d`, `c` and `y`: on the selection in Helix and in select mode;
@@ -39,12 +39,12 @@ impl SceneEditor {
         }
         let count = self.modal.take_count();
         let (_, head) = self.selection_ends(cx);
-        if matches!(self.text[head..].chars().next(), Some('\n') | None) {
+        if matches!(char_at(&self.text, head), Some('\n') | None) {
             return;
         }
         let mut end = head;
         for _ in 0..count {
-            match self.text[end..].chars().next() {
+            match char_at(&self.text, end) {
                 Some(c) if c != '\n' => end += c.len_utf8(),
                 _ => break,
             }
@@ -57,13 +57,14 @@ impl SceneEditor {
         let mut range = range;
         if op == Operator::Change && linewise {
             // `cc` and `cj` keep a line to type on.
-            if self.text[range.clone()].ends_with('\n') {
+            let lines = self.text.get(range.clone()).unwrap_or_default();
+            if lines.ends_with('\n') {
                 range.end -= 1;
-            } else if self.text[range.clone()].starts_with('\n') {
+            } else if lines.starts_with('\n') {
                 range.start += 1;
             }
         }
-        let text = self.text[range.clone()].to_owned();
+        let Some(text) = self.text.get(range.clone()).map(str::to_owned) else { return };
         if !text.is_empty() {
             self.modal.linewise_yank = linewise.then(|| text.clone());
             cx.write_to_clipboard(ClipboardItem::new_string(text));

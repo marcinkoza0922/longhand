@@ -8,6 +8,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{InlineToken, InputContent, InputEditsEvent, TextDecoration};
 use gpui_kit::*;
 use longhand_core::markdown::{self, ConcealKind};
+use longhand_core::num::LossyFrom;
 use longhand_core::text::word_count;
 
 use super::{SceneEditor, SceneEditorEvent, ViewMode, spacing};
@@ -163,7 +164,7 @@ impl SceneEditor {
                 if on_cursor_line || cuts(r, selection.start) || cuts(r, selection.end) {
                     continue;
                 }
-                let raw = &self.text[r.clone()];
+                let Some(raw) = self.text.get(r.clone()) else { continue };
                 let token = match &concealed.kind {
                     ConcealKind::Marker => InlineToken::new(TOKEN_MARKER, raw),
                     ConcealKind::Quote => InlineToken::new(TOKEN_QUOTE, raw).with_label("Quote"),
@@ -180,7 +181,7 @@ impl SceneEditor {
         self.state.update(cx, |state, cx| {
             // Fails only if a token would split the selection or during IME
             // composition; the markers then stay visible until the next change.
-            let _ = state.set_tokens(content, cx);
+            state.set_tokens(content, cx).ok();
         });
     }
 }
@@ -210,10 +211,13 @@ fn narrow_edit(
     let new = after.slice(edit.start_byte..edit.new_end_byte).to_string();
     let prefix: usize =
         old.chars().zip(new.chars()).take_while(|(a, b)| a == b).map(|(a, _)| a.len_utf8()).sum();
-    let suffix: usize = old[prefix..]
+    // `prefix` is a sum of whole chars both texts share: a boundary in each.
+    let suffix: usize = old
+        .get(prefix..)
+        .unwrap_or_default()
         .chars()
         .rev()
-        .zip(new[prefix..].chars().rev())
+        .zip(new.get(prefix..).unwrap_or_default().chars().rev())
         .take_while(|(a, b)| a == b)
         .map(|(a, _)| a.len_utf8())
         .sum();
@@ -222,10 +226,10 @@ fn narrow_edit(
 
 /// Line and UTF-16 column of a byte offset, as the editor's cursor API takes them.
 pub(super) fn longhand_core_position(text: &str, offset: usize) -> component::input::Position {
-    let before = &text[..offset];
+    let before = text.get(..text.floor_char_boundary(offset)).unwrap_or(text);
     let line = before.matches('\n').count();
     let line_start = before.rfind('\n').map_or(0, |i| i + 1);
-    let character = before[line_start..].encode_utf16().count();
-    component::input::Position::new(line as u32, character as u32)
+    let character = before.get(line_start..).unwrap_or_default().encode_utf16().count();
+    component::input::Position::new(u32::lossy_from(line), u32::lossy_from(character))
 }
 

@@ -31,7 +31,7 @@ impl Workspace {
             "Run a command…",
             items,
             move |ix, window, cx| {
-                let command = &commands[ix];
+                let Some(command) = commands.get(ix) else { return };
                 this.update(cx, |ws, cx| ws.remember_command(command.name, cx)).ok();
                 window.dispatch_action(command.action.boxed_clone(), cx);
             },
@@ -82,9 +82,12 @@ impl Workspace {
             "Go to anything…",
             items,
             move |ix, window, cx| {
-                this.update(cx, |ws, cx| match targets.get(ix) {
-                    Some(target) => ws.go_to(target.clone(), window, cx),
-                    None => ws.open_manual(Some(&sections[ix - targets.len()]), true, window, cx),
+                // The novel's items, then the manual's sections.
+                let section = ix.checked_sub(targets.len()).and_then(|ix| sections.get(ix));
+                this.update(cx, |ws, cx| match (targets.get(ix), section) {
+                    (Some(target), _) => ws.go_to(target.clone(), window, cx),
+                    (None, Some(section)) => ws.open_manual(Some(section), true, window, cx),
+                    (None, None) => {}
                 })
                 .ok();
             },
@@ -118,7 +121,14 @@ impl Workspace {
                     BinderRef::EntityType(id) => {
                         PickerItem::new(self.project.entity_type(id)?.name.clone()).detail("Entity type")
                     }
-                    _ => return None,
+                    BinderRef::Group(_)
+                    | BinderRef::View(_)
+                    | BinderRef::Calendar(_)
+                    | BinderRef::Event(_)
+                    | BinderRef::Fact(_)
+                    | BinderRef::Thread(_)
+                    | BinderRef::Manual
+                    | BinderRef::Import => return None,
                 };
                 Some((target, item))
             })
@@ -166,7 +176,7 @@ impl Workspace {
             "Go to annotation…",
             items,
             move |ix, window, cx| {
-                let id = ids[ix].clone();
+                let Some(id) = ids.get(ix).cloned() else { return };
                 this.update(cx, |ws, cx| ws.jump_to_annotation(&id, window, cx)).ok();
             },
             window,
@@ -196,8 +206,8 @@ impl Workspace {
             format!("Move “{title}” to chapter…"),
             items,
             move |ix, _, cx| {
+                let Some(chapter) = chapters.get(ix) else { return };
                 this.update(cx, |ws, cx| {
-                    let chapter = &chapters[ix];
                     let end = ws.project.structure.chapter(chapter).map_or(0, |c| c.scenes.len());
                     match ws.project.place_scene(&scene, Some((chapter, end))) {
                         Ok(()) => ws.structure_changed(cx),
@@ -225,7 +235,7 @@ impl Workspace {
             placeholder,
             items,
             move |ix, window, cx| {
-                let target = targets[ix].clone();
+                let Some(target) = targets.get(ix).cloned() else { return };
                 this.update(cx, |ws, cx| ws.go_to(target, window, cx)).ok();
             },
             window,

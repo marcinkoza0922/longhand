@@ -62,7 +62,7 @@ impl SceneEditor {
         }
         let text = state.text().to_string();
         let Some(fix) = autocorrect::correct(&text, selection.end) else { return };
-        let typed = text[fix.range.clone()].to_owned();
+        let Some(typed) = text.get(fix.range.clone()).map(str::to_owned) else { return };
         let end = fix.range.start + fix.text.len();
         let range = fix.range.start..end;
         self.apply_correction(Edit { range: fix.range, text: fix.text, selection: end..end }, window, cx);

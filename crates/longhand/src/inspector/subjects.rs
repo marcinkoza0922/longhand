@@ -10,6 +10,7 @@ use gpui_kit::component::{IconName, Sizable as _, StyledExt as _, h_flex, v_flex
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
+use longhand_core::num::LossyFrom;
 
 use super::{Colors, EntityInfo, Inspector, InspectorEvent, SceneInfo, Section, empty_note, field, thousands};
 use crate::binder::BinderRef;
@@ -190,12 +191,12 @@ fn render_facts(info: &SceneInfo, c: Colors) -> AnyElement {
     let words = match info.meta.goal_words {
         None => div().child(format!("{} words", thousands(info.words))).into_any_element(),
         Some(goal) => {
-            let goal = goal as usize;
-            let fraction = if goal == 0 { 1.0 } else { (info.words as f32 / goal as f32).min(1.0) };
+            let goal = usize::lossy_from(goal);
+            let fraction = if goal == 0 { 1.0 } else { (f32::lossy_from(info.words) / f32::lossy_from(goal)).min(1.0) };
             let text = if info.words >= goal {
                 format!("{} of {} — goal reached", thousands(info.words), thousands(goal))
             } else {
-                format!("{} of {} ({}%)", thousands(info.words), thousands(goal), (fraction * 100.).floor() as u32)
+                format!("{} of {} ({}%)", thousands(info.words), thousands(goal), u32::lossy_from((fraction * 100.).floor()))
             };
             let fill = if info.words >= goal { c.success } else { c.bar };
             v_flex()

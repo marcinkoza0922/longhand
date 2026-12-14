@@ -206,12 +206,12 @@ impl EntitySheet {
             _subscriptions: subscriptions,
         };
         // Show why a stored number won't parse, without changing it.
-        for ix in 0..this.fields.len() {
-            if this.fields[ix].def.kind == FieldKind::Number
-                && let Control::Line(input) = &this.fields[ix].control
+        for field in &mut this.fields {
+            if field.def.kind == FieldKind::Number
+                && let Control::Line(input) = &field.control
             {
                 let text = input.read(cx).value();
-                this.fields[ix].error = fields::parse_number(&text).err().map(Into::into);
+                field.error = fields::parse_number(&text).err().map(Into::into);
             }
         }
         this
@@ -230,7 +230,7 @@ impl EntitySheet {
             FieldKind::List => "Comma-separated",
             FieldKind::Number => "Number",
             FieldKind::Date => "Date",
-            _ => "",
+            FieldKind::Text | FieldKind::Longtext | FieldKind::Enum | FieldKind::Ref => "",
         };
         let line = |text: String, window: &mut Window, cx: &mut Context<Self>| {
             let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder).default_value(text));
@@ -270,7 +270,7 @@ impl EntitySheet {
                 let subscription = cx.subscribe(&select, move |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
                     let SelectEvent::Confirm(value) = event;
                     let value = value.clone().flatten().map(Value::String);
-                    let key = this.fields[ix].def.key.clone();
+                    let Some(key) = this.fields.get(ix).map(|f| f.def.key.clone()) else { return };
                     this.apply(&key, value, cx);
                 });
                 (Control::Choice(select), Some(subscription))

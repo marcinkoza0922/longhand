@@ -7,6 +7,7 @@ use gpui_kit::component::list::ListItem;
 use gpui_kit::component::tree::{TreeState, tree};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
+use longhand_core::num::LossyFrom;
 
 use super::status_bar::WordCounts;
 use super::{
@@ -54,7 +55,7 @@ impl Workspace {
             }
             // Enter takes the writer to the results.
             InputEvent::PressEnter { .. } => self.binder.update(cx, |tree, cx| tree.focus(window, cx)),
-            _ => {}
+            InputEvent::Focus | InputEvent::Blur => {}
         }
     }
 
@@ -181,7 +182,7 @@ impl Workspace {
                         h_flex()
                             .w_full()
                             .gap_1()
-                            .pl(px(entry.depth() as f32 * 14.))
+                            .pl(px(f32::lossy_from(entry.depth()) * 14.))
                             .child(chevron)
                             .child(div().flex_1().min_w_0().text_sm().truncate().child(item.label.clone()))
                             .children(stale)

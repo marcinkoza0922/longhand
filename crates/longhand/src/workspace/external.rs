@@ -112,7 +112,7 @@ pub(crate) fn is_relevant(root: &Path, event: &Event) -> bool {
     match event.kind {
         EventKind::Access(AccessKind::Close(AccessMode::Write)) => {}
         EventKind::Access(_) => return false,
-        _ => {}
+        EventKind::Any | EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_) | EventKind::Other => {}
     }
     event.paths.is_empty() || event.paths.iter().any(|path| is_project_path(root, path))
 }
@@ -124,7 +124,7 @@ fn is_project_path(root: &Path, path: &Path) -> bool {
             let name = name.to_string_lossy();
             name.starts_with('.') || name == "target"
         }
-        _ => false,
+        Component::Prefix(_) | Component::RootDir | Component::CurDir | Component::ParentDir => false,
     });
     let name = relative.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
     let scratch = name.ends_with('~')
@@ -235,38 +235,44 @@ impl Workspace {
     ) {
         let Some(open) = &self.open else { return };
         let target = open.target.clone();
-        let changed = match &target {
-            BinderRef::Scene(id) => changes.scenes.contains(id),
-            BinderRef::Entity(id) => changes.entities.contains(id),
-            BinderRef::EntityType(id) => changes.entity_types.contains(id),
-            BinderRef::Calendar(id) => changes.calendars.contains(id),
-            BinderRef::Event(id) => changes.events.contains(id),
-            BinderRef::Fact(id) => changes.facts.contains(id),
-            BinderRef::Thread(id) => changes.threads.contains(id),
+        // What the open document is, its id and the changes to its kind.
+        let document = match &target {
+            BinderRef::Scene(id) => Some(("scene", id, &changes.scenes)),
+            BinderRef::Entity(id) => Some(("entity", id, &changes.entities)),
+            BinderRef::EntityType(id) => Some(("entity type", id, &changes.entity_types)),
+            BinderRef::Calendar(id) => Some(("calendar", id, &changes.calendars)),
+            BinderRef::Event(id) => Some(("event", id, &changes.events)),
+            BinderRef::Fact(id) => Some(("fact", id, &changes.facts)),
+            BinderRef::Thread(id) => Some(("thread", id, &changes.threads)),
             // Views follow every change (`story_changed`); nothing to reload.
-            _ => false,
+            BinderRef::Group(_) | BinderRef::Chapter(_) | BinderRef::View(_) | BinderRef::Manual | BinderRef::Import => {
+                None
+            }
         };
+        let changed = document.is_some_and(|(_, id, changed)| changed.contains(id));
         // A sheet's form follows its type.
         let type_changed = match &open.doc {
             Doc::Entity(sheet) => self
                 .project
                 .entity(sheet.read(cx).id())
                 .is_some_and(|e| changes.entity_types.contains(&e.meta().kind)),
-            _ => false,
+            Doc::Scene(_)
+            | Doc::Type(_)
+            | Doc::Timeline(_)
+            | Doc::Knowledge(_)
+            | Doc::Threads(_)
+            | Doc::Record(_)
+            | Doc::Calendar(_)
+            | Doc::Manual(_)
+            | Doc::Progress(_)
+            | Doc::Import(_) => false,
         };
         let saved = matches!(self.save_state, SaveState::Saved);
 
-        if changed && !self.exists(&target) {
-            let (what, id) = match &target {
-                BinderRef::Scene(id) => ("scene", id),
-                BinderRef::Entity(id) => ("entity", id),
-                BinderRef::EntityType(id) => ("entity type", id),
-                BinderRef::Calendar(id) => ("calendar", id),
-                BinderRef::Event(id) => ("event", id),
-                BinderRef::Fact(id) => ("fact", id),
-                BinderRef::Thread(id) => ("thread", id),
-                _ => unreachable!("only documents are open"),
-            };
+        if changed
+            && !self.exists(&target)
+            && let Some((what, id, _)) = document
+        {
             let lost = if saved { "" } else { "; its unsaved edits were dropped" };
             self.close_open(cx);
             self.report(format!("The open {what} {id} was deleted outside Longhand{lost}.").into(), cx);

@@ -64,8 +64,8 @@ fn first_paragraph(prose: &str) -> String {
         return para;
     }
     let cut: String = para.chars().take(300).collect();
-    let end = cut.rfind(' ').unwrap_or(cut.len());
-    format!("{}…", &cut[..end])
+    let kept = cut.rfind(' ').and_then(|end| cut.get(..end)).unwrap_or(&cut);
+    format!("{kept}…")
 }
 
 #[cfg(test)]

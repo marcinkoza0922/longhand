@@ -14,11 +14,16 @@ use crate::binder::BinderRef;
 impl Inspector {
     /// The next focus handle in drawing order.
     pub(super) fn next_stop(&mut self, cx: &mut Context<Self>) -> FocusHandle {
-        if self.next_stop == self.stops.len() {
-            self.stops.push(cx.focus_handle().tab_stop(true));
-        }
+        let handle = match self.stops.get(self.next_stop) {
+            Some(handle) => handle.clone(),
+            None => {
+                let handle = cx.focus_handle().tab_stop(true);
+                self.stops.push(handle.clone());
+                handle
+            }
+        };
         self.next_stop += 1;
-        self.stops[self.next_stop - 1].clone()
+        handle
     }
 
     pub(super) fn card_name(&self, id: &Slug) -> String {
@@ -38,7 +43,7 @@ impl Inspector {
         let handle = self.next_stop(cx);
         let chevron = if collapsed { IconName::ChevronRight } else { IconName::ChevronDown };
         let header = h_flex()
-            .id(("inspector-section", section as usize))
+            .id((ElementId::from("inspector-section"), section.key()))
             .debug_selector(|| format!("section-{}", section.key()))
             .tooltip(crate::keys::tip(if collapsed { "Show this section" } else { "Hide this section" }))
             .track_focus(&handle)

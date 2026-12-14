@@ -256,16 +256,17 @@ fn create_from_plan(
     let (project, summary) = match import::new_project(dest, title, plan, source) {
         Ok(made) => made,
         Err(e) => {
+            // Best-effort cleanup: the import's own error is what the writer
+            // needs to see, not a failure to tidy up after it.
             if existed {
                 if let Ok(entries) = std::fs::read_dir(dest) {
                     for entry in entries.flatten() {
                         let path = entry.path();
-                        let _ =
-                            if path.is_dir() { std::fs::remove_dir_all(&path) } else { std::fs::remove_file(&path) };
+                        if path.is_dir() { std::fs::remove_dir_all(&path) } else { std::fs::remove_file(&path) }.ok();
                     }
                 }
             } else {
-                let _ = std::fs::remove_dir_all(dest);
+                std::fs::remove_dir_all(dest).ok();
             }
             return Err(e);
         }

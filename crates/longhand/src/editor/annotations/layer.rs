@@ -62,7 +62,7 @@ impl AnnotationLayer {
                 match a.kind {
                     Kind::Comment => Some(TextDecoration::new(range.clone(), comment)),
                     Kind::Suggestion => Some(TextDecoration::new(range.clone(), suggestion)),
-                    _ => None,
+                    Kind::Link | Kind::NoLink | Kind::Revision | Kind::Other(_) => None,
                 }
             })
             .collect()

@@ -18,7 +18,8 @@ impl SceneEditor {
     /// The diagnostic a hover card can show at `offset` (see `links::Target`).
     pub(in crate::editor) fn diagnostic_target_at(&self, offset: usize) -> Option<Target> {
         let index = self.diagnostics.index_at(offset)?;
-        Some(Target::Diagnostic { range: self.diagnostics.diagnostics[index].range.clone(), index })
+        let range = self.diagnostics.diagnostics.get(index)?.range.clone();
+        Some(Target::Diagnostic { range, index })
     }
 
     /// The hover card for a diagnostic: its kind and message, its fixes and,
