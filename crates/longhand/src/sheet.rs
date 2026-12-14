@@ -667,12 +667,15 @@ impl Render for EntitySheet {
             .justify_center()
             .key_context(FIELDS_CONTEXT)
             .child(div().w_full().max_w(px(MEASURE)).px_6().pt_4().pb_2().child(self.render_header(cx)));
-        // At most 40% of the sheet, so the prose always has room; the
-        // fields scroll inside it.
+        // As tall as the fields, at most 40% of the sheet, so the prose
+        // always has room; the fields scroll inside it. (The scrollbar
+        // wrapper takes this element's height, which would otherwise be
+        // 100%.)
         let fields = div()
             .id("entity-sheet-fields")
             .key_context(FIELDS_CONTEXT)
             .flex_none()
+            .h_auto()
             .max_h(relative(0.4))
             .pb_3()
             .flex()
