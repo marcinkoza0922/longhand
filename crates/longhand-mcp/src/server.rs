@@ -223,14 +223,16 @@ impl Server {
     pub fn tick(&mut self, now: Instant) {
         let idle = self.work.last_write.is_some_and(|last| now.duration_since(last) >= self.options.idle_commit);
         if self.agent.task.is_none() && idle {
-            let _ = self.commit_work(None);
+            // `commit_work` logs a failure and retries after another idle delay.
+            self.commit_work(None).ok();
         }
     }
 
     /// Commit whatever is left, at the end of the session.
     pub fn finish(&mut self) {
         let title = self.agent.task.clone();
-        let _ = self.commit_work(title.as_deref());
+        // `commit_work` logs a failure; there's no one left to tell.
+        self.commit_work(title.as_deref()).ok();
     }
 }
 

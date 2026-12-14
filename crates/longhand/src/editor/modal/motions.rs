@@ -5,7 +5,9 @@ use gpui_kit::*;
 use longhand_core::motion::{self, Motion};
 
 use super::super::SceneEditor;
-use super::{Flavor, Mode, Operator, Pending, char_class, char_len, flavor, is_space_at, is_word_motion, prev_char};
+use super::{
+    Flavor, Mode, Operator, Pending, char_at, char_class, char_len, flavor, is_space_at, is_word_motion, prev_char,
+};
 
 impl SceneEditor {
     pub(super) fn on_motion(&mut self, motion: Motion, window: &mut Window, cx: &mut Context<Self>) {
@@ -14,14 +16,13 @@ impl SceneEditor {
         let flavor = flavor(cx);
         if let Some(op) = self.modal.operator {
             // `cw` changes to the end of the word, as `ce` does.
-            let motion = match motion {
-                Motion::NextWordStart if op == Operator::Change && !is_space_at(&self.text, head) => {
-                    Motion::NextWordEnd
-                }
-                Motion::NextLongWordStart if op == Operator::Change && !is_space_at(&self.text, head) => {
-                    Motion::NextLongWordEnd
-                }
-                m => m,
+            let change_word = op == Operator::Change && !is_space_at(&self.text, head);
+            let motion = if change_word && motion == Motion::NextWordStart {
+                Motion::NextWordEnd
+            } else if change_word && motion == Motion::NextLongWordStart {
+                Motion::NextLongWordEnd
+            } else {
+                motion
             };
             let target = motion::apply(&self.visible(), head, motion, count);
             return self.move_to(head, target, motion.inclusive(), window, cx);
@@ -63,28 +64,29 @@ impl SceneEditor {
     /// the next character, so pressing `w` again selects the next word.
     fn helix_word_selection(&self, head: usize, motion: Motion, count: usize) -> (usize, usize) {
         let text = self.visible();
-        let class = |at: usize| char_class(self.text[at..].chars().next());
+        let class = |at: usize| char_class(char_at(&self.text, at));
         let (mut anchor, mut head) = (head, head);
+        let backward = matches!(motion, Motion::PrevWordStart | Motion::PrevLongWordStart);
+        let to_word_end = matches!(motion, Motion::NextWordEnd | Motion::NextLongWordEnd);
         for _ in 0..count.max(1) {
-            match motion {
-                Motion::PrevWordStart | Motion::PrevLongWordStart => {
-                    let prev = prev_char(&self.text, head);
-                    let start = if head > 0 && class(prev) != class(head) { prev } else { head };
-                    anchor = start;
-                    head = motion::apply(&text, start + char_len(&self.text, start), motion, 1);
-                }
-                _ => {
-                    let next = head + char_len(&self.text, head);
-                    let start = if next < self.text.len() && class(next) != class(head) { next } else { head };
-                    let target = motion::apply(&text, start, motion, 1);
-                    anchor = start;
-                    head = match motion {
-                        Motion::NextWordEnd | Motion::NextLongWordEnd => target,
-                        // Up to the character before the next word.
-                        _ if target > start => prev_char(&self.text, target),
-                        _ => start,
-                    };
-                }
+            if backward {
+                let prev = prev_char(&self.text, head);
+                let start = if head > 0 && class(prev) != class(head) { prev } else { head };
+                anchor = start;
+                head = motion::apply(&text, start + char_len(&self.text, start), motion, 1);
+            } else {
+                let next = head + char_len(&self.text, head);
+                let start = if next < self.text.len() && class(next) != class(head) { next } else { head };
+                let target = motion::apply(&text, start, motion, 1);
+                anchor = start;
+                head = if to_word_end {
+                    target
+                } else if target > start {
+                    // Up to the character before the next word.
+                    prev_char(&self.text, target)
+                } else {
+                    start
+                };
             }
         }
         (anchor, head)

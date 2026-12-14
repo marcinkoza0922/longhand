@@ -51,6 +51,18 @@ each is there; thresholds and test exemptions are in `clippy.toml`.
   expectation that stops firing is reported, so stale ones get removed.
 - Fix the code rather than suppress when you reasonably can, and never
   turn a workspace lint off to get a change through.
+- Indexing and slicing (`v[i]`, `&s[a..b]`): use `get`, `first`,
+  `split_first`, `split_once`, `strip_prefix`, slice patterns
+  (`if let [a, b] = parts`) or iterators, and decide what a miss means.
+  A `str` offset must sit on a char boundary, or slicing panics.
+- No `as` casts: `From`/`into()` when lossless, `TryFrom` when failure
+  should be handled, `longhand_core::num::LossyFrom` when a lossy
+  conversion is meant (pixels, ratios, display counts).
+- Match enums by naming their variants, not with `_`, so a new variant
+  makes the compiler ask what it should do.
+- Don't discard a result with `let _ =`: handle or report the error, or
+  `.detach()` a GPUI task (dropping one cancels it). When ignoring an
+  error is right, say why in a comment and write `.ok();`.
 
 ## Size and structure
 

@@ -19,7 +19,8 @@ pub(crate) fn write_atomic(path: &Path, contents: &[u8]) -> Result<()> {
         fs::rename(&tmp, path)
     })();
     if let Err(e) = result {
-        let _ = fs::remove_file(&tmp);
+        // Best-effort cleanup: the write's error is the one to report.
+        fs::remove_file(&tmp).ok();
         return Err(Error::io(path, e));
     }
     Ok(())

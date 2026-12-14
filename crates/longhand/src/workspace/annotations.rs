@@ -21,7 +21,16 @@ impl Workspace {
     pub(super) fn annotated_editor(&self) -> Option<Entity<SceneEditor>> {
         match &self.open.as_ref()?.doc {
             Doc::Scene(editor) => Some(editor.clone()),
-            _ => None,
+            Doc::Entity(_)
+            | Doc::Type(_)
+            | Doc::Timeline(_)
+            | Doc::Knowledge(_)
+            | Doc::Threads(_)
+            | Doc::Record(_)
+            | Doc::Calendar(_)
+            | Doc::Manual(_)
+            | Doc::Progress(_)
+            | Doc::Import(_) => None,
         }
     }
 
@@ -53,7 +62,7 @@ impl Workspace {
         let Some(range) = editor.read(cx).annotation_range(cx) else {
             return self.report("Select the text to comment on.".into(), cx);
         };
-        let quote = excerpt(&editor.read(cx).text(cx)[range.clone()], QUOTE_CHARS);
+        let Some(quote) = editor.read(cx).text(cx).get(range.clone()).map(|t| excerpt(t, QUOTE_CHARS)) else { return };
         self.prompt_text("Add a comment", format!("On “{quote}”"), String::new(), "Comment", move |_, body, _, cx| {
             let body = body.trim();
             if body.is_empty() {
@@ -71,7 +80,7 @@ impl Workspace {
         let Some(range) = editor.read(cx).annotation_range(cx) else {
             return self.report("Select the text to suggest a replacement for.".into(), cx);
         };
-        let quote = editor.read(cx).text(cx)[range.clone()].to_owned();
+        let Some(quote) = editor.read(cx).text(cx).get(range.clone()).map(str::to_owned) else { return };
         let detail = format!("Replace “{}” with", excerpt(&quote, QUOTE_CHARS));
         self.prompt_text("Suggest a replacement", detail, quote.clone(), "Suggest", move |_, replacement, _, cx| {
             if replacement == quote {

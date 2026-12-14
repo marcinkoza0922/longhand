@@ -6,6 +6,19 @@
 //! - `themes update`: refresh the bundled theme snapshots ([`themes`]).
 //! - `lint`: check the size and structure rules of `AGENTS.md` ([`lint`]).
 
+// Tests may slice strings, cast with `as` and match with `_`: a panic or a
+// wrong value there is a failed test. Non-test code is still checked, in the
+// build without `cfg(test)`. (clippy.toml exempts tests from the rest.)
+#![cfg_attr(
+    test,
+    allow(
+        clippy::string_slice,
+        clippy::as_conversions,
+        clippy::wildcard_enum_match_arm,
+        reason = "a panic or a wrong value in a test is a failed test"
+    )
+)]
+
 mod export;
 mod import;
 mod lint;
@@ -99,11 +112,15 @@ Commands:
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
-    let result = match args.first().map(String::as_str) {
-        Some("shot") => shot::ShotArgs::parse(&args[1..]).and_then(shot::run),
-        Some("export") => export::ExportArgs::parse(&args[1..]).and_then(export::run),
-        Some("themes") => themes::run(&args[1..]),
-        Some("lint") => lint::run(&args[1..]),
+    let (command, rest): (Option<&str>, &[String]) = match args.split_first() {
+        Some((command, rest)) => (Some(command.as_str()), rest),
+        None => (None, &[]),
+    };
+    let result = match command {
+        Some("shot") => shot::ShotArgs::parse(rest).and_then(shot::run),
+        Some("export") => export::ExportArgs::parse(rest).and_then(export::run),
+        Some("themes") => themes::run(rest),
+        Some("lint") => lint::run(rest),
         Some("help" | "-h" | "--help") | None => {
             print!("{USAGE}");
             Ok(())

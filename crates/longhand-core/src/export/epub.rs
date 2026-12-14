@@ -4,6 +4,7 @@
 //! a small stylesheet, the cover if there is one, a title page and one
 //! XHTML file per chapter, whose footnotes are endnotes at its end.
 
+// `write!` to a `String` can't fail: its `fmt::Result` is dropped with `.ok()`.
 use std::fmt::Write as _;
 use std::io::{Cursor, Write as _};
 
@@ -170,7 +171,7 @@ fn language_of(book: &Book) -> String {
 
 /// A chapter's title for the contents, or "Chapter N" if it has none.
 fn chapter_title(book: &Book, index: usize) -> String {
-    let title = book.chapters[index].title.trim();
+    let title = book.chapters.get(index).map_or("", |c| c.title.trim());
     if title.is_empty() { format!("Chapter {}", index + 1) } else { title.into() }
 }
 
@@ -198,7 +199,7 @@ fn package_document(book: &Book, modified: jiff::Timestamp, cover: Option<&Cover
     let esc = xhtml::esc;
     let lang = esc(&language_of(book));
     let mut opf = String::new();
-    let _ = write!(
+    write!(
         opf,
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
          <package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"book-id\" xml:lang=\"{lang}\">\n\
@@ -207,12 +208,12 @@ fn package_document(book: &Book, modified: jiff::Timestamp, cover: Option<&Cover
          <dc:title>{}</dc:title>\n",
         book.id,
         esc(&title_of(book)),
-    );
+    ).ok();
     if !book.byline.trim().is_empty() {
-        let _ = writeln!(opf, "<dc:creator id=\"creator\">{}</dc:creator>", esc(book.byline.trim()));
+        writeln!(opf, "<dc:creator id=\"creator\">{}</dc:creator>", esc(book.byline.trim())).ok();
     }
-    let _ = writeln!(opf, "<dc:language>{lang}</dc:language>");
-    let _ = writeln!(opf, "<meta property=\"dcterms:modified\">{}</meta>", modified_date(modified));
+    writeln!(opf, "<dc:language>{lang}</dc:language>").ok();
+    writeln!(opf, "<meta property=\"dcterms:modified\">{}</meta>", modified_date(modified)).ok();
     if cover.is_some() {
         // EPUB 2's way of naming the cover, which some readers still use.
         opf.push_str("<meta name=\"cover\" content=\"cover-image\"/>\n");
@@ -221,8 +222,7 @@ fn package_document(book: &Book, modified: jiff::Timestamp, cover: Option<&Cover
 
     let item = |opf: &mut String, id: &str, href: &str, media_type: &str, properties: Option<&str>| {
         let properties = properties.map(|p| format!(" properties=\"{p}\"")).unwrap_or_default();
-        let _ =
-            writeln!(opf, "<item id=\"{id}\" href=\"{}\" media-type=\"{}\"{properties}/>", esc(href), esc(media_type));
+        writeln!(opf, "<item id=\"{id}\" href=\"{}\" media-type=\"{}\"{properties}/>", esc(href), esc(media_type)).ok();
     };
     item(&mut opf, "nav", NAV_FILE, "application/xhtml+xml", Some("nav"));
     item(&mut opf, "ncx", NCX_FILE, "application/x-dtbncx+xml", None);
@@ -242,7 +242,7 @@ fn package_document(book: &Book, modified: jiff::Timestamp, cover: Option<&Cover
     }
     opf.push_str("<itemref idref=\"title-page\"/>\n");
     for index in 0..book.chapters.len() {
-        let _ = writeln!(opf, "<itemref idref=\"chapter-{}\"/>", index + 1);
+        writeln!(opf, "<itemref idref=\"chapter-{}\"/>", index + 1).ok();
     }
     opf.push_str("</spine>\n</package>\n");
     opf
@@ -267,19 +267,18 @@ fn nav_document(book: &Book, has_cover: bool) -> String {
     let esc = xhtml::esc;
     let mut body = String::from("<nav epub:type=\"toc\" id=\"toc\">\n<h1>Contents</h1>\n<ol>\n");
     for (href, title) in toc_entries(book) {
-        let _ = writeln!(body, "<li><a href=\"{}\">{}</a></li>", esc(&href), esc(&title));
+        writeln!(body, "<li><a href=\"{}\">{}</a></li>", esc(&href), esc(&title)).ok();
     }
     body.push_str(
         "</ol>\n</nav>\n<nav epub:type=\"landmarks\" id=\"landmarks\" hidden=\"hidden\">\n<h2>Landmarks</h2>\n<ol>\n",
     );
     if has_cover {
-        let _ = writeln!(body, "<li><a epub:type=\"cover\" href=\"{COVER_FILE}\">Cover</a></li>");
+        writeln!(body, "<li><a epub:type=\"cover\" href=\"{COVER_FILE}\">Cover</a></li>").ok();
     }
-    let _ = writeln!(body, "<li><a epub:type=\"titlepage\" href=\"{TITLE_FILE}\">Title page</a></li>");
-    let _ = writeln!(body, "<li><a epub:type=\"toc\" href=\"{NAV_FILE}#toc\">Contents</a></li>");
+    writeln!(body, "<li><a epub:type=\"titlepage\" href=\"{TITLE_FILE}\">Title page</a></li>").ok();
+    writeln!(body, "<li><a epub:type=\"toc\" href=\"{NAV_FILE}#toc\">Contents</a></li>").ok();
     if !book.chapters.is_empty() {
-        let _ =
-            writeln!(body, "<li><a epub:type=\"bodymatter\" href=\"{}\">Start of content</a></li>", chapter_file(0));
+        writeln!(body, "<li><a epub:type=\"bodymatter\" href=\"{}\">Start of content</a></li>", chapter_file(0)).ok();
     }
     body.push_str("</ol>\n</nav>\n");
     xhtml::page(&language_of(book), &title_of(book), None, &body)
@@ -289,7 +288,7 @@ fn nav_document(book: &Book, has_cover: bool) -> String {
 fn ncx_document(book: &Book) -> String {
     let esc = xhtml::esc;
     let mut ncx = String::new();
-    let _ = write!(
+    write!(
         ncx,
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
          <ncx xmlns=\"http://www.daisy.org/z3986/2005/ncx/\" version=\"2005-1\" xml:lang=\"{}\">\n\
@@ -303,19 +302,19 @@ fn ncx_document(book: &Book) -> String {
         esc(&language_of(book)),
         book.id,
         esc(&title_of(book)),
-    );
+    ).ok();
     if !book.byline.trim().is_empty() {
-        let _ = writeln!(ncx, "<docAuthor><text>{}</text></docAuthor>", esc(book.byline.trim()));
+        writeln!(ncx, "<docAuthor><text>{}</text></docAuthor>", esc(book.byline.trim())).ok();
     }
     ncx.push_str("<navMap>\n");
     for (i, (href, title)) in toc_entries(book).into_iter().enumerate() {
-        let _ = writeln!(
+        writeln!(
             ncx,
             "<navPoint id=\"nav-{n}\" playOrder=\"{n}\"><navLabel><text>{}</text></navLabel><content src=\"{}\"/></navPoint>",
             esc(&title),
             esc(&href),
             n = i + 1,
-        );
+        ).ok();
     }
     ncx.push_str("</navMap>\n</ncx>\n");
     ncx

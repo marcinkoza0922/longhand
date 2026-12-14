@@ -105,7 +105,16 @@ impl Workspace {
     pub(crate) fn import_view(&self) -> Option<Entity<ImportView>> {
         match &self.open.as_ref()?.doc {
             Doc::Import(view) => Some(view.clone()),
-            _ => None,
+            Doc::Scene(_)
+            | Doc::Entity(_)
+            | Doc::Type(_)
+            | Doc::Timeline(_)
+            | Doc::Knowledge(_)
+            | Doc::Threads(_)
+            | Doc::Record(_)
+            | Doc::Calendar(_)
+            | Doc::Manual(_)
+            | Doc::Progress(_) => None,
         }
     }
 

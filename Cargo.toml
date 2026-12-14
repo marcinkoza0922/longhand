@@ -55,10 +55,21 @@ unchecked_time_subtraction = "warn"
 # `process::exit` skips destructors, so buffered writes can be lost.
 exit = "warn"
 mem_forget = "warn"
+# Panics on bad input: index and slice with `get`, iterators or patterns.
+# Slicing a `str` at a byte offset that isn't a char boundary panics.
+indexing_slicing = "warn"
+string_slice = "warn"
 # Silent wrong results: lossy or fragile numeric conversions and comparisons.
+# Instead of `as`: `From`, `TryFrom`, or `longhand_core::num::LossyFrom`.
+as_conversions = "warn"
 cast_lossless = "warn"
 float_cmp = "warn"
 lossy_float_literal = "warn"
+# A `_` arm hides an enum variant added later: name the variants.
+wildcard_enum_match_arm = "warn"
+# `let _ = fallible()` drops an error unseen, and `let _ = task` cancels a
+# GPUI task: handle the error, or `.detach()` the task.
+let_underscore_must_use = "warn"
 # Project files live in git: what we write must not depend on hash order.
 iter_over_hash_type = "warn"
 # Leftovers and suppressions.

@@ -36,7 +36,8 @@ pub fn list_annotations(server: &mut Server, args: &Args) -> ToolResult {
                 let mut section = String::new();
                 let listed = write_annotations(&mut section, &annotations, file.prose(), include_closed, &me);
                 if listed > 0 {
-                    let _ = write!(out, "\n## Scene `{scene}` ({})\n\n{section}", file.meta().title);
+                    // Writing to a `String` can't fail, here and throughout this file.
+                    write!(out, "\n## Scene `{scene}` ({})\n\n{section}", file.meta().title).ok();
                     total += listed;
                 }
             }
@@ -60,33 +61,34 @@ fn write_annotations(out: &mut String, all: &SceneAnnotations, prose: &str, incl
             continue;
         }
         listed += 1;
-        let _ = write!(out, "- `{}` {} by {}", a.id, kind_name(&a.kind), who(a, me));
+        write!(out, "- `{}` {} by {}", a.id, kind_name(&a.kind), who(a, me)).ok();
         if a.status != Status::Open {
-            let _ = write!(out, ", {}", status_name(a.status));
+            write!(out, ", {}", status_name(a.status)).ok();
         }
         match range {
             Some(range) => {
-                let _ = write!(out, ", ¶{}: \"{}\"", paragraph_of(&paras, range), one_line(prose.get(range.clone()).unwrap_or_default()));
+                let quote = one_line(prose.get(range.clone()).unwrap_or_default());
+                write!(out, ", ¶{}: \"{quote}\"", paragraph_of(&paras, range)).ok();
             }
             None => match &a.anchor {
                 Some(anchor) => {
-                    let _ = write!(out, ", orphaned (its text is gone; it was \"{}\")", one_line(&anchor.quote));
+                    write!(out, ", orphaned (its text is gone; it was \"{}\")", one_line(&anchor.quote)).ok();
                 }
                 None => out.push_str(", not anchored"),
             },
         }
         if let Some(replacement) = &a.replacement {
-            let _ = write!(out, " → \"{}\"", one_line(replacement));
+            write!(out, " → \"{}\"", one_line(replacement)).ok();
         }
         if let Some(target) = &a.target {
-            let _ = write!(out, " → entity `{target}`");
+            write!(out, " → entity `{target}`").ok();
         }
         out.push('\n');
         if !a.body.trim().is_empty() {
-            let _ = writeln!(out, "  {}", indent(a.body.trim(), "  "));
+            writeln!(out, "  {}", indent(a.body.trim(), "  ")).ok();
         }
         for reply in all.replies(&a.id) {
-            let _ = writeln!(out, "  - reply `{}` by {}: {}", reply.id, who(reply, me), indent(reply.body.trim(), "    "));
+            writeln!(out, "  - reply `{}` by {}: {}", reply.id, who(reply, me), indent(reply.body.trim(), "    ")).ok();
         }
     }
     listed
@@ -103,11 +105,12 @@ pub fn list_proposals(server: &mut Server, args: &Args) -> ToolResult {
         let mut out = format!("# Proposal `{}`\n\n", proposal.id);
         proposal_line(&mut out, project, &proposal);
         let lang = if proposal.path.ends_with(".toml") { "toml" } else { "markdown" };
-        let _ = write!(out, "\n## Proposed {}\n\n```{lang}\n{}\n```\n", proposal.path, proposal.proposed.trim_end());
+        write!(out, "\n## Proposed {}\n\n```{lang}\n{}\n```\n", proposal.path, proposal.proposed.trim_end()).ok();
         if project.proposal_state(&proposal) == ProposalState::TargetChanged
             && let Some(current) = project.proposal_current_text(&proposal)
         {
-            let _ = write!(out, "\n## The file now (changed since the proposal)\n\n```{lang}\n{}\n```\n", current.trim_end());
+            let current = current.trim_end();
+            write!(out, "\n## The file now (changed since the proposal)\n\n```{lang}\n{current}\n```\n").ok();
         }
         return Ok(out);
     }
@@ -135,12 +138,12 @@ fn proposal_line(out: &mut String, project: &Project, p: &Proposal) {
         ProposalState::TargetChanged => "the record changed since",
         ProposalState::TargetMissing => "the record no longer exists",
     };
-    let _ = write!(out, "- `{}` by {} on {}: {target} ({}); {state}", p.id, p.author, p.created, p.path);
+    write!(out, "- `{}` by {} on {}: {target} ({}); {state}", p.id, p.author, p.created, p.path).ok();
     if let Some(task) = &p.task {
-        let _ = write!(out, "; task \"{task}\"");
+        write!(out, "; task \"{task}\"").ok();
     }
     out.push('\n');
     if !p.note.trim().is_empty() {
-        let _ = writeln!(out, "  Note: {}", one_line(&p.note));
+        writeln!(out, "  Note: {}", one_line(&p.note)).ok();
     }
 }

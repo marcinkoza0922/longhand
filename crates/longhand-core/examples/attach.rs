@@ -10,6 +10,7 @@ use std::ops::Range;
 use std::time::Instant;
 
 use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, SceneAnnotations};
+use longhand_core::num::LossyFrom;
 
 fn main() {
     let mut args = std::env::args().skip(1).map(|a| a.parse::<usize>().expect("a number"));
@@ -19,13 +20,15 @@ fn main() {
     let prose = sample_prose(words);
     let starts: Vec<usize> = prose
         .char_indices()
-        .filter(|&(i, c)| c.is_alphabetic() && (i == 0 || prose[..i].ends_with(' ')))
+        .filter(|&(i, c)| c.is_alphabetic() && (i == 0 || prose.get(..i).is_some_and(|s| s.ends_with(' '))))
         .map(|(i, _)| i)
         .collect();
     let ranges: Vec<Range<usize>> = (0..count)
-        .map(|n| {
-            let first = n * (starts.len() - 40) / count;
-            starts[first]..starts[first + 2 + n * 7 % 29] - 1
+        .filter_map(|n| {
+            let first = n * starts.len().saturating_sub(40) / count;
+            let start = *starts.get(first)?;
+            let end = starts.get(first + 2 + n * 7 % 29)?.checked_sub(1)?;
+            Some(start..end)
         })
         .collect();
     let mut set = SceneAnnotations::default();
@@ -71,7 +74,7 @@ fn sample_prose(words: usize) -> String {
     let mut out = String::new();
     for i in 0..words {
         rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-        out.push_str(WORDS[(rng >> 33) as usize % WORDS.len()]);
+        out.push_str(WORDS.get(usize::lossy_from(rng >> 33) % WORDS.len()).copied().unwrap_or_default());
         out.push_str(if i % 13 == 12 { ".\n\n" } else if i % 7 == 6 { ", " } else { " " });
     }
     out

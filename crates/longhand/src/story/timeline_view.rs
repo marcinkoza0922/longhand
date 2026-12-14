@@ -30,6 +30,7 @@ use std::rc::Rc;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use longhand_core::Project;
+use longhand_core::num::LossyFrom as _;
 use longhand_core::story::time::TimeRef;
 
 pub use self::model::{Data, Lanes, Order, Side};
@@ -105,7 +106,7 @@ impl Geometry {
     }
 
     fn bars_w(&self) -> f32 {
-        if self.slots == 0 { 0. } else { self.slots as f32 * SLOT_W + BARS_PAD }
+        if self.slots == 0 { 0. } else { f32::lossy_from(self.slots) * SLOT_W + BARS_PAD }
     }
 
     fn lanes_x(&self) -> f32 {
@@ -113,7 +114,7 @@ impl Geometry {
     }
 
     fn lane_center(&self, lane: usize) -> f32 {
-        self.lanes_x() + lane as f32 * self.lane_w() + self.lane_w() / 2.
+        self.lanes_x() + f32::lossy_from(lane) * self.lane_w() + self.lane_w() / 2.
     }
 
     fn lane_w(&self) -> f32 {
@@ -125,7 +126,7 @@ impl Geometry {
     }
 
     fn lanes_w(&self) -> f32 {
-        self.lanes as f32 * self.lane_w()
+        f32::lossy_from(self.lanes) * self.lane_w()
     }
 }
 
@@ -229,7 +230,7 @@ impl TimelineView {
     /// The selected event or scene, for the inspector.
     pub fn selected(&self) -> Option<BinderRef> {
         let entry = self.data.find(self.selected.as_ref()?)?;
-        Some(self.data.entries[entry].binder_ref())
+        Some(self.data.entries.get(entry)?.binder_ref())
     }
 
     pub fn order(&self) -> Order {
@@ -270,8 +271,8 @@ impl TimelineView {
         self.order = order;
         if self.selected_row().is_none() {
             // An event isn't in Both: select the scene that first depicts it.
-            let reading =
-                self.selected.as_ref().and_then(|item| self.data.find(item)).and_then(|e| self.data.entries[e].reading);
+            let entry = self.selected.as_ref().and_then(|item| self.data.find(item));
+            let reading = entry.and_then(|e| self.data.entries.get(e)?.reading);
             let scene = (self.data.entries.iter())
                 .find(|e| e.is_scene() && e.reading.is_some() && e.reading == reading)
                 .map(|e| e.item.clone())

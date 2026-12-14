@@ -11,6 +11,11 @@ fn cell(text: &str) -> String {
     text.replace('|', "\\|").replace(['\n', '\r'], " ")
 }
 
+/// A commit hash shortened to 12 digits.
+fn short_commit(commit: &str) -> &str {
+    commit.get(..12).unwrap_or(commit)
+}
+
 const CATEGORIES: [(Category, &str, &str); 4] = [
     (
         Category::License,
@@ -43,14 +48,16 @@ pub fn excluded_markdown(collected: &Collected, sources: &SourcesFile) -> String
     for collection in [Collection::Helix, Collection::Kitty, Collection::Ghostty] {
         let source = sources.get(collection).expect("a collection");
         let left_out = collected.excluded.iter().filter(|e| e.collection == collection).count();
-        let _ = writeln!(
+        // Writing to a `String` can't fail.
+        writeln!(
             md,
             "- {}: {} bundled, {left_out} left out ({} at `{}`).",
             collection.label(),
             collected.count(collection),
             source.repository,
-            &source.commit[..source.commit.len().min(12)],
-        );
+            short_commit(&source.commit),
+        )
+        .ok();
     }
     md.push('\n');
     for (category, title, about) in CATEGORIES {
@@ -58,17 +65,18 @@ pub fn excluded_markdown(collected: &Collected, sources: &SourcesFile) -> String
         if rows.is_empty() {
             continue;
         }
-        let _ = writeln!(md, "## {title} ({})\n\n{about}\n", rows.len());
+        writeln!(md, "## {title} ({})\n\n{about}\n", rows.len()).ok();
         md.push_str("| Theme | Collection | File | Why |\n|---|---|---|---|\n");
         for e in rows {
-            let _ = writeln!(
+            writeln!(
                 md,
                 "| {} | {} | `{}` | {} |",
                 cell(&e.name),
                 e.collection.label(),
                 cell(&e.file),
                 cell(&e.reason)
-            );
+            )
+            .ok();
         }
         md.push('\n');
     }
@@ -106,7 +114,8 @@ pub fn about_markdown(bundled: &[AboutRow], sources: &SourcesFile, excluded_md: 
     let count = |c: Collection| bundled.iter().filter(|b| b.collection == c).count();
     let mut md = String::new();
     md.push_str("# About themes\n\n");
-    let _ = writeln!(
+    // Writing to a `String` can't fail.
+    writeln!(
         md,
         "Longhand comes with {} color themes: Longhand Light and Longhand Dark, and {} from Helix, {} from kitty \
          and {} from Ghostty, converted to Longhand themes when Longhand was built. Each keeps its upstream name, \
@@ -115,7 +124,8 @@ pub fn about_markdown(bundled: &[AboutRow], sources: &SourcesFile, excluded_md: 
         count(Collection::Helix),
         count(Collection::Kitty),
         count(Collection::Ghostty),
-    );
+    )
+    .ok();
     md.push_str(
         "Themes whose license couldn't be established as allowing redistribution, copyleft themes, and \
          duplicates are left out; they are listed at the end of this page. Any of them can still be imported \
@@ -130,15 +140,16 @@ pub fn about_markdown(bundled: &[AboutRow], sources: &SourcesFile, excluded_md: 
         let at = s
             .tag
             .as_deref()
-            .map_or_else(|| format!("commit `{}`", &s.commit[..s.commit.len().min(12)]), |t| format!("`{t}`"));
-        let _ = writeln!(
+            .map_or_else(|| format!("commit `{}`", short_commit(&s.commit)), |t| format!("`{t}`"));
+        writeln!(
             md,
             "- **{}**: {what}, {} at {at} ({}); the collection is under {}.",
             collection.label(),
             s.repository,
             s.date.split('T').next().unwrap_or(&s.date),
             s.license
-        );
+        )
+        .ok();
     }
     md.push_str("\n## Bundled themes\n\n| Theme | Mode | Collection | Author | License |\n|---|---|---|---|---|\n");
     for row in bundled {
@@ -147,7 +158,7 @@ pub fn about_markdown(bundled: &[AboutRow], sources: &SourcesFile, excluded_md: 
             None => cell(row.name),
         };
         let (mode, collection, author) = (row.mode.label(), row.collection.label(), cell(row.author.unwrap_or("")));
-        let _ = writeln!(md, "| {name} | {mode} | {collection} | {author} | {} |", cell(row.license));
+        writeln!(md, "| {name} | {mode} | {collection} | {author} | {} |", cell(row.license)).ok();
     }
     md.push('\n');
     // EXCLUDED.md, one heading level down, without its own title and note.

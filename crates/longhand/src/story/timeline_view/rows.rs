@@ -36,7 +36,7 @@ impl TimelineView {
                     Row::Header { title, count } => section_header(title, *count, c),
                     Row::Item { entry, gap } => {
                         let selected = selected_row == Some(ix);
-                        let content = self.item_content(&data.entries[*entry], g, c);
+                        let content = self.item_content(data.entries.get(*entry)?, g, c);
                         item_row(ix, gap.as_deref(), content, selected, focused, c)
                             .on_click(cx.listener(move |this, event, window, cx| {
                                 this.on_row_click(ix, this.side, event, window, cx)
@@ -51,16 +51,17 @@ impl TimelineView {
                                 (true, false) => CellState::Partner,
                                 _ => CellState::Plain,
                             };
-                            let content = self.pair_content(&data.entries[entry], side, c);
-                            cell_box(("timeline-cell", ix * 2 + side as usize), state, focused, c)
-                                .debug_selector(move || format!("timeline-cell-{ix}-{}", side as usize))
+                            let content = self.pair_content(data.entries.get(entry)?, side, c);
+                            let cell = cell_box(("timeline-cell", ix * 2 + side.index()), state, focused, c)
+                                .debug_selector(move || format!("timeline-cell-{ix}-{}", side.index()))
                                 .child(content)
                                 .on_click(cx.listener(move |this, event, window, cx| {
                                     this.on_row_click(ix, side, event, window, cx)
-                                }))
+                                }));
+                            Some(cell)
                         };
-                        let left = cell(*story, Side::Story, cx);
-                        let right = cell(*reading, Side::Reading, cx);
+                        let left = cell(*story, Side::Story, cx)?;
+                        let right = cell(*reading, Side::Reading, cx)?;
                         v_flex()
                             .id(("timeline-row", ix))
                             .w_full()

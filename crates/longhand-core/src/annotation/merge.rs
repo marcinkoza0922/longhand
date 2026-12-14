@@ -38,19 +38,18 @@ impl SceneAnnotations {
                 }
                 Line::Parsed(ix) => *ix,
             };
-            let (t, t_range) = (&theirs.items[ix], &theirs.ranges[ix]);
+            let Some((t, t_range)) = theirs.at(ix) else { continue };
             if !seen.insert(t.id.clone()) {
                 continue; // a duplicate id in their file: the first one counts
             }
-            let merged = match (base.get(&t.id), ours.index(&t.id)) {
+            let merged = match (base.get(&t.id), ours.index(&t.id).and_then(|o| ours.at(o))) {
                 // Added by them.
                 (None, None) => Some((t.clone(), t_range.clone())),
                 // Deleted by us: gone, whether or not they changed it.
                 (Some(_), None) => None,
                 // Added on both sides under one id (unlikely): ours.
-                (None, Some(o)) => Some((ours.items[o].clone(), ours.ranges[o].clone())),
-                (Some(b), Some(o)) => {
-                    let (o, o_range) = (&ours.items[o], &ours.ranges[o]);
+                (None, Some((o, o_range))) => Some((o.clone(), o_range.clone())),
+                (Some(b), Some((o, o_range))) => {
                     let mut item = if same_record(o, b) { t.clone() } else { o.clone() };
                     let moved_by_them = !same_anchor(&t.anchor, &b.anchor);
                     let moved_by_us = !same_anchor(&o.anchor, &b.anchor);
@@ -71,7 +70,7 @@ impl SceneAnnotations {
 
         for line in &ours.lines {
             let Line::Parsed(ix) = line else { continue };
-            let o = &ours.items[*ix];
+            let Some((o, o_range)) = ours.at(*ix) else { continue };
             if seen.contains(&o.id) {
                 continue;
             }
@@ -86,7 +85,7 @@ impl SceneAnnotations {
             };
             if keep {
                 seen.insert(o.id.clone());
-                out.push(o.clone(), ours.ranges[*ix].clone(), prose);
+                out.push(o.clone(), o_range.clone(), prose);
             }
         }
 

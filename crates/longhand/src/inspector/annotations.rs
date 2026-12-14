@@ -85,7 +85,7 @@ impl AnnotationList {
                 },
                 Kind::Link => format!("Link to {}", a.target.as_ref().map_or("?", |t| t.as_str())),
                 Kind::NoLink => "Not linked here".to_owned(),
-                _ => excerpt(a.body.lines().next().unwrap_or_default(), EXCERPT_CHARS),
+                Kind::Comment | Kind::Other(_) => excerpt(a.body.lines().next().unwrap_or_default(), EXCERPT_CHARS),
             };
             AnnotationRow {
                 id: a.id.clone(),
@@ -117,14 +117,12 @@ impl AnnotationList {
                 open.push((at, row(a, range)));
             } else if a.is_revision() {
                 let pass = a.pass.clone().unwrap_or_default();
-                let group = match revisions.iter().position(|g| g.pass == pass) {
-                    Some(ix) => &mut revisions[ix],
-                    None => {
-                        revisions.push(PassMarks { name: pass.clone(), pass, color: None, rows: Vec::new() });
-                        revisions.last_mut().expect("just pushed")
-                    }
-                };
-                group.rows.push(row(a, range));
+                let marked = row(a, range);
+                if let Some(group) = revisions.iter_mut().find(|g| g.pass == pass) {
+                    group.rows.push(marked);
+                } else {
+                    revisions.push(PassMarks { name: pass.clone(), pass, color: None, rows: vec![marked] });
+                }
             }
         }
         open.sort_by_key(|(at, _)| *at);

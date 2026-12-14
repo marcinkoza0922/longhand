@@ -79,18 +79,11 @@ impl SceneAnnotations {
 
         let start = taken.iter().map(|(_, r, _)| r.start).fold(edit.start, usize::min);
         let end = taken.iter().map(|(_, r, _)| r.end).fold(edit.end, usize::max);
-        // The text before any pass touched it.
-        let mut original = String::new();
-        let mut at = start;
-        for (_, r, theirs) in &taken {
-            if r.start >= at {
-                original.push_str(&before[at..r.start]);
-            }
-            original.push_str(theirs);
-            at = at.max(r.end);
-        }
-        original.push_str(&before[at..end]);
-        let now = format!("{}{new_text}{}", &before[start..edit.start], &before[edit.end..end]);
+        let Some((original, now)) = original_and_now(before, &taken, start..end, &edit, new_text) else {
+            // A mark's range isn't a range of `before` (stale): move the
+            // annotations, mark nothing.
+            return self.apply_edit(edit, new_text.len());
+        };
         let range = start..start + now.len();
 
         let mut touched = self.apply_edit(edit, new_text.len());
@@ -104,13 +97,13 @@ impl SceneAnnotations {
             if let Some(id) = keep {
                 self.remove(&id);
             }
-        } else if let Some(id) = keep {
-            let ix = self.index(&id).expect("a taken mark exists");
-            let mark = &mut self.items[ix];
+        } else if let Some(id) = keep
+            && let Some((mark, slot)) = self.index(&id).and_then(|ix| self.at_mut(ix))
+        {
             mark.pass = Some(pass.to_owned());
             mark.original = Some(original);
             mark.anchor = Some(quoted(&now, range.start, mark.anchor.take()));
-            self.ranges[ix] = Some(range);
+            *slot = Some(range);
         } else {
             let mut mark = Annotation::revision(pass, original);
             mark.id = self.new_id();
@@ -152,10 +145,10 @@ impl SceneAnnotations {
             }
         }
         for (mark, range) in snapshot.iter().filter(|(a, _)| ids.contains(&a.id)) {
-            match self.index(&mark.id) {
-                Some(ix) => {
-                    self.items[ix] = mark.clone();
-                    self.ranges[ix] = range.clone();
+            match self.index(&mark.id).and_then(|ix| self.at_mut(ix)) {
+                Some((item, slot)) => {
+                    *item = mark.clone();
+                    *slot = range.clone();
                 }
                 None => {
                     self.lines.push(Line::Parsed(self.items.len()));
@@ -200,6 +193,31 @@ impl SceneAnnotations {
     pub fn count_pass(&self, pass: &str) -> usize {
         self.items.iter().filter(|a| a.is_revision() && a.pass.as_deref() == Some(pass)).count()
     }
+}
+
+/// The text of `span` of `before` as it was before any pass touched it (the
+/// prose with each taken mark's own `original` in its place), and as it is
+/// once `edit` is replaced by `new_text`. `None` if a range isn't a range of
+/// `before`.
+fn original_and_now(
+    before: &str,
+    taken: &[(String, Range<usize>, String)],
+    span: Range<usize>,
+    edit: &Range<usize>,
+    new_text: &str,
+) -> Option<(String, String)> {
+    let mut original = String::new();
+    let mut at = span.start;
+    for (_, r, theirs) in taken {
+        if r.start >= at {
+            original.push_str(before.get(at..r.start)?);
+        }
+        original.push_str(theirs);
+        at = at.max(r.end);
+    }
+    original.push_str(before.get(at..span.end)?);
+    let now = format!("{}{new_text}{}", before.get(span.start..edit.start)?, before.get(edit.end..span.end)?);
+    Some((original, now))
 }
 
 /// An anchor that quotes `text` at `hint`, keeping the old one's unknown

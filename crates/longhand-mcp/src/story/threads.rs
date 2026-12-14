@@ -23,12 +23,13 @@ pub fn get_threads(server: &mut Server, args: &Args) -> ToolResult {
     if only.is_none() {
         out.push_str("# Threads\n\n");
         let n = threads.len();
-        let _ = writeln!(
+        // Writing to a `String` can't fail, here and throughout this file.
+        writeln!(
             out,
             "{n} thread{}. A thread's members are the events its `events` lists, in that order, then the other \
              events that name it in their `threads`, in story order.",
             plural(n)
-        );
+        ).ok();
         if threads.is_empty() {
             out.push_str("\nNo threads yet. Create them with upsert_thread.\n");
         }
@@ -48,25 +49,25 @@ pub fn get_threads(server: &mut Server, args: &Args) -> ToolResult {
         {
             about.push(format!("**stale**: {stale}"));
         }
-        let _ = writeln!(out, "{}.", about.join("; "));
+        writeln!(out, "{}.", about.join("; ")).ok();
         if !thread.summary.trim().is_empty() {
-            let _ = writeln!(out, "{}", one_line(&thread.summary));
+            writeln!(out, "{}", one_line(&thread.summary)).ok();
         }
-        let members = &story.members[id];
+        let members = story.members_of(id);
         out.push('\n');
         if members.is_empty() {
             out.push_str("No events yet.\n");
         }
         for (n, event_id) in members.iter().enumerate() {
-            let _ = write!(out, "{}. {}", n + 1, story.event_line(event_id));
+            write!(out, "{}. {}", n + 1, story.event_line(event_id)).ok();
             if let Some(event) = project.record::<Event>(event_id) {
                 if !event.depicted_in.is_empty() {
                     let scenes: Vec<String> = event.depicted_in.iter().map(|s| format!("`{s}`")).collect();
-                    let _ = write!(out, "; in scene{} {}", plural(scenes.len()), scenes.join(", "));
+                    write!(out, "; in scene{} {}", plural(scenes.len()), scenes.join(", ")).ok();
                 }
                 if !event.leads_to.is_empty() {
                     let next: Vec<String> = event.leads_to.iter().map(|s| format!("`{s}`")).collect();
-                    let _ = write!(out, "; leads to {}", next.join(", "));
+                    write!(out, "; leads to {}", next.join(", ")).ok();
                 }
             }
             out.push('\n');
@@ -80,12 +81,12 @@ pub fn get_threads(server: &mut Server, args: &Args) -> ToolResult {
             .map(|s| format!("`{s}`"))
             .collect();
         if !own.is_empty() {
-            let _ = writeln!(out, "\nScenes also in this thread (by their own `threads`): {}.", own.join(", "));
+            writeln!(out, "\nScenes also in this thread (by their own `threads`): {}.", own.join(", ")).ok();
         }
         if only.is_some() {
             out.push('\n');
             record_header(&mut out, &story, thread);
-            let _ = write!(out, "\n{}", record_toml(thread));
+            write!(out, "\n{}", record_toml(thread)).ok();
         }
     }
     if only.is_some() {
@@ -108,14 +109,14 @@ pub fn get_threads(server: &mut Server, args: &Args) -> ToolResult {
         }
     }
     if !links.is_empty() {
-        let _ = writeln!(out, "\n## Links between threads\n\n{}", links.join("\n"));
+        writeln!(out, "\n## Links between threads\n\n{}", links.join("\n")).ok();
     }
     let loose: Vec<String> = (events.keys())
         .filter(|id| story.threads_of_event(id).is_empty())
         .map(|id| format!("- {}", story.event_line(id)))
         .collect();
     if !loose.is_empty() {
-        let _ = writeln!(out, "\n## Events in no thread\n\n{}", loose.join("\n"));
+        writeln!(out, "\n## Events in no thread\n\n{}", loose.join("\n")).ok();
     }
     Ok(out)
 }

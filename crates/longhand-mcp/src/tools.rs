@@ -5,6 +5,7 @@
 use std::panic::AssertUnwindSafe;
 
 use longhand_core::Slug;
+use longhand_core::num::LossyFrom;
 use serde_json::{Map, Value, json};
 
 use crate::log;
@@ -145,7 +146,8 @@ impl Args<'_> {
         match self.get(key) {
             None => Ok(None),
             Some(v) => match v.as_u64() {
-                Some(n) if n >= 1 => Ok(Some(n as usize)),
+                // Saturates on a 32-bit target: a huge count means "as many as there are".
+                Some(n) if n >= 1 => Ok(Some(usize::lossy_from(n))),
                 _ => Err(format!("`{key}` must be a whole number from 1 up, not {v}")),
             },
         }

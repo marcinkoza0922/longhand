@@ -11,6 +11,7 @@ use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::*;
 use longhand_core::export::archive::{self, ArchiveOptions};
 use longhand_core::manuscript::Book;
+use longhand_core::num::LossyFrom;
 
 use super::{Workspace, format_count};
 use crate::config::{self, Config, ConfigDir};
@@ -252,7 +253,7 @@ fn same_dir(a: &Path, b: &Path) -> bool {
 /// `2_400_000` → `2.4 MB`.
 fn format_size(bytes: u64) -> String {
     const KB: f64 = 1000.;
-    let b = bytes as f64;
+    let b = f64::lossy_from(bytes);
     if b < KB {
         format!("{bytes} bytes")
     } else if b < KB * KB {

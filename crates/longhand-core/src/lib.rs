@@ -4,6 +4,19 @@
 //! `longhand mcp` server (`crates/longhand-mcp`) both build on it. See
 //! `docs/design/file-formats/README.md` for the formats it implements.
 
+// Tests may slice strings, cast with `as` and match with `_`: a panic or a
+// wrong value there is a failed test. Non-test code is still checked, in the
+// build without `cfg(test)`. (clippy.toml exempts tests from the rest.)
+#![cfg_attr(
+    test,
+    allow(
+        clippy::string_slice,
+        clippy::as_conversions,
+        clippy::wildcard_enum_match_arm,
+        reason = "a panic or a wrong value in a test is a failed test"
+    )
+)]
+
 pub mod agent;
 pub mod autocorrect;
 pub mod annotation;
@@ -24,6 +37,7 @@ pub mod manuscript;
 pub mod markdown;
 pub mod mentions;
 pub mod motion;
+pub mod num;
 pub mod project;
 pub mod proposal;
 pub mod scene;

@@ -45,7 +45,7 @@ impl Project {
             FieldKind::Number => match value {
                 Value::Number(_) => value.clone(),
                 Value::String(s) => parse_number(s).ok_or_else(|| wrong("a number"))?,
-                _ => return Err(wrong("a number")),
+                Value::Null | Value::Bool(_) | Value::Array(_) | Value::Object(_) => return Err(wrong("a number")),
             },
             FieldKind::Enum => {
                 let text = scalar_string(value).ok_or_else(|| wrong("one of its options"))?;
@@ -140,7 +140,7 @@ pub(super) fn scalar_string(value: &Value) -> Option<String> {
         Value::String(s) => Some(s.clone()),
         Value::Number(n) => Some(n.to_string()),
         Value::Bool(b) => Some(b.to_string()),
-        _ => None,
+        Value::Null | Value::Array(_) | Value::Object(_) => None,
     }
 }
 
@@ -203,7 +203,7 @@ fn check_date(key: &str, value: &Value, current: Option<&Value>) -> Result<Value
             }
             Ok(Value::Object(out))
         }
-        _ => Err(wrong()),
+        Value::Null | Value::Bool(_) | Value::Array(_) => Err(wrong()),
     }
 }
 
@@ -225,7 +225,9 @@ pub(super) fn field_list(ty: &EntityType) -> String {
                 }
             }
             FieldKind::Date => format!("{} (date)", f.key),
-            kind => format!("{} ({})", f.key, kind.key()),
+            kind @ (FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::List) => {
+                format!("{} ({})", f.key, kind.key())
+            }
         });
     }
     fields.join(", ")

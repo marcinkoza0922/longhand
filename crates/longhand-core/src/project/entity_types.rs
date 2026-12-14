@@ -60,12 +60,11 @@ impl Project {
     /// Replace an entity type's definition and write it. If `plural` changed,
     /// its sheets' folder is renamed.
     pub fn save_entity_type(&mut self, id: &Slug, mut ty: EntityType) -> Result<()> {
-        let ix = self.entity_types.iter().position(|(t, _)| t == id).ok_or_else(|| no_type(id))?;
+        let old_plural = self.entity_type(id).ok_or_else(|| no_type(id))?.plural.clone();
         ty.name = ty.name.trim().to_owned();
         self.validate_entity_type(id, &ty)?;
         ty.id = Some(id.clone());
 
-        let old_plural = self.entity_types[ix].1.plural.clone();
         let bible = self.root.join(entity::BIBLE_DIR);
         let (old_dir, new_dir) = (bible.join(old_plural.as_str()), bible.join(ty.plural.as_str()));
         let moved = old_plural != ty.plural && old_dir.exists();
@@ -84,11 +83,12 @@ impl Project {
         }
         if let Err(e) = write_toml(&self.entity_type_path(id), &ty, "entity type") {
             if moved {
-                let _ = fs::rename(&new_dir, &old_dir);
+                // Best effort to put the folder back; the write error is what the writer needs to see.
+                fs::rename(&new_dir, &old_dir).ok();
             }
             return Err(e);
         }
-        self.entity_types[ix].1 = ty;
+        self.entity_type_slot(id)?.1 = ty;
         self.sort_entity_types();
         Ok(())
     }
@@ -134,7 +134,7 @@ impl Project {
     /// Change a type's id: its file name and the `type` of every sheet.
     /// Fields of other types that refer to it (`to`) are updated too.
     pub fn change_entity_type_id(&mut self, id: &Slug, new_id: &Slug) -> Result<()> {
-        let ix = self.entity_types.iter().position(|(t, _)| t == id).ok_or_else(|| no_type(id))?;
+        let mut ty = self.entity_type(id).ok_or_else(|| no_type(id))?.clone();
         if id == new_id {
             return Ok(());
         }
@@ -148,14 +148,13 @@ impl Project {
         }
 
         let old_path = self.entity_type_path(id);
-        let mut ty = self.entity_types[ix].1.clone();
         ty.id = Some(new_id.clone());
         retarget_fields(&mut ty, id, new_id);
         write_toml(&self.entity_type_path(new_id), &ty, "entity type")?;
-        self.entity_types[ix] = (new_id.clone(), ty);
+        let plural = ty.plural.clone();
+        *self.entity_type_slot(id)? = (new_id.clone(), ty);
         remove_file_if_exists(&old_path)?;
 
-        let plural = self.entity_types[ix].1.plural.clone();
         for sheet in &sheets {
             let path = self.sheet_path(&plural, sheet);
             let file = self.entities.get_mut(sheet).expect("listed above");
@@ -164,10 +163,13 @@ impl Project {
             file.set_meta(meta)?;
             write_atomic(&path, file.to_text().as_bytes())?;
         }
-        for i in 0..self.entity_types.len() {
-            let (other_id, other) = &mut self.entity_types[i];
-            if other_id != new_id && retarget_fields(other, id, new_id) {
-                let (other_id, other) = (other_id.clone(), other.clone());
+        // One type at a time, written as it changes, so a failed write leaves
+        // the types after it unchanged in memory as on disk.
+        let others: Vec<Slug> = self.entity_types.iter().map(|(t, _)| t.clone()).filter(|t| t != new_id).collect();
+        for other_id in others {
+            let Ok((_, other)) = self.entity_type_slot(&other_id) else { continue };
+            if retarget_fields(other, id, new_id) {
+                let other = other.clone();
                 write_toml(&self.entity_type_path(&other_id), &other, "entity type")?;
             }
         }
@@ -179,8 +181,7 @@ impl Project {
     pub fn delete_entity_type(&mut self, id: &Slug) -> Result<()> {
         let ix = self.entity_types.iter().position(|(t, _)| t == id).ok_or_else(|| no_type(id))?;
         let count = self.entities.values().filter(|e| &e.meta().kind == id).count();
-        if count > 0 {
-            let ty = &self.entity_types[ix].1;
+        if count > 0 && let Some((_, ty)) = self.entity_types.get(ix) {
             return Err(Error::Invalid(format!(
                 "the type {} still has {count} {}; delete or move them first",
                 ty.name,
@@ -194,6 +195,11 @@ impl Project {
             fs::remove_dir(&dir).map_err(|e| Error::io(&dir, e))?;
         }
         Ok(())
+    }
+
+    /// The `(id, type)` entry for `id`, to replace in place.
+    fn entity_type_slot(&mut self, id: &Slug) -> Result<&mut (Slug, EntityType)> {
+        self.entity_types.iter_mut().find(|(t, _)| t == id).ok_or_else(|| no_type(id))
     }
 
     pub(super) fn sort_entity_types(&mut self) {

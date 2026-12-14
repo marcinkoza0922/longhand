@@ -83,7 +83,7 @@ impl<'a> Importer<'a> {
                         self.research(child, Path::new(""));
                     }
                 }
-                _ => self.research(item, Path::new("")),
+                Kind::Draft | Kind::Folder | Kind::Text | Kind::Other => self.research(item, Path::new("")),
             }
         }
     }

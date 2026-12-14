@@ -50,7 +50,7 @@ fn char_to_byte(text: &str, chars: &[u32]) -> Vec<usize> {
     let mut out = Vec::with_capacity(chars.len());
     for (ix, (byte, _)) in text.char_indices().enumerate() {
         let Some(&next) = wanted.peek() else { break };
-        if next as usize == ix {
+        if usize::try_from(next) == Ok(ix) {
             out.push(byte);
             wanted.next();
         }
@@ -63,7 +63,7 @@ fn char_to_byte(text: &str, chars: &[u32]) -> Vec<usize> {
 pub fn highlight_ranges(text: &str, positions: &[usize], limit: usize) -> Vec<Range<usize>> {
     let mut ranges: Vec<Range<usize>> = Vec::new();
     for &start in positions.iter().filter(|&&p| p < limit.min(text.len())) {
-        let end = start + text[start..].chars().next().map_or(1, char::len_utf8);
+        let end = start + text.get(start..).and_then(|t| t.chars().next()).map_or(1, char::len_utf8);
         match ranges.last_mut() {
             Some(last) if last.end == start => last.end = end,
             _ => ranges.push(start..end),

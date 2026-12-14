@@ -15,7 +15,7 @@ use super::{
     InsertLineEnd, InsertLineStart, Left, LineEnd, LineStart, Mode, NextLongWordEnd, NextLongWordStart,
     NextParagraph, NextSentence, NextWordEnd, NextWordStart, NormalMode, OpenAbove, OpenBelow, Operator, PasteAfter,
     PasteBefore, Pending, PrevLongWordStart, PrevParagraph, PrevSentence, PrevWordStart, ReplaceChar, Right,
-    SelectAll, SelectLine, SelectMode, TillNext, TillPrev, Up, Yank, flavor, prev_char,
+    SelectAll, SelectLine, SelectMode, TillNext, TillPrev, Up, Yank, char_at, flavor, prev_char,
 };
 
 impl SceneEditor {
@@ -60,13 +60,13 @@ impl SceneEditor {
             Pending::Replace => {
                 let span = match self.modal.mode {
                     Mode::Select => self.selected_span(cx),
-                    _ if flavor(cx) == Some(Flavor::Helix) => self.selected_span(cx),
-                    _ => {
+                    Mode::Normal | Mode::Insert if flavor(cx) == Some(Flavor::Helix) => self.selected_span(cx),
+                    Mode::Normal | Mode::Insert => {
                         // Vim: `count` characters from the cursor, on this line.
                         let (_, head) = self.selection_ends(cx);
                         let mut end = head;
                         for _ in 0..count {
-                            match self.text[end..].chars().next() {
+                            match char_at(&self.text, end) {
                                 Some(c) if c != '\n' => end += c.len_utf8(),
                                 _ => break,
                             }
@@ -74,8 +74,8 @@ impl SceneEditor {
                         head..end
                     }
                 };
-                let replaced: String =
-                    self.text[span.clone()].chars().map(|old| if old == '\n' { old } else { c }).collect();
+                let Some(old) = self.text.get(span.clone()) else { return };
+                let replaced: String = old.chars().map(|old| if old == '\n' { old } else { c }).collect();
                 let start = span.start;
                 self.apply(Edit { range: span, text: replaced, selection: start..start }, window, cx);
                 self.set_mode(Mode::Normal, cx);

@@ -127,7 +127,7 @@ impl Lookup {
                 .filter(|e| records.get(&e.id).is_some_and(|event| event.threads.contains(thread)))
                 .map(|e| e.id.clone())
                 .collect(),
-            _ => Vec::new(),
+            RecordRef::Entity(_) | RecordRef::Event(_) | RecordRef::Fact(_) => Vec::new(),
         };
 
         Self { entities, scenes, events, threads, calendars, timeline, stale, naming }

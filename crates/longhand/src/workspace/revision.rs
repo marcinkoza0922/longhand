@@ -101,7 +101,7 @@ impl Workspace {
             title,
             items,
             move |ix, window, cx| {
-                let id = ids[ix].clone();
+                let Some(id) = ids.get(ix).cloned() else { return };
                 this.update(cx, |this, cx| then(this, id, window, cx)).ok();
             },
             window,
@@ -146,7 +146,11 @@ impl Workspace {
             |name| format!("New pass “{name}”"),
             move |picked, window, cx| {
                 this.update(cx, |this, cx| match picked {
-                    Picked::Item(ix) => this.set_active_pass(Some(ids[ix].clone()), cx),
+                    Picked::Item(ix) => {
+                        if let Some(id) = ids.get(ix) {
+                            this.set_active_pass(Some(id.clone()), cx);
+                        }
+                    }
                     Picked::New(name) => this.start_new_pass(&name, window, cx),
                 })
                 .ok();
@@ -302,9 +306,9 @@ impl Workspace {
                     "Color…",
                     items,
                     move |ix, _, cx| {
+                        let Some(slot) = THREAD_COLORS.get(ix).map(|slot| (*slot).to_owned()) else { return };
                         this_
                             .update(cx, |this, cx| {
-                                let slot = THREAD_COLORS[ix].to_owned();
                                 match this.project.update_revision_pass(&id, |p| p.color = slot) {
                                     Ok(()) => this.revision_changed(cx),
                                     Err(e) => this.report_error(e, cx),

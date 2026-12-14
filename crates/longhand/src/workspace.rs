@@ -148,7 +148,15 @@ impl OpenDoc {
         match &self.doc {
             Doc::Scene(editor) => Some(editor.clone()),
             Doc::Entity(sheet) => Some(sheet.read(cx).body().clone()),
-            _ => None,
+            Doc::Type(_)
+            | Doc::Timeline(_)
+            | Doc::Knowledge(_)
+            | Doc::Threads(_)
+            | Doc::Record(_)
+            | Doc::Calendar(_)
+            | Doc::Manual(_)
+            | Doc::Progress(_)
+            | Doc::Import(_) => None,
         }
     }
 }

@@ -121,10 +121,10 @@ pub fn first_words(prose: &str, n: usize) -> String {
 fn without_footnotes(word: &str) -> String {
     let mut out = String::with_capacity(word.len());
     let mut rest = word;
-    while let Some(start) = rest.find("[^") {
-        let Some(end) = rest[start..].find(']') else { break };
-        out.push_str(&rest[..start]);
-        rest = &rest[start + end + 1..];
+    while let Some((before, reference)) = rest.split_once("[^") {
+        let Some((_, after)) = reference.split_once(']') else { break };
+        out.push_str(before);
+        rest = after;
     }
     out.push_str(rest);
     out

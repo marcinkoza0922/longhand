@@ -375,15 +375,16 @@ fn truncated_files_are_errors_never_hangs_or_panics() {
             .add_paragraph(Paragraph::new().add_run(Run::new().add_text("More text."))),
     );
     assert!(read(&bytes).is_ok());
+    // Error or not, it mustn't panic.
     for len in (0..bytes.len()).step_by(7) {
-        let _ = read(&bytes[..len]);
+        read(&bytes[..len]).ok();
     }
     // A zip whose central directory survives but whose data is damaged.
     let mut damaged = bytes.clone();
     for byte in damaged.iter_mut().skip(40).take(200) {
         *byte ^= 0x5A;
     }
-    let _ = read(&damaged);
+    read(&damaged).ok();
 }
 
 #[test]

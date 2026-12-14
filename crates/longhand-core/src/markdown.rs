@@ -57,10 +57,11 @@ pub fn spans(text: &str) -> Vec<Span> {
             Event::Start(Tag::Heading { .. }) => {
                 let range = trim_newline(text, range);
                 push(range.clone(), SpanKind::Heading);
-                let line = &text[range.clone()];
-                let hashes = line.len() - line.trim_start_matches('#').len();
+                let line = text.get(range.clone()).unwrap_or_default();
+                let title = line.trim_start_matches('#');
+                let hashes = line.len() - title.len();
                 if hashes > 0 {
-                    let marker_end = range.start + hashes + usize::from(line[hashes..].starts_with(' '));
+                    let marker_end = range.start + hashes + usize::from(title.starts_with(' '));
                     push(range.start..marker_end, SpanKind::Marker);
                 }
             }
@@ -71,7 +72,17 @@ pub fn spans(text: &str) -> Vec<Span> {
             Event::Start(Tag::FootnoteDefinition(_)) => push(range, SpanKind::FootnoteDef),
             Event::FootnoteReference(_) => push(range, SpanKind::FootnoteRef),
             Event::Rule => push(trim_newline(text, range), SpanKind::SceneBreak),
-            _ => {}
+            Event::Start(_)
+            | Event::End(_)
+            | Event::Text(_)
+            | Event::Code(_)
+            | Event::InlineMath(_)
+            | Event::DisplayMath(_)
+            | Event::Html(_)
+            | Event::InlineHtml(_)
+            | Event::SoftBreak
+            | Event::HardBreak
+            | Event::TaskListMarker(_) => {}
         }
     }
     out.sort_by_key(|s| (s.range.start, std::cmp::Reverse(s.range.end)));
@@ -104,19 +115,25 @@ pub fn concealed(text: &str) -> Vec<Concealed> {
         .into_iter()
         .filter_map(|span| {
             let kind = match span.kind {
-                SpanKind::Marker if text[span.range.clone()].starts_with('>') => ConcealKind::Quote,
+                SpanKind::Marker if text.get(span.range.clone()).is_some_and(|s| s.starts_with('>')) => {
+                    ConcealKind::Quote
+                }
                 SpanKind::Marker => ConcealKind::Marker,
                 SpanKind::SceneBreak => ConcealKind::SceneBreak,
                 SpanKind::FootnoteRef => {
-                    let raw = &text[span.range.clone()];
+                    let raw = text.get(span.range.clone()).unwrap_or_default();
                     let label = raw.trim_start_matches("[^").trim_end_matches(']');
                     ConcealKind::FootnoteRef(label.to_owned())
                 }
-                _ => return None,
+                SpanKind::Emphasis
+                | SpanKind::Strong
+                | SpanKind::Heading
+                | SpanKind::BlockQuote
+                | SpanKind::FootnoteDef => return None,
             };
             Some(Concealed { range: span.range, kind })
         })
-        .filter(|c| !text[c.range.clone()].contains('\n'))
+        .filter(|c| text.get(c.range.clone()).is_some_and(|s| !s.contains('\n')))
         .collect();
     out.sort_by_key(|c| c.range.start);
     let mut end = 0;
@@ -132,7 +149,7 @@ pub fn concealed(text: &str) -> Vec<Concealed> {
 
 /// Push markers for the `n`-byte delimiters at both ends of `range`.
 fn delimiters(text: &str, range: &Range<usize>, n: usize, push: &mut impl FnMut(Range<usize>, SpanKind)) {
-    let s = &text[range.clone()];
+    let Some(s) = text.get(range.clone()) else { return };
     let is_delim = |b: u8| b == b'*' || b == b'_';
     if s.len() >= 2 * n && s.bytes().take(n).all(is_delim) && s.bytes().rev().take(n).all(is_delim) {
         push(range.start..range.start + n, SpanKind::Marker);
@@ -143,9 +160,9 @@ fn delimiters(text: &str, range: &Range<usize>, n: usize, push: &mut impl FnMut(
 /// Push markers for the leading `>` (and one following space) of each line.
 fn quote_markers(text: &str, range: &Range<usize>, push: &mut impl FnMut(Range<usize>, SpanKind)) {
     let mut offset = range.start;
-    for line in text[range.clone()].split_inclusive('\n') {
-        let indent = line.len() - line.trim_start_matches([' ', '\t']).len();
-        let rest = &line[indent..];
+    for line in text.get(range.clone()).unwrap_or_default().split_inclusive('\n') {
+        let rest = line.trim_start_matches([' ', '\t']);
+        let indent = line.len() - rest.len();
         if let Some(after) = rest.strip_prefix('>') {
             let len = 1 + usize::from(after.starts_with(' '));
             push(offset + indent..offset + indent + len, SpanKind::Marker);
@@ -155,7 +172,7 @@ fn quote_markers(text: &str, range: &Range<usize>, push: &mut impl FnMut(Range<u
 }
 
 fn trim_newline(text: &str, range: Range<usize>) -> Range<usize> {
-    let trimmed = text[range.clone()].trim_end_matches(['\n', '\r']);
+    let trimmed = text.get(range.clone()).unwrap_or_default().trim_end_matches(['\n', '\r']);
     range.start..range.start + trimmed.len()
 }
 

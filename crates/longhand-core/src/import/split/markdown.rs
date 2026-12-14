@@ -4,7 +4,7 @@
 
 use std::ops::Range;
 
-use pulldown_cmark::{Event, Options, Parser, Tag};
+use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag};
 
 use super::{SourceBlock, SourceDoc, SourceKind};
 
@@ -29,30 +29,48 @@ pub fn read_markdown(text: &str) -> SourceDoc {
         .collect();
     let mut chunk_start = 0;
     let mut i = 0;
-    while i < lines.len() {
-        let (start, line) = lines[i];
+    while let Some(&(start, line)) = lines.get(i) {
         // Not `trim`, which would take a form feed for a space.
         let trimmed = line.trim_matches([' ', '\t', '\n', '\r']);
         if matches!(trimmed, "\\newpage" | "\\pagebreak" | "\u{c}") {
-            read_chunk(&body[chunk_start..start], &mut doc);
+            read_chunk(part(body, chunk_start..start), &mut doc);
             doc.blocks.push(SourceBlock::new(SourceKind::PageBreak, ""));
             chunk_start = start + line.len();
         } else if is_centered_fence(trimmed)
-            && let Some(close) = (i + 1..lines.len()).find(|&j| is_closing_fence(lines[j].1.trim()))
+            && let Some((close, &(close_start, close_line))) =
+                lines.iter().enumerate().skip(i + 1).find(|(_, (_, l))| is_closing_fence(l.trim()))
         {
-            read_chunk(&body[chunk_start..start], &mut doc);
-            let inner_start = start + line.len();
-            let inner = &body[inner_start..lines[close].0];
+            read_chunk(part(body, chunk_start..start), &mut doc);
+            let inner = part(body, start + line.len()..close_start);
             for paragraph in paragraphs(inner) {
                 doc.blocks.push(SourceBlock::new(SourceKind::Centered, paragraph));
             }
-            chunk_start = lines[close].0 + lines[close].1.len();
+            chunk_start = close_start + close_line.len();
             i = close;
         }
         i += 1;
     }
-    read_chunk(&body[chunk_start..], &mut doc);
+    read_chunk(part(body, chunk_start..body.len()), &mut doc);
     doc
+}
+
+/// `text[range]`, or nothing if `range` doesn't fall on character
+/// boundaries (it always does: the offsets come from the text's own lines,
+/// and from pulldown-cmark).
+fn part(text: &str, range: Range<usize>) -> &str {
+    text.get(range).unwrap_or_default()
+}
+
+/// A heading level as a number, 1 to 6.
+fn level_number(level: HeadingLevel) -> u8 {
+    match level {
+        HeadingLevel::H1 => 1,
+        HeadingLevel::H2 => 2,
+        HeadingLevel::H3 => 3,
+        HeadingLevel::H4 => 4,
+        HeadingLevel::H5 => 5,
+        HeadingLevel::H6 => 6,
+    }
 }
 
 /// `::: centered`, `:::centered` or `::: {.centered}`.
@@ -119,14 +137,25 @@ fn read_chunk(src: &str, doc: &mut SourceDoc) {
                 }
             }
             Event::Rule if depth == 0 => {
-                doc.blocks.push(SourceBlock::new(SourceKind::Paragraph, src[range].trim()));
+                doc.blocks.push(SourceBlock::new(SourceKind::Paragraph, part(src, range).trim()));
             }
-            _ if depth > 0 => {
-                if let Some(o) = open.as_mut() {
+            Event::Text(_)
+            | Event::Code(_)
+            | Event::InlineMath(_)
+            | Event::DisplayMath(_)
+            | Event::Html(_)
+            | Event::InlineHtml(_)
+            | Event::FootnoteReference(_)
+            | Event::SoftBreak
+            | Event::HardBreak
+            | Event::Rule
+            | Event::TaskListMarker(_) => {
+                if depth > 0
+                    && let Some(o) = open.as_mut()
+                {
                     o.inner = Some(widen(o.inner.take(), range));
                 }
             }
-            _ => {}
         }
     }
 }
@@ -139,12 +168,12 @@ fn widen(span: Option<Range<usize>>, range: Range<usize>) -> Range<usize> {
 }
 
 fn finish_block(src: &str, tag: Tag, range: Range<usize>, inner: Option<Range<usize>>, doc: &mut SourceDoc) {
-    let raw = &src[range];
+    let raw = part(src, range);
     match tag {
         Tag::Heading { level, .. } => match inner {
             Some(inner) => {
-                let text = src[inner].trim();
-                doc.blocks.push(SourceBlock::new(SourceKind::Heading(level as u8), text));
+                let text = part(src, inner).trim();
+                doc.blocks.push(SourceBlock::new(SourceKind::Heading(level_number(level)), text));
             }
             // A lone `#` is an empty heading to CommonMark, but a scene break to writers.
             None if !raw.trim().is_empty() && raw.trim().chars().all(|c| c == '#') => {
@@ -159,11 +188,30 @@ fn finish_block(src: &str, tag: Tag, range: Range<usize>, inner: Option<Range<us
             }
         }
         Tag::FootnoteDefinition(label) => {
-            let text = raw.find("]:").map_or(raw, |i| &raw[i + 2..]);
+            let text = raw.split_once("]:").map_or(raw, |(_, text)| text);
             let lines: Vec<&str> = text.lines().map(strip_indent).collect();
             doc.footnotes.insert(label.to_string(), lines.join("\n").trim().to_owned());
         }
-        _ => {
+        Tag::Paragraph
+        | Tag::CodeBlock(_)
+        | Tag::HtmlBlock
+        | Tag::List(_)
+        | Tag::Item
+        | Tag::DefinitionList
+        | Tag::DefinitionListTitle
+        | Tag::DefinitionListDefinition
+        | Tag::Table(_)
+        | Tag::TableHead
+        | Tag::TableRow
+        | Tag::TableCell
+        | Tag::Emphasis
+        | Tag::Strong
+        | Tag::Strikethrough
+        | Tag::Superscript
+        | Tag::Subscript
+        | Tag::Link { .. }
+        | Tag::Image { .. }
+        | Tag::MetadataBlock(_) => {
             let text = raw.trim_matches('\n').trim_end();
             if !text.trim().is_empty() {
                 doc.blocks.push(SourceBlock::new(SourceKind::Paragraph, text));
@@ -190,5 +238,6 @@ fn strip_indent(line: &str) -> &str {
         return rest;
     }
     let spaces = line.len() - line.trim_start_matches(' ').len();
-    &line[spaces.min(4)..]
+    // Spaces are one byte each.
+    line.get(spaces.min(4)..).unwrap_or(line)
 }

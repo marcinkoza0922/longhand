@@ -46,12 +46,13 @@ actions!(
 
 /// Where the line containing `at` starts.
 fn line_start(text: &str, at: usize) -> usize {
-    text[..at].rfind('\n').map_or(0, |i| i + 1)
+    text.get(..text.floor_char_boundary(at)).unwrap_or_default().rfind('\n').map_or(0, |i| i + 1)
 }
 
 /// Where the line containing `at` ends (at its line break, or the end).
 fn line_end(text: &str, at: usize) -> usize {
-    text[at..].find('\n').map_or(text.len(), |i| at + i)
+    let at = text.floor_char_boundary(at);
+    text.get(at..).unwrap_or_default().find('\n').map_or(text.len(), |i| at + i)
 }
 
 impl SceneEditor {

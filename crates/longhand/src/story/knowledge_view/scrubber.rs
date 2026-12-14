@@ -73,7 +73,7 @@ impl KnowledgeView {
                 Order::Reading => "Before the first scene".to_owned(),
                 Order::Story => "Before the first dated scene or event".to_owned(),
             },
-            _ => i.title.clone(),
+            StepKind::Scene | StepKind::Event => i.title.clone(),
         });
         let mut details: Vec<String> = Vec::new();
         if let Some(info) = info {
@@ -139,7 +139,7 @@ impl KnowledgeView {
             let passed = i <= self.step;
             let height = match s.kind {
                 StepKind::Event => 6.,
-                _ => 10.,
+                StepKind::Start | StepKind::Scene => 10.,
             };
             div()
                 .id(("knowledge-tick", i))

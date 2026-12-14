@@ -74,7 +74,14 @@ impl Workspace {
             Doc::Timeline(v) => v.read(cx).selected(),
             Doc::Knowledge(v) => v.read(cx).selected(),
             Doc::Threads(v) => v.read(cx).selected(),
-            _ => None,
+            Doc::Scene(_)
+            | Doc::Entity(_)
+            | Doc::Type(_)
+            | Doc::Record(_)
+            | Doc::Calendar(_)
+            | Doc::Manual(_)
+            | Doc::Progress(_)
+            | Doc::Import(_) => None,
         }
     }
 
@@ -179,7 +186,15 @@ impl Workspace {
         let (record_sheet, calendar) = match &self.open.as_ref()?.doc {
             Doc::Record(sheet) => (Some(sheet.clone()), None),
             Doc::Calendar(editor) => (None, Some(editor.clone())),
-            _ => return None,
+            Doc::Scene(_)
+            | Doc::Entity(_)
+            | Doc::Type(_)
+            | Doc::Timeline(_)
+            | Doc::Knowledge(_)
+            | Doc::Threads(_)
+            | Doc::Manual(_)
+            | Doc::Progress(_)
+            | Doc::Import(_) => return None,
         };
         Some(match (record_sheet, calendar) {
             (Some(sheet), _) => {
@@ -231,7 +246,15 @@ impl Workspace {
         let record = match &self.open.as_ref()?.doc {
             Doc::Record(sheet) => Some(sheet.read(cx).record(cx)),
             Doc::Calendar(_) => None,
-            _ => return None,
+            Doc::Scene(_)
+            | Doc::Entity(_)
+            | Doc::Type(_)
+            | Doc::Timeline(_)
+            | Doc::Knowledge(_)
+            | Doc::Threads(_)
+            | Doc::Manual(_)
+            | Doc::Progress(_)
+            | Doc::Import(_) => return None,
         };
         Some(match record {
             Some(record) => match record {

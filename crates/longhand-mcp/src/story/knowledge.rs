@@ -51,19 +51,20 @@ pub fn get_knowledge(server: &mut Server, args: &Args) -> ToolResult {
         None => "# Knowledge: who knows what, when\n\n".to_owned(),
     };
     let total = project.records::<Fact>().len();
-    let _ = writeln!(
+    // Writing to a `String` can't fail, here and throughout this file.
+    writeln!(
         out,
         "{} of {total} fact{}{}. States: {}. A character is unaware before their first change.",
         facts.len(),
         plural(total),
         who.as_ref().map(|w| format!(", only `{w}`")).unwrap_or_default(),
         KnowledgeState::ALL.map(KnowledgeState::key).join(", ")
-    );
+    ).ok();
     if facts.is_empty() {
         out.push_str(if total == 0 { "\nNo facts yet. Create them with upsert_fact.\n" } else { "\nNone.\n" });
     }
     for fact in facts {
-        let _ = writeln!(out, "\n## `{}`: {}\n", fact.id, fact.statement.trim());
+        writeln!(out, "\n## `{}`: {}\n", fact.id, fact.statement.trim()).ok();
         let mut about = vec![if fact.truth { "True".to_owned() } else { "**Not true** (`truth = false`)".to_owned() }];
         about.push(format!("provenance `{}`", provenance_key(fact.provenance)));
         if let Some(stale) = story.stale_of(&RecordRef::Fact(fact.id.clone())) {
@@ -75,7 +76,7 @@ pub fn get_knowledge(server: &mut Server, args: &Args) -> ToolResult {
                 about.push(format!("open proposal `{}` by {}", p.id, p.author));
             }
         }
-        let _ = writeln!(out, "{}.", about.join("; "));
+        writeln!(out, "{}.", about.join("; ")).ok();
         let mut listed = 0;
         for states in &fact.states {
             if who.as_ref().is_some_and(|w| &states.who != w) {
@@ -98,14 +99,14 @@ pub fn get_knowledge(server: &mut Server, args: &Args) -> ToolResult {
                         }
                         None => "**unaware** (no change yet)".to_owned(),
                     };
-                    let _ = write!(out, "- `{}`{name}: {now}", states.who);
+                    write!(out, "- `{}`{name}: {now}", states.who).ok();
                     if cell.unplaced > 0 {
-                        let _ = write!(
+                        write!(
                             out,
                             "; {} change{} can't be placed in reading order",
                             cell.unplaced,
                             plural(cell.unplaced)
-                        );
+                        ).ok();
                     }
                     out.push('\n');
                 }
@@ -120,7 +121,7 @@ pub fn get_knowledge(server: &mut Server, args: &Args) -> ToolResult {
                         })
                         .collect();
                     let changes = if changes.is_empty() { "no changes".to_owned() } else { changes.join("; ") };
-                    let _ = writeln!(out, "- `{}`{name}: {changes}", states.who);
+                    writeln!(out, "- `{}`{name}: {changes}", states.who).ok();
                 }
             }
         }
@@ -130,7 +131,7 @@ pub fn get_knowledge(server: &mut Server, args: &Args) -> ToolResult {
         if only_fact.is_some() {
             out.push('\n');
             record_header(&mut out, &story, fact);
-            let _ = write!(out, "\n{}", record_toml(fact));
+            write!(out, "\n{}", record_toml(fact)).ok();
         }
     }
     Ok(out)

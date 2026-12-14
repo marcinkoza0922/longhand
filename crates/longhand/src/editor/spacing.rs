@@ -69,7 +69,7 @@ fn scene_break_lines(text: &str, concealed: &[Concealed]) -> Vec<usize> {
     concealed
         .iter()
         .filter(|c| c.kind == ConcealKind::SceneBreak)
-        .map(|c| text[..c.range.start].matches('\n').count())
+        .map(|c| text.get(..text.floor_char_boundary(c.range.start)).unwrap_or_default().matches('\n').count())
         .collect()
 }
 
@@ -85,7 +85,7 @@ pub(super) fn paragraph_heights(text: &str, concealed: &[Concealed], spacing: f3
     }
     let breaks = scene_break_lines(text, concealed);
     let lines: Vec<&str> = text.split('\n').collect();
-    let blank = |line: usize| lines[line].trim().is_empty();
+    let blank = |line: usize| lines.get(line).is_none_or(|l| l.trim().is_empty());
     let paragraph = |line: usize| !blank(line) && !breaks.contains(&line);
     let mut heights = Vec::new();
     let mut line = 0;

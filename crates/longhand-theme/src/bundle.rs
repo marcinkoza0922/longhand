@@ -80,7 +80,7 @@ impl SourcesFile {
             Collection::Helix => Some(&self.helix),
             Collection::Kitty => Some(&self.kitty),
             Collection::Ghostty => Some(&self.ghostty),
-            _ => None,
+            Collection::Longhand | Collection::User => None,
         }
     }
 }

@@ -332,7 +332,11 @@ impl Inspector {
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
         match &self.subject {
             Subject::Scene(_) => self.title.update(cx, |input, cx| input.focus(window, cx)),
-            Subject::Entity(_) | Subject::Record(_) => self.stops[0].focus(window, cx),
+            Subject::Entity(_) | Subject::Record(_) => {
+                if let Some(first) = self.stops.first() {
+                    first.focus(window, cx);
+                }
+            }
             Subject::None => self.focus.focus(window, cx),
         }
     }
@@ -346,7 +350,7 @@ impl Inspector {
     pub fn scene_meta(&self) -> Option<&SceneMeta> {
         match &self.subject {
             Subject::Scene(info) => Some(&info.meta),
-            _ => None,
+            Subject::None | Subject::Entity(_) | Subject::Record(_) => None,
         }
     }
 

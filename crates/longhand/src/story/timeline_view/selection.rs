@@ -3,6 +3,7 @@
 //! that move it, switch the column in Both, and open it.
 
 use gpui_kit::*;
+use longhand_core::num::LossyFrom as _;
 use longhand_core::story::time::TimeRef;
 
 use super::model::{self, Order, Side};
@@ -35,7 +36,7 @@ impl TimelineView {
 
     pub(super) fn item_at(&self, row: usize) -> Option<TimeRef> {
         let entry = self.layout().entry_at(row, self.side)?;
-        Some(self.data.entries[entry].item.clone())
+        Some(self.data.entries.get(entry)?.item.clone())
     }
 
     pub(super) fn set_selected(&mut self, item: Option<TimeRef>, cx: &mut Context<Self>) {
@@ -68,17 +69,19 @@ impl TimelineView {
             return;
         }
         let target = match self.selected_row().and_then(|row| rows.iter().position(|&r| r == row)) {
-            Some(at) => (at as isize + by).clamp(0, rows.len() as isize - 1) as usize,
+            Some(at) => at.saturating_add_signed(by).min(rows.len() - 1),
             None if by < 0 => rows.len() - 1,
             None => 0,
         };
-        self.select_row(rows[target], self.side, cx);
+        if let Some(&row) = rows.get(target) {
+            self.select_row(row, self.side, cx);
+        }
     }
 
     /// How many rows fit in the list.
     fn page(&self) -> isize {
         let height = self.scroll.0.borrow().base_handle.bounds().size.height;
-        ((f32::from(height) / ROW_H).floor() as isize - 1).max(1)
+        isize::lossy_from((f32::from(height) / ROW_H).floor()).saturating_sub(1).max(1)
     }
 
     fn open_selected(&mut self, cx: &mut Context<Self>) {

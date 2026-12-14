@@ -72,7 +72,7 @@ impl RecordSheet {
     fn event_form(&mut self) -> Option<&mut EventForm> {
         match &mut self.form {
             Form::Event(f) => Some(f),
-            _ => None,
+            Form::Fact(_) | Form::Thread(_) => None,
         }
     }
 

@@ -49,7 +49,7 @@ impl ManualView {
                 cx.notify();
             }
             InputEvent::PressEnter { shift, .. } => self.step_match(!*shift, cx),
-            _ => {}
+            InputEvent::Focus | InputEvent::Blur => {}
         }
     }
 
@@ -117,16 +117,21 @@ impl ManualView {
                 if highlights.is_empty() {
                     state.clear_range_highlights(cx);
                 } else {
-                    let _ = state.set_range_highlights(highlights, cx);
+                    // The ranges were found in this rendered text; if it has been parsed
+                    // again since, the stale set is rejected and the next search redoes it.
+                    state.set_range_highlights(highlights, cx).ok();
                 }
             });
         }
         if reveal && let Some((part, range)) = self.current.and_then(|c| self.matches.get(c)).cloned() {
             self.pending = None;
             self.anchored = None;
-            self.parts[part].state.update(cx, |state, cx| {
-                let _ = state.reveal_range(range, cx);
-            });
+            if let Some(part) = self.parts.get(part) {
+                part.state.update(cx, |state, cx| {
+                    // Best effort, as with the highlights above.
+                    state.reveal_range(range, cx).ok();
+                });
+            }
         }
         cx.notify();
     }
@@ -158,10 +163,8 @@ fn find_all(text: &str, query: &str) -> Vec<Range<usize>> {
     let mut found = Vec::new();
     let mut start = 0;
     while start + len <= text.len() {
-        if text.is_char_boundary(start)
-            && text.is_char_boundary(start + len)
-            && text[start..start + len].eq_ignore_ascii_case(query)
-        {
+        // `get` is `None` unless both ends are char boundaries.
+        if text.get(start..start + len).is_some_and(|found| found.eq_ignore_ascii_case(query)) {
             found.push(start..start + len);
             start += len;
         } else {

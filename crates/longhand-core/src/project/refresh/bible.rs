@@ -86,7 +86,7 @@ impl Project {
             match self.disk.check(&path) {
                 Seen::Changed => {}
                 Seen::Same if touched.contains(&kind) => {}
-                _ => continue,
+                Seen::Same | Seen::Missing => continue,
             }
             let Some(text) = self.read_or_report(&path) else { continue };
             match self.entities.get(&id) {
@@ -141,7 +141,8 @@ impl Project {
                     changes.entities.insert(id);
                 }
                 Some(old) => {
-                    let (old_meta, new) = (old.meta(), &self.entities[&id]);
+                    let Some(new) = self.entities.get(&id) else { continue };
+                    let old_meta = old.meta();
                     if old_meta.name != new.meta().name || old_meta.aliases != new.meta().aliases {
                         names_changed = true;
                     }

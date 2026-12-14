@@ -96,7 +96,7 @@ impl Project {
     /// Read an entity from disk again, replacing what's in memory.
     pub fn reload_entity(&mut self, id: &Slug) -> Result<()> {
         let path = self.entity_path(id).ok_or_else(|| no_entity(id))?;
-        let kind = self.entities[id].meta().kind.clone();
+        let kind = self.entities.get(id).ok_or_else(|| no_entity(id))?.meta().kind.clone();
         let text = read_to_string(&path)?;
         let entity = EntityFile::parse(&path, &text, || EntityMeta::new(id.clone(), kind.clone(), id.to_string()))?;
         if &entity.meta().id != id || entity.meta().kind != kind {
@@ -105,9 +105,13 @@ impl Project {
                 format!("the frontmatter must keep id {id} and type {kind}; change them from Longhand instead"),
             ));
         }
-        let old = self.entities.insert(id.clone(), entity).expect("checked");
-        let new = self.entities[id].meta();
-        if old.meta().name != new.name || old.meta().aliases != new.aliases {
+        let new = entity.meta();
+        let names_changed = self
+            .entities
+            .get(id)
+            .is_none_or(|old| old.meta().name != new.name || old.meta().aliases != new.aliases);
+        self.entities.insert(id.clone(), entity);
+        if names_changed {
             self.rebuild_mentions();
         }
         Ok(())
@@ -117,7 +121,7 @@ impl Project {
     /// as an edit.
     pub fn set_entity_provenance(&mut self, id: &Slug, provenance: Provenance) -> Result<()> {
         let path = self.entity_path(id).ok_or_else(|| no_entity(id))?;
-        if self.entities[id].meta().provenance == provenance {
+        if self.entities.get(id).is_some_and(|entity| entity.meta().provenance == provenance) {
             return Ok(());
         }
         self.check_entity_unchanged_on_disk(id)?;
@@ -272,7 +276,8 @@ impl Project {
 
     pub(super) fn check_entity_unchanged_on_disk(&self, id: &Slug) -> Result<()> {
         let path = self.entity_path(id).ok_or_else(|| no_entity(id))?;
-        check_file_unchanged(&path, &self.entities[id].to_text())
+        let entity = self.entities.get(id).ok_or_else(|| no_entity(id))?;
+        check_file_unchanged(&path, &entity.to_text())
     }
 
     pub(super) fn load_bible(&mut self, problems: &mut Vec<Problem>) {
@@ -348,6 +353,10 @@ fn retarget_value(value: serde_json::Value, old: &Slug, new: &Slug) -> serde_jso
         serde_json::Value::Array(items) => {
             serde_json::Value::Array(items.into_iter().map(|v| retarget_value(v, old, new)).collect())
         }
-        other => other,
+        other @ (serde_json::Value::Null
+        | serde_json::Value::Bool(_)
+        | serde_json::Value::Number(_)
+        | serde_json::Value::String(_)
+        | serde_json::Value::Object(_)) => other,
     }
 }

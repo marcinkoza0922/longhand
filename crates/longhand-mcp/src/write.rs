@@ -215,7 +215,7 @@ pub fn add_annotation(server: &mut Server, args: &Args) -> ToolResult {
             return Err("a suggestion needs a `replacement`: the text to put in place of the quote".into());
         }
         Kind::Link if target.is_none() => return Err("a link needs a `target`: the id of the entity".into()),
-        _ => {}
+        Kind::Comment | Kind::Suggestion | Kind::Link | Kind::NoLink | Kind::Revision | Kind::Other(_) => {}
     }
     if let Some(target) = &target {
         find_entity(&server.project, target)?;
@@ -251,7 +251,7 @@ pub fn resolve_annotation(server: &mut Server, args: &Args) -> ToolResult {
     let path = server.project.agent_resolve_annotation(&server.agent, &scene, &id).map_err(refused)?;
     let (text, change) = match kind {
         Kind::Suggestion => (format!("Withdrew suggestion `{id}` on scene `{scene}`."), format!("Withdrew a suggestion on scene {scene}")),
-        other => {
+        other @ (Kind::Comment | Kind::Link | Kind::NoLink | Kind::Revision | Kind::Other(_)) => {
             let label = kind_name(&other).to_owned();
             (format!("Resolved {label} `{id}` on scene `{scene}`."), format!("Resolved a {label} on scene {scene}"))
         }
@@ -304,7 +304,7 @@ pub fn end_task(server: &mut Server) -> ToolResult {
             let mut text = format!(
                 "Ended task \"{title}\": committed {n} change{} as {}:\n",
                 plural(n),
-                &commit[..commit.len().min(10)]
+                commit.get(..10).unwrap_or(commit)
             );
             for change in &changes {
                 text.push_str(&format!("- {change}\n"));
@@ -328,7 +328,13 @@ pub(crate) fn refused(error: Error) -> String {
             "{} changed on disk while you were working; read it again and retry. Nothing was written.",
             path.display()
         ),
-        other => format!("{other}. Nothing was written."),
+        other @ (Error::Io { .. }
+        | Error::Parse { .. }
+        | Error::Serialize { .. }
+        | Error::InvalidSlug(_)
+        | Error::NotAProject(_)
+        | Error::AlreadyExists(_)
+        | Error::Vcs(_)) => format!("{other}. Nothing was written."),
     }
 }
 

@@ -98,6 +98,33 @@ fn round_trip_keeps_unknown_keys_kinds_and_bad_lines_in_place() {
 }
 
 #[test]
+fn a_reply_cycle_has_no_range_instead_of_overflowing() {
+    // A hand-edited file can make replies point at each other.
+    let prose = "The ship came in on the evening tide.";
+    let file = concat!(
+        r#"{"id":"a1","kind":"comment","reply_to":"a2","body":"One."}"#,
+        "\n",
+        r#"{"id":"a2","kind":"comment","reply_to":"a1","body":"Two."}"#,
+        "\n",
+        r#"{"id":"a3","kind":"comment","reply_to":"a3","body":"Itself."}"#,
+        "\n",
+        r#"{"id":"a4","kind":"comment","anchor":{"quote":"evening tide","hint":24},"body":"Root."}"#,
+        "\n",
+        r#"{"id":"a5","kind":"comment","reply_to":"a6","body":"Deep."}"#,
+        "\n",
+        r#"{"id":"a6","kind":"comment","reply_to":"a4","body":"Middle."}"#,
+        "\n",
+    );
+    let (mut set, bad) = SceneAnnotations::parse(file);
+    assert!(bad.is_empty(), "{bad:?}");
+    set.attach(prose);
+    assert_eq!(set.range("a1"), None);
+    assert_eq!(set.range("a2"), None);
+    assert_eq!(set.range("a3"), None);
+    assert_eq!(set.range("a5"), Some(24..36), "a chain of replies still reaches its root");
+}
+
+#[test]
 fn orphans_keep_their_old_anchor() {
     let file = r#"{"id":"a1","kind":"comment","anchor":{"quote":"harbourmaster","prefix":"the ","suffix":" waved","hint":7},"body":"Cut?"}"#;
     let (mut set, _) = SceneAnnotations::parse(file);

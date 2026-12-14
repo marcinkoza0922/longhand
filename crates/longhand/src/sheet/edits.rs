@@ -22,7 +22,7 @@ impl EntitySheet {
     }
 
     pub(super) fn field_edited(&mut self, ix: usize, cx: &mut Context<Self>) {
-        let field = &self.fields[ix];
+        let Some(field) = self.fields.get(ix) else { return };
         let text = match &field.control {
             Control::Line(input) => input.read(cx).value().to_string(),
             Control::Long(input) => input.read(cx).value().to_string(),
@@ -32,15 +32,18 @@ impl EntitySheet {
             FieldKind::Number => fields::parse_number(&text),
             FieldKind::List => Ok(fields::parse_list(&text)),
             FieldKind::Date => Ok(fields::date_value(field.date_base.as_ref(), &text)),
-            _ => Ok(fields::text_value(&text)),
+            FieldKind::Text | FieldKind::Longtext | FieldKind::Enum | FieldKind::Ref => Ok(fields::text_value(&text)),
         };
         let key = field.def.key.clone();
-        match value {
-            Ok(value) => {
-                self.fields[ix].error = None;
-                self.apply(&key, value, cx);
-            }
-            Err(message) => self.fields[ix].error = Some(message.into()),
+        let (error, value) = match value {
+            Ok(value) => (None, Some(value)),
+            Err(message) => (Some(message.into()), None),
+        };
+        if let Some(field) = self.fields.get_mut(ix) {
+            field.error = error;
+        }
+        if let Some(value) = value {
+            self.apply(&key, value, cx);
         }
         cx.notify();
     }
@@ -56,12 +59,13 @@ impl EntitySheet {
     }
 
     pub(super) fn ref_ids(&self, ix: usize) -> Vec<String> {
-        fields::ref_ids(fields::get(&self.meta, &self.fields[ix].def.key).as_ref())
+        let Some(field) = self.fields.get(ix) else { return Vec::new() };
+        fields::ref_ids(fields::get(&self.meta, &field.def.key).as_ref())
     }
 
     /// Set a reference field to `ids` (one at most unless it's `multiple`).
     fn set_refs(&mut self, ix: usize, ids: Vec<String>, cx: &mut Context<Self>) {
-        let def = &self.fields[ix].def;
+        let Some(def) = self.fields.get(ix).map(|f| &f.def) else { return };
         let value = if def.multiple {
             Some(Value::Array(ids.into_iter().map(Value::String).collect()))
         } else {
@@ -80,7 +84,7 @@ impl EntitySheet {
     /// Ask which entity a reference field should point to. For a list of
     /// references the pick is added; for one it replaces, and "None" clears it.
     pub(super) fn pick_ref(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let def = &self.fields[ix].def;
+        let Some(def) = self.fields.get(ix).map(|f| &f.def) else { return };
         let current = self.ref_ids(ix);
         let mut cards: Vec<_> = self
             .cards

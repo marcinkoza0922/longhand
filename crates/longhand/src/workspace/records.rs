@@ -304,7 +304,8 @@ impl Workspace {
                     return Err("A calendar needs a name.".into());
                 }
                 let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
-                doc["name"] = toml_edit::value(name);
+                // Through the entry, as `doc["name"]` would: keeps the comment above the key.
+                *doc.entry("name").or_insert(toml_edit::Item::None) = toml_edit::value(name);
                 this.project.save_calendar_text(&id, &doc.to_string()).map_err(|e| e.to_string())?;
                 this.story_changed(cx);
                 this.schedule_commit(cx);

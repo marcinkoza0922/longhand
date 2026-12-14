@@ -71,14 +71,14 @@ fn structural_level(rules: &SplitRules) -> u8 {
 /// centered (or a heading, when headings don't start scenes).
 fn subtitle(doc: &SourceDoc, i: usize, rules: &SplitRules) -> Option<String> {
     let ChapterRule::Pattern(p) = &rules.chapter else { return None };
-    if pattern_match(p, &doc.blocks[i]) != Some(pattern::Match::Whole) {
+    if pattern_match(p, doc.blocks.get(i)?) != Some(pattern::Match::Whole) {
         return None;
     }
     let next = doc.blocks.get(i + 1)?;
     let shaped = match next.kind {
         SourceKind::Centered => true,
         SourceKind::Heading(_) => !rules.scene_at_headings,
-        _ => false,
+        SourceKind::Paragraph | SourceKind::Quote | SourceKind::PageBreak => false,
     };
     if !shaped || role(next, rules) != Role::Content {
         return None;
@@ -120,8 +120,7 @@ pub fn split(doc: &SourceDoc, rules: &SplitRules) -> ImportPlan {
     let mut front = false;
     let base = structural_level(rules);
     let mut i = 0;
-    while i < doc.blocks.len() {
-        let block = &doc.blocks[i];
+    while let Some(block) = doc.blocks.get(i) {
         match role(block, rules) {
             Role::Chapter => {
                 let mut title = plain(&block.text);
@@ -174,8 +173,8 @@ pub fn split(doc: &SourceDoc, rules: &SplitRules) -> ImportPlan {
         chapters.remove(0);
     }
     if front_kept {
-        if chapters.len() == 1 {
-            chapters[0].title = "Chapter 1".into();
+        if let [only] = chapters.as_mut_slice() {
+            only.title = "Chapter 1".into();
             warnings.push("No chapter starts were found, so everything is one chapter.".to_owned());
         } else {
             warnings.push("The text before the first chapter became a chapter, “Front matter”.".to_owned());

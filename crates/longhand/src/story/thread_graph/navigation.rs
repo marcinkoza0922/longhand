@@ -35,12 +35,13 @@ impl ThreadGraph {
         let graph = &self.model.graph;
         let (x_range, lane) = match self.selected {
             Some(Selection::Node(n)) => {
-                let rect = graph.nodes[n].rect;
-                (Some((rect.x, rect.right())), graph.nodes[n].lane)
+                let Some(node) = graph.nodes.get(n) else { return };
+                (Some((node.rect.x, node.rect.right())), node.lane)
             }
             Some(Selection::Lane(l)) => (None, l),
             None => return,
         };
+        let Some(top) = graph.lanes.get(lane).map(|lane| lane.top) else { return };
         let scroll_to = |scroll: &mut f32, start: f32, end: f32, size: f32| {
             if end + REVEAL_MARGIN > *scroll + size {
                 *scroll = end + REVEAL_MARGIN - size;
@@ -52,7 +53,6 @@ impl ThreadGraph {
         if let Some((x0, x1)) = x_range {
             scroll_to(&mut self.scroll.x, x0, x1, w);
         }
-        let top = graph.lanes[lane].top;
         scroll_to(&mut self.scroll.y, top + REVEAL_MARGIN, top + LANE_H - REVEAL_MARGIN, h);
         self.clamp_scroll();
     }
@@ -136,7 +136,10 @@ impl ThreadGraph {
 
     pub(super) fn on_open_thread(&mut self, _: &OpenThread, _: &mut Window, cx: &mut Context<Self>) {
         let lane = match self.selected {
-            Some(Selection::Node(n)) => self.model.graph.nodes[n].lane,
+            Some(Selection::Node(n)) => match self.model.graph.nodes.get(n) {
+                Some(node) => node.lane,
+                None => return,
+            },
             Some(Selection::Lane(l)) => l,
             None => return,
         };

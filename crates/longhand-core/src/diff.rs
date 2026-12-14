@@ -167,14 +167,14 @@ fn push_op(op: &DiffOp, old: &[&str], new: &[&str], out: &mut Vec<Line>) {
     match op {
         DiffOp::Equal { .. } => {
             for (o, n) in old_range.zip(new_range) {
-                out.push(whole(LineKind::Same, old[o], Some(o + 1), Some(n + 1)));
+                out.push(whole(LineKind::Same, line(old, o), Some(o + 1), Some(n + 1)));
             }
         }
         DiffOp::Delete { .. } => {
-            out.extend(old_range.map(|o| whole(LineKind::Removed, old[o], Some(o + 1), None)));
+            out.extend(old_range.map(|o| whole(LineKind::Removed, line(old, o), Some(o + 1), None)));
         }
         DiffOp::Insert { .. } => {
-            out.extend(new_range.map(|n| whole(LineKind::Added, new[n], None, Some(n + 1))));
+            out.extend(new_range.map(|n| whole(LineKind::Added, line(new, n), None, Some(n + 1))));
         }
         DiffOp::Replace { .. } => {
             let pairs = old_range.len().min(new_range.len());
@@ -182,16 +182,21 @@ fn push_op(op: &DiffOp, old: &[&str], new: &[&str], out: &mut Vec<Line>) {
             let mut added = Vec::new();
             for (i, (o, n)) in old_range.clone().zip(new_range.clone()).enumerate() {
                 debug_assert!(i < pairs);
-                let (old_spans, new_spans) = words(old[o], new[n]);
+                let (old_spans, new_spans) = words(line(old, o), line(new, n));
                 removed.push(Line { kind: LineKind::Removed, old_number: Some(o + 1), new_number: None, spans: old_spans });
                 added.push(Line { kind: LineKind::Added, old_number: None, new_number: Some(n + 1), spans: new_spans });
             }
-            removed.extend(old_range.skip(pairs).map(|o| whole(LineKind::Removed, old[o], Some(o + 1), None)));
-            added.extend(new_range.skip(pairs).map(|n| whole(LineKind::Added, new[n], None, Some(n + 1))));
+            removed.extend(old_range.skip(pairs).map(|o| whole(LineKind::Removed, line(old, o), Some(o + 1), None)));
+            added.extend(new_range.skip(pairs).map(|n| whole(LineKind::Added, line(new, n), None, Some(n + 1))));
             out.extend(removed);
             out.extend(added);
         }
     }
+}
+
+/// Line `i` of `lines`: the diff's ranges are within them.
+fn line<'a>(lines: &[&'a str], i: usize) -> &'a str {
+    lines.get(i).copied().unwrap_or_default()
 }
 
 impl Project {

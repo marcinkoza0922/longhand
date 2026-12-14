@@ -7,6 +7,7 @@ use gpui_kit::component::input::InlineTokenContext;
 use gpui_kit::component::theme::Theme;
 use gpui_kit::*;
 use longhand_core::markdown::SpanKind;
+use longhand_core::num::LossyFrom;
 
 use super::TEXT_PADDING;
 
@@ -116,7 +117,7 @@ pub(crate) fn prose_column_width(cx: &App) -> Pixels {
                 .chars()
                 .map(|c| text_system.advance(id, size, c).map_or(0., |a| f32::from(a.width)))
                 .sum();
-            let average = total / MEASURE_SAMPLE.chars().count() as f32;
+            let average = total / f32::lossy_from(MEASURE_SAMPLE.chars().count());
             if average > 0. { average } else { f32::from(size) * 0.5 }
         })
     });

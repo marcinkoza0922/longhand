@@ -144,7 +144,7 @@ fn indent(text: &str, prefix: &str) -> String {
 
 pub fn truncate(text: &str, max_chars: usize) -> String {
     match text.char_indices().nth(max_chars) {
-        Some((ix, _)) => format!("{}…", &text[..ix]),
+        Some((ix, _)) => format!("{}…", text.get(..ix).unwrap_or(text)),
         None => text.to_owned(),
     }
 }

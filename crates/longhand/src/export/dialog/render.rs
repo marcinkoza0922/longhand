@@ -59,7 +59,7 @@ impl ExportDialog {
                  turn into other formats."
                     .into(),
             )),
-            _ => column,
+            Format::Docx | Format::Odt | Format::Pdf => column,
         }
     }
 
@@ -73,7 +73,9 @@ impl ExportDialog {
                 .child(Radio::new("pdf-layout-book").label("Book"))
                 .child(Radio::new("pdf-layout-manuscript").label("Manuscript"))
                 .on_click(cx.listener(move |this, ix: &usize, _, cx| {
-                    this.pdf_layout = layouts[*ix];
+                    if let Some(&value) = layouts.get(*ix) {
+                        this.pdf_layout = value;
+                    }
                     cx.notify();
                 })),
         );
@@ -93,7 +95,9 @@ impl ExportDialog {
                                 .child(Radio::new("trim-digest").label("5.5 × 8.5 in"))
                                 .child(Radio::new("trim-a5").label("A5"))
                                 .on_click(cx.listener(move |this, ix: &usize, _, cx| {
-                                    this.trim = trims[*ix];
+                                    if let Some(&value) = trims.get(*ix) {
+                                        this.trim = value;
+                                    }
                                     cx.notify();
                                 })),
                         )
@@ -120,7 +124,9 @@ impl ExportDialog {
                 .child(Radio::new("page-letter").label("Letter"))
                 .child(Radio::new("page-a4").label("A4"))
                 .on_click(cx.listener(move |this, ix: &usize, _, cx| {
-                    this.page = pages[*ix];
+                    if let Some(&value) = pages.get(*ix) {
+                        this.page = value;
+                    }
                     cx.notify();
                 })),
         );
@@ -135,7 +141,9 @@ impl ExportDialog {
                     "Courier New"
                 }))
                 .on_click(cx.listener(move |this, ix: &usize, _, cx| {
-                    this.font = fonts[*ix];
+                    if let Some(&value) = fonts.get(*ix) {
+                        this.font = value;
+                    }
                     cx.notify();
                 })),
         );

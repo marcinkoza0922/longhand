@@ -8,7 +8,7 @@ use std::ops::Range;
 use longhand_core::Project;
 use longhand_core::text::paragraphs;
 
-use crate::read::{one_line, reading_order};
+use crate::read::{one_line, reading_order, truncate};
 use crate::server::{Server, plural};
 use crate::tools::{Args, ToolResult};
 
@@ -52,19 +52,19 @@ pub fn search(server: &mut Server, args: &Args) -> ToolResult {
         if ix == 1 && words.len() < 2 {
             continue;
         }
-        let hits: Vec<(usize, Range<usize>)> =
-            folded.iter().enumerate().filter_map(|(i, f)| matcher(f).map(|r| (i, r))).collect();
+        let hits: Vec<(&Unit, Range<usize>)> =
+            units.iter().zip(&folded).filter_map(|(unit, f)| matcher(f).map(|r| (unit, r))).collect();
         if hits.is_empty() {
             continue;
         }
         let mut out = format!("{preface}{} match{} for \"{query}\":\n\n", hits.len(), if hits.len() == 1 { "" } else { "es" });
-        for (i, range) in hits.iter().take(limit) {
-            let unit = &units[*i];
-            let _ = writeln!(out, "- {}: {}", unit.place, snippet(&unit.text, range.clone()));
+        for (unit, range) in hits.iter().take(limit) {
+            // Writing to a `String` can't fail, here and throughout this file.
+            writeln!(out, "- {}: {}", unit.place, snippet(&unit.text, range.clone())).ok();
         }
         if hits.len() > limit {
             let more = hits.len() - limit;
-            let _ = writeln!(out, "\n{more} more result{} not shown; narrow the query or raise `limit`.", plural(more));
+            writeln!(out, "\n{more} more result{} not shown; narrow the query or raise `limit`.", plural(more)).ok();
         }
         return Ok(out);
     }
@@ -95,7 +95,8 @@ fn units(project: &Project, scenes: bool, entities: bool) -> Vec<Unit> {
             }
             let prose = scene.prose();
             for (n, range) in paragraphs(prose).into_iter().enumerate() {
-                out.push(Unit { place: format!("scene `{id}` ¶{}", n + 1), text: prose[range].to_owned() });
+                let text = prose.get(range).unwrap_or_default().to_owned();
+                out.push(Unit { place: format!("scene `{id}` ¶{}", n + 1), text });
             }
         }
     }
@@ -113,7 +114,8 @@ fn units(project: &Project, scenes: bool, entities: bool) -> Vec<Unit> {
                 }
                 let prose = entity.prose();
                 for (n, range) in paragraphs(prose).into_iter().enumerate() {
-                    out.push(Unit { place: at(&format!("¶{}", n + 1)), text: prose[range].to_owned() });
+                    let text = prose.get(range).unwrap_or_default().to_owned();
+                    out.push(Unit { place: at(&format!("¶{}", n + 1)), text });
                 }
             }
         }
@@ -127,7 +129,7 @@ fn value_text(value: &serde_json::Value) -> String {
         serde_json::Value::Array(items) => items.iter().map(value_text).collect::<Vec<_>>().join(", "),
         serde_json::Value::Object(map) => map.values().map(value_text).collect::<Vec<_>>().join(", "),
         serde_json::Value::Null => String::new(),
-        other => other.to_string(),
+        other @ (serde_json::Value::Bool(_) | serde_json::Value::Number(_)) => other.to_string(),
     }
 }
 
@@ -189,7 +191,7 @@ fn word_ranges(text: &str) -> Vec<Range<usize>> {
     }
     out.into_iter()
         .map(|r| {
-            let trimmed = text[r.clone()].trim_end_matches('\'').len();
+            let trimmed = text.get(r.clone()).unwrap_or_default().trim_end_matches('\'').len();
             r.start..r.start + trimmed
         })
         .filter(|r| !r.is_empty())
@@ -197,7 +199,7 @@ fn word_ranges(text: &str) -> Vec<Range<usize>> {
 }
 
 fn words_of(text: &str) -> Vec<String> {
-    word_ranges(text).into_iter().map(|r| text[r].to_owned()).collect()
+    word_ranges(text).into_iter().filter_map(|r| text.get(r)).map(str::to_owned).collect()
 }
 
 /// Every word somewhere in the text: the range of the first.
@@ -227,7 +229,7 @@ fn approximate(f: &Folded, words: &[String]) -> Option<Range<usize>> {
             f.text.find(word.as_str()).map(|at| at..at + word.len())
         } else {
             let max = (len / 4).max(1);
-            candidates.iter().find(|r| edit_distance(&f.text[(*r).clone()], word) <= max).cloned()
+            candidates.iter().find(|r| f.text.get((*r).clone()).is_some_and(|w| edit_distance(w, word) <= max)).cloned()
         };
         let range = found?;
         if first.as_ref().is_none_or(|r| range.start < r.start) {
@@ -240,29 +242,40 @@ fn approximate(f: &Folded, words: &[String]) -> Option<Range<usize>> {
 /// Levenshtein distance between two strings, by chars.
 pub fn edit_distance(a: &str, b: &str) -> usize {
     let b: Vec<char> = b.chars().collect();
+    // `row[j]`: the distance from the chars of `a` so far to the first `j` of `b`.
     let mut row: Vec<usize> = (0..=b.len()).collect();
     for (i, ca) in a.chars().enumerate() {
-        let mut prev = row[0];
-        row[0] = i + 1;
-        for (j, cb) in b.iter().enumerate() {
-            let next = (prev + usize::from(ca != *cb)).min(row[j] + 1).min(row[j + 1] + 1);
-            prev = row[j + 1];
-            row[j + 1] = next;
+        // The previous row's `row[j]`, and the new row's `row[j]`, for each `j`.
+        let mut diagonal = i;
+        let mut left = i + 1;
+        if let Some(first) = row.first_mut() {
+            *first = left;
+        }
+        for (cb, cell) in b.iter().zip(row.iter_mut().skip(1)) {
+            let up = *cell;
+            let next = (diagonal + usize::from(ca != *cb)).min(left + 1).min(up + 1);
+            diagonal = up;
+            left = next;
+            *cell = next;
         }
     }
-    row[b.len()]
+    row.last().copied().unwrap_or_default()
 }
 
 /// The match with up to [`CONTEXT`] characters on each side, on one line.
 fn snippet(text: &str, range: Range<usize>) -> String {
-    let before: Vec<(usize, char)> = text[..range.start].char_indices().collect();
-    let start = before.len().checked_sub(CONTEXT).map_or(0, |i| before[i].0);
-    let end = text[range.end..].char_indices().nth(CONTEXT).map_or(text.len(), |(i, _)| range.end + i);
+    // Ranges come from `Folded::original`, on char boundaries; anything else
+    // shows the start of the text.
+    let (Some(before), Some(after)) = (text.get(..range.start), text.get(range.end..)) else {
+        return truncate(&one_line(text), 2 * CONTEXT);
+    };
+    let start = before.char_indices().rev().nth(CONTEXT - 1).map_or(0, |(i, _)| i);
+    let end = after.char_indices().nth(CONTEXT).map_or(text.len(), |(i, _)| range.end + i);
     let mut out = String::new();
     if start > 0 {
         out.push('…');
     }
-    out.push_str(&one_line(&text[start..end]));
+    out.push_str(&one_line(text.get(start..end).unwrap_or_default()));
     if end < text.len() {
         out.push('…');
     }
@@ -300,5 +313,8 @@ mod tests {
         let s = snippet(&long, 100..106);
         assert!(s.starts_with('…') && s.ends_with('…') && s.contains("needle"));
         assert_eq!(s.chars().count(), 2 + 6 + 2 * CONTEXT);
+        // A range off a char boundary (inside `é`) shows the text, not a panic.
+        assert_eq!(snippet("é needle", 1..3), "é needle");
+        assert_eq!(edit_distance("café", "cafe"), 1);
     }
 }

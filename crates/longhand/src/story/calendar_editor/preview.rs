@@ -66,9 +66,11 @@ pub fn preview(
     year.push('.');
     let leap = calendar.leap.as_ref().map(leap_words);
     let hours = calendar.hours_per_day;
-    let day = format!("A day has {hours} {} of 60 minutes.", plural(hours as usize, "hour", "hours"));
+    let day = format!("A day has {hours} {} of 60 minutes.", plural(hours, "hour", "hours"));
     let weekdays = (!calendar.weekdays.is_empty()).then(|| {
-        let first = calendar.first_weekday.clone().unwrap_or_else(|| calendar.weekdays[0].clone());
+        let first = (calendar.first_weekday.clone())
+            .or_else(|| calendar.weekdays.first().cloned())
+            .unwrap_or_default();
         format!(
             "A week has {} days: {}. The first day of year 1 is a {first}.",
             calendar.weekdays.len(),
@@ -109,7 +111,8 @@ fn problem(text: &str, message: String) -> Problem {
         Err(error) => error.span(),
         Ok(_) => None,
     };
-    let line = span.as_ref().map(|s| text[..s.start.min(text.len())].matches('\n').count() + 1);
+    // Count newlines in bytes, so a span start inside a character can't panic.
+    let line = span.as_ref().map(|s| text.bytes().take(s.start).filter(|&b| b == b'\n').count() + 1);
     Problem { message, span, line }
 }
 
@@ -126,22 +129,23 @@ fn leap_words(leap: &LeapRule) -> String {
             words.push_str(&format!(", unless divisible by {but}"));
         }
     }
-    let days = plural(leap.extra_days as usize, "day", "days");
+    let days = plural(leap.extra_days, "day", "days");
     words.push_str(&format!("; {} then has {} more {days}.", leap.month, leap.extra_days));
     words
 }
 
 /// "14 Thaw 1182 AC".
 fn date_text(calendar: &Calendar, date: &DateTime) -> String {
-    let month = calendar.months.get(date.month as usize - 1).map_or("", |m| m.name.as_str());
+    let index = usize::try_from(date.month).ok().and_then(|m| m.checked_sub(1));
+    let month = index.and_then(|i| calendar.months.get(i)).map_or("", |m| m.name.as_str());
     match calendar.epoch_label.as_str() {
         "" => format!("{} {month} {}", date.day, date.year),
         label => format!("{} {month} {} {label}", date.day, date.year),
     }
 }
 
-fn plural(n: usize, one: &'static str, many: &'static str) -> &'static str {
-    if n == 1 { one } else { many }
+fn plural<N: PartialEq + From<u8>>(n: N, one: &'static str, many: &'static str) -> &'static str {
+    if n == N::from(1) { one } else { many }
 }
 
 #[cfg(test)]

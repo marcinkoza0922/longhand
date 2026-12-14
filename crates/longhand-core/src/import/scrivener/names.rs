@@ -70,7 +70,7 @@ pub(super) fn safe_name(title: &str) -> String {
     let lower = name.to_lowercase();
     let device = lower.len() == 4
         && (lower.starts_with("com") || lower.starts_with("lpt"))
-        && lower.as_bytes()[3].is_ascii_digit();
+        && lower.as_bytes().get(3).is_some_and(u8::is_ascii_digit);
     if reserved.contains(&lower.as_str()) || device {
         name.push('_');
     }

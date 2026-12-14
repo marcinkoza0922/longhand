@@ -27,8 +27,8 @@ pub fn list_stale(server: &mut Server) -> ToolResult {
         }
     }
     let order = reading_order(project);
-    let mut scenes: Vec<&Slug> = by_scene.keys().collect();
-    scenes.sort_by_key(|s| (order.iter().position(|o| o == *s).unwrap_or(usize::MAX), (*s).clone()));
+    let mut scenes: Vec<(&Slug, &(StaleReason, Vec<RecordRef>))> = by_scene.iter().collect();
+    scenes.sort_by_key(|(s, _)| (order.iter().position(|o| o == *s).unwrap_or(usize::MAX), (*s).clone()));
 
     let mut out = format!(
         "# Stale records\n\n{} record{} based on {} scene{} that changed since (or were deleted). For each scene \
@@ -42,22 +42,22 @@ pub fn list_stale(server: &mut Server) -> ToolResult {
         by_scene.len(),
         plural(by_scene.len())
     );
-    for scene in scenes {
-        let (reason, records) = &by_scene[scene];
+    for (scene, (reason, records)) in scenes {
         match (reason, project.scene(scene)) {
             (StaleReason::Changed, Some(file)) => {
-                let _ = writeln!(out, "\n## Scene `{scene}` ({}): changed\n", file.meta().title);
+                // Writing to a `String` can't fail, here and throughout this file.
+                writeln!(out, "\n## Scene `{scene}` ({}): changed\n", file.meta().title).ok();
             }
             _ => {
-                let _ = writeln!(
+                writeln!(
                     out,
                     "\n## Scene `{scene}`: deleted\n\nRemove what these records took only from it, and pass `{scene}` \
                      in `sources` to drop it from them.\n"
-                );
+                ).ok();
             }
         }
         for record in records {
-            let _ = writeln!(out, "- {}", stale_record_line(project, record));
+            writeln!(out, "- {}", stale_record_line(project, record)).ok();
         }
     }
     Ok(out)

@@ -84,10 +84,12 @@ impl Data {
                 None => (None, None),
             };
             let place = match &item.item {
-                TimeRef::Scene(id) => project.structure.position(id).map(|(c, s)| Place {
-                    chapter: c + 1,
-                    scene: s + 1,
-                    chapter_title: project.structure.chapters[c].title.clone(),
+                TimeRef::Scene(id) => project.structure.position(id).and_then(|(c, s)| {
+                    Some(Place {
+                        chapter: c + 1,
+                        scene: s + 1,
+                        chapter_title: project.structure.chapters.get(c)?.title.clone(),
+                    })
                 }),
                 TimeRef::Event(_) => None,
             };
@@ -121,7 +123,7 @@ impl Data {
         // unplaced scenes' POVs by name.
         let mut povs: Vec<Lane> = Vec::new();
         let scenes_read =
-            reading_order.iter().map(|&i| &entries[i]).chain(entries.iter().filter(|e| e.reading.is_none()));
+            reading_order.iter().filter_map(|&i| entries.get(i)).chain(entries.iter().filter(|e| e.reading.is_none()));
         for entry in scenes_read {
             if let Some(pov) = &entry.pov
                 && !povs.iter().any(|lane| &lane.id == pov)
@@ -158,6 +160,10 @@ impl Data {
 /// (preferring, among runs as long, the one that ends earliest in reading
 /// order); a scene off it is a flashback if it's read after the next scene
 /// on the main line, else a flash-forward.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "every index is below n, the length of scenes, length, previous and main; scenes holds indices of entries"
+)]
 fn mark_shifts(entries: &mut [Entry]) {
     let scenes: Vec<(usize, usize)> = (entries.iter().enumerate())
         .filter(|(_, e)| e.is_scene() && e.span.is_some())

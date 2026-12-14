@@ -6,9 +6,10 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use longhand_core::num::{LossyFrom as _, LossyInto as _};
 use longhand_core::stats::{self, PACE_DAYS};
 
-use super::text::{duration, plural, short_date, signed, streak_text, summary_lines};
+use super::text::{duration, format_u64, plural, short_date, signed, streak_text, summary_lines};
 use super::{CONTEXT, ProgressView, WIDTH};
 use crate::sheet::{form_row, tab_moves_focus};
 use crate::workspace::format_count;
@@ -47,7 +48,7 @@ pub(super) fn section(title: &'static str, c: Colors) -> Div {
 
 /// A horizontal bar, `part` of `whole` filled.
 fn meter(part: f64, whole: f64, color: Hsla, c: Colors) -> Div {
-    let fraction = if whole > 0. { (part / whole).clamp(0., 1.) as f32 } else { 0. };
+    let fraction = if whole > 0. { f32::lossy_from((part / whole).clamp(0., 1.)) } else { 0. };
     div()
         .h(px(8.))
         .w_full()
@@ -75,16 +76,16 @@ impl ProgressView {
         let p = &self.data.progress;
         let headline = match p.target {
             Some(target) => {
-                format!("{} of {} words", format_count(p.manuscript as usize), format_count(target as usize))
+                format!("{} of {} words", format_u64(p.manuscript), format_u64(target))
             }
-            None => format!("{} words", format_count(p.manuscript as usize)),
+            None => format!("{} words", format_u64(p.manuscript)),
         };
         v_flex()
             .gap_2()
             .child(div().text_2xl().font_semibold().text_color(c.fg).child(headline))
             .when_some(p.target, |this, target| {
                 let color = if p.words_left == Some(0) { c.met } else { c.bar.opacity(1.) };
-                this.child(meter(p.manuscript as f64, target as f64, color, c))
+                this.child(meter(f64::lossy_from(p.manuscript), f64::lossy_from(target), color, c))
             })
             .children(summary_lines(p).into_iter().map(|line| div().text_sm().text_color(c.muted).child(line)))
     }
@@ -92,14 +93,14 @@ impl ProgressView {
     fn render_tiles(&self, c: Colors) -> Div {
         let p = &self.data.progress;
         let today = match p.daily {
-            Some(daily) => (signed(p.today_words), Some(format!("of {} a day", format_count(daily as usize)))),
+            Some(daily) => (signed(p.today_words), Some(format!("of {} a day", format_u64(daily)))),
             None => (signed(p.today_words), Some("words".into())),
         };
         let streak = (
             plural(p.streak.days, "day", "days"),
             Some(if p.daily.is_some() { "meeting the daily goal" } else { "writing" }.to_owned()),
         );
-        let pace = (signed(p.pace.round() as i64), Some(format!("words a day, last {PACE_DAYS} days")));
+        let pace = (signed(p.pace.round().lossy_into()), Some(format!("words a day, last {PACE_DAYS} days")));
         h_flex()
             .flex_wrap()
             .gap_3()
@@ -139,10 +140,10 @@ impl ProgressView {
     fn render_chapters(&self, c: Colors) -> Div {
         let rows = self.data.chapters.iter().map(|ch| {
             let goal = match ch.goal {
-                Some(g) => format!("of {}", format_count(g as usize)),
+                Some(g) => format!("of {}", format_u64(g)),
                 None => "no goal".into(),
             };
-            let met = ch.goal.is_some_and(|g| ch.words as u64 >= g);
+            let met = ch.goal.is_some_and(|g| u64::lossy_from(ch.words) >= g);
             h_flex()
                 .gap_3()
                 .py_1()
@@ -153,7 +154,7 @@ impl ProgressView {
                 .child(div().w(px(80.)).text_right().text_color(c.fg).child(format_count(ch.words)))
                 .child(div().w(px(90.)).text_color(c.muted).child(goal))
                 .child(div().w(px(160.)).when_some(ch.goal, |this, g| {
-                    this.child(meter(ch.words as f64, g as f64, if met { c.met } else { c.bar.opacity(1.) }, c))
+                    this.child(meter(f64::lossy_from(ch.words), f64::lossy_from(g), if met { c.met } else { c.bar.opacity(1.) }, c))
                 }))
         });
         let empty =
@@ -182,8 +183,8 @@ impl ProgressView {
             let when = format!("{} {}", short_date(start.date()), start.time().strftime("%H:%M"));
             let length = if *running { format!("{} so far", duration(s.duration())) } else { duration(s.duration()) };
             let goal = match (s.goal, s.met_goal()) {
-                (Some(g), Some(true)) => format!("✓ {}", format_count(g as usize)),
-                (Some(g), _) => format!("✗ {}", format_count(g as usize)),
+                (Some(g), Some(true)) => format!("✓ {}", format_u64(g)),
+                (Some(g), _) => format!("✗ {}", format_u64(g)),
                 (None, _) => "—".into(),
             };
             let mut scenes: Vec<(&String, &i64)> = s.scenes.iter().collect();
@@ -204,8 +205,8 @@ impl ProgressView {
                 .child(div().w(px(100.)).text_color(c.muted).child(length))
                 .child(div().w(px(110.)).text_right().text_color(c.muted).child(format!(
                     "+{} / −{}",
-                    format_count(s.added as usize),
-                    format_count(s.removed as usize)
+                    format_u64(s.added),
+                    format_u64(s.removed)
                 )))
                 .child(div().w(px(60.)).text_right().child(signed(s.net())))
                 .child(

@@ -3,6 +3,7 @@
 //! so every page is well-formed XML whatever the prose holds.
 
 use std::collections::HashMap;
+// `write!` to a `String` can't fail: its `fmt::Result` is dropped with `.ok()`.
 use std::fmt::Write as _;
 
 use crate::manuscript::{Block, Book, Inline};
@@ -19,7 +20,7 @@ pub(super) fn esc(text: &str) -> String {
             '"' => out.push_str("&quot;"),
             '\'' => out.push_str("&#39;"),
             '\t' | '\n' | '\r' => out.push(c),
-            c if (c as u32) < 0x20 || c == '\u{FFFE}' || c == '\u{FFFF}' => {}
+            c if u32::from(c) < 0x20 || c == '\u{FFFE}' || c == '\u{FFFF}' => {}
             c => out.push(c),
         }
     }
@@ -62,9 +63,9 @@ pub(super) fn cover_page(book: &Book, image_href: &str) -> String {
 pub(super) fn title_page(book: &Book) -> String {
     let title = super::title_of(book);
     let mut body = String::from("<section epub:type=\"titlepage\" class=\"titlepage\">\n");
-    let _ = writeln!(body, "<h1 class=\"title\">{}</h1>", esc(&title));
+    writeln!(body, "<h1 class=\"title\">{}</h1>", esc(&title)).ok();
     if !book.byline.trim().is_empty() {
-        let _ = writeln!(body, "<p class=\"byline\">{}</p>", esc(book.byline.trim()));
+        writeln!(body, "<p class=\"byline\">{}</p>", esc(book.byline.trim())).ok();
     }
     body.push_str("</section>\n");
     page(&super::language_of(book), &title, Some("frontmatter"), &body)
@@ -95,16 +96,17 @@ impl NoteMap {
 /// One chapter's page: its title, its scenes separated by scene breaks,
 /// then its endnotes.
 pub(super) fn chapter_page(book: &Book, index: usize, notes: &NoteMap) -> String {
-    let chapter = &book.chapters[index];
+    let chapter = book.chapters.get(index);
+    let heading = chapter.map_or("", |c| c.title.trim());
     let title = super::chapter_title(book, index);
     let mut writer = ChapterWriter { book, index, notes, out: String::new(), refs: HashMap::new() };
 
     writer.out.push_str("<section epub:type=\"chapter\" class=\"chapter\">\n");
-    if !chapter.title.trim().is_empty() {
-        let _ = writeln!(writer.out, "<h1>{}</h1>", esc(chapter.title.trim()));
+    if !heading.is_empty() {
+        writeln!(writer.out, "<h1>{}</h1>", esc(heading)).ok();
     }
     let mut first = true;
-    for scene in chapter.scenes.iter().filter(|s| !s.blocks.is_empty()) {
+    for scene in chapter.into_iter().flat_map(|c| &c.scenes).filter(|s| !s.blocks.is_empty()) {
         if !first {
             writer.scene_break();
         }
@@ -128,7 +130,7 @@ struct ChapterWriter<'a> {
 
 impl ChapterWriter<'_> {
     fn scene_break(&mut self) {
-        let _ = writeln!(self.out, "<p class=\"break\" role=\"separator\">{}</p>", esc(&scene_break_text(self.book)));
+        writeln!(self.out, "<p class=\"break\" role=\"separator\">{}</p>", esc(&scene_break_text(self.book))).ok();
     }
 
     fn blocks(&mut self, blocks: &[Block]) {
@@ -148,9 +150,9 @@ impl ChapterWriter<'_> {
             }
             Block::Heading { level, content } => {
                 let level = (*level).clamp(2, 6);
-                let _ = write!(self.out, "<h{level}>");
+                write!(self.out, "<h{level}>").ok();
                 self.inlines(content, in_note);
-                let _ = writeln!(self.out, "</h{level}>");
+                writeln!(self.out, "</h{level}>").ok();
             }
             Block::Quote(blocks) => {
                 self.out.push_str("<blockquote>\n");
@@ -199,17 +201,17 @@ impl ChapterWriter<'_> {
     /// number the book has no note for is shown, unlinked.
     fn note_ref(&mut self, n: usize, in_note: bool) {
         let Some(chapter) = self.notes.chapter(n).filter(|_| !in_note) else {
-            let _ = write!(self.out, "<sup>{n}</sup>");
+            write!(self.out, "<sup>{n}</sup>").ok();
             return;
         };
         let count = self.refs.entry(n).or_default();
         *count += 1;
         let id = if *count == 1 { format!("fnref{n}") } else { format!("fnref{n}-{count}") };
         let file = if chapter == self.index { String::new() } else { super::chapter_file(chapter) };
-        let _ = write!(
+        write!(
             self.out,
             "<sup><a epub:type=\"noteref\" role=\"doc-noteref\" class=\"noteref\" href=\"{file}#fn{n}\" id=\"{id}\">{n}</a></sup>"
-        );
+        ).ok();
     }
 
     /// The notes placed in this chapter, each led by its number, which
@@ -222,8 +224,9 @@ impl ChapterWriter<'_> {
         }
         self.out.push_str("<section epub:type=\"endnotes\" role=\"doc-endnotes\" class=\"notes\">\n");
         for n in numbers {
+            let Some(note) = n.checked_sub(1).and_then(|i| self.book.notes.get(i)) else { continue };
             let referenced = self.refs.contains_key(&n);
-            let _ = writeln!(self.out, "<aside epub:type=\"footnote\" id=\"fn{n}\" class=\"note\">");
+            writeln!(self.out, "<aside epub:type=\"footnote\" id=\"fn{n}\" class=\"note\">").ok();
             let number = if referenced {
                 format!("<a role=\"doc-backlink\" class=\"backlink\" href=\"#fnref{n}\">{n}.</a> ")
             } else {
@@ -231,7 +234,7 @@ impl ChapterWriter<'_> {
                 // not at all: nothing on this page to link back to.
                 backlink_elsewhere(self.book, n).unwrap_or_else(|| format!("{n}. "))
             };
-            let blocks = &self.book.notes[n - 1].blocks;
+            let blocks = &note.blocks;
             match blocks.split_first() {
                 Some((Block::Paragraph(content), rest)) => {
                     self.out.push_str("<p>");
@@ -243,7 +246,7 @@ impl ChapterWriter<'_> {
                     }
                 }
                 _ => {
-                    let _ = writeln!(self.out, "<p>{}</p>", number.trim_end());
+                    writeln!(self.out, "<p>{}</p>", number.trim_end()).ok();
                     for block in blocks {
                         self.block(block, true);
                     }

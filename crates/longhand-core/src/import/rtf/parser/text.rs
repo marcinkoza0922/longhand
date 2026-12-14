@@ -12,18 +12,20 @@ impl Parser<'_> {
     /// `\uN`: a UTF-16 code unit, signed, followed by `\ucN` fallback
     /// characters to skip.
     pub(super) fn unicode(&mut self, n: i32) {
-        let unit = (if n < 0 { n + 0x10000 } else { n }) as u32 & 0xffff;
+        // The low 16 bits, whether the writer signed the unit or not.
+        let [low, high, _, _] = n.to_le_bytes();
+        let unit = u16::from_le_bytes([low, high]);
         self.skip = self.state.uc;
         let c = match unit {
             0xd800..=0xdbff => {
-                self.high_surrogate = Some(unit as u16);
+                self.high_surrogate = Some(unit);
                 return;
             }
             0xdc00..=0xdfff => match self.high_surrogate.take() {
-                Some(high) => char::decode_utf16([high, unit as u16]).next().and_then(Result::ok),
+                Some(high) => char::decode_utf16([high, unit]).next().and_then(Result::ok),
                 None => None,
             },
-            _ => char::from_u32(unit),
+            _ => char::from_u32(u32::from(unit)),
         };
         self.high_surrogate = None;
         if let Some(c) = c {
@@ -57,7 +59,7 @@ impl Parser<'_> {
                 }
                 return;
             }
-            _ => return,
+            Dest::Text | Dest::Skip | Dest::FontTable => return,
         }
         if std::mem::take(&mut self.drop_attachment_char) && c == '¬' {
             return;

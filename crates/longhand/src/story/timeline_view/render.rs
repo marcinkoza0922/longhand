@@ -17,7 +17,7 @@ impl TimelineView {
     pub(super) fn geometry(&self) -> Geometry {
         match self.order {
             Order::Both => Geometry { order: Order::Both, lanes: 0, slots: 0 },
-            order => Geometry {
+            order @ (Order::Story | Order::Reading) => Geometry {
                 order,
                 lanes: self.data.lanes(self.lanes).len(),
                 slots: if order == Order::Story { self.data.story.slots } else { 0 },

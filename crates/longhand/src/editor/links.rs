@@ -164,7 +164,7 @@ impl LinkState {
 /// counting both edges; where two touch, the one starting at `offset`.
 fn name_at<T>(items: &[T], range: impl Fn(&T) -> &Range<usize>, offset: usize) -> Option<&T> {
     let from = items.partition_point(|m| range(m).end < offset);
-    items[from..].iter().take(2).rev().find(|m| range(m).start <= offset && offset <= range(m).end)
+    items.get(from..)?.iter().take(2).rev().find(|m| range(m).start <= offset && offset <= range(m).end)
 }
 
 fn link_style(theme: &Theme) -> HighlightStyle {
@@ -344,13 +344,13 @@ impl SceneEditor {
     fn schedule_card(&mut self, delay: Duration, cx: &mut Context<Self>) {
         self.hover.task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(delay).await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 if this.hover.over_card || this.hover.pointer == this.hover.card {
                     return;
                 }
                 this.hover.card = this.hover.pointer.clone();
                 cx.notify();
-            });
+            }).ok();
         }));
     }
 

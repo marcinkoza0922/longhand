@@ -15,7 +15,7 @@ use crate::story::records::{Event, Fact, THREAD_COLORS, Thread, ThreadKind};
 fn text_value(key: &str, value: &Value, required: bool) -> Result<Option<String>, FieldError> {
     let text = match value {
         Value::Null => None,
-        other => Some(
+        other @ (Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) | Value::Object(_)) => Some(
             scalar_string(other)
                 .ok_or_else(|| FieldError::Invalid(format!("{key} takes text, not {} ({value})", value_kind(value))))?,
         ),
@@ -32,7 +32,9 @@ fn long_text(key: &str, value: &Value) -> Result<String, FieldError> {
     match value {
         Value::Null => Ok(String::new()),
         Value::String(s) => Ok(s.trim_matches(['\n', '\r']).trim_end().to_owned()),
-        other => Err(FieldError::Invalid(format!("{key} takes text, not {} ({other})", value_kind(other)))),
+        other @ (Value::Bool(_) | Value::Number(_) | Value::Array(_) | Value::Object(_)) => {
+            Err(FieldError::Invalid(format!("{key} takes text, not {} ({other})", value_kind(other))))
+        }
     }
 }
 
@@ -45,7 +47,7 @@ impl AgentRecord for Event {
         let own = event.id.clone();
         let list = |to: Ref| match value {
             Value::Null => Ok(Vec::new()),
-            _ => project.ref_list(key, value, to, Some(&own)),
+            Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) | Value::Object(_) => project.ref_list(key, value, to, Some(&own)),
         };
         match key {
             "title" => event.title = text_value(key, value, true)?.expect("required"),
@@ -55,7 +57,7 @@ impl AgentRecord for Event {
             "location" => {
                 event.location = match value {
                     Value::Null => None,
-                    _ => Some(project.ref_one(key, value, Ref::Entity, None)?),
+                    Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) | Value::Object(_) => Some(project.ref_one(key, value, Ref::Entity, None)?),
                 }
             }
             "threads" => event.threads = list(Ref::Thread)?,
@@ -80,7 +82,7 @@ impl AgentRecord for Fact {
                     Value::Bool(b) => *b,
                     Value::String(s) if s.trim().eq_ignore_ascii_case("true") => true,
                     Value::String(s) if s.trim().eq_ignore_ascii_case("false") => false,
-                    other => {
+                    other @ (Value::String(_) | Value::Number(_) | Value::Array(_) | Value::Object(_)) => {
                         return Err(FieldError::Invalid(format!(
                             "truth takes true or false, not {} ({other})",
                             value_kind(other)
@@ -132,7 +134,7 @@ impl AgentRecord for Thread {
             "events" => {
                 thread.events = match value {
                     Value::Null => Vec::new(),
-                    _ => project.ref_list(key, value, Ref::Event, None)?,
+                    Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) | Value::Object(_) => project.ref_list(key, value, Ref::Event, None)?,
                 }
             }
             _ => return Err(FieldError::Unknown),

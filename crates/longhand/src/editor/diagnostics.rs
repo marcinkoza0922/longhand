@@ -108,7 +108,9 @@ impl DiagnosticLayer {
     fn marks(&self) -> Vec<Mark> {
         let kind = |d: &Diagnostic| match d.kind {
             DiagnosticKind::Spelling => MarkKind::Spelling,
-            _ => MarkKind::Grammar,
+            DiagnosticKind::Grammar | DiagnosticKind::Punctuation | DiagnosticKind::Style | DiagnosticKind::Other => {
+                MarkKind::Grammar
+            }
         };
         self.diagnostics.iter().map(|d| Mark { range: d.range.clone(), kind: kind(d) }).collect()
     }
@@ -164,16 +166,15 @@ fn validated(mut diagnostics: Vec<Diagnostic>, text: &str) -> Vec<Diagnostic> {
 fn word_at(text: &str, offset: usize) -> Option<Range<usize>> {
     let is_word = |c: char| c.is_alphanumeric() || c == '\'' || c == '’';
     let offset = offset.min(text.len());
-    if !text.is_char_boundary(offset) {
-        return None;
-    }
-    let start = text[..offset].char_indices().rev().take_while(|(_, c)| is_word(*c)).last().map_or(offset, |(i, _)| i);
-    let end = text[offset..].char_indices().find(|(_, c)| !is_word(*c)).map_or(text.len(), |(i, _)| offset + i);
-    let word = text[start..end].trim_matches(|c| c == '\'' || c == '’');
+    let (before, after) = text.split_at_checked(offset)?;
+    let start = before.char_indices().rev().take_while(|(_, c)| is_word(*c)).last().map_or(offset, |(i, _)| i);
+    let end = after.char_indices().find(|(_, c)| !is_word(*c)).map_or(text.len(), |(i, _)| offset + i);
+    let around = text.get(start..end)?;
+    let word = around.trim_matches(|c| c == '\'' || c == '’');
     if word.is_empty() {
         return None;
     }
-    let start = start + text[start..end].find(word)?;
+    let start = start + around.find(word)?;
     Some(start..start + word.len())
 }
 
@@ -182,7 +183,7 @@ impl SceneEditor {
 
     /// Check the text with `checker` from now on; `None` turns checking off.
     pub fn set_checker(&mut self, checker: Option<Arc<Checker>>, cx: &mut Context<Self>) {
-        self.set_lint(checker.map(|c| c as Arc<dyn Lint>), cx);
+        self.set_lint(checker.map(|c| -> Arc<dyn Lint> { c }), cx);
     }
 
     pub(super) fn set_lint(&mut self, lint: Option<Arc<dyn Lint>>, cx: &mut Context<Self>) {
@@ -236,7 +237,7 @@ impl SceneEditor {
                     (text, found)
                 })
                 .await;
-            let _ = this.update(cx, |this, cx| this.check_finished(generation, &text, found, cx));
+            this.update(cx, |this, cx| this.check_finished(generation, &text, found, cx)).ok();
         }));
     }
 

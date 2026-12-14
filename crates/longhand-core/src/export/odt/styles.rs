@@ -2,6 +2,7 @@
 //! page layouts and the two master pages. Separate from `content.xml`,
 //! which only refers to these styles by name.
 
+// `write!` to a `String` can't fail: its `fmt::Result` is dropped with `.ok()`.
 use std::fmt::Write as _;
 
 use super::content::escaped_text;
@@ -18,7 +19,7 @@ pub(super) fn language_attributes(tag: &str) -> String {
     let mut country = None;
     for part in parts {
         if part.len() == 4 && part.chars().all(|c| c.is_ascii_alphabetic()) {
-            let _ = write!(attrs, r#" fo:script="{}""#, escape(part));
+            write!(attrs, r#" fo:script="{}""#, escape(part)).ok();
         } else if country.is_none()
             && ((part.len() == 2 && part.chars().all(|c| c.is_ascii_alphabetic()))
                 || (part.len() == 3 && part.chars().all(|c| c.is_ascii_digit())))
@@ -27,7 +28,7 @@ pub(super) fn language_attributes(tag: &str) -> String {
         }
     }
     if let Some(country) = country {
-        let _ = write!(attrs, r#" fo:country="{}""#, escape(&country));
+        write!(attrs, r#" fo:country="{}""#, escape(&country)).ok();
     }
     attrs
 }
@@ -43,17 +44,17 @@ pub(super) fn styles(book: &Book, options: &ManuscriptOptions) -> String {
     let zero = inches(0);
     let indent = inches(INDENT);
     let mut xml = String::with_capacity(8 * 1024);
-    let _ = write!(
+    write!(
         xml,
         r#"<?xml version="1.0" encoding="UTF-8"?><office:document-styles {NAMESPACES} office:version="{VERSION}">"#
-    );
-    let _ = write!(
+    ).ok();
+    write!(
         xml,
         r#"<office:font-face-decls><style:font-face style:name="{font}" svg:font-family="&apos;{font}&apos;" style:font-family-generic="{family}" style:font-pitch="{pitch}"/></office:font-face-decls>"#
-    );
+    ).ok();
     xml.push_str("<office:styles>");
     // Everything is 12 pt, double-spaced, with no space between paragraphs.
-    let _ = write!(
+    write!(
         xml,
         concat!(
             r#"<style:default-style style:family="paragraph"><style:paragraph-properties fo:line-height="200%" "#,
@@ -66,13 +67,13 @@ pub(super) fn styles(book: &Book, options: &ManuscriptOptions) -> String {
         indent = indent,
         font = font,
         lang = language_attributes(&book.language),
-    );
+    ).ok();
     let paragraph = |xml: &mut String, name: &str, display: &str, parent: &str, extra: &str, props: &str| {
-        let _ = write!(
+        write!(
             xml,
             r#"<style:style style:name="{name}" style:display-name="{display}" style:family="paragraph"{parent}{extra}><style:paragraph-properties {props}/></style:style>"#,
             parent = if parent.is_empty() { String::new() } else { format!(r#" style:parent-style-name="{parent}""#) },
-        );
+        ).ok();
     };
     let no_indent = format!(r#"fo:margin-left="{zero}" fo:margin-right="{zero}" fo:text-indent="{zero}""#);
     let centered = format!(r#"{no_indent} fo:text-align="center""#);
@@ -129,7 +130,7 @@ pub(super) fn styles(book: &Book, options: &ManuscriptOptions) -> String {
             r#"fo:font-style="italic" style:font-style-asian="italic" style:font-style-complex="italic""#,
         ),
     ] {
-        let _ = write!(
+        write!(
             xml,
             concat!(
                 r#"<style:style style:name="{name}" style:display-name="{display}" style:family="paragraph" "#,
@@ -141,17 +142,17 @@ pub(super) fn styles(book: &Book, options: &ManuscriptOptions) -> String {
             next = style::BODY,
             centered = centered,
             text = text,
-        );
+        ).ok();
     }
     let right_tab = format!(
         r#"<style:tab-stops><style:tab-stop style:position="{}" style:type="right"/></style:tab-stops>"#,
         inches(smf::text_width(options.page))
     );
-    let _ = write!(
+    write!(
         xml,
         r#"<style:style style:name="{}" style:display-name="Cover" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties {no_indent} {single}>{right_tab}</style:paragraph-properties></style:style>"#,
         style::COVER
-    );
+    ).ok();
     paragraph(&mut xml, style::COVER_TITLE, "Cover Title", "Standard", "", &centered);
     paragraph(
         &mut xml,
@@ -197,7 +198,7 @@ pub(super) fn styles(book: &Book, options: &ManuscriptOptions) -> String {
         )
     };
     let half_gap = inches((smf::MARGIN - smf::HEADER_DISTANCE) / 2);
-    let _ = write!(
+    write!(
         xml,
         concat!(
             "<office:automatic-styles>",
@@ -212,8 +213,8 @@ pub(super) fn styles(book: &Book, options: &ManuscriptOptions) -> String {
         body_margins = margins(smf::HEADER_DISTANCE),
         half_gap = half_gap,
         zero = zero,
-    );
-    let _ = write!(
+    ).ok();
+    write!(
         xml,
         concat!(
             "<office:master-styles>",
@@ -228,6 +229,6 @@ pub(super) fn styles(book: &Book, options: &ManuscriptOptions) -> String {
         header = style::HEADER,
         head = escaped_text(&smf::running_head(book, options)),
         first = style::FIRST_PAGE,
-    );
+    ).ok();
     xml
 }

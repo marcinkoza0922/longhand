@@ -43,7 +43,7 @@ pub(super) fn matches(pattern: &str, line: &str) -> Option<Match> {
         return Some(Match::Whole);
     }
     let has_letters = tokens.iter().any(|t| matches!(t, Token::Char(c) if c.is_alphabetic()));
-    if has_letters && ends.iter().any(|&end| is_title_after(&text[end..])) {
+    if has_letters && ends.iter().any(|&end| text.get(end..).is_some_and(is_title_after)) {
         return Some(Match::WithTitle);
     }
     None
@@ -67,12 +67,8 @@ fn tokens(pattern: &str) -> Vec<Token> {
 
 /// A separator (colon, period or dash) and then some text.
 fn is_title_after(rest: &[char]) -> bool {
-    let mut i = rest.iter().take_while(|c| c.is_whitespace()).count();
-    if !matches!(rest.get(i), Some(':' | '.' | '-' | '–' | '—')) {
-        return false;
-    }
-    i += 1;
-    rest[i..].iter().any(|c| c.is_alphanumeric())
+    let mut chars = rest.iter().skip_while(|c| c.is_whitespace());
+    matches!(chars.next(), Some(':' | '.' | '-' | '–' | '—')) && chars.any(|c| c.is_alphanumeric())
 }
 
 /// Every position in `text` where `tokens`, matched from `pos`, can end.
@@ -85,7 +81,7 @@ fn match_from(tokens: &[Token], text: &[char], pos: usize, ends: &mut Vec<usize>
     };
     match token {
         Token::Space => {
-            let n = text[pos..].iter().take_while(|c| c.is_whitespace()).count();
+            let n = text.get(pos..).unwrap_or_default().iter().take_while(|c| c.is_whitespace()).count();
             if n > 0 {
                 match_from(rest, text, pos + n, ends);
             }
@@ -107,12 +103,13 @@ fn match_from(tokens: &[Token], text: &[char], pos: usize, ends: &mut Vec<usize>
 /// numeral, or number words ("twenty", "twenty-one").
 fn number_ends(text: &[char], pos: usize) -> Vec<usize> {
     let mut out = Vec::new();
-    let digits = text[pos..].iter().take_while(|c| c.is_ascii_digit()).count();
+    let ahead = text.get(pos..).unwrap_or_default();
+    let digits = ahead.iter().take_while(|c| c.is_ascii_digit()).count();
     if (1..=4).contains(&digits) {
         out.push(pos + digits);
     }
-    let letters = text[pos..].iter().take_while(|c| c.is_alphabetic()).count();
-    if letters > 0 && roman_value(&text[pos..pos + letters]).is_some() {
+    let letters = ahead.iter().take_while(|c| c.is_alphabetic()).count();
+    if letters > 0 && ahead.get(..letters).and_then(roman_value).is_some() {
         out.push(pos + letters);
     }
     out.extend(word_number_ends(text, pos));
@@ -167,7 +164,7 @@ fn word_number_ends(text: &[char], pos: usize) -> Vec<usize> {
         out.push(end);
         // "twenty-one", "twenty one", "twenty–one"
         if matches!(text.get(end), Some('-' | ' ' | '‐' | '–')) {
-            for unit in &UNITS[..9] {
+            for unit in UNITS.iter().take(9) {
                 if let Some(end) = word_at(text, end + 1, unit) {
                     out.push(end);
                 }

@@ -50,7 +50,7 @@ pub fn correct(text: &str, cursor: usize) -> Option<Correction> {
     let upto = text.get(..cursor)?;
     let typed = upto.chars().next_back()?;
     let at = cursor - typed.len_utf8();
-    let before = &text[..at];
+    let before = text.get(..at)?;
     if !is_prose(text, at) || escaped(before) {
         return None;
     }
@@ -65,24 +65,24 @@ pub fn correct(text: &str, cursor: usize) -> Option<Correction> {
     match typed {
         '"' => edits.push((at..cursor, if opens(before, Quote::Double) { "“" } else { "”" })),
         '\'' => edits.push((at..cursor, if opens(before, Quote::Single) { "‘" } else { "’" })),
-        '-' if before.ends_with('-') && !before.ends_with("<!-") && !escaped(&before[..at - 1]) => {
+        '-' if before.strip_suffix('-').is_some_and(|rest| !escaped(rest)) && !before.ends_with("<!-") => {
             edits.push((at - 1..cursor, "—"));
         }
         '-' if before.ends_with('—') && line_before(before) == "—" => {
             edits.push((at - '—'.len_utf8()..cursor, "---"));
         }
-        '.' if before.ends_with("..") && !escaped(&before[..at - 2]) => edits.push((at - 2..cursor, "…")),
+        '.' if before.strip_suffix("..").is_some_and(|rest| !escaped(rest)) => edits.push((at - 2..cursor, "…")),
         _ => {}
     }
     let start = edits.first()?.0.start;
     let mut out = String::new();
     let mut pos = start;
     for (range, new) in edits {
-        out.push_str(&text[pos..range.start]);
+        out.push_str(text.get(pos..range.start)?);
         out.push_str(new);
         pos = range.end;
     }
-    out.push_str(&text[pos..cursor]);
+    out.push_str(text.get(pos..cursor)?);
     Some(Correction { range: start..cursor, text: out })
 }
 
@@ -149,9 +149,10 @@ const ELISIONS_LOWERCASE: &[&str] = &["em", "til", "cause", "bout", "n’"];
 fn elision(before: &str) -> Option<usize> {
     let word_start =
         before.char_indices().rev().take_while(|(_, c)| c.is_alphanumeric() || *c == '’').last().map(|(i, _)| i)?;
-    let word = &before[word_start..];
-    let quote = before[..word_start].strip_suffix('‘').map(|rest| rest.len())?;
-    let after_boundary = match before[..quote].chars().next_back() {
+    let (head, word) = before.split_at_checked(word_start)?;
+    let rest = head.strip_suffix('‘')?;
+    let quote = rest.len();
+    let after_boundary = match rest.chars().next_back() {
         None => true,
         Some(c) => c.is_whitespace() || matches!(c, '(' | '[' | '{' | '“' | '—' | '–' | '*' | '_'),
     };
@@ -172,7 +173,7 @@ fn escaped(before: &str) -> bool {
 
 /// The part of `before` on its last line.
 fn line_before(before: &str) -> &str {
-    &before[before.rfind('\n').map_or(0, |i| i + 1)..]
+    before.rsplit_once('\n').map_or(before, |(_, line)| line)
 }
 
 /// The part of `before` in its last paragraph: after the last blank line.
@@ -185,7 +186,7 @@ fn paragraph_before(before: &str) -> &str {
             start = pos;
         }
     }
-    &before[start..]
+    before.get(start..).unwrap_or(before)
 }
 
 /// Whether byte `at` of `text` is prose: not in frontmatter, a code block,
@@ -196,12 +197,15 @@ fn is_prose(text: &str, at: usize) -> bool {
         Some(end) => end,
         None => 0,
     };
-    let before = &text[body_start..at];
+    let Some(before) = text.get(body_start..at) else {
+        return false;
+    };
     if in_html_comment(before) {
         return false;
     }
     let line_start = before.rfind('\n').map_or(0, |i| i + 1);
-    if in_fenced_code(&before[..line_start]) || fence(&before[line_start..]).is_some() {
+    let (lines, line) = before.split_at_checked(line_start).unwrap_or(("", before));
+    if in_fenced_code(lines) || fence(line).is_some() {
         return false;
     }
     let block = paragraph_before(before);
@@ -271,11 +275,11 @@ fn in_inline_code(block: &str) -> bool {
     let bytes = block.as_bytes();
     let mut open: Option<usize> = None;
     let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
+    while let Some(&byte) = bytes.get(i) {
+        match byte {
             b'\\' if open.is_none() => i += 2,
             b'`' => {
-                let run = bytes[i..].iter().take_while(|&&b| b == b'`').count();
+                let run = bytes.iter().skip(i).take_while(|&&b| b == b'`').count();
                 open = match open {
                     None => Some(run),
                     Some(n) if n == run => None,

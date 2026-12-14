@@ -22,6 +22,7 @@ use std::time::Duration;
 use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
+use longhand_core::num::LossyFrom;
 use longhand_core::stats::{self, Session};
 
 use super::{Doc, OpenProgress, SetSessionGoal, Workspace, format_count};
@@ -74,7 +75,7 @@ pub(super) struct Writing {
 
 impl Writing {
     pub(super) fn new() -> Self {
-        let idle_after = Duration::from_secs(stats::IDLE.as_secs().max(0) as u64);
+        let idle_after = Duration::try_from(stats::IDLE).unwrap_or_default();
         Self { clock: Clock::System, tz: TimeZone::system(), running: None, next_goal: None, idle: None, idle_after }
     }
 }
@@ -82,12 +83,12 @@ impl Writing {
 /// The status bar's text for a session of `words` against `goal`.
 pub(crate) fn session_label(words: i64, goal: Option<u64>) -> String {
     let words = if words < 0 {
-        format!("−{}", format_count(words.unsigned_abs() as usize))
+        format!("−{}", format_count(usize::lossy_from(words.unsigned_abs())))
     } else {
-        format_count(words as usize)
+        format_count(usize::lossy_from(words))
     };
     match goal {
-        Some(goal) => format!("Session: {words} / {}", format_count(goal as usize)),
+        Some(goal) => format!("Session: {words} / {}", format_count(usize::lossy_from(goal))),
         None => format!("Session: {words} words"),
     }
 }
@@ -199,7 +200,7 @@ impl Workspace {
             return None;
         }
         let words = session.map_or(0, Session::net);
-        let met = goal.is_some_and(|g| words >= g as i64);
+        let met = goal.is_some_and(|g| words >= i64::lossy_from(g));
         let tooltip = if session.is_some() {
             "Words written this session, against its goal. Click for Progress."
         } else {

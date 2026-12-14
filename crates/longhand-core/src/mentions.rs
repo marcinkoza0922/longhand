@@ -248,7 +248,7 @@ impl Linker {
         let mut candidates: Vec<(Range<usize>, &Target)> = matcher
             .find_overlapping_iter(text)
             .filter_map(|m| {
-                let target = &self.targets[m.pattern().as_usize()];
+                let target = self.targets.get(m.pattern().as_usize())?;
                 let wanted = matches!(target, Target::Ambiguous(_)) == ambiguous;
                 (wanted && at_word_boundaries(text, m.start(), m.end())).then(|| (m.range(), target))
             })
@@ -278,10 +278,10 @@ fn capitalize_first(name: &str) -> Option<String> {
 }
 
 /// Whether the characters just before `start` and just after `end` (if any)
-/// are not letters or digits.
+/// are not letters or digits. Offsets inside a character are not.
 fn at_word_boundaries(text: &str, start: usize, end: usize) -> bool {
-    let before = text[..start].chars().next_back();
-    let after = text[end..].chars().next();
+    let (Some(before), Some(after)) = (text.get(..start), text.get(end..)) else { return false };
+    let (before, after) = (before.chars().next_back(), after.chars().next());
     !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
 }
 

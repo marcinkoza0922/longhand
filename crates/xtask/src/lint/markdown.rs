@@ -85,13 +85,13 @@ pub fn anchors(text: &str) -> Vec<String> {
 
 /// An ATX heading's raw title, without the `#`s around it.
 fn heading(line: &str) -> Option<&str> {
-    let indent = line.len() - line.trim_start_matches(' ').len();
-    let line = &line[indent..];
-    let level = line.bytes().take_while(|&b| b == b'#').count();
+    let line_rest = line.trim_start_matches(' ');
+    let indent = line.len() - line_rest.len();
+    let rest = line_rest.trim_start_matches('#');
+    let level = line_rest.len() - rest.len();
     if indent > 3 || !(1..=6).contains(&level) {
         return None;
     }
-    let rest = &line[level..];
     if !(rest.is_empty() || rest.starts_with([' ', '\t'])) {
         return None;
     }
@@ -106,27 +106,32 @@ fn heading(line: &str) -> Option<&str> {
 fn heading_text(title: &str) -> String {
     let mut out = String::new();
     let mut rest = title;
-    while let Some(open) = rest.find('[') {
-        let Some((text_end, target_end)) = link_at(rest, open) else {
-            out.push_str(&rest[..=open]);
-            rest = &rest[open + 1..];
-            continue;
-        };
-        out.push_str(&rest[..open]);
-        out.push_str(&rest[open + 1..text_end]);
-        rest = &rest[target_end..];
+    while let Some((before, after)) = rest.split_once('[') {
+        out.push_str(before);
+        let link = link_at(after).and_then(|(text_end, end)| Some((after.get(..text_end)?, after.get(end..)?)));
+        match link {
+            Some((text, tail)) => {
+                out.push_str(text);
+                rest = tail;
+            }
+            None => {
+                out.push('[');
+                rest = after;
+            }
+        }
     }
     out.push_str(rest);
     out
 }
 
-/// For a `[` at `open`: the end of the link text (the `]`) and the end of
-/// the whole `[text](target)`, if it is an inline link.
-fn link_at(s: &str, open: usize) -> Option<(usize, usize)> {
-    let close = open + s[open..].find("](")?;
+/// For text just after a link's `[`: the offset of the end of the link
+/// text (the `]`) and of the end of the whole `[text](target)`, if it is an
+/// inline link.
+fn link_at(s: &str) -> Option<(usize, usize)> {
+    let close = s.find("](")?;
     let target = close + 2;
     let mut depth = 0;
-    for (i, c) in s[target..].char_indices() {
+    for (i, c) in s.get(target..)?.char_indices() {
         match c {
             '(' => depth += 1,
             ')' if depth == 0 => return Some((close, target + i + 1)),
@@ -144,24 +149,27 @@ fn link_at(s: &str, open: usize) -> Option<(usize, usize)> {
 pub fn without_code_spans(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = bytes.to_vec();
+    let backticks = |at: usize| bytes.get(at..).map_or(0, |rest| rest.iter().take_while(|&&b| b == b'`').count());
+    let blank_after =
+        |at: usize| text.get(at..).and_then(|rest| rest.lines().next()).is_some_and(|l| l.trim().is_empty());
     let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] != b'`' {
+    while let Some(&byte) = bytes.get(i) {
+        if byte != b'`' {
             i += 1;
             continue;
         }
-        let n = bytes[i..].iter().take_while(|&&b| b == b'`').count();
+        let n = backticks(i);
         let mut j = i + n;
         let mut end = None;
-        while j < bytes.len() {
-            if bytes[j] == b'`' {
-                let m = bytes[j..].iter().take_while(|&&b| b == b'`').count();
+        while let Some(&byte) = bytes.get(j) {
+            if byte == b'`' {
+                let m = backticks(j);
                 if m == n {
                     end = Some(j + m);
                     break;
                 }
                 j += m;
-            } else if bytes[j] == b'\n' && text[j + 1..].lines().next().is_some_and(|l| l.trim().is_empty()) {
+            } else if byte == b'\n' && blank_after(j + 1) {
                 break;
             } else {
                 j += 1;
@@ -169,7 +177,7 @@ pub fn without_code_spans(text: &str) -> String {
         }
         match end {
             Some(end) => {
-                for b in &mut out[i..end] {
+                for b in out.get_mut(i..end).into_iter().flatten() {
                     if *b != b'\n' {
                         *b = b' ';
                     }
@@ -194,15 +202,18 @@ pub struct Link {
 /// Every inline link, image and reference definition outside code.
 pub fn links(text: &str) -> Vec<Link> {
     let text = without_code_spans(&without_fenced_code(text));
-    let line_of = |offset: usize| text[..offset].matches('\n').count() + 1;
+    let line_of = |offset: usize| text.bytes().take(offset).filter(|&b| b == b'\n').count() + 1;
     let mut out = Vec::new();
     let mut from = 0;
-    while let Some(found) = text[from..].find("](") {
+    while let Some(found) = text.get(from..).and_then(|rest| rest.find("](")) {
         let close = from + found;
         let start = close + 2;
-        match link_at(&text, close) {
+        match text.get(close..).and_then(link_at) {
             Some((_, end)) => {
-                out.push(Link { line: line_of(close), target: clean_target(&text[start..end - 1]) });
+                // `end` is just past the target's `)`.
+                let end = close + end;
+                let target = text.get(start..end - 1).unwrap_or("");
+                out.push(Link { line: line_of(close), target: clean_target(target) });
                 from = end;
             }
             None => from = start,
@@ -213,9 +224,9 @@ pub fn links(text: &str) -> Vec<Link> {
         if line.len() - trimmed.len() > 3 || !trimmed.starts_with('[') || trimmed.starts_with("[^") {
             continue;
         }
-        if let Some(close) = trimmed.find("]:") {
-            let target = trimmed[close + 2..].trim();
-            if close > 1 && !target.is_empty() {
+        if let Some((label, target)) = trimmed.split_once("]:") {
+            let target = target.trim();
+            if label.len() > 1 && !target.is_empty() {
                 out.push(Link { line: n + 1, target: clean_target(target) });
             }
         }
@@ -251,22 +262,24 @@ pub fn mentions(text: &str) -> Vec<Mention> {
     let is_anchor = |c: char| c.is_alphanumeric() || matches!(c, '_' | '-');
     let mut out = Vec::new();
     for (start, _) in text.match_indices("docs/") {
-        if text[..start].chars().next_back().is_some_and(is_path) {
+        let Some((before, from)) = text.split_at_checked(start) else { continue };
+        if before.chars().next_back().is_some_and(is_path) {
             continue;
         }
-        let len = text[start..].find(|c: char| !is_path(c)).unwrap_or(text.len() - start);
-        let path = text[start..start + len].trim_end_matches('.');
+        let len = from.find(|c: char| !is_path(c)).unwrap_or(from.len());
+        let path = from.get(..len).unwrap_or(from).trim_end_matches('.');
         if !path.ends_with(".md") {
             continue;
         }
-        let mut rest = &text[start + path.len()..];
+        let mut rest = from.get(path.len()..).unwrap_or("");
         let anchor = rest.strip_prefix('#').map(|after| {
             let len = after.find(|c: char| !is_anchor(c)).unwrap_or(after.len());
-            rest = &after[len..];
-            after[..len].to_owned()
+            let (anchor, tail) = after.split_at_checked(len).unwrap_or((after, ""));
+            rest = tail;
+            anchor.to_owned()
         });
         let new = rest.trim_start_matches('`').starts_with(" (new)");
-        let line = text[..start].matches('\n').count() + 1;
+        let line = before.matches('\n').count() + 1;
         out.push(Mention { line, path: path.to_owned(), anchor, new });
     }
     out

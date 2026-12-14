@@ -22,30 +22,37 @@ pub(super) struct Span {
 pub(super) fn find_spans(text: &mut [u8]) -> Vec<Span> {
     let mut spans = Vec::new();
     let mut i = 0;
-    while i + 1 < text.len() {
-        if text[i] != b']' || text[i + 1] != b'{' || escaped(text, i) {
+    while let Some(pair) = text.get(i..i + 2) {
+        if pair != b"]{" || escaped(text, i) {
             i += 1;
             continue;
         }
-        let Some(len) = text[i + 2..].iter().position(|&b| matches!(b, b'}' | b'{' | b'\n')) else { break };
+        let Some(len) = text.get(i + 2..).and_then(|rest| rest.iter().position(|&b| matches!(b, b'}' | b'{' | b'\n')))
+        else {
+            break;
+        };
         let end = i + 2 + len;
-        if text[end] != b'}' {
+        if text.get(end) != Some(&b'}') {
             i += 1;
             continue;
         }
-        let tokens = std::str::from_utf8(&text[i + 2..end]).ok().and_then(attributes);
+        let tokens = text.get(i + 2..end).and_then(|t| std::str::from_utf8(t).ok()).and_then(attributes);
         let open = tokens.as_ref().and_then(|_| span_opener(text, i));
         if let (Some(tokens), Some(open)) = (tokens, open)
-            && text[open + 1] != b'^'
+            && text.get(open + 1) != Some(&b'^')
         {
             let index = spans.len().to_string();
             // `]{.x}` has room for four digits; a longer `{…}` for more.
             if index.len() < end + 1 - i {
                 let smallcaps = tokens.contains(&".smallcaps");
-                text[open] = SPAN_OPEN;
-                text[i] = SPAN_CLOSE;
-                for (k, b) in text[i + 1..=end].iter_mut().enumerate() {
-                    *b = index.as_bytes().get(k).map_or(SPAN_FILL, |d| SPAN_DIGIT + (d - b'0'));
+                if let Some(b) = text.get_mut(open) {
+                    *b = SPAN_OPEN;
+                }
+                if let Some((bracket, rest)) = text.get_mut(i..=end).and_then(<[u8]>::split_first_mut) {
+                    *bracket = SPAN_CLOSE;
+                    for (k, b) in rest.iter_mut().enumerate() {
+                        *b = index.as_bytes().get(k).map_or(SPAN_FILL, |d| SPAN_DIGIT + (d - b'0'));
+                    }
                 }
                 spans.push(Span { open, close: i..end + 1, smallcaps });
             }
@@ -60,8 +67,8 @@ fn span_opener(text: &[u8], close: usize) -> Option<usize> {
     let mut depth = 0;
     // Whether the line being walked back through has anything but spaces.
     let mut line_has_text = true;
-    for k in (0..close).rev() {
-        match text[k] {
+    for (k, &byte) in text.get(..close).unwrap_or_default().iter().enumerate().rev() {
+        match byte {
             b'\n' if !line_has_text => return None,
             b'\n' => line_has_text = false,
             b' ' | b'\t' | b'\r' => {}
@@ -84,7 +91,7 @@ fn span_opener(text: &[u8], close: usize) -> Option<usize> {
 
 /// Whether the byte at `at` is escaped by an odd run of backslashes.
 fn escaped(text: &[u8], at: usize) -> bool {
-    text[..at].iter().rev().take_while(|&&b| b == b'\\').count() % 2 == 1
+    text.get(..at).unwrap_or_default().iter().rev().take_while(|&&b| b == b'\\').count() % 2 == 1
 }
 
 /// A piece of text with span markers taken out.
@@ -96,26 +103,27 @@ pub(super) enum Piece<'t> {
 
 /// Split text at span markers.
 pub(super) fn pieces(text: &str) -> Vec<Piece<'_>> {
+    // The markers are ASCII control characters: every cut is on a character boundary.
     let bytes = text.as_bytes();
     let mut out = Vec::new();
     let mut start = 0;
     let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
+    while let Some(&byte) = bytes.get(i) {
+        match byte {
             SPAN_OPEN => {
-                out.push(Piece::Text(&text[start..i]));
+                out.push(Piece::Text(text.get(start..i).unwrap_or_default()));
                 out.push(Piece::Open);
                 i += 1;
             }
             SPAN_CLOSE => {
-                out.push(Piece::Text(&text[start..i]));
+                out.push(Piece::Text(text.get(start..i).unwrap_or_default()));
                 i += 1;
                 let mut index = 0;
-                while i < bytes.len() && (SPAN_DIGIT..SPAN_DIGIT + 10).contains(&bytes[i]) {
-                    index = index * 10 + usize::from(bytes[i] - SPAN_DIGIT);
+                while let Some(&digit) = bytes.get(i).filter(|b| (SPAN_DIGIT..SPAN_DIGIT + 10).contains(*b)) {
+                    index = index * 10 + usize::from(digit - SPAN_DIGIT);
                     i += 1;
                 }
-                while i < bytes.len() && bytes[i] == SPAN_FILL {
+                while bytes.get(i) == Some(&SPAN_FILL) {
                     i += 1;
                 }
                 out.push(Piece::Close(index));
@@ -127,6 +135,6 @@ pub(super) fn pieces(text: &str) -> Vec<Piece<'_>> {
         }
         start = i;
     }
-    out.push(Piece::Text(&text[start..]));
+    out.push(Piece::Text(text.get(start..).unwrap_or_default()));
     out
 }

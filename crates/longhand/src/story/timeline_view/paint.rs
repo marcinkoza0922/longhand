@@ -11,6 +11,7 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use gpui_kit::*;
+use longhand_core::num::LossyFrom as _;
 
 use super::model::{Data, Lanes, Mark, Order, Row};
 use super::{BARS_PAD, CONTENT, Colors, GUTTER, Geometry, MARGIN, SLOT_W, STRIP};
@@ -39,7 +40,7 @@ struct Frame {
 
 impl Frame {
     fn content_top(&self, row: usize) -> f32 {
-        f32::from(self.origin.y) + row as f32 * self.row_h + STRIP
+        f32::from(self.origin.y) + f32::lossy_from(row) * self.row_h + STRIP
     }
 
     fn center_y(&self, row: usize) -> f32 {
@@ -109,7 +110,7 @@ impl Overlay {
                 continue;
             }
             let width = if selected { 5. } else { 4. };
-            let x = self.geometry.bars_x() + BARS_PAD / 2. + bar.slot as f32 * SLOT_W + (SLOT_W - width) / 2.;
+            let x = self.geometry.bars_x() + BARS_PAD / 2. + f32::lossy_from(bar.slot) * SLOT_W + (SLOT_W - width) / 2.;
             let color = if selected { self.colors.bar_selected } else { self.colors.bar };
             let bounds = Bounds::new(point(frame.x(x), px(from)), size(px(width), px(to - from)));
             window.paint_quad(quad(bounds, px(width / 2.), color, px(0.), transparent_black(), BorderStyle::Solid));
@@ -185,7 +186,8 @@ impl Overlay {
         let mut lines: Vec<(usize, usize, usize)> =
             rows.into_iter().filter_map(|(entry, (left, right))| Some((entry, left?, right?))).collect();
         // Plain lines first, then shifted ones, then the selected one.
-        let rank = |entry: usize| match (self.selected == Some(entry), self.data.entries[entry].shift.is_some()) {
+        let shifted = |entry: usize| self.data.entries.get(entry).is_some_and(|e| e.shift.is_some());
+        let rank = |entry: usize| match (self.selected == Some(entry), shifted(entry)) {
             (true, _) => 2,
             (false, true) => 1,
             (false, false) => 0,

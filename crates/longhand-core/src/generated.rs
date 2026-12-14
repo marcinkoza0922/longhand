@@ -70,14 +70,20 @@ pub fn updated_agents_md(existing: Option<&str>) -> Result<Option<String>, Strin
     let Some(text) = existing else { return Ok(Some(AGENTS_SECTION.to_owned())) };
     let begin = text.find(BEGIN_MARKER);
     let end = text.find(END_MARKER);
+    let incomplete = || {
+        format!(
+            "Longhand's part of {AGENTS_FILE} should be between {BEGIN_MARKER} and {END_MARKER}, \
+             but the markers are incomplete; the file was left alone"
+        )
+    };
     let updated = match (begin, end) {
         (Some(begin), Some(end)) if begin < end => {
-            let mut end = end + END_MARKER.len();
+            let (Some(head), Some(tail)) = (text.get(..begin), text.get(end + END_MARKER.len()..)) else {
+                return Err(incomplete());
+            };
             // The section ends with a newline; take the file's along with it.
-            if text[end..].starts_with('\n') {
-                end += 1;
-            }
-            format!("{}{AGENTS_SECTION}{}", &text[..begin], &text[end..])
+            let tail = tail.strip_prefix('\n').unwrap_or(tail);
+            format!("{head}{AGENTS_SECTION}{tail}")
         }
         (None, None) => {
             let mut out = text.trim_end().to_owned();
@@ -87,12 +93,7 @@ pub fn updated_agents_md(existing: Option<&str>) -> Result<Option<String>, Strin
             out.push_str(AGENTS_SECTION);
             out
         }
-        _ => {
-            return Err(format!(
-                "Longhand's part of {AGENTS_FILE} should be between {BEGIN_MARKER} and {END_MARKER}, \
-                 but the markers are incomplete; the file was left alone"
-            ));
-        }
+        _ => return Err(incomplete()),
     };
     Ok((updated != text).then_some(updated))
 }
