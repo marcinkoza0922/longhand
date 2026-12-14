@@ -61,6 +61,8 @@ pub struct Project {
     /// changed on disk since.
     annotation_files: BTreeMap<Slug, String>,
     pub problems: Vec<Problem>,
+    /// What [`Self::refresh`] last saw of each file.
+    disk: refresh::DiskCache,
 }
 
 impl Project {
@@ -138,6 +140,7 @@ impl Project {
             annotations: BTreeMap::new(),
             annotation_files: BTreeMap::new(),
             problems: Vec::new(),
+            disk: Default::default(),
         };
         project.load_scenes(&mut problems);
         project.load_bible(&mut problems);
@@ -951,21 +954,44 @@ impl Project {
     /// file is written only if its content changes; the anchors are
     /// rewritten from the prose, in memory too.
     ///
-    /// An empty set removes the file, unless the file holds annotations
-    /// Longhand never read (written there since). A file that can't be read
-    /// as text is never overwritten: that fails instead.
+    /// If someone else changed the file since Longhand last read or wrote
+    /// it (an agent, through the MCP server), their version is merged in
+    /// first ([`SceneAnnotations::merge`]: base is what was last read), so
+    /// nothing they wrote is lost; [`Self::annotations`] then returns the
+    /// merged set, which callers holding their own copy (the editor) should
+    /// take in. When the merge adds nothing of ours to their file, it is
+    /// left as they wrote it.
+    ///
+    /// An empty set removes the file. A file that can't be read as text is
+    /// never overwritten: that fails instead.
     pub fn set_annotations(&mut self, scene: &Slug, mut annotations: SceneAnnotations) -> Result<()> {
         let prose = self.scenes.get(scene).ok_or_else(|| no_scene(scene))?.prose();
         let path = self.annotations_path(scene);
         let on_disk = read_if_exists(&path)?;
-        if annotations.is_empty() {
-            let unseen = on_disk.as_deref().is_some_and(|text| {
-                Some(text) != self.annotation_files.get(scene).map(String::as_str)
-                    && !SceneAnnotations::parse(text).0.is_empty()
-            });
-            if !unseen {
-                remove_file_if_exists(&path)?;
+        let last_read = self.annotation_files.get(scene).map_or("", String::as_str);
+        let mut theirs_text = None;
+        if let Some(disk) = on_disk.as_deref().filter(|disk| *disk != last_read) {
+            let attached = |text: &str| {
+                let mut set = SceneAnnotations::parse(text).0;
+                set.attach(prose);
+                set
+            };
+            let theirs = attached(disk);
+            annotations.merge(&attached(last_read), &theirs, prose);
+            if annotations.to_jsonl(prose) == theirs.to_jsonl(prose) {
+                theirs_text = Some(disk.to_owned());
             }
+        }
+        if let Some(text) = theirs_text {
+            // Nothing of ours to add: keep their file as it is.
+            if annotations.is_empty() {
+                self.annotations.remove(scene);
+            } else {
+                self.annotations.insert(scene.clone(), annotations);
+            }
+            self.annotation_files.insert(scene.clone(), text);
+        } else if annotations.is_empty() {
+            remove_file_if_exists(&path)?;
             self.annotations.remove(scene);
             self.annotation_files.remove(scene);
         } else {
