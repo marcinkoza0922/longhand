@@ -373,6 +373,17 @@ Kinds:
   prefix and suffix match best, then a fuzzy match of the quote (edit
   distance at most a quarter of its length, with the prefix and suffix
   breaking ties); otherwise orphaned.
+  - Edges: inserting exactly at a range's start shifts it and at its end
+    leaves it alone (neither grows it); an edit overlapping one side from
+    outside trims that side; replacing exactly the range's text keeps the
+    annotation on the new text.
+  - Away from the hint, a place must be *confident*: about two words of
+    the prefix and suffix match (or all of one side, at the scene's start
+    or end), or the quote is long (32 bytes or more). Otherwise a comment
+    on a deleted "Mara" would jump to the next "Mara"; it is orphaned
+    instead.
+  - Saving new prose re-attaches the scene's annotations in memory the
+    same way; the editor then saves them with their exact ranges.
 - In the editor, a comment's range gets a faint background and a gutter
   icon; a suggestion shows its replacement struck-through-and-inserted on
   hover, with **Apply** and **Reject**. Annotations for the open scene are
@@ -523,7 +534,11 @@ paragraph spacing instead of blank rows.
 - An alias shared by two entities is **not** linked automatically; it is
   listed as ambiguous (in the inspector).
 - `link` and `no-link` annotations override the matching (with annotations,
-  milestone 4).
+  milestone 4). An override claims its range first, and automatic matching
+  runs around it, so a `link` also settles an ambiguous name. A `link` to an
+  entity that no longer exists (deleted; changing an entity's id retargets
+  links) isn't a mention, and still keeps automatic links out of its range;
+  the editor shows it as broken.
 - The mention index (which scenes mention which entities) is always rebuilt
   from the files. Through milestone 3 it is built in memory when a project
   opens, which takes milliseconds for a novel; it moves into the SQLite

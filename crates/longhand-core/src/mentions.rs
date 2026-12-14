@@ -13,6 +13,19 @@
 //! - A name shared by two or more entities is never linked automatically; it
 //!   is reported as [`Ambiguous`] instead.
 //! - Names shorter than two characters are ignored.
+//!
+//! `link` and `no-link` annotations override the matching ([`LinkOverride`],
+//! [`Linker::find_with`]):
+//! - An override claims its range first; automatic matching then runs on
+//!   the rest of the text, so no automatic or ambiguous mention overlaps an
+//!   override. (A `no-link` on "Mara" in "Mara Voss" leaves "Voss" free to
+//!   link on its own.)
+//! - A `link` is a mention of its target, whatever the text says, so it
+//!   also settles an ambiguous name. A `link` to an entity that no longer
+//!   exists is not a mention (the app shows it as broken), but it still
+//!   keeps automatic links out of its range.
+//! - Overlapping overrides resolve like names: leftmost, then longest.
+//!   Empty ones are ignored.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -30,7 +43,8 @@ pub struct Mention {
 }
 
 /// A `link` or `no-link` annotation, as the linker sees it
-/// (`crate::annotation::SceneAnnotations::link_overrides`).
+/// (`crate::annotation::SceneAnnotations::link_overrides`). See the module
+/// docs for how they apply.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LinkOverride {
     /// Byte range in the prose.
@@ -65,6 +79,9 @@ pub struct Linker {
     /// What each pattern of `matcher` stands for, by pattern id.
     targets: Vec<Target>,
     ambiguous: Vec<Ambiguous>,
+    /// Every entity the linker was built from, names or not, so that a
+    /// `link` override to a deleted entity can be told apart.
+    entities: BTreeSet<Slug>,
 }
 
 #[derive(Debug, Clone)]
@@ -87,7 +104,9 @@ impl Linker {
     /// Build a linker from `(entity id, name, aliases)` triples.
     pub fn new<'a>(entities: impl IntoIterator<Item = (&'a Slug, &'a str, &'a [String])>) -> Self {
         let mut patterns: BTreeMap<String, PatternInfo> = BTreeMap::new();
+        let mut known = BTreeSet::new();
         for (id, name, aliases) in entities {
+            known.insert(id.clone());
             // pattern -> (the name as written, whether it is that name itself)
             let mut own: BTreeMap<String, (String, bool)> = BTreeMap::new();
             for raw in std::iter::once(name).chain(aliases.iter().map(String::as_str)) {
@@ -142,28 +161,47 @@ impl Linker {
                 .build(&strings)
                 .expect("patterns are plain strings")
         });
-        Self { matcher, targets, ambiguous }
+        Self { matcher, targets, ambiguous, entities: known }
     }
 
     /// Linked mentions in `text`, sorted by start and non-overlapping.
     pub fn find(&self, text: &str) -> Vec<Mention> {
-        self.select(text, false, &[])
-            .into_iter()
-            .map(|(range, target)| match target {
-                Target::Entity(entity) => Mention { range, entity: entity.clone() },
-                Target::Ambiguous(_) => unreachable!("only linked targets selected"),
-            })
-            .collect()
+        self.find_with(text, &[])
     }
 
     /// Occurrences of ambiguous names in `text`, sorted and non-overlapping
     /// with each other and with [`Self::find`]'s results.
     pub fn find_ambiguous(&self, text: &str) -> Vec<AmbiguousMention> {
+        self.find_ambiguous_with(text, &[])
+    }
+
+    /// Like [`Self::find`], with `link` and `no-link` overrides applied (in
+    /// any order): automatic matching skips the overrides' ranges, and each
+    /// `link` to an entity the linker knows is a mention of it. Sorted by
+    /// start and non-overlapping.
+    pub fn find_with(&self, text: &str, overrides: &[LinkOverride]) -> Vec<Mention> {
+        let overrides = resolve(overrides);
+        let claimed: Vec<Range<usize>> = overrides.iter().map(|o| o.range.clone()).collect();
+        let mut out: Vec<Mention> = self.linked(text, &claimed);
+        out.extend(overrides.into_iter().filter_map(|o| {
+            let entity = o.target.filter(|t| self.entities.contains(t))?;
+            Some(Mention { range: o.range, entity })
+        }));
+        out.sort_by_key(|m| (m.range.start, m.range.end));
+        out
+    }
+
+    /// Like [`Self::find_ambiguous`], with overrides applied: an override
+    /// (`link` or `no-link`) settles any ambiguous name it overlaps.
+    pub fn find_ambiguous_with(&self, text: &str, overrides: &[LinkOverride]) -> Vec<AmbiguousMention> {
         if self.ambiguous.is_empty() {
             return Vec::new();
         }
-        let linked: Vec<Range<usize>> = self.find(text).into_iter().map(|m| m.range).collect();
-        self.select(text, true, &linked)
+        let mut claimed: Vec<Range<usize>> = resolve(overrides).into_iter().map(|o| o.range).collect();
+        let linked = self.linked(text, &claimed);
+        claimed.extend(linked.into_iter().map(|m| m.range));
+        claimed.sort_by_key(|r| r.start);
+        self.select(text, true, &claimed)
             .into_iter()
             .map(|(range, target)| match target {
                 Target::Ambiguous(name) => AmbiguousMention { range, name: *name },
@@ -172,21 +210,21 @@ impl Linker {
             .collect()
     }
 
-    /// Like [`Self::find`], with `link` and `no-link` overrides applied
-    /// (sorted by start): automatic mentions that overlap an override are
-    /// dropped, and each `link` override is a mention of its target.
-    pub fn find_with(&self, text: &str, overrides: &[LinkOverride]) -> Vec<Mention> {
-        let ranges: Vec<Range<usize>> = overrides.iter().map(|o| o.range.clone()).collect();
-        let mut out: Vec<Mention> = self.find(text).into_iter().filter(|m| !overlaps_any(&m.range, &ranges)).collect();
-        out.extend(overrides.iter().filter_map(|o| Some(Mention { range: o.range.clone(), entity: o.target.clone()? })));
-        out.sort_by_key(|m| (m.range.start, m.range.end));
-        out
+    /// Whether the linker was built with this entity: a `link` override to
+    /// an entity it doesn't know is broken.
+    pub fn has_entity(&self, id: &Slug) -> bool {
+        self.entities.contains(id)
     }
 
-    /// Like [`Self::find_ambiguous`], without those an override covers.
-    pub fn find_ambiguous_with(&self, text: &str, overrides: &[LinkOverride]) -> Vec<AmbiguousMention> {
-        let ranges: Vec<Range<usize>> = overrides.iter().map(|o| o.range.clone()).collect();
-        self.find_ambiguous(text).into_iter().filter(|m| !overlaps_any(&m.range, &ranges)).collect()
+    /// Automatic mentions outside `claimed` (sorted, non-overlapping).
+    fn linked(&self, text: &str, claimed: &[Range<usize>]) -> Vec<Mention> {
+        self.select(text, false, claimed)
+            .into_iter()
+            .map(|(range, target)| match target {
+                Target::Entity(entity) => Mention { range, entity: entity.clone() },
+                Target::Ambiguous(_) => unreachable!("only linked targets selected"),
+            })
+            .collect()
     }
 
     /// Names shared by more than one entity, sorted by name.
@@ -244,6 +282,20 @@ fn at_word_boundaries(text: &str, start: usize, end: usize) -> bool {
     let before = text[..start].chars().next_back();
     let after = text[end..].chars().next();
     !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
+}
+
+/// Overrides that apply, sorted and non-overlapping: empty ones dropped,
+/// overlaps resolved leftmost, then longest.
+fn resolve(overrides: &[LinkOverride]) -> Vec<LinkOverride> {
+    let mut sorted: Vec<&LinkOverride> = overrides.iter().filter(|o| !o.range.is_empty()).collect();
+    sorted.sort_by(|a, b| a.range.start.cmp(&b.range.start).then(b.range.end.cmp(&a.range.end)));
+    let mut out: Vec<LinkOverride> = Vec::with_capacity(sorted.len());
+    for o in sorted {
+        if out.last().is_none_or(|last| o.range.start >= last.range.end) {
+            out.push(o.clone());
+        }
+    }
+    out
 }
 
 fn overlaps_any(range: &Range<usize>, sorted: &[Range<usize>]) -> bool {
@@ -429,6 +481,112 @@ mod tests {
         assert!(Linker::default().find("x").is_empty());
         let short = linker(&[("x", "X", &[" ", "Y"])]);
         assert!(short.is_empty());
+    }
+
+    fn link(range: Range<usize>, target: &str) -> LinkOverride {
+        LinkOverride { range, target: Some(slug(target)) }
+    }
+
+    fn no_link(range: Range<usize>) -> LinkOverride {
+        LinkOverride { range, target: None }
+    }
+
+    /// `(text, entity)` for each mention with overrides.
+    fn found_with<'t>(linker: &Linker, text: &'t str, overrides: &[LinkOverride]) -> Vec<(&'t str, String)> {
+        linker.find_with(text, overrides).into_iter().map(|m| (&text[m.range], m.entity.to_string())).collect()
+    }
+
+    #[test]
+    fn no_link_removes_automatic_mentions_it_overlaps() {
+        let l = linker(&[("mara", "Mara Voss", &["Mara"]), ("tobin", "Tobin", &[])]);
+        let text = "Mara Voss and Tobin. Mara again.";
+        assert_eq!(found_with(&l, text, &[no_link(0..9)]), vec![("Tobin", "tobin".into()), ("Mara", "mara".into())]);
+        // Overlapping part of a name is enough.
+        assert_eq!(found_with(&l, text, &[no_link(16..17)]), vec![("Mara Voss", "mara".into()), ("Mara", "mara".into())]);
+        assert_eq!(found_with(&l, text, &[]), found(&l, text));
+    }
+
+    #[test]
+    fn automatic_matching_runs_around_overrides() {
+        let l = linker(&[("mara", "Mara Voss", &["Mara"]), ("voss-senior", "Voss", &[])]);
+        let text = "Mara Voss waited.";
+        // "Mara Voss" can't match across the no-link, so "Voss" links alone.
+        assert_eq!(found_with(&l, text, &[no_link(0..4)]), vec![("Voss", "voss-senior".into())]);
+    }
+
+    #[test]
+    fn link_makes_a_mention_and_replaces_automatic_ones() {
+        let l = linker(&[("mara", "Mara Voss", &["Mara"]), ("tobin", "Tobin", &[]), ("ship", "Gull", &[])]);
+        let text = "Mara Voss saw the old man and Tobin.";
+        // A phrase no name matches.
+        assert_eq!(
+            found_with(&l, text, &[link(14..25, "tobin")]),
+            vec![("Mara Voss", "mara".into()), ("the old man", "tobin".into()), ("Tobin", "tobin".into())]
+        );
+        // Over an automatic mention: replaced, whatever the name says.
+        assert_eq!(found_with(&l, text, &[link(0..4, "ship")]), vec![("Mara", "ship".into()), ("Tobin", "tobin".into())]);
+        // Not limited to word boundaries or names.
+        assert_eq!(found_with(&l, text, &[link(5..7, "mara")])[1], ("Vo", "mara".into()));
+    }
+
+    #[test]
+    fn overrides_settle_ambiguous_names() {
+        let l = linker(&[("reyes", "Captain Reyes", &["the captain"]), ("holt", "Captain Holt", &["the captain"])]);
+        let text = "The captain met the captain.";
+        let ambiguous = |overrides: &[LinkOverride]| -> Vec<&str> {
+            l.find_ambiguous_with(text, overrides).into_iter().map(|a| &text[a.range]).collect()
+        };
+        assert_eq!(ambiguous(&[]), vec!["The captain", "the captain"]);
+        let links = [link(16..27, "holt")];
+        assert_eq!(ambiguous(&links), vec!["The captain"]);
+        assert_eq!(found_with(&l, text, &links), vec![("the captain", "holt".into())]);
+        assert_eq!(ambiguous(&[no_link(0..3)]), vec!["the captain"]);
+        assert_eq!(l.find_ambiguous(text).len(), 2);
+    }
+
+    #[test]
+    fn ambiguous_names_freed_by_a_no_link_stay_out_of_it() {
+        let l = linker(&[("a", "Reyes", &[]), ("b", "Reyes", &[]), ("c", "Captain Reyes", &[])]);
+        let text = "Captain Reyes and Reyes.";
+        let ambiguous: Vec<_> = l.find_ambiguous_with(text, &[no_link(0..7)]).into_iter().map(|a| a.range).collect();
+        // "Captain Reyes" can't link across the no-link, so its "Reyes" is ambiguous again.
+        assert_eq!(ambiguous, vec![8..13, 18..23]);
+        assert!(l.find_with(text, &[no_link(0..7)]).is_empty());
+    }
+
+    #[test]
+    fn links_to_missing_entities_are_not_mentions_but_still_override() {
+        let l = linker(&[("mara", "Mara", &[]), ("nameless", "M", &[])]);
+        assert!(l.has_entity(&slug("mara")) && l.has_entity(&slug("nameless")));
+        assert!(!l.has_entity(&slug("gone")));
+        let text = "Mara and Mara.";
+        assert_eq!(found_with(&l, text, &[link(0..4, "gone")]), vec![("Mara", "mara".into())]);
+        assert_eq!(found_with(&l, text, &[link(0..4, "nameless")])[0], ("Mara", "nameless".into()));
+        let mut index = MentionIndex::default();
+        index.update_scene(&l, &slug("s"), text, &[link(0..4, "gone")]);
+        assert_eq!(index.entities_in(&slug("s")), vec![(slug("mara"), 1)]);
+    }
+
+    #[test]
+    fn overlapping_and_empty_overrides() {
+        let l = linker(&[("mara", "Mara", &[]), ("tobin", "Tobin", &[])]);
+        let text = "Mara met Tobin.";
+        // Leftmost, then longest; given in any order.
+        let overrides = [link(9..14, "mara"), no_link(5..10), link(0..8, "tobin"), link(0..3, "mara")];
+        assert_eq!(found_with(&l, text, &overrides), vec![("Mara met", "tobin".into()), ("Tobin", "mara".into())]);
+        assert_eq!(found_with(&l, text, &[link(2..2, "tobin"), no_link(9..9)]), found(&l, text));
+        // Mentions stay sorted and non-overlapping.
+        let mentions = l.find_with(text, &overrides);
+        assert!(mentions.windows(2).all(|w| w[0].range.end <= w[1].range.start));
+    }
+
+    #[test]
+    fn mention_index_counts_overrides() {
+        let l = linker(&[("mara", "Mara", &[]), ("tobin", "Tobin", &[])]);
+        let s = slug("s");
+        let mut index = MentionIndex::default();
+        index.update_scene(&l, &s, "Mara met the boy. Mara left.", &[link(9..16, "tobin"), no_link(18..22)]);
+        assert_eq!(index.entities_in(&s), vec![(slug("mara"), 1), (slug("tobin"), 1)]);
     }
 
     #[test]

@@ -15,7 +15,8 @@
 //!   suffix, hint) from the current prose before writing.
 //!
 //! Lines that don't parse are kept verbatim and written back unchanged, so a
-//! hand-edit gone wrong never loses anything.
+//! hand-edit gone wrong never loses anything. Unknown keys (in the record
+//! and in its anchor) and unknown kinds survive a round trip too.
 
 use std::ops::Range;
 
@@ -23,6 +24,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::Slug;
 use crate::mentions::LinkOverride;
+
+mod attach;
+#[cfg(test)]
+mod tests;
 
 pub const ANNOTATIONS_DIR: &str = "annotations";
 
@@ -85,6 +90,9 @@ pub struct Anchor {
     /// Byte offset of the quote in the prose when last saved.
     #[serde(default)]
     pub hint: usize,
+    /// Keys this version doesn't know, kept so they survive a save.
+    #[serde(flatten)]
+    pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
 impl Anchor {
@@ -103,7 +111,18 @@ impl Anchor {
             prefix: prose[before..range.start].to_owned(),
             suffix: prose[range.end..after].to_owned(),
             hint: range.start,
+            extra: serde_json::Map::new(),
         }
+    }
+
+    /// Point `anchor` at `range` of `prose`, keeping any unknown keys it
+    /// has. Does nothing if `range` isn't a valid range of `prose`.
+    fn set(anchor: &mut Option<Anchor>, prose: &str, range: &Range<usize>) {
+        if prose.get(range.clone()).is_none() {
+            return;
+        }
+        let extra = anchor.take().map(|a| a.extra).unwrap_or_default();
+        *anchor = Some(Anchor { extra, ..Anchor::new(prose, range.clone()) });
     }
 }
 
@@ -226,7 +245,8 @@ impl SceneAnnotations {
     }
 
     /// The file's contents for `prose` (the prose the ranges refer to):
-    /// one line per annotation, anchors rewritten from the prose; unparsed
+    /// one line per annotation in file order (new ones at the end), anchors
+    /// rewritten from the prose; orphans keep the anchor they had; unparsed
     /// lines as they were. Empty when there is nothing to keep.
     pub fn to_jsonl(&self, prose: &str) -> String {
         let mut out = String::new();
@@ -234,10 +254,8 @@ impl SceneAnnotations {
             match line {
                 Line::Parsed(ix) => {
                     let mut annotation = self.items[*ix].clone();
-                    if let Some(range) = &self.ranges[*ix]
-                        && prose.get(range.clone()).is_some()
-                    {
-                        annotation.anchor = Some(Anchor::new(prose, range.clone()));
+                    if let Some(range) = &self.ranges[*ix] {
+                        Anchor::set(&mut annotation.anchor, prose, range);
                     }
                     out.push_str(&serde_json::to_string(&annotation).expect("annotations serialize"));
                 }
@@ -248,46 +266,53 @@ impl SceneAnnotations {
         out
     }
 
-    /// Place every anchored annotation in `prose`, read from disk.
-    ///
-    /// Placeholder: the quote at the hint, else its first occurrence, else
-    /// orphaned. Milestone 4 replaces this with the full order in
-    /// `docs/design.md` (prefix and suffix, then fuzzy).
+    /// Place every anchored annotation in `prose`, read from disk (or
+    /// changed outside the app's exact edits): the quote at the hint, else
+    /// the occurrence of the quote whose prefix and suffix match best
+    /// (closest to the hint on a tie), else a fuzzy match (edit distance at
+    /// most a quarter of the quote, in chars); otherwise it is orphaned.
+    /// An empty quote marks a point between its prefix and suffix. Ranges
+    /// are always on char boundaries. Anchors are left as they are.
     pub fn attach(&mut self, prose: &str) {
+        let prose = attach::Prose::new(prose);
         for (ix, annotation) in self.items.iter().enumerate() {
-            self.ranges[ix] = annotation.anchor.as_ref().and_then(|anchor| {
-                if anchor.quote.is_empty() {
-                    return None;
-                }
-                let at_hint = anchor.hint..anchor.hint + anchor.quote.len();
-                if prose.get(at_hint.clone()) == Some(anchor.quote.as_str()) {
-                    return Some(at_hint);
-                }
-                prose.find(&anchor.quote).map(|start| start..start + anchor.quote.len())
-            });
+            self.ranges[ix] = annotation.anchor.as_ref().and_then(|anchor| attach::locate(&prose, anchor));
+        }
+    }
+
+    /// Rewrite the anchor (quote, prefix, suffix, hint) of every placed
+    /// annotation from `prose`, the prose its range refers to, as
+    /// [`Self::to_jsonl`] does when writing. Orphans keep theirs.
+    pub fn reanchor(&mut self, prose: &str) {
+        for (item, range) in self.items.iter_mut().zip(&self.ranges) {
+            if let Some(range) = range {
+                Anchor::set(&mut item.anchor, prose, range);
+            }
         }
     }
 
     /// The prose was edited in the app: `range` (bytes, before the edit)
-    /// was replaced by `new_len` bytes. Ranges before it stay, ranges after
-    /// it shift, ranges it cuts grow or shrink, and a range it removes
-    /// entirely is orphaned.
+    /// was replaced by `new_len` bytes. For each annotation's range:
+    ///
+    /// - an edit that ends at or before its start (an insertion exactly at
+    ///   its start included) shifts it; one that starts at or after its end
+    ///   (an insertion exactly at its end included) leaves it alone;
+    /// - an edit within it (typing inside it, or replacing part of it) grows
+    ///   or shrinks it, and the new text is part of it;
+    /// - an edit that overlaps one side and starts (or ends) outside it
+    ///   trims that side; the new text is not part of it;
+    /// - an edit that removes all of it orphans it; the annotation is kept.
+    ///   Replacing exactly its text with new text counts as an edit within
+    ///   it, so the new text becomes its range.
+    ///
+    /// An empty range is a point: it moves like a range's start and is
+    /// orphaned only when deleted text surrounds it. Replies, which have no
+    /// range of their own, are unaffected.
     pub fn apply_edit(&mut self, range: Range<usize>, new_len: usize) {
-        let delta = new_len as isize - range.len() as isize;
-        let shift = |at: usize| (at as isize + delta) as usize;
         for slot in &mut self.ranges {
-            let Some(r) = slot.clone() else { continue };
-            *slot = if range.end <= r.start && !(range.is_empty() && range.start == r.start && r.is_empty()) {
-                Some(shift(r.start)..shift(r.end))
-            } else if r.end <= range.start {
-                Some(r)
-            } else if range.start <= r.start && r.end <= range.end {
-                None
-            } else {
-                let start = r.start.min(range.start);
-                let end = if r.end <= range.end { range.start + new_len } else { shift(r.end) };
-                Some(start..end.max(start))
-            };
+            if let Some(r) = slot.clone() {
+                *slot = edited(r, &range, new_len);
+            }
         }
     }
 
@@ -329,7 +354,7 @@ impl SceneAnnotations {
     pub fn add(&mut self, mut annotation: Annotation, range: Option<Range<usize>>, prose: &str) -> String {
         annotation.id = self.new_id();
         if let Some(range) = &range {
-            annotation.anchor = Some(Anchor::new(prose, range.clone()));
+            Anchor::set(&mut annotation.anchor, prose, range);
         }
         let id = annotation.id.clone();
         self.lines.push(Line::Parsed(self.items.len()));
@@ -361,7 +386,7 @@ impl SceneAnnotations {
     /// Put an annotation (an orphan, usually) at `range` of `prose`.
     pub fn place(&mut self, id: &str, range: Range<usize>, prose: &str) {
         if let Some(ix) = self.index(id) {
-            self.items[ix].anchor = Some(Anchor::new(prose, range.clone()));
+            Anchor::set(&mut self.items[ix].anchor, prose, &range);
             self.ranges[ix] = Some(range);
         }
     }
@@ -450,6 +475,28 @@ impl SceneAnnotations {
 
     fn index(&self, id: &str) -> Option<usize> {
         self.items.iter().position(|a| a.id == id)
+    }
+}
+
+/// Where `r` is after `edit` (bytes before the edit) was replaced by
+/// `new_len` bytes; `None` if the edit removed it (see
+/// [`SceneAnnotations::apply_edit`]).
+fn edited(r: Range<usize>, edit: &Range<usize>, new_len: usize) -> Option<Range<usize>> {
+    // Where a position at or after the edit's end moves to.
+    let shift = |at: usize| at - edit.len() + new_len;
+    if edit.end <= r.start {
+        Some(shift(r.start)..shift(r.end))
+    } else if edit.start >= r.end {
+        Some(r)
+    } else if r.start <= edit.start && edit.end <= r.end {
+        let end = shift(r.end);
+        (r.start < end).then_some(r.start..end)
+    } else if edit.start <= r.start && r.end <= edit.end {
+        None
+    } else if edit.start < r.start {
+        Some(edit.start + new_len..shift(r.end))
+    } else {
+        Some(r.start..edit.start)
     }
 }
 
