@@ -1,0 +1,129 @@
+# Writing
+
+A novel in Longhand is made of **scenes**. Each scene is one file, and its prose is written in a small, readable subset of Markdown. This chapter covers the scene editor; arranging scenes into chapters is in [Structure and the binder](structure.md).
+
+## Scenes
+
+Open a scene by selecting it in the [binder](structure.md#the-binder) or with **Go to scene…** ({picker::Scenes}). Create one with {workspace::NewScene}: it goes after the selected scene, at the end of the selected chapter, or at the end of the manuscript.
+
+A scene has prose and a few details about it, which you edit in the [inspector](structure.md#the-inspector):
+
+| Detail | What it is |
+|---|---|
+| Title | Shown in the binder and the pickers. Renaming a scene doesn't change its ID. |
+| Status | Idea, Outline, Draft (the default), Revised or Final. |
+| POV | The point-of-view character, an entry in the [story bible](bible.md). |
+| Synopsis | A line or two on what happens. |
+| Goal | A word goal for the scene. |
+| Time | When the scene happens in the story. See [Story records and views](story.md). |
+| Threads | The plotlines it belongs to. |
+
+In the file, these details are a block of YAML at the top (the *frontmatter*), and the prose follows:
+
+```markdown
+---
+id: dockside
+title: Dockside
+pov: mara-voss
+status: draft
+synopsis: Mara arrives in Port Calder and is met by no one.
+threads: [the-inheritance]
+goal_words: 2500
+---
+
+The ship came in on the evening tide, and *nobody* was waiting.
+```
+
+The editor shows only the prose; the frontmatter is edited through the inspector. Fields Longhand doesn't know, added by you or an agent, are kept when the scene is saved.
+
+## The three views
+
+The editor can show a scene in three ways. All three edit the same text, with the same undo history and selection, so you can switch at any moment with {workspace::CycleEditorView} or the view button in the status bar:
+
+- **Source** shows the Markdown as it is in the file, with the formatting marks (`*`, `**`, `>`) visible and styled.
+- **Live preview** hides the formatting marks except in the paragraph you are editing, so the page reads cleanly while the marks stay easy to edit.
+- **Rendered** hides every mark and shows a small toolbar above the page: **Italic**, **Bold**, **Scene break** and **Quote**.
+
+The view applies to every scene and entity sheet, and Longhand remembers it. In live preview and rendered, motions in the Helix and Vim keymaps skip hidden marks, so a word motion never lands on a `*`.
+
+## Markdown in scenes
+
+Longhand uses a deliberately small part of Markdown, the part a novel needs:
+
+| You write | You get |
+|---|---|
+| A blank line between paragraphs | A new paragraph |
+| `*word*` or `_word_` | *Italic* |
+| `**word**` | **Bold** |
+| `***` (or `---`, `* * *`) on a line by itself | A scene break, shown as a centered ornament |
+| `> ` at the start of lines | A block quote, for epigraphs and letters |
+| `## Heading` (or `###` and lower) | A heading inside a scene |
+| `text[^1]` and, below, `[^1]: The note.` | A footnote |
+
+A single line break inside a paragraph doesn't start a new paragraph; leave a blank line. Keep `#` headings for chapter titles.
+
+Two Pandoc conventions are kept in the file and shown as you typed them: centered blocks (`::: centered` … `:::`) and small caps (`[The End]{.smallcaps}`). Any other Markdown is kept exactly as written too.
+
+Quotes and dashes are stored as the real characters (“ ” ’ —), which [autocorrect](#typographic-autocorrect) types for you.
+
+### Formatting commands
+
+| Command | Key | What it does |
+|---|---|---|
+| **Italic** | {scene_editor::ToggleItalic} | Wraps the selection in `*`, or removes the italics the cursor is in. With no selection, inserts an empty pair to type into. |
+| **Bold** | {scene_editor::ToggleBold} | The same with `**`. |
+| **Block quote** | {scene_editor::ToggleQuote} | Quotes the paragraphs the selection touches, or unquotes them if they are all quoted. |
+| **Insert scene break** | {scene_editor::InsertSceneBreak} | Puts `***` at the cursor as its own paragraph, with blank lines around it. |
+
+Each is one step to undo.
+
+## Typing and editing
+
+In the Standard keymap the editor behaves like a word processor:
+
+- `Home` and `End` go to the start and end of the paragraph.
+- `Enter` starts a new line without indenting it; press it twice for a new paragraph.
+- `Tab` does nothing, because indented lines would turn into a code block in Markdown.
+- Undo and redo are `Ctrl+Z` and `Ctrl+Y`.
+- `Ctrl+F` opens a find bar in the scene (`/` in normal mode in the Helix and Vim keymaps).
+
+In the Helix and Vim keymaps the editor is modal: you move and act in normal mode and type in insert mode, with motions and text objects made for prose (words with apostrophes, sentences, paragraphs, dialogue). See [Keyboard](keyboard.md#modal-editing).
+
+## Word counts
+
+The status bar counts the words in the selection (when there is one), the open scene, its chapter and the whole manuscript, and the binder shows the count beside every scene and chapter. A word is any run of characters between spaces that contains a letter or a digit, so formatting marks, scene breaks and dashes standing alone don't count, and "well—maybe" counts once.
+
+The inspector shows the scene's words against its goal. For goals across the whole book and daily writing, see [Goals and progress](goals.md).
+
+## Names and links
+
+Names of characters, places and every other story-bible entry, and their aliases, are found in your prose and underlined. Hover over one to see a summary card; {scene_editor::GoToEntity} on a name opens its sheet. A name that more than one entry uses is marked differently and isn't linked until you say which entry it is. See [The story bible](bible.md).
+
+Spelling and grammar issues are underlined as you write, and comments and suggestions appear beside the text. See [Annotations, spelling and grammar](annotations.md).
+
+<!-- m7: check against implementation -->
+## Typographic autocorrect
+
+As you type, Longhand turns typewriter punctuation into typographic punctuation:
+
+- `"` and `'` become curly quotes. A quote opens after a space, at the start of a line, after an opening bracket or a dash, and closes everywhere else. An apostrophe in or after a word is `’`.
+- `--` becomes an em dash, `—`.
+- `...` becomes an ellipsis, `…`.
+
+It works in every view, but not inside code or in the frontmatter. If you wanted what you typed, press `Backspace` (or undo) right after the replacement to put it back.
+
+Autocorrect is on by default. To turn it off, set `autocorrect = false` under `[editor]` in `config.toml` (see [config.toml](configuration.md#configtoml)).
+
+<!-- m7: check against implementation -->
+## Paragraph spacing
+
+In live preview and rendered, the blank line between two paragraphs is drawn shorter than a full line, so paragraphs are set apart the way a printed page sets them. It is still a real blank line: the cursor can stand on it and you can type there. In Source it shows as a full line.
+
+The space is set by `paragraph_spacing` under `[prose]` in `config.toml`, in lines (default `0.5`). See [prose typography](appearance.md#prose-typography).
+
+<!-- m7: check against implementation -->
+## Typewriter scrolling
+
+**Toggle typewriter scrolling** ({workspace::ToggleTypewriter}) keeps the line you are writing in the middle of the editor as the cursor moves, with room after the last line so the end of a scene can reach the middle too. Longhand remembers the setting (`typewriter` under `[editor]` in `config.toml`).
+
+It works on its own or together with [focus mode](appearance.md#focus-mode), which hides everything but the page.

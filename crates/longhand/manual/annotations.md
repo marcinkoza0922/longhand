@@ -1,0 +1,217 @@
+# Annotations, spelling and grammar
+
+Annotations are notes attached to passages of a scene: **comments** in the
+margin, **suggestions** of a replacement, and **link overrides** that correct
+the automatic links to the story bible. You write them, agents write them,
+and the spelling and grammar checker can write suggestions too. None of them
+changes your prose until you say so.
+
+Annotations belong to scenes. Entity sheets get spelling and grammar checks
+but no annotations.
+
+## Comments and suggestions
+
+### Adding a comment
+
+Select the text to comment on (or just put the cursor in a word), then
+**Add comment…** ({scene_editor::AddComment}). Type the comment and press
+Ctrl+Enter, or click **Comment**. In this box Enter starts a new line, so a
+comment can run to several paragraphs; Escape cancels.
+
+The commented text gets a faint background, and an icon appears in the
+gutter to the left of the line.
+
+### Suggesting a replacement
+
+Select the text and run **Suggest a replacement…**
+({scene_editor::AddSuggestion}). The box starts with the text as it is;
+change it to what you'd write instead, and press Ctrl+Enter. The text is
+underlined until the suggestion is applied or rejected.
+
+### Reading, replying and resolving
+
+Rest the mouse on annotated text to see its card:
+
+- A **comment** shows the thread, who wrote each note and when, with
+  **Reply**, **Resolve** and **Delete**.
+- A **suggestion** shows the original struck through beside the
+  replacement, with **Apply** and **Reject**.
+
+The same actions are commands, which act on the annotation whose card is
+showing, or else the one under the cursor:
+
+| Command | Keys |
+|---|---|
+| **Reply to comment…** | {scene_editor::ReplyToComment} |
+| **Resolve comment** (resolves the whole thread) | {scene_editor::ResolveComment} |
+| **Apply suggestion** | {scene_editor::ApplySuggestion} |
+| **Reject suggestion** | {scene_editor::RejectSuggestion} |
+| **Delete comment or suggestion** | {scene_editor::DeleteAnnotation} |
+| **Next comment or suggestion** | {scene_editor::NextAnnotation} |
+| **Previous comment or suggestion** | {scene_editor::PreviousAnnotation} |
+
+Applying a suggestion replaces the text. If the text has changed since the
+suggestion was made, Longhand shows what it was made for and what is there
+now, and asks before replacing it.
+
+Applying, rejecting and resolving can be undone like typing: undo puts the
+text and the annotation back as they were, and redo does it again. Adding
+and deleting annotations aren't undo steps.
+
+Deleting asks first when a comment has replies, or when someone else wrote
+it (an agent, or the checker). Your own notes go at once.
+
+Resolving a comment, or applying or rejecting a suggestion, doesn't delete
+it: it is kept in the file and listed under **Closed** in the inspector.
+
+### Finding annotations
+
+- **The gutter**: each line with annotations has an icon; several on one
+  line share an icon with a count, and its tooltip lists them. Click an
+  icon to put the cursor there.
+- **The overview ruler** on the scrollbar has a tick for each annotation,
+  on its left side (spelling and grammar issues are on the right). Click a
+  tick to go there.
+- **The inspector** lists the open scene's comments and suggestions under
+  **Comments & suggestions**, in text order. Click a row to show it in the
+  editor. Below it, **Closed** holds the resolved, applied and rejected
+  ones.
+- **Go to annotation…** ({picker::Annotations}) lists them all in a
+  picker; pick one to go to it.
+- Comments and suggestions written by agents or the checker, across all
+  scenes, are also listed in the Review panel: see [Review](agents.md#review).
+
+### Orphaned annotations
+
+If the text an annotation was attached to is deleted, the annotation isn't
+lost: it is **orphaned**. The inspector lists orphans under **Orphaned**,
+with the text they were on. To attach one again, select the right text in
+the editor and click **Place at selection**; or delete it.
+
+## Link overrides
+
+Longhand links entity names in your prose automatically (see
+[Links in the manuscript](bible.md#links-in-the-manuscript)). When it gets one
+wrong, override it at that place:
+
+- **Link selection to entity…** ({scene_editor::LinkSelectionToEntity})
+  links the selection, or the name under the cursor, to an entity you pick.
+  Use it for a nickname that isn't an alias, or to settle an ambiguous name
+  ("Hale" here means the admiral). For an ambiguous name, the entities that
+  use it are listed first.
+- **Don't link here** ({scene_editor::DontLinkHere}) stops the selection,
+  or the name under the cursor, from linking at that place only.
+- **Remove link override** ({scene_editor::RemoveLinkOverride}) takes an
+  override away, so the automatic links apply again. The card of a linked
+  name has a **Remove link** button too.
+
+A link to an entity that has since been deleted is shown as broken.
+Changing an entity's ID updates the links to it.
+
+## Where annotations are kept
+
+Each scene's annotations are in `annotations/<scene-id>.jsonl`, one per
+line, beside the scene rather than in it, so your prose files stay clean.
+They are saved and committed with the scene.
+
+An annotation remembers the text it is on and a little of what comes
+before and after. When you edit in Longhand, annotations move with the
+text exactly. When a scene is changed outside Longhand (in another editor,
+or by checking out an older version), Longhand finds each annotation's
+text again: where it was, then where the surrounding text matches best,
+then a close match. Anything it can't place with confidence is orphaned
+rather than put in the wrong place.
+
+Revision marks are annotations too; see
+[Revision passes](revision.md#revision-passes).
+
+## Spelling and grammar
+
+Longhand checks spelling and grammar as you write, in scenes and entity
+sheets, with the Harper checker built in. Nothing is sent anywhere. The
+check runs a moment after you stop typing.
+
+Problems are underlined: spelling in the error color, grammar and
+punctuation in the warning color, style in a third color. The card names
+the kind, so color is never the only sign.
+
+### Fixing a problem
+
+Rest the mouse on an underline to see what's wrong and up to four fixes;
+click one to apply it. A misspelling also has **Add to dictionary**.
+
+From the keyboard:
+
+| Command | Keys |
+|---|---|
+| **Next spelling or grammar issue** | {scene_editor::NextDiagnostic} |
+| **Previous spelling or grammar issue** | {scene_editor::PreviousDiagnostic} |
+| **Fix spelling or grammar issue…** | {scene_editor::FixDiagnostic} |
+| **Add word to dictionary** | {scene_editor::AddWordToDictionary} |
+
+**Fix spelling or grammar issue…** works on the problem at the cursor: it
+lists every fix (and **Add to dictionary** for a misspelling), or applies
+the only one there is. **Add word to dictionary** takes the misspelled word
+at the cursor, or the word under it.
+
+The status bar counts the problems in the open scene or sheet ("3
+issues"); click it to go to the next one. **List spelling and grammar
+issues** ({workspace::ShowDiagnostics}) opens the Diagnostics tab of the
+bottom panel, which lists them; choose one to put the cursor there.
+
+### Reviewing them as suggestions
+
+To go through the problems at your own pace, run **Turn spelling and
+grammar issues into suggestions** in a scene. Each problem that has a fix
+becomes a suggestion by Harper, with its first fix as the replacement,
+unless an open suggestion already proposes the same change. Then apply or
+reject them like any suggestion; they are listed in Review too.
+
+### The dictionary
+
+Names and aliases of your entities are never flagged: the story bible is
+part of the dictionary. Words you add with **Add to dictionary** go into
+the project's `longhand.toml`:
+
+```toml
+[language]
+dialect = "british"
+dictionary = ["Calder", "harbourmaster"]
+disabled_rules = ["SentenceCapitalization"]
+enabled_rules = ["OxfordComma"]
+```
+
+- `dialect`: the English to check against: `american` (the default),
+  `british`, `canadian`, `australian` or `indian`.
+- `dictionary`: words accepted as spelled right. You can edit the list by
+  hand.
+- `disabled_rules`: Harper rules to turn off, by name.
+- `enabled_rules`: rules to turn on, including the ones below that are off
+  by default. If a rule is in both lists, it is off.
+
+A rule name Harper doesn't know is ignored.
+
+### Rules that are off by default
+
+Some of Harper's rules misfire on fiction, so Longhand turns them off. Turn
+any of them back on with `enabled_rules`.
+
+| Rule | Why it's off |
+|---|---|
+| `AvoidCurses` | Characters swear; tone isn't the checker's business. |
+| `DiscourseMarkers` | Wants a comma after "Meanwhile" or "Besides", which fiction often skips. |
+| `DisjointPrefixes` | Flags "re-entered", "over-wound" and phrases like "under cover of". |
+| `Dashes` | `--` stands for an em dash in manuscripts, not an en dash. |
+| `EllipsisLength` | "...." (a period and an ellipsis) is standard. |
+| `Excellent` | Wants "excellent" for "very good", in dialogue too. |
+| `LongSentences` | Long sentences are a literary choice. |
+| `MassNouns` | Flags "a liking", "an affection", "a pinching, frosty morning". |
+| `MissingPreposition` | Flags "I am sure", "his sisters were fine women". |
+| `OxfordComma` | Fires on forms of address and asides; a style choice anyway. |
+| `PossessiveYour` | Flags "you two gentlemen", "an eye upon you day and night". |
+| `PronounInflectionBe` | Flags dialect in dialogue ("We was") and long subjects. |
+| `PronounVerbAgreement` | Flags irregular past tenses after a pronoun: "he swore", "she flung". |
+| `QuiteQuiet` | Flags "quite" everywhere: "quite early", "quite a while". |
+| `RedundantThat` | "He said that that was fine" is grammatical. |
+| `UnclosedQuotes` | Speech running over several paragraphs leaves all but the last open. |
+| `UseEllipsisCharacter` | Three dots or "…" is a matter of typography, not grammar. |
