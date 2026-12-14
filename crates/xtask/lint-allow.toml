@@ -39,8 +39,6 @@ rs_files = [
     "crates/longhand-core/src/manuscript/parse/tests.rs",
     "crates/longhand-core/src/mentions.rs",
     "crates/longhand-core/src/motion.rs",
-    "crates/longhand-core/src/project/refresh.rs",
-    "crates/longhand-core/src/project/refresh/tests.rs",
     "crates/longhand-core/src/project/story.rs",
     "crates/longhand-core/src/project/story/tests.rs",
     "crates/longhand-core/src/story/calendar.rs",
