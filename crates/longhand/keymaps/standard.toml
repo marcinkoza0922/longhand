@@ -44,6 +44,7 @@ context = "Workspace"
 "ctrl-shift-e" = "picker::Entities"
 "ctrl-t" = "picker::Everything"
 "ctrl-r" = "picker::Recent"
+"ctrl-shift-o" = "picker::Annotations"
 
 [[section]]
 # Reordering and deleting only from the binder's tree, so they can't happen
@@ -75,6 +76,17 @@ context = "SceneEditor"
 "ctrl-shift-enter" = "scene_editor::InsertSceneBreak"
 "ctrl-alt-q" = "scene_editor::ToggleQuote"
 "f12" = "scene_editor::GoToEntity"
+# Annotations: comments, suggestions and link overrides.
+"ctrl-alt-m" = "scene_editor::AddComment"
+"ctrl-alt-shift-m" = "scene_editor::AddSuggestion"
+"ctrl-alt-r" = "scene_editor::ReplyToComment"
+"ctrl-alt-d" = "scene_editor::ResolveComment"
+"ctrl-alt-a" = "scene_editor::ApplySuggestion"
+"ctrl-alt-x" = "scene_editor::RejectSuggestion"
+"ctrl-alt-." = "scene_editor::NextAnnotation"
+"ctrl-alt-," = "scene_editor::PreviousAnnotation"
+"ctrl-alt-k" = "scene_editor::LinkSelectionToEntity"
+"ctrl-alt-shift-k" = "scene_editor::DontLinkHere"
 
 [[section]]
 # An entity sheet: its form (EntitySheetFields) above its prose.

@@ -37,6 +37,11 @@ adding scripts.
 - `--out` defaults to a new temp dir; pass the session scratchpad.
 - `--view` is the editor view: `source`, `preview` or `rendered`.
 - `--wait` (seconds, default 4) is how long the window gets before the shot.
+- `--annotation <id>` shows that annotation of the open scene with its hover
+  card (the app reads `LONGHAND_SHOW_ANNOTATION`), since nothing can hover.
+- `--collapse <keys>` starts those inspector sections collapsed (`scene`,
+  `facts`, `mentions`, `ambiguous`, `annotations`, `orphaned`, `closed`;
+  `+closed` expands one), to bring lower sections into view.
 - The tool builds `longhand` first and stops each app it starts. Don't
   stop leftovers with `pkill -f <project path>`: that matches the calling
   shell's own command line too.
@@ -51,7 +56,11 @@ always has the current default types (a test checks it opens cleanly). It holds:
   ambiguous), location `dockside`, faction `the-tide-guild` (a `members`
   reference);
 - the scene `untitled-scene` ("Arrival"), POV Mara, with a goal and a
-  synopsis, mentioning all of them.
+  synopsis, mentioning all of them;
+- its annotations (`annotations/untitled-scene.jsonl`): comments `c1a7f3`
+  (an agent's, with a reply) and `c3d401`, suggestion `s2c9e1`, a `no-link`
+  on the second "Hale", an orphan `o5f312` and a resolved comment. E.g.
+  `cargo xtask shot --annotation s2c9e1 --collapse scene,facts,mentions,+closed`.
 
 That shows links, the ambiguous-name style, the inspector's scene form,
 mentions and backlinks, an unreviewed sheet and a type with references.

@@ -32,7 +32,7 @@ const MEASURE: f32 = 720.;
 const PROSE_SIZE: f32 = 17.;
 const PROSE_LINE_HEIGHT: f32 = 1.6;
 
-mod annotations;
+pub mod annotations;
 mod diagnostics;
 mod links;
 pub mod marks;
@@ -277,12 +277,19 @@ impl SceneEditor {
 
     /// Exact edits, before the `Change` they belong to: move whatever is
     /// anchored to the text. `self.text` is still the text before them.
+    ///
+    /// Each edit is narrowed to what really changed first: an IME commit
+    /// arrives as one whole-text replacement, which would orphan everything.
     fn text_edited(&mut self, event: &InputEditsEvent, _cx: &mut Context<Self>) {
-        for (edit, _) in event.edits() {
-            let range = edit.start_byte..edit.old_end_byte;
-            let new_len = edit.new_end_byte - edit.start_byte;
+        let edits = event.edits();
+        let mut before: Option<String> = None;
+        for (ix, (edit, after)) in edits.iter().enumerate() {
+            let (range, new_len) = narrow_edit(before.as_deref().unwrap_or(&self.text), edit, after);
             self.annotations.edited(range.clone(), new_len);
             self.diagnostics.edited(range, new_len);
+            if ix + 1 < edits.len() {
+                before = Some(after.to_string());
+            }
         }
     }
 
@@ -290,9 +297,11 @@ impl SceneEditor {
         self.text = self.text(cx);
         self.words = word_count(&self.text);
         self.concealed = markdown::concealed(&self.text);
+        let overrides = self.link_overrides();
         if let Some(links) = &mut self.links {
-            links.refresh(&self.text);
+            links.refresh(&self.text, &overrides);
         }
+        self.sync_annotation_marks(cx);
         self.hide_card(cx);
         self.restyle(cx);
         self.update_selection(cx);
@@ -440,6 +449,36 @@ fn style_for(kind: SpanKind, theme: &Theme) -> Option<HighlightStyle> {
     })
 }
 
+/// An input edit as the range it replaced (bytes, before) and the length of
+/// its new text, without the text it left as it was: the common prefix and
+/// suffix of the old and new text. `before` is the text the edit applies
+/// to; if it doesn't fit the edit (the editor already took the new text),
+/// the edit is kept whole.
+fn narrow_edit(
+    before: &str,
+    edit: &gpui_kit::component::input::InputEdit,
+    after: &gpui_kit::component::input::Rope,
+) -> (Range<usize>, usize) {
+    let range = edit.start_byte..edit.old_end_byte;
+    let new_len = edit.new_end_byte - edit.start_byte;
+    let fits = before.len() + new_len == after.len() + range.len();
+    let (Some(old), true) = (before.get(range.clone()), fits) else { return (range, new_len) };
+    if old.is_empty() || new_len == 0 {
+        return (range, new_len);
+    }
+    let new = after.slice(edit.start_byte..edit.new_end_byte).to_string();
+    let prefix: usize =
+        old.chars().zip(new.chars()).take_while(|(a, b)| a == b).map(|(a, _)| a.len_utf8()).sum();
+    let suffix: usize = old[prefix..]
+        .chars()
+        .rev()
+        .zip(new[prefix..].chars().rev())
+        .take_while(|(a, b)| a == b)
+        .map(|(a, _)| a.len_utf8())
+        .sum();
+    (range.start + prefix..range.end - suffix, new_len - prefix - suffix)
+}
+
 /// Line and UTF-16 column of a byte offset, as the editor's cursor API takes them.
 fn longhand_core_position(text: &str, offset: usize) -> gpui_kit::component::input::Position {
     let before = &text[..offset];
@@ -503,7 +542,7 @@ impl Render for SceneEditor {
             .size_full()
             .key_context(key_context)
             .capture_key_down(cx.listener(Self::on_modal_key_down));
-        Self::modal_actions(root, cx)
+        Self::annotation_actions(Self::modal_actions(root, cx), cx)
             .on_action(cx.listener(Self::on_toggle_italic))
             .on_action(cx.listener(Self::on_toggle_bold))
             .on_action(cx.listener(Self::on_scene_break))

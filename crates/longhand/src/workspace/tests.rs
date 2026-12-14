@@ -593,4 +593,5 @@ fn command_line_aliases_win(cx: &mut TestAppContext) {
     assert!(fs::read_to_string(root.join(SCENE)).unwrap().ends_with("\nUnsaved."), ":w saved");
 }
 
+mod annotations;
 mod bible;
