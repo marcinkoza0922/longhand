@@ -20,14 +20,15 @@ pub fn list_entity_types(server: &mut Server) -> ToolResult {
     let mut out = String::from("# Entity types\n");
     for (id, ty) in project.entity_types() {
         let count = project.entities_of(id).len();
-        let _ = writeln!(
+        // Writing to a `String` can't fail, here and throughout this file.
+        writeln!(
             out,
             "\n## {} (`{id}`): {count} sheet{} in bible/{}/\n\n{}",
             ty.name,
             plural(count),
             ty.plural,
             toml_block(ty)
-        );
+        ).ok();
     }
     if project.entity_types().next().is_none() {
         out.push_str("\nNo entity types. Create one with upsert_entity_type.\n");
@@ -54,23 +55,23 @@ pub fn list_entities(server: &mut Server, args: &Args) -> ToolResult {
         if entities.is_empty() && only.is_none() {
             continue;
         }
-        let _ = writeln!(out, "## {} (type `{kind}`)\n", ty.name);
+        writeln!(out, "## {} (type `{kind}`)\n", ty.name).ok();
         if entities.is_empty() {
             out.push_str("None yet.\n");
         }
         for entity in entities {
             let meta = entity.meta();
-            let _ = write!(out, "- `{}`: {}", meta.id, meta.name);
+            write!(out, "- `{}`: {}", meta.id, meta.name).ok();
             if !meta.aliases.is_empty() {
-                let _ = write!(out, " (aliases: {})", meta.aliases.join(", "));
+                write!(out, " (aliases: {})", meta.aliases.join(", ")).ok();
             }
-            let _ = write!(out, "; provenance `{}`", provenance_key(meta.provenance));
+            write!(out, "; provenance `{}`", provenance_key(meta.provenance)).ok();
             if let Some(stale) = project.staleness(&RecordRef::Entity(meta.id.clone())) {
-                let _ = write!(out, "; **stale**: {}", stale_text(&stale.scenes));
+                write!(out, "; **stale**: {}", stale_text(&stale.scenes)).ok();
             }
             if let Some(summary) = meta.extra.get("summary").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty())
             {
-                let _ = write!(out, "; {}", truncate(&one_line(summary), 160));
+                write!(out, "; {}", truncate(&one_line(summary), 160)).ok();
             }
             out.push('\n');
         }
@@ -92,15 +93,15 @@ pub fn read_entity(server: &mut Server, args: &Args) -> ToolResult {
     let type_name = ty.map_or(meta.kind.as_str(), |t| t.name.as_str()).to_lowercase();
     let mut out = format!("# {} (`{id}`), {}\n\n", meta.name, article(&type_name));
     if let Some(path) = project.entity_path(&id) {
-        let _ = writeln!(out, "File: {}", relative(project, &path));
+        writeln!(out, "File: {}", relative(project, &path)).ok();
     }
-    let _ = writeln!(out, "Provenance: `{}`: {}", provenance_key(meta.provenance), provenance_rule(meta.provenance));
+    writeln!(out, "Provenance: `{}`: {}", provenance_key(meta.provenance), provenance_rule(meta.provenance)).ok();
     if let Some(stale) = project.staleness(&RecordRef::Entity(id.clone())) {
-        let _ = writeln!(
+        writeln!(
             out,
             "Stale: {} since it was written; re-read and update it with the scene in `sources` (list_stale).",
             stale_text(&stale.scenes)
-        );
+        ).ok();
     }
     let proposals: Vec<Proposal> = project
         .proposals()
@@ -109,36 +110,37 @@ pub fn read_entity(server: &mut Server, args: &Args) -> ToolResult {
         .filter(|p| p.target == Target::Entity(id.clone()))
         .collect();
     for p in &proposals {
-        let _ = writeln!(out, "Open proposal `{}` by {}: {}", p.id, p.author, one_line(&p.note));
+        writeln!(out, "Open proposal `{}` by {}: {}", p.id, p.author, one_line(&p.note)).ok();
     }
     let scenes = project.mentions().scenes_mentioning(&id);
     if !scenes.is_empty() {
         let count: usize = scenes.iter().map(|(_, n)| n).sum();
-        let _ = writeln!(out, "Mentioned {count} time{} in {} scene{} (list_mentions).", plural(count), scenes.len(), plural(scenes.len()));
+        let n = scenes.len();
+        writeln!(out, "Mentioned {count} time{} in {n} scene{} (list_mentions).", plural(count), plural(n)).ok();
     }
 
-    let _ = write!(out, "\n## Fields\n\n{}\n", toml_block(meta));
+    write!(out, "\n## Fields\n\n{}\n", toml_block(meta)).ok();
     let prose = entity.prose().trim();
-    let _ = writeln!(out, "\n## Prose\n\n{}", if prose.is_empty() { "(empty)" } else { prose });
+    writeln!(out, "\n## Prose\n\n{}", if prose.is_empty() { "(empty)" } else { prose }).ok();
 
     match ty {
         Some(ty) => {
-            let _ = writeln!(out, "\n## Fields of type `{}`\n", meta.kind);
+            writeln!(out, "\n## Fields of type `{}`\n", meta.kind).ok();
             if ty.fields.is_empty() {
                 out.push_str("None: only `name`, `aliases` and the prose.\n");
             }
             for field in &ty.fields {
-                let _ = writeln!(out, "- {}", describe_field(field));
+                writeln!(out, "- {}", describe_field(field)).ok();
             }
             let extra: Vec<&String> =
                 meta.extra.keys().filter(|k| !ty.fields.iter().any(|f| &f.key == *k)).collect();
             if !extra.is_empty() {
                 let keys: Vec<String> = extra.iter().map(|k| format!("`{k}`")).collect();
-                let _ = writeln!(out, "\nThis sheet also has fields its type doesn't define: {}.", keys.join(", "));
+                writeln!(out, "\nThis sheet also has fields its type doesn't define: {}.", keys.join(", ")).ok();
             }
         }
         None => {
-            let _ = writeln!(out, "\nIts type `{}` doesn't exist.", meta.kind);
+            writeln!(out, "\nIts type `{}` doesn't exist.", meta.kind).ok();
         }
     }
     Ok(out)
@@ -149,7 +151,7 @@ pub fn describe_field(field: &FieldDef) -> String {
     let mut out = format!("`{}` ({}", field.key, field.kind.key());
     match field.kind {
         FieldKind::Enum => {
-            let _ = write!(out, ": one of {}", field.options.join(", "));
+            write!(out, ": one of {}", field.options.join(", ")).ok();
         }
         FieldKind::Ref => {
             match &field.to {
@@ -169,7 +171,7 @@ pub fn describe_field(field: &FieldDef) -> String {
     }
     out.push(')');
     if !field.help.trim().is_empty() {
-        let _ = write!(out, ": {}", one_line(&field.help));
+        write!(out, ": {}", one_line(&field.help)).ok();
     }
     out
 }
@@ -191,7 +193,7 @@ pub fn list_mentions(server: &mut Server, args: &Args) -> ToolResult {
                 let (name, kind) = project
                     .entity(&id)
                     .map_or(("?".to_owned(), "?".to_owned()), |e| (e.meta().name.clone(), e.meta().kind.to_string()));
-                let _ = writeln!(out, "- `{id}`: {name} ({kind}), {n} time{}", plural(n));
+                writeln!(out, "- `{id}`: {name} ({kind}), {n} time{}", plural(n)).ok();
             }
             Ok(out)
         }
@@ -210,7 +212,7 @@ pub fn list_mentions(server: &mut Server, args: &Args) -> ToolResult {
                 let Some((_, n)) = counts.iter().find(|(s, _)| s == &scene) else { continue };
                 let title = project.scene(&scene).map_or("?", |s| s.meta().title.as_str());
                 let chapter = project.structure.chapter_of(&scene).map_or("no chapter".to_owned(), |c| format!("chapter `{}`", c.id));
-                let _ = writeln!(out, "- `{scene}`: {title} ({chapter}), {n} time{}", plural(*n));
+                writeln!(out, "- `{scene}`: {title} ({chapter}), {n} time{}", plural(*n)).ok();
             }
             Ok(out)
         }

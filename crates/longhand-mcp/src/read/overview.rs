@@ -4,6 +4,7 @@
 use std::fmt::Write as _;
 
 use longhand_core::Project;
+use longhand_core::num::LossyFrom;
 use longhand_core::annotation::Kind;
 use longhand_core::entity::Provenance;
 use longhand_core::story::{Event, Fact, Thread};
@@ -16,27 +17,28 @@ pub fn project_info(server: &mut Server) -> ToolResult {
     let project = &server.project;
     let mut out = format!("# {}\n", project.title());
     if !project.manifest.author.trim().is_empty() {
-        let _ = writeln!(out, "by {}", project.manifest.author.trim());
+        // Writing to a `String` can't fail, here and throughout this file.
+        writeln!(out, "by {}", project.manifest.author.trim()).ok();
     }
     out.push('\n');
-    let _ = writeln!(out, "- Project folder: {}", project.root().display());
+    writeln!(out, "- Project folder: {}", project.root().display()).ok();
 
     let chapters = project.structure.chapters.len();
     let scenes = project.scenes().count();
     let unplaced = project.unplaced_scenes().len();
-    let _ = write!(
+    write!(
         out,
         "- Manuscript: {chapters} chapter{}, {scenes} scene{}, {} words",
         plural(chapters),
         plural(scenes),
         project.manuscript_word_count()
-    );
+    ).ok();
     if unplaced > 0 {
-        let _ = write!(out, " ({unplaced} scene{} not placed in any chapter)", plural(unplaced));
+        write!(out, " ({unplaced} scene{} not placed in any chapter)", plural(unplaced)).ok();
     }
     out.push('\n');
     for line in progress_lines(project, jiff::Timestamp::now(), &jiff::tz::TimeZone::system()) {
-        let _ = writeln!(out, "- {line}");
+        writeln!(out, "- {line}").ok();
     }
 
     let types: Vec<String> = project
@@ -49,18 +51,18 @@ pub fn project_info(server: &mut Server) -> ToolResult {
         .collect();
     let entities = project.entities().count();
     let unreviewed = project.entities().filter(|(_, e)| e.meta().provenance == Provenance::Agent).count();
-    let _ = writeln!(
+    writeln!(
         out,
         "- Story bible: {entities} entit{} ({}); {unreviewed} not reviewed yet (provenance `agent`)",
         if entities == 1 { "y" } else { "ies" },
         if types.is_empty() { "none yet".to_owned() } else { types.join(", ") }
-    );
+    ).ok();
 
     let events = project.records::<Event>().len();
     let facts = project.records::<Fact>().len();
     let threads = project.records::<Thread>().len();
     let calendars = project.calendars();
-    let _ = writeln!(
+    writeln!(
         out,
         "- Story records: {events} event{}, {facts} fact{}, {threads} thread{}; dates in {} (`{}`)",
         plural(events),
@@ -68,7 +70,7 @@ pub fn project_info(server: &mut Server) -> ToolResult {
         plural(threads),
         calendars.default_calendar().name,
         calendars.default_id()
-    );
+    ).ok();
     let stale = project.stale_records().len();
     match stale {
         0 => out.push_str("- Stale records: none\n"),
@@ -85,11 +87,11 @@ pub fn project_info(server: &mut Server) -> ToolResult {
             }
         }
     }
-    let _ = writeln!(out, "- Open comments and suggestions: {open} ({mine} yours)");
+    writeln!(out, "- Open comments and suggestions: {open} ({mine} yours)").ok();
     let proposals = project.proposals().0;
     let mine = proposals.iter().filter(|p| p.author == author).count();
-    let _ = writeln!(out, "- Open proposals: {} ({mine} yours)", proposals.len());
-    let _ = writeln!(out, "- You are `{author}`");
+    writeln!(out, "- Open proposals: {} ({mine} yours)", proposals.len()).ok();
+    writeln!(out, "- You are `{author}`").ok();
     match &server.agent.task {
         Some(task) => _ = writeln!(out, "- Current task: \"{task}\" (end it with end_task)"),
         None => _ = writeln!(out, "- No task in progress (begin_task groups your writes into one commit)"),
@@ -99,7 +101,7 @@ pub fn project_info(server: &mut Server) -> ToolResult {
         out.push_str("\n## Files Longhand couldn't read\n\n");
         for problem in &project.problems {
             let path = problem.path.strip_prefix(project.root()).unwrap_or(&problem.path);
-            let _ = writeln!(out, "- {}: {}", path.display(), problem.message);
+            writeln!(out, "- {}: {}", path.display(), problem.message).ok();
         }
     }
     out.push_str(
@@ -123,7 +125,7 @@ pub fn progress_lines(project: &Project, now: jiff::Timestamp, tz: &jiff::tz::Ti
     match (&p.deadline, p.days_to_deadline) {
         (Some(Ok(date)), Some(days)) if days > 0 => {
             let needed = p.needed_per_day.map(|n| format!(", {n} words a day needed")).unwrap_or_default();
-            parts.push(format!("deadline {date} ({days} day{} left{needed})", plural(days as usize)));
+            parts.push(format!("deadline {date} ({days} day{} left{needed})", plural(usize::lossy_from(days))));
         }
         (Some(Ok(date)), _) => parts.push(format!("deadline {date} (passed)")),
         (Some(Err(e)), _) => parts.push(format!("deadline: {e}")),
@@ -149,15 +151,15 @@ pub fn progress_lines(project: &Project, now: jiff::Timestamp, tz: &jiff::tz::Ti
             stats::SESSIONS_FILE,
             p.today_words,
             p.streak.days,
-            plural(p.streak.days as usize),
+            plural(usize::lossy_from(p.streak.days)),
             p.pace,
             stats::PACE_DAYS,
         );
         if let (Some(finish), Some(left)) = (p.projected_finish, p.words_left.filter(|l| *l > 0)) {
-            let _ = write!(line, " (the {left} words left at that pace: done on {finish})");
+            write!(line, " (the {left} words left at that pace: done on {finish})").ok();
         }
         if !problems.is_empty() {
-            let _ = write!(line, "; {} line{} couldn't be read", problems.len(), plural(problems.len()));
+            write!(line, "; {} line{} couldn't be read", problems.len(), plural(problems.len())).ok();
         }
         lines.push(line);
     }

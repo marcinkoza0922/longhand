@@ -82,7 +82,8 @@ fn upsert<R: Stored>(server: &mut Server, args: &Args) -> ToolResult {
     {
         let story = Story::new(&server.project);
         let item = TimeRef::Event(id.clone());
-        let _ = write!(text, " Its time shows as: {}.", story.when(&item, story.timeline.span(&item)));
+        // Writing to a `String` can't fail, here and throughout this file.
+        write!(text, " Its time shows as: {}.", story.when(&item, story.timeline.span(&item))).ok();
     }
     text.push_str(&sources_note(&server.project, &RecordRef::story(R::KIND, id), &sources, proposed));
     Ok(text)
@@ -117,17 +118,17 @@ pub fn sources_note(project: &Project, record: &RecordRef, sources: &[Slug], pro
     let list = |ids: &[&Slug]| ids.iter().map(|id| format!("`{id}`")).collect::<Vec<_>>().join(", ");
     let whose = if proposed { "the proposal's" } else { "its" };
     if !stamped.is_empty() {
-        let _ = write!(out, " Stamped {whose} sources with the current text of {}.", list(&stamped));
+        write!(out, " Stamped {whose} sources with the current text of {}.", list(&stamped)).ok();
     }
     if !dropped.is_empty() {
-        let _ = write!(out, " Dropped {} from {whose} sources (deleted scenes).", list(&dropped));
+        write!(out, " Dropped {} from {whose} sources (deleted scenes).", list(&dropped)).ok();
     }
     if !proposed && let Some(stale) = project.staleness(record) {
-        let _ = write!(
+        write!(
             out,
             " It is still stale: {}. Re-read those scenes and pass them in `sources`.",
             stale_text(&stale.scenes)
-        );
+        ).ok();
     }
     out
 }

@@ -58,6 +58,11 @@ impl<'a> Story<'a> {
     }
 
     /// The threads an event is a member of.
+    /// A thread's members, in order; none for an unknown thread.
+    fn members_of(&self, thread: &Slug) -> &[Slug] {
+        self.members.get(thread).map_or(&[], Vec::as_slice)
+    }
+
     fn threads_of_event(&self, event: &Slug) -> Vec<Slug> {
         self.members.iter().filter(|(_, members)| members.contains(event)).map(|(id, _)| id.clone()).collect()
     }
@@ -106,7 +111,8 @@ impl<'a> Story<'a> {
                 && let Some(own) = spec.calendar.as_ref().filter(|c| *c != calendars.default_id())
                 && calendars.get(own).is_some()
             {
-                let _ = write!(text, " [in `{own}`: {}]", calendars.format(&span, Some(own)));
+                // Writing to a `String` can't fail, here and throughout this file.
+                write!(text, " [in `{own}`: {}]", calendars.format(&span, Some(own))).ok();
             }
             if let Some(label) = spec.label.as_deref().map(str::trim).filter(|l| !l.is_empty()) {
                 text = format!("{label} ({text})");
@@ -126,14 +132,14 @@ impl<'a> Story<'a> {
         match &item.item {
             TimeRef::Event(id) => {
                 let Some(event) = self.project.record::<Event>(id) else { return };
-                let _ = write!(
+                write!(
                     out,
                     "- **{date}**{gap}: event `{id}`, \"{}\"; provenance `{}`",
                     event.title,
                     provenance_key(event.provenance)
-                );
+                ).ok();
                 if let Some(stale) = self.stale_of(&RecordRef::Event(id.clone())) {
-                    let _ = write!(out, "; **stale**: {stale}");
+                    write!(out, "; **stale**: {stale}").ok();
                 }
                 out.push('\n');
                 let mut details = vec![event.time.as_ref().map_or_else(|| "no time".to_owned(), stored_time)];
@@ -144,12 +150,12 @@ impl<'a> Story<'a> {
                 ids(&mut details, "threads", &self.threads_of_event(id));
                 ids(&mut details, "depicted in", &event.depicted_in);
                 ids(&mut details, "leads to", &event.leads_to);
-                let _ = writeln!(out, "  {}", details.join("; "));
+                writeln!(out, "  {}", details.join("; ")).ok();
             }
             TimeRef::Scene(id) => {
                 let Some(scene) = self.project.scene(id) else { return };
                 let meta = scene.meta();
-                let _ = write!(out, "- **{date}**{gap}: scene `{id}`, \"{}\" ({})", meta.title, self.place(id));
+                write!(out, "- **{date}**{gap}: scene `{id}`, \"{}\" ({})", meta.title, self.place(id)).ok();
                 out.push('\n');
                 let depicting = self.depicting(id);
                 let mut details = vec![match &meta.time {
@@ -162,7 +168,7 @@ impl<'a> Story<'a> {
                 }
                 ids(&mut details, "threads", &self.threads_of_scene(id));
                 ids(&mut details, "depicts", &depicting);
-                let _ = writeln!(out, "  {}", details.join("; "));
+                writeln!(out, "  {}", details.join("; ")).ok();
             }
         }
     }
@@ -209,7 +215,11 @@ fn inline(value: &toml::Value) -> String {
             format!("{{ {} }}", parts.join(", "))
         }
         toml::Value::Array(items) => format!("[{}]", items.iter().map(inline).collect::<Vec<_>>().join(", ")),
-        other => other.to_string(),
+        other @ (toml::Value::String(_)
+        | toml::Value::Integer(_)
+        | toml::Value::Float(_)
+        | toml::Value::Boolean(_)
+        | toml::Value::Datetime(_)) => other.to_string(),
     }
 }
 
@@ -251,20 +261,20 @@ fn find_record<'a, R: Stored>(project: &'a Project, id: &Slug) -> Result<&'a R, 
 fn record_header<R: Stored>(out: &mut String, story: &Story, record: &R) {
     let project = story.project;
     let id = record.id();
-    let _ = writeln!(out, "File: {}", relative(project, &project.record_path::<R>(id)));
+    writeln!(out, "File: {}", relative(project, &project.record_path::<R>(id))).ok();
     let provenance = record.provenance();
-    let _ = writeln!(out, "Provenance: `{}`: {}", provenance_key(provenance), provenance_rule(provenance));
+    writeln!(out, "Provenance: `{}`: {}", provenance_key(provenance), provenance_rule(provenance)).ok();
     let reference = RecordRef::story(R::KIND, id.clone());
     match story.stale_of(&reference) {
         Some(stale) => {
-            let _ = writeln!(
+            writeln!(
                 out,
                 "Stale: {stale} since it was written; re-read and update it with the scene in `sources`."
-            );
+            ).ok();
         }
         None if !record.source_hashes().is_empty() => {
             let scenes: Vec<String> = record.source_hashes().keys().map(|s| format!("`{s}`")).collect();
-            let _ = writeln!(out, "Up to date with its sources: {}.", scenes.join(", "));
+            writeln!(out, "Up to date with its sources: {}.", scenes.join(", ")).ok();
         }
         None => {}
     }
@@ -275,7 +285,7 @@ fn record_header<R: Stored>(out: &mut String, story: &Story, record: &R) {
     };
     let proposals: Vec<Proposal> = project.proposals().0.into_iter().filter(|p| p.target == target).collect();
     for p in &proposals {
-        let _ = writeln!(out, "Open proposal `{}` by {}: {}", p.id, p.author, one_line(&p.note));
+        writeln!(out, "Open proposal `{}` by {}: {}", p.id, p.author, one_line(&p.note)).ok();
     }
 }
 

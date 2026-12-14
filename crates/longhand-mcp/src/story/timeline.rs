@@ -8,6 +8,7 @@ use longhand_core::story::knowledge::Order;
 use longhand_core::story::time::TimeRef;
 use longhand_core::story::timeline::Item;
 use longhand_core::story::{Event, RecordRef, Thread};
+use longhand_core::num::LossyFrom;
 use longhand_core::{Project, Slug};
 
 use super::{Story, find_record, record_header, record_toml, stored_time};
@@ -72,9 +73,10 @@ pub fn get_timeline(server: &mut Server, args: &Args) -> ToolResult {
         narrowed.push(format!("`{who}` (events they take part in, scenes from their POV)"));
     }
     if !narrowed.is_empty() {
-        let _ = writeln!(out, "Only {}.", narrowed.join(" and "));
+        // Writing to a `String` can't fail, here and throughout this file.
+        writeln!(out, "Only {}.", narrowed.join(" and ")).ok();
     }
-    let _ = writeln!(
+    writeln!(
         out,
         "{events} event{}, {scenes} scene{}{}. Dates are shown in the default calendar, {} (`{}`), then as stored \
          (the `time` upsert_event takes).",
@@ -83,7 +85,7 @@ pub fn get_timeline(server: &mut Server, args: &Args) -> ToolResult {
         if stale > 0 { format!("; {stale} stale event{} (list_stale)", plural(stale)) } else { String::new() },
         default.name,
         calendars.default_id()
-    );
+    ).ok();
 
     match order {
         Order::Story => {
@@ -135,19 +137,19 @@ pub fn get_timeline(server: &mut Server, args: &Args) -> ToolResult {
                 TimeRef::Scene(id) => format!("scene `{id}`"),
             };
             let stored = story.spec(item).map(stored_time).unwrap_or_default();
-            let _ = writeln!(out, "- {what} ({stored}): {why}");
+            writeln!(out, "- {what} ({stored}): {why}").ok();
         }
     }
 
     out.push_str("\n## Calendars\n\n");
     for (id, calendar) in calendars.iter() {
-        let _ = writeln!(out, "- {}", describe_calendar(project, id, calendar));
+        writeln!(out, "- {}", describe_calendar(project, id, calendar)).ok();
         if full_calendars {
             let text = match project.calendar_text(id) {
                 Some(text) => text.to_owned(),
                 None => GREGORIAN_TOML.to_owned(),
             };
-            let _ = writeln!(out, "\n```toml\n{}\n```\n", text.trim_end());
+            writeln!(out, "\n```toml\n{}\n```\n", text.trim_end()).ok();
         }
     }
     if !full_calendars {
@@ -167,30 +169,30 @@ fn describe_calendar(project: &Project, id: &Slug, calendar: &Calendar) -> Strin
         out.push_str(" (built in)");
     }
     if !calendar.epoch_label.is_empty() {
-        let _ = write!(out, "; years are written \"1182 {}\"", calendar.epoch_label);
+        write!(out, "; years are written \"1182 {}\"", calendar.epoch_label).ok();
     }
     let months: Vec<String> =
         calendar.months.iter().enumerate().map(|(n, m)| format!("{} {} ({})", n + 1, m.name, m.days)).collect();
-    let _ = write!(out, "; months: {}", months.join(", "));
+    write!(out, "; months: {}", months.join(", ")).ok();
     if let Some(leap) = &calendar.leap {
-        let _ = write!(out, "; leap years every {}", leap.every);
+        write!(out, "; leap years every {}", leap.every).ok();
         if let Some(except) = leap.except_every {
-            let _ = write!(out, " except every {except}");
+            write!(out, " except every {except}").ok();
             if let Some(but) = leap.but_every {
-                let _ = write!(out, " but every {but}");
+                write!(out, " but every {but}").ok();
             }
         }
-        let _ =
-            write!(out, ", when {} has {} more day{}", leap.month, leap.extra_days, plural(leap.extra_days as usize));
+        let extra = leap.extra_days;
+        write!(out, ", when {} has {extra} more day{}", leap.month, plural(usize::lossy_from(extra))).ok();
     }
     if calendar.hours_per_day != 24 {
-        let _ = write!(out, "; {}-hour days", calendar.hours_per_day);
+        write!(out, "; {}-hour days", calendar.hours_per_day).ok();
     }
     if !calendar.weekdays.is_empty() {
-        let _ = write!(out, "; weekdays: {}", calendar.weekdays.join(", "));
+        write!(out, "; weekdays: {}", calendar.weekdays.join(", ")).ok();
     }
     if let Some(epoch) = &calendar.epoch {
-        let _ = write!(out, "; its 1-01-01 is {} in `{}`", epoch.at, epoch.calendar);
+        write!(out, "; its 1-01-01 is {} in `{}`", epoch.at, epoch.calendar).ok();
     }
     out
 }
@@ -203,26 +205,26 @@ fn event_in_full(story: &Story, event: &Event) -> String {
     let when = story.when(&item, story.timeline.span(&item));
     match &event.time {
         Some(spec) => {
-            let _ = writeln!(out, "When: {when} ({})", stored_time(spec));
+            writeln!(out, "When: {when} ({})", stored_time(spec)).ok();
         }
         None => out.push_str("When: undated (no `time`)\n"),
     }
     if let Some((_, why)) = story.timeline.unresolved.iter().find(|(i, _)| *i == item) {
-        let _ = writeln!(out, "Its time doesn't resolve: {why}");
+        writeln!(out, "Its time doesn't resolve: {why}").ok();
     }
     record_header(&mut out, story, event);
     for thread in story.threads_of_event(id) {
-        let members = &story.members[&thread];
+        let members = story.members_of(&thread);
         let at = members.iter().position(|m| m == id).map_or(0, |i| i + 1);
-        let _ = writeln!(out, "In thread `{thread}`: {at} of {} events.", members.len());
+        writeln!(out, "In thread `{thread}`: {at} of {} events.", members.len()).ok();
     }
     let causes: Vec<String> = (project.records::<Event>().iter())
         .filter(|(_, e)| e.leads_to.contains(id))
         .map(|(other, _)| format!("`{other}`"))
         .collect();
     if !causes.is_empty() {
-        let _ = writeln!(out, "Caused by: {}.", causes.join(", "));
+        writeln!(out, "Caused by: {}.", causes.join(", ")).ok();
     }
-    let _ = write!(out, "\n{}", record_toml(event));
+    write!(out, "\n{}", record_toml(event)).ok();
     out
 }

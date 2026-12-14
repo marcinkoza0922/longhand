@@ -18,14 +18,15 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
         out.push_str("\nNo chapters yet.\n");
     }
     for (ix, chapter) in project.structure.chapters.iter().enumerate() {
-        let _ = writeln!(
+        // Writing to a `String` can't fail, here and throughout this file.
+        writeln!(
             out,
             "\n## {}. {} (`{}`), {} words\n",
             ix + 1,
             chapter.title,
             chapter.id,
             project.chapter_word_count(&chapter.id)
-        );
+        ).ok();
         if chapter.scenes.is_empty() {
             out.push_str("No scenes.\n");
         }
@@ -45,23 +46,23 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
 
 fn scene_line(out: &mut String, project: &Project, bullet: &str, id: &Slug) {
     let Some(scene) = project.scene(id) else {
-        let _ = writeln!(out, "{bullet} `{id}`: its file is missing");
+        writeln!(out, "{bullet} `{id}`: its file is missing").ok();
         return;
     };
     let meta = scene.meta();
-    let _ = write!(
+    write!(
         out,
         "{bullet} `{id}`: {} ({}, {} words",
         meta.title,
         meta.status.label().to_lowercase(),
         project.scene_word_count(id)
-    );
+    ).ok();
     if let Some(pov) = &meta.pov {
-        let _ = write!(out, ", POV `{pov}`");
+        write!(out, ", POV `{pov}`").ok();
     }
     out.push(')');
     if !meta.synopsis.trim().is_empty() {
-        let _ = write!(out, ": {}", one_line(&meta.synopsis));
+        write!(out, ": {}", one_line(&meta.synopsis)).ok();
     }
     out.push('\n');
 }
@@ -74,10 +75,10 @@ pub fn read_scene(server: &mut Server, args: &Args) -> ToolResult {
     let meta = scene.meta();
     let mut out = format!("# Scene `{id}`: {}\n\n", meta.title);
 
-    match project.structure.position(&id) {
-        Some((c, s)) => {
-            let chapter = &project.structure.chapters[c];
-            let _ = write!(
+    let place = project.structure.position(&id).and_then(|(c, s)| Some((c, s, project.structure.chapters.get(c)?)));
+    match place {
+        Some((c, s, chapter)) => {
+            write!(
                 out,
                 "Scene {} of {} in chapter {}, {} (`{}`)",
                 s + 1,
@@ -85,18 +86,18 @@ pub fn read_scene(server: &mut Server, args: &Args) -> ToolResult {
                 c + 1,
                 chapter.title,
                 chapter.id
-            );
+            ).ok();
         }
         None => out.push_str("Not placed in any chapter"),
     }
-    let _ = write!(out, "; {} words", project.scene_word_count(&id));
+    write!(out, "; {} words", project.scene_word_count(&id)).ok();
     let annotations = project.annotations(&id);
     let open = annotations
         .iter()
         .filter(|(a, _)| a.status.is_open() && matches!(a.kind, Kind::Comment | Kind::Suggestion) && !a.is_reply())
         .count();
     if open > 0 {
-        let _ = write!(out, "; {open} open comment{} or suggestion{} (list_annotations)", plural(open), plural(open));
+        write!(out, "; {open} open comment{} or suggestion{} (list_annotations)", plural(open), plural(open)).ok();
     }
     out.push_str(".\n");
 
@@ -106,20 +107,20 @@ pub fn read_scene(server: &mut Server, args: &Args) -> ToolResult {
             .iter()
             .map(|(e, n)| format!("{} (`{e}`) ×{n}", project.entity(e).map_or("?", |e| e.meta().name.as_str())))
             .collect();
-        let _ = writeln!(out, "Mentions: {}.", names.join(", "));
+        writeln!(out, "Mentions: {}.", names.join(", ")).ok();
     }
 
-    let _ = write!(out, "\n## Metadata\n\n{}\n", toml_block(meta));
+    write!(out, "\n## Metadata\n\n{}\n", toml_block(meta)).ok();
     let prose = scene.prose();
     if prose.trim().is_empty() {
         out.push_str("\n## Prose\n\n(empty)\n");
     } else if numbered {
         out.push_str("\n## Prose, paragraphs numbered\n\n");
         for (n, range) in paragraphs(prose).into_iter().enumerate() {
-            let _ = writeln!(out, "[{}] {}\n", n + 1, &prose[range]);
+            writeln!(out, "[{}] {}\n", n + 1, prose.get(range).unwrap_or_default()).ok();
         }
     } else {
-        let _ = writeln!(out, "\n## Prose\n\n{}", prose.trim_end());
+        writeln!(out, "\n## Prose\n\n{}", prose.trim_end()).ok();
     }
     Ok(out)
 }
