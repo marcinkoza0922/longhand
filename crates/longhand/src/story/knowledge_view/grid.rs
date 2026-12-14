@@ -178,7 +178,7 @@ impl KnowledgeView {
     }
 
     /// A cell at `x`, `y` in its strip.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "a render helper: colors and the GPUI context take two of the slots")]
     fn render_cell(
         &self,
         row: usize,

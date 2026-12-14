@@ -176,6 +176,7 @@ mod tests {
     use super::find_all;
 
     #[test]
+    #[expect(clippy::single_range_in_vec_init, reason = "a list of one match")]
     fn finds_ignoring_case() {
         assert_eq!(find_all("Pickers and pickers", "picker"), [0..6, 12..18]);
         assert_eq!(find_all("café Café CAFÉ", "café"), [0..5, 6..11], "ASCII case only");

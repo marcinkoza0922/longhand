@@ -74,6 +74,7 @@ actions!(
 );
 
 /// The kind-specific part of the form, holding the record as edited.
+#[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 enum Form {
     Event(event::EventForm),
     Fact(fact::FactForm),

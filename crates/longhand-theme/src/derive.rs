@@ -287,6 +287,7 @@ fn derived(r: &Resolved, semantic: &[Color; 8]) -> BTreeMap<&'static str, Color>
 }
 
 /// `"info"`, `"background"` → `"info.background"`, from [`GPUI_KEYS`].
+#[expect(clippy::panic, reason = "keys are constants of this crate; a missing one is a programming bug")]
 fn key(prefix: &str, suffix: &str) -> &'static str {
     GPUI_KEYS
         .iter()

@@ -7,7 +7,6 @@
 //! quotes. The markup itself is only ours.
 
 use std::collections::HashSet;
-use std::fmt::Write;
 
 use longhand_core::export::{ManuscriptOptions, PageSize, approximate_words};
 use longhand_core::manuscript::{Block, Book, Inline};
@@ -63,7 +62,7 @@ fn thousands(n: usize) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
             out.push(',');
         }
         out.push(c);
@@ -199,7 +198,7 @@ impl Writer<'_> {
         match block {
             Block::Paragraph(content) => self.inlines(content),
             Block::Heading { level, content } => {
-                write!(self.out, "#lh-heading({level})[").unwrap();
+                self.out.push_str(&format!("#lh-heading({level})["));
                 self.inlines(content);
                 self.out.push(']');
             }
@@ -215,7 +214,7 @@ impl Writer<'_> {
             }
             Block::SceneBreak => {
                 let mark = if self.manuscript { lit("#") } else { lit(&self.book.scene_break) };
-                write!(self.out, "#lh-break({mark})").unwrap();
+                self.out.push_str(&format!("#lh-break({mark})"));
             }
             Block::Raw(text) => {
                 self.out.push_str("#lh-raw[");
@@ -223,7 +222,7 @@ impl Writer<'_> {
                     if i > 0 {
                         self.out.push_str("#linebreak()");
                     }
-                    write!(self.out, "#{};", lit(line)).unwrap();
+                    self.out.push_str(&format!("#{};", lit(line)));
                 }
                 self.out.push(']');
             }
@@ -234,7 +233,7 @@ impl Writer<'_> {
         for inline in content {
             match inline {
                 Inline::Text(text) | Inline::Raw(text) => {
-                    write!(self.out, "#{};", lit(text)).unwrap();
+                    self.out.push_str(&format!("#{};", lit(text)));
                 }
                 Inline::Emphasis(c) => self.wrap("emph", c),
                 Inline::Strong(c) => self.wrap("strong", c),
@@ -246,7 +245,7 @@ impl Writer<'_> {
     }
 
     fn wrap(&mut self, function: &str, content: &[Inline]) {
-        write!(self.out, "#{function}[").unwrap();
+        self.out.push_str(&format!("#{function}["));
         self.inlines(content);
         self.out.push(']');
     }
@@ -256,18 +255,18 @@ impl Writer<'_> {
         let book = self.book;
         let Some(note) = n.checked_sub(1).and_then(|i| book.notes.get(i)) else {
             // No such note: keep the reference visible rather than lose it.
-            write!(self.out, "#{};", lit(&format!("[^{n}]"))).unwrap();
+            self.out.push_str(&format!("#{};", lit(&format!("[^{n}]"))));
             return;
         };
         if !self.notes.insert(n) {
-            write!(self.out, "#footnote(<lh-note-{n}>)").unwrap();
+            self.out.push_str(&format!("#footnote(<lh-note-{n}>)"));
             return;
         }
         self.out.push_str("#footnote[");
         // A note's own note references are kept as text, not nested.
         let blocks = strip_notes(&note.blocks);
         self.blocks(&blocks);
-        write!(self.out, "]<lh-note-{n}>").unwrap();
+        self.out.push_str(&format!("]<lh-note-{n}>"));
     }
 }
 

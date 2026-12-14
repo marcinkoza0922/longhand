@@ -223,7 +223,7 @@ pub fn config_dir() -> Option<PathBuf> {
 
 /// Read `config.toml` from `dir`. Returns the defaults and a message if the
 /// file exists but can't be used.
-pub fn load(dir: Option<&std::path::Path>) -> (Config, Option<String>) {
+pub fn load(dir: Option<&Path>) -> (Config, Option<String>) {
     let Some(path) = dir.map(|d| d.join("config.toml")) else { return (Config::default(), None) };
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,

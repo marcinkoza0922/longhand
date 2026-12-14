@@ -111,7 +111,7 @@ impl Render for ThreadGraph {
 }
 
 impl ThreadGraph {
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "a render helper: colors and the GPUI context take two of the slots")]
     fn render_node(
         &self,
         n: usize,

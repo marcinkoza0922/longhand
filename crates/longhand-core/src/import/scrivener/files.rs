@@ -57,6 +57,7 @@ impl Files {
                 }
             }
         }
+        #[expect(clippy::iter_over_hash_type, reason = "sorts each list in place; the order of lists doesn't matter")]
         for names in docs_listing.values_mut() {
             names.sort();
         }

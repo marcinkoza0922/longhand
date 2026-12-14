@@ -8,6 +8,9 @@
 //! owns the project; [`serve`] runs it over a reader and a writer, with the
 //! idle commit timer in the same loop.
 
+// Stdout is the protocol channel: a stray `println!` would corrupt it.
+#![warn(clippy::print_stdout)]
+
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};

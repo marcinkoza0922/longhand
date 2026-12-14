@@ -98,7 +98,7 @@ pub(super) fn write(book: &Book, options: &ManuscriptOptions) -> Result<Vec<u8>>
         .default_lang(smf::xml_text(&book.language))
         .header(Header::new().add_paragraph(head))
         .page_num_type(PageNumType::new().start(1))
-        .default_tab_stop(smf::INDENT as usize);
+        .default_tab_stop(INDENT as usize);
     for style in styles(options) {
         docx = docx.add_style(style);
     }

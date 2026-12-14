@@ -15,7 +15,7 @@ const NS: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/
 
 /// A DOCX written by docx-rs.
 fn pack(docx: Docx) -> Vec<u8> {
-    let mut out = std::io::Cursor::new(Vec::new());
+    let mut out = Cursor::new(Vec::new());
     docx.pack(&mut out).unwrap();
     out.into_inner()
 }
@@ -23,7 +23,7 @@ fn pack(docx: Docx) -> Vec<u8> {
 /// A DOCX made by hand: `body` goes inside `w:body`, `styles` inside
 /// `w:styles`, `footnotes` inside `w:footnotes`.
 fn raw(body: &str, styles: Option<&str>, footnotes: Option<&str>) -> Vec<u8> {
-    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let options = zip::write::SimpleFileOptions::default();
     let mut add = |name: &str, text: String| {
         zip.start_file(name, options).unwrap();
@@ -339,7 +339,7 @@ fn footnotes_skip_separators() {
 
 #[test]
 fn utf16_parts() {
-    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     zip.start_file("word/document.xml", zip::write::SimpleFileOptions::default()).unwrap();
     let xml = format!(
         r#"<?xml version="1.0" encoding="UTF-16"?><w:document {NS}><w:body><w:p><w:r><w:t>Zoë</w:t></w:r></w:p></w:body></w:document>"#
@@ -391,7 +391,7 @@ fn malformed_xml_is_an_error() {
     let err = read(&raw("<w:p><w:r><w:t>Unclosed</w:r></w:p>", None, None)).unwrap_err();
     assert!(err.to_string().contains("word/document.xml"), "{err}");
     // Valid so far, but the document stops in the middle.
-    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     zip.start_file("word/document.xml", zip::write::SimpleFileOptions::default()).unwrap();
     zip.write_all(format!("<w:document {NS}><w:body><w:p><w:r><w:t>Cut off").as_bytes()).unwrap();
     let bytes = zip.finish().unwrap().into_inner();
@@ -401,7 +401,7 @@ fn malformed_xml_is_an_error() {
 
 #[test]
 fn a_zip_that_is_not_a_docx() {
-    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     zip.start_file("hello.txt", zip::write::SimpleFileOptions::default()).unwrap();
     zip.write_all(b"hi").unwrap();
     let err = read(&zip.finish().unwrap().into_inner()).unwrap_err();

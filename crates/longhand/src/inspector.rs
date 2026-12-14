@@ -40,6 +40,7 @@ pub use story::{Link, RecordInfo, StaleScene, TimeShown};
 pub const CONTEXT: &str = "Inspector";
 
 /// What the inspector shows. Built by the workspace from the project.
+#[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 #[derive(Clone)]
 pub enum Subject {
     None,
@@ -88,6 +89,7 @@ pub struct EntityInfo {
     pub stale: Vec<StaleScene>,
 }
 
+#[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum InspectorEvent {
     /// The writer edited the scene's metadata in the inspector.

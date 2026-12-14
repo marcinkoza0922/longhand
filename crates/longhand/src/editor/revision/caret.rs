@@ -28,7 +28,7 @@ impl SceneEditor {
 /// with a short foot so they don't read as the cursor. Laid out in
 /// prepaint, after the editor's, from its text positions in the same frame.
 pub(in crate::editor) struct CaretMarks {
-    state: Entity<gpui_kit::component::input::EditorState>,
+    state: Entity<component::input::EditorState>,
     /// Offsets, with their colors.
     pub(super) points: Vec<(usize, Hsla)>,
 }

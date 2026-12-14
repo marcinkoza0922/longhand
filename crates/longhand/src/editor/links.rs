@@ -290,7 +290,7 @@ impl SceneEditor {
         // An empty target (a revision mark where text was
         // deleted) is hovered a few pixels either side of its caret.
         if range.is_empty() {
-            let caret = state.range_to_bounds(&range)?;
+            let caret = state.range_to_bounds(range)?;
             return caret.dilate(px(4.)).contains(&position).then_some(target);
         }
         let before = prev_boundary(&self.text, offset).max(range.start)..offset;

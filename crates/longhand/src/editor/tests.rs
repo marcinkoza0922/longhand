@@ -333,7 +333,7 @@ fn short_rows_shorten_the_scroll_height(cx: &mut TestAppContext) {
     let long = paragraphs(80);
     let (editor, cx) = editor(cx, ViewMode::Source, &long);
     draw(cx);
-    let lh = line_height(&editor, cx) as f64;
+    let lh = f64::from(line_height(&editor, cx));
     let height = |cx: &mut VisualTestContext| editor.read_with(cx, |e, cx| e.state.read(cx).content_height_f64());
     let source = height(cx);
     // Live preview: rendered has a toolbar, which takes from the viewport and

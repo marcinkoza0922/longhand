@@ -46,7 +46,7 @@ actions!(
 
 /// The manual's "About themes" page: every bundled theme with its
 /// collection, author, license and upstream, and the ones left out.
-#[allow(dead_code)] // The manual shows it.
+#[expect(dead_code, reason = "the manual shows it")]
 pub fn about_themes_markdown() -> &'static str {
     include_str!(concat!(env!("OUT_DIR"), "/about-themes.md"))
 }

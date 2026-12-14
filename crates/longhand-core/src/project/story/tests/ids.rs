@@ -25,9 +25,9 @@ fn changing_an_event_id_updates_every_reference() {
     assert!(project.record::<Event>(&wedding).is_none());
     assert!(!project.record_path::<Event>(&wedding).exists());
     let renamed = project.record::<Event>(&new).unwrap();
-    assert_eq!(renamed.leads_to, [new.clone()], "its reference to itself too");
+    assert_eq!(renamed.leads_to, std::slice::from_ref(&new), "its reference to itself too");
     let leaves = project.record::<Event>(&slug("tobin-leaves")).unwrap();
-    assert_eq!(leaves.leads_to, [new.clone()]);
+    assert_eq!(leaves.leads_to, std::slice::from_ref(&new));
     assert_eq!(leaves.time.as_ref().unwrap().after.as_ref().unwrap().event, Some(new.clone()));
     assert_eq!(project.record::<Thread>(&slug("main")).unwrap().events, [slug("tobin-leaves"), new.clone()]);
     let fact = project.record::<Fact>(&slug("a-secret")).unwrap();
@@ -57,7 +57,7 @@ fn changing_a_thread_or_fact_id() {
 
     let new = slug("the-inheritance");
     assert_eq!(project.change_record_id::<Thread>(&thread, &new).unwrap(), 2);
-    assert_eq!(project.record::<Event>(&slug("arrival")).unwrap().threads, [new.clone()]);
+    assert_eq!(project.record::<Event>(&slug("arrival")).unwrap().threads, std::slice::from_ref(&new));
     assert_eq!(project.scene(&slug("dockside")).unwrap().meta().threads, [new.clone(), slug("other")]);
     assert!(project.record::<Thread>(&new).is_some());
 
@@ -95,7 +95,7 @@ fn changing_a_scene_id_updates_story_records() {
     let new = slug("the-docks");
     project.change_scene_id(&dockside, &new).unwrap();
     let arrival = project.record::<Event>(&slug("arrival")).unwrap();
-    assert_eq!(arrival.depicted_in, [new.clone()]);
+    assert_eq!(arrival.depicted_in, std::slice::from_ref(&new));
     assert_eq!(arrival.time.as_ref().unwrap().before.as_ref().unwrap().scene, Some(new.clone()));
     assert_eq!(arrival.source_hashes.get(&new), Some(&hash));
     assert!(!arrival.source_hashes.contains_key(&dockside));

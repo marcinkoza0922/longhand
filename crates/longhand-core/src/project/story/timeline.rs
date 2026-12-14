@@ -33,7 +33,7 @@ impl Project {
     /// through the current timeline). Fails, in words, on a bad shape, an
     /// unknown calendar, a missing reference or one without a time, or a
     /// date the calendar doesn't have.
-    pub fn resolve_time(&self, spec: &TimeSpec) -> std::result::Result<Span, String> {
+    pub fn resolve_time(&self, spec: &TimeSpec) -> Result<Span, String> {
         spec.check()?;
         if let Some(calendar) = &spec.calendar
             && self.calendars().get(calendar).is_none()

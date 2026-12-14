@@ -164,14 +164,14 @@ impl Project {
         if errors.is_empty() { Ok(()) } else { Err(FieldError::Invalid(errors.join("\n"))) }
     }
 
-    fn check_change(&self, value: &Value) -> std::result::Result<Change, String> {
+    fn check_change(&self, value: &Value) -> Result<Change, String> {
         let Value::Object(map) = value else {
             return Err(format!("a change is an object, not {} ({value}). {CHANGE_HELP}", value_kind(value)));
         };
         if let Some(other) = map.keys().find(|k| !CHANGE_KEYS.contains(&k.as_str())) {
             return Err(format!("a change has no \"{other}\". {CHANGE_HELP}"));
         }
-        let text = |key: &str| -> std::result::Result<Option<String>, String> {
+        let text = |key: &str| -> Result<Option<String>, String> {
             match map.get(key) {
                 None | Some(Value::Null) => Ok(None),
                 Some(v) => match scalar_string(v) {

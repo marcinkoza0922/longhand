@@ -193,9 +193,9 @@ fn roman_value(s: &[char]) -> Option<u32> {
     let mut total = 0;
     for (i, &v) in values.iter().enumerate() {
         if values.get(i + 1).is_some_and(|&next| next > v) {
-            total -= v as i64;
+            total -= i64::from(v);
         } else {
-            total += v as i64;
+            total += i64::from(v);
         }
     }
     let total = u32::try_from(total).ok().filter(|t| (1..400).contains(t))?;

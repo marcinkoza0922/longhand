@@ -163,7 +163,7 @@ impl StoryTarget {
 }
 
 /// A record file's text, parsed; its id must match the file name.
-pub(crate) fn parse_record<R: StoryRecord>(text: &str, id: &Slug) -> std::result::Result<R, String> {
+pub(crate) fn parse_record<R: StoryRecord>(text: &str, id: &Slug) -> Result<R, String> {
     let record: R = records::from_toml(text)?;
     if record.id() != id {
         return Err(format!("id {} doesn't match the file name; file skipped until they match", record.id()));
