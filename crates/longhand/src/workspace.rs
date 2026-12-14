@@ -196,6 +196,8 @@ pub struct Workspace {
     /// binder ids (1) and their groups' (how many inside).
     stale: Vec<longhand_core::story::stale::StaleRecord>,
     stale_ids: Rc<HashMap<SharedString, usize>>,
+    /// In focus mode: what was shown before it (`focus`).
+    focus_mode: Option<focus::FocusMode>,
     _dialog_subscription: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
@@ -268,6 +270,7 @@ impl Workspace {
             story_selection: None,
             stale: Vec::new(),
             stale_ids: Rc::default(),
+            focus_mode: None,
             _dialog_subscription: None,
             _subscriptions: subscriptions,
         };
@@ -409,6 +412,7 @@ impl Workspace {
         self.pending_save = None;
         self.save_state = SaveState::Saved;
         self.open = Some(item);
+        self.sync_focus_mode(cx);
         self.story_selection = None;
         self.inspector_dirty = true;
         self.push_sheet_staleness(cx);
@@ -682,14 +686,16 @@ impl Workspace {
     fn persist_ui_state(&self, cx: &App) {
         let item = self.open.as_ref().map(|open| open.target.id().to_string());
         let cursor = self.prose_editor(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
+        // Not focus mode's hidden panels: it isn't remembered.
+        let (show_binder, show_inspector, show_bottom_panel) = self.chosen_panels();
         self.ui_state.save(&UiState {
             scene: self.open_scene_id().map(|id| id.to_string()),
             item,
             cursor,
             view: Some(self.view_mode.key().to_owned()),
-            hide_binder: !self.show_binder,
-            hide_inspector: !self.show_inspector,
-            show_bottom_panel: self.show_bottom_panel,
+            hide_binder: !show_binder,
+            hide_inspector: !show_inspector,
+            show_bottom_panel,
             bottom_tab: Some(self.bottom_panel.read(cx).tab().key().to_owned()),
             recent_commands: self.recent_commands.clone(),
             recent: self.recent_items.clone(),
@@ -1720,9 +1726,11 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_reject_proposal))
             .on_action(cx.listener(Self::on_next_review_item))
             .on_action(cx.listener(Self::on_previous_review_item))
+            .on_action(cx.listener(Self::on_toggle_focus_mode))
+            .on_action(cx.listener(Self::on_toggle_typewriter))
             .size_full()
             .child(div().flex_1().min_h_0().child(main))
-            .child(self.render_status_bar(&counts, cx))
+            .when(!self.in_focus_mode(), |this| this.child(self.render_status_bar(&counts, cx)))
     }
 }
 
@@ -1764,6 +1772,7 @@ mod annotations;
 mod bible;
 mod diagnostics;
 mod external;
+mod focus;
 mod pickers;
 mod prompt;
 mod records;

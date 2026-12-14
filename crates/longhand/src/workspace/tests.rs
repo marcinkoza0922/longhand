@@ -598,6 +598,7 @@ mod annotations;
 mod bible;
 mod diagnostics;
 mod external;
+mod focus;
 mod records;
 mod review;
 mod story_inspector;
