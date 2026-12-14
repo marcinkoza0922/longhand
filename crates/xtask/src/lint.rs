@@ -66,7 +66,7 @@ pub fn check(root: &Path) -> Result<Report> {
     let repo = Repo::open(root)?;
     let mut problems = checks::all(&repo, &allow);
     problems.sort_by(|a, b| (a.severity, &a.path, a.line).cmp(&(b.severity, &b.path, b.line)));
-    Ok(Report { problems, temporary: allow.temporary.len() })
+    Ok(Report { problems })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -105,8 +105,6 @@ impl fmt::Display for Problem {
 
 pub struct Report {
     pub problems: Vec<Problem>,
-    /// How many `.rs` files are still on the allowlist's temporary list.
-    pub temporary: usize,
 }
 
 impl Report {
@@ -115,16 +113,12 @@ impl Report {
     }
 
     fn summary(&self) -> String {
-        let mut line = format!(
+        format!(
             "lint: {} errors, {} warnings, {} infos",
             self.count(Severity::Error),
             self.count(Severity::Warning),
             self.count(Severity::Info)
-        );
-        if self.temporary > 0 {
-            line += &format!("; {} .rs files still on the temporary list in {}", self.temporary, allow::PATH);
-        }
-        line
+        )
     }
 }
 

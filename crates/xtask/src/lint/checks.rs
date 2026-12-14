@@ -109,12 +109,10 @@ fn stale_allowances(repo: &Repo, allow: &Allowlist) -> Vec<Problem> {
         let text = repo.text(path)?;
         Some(if is_rust(path) { text.lines().count() > MAX_RS_LINES } else { markdown::word_count(&text) > MAX_WORDS })
     };
-    let paths =
-        allow.exceptions.keys().map(|p| (p, "exception")).chain(allow.temporary.iter().map(|p| (p, "temporary")));
-    for (path, list) in paths {
+    for path in allow.exceptions.keys() {
         let message = match over(path).filter(|_| repo.is_file(path)) {
-            None => format!("`{path}` is on the {list} list but doesn't exist: remove it"),
-            Some(false) => format!("`{path}` is on the {list} list but is within its limit now: remove it"),
+            None => format!("`{path}` is an exception but doesn't exist: remove it"),
+            Some(false) => format!("`{path}` is an exception but is within its limit now: remove it"),
             Some(true) => continue,
         };
         problems.push(Problem::new(Severity::Error, allow::PATH, 1, message));

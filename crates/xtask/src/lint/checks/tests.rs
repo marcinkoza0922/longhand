@@ -113,7 +113,8 @@ fn sizes_and_docs_follow_the_rules_and_the_allowlist() {
     ]);
     let allow = Allowlist::parse(
         "[[exception]]\npath = \"docs/table.md\"\nreason = \"one table\"\n\n\
-         [temporary]\nreason = \"old\"\nrs_files = [\"crates/a/src/allowed.rs\", \"crates/a/src/short.rs\"]\n",
+         [[exception]]\npath = \"crates/a/src/allowed.rs\"\nreason = \"tables\"\n\n\
+         [[exception]]\npath = \"crates/a/src/short.rs\"\nreason = \"was long\"\n",
     )
     .unwrap();
     let mut found = messages(rust_files(&repo, &allow));
@@ -127,8 +128,8 @@ fn sizes_and_docs_follow_the_rules_and_the_allowlist() {
             "crates/longhand/manual/story.md:1: info: 2,500 words, (the manual isn't held to the doc limit)",
             "docs/big.md:1: error: 3,001 words, over 3,000: split it into a directory with a README.md",
             "docs/longish.md:1: warning: 2,001 words, over 2,000: aim lower, or split it",
-            "crates/xtask/lint-allow.toml:1: error: `crates/a/src/short.rs` is on the temporary list but is within \
-             its limit now: remove it",
+            "crates/xtask/lint-allow.toml:1: error: `crates/a/src/short.rs` is an exception but is within its \
+             limit now: remove it",
         ]
     );
 }
