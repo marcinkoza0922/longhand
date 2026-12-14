@@ -133,8 +133,16 @@ fn copy_dir(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
+/// `crates/xtask` in the checkout `cargo xtask` was run from. Cargo sets
+/// `CARGO_MANIFEST_DIR` when it runs the binary, too; the path compiled in
+/// is only the fallback, since worktrees sharing one build folder share one
+/// `xtask` binary, built from whichever of them built last.
+fn manifest_dir() -> PathBuf {
+    std::env::var_os("CARGO_MANIFEST_DIR").map_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")), PathBuf::from)
+}
+
 fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).expect("crates/xtask is two levels down").to_path_buf()
+    manifest_dir().ancestors().nth(2).expect("crates/xtask is two levels down").to_path_buf()
 }
 
 fn which(program: &str) -> Option<PathBuf> {

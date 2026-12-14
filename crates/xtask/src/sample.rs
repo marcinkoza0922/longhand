@@ -3,7 +3,7 @@
 //! its writing sessions moved up to today.
 
 use std::path::{Path, PathBuf};
-use std::{env, fs};
+use std::fs;
 
 use longhand_core::Project;
 
@@ -16,7 +16,7 @@ pub(crate) fn sample_project(dir: &Path) -> Result<PathBuf> {
         fs::remove_dir_all(dir)?;
     }
     let project = Project::create(dir, "Harbour")?;
-    copy_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("sample"), project.root())?;
+    copy_dir(&crate::manifest_dir().join("sample"), project.root())?;
     // The sample's prose is British ("harbourmaster", "quarrelled").
     let manifest = project.root().join(longhand_core::manifest::MANIFEST_FILE);
     let mut table: toml::Table = fs::read_to_string(&manifest)?.parse()?;
