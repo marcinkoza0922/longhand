@@ -6,11 +6,12 @@
 //!
 //! All three use one GPUI Kit `EditorState` (the code-editor mode, set up for
 //! prose: soft wrap, a serif font, no line numbers, folding, indent guides,
-//! auto-closing or active-line band), so switching views keeps the text, the
-//! selection and the undo history. Hidden markers are *inline tokens*:
-//! atomic ranges drawn by our own (empty) element, which the cursor steps
-//! over in one keypress and backspace deletes whole (tokens in the code
-//! editor are a vendored change, `vendor/gpui-base/LONGHAND.md`). The code
+//! auto-closing or active-line band, and word-processor keys, `prose_keys`),
+//! so switching views keeps the text, the selection and the undo history.
+//! Hidden markers are *inline tokens*: atomic ranges drawn by our own (empty)
+//! element, which the cursor steps over in one keypress and backspace
+//! deletes whole (tokens in the code editor are a vendored change,
+//! `vendor/gpui-base/LONGHAND.md`). The code
 //! editor adds what the textarea lacks: the overview ruler and spacers
 //! (`marks`, `spacing`). See `docs/spikes/prose-editor.md`.
 
@@ -44,6 +45,7 @@ mod diagnostics;
 mod links;
 pub mod marks;
 mod modal;
+mod prose_keys;
 mod spacing;
 #[cfg(test)]
 mod tests;
@@ -603,6 +605,7 @@ impl Render for SceneEditor {
             .key_context(key_context)
             .capture_key_down(cx.listener(Self::on_modal_key_down));
         let root = Self::diagnostic_actions(root, cx);
+        let root = Self::prose_key_actions(root, cx);
         Self::annotation_actions(Self::modal_actions(root, cx), cx)
             .on_action(cx.listener(Self::on_toggle_italic))
             .on_action(cx.listener(Self::on_toggle_bold))

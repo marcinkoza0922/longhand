@@ -98,6 +98,20 @@ context = "SceneEditor > Input"
 
 [section.bindings]
 "ctrl-." = "scene_editor::FixDiagnostic"
+# Prose, not code: Home and End go to the start and end of the paragraph
+# (not of the wrapped row first), Enter adds no indentation, and Tab and the
+# indent keys do nothing (indented lines are code blocks in Markdown). In
+# the search panel these keys keep their usual meaning.
+"home" = "prose::LineStart"
+"end" = "prose::LineEnd"
+"shift-home" = "prose::SelectToLineStart"
+"shift-end" = "prose::SelectToLineEnd"
+"enter" = "prose::Newline"
+"shift-enter" = "prose::Newline"
+"tab" = "prose::NoIndent"
+"shift-tab" = "prose::NoIndent"
+"ctrl-]" = "prose::NoIndent"
+"ctrl-[" = "prose::NoIndent"
 
 [[section]]
 # An entity sheet: its form (EntitySheetFields) above its prose.
