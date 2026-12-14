@@ -542,7 +542,7 @@ closed annotation, spelling, grammar).
   row: the editor's rows are all one height, so a spacer can add whole rows
   but can't make a blank line shorter. Real paragraph spacing (less than a
   row) needs rows of different heights in the vendored engine; see
-  `docs/spikes/prose-editor.md`, "Milestone 4".
+  `docs/spikes/prose-editor.md`, "Milestone 4". Scheduled with milestone 7.
 
 ### Automatic entity links
 
@@ -931,10 +931,10 @@ context = "SceneEditor && mode == normal > Input"
 | 1 | Writing | Scene editor (three views), structure editing, word counts, autosave, git auto-commit — *done* |
 | 2 | Keyboard | Keymap system, Helix and Vim presets, pickers, command palette, prose text objects — *done* (annotation picker moves to milestone 4) |
 | 3 | Bible | Entity types and sheets, auto-linking, inspector — *done* (`link`/`no-link` overrides move to milestone 4) |
-| 4 | Annotations | Comments, suggestions, link overrides, re-anchoring, Harper; gutter, overview ruler and spacing in the prose editor (vendored GPUI Kit, §5) |
+| 4 | Annotations | Comments, suggestions, link overrides, re-anchoring, Harper; gutter, overview ruler and spacing in the prose editor (vendored GPUI Kit, §5) — *done* (paragraph spacing of less than a row moves to milestone 7) |
 | 5 | Agents | `longhand mcp`, AGENTS.md/.mcp.json generation, provenance, proposals, Review panel |
 | 6 | Story views | Calendars, timeline, knowledge matrix, thread graph, staleness |
-| 7 | Polish | Themes (bundled kitty, Ghostty and Helix collections, theme picker, user import), manual, stats and goals, revision passes, focus mode |
+| 7 | Polish | Themes (bundled kitty, Ghostty and Helix collections, theme picker, user import), manual, stats and goals, revision passes, focus mode, paragraph spacing in the prose editor |
 | 8 | Interchange | Export formats, project archive, Scrivener and DOCX import |
 
 ---
@@ -950,7 +950,7 @@ These need to be checked early, mostly as part of the milestone 0 spike.
    code-editor mode (`EditorState`) for the overview ruler and spacers.
    `gpui-base` is vendored since milestone 2 (block caret, tokens in the code
    editor; `vendor/gpui-base/LONGHAND.md`). Paragraph spacing of less than a
-   row is still open (§5).
+   row is still open (§5; milestone 7).
 2. **Git push.** Push runs the system `git` binary (see §7). If `gix`'s own
    push support turns out to be mature enough, that could change later; it
    isn't needed for anything else.
