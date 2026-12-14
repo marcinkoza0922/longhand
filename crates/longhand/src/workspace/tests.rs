@@ -299,22 +299,32 @@ fn renaming_and_changing_ids(cx: &mut TestAppContext) {
 /// A workspace in a window with GPUI Kit's `Root`, which dialogs need.
 fn setup_with_root(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspace>, &mut VisualTestContext) {
     init(cx);
-    cx.update(|cx| cx.set_reduce_motion(true));
     let dir = tempfile::tempdir().unwrap();
-    let project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-    let root = project.root().to_path_buf();
+    let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let (workspace, cx) = open_with_root(cx, &root, UiStateStore::none());
+    (dir, root, workspace, cx)
+}
+
+/// Open a project in a window with GPUI Kit's root view, which dialogs need.
+fn open_with_root<'a>(
+    cx: &'a mut TestAppContext,
+    root: &Path,
+    store: UiStateStore,
+) -> (Entity<Workspace>, &'a mut VisualTestContext) {
+    cx.update(|cx| cx.set_reduce_motion(true));
+    let project = Project::open(root).unwrap();
     let slot = std::rc::Rc::new(std::cell::RefCell::new(None));
     let (_, cx) = cx.add_window_view({
         let slot = slot.clone();
         move |window, cx| {
-            let ws = cx.new(|cx| Workspace::with_ui_state(project, UiStateStore::none(), window, cx));
+            let ws = cx.new(|cx| Workspace::with_ui_state(project, store, window, cx));
             *slot.borrow_mut() = Some(ws.clone());
             gpui_kit::base::Root::new(ws, window, cx)
         }
     });
     cx.run_until_parked();
     let workspace = slot.borrow_mut().take().unwrap();
-    (dir, root, workspace, cx)
+    (workspace, cx)
 }
 
 #[gpui::test]

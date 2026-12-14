@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use longhand_core::{Project, Slug};
 
-use super::{head_summary, init, open};
+use super::{head_summary, init, open_with_root as open};
 use crate::binder::BinderRef;
 use crate::inspector::InspectorEvent;
 use crate::ui_state::UiStateStore;
@@ -61,7 +61,10 @@ fn open_target(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Opt
     workspace.read_with(cx, |ws, _| ws.open.as_ref().map(|open| open.target.clone()))
 }
 
+/// Select an item in the binder, with focus in the binder as when the
+/// writer moves there.
 fn select(workspace: &Entity<Workspace>, item: BinderRef, cx: &mut VisualTestContext) {
+    cx.simulate_keystrokes("ctrl-1");
     workspace.update(cx, |ws, cx| ws.select_in_binder(&item, cx));
     cx.run_until_parked();
 }

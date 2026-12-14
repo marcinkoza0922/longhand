@@ -1000,10 +1000,15 @@ impl Workspace {
             input.set_selected_range(0..len, cx);
         });
         let submit = Rc::new(submit);
+        // Enter in the input and the dialog's OK can both fire; act once.
+        let done = Rc::new(Cell::new(false));
         let run = {
             let input = input.clone();
             let submit = submit.clone();
             move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                if done.replace(true) {
+                    return;
+                }
                 let value = input.read(cx).value().to_string();
                 match submit(this, value, window, cx) {
                     Ok(()) => this.notice = None,
@@ -1309,6 +1314,14 @@ impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.inspector_dirty && self.show_inspector {
             self.refresh_inspector(window, cx);
+        }
+        // The focused view can go away (the binder opened another item while
+        // focus was in the old one); keys would then reach nothing.
+        if window.focused(cx).is_none() {
+            match &self.open {
+                Some(_) => self.on_focus_editor(&FocusEditor, window, cx),
+                None => self.focus.focus(window, cx),
+            }
         }
         let counts = self.word_counts(cx);
         let main = if self.show_binder || self.show_inspector {
