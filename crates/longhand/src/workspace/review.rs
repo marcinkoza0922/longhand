@@ -1,4 +1,4 @@
-//! The bottom panel in the workspace (`docs/design.md` §8, Layout): its
+//! The bottom panel in the workspace (`docs/design/ui/README.md#layout`): its
 //! place under the editor, the Review tab's items (proposals, suggestions
 //! and comments by agents and Harper, and stale records), accepting and rejecting
 //! proposals, and the status bar's count of them.

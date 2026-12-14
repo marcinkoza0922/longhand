@@ -14,11 +14,11 @@ fn long_text() -> String {
     (1..=40).map(|n| format!("Paragraph {n} of the scene.")).collect::<Vec<_>>().join("\n\n")
 }
 
-fn editor<'a>(
-    cx: &'a mut TestAppContext,
+fn editor(
+    cx: &mut TestAppContext,
     preset: Preset,
     typewriter: bool,
-) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
+) -> (Entity<SceneEditor>, &mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         let config = Config {

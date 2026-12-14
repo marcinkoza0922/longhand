@@ -1,6 +1,6 @@
 //! Following changes made to the project folder outside the app: agents
-//! through the MCP server, a text editor, git (`docs/design.md` §4,
-//! Conflicts, "In the app").
+//! through the MCP server, a text editor, git
+//! (`docs/design/agents/conflicts.md`, "In the app").
 //!
 //! A `notify` watcher on the project folder raises a [`Signal`] from its
 //! own thread; the workspace waits for it on the main thread and, once no

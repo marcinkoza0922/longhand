@@ -1,4 +1,4 @@
-//! Import (`docs/design.md` §9). Every import first builds an
+//! Import (`docs/design/import-export/import.md`). Every import first builds an
 //! [`ImportPlan`] without touching anything, for the app to show; only
 //! [`apply`] or [`new_project`] write it.
 //!

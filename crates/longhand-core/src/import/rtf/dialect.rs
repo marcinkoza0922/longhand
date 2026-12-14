@@ -200,12 +200,11 @@ fn remove_style_markers(atoms: Vec<Atom>) -> Vec<Atom> {
     let mut out = Vec::with_capacity(atoms.len());
     let mut i = 0;
     while i < atoms.len() {
-        if matches!(atoms[i], Atom::Char('<', _)) {
-            if let Some(len) = style_marker_len(&atoms[i..]) {
+        if matches!(atoms[i], Atom::Char('<', _))
+            && let Some(len) = style_marker_len(&atoms[i..]) {
                 i += len;
                 continue;
             }
-        }
         out.push(atoms[i]);
         i += 1;
     }

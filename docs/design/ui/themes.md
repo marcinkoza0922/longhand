@@ -1,0 +1,195 @@
+# Themes
+
+- Themes are TOML files. Longhand has its own default light and dark themes.
+- **Bundled theme collections.** Every color theme that ships out of the box
+  with **kitty**, **Ghostty** and **Helix** is bundled, converted to Longhand
+  themes, and can be picked by name from a fuzzy theme picker with live
+  preview.
+  - Helix themes map Helix scopes (`ui.background`, `ui.selection`,
+    `ui.statusline`, `markup.italic`, `diagnostic.error`, …) to Longhand UI
+    tokens.
+  - kitty and Ghostty themes are terminal palettes: background, foreground,
+    cursor, selection and the 16 ANSI colors. Longhand derives its UI tokens
+    from them (panels and borders by mixing background and foreground; accents
+    and the semantic palette from the ANSI colors).
+  - The conversion runs at **build time** from pinned snapshots of the
+    upstream theme sets. The generated themes are embedded in the binary, so
+    nothing is fetched at runtime.
+  - Each theme keeps its upstream name, author and license, shown in the
+    picker and in an "About themes" page. Themes whose license doesn't allow
+    redistribution are left out.
+  - Where one theme exists in more than one collection (Gruvbox, Dracula,
+    Catppuccin, …), the Helix version is preferred because it carries the most
+    UI detail. Duplicates are listed once.
+- **User themes**: Helix, kitty (`.conf`) and Ghostty theme files can also be
+  imported by the user with the same conversion.
+- **Prose typography** (font, size, line height, measure) is configured
+  separately from the color theme.
+- **The semantic palette** (thread colors, entity types, knowledge states) is
+  a separate, colorblind-safe palette that every theme adjusts for contrast.
+  Information is never conveyed by color alone.
+
+**In the app (milestone 7).**
+
+- **`crates/longhand-theme`** (no GUI dependencies) holds the theme
+  format, the Helix, kitty and Ghostty converters, the color math and the
+  semantic palette. The app uses it, and so does the app's `build.rs`,
+  which converts the bundled snapshots and embeds the result.
+- **Format.** A Longhand theme sets a small set of base tokens; the rest of
+  GPUI Kit's theme colors are derived from them, and any GPUI Kit color key
+  can also be set directly to override what is derived:
+
+  ```toml
+  name = "Gruvbox Dark"
+  mode = "dark"                  # light | dark
+  author = "…"
+  license = "MIT"
+  source = "helix:gruvbox"       # collection:name; absent for hand-written themes
+
+  [colors]                       # base tokens
+  background = "#282828"
+  foreground = "#ebdbb2"
+  # muted, border, panel, accent, selection, cursor, status_bar,
+  # info, success, warning, danger,
+  # red, green, yellow, blue, magenta, cyan (and bright_*)
+
+  [overrides]                    # GPUI Kit theme keys, as in its JSON themes
+  # "tab_bar.background" = "#1d2021"
+
+  [semantic]                     # optional; derived when absent
+  # thread-1 … thread-8
+  ```
+
+- **Defaults.** Longhand Light and Longhand Dark are hand-written. With no
+  theme set, Longhand follows the system's light or dark appearance.
+  `config.toml`:
+
+  ```toml
+  [theme]
+  name = "Gruvbox Dark"   # one theme, always; or:
+  light = "Longhand Light"
+  dark = "Longhand Dark"  # follow the system with these two
+  ```
+
+- **Snapshots** of the upstream sets live in
+  `crates/longhand-theme/upstream/{helix,kitty,ghostty}/`, theme files and
+  license files only, with `upstream/SOURCES.toml` naming each repository
+  and the commit taken. `cargo xtask themes update` refreshes them and
+  rewrites the license report.
+- **Licenses.** Each theme's license is taken from its file's header
+  (kitty), its collection's per-theme credits, or its collection's license.
+  A theme whose license can't be established as allowing redistribution is
+  left out, and listed with the reason in `upstream/EXCLUDED.md`.
+- **Duplicates** are matched on the name, lowercased, without punctuation
+  or a trailing "theme"; Helix wins, then kitty, then Ghostty.
+- **Terminal palettes** (kitty, Ghostty): panels and borders mix the
+  background toward the foreground (about 4% and 12%), muted text about
+  55%; the accent is the ANSI blue, or the cursor color if it's distinct;
+  the selection is the palette's own or the background mixed 30% toward
+  the accent; info, success, warning and danger are the ANSI blue, green,
+  yellow and red.
+- **The semantic palette** starts from Okabe–Ito (colorblind-safe), eight
+  slots `thread-1` … `thread-8`. Each theme shifts their lightness (in
+  OKLCH) until each has at least 3:1 contrast with the background. Thread
+  colors, revision passes and knowledge states use it; knowledge states
+  keep their icons.
+- **Theme picker** ("Choose theme…": `Ctrl+K Ctrl+T`; `leader T`): every
+  theme, bundled and user, with its mode, collection and author, filtered
+  as you type. Moving through the list previews the theme live; Enter
+  keeps it and writes `[theme] name` to `config.toml`; Escape restores
+  the one before.
+- **User themes.** "Import theme…" asks for a file (Helix `.toml`, kitty
+  `.conf`, Ghostty), detects the format, converts it, writes it to
+  `~/.config/longhand/themes/<slug>.toml` and applies it. Longhand theme
+  files put there by hand load too; a user theme with a bundled theme's
+  name wins. A file that can't be read is reported and skipped.
+- **About themes** is a page of the manual, generated by `build.rs`:
+  every bundled theme with its collection, author, license and upstream,
+  and the excluded ones with the reason.
+- **Prose typography** in `config.toml`, separate from the theme:
+
+  ```toml
+  [prose]
+  font = "Literata"          # default: the platform's serif
+  size = 17                  # px
+  line_height = 1.6
+  measure = 70               # characters per line, of the prose font
+  paragraph_spacing = 0.5    # rows, between paragraphs (../editor/README.md)
+  ```
+
+- Settled while building it:
+  - **Where Ghostty's themes come from.** Ghostty keeps none of its own:
+    its `build.zig.zon` pins a release tarball of
+    [iTerm2-Color-Schemes](https://github.com/mbadolato/iTerm2-Color-Schemes)
+    (`iterm2_themes`), whose `ghostty/` directory is what Ghostty ships.
+    The snapshot takes the release tag Ghostty pins (checked: the
+    tarball's files are the same as `ghostty/` at that tag), and
+    `SOURCES.toml` records the Ghostty commit it was read from.
+  - **Licenses, per collection** (`crates/longhand-theme/src/license.rs`):
+    - *Helix* (repository MPL-2.0): a theme's own `# License:` comment,
+      else a file in `runtime/themes/licenses/` named after it, else
+      MPL-2.0. A few themes ported from GPL sources say so only
+      upstream; those are recorded by hand after reading their sources
+      (Modus, Kaolin, Naysayer, Emacs: GPL-3.0).
+    - *kitty* (kitty-themes, GPL-3.0): a theme's `## license:` header,
+      else the repository's GPL-3.0. 190 files have no header.
+    - *Ghostty*: iTerm2-Color-Schemes is MIT as a collection, but its
+      `licenses.yml` records research into each theme's own license;
+      what it marks `unknown` or `nonfree` is left out (582 unknown, 18
+      nonfree, and one theme missing from it). A theme it marks nonfree
+      is left out of the other collections too (Monokai Pro: five Helix
+      variants).
+  - **Copyleft themes aren't bundled.** Compiled into the binary, a
+    GPL, LGPL, AGPL or CC-BY-SA theme would put Longhand (Apache-2.0)
+    under its terms, so those are left out like unlicensed ones (275,
+    most of them kitty themes without a header). MPL-2.0 is file-level
+    and its source ships in the repository, so Helix's themes are in.
+    Anyone can still import a copyleft theme for themselves.
+  - **Counts** at the first snapshot: Helix 189 bundled (29 left out),
+    kitty 211 (273), Ghostty 488 (757); 888 in all, plus Longhand's two.
+    Left out: 606 for their license, 275 copyleft, 10 Helix themes that
+    can't be converted (they have no `ui.background` and show the
+    terminal's own), 168 duplicates. `upstream/EXCLUDED.md` lists each
+    with the reason, and "About themes" repeats it. A Helix theme whose
+    parent (`inherits`) is left out is left out too. The snapshots hold
+    only the bundled themes and the license files (4.6 MB).
+  - **Legibility is enforced, not trusted.** Derivation keeps text at
+    4.5:1 against the background (12 bundled themes have their
+    foreground adjusted, e.g. Poimandres White), muted text at 4:1, the
+    accent at 3:1, and selected text at 2.5:1 against the selection
+    (trying smaller mixes toward the accent when a theme's own selection
+    is too strong). A test checks every bundled theme.
+  - **What derivation leaves to GPUI Kit.** Button variants
+    (`button.primary.*` etc.) unless overridden; GPUI Kit derives them
+    from the base colors. `chart.1`–`chart.5` are the semantic palette's
+    first five slots.
+  - **The semantic palette.** Okabe–Ito's black is `thread-8`; dark
+    themes lighten it to a gray. Knowledge states: Suspects `thread-7`
+    (yellow), Knows `thread-3` (green), Believes falsely `thread-2`
+    (vermilion), Forgot `thread-4` (pink); Unaware is muted text.
+    `theme::semantic_color("thread-N")` gives a slot's color, for
+    revision passes.
+  - **Picker.** The theme in use is listed first. Typing previews the
+    top match, as moving does. Closing the picker any way but Enter
+    restores the theme from before.
+  - **Names.** `[theme]` names match exactly, else ignoring case and
+    punctuation (`gruvbox_dark_hard` finds "Gruvbox Dark Hard"). An
+    unknown name is reported in the status bar and Longhand's own theme
+    for the appearance is used.
+  - **The themes directory** (`$XDG_CONFIG_HOME/longhand/themes/`)
+    holds Longhand theme files only; a Helix, kitty or Ghostty file put
+    there is reported as needing "Import theme…". Import writes the
+    converted theme with a comment naming the file it came from; a
+    Helix theme's `inherits` is looked up beside the file, then among
+    Helix's own themes (all of them, bundled or not). "Reload keymaps"
+    reads the themes directory again too.
+  - **Measure.** Characters are measured as the average advance of a
+    sample of English prose (letters, spaces, punctuation) in the prose
+    font at the prose size, as GPUI's text system shapes it; the column
+    is `measure` of those plus the editor's padding. Entity and record
+    sheets use the same width. `[prose] font` wins over the
+    `LONGHAND_PROSE_FONT` variable, which wins over the built-in list of
+    serifs. Size is clamped to 8–72 px, line height to 1–3, measure to
+    20–200.
+  - `cargo xtask shot --theme NAME` (repeatable) screenshots in a theme,
+    through a private `XDG_CONFIG_HOME`.

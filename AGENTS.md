@@ -6,9 +6,10 @@ novel projects.
 
 ## Start here
 
-- `docs/design.md` is the source of truth for product decisions and the
-  milestone plan. Read it before proposing or implementing anything, and
-  update it when a decision changes.
+- `docs/design/` is the source of truth for product decisions and the
+  milestone plan. Start at `docs/design/README.md`, which indexes the
+  parts; read the ones your change touches before proposing or
+  implementing anything, and update them when a decision changes.
 - `docs/spikes/` holds technical investigations and their conclusions.
 - `crates/longhand/manual/` is the user manual, shown in the app. When a
   change alters what the writer sees or does (a command, a key, a setting,
@@ -30,10 +31,26 @@ novel projects.
 ```sh
 cargo run -p longhand -- path/to/project
 cargo nextest run --profile agent    # quiet unless something fails
+cargo xtask lint                     # the size and structure rules below
+cargo lint-rs                        # clippy, every crate and target; fails on any warning
 ```
 
 Use `cargo nextest`, not `cargo test`. The `agent` profile in
 `.config/nextest.toml` prints only failures, grouped at the end.
+
+## Lints
+
+The last three commands above must pass before a change is done. Lint levels
+are in `[workspace.lints]` in the root `Cargo.toml`, with a comment on why
+each is there; thresholds and test exemptions are in `clippy.toml`.
+
+- Outside tests, don't `unwrap()` or `panic!`: return an error, or use
+  `.expect("why this can't fail")` for a real invariant.
+- To suppress a lint, write `#[expect(lint, reason = "...")]` on the
+  smallest item that needs it. `#[allow]` is itself a warning: an
+  expectation that stops firing is reported, so stale ones get removed.
+- Fix the code rather than suppress when you reasonably can, and never
+  turn a workspace lint off to get a change through.
 
 ## Size and structure
 
@@ -51,6 +68,9 @@ Use `cargo nextest`, not `cargo test`. The `agent` profile in
   adds, splits, moves or renames a doc.
 - Links, and `docs/….md#anchor` mentions in docs, code comments and config,
   must resolve. Mention a doc a plan will create as `` `docs/x.md` (new)``.
+- `cargo xtask lint` checks all of this and prints `path:line:` problems.
+  Exceptions the rules allow go in `crates/xtask/lint-allow.toml`, each
+  with a reason. A test runs the lint, so `cargo nextest` fails too.
 
 ## Tooling for testing and debugging: build it
 

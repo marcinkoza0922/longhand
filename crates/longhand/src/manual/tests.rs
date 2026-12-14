@@ -1,3 +1,4 @@
+//! Tests for the manual: anchors, links, keys and the F1 table.
 use gpui::TestAppContext;
 
 use super::*;

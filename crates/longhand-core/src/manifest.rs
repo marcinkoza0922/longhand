@@ -77,8 +77,9 @@ impl TimelineSettings {
     }
 }
 
-/// `[goals]` in `longhand.toml`: word goals (`docs/design.md` §5, Writing
-/// aids). All optional; a scene's own goal is its `goal_words`.
+/// `[goals]` in `longhand.toml`: word goals
+/// (`docs/design/editor/writing-aids.md`). All optional; a scene's own goal
+/// is its `goal_words`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Goals {
@@ -105,9 +106,9 @@ impl Goals {
     }
 }
 
-/// `[export]` in `longhand.toml` (`docs/design.md` §9). The writer's own
-/// contact block for a standard manuscript is in the app's config, not
-/// here.
+/// `[export]` in `longhand.toml` (`docs/design/import-export/export.md`). The
+/// writer's own contact block for a standard manuscript is in the app's
+/// config, not here.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ExportSettings {
@@ -135,7 +136,7 @@ impl ExportSettings {
 }
 
 /// `[revision]` in `longhand.toml`: the project's revision passes
-/// (`docs/design.md` §6).
+/// (`docs/design/revision-tools.md`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RevisionSettings {
@@ -166,7 +167,7 @@ pub struct RevisionPass {
 }
 
 /// `[versioning]` in `longhand.toml`: limits that keep large files out of
-/// automatic commits (see `docs/design.md` §7).
+/// automatic commits (see `docs/design/version-control.md`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Versioning {
@@ -205,7 +206,7 @@ fn mb_to_bytes(mb: f64) -> u64 {
 }
 
 /// `[language]` in `longhand.toml`: the project dictionary and Harper rules
-/// turned off (see `docs/design.md` §5, Language tools).
+/// turned off (see `docs/design/editor/language-tools.md`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LanguageSettings {

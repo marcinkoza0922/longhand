@@ -1,4 +1,4 @@
-//! Longhand's color themes (`docs/design.md` §8, Themes).
+//! Longhand's color themes (`docs/design/ui/themes.md`).
 //!
 //! - [`Theme`]: the Longhand theme format, a TOML file of base tokens with
 //!   optional overrides of GPUI Kit's theme keys and of the semantic palette.
@@ -264,6 +264,7 @@ pub struct Bundled {
 }
 
 impl Bundled {
+    #[expect(clippy::panic, reason = "bundled themes ship in the binary; a bad one is a programming bug, not a user error")]
     pub fn theme(&self) -> Theme {
         Theme::parse(self.toml).unwrap_or_else(|e| panic!("bundled theme {}: {e}", self.name))
     }

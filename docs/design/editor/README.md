@@ -1,0 +1,71 @@
+# Editor
+
+- [Automatic entity links](entity-links.md): matching entity names in the prose, hover cards, overrides.
+- [Language tools](language-tools.md): spelling and grammar with Harper, and the project dictionary.
+- [Writing aids](writing-aids.md): word counts, goals, sessions and Progress, focus mode, typewriter scrolling, autocorrect.
+
+## Three views of one buffer
+
+The buffer is always the Markdown source. The view can be switched per pane
+with a single key:
+
+1. **Source**: raw Markdown with syntax styling.
+2. **Live preview**: formatting markers hidden except on the line with the cursor.
+3. **Rendered**: fully formatted text with a minimal formatting toolbar
+   (italic, bold, scene break, quote) and the usual shortcuts.
+
+Editing commands, motions and annotations work on the same buffer in every
+view. In live preview and rendered views, motions count visible characters.
+
+> ⚠ **Technical risk:** GPUI Kit's editor is built for code. Milestone 0
+> includes a spike to work out how far it can be extended for soft-wrapped
+> prose, hidden markers and inline decorations, and whether a custom prose
+> editor component is needed.
+
+### Gutter, overview ruler and spacing
+
+Milestone 1 built all three views on GPUI Kit's `TextareaState`, then the
+only mode with inline tokens (used to hide markers). Milestone 4 moved the
+prose editor to the code-editor mode (`EditorState`), for its overview
+ruler and spacers: `gpui-base` is vendored (see `AGENTS.md`) with inline
+tokens allowed in that mode, plus a few small hooks
+(`vendor/gpui-base/LONGHAND.md`). The editor is set up for prose (soft wrap,
+serif font, no line numbers, folding, indent guides, auto-closing or
+active-line band) and still keeps one buffer, selection and undo history
+for all three views.
+
+The editor takes **marks** in layers (annotations, diagnostics), each set
+whole by its owner: a mark is a range and a kind (comment, suggestion,
+closed annotation, spelling, grammar).
+
+- **Gutter**: a narrow column left of the text, outside the measure, so
+  the prose doesn't move when marks come and go. An icon sits beside the
+  *visual* row where a mark starts; the kind shows by icon and color.
+  Marks starting on one row share one icon, of the most important kind
+  (open comment, suggestion, grammar, spelling, closed), with a count badge
+  and a tooltip listing them. It is Longhand's own element, laid out from
+  the editor's text positions in the same frame: the editor's own gutter
+  icons are per buffer line, which here is a whole paragraph.
+- **Overview ruler**: the editor's own, on the scrollbar track: a tick per
+  mark, annotations in the left lane and diagnostics in the right.
+- Clicking a gutter icon or a ruler tick puts the cursor at the mark's
+  start and focuses the editor.
+- **Spacing**: in live preview and rendered, a scene break always has a
+  row of space above and below it: the blank lines beside it stay full
+  rows, and spacers add the row where the Markdown has no blank line.
+  Blank lines between paragraphs are shorter (below).
+- **Paragraph spacing** (milestone 7): in live preview and rendered, a
+  blank line between paragraphs is drawn `[prose] paragraph_spacing` rows
+  tall (`config.toml`; default 0.5), and in Source as a full row. It stays
+  a real row of the buffer that the cursor can stand on and type in. The
+  vendored engine gets rows of different heights: a height per display row
+  (the line height unless the editor's spacing hook says otherwise) and a
+  prefix sum for row ↔ y, used by scrolling, the visible range, revealing
+  the cursor, mouse hits and the overview ruler. Scene-break spacers stay
+  whole rows. *Done:* the heights come from the editor's spacer provider
+  (`LineHeight`), per buffer line; a run of blank lines with a paragraph
+  (or heading) on both sides is short, every line of it, while blank lines
+  at the start or end of the scene and beside a scene break stay full
+  rows. The caret on a short row is as short as the row. The setting is
+  read on each change and when it differs at render, and kept from 0.1 to
+  3 rows. See `docs/spikes/prose-editor/milestone-7.md`.

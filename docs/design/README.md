@@ -1,0 +1,65 @@
+# Longhand — Design
+
+A desktop application for writing novels, with first-class support for
+delegating story-bible maintenance to AI agents.
+
+Status: **draft**, assembled from the design interview (2026-12-13).
+All interview questions are resolved. Known technical risks are listed under
+[Risks](risks.md).
+
+## Parts
+
+- [Project layout](project-layout.md): the project folder, ids and references, and what lives outside it.
+- [File formats](file-formats/README.md): scenes, entity sheets, story records, annotations and provenance.
+- [Agents](agents/README.md): the MCP server, proposals, conflicts with the writer's edits.
+- [Editor](editor/README.md): the three views of a scene, entity links, language tools, writing aids.
+- [Revision tools](revision-tools.md): comments, suggestions, revision passes, snapshots.
+- [Version control](version-control.md): automatic commits, remotes, images and large files.
+- [UI](ui/README.md): layout, startup, the views, keymaps, themes and help.
+- [Import and export](import-export/README.md): manuscripts, the project archive, Scrivener and DOCX import.
+- [Risks](risks.md): technical risks and how each turned out.
+
+## Principles
+
+1. **Clarity and usability first, aesthetics second.** Longhand should look and
+   feel like a professional tool: dense, legible and predictable, closer to an
+   IDE than a consumer app.
+2. **Files are canonical.** Everything the writer might want to keep lives in
+   plain text files in the project folder. Nothing important exists only in a
+   database.
+3. **Agents assist, the writer decides.** Agents can build and maintain the story
+   bible, but they never change manuscript prose directly. They leave
+   annotations and suggestions that the writer accepts or rejects.
+4. **Everything is editable by hand.** Anything an agent generates can be viewed
+   and edited in the app, and in a text editor.
+5. **Keyboard-first.** Frequent actions never require the mouse. Helix- and
+   Vim-style keymaps are supported across most of the app.
+
+### Scope
+
+- One novel per project. A shared series bible is out of scope for now.
+- Linux is the primary platform; macOS may follow.
+- English only for now, for spelling and grammar.
+
+### Stack
+
+- Rust (edition 2024).
+- UI: [GPUI Kit](https://github.com/longbridge/gpui-kit), built on GPUI.
+- Grammar and spelling: `harper-core`, embedded as a library (may be vendored and
+  extended later).
+- Version control: `gix` (pure-Rust git).
+- Cache: SQLite.
+
+## Milestones (proposed)
+
+| # | Milestone | Contents |
+|---|---|---|
+| 0 | Skeleton and spike | GPUI Kit window, open/create project, manifest, binder; **prose editor spike** — *done* |
+| 1 | Writing | Scene editor (three views), structure editing, word counts, autosave, git auto-commit — *done* |
+| 2 | Keyboard | Keymap system, Helix and Vim presets, pickers, command palette, prose text objects — *done* (annotation picker moves to milestone 4) |
+| 3 | Bible | Entity types and sheets, auto-linking, inspector — *done* (`link`/`no-link` overrides move to milestone 4) |
+| 4 | Annotations | Comments, suggestions, link overrides, re-anchoring, Harper; gutter, overview ruler and spacing in the prose editor (vendored GPUI Kit, [Editor](editor/README.md#gutter-overview-ruler-and-spacing)) — *done* (paragraph spacing of less than a row moves to milestone 7) |
+| 5 | Agents | `longhand mcp`, AGENTS.md/.mcp.json generation, provenance, proposals, Review panel, watching the project folder — *done* (timeline, knowledge and thread tools, and `list_stale`, move to milestone 6; History is unscheduled) |
+| 6 | Story views | Calendars, timeline, knowledge matrix, thread graph, staleness; their MCP tools (`get_timeline`, `get_knowledge`, `get_threads`, `upsert_event`, `upsert_fact`, `upsert_thread`, `list_stale`) — *done* (a thread graph drawn to scale, with zoom, is unscheduled; long values in the inspector's detail rows are cut off instead of wrapping, for milestone 7) |
+| 7 | Polish | Themes (bundled kitty, Ghostty and Helix collections, theme picker, user import), manual, stats and goals, revision passes, focus mode, typewriter scrolling, typographic autocorrect, paragraph spacing in the prose editor, wrapping long values in the inspector — *done* |
+| 8 | Interchange | The manuscript model; export to Markdown, DOCX and ODT (Standard Manuscript Format), EPUB 3, PDF (Typst, book or manuscript); the `.longhand` project archive and desktop integration; Scrivener import; DOCX and Markdown import with an assisted split — *done* (parts in the structure, imported footnotes and comments, and History, remotes and adding images are unscheduled) |

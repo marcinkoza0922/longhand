@@ -1,0 +1,89 @@
+# Help
+
+- **In-app manual**: Markdown bundled into the binary, shown in its own view,
+  and searchable through the same fuzzy finder. `F1` opens the section for
+  the focused panel.
+- **Tooltips** on every control, showing the keybinding for the active
+  keymap.
+- **Fuzzy search and filtering** everywhere a list appears.
+
+**In the app (milestone 7).**
+
+- **The manual** is Markdown in `crates/longhand/manual/`, one file per
+  chapter, embedded in the binary. It is written for writers, not as a
+  design record: how to do things, every command and setting, and the
+  defaults (Harper's rules that are off, for instance). Chapters: Getting
+  started; Writing (scenes, the three views, the Markdown dialect,
+  autocorrect); Structure and the binder; Keyboard (presets, keymap files,
+  pickers, the palette); The story bible; Annotations, spelling and
+  grammar; Story records and views; Revision; Goals and progress; Agents
+  (MCP, provenance, proposals, Review); Files and version control;
+  Import and export (milestone 8); Appearance (themes, typography, focus mode); Configuration reference;
+  About themes (generated).
+- It opens as a read-only page in the editor area, rendered with GPUI
+  Kit's Markdown view, with the chapter list beside it. Links between
+  chapters work (`[pickers](keyboard.md#pickers)`).
+- **Keys in the manual** are written as the command's name in braces,
+  `{workspace::Save}`, and shown as its binding in the active keymap
+  (`Ctrl+S`; `leader w` in Helix), or "not bound".
+- **F1** (every preset) opens the section for the focused panel: a table
+  from key context (SceneEditor, EntitySheet, Binder, Inspector,
+  BottomPanel, the story views, record sheets, the calendar and type
+  editors, Progress, the pickers) to a section. "Search the manual"
+  (`Shift+F1`; `leader h`) is a picker over every section (chapter ›
+  heading), matching headings and text; Enter opens it there.
+- **Tooltips.** Every button and control has one; for a command it shows
+  the binding in the active keymap, from one helper, so it follows
+  keymap changes.
+- When behavior changes, the manual changes with it (`AGENTS.md`).
+
+Settled while building it:
+
+- **The page is one Markdown view per section** (split at `##` and `###`
+  headings), in one scrolled column, so a link to a heading scrolls there
+  without changing GPUI Kit. Anchors are GitHub's (`#keymaptoml` for
+  "keymap.toml"). The chapter list shows the open chapter's `##` sections
+  under it. HTML comments in the source (the milestone-7 check marks) are
+  not shown. External links open in the browser.
+- **Where it is** is "chapter#section", kept in the UI state
+  (`views.manual.location`), so the manual opens where it was left. In the
+  binder's terms it is one item, `manual:`. Back and Forward return over
+  followed links, chapter changes and F1 jumps.
+- **Keys of its own** (`manual::*`, the `Manual` context; the page and
+  chapter list are `ManualPage`, so letters still type in the find
+  field). Standard: arrows, Page Up/Down and Space, Home/End, `[` and `]`
+  for chapters, Alt+Left/Right for back and forward, Ctrl+F, F3 and
+  Shift+F3 to find in the chapter, Escape to the binder. Helix and Vim:
+  `j`/`k`, Ctrl+D/U, `g g` and `g e` (`G` in Vim), `/`, `n`/`N`, Ctrl+O/I,
+  and the leader pickers. Find matches ASCII case-insensitively and
+  highlights every match in the chapter.
+- **A command's keys outside its context** (for the manual and tooltips)
+  are looked up in typical places, in order: the prose editor (in normal
+  mode for Helix and Vim), an entity sheet's prose, the workspace, then
+  each panel and view; in the first place that has one, the last binding
+  wins, as when pressed. Keys are written as typed: `Ctrl+Alt+V T`,
+  `Space v t`, `g g`, `] r`, `Shift+F1`; a letter after a modifier or a
+  chord prefix is upper case, modal sequences keep their case. Pickers show
+  keys the same way.
+- **The F1 table** (`manual::CONTEXT_HELP`, the innermost context wins):
+  Picker → keyboard.md#pickers (the command palette →
+  #the-command-palette); Manual → getting-started.md#getting-help;
+  Progress → goals.md#the-progress-view; CalendarEditor, RecordSheet,
+  TimelineView, KnowledgeView, ThreadGraph → their sections of story.md;
+  TypeEditor → bible.md#entity-types; EntitySheet → bible.md#entity-sheets;
+  SceneEditor → writing.md; Inspector → structure.md#the-inspector;
+  BottomPanel → agents.md#review (annotations.md#spelling-and-grammar on
+  the Diagnostics tab); Binder → structure.md#the-binder; anything else →
+  getting-started.md. A test checks every entry names a real section.
+  Pickers are dialogs outside the workspace, so F1 in one closes it and
+  hands the workspace the picker's section.
+- **Search the manual** matches section titles fuzzily, then sections
+  whose text has every word of the query, with the words around the first
+  shown in place of the detail. The Everything picker lists the sections
+  too ("Manual"), after the novel's own items.
+- **About themes** is generated by the theme crate; until it lands, a
+  stub in `manual.rs` (`about_themes_markdown`).
+- **Tooltips**: `keys::tooltip(label, action, cx)` gives "label (keys)";
+  `keys::tip` makes a tooltip for an element that isn't a button. It
+  replaces GPUI Kit's `tooltip_with_action`, which showed only a binding's
+  first keystroke, and only in the context it was given.

@@ -1,4 +1,5 @@
-//! The command registry: every command the palette lists (`docs/design.md` §8).
+//! The command registry: every command the palette lists
+//! (`docs/design/ui/keymaps.md`).
 //!
 //! Commands are GPUI actions. Every action in one of Longhand's namespaces is
 //! a command, so a new feature is in the palette as soon as its action

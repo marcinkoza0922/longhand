@@ -1,5 +1,6 @@
-//! Typographic autocorrect as the writer types (`docs/design.md` §5,
-//! Writing aids): curly quotes, apostrophes, em dashes and ellipses.
+//! Typographic autocorrect as the writer types
+//! (`docs/design/editor/writing-aids.md`): curly quotes, apostrophes,
+//! em dashes and ellipses.
 //!
 //! [`correct`] is given the text and the cursor just after a typed
 //! character, and says what to replace, if anything. It works on the

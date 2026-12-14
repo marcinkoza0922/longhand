@@ -1,7 +1,7 @@
 //! What the DOCX and ODT writers share for Standard Manuscript Format
-//! (`docs/design.md` §9): the cover's lines, the running head, the page
-//! geometry, and the book flattened into a list of paragraphs with the
-//! role each plays, so both writers lay out the same manuscript.
+//! (`docs/design/import-export/export.md`): the cover's lines, the running
+//! head, the page geometry, and the book flattened into a list of paragraphs
+//! with the role each plays, so both writers lay out the same manuscript.
 //!
 //! Lengths are in twips (1/1440 inch), Word's unit; the ODT writer turns
 //! them into inches.
@@ -100,7 +100,7 @@ pub(super) fn thousands(n: usize) -> String {
     let digits = n.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
     for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
             out.push(',');
         }
         out.push(c);
@@ -485,45 +485,5 @@ mod tests {
         assert_eq!(escape("a & b < c > d \"e\" 'f'"), "a &amp; b &lt; c &gt; d &quot;e&quot; &apos;f&apos;");
         assert_eq!(escape("bell\u{7}here"), "bellhere");
         assert_eq!(xml_text("a\r\nb\rc\td"), "a\nb\nc\td");
-    }
-
-    /// LibreOffice opens both manuscripts and converts them to PDF, which
-    /// catches files that are well-formed but that an office suite rejects.
-    /// Ignored by default because it needs `soffice` installed and takes
-    /// seconds: `cargo nextest run -p longhand-core --run-ignored all
-    /// libreoffice`. Set `LONGHAND_EXPORT_KEEP` to a folder to keep the
-    /// files and PDFs for a look.
-    #[test]
-    #[ignore = "needs LibreOffice (soffice) installed"]
-    fn libreoffice_converts_both_manuscripts_to_pdf() {
-        use std::process::Command;
-
-        if Command::new("soffice").arg("--version").output().is_err() {
-            eprintln!("soffice isn't installed; skipping");
-            return;
-        }
-        let dir = tempfile::tempdir().unwrap();
-        let out = std::env::var_os("LONGHAND_EXPORT_KEEP").map_or_else(|| dir.path().to_owned(), Into::into);
-        let book = sample_book();
-        let options = sample_options();
-        let files = [
-            ("manuscript.docx", super::super::docx(&book, &options).unwrap()),
-            ("manuscript.odt", super::super::odt(&book, &options).unwrap()),
-        ];
-        for (name, bytes) in files {
-            let path = out.join(name);
-            std::fs::write(&path, bytes).unwrap();
-            let status = Command::new("soffice")
-                .arg(format!("-env:UserInstallation=file://{}", dir.path().join("profile").display()))
-                .args(["--headless", "--convert-to", "pdf", "--outdir"])
-                .arg(&out)
-                .arg(&path)
-                .status()
-                .unwrap();
-            assert!(status.success(), "{name}: {status}");
-            let pdf = out.join(name).with_extension("pdf");
-            let pdf = std::fs::read(&pdf).unwrap_or_else(|e| panic!("{}: {e}", pdf.display()));
-            assert!(pdf.starts_with(b"%PDF"), "{name}");
-        }
     }
 }

@@ -1,5 +1,6 @@
-//! Typographic autocorrect as the writer types (`docs/design.md` §5,
-//! Writing aids): the rules are `longhand_core::autocorrect`.
+//! Typographic autocorrect as the writer types
+//! (`docs/design/editor/writing-aids.md`): the rules are
+//! `longhand_core::autocorrect`.
 //!
 //! The editor reports what was typed (`InputTypedEvent`, a vendored hook:
 //! keys and IME commits, not pastes, undo or programmatic edits), after the

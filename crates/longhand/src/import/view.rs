@@ -1,4 +1,4 @@
-//! The split view (`docs/design.md` §9, Import, "DOCX or Markdown"): a
+//! The split view (`docs/design/import-export/import.md`, "DOCX or Markdown"): a
 //! manuscript read into blocks, the rules that split it on the left, and
 //! the chapters and scenes they make on the right, split again whenever a
 //! rule changes (`split::split` is fast, so there's no debounce).

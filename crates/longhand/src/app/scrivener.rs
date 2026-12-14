@@ -1,9 +1,9 @@
-//! Import Scrivener project… (`docs/design.md` §9, Import, "Scrivener"):
-//! ask for the `.scriv` folder, read it into a plan off the UI thread,
-//! preview it ([`crate::import::ScrivenerPreview`]), ask where to create the
-//! project, create it as one commit with the import's message, and open it.
-//! Also `LONGHAND_IMPORT`, which starts an import without the file dialog,
-//! for `cargo xtask shot`.
+//! Import Scrivener project… (`docs/design/import-export/import.md`,
+//! "Scrivener"): ask for the `.scriv` folder, read it into a plan off the UI
+//! thread, preview it ([`crate::import::ScrivenerPreview`]), ask where to
+//! create the project, create it as one commit with the import's message,
+//! and open it. Also `LONGHAND_IMPORT`, which starts an import without
+//! the file dialog, for `cargo xtask shot`.
 
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
@@ -143,7 +143,7 @@ impl LonghandApp {
     ) {
         self.scrivener_preview = None;
         let folder = scriv.parent().map_or_else(|| PathBuf::from("."), Path::to_path_buf);
-        let dest = cx.prompt_for_new_path(&folder, Some(&crate::export::file_name(&title, "x").trim_end_matches(".x")));
+        let dest = cx.prompt_for_new_path(&folder, Some(crate::export::file_name(&title, "x").trim_end_matches(".x")));
         cx.spawn_in(window, async move |this, cx| {
             let dest = match dest.await {
                 Ok(Ok(Some(dest))) => dest,

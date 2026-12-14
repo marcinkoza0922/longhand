@@ -1,3 +1,4 @@
+//! Tests for building the manuscript model from a project.
 use super::*;
 use crate::scene::SceneStatus;
 

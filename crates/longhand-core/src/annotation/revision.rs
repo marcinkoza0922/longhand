@@ -1,5 +1,5 @@
 //! Revision marks: `revision` annotations that record what a revision pass
-//! changed (`docs/design.md` §6, "Revision passes in the app").
+//! changed (`docs/design/revision-tools.md`, "Revision passes in the app").
 //!
 //! A mark names its pass (`pass`) and keeps `original`, the text before any
 //! pass touched it; its range is the text there now. A mark may be empty

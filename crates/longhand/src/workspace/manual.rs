@@ -1,4 +1,4 @@
-//! The manual in the workspace (`docs/design.md` §8, Help): opening it,
+//! The manual in the workspace (`docs/design/ui/help.md`): opening it,
 //! F1 for the focused panel, and searching it.
 
 use gpui_kit::*;

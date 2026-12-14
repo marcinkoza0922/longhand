@@ -1,4 +1,4 @@
-//! Pickers: a fuzzy-filtered list in a dialog (`docs/design.md` §8).
+//! Pickers: a fuzzy-filtered list in a dialog (`docs/design/ui/keymaps.md`).
 //!
 //! One component serves the command palette, the scene and entity pickers,
 //! and the questions a command asks ("Move scene to chapter…"). The opener
@@ -175,7 +175,7 @@ impl Picker {
         Self::open_inner(placeholder.into(), items, Some(Box::new(create)), on_pick, None, None, window, cx)
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "the one constructor behind the `open*` functions; window and context take two slots")]
     fn open_inner(
         placeholder: SharedString,
         items: Vec<PickerItem>,

@@ -8,12 +8,12 @@ use crate::config::{Config, FocusConfig, FocusDim, KeymapConfig, Preset};
 
 const TEXT: &str = "First paragraph. It has *two* sentences.\n\nSecond one. Also two.\n\nThird.";
 
-fn editor<'a>(
-    cx: &'a mut TestAppContext,
+fn editor(
+    cx: &mut TestAppContext,
     dim: FocusDim,
     view: ViewMode,
     at: usize,
-) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
+) -> (Entity<SceneEditor>, &mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         let config = Config {

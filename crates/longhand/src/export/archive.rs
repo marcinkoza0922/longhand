@@ -1,0 +1,56 @@
+//! The project archive dialog: one question, whether to include the
+//! history (`docs/design/import-export/export.md`, "Project archives").
+
+use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::*;
+
+use super::{ARCHIVE_HELP, CONTEXT, help};
+
+/// The project archive's one question: whether to include the history.
+pub struct ArchiveDialog {
+    pub include_history: bool,
+    focus: FocusHandle,
+}
+
+impl ArchiveDialog {
+    pub fn new(include_history: bool, cx: &mut Context<Self>) -> Self {
+        Self { include_history, focus: cx.focus_handle() }
+    }
+
+    fn on_help(&mut self, _: &crate::workspace::Help, window: &mut Window, cx: &mut Context<Self>) {
+        help(ARCHIVE_HELP, window, cx);
+    }
+}
+
+impl Focusable for ArchiveDialog {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl Render for ArchiveDialog {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let muted = cx.theme().muted_foreground;
+        v_flex()
+            .id("archive-dialog")
+            .key_context(CONTEXT)
+            .track_focus(&self.focus)
+            .on_action(cx.listener(Self::on_help))
+            .gap_3()
+            .child(div().text_sm().text_color(muted).child(
+                "The whole project folder in one .longhand file, to keep as a backup or open on another computer. \
+                 Exports are left out.",
+            ))
+            .child(Checkbox::new("archive-history").label("Include history").checked(self.include_history).on_click(
+                cx.listener(|this, checked: &bool, _, cx| {
+                    this.include_history = *checked;
+                    cx.notify();
+                }),
+            ))
+            .child(div().text_xs().text_color(muted).child(
+                "Every version Longhand has committed. Without it, the archive is smaller and the copy starts a new \
+                 history.",
+            ))
+    }
+}

@@ -1,6 +1,6 @@
-//! The `.longhand` project archive (`docs/design.md` §9): the project
-//! folder zipped under one folder named like it, without `.git` unless
-//! asked, never `exports/`; and unpacking one safely.
+//! The `.longhand` project archive (`docs/design/import-export/export.md`,
+//! "Project archive"): the project folder zipped under one folder named like
+//! it, without `.git` unless asked, never `exports/`; and unpacking one safely.
 //!
 //! An archive is a plain zip, so any unzip tool opens it. Entries carry
 //! their modification times twice: as the zip's local DOS time, and as an

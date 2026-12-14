@@ -1,5 +1,6 @@
-//! Spelling and grammar in the prose editor (`docs/design.md` §5, Language
-//! tools, "In the app"): Harper diagnostics as squiggles, with fixes.
+//! Spelling and grammar in the prose editor
+//! (`docs/design/editor/language-tools.md`, "In the app"): Harper diagnostics
+//! as squiggles, with fixes.
 //!
 //! With a checker set, the text is checked on a background thread after
 //! typing pauses ([`CHECK_DELAY`]), and at once when the checker is set. A
@@ -20,22 +21,17 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::TextDecoration;
 use gpui_kit::component::theme::Theme;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex};
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::annotation::{AUTHOR_HARPER, Annotation, Kind};
-use longhand_core::format::Edit;
-use longhand_core::language::{Checker, Diagnostic, DiagnosticKind, Fix};
+use longhand_core::language::{Checker, Diagnostic, DiagnosticKind};
 
 use super::SceneEditor;
-use super::SceneEditorEvent;
 use super::links::Target;
 use super::marks::{Mark, MarkKind, MarkLayer};
-use crate::picker::{Picker, PickerItem};
 
+mod card;
+mod commands;
 #[cfg(test)]
 mod tests;
 
@@ -57,8 +53,6 @@ actions!(
 
 /// How long typing must pause before the text is checked again.
 pub(super) const CHECK_DELAY: Duration = Duration::from_millis(500);
-/// Fixes shown on a card; the picker (`FixDiagnostic`) lists them all.
-const CARD_FIXES: usize = 4;
 
 /// Checks text: the [`Checker`], or a stand-in in tests.
 pub(super) trait Lint: Send + Sync {
@@ -183,13 +177,6 @@ fn word_at(text: &str, offset: usize) -> Option<Range<usize>> {
     Some(start..start + word.len())
 }
 
-/// What the fix picker offers.
-#[derive(Clone)]
-enum Choice {
-    Fix(Fix),
-    AddToDictionary(String),
-}
-
 impl SceneEditor {
     // ---- Checking ---------------------------------------------------------
 
@@ -284,254 +271,5 @@ impl SceneEditor {
     /// The current diagnostics, sorted by start.
     pub fn diagnostics(&self) -> &[Diagnostic] {
         &self.diagnostics.diagnostics
-    }
-
-    // ---- Hover card ---------------------------------------------------------
-
-    /// The diagnostic a hover card can show at `offset` (see `links::Target`).
-    pub(super) fn diagnostic_target_at(&self, offset: usize) -> Option<Target> {
-        let index = self.diagnostics.index_at(offset)?;
-        Some(Target::Diagnostic { range: self.diagnostics.diagnostics[index].range.clone(), index })
-    }
-
-    /// The hover card for a diagnostic: its kind and message, its fixes and,
-    /// for a spelling mistake, "Add to dictionary".
-    pub(super) fn render_diagnostic_card(&self, index: usize, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let diagnostic = self.diagnostics.diagnostics.get(index)?.clone();
-        let card = self.card_frame("diagnostic-card", cx);
-        let theme = cx.theme();
-        let (muted, color) = (theme.muted_foreground, kind_color(diagnostic.kind, theme));
-        let word = self.text.get(diagnostic.range.clone()).unwrap_or_default().to_owned();
-        let spelling = diagnostic.kind == DiagnosticKind::Spelling;
-
-        let header = h_flex()
-            .gap_2()
-            .items_center()
-            .child(div().size(px(8.)).flex_none().rounded_full().bg(color))
-            .child(div().font_semibold().child(kind_label(diagnostic.kind)))
-            .when(!diagnostic.rule.is_empty(), |row| row.child(div().text_xs().text_color(muted).child(diagnostic.rule.clone())));
-        let fixes = diagnostic.fixes.iter().take(CARD_FIXES).enumerate().map(|(ix, fix)| {
-            let fix = fix.clone();
-            Button::new(("diagnostic-fix", ix))
-                .debug_selector(move || format!("diagnostic-fix-{ix}"))
-                .outline()
-                .small()
-                .label(fix.label.clone())
-                .tooltip(if ix == 0 {
-                    crate::keys::tooltip("Replace the flagged text with this", &FixDiagnostic, cx)
-                } else {
-                    "Replace the flagged text with this".into()
-                })
-                .on_click(cx.listener(move |this, _, window, cx| this.apply_fix(&fix, window, cx)))
-        });
-        let add = spelling.then(|| {
-            Button::new("diagnostic-add-word")
-                .debug_selector(|| "diagnostic-add-word".into())
-                .ghost()
-                .small()
-                .label("Add to dictionary")
-                .tooltip(crate::keys::tooltip(
-                    "Add the word to the project's dictionary, so it isn't flagged again",
-                    &AddWordToDictionary,
-                    cx,
-                ))
-                .on_click(cx.listener(move |this, _, _, cx| this.add_to_dictionary(&word, cx)))
-        });
-        let card = card
-            .child(header)
-            .child(div().line_height(relative(1.4)).child(diagnostic.message.clone()))
-            .when(!diagnostic.fixes.is_empty() || add.is_some(), |card| {
-                card.child(h_flex().pt_1().gap_1().flex_wrap().children(fixes).children(add))
-            })
-            .children(self.fix_hint(window, cx).map(|hint| div().pt_1().text_xs().text_color(muted).child(hint)));
-        Some(card.into_any_element())
-    }
-
-    /// The keys for the fix picker and the next issue, as the writer types them.
-    fn fix_hint(&self, window: &Window, cx: &App) -> Option<SharedString> {
-        let focus = self.state.read(cx).focus_handle(cx);
-        let key = |action: &dyn Action| {
-            window.highest_precedence_binding_for_action_in(action, &focus).map(|b| crate::picker::format_binding(&b))
-        };
-        match (key(&FixDiagnostic), key(&NextDiagnostic)) {
-            (Some(fix), Some(next)) => Some(format!("{fix} for fixes, {next} for the next issue").into()),
-            (Some(fix), None) => Some(format!("{fix} for fixes").into()),
-            (None, Some(next)) => Some(format!("{next} for the next issue").into()),
-            (None, None) => None,
-        }
-    }
-
-    // ---- Acting on diagnostics ----------------------------------------------
-
-    /// Apply a fix as one undo step, the cursor after it. Ignored if the text
-    /// it was made for has changed.
-    fn apply_fix(&mut self, fix: &Fix, window: &mut Window, cx: &mut Context<Self>) {
-        if fix.range.end > self.text.len() || !self.text.is_char_boundary(fix.range.start) || !self.text.is_char_boundary(fix.range.end) {
-            return;
-        }
-        let end = fix.range.start + fix.text.len();
-        self.apply(Edit { range: fix.range.clone(), text: fix.text.clone(), selection: end..end }, window, cx);
-    }
-
-    /// Ask for `word` to be added to the project dictionary, and stop
-    /// flagging it here right away.
-    fn add_to_dictionary(&mut self, word: &str, cx: &mut Context<Self>) {
-        if word.is_empty() {
-            return;
-        }
-        let text = &self.text;
-        let remaining = (self.diagnostics.diagnostics.iter())
-            .filter(|d| !(d.kind == DiagnosticKind::Spelling && text.get(d.range.clone()) == Some(word)))
-            .cloned()
-            .collect();
-        self.hide_card(cx);
-        self.set_diagnostics(remaining, cx);
-        cx.emit(SceneEditorEvent::AddToDictionary(word.to_owned()));
-    }
-
-    /// The diagnostic at the cursor (the start of the selection).
-    fn diagnostic_at_cursor(&self, cx: &App) -> Option<usize> {
-        let offset = self.state.read(cx).selected_range().start;
-        self.diagnostics.index_at(offset)
-    }
-
-    /// Move the cursor to the start of the next (or previous) diagnostic,
-    /// wrapping around, and show its card.
-    pub fn go_to_diagnostic(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let all = &self.diagnostics.diagnostics;
-        let cursor = self.state.read(cx).selected_range().start;
-        let index = if forward {
-            all.iter().position(|d| d.range.start > cursor).or((!all.is_empty()).then_some(0))
-        } else {
-            all.iter().rposition(|d| d.range.start < cursor).or(all.len().checked_sub(1))
-        };
-        let Some(index) = index else { return };
-        let range = all[index].range.clone();
-        self.set_cursor(range.start, window, cx);
-        // After the cursor move, which hides cards, has been handled.
-        cx.defer_in(window, move |this, _, cx| {
-            if this.diagnostics.diagnostics.get(index).is_some_and(|d| d.range == range) {
-                this.show_card(Target::Diagnostic { range, index }, cx);
-            }
-        });
-    }
-
-    /// Move the cursor to the start of diagnostic `index` and show its
-    /// card (the bottom panel's Diagnostics tab).
-    pub fn reveal_diagnostic(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(range) = self.diagnostics.diagnostics.get(index).map(|d| d.range.clone()) else { return };
-        self.set_cursor(range.start, window, cx);
-        cx.defer_in(window, move |this, _, cx| {
-            if this.diagnostics.diagnostics.get(index).is_some_and(|d| d.range == range) {
-                this.show_card(Target::Diagnostic { range, index }, cx);
-            }
-        });
-    }
-
-    fn on_next_diagnostic(&mut self, _: &NextDiagnostic, window: &mut Window, cx: &mut Context<Self>) {
-        self.go_to_diagnostic(true, window, cx);
-    }
-
-    fn on_previous_diagnostic(&mut self, _: &PreviousDiagnostic, window: &mut Window, cx: &mut Context<Self>) {
-        self.go_to_diagnostic(false, window, cx);
-    }
-
-    /// `FixDiagnostic`: apply the only thing there is to do for the
-    /// diagnostic at the cursor, or pick from its fixes (and "Add to
-    /// dictionary" for a spelling mistake) in a picker.
-    fn on_fix_diagnostic(&mut self, _: &FixDiagnostic, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(index) = self.diagnostic_at_cursor(cx) else { return };
-        let diagnostic = &self.diagnostics.diagnostics[index];
-        let mut choices: Vec<(Choice, PickerItem)> = (diagnostic.fixes.iter())
-            .map(|fix| (Choice::Fix(fix.clone()), PickerItem::new(fix.label.clone())))
-            .collect();
-        if diagnostic.kind == DiagnosticKind::Spelling {
-            let word = self.text[diagnostic.range.clone()].to_owned();
-            let item = PickerItem::new(format!("Add “{word}” to dictionary"));
-            choices.push((Choice::AddToDictionary(word), item));
-        }
-        if choices.len() == 1 {
-            let (choice, _) = choices.remove(0);
-            self.choose(choice, window, cx);
-            return;
-        }
-        if choices.is_empty() {
-            // Nothing to apply: show the message instead.
-            self.show_card(Target::Diagnostic { range: diagnostic.range.clone(), index }, cx);
-            return;
-        }
-        let placeholder = format!("{}: {}", kind_label(diagnostic.kind), diagnostic.message);
-        let (choices, items): (Vec<_>, Vec<_>) = choices.into_iter().unzip();
-        let this = cx.entity().downgrade();
-        let text = self.text.clone();
-        self.hide_card(cx);
-        Picker::open(
-            placeholder,
-            items,
-            move |ix, window, cx| {
-                let choice = choices[ix].clone();
-                let _ = this.update(cx, |this, cx| {
-                    if this.text == text {
-                        this.choose(choice, window, cx);
-                    }
-                });
-            },
-            window,
-            cx,
-        );
-    }
-
-    fn choose(&mut self, choice: Choice, window: &mut Window, cx: &mut Context<Self>) {
-        match choice {
-            Choice::Fix(fix) => self.apply_fix(&fix, window, cx),
-            Choice::AddToDictionary(word) => self.add_to_dictionary(&word, cx),
-        }
-    }
-
-    /// `AddWordToDictionary`: the misspelling at the cursor, else the word
-    /// there.
-    fn on_add_word(&mut self, _: &AddWordToDictionary, _: &mut Window, cx: &mut Context<Self>) {
-        let offset = self.state.read(cx).selected_range().start;
-        let misspelled = (self.diagnostics.diagnostics.iter())
-            .find(|d| d.kind == DiagnosticKind::Spelling && d.range.start <= offset && offset <= d.range.end)
-            .map(|d| d.range.clone());
-        let Some(range) = misspelled.or_else(|| word_at(&self.text, offset)) else { return };
-        let word = self.text[range].to_owned();
-        self.add_to_dictionary(&word, cx);
-    }
-
-    /// `TurnDiagnosticsIntoSuggestions`: a `suggestion` annotation by Harper
-    /// for every diagnostic with a fix (its first), unless an open one
-    /// already proposes the same change.
-    fn on_turn_into_suggestions(&mut self, _: &TurnDiagnosticsIntoSuggestions, _: &mut Window, cx: &mut Context<Self>) {
-        let mut annotations = self.annotations().clone();
-        let mut added = 0;
-        for diagnostic in &self.diagnostics.diagnostics {
-            let Some(fix) = diagnostic.fixes.first() else { continue };
-            let duplicate = annotations.iter().any(|(a, range)| {
-                a.kind == Kind::Suggestion && a.author == AUTHOR_HARPER && a.status.is_open() && range == Some(&fix.range)
-            });
-            if duplicate {
-                continue;
-            }
-            let mut suggestion = Annotation::new(Kind::Suggestion, AUTHOR_HARPER);
-            suggestion.body = diagnostic.message.clone();
-            suggestion.replacement = Some(fix.text.clone());
-            annotations.add(suggestion, Some(fix.range.clone()), &self.text);
-            added += 1;
-        }
-        if added > 0 {
-            self.set_annotations(annotations, cx);
-            cx.emit(SceneEditorEvent::AnnotationsChanged);
-        }
-    }
-
-    /// Handlers for this module's commands.
-    pub(super) fn diagnostic_actions(div: Div, cx: &mut Context<Self>) -> Div {
-        div.on_action(cx.listener(Self::on_next_diagnostic))
-            .on_action(cx.listener(Self::on_previous_diagnostic))
-            .on_action(cx.listener(Self::on_fix_diagnostic))
-            .on_action(cx.listener(Self::on_add_word))
-            .on_action(cx.listener(Self::on_turn_into_suggestions))
     }
 }

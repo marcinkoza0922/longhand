@@ -1,6 +1,6 @@
 //! Changing ids: every reference to a scene, entity, event, thread or
 //! calendar from story records, scenes, sheets, calendars and the manifest
-//! (`docs/design.md` §3, "Ids").
+//! (`docs/design/file-formats/story-records.md`, "Ids").
 //!
 //! A change is planned first ([`Project::plan_retarget`]: what every
 //! referring record becomes), checked against the disk, and only then

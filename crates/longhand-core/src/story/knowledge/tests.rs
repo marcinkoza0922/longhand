@@ -1,3 +1,4 @@
+//! Tests for knowledge states over the story.
 use super::*;
 use crate::story::calendar::Calendars;
 use crate::story::time::TimeSpec;

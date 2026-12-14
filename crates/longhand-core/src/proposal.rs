@@ -1,5 +1,5 @@
 //! Proposals: an agent's change to a record it may not overwrite
-//! (`docs/design.md` §4, Proposals).
+//! (`docs/design/agents/proposals.md`).
 //!
 //! A proposal is a file, `proposals/<id>.toml`, holding the whole file as
 //! it was (`base`) and as the agent wants it (`proposed`). Proposals aren't
@@ -256,7 +256,7 @@ mod tests {
         let written = propose(&project, &id, proposed);
         let (all, problems) = project.proposals();
         assert!(problems.is_empty(), "{problems:?}");
-        assert_eq!(all, [written.clone()]);
+        assert_eq!(all, std::slice::from_ref(&written));
         assert_eq!(project.proposal_state(&written), ProposalState::Current);
 
         project.accept_proposal(&written.id).unwrap();

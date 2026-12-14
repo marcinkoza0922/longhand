@@ -1,3 +1,4 @@
+//! Tests for the RTF to Markdown converter.
 use super::*;
 
 fn md(rtf: &str) -> String {

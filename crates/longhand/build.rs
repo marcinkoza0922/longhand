@@ -1,10 +1,11 @@
 //! Converts the bundled theme snapshots (`crates/longhand-theme/upstream/`)
-//! into Longhand themes and embeds them (`docs/design.md` §8, Themes):
+//! into Longhand themes and embeds them (`docs/design/ui/themes.md`):
 //!
 //! - `$OUT_DIR/themes.rs`: `BUNDLED`, every bundled theme with its metadata
 //!   and its Longhand TOML; `HELIX_SOURCES`, the Helix theme files, which
 //!   imported Helix themes may inherit from.
 //! - `$OUT_DIR/about-themes.md`: the manual's "About themes" page.
+#![expect(clippy::panic, reason = "a build script reports failure by panicking")]
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -47,7 +48,7 @@ fn main() {
         .expect("helix snapshot")
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.extension().is_some_and(|e| e == "toml"))
-        .map(|p| (p.file_stem().unwrap().to_string_lossy().into_owned(), p))
+        .map(|p| (p.file_stem().expect("a .toml file has a stem").to_string_lossy().into_owned(), p))
         .collect();
     helix.sort();
     for (stem, path) in &helix {

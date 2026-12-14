@@ -1,7 +1,8 @@
-//! The inspector's annotation sections for a scene (`docs/design.md` §3,
-//! Annotations, "In the app"): open comments and suggestions in text order,
-//! revision marks by pass (§6), orphans with "Place at selection", and
-//! closed ones (collapsed).
+//! The inspector's annotation sections for a scene
+//! (`docs/design/file-formats/annotations.md`, "In the app"): open
+//! comments and suggestions in text order, revision marks by pass
+//! (`docs/design/revision-tools.md`), orphans with "Place at selection",
+//! and closed ones (collapsed).
 //!
 //! The workspace builds an [`AnnotationList`] from the open editor's live
 //! annotations, so the list follows the writer's edits.

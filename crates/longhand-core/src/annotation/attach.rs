@@ -1,6 +1,6 @@
 //! Placing an anchor in prose read from disk ([`super::SceneAnnotations::attach`]).
 //!
-//! In order (`docs/design.md` §3, Annotations):
+//! In order (`docs/design/file-formats/annotations.md`):
 //!
 //! 1. the quote at the hint;
 //! 2. else the occurrence of the quote whose prefix and suffix match best,

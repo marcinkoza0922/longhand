@@ -1,3 +1,4 @@
+//! Tests for writing sessions, goals and progress.
 use std::fs;
 use std::path::Path;
 

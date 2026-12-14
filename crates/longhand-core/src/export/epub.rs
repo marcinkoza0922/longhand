@@ -1,8 +1,8 @@
-//! EPUB 3 export (`docs/design.md` §9), written by hand with the `zip`
-//! crate: `mimetype` first and stored, `META-INF/container.xml`, the
-//! package document, `nav.xhtml` (plus `toc.ncx` for older readers), a
-//! small stylesheet, the cover if there is one, a title page and one XHTML
-//! file per chapter, whose footnotes are endnotes at its end.
+//! EPUB 3 export (`docs/design/import-export/export.md`), written by hand with
+//! the `zip` crate: `mimetype` first and stored, `META-INF/container.xml`,
+//! the package document, `nav.xhtml` (plus `toc.ncx` for older readers),
+//! a small stylesheet, the cover if there is one, a title page and one
+//! XHTML file per chapter, whose footnotes are endnotes at its end.
 
 use std::fmt::Write as _;
 use std::io::{Cursor, Write as _};
@@ -16,7 +16,7 @@ use crate::{Error, Result};
 mod xhtml;
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 /// Where the publication's files live inside the zip.
 const CONTENT_DIR: &str = "OEBPS";
@@ -38,24 +38,28 @@ const CONTAINER_XML: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
 /// Book typography: first-line indents, none after a heading, a scene
 /// break or a set-off block; the scene break, the title page and centered
 /// blocks centered.
+///
+/// Rules that end in a paragraph come in order of rising specificity, so
+/// calibre's Check Book (and stylelint's no-descending-specificity) has
+/// nothing to report.
 const STYLE_CSS: &str = "\
 body { margin: 0 4%; }
 h1 { font-size: 1.6em; font-weight: normal; text-align: center; margin: 3em 0 2em; page-break-before: always; }
 h2, h3, h4, h5, h6 { font-size: 1.1em; text-align: center; margin: 1.5em 0 1em; }
 p { margin: 0; text-indent: 1.5em; text-align: justify; }
-h1 + p, h2 + p, h3 + p, h4 + p, h5 + p, h6 + p, p.break + p, blockquote + p, div.centered + p,
-section.chapter > p:first-child { text-indent: 0; }
+h1 + p, h2 + p, h3 + p, h4 + p, h5 + p, h6 + p, blockquote + p { text-indent: 0; }
 p.break { text-indent: 0; text-align: center; margin: 1em 0; }
 blockquote { margin: 1em 2em; }
-blockquote p:first-child { text-indent: 0; }
 div.centered { margin: 1em 0; }
+section.notes { margin-top: 2em; padding-top: 0.5em; border-top: 1px solid; font-size: 0.9em; }
+p.break + p, div.centered + p, blockquote p:first-child { text-indent: 0; }
 div.centered p { text-align: center; text-indent: 0; }
+section.notes p { text-indent: 0; margin-bottom: 0.4em; }
+section.chapter > p:first-child { text-indent: 0; }
 .smallcaps { font-variant: small-caps; }
 p.raw { text-indent: 0; text-align: left; }
 sup { line-height: 0; }
 a.noteref, a.backlink { text-decoration: none; }
-section.notes { margin-top: 2em; padding-top: 0.5em; border-top: 1px solid; font-size: 0.9em; }
-section.notes p { text-indent: 0; margin-bottom: 0.4em; }
 section.titlepage { text-align: center; margin-top: 30%; }
 section.titlepage h1 { margin: 0 0 1.5em; page-break-before: auto; }
 p.byline { text-align: center; text-indent: 0; font-size: 1.2em; }

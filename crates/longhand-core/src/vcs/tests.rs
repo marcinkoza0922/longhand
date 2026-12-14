@@ -1,0 +1,213 @@
+//! Committing real project folders and checking the result with the git
+//! command line.
+
+use super::*;
+use super::tree::tree_files;
+use crate::scene::SCENES_DIR;
+use crate::structure::STRUCTURE_FILE;
+
+fn author() -> Author {
+    Author { name: "Test Writer".into(), email: "writer@example.com".into() }
+}
+
+fn git(root: &Path, args: &[&str]) -> Option<String> {
+    let out = std::process::Command::new("git").arg("-C").arg(root).args(args).output().ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+fn head_files(root: &Path) -> Vec<String> {
+    let repo = gix::open(root).unwrap();
+    let tree = repo.head_tree_id().unwrap().detach();
+    tree_files(&repo, tree).unwrap().into_keys().collect()
+}
+
+fn setup() -> (tempfile::TempDir, PathBuf, Vcs) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("novel");
+    fs::create_dir_all(root.join(SCENES_DIR)).unwrap();
+    fs::write(root.join(SCENES_DIR).join("dockside.md"), "The ship came in.").unwrap();
+    let vcs = Vcs::open_or_init(&root).unwrap();
+    (dir, root, vcs)
+}
+
+#[test]
+fn first_commit_then_nothing_to_do() {
+    let (_dir, root, mut vcs) = setup();
+    let limits = Versioning::default();
+    let first = vcs.commit_all(None, &author(), &limits).unwrap();
+    assert!(first.commit.is_some());
+    assert_eq!(first.summary.as_deref(), Some("Created project"));
+    assert_eq!(head_files(&root), vec![".gitignore", "manuscript/scenes/dockside.md"]);
+
+    let again = vcs.commit_all(None, &author(), &limits).unwrap();
+    assert_eq!(again, CommitOutcome::default());
+}
+
+#[test]
+fn readable_summaries() {
+    let (_dir, root, mut vcs) = setup();
+    let limits = Versioning::default();
+    vcs.commit_all(None, &author(), &limits).unwrap();
+
+    let scenes = root.join(SCENES_DIR);
+    for id in ["a", "b", "c", "d"] {
+        fs::write(scenes.join(format!("{id}.md")), id).unwrap();
+    }
+    let out = vcs.commit_all(None, &author(), &limits).unwrap();
+    assert_eq!(out.summary.as_deref(), Some("Added 4 scenes: a, b, c and 1 more"));
+
+    fs::write(scenes.join("a.md"), "changed").unwrap();
+    fs::remove_file(scenes.join("b.md")).unwrap();
+    fs::write(root.join(STRUCTURE_FILE), "").unwrap();
+    let out = vcs.commit_all(Some("  "), &author(), &limits).unwrap();
+    assert_eq!(out.summary.as_deref(), Some("Edited scene a; deleted scene b; reorganized the manuscript"));
+
+    fs::write(scenes.join("c.md"), "changed").unwrap();
+    let out = vcs.commit_all(Some("Before the big rewrite"), &author(), &limits).unwrap();
+    assert_eq!(out.summary.as_deref(), Some("Before the big rewrite"));
+
+    fs::create_dir_all(root.join("stats")).unwrap();
+    fs::write(root.join(crate::stats::SESSIONS_FILE), "{}\n").unwrap();
+    let out = vcs.commit_all(None, &author(), &limits).unwrap();
+    assert_eq!(out.summary.as_deref(), Some("Recorded writing sessions"));
+    fs::write(scenes.join("c.md"), "changed again").unwrap();
+    fs::write(root.join(crate::stats::SESSIONS_FILE), "{}\n{}\n").unwrap();
+    let out = vcs.commit_all(None, &author(), &limits).unwrap();
+    assert_eq!(out.summary.as_deref(), Some("Edited scene c; recorded writing sessions"));
+}
+
+#[test]
+fn respects_gitignore_and_skips_temp_files() {
+    let (_dir, root, mut vcs) = setup();
+    fs::write(root.join(SCENES_DIR).join(".dockside.md.123.tmp"), "partial").unwrap();
+    fs::create_dir_all(root.join("research/private")).unwrap();
+    fs::write(root.join("research/private/x.txt"), "x").unwrap();
+    fs::write(root.join(".gitignore"), format!("{DEFAULT_GITIGNORE}research/private/\n")).unwrap();
+    vcs.commit_all(None, &author(), &Versioning::default()).unwrap();
+    assert_eq!(head_files(&root), vec![".gitignore", "manuscript/scenes/dockside.md"]);
+}
+
+#[test]
+fn holds_back_large_files_until_allowed() {
+    let (_dir, root, mut vcs) = setup();
+    fs::create_dir_all(root.join("research")).unwrap();
+    // 0.01 MB is ~10 KB.
+    let mut limits = Versioning { max_file_mb: 0.01, max_binaries_mb: 0.015, allow_large: vec![] };
+    fs::write(root.join("research/big.txt"), "x".repeat(20_000)).unwrap();
+    let mut image = vec![0u8; 6_000];
+    fs::write(root.join("research/a.png"), &image).unwrap();
+    image.push(1);
+    fs::write(root.join("research/b.png"), &image).unwrap();
+    image.push(1);
+    fs::write(root.join("research/c.png"), &image).unwrap();
+
+    let out = vcs.commit_all(None, &author(), &limits).unwrap();
+    let held: Vec<_> = out.held_back.iter().map(|h| (h.path.as_str(), h.reason)).collect();
+    assert_eq!(
+        held,
+        vec![
+            ("research/big.txt", HoldReason::FileTooLarge),
+            ("research/c.png", HoldReason::BinariesTooLarge),
+        ]
+    );
+    let files = head_files(&root);
+    assert!(files.contains(&"research/a.png".to_string()));
+    assert!(files.contains(&"research/b.png".to_string()));
+
+    limits.allow_large.push("research/big.txt".into());
+    let out = vcs.commit_all(None, &author(), &limits).unwrap();
+    assert_eq!(out.held_back.len(), 1);
+    assert!(head_files(&root).contains(&"research/big.txt".to_string()));
+
+    // Once committed, a file is never held back again, even if it grows.
+    limits.allow_large.clear();
+    fs::write(root.join("research/big.txt"), "y".repeat(30_000)).unwrap();
+    let out = vcs.commit_all(None, &author(), &limits).unwrap();
+    assert_eq!(out.summary.as_deref(), Some("Updated 1 other file"));
+}
+
+#[test]
+fn git_cli_sees_a_clean_tree() {
+    let (_dir, root, mut vcs) = setup();
+    vcs.commit_all(None, &author(), &Versioning::default()).unwrap();
+    fs::write(root.join(SCENES_DIR).join("dockside.md"), "Edited.").unwrap();
+    vcs.commit_all(None, &author(), &Versioning::default()).unwrap();
+    // Skip quietly where git isn't installed; gix is all Longhand needs.
+    let Some(status) = git(&root, &["status", "--porcelain"]) else { return };
+    assert_eq!(status, "");
+    let log = git(&root, &["log", "--format=%an <%ae>|%s"]).unwrap();
+    assert_eq!(
+        log,
+        "Test Writer <writer@example.com>|Edited scene dockside\n\
+         Test Writer <writer@example.com>|Created project\n"
+    );
+}
+
+fn head_blob(root: &Path, path: &str) -> Option<String> {
+    let repo = gix::open(root).unwrap();
+    let tree = repo.head_tree_id().unwrap().detach();
+    let (_, id) = *tree_files(&repo, tree).unwrap().get(path)?;
+    Some(String::from_utf8(repo.find_object(id).unwrap().data.clone()).unwrap())
+}
+
+#[test]
+fn commits_only_the_given_paths() {
+    let (_dir, root, mut vcs) = setup();
+    let limits = Versioning::default();
+    fs::create_dir_all(root.join("bible/characters")).unwrap();
+    fs::write(root.join("bible/characters/tobin.md"), "Tobin").unwrap();
+    vcs.commit_all(None, &author(), &limits).unwrap();
+
+    // The writer edits a scene while the agent writes two sheets and
+    // deletes one.
+    fs::write(root.join(SCENES_DIR).join("dockside.md"), "The writer's edit.").unwrap();
+    fs::write(root.join("bible/characters/mara.md"), "Mara").unwrap();
+    fs::create_dir_all(root.join("proposals")).unwrap();
+    fs::write(root.join("proposals/p-1.toml"), "id = 'p-1'").unwrap();
+    fs::remove_file(root.join("bible/characters/tobin.md")).unwrap();
+
+    let agent = Author::agent("claude-code");
+    let paths = ["bible/characters/mara.md", "./proposals/p-1.toml", "bible/characters/tobin.md", "notes/never-written.md"];
+    let out = vcs
+        .commit_paths(&paths, "Bible pass\n\n- Created mara", &agent, Some(&author()), &limits)
+        .unwrap();
+    assert!(out.commit.is_some());
+    assert_eq!(out.summary.as_deref(), Some("Bible pass"));
+    assert_eq!(head_blob(&root, "manuscript/scenes/dockside.md").as_deref(), Some("The ship came in."));
+    assert_eq!(head_blob(&root, "bible/characters/mara.md").as_deref(), Some("Mara"));
+    assert!(head_blob(&root, "proposals/p-1.toml").is_some());
+    assert_eq!(head_blob(&root, "bible/characters/tobin.md"), None);
+
+    // Nothing new among the paths: no commit, though the scene changed.
+    let again = vcs.commit_paths(&paths, "Again", &agent, None, &limits).unwrap();
+    assert_eq!(again, CommitOutcome::default());
+
+    // The writer's edit is still there for the writer's own commit.
+    let out = vcs.commit_all(None, &author(), &limits).unwrap();
+    assert_eq!(out.summary.as_deref(), Some("Edited scene dockside"));
+
+    let Some(log) = git(&root, &["log", "--format=%an <%ae>|%cn|%s"]) else { return };
+    assert_eq!(
+        log.lines().nth(1),
+        Some("claude-code (agent) <claude-code@agents.longhand.invalid>|Test Writer|Bible pass")
+    );
+    let body = git(&root, &["log", "-1", "--skip=1", "--format=%B"]).unwrap();
+    assert!(body.contains("- Created mara") && body.contains("bible/characters/mara.md"), "{body}");
+    assert_eq!(git(&root, &["status", "--porcelain"]).as_deref(), Some(""));
+}
+
+#[test]
+fn commit_paths_respects_limits_and_ignores() {
+    let (_dir, root, mut vcs) = setup();
+    let limits = Versioning { max_file_mb: 0.01, ..Versioning::default() };
+    vcs.commit_all(None, &author(), &limits).unwrap();
+    fs::create_dir_all(root.join("research")).unwrap();
+    fs::write(root.join("research/big.txt"), "x".repeat(20_000)).unwrap();
+    fs::write(root.join("notes.tmp"), "ignored").unwrap();
+    fs::write(root.join("small.md"), "small").unwrap();
+    let out = vcs
+        .commit_paths(&["research/big.txt", "notes.tmp", "small.md"], "Agent", &Author::agent("a"), None, &limits)
+        .unwrap();
+    assert_eq!(out.held_back.iter().map(|h| h.path.as_str()).collect::<Vec<_>>(), ["research/big.txt"]);
+    assert_eq!(head_files(&root), vec![".gitignore", "manuscript/scenes/dockside.md", "small.md"]);
+}

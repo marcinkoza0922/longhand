@@ -1,0 +1,136 @@
+//! The read tools' definitions: the project overview, the manuscript, the
+//! story bible, search, mentions and annotations.
+
+use serde_json::json;
+
+use super::Tool;
+use crate::{read, search};
+
+pub(super) const TOOLS: &[Tool] = &[
+    Tool {
+        name: "project_info",
+        title: "Project overview",
+        description: "Overview of the Longhand novel project: title, author, size of the manuscript and the story \
+            bible, the word goals and recent writing (words today, streak, pace), the story records (events, facts, threads) and how many are stale, open annotations and \
+            proposals, your agent name and current task, and files that couldn't be read. Start here. The rules \
+            (see AGENTS.md in the project): manuscript prose is read-only; records with provenance `human` or \
+            `confirmed` only get proposals; group writes in begin_task/end_task.",
+        read_only: true,
+        properties: || json!({}),
+        required: &[],
+        run: |s, _| read::project_info(s),
+    },
+    Tool {
+        name: "list_structure",
+        title: "List chapters and scenes",
+        description: "The manuscript's chapters and scenes in reading order, with each scene's id, title, status, \
+            word count, POV and synopsis, and scenes not placed in any chapter. Use scene ids with read_scene.",
+        read_only: true,
+        properties: || json!({}),
+        required: &[],
+        run: |s, _| read::list_structure(s),
+    },
+    Tool {
+        name: "read_scene",
+        title: "Read a scene",
+        description: "A scene's metadata (TOML), where it sits in the manuscript, the entities it mentions, and its \
+            prose (Markdown). With `numbered`, each paragraph (a run of non-blank lines) is prefixed `[n]`, \
+            numbered from 1: use these numbers as `paragraph` in add_annotation. The prose is read-only: to \
+            comment on it or propose different wording, use add_annotation.",
+        read_only: true,
+        properties: || {
+            json!({
+                "scene": { "type": "string", "description": "The scene's id, e.g. `dockside` (from list_structure)." },
+                "numbered": { "type": "boolean", "description": "Prefix each paragraph with `[n]`. Default false." },
+            })
+        },
+        required: &["scene"],
+        run: read::read_scene,
+    },
+    Tool {
+        name: "list_entity_types",
+        title: "List entity types",
+        description: "The story bible's entity types (character, location, …) as TOML: name, `plural` (the folder \
+            under bible/ for its sheets) and the fields each type's sheets have, with their kinds (text, longtext, \
+            number, enum with `options`, list, ref with `to` and `multiple`, date), plus how many sheets each has.",
+        read_only: true,
+        properties: || json!({}),
+        required: &[],
+        run: |s, _| read::list_entity_types(s),
+    },
+    Tool {
+        name: "list_entities",
+        title: "List entities",
+        description: "Entities in the story bible, grouped by type: id, name, aliases, provenance, summary, and \
+            whether it is stale (a scene it was based on changed since; see list_stale). Provenance `agent` means \
+            unreviewed agent work you may overwrite; `human` and `confirmed` records only get proposals.",
+        read_only: true,
+        properties: || {
+            json!({ "type": { "type": "string", "description": "Only entities of this type id, e.g. `character`." } })
+        },
+        required: &[],
+        run: read::list_entities,
+    },
+    Tool {
+        name: "read_entity",
+        title: "Read an entity sheet",
+        description: "An entity sheet: its frontmatter fields (TOML), its prose, its provenance and what you may do \
+            with it, whether it is stale (and which scenes changed), open proposals for it, and the field \
+            definitions of its type (the keys and values upsert_entity accepts).",
+        read_only: true,
+        properties: || json!({ "id": { "type": "string", "description": "The entity's id, e.g. `mara-voss`." } }),
+        required: &["id"],
+        run: read::read_entity,
+    },
+    Tool {
+        name: "search",
+        title: "Search the project",
+        description: "Case-insensitive full-text search of scenes (title, synopsis, prose) and entity sheets (name, \
+            aliases, fields, prose). Returns where each match is (scene or entity, paragraph number or field) \
+            with a snippet. Matches the phrase first, then all its words in any order, then words spelled \
+            approximately. Curly and straight quotes match each other; Markdown emphasis is ignored.",
+        read_only: true,
+        properties: || {
+            json!({
+                "query": { "type": "string", "description": "Words or a phrase to find." },
+                "in": { "type": "string", "enum": ["all", "scenes", "entities"], "description": "Where to search. Default `all`." },
+                "limit": { "type": "integer", "minimum": 1, "description": "Most results to return. Default 30." },
+            })
+        },
+        required: &["query"],
+        run: search::search,
+    },
+    Tool {
+        name: "list_mentions",
+        title: "List entity mentions",
+        description: "Where entities are mentioned in the manuscript, by name or alias (and manual links). Give \
+            `scene` for the entities a scene mentions, with counts, or `entity` for the scenes that mention it, \
+            in reading order. Mentions rely on names and aliases, so add every name the text uses to `aliases`.",
+        read_only: true,
+        properties: || {
+            json!({
+                "scene": { "type": "string", "description": "A scene id." },
+                "entity": { "type": "string", "description": "An entity id." },
+            })
+        },
+        required: &[],
+        run: read::list_mentions,
+    },
+    Tool {
+        name: "list_annotations",
+        title: "List annotations",
+        description: "Annotations on a scene: comments (with their replies), suggestions, links and no-links, with \
+            id, author (`human` is the writer, `harper` the grammar checker, `agent:<name>` an agent), status, \
+            paragraph and quoted text. Orphans are annotations whose text was removed. Without `scene`, open \
+            annotations across all scenes in reading order.",
+        read_only: true,
+        properties: || {
+            json!({
+                "scene": { "type": "string", "description": "A scene id. Omit for all scenes." },
+                "include_closed": { "type": "boolean", "description": "Include resolved, applied and rejected ones. Default false." },
+            })
+        },
+        required: &[],
+        run: read::list_annotations,
+    },
+];

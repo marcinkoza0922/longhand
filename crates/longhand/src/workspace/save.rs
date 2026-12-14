@@ -1,0 +1,275 @@
+//! Saving: the open document to disk (autosave, conflicts with changes made
+//! outside the app) and the UI state.
+
+use gpui_kit::*;
+use longhand_core::Error;
+use longhand_core::story::{Event, Fact, Thread};
+
+use super::{AUTOSAVE_DELAY, Doc, Save, SaveState, Workspace, manual};
+use crate::binder::{BinderRef, StoryView};
+use crate::ui_state::UiState;
+
+impl Workspace {
+    pub(super) fn on_save(&mut self, _: &Save, _: &mut Window, cx: &mut Context<Self>) {
+        self.save_now(cx);
+    }
+
+    pub(super) fn schedule_save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(self.save_state, SaveState::Conflict) {
+            cx.notify();
+            return;
+        }
+        self.save_state = SaveState::Pending;
+        self.pending_save = Some(cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(AUTOSAVE_DELAY).await;
+            this.update(cx, |this, cx| this.save_now(cx)).ok();
+        }));
+        self.schedule_commit(cx);
+        cx.notify();
+    }
+
+    /// Write the open document to disk if it changed.
+    pub fn save_now(&mut self, cx: &mut Context<Self>) {
+        self.pending_save = None;
+        if self.open.is_none() || matches!(self.save_state, SaveState::Conflict) {
+            return;
+        }
+        let mut bible_changed = false;
+        if let Some(result) = self.save_story_doc(cx) {
+            let changed = matches!(result, Ok(true));
+            self.finish_save(result.map(|_| ()), false, cx);
+            if changed {
+                self.story_changed(cx);
+            }
+            return;
+        }
+        if let Some(result) = self.save_progress_doc(cx) {
+            return self.finish_save(result, false, cx);
+        }
+        let Some(open) = &self.open else { return };
+        let result = match &open.doc {
+            Doc::Scene(editor) => {
+                let id = open.scene_id().expect("a scene").clone();
+                let text = editor.read(cx).text(cx);
+                let words_before = self.project.scene_word_count(&id);
+                // The annotations' ranges refer to the editor's text, so they
+                // are written after the prose.
+                let annotations = editor.read(cx).annotations().clone();
+                let result = self
+                    .project
+                    .save_scene_prose(&id, &text)
+                    .and_then(|()| self.project.set_annotations(&id, annotations.clone()));
+                if result.is_ok() {
+                    let words_after = self.project.scene_word_count(&id);
+                    // The running session counts the words (`writing`).
+                    if let Some(session) = &mut self.writing.running {
+                        session.record(id.as_str(), words_before, words_after);
+                    }
+                    self.inspector_dirty = true;
+                    // Someone else's annotations merged in on the way to disk.
+                    let saved = self.project.annotations(&id);
+                    if saved.to_jsonl(&text) != annotations.to_jsonl(&text) {
+                        editor.update(cx, |editor, cx| editor.merge_annotations(&annotations, &saved, &text, cx));
+                        self.review_changed(cx);
+                    }
+                    self.review_dirty = true;
+                    // The prose changed: records derived from it may be stale now.
+                    self.update_stale(cx);
+                }
+                result.map_err(SaveError::from)
+            }
+            Doc::Entity(sheet) => {
+                let sheet = sheet.read(cx);
+                let (mut meta, prose) = (sheet.meta(cx), sheet.prose(cx));
+                // The writer's edits don't touch `source_hashes` (Mark up to
+                // date and agents do): keep the project's.
+                if let Some(entity) = self.project.entity(&meta.id) {
+                    meta.source_hashes = entity.meta().source_hashes.clone();
+                }
+                let before = self.project.entity(&meta.id).map(|e| (e.meta().clone(), e.prose().to_owned()));
+                let changed = before.as_ref().is_none_or(|(m, p)| m != &meta || p != &prose);
+                let result = self.project.save_entity(meta.clone(), &prose);
+                if result.is_ok() && changed {
+                    bible_changed = true;
+                    let provenance = self.project.entity(&meta.id).map(|e| e.meta().provenance);
+                    if let (Some(provenance), Doc::Entity(sheet)) = (provenance, &open.doc) {
+                        sheet.update(cx, |sheet, cx| sheet.set_provenance(provenance, cx));
+                    }
+                }
+                result.map_err(SaveError::from)
+            }
+            Doc::Type(editor) => {
+                let editor = editor.read(cx);
+                let id = editor.id().clone();
+                match editor.entity_type(cx) {
+                    Ok(ty) => {
+                        let unchanged = self.project.entity_type(&id).is_some_and(|old| same_type(old, &ty));
+                        if unchanged {
+                            Ok(())
+                        } else {
+                            bible_changed = true;
+                            self.project.save_entity_type(&id, ty).map_err(SaveError::from)
+                        }
+                    }
+                    Err(message) => Err(SaveError::Invalid(message)),
+                }
+            }
+            _ => Ok(()),
+        };
+        self.finish_save(result, bible_changed, cx);
+    }
+
+    /// Record how a save went, then what follows from it.
+    fn finish_save(&mut self, result: Result<(), SaveError>, bible_changed: bool, cx: &mut Context<Self>) {
+        self.save_state = match result {
+            Ok(()) => SaveState::Saved,
+            Err(SaveError::Core(Error::ChangedOnDisk(_))) => SaveState::Conflict,
+            Err(SaveError::Core(e)) => SaveState::Failed(e.to_string().into()),
+            Err(SaveError::Invalid(message)) => SaveState::Failed(format!("not saved: {message}").into()),
+        };
+        if matches!(self.save_state, SaveState::Saved) {
+            self.save_pending_meta(cx);
+        }
+        if bible_changed {
+            self.bible_changed(cx);
+        }
+        self.persist_ui_state(cx);
+        cx.notify();
+    }
+
+    /// Resolve a conflict by reading the open document from disk, dropping
+    /// the edits made in Longhand since the last save.
+    pub(super) fn reload_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(open) = &self.open else { return };
+        let target = open.target.clone();
+        let result = match &target {
+            BinderRef::Scene(id) => self.project.reload_scene(id),
+            BinderRef::Entity(id) => self.project.reload_entity(id),
+            BinderRef::Event(id) => self.project.reload_record::<Event>(id),
+            BinderRef::Fact(id) => self.project.reload_record::<Fact>(id),
+            BinderRef::Thread(id) => self.project.reload_record::<Thread>(id),
+            _ => Ok(()),
+        };
+        if let Err(e) = result {
+            self.save_state = SaveState::Failed(e.to_string().into());
+            return cx.notify();
+        }
+        self.reopen(true, window, cx);
+        if matches!(target, BinderRef::Entity(_)) {
+            self.bible_changed(cx);
+        } else {
+            self.refresh_binder(cx);
+        }
+    }
+
+    /// Resolve a conflict by writing Longhand's version over the file.
+    /// Writes even though the project, having followed the change on disk
+    /// (`external.rs`), no longer sees one.
+    pub(super) fn keep_open(&mut self, cx: &mut Context<Self>) {
+        let result = match self.keep_story_doc(cx) {
+            Some(result) => result,
+            None => self.keep_document(cx),
+        };
+        self.save_state = match result {
+            Ok(()) => SaveState::Saved,
+            Err(e) => SaveState::Failed(e.to_string().into()),
+        };
+        cx.notify();
+    }
+
+    /// "Keep mine" for a scene, an entity sheet or a type.
+    fn keep_document(&mut self, cx: &mut Context<Self>) -> longhand_core::Result<()> {
+        let Some(open) = &self.open else { return Ok(()) };
+        match &open.doc {
+            Doc::Scene(editor) => {
+                let id = open.scene_id().expect("a scene").clone();
+                let text = editor.read(cx).text(cx);
+                let annotations = editor.read(cx).annotations().clone();
+                self.project
+                    .overwrite_scene_prose(&id, &text)
+                    .and_then(|()| self.project.set_annotations(&id, annotations))
+            }
+            Doc::Entity(sheet) => {
+                let sheet = sheet.read(cx);
+                let (meta, prose) = (sheet.meta(cx), sheet.prose(cx));
+                self.project.overwrite_entity(meta, &prose)
+            }
+            Doc::Type(editor) => {
+                let editor = editor.read(cx);
+                let id = editor.id().clone();
+                match editor.entity_type(cx) {
+                    Ok(ty) => self.project.save_entity_type(&id, ty),
+                    Err(message) => Err(Error::Invalid(message)),
+                }
+            }
+            _ => Ok(()),
+        }
+    }
+
+    pub(super) fn persist_ui_state(&self, cx: &App) {
+        // With the split view open, what was open before it: the import
+        // isn't reopened.
+        let item = match (&self.open, &self.import) {
+            (Some(open), Some(import)) if open.target == BinderRef::Import => {
+                import.previous.as_ref().map(|p| p.id().to_string())
+            }
+            (open, _) => open.as_ref().map(|open| open.target.id().to_string()),
+        };
+        let cursor = self.prose_editor(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
+        // Not focus mode's hidden panels: it isn't remembered.
+        let (show_binder, show_inspector, show_bottom_panel) = self.chosen_panels();
+        self.ui_state.save(&UiState {
+            scene: self.open_scene_id().map(|id| id.to_string()),
+            item,
+            cursor,
+            view: Some(self.view_mode.key().to_owned()),
+            hide_binder: !show_binder,
+            hide_inspector: !show_inspector,
+            show_bottom_panel,
+            bottom_tab: Some(self.bottom_panel.read(cx).tab().key().to_owned()),
+            recent_commands: self.recent_commands.clone(),
+            recent: self.recent_items.clone(),
+            views: self.current_view_states(cx),
+            revision_pass: self.revision_pass.clone(),
+            hide_revision_marks: !self.show_revision_marks,
+            session: self.writing.running.clone(),
+            export: self.export_state.clone(),
+        });
+    }
+
+    /// The story views' remembered modes, the open view's as it is now.
+    pub(super) fn current_view_states(&self, cx: &App) -> std::collections::BTreeMap<String, toml::Table> {
+        let mut states = self.view_states.clone();
+        let open = match self.open.as_ref().map(|open| &open.doc) {
+            Some(Doc::Timeline(v)) => Some((StoryView::Timeline, v.read(cx).view_state())),
+            Some(Doc::Knowledge(v)) => Some((StoryView::Knowledge, v.read(cx).view_state())),
+            Some(Doc::Threads(v)) => Some((StoryView::Threads, v.read(cx).view_state())),
+            _ => None,
+        };
+        if let Some((view, state)) = open {
+            states.insert(view.key().to_owned(), state);
+        }
+        if let Some(Doc::Manual(v)) = self.open.as_ref().map(|open| &open.doc) {
+            states.insert(manual::VIEW_KEY.to_owned(), manual::view_state(&v.read(cx).location()));
+        }
+        states
+    }
+}
+
+/// Why the open document couldn't be saved.
+pub(super) enum SaveError {
+    Core(Error),
+    /// The type editor's definition isn't valid yet.
+    Invalid(String),
+}
+
+impl From<Error> for SaveError {
+    fn from(e: Error) -> Self {
+        Self::Core(e)
+    }
+}
+
+/// Whether two type definitions would write the same file.
+fn same_type(a: &longhand_core::entity::EntityType, b: &longhand_core::entity::EntityType) -> bool {
+    toml::to_string(a).ok() == toml::to_string(b).ok()
+}
