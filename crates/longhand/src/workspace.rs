@@ -190,6 +190,12 @@ pub struct Workspace {
     /// What each story view remembers (order, lanes…), by view key; kept
     /// in UI state.
     view_states: std::collections::BTreeMap<String, toml::Table>,
+    /// What is selected in the open story view; the inspector shows it.
+    story_selection: Option<BinderRef>,
+    /// The stale records (`story_info`), and for the binder's marks, their
+    /// binder ids (1) and their groups' (how many inside).
+    stale: Vec<longhand_core::story::stale::StaleRecord>,
+    stale_ids: Rc<HashMap<SharedString, usize>>,
     _dialog_subscription: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
@@ -259,6 +265,9 @@ impl Workspace {
             focus: cx.focus_handle(),
             folder_watcher: None,
             view_states: restored.views.clone(),
+            story_selection: None,
+            stale: Vec::new(),
+            stale_ids: Rc::default(),
             _dialog_subscription: None,
             _subscriptions: subscriptions,
         };
@@ -272,6 +281,7 @@ impl Workspace {
             .or_else(|| restored.scene.and_then(|s| Slug::new(s).ok()).map(BinderRef::Scene))
             .filter(|item| this.exists(item));
         let first = this.project.structure.scenes().next().cloned().map(BinderRef::Scene);
+        this.update_stale(cx);
         match (last, first) {
             (Some(item), _) => {
                 this.open_item(item, true, window, cx);
@@ -399,7 +409,9 @@ impl Workspace {
         self.pending_save = None;
         self.save_state = SaveState::Saved;
         self.open = Some(item);
+        self.story_selection = None;
         self.inspector_dirty = true;
+        self.push_sheet_staleness(cx);
         self.select_in_binder(&target, cx);
         self.remember_item(&target, cx);
         cx.notify();
@@ -408,6 +420,7 @@ impl Workspace {
     fn close_open(&mut self, cx: &mut Context<Self>) {
         self.pending_save = None;
         self.open = None;
+        self.story_selection = None;
         self.save_state = SaveState::Saved;
         self.inspector_dirty = true;
         cx.notify();
@@ -453,6 +466,7 @@ impl Workspace {
         }
         self.inspector_dirty = true;
         self.review_dirty = true;
+        self.update_stale(cx);
         self.refresh_binder(cx);
     }
 
@@ -532,12 +546,19 @@ impl Workspace {
                         self.review_changed(cx);
                     }
                     self.review_dirty = true;
+                    // The prose changed: records derived from it may be stale now.
+                    self.update_stale(cx);
                 }
                 result.map_err(SaveError::from)
             }
             Doc::Entity(sheet) => {
                 let sheet = sheet.read(cx);
-                let (meta, prose) = (sheet.meta(cx), sheet.prose(cx));
+                let (mut meta, prose) = (sheet.meta(cx), sheet.prose(cx));
+                // The writer's edits don't touch `source_hashes` (Mark up to
+                // date and agents do): keep the project's.
+                if let Some(entity) = self.project.entity(&meta.id) {
+                    meta.source_hashes = entity.meta().source_hashes.clone();
+                }
                 let before = self.project.entity(&meta.id).map(|e| (e.meta().clone(), e.prose().to_owned()));
                 let changed = before.as_ref().is_none_or(|(m, p)| m != &meta || p != &prose);
                 let result = self.project.save_entity(meta.clone(), &prose);
@@ -1098,6 +1119,7 @@ impl Workspace {
         self.notice = None;
         self.inspector_dirty = true;
         self.review_dirty = true;
+        self.update_stale(cx);
         self.refresh_binder(cx);
         self.schedule_commit(cx);
     }
@@ -1341,7 +1363,8 @@ impl Workspace {
     fn render_binder(&self, counts: &WordCounts, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let counts = counts.by_item.clone();
-        let muted = theme.muted_foreground;
+        let stale = self.stale_ids.clone();
+        let (muted, warning) = (theme.muted_foreground, theme.warning);
         let menu_target = self.focus.clone();
         let binder = self.binder.clone();
         v_flex()
@@ -1372,6 +1395,16 @@ impl Workspace {
                         div().w_3().into_any_element()
                     };
                     let words = counts.get(&item.id).map(|w| format_count(*w));
+                    // A stale record: a dot, and the word, so color isn't the
+                    // only sign; a collapsed group, how many it holds.
+                    let stale = match stale.get(&item.id) {
+                        Some(_) if !entry.is_folder() => Some("stale".to_owned()),
+                        Some(n) if !entry.is_expanded() => Some(format!("{n} stale")),
+                        _ => None,
+                    }
+                    .map(|label| {
+                        h_flex().flex_none().pr_2().gap_1().text_xs().text_color(warning).child("●").child(label)
+                    });
                     ListItem::new(ix).selected(selected).py_0p5().child(
                         h_flex()
                             .w_full()
@@ -1379,6 +1412,7 @@ impl Workspace {
                             .pl(px(entry.depth() as f32 * 14.))
                             .child(chevron)
                             .child(div().flex_1().min_w_0().text_sm().truncate().child(item.label.clone()))
+                            .children(stale)
                             .children(words.map(|w| div().flex_none().pr_2().text_xs().text_color(muted).child(w))),
                     )
                 })
@@ -1406,6 +1440,7 @@ impl Workspace {
                             .menu("Rename…", Box::new(RenameItem))
                             .menu("Change ID…", Box::new(ChangeItemId))
                             .menu("Mark reviewed", Box::new(MarkConfirmed))
+                            .menu("Mark up to date", Box::new(MarkUpToDate))
                             .menu("Edit type", Box::new(EditEntityType))
                             .separator()
                             .menu("Delete…", Box::new(DeleteItem)),
@@ -1674,6 +1709,7 @@ mod pickers;
 mod prompt;
 mod review;
 mod story;
+mod story_info;
 pub use review::{AcceptProposal, RejectProposal, ToggleBottomPanel};
 #[cfg(test)]
 mod tests;
