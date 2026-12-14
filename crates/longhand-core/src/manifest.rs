@@ -181,11 +181,14 @@ pub struct Versioning {
     /// relative to the project root with `/` separators.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub allow_large: Vec<String>,
+    /// Push to the remote after each of the app's commits.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub auto_push: bool,
 }
 
 impl Default for Versioning {
     fn default() -> Self {
-        Self { max_file_mb: 10., max_binaries_mb: 200., allow_large: Vec::new() }
+        Self { max_file_mb: 10., max_binaries_mb: 200., allow_large: Vec::new(), auto_push: false }
     }
 }
 

@@ -92,7 +92,7 @@ fn holds_back_large_files_until_allowed() {
     let (_dir, root, mut vcs) = setup();
     fs::create_dir_all(root.join("research")).unwrap();
     // 0.01 MB is ~10 KB.
-    let mut limits = Versioning { max_file_mb: 0.01, max_binaries_mb: 0.015, allow_large: vec![] };
+    let mut limits = Versioning { max_file_mb: 0.01, max_binaries_mb: 0.015, ..Versioning::default() };
     fs::write(root.join("research/big.txt"), "x".repeat(20_000)).unwrap();
     let mut image = vec![0u8; 6_000];
     fs::write(root.join("research/a.png"), &image).unwrap();
@@ -211,3 +211,6 @@ fn commit_paths_respects_limits_and_ignores() {
     assert_eq!(out.held_back.iter().map(|h| h.path.as_str()).collect::<Vec<_>>(), ["research/big.txt"]);
     assert_eq!(head_files(&root), vec![".gitignore", "manuscript/scenes/dockside.md", "small.md"]);
 }
+
+mod history;
+mod remote;
