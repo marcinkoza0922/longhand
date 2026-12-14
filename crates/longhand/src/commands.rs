@@ -31,6 +31,10 @@ const TITLES: &[(&str, &str)] = &[
     ("workspace::NewEntity", "New entity…"),
     ("workspace::NewEntityType", "New entity type…"),
     ("workspace::MarkConfirmed", "Mark entity reviewed"),
+    ("workspace::ShowReview", "Review proposals and agents' notes"),
+    ("workspace::ShowDiagnostics", "List spelling and grammar issues"),
+    ("workspace::AcceptProposal", "Accept selected proposal"),
+    ("workspace::RejectProposal", "Reject selected proposal"),
     ("scene_editor::GoToEntity", "Go to entity under cursor"),
     ("scene_editor::NextDiagnostic", "Next spelling or grammar issue"),
     ("scene_editor::PreviousDiagnostic", "Previous spelling or grammar issue"),
@@ -76,6 +80,7 @@ const ALIASES: &[(&str, &[&str])] = &[
     ("workspace::CycleEditorView", &["view"]),
     ("workspace::NewEntity", &["entity"]),
     ("scene_editor::AddComment", &["comment"]),
+    ("workspace::ShowReview", &["review"]),
 ];
 
 pub struct Command {

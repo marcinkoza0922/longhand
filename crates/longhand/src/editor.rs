@@ -249,6 +249,7 @@ impl SceneEditor {
         self.state.update(cx, |state, cx| state.focus(window, cx));
     }
 
+    /// Whether the keyboard is in this editor.
     pub fn is_focused(&self, window: &Window, cx: &App) -> bool {
         self.state.read(cx).focus_handle(cx).contains_focused(window, cx)
     }

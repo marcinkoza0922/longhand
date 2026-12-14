@@ -37,6 +37,7 @@ impl Workspace {
     /// and the inspector lists them.
     pub(super) fn editor_annotations_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.inspector_dirty = true;
+        self.review_dirty = true;
         self.schedule_save(window, cx);
     }
 

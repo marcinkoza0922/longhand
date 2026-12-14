@@ -21,6 +21,7 @@ use longhand_core::{Error, Project, Slug};
 
 use crate::bible::{self as bible_data, Cards};
 use crate::binder::{self, BinderRef};
+use crate::bottom_panel::{self, BottomPanel};
 use crate::editor::{Links, SceneEditor, SceneEditorEvent, ViewMode};
 use crate::inspector::Inspector;
 use crate::sheet::EntitySheet;
@@ -130,6 +131,11 @@ pub struct Workspace {
     inspector: Entity<Inspector>,
     /// The inspector shows stale data; refreshed on the next render.
     inspector_dirty: bool,
+    /// Under the editor: Review and Diagnostics (`review`).
+    bottom_panel: Entity<BottomPanel>,
+    show_bottom_panel: bool,
+    /// Review's items are stale; rebuilt on the next render.
+    review_dirty: bool,
     /// Entity names for links, and short descriptions of entities.
     linker: Rc<longhand_core::mentions::Linker>,
     cards: Cards,
@@ -177,10 +183,14 @@ impl Workspace {
         let binder_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
         let cards = bible_data::cards(&project);
         let inspector = cx.new(|cx| Inspector::new(cards.clone(), window, cx));
+        let restored = ui_state.load();
+        let tab = restored.bottom_tab.as_deref().and_then(bottom_panel::Tab::from_key).unwrap_or(bottom_panel::Tab::Review);
+        let bottom_panel = cx.new(|cx| BottomPanel::new(tab, cx));
         let subscriptions = vec![
             cx.observe_in(&binder, window, Self::on_binder_changed),
             cx.subscribe_in(&binder_filter, window, Self::on_binder_filter_event),
             cx.subscribe_in(&inspector, window, Self::on_inspector_event),
+            cx.subscribe_in(&bottom_panel, window, Self::on_bottom_panel_event),
             cx.on_app_quit(|this, cx| {
                 this.shutdown(cx);
                 async {}
@@ -190,7 +200,6 @@ impl Workspace {
             Ok(vcs) => (Some(Arc::new(Mutex::new(vcs))), CommitState::Idle),
             Err(e) => (None, CommitState::Failed(e.to_string().into())),
         };
-        let restored = ui_state.load();
         let linker = Rc::new(project.linker().clone());
         let mut this = Self {
             project,
@@ -202,6 +211,9 @@ impl Workspace {
             show_inspector: !restored.hide_inspector,
             inspector,
             inspector_dirty: true,
+            bottom_panel,
+            show_bottom_panel: restored.show_bottom_panel,
+            review_dirty: true,
             linker,
             cards,
             checker: None,
@@ -400,6 +412,7 @@ impl Workspace {
             }
         }
         self.inspector_dirty = true;
+        self.review_dirty = true;
         self.refresh_binder(cx);
     }
 
@@ -470,6 +483,7 @@ impl Workspace {
                         editor.update(cx, |editor, cx| editor.merge_annotations(&annotations, &saved, &text, cx));
                         self.review_changed(cx);
                     }
+                    self.review_dirty = true;
                 }
                 result.map_err(SaveError::from)
             }
@@ -588,6 +602,8 @@ impl Workspace {
             view: Some(self.view_mode.key().to_owned()),
             hide_binder: !self.show_binder,
             hide_inspector: !self.show_inspector,
+            show_bottom_panel: self.show_bottom_panel,
+            bottom_tab: Some(self.bottom_panel.read(cx).tab().key().to_owned()),
             recent_commands: self.recent_commands.clone(),
             recent: self.recent_items.clone(),
         });
@@ -999,6 +1015,7 @@ impl Workspace {
     fn structure_changed(&mut self, cx: &mut Context<Self>) {
         self.notice = None;
         self.inspector_dirty = true;
+        self.review_dirty = true;
         self.refresh_binder(cx);
         self.schedule_commit(cx);
     }
@@ -1387,6 +1404,7 @@ impl Workspace {
                 )
             })
             .children(self.render_diagnostic_count(cx))
+            .children(self.render_proposal_count(cx))
             .children(commit.map(|(label, color)| div().max_w(px(320.)).truncate().text_color(color).child(label)))
             .child(
                 Button::new("view-mode")
@@ -1453,6 +1471,7 @@ impl Render for Workspace {
                 None => self.focus.focus(window, cx),
             }
         }
+        self.sync_bottom_panel(cx);
         let counts = self.word_counts(cx);
         let main = if self.show_binder || self.show_inspector {
             let mut panels = h_resizable("workspace");
@@ -1464,7 +1483,7 @@ impl Render for Workspace {
                         .child(self.render_binder(&counts, cx)),
                 );
             }
-            panels = panels.child(resizable_panel().child(self.render_editor(cx)));
+            panels = panels.child(resizable_panel().child(self.render_center(cx)));
             if self.show_inspector {
                 panels = panels.child(
                     resizable_panel().size(px(300.)).size_range(px(220.)..px(560.)).child(self.inspector.clone()),
@@ -1472,7 +1491,7 @@ impl Render for Workspace {
             }
             panels.into_any_element()
         } else {
-            self.render_editor(cx)
+            self.render_center(cx)
         };
         v_flex()
             .id("workspace")
@@ -1510,6 +1529,14 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_mark_confirmed))
             .on_action(cx.listener(Self::on_toggle_inspector))
             .on_action(cx.listener(Self::on_focus_inspector))
+            .on_action(cx.listener(Self::on_toggle_bottom_panel))
+            .on_action(cx.listener(Self::on_focus_bottom_panel))
+            .on_action(cx.listener(Self::on_show_review))
+            .on_action(cx.listener(Self::on_show_diagnostics))
+            .on_action(cx.listener(Self::on_accept_proposal))
+            .on_action(cx.listener(Self::on_reject_proposal))
+            .on_action(cx.listener(Self::on_next_review_item))
+            .on_action(cx.listener(Self::on_previous_review_item))
             .size_full()
             .child(div().flex_1().min_h_0().child(main))
             .child(self.render_status_bar(&counts, cx))
@@ -1541,5 +1568,6 @@ mod external;
 mod pickers;
 mod prompt;
 mod review;
+pub use review::{AcceptProposal, RejectProposal, ToggleBottomPanel};
 #[cfg(test)]
 mod tests;

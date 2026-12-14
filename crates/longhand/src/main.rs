@@ -3,6 +3,7 @@
 mod app;
 mod assets;
 mod bible;
+mod bottom_panel;
 mod binder;
 mod commands;
 mod config;
