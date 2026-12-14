@@ -1,6 +1,6 @@
 ---
 name: run-longhand
-description: Launch the Longhand desktop app on a sample project and screenshot a scene, an entity sheet, an entity type editor, a story record sheet, a calendar or a story view (timeline, knowledge matrix, thread graph), to check UI changes in the real window (KDE Wayland, no input injection).
+description: Launch the Longhand desktop app on a sample project and screenshot a scene, an entity sheet, an entity type editor, a story record sheet, a calendar, a story view (timeline, knowledge matrix, thread graph) or the manual, to check UI changes in the real window (KDE Wayland, no input injection).
 ---
 
 # Running Longhand and looking at it
@@ -32,7 +32,8 @@ adding scripts.
 - Each argument is a binder id: `scene:<id>`, `entity:<id>`, `type:<id>`,
   `event:<id>`, `fact:<id>`, `thread:<id>`, `calendar:<id>` (`gregorian`
   is the built-in one), or `view:timeline`, `view:knowledge`,
-  `view:threads`.
+  `view:threads`; or `manual:<chapter>[#<section>]` for the manual there
+  (`manual:keyboard.md#pickers`; `manual:` alone for its start).
   One launch and one screenshot per item; the tool prints each PNG path.
   **Read the screenshots**: a blank or welcome-screen frame means the item
   didn't open (wrong id, or the project failed to load: see `app.log` in

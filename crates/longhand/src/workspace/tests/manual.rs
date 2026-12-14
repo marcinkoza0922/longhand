@@ -82,3 +82,18 @@ fn f1_in_a_picker_opens_its_section(cx: &mut TestAppContext) {
     let at = manual_at(&workspace, cx).unwrap();
     assert!(at.contains('#'), "a section: {at}");
 }
+
+#[gpui::test]
+fn the_manual_opens_again_at_startup_with_the_keyboard(cx: &mut TestAppContext) {
+    super::init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let state = dir.path().join("ui.toml");
+    std::fs::write(&state, "item = \"manual:\"\n[views.manual]\nlocation = \"keyboard.md#pickers\"\n").unwrap();
+    let (workspace, cx) = super::open_with_root(cx, &root, crate::ui_state::UiStateStore::at(state));
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("keyboard.md#pickers"));
+    // The manual has the keyboard: F1 is about the manual.
+    cx.simulate_keystrokes("f1");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("getting-started.md#getting-help"));
+}

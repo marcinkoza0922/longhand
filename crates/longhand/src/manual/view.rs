@@ -531,7 +531,9 @@ impl ManualView {
         let parts = self.parts.iter().map(|part| {
             let this = this.clone();
             let scroll = scroll.clone();
-            div().w_full().pb_2().child(
+            // The sections are the scrolled element's own children, so the
+            // scroll handle can scroll to each.
+            div().w_full().max_w(px(MEASURE)).px_8().pb_2().child(
                 TextView::new(&part.state)
                     .on_link_click(move |url, _, _, cx| {
                         this.update(cx, |view, cx| view.follow_link(url, cx)).ok();
@@ -539,20 +541,22 @@ impl ManualView {
                     .on_reveal(move |line, window, _| reveal_line(&scroll, line, window)),
             )
         });
-        div()
+        v_flex()
             .id("manual-page")
             .flex_1()
             .min_w_0()
             .h_full()
+            .items_center()
+            .pt_4()
+            .pb(px(240.))
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
-            .on_scroll(cx.listener(|this, _, _, _| this.anchored = None))
-            .child(
-                h_flex()
-                    .w_full()
-                    .justify_center()
-                    .child(v_flex().w_full().max_w(px(MEASURE)).px_8().pt_4().pb(px(240.)).children(parts)),
-            )
+            .on_scroll(cx.listener(|this, _, _, cx| {
+                // Scrolled by hand: the page is where its top is now.
+                this.anchored = None;
+                cx.notify();
+            }))
+            .children(parts)
     }
 }
 
@@ -611,7 +615,12 @@ impl Render for ManualView {
             let parsed =
                 self.parts.iter().all(|p| p.state.read(cx).rendered_text().source() == p.section.text.trim_end());
             if parsed {
-                self.scroll.scroll_to_top_of_item(section);
+                if section == 0 {
+                    // The very top, with the page's margin above the title.
+                    self.scroll.set_offset(point(px(0.), px(0.)));
+                } else {
+                    self.scroll.scroll_to_top_of_item(section);
+                }
                 self.pending = None;
             } else {
                 cx.notify();
