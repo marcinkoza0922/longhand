@@ -1,5 +1,5 @@
 //! Who knows what, when: each character's state of each fact at a position
-//! in the story (`docs/design.md` §3, "Knowledge").
+//! in the story (`docs/design/file-formats/story-records.md`, "Knowledge").
 
 use std::collections::{BTreeMap, HashMap};
 

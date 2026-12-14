@@ -1,12 +1,12 @@
 //! kitty and Ghostty themes to Longhand themes.
 //!
-//! Both are terminal palettes: background, foreground, cursor, selection and
-//! the 16 ANSI colors. Longhand derives its UI from them (`docs/design.md`
-//! §8, Themes): panels, borders and muted text by mixing the background
-//! toward the foreground ([`crate::derive`]); the accent is the ANSI blue,
-//! or the cursor color if it's a distinct color; the selection is the
-//! palette's own, or the background mixed toward the accent; info, success,
-//! warning and danger are the ANSI blue, green, yellow and red.
+//! Both are terminal palettes: background, foreground, cursor,
+//! selection and the 16 ANSI colors. Longhand derives its UI from them
+//! (`docs/design/ui/themes.md`): panels, borders and muted text by mixing the
+//! background toward the foreground ([`crate::derive`]); the accent is the
+//! ANSI blue, or the cursor color if it's a distinct color; the selection
+//! is the palette's own, or the background mixed toward the accent; info,
+//! success, warning and danger are the ANSI blue, green, yellow and red.
 
 use crate::{Collection, Color, Colors, Mode, Theme, name_from_file_stem};
 

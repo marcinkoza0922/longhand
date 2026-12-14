@@ -1,0 +1,296 @@
+//! Drawing Progress: the manuscript meter, the tiles, the goals form, the
+//! chapters and the sessions, in one scrolling column (`Render`).
+
+use gpui_kit::component::input::Input;
+use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use longhand_core::stats::{self, PACE_DAYS};
+
+use super::text::{duration, plural, short_date, signed, streak_text, summary_lines};
+use super::{CONTEXT, ProgressView, WIDTH};
+use crate::sheet::{form_row, tab_moves_focus};
+use crate::workspace::format_count;
+
+#[derive(Clone, Copy)]
+pub(super) struct Colors {
+    pub(super) fg: Hsla,
+    pub(super) muted: Hsla,
+    pub(super) border: Hsla,
+    pub(super) track: Hsla,
+    pub(super) bar: Hsla,
+    pub(super) met: Hsla,
+    pub(super) danger: Hsla,
+    pub(super) goal: Hsla,
+}
+
+impl Colors {
+    pub(super) fn new(cx: &App) -> Self {
+        let theme = cx.theme();
+        Self {
+            fg: theme.foreground,
+            muted: theme.muted_foreground,
+            border: theme.border,
+            track: theme.muted,
+            bar: theme.primary.opacity(0.55),
+            met: theme.success,
+            danger: theme.danger,
+            goal: theme.foreground.opacity(0.7),
+        }
+    }
+}
+
+pub(super) fn section(title: &'static str, c: Colors) -> Div {
+    v_flex().gap_2().child(div().text_sm().font_semibold().text_color(c.fg).child(title))
+}
+
+/// A horizontal bar, `part` of `whole` filled.
+fn meter(part: f64, whole: f64, color: Hsla, c: Colors) -> Div {
+    let fraction = if whole > 0. { (part / whole).clamp(0., 1.) as f32 } else { 0. };
+    div()
+        .h(px(8.))
+        .w_full()
+        .rounded_full()
+        .bg(c.track)
+        .child(div().h_full().w(relative(fraction)).rounded_full().bg(color))
+}
+
+fn tile(label: &'static str, value: String, note: Option<String>, c: Colors) -> Div {
+    v_flex()
+        .flex_1()
+        .min_w(px(150.))
+        .p_3()
+        .gap_0p5()
+        .rounded_md()
+        .border_1()
+        .border_color(c.border)
+        .child(div().text_xs().text_color(c.muted).child(label))
+        .child(div().text_xl().font_semibold().text_color(c.fg).child(value))
+        .children(note.map(|n| div().text_xs().text_color(c.muted).child(n)))
+}
+
+impl ProgressView {
+    fn render_manuscript(&self, c: Colors) -> Div {
+        let p = &self.data.progress;
+        let headline = match p.target {
+            Some(target) => {
+                format!("{} of {} words", format_count(p.manuscript as usize), format_count(target as usize))
+            }
+            None => format!("{} words", format_count(p.manuscript as usize)),
+        };
+        v_flex()
+            .gap_2()
+            .child(div().text_2xl().font_semibold().text_color(c.fg).child(headline))
+            .when_some(p.target, |this, target| {
+                let color = if p.words_left == Some(0) { c.met } else { c.bar.opacity(1.) };
+                this.child(meter(p.manuscript as f64, target as f64, color, c))
+            })
+            .children(summary_lines(p).into_iter().map(|line| div().text_sm().text_color(c.muted).child(line)))
+    }
+
+    fn render_tiles(&self, c: Colors) -> Div {
+        let p = &self.data.progress;
+        let today = match p.daily {
+            Some(daily) => (signed(p.today_words), Some(format!("of {} a day", format_count(daily as usize)))),
+            None => (signed(p.today_words), Some("words".into())),
+        };
+        let streak = (
+            plural(p.streak.days, "day", "days"),
+            Some(if p.daily.is_some() { "meeting the daily goal" } else { "writing" }.to_owned()),
+        );
+        let pace = (signed(p.pace.round() as i64), Some(format!("words a day, last {PACE_DAYS} days")));
+        h_flex()
+            .flex_wrap()
+            .gap_3()
+            .child(tile("Today", today.0, today.1, c))
+            .child(tile("Streak", streak.0, streak.1, c))
+            .child(tile("Pace", pace.0, pace.1, c))
+    }
+
+    fn render_goals(&self, cx: &mut Context<Self>) -> Div {
+        let c = Colors::new(cx);
+        let rows: Vec<_> = self
+            .fields
+            .iter()
+            .map(|(field, input)| {
+                let note = match self.field_error(*field, cx) {
+                    Some(e) => div().text_xs().text_color(c.danger).child(e),
+                    None => div().text_xs().text_color(c.muted).child(field.hint()),
+                };
+                form_row(field.label(), cx).child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .gap_0p5()
+                        .child(div().w(px(200.)).child(Input::new(input).small()))
+                        .child(note),
+                )
+            })
+            .collect();
+        section("Goals", c).child(
+            v_flex()
+                .gap_2()
+                .child(div().text_xs().text_color(c.muted).child("Saved in longhand.toml under [goals]."))
+                .children(rows),
+        )
+    }
+
+    fn render_chapters(&self, c: Colors) -> Div {
+        let rows = self.data.chapters.iter().map(|ch| {
+            let goal = match ch.goal {
+                Some(g) => format!("of {}", format_count(g as usize)),
+                None => "no goal".into(),
+            };
+            let met = ch.goal.is_some_and(|g| ch.words as u64 >= g);
+            h_flex()
+                .gap_3()
+                .py_1()
+                .border_b_1()
+                .border_color(c.border)
+                .text_sm()
+                .child(div().flex_1().min_w_0().truncate().text_color(c.fg).child(ch.title.clone()))
+                .child(div().w(px(80.)).text_right().text_color(c.fg).child(format_count(ch.words)))
+                .child(div().w(px(90.)).text_color(c.muted).child(goal))
+                .child(div().w(px(160.)).when_some(ch.goal, |this, g| {
+                    this.child(meter(ch.words as f64, g as f64, if met { c.met } else { c.bar.opacity(1.) }, c))
+                }))
+        });
+        let empty =
+            self.data.chapters.is_empty().then(|| div().text_sm().text_color(c.muted).child("No chapters yet."));
+        section("Chapters", c)
+            .child(div().text_xs().text_color(c.muted).child("A chapter's goal is the sum of its scenes' word goals."))
+            .children(rows)
+            .children(empty)
+    }
+
+    fn render_sessions(&self, c: Colors) -> Div {
+        let tz = self.data.tz.clone();
+        let titles = &self.data.scene_titles;
+        let header = h_flex()
+            .gap_3()
+            .text_xs()
+            .text_color(c.muted)
+            .child(div().w(px(150.)).child("Started"))
+            .child(div().w(px(100.)).child("Length"))
+            .child(div().w(px(110.)).text_right().child("Added / removed"))
+            .child(div().w(px(60.)).text_right().child("Net"))
+            .child(div().w(px(80.)).child("Goal"))
+            .child(div().flex_1().child("Scenes"));
+        let rows = self.data.sessions.iter().map(|(s, running)| {
+            let start = s.start.to_zoned_datetime(tz.clone());
+            let when = format!("{} {}", short_date(start.date()), start.time().strftime("%H:%M"));
+            let length = if *running { format!("{} so far", duration(s.duration())) } else { duration(s.duration()) };
+            let goal = match (s.goal, s.met_goal()) {
+                (Some(g), Some(true)) => format!("✓ {}", format_count(g as usize)),
+                (Some(g), _) => format!("✗ {}", format_count(g as usize)),
+                (None, _) => "—".into(),
+            };
+            let mut scenes: Vec<(&String, &i64)> = s.scenes.iter().collect();
+            scenes.sort_by_key(|(_, net)| std::cmp::Reverse(net.unsigned_abs()));
+            let scenes = scenes
+                .iter()
+                .map(|(id, _)| titles.get(*id).cloned().unwrap_or_else(|| (*id).clone()))
+                .collect::<Vec<_>>()
+                .join(", ");
+            h_flex()
+                .gap_3()
+                .py_1()
+                .border_b_1()
+                .border_color(c.border)
+                .text_sm()
+                .text_color(c.fg)
+                .child(div().w(px(150.)).child(when).when(*running, |this| this.font_semibold()))
+                .child(div().w(px(100.)).text_color(c.muted).child(length))
+                .child(div().w(px(110.)).text_right().text_color(c.muted).child(format!(
+                    "+{} / −{}",
+                    format_count(s.added as usize),
+                    format_count(s.removed as usize)
+                )))
+                .child(div().w(px(60.)).text_right().child(signed(s.net())))
+                .child(
+                    div().w(px(80.)).text_color(if s.met_goal() == Some(true) { c.met } else { c.muted }).child(goal),
+                )
+                .child(div().flex_1().min_w_0().truncate().text_color(c.muted).child(scenes))
+        });
+        let empty = self.data.sessions.is_empty().then(|| {
+            div().text_sm().text_color(c.muted).child("No sessions yet: a session starts when you change a scene.")
+        });
+        let problems = (!self.data.problems.is_empty()).then(|| {
+            let n = self.data.problems.len();
+            let what = if n == 1 { "line" } else { "lines" };
+            div()
+                .text_xs()
+                .text_color(c.danger)
+                .child(format!("{n} {what} of {} couldn't be read (see terminal).", stats::SESSIONS_FILE))
+        });
+        section("Recent sessions", c)
+            .children(problems)
+            .when(!self.data.sessions.is_empty(), |this| this.child(header))
+            .children(rows)
+            .children(empty)
+    }
+}
+
+impl Focusable for ProgressView {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl Render for ProgressView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.fields_stale {
+            self.sync_fields(window, cx);
+        }
+        let c = Colors::new(cx);
+        let column = v_flex()
+            .w_full()
+            .max_w(px(WIDTH))
+            .px_6()
+            .pt_4()
+            .pb_8()
+            .gap_6()
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(div().text_xs().text_color(c.muted).child("PROGRESS"))
+                    .child(self.render_manuscript(c)),
+            )
+            .child(self.render_tiles(c))
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(c.muted)
+                    .child(streak_text(self.data.progress.streak, self.data.progress.daily)),
+            )
+            .child(self.render_chart(c))
+            .child(self.render_goals(cx))
+            .child(self.render_chapters(c))
+            .child(self.render_sessions(c));
+        tab_moves_focus(
+            div()
+                .id("progress")
+                .key_context(CONTEXT)
+                .track_focus(&self.focus)
+                .size_full()
+                .on_action(cx.listener(Self::on_focus_goals))
+                .on_action(cx.listener(Self::on_leave_field))
+                .on_action(cx.listener(Self::on_scroll_up))
+                .on_action(cx.listener(Self::on_scroll_down))
+                .on_action(cx.listener(Self::on_page_up))
+                .on_action(cx.listener(Self::on_page_down))
+                .on_action(cx.listener(Self::on_top))
+                .on_action(cx.listener(Self::on_bottom))
+                .child(
+                    div()
+                        .id("progress-scroll")
+                        .size_full()
+                        .overflow_y_scroll()
+                        .track_scroll(&self.scroll)
+                        .child(h_flex().w_full().justify_center().child(column))
+                        .vertical_scrollbar(&self.scroll),
+                ),
+        )
+    }
+}

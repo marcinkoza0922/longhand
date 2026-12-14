@@ -1,5 +1,5 @@
-//! The sheet for an event, a fact or a thread (`docs/design.md` §8, "In the
-//! app (milestone 6)", "Record sheets"): a form, saved after a pause like an
+//! The sheet for an event, a fact or a thread
+//! (`docs/design/ui/views/record-sheets.md`): a form, saved after a pause like an
 //! entity sheet, under a header with the record's provenance and, if it's
 //! stale, the scenes that changed and **Mark up to date**.
 //!
@@ -16,6 +16,9 @@
 //! - **Thread** ([`thread`]): title, kind, color, summary, its events in
 //!   order, and the events that only name it.
 //!
+//! All three share the header ([`header`]) and the lists of references
+//! ([`lists`]).
+//!
 //! Keyboard: Tab and Shift-Tab move between controls (also out of a
 //! multi-line field); Escape leaves a field for the sheet, and from the
 //! sheet goes back to the binder. With a list item focused (Tab to it),
@@ -24,29 +27,28 @@
 
 use std::collections::HashMap;
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use longhand_core::entity::Provenance;
-use longhand_core::story::stale::StaleReason;
 use longhand_core::story::{RecordRef, StoryRecord as _};
 use longhand_core::{Project, Slug};
 
 use super::{AnyRecord, StoryEvent};
 use crate::binder::BinderRef;
-use crate::picker::{Picker, PickerItem};
-use crate::sheet::{form_row, provenance_badge, tab_moves_focus};
+use crate::sheet::tab_moves_focus;
 
 mod event;
 mod fact;
+mod header;
+mod lists;
 mod lookup;
 #[cfg(test)]
 mod tests;
 mod thread;
 
+pub use lists::ListField;
 pub use lookup::{Lookup, Target};
 
 pub const CONTEXT: &str = "RecordSheet";
@@ -71,57 +73,8 @@ actions!(
     ]
 );
 
-/// A list of references on a sheet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ListField {
-    Participants,
-    Location,
-    Threads,
-    DepictedIn,
-    LeadsTo,
-    /// A thread's events, in order.
-    Events,
-}
-
-impl ListField {
-    pub fn target(self) -> Target {
-        match self {
-            Self::Participants | Self::Location => Target::Entity,
-            Self::Threads => Target::Thread,
-            Self::DepictedIn => Target::Scene,
-            Self::LeadsTo | Self::Events => Target::Event,
-        }
-    }
-
-    /// Whether it holds a list (else one reference at most).
-    pub fn multiple(self) -> bool {
-        self != Self::Location
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Participants => "Participants",
-            Self::Location => "Location",
-            Self::Threads => "Threads",
-            Self::DepictedIn => "Depicted in",
-            Self::LeadsTo => "Leads to",
-            Self::Events => "Events",
-        }
-    }
-
-    fn key(self) -> &'static str {
-        match self {
-            Self::Participants => "participants",
-            Self::Location => "location",
-            Self::Threads => "threads",
-            Self::DepictedIn => "depicted-in",
-            Self::LeadsTo => "leads-to",
-            Self::Events => "events",
-        }
-    }
-}
-
 /// The kind-specific part of the form, holding the record as edited.
+#[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 enum Form {
     Event(event::EventForm),
     Fact(fact::FactForm),
@@ -284,92 +237,6 @@ impl RecordSheet {
         self.lookup.stale.iter().map(|(id, title, _)| (id.clone(), title.clone())).collect()
     }
 
-    pub(crate) fn ids(&self, field: ListField) -> Vec<Slug> {
-        match (&self.form, field) {
-            (Form::Event(f), ListField::Participants) => f.record.participants.clone(),
-            (Form::Event(f), ListField::Location) => f.record.location.iter().cloned().collect(),
-            (Form::Event(f), ListField::Threads) => f.record.threads.clone(),
-            (Form::Event(f), ListField::DepictedIn) => f.record.depicted_in.clone(),
-            (Form::Event(f), ListField::LeadsTo) => f.record.leads_to.clone(),
-            (Form::Thread(f), ListField::Events) => f.record.events.clone(),
-            _ => Vec::new(),
-        }
-    }
-
-    pub(crate) fn set_ids(&mut self, field: ListField, ids: Vec<Slug>, cx: &mut Context<Self>) {
-        self.modify(cx, |form| match (form, field) {
-            (Form::Event(f), ListField::Participants) => f.record.participants = ids,
-            (Form::Event(f), ListField::Location) => f.record.location = ids.into_iter().next(),
-            (Form::Event(f), ListField::Threads) => f.record.threads = ids,
-            (Form::Event(f), ListField::DepictedIn) => f.record.depicted_in = ids,
-            (Form::Event(f), ListField::LeadsTo) => f.record.leads_to = ids,
-            (Form::Thread(f), ListField::Events) => f.record.events = ids,
-            _ => {}
-        });
-    }
-
-    pub(crate) fn add_id(&mut self, field: ListField, id: Slug, cx: &mut Context<Self>) {
-        let mut ids = self.ids(field);
-        if !ids.contains(&id) {
-            ids.push(id);
-        }
-        self.set_ids(field, ids, cx);
-    }
-
-    pub(crate) fn remove_id(&mut self, field: ListField, id: &Slug, cx: &mut Context<Self>) {
-        let mut ids = self.ids(field);
-        ids.retain(|i| i != id);
-        self.set_ids(field, ids, cx);
-    }
-
-    /// Move an item of a list up (`-1`) or down (`1`).
-    pub(crate) fn move_id(&mut self, field: ListField, id: &Slug, by: isize, cx: &mut Context<Self>) {
-        let mut ids = self.ids(field);
-        let Some(ix) = ids.iter().position(|i| i == id) else { return };
-        let Some(to) = ix.checked_add_signed(by).filter(|to| *to < ids.len()) else { return };
-        ids.swap(ix, to);
-        self.set_ids(field, ids, cx);
-    }
-
-    /// Ask which record to add to a list (or, for the location, which to
-    /// set; "None" clears it).
-    pub(crate) fn pick(&mut self, field: ListField, window: &mut Window, cx: &mut Context<Self>) {
-        let current = self.ids(field);
-        let own = self.id().clone();
-        let target = field.target();
-        let mut choices: Vec<Option<Slug>> = Vec::new();
-        let mut items = Vec::new();
-        if !field.multiple() {
-            choices.push(None);
-            items.push(PickerItem::new("None").detail(format!("No {}", target.noun())));
-        }
-        for named in self.lookup.list(target) {
-            let is_self = target == Target::Event && named.id == own;
-            if is_self || (field.multiple() && current.contains(&named.id)) {
-                continue;
-            }
-            choices.push(Some(named.id.clone()));
-            items.push(PickerItem::new(named.name.clone()).detail(named.detail.clone()));
-        }
-        let verb = if field.multiple() { "add" } else { "choose" };
-        let placeholder = format!("{}: {verb} {} {}…", field.label(), article(target.noun()), target.noun());
-        let this = cx.entity().downgrade();
-        Picker::open(
-            placeholder,
-            items,
-            move |picked, _, cx| {
-                let Some(choice) = choices.get(picked).cloned() else { return };
-                this.update(cx, |sheet, cx| match choice {
-                    Some(id) if field.multiple() => sheet.add_id(field, id, cx),
-                    choice => sheet.set_ids(field, choice.into_iter().collect(), cx),
-                })
-                .ok();
-            },
-            window,
-            cx,
-        );
-    }
-
     /// Ask the workspace to restamp the scenes that changed.
     pub fn mark_up_to_date(&mut self, cx: &mut Context<Self>) {
         cx.emit(StoryEvent::MarkUpToDate(self.record_ref()));
@@ -385,15 +252,6 @@ impl RecordSheet {
         cx.emit(StoryEvent::Open(item));
     }
 
-    /// The list item with focus.
-    fn focused_item(&self, window: &Window) -> Option<(ListField, Slug)> {
-        self.items.iter().find(|(_, handle)| handle.is_focused(window)).map(|(key, _)| key.clone())
-    }
-
-    fn item_focus(&mut self, field: ListField, id: &Slug, cx: &mut Context<Self>) -> FocusHandle {
-        self.items.entry((field, id.clone())).or_insert_with(|| cx.focus_handle()).clone()
-    }
-
     fn on_focus_form(&mut self, _: &FocusForm, window: &mut Window, cx: &mut Context<Self>) {
         self.focus(window, cx);
     }
@@ -401,198 +259,6 @@ impl RecordSheet {
     fn on_leave_field(&mut self, _: &LeaveField, window: &mut Window, cx: &mut Context<Self>) {
         self.focus.focus(window, cx);
     }
-
-    fn on_move_up(&mut self, _: &MoveItemUp, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some((field @ ListField::Events, id)) = self.focused_item(window) {
-            self.move_id(field, &id, -1, cx);
-        }
-    }
-
-    fn on_move_down(&mut self, _: &MoveItemDown, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some((field @ ListField::Events, id)) = self.focused_item(window) {
-            self.move_id(field, &id, 1, cx);
-        }
-    }
-
-    fn on_remove(&mut self, _: &RemoveItem, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((field, id)) = self.focused_item(window) else { return };
-        // Focus the next item of the list, or the one before, or the sheet.
-        let ids = self.ids(field);
-        let ix = ids.iter().position(|i| i == &id);
-        let next = ix.and_then(|ix| ids.get(ix + 1).or_else(|| ix.checked_sub(1).and_then(|p| ids.get(p))));
-        match next.cloned() {
-            Some(next) => self.item_focus(field, &next, cx).focus(window, cx),
-            None => self.focus.focus(window, cx),
-        }
-        self.remove_id(field, &id, cx);
-    }
-
-    // ---- Rendering ------------------------------------------------------
-
-    fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let muted = theme.muted_foreground;
-        let record = self.record_now();
-        let kind = record.kind();
-        let path = format!("{}/{}.toml", kind.dir(), self.id());
-        v_flex()
-            .gap_1()
-            .child(Input::new(&self.title).appearance(false).large().px_0().text_2xl().font_semibold())
-            .child(
-                h_flex()
-                    .gap_2()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(div().text_color(theme.foreground).child(kind.label()))
-                    .child(self.id().to_string())
-                    .child(path)
-                    .child(provenance_badge(self.provenance(), cx)),
-            )
-            .when(!self.lookup.stale.is_empty(), |this| this.child(self.render_stale(cx)))
-    }
-
-    /// The scenes that changed since the record was based on them, and
-    /// Mark up to date.
-    fn render_stale(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let (warning, muted) = (theme.warning, theme.muted_foreground);
-        let scenes = self.lookup.stale.iter().enumerate().map(|(n, (scene, title, reason))| {
-            let what = match reason {
-                StaleReason::Changed => "changed",
-                StaleReason::Missing => "deleted",
-            };
-            let open = scene.clone();
-            h_flex()
-                .gap_1()
-                .child(
-                    Button::new(("stale-scene", n))
-                        .ghost()
-                        .xsmall()
-                        .label(title.clone())
-                        .disabled(*reason == StaleReason::Missing)
-                        .tooltip("Open the scene")
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open(Target::Scene, &open, cx))),
-                )
-                .child(div().text_color(muted).child(what))
-        });
-        h_flex()
-            .mt_1()
-            .px_2()
-            .py_1()
-            .gap_2()
-            .flex_wrap()
-            .rounded(px(4.))
-            .border_1()
-            .border_color(warning)
-            .bg(warning.opacity(0.08))
-            .text_xs()
-            .child(div().font_semibold().text_color(warning).child("Stale: based on scenes that changed"))
-            .children(scenes)
-            .child(div().flex_1())
-            .child(
-                Button::new("mark-up-to-date")
-                    .small()
-                    .outline()
-                    .icon(IconName::Check)
-                    .label("Mark up to date")
-                    .tooltip("It has been checked against these scenes")
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.mark_up_to_date(cx))),
-            )
-    }
-
-    /// A list of references as chips, each opening its record, with a
-    /// remove button; then Add. For one reference (the location), a button
-    /// that picks it and one that opens it.
-    pub(crate) fn render_refs(&mut self, field: ListField, cx: &mut Context<Self>) -> AnyElement {
-        let target = field.target();
-        let ids = self.ids(field);
-        let handles: Vec<FocusHandle> = ids.iter().map(|id| self.item_focus(field, id, cx)).collect();
-        let theme = cx.theme();
-        let (danger, border) = (theme.danger, theme.border);
-        let key = field.key();
-        let pick = cx.listener(move |this, _: &ClickEvent, window, cx| this.pick(field, window, cx));
-        if !field.multiple() {
-            let current = ids.into_iter().next();
-            let (label, found) = match &current {
-                Some(id) => self.lookup.label(target, id.as_str()),
-                None => ("None".into(), true),
-            };
-            return h_flex()
-                .gap_1()
-                .child(
-                    Button::new(SharedString::from(format!("{key}-pick")))
-                        .outline()
-                        .small()
-                        .label(label)
-                        .when(!found, |this| this.text_color(danger))
-                        .tooltip("Choose…")
-                        .on_click(pick),
-                )
-                .children(current.map(|id| {
-                    Button::new(SharedString::from(format!("{key}-open")))
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::ExternalLink)
-                        .tooltip("Open")
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open(target, &id, cx)))
-                }))
-                .into_any_element();
-        }
-        let chips = ids.into_iter().zip(handles).enumerate().map(|(n, (id, handle))| {
-            let (label, found) = self.lookup.label(target, id.as_str());
-            let (open, remove) = (id.clone(), id);
-            h_flex()
-                .gap_0p5()
-                .pl_1()
-                .rounded(px(4.))
-                .border_1()
-                .border_color(border)
-                .child(
-                    Button::new(SharedString::from(format!("{key}-open-{n}")))
-                        .ghost()
-                        .xsmall()
-                        .label(label)
-                        .track_focus(&handle)
-                        .when(!found, |this| this.text_color(danger))
-                        .tooltip("Open")
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open(target, &open, cx))),
-                )
-                .child(
-                    Button::new(SharedString::from(format!("{key}-remove-{n}")))
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::Close)
-                        .tab_stop(false)
-                        .tooltip("Remove")
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.remove_id(field, &remove, cx))),
-                )
-        });
-        h_flex()
-            .flex_wrap()
-            .gap_1()
-            .children(chips)
-            .child(
-                Button::new(SharedString::from(format!("{key}-add")))
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::Plus)
-                    .label("Add…")
-                    .tooltip("Choose one to add")
-                    .on_click(pick),
-            )
-            .into_any_element()
-    }
-
-    /// A form row with a label and a list of references.
-    pub(crate) fn refs_row(&mut self, field: ListField, cx: &mut Context<Self>) -> Div {
-        let refs = self.render_refs(field, cx);
-        form_row(field.label(), cx).child(div().flex_1().min_w_0().child(refs))
-    }
-}
-
-/// "an" before a vowel.
-fn article(noun: &str) -> &'static str {
-    if noun.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" }
 }
 
 pub fn record_ref(record: &AnyRecord) -> RecordRef {

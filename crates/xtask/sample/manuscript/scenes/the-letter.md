@@ -12,4 +12,6 @@ She had carried the letter for nine hundred miles without opening it. At the Lan
 
 It was short. Her mother had never wasted words, or ink, or men.
 
-*His name is Hale,* it said. *Do not let him make you sorry for it.*
+> *His name is Hale. Do not let him make you sorry for it.*
+>
+> [E. V.]{.smallcaps}

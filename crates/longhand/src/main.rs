@@ -7,8 +7,11 @@ mod bottom_panel;
 mod binder;
 mod commands;
 mod config;
+mod desktop;
 mod editor;
+mod export;
 mod fuzzy;
+mod import;
 mod inspector;
 mod keymap;
 mod keys;
@@ -33,11 +36,16 @@ fn main() {
     if first.as_deref() == Some(std::ffi::OsStr::new("mcp")) {
         std::process::exit(run_mcp(args));
     }
-    // `longhand [PROJECT]`: a project folder or its longhand.toml.
+    // `longhand install-desktop`: the desktop entry and the archive's MIME type.
+    if first.as_deref() == Some(std::ffi::OsStr::new("install-desktop")) {
+        std::process::exit(desktop::run(args));
+    }
+    // `longhand [PROJECT]`: a project folder or its longhand.toml, or a
+    // `.longhand` archive to unpack.
     let path = first.map(PathBuf::from);
 
-    gpui_kit::application().with_assets(assets::Assets).run(move |cx| {
-        gpui_kit::init(cx);
+    application().with_assets(assets::Assets).run(move |cx| {
+        init(cx);
         app::init(cx);
 
         let options = WindowOptions {
@@ -47,7 +55,7 @@ fn main() {
             window_min_size: Some(size(px(640.), px(400.))),
             ..Default::default()
         };
-        gpui_kit::open_window(options, cx, move |window, cx| {
+        open_window(options, cx, move |window, cx| {
             cx.new(|cx| app::LonghandApp::new(path, window, cx))
         })
         .detach();

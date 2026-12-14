@@ -1,0 +1,234 @@
+//! Entity types: the bible's `bible/types/*.toml` definitions, and
+//! creating, checking, renaming and deleting them.
+
+use std::fs;
+use std::path::PathBuf;
+
+use super::{no_type, remove_file_if_exists, write_toml};
+use crate::entity::{self, EntityType, FieldDef, FieldKind};
+use crate::fsutil::write_atomic;
+use crate::{Error, Project, Result, Slug};
+
+impl Project {
+    /// Entity types, sorted by name.
+    pub fn entity_types(&self) -> impl Iterator<Item = (&Slug, &EntityType)> {
+        self.entity_types.iter().map(|(id, ty)| (id, ty))
+    }
+
+    pub fn entity_type(&self, id: &Slug) -> Option<&EntityType> {
+        self.entity_types.iter().find(|(t, _)| t == id).map(|(_, ty)| ty)
+    }
+
+    /// `bible/types/<id>.toml`.
+    pub fn entity_type_path(&self, id: &Slug) -> PathBuf {
+        self.root.join(entity::TYPES_DIR).join(format!("{id}.toml"))
+    }
+
+    /// Create an entity type named `name` (plural folder derived from it),
+    /// starting with an `aliases` list and a `summary` field.
+    pub fn create_entity_type(&mut self, name: &str) -> Result<Slug> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(Error::Invalid("a type needs a name".into()));
+        }
+        let base = Slug::from_title(name).unwrap_or_else(|| Slug::new("type").expect("valid"));
+        // The plural comes from the name, not the de-duplicated id, so a
+        // second "Ship" gets `ships-2` rather than `ship-2s`.
+        let plural = Slug::new(english_plural(base.as_str())).expect("plural of a slug is a slug");
+        let id = Slug::unique(base, |s| self.entity_type(s).is_some() || self.entity_type_path(s).exists());
+        let plural = Slug::unique(plural, |s| {
+            s.as_str() == TYPES_FOLDER || self.entity_types.iter().any(|(_, ty)| &ty.plural == s)
+        });
+        let mut aliases = FieldDef::new("aliases", FieldKind::List);
+        aliases.help = format!("Other names for this {}. Used for automatic links.", name.to_lowercase());
+        let ty = EntityType {
+            id: Some(id.clone()),
+            name: name.to_owned(),
+            plural: plural.clone(),
+            icon: None,
+            fields: vec![aliases, FieldDef::new("summary", FieldKind::Longtext)],
+            extra: toml::Table::new(),
+        };
+        write_toml(&self.entity_type_path(&id), &ty, "entity type")?;
+        let dir = self.root.join(entity::BIBLE_DIR).join(plural.as_str());
+        fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+        self.entity_types.push((id.clone(), ty));
+        self.sort_entity_types();
+        Ok(id)
+    }
+
+    /// Replace an entity type's definition and write it. If `plural` changed,
+    /// its sheets' folder is renamed.
+    pub fn save_entity_type(&mut self, id: &Slug, mut ty: EntityType) -> Result<()> {
+        let ix = self.entity_types.iter().position(|(t, _)| t == id).ok_or_else(|| no_type(id))?;
+        ty.name = ty.name.trim().to_owned();
+        self.validate_entity_type(id, &ty)?;
+        ty.id = Some(id.clone());
+
+        let old_plural = self.entity_types[ix].1.plural.clone();
+        let bible = self.root.join(entity::BIBLE_DIR);
+        let (old_dir, new_dir) = (bible.join(old_plural.as_str()), bible.join(ty.plural.as_str()));
+        let moved = old_plural != ty.plural && old_dir.exists();
+        if moved {
+            if new_dir.exists() {
+                let empty = fs::read_dir(&new_dir).map_err(|e| Error::io(&new_dir, e))?.next().is_none();
+                if !empty {
+                    return Err(Error::Invalid(format!(
+                        "can't rename the folder to bible/{}: it already exists and isn't empty",
+                        ty.plural
+                    )));
+                }
+                fs::remove_dir(&new_dir).map_err(|e| Error::io(&new_dir, e))?;
+            }
+            fs::rename(&old_dir, &new_dir).map_err(|e| Error::io(&old_dir, e))?;
+        }
+        if let Err(e) = write_toml(&self.entity_type_path(id), &ty, "entity type") {
+            if moved {
+                let _ = fs::rename(&new_dir, &old_dir);
+            }
+            return Err(e);
+        }
+        self.entity_types[ix].1 = ty;
+        self.sort_entity_types();
+        Ok(())
+    }
+
+    pub(super) fn validate_entity_type(&self, id: &Slug, ty: &EntityType) -> Result<()> {
+        let invalid = |message: String| Err(Error::Invalid(message));
+        if ty.name.is_empty() {
+            return invalid("a type needs a name".into());
+        }
+        if ty.plural.as_str() == TYPES_FOLDER {
+            return invalid(format!("the folder name \"{TYPES_FOLDER}\" is reserved for type definitions"));
+        }
+        if let Some((other, other_ty)) = self.entity_types.iter().find(|(t, o)| t != id && o.plural == ty.plural) {
+            return invalid(format!(
+                "the folder name \"{}\" is already used by the type {} ({other})",
+                ty.plural, other_ty.name
+            ));
+        }
+        let mut seen = std::collections::HashSet::new();
+        for (n, field) in ty.fields.iter().enumerate() {
+            let key = field.key.as_str();
+            if key.is_empty() {
+                return invalid(format!("field {} has no key", n + 1));
+            }
+            if !key.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_') {
+                return invalid(format!(
+                    "the field key \"{key}\" may only use lowercase letters, digits and underscores"
+                ));
+            }
+            if entity::RESERVED_KEYS.contains(&key) {
+                return invalid(format!("\"{key}\" is built in and can't be used as a field key"));
+            }
+            if !seen.insert(key) {
+                return invalid(format!("the field key \"{key}\" is used more than once"));
+            }
+            if field.kind == FieldKind::Enum && field.options.is_empty() {
+                return invalid(format!("the choice field \"{key}\" needs at least one option"));
+            }
+        }
+        Ok(())
+    }
+
+    /// Change a type's id: its file name and the `type` of every sheet.
+    /// Fields of other types that refer to it (`to`) are updated too.
+    pub fn change_entity_type_id(&mut self, id: &Slug, new_id: &Slug) -> Result<()> {
+        let ix = self.entity_types.iter().position(|(t, _)| t == id).ok_or_else(|| no_type(id))?;
+        if id == new_id {
+            return Ok(());
+        }
+        if self.entity_type(new_id).is_some() || self.entity_type_path(new_id).exists() {
+            return Err(Error::Invalid(format!("a type with the id {new_id} already exists")));
+        }
+        let sheets: Vec<Slug> =
+            self.entities.iter().filter(|(_, e)| &e.meta().kind == id).map(|(s, _)| s.clone()).collect();
+        for sheet in &sheets {
+            self.check_entity_unchanged_on_disk(sheet)?;
+        }
+
+        let old_path = self.entity_type_path(id);
+        let mut ty = self.entity_types[ix].1.clone();
+        ty.id = Some(new_id.clone());
+        retarget_fields(&mut ty, id, new_id);
+        write_toml(&self.entity_type_path(new_id), &ty, "entity type")?;
+        self.entity_types[ix] = (new_id.clone(), ty);
+        remove_file_if_exists(&old_path)?;
+
+        let plural = self.entity_types[ix].1.plural.clone();
+        for sheet in &sheets {
+            let path = self.sheet_path(&plural, sheet);
+            let file = self.entities.get_mut(sheet).expect("listed above");
+            let mut meta = file.meta().clone();
+            meta.kind = new_id.clone();
+            file.set_meta(meta)?;
+            write_atomic(&path, file.to_text().as_bytes())?;
+        }
+        for i in 0..self.entity_types.len() {
+            let (other_id, other) = &mut self.entity_types[i];
+            if other_id != new_id && retarget_fields(other, id, new_id) {
+                let (other_id, other) = (other_id.clone(), other.clone());
+                write_toml(&self.entity_type_path(&other_id), &other, "entity type")?;
+            }
+        }
+        self.sort_entity_types();
+        Ok(())
+    }
+
+    /// Delete an entity type. Refused while it has entities.
+    pub fn delete_entity_type(&mut self, id: &Slug) -> Result<()> {
+        let ix = self.entity_types.iter().position(|(t, _)| t == id).ok_or_else(|| no_type(id))?;
+        let count = self.entities.values().filter(|e| &e.meta().kind == id).count();
+        if count > 0 {
+            let ty = &self.entity_types[ix].1;
+            return Err(Error::Invalid(format!(
+                "the type {} still has {count} {}; delete or move them first",
+                ty.name,
+                if count == 1 { "entity" } else { "entities" }
+            )));
+        }
+        remove_file_if_exists(&self.entity_type_path(id))?;
+        let (_, ty) = self.entity_types.remove(ix);
+        let dir = self.root.join(entity::BIBLE_DIR).join(ty.plural.as_str());
+        if fs::read_dir(&dir).is_ok_and(|mut entries| entries.next().is_none()) {
+            fs::remove_dir(&dir).map_err(|e| Error::io(&dir, e))?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn sort_entity_types(&mut self) {
+        self.entity_types.sort_by(|(a, x), (b, y)| x.name.to_lowercase().cmp(&y.name.to_lowercase()).then(a.cmp(b)));
+    }
+}
+
+/// The folder under `bible/` that holds type definitions, so no type may use
+/// it for its sheets.
+const TYPES_FOLDER: &str = "types";
+
+/// A naive English plural: `city` → `cities`, `class` → `classes`,
+/// `faction` → `factions`.
+pub(super) fn english_plural(word: &str) -> String {
+    let consonant_y = word.strip_suffix('y').filter(|stem| {
+        stem.chars().next_back().is_some_and(|c| c.is_ascii_alphabetic() && !"aeiou".contains(c))
+    });
+    if let Some(stem) = consonant_y {
+        format!("{stem}ies")
+    } else if ["s", "x", "ch", "sh"].iter().any(|end| word.ends_with(end)) {
+        format!("{word}es")
+    } else {
+        format!("{word}s")
+    }
+}
+
+/// Point a type's fields that refer to type `old` at `new`. Returns whether
+/// anything changed.
+fn retarget_fields(ty: &mut EntityType, old: &Slug, new: &Slug) -> bool {
+    let mut changed = false;
+    for field in &mut ty.fields {
+        if field.to.as_ref() == Some(old) {
+            field.to = Some(new.clone());
+            changed = true;
+        }
+    }
+    changed
+}

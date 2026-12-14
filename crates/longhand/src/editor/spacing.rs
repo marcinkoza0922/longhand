@@ -1,5 +1,5 @@
-//! Vertical space in live preview and rendered (`docs/design.md` §5, "Gutter,
-//! overview ruler and spacing").
+//! Vertical space in live preview and rendered
+//! (`docs/design/editor/README.md#gutter-overview-ruler-and-spacing`).
 //!
 //! Two kinds, both given to the editor through its spacer provider:
 //!
@@ -13,8 +13,8 @@
 //!   and where the Markdown has none (`para\n***\npara`) a spacer adds the
 //!   row, which the cursor never stands on.
 //!
-//! Source shows neither. See `docs/spikes/prose-editor.md`, "Milestone 4" and
-//! "Milestone 7: paragraph spacing".
+//! Source shows neither. See `docs/spikes/prose-editor/milestone-4.md` and
+//! `docs/spikes/prose-editor/milestone-7.md`.
 
 use std::cell::RefCell;
 use std::ops::Range;
@@ -79,6 +79,7 @@ fn scene_break_lines(text: &str, concealed: &[Concealed]) -> Vec<usize> {
 /// whole rows, as do those at the start and end of the text. None when
 /// `spacing` is one row.
 pub(super) fn paragraph_heights(text: &str, concealed: &[Concealed], spacing: f32) -> Vec<LineHeight> {
+    #[expect(clippy::float_cmp, reason = "1.0 is the setting's exact default, not a computed value")]
     if spacing == 1. {
         return Vec::new();
     }

@@ -14,7 +14,8 @@ mode, so the writer can see which mode they are in and which character a
 command acts on. The text input only draws a bar. Milestone 4 moved the
 prose editor to the code-editor mode (`EditorState`) for its overview
 ruler and spacers, which needed inline tokens there and a few small hooks
-(see `docs/design.md` §5 and `docs/spikes/prose-editor.md`).
+(see `docs/design/editor/README.md#gutter-overview-ruler-and-spacing` and
+`docs/spikes/prose-editor/milestone-4.md`).
 
 ## Changes
 
@@ -98,7 +99,7 @@ Each is marked with a `// longhand:` comment.
    `src/input/mod.rs`, `src/input/base/layout.rs`, `element.rs`,
    `state.rs`, `movement.rs`. Longhand uses it for paragraph spacing: the
    blank line between paragraphs is half a row tall in live preview and
-   rendered (`docs/spikes/prose-editor.md`, "Milestone 7").
+   rendered (`docs/spikes/prose-editor/milestone-7.md`).
 
    Not changed: line numbers on a shorter or taller row are still drawn at
    the line height (Longhand shows none); the touch caret handles, the

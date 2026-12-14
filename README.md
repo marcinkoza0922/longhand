@@ -14,7 +14,7 @@ changes to the prose, but never edits it directly.
 open a project, write scenes in three editor views (source, live preview,
 rendered), organize chapters and scenes in the binder, and follow live word
 counts. Scenes autosave, and the project is committed to git automatically.
-See [`docs/design.md`](docs/design.md) for the design and roadmap.
+See [`docs/design/`](docs/design/README.md) for the design and roadmap.
 
 ### Keys (Standard keymap; Helix and Vim come in milestone 2)
 
@@ -48,7 +48,7 @@ cargo nextest run                           # tests (cargo-nextest)
 |---|---|
 | `crates/longhand-core` | Project model and file formats. No GUI dependencies. |
 | `crates/longhand` | The desktop app. |
-| `docs/design.md` | Design document. |
+| `docs/design/` | Design documents, starting at its `README.md`. |
 | `docs/spikes/` | Technical investigations. |
 
 ## License

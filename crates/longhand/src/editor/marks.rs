@@ -1,6 +1,6 @@
 //! Marks: ranges of the text that the editor flags beside the text, with a
 //! gutter icon on the line where each starts and a tick on the overview
-//! ruler (`docs/design.md` §5, "Gutter, overview ruler and spacing").
+//! ruler (`docs/design/editor/README.md#gutter-overview-ruler-and-spacing`).
 //!
 //! Marks come in layers, each set whole by its owner (annotations,
 //! diagnostics) whenever it changes; the owner keeps them in step with
@@ -59,7 +59,7 @@ pub enum MarkKind {
     Closed,
     Spelling,
     Grammar,
-    /// A revision mark, in its pass's color (`docs/design.md` §6).
+    /// A revision mark, in its pass's color (`docs/design/revision-tools.md`).
     Revision(Hsla),
 }
 
@@ -157,7 +157,7 @@ pub(super) struct Marks {
     pub(super) ruler: Option<OverviewRulerDecorationCollection>,
     /// The gutter icons as last painted: where, and the offset a click goes
     /// to. For tests and for anything that wants to point at them.
-    pub(super) painted: Rc<RefCell<Vec<(Bounds<Pixels>, usize)>>>,
+    pub(super) painted: Painted,
 }
 
 impl Marks {
@@ -300,12 +300,15 @@ fn capitalize(s: &str) -> String {
 
 /// The gutter column. It lays its icons out in prepaint, after the editor's
 /// own prepaint in the same frame, so the icons never lag the text.
+/// Gutter icons as painted: where each is, and the offset a click goes to.
+pub(super) type Painted = Rc<RefCell<Vec<(Bounds<Pixels>, usize)>>>;
+
 pub(super) struct MarkGutter {
     editor: WeakEntity<SceneEditor>,
     state: Entity<EditorState>,
     /// Sorted by start.
     marks: Vec<Mark>,
-    painted: Rc<RefCell<Vec<(Bounds<Pixels>, usize)>>>,
+    painted: Painted,
 }
 
 impl Element for MarkGutter {

@@ -1,4 +1,4 @@
-//! The command palette and the workspace's pickers (`docs/design.md` §8).
+//! The command palette and the workspace's pickers (`docs/design/ui/keymaps.md`).
 
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -272,6 +272,7 @@ impl Workspace {
             BinderRef::Fact(id) => self.project.record::<Fact>(id).map(|r| r.statement.clone()),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).map(|r| r.title.clone()),
             BinderRef::Manual => Some("Manual".to_owned()),
+            BinderRef::Import => self.import.as_ref().map(|i| format!("Import: {}", i.name)),
         }
     }
 

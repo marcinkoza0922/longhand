@@ -1,5 +1,5 @@
-//! Which upstream themes may be bundled (`docs/design.md` §8 Themes, and
-//! Risk 6).
+//! Which upstream themes may be bundled (`docs/design/ui/themes.md`, and
+//! `docs/design/risks.md`, risk 6).
 //!
 //! Each theme's license is established per theme where its collection
 //! records one, and from the collection's license otherwise:

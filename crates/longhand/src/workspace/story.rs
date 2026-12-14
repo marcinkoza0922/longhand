@@ -1,7 +1,7 @@
-//! The story views and records in the workspace (`docs/design.md` §8, "In
-//! the app (milestone 6)"): opening the timeline, the knowledge matrix, the
-//! thread graph, record sheets and calendars; saving them; the commands
-//! that make, change and review story records.
+//! The story views and records in the workspace
+//! (`docs/design/ui/views/README.md`): opening the timeline, the knowledge
+//! matrix, the thread graph, record sheets and calendars; saving them;
+//! the commands that make, change and review story records.
 
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -162,7 +162,7 @@ impl Workspace {
                 Doc::Threads(v) => v.update(cx, |v, cx| v.project_changed(&self.project, cx)),
                 Doc::Record(sheet) => sheet.update(cx, |sheet, cx| sheet.project_changed(&self.project, cx)),
                 Doc::Calendar(editor) => editor.update(cx, |editor, cx| editor.project_changed(&self.project, cx)),
-                Doc::Scene(_) | Doc::Entity(_) | Doc::Type(_) | Doc::Manual(_) | Doc::Progress(_) => {}
+                Doc::Scene(_) | Doc::Entity(_) | Doc::Type(_) | Doc::Manual(_) | Doc::Progress(_) | Doc::Import(_) => {}
             }
         }
         // Chapters' words and goals, and the manuscript's.

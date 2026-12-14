@@ -1,0 +1,97 @@
+//! list_stale: the bible and story records whose source scenes changed
+//! since they were last written, and the tool that updates each.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+use longhand_core::project::Stored;
+use longhand_core::story::stale::StaleReason;
+use longhand_core::story::{Event, Fact, RecordRef, Thread};
+use longhand_core::{Project, Slug};
+
+use crate::read::{one_line, provenance_key, reading_order};
+use crate::server::{Server, plural};
+use crate::tools::ToolResult;
+
+pub fn list_stale(server: &mut Server) -> ToolResult {
+    let project = &server.project;
+    let stale = project.stale_records();
+    if stale.is_empty() {
+        return Ok("No stale records: every record is up to date with the scenes it was based on.\n".into());
+    }
+    // Scene → why, and the records it makes stale.
+    let mut by_scene: BTreeMap<Slug, (StaleReason, Vec<RecordRef>)> = BTreeMap::new();
+    for record in &stale {
+        for (scene, reason) in &record.scenes {
+            by_scene.entry(scene.clone()).or_insert((*reason, Vec::new())).1.push(record.record.clone());
+        }
+    }
+    let order = reading_order(project);
+    let mut scenes: Vec<&Slug> = by_scene.keys().collect();
+    scenes.sort_by_key(|s| (order.iter().position(|o| o == *s).unwrap_or(usize::MAX), (*s).clone()));
+
+    let mut out = format!(
+        "# Stale records\n\n{} record{} based on {} scene{} that changed since (or were deleted). For each scene \
+         below: read it once (read_scene), check each record listed under it against what it says now, and \
+         update the record with that scene in `sources`. If the record is still right, a write with only `id` and \
+         `sources` marks it up to date (written directly, even on the writer's records); any other change to a \
+         `human` or `confirmed` record becomes a proposal. A record listed under several scenes needs all of \
+         them in `sources`.\n",
+        stale.len(),
+        if stale.len() == 1 { " is stale," } else { "s are stale," },
+        by_scene.len(),
+        plural(by_scene.len())
+    );
+    for scene in scenes {
+        let (reason, records) = &by_scene[scene];
+        match (reason, project.scene(scene)) {
+            (StaleReason::Changed, Some(file)) => {
+                let _ = writeln!(out, "\n## Scene `{scene}` ({}): changed\n", file.meta().title);
+            }
+            _ => {
+                let _ = writeln!(
+                    out,
+                    "\n## Scene `{scene}`: deleted\n\nRemove what these records took only from it, and pass `{scene}` \
+                     in `sources` to drop it from them.\n"
+                );
+            }
+        }
+        for record in records {
+            let _ = writeln!(out, "- {}", stale_record_line(project, record));
+        }
+    }
+    Ok(out)
+}
+
+/// "entity `mara-voss`, "Mara Voss" (character; provenance `human`): upsert_entity with type `character`".
+fn stale_record_line(project: &Project, record: &RecordRef) -> String {
+    fn story<R: Stored>(project: &Project, id: &Slug, tool: &str) -> String {
+        match project.record::<R>(id) {
+            Some(r) => format!(
+                "{} `{id}`, \"{}\" (provenance `{}`): {tool}",
+                R::KIND.key(),
+                one_line(r.title()),
+                provenance_key(r.provenance())
+            ),
+            None => format!("{} `{id}`", R::KIND.key()),
+        }
+    }
+    match record {
+        RecordRef::Entity(id) => match project.entity(id) {
+            Some(e) => {
+                let meta = e.meta();
+                format!(
+                    "entity `{id}`, \"{}\" ({}; provenance `{}`): upsert_entity with type `{}`",
+                    meta.name,
+                    meta.kind,
+                    provenance_key(meta.provenance),
+                    meta.kind
+                )
+            }
+            None => format!("entity `{id}`"),
+        },
+        RecordRef::Event(id) => story::<Event>(project, id, "upsert_event"),
+        RecordRef::Fact(id) => story::<Fact>(project, id, "upsert_fact"),
+        RecordRef::Thread(id) => story::<Thread>(project, id, "upsert_thread"),
+    }
+}

@@ -1,4 +1,4 @@
-//! The user manual (`docs/design.md` §8, Help): Markdown chapters in
+//! The user manual (`docs/design/ui/help.md`): Markdown chapters in
 //! `crates/longhand/manual/`, built into the binary, shown by [`view`].
 //!
 //! Keys are written as the command's name in braces, `{workspace::Save}`,
@@ -27,6 +27,7 @@ const FILES: &[(&str, &str)] = &[
     ("goals.md", include_str!("../manual/goals.md")),
     ("agents.md", include_str!("../manual/agents.md")),
     ("files.md", include_str!("../manual/files.md")),
+    ("export.md", include_str!("../manual/export.md")),
     ("appearance.md", include_str!("../manual/appearance.md")),
     ("configuration.md", include_str!("../manual/configuration.md")),
 ];
@@ -49,6 +50,7 @@ pub const CONTEXT_HELP: &[(&str, &str)] = &[
     ("Picker", "keyboard.md#pickers"),
     ("Manual", "getting-started.md#getting-help"),
     ("Progress", "goals.md#the-progress-view"),
+    ("ImportView", "export.md#importing-a-manuscript"),
     ("CalendarEditor", "story.md#calendars"),
     ("RecordSheet", "story.md#record-sheets"),
     ("TimelineView", "story.md#the-timeline"),

@@ -1,4 +1,4 @@
-//! Focus mode in the prose editor (`docs/design.md` §5, Writing aids): the
+//! Focus mode in the prose editor (`docs/design/editor/writing-aids.md`): the
 //! workspace hides the panels; the editor hides its toolbar and dims the
 //! text outside the cursor's paragraph or sentence (`[focus] dim`).
 //!

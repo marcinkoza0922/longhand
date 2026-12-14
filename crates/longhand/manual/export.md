@@ -1,0 +1,148 @@
+# Import and export
+
+Your novel lives in the project as plain text, one file per scene. When it's time to send it out (to an agent, an editor, a beta reader, an e-reader), Longhand puts it together as one file: a standard manuscript in Word or OpenDocument format, an EPUB e-book, a PDF, or a single Markdown file. To back up or move the whole project, export it as a **project archive**.
+
+## The Export dialog
+
+**Export…** ({workspace::Export}) opens the Export dialog. Choose the format on the left; its few options are on the right. **Export…** in the dialog (or `Enter`) then asks where to save the file, in your system's save dialog:
+
+- The first time, it opens in the project's `exports/` folder. After that, it opens in the folder you exported to last.
+- The file is named after the novel's title, such as `Harbour.docx`. If you type a name without the extension, Longhand adds it.
+
+Longhand saves your work first, then exports in the background, so you can go on writing. When it's done, the status bar says so ("Exported 84,210 words to Harbour.docx"); hover over the message to see where the file is. If something goes wrong, the status bar says why, and no file is written: an export is never left half-written.
+
+`Escape` closes the dialog without exporting. Longhand remembers the format you chose, and the PDF options, for the next time.
+
+### What is exported
+
+- The chapters and scenes of the manuscript, in the binder's order. Unplaced scenes are never exported.
+- Chapter titles become headings. Scene titles are your own labels and are left out; the scenes of a chapter are separated by a scene break (`* * *`, or `#` in a standard manuscript).
+- Italics, bold, block quotes, centered blocks, small caps and footnotes come along as you wrote them (see [the Markdown dialect](writing.md)). Footnotes are numbered through the whole book.
+- Never exported: synopses and other scene details, comments and suggestions, revision marks, the story bible and the story records.
+
+**Scenes** chooses which scenes go in by their status: **All scenes**, **Outline and up**, **Draft and up**, **Revised and up** or **Final only**. A chapter left with no scene is left out. The line under it counts what will be exported: "12 chapters, 48 scenes, 84,210 words". The choice starts at the project's `include` setting (see [Export settings](#export-settings)).
+
+### The exports folder
+
+Exports go in the project's `exports/` folder unless you choose another. The first time you export there, Longhand adds `exports/` to the project's `.gitignore`, so exported files are never committed to the project's history, and they are never put in a project archive. You can delete them whenever you like.
+
+## Formats
+
+### Standard manuscript: Word and OpenDocument
+
+**Word (DOCX)** and **OpenDocument (ODT)** are laid out in Standard Manuscript Format, the plain layout agents, editors and publishers expect:
+
+- Letter or A4 paper, with one-inch margins.
+- Times New Roman, or Courier New, at 12 points; double-spaced, with paragraphs indented and no space between them.
+- A cover page: your name and contact details at the top left, the approximate word count at the top right ("about 84,000 words": to the nearest thousand, or the nearest hundred for short works), and the title and byline in the middle of the page.
+- A header on every other page: "Surname / TITLE / page".
+- Each chapter starts on a new page, a third of the way down, with its title centered. Scene breaks are a centered `#`, and "END" closes the manuscript.
+
+The options:
+
+- **Paper**: Letter or A4. It starts as the usual paper where you live, from your system's language settings.
+- **Font**: Times New Roman or Courier New.
+- **Name** and **Contact**: the name you write under (for contracts), and the lines under it, such as your address, email and phone, one per line. Fill them in once: they are kept in your own `config.toml`, not in the project, and used for every novel. Leave them empty and the cover shows only the byline.
+
+Longhand keeps the paper, the font and your contact details in `config.toml` under `[export]` when you export (see [Configuration](configuration.md#export)).
+
+The byline is the name on the cover: `byline` in the project's settings, or else the project's `author`. The surname in the header is the last word of your name, or of the byline.
+
+### EPUB
+
+**EPUB 3** is an e-book for reading devices and apps. Each chapter is a section of the book, listed in its table of contents. Footnotes become notes at the end of their chapter, linked both ways. The book's language comes from the project's spelling dialect.
+
+The cover is a picture in the project, named by `cover` in the project's settings, such as `cover = "research/cover.jpg"` (JPEG, PNG, WebP or GIF). The dialog shows which picture it is, or "None". Without one, the book has no cover image.
+
+### PDF
+
+**PDF** has two layouts:
+
+- **Book**: a reading copy, set in Libertinus Serif with running heads, each chapter starting on a new page. Choose the page size: 5.5 × 8.5 inches, or A5.
+- **Manuscript**: the standard manuscript layout above, as a PDF, with the same paper, font and contact options. Courier is Courier Prime in a PDF.
+
+### Markdown
+
+**Markdown** is the whole book in one plain-text file: the title, author and language at the top, each chapter as a `#` heading, scene breaks as `* * *`, and your formatting as you wrote it. [Pandoc](https://pandoc.org) can turn it into almost any other format, for example `pandoc Harbour.md -o Harbour.html`.
+
+## Export settings
+
+The project's own export settings are in `longhand.toml`, under `[export]`. They travel with the book. All are optional:
+
+```toml
+[export]
+byline = "M. K. Hale"           # the name on the cover; default: the author
+scene_break = "* * *"           # between scenes, except in a standard manuscript (#)
+include = "revised"             # the lowest status exported; default: all scenes
+cover = "research/cover.jpg"    # the EPUB's cover picture
+```
+
+See [longhand.toml](configuration.md#the-projects-export) for the details, and [config.toml](configuration.md#export) for your own settings: your name and contact details, the paper and the font.
+
+## Project archives
+
+A project archive is the whole project folder in one file, ending in `.longhand`: a backup, or a way to take the novel to another computer or send it to someone who uses Longhand.
+
+**Export project archive…** ({workspace::ExportArchive}) asks one question, **Include history**:
+
+- Unchecked (the default), the archive holds the project's files as they are now. It is smaller, and the copy starts a history of its own.
+- Checked, it also holds every version Longhand has committed, so the copy has the whole history.
+
+Then it asks where to save the archive, like an export, named after the novel (`Harbour.longhand`). The `exports/` folder is never included.
+
+### Opening an archive
+
+**Open project archive…** ({longhand::OpenArchive}), on the welcome screen and in the [command palette](keyboard.md#the-command-palette), asks for a `.longhand` file. So does starting Longhand with one, `longhand Harbour.longhand`, or double-clicking one once [Longhand is set up for it](#opening-archives-with-a-double-click). On systems whose file dialog can choose files and folders at once, **Open project…** opens archives too.
+
+Longhand asks where to unpack it. It suggests a folder beside the archive, named after it (`Harbour`, or `Harbour (2)` if that is taken); a folder that already has files in it is never overwritten. It unpacks the project there and opens it. If the archive had no history, the project starts one, with a first commit "Unpacked from Harbour.longhand".
+
+The unpacked project is the same book as the one exported: it keeps its id, so Longhand remembers your place in it (the open scene, the cursor) as it does in the original.
+
+### Opening archives with a double-click
+
+On Linux, run this once in a terminal:
+
+```
+longhand install-desktop
+```
+
+It adds Longhand to your desktop's applications and teaches it the two kinds of file Longhand opens: project archives (`.longhand`) and projects' `longhand.toml` files. From then on, double-clicking either opens Longhand. It writes two files, `~/.local/share/applications/longhand.desktop` and `~/.local/share/mime/packages/longhand.xml` (under `$XDG_DATA_HOME` if you set it), then asks the desktop to read them again. Run it again if you move the `longhand` program; delete the two files to undo it.
+
+## Importing
+
+Longhand imports a Scrivener project as a new project, and a Word or Markdown manuscript into the open project. It first shows what it will make, and writes nothing until you choose **Import**. The import is one entry in the project's history ("Imported 42 scenes from Harbour.scriv").
+
+### Importing a Scrivener project
+
+**Import Scrivener project…** ({longhand::ImportScrivener}) is on the welcome screen and in the [command palette](keyboard.md#the-command-palette). Choose the `.scriv` folder (Scrivener 3 or 2); it is never changed.
+
+A preview shows the new project's title (the `.scriv` folder's name), its chapters, the counts of scenes, words, notes and research files, and warnings about what couldn't come along as it was. **Import…** then asks where to create the project. It suggests a folder beside the `.scriv`, named after it; a folder that already has files in it is refused. Longhand creates the project there and opens it.
+
+How Scrivener's binder becomes chapters and scenes:
+
+- The Draft folder is the manuscript. Each folder in it, or text with texts under it, is a chapter; its texts are scenes, and deeper levels join the chapter in order. A text on its own is a chapter of one scene.
+- Folders holding only folders (parts) are left out, with a warning: Longhand has no parts yet.
+- Each document's synopsis, status, label and notes stay with its scene. A document left out of Scrivener's compile is marked so in the scene's details.
+- The Research folder's texts become notes, and its pictures and PDFs are copied to `research/`. The Trash is skipped.
+- Italics and bold come along. Footnotes, comments and inline annotations are dropped for now, with a warning.
+
+### Importing a manuscript
+
+**Import manuscript…** ({workspace::ImportManuscript}) adds the chapters of a manuscript to the open project, after its last chapter. Choose a Word (`.docx`), Markdown (`.md`) or text (`.txt`) file. To start a new novel from a manuscript, make a new project first, then import into it (and delete its empty first chapter).
+
+The manuscript opens in a view of its own, "Import: Draft.docx". On the left are the **rules** that split it into chapters and scenes; on the right, the **result**: the totals ("14 chapters, 52 scenes, 84,210 words"), each chapter with its scenes, their words and first words, then any warnings. It follows the rules as you change them, starting from the rules that best fit the manuscript.
+
+**Chapters start at** one of:
+
+- **A level-1 heading** or **a level-2 heading**: Heading 1 or Heading 2 in Word, `#` or `##` in Markdown.
+- **A line matching a pattern**, such as `Chapter #`, where `#` stands for a number written in digits, Roman numerals or words: "Chapter 12", "Chapter XII" and "Chapter Twelve" all match. A title after it comes along: "Chapter 12: The Return".
+
+**Scenes start at** any of:
+
+- **A scene-break line**: `***`, `* * *`, `#`, or a short centered line of symbols.
+- **A heading one level down** (a level-2 heading in chapters that start at level 1), whose text becomes the scene's title.
+- **A page break**.
+
+A scene without a heading is called after its chapter ("Arrival – 2"). The lines that start chapters and scenes aren't kept in the prose. Formatting and footnotes come along. Text before the first chapter becomes a chapter of its own, with a warning.
+
+**Import** (`Enter`, or {import_view::Import}) writes the chapters and scenes, closes the view and opens the first new scene. **Cancel** ({import_view::Cancel}) closes the view without importing. `Tab` moves between the rules and the buttons, {import_view::FocusRules} goes to the pattern, and `Escape` there leaves it. `Up`, `Down`, `Page Up` and `Page Down` scroll the result (`j`, `k`, `Ctrl+D` and `Ctrl+U` in Helix and Vim).

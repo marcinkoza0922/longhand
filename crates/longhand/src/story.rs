@@ -1,13 +1,12 @@
-//! The story views and records in the app (`docs/design.md` §8, "In the app
-//! (milestone 6)"): the timeline, the knowledge matrix and the thread graph,
-//! the sheets for events, facts and threads, and the calendar editor. Each
-//! opens in the editor area like a scene or an entity sheet.
+//! The story views and records in the app (`docs/design/ui/views/README.md`):
+//! the timeline, the knowledge matrix and the thread graph, the sheets for
+//! events, facts and threads, and the calendar editor. Each opens in the
+//! editor area like a scene or an entity sheet.
 //!
 //! Views and sheets don't hold the project: the workspace gives them what
 //! they show (`new`, `project_changed`) and acts on their [`StoryEvent`]s.
 
-// Milestone 6: the views and sheets are being built against this module.
-#![allow(dead_code)]
+#![expect(dead_code, reason = "milestone 6: the views and sheets are being built against this module")]
 
 pub mod calendar_editor;
 pub mod colors;
@@ -45,6 +44,7 @@ pub enum StoryEvent {
 }
 
 /// An event, fact or thread, as a record sheet edits it.
+#[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum AnyRecord {
     Event(Event),

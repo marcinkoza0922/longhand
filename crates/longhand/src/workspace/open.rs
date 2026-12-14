@@ -1,0 +1,185 @@
+//! Opening documents in the editor area (a scene, a sheet, a view), closing
+//! them, and keeping the open one in step when the bible or the dictionary
+//! changes.
+
+use std::rc::Rc;
+use std::sync::Arc;
+
+use gpui_kit::*;
+use longhand_core::Slug;
+use longhand_core::story::RecordKind;
+
+use super::{Doc, OpenDoc, SaveState, Workspace};
+use crate::binder::BinderRef;
+use crate::bible as bible_data;
+use crate::editor::{Links, SceneEditor, SceneEditorEvent};
+
+impl Workspace {
+    /// Open a scene, an entity sheet or an entity type in the editor area.
+    /// Anything else is shown in the binder.
+    pub(super) fn open_item(&mut self, item: BinderRef, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
+        match item {
+            BinderRef::Scene(id) => self.open_scene(id, focus, window, cx),
+            BinderRef::Entity(id) => self.open_entity(id, focus, window, cx),
+            BinderRef::EntityType(id) => self.open_entity_type(id, focus, window, cx),
+            BinderRef::View(view) => self.open_view(view, focus, window, cx),
+            BinderRef::Event(id) => self.open_record(RecordKind::Event, id, focus, window, cx),
+            BinderRef::Fact(id) => self.open_record(RecordKind::Fact, id, focus, window, cx),
+            BinderRef::Thread(id) => self.open_record(RecordKind::Thread, id, focus, window, cx),
+            BinderRef::Calendar(id) => self.open_calendar(id, focus, window, cx),
+            BinderRef::Manual => self.open_manual(None, focus, window, cx),
+            BinderRef::Import => {}
+            other => {
+                self.show_binder = true;
+                self.select_in_binder(&other, cx);
+                if focus {
+                    self.binder.update(cx, |tree, cx| tree.focus(window, cx));
+                }
+                cx.notify();
+            }
+        }
+    }
+
+    pub(super) fn is_open(&self, item: &BinderRef) -> bool {
+        self.open.as_ref().is_some_and(|open| &open.target == item)
+    }
+
+    pub(super) fn open_scene(&mut self, id: Slug, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let target = BinderRef::Scene(id.clone());
+        if self.is_open(&target) {
+            return;
+        }
+        self.save_now(cx);
+        let Some(scene) = self.project.scene(&id) else { return };
+        let view_mode = self.view_mode;
+        let links = self.links(None);
+        let annotations = self.project.annotations(&id);
+        let checker = self.checker.clone();
+        let editor = cx.new(|cx| {
+            let mut editor = SceneEditor::new(scene.prose(), view_mode, window, cx);
+            editor.set_links(Some(links), cx);
+            editor.set_annotations(annotations, cx);
+            editor.set_checker(checker, cx);
+            editor
+        });
+        let subscription = cx.subscribe_in(&editor, window, |this, _, event, window, cx| match event {
+            SceneEditorEvent::Changed => {
+                this.scene_prose_changed(cx);
+                this.schedule_save(window, cx);
+            }
+            SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
+            SceneEditorEvent::SelectionChanged => cx.notify(),
+            SceneEditorEvent::OpenEntity(id) => this.open_entity(id.clone(), true, window, cx),
+            SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
+        });
+        self.configure_revision(&editor, cx);
+        if focus {
+            editor.update(cx, |editor, cx| editor.focus(window, cx));
+        }
+        self.set_open(OpenDoc { target, doc: Doc::Scene(editor), _subscription: subscription }, cx);
+    }
+
+    /// Make `item` the open document; the previous one must be saved.
+    pub(super) fn set_open(&mut self, item: OpenDoc, cx: &mut Context<Self>) {
+        let target = item.target.clone();
+        self.pending_save = None;
+        self.save_state = SaveState::Saved;
+        // What the view being closed remembers (the manual's place, a story
+        // view's modes), for when it opens again.
+        self.view_states = self.current_view_states(cx);
+        self.open = Some(item);
+        self.sync_focus_mode(cx);
+        self.story_selection = None;
+        self.inspector_dirty = true;
+        self.push_sheet_staleness(cx);
+        self.select_in_binder(&target, cx);
+        if target == BinderRef::Import {
+            self.persist_ui_state(cx);
+        } else {
+            // Opening something else closes the split view: its import is dropped.
+            self.import = None;
+            self.remember_item(&target, cx);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn close_open(&mut self, cx: &mut Context<Self>) {
+        self.pending_save = None;
+        self.open = None;
+        self.import = None;
+        self.story_selection = None;
+        self.save_state = SaveState::Saved;
+        self.inspector_dirty = true;
+        cx.notify();
+    }
+
+    /// Link settings for a prose editor; `exclude` is the entity whose
+    /// sheet it shows.
+    pub(super) fn links(&self, exclude: Option<Slug>) -> Links {
+        Links { linker: self.linker.clone(), cards: self.cards.clone(), exclude }
+    }
+
+    /// After entities were added, removed or renamed: refresh links, cards,
+    /// the binder and the inspector.
+    pub(super) fn bible_changed(&mut self, cx: &mut Context<Self>) {
+        self.linker = Rc::new(self.project.linker().clone());
+        self.language_changed(cx);
+        self.cards = bible_data::cards(&self.project);
+        if let Some(open) = &self.open {
+            match &open.doc {
+                Doc::Scene(editor) => {
+                    let links = self.links(None);
+                    editor.update(cx, |editor, cx| editor.set_links(Some(links), cx));
+                }
+                Doc::Entity(sheet) => {
+                    let links = self.links(Some(sheet.read(cx).id().clone()));
+                    let cards = self.cards.clone();
+                    sheet.update(cx, |sheet, cx| {
+                        sheet.set_cards(cards, cx);
+                        sheet.body().update(cx, |body, cx| body.set_links(Some(links), cx));
+                    });
+                }
+                Doc::Type(editor) => {
+                    let types = self.type_names();
+                    let count = self.project.entities_of(editor.read(cx).id()).len();
+                    editor.update(cx, |editor, cx| {
+                        editor.set_types(types, cx);
+                        editor.set_entities(count, cx);
+                    });
+                }
+                // Entity names show in the story views and sheets.
+                _ => self.story_changed(cx),
+            }
+        }
+        self.inspector_dirty = true;
+        self.review_dirty = true;
+        self.update_stale(cx);
+        self.refresh_binder(cx);
+    }
+
+    /// After the dictionary or the bible's names changed (and when the
+    /// project opens): build a new checker on a background thread, then give
+    /// it to the open editor (a scene's, or an entity sheet's body). The old
+    /// checker stays in use until then.
+    pub(super) fn language_changed(&mut self, cx: &mut Context<Self>) {
+        let build = self.project.language_checker_builder();
+        let task = cx.background_spawn(async move { Arc::new(build()) });
+        self.building_checker = Some(cx.spawn(async move |this, cx| {
+            let checker = task.await;
+            let _ = this.update(cx, |this, cx| {
+                this.building_checker = None;
+                this.checker = Some(checker.clone());
+                if let Some(editor) = this.prose_editor(cx) {
+                    editor.update(cx, |editor, cx| editor.set_checker(Some(checker), cx));
+                }
+            });
+        }));
+    }
+
+    pub(super) fn add_to_dictionary(&mut self, word: &str, cx: &mut Context<Self>) {
+        match self.project.add_to_dictionary(word) {
+            Ok(()) => self.language_changed(cx),
+            Err(e) => self.report_error(e, cx),
+        }
+    }
+}

@@ -1,4 +1,5 @@
-//! Keymaps: TOML files that bind keystrokes to commands (`docs/design.md` §8).
+//! Keymaps: TOML files that bind keystrokes to commands
+//! (`docs/design/ui/keymaps.md`).
 //!
 //! The presets live in `crates/longhand/keymaps/` and are built into the
 //! binary. The Helix and Vim presets are applied on top of Standard, so its

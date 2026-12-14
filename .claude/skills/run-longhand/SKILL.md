@@ -1,6 +1,6 @@
 ---
 name: run-longhand
-description: Launch the Longhand desktop app on a sample project and screenshot a scene, an entity sheet, an entity type editor, a story record sheet, a calendar, a story view (timeline, knowledge matrix, thread graph), Progress or the manual, to check UI changes in the real window (KDE Wayland, no input injection).
+description: Launch the Longhand desktop app on a sample project and screenshot a scene, an entity sheet, an entity type editor, a story record sheet, a calendar, a story view (timeline, knowledge matrix, thread graph), Progress, the manual or the Export dialog, to check UI changes in the real window (KDE Wayland, no input injection).
 ---
 
 # Running Longhand and looking at it
@@ -51,6 +51,20 @@ adding scripts.
   with `\n` for Enter. E.g. the comment dialog with text in it:
   `--wait 12 --keys 'ctrl-alt-m "Two\nlines"'` (typing takes ~60 ms a key,
   so give it time). Standard keymap keys.
+- `--export FORMAT` opens the Export dialog (`ctrl-shift-x`, before any
+  `--keys`) with that format chosen: `docx`, `odt`, `epub`, `pdf` or `md`;
+  `pdf:manuscript` for a PDF in the manuscript layout. To look at the
+  exported files themselves, `cargo xtask export <format>` writes one
+  headlessly and prints its path.
+- `--import SOURCE` starts an import without the file dialog (the app reads
+  `LONGHAND_IMPORT`). A `.scriv` folder opens the Scrivener preview on the
+  welcome screen (fixtures: `crates/longhand-core/tests/fixtures/scrivener/
+  Harbour.scriv`, `Lighthouse.scriv`); a `.docx`, `.md` or `.txt` file opens
+  Import manuscript's split view in the sample project; `sample-md` or
+  `sample-docx` generates an eight-chapter manuscript (the DOCX through the
+  app's own exporter, with its cover page) and opens it. `--keys 'end'`
+  scrolls the result, `--keys 'ctrl-enter'` imports it. Keys don't run on
+  the welcome screen. Shots are named `import-<file>-<ext>.png`.
 - `--config FILE` starts the app with FILE as its `config.toml`, in a
   private `XDG_CONFIG_HOME` (so the writer's config is neither read nor
   written): e.g. `[focus]\nfullscreen = false` with `--keys 'ctrl-alt-z'`

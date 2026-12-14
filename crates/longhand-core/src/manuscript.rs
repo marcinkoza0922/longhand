@@ -1,0 +1,231 @@
+//! The manuscript model every export goes through
+//! (`docs/design/import-export/export.md`): a [`Book`] built from
+//! `structure.toml` and the scenes, whose scenes hold [`Block`]s of
+//! [`Inline`]s.
+//!
+//! [`parse`] reads one scene's prose (Longhand's Markdown dialect, plus the
+//! Pandoc fenced divs and bracketed spans); [`Book::from_project`] puts the
+//! scenes in order, filters them by status and numbers the footnotes
+//! through the book.
+
+use uuid::Uuid;
+
+use crate::scene::SceneStatus;
+use crate::{Project, Slug};
+
+mod parse;
+
+/// The book to export.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Book {
+    pub id: Uuid,
+    pub title: String,
+    /// The manifest's `author`.
+    pub author: String,
+    /// The name on the cover: `[export] byline`, else the author.
+    pub byline: String,
+    /// BCP 47, from `[language] dialect` (`british` is `en-GB`; `en-US`
+    /// when unset).
+    pub language: String,
+    /// Between scenes of a chapter, outside a standard manuscript:
+    /// `[export] scene_break`, default `* * *`.
+    pub scene_break: String,
+    pub chapters: Vec<Chapter>,
+    /// Footnotes, numbered through the book: [`Inline::Note`]`(n)` refers
+    /// to `notes[n - 1]`.
+    pub notes: Vec<Note>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Chapter {
+    pub id: Slug,
+    pub title: String,
+    pub scenes: Vec<Scene>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Scene {
+    pub id: Slug,
+    /// The writer's label; not exported as a heading.
+    pub title: String,
+    pub status: SceneStatus,
+    pub blocks: Vec<Block>,
+    pub words: usize,
+}
+
+/// A footnote's text, and the chapter its reference is in (an EPUB puts
+/// the notes at the end of each chapter).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Note {
+    /// Index into [`Book::chapters`].
+    pub chapter: usize,
+    pub blocks: Vec<Block>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Block {
+    Paragraph(Vec<Inline>),
+    /// A heading inside a scene: levels 2 to 6 (`#` is the chapter's).
+    Heading { level: u8, content: Vec<Inline> },
+    /// Epigraphs and letters.
+    Quote(Vec<Block>),
+    /// `***`, `* * *`, `---` or `#` on a line by itself.
+    SceneBreak,
+    /// `::: centered` … `:::`.
+    Centered(Vec<Block>),
+    /// Syntax outside the dialect, kept verbatim (lists, tables, HTML…).
+    Raw(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Inline {
+    Text(String),
+    Emphasis(Vec<Inline>),
+    Strong(Vec<Inline>),
+    /// `[The End]{.smallcaps}`.
+    SmallCaps(Vec<Inline>),
+    /// A footnote reference. After [`parse`], an index into
+    /// [`SceneContent::notes`]; in a [`Book`], the note's number (from 1).
+    Note(usize),
+    /// A hard line break (two trailing spaces or a backslash), as in
+    /// letters and verse.
+    LineBreak,
+    /// Inline syntax outside the dialect, kept verbatim.
+    Raw(String),
+}
+
+/// One scene's prose, parsed.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SceneContent {
+    pub blocks: Vec<Block>,
+    /// The scene's footnotes in the order of their first reference;
+    /// [`Inline::Note`]`(i)` refers to `notes[i]`. Definitions nobody
+    /// refers to are dropped; a reference with no definition stays as
+    /// [`Inline::Raw`] (`[^x]`).
+    pub notes: Vec<Vec<Block>>,
+}
+
+/// Which scenes a [`Book`] holds.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct BookOptions {
+    /// Leave out scenes below this status; `None` keeps them all.
+    pub min_status: Option<SceneStatus>,
+}
+
+impl BookOptions {
+    /// The project's own filter, `[export] include`.
+    pub fn for_project(project: &Project) -> Self {
+        Self { min_status: project.manifest.export.include }
+    }
+}
+
+/// Parse one scene's prose (its Markdown, without the frontmatter).
+/// Typographic characters are kept as written; syntax outside the dialect
+/// is kept verbatim as [`Block::Raw`] or [`Inline::Raw`]; soft line breaks
+/// inside a paragraph become spaces.
+pub fn parse(prose: &str) -> SceneContent {
+    parse::parse(prose)
+}
+
+impl Book {
+    /// The chapters and scenes of `structure.toml`, in order, with the
+    /// project's export settings, filtered by `options` (see
+    /// [`BookOptions::for_project`] for the project's own filter). Scenes
+    /// outside the structure are never included; a chapter left with no
+    /// scene is dropped.
+    pub fn from_project(project: &Project, options: &BookOptions) -> Book {
+        let manifest = &project.manifest;
+        let settings = &manifest.export;
+        let min_status = options.min_status;
+        let mut book = Book {
+            id: manifest.id,
+            title: manifest.title.clone(),
+            author: manifest.author.clone(),
+            byline: if settings.byline.is_empty() { manifest.author.clone() } else { settings.byline.clone() },
+            language: language_tag(manifest.language.dialect.as_deref()),
+            scene_break: settings.scene_break.clone().unwrap_or_else(|| "* * *".into()),
+            chapters: Vec::new(),
+            notes: Vec::new(),
+        };
+        for chapter in &project.structure.chapters {
+            let mut scenes = Vec::new();
+            for id in &chapter.scenes {
+                let Some(file) = project.scene(id) else { continue };
+                let meta = file.meta();
+                if min_status.is_some_and(|min| meta.status < min) {
+                    continue;
+                }
+                let content = parse(file.prose());
+                let offset = book.notes.len();
+                let index = book.chapters.len();
+                book.notes.extend(content.notes.into_iter().map(|mut blocks| {
+                    // A note may refer to another of the scene's notes.
+                    renumber_notes(&mut blocks, offset);
+                    Note { chapter: index, blocks }
+                }));
+                let mut blocks = content.blocks;
+                renumber_notes(&mut blocks, offset);
+                scenes.push(Scene {
+                    id: id.clone(),
+                    title: meta.title.clone(),
+                    status: meta.status,
+                    blocks,
+                    words: project.scene_word_count(id),
+                });
+            }
+            if !scenes.is_empty() {
+                book.chapters.push(Chapter { id: chapter.id.clone(), title: chapter.title.clone(), scenes });
+            }
+        }
+        book
+    }
+
+    /// The words of the scenes it holds.
+    pub fn word_count(&self) -> usize {
+        self.chapters.iter().flat_map(|c| &c.scenes).map(|s| s.words).sum()
+    }
+}
+
+/// The BCP 47 tag for `[language] dialect`, which names an English
+/// spelling (`american`, `british`…); a dialect that is already a tag
+/// (`en-NZ`) is kept.
+fn language_tag(dialect: Option<&str>) -> String {
+    let dialect = dialect.map(str::trim).unwrap_or_default();
+    let tag = match dialect.to_ascii_lowercase().as_str() {
+        "" | "american" => "en-US",
+        "british" => "en-GB",
+        "canadian" => "en-CA",
+        "australian" => "en-AU",
+        "indian" => "en-IN",
+        _ if dialect.starts_with(|c: char| c.is_ascii_alphabetic())
+            && dialect.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') =>
+        {
+            dialect
+        }
+        _ => "en-US",
+    };
+    tag.to_owned()
+}
+
+/// Turn a scene's note indices (from 0) into book numbers (from `offset + 1`).
+pub(crate) fn renumber_notes(blocks: &mut [Block], offset: usize) {
+    fn inlines(content: &mut [Inline], offset: usize) {
+        for inline in content {
+            match inline {
+                Inline::Note(n) => *n += offset + 1,
+                Inline::Emphasis(c) | Inline::Strong(c) | Inline::SmallCaps(c) => inlines(c, offset),
+                Inline::Text(_) | Inline::LineBreak | Inline::Raw(_) => {}
+            }
+        }
+    }
+    for block in blocks {
+        match block {
+            Block::Paragraph(c) | Block::Heading { content: c, .. } => inlines(c, offset),
+            Block::Quote(b) | Block::Centered(b) => renumber_notes(b, offset),
+            Block::SceneBreak | Block::Raw(_) => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

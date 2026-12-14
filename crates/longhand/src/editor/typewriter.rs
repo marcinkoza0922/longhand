@@ -1,4 +1,4 @@
-//! Typewriter scrolling (`docs/design.md` §5, Writing aids): the cursor's
+//! Typewriter scrolling (`docs/design/editor/writing-aids.md`): the cursor's
 //! row stays at the middle of the editor as it moves.
 //!
 //! The engine keeps `cursor_surrounding_lines` clear around the cursor when

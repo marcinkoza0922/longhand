@@ -1,3 +1,4 @@
+//! Tests for the thread graph view.
 use std::cell::RefCell;
 use std::fs;
 use std::path::Path;

@@ -1,5 +1,5 @@
 //! The entity type editor: a type's name and its fields
-//! (`bible/types/<id>.toml`, `docs/design.md` §3).
+//! (`bible/types/<id>.toml`, `docs/design/file-formats/entity-sheets.md`).
 //!
 //! Each field is a row: key, kind, the kind's settings (options for a
 //! choice; target type and "multiple" for a reference) and help text, with

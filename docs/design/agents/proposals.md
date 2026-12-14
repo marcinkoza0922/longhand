@@ -1,0 +1,36 @@
+# Proposals
+
+When an agent changes a `human` or `confirmed` record, the change is stored as
+a proposal. The writer reviews it as a diff in the **Review** panel and accepts
+or rejects it. Manuscript suggestions show up both in the editor and in the
+same panel.
+
+**In the app** (milestone 5):
+
+- A proposal is a file, `proposals/<id>.toml` (files are canonical, and
+  proposals are versioned like everything else):
+
+  ```toml
+  id = "p-3fa2"
+  author = "agent:claude"
+  created = "2026-12-14T10:02:00Z"
+  task = "Bible pass over chapter 3"          # optional: the task it was made in
+  note = "Her eyes are grey in scene 12."     # the agent's reason, shown in Review
+  target = { kind = "entity", id = "mara-voss" }   # kind: entity | entity-type
+  path = "bible/characters/mara-voss.md"
+  base = '''…the file as it was when proposed…'''
+  proposed = '''…the whole file as the agent wants it…'''
+  ```
+
+- Proposals are only for records that exist and are `human` or `confirmed`
+  (entities) or for existing entity types, which are always the writer's
+  templates. Creating a record never needs one. An agent has at most one
+  open proposal per record: proposing again replaces it.
+- **Accept** writes `proposed` over the file (through the same checks as a
+  save from the app: the id and type can't change) and deletes the
+  proposal; **Reject** deletes it. The record keeps its provenance. If the
+  file no longer matches `base`, Review says so, diffs against the current
+  file, and Accept asks first. A proposal whose record is gone can only be
+  rejected.
+- The diff shows changed fields one per row and the prose line by line,
+  with word-level highlights inside changed lines.

@@ -33,6 +33,9 @@ pub struct Manifest {
     /// Revision passes (`[revision]`).
     #[serde(default, skip_serializing_if = "RevisionSettings::is_default")]
     pub revision: RevisionSettings,
+    /// Export settings (`[export]`).
+    #[serde(default, skip_serializing_if = "ExportSettings::is_default")]
+    pub export: ExportSettings,
     /// Keys this version doesn't know, kept so they survive a save.
     #[serde(flatten)]
     pub extra: toml::Table,
@@ -50,6 +53,7 @@ impl Manifest {
             timeline: TimelineSettings::default(),
             goals: Goals::default(),
             revision: RevisionSettings::default(),
+            export: ExportSettings::default(),
             extra: toml::Table::new(),
         }
     }
@@ -73,8 +77,9 @@ impl TimelineSettings {
     }
 }
 
-/// `[goals]` in `longhand.toml`: word goals (`docs/design.md` §5, Writing
-/// aids). All optional; a scene's own goal is its `goal_words`.
+/// `[goals]` in `longhand.toml`: word goals
+/// (`docs/design/editor/writing-aids.md`). All optional; a scene's own goal
+/// is its `goal_words`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Goals {
@@ -101,8 +106,37 @@ impl Goals {
     }
 }
 
+/// `[export]` in `longhand.toml` (`docs/design/import-export/export.md`). The
+/// writer's own contact block for a standard manuscript is in the app's
+/// config, not here.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ExportSettings {
+    /// The name on the cover; empty means the manifest's `author`.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub byline: String,
+    /// Between scenes, outside a standard manuscript; default `* * *`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scene_break: Option<String>,
+    /// The lowest status exported; `None` exports every scene.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub include: Option<crate::scene::SceneStatus>,
+    /// The EPUB's cover image, relative to the project.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
+    /// Keys this version doesn't know.
+    #[serde(flatten)]
+    pub extra: toml::Table,
+}
+
+impl ExportSettings {
+    pub fn is_default(&self) -> bool {
+        self == &Self::default()
+    }
+}
+
 /// `[revision]` in `longhand.toml`: the project's revision passes
-/// (`docs/design.md` §6).
+/// (`docs/design/revision-tools.md`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RevisionSettings {
@@ -133,7 +167,7 @@ pub struct RevisionPass {
 }
 
 /// `[versioning]` in `longhand.toml`: limits that keep large files out of
-/// automatic commits (see `docs/design.md` §7).
+/// automatic commits (see `docs/design/version-control.md`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Versioning {
@@ -172,7 +206,7 @@ fn mb_to_bytes(mb: f64) -> u64 {
 }
 
 /// `[language]` in `longhand.toml`: the project dictionary and Harper rules
-/// turned off (see `docs/design.md` §5, Language tools).
+/// turned off (see `docs/design/editor/language-tools.md`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LanguageSettings {

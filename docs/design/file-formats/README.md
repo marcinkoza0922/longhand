@@ -1,0 +1,13 @@
+# File formats
+
+The files of a project, and what the app and agents do with them.
+
+- [Scenes](scenes.md): Markdown with YAML frontmatter, and the Markdown dialect.
+- [Entity sheets](entity-sheets.md): user-defined entity types and the sheets made from them.
+- [Timeline](timeline.md): the time model, calendars, events, story and reading order.
+- [Knowledge](knowledge.md): one file per fact, each character's state over the story.
+- [Threads](threads.md): plotlines and subplots, and the thread graph they make.
+- [Story records in the app](story-records.md): events, threads, knowledge, staleness and ids as built (milestone 6).
+- [Calendars and times in the app](calendars-and-times.md): calendar files, the tick line, the time format and how times display (milestone 6).
+- [Annotations](annotations.md): comments, suggestions and links stored beside a scene, and re-anchoring.
+- [Provenance](provenance.md): who wrote a record, what agents may do with it, and staleness.

@@ -1,3 +1,4 @@
+//! Tests for the three-way merge of annotations files.
 use super::super::*;
 
 const PROSE: &str = "Mara Voss came in on the evening tide. Nobody was waiting. The captain watched from the Gull.";

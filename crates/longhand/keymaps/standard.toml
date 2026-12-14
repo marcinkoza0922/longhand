@@ -26,6 +26,14 @@
 "ctrl-k ctrl-t" = "picker::Themes"
 
 [[section]]
+# The welcome screen: the command palette, with the commands that work
+# there (in a project, the Workspace section's key opens the full one).
+context = "Welcome"
+
+[section.bindings]
+"ctrl-shift-p" = "picker::Commands"
+
+[[section]]
 context = "Workspace"
 
 [section.bindings]
@@ -58,6 +66,8 @@ context = "Workspace"
 "f2" = "workspace::RenameItem"
 "shift-f2" = "workspace::ChangeItemId"
 "ctrl-shift-m" = "workspace::MoveSceneToChapter"
+# Export the manuscript: Word, OpenDocument, EPUB, PDF or Markdown.
+"ctrl-shift-x" = "workspace::Export"
 # Pickers
 "ctrl-shift-p" = "picker::Commands"
 "ctrl-p" = "picker::Scenes"
@@ -345,3 +355,31 @@ context = "Progress > Input"
 
 [section.bindings]
 "escape" = "progress::LeaveField"
+
+[[section]]
+# Import manuscript's split view: Enter imports (a focused checkbox, radio
+# or button gets Enter first), Ctrl+Enter imports from anywhere in it,
+# Escape cancels. Up and Down scroll the result, Page Up and Page Down by a
+# screen, Home and End to the ends (while a radio has the keyboard, Up and
+# Down choose the rule). Ctrl+Alt+F goes to the rules, Tab moves between
+# them.
+context = "ImportView"
+
+[section.bindings]
+"enter" = "import_view::Confirm"
+"ctrl-enter" = "import_view::Import"
+"escape" = "import_view::Cancel"
+"ctrl-alt-f" = "import_view::FocusRules"
+"up" = "import_view::ScrollUp"
+"down" = "import_view::ScrollDown"
+"pageup" = "import_view::ScrollPageUp"
+"pagedown" = "import_view::ScrollPageDown"
+"home" = "import_view::ScrollToTop"
+"end" = "import_view::ScrollToBottom"
+
+[[section]]
+# Escape leaves the pattern for the view; Ctrl+Enter still imports.
+context = "ImportView > Input"
+
+[section.bindings]
+"escape" = "import_view::LeaveField"

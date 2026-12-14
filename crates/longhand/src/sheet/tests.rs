@@ -1,3 +1,4 @@
+//! Tests for the entity sheet.
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;

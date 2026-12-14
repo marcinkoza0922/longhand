@@ -1,6 +1,6 @@
 //! A command's key in the active keymap, as the writer reads it: for the
 //! manual's `{namespace::Command}` placeholders, tooltips and pickers
-//! (`docs/design.md` §8, Help).
+//! (`docs/design/ui/help.md`).
 //!
 //! The manual and a tooltip aren't where the command runs, so the binding
 //! can't come from the focused element's context. Instead it is looked up in
@@ -59,6 +59,7 @@ fn places(modal: bool) -> Vec<Vec<KeyContext>> {
         &["Manual", "ManualPage"],
         &["Manual", "Input"],
         &["Progress"],
+        &["ImportView"],
     ] {
         places.push(within(names));
     }

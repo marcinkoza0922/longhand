@@ -1,5 +1,5 @@
 # Longhand Dark: Longhand's own dark theme. Soft charcoal, warm light text,
-# one blue accent. See docs/design.md §8, Themes.
+# one blue accent. See docs/design/ui/themes.md.
 name = "Longhand Dark"
 mode = "dark"
 author = "Longhand"

@@ -1,6 +1,6 @@
 //! Following changes made to the project folder outside the app: agents
-//! through the MCP server, a text editor, git (`docs/design.md` §4,
-//! Conflicts, "In the app").
+//! through the MCP server, a text editor, git
+//! (`docs/design/agents/conflicts.md`, "In the app").
 //!
 //! A `notify` watcher on the project folder raises a [`Signal`] from its
 //! own thread; the workspace waits for it on the main thread and, once no
@@ -106,8 +106,8 @@ pub(crate) fn watch(root: &Path, signal: Arc<Signal>) -> notify::Result<Recommen
 }
 
 /// Whether an event can change the project: not a read, and about a file
-/// that isn't hidden (`.git/`, our `.name.tmp` files) or an editor's swap or
-/// backup file.
+/// that isn't hidden (`.git/`, our `.name.tmp` files), an editor's swap or
+/// backup file, or an export (`exports/`).
 pub(crate) fn is_relevant(root: &Path, event: &Event) -> bool {
     match event.kind {
         EventKind::Access(AccessKind::Close(AccessMode::Write)) => {}
@@ -133,7 +133,8 @@ fn is_project_path(root: &Path, path: &Path) -> bool {
         || name.ends_with(".tmp")
         || name.starts_with('#')
         || name == "4913"; // Vim's test file
-    !hidden && !scratch
+    let export = relative.starts_with(super::export::EXPORTS_DIR);
+    !hidden && !scratch && !export
 }
 
 impl Workspace {

@@ -1,5 +1,5 @@
 //! What the inspector, the binder, Review and the entity sheet show of the
-//! story records (`docs/design.md` §8, "In the app (milestone 6)"): a
+//! story records (`docs/design/ui/views/README.md`): a
 //! scene's time, threads, events and the records based on it; a record's
 //! summary and what refers to it; and staleness, kept as a set so the views
 //! follow it without rebuilding on every save.
@@ -345,8 +345,9 @@ impl Workspace {
         [selected, self.inspected()].into_iter().flatten().find_map(|item| record_ref(&item))
     }
 
-    /// Restamp a stale record's sources (`docs/design.md` §3, Staleness),
-    /// saving the open document first.
+    /// Restamp a stale record's sources
+    /// (`docs/design/file-formats/story-records.md`, "Staleness"), saving
+    /// the open document first.
     pub(super) fn mark_up_to_date(&mut self, record: RecordRef, cx: &mut Context<Self>) {
         let (name, ..) = self.describe_record(&record);
         if self.project.staleness(&record).is_none() {

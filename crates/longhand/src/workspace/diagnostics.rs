@@ -1,5 +1,6 @@
-//! Spelling and grammar in the workspace (`docs/design.md` §5, Language
-//! tools): the status bar's count of the open document's issues.
+//! Spelling and grammar in the workspace
+//! (`docs/design/editor/language-tools.md`): the status bar's count of the
+//! open document's issues.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::Sizable as _;

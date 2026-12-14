@@ -1,6 +1,6 @@
-//! A calendar's TOML in the code editor (`docs/design.md` §8, "In the app
-//! (milestone 6)", "Record sheets"), with what's wrong or a preview beside
-//! it ([`preview`]). Saved only while it's a valid calendar, as typed
+//! A calendar's TOML in the code editor
+//! (`docs/design/ui/views/record-sheets.md`), with what's wrong or a preview
+//! beside it ([`preview`]). Saved only while it's a valid calendar, as typed
 //! (comments and layout stay). The built-in Gregorian calendar, which has
 //! no file, is shown read-only.
 //!

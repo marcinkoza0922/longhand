@@ -48,7 +48,7 @@ impl Color {
             8 => (pair(0)?, pair(2)?, pair(4)?, pair(6)?),
             _ => return None,
         };
-        Some(Self::rgb(r, g, b).with_alpha(a as f32 / 255.))
+        Some(Self::rgb(r, g, b).with_alpha(f32::from(a) / 255.))
     }
 
     /// `#rrggbb`, or `#rrggbbaa` when not opaque.

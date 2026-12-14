@@ -1,0 +1,56 @@
+# Conflicts
+
+If an agent changes a file that is open in the GUI with unsaved edits, the GUI
+shows a merge prompt. Because agents can't write to scenes, this can only
+happen with bible, timeline, knowledge and thread files.
+
+**In the app** (milestone 5):
+
+- The GUI watches the project folder (`notify`, recursive, `.git` and
+  `target`-like noise ignored) and, about 200 ms after the last event, calls
+  `Project::refresh`, which re-reads every file whose content differs from
+  what Longhand last read or wrote and reports what changed
+  (`ExternalChanges`). Longhand's own writes cause events but no changes.
+  The MCP server calls the same `refresh` before every tool call.
+- The open document, if it changed on disk: with no unsaved edits it is
+  reloaded in place (cursor kept); with unsaved edits autosave stops and
+  the existing conflict prompt appears (**Reload** / **Keep mine**).
+- Annotations files are the one kind of file both the GUI and agents write.
+  They are merged, never overwritten: `Project::set_annotations`, finding
+  the file changed since it was read, merges three ways by annotation id
+  (base: what was last read; ours: memory; theirs: disk). Added on either
+  side are kept; changed on one side take that side; changed on both, ours
+  wins; deleted on one side and unchanged on the other are deleted. The
+  open scene's editor merges an external change the same way, with no
+  prompt.
+- Binder, inspector, entity names (links, dictionary) and the Review panel
+  follow external changes.
+- Settled while building it:
+  - `refresh` reads only files whose stat (mtime, length, inode) changed,
+    and compares content with memory: scenes and sheets as the text
+    Longhand would write, annotations files with what was last read or
+    written, TOML files by value (reformatting isn't a change). So any
+    write that also updates memory (the app's, the agent-write helpers')
+    is never an external change. Files modified within 2 s of a refresh
+    are read again next time (a same-tick rewrite could keep the stat).
+    Proposals aren't held in memory, so any change under `proposals/`,
+    ours included, sets the flag.
+  - A missing `longhand.toml` or `structure.toml` is left alone (a
+    checkout in progress); the version in memory stays. A missing scene or
+    sheet is removed from memory.
+  - The watcher ignores reads, hidden paths (`.git/`, `.name.tmp`), any
+    `target` folder and editor scratch files (`~`, `.swp`, `#…`, Vim's
+    `4913`).
+  - Merge details: an annotation's record (body, status…) and its place
+    merge separately, so text edited around a comment doesn't count as
+    changing it; its place is ours unless theirs re-anchored it and ours
+    didn't. Deleted on one side and changed on the other: ours wins (and a
+    comment we replied to stays). Replies to a comment the merge deleted
+    go with it. When the merge adds nothing of ours, their file is left as
+    written.
+  - The open document deleted outside: it closes, and the status bar says
+    so (and that unsaved edits were dropped, if any). An entity sheet whose
+    type changed reopens if it has no unsaved edits.
+  - **Keep mine** writes without the on-disk check (the project already
+    holds the disk version); for a scene it saves the editor's annotations
+    too (merging), for an entity type it saves the type.

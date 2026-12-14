@@ -1,5 +1,6 @@
-//! Revision passes in a project (`docs/design.md` §6): the passes, kept in
-//! `[revision]` of `longhand.toml`, and their marks across the manuscript.
+//! Revision passes in a project (`docs/design/revision-tools.md`): the
+//! passes, kept in `[revision]` of `longhand.toml`, and their marks across
+//! the manuscript.
 
 use super::{MANIFEST_FILE, Project, write_toml};
 use crate::manifest::RevisionPass;

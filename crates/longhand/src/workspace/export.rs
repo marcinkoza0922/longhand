@@ -1,0 +1,275 @@
+//! Export from the workspace (`docs/design/import-export/export.md`):
+//! the Export dialog, the project archive, and their reports in the status
+//! bar. The dialogs themselves are in `crate::export`.
+
+use std::cell::Cell;
+use std::path::{Path, PathBuf};
+
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
+use gpui_kit::*;
+use longhand_core::export::archive::{self, ArchiveOptions};
+use longhand_core::manuscript::Book;
+
+use super::{Workspace, format_count};
+use crate::config::{self, Config, ConfigDir};
+use crate::export::{self, ArchiveDialog, DialogInit, Export, ExportArchive, ExportDialog, Request};
+
+/// The project's folder for exports, listed in its `.gitignore`.
+pub(crate) const EXPORTS_DIR: &str = "exports";
+
+impl Workspace {
+    pub(super) fn on_export(&mut self, _: &Export, window: &mut Window, cx: &mut Context<Self>) {
+        self.save_now(cx);
+        let init = self.export_dialog_init(cx);
+        let dialog = cx.new(|cx| ExportDialog::new(init, window, cx));
+        self.export_dialog = Some(dialog.downgrade());
+        let this = cx.entity().downgrade();
+        let first = Cell::new(true);
+        window.open_dialog(cx, move |d, window, cx| {
+            if first.replace(false) {
+                let focus = dialog.read(cx).focus_handle().clone();
+                focus.focus(window, cx);
+            }
+            let (this, content) = (this.clone(), dialog.clone());
+            d.title("Export")
+                .w(px(840.))
+                .child(dialog.clone())
+                .footer(
+                    DialogFooter::new()
+                        .child(DialogClose::new().trigger(|button| button.label("Cancel")))
+                        .child(DialogAction::new().child(Button::new("export-ok").primary().label("Export…"))),
+                )
+                .on_ok(move |_, window, cx| {
+                    // Close now, giving the focus back to where it was: the
+                    // dialog's own close on OK does that only after its exit
+                    // animation, and not at all with reduced motion.
+                    window.close_dialog(cx);
+                    this.update(cx, |this, cx| this.export_from(&content, window, cx)).ok();
+                    false
+                })
+        });
+    }
+
+    /// What the Export dialog starts from: the writer's config, the
+    /// project's `[export]`, the choices remembered, and every scene.
+    pub(super) fn export_dialog_init(&self, cx: &App) -> DialogInit {
+        let settings = &self.project.manifest.export;
+        let cover = settings.cover.as_deref().map(str::trim).filter(|c| !c.is_empty());
+        DialogInit {
+            config: cx.global::<Config>().export.clone(),
+            state: self.export_state.clone(),
+            include: settings.include,
+            cover: cover.map(|c| (c.to_owned(), self.project.root().join(c))),
+            book: Book::from_project(&self.project, &export::book_options(None)),
+        }
+    }
+
+    /// Export as the dialog says: keep its settings, then ask for the file.
+    fn export_from(&mut self, dialog: &Entity<ExportDialog>, window: &mut Window, cx: &mut Context<Self>) {
+        let (request, changes, settings) = {
+            let dialog = dialog.read(cx);
+            dialog.remember(&mut self.export_state);
+            (dialog.request(cx), dialog.config_changes(cx), dialog.config(cx))
+        };
+        self.export_dialog = None;
+        if !changes.is_empty() {
+            cx.global_mut::<Config>().export = settings;
+            if let Some(dir) = cx.global::<ConfigDir>().0.clone()
+                && let Err(e) = config::save_settings(&dir, "export", changes)
+            {
+                self.report(format!("Your contact details weren't saved: {e}").into(), cx);
+            }
+        }
+        let name = export::file_name(self.project.title(), request.format.extension());
+        let extension = request.format.extension();
+        self.ask_for_file(name, window, cx, move |this, path, cx| {
+            this.export_to(request, export::with_extension(path, extension), cx)
+        });
+    }
+
+    /// The system's save dialog in the folder exported to last (the
+    /// project's `exports/` at first), then `then` with the file chosen.
+    fn ask_for_file(
+        &mut self,
+        name: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        then: impl FnOnce(&mut Self, PathBuf, &mut Context<Self>) + 'static,
+    ) {
+        let folder = self.export_folder();
+        let path = cx.prompt_for_new_path(&folder, Some(&name));
+        cx.spawn_in(window, async move |this, cx| {
+            let path = match path.await {
+                Ok(Ok(Some(path))) => path,
+                Ok(Err(e)) => {
+                    let message = format!("Couldn't ask where to export: {e}");
+                    this.update(cx, |this, cx| this.report(message.into(), cx)).ok();
+                    return;
+                }
+                _ => return,
+            };
+            this.update(cx, |this, cx| then(this, path, cx)).ok();
+        })
+        .detach();
+    }
+
+    /// The folder exported to last if it's still there, else the project's
+    /// `exports/`, created for the save dialog to open in.
+    fn export_folder(&self) -> PathBuf {
+        if let Some(folder) = self.export_state.folder.as_ref().filter(|f| f.is_dir()) {
+            return folder.clone();
+        }
+        let exports = self.project.root().join(EXPORTS_DIR);
+        if let Err(e) = std::fs::create_dir_all(&exports) {
+            eprintln!("longhand: {}: {e}", exports.display());
+        }
+        exports
+    }
+
+    /// Build the book now, from the saved project, and write it to `path`
+    /// on a background thread.
+    pub(super) fn export_to(&mut self, request: Request, path: PathBuf, cx: &mut Context<Self>) {
+        let book = Book::from_project(&self.project, &request.book_options());
+        let words = book.word_count();
+        let name = file_name(&path);
+        let ignore = self.before_writing_to(&path, cx);
+        self.report_info(format!("Exporting {name}…").into(), None, cx);
+        let task = cx.background_spawn(async move {
+            ignore();
+            export::export(&request, &book, &path).map(|()| path)
+        });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| match result {
+                Ok(path) => {
+                    let message = format!("Exported {} words to {name}", format_count(words));
+                    this.report_info(message.into(), Some(path.display().to_string().into()), cx);
+                }
+                Err(e) => this.report(format!("Couldn't export {name}: {e}").into(), cx),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Remember the folder of `path` for next time; returns what must run
+    /// before the file is written: if it's the project's `exports/`, adding
+    /// `exports/` to `.gitignore`, so the export is never committed.
+    fn before_writing_to(&mut self, path: &Path, cx: &mut Context<Self>) -> impl FnOnce() + Send + use<> {
+        let folder = path.parent().map(Path::to_path_buf);
+        let root = self.project.root().to_path_buf();
+        let in_exports = folder.as_deref().is_some_and(|f| same_dir(f, &root.join(EXPORTS_DIR)));
+        if folder.is_some() {
+            self.export_state.folder = folder;
+            self.persist_ui_state(cx);
+        }
+        move || {
+            if in_exports && let Err(e) = longhand_core::vcs::ensure_ignored(&root, &format!("{EXPORTS_DIR}/")) {
+                eprintln!("longhand: .gitignore: {e}");
+            }
+        }
+    }
+
+    pub(super) fn on_export_archive(&mut self, _: &ExportArchive, window: &mut Window, cx: &mut Context<Self>) {
+        let include_history = self.export_state.archive_history;
+        let dialog = cx.new(|cx| ArchiveDialog::new(include_history, cx));
+        self.archive_dialog = Some(dialog.downgrade());
+        let this = cx.entity().downgrade();
+        let first = Cell::new(true);
+        window.open_dialog(cx, move |d, window, cx| {
+            if first.replace(false) {
+                window.focus(&dialog.focus_handle(cx), cx);
+            }
+            let (this, content) = (this.clone(), dialog.clone());
+            d.title("Export project archive")
+                .w(px(460.))
+                .child(dialog.clone())
+                .footer(
+                    DialogFooter::new()
+                        .child(DialogClose::new().trigger(|button| button.label("Cancel")))
+                        .child(DialogAction::new().child(Button::new("archive-ok").primary().label("Export…"))),
+                )
+                .on_ok(move |_, window, cx| {
+                    let include_history = content.read(cx).include_history;
+                    window.close_dialog(cx);
+                    this.update(cx, |this, cx| this.archive_from(include_history, window, cx)).ok();
+                    false
+                })
+        });
+    }
+
+    fn archive_from(&mut self, include_history: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.archive_dialog = None;
+        self.export_state.archive_history = include_history;
+        self.save_now(cx);
+        let name = export::file_name(self.project.title(), archive::EXTENSION);
+        self.ask_for_file(name, window, cx, move |this, path, cx| {
+            this.archive_to(export::with_extension(path, archive::EXTENSION), include_history, cx)
+        });
+    }
+
+    /// Zip the project into `path` on a background thread.
+    pub(super) fn archive_to(&mut self, path: PathBuf, include_history: bool, cx: &mut Context<Self>) {
+        let root = self.project.root().to_path_buf();
+        let name = file_name(&path);
+        let ignore = self.before_writing_to(&path, cx);
+        self.report_info(format!("Exporting {name}…").into(), None, cx);
+        let task = cx.background_spawn(async move {
+            ignore();
+            archive::write(&root, &path, ArchiveOptions { include_history }).map(|summary| (summary, path))
+        });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| match result {
+                Ok((summary, path)) => {
+                    let files = if summary.files == 1 {
+                        "1 file".to_owned()
+                    } else {
+                        format!("{} files", format_count(summary.files))
+                    };
+                    let message = format!("Exported the project to {name} ({files}, {})", format_size(summary.bytes));
+                    this.report_info(message.into(), Some(path.display().to_string().into()), cx);
+                }
+                Err(e) => this.report(format!("Couldn't export {name}: {e}").into(), cx),
+            })
+            .ok();
+        })
+        .detach();
+    }
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
+}
+
+/// Whether two paths are the same folder, links resolved.
+fn same_dir(a: &Path, b: &Path) -> bool {
+    a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
+}
+
+/// `2_400_000` → `2.4 MB`.
+fn format_size(bytes: u64) -> String {
+    const KB: f64 = 1000.;
+    let b = bytes as f64;
+    if b < KB {
+        format!("{bytes} bytes")
+    } else if b < KB * KB {
+        format!("{:.0} KB", b / KB)
+    } else if b < KB * KB * KB {
+        format!("{:.1} MB", b / (KB * KB))
+    } else {
+        format!("{:.1} GB", b / (KB * KB * KB))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn sizes_read_naturally() {
+        assert_eq!(super::format_size(512), "512 bytes");
+        assert_eq!(super::format_size(84_000), "84 KB");
+        assert_eq!(super::format_size(2_400_000), "2.4 MB");
+    }
+}

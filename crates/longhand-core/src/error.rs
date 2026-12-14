@@ -1,3 +1,4 @@
+//! The crate's error type and `Result`.
 use std::path::PathBuf;
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
