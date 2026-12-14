@@ -44,7 +44,7 @@ impl Workspace {
     /// The open scene's annotations for the inspector, live from its editor.
     pub(super) fn annotation_list(&self, cx: &App) -> Option<AnnotationList> {
         let editor = self.annotated_editor()?.read(cx);
-        Some(AnnotationList::new(editor.annotations(), &editor.text(cx)))
+        Some(AnnotationList::new(editor.annotations(), &editor.text(cx)).with_passes(&self.pass_infos()))
     }
 
     pub(super) fn on_add_comment(&mut self, _: &AddComment, window: &mut Window, cx: &mut Context<Self>) {

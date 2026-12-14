@@ -196,6 +196,10 @@ pub struct Workspace {
     /// binder ids (1) and their groups' (how many inside).
     stale: Vec<longhand_core::story::stale::StaleRecord>,
     stale_ids: Rc<HashMap<SharedString, usize>>,
+    /// The active revision pass's id (`revision`); kept in UI state.
+    revision_pass: Option<String>,
+    /// Revision marks are drawn in the editor; kept in UI state.
+    show_revision_marks: bool,
     _dialog_subscription: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
@@ -268,6 +272,8 @@ impl Workspace {
             story_selection: None,
             stale: Vec::new(),
             stale_ids: Rc::default(),
+            revision_pass: restored.revision_pass.clone(),
+            show_revision_marks: !restored.hide_revision_marks,
             _dialog_subscription: None,
             _subscriptions: subscriptions,
         };
@@ -281,6 +287,9 @@ impl Workspace {
             .or_else(|| restored.scene.and_then(|s| Slug::new(s).ok()).map(BinderRef::Scene))
             .filter(|item| this.exists(item));
         let first = this.project.structure.scenes().next().cloned().map(BinderRef::Scene);
+        if this.revision_pass.as_deref().is_some_and(|p| this.project.revision_pass(p).is_none()) {
+            this.revision_pass = None;
+        }
         this.update_stale(cx);
         match (last, first) {
             (Some(item), _) => {
@@ -397,6 +406,7 @@ impl Workspace {
             SceneEditorEvent::OpenEntity(id) => this.open_entity(id.clone(), true, window, cx),
             SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
         });
+        self.configure_revision(&editor, cx);
         if focus {
             editor.update(cx, |editor, cx| editor.focus(window, cx));
         }
@@ -694,10 +704,9 @@ impl Workspace {
             recent_commands: self.recent_commands.clone(),
             recent: self.recent_items.clone(),
             views: self.current_view_states(cx),
-            // Milestone 7 fills these: the revision pass (§6) and the
-            // writing session (§5).
-            revision_pass: None,
-            hide_revision_marks: false,
+            revision_pass: self.revision_pass.clone(),
+            hide_revision_marks: !self.show_revision_marks,
+            // Milestone 7 fills this: the writing session (§5).
             session: None,
         });
     }
@@ -1562,6 +1571,7 @@ impl Workspace {
             .children(counts.scene.map(|w| format!("Scene: {}", format_count(w))))
             .children(counts.chapter.map(|w| format!("Chapter: {}", format_count(w))))
             .child(format!("Manuscript: {} words", format_count(counts.manuscript)))
+            .children(self.render_revision_status(cx))
             .child(div().flex_1())
             .children(self.notice.clone().map(|n| div().text_color(theme.danger).truncate().child(n)))
             .when(problems > 0, |this| {
@@ -1668,8 +1678,7 @@ impl Render for Workspace {
         } else {
             self.render_center(cx)
         };
-        v_flex()
-            .id("workspace")
+        Self::revision_actions(v_flex().id("workspace"), cx)
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::on_new_scene))
@@ -1768,6 +1777,7 @@ mod pickers;
 mod prompt;
 mod records;
 mod review;
+mod revision;
 mod story;
 mod story_info;
 pub use review::{AcceptProposal, RejectProposal, ToggleBottomPanel};

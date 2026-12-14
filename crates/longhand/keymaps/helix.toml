@@ -139,6 +139,14 @@ context = "SceneEditor && (mode == normal || mode == select) > Input"
 "leader v g" = "workspace::OpenThreads"
 "] r" = "workspace::NextReviewItem"
 "[ r" = "workspace::PreviousReviewItem"
+# Revision passes: `leader p` then p (start or switch pass), s (stop),
+# A (accept all marks of a pass); `] v` and `[ v` move between marks, and
+# `leader c a` / `leader c x` accept or revert the mark under the cursor.
+"] v" = "scene_editor::NextRevisionMark"
+"[ v" = "scene_editor::PreviousRevisionMark"
+"leader p p" = "workspace::StartRevisionPass"
+"leader p s" = "workspace::StopRevisionPass"
+"leader p A" = "workspace::AcceptAllMarksOfPass"
 
 [[section]]
 # The binder's tree: move with j and k, filter with /.
@@ -164,6 +172,9 @@ context = "Binder > Tree"
 "leader v t" = "workspace::OpenTimeline"
 "leader v k" = "workspace::OpenKnowledge"
 "leader v g" = "workspace::OpenThreads"
+"leader p p" = "workspace::StartRevisionPass"
+"leader p s" = "workspace::StopRevisionPass"
+"leader p A" = "workspace::AcceptAllMarksOfPass"
 
 [[section]]
 # In an entity sheet's prose: `g f` goes to the form above it.

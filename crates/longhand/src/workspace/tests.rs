@@ -599,5 +599,6 @@ mod bible;
 mod diagnostics;
 mod external;
 mod records;
+mod revision;
 mod review;
 mod story_inspector;

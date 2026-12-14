@@ -57,6 +57,8 @@ context = "Workspace"
 "ctrl-t" = "picker::Everything"
 "ctrl-r" = "picker::Recent"
 "ctrl-shift-o" = "picker::Annotations"
+# Revision passes: Ctrl+K, then P starts or switches the pass.
+"ctrl-k p" = "workspace::StartRevisionPass"
 
 [[section]]
 # Reordering and deleting only from the binder's tree, so they can't happen
@@ -102,6 +104,10 @@ context = "SceneEditor"
 "ctrl-alt-," = "scene_editor::PreviousAnnotation"
 "ctrl-alt-k" = "scene_editor::LinkSelectionToEntity"
 "ctrl-alt-shift-k" = "scene_editor::DontLinkHere"
+# Revision marks: next and previous; Ctrl+Alt+A and Ctrl+Alt+X (apply and
+# reject) accept and revert the mark under the cursor.
+"ctrl-alt-]" = "scene_editor::NextRevisionMark"
+"ctrl-alt-[" = "scene_editor::PreviousRevisionMark"
 
 [[section]]
 # Takes precedence over the text box's own Ctrl+. (code actions, which

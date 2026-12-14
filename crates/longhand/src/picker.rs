@@ -75,7 +75,18 @@ impl PickerItem {
     }
 }
 
-type OnPick = Box<dyn FnOnce(usize, &mut Window, &mut App)>;
+/// What the writer picked: an item, or (in a picker that can create) the
+/// text they typed, trimmed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Picked {
+    Item(usize),
+    New(String),
+}
+
+type OnPick = Box<dyn FnOnce(Picked, &mut Window, &mut App)>;
+
+/// The label of the row that creates what was typed (`New pass “…”`).
+type CreateLabel = Box<dyn Fn(&str) -> String>;
 
 struct Match {
     item: usize,
@@ -89,6 +100,10 @@ pub struct Picker {
     matches: Vec<Match>,
     placeholder: SharedString,
     on_pick: Option<OnPick>,
+    /// In a picker that can create: the label of the row that does.
+    create: Option<CreateLabel>,
+    /// What the writer typed, trimmed.
+    query: String,
     /// Where focus goes back to when the picker closes.
     restore_focus: Option<FocusHandle>,
 }
@@ -103,6 +118,37 @@ impl Picker {
         window: &mut Window,
         cx: &mut App,
     ) -> Entity<Picker> {
+        let on_pick = move |picked, window: &mut Window, cx: &mut App| {
+            if let Picked::Item(ix) = picked {
+                on_pick(ix, window, cx);
+            }
+        };
+        Self::open_with(placeholder, items, None, on_pick, window, cx)
+    }
+
+    /// A picker that can also make something new from what the writer
+    /// types: while the text names no item exactly, a last row (the only
+    /// one if nothing matches) labelled `create(text)` picks
+    /// [`Picked::New`].
+    pub fn open_or_create(
+        placeholder: impl Into<SharedString>,
+        items: Vec<PickerItem>,
+        create: impl Fn(&str) -> String + 'static,
+        on_pick: impl FnOnce(Picked, &mut Window, &mut App) + 'static,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Entity<Picker> {
+        Self::open_with(placeholder, items, Some(Box::new(create)), on_pick, window, cx)
+    }
+
+    fn open_with(
+        placeholder: impl Into<SharedString>,
+        items: Vec<PickerItem>,
+        create: Option<CreateLabel>,
+        on_pick: impl FnOnce(Picked, &mut Window, &mut App) + 'static,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Entity<Picker> {
         let restore_focus = window.focused(cx);
         let picker = cx.new(|cx| {
             let haystacks = items.iter().map(PickerItem::haystack).collect();
@@ -113,6 +159,8 @@ impl Picker {
                 matches: Vec::new(),
                 placeholder: placeholder.into(),
                 on_pick: Some(Box::new(on_pick)),
+                create,
+                query: String::new(),
                 restore_focus,
             };
             picker.set_query("");
@@ -141,6 +189,12 @@ impl Picker {
             self.matches.retain(|m| m.item != item);
             self.matches.insert(0, Match { item, positions: Vec::new() });
         }
+        // The row that creates: `items.len()` stands for it.
+        self.query = query.trim().to_owned();
+        let named = self.items.iter().any(|i| i.label.trim().eq_ignore_ascii_case(&self.query));
+        if self.create.is_some() && !self.query.is_empty() && !named {
+            self.matches.push(Match { item: self.items.len(), positions: Vec::new() });
+        }
     }
 
     fn pick(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -150,7 +204,8 @@ impl Picker {
         if let Some(focus) = &self.restore_focus {
             focus.focus(window, cx);
         }
-        on_pick(item, window, cx);
+        let picked = if item == self.items.len() { Picked::New(self.query.clone()) } else { Picked::Item(item) };
+        on_pick(picked, window, cx);
     }
 }
 
@@ -159,7 +214,11 @@ impl Render for Picker {
         let theme = cx.theme();
         let (muted, highlight) = (theme.muted_foreground, theme.blue);
         let rows = self.matches.iter().map(|m| {
-            let item = self.items[m.item].clone();
+            let item = match (self.items.get(m.item), &self.create) {
+                (Some(item), _) => item.clone(),
+                (None, Some(create)) => PickerItem::new(create(&self.query)),
+                (None, None) => PickerItem::new(""),
+            };
             let ranges = fuzzy::highlight_ranges(&item.label, &m.positions, item.label.len());
             CommandItem::new().label(item.label.clone()).child(move |_, _| {
                 let style = HighlightStyle { color: Some(highlight), font_weight: Some(FontWeight::BOLD), ..Default::default() };
