@@ -18,6 +18,9 @@ pub(crate) enum EditIntent {
 
 #[derive(Debug)]
 struct UndoTransaction {
+    // longhand: an id that names this undo step for as long as it lives, so
+    // a host can tie its own state to it (see `UndoManager::last_id`).
+    id: u64,
     intent: EditIntent,
     changes: Vec<Change>,
     /// How many changes the most recently appended batch contributed. A batch
@@ -51,6 +54,8 @@ struct PendingTransaction {
 /// One transaction handed back to be replayed, with the cursors to restore
 /// once the changes have been applied.
 pub(crate) struct Replay {
+    // longhand: the id of the undo step replayed.
+    pub(super) id: u64,
     pub(super) changes: Vec<Change>,
     pub(super) selections: Option<Vec<CursorSelection>>,
     pub(super) auto_closed_pairs: Option<AutoClosedPairs>,
@@ -75,6 +80,8 @@ pub(crate) struct UndoManager {
     coalescing_boundary: bool,
     last_changed_at: Option<Instant>,
     group_interval: Option<Duration>,
+    // longhand: the id the next undo step gets.
+    next_id: u64,
 }
 
 impl UndoManager {
@@ -89,6 +96,7 @@ impl UndoManager {
             coalescing_boundary: false,
             last_changed_at: None,
             group_interval: None,
+            next_id: 0,
         }
     }
 
@@ -238,7 +246,9 @@ impl UndoManager {
         if self.undo_transactions.len() >= MAX_UNDO_TRANSACTIONS {
             self.undo_transactions.remove(0);
         }
+        let id = self.take_id();
         self.undo_transactions.push(UndoTransaction {
+            id,
             intent,
             last_batch_len: changes.len(),
             recorded_changes: changes.len(),
@@ -249,6 +259,46 @@ impl UndoManager {
             auto_closed_pairs_after: None,
         });
         self.coalescing_boundary = intent == EditIntent::Atomic;
+    }
+
+    // longhand: ids for undo steps, and steps without text changes.
+    fn take_id(&mut self) -> u64 {
+        let id = self.next_id;
+        self.next_id += 1;
+        id
+    }
+
+    /// longhand: the id of the newest undo step, once any open bracket is
+    /// committed. An edit coalesced into a step keeps its id.
+    pub(super) fn last_id(&self) -> Option<u64> {
+        self.undo_transactions.last().map(|t| t.id)
+    }
+
+    /// longhand: push an undo step that changes no text, for a host that
+    /// keeps state of its own beside the text (Longhand's annotation
+    /// statuses). Undoing it replays nothing; the host hears of it by its
+    /// id. It clears the redo stack like any edit and never coalesces.
+    pub(super) fn push_marker(&mut self) -> u64 {
+        self.commit_all_transactions();
+        self.redo_transactions.clear();
+        if self.undo_transactions.len() >= MAX_UNDO_TRANSACTIONS {
+            self.undo_transactions.remove(0);
+        }
+        let id = self.take_id();
+        self.undo_transactions.push(UndoTransaction {
+            id,
+            intent: EditIntent::Atomic,
+            changes: Vec::new(),
+            last_batch_len: 0,
+            recorded_changes: 0,
+            selections_before: None,
+            selections_after: None,
+            auto_closed_pairs_before: None,
+            auto_closed_pairs_after: None,
+        });
+        self.coalescing_boundary = true;
+        self.last_changed_at = None;
+        id
     }
 
     /// Record the cursors around the transaction being built, or around the
@@ -359,6 +409,7 @@ impl UndoManager {
         self.commit_all_transactions();
         let transaction = self.undo_transactions.pop()?;
         let replay = Replay {
+            id: transaction.id,
             changes: transaction.changes.iter().rev().cloned().collect(),
             selections: transaction.selections_before.clone(),
             auto_closed_pairs: transaction.auto_closed_pairs_before.clone(),
@@ -373,6 +424,7 @@ impl UndoManager {
         self.commit_all_transactions();
         let transaction = self.redo_transactions.pop()?;
         let replay = Replay {
+            id: transaction.id,
             changes: transaction.changes.clone(),
             selections: transaction.selections_after.clone(),
             auto_closed_pairs: transaction.auto_closed_pairs_after.clone(),
@@ -605,6 +657,30 @@ mod tests {
 
         assert_eq!(manager.undo().unwrap().changes.len(), 1);
         assert_eq!(manager.undo().unwrap().changes.len(), 1);
+    }
+
+    // longhand: undo steps have ids, and a marker is a step without changes.
+    #[test]
+    fn steps_have_ids_and_markers_replay_nothing() {
+        let mut manager = UndoManager::new();
+        manager.record_transaction(typing_change(0, "a"), EditIntent::Typing);
+        let typed = manager.last_id().unwrap();
+        manager.record_transaction(typing_change(1, "b"), EditIntent::Typing);
+        assert_eq!(manager.last_id(), Some(typed), "coalesced into the same step");
+        let marker = manager.push_marker();
+        assert_ne!(marker, typed);
+        assert_eq!(manager.last_id(), Some(marker));
+        // Typing after a marker starts a step of its own.
+        manager.record_transaction(typing_change(2, "c"), EditIntent::Typing);
+        let after = manager.last_id().unwrap();
+        assert!(after != marker && after != typed);
+
+        assert_eq!(manager.undo().unwrap().id, after);
+        let replay = manager.undo().unwrap();
+        assert_eq!((replay.id, replay.changes.len()), (marker, 0));
+        assert_eq!(manager.undo().unwrap().id, typed);
+        assert_eq!(manager.redo().unwrap().id, typed);
+        assert_eq!(manager.redo().unwrap().id, marker);
     }
 
     #[test]

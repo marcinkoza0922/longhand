@@ -86,7 +86,7 @@ fn a_comment_follows_edits_and_is_anchored_after_reopening(cx: &mut TestAppConte
         select(&workspace, 15..23, cx); // "Dockside"
         run(cx, "ctrl-alt-m");
         cx.simulate_input("Where is this?");
-        run(cx, "enter");
+        run(cx, "ctrl-enter");
         assert_eq!(notice(&workspace, cx), None);
         let all = annotations(&workspace, cx);
         assert_eq!(all.len(), 1);
@@ -103,7 +103,7 @@ fn a_comment_follows_edits_and_is_anchored_after_reopening(cx: &mut TestAppConte
         select(&workspace, 22..22, cx);
         run(cx, "ctrl-alt-r");
         cx.simulate_input("The old quarter.");
-        run(cx, "enter");
+        run(cx, "ctrl-enter");
         let all = annotations(&workspace, cx);
         assert_eq!(all.len(), 2);
         assert_eq!((all[1].1.clone(), all[1].3.clone()), (Kind::Comment, None), "a reply has no range of its own");
@@ -137,7 +137,7 @@ fn suggestions_apply_as_one_undo_step_and_ask_when_the_text_changed(cx: &mut Tes
     run(cx, "ctrl-alt-shift-m");
     // The prompt starts with the text, selected, so typing replaces it.
     cx.simulate_input("numb");
-    run(cx, "enter");
+    run(cx, "ctrl-enter");
     let (id, kind, ..) = annotations(&workspace, cx)[0].clone();
     assert_eq!(kind, Kind::Suggestion);
 
@@ -145,17 +145,25 @@ fn suggestions_apply_as_one_undo_step_and_ask_when_the_text_changed(cx: &mut Tes
     run(cx, "ctrl-alt-a");
     assert_eq!(text(&workspace, cx), "Mara walked to Dockside. Mara's hands were numb.\n");
     assert_eq!(annotations(&workspace, cx)[0].2, Status::Applied);
-    run(cx, "ctrl-z");
-    assert_eq!(text(&workspace, cx), format!("{PROSE}\n"), "one undo restores the text");
     run(cx, "ctrl-s");
     assert!(fs::read_to_string(root.join(NOTES)).unwrap().contains(r#""status":"applied""#));
+    run(cx, "ctrl-z");
+    assert_eq!(text(&workspace, cx), format!("{PROSE}\n"), "one undo restores the text");
+    assert_eq!(annotations(&workspace, cx)[0].2, Status::Open, "and the suggestion");
+    run(cx, "ctrl-s");
+    let saved = fs::read_to_string(root.join(NOTES)).unwrap();
+    assert!(!saved.contains("status") && saved.contains(r#""quote":"cold""#), "{saved}");
+    run(cx, "ctrl-y");
+    assert_eq!(text(&workspace, cx), "Mara walked to Dockside. Mara's hands were numb.\n");
+    assert_eq!(annotations(&workspace, cx)[0].2, Status::Applied, "redo applies it again");
+    run(cx, "ctrl-z");
 
     // A suggestion whose text was edited since asks before applying.
     workspace.update(cx, |ws, cx| ws.annotated_editor().unwrap().update(cx, |e, cx| e.remove_annotation(&id, cx)));
     select(&workspace, 15..23, cx);
     run(cx, "ctrl-alt-shift-m");
     cx.simulate_input("the docks");
-    run(cx, "enter");
+    run(cx, "ctrl-enter");
     select(&workspace, 20..20, cx);
     cx.simulate_input("x"); // "Docksxide"
     cx.run_until_parked();
@@ -238,8 +246,106 @@ fn orphans_are_placed_from_the_inspector(cx: &mut TestAppContext) {
     run(cx, "enter");
     assert_eq!(workspace.read_with(cx, |ws, cx| ws.annotated_editor().unwrap().read(cx).cursor(cx)), 15);
 
+    // Someone else's comment: deleting it asks first.
     request(cx, AnnotationRequest::Delete("a1".into()));
+    assert!(annotations(&workspace, cx).iter().any(|a| a.0 == "a1"), "not without asking");
+    run(cx, "enter");
     run(cx, "ctrl-s");
     let saved = fs::read_to_string(root.join(NOTES)).unwrap();
     assert!(!saved.contains("a1") && saved.contains("b2"), "{saved}");
+}
+
+fn dialog_open(cx: &mut VisualTestContext) -> bool {
+    cx.update(gpui_kit::component::WindowExt::has_active_dialog)
+}
+
+#[gpui::test]
+fn comments_take_several_lines(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(&dir);
+    {
+        let (workspace, cx) = open(cx, &root, UiStateStore::none());
+        select(&workspace, 15..23, cx); // "Dockside"
+        run(cx, "ctrl-alt-m");
+        cx.simulate_input("Where is this?");
+        // Enter starts a new line; Ctrl+Enter submits.
+        run(cx, "enter");
+        assert!(dialog_open(cx), "Enter doesn't submit");
+        cx.simulate_input("The map says east.");
+        run(cx, "enter enter");
+        cx.simulate_input("Check chapter 2.");
+        run(cx, "ctrl-enter");
+        assert!(!dialog_open(cx));
+        let body = "Where is this?\nThe map says east.\n\nCheck chapter 2.";
+        assert_eq!(annotations(&workspace, cx)[0].4, body);
+        // Escape cancels, newlines and all.
+        select(&workspace, 0..4, cx);
+        run(cx, "ctrl-alt-m");
+        cx.simulate_input("Two");
+        run(cx, "enter");
+        cx.simulate_input("lines");
+        run(cx, "escape");
+        assert!(!dialog_open(cx));
+        assert_eq!(annotations(&workspace, cx).len(), 1);
+        run(cx, "ctrl-s");
+        let saved = fs::read_to_string(root.join(NOTES)).unwrap();
+        assert_eq!(saved.lines().count(), 1, "one record, one line: {saved}");
+        assert!(saved.contains(r#"Where is this?\nThe map says east.\n\nCheck chapter 2."#), "{saved}");
+        workspace.update(cx, |ws, cx| ws.shutdown(cx));
+    }
+
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    let all = annotations(&workspace, cx);
+    assert_eq!(all[0].4, "Where is this?\nThe map says east.\n\nCheck chapter 2.");
+    // The inspector sums it up by its first line; the card shows it all.
+    let list = workspace.read_with(cx, |ws, cx| ws.annotation_list(cx)).unwrap();
+    assert_eq!(list.open[0].summary, "Where is this?");
+    let id = all[0].0.clone();
+    workspace.update_in(cx, |ws, window, cx| ws.jump_to_annotation(&id, window, cx));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let card = cx.debug_bounds("annotation-card").expect("the card is drawn");
+    assert!(card.size.height > gpui::px(90.), "tall enough for three lines and a gap: {card:?}");
+}
+
+#[gpui::test]
+fn deleting_a_thread_asks_first(cx: &mut TestAppContext) {
+    use crate::editor::annotations::DeleteAnnotation;
+    let (_dir, _root, workspace, cx) = setup(cx);
+    select(&workspace, 15..23, cx);
+    run(cx, "ctrl-alt-m");
+    cx.simulate_input("Where is this?");
+    run(cx, "ctrl-enter");
+    select(&workspace, 17..17, cx);
+    run(cx, "ctrl-alt-r");
+    cx.simulate_input("The old quarter.");
+    run(cx, "ctrl-enter");
+    assert_eq!(annotations(&workspace, cx).len(), 2);
+
+    // Cancelled: nothing goes.
+    cx.dispatch_action(DeleteAnnotation);
+    cx.run_until_parked();
+    assert!(dialog_open(cx), "a thread with replies asks");
+    run(cx, "escape");
+    assert!(!dialog_open(cx));
+    assert_eq!(annotations(&workspace, cx).len(), 2);
+
+    // Confirmed: the comment and its reply go.
+    cx.dispatch_action(DeleteAnnotation);
+    cx.run_until_parked();
+    assert!(dialog_open(cx));
+    run(cx, "enter");
+    assert!(annotations(&workspace, cx).is_empty());
+
+    // The writer's own comment without replies goes at once.
+    select(&workspace, 0..4, cx);
+    run(cx, "ctrl-alt-m");
+    cx.simulate_input("Mine");
+    run(cx, "ctrl-enter");
+    select(&workspace, 1..1, cx);
+    cx.dispatch_action(DeleteAnnotation);
+    cx.run_until_parked();
+    assert!(!dialog_open(cx));
+    assert!(annotations(&workspace, cx).is_empty());
 }

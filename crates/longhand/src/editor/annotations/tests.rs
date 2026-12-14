@@ -148,6 +148,20 @@ fn changes(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> Rc<RefCe
     count
 }
 
+fn quote_of(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, id: &str) -> String {
+    editor.read_with(cx, |e, _| e.annotations().get(id).unwrap().anchor.as_ref().unwrap().quote.clone())
+}
+
+fn undo(cx: &mut VisualTestContext) {
+    cx.dispatch_action(gpui_kit::component::input::Undo);
+    cx.run_until_parked();
+}
+
+fn redo(cx: &mut VisualTestContext) {
+    cx.dispatch_action(gpui_kit::component::input::Redo);
+    cx.run_until_parked();
+}
+
 fn draw(cx: &mut VisualTestContext) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
 }
@@ -224,10 +238,88 @@ fn applying_a_suggestion_is_one_undo_step(cx: &mut TestAppContext) {
     assert_eq!(range_of(&editor, cx, &ids[1]), Some(24..28), "the comment after it moved");
     assert!(styles_on(&editor, cx, 14..18).is_empty(), "no longer underlined");
 
-    cx.dispatch_action(gpui_kit::component::input::Undo);
-    cx.run_until_parked();
+    let changed = changes(&editor, cx);
+    undo(cx);
     assert_eq!(text(&editor, cx), TEXT, "one undo restores the text");
     assert_eq!(range_of(&editor, cx, &ids[1]), Some(27..31));
+    // … and the suggestion: open again, on its original text, which it
+    // can be applied to again.
+    assert_eq!(status_of(&editor, cx, &ids[0]), Status::Open);
+    assert_eq!(range_of(&editor, cx, &ids[0]), Some(14..21));
+    assert_eq!(styles_on(&editor, cx, 14..21), vec![(false, true)], "underlined again");
+    assert_eq!(quote_of(&editor, cx, &ids[0]), "harbour");
+    assert!(*changed.borrow() > 0, "the workspace hears of it, to save");
+
+    redo(cx);
+    assert_eq!(text(&editor, cx), "Mara left the quay. The tide was out.");
+    assert_eq!(status_of(&editor, cx, &ids[0]), Status::Applied);
+    assert_eq!(range_of(&editor, cx, &ids[0]), Some(14..18));
+    assert_eq!(quote_of(&editor, cx, &ids[0]), "quay");
+
+    // Undone again, then applied again by hand: a new step.
+    undo(cx);
+    set_cursor(&editor, cx, 16);
+    cx.dispatch_action(ApplySuggestion);
+    cx.run_until_parked();
+    assert_eq!(status_of(&editor, cx, &ids[0]), Status::Applied);
+    undo(cx);
+    assert_eq!((text(&editor, cx).as_str(), status_of(&editor, cx, &ids[0])), (TEXT, Status::Open));
+}
+
+#[gpui::test]
+fn undo_puts_a_suggestion_back_on_its_text_whatever_the_replacement(cx: &mut TestAppContext) {
+    // A deletion leaves an empty range, and an extension ("harbours") an
+    // edit at the range's end: neither moves the range as wanted by itself.
+    for replacement in ["", "harbours", "the harbour"] {
+        let mut app = cx.clone();
+        let (all, ids) = annotated(TEXT, vec![(suggestion(replacement), 14..21)]);
+        let (editor, cx) = editor(&mut app, TEXT, all);
+        set_cursor(&editor, cx, 16);
+        cx.dispatch_action(ApplySuggestion);
+        cx.run_until_parked();
+        let applied = TEXT.replacen("harbour", replacement, 1);
+        assert_eq!(text(&editor, cx), applied);
+        undo(cx);
+        assert_eq!(text(&editor, cx), TEXT);
+        assert_eq!(range_of(&editor, cx, &ids[0]), Some(14..21), "{replacement:?}");
+        assert_eq!(status_of(&editor, cx, &ids[0]), Status::Open);
+        redo(cx);
+        assert_eq!(text(&editor, cx), applied);
+        assert_eq!(range_of(&editor, cx, &ids[0]), Some(14..14 + replacement.len()), "{replacement:?}");
+        assert_eq!(status_of(&editor, cx, &ids[0]), Status::Applied);
+    }
+}
+
+#[gpui::test]
+fn rejecting_and_resolving_are_undo_steps(cx: &mut TestAppContext) {
+    let (all, ids) = annotated(TEXT, vec![(suggestion("quay"), 14..21), (comment("Tide?"), 27..31)]);
+    let (editor, cx) = editor(cx, TEXT, all);
+    set_cursor(&editor, cx, 15);
+    cx.dispatch_action(RejectSuggestion);
+    set_cursor(&editor, cx, 0);
+    cx.simulate_input("So ");
+    set_cursor(&editor, cx, 31);
+    cx.dispatch_action(ResolveComment);
+    assert_eq!(status_of(&editor, cx, &ids[0]), Status::Rejected);
+    assert_eq!(status_of(&editor, cx, &ids[1]), Status::Resolved);
+
+    // In order: the resolve, the typing, the reject.
+    undo(cx);
+    assert_eq!(status_of(&editor, cx, &ids[1]), Status::Open);
+    assert_eq!(text(&editor, cx), format!("So {TEXT}"), "a status step changes no text");
+    undo(cx);
+    assert_eq!(text(&editor, cx), TEXT);
+    assert_eq!(status_of(&editor, cx, &ids[0]), Status::Rejected);
+    undo(cx);
+    assert_eq!(status_of(&editor, cx, &ids[0]), Status::Open);
+    assert_eq!(styles_on(&editor, cx, 14..21), vec![(false, true)], "underlined again");
+
+    redo(cx);
+    assert_eq!(status_of(&editor, cx, &ids[0]), Status::Rejected);
+    redo(cx);
+    redo(cx);
+    assert_eq!(status_of(&editor, cx, &ids[1]), Status::Resolved);
+    assert_eq!(range_of(&editor, cx, &ids[1]), Some(30..34));
 }
 
 #[gpui::test]

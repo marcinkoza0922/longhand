@@ -393,6 +393,17 @@ Kinds:
   shown in the inspector under "Closed".
 - The editor saves annotations with the scene: same autosave, same commit.
   Annotation-only changes (adding a comment) schedule a save too.
+- **Undo.** Applying, rejecting and resolving are steps of the editor's
+  undo history: an apply goes with its text edit, a reject or resolve is a
+  step that changes no text. Undoing one puts the annotation's status and
+  place back (an applied suggestion is open again on its original text);
+  redo does it again. Adding, placing and deleting are not undo steps.
+- **Deleting** a comment that has replies, or a note whose body someone
+  else wrote (an agent, Harper), asks first, from every way of deleting
+  (card, command, inspector). The writer's own notes go at once.
+- Comments, replies and suggestions may run to several lines: in their
+  dialog Enter starts a new line, Ctrl+Enter (or the button) submits and
+  Escape cancels. Cards show every line; the inspector, the first.
 - `link` and `no-link` are made from the editor ("Link selection to
   entity…", "Don't link here") and removed from the hover card.
 - Keys: in Helix and Vim, annotation commands are a `leader c` group

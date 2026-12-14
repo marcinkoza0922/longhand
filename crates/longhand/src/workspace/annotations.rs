@@ -1,8 +1,8 @@
 //! Annotation commands that need the workspace (`docs/design.md` §3,
 //! Annotations, "In the app"): the ones that ask for text (a comment, a
-//! reply, a replacement) and the inspector's requests (jump to one, place
-//! an orphan at the selection, delete). The rest live in the editor
-//! (`editor/annotations.rs`).
+//! reply, a replacement: several lines, `Workspace::prompt_text`) and the
+//! inspector's requests (jump to one, place an orphan at the selection,
+//! delete). The rest live in the editor (`editor/annotations.rs`).
 
 use gpui_kit::*;
 use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind};
@@ -52,7 +52,7 @@ impl Workspace {
             return self.report("Select the text to comment on.".into(), cx);
         };
         let quote = excerpt(&editor.read(cx).text(cx)[range.clone()], QUOTE_CHARS);
-        self.prompt("Add a comment", format!("On “{quote}”"), String::new(), "Comment", move |_, body, _, cx| {
+        self.prompt_text("Add a comment", format!("On “{quote}”"), String::new(), "Comment", move |_, body, _, cx| {
             let body = body.trim();
             if body.is_empty() {
                 return Err("A comment needs some text.".into());
@@ -71,7 +71,7 @@ impl Workspace {
         };
         let quote = editor.read(cx).text(cx)[range.clone()].to_owned();
         let detail = format!("Replace “{}” with", excerpt(&quote, QUOTE_CHARS));
-        self.prompt("Suggest a replacement", detail, quote.clone(), "Suggest", move |_, replacement, _, cx| {
+        self.prompt_text("Suggest a replacement", detail, quote.clone(), "Suggest", move |_, replacement, _, cx| {
             if replacement == quote {
                 return Err("The replacement is the same as the text.".into());
             }
@@ -89,7 +89,7 @@ impl Workspace {
         };
         let first = editor.read(cx).annotations().get(&thread).map(|a| a.body.clone()).unwrap_or_default();
         let detail = format!("Reply to “{}”", excerpt(&first, QUOTE_CHARS));
-        self.prompt("Reply", detail, String::new(), "Reply", move |_, body, _, cx| {
+        self.prompt_text("Reply", detail, String::new(), "Reply", move |_, body, _, cx| {
             let body = body.trim();
             if body.is_empty() {
                 return Err("A reply needs some text.".into());
@@ -127,6 +127,38 @@ impl Workspace {
         .detach();
     }
 
+    /// A debugging aid for screenshots (`cargo xtask shot --keys`): with
+    /// `LONGHAND_KEYS` set, press those keys once the window has settled
+    /// (after `LONGHAND_SHOW_ANNOTATION`'s card). Keystrokes are separated by
+    /// spaces, as in tests (`ctrl-alt-m enter`); text in double quotes is
+    /// typed as it is, a `\n` in it pressing Enter.
+    pub(super) fn press_keys_from_env(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(script) = std::env::var("LONGHAND_KEYS").ok().filter(|k| !k.trim().is_empty()) else { return };
+        let os = cx.platform_info().os;
+        let keys: Vec<Keystroke> = keystrokes(&script)
+            .into_iter()
+            .filter_map(|key| match Keystroke::parse_with_os(&key, os) {
+                Ok(key) => Some(key),
+                Err(e) => {
+                    eprintln!("LONGHAND_KEYS: {key:?}: {e}");
+                    None
+                }
+            })
+            .collect();
+        cx.spawn_in(window, async move |_, cx| {
+            cx.background_executor().timer(std::time::Duration::from_millis(1000)).await;
+            for key in keys {
+                // A frame between keys, so a dialog a key opens is drawn
+                // and focused before the next one.
+                cx.background_executor().timer(std::time::Duration::from_millis(60)).await;
+                if cx.update(|window, cx| window.dispatch_keystroke(key, cx)).is_err() {
+                    return;
+                }
+            }
+        })
+        .detach();
+    }
+
     /// What the inspector asked for about an annotation.
     pub(super) fn on_annotation_request(&mut self, request: &AnnotationRequest, window: &mut Window, cx: &mut Context<Self>) {
         let Some(editor) = self.editor_for_annotations(cx) else { return };
@@ -139,7 +171,37 @@ impl Workspace {
                 editor.update(cx, |editor, cx| editor.place_annotation(id, range, cx));
                 self.notice = None;
             }
-            AnnotationRequest::Delete(id) => editor.update(cx, |editor, cx| editor.remove_annotation(id, cx)),
+            AnnotationRequest::Delete(id) => editor.update(cx, |editor, cx| editor.delete_annotation(id, window, cx)),
         }
+    }
+}
+
+/// `LONGHAND_KEYS`'s keystrokes: words separated by spaces, and the
+/// characters of text in double quotes (`\n` for Enter).
+fn keystrokes(script: &str) -> Vec<String> {
+    let mut keys = Vec::new();
+    for (ix, part) in script.split('"').enumerate() {
+        if ix % 2 == 0 {
+            keys.extend(part.split_whitespace().map(str::to_owned));
+            continue;
+        }
+        let mut chars = part.chars().peekable();
+        while let Some(c) = chars.next() {
+            if c == '\\' && chars.next_if_eq(&'n').is_some() {
+                keys.push("enter".into());
+            } else {
+                keys.push(c.to_string());
+            }
+        }
+    }
+    keys
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn keystrokes_split_keys_and_text() {
+        let keys = super::keystrokes(r#"ctrl-alt-m "a b\nc" ctrl-enter"#);
+        assert_eq!(keys, ["ctrl-alt-m", "a", " ", "b", "enter", "c", "ctrl-enter"]);
     }
 }

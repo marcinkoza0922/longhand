@@ -16,13 +16,22 @@
 //!   replacement) are asked for by the workspace (`workspace/annotations.rs`).
 //! - `link` and `no-link` overrides feed the editor's entity links
 //!   (`LinkState::refresh`).
+//! - Applying, rejecting and resolving are steps of the editor's undo
+//!   history: an apply goes with its text edit, a reject or resolve is a
+//!   marker step without text (`EditorState::push_undo_marker`, a vendored
+//!   change). Undo puts the annotation's status and place back; redo makes
+//!   the change again ([`SceneEditor::history_replayed`]).
+//! - Deleting a comment with replies, or someone else's note, asks first
+//!   ([`SceneEditor::delete_annotation`]); deletes aren't undo steps.
 //!
 //! Annotations are for scenes: an editor takes them once
 //! [`SceneEditor::set_annotations`] is called (an entity sheet's never is).
 
+use std::collections::HashMap;
 use std::ops::Range;
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
+use gpui_base::input::InputHistoryEvent;
 use gpui_kit::component::input::TextDecoration;
 use gpui_kit::component::theme::Theme;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
@@ -78,6 +87,25 @@ pub(super) struct AnnotationLayer {
     pub(super) annotations: SceneAnnotations,
     /// Whether this editor takes annotations (a scene's does).
     enabled: bool,
+    /// Status changes that are steps of the editor's undo history, by the
+    /// step's id: undoing the step puts `before` back, redoing it `after`.
+    history: HashMap<u64, StatusChange>,
+}
+
+/// An annotation's status and place before and after a change that undo
+/// reverses. Undo and redo restore the text exactly as it was around the
+/// step, so the ranges recorded then are right again when it is replayed.
+#[derive(Debug, Clone)]
+struct StatusChange {
+    id: String,
+    before: Placed,
+    after: Placed,
+}
+
+#[derive(Debug, Clone)]
+struct Placed {
+    status: Status,
+    range: Option<Range<usize>>,
 }
 
 impl AnnotationLayer {
@@ -168,6 +196,11 @@ fn is_deletable(a: &Annotation) -> bool {
     is_open_note(a) || is_link_override(a)
 }
 
+/// Whether the writer made it (the app's own author, or none given).
+fn is_writers(a: &Annotation) -> bool {
+    a.author.is_empty() || a.author == AUTHOR_HUMAN
+}
+
 fn comment_style(theme: &Theme) -> HighlightStyle {
     HighlightStyle { background_color: Some(theme.yellow.opacity(0.18)), ..Default::default() }
 }
@@ -189,6 +222,14 @@ pub fn author_label(author: &str) -> String {
             None => a.into(),
         },
     }
+}
+
+/// A note's body on a card: each line as written, a blank line a gap.
+fn body_text(body: &str) -> Div {
+    v_flex().line_height(relative(1.4)).children(body.trim_end().split('\n').map(|line| match line.trim() {
+        "" => div().h(px(6.)),
+        _ => div().child(line.trim_end().to_owned()),
+    }))
 }
 
 /// `2026-12-13T10:02:00Z` → `2026-12-13 10:02`.
@@ -312,14 +353,82 @@ impl SceneEditor {
         self.annotations_changed(cx);
     }
 
-    /// Delete an annotation and, for a comment, its replies.
+    /// Delete an annotation and, for a comment, its replies, without asking
+    /// (see [`Self::delete_annotation`]).
     pub fn remove_annotation(&mut self, id: &str, cx: &mut Context<Self>) {
         self.annotations.annotations.remove(id);
         self.annotations_changed(cx);
     }
 
+    /// Delete an annotation, asking first when that would lose replies or
+    /// someone else's words (a body the writer didn't write).
+    pub fn delete_annotation(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let all = &self.annotations.annotations;
+        let Some(a) = all.get(id) else { return };
+        let replies = all.replies(id).count();
+        let theirs = !is_writers(a) && !a.body.trim().is_empty();
+        if replies == 0 && !theirs {
+            return self.remove_annotation(id, cx);
+        }
+        let what = if a.kind == Kind::Suggestion { "suggestion" } else { "comment" };
+        let title = match replies {
+            0 => format!("Delete this {what}?"),
+            1 => format!("Delete this {what} and its reply?"),
+            n => format!("Delete this {what} and its {n} replies?"),
+        };
+        let description = format!(
+            "{} wrote “{}”. Deleting can't be undone.",
+            author_label(&a.author),
+            excerpt(&a.body, 120)
+        );
+        let this = cx.entity().downgrade();
+        let id = id.to_owned();
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let (this, id) = (this.clone(), id.clone());
+            alert
+                .confirm()
+                .title(title.clone())
+                .description(description.clone())
+                .ok_text("Delete")
+                .ok_variant(ButtonVariant::Danger)
+                .on_ok(move |_, _, cx| {
+                    this.update(cx, |this, cx| this.remove_annotation(&id, cx)).ok();
+                    true
+                })
+        });
+    }
+
+    /// An annotation's status and place now.
+    fn placed(&self, id: &str) -> Option<Placed> {
+        let a = self.annotations.annotations.get(id)?;
+        Some(Placed { status: a.status, range: self.annotations.annotations.range(id) })
+    }
+
+    /// Resolve or reject, as a step of the undo history.
     fn set_annotation_status(&mut self, id: &str, status: Status, cx: &mut Context<Self>) {
+        let Some(before) = self.placed(id) else { return };
+        let after = Placed { status, range: before.range.clone() };
         self.annotations.annotations.set_status(id, status);
+        let step = self.state.update(cx, |state, _| state.push_undo_marker());
+        self.annotations.history.insert(step, StatusChange { id: id.to_owned(), before, after });
+        self.annotations_changed(cx);
+    }
+
+    /// The editor's history undid or redid a step: put back, or make again,
+    /// the status change that went with it. The text is already as it was.
+    pub(super) fn history_replayed(&mut self, event: &InputHistoryEvent, cx: &mut Context<Self>) {
+        let Some(change) = self.annotations.history.get(&event.step).cloned() else { return };
+        let to = if event.undo { change.before } else { change.after };
+        let all = &mut self.annotations.annotations;
+        if all.get(&change.id).is_none() {
+            return; // Deleted since.
+        }
+        all.set_status(&change.id, to.status);
+        // Placing it rewrites its quote from the text, so that a suggestion
+        // undone is on its original text and can be applied again.
+        if let Some(range) = to.range.filter(|r| self.text.get(r.clone()).is_some()) {
+            all.place(&change.id, range, &self.text);
+        }
         self.annotations_changed(cx);
     }
 
@@ -411,10 +520,10 @@ impl SceneEditor {
                     }))
                     .child(self.card_button("annotation-delete", "Delete", &DeleteAnnotation, window, cx, {
                         let id = id.clone();
-                        move |this, _, cx| this.remove_annotation(&id, cx)
+                        move |this, window, cx| this.delete_annotation(&id, window, cx)
                     }));
                 card.child(byline(&a))
-                    .child(div().line_height(relative(1.4)).child(a.body.clone()))
+                    .child(body_text(&a.body))
                     .children(replies.iter().map(|reply| {
                         v_flex()
                             .mt_1()
@@ -422,7 +531,7 @@ impl SceneEditor {
                             .border_l_2()
                             .border_color(border)
                             .child(byline(reply))
-                            .child(div().line_height(relative(1.4)).child(reply.body.clone()))
+                            .child(body_text(&reply.body))
                     }))
                     .child(buttons)
             }
@@ -454,7 +563,7 @@ impl SceneEditor {
                 card.child(byline(&a).child(div().text_xs().text_color(muted).child("suggests")))
                     .child(change)
                     .when(!a.body.is_empty(), |card| {
-                        card.child(div().text_xs().text_color(muted).line_height(relative(1.4)).child(a.body.clone()))
+                        card.child(body_text(&a.body).text_xs().text_color(muted))
                     })
                     .child(buttons)
             }
@@ -504,8 +613,9 @@ impl SceneEditor {
 
     // ---- Commands ----------------------------------------------------------
 
-    /// Apply a suggestion as one undo step. If the text there changed since
-    /// it was made, ask first, showing what's there now.
+    /// Apply a suggestion as one undo step, which undo reverses for the
+    /// suggestion too. If the text there changed since it was made, ask
+    /// first, showing what's there now.
     pub fn apply_suggestion(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         match self.annotations.annotations.suggestion_edit(id, &self.text) {
             Ok((range, replacement)) => self.apply_suggestion_edit(id, range, replacement, window, cx),
@@ -554,7 +664,16 @@ impl SceneEditor {
         cx: &mut Context<Self>,
     ) {
         let new = range.start..range.start + replacement.len();
+        let before = Placed { status: self.placed(id).map_or(Status::Open, |p| p.status), range: Some(range.clone()) };
+        let last = self.state.read(cx).last_undo_step();
         self.apply(Edit { range, text: replacement, selection: new.end..new.end }, window, cx);
+        // The edit is an undo step of its own (an atomic one); the change of
+        // status goes with it. No new step: the text didn't change.
+        let step = self.state.read(cx).last_undo_step();
+        if let Some(step) = step.filter(|_| step != last) {
+            let after = Placed { status: Status::Applied, range: Some(new.clone()) };
+            self.annotations.history.insert(step, StatusChange { id: id.to_owned(), before, after });
+        }
         self.annotations.annotations.set_status(id, Status::Applied);
         // The edit reaches the annotations with the input's events, after
         // this; then the suggestion is put on its replacement.
@@ -585,9 +704,9 @@ impl SceneEditor {
         }
     }
 
-    fn on_delete_annotation(&mut self, _: &DeleteAnnotation, _: &mut Window, cx: &mut Context<Self>) {
+    fn on_delete_annotation(&mut self, _: &DeleteAnnotation, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(id) = self.annotation_for_command(is_deletable, cx) {
-            self.remove_annotation(&id, cx);
+            self.delete_annotation(&id, window, cx);
         }
     }
 

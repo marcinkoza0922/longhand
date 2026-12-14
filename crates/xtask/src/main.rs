@@ -25,6 +25,11 @@ Commands:
       --wait SECONDS         How long the window gets before the shot (default 4)
       --annotation ID        In a scene, show this annotation with its hover card
                              (sets LONGHAND_SHOW_ANNOTATION for the app)
+      --keys KEYS            Press these keys a second after opening (and after
+                             --annotation): keystrokes separated by spaces, text in
+                             double quotes, \\n in it for Enter; e.g. to show the
+                             comment dialog: 'ctrl-alt-m \"Two\\nlines\"'
+                             (sets LONGHAND_KEYS for the app)
       --collapse KEYS        Inspector sections to start collapsed, comma-separated
                              (scene, facts, mentions, ambiguous, annotations, orphaned,
                              closed; +key expands one), to show those below
@@ -63,6 +68,8 @@ struct ShotArgs {
     annotation: Option<String>,
     /// Inspector sections to collapse (or, with `+`, expand).
     collapse: Option<String>,
+    /// Keys to press once the window is up.
+    keys: Option<String>,
 }
 
 impl ShotArgs {
@@ -75,6 +82,7 @@ impl ShotArgs {
             wait: Duration::from_secs(4),
             annotation: None,
             collapse: None,
+            keys: None,
         };
         let mut args = args.iter();
         while let Some(arg) = args.next() {
@@ -84,6 +92,7 @@ impl ShotArgs {
                 "--project" => parsed.project = Some(value("--project")?.into()),
                 "--annotation" => parsed.annotation = Some(value("--annotation")?),
                 "--collapse" => parsed.collapse = Some(value("--collapse")?),
+                "--keys" => parsed.keys = Some(value("--keys")?),
                 "--view" => {
                     let view = value("--view")?;
                     if !["source", "preview", "rendered"].contains(&view.as_str()) {
@@ -154,6 +163,9 @@ fn shot(args: ShotArgs) -> Result<()> {
         if let Some(keys) = &args.collapse {
             command.env("LONGHAND_INSPECTOR_COLLAPSE", keys);
         }
+        if let Some(keys) = &args.keys {
+            command.env("LONGHAND_KEYS", keys);
+        }
         let mut child = command
             .arg(&project)
             .env("XDG_STATE_HOME", &state)
@@ -165,10 +177,13 @@ fn shot(args: ShotArgs) -> Result<()> {
             let log_text = fs::read_to_string(&log).unwrap_or_default();
             return Err(format!("longhand exited early ({status}); {}:\n{log_text}", log.display()).into());
         }
-        let name = match &args.annotation {
+        let mut name = match &args.annotation {
             Some(id) => format!("{}-{id}", item.replace(':', "-")),
             None => item.replace(':', "-"),
         };
+        if args.keys.is_some() {
+            name.push_str("-keys");
+        }
         let png = out.join(format!("{name}.png"));
         // The new window has focus; -a takes the active window.
         let shot = Command::new("spectacle").args(["-b", "-n", "-a", "-o"]).arg(&png).status();
@@ -251,8 +266,9 @@ mod tests {
         assert!(ShotArgs::parse(&args(&["mara-voss"])).is_err());
         assert!(ShotArgs::parse(&args(&["--view", "fancy"])).is_err());
         assert!(ShotArgs::parse(&args(&["--out"])).is_err());
-        let parsed = ShotArgs::parse(&args(&["--annotation", "c1a7f3"])).unwrap();
+        let parsed = ShotArgs::parse(&args(&["--annotation", "c1a7f3", "--keys", "ctrl-alt-m"])).unwrap();
         assert_eq!(parsed.annotation.as_deref(), Some("c1a7f3"));
+        assert_eq!(parsed.keys.as_deref(), Some("ctrl-alt-m"));
     }
 
     #[test]
