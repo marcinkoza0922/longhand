@@ -236,11 +236,6 @@ impl Inspector {
         }
     }
 
-    /// Whether focus is anywhere in the panel: a field, a row, a header.
-    pub fn contains_focused(&self, window: &Window, cx: &App) -> bool {
-        self.focus.contains_focused(window, cx)
-    }
-
     // ---- Loading -------------------------------------------------------
 
     /// Put `meta` in the form. With `reset` (another scene) every field

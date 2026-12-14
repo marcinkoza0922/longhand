@@ -422,6 +422,22 @@ impl Workspace {
         EntityInfo { id: id.clone(), mentioned_in, referenced_by }
     }
 
+    /// Write scene metadata edited in the inspector. Part of saving.
+    pub(super) fn save_pending_meta(&mut self, cx: &mut Context<Self>) {
+        let Some(meta) = self.pending_meta.take() else { return };
+        if self.open_scene_id() != Some(&meta.id) {
+            return;
+        }
+        match self.project.set_scene_meta(meta) {
+            Ok(()) => {
+                self.inspector_dirty = true;
+                self.refresh_binder(cx);
+            }
+            Err(longhand_core::Error::ChangedOnDisk(_)) => self.save_state = SaveState::Conflict,
+            Err(e) => self.save_state = SaveState::Failed(e.to_string().into()),
+        }
+    }
+
     pub(super) fn on_inspector_event(
         &mut self,
         _: &Entity<crate::inspector::Inspector>,
@@ -431,21 +447,10 @@ impl Workspace {
     ) {
         match event {
             InspectorEvent::SceneMetaChanged(meta) => {
-                if self.open_scene_id() != Some(&meta.id) {
-                    return;
-                }
-                self.save_now(cx);
-                match self.project.set_scene_meta(meta.clone()) {
-                    Ok(()) => {
-                        self.notice = None;
-                        self.refresh_binder(cx);
-                        self.schedule_commit(cx);
-                    }
-                    Err(longhand_core::Error::ChangedOnDisk(_)) => {
-                        self.save_state = SaveState::Conflict;
-                        cx.notify();
-                    }
-                    Err(e) => self.report_error(e, cx),
+                if self.open_scene_id() == Some(&meta.id) {
+                    // Every keystroke sends one; write after a pause, like prose.
+                    self.pending_meta = Some(meta.clone());
+                    self.schedule_save(window, cx);
                 }
             }
             InspectorEvent::Open(target) => self.go_to(target.clone(), window, cx),

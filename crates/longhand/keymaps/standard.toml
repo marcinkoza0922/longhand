@@ -90,3 +90,16 @@ context = "EntitySheetFields > Input"
 
 [section.bindings]
 "escape" = "entity_sheet::FocusProse"
+
+[[section]]
+# The inspector: Escape returns to the editor.
+context = "Inspector"
+
+[section.bindings]
+"escape" = "workspace::FocusEditor"
+
+[[section]]
+context = "Inspector > Input"
+
+[section.bindings]
+"escape" = "workspace::FocusEditor"

@@ -159,6 +159,9 @@ fn inspector_edits_scene_metadata(cx: &mut TestAppContext) {
     let inspector = workspace.read_with(cx, |ws, _| ws.inspector.clone());
     inspector.update(cx, |_, cx| cx.emit(InspectorEvent::SceneMetaChanged(meta)));
     cx.run_until_parked();
+    assert!(!fs::read_to_string(root.join(SCENE)).unwrap().contains("Arrival"), "written after a pause");
+    cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
+    cx.run_until_parked();
     let text = fs::read_to_string(root.join(SCENE)).unwrap();
     assert!(text.contains("title: Arrival") && text.contains("pov: tobin"), "{text}");
     assert!(text.ends_with("Mara's hands were cold.\n"), "prose kept: {text}");

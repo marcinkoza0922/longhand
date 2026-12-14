@@ -135,6 +135,8 @@ pub struct Workspace {
     cards: Cards,
     save_state: SaveState,
     pending_save: Option<Task<()>>,
+    /// Scene metadata edited in the inspector, written with the next save.
+    pending_meta: Option<longhand_core::scene::SceneMeta>,
     /// Version control, if the project's repository could be opened.
     vcs: Option<Arc<Mutex<Vcs>>>,
     commit_state: CommitState,
@@ -195,6 +197,7 @@ impl Workspace {
             cards,
             save_state: SaveState::Saved,
             pending_save: None,
+            pending_meta: None,
             vcs,
             commit_state,
             held_back: Vec::new(),
@@ -446,6 +449,9 @@ impl Workspace {
             Err(SaveError::Core(e)) => SaveState::Failed(e.to_string().into()),
             Err(SaveError::Invalid(message)) => SaveState::Failed(format!("not saved: {message}").into()),
         };
+        if matches!(self.save_state, SaveState::Saved) {
+            self.save_pending_meta(cx);
+        }
         if bible_changed {
             self.bible_changed(cx);
         }
