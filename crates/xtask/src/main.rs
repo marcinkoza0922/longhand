@@ -22,7 +22,7 @@ Commands:
   shot [OPTIONS] [ITEM...]   Launch Longhand on each ITEM in turn and screenshot the window.
                              ITEM is a binder id: scene:<id>, entity:<id>, type:<id>,
                              event:<id>, fact:<id>, thread:<id>, calendar:<id>, or
-                             view:timeline, view:knowledge, view:threads
+                             view:timeline, view:knowledge, view:threads, view:progress
                              (default scene:untitled-scene). Prints each PNG's path.
       --out DIR              Where screenshots go (default: a new temp dir)
       --project DIR          An existing project (default: a fresh copy of the sample)
@@ -278,8 +278,41 @@ fn sample_project(dir: &Path) -> Result<PathBuf> {
     table.insert("language".into(), toml::Table::from_iter([("dialect".to_owned(), "british".into())]).into());
     // Dates are in the sample's own calendar (timeline/calendars/calder.toml).
     table.insert("timeline".into(), toml::Table::from_iter([("calendar".to_owned(), "calder".into())]).into());
+    // Goals, with the deadline half a year from today.
+    let today = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::system()).date();
+    let deadline = today.checked_add(jiff::Span::new().months(6))?;
+    let goals = toml::Table::from_iter([
+        ("words".to_owned(), toml::Value::Integer(60_000)),
+        ("deadline".to_owned(), deadline.to_string().into()),
+        ("daily".to_owned(), toml::Value::Integer(600)),
+        ("session".to_owned(), toml::Value::Integer(500)),
+    ]);
+    table.insert("goals".into(), goals.into());
     fs::write(&manifest, toml::to_string(&table)?)?;
+    shift_sessions(project.root(), today)?;
     Ok(project.root().canonicalize()?)
+}
+
+/// Move the sample's writing sessions by whole days, so the last one is
+/// today and Progress has a current month to show.
+fn shift_sessions(root: &Path, today: jiff::civil::Date) -> Result<()> {
+    use longhand_core::stats;
+    let tz = jiff::tz::TimeZone::system();
+    let (mut sessions, problems) = stats::read(root)?;
+    if let Some(problem) = problems.first() {
+        return Err(format!("{}: {}", problem.path.display(), problem.message).into());
+    }
+    let Some(last) = sessions.iter().map(|s| stats::local_date(s.start, &tz)).max() else { return Ok(()) };
+    let shift = jiff::SignedDuration::from_hours(24 * stats::days_between(last, today));
+    let mut text = String::new();
+    for session in &mut sessions {
+        session.start = session.start.checked_add(shift)?;
+        session.end = session.end.checked_add(shift)?;
+        text.push_str(&session.to_line());
+        text.push('\n');
+    }
+    fs::write(stats::sessions_path(root), text)?;
+    Ok(())
 }
 
 /// The UI state file that makes Longhand open `item` (and the bottom panel
@@ -439,6 +472,15 @@ mod tests {
         let stale: Vec<RecordRef> = project.stale_records().into_iter().map(|s| s.record).collect();
         let slug = |s: &str| longhand_core::Slug::new(s).unwrap();
         assert_eq!(stale, [RecordRef::Event(slug("mara-arrives")), RecordRef::Fact(slug("tobin-owes-the-guild"))]);
+        // Goals, and sessions up to today.
+        assert_eq!(project.manifest.goals.words, Some(60_000));
+        assert!(project.manifest.goals.deadline.is_some());
+        let (sessions, problems) = longhand_core::stats::read(&root).unwrap();
+        assert!(problems.is_empty(), "{problems:?}");
+        let tz = jiff::tz::TimeZone::system();
+        let today = jiff::Timestamp::now().to_zoned_datetime(tz.clone()).date();
+        let last = sessions.iter().map(|s| longhand_core::stats::local_date(s.start, &tz)).max();
+        assert_eq!(last, Some(today));
     }
 
     #[test]
