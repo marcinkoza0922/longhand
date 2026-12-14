@@ -805,7 +805,7 @@ context = "SceneEditor && mode == normal > Input"
 | 0 | Skeleton and spike | GPUI Kit window, open/create project, manifest, binder; **prose editor spike** — *done* |
 | 1 | Writing | Scene editor (three views), structure editing, word counts, autosave, git auto-commit — *done* |
 | 2 | Keyboard | Keymap system, Helix and Vim presets, pickers, command palette, prose text objects — *done* (annotation picker moves to milestone 4) |
-| 3 | Bible | Entity types and sheets, auto-linking, inspector |
+| 3 | Bible | Entity types and sheets, auto-linking, inspector — *done* (`link`/`no-link` overrides move to milestone 4) |
 | 4 | Annotations | Comments, suggestions, link overrides, re-anchoring, Harper; gutter, overview ruler and paragraph spacers in the prose editor (vendored GPUI Kit, §5) |
 | 5 | Agents | `longhand mcp`, AGENTS.md/.mcp.json generation, provenance, proposals, Review panel |
 | 6 | Story views | Calendars, timeline, knowledge matrix, thread graph, staleness |
