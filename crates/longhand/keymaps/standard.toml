@@ -193,10 +193,36 @@ context = "TimelineView"
 "escape" = "workspace::FocusBinder"
 
 [[section]]
-# Milestone 6: the knowledge matrix.
+# The knowledge matrix: arrows move between cells (Left from the first
+# column selects the fact itself); Enter sets the selected character's state
+# at the scrubber's step from a menu, or opens the selected fact; 1–5 set a
+# state directly (unaware, suspects, knows, believes otherwise, forgot).
+# [ and ] step the scrubber, Home and End jump to the start and the end, o
+# switches between reading and story order. Escape closes the menu.
 context = "KnowledgeView"
 
 [section.bindings]
+"up" = "knowledge_view::MoveUp"
+"down" = "knowledge_view::MoveDown"
+"left" = "knowledge_view::MoveLeft"
+"right" = "knowledge_view::MoveRight"
+"ctrl-home" = "knowledge_view::FirstFact"
+"ctrl-end" = "knowledge_view::LastFact"
+"enter" = "knowledge_view::Activate"
+"escape" = "knowledge_view::Cancel"
+"[" = "knowledge_view::StepBack"
+"]" = "knowledge_view::StepForward"
+"home" = "knowledge_view::FirstStep"
+"end" = "knowledge_view::LastStep"
+"o" = "knowledge_view::SwitchOrder"
+"ctrl-enter" = "knowledge_view::OpenFact"
+"f12" = "knowledge_view::OpenCharacter"
+"1" = "knowledge_view::SetUnaware"
+"2" = "knowledge_view::SetSuspects"
+"3" = "knowledge_view::SetKnows"
+"4" = "knowledge_view::SetBelievesFalse"
+"5" = "knowledge_view::SetForgot"
+"delete" = "knowledge_view::RemoveChange"
 
 [[section]]
 # Milestone 6: the thread graph.

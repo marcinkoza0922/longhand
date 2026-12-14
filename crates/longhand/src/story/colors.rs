@@ -43,6 +43,6 @@ pub fn state_icon(state: KnowledgeState) -> &'static str {
         KnowledgeState::Suspects => "?",
         KnowledgeState::Knows => "●",
         KnowledgeState::BelievesFalse => "✗",
-        KnowledgeState::Forgot => "◌",
+        KnowledgeState::Forgot => "◐",
     }
 }
