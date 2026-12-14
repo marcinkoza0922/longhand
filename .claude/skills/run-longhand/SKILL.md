@@ -53,6 +53,13 @@ adding scripts.
   folder watcher): e.g. an edited `bible/characters/mara-voss.md` with
   `entity:mara-voss` open, or an extra line in
   `annotations/untitled-scene.jsonl` with the scene open.
+- `--hide-panels` starts with the binder and the inspector hidden (more
+  room for a story view); `--view-state KEY=VALUE` (repeatable) sets what
+  a `view:` item remembers, e.g. the thread graph's
+  `--view-state event=mara-arrives --view-state thread=smuggling-ring
+  --view-state scroll_x=600`.
+- Before the shot, the tool makes the app's window the active one (a KWin
+  script through `qdbus`), since another app may have taken focus.
 - The tool builds `longhand` first and stops each app it starts. Don't
   stop leftovers with `pkill -f <project path>`: that matches the calling
   shell's own command line too.

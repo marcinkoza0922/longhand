@@ -83,10 +83,19 @@ const TITLES: &[(&str, &str)] = &[
     ("picker::Everything", "Go to anything…"),
     ("picker::Recent", "Go to recent…"),
     ("picker::Annotations", "Go to annotation…"),
+    ("thread_graph::OpenSelected", "Open the selected event or thread"),
+    ("thread_graph::OpenThread", "Open the selected event's thread"),
 ];
 
 /// Commands that aren't listed: ones that only make sense from a key.
-const HIDDEN: &[&str] = &[];
+const HIDDEN: &[&str] = &[
+    "thread_graph::SelectLeft",
+    "thread_graph::SelectRight",
+    "thread_graph::SelectUp",
+    "thread_graph::SelectDown",
+    "thread_graph::SelectLaneStart",
+    "thread_graph::SelectLaneEnd",
+];
 
 /// Exact names for commands, as typed after `:` in the Helix and Vim
 /// keymaps (`:w` saves). Saving is automatic, but the habit is strong.

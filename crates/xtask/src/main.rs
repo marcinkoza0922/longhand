@@ -36,6 +36,10 @@ Commands:
                              comment dialog: 'ctrl-alt-m \"Two\\nlines\"'
                              (sets LONGHAND_KEYS for the app)
       --panel TAB            Show the bottom panel at a tab: review or diagnostics
+      --hide-panels          Start with the binder and the inspector hidden
+      --view-state KEY=VALUE For a view:… item, what the view remembers in UI state
+                             (a TOML value, or else a string), e.g. the thread
+                             graph's `event=mara-arrives`; may be repeated
       --collapse KEYS        Inspector sections to start collapsed, comma-separated
                              (scene, facts, mentions, ambiguous, annotations, orphaned,
                              closed; +key expands one), to show those below
@@ -85,6 +89,10 @@ struct ShotArgs {
     external: Vec<(PathBuf, PathBuf)>,
     /// The bottom panel's tab, to show it.
     panel: Option<String>,
+    /// Start with the binder and the inspector hidden.
+    hide_panels: bool,
+    /// What a story view remembers: (key, TOML value).
+    view_state: Vec<(String, String)>,
 }
 
 /// How long after opening `--external` writes happen.
@@ -103,6 +111,8 @@ impl ShotArgs {
             keys: None,
             external: Vec::new(),
             panel: None,
+            hide_panels: false,
+            view_state: Vec::new(),
         };
         let mut args = args.iter();
         while let Some(arg) = args.next() {
@@ -113,6 +123,12 @@ impl ShotArgs {
                 "--annotation" => parsed.annotation = Some(value("--annotation")?),
                 "--collapse" => parsed.collapse = Some(value("--collapse")?),
                 "--keys" => parsed.keys = Some(value("--keys")?),
+                "--hide-panels" => parsed.hide_panels = true,
+                "--view-state" => {
+                    let spec = value("--view-state")?;
+                    let (key, value) = spec.split_once('=').ok_or("--view-state takes KEY=VALUE")?;
+                    parsed.view_state.push((key.into(), value.into()));
+                }
                 "--external" => {
                     let spec = value("--external")?;
                     let (path, file) = spec.split_once('=').ok_or("--external takes PATH=FILE")?;
@@ -187,7 +203,8 @@ fn shot(args: ShotArgs) -> Result<()> {
     let log = out.join("app.log");
 
     for item in &args.items {
-        fs::write(&ui, ui_state(item, &args.view, args.panel.as_deref()))?;
+        let ui_text = ui_state(item, &args.view, args.panel.as_deref());
+        fs::write(&ui, with_layout(&ui_text, item, args.hide_panels, &args.view_state))?;
         let mut command = Command::new(&app);
         if let Some(id) = &args.annotation {
             command.env("LONGHAND_SHOW_ANNOTATION", id);
@@ -228,7 +245,12 @@ fn shot(args: ShotArgs) -> Result<()> {
             name.push_str("-keys");
         }
         let png = out.join(format!("{name}.png"));
-        // The new window has focus; -a takes the active window.
+        // Other apps (another Longhand) may have taken focus meanwhile: bring
+        // this one's window to the front, and give it time to draw.
+        if activate_window(child.id(), &out) {
+            thread::sleep(Duration::from_millis(800));
+        }
+        // -a takes the active window.
         let shot = Command::new("spectacle").args(["-b", "-n", "-a", "-o"]).arg(&png).status();
         child.kill()?;
         child.wait()?;
@@ -271,6 +293,48 @@ fn ui_state(item: &str, view: &str, panel: Option<&str>) -> String {
     if let Some(tab) = panel {
         table.insert("show_bottom_panel".into(), true.into());
         table.insert("bottom_tab".into(), tab.into());
+    }
+    toml::to_string(&table).expect("plain values serialize")
+}
+
+/// Make the window of process `pid` the active one, through a KWin script
+/// (KDE Plasma 6). Whether it ran.
+fn activate_window(pid: u32, out: &Path) -> bool {
+    let Some(qdbus) = which("qdbus") else { return false };
+    let script = out.join("activate-window.js");
+    let window = format!("for (const w of workspace.windowList()) if (w.pid === {pid})");
+    let source = format!("{window} {{ w.keepAbove = true; workspace.activeWindow = w; }}");
+    if fs::write(&script, source).is_err() {
+        return false;
+    }
+    let name = format!("longhand-shot-{pid}");
+    let kwin = |path: &str, method: &str, args: &[&str]| {
+        let mut command = Command::new(&qdbus);
+        let output = command.args(["org.kde.KWin", path, method]).args(args).stderr(Stdio::null()).output();
+        output.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+    };
+    let scripting = "org.kde.kwin.Scripting";
+    let id = kwin("/Scripting", &format!("{scripting}.loadScript"), &[&script.to_string_lossy(), &name]);
+    let id = id.and_then(|id| id.parse::<i64>().ok()).filter(|id| *id >= 0);
+    let ran = id.is_some_and(|id| kwin(&format!("/Scripting/Script{id}"), "org.kde.kwin.Script.run", &[]).is_some());
+    kwin("/Scripting", &format!("{scripting}.unloadScript"), &[&name]);
+    ran
+}
+
+/// UI state with the panels hidden and what a story view remembers.
+fn with_layout(state: &str, item: &str, hide_panels: bool, view_state: &[(String, String)]) -> String {
+    let mut table: toml::Table = state.parse().expect("ui_state writes TOML");
+    if hide_panels {
+        table.insert("hide_binder".into(), true.into());
+        table.insert("hide_inspector".into(), true.into());
+    }
+    if let (Some(view), false) = (item.strip_prefix("view:"), view_state.is_empty()) {
+        let values = view_state.iter().map(|(key, value)| {
+            let parsed = format!("v = {value}").parse::<toml::Table>().ok().and_then(|mut t| t.remove("v"));
+            (key.clone(), parsed.unwrap_or_else(|| value.as_str().into()))
+        });
+        let views = toml::Table::from_iter([(view.to_owned(), toml::Value::Table(values.collect()))]);
+        table.insert("views".into(), views.into());
     }
     toml::to_string(&table).expect("plain values serialize")
 }
@@ -384,5 +448,20 @@ mod tests {
         assert!(!table.contains_key("show_bottom_panel"));
         let table: toml::Table = toml::from_str(&ui_state("scene:a", "source", Some("review"))).unwrap();
         assert_eq!((table["show_bottom_panel"].as_bool(), table["bottom_tab"].as_str()), (Some(true), Some("review")));
+    }
+
+    #[test]
+    fn layout_hides_panels_and_sets_a_views_state() {
+        let state = ui_state("view:threads", "source", None);
+        let view_state = [("event".to_owned(), "mara-arrives".to_owned()), ("scroll_x".to_owned(), "300".to_owned())];
+        let table: toml::Table = toml::from_str(&with_layout(&state, "view:threads", true, &view_state)).unwrap();
+        assert_eq!((table["hide_binder"].as_bool(), table["hide_inspector"].as_bool()), (Some(true), Some(true)));
+        let threads = table["views"]["threads"].as_table().unwrap();
+        assert_eq!(threads["event"].as_str(), Some("mara-arrives"));
+        assert_eq!(threads["scroll_x"].as_integer(), Some(300));
+        let parsed = ShotArgs::parse(&args(&["--hide-panels", "--view-state", "a=b"])).unwrap();
+        assert!(parsed.hide_panels);
+        assert_eq!(parsed.view_state, [("a".to_owned(), "b".to_owned())]);
+        assert!(ShotArgs::parse(&args(&["--view-state", "a"])).is_err());
     }
 }
