@@ -1,6 +1,6 @@
 ---
 name: run-longhand
-description: Launch the Longhand desktop app on a sample project and screenshot a scene, an entity sheet, an entity type editor, a story record sheet, a calendar, a story view (timeline, knowledge matrix, thread graph) or the manual, to check UI changes in the real window (KDE Wayland, no input injection).
+description: Launch the Longhand desktop app on a sample project and screenshot a scene, an entity sheet, an entity type editor, a story record sheet, a calendar, a story view (timeline, knowledge matrix, thread graph), Progress or the manual, to check UI changes in the real window (KDE Wayland, no input injection).
 ---
 
 # Running Longhand and looking at it
@@ -32,7 +32,7 @@ adding scripts.
 - Each argument is a binder id: `scene:<id>`, `entity:<id>`, `type:<id>`,
   `event:<id>`, `fact:<id>`, `thread:<id>`, `calendar:<id>` (`gregorian`
   is the built-in one), or `view:timeline`, `view:knowledge`,
-  `view:threads`; or `manual:<chapter>[#<section>]` for the manual there
+  `view:threads`, `view:progress`; or `manual:<chapter>[#<section>]` for the manual there
   (`manual:keyboard.md#pickers`; `manual:` alone for its start).
   One launch and one screenshot per item; the tool prints each PNG path.
   **Read the screenshots**: a blank or welcome-screen frame means the item
@@ -100,6 +100,10 @@ always has the current default types (a test checks it opens cleanly). It holds:
   (an agent's, with a reply) and `c3d401` (several lines), suggestion `s2c9e1`, a `no-link`
   on the second "Hale", an orphan `o5f312` and a resolved comment. E.g.
   `cargo xtask shot --annotation s2c9e1 --collapse scene,facts,mentions,+closed`.
+- goals (`[goals]`: 60,000 words, a deadline six months from today, 600 a
+  day, sessions of 500) and 38 writing sessions over six weeks
+  (`stats/sessions.jsonl`), moved by whole days so the last one is today,
+  for `view:progress`.
 
 That shows links, the ambiguous-name style, the inspector's scene form,
 mentions and backlinks, an unreviewed sheet and a type with references.

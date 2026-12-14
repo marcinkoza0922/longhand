@@ -14,6 +14,7 @@ mod keymap;
 mod keys;
 mod manual;
 mod picker;
+mod progress;
 mod sheet;
 mod story;
 mod type_editor;

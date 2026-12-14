@@ -37,7 +37,7 @@ pub struct UiState {
     pub hide_revision_marks: bool,
     /// The writing session in progress, a `stats/sessions.jsonl` line not
     /// written yet (`docs/design.md` §5, Writing aids).
-    pub session: Option<toml::Table>,
+    pub session: Option<longhand_core::stats::Session>,
 }
 
 /// Where a project's UI state lives. `None` keeps nothing (used by tests).

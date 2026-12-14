@@ -179,6 +179,9 @@ impl Workspace {
         if !changes.is_empty() {
             self.apply_external_changes(&changes, base, window, cx);
         }
+        // `stats/sessions.jsonl` isn't part of the project's model: Progress
+        // reads it again (after a merge, say), whatever changed.
+        self.refresh_progress(cx);
     }
 
     /// Follow changes [`Project::refresh`] found. `base`: the open scene's

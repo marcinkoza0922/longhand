@@ -65,7 +65,7 @@ const TOOLS: &[Tool] = &[
         name: "project_info",
         title: "Project overview",
         description: "Overview of the Longhand novel project: title, author, size of the manuscript and the story \
-            bible, the story records (events, facts, threads) and how many are stale, open annotations and \
+            bible, the word goals and recent writing (words today, streak, pace), the story records (events, facts, threads) and how many are stale, open annotations and \
             proposals, your agent name and current task, and files that couldn't be read. Start here. The rules \
             (see AGENTS.md in the project): manuscript prose is read-only; records with provenance `human` or \
             `confirmed` only get proposals; group writes in begin_task/end_task.",

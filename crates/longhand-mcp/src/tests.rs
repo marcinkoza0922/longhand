@@ -285,6 +285,41 @@ fn project_info_and_structure() {
 }
 
 #[test]
+fn project_info_reports_goals_and_writing() {
+    let mut h = Harness::new();
+    let info = h.ok("project_info", json!({}));
+    assert!(info.contains("- Manuscript: 1 chapter, 2 scenes, 32 words\n"), "{info}");
+    assert!(info.contains("- Goals: none set (`[goals]` in longhand.toml)"), "{info}");
+    assert!(info.contains("- Writing sessions (stats/sessions.jsonl): none recorded yet"), "{info}");
+
+    let manifest = h.root.join("longhand.toml");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    let goals = "[goals]\nwords = 1000\ndeadline = \"2026-12-23\"\ndaily = 10\nsession = 5\n";
+    std::fs::write(&manifest, format!("{text}\n{goals}")).unwrap();
+    let mut session = longhand_core::stats::Session::start("2026-12-14T09:00:00Z".parse().unwrap(), None);
+    session.record("dockside", 0, 32);
+    longhand_core::stats::append(&h.root, &session).unwrap();
+    // The tool works it out at the time it's called; the lines at a fixed time:
+    h.ok("project_info", json!({}));
+    let lines = crate::read::progress_lines(
+        &h.server.project,
+        "2026-12-14T18:00:00Z".parse().unwrap(),
+        &jiff::tz::TimeZone::UTC,
+    );
+    assert_eq!(
+        lines,
+        [
+            "Goals: manuscript 1000 words (32 written, 968 left); deadline 2026-12-23 (10 days left, 97 words a day \
+             needed); 10 words a day; sessions of 5 words",
+            "Writing sessions (stats/sessions.jsonl): 32 words today; 1 day in a row meeting the daily goal; 2 words a \
+             day over the last 14 days (the 968 words left at that pace: done on 2028-02-10)",
+        ]
+    );
+    let info = h.ok("project_info", json!({}));
+    assert!(info.contains("- Goals: manuscript 1000 words (32 written, 968 left)"), "{info}");
+}
+
+#[test]
 fn reads_scenes() {
     let mut h = Harness::new();
     let plain = h.ok("read_scene", json!({ "scene": "dockside" }));

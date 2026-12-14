@@ -46,10 +46,11 @@ context = "Workspace"
 "shift-f7" = "workspace::PreviousReviewItem"
 "ctrl-alt-e" = "workspace::NewEntity"
 "ctrl-alt-enter" = "workspace::MarkConfirmed"
-# Story views: Ctrl+Alt+V, then T (timeline), K (knowledge) or G (threads).
+# Views: Ctrl+Alt+V, then T (timeline), K (knowledge), G (threads) or P (progress).
 "ctrl-alt-v t" = "workspace::OpenTimeline"
 "ctrl-alt-v k" = "workspace::OpenKnowledge"
 "ctrl-alt-v g" = "workspace::OpenThreads"
+"ctrl-alt-v p" = "workspace::OpenProgress"
 "f2" = "workspace::RenameItem"
 "shift-f2" = "workspace::ChangeItemId"
 "ctrl-shift-m" = "workspace::MoveSceneToChapter"
@@ -311,3 +312,26 @@ context = "Manual > Input"
 
 [section.bindings]
 "escape" = "manual::CloseFind"
+
+[[section]]
+# Progress (goals, words a day, sessions): Up and Down scroll, Page Up and
+# Page Down by a screen, Home and End to the ends; Ctrl+Alt+F goes to the
+# goals, Tab moves between them. Escape goes back to the binder.
+context = "Progress"
+
+[section.bindings]
+"up" = "progress::ScrollUp"
+"down" = "progress::ScrollDown"
+"pageup" = "progress::ScrollPageUp"
+"pagedown" = "progress::ScrollPageDown"
+"home" = "progress::ScrollToTop"
+"end" = "progress::ScrollToBottom"
+"ctrl-alt-f" = "progress::FocusGoals"
+"escape" = "workspace::FocusBinder"
+
+[[section]]
+# Escape leaves a goal for the view, so its keys apply.
+context = "Progress > Input"
+
+[section.bindings]
+"escape" = "progress::LeaveField"

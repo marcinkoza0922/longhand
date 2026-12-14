@@ -40,6 +40,9 @@ pub fn project_info(server: &mut Server) -> ToolResult {
         let _ = write!(out, " ({unplaced} scene{} not placed in any chapter)", plural(unplaced));
     }
     out.push('\n');
+    for line in progress_lines(project, jiff::Timestamp::now(), &jiff::tz::TimeZone::system()) {
+        let _ = writeln!(out, "- {line}");
+    }
 
     let types: Vec<String> = project
         .entity_types()
@@ -109,6 +112,61 @@ pub fn project_info(server: &mut Server) -> ToolResult {
          with provenance `human` or `confirmed` only get proposals; see AGENTS.md in the project folder.\n",
     );
     Ok(out)
+}
+
+/// The goals (`[goals]` in longhand.toml) and the writing sessions
+/// (`stats/sessions.jsonl`) at `now`, in local days of `tz`: one line each.
+pub fn progress_lines(project: &Project, now: jiff::Timestamp, tz: &jiff::tz::TimeZone) -> Vec<String> {
+    use longhand_core::stats;
+    let goals = &project.manifest.goals;
+    let (sessions, problems) = stats::read(project.root()).unwrap_or_default();
+    let p = stats::progress(&sessions, goals, project.manuscript_word_count(), now, tz);
+    let mut parts = Vec::new();
+    if let (Some(target), Some(left)) = (p.target, p.words_left) {
+        parts.push(format!("manuscript {target} words ({} written, {left} left)", p.manuscript));
+    }
+    match (&p.deadline, p.days_to_deadline) {
+        (Some(Ok(date)), Some(days)) if days > 0 => {
+            let needed = p.needed_per_day.map(|n| format!(", {n} words a day needed")).unwrap_or_default();
+            parts.push(format!("deadline {date} ({days} day{} left{needed})", plural(days as usize)));
+        }
+        (Some(Ok(date)), _) => parts.push(format!("deadline {date} (passed)")),
+        (Some(Err(e)), _) => parts.push(format!("deadline: {e}")),
+        (None, _) => {}
+    }
+    if let Some(daily) = p.daily {
+        parts.push(format!("{daily} words a day"));
+    }
+    if let Some(session) = goals.session.filter(|s| *s > 0) {
+        parts.push(format!("sessions of {session} words"));
+    }
+    let mut lines = vec![if parts.is_empty() {
+        "Goals: none set (`[goals]` in longhand.toml)".to_owned()
+    } else {
+        format!("Goals: {}", parts.join("; "))
+    }];
+    if sessions.is_empty() {
+        lines.push(format!("Writing sessions ({}): none recorded yet", stats::SESSIONS_FILE));
+    } else {
+        let what = if p.daily.is_some() { "meeting the daily goal" } else { "writing" };
+        let mut line = format!(
+            "Writing sessions ({}): {} words today; {} day{} in a row {what}; {:.0} words a day over the last {} days",
+            stats::SESSIONS_FILE,
+            p.today_words,
+            p.streak.days,
+            plural(p.streak.days as usize),
+            p.pace,
+            stats::PACE_DAYS,
+        );
+        if let (Some(finish), Some(left)) = (p.projected_finish, p.words_left.filter(|l| *l > 0)) {
+            let _ = write!(line, " (the {left} words left at that pace: done on {finish})");
+        }
+        if !problems.is_empty() {
+            let _ = write!(line, "; {} line{} couldn't be read", problems.len(), plural(problems.len()));
+        }
+        lines.push(line);
+    }
+    lines
 }
 
 pub fn list_structure(server: &mut Server) -> ToolResult {
