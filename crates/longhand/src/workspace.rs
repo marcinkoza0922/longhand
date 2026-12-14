@@ -25,6 +25,7 @@ use crate::binder::{self, BinderRef, StoryView};
 use crate::bottom_panel::{self, BottomPanel};
 use crate::editor::{Links, SceneEditor, SceneEditorEvent, ViewMode};
 use crate::inspector::Inspector;
+use crate::manual::view::ManualView;
 use crate::sheet::EntitySheet;
 use crate::story::calendar_editor::CalendarEditor;
 use crate::story::knowledge_view::KnowledgeView;
@@ -82,6 +83,10 @@ actions!(
         NewCalendar,
         /// Restamp a stale record's sources: it has been checked against the scenes that changed.
         MarkUpToDate,
+        /// Open the manual at the section about the focused panel.
+        Help,
+        /// Open the user manual.
+        OpenManual,
     ]
 );
 
@@ -117,6 +122,8 @@ enum Doc {
     /// An event, fact or thread.
     Record(Entity<RecordSheet>),
     Calendar(Entity<CalendarEditor>),
+    /// The user manual, read-only.
+    Manual(Entity<ManualView>),
 }
 
 struct OpenDoc {
@@ -313,6 +320,7 @@ impl Workspace {
             BinderRef::Event(id) => self.project.record::<Event>(id).is_some(),
             BinderRef::Fact(id) => self.project.record::<Fact>(id).is_some(),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).is_some(),
+            BinderRef::Manual => true,
         }
     }
 
@@ -357,6 +365,7 @@ impl Workspace {
             BinderRef::Fact(id) => self.open_record(RecordKind::Fact, id, focus, window, cx),
             BinderRef::Thread(id) => self.open_record(RecordKind::Thread, id, focus, window, cx),
             BinderRef::Calendar(id) => self.open_calendar(id, focus, window, cx),
+            BinderRef::Manual => self.open_manual(None, focus, window, cx),
             other => {
                 self.show_binder = true;
                 self.select_in_binder(&other, cx);
@@ -408,6 +417,9 @@ impl Workspace {
         let target = item.target.clone();
         self.pending_save = None;
         self.save_state = SaveState::Saved;
+        // What the view being closed remembers (the manual's place, a story
+        // view's modes), for when it opens again.
+        self.view_states = self.current_view_states(cx);
         self.open = Some(item);
         self.story_selection = None;
         self.inspector_dirty = true;
@@ -713,6 +725,9 @@ impl Workspace {
         };
         if let Some((view, state)) = open {
             states.insert(view.key().to_owned(), state);
+        }
+        if let Some(Doc::Manual(v)) = self.open.as_ref().map(|open| &open.doc) {
+            states.insert(manual::VIEW_KEY.to_owned(), manual::view_state(&v.read(cx).location()));
         }
         states
     }
@@ -1179,6 +1194,7 @@ impl Workspace {
             Some(Doc::Threads(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Record(sheet)) => sheet.update(cx, |sheet, cx| sheet.focus(window, cx)),
             Some(Doc::Calendar(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
+            Some(Doc::Manual(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             None => {}
         }
     }
@@ -1515,6 +1531,7 @@ impl Workspace {
             Some(Doc::Threads(v)) => v.clone().into_any_element(),
             Some(Doc::Record(sheet)) => sheet.clone().into_any_element(),
             Some(Doc::Calendar(editor)) => editor.clone().into_any_element(),
+            Some(Doc::Manual(v)) => v.clone().into_any_element(),
             None => div()
                 .size_full()
                 .flex()
@@ -1720,6 +1737,9 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_reject_proposal))
             .on_action(cx.listener(Self::on_next_review_item))
             .on_action(cx.listener(Self::on_previous_review_item))
+            .on_action(cx.listener(Self::on_help))
+            .on_action(cx.listener(Self::on_open_manual))
+            .on_action(cx.listener(Self::on_pick_manual))
             .size_full()
             .child(div().flex_1().min_h_0().child(main))
             .child(self.render_status_bar(&counts, cx))
@@ -1764,6 +1784,7 @@ mod annotations;
 mod bible;
 mod diagnostics;
 mod external;
+mod manual;
 mod pickers;
 mod prompt;
 mod records;

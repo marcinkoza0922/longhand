@@ -1,0 +1,266 @@
+//! A command's key in the active keymap, as the writer reads it: for the
+//! manual's `{namespace::Command}` placeholders, tooltips and pickers
+//! (`docs/design.md` §8, Help).
+//!
+//! The manual and a tooltip aren't where the command runs, so the binding
+//! can't come from the focused element's context. Instead it is looked up in
+//! a few typical places, in order: the prose editor (in normal mode, in the
+//! Helix and Vim presets), an entity sheet's prose, the workspace, then each
+//! panel and view. The first place where the command has a key gives it, and
+//! there the key bound last wins, as it would when pressed: the writer's
+//! keymap over the preset, the preset over Standard.
+
+use gpui_kit::{Action, App, KeyBinding, KeyContext, Modifiers, SharedString};
+
+use crate::config::{Config, Preset};
+
+/// The key contexts the places are made of, outermost first. `Input` is the
+/// text field inside the prose editor, sheets and the find field.
+fn places(modal: bool) -> Vec<Vec<KeyContext>> {
+    let context = |name: &str| {
+        let mut context = KeyContext::default();
+        context.add(name.to_owned());
+        context
+    };
+    let editor = || {
+        let mut editor = context("SceneEditor");
+        if modal {
+            editor.set("mode", "normal");
+        }
+        editor
+    };
+    let base = || vec![context("Longhand"), context("Workspace")];
+    let within = |names: &[&str]| {
+        let mut stack = base();
+        stack.extend(names.iter().map(|n| context(n)));
+        stack
+    };
+    let mut places = Vec::new();
+    let mut prose = base();
+    prose.extend([editor(), context("Input")]);
+    places.push(prose);
+    let mut sheet_prose = within(&["EntitySheet"]);
+    sheet_prose.extend([editor(), context("Input")]);
+    places.push(sheet_prose);
+    places.push(base());
+    for names in [
+        &["Binder", "Tree"][..],
+        &["Binder", "Input"],
+        &["Inspector"],
+        &["BottomPanel"],
+        &["TimelineView"],
+        &["KnowledgeView"],
+        &["ThreadGraph"],
+        &["RecordSheet"],
+        &["CalendarEditor"],
+        &["TypeEditor"],
+        &["EntitySheet", "EntitySheetFields", "Input"],
+        &["Manual", "ManualPage"],
+        &["Manual", "Input"],
+        &["Progress"],
+    ] {
+        places.push(within(names));
+    }
+    places.push(vec![context("Longhand")]);
+    places
+}
+
+/// The binding that runs `action` in the first place that has one.
+pub fn binding(action: &dyn Action, cx: &App) -> Option<KeyBinding> {
+    let modal = cx.try_global::<Config>().is_some_and(|c| c.keymap.preset != Preset::Standard);
+    let keymap = cx.key_bindings();
+    let keymap = keymap.borrow();
+    places(modal).into_iter().find_map(|stack| {
+        keymap
+            .bindings_for_action(action)
+            .rev()
+            .find(|binding| {
+                // It must be the binding those keys run there, not one a
+                // deeper or later binding of the same keys hides.
+                let (found, _) = keymap.bindings_for_input(binding.keystrokes(), &stack);
+                found.first().is_some_and(|f| f.action().partial_eq(binding.action()))
+            })
+            .cloned()
+    })
+}
+
+/// The keys for `action`, formatted (`Ctrl+Shift+P`, `Space f`).
+pub fn keys(action: &dyn Action, cx: &App) -> Option<String> {
+    binding(action, cx).map(|b| format_binding(&b))
+}
+
+/// The keys for the command named `name` (`workspace::Save`). `None` if it
+/// isn't bound, or isn't a command.
+pub fn keys_for_name(name: &str, cx: &App) -> Option<String> {
+    let action = cx.build_action(name, None).ok()?;
+    keys(action.as_ref(), cx)
+}
+
+/// A control's tooltip: what it does, and the key that does it in the active
+/// keymap. Built when the control is drawn, so it follows keymap changes.
+pub fn tooltip(label: &str, action: &dyn Action, cx: &App) -> SharedString {
+    match keys(action, cx) {
+        Some(keys) => format!("{label} ({keys})").into(),
+        None => label.to_owned().into(),
+    }
+}
+
+/// A binding's keystrokes as the writer types them: `Ctrl+Alt+V T`,
+/// `Space v t`, `g g`, `] r`, `Shift+F1`.
+pub fn format_binding(binding: &KeyBinding) -> String {
+    let strokes: Vec<(Modifiers, &str)> = binding.keystrokes().iter().map(|k| (*k.modifiers(), k.key())).collect();
+    format_strokes(&strokes)
+}
+
+/// Keystrokes as written in a keymap file (`ctrl-alt-v t`, `G`), formatted.
+#[cfg(test)]
+fn format_typed(keys: &'static str) -> String {
+    let parsed: Vec<gpui_kit::Keystroke> =
+        keys.split_whitespace().filter_map(|k| gpui_kit::Keystroke::parse(k).ok()).collect();
+    let strokes: Vec<(Modifiers, &str)> = parsed.iter().map(|k| (k.modifiers, k.key.as_str())).collect();
+    format_strokes(&strokes)
+}
+
+fn format_strokes(strokes: &[(Modifiers, &str)]) -> String {
+    // After a chord (Ctrl+Alt+V), the keys that follow read as keys
+    // ("then T"); in a modal sequence (`space v t`) they are typed letters.
+    let chorded = strokes.first().is_some_and(|(m, _)| m.control || m.alt || m.platform);
+    strokes.iter().map(|(m, key)| format_stroke(*m, key, chorded)).collect::<Vec<_>>().join(" ")
+}
+
+fn format_stroke(modifiers: Modifiers, key: &str, chorded: bool) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if modifiers.control {
+        parts.push("Ctrl".into());
+    }
+    if modifiers.alt {
+        parts.push("Alt".into());
+    }
+    if modifiers.platform {
+        parts.push("Super".into());
+    }
+    let letter = key.chars().count() == 1;
+    let held = modifiers.control || modifiers.alt || modifiers.platform;
+    let name = match key {
+        "space" => "Space".to_owned(),
+        "enter" => "Enter".into(),
+        "escape" => "Escape".into(),
+        "tab" => "Tab".into(),
+        "backspace" => "Backspace".into(),
+        "delete" => "Delete".into(),
+        "insert" => "Insert".into(),
+        "up" => "Up".into(),
+        "down" => "Down".into(),
+        "left" => "Left".into(),
+        "right" => "Right".into(),
+        "home" => "Home".into(),
+        "end" => "End".into(),
+        "pageup" => "Page Up".into(),
+        "pagedown" => "Page Down".into(),
+        _ if letter && (held || chorded) => key.to_uppercase(),
+        // Shift and a letter is the capital, as typed in a modal keymap.
+        _ if letter && modifiers.shift && key.chars().all(char::is_alphabetic) => {
+            return parts.into_iter().chain([key.to_uppercase()]).collect::<Vec<_>>().join("+");
+        }
+        _ if letter => key.to_owned(),
+        // F1, F12.
+        _ if key.starts_with('f') && key[1..].parse::<u8>().is_ok() => key.to_uppercase(),
+        _ => {
+            let mut chars = key.chars();
+            chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
+        }
+    };
+    if modifiers.shift {
+        parts.push("Shift".into());
+    }
+    parts.push(name);
+    parts.join("+")
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::TestAppContext;
+
+    use super::{format_typed, keys_for_name};
+    use crate::config::{Config, Preset};
+
+    #[test]
+    fn keys_read_as_typed() {
+        assert_eq!(format_typed("ctrl-shift-p"), "Ctrl+Shift+P");
+        assert_eq!(format_typed("ctrl-alt-v t"), "Ctrl+Alt+V T");
+        assert_eq!(format_typed("space v t"), "Space v t");
+        assert_eq!(format_typed("g g"), "g g");
+        assert_eq!(format_typed("] r"), "] r");
+        assert_eq!(format_typed("G"), "G");
+        assert_eq!(format_typed("shift-g"), "G");
+        assert_eq!(format_typed("shift-f1"), "Shift+F1");
+        assert_eq!(format_typed("f7"), "F7");
+        assert_eq!(format_typed("alt-up"), "Alt+Up");
+        assert_eq!(format_typed("ctrl-alt-shift-m"), "Ctrl+Alt+Shift+M");
+        assert_eq!(format_typed("ctrl-."), "Ctrl+.");
+        assert_eq!(format_typed("escape"), "Escape");
+        assert_eq!(format_typed("pagedown"), "Page Down");
+        assert_eq!(format_typed("space c D"), "Space c D");
+    }
+
+    fn init(preset: Preset, cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            let mut config = Config::default();
+            config.keymap.preset = preset;
+            crate::app::init_with(config, None, cx);
+        });
+    }
+
+    #[gpui::test]
+    fn standard_keys(cx: &mut TestAppContext) {
+        init(Preset::Standard, cx);
+        cx.update(|cx| {
+            let keys = |name| keys_for_name(name, cx);
+            assert_eq!(keys("workspace::Save").as_deref(), Some("Ctrl+S"));
+            assert_eq!(keys("workspace::OpenTimeline").as_deref(), Some("Ctrl+Alt+V T"));
+            assert_eq!(keys("scene_editor::AddComment").as_deref(), Some("Ctrl+Alt+M"));
+            assert_eq!(keys("workspace::AcceptProposal").as_deref(), Some("Ctrl+Alt+A"));
+            assert_eq!(keys("timeline_view::CycleOrder").as_deref(), Some("o"));
+            assert_eq!(keys("workspace::FocusEditor").as_deref(), Some("Ctrl+2"), "not Escape in a panel");
+            assert_eq!(keys("workspace::NewEntityType"), None, "not bound");
+            assert_eq!(keys("workspace::NoSuchCommand"), None);
+            assert_eq!(keys("workspace::Help").as_deref(), Some("F1"));
+            assert_eq!(keys("picker::Manual").as_deref(), Some("Shift+F1"));
+            assert_eq!(keys("manual::Find").as_deref(), Some("Ctrl+F"));
+            assert_eq!(keys("manual::Back").as_deref(), Some("Alt+Left"));
+        });
+    }
+
+    #[gpui::test]
+    fn helix_keys_prefer_the_preset(cx: &mut TestAppContext) {
+        init(Preset::Helix, cx);
+        cx.update(|cx| {
+            let keys = |name| keys_for_name(name, cx);
+            assert_eq!(keys("scene_editor::AddComment").as_deref(), Some("Space c c"));
+            assert_eq!(keys("workspace::OpenTimeline").as_deref(), Some("Space v t"));
+            assert_eq!(keys("picker::Scenes").as_deref(), Some("Space f"));
+            assert_eq!(keys("workspace::NextReviewItem").as_deref(), Some("] r"));
+            assert_eq!(keys("workspace::AcceptProposal").as_deref(), Some("a"));
+            assert_eq!(keys("entity_sheet::FocusFields").as_deref(), Some("g f"));
+            assert_eq!(keys("workspace::Save").as_deref(), Some("Ctrl+S"));
+            assert_eq!(keys("workspace::FocusEditor").as_deref(), Some("Ctrl+2"));
+            assert_eq!(keys("picker::Manual").as_deref(), Some("Space h"));
+            assert_eq!(keys("manual::Find").as_deref(), Some("/"));
+            assert_eq!(keys("manual::Bottom").as_deref(), Some("g e"));
+            assert_eq!(keys("workspace::Help").as_deref(), Some("F1"));
+        });
+    }
+
+    #[gpui::test]
+    fn vim_keys(cx: &mut TestAppContext) {
+        init(Preset::Vim, cx);
+        cx.update(|cx| {
+            let keys = |name| keys_for_name(name, cx);
+            assert_eq!(keys("scene_editor::FixDiagnostic").as_deref(), Some("z ="));
+            assert_eq!(keys("scene_editor::AddWordToDictionary").as_deref(), Some("z g"));
+            assert_eq!(keys("manual::Bottom").as_deref(), Some("G"));
+            assert_eq!(keys("manual::Back").as_deref(), Some("Ctrl+O"));
+        });
+    }
+}

@@ -11,6 +11,8 @@ mod editor;
 mod fuzzy;
 mod inspector;
 mod keymap;
+mod keys;
+mod manual;
 mod picker;
 mod sheet;
 mod story;

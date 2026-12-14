@@ -10,7 +10,8 @@
 # SceneEditor (the prose editor, in scenes and in entity sheets),
 # EntitySheet (an entity's form and prose), TypeEditor (an entity type),
 # Inspector (the right panel), BottomPanel (Review and Diagnostics, under
-# the editor).
+# the editor), Manual (the manual: its page and chapter list are
+# `Manual > ManualPage`, its find field `Manual > Input`).
 
 [[section]]
 # Everywhere, including the welcome screen.
@@ -19,6 +20,8 @@
 "ctrl-shift-n" = "longhand::NewProject"
 "ctrl-o" = "longhand::OpenProject"
 "ctrl-q" = "longhand::Quit"
+# Help for whatever has the keyboard: the manual at the section about it.
+"f1" = "workspace::Help"
 
 [[section]]
 context = "Workspace"
@@ -57,6 +60,7 @@ context = "Workspace"
 "ctrl-t" = "picker::Everything"
 "ctrl-r" = "picker::Recent"
 "ctrl-shift-o" = "picker::Annotations"
+"shift-f1" = "picker::Manual"
 
 [[section]]
 # Reordering and deleting only from the binder's tree, so they can't happen
@@ -268,3 +272,42 @@ context = "CalendarEditor"
 
 [section.bindings]
 "f8" = "calendar_editor::GoToProblem"
+
+[[section]]
+# The manual's page: arrows scroll, Page Up and Page Down by a page, Home
+# and End to the ends; [ and ] go to the previous and next chapter; Alt+Left
+# and Alt+Right back and forward after following a link. Escape goes back to
+# the binder.
+context = "ManualPage"
+
+[section.bindings]
+"up" = "manual::ScrollUp"
+"down" = "manual::ScrollDown"
+"pageup" = "manual::PageUp"
+"pagedown" = "manual::PageDown"
+"space" = "manual::PageDown"
+"home" = "manual::Top"
+"end" = "manual::Bottom"
+"[" = "manual::PreviousChapter"
+"]" = "manual::NextChapter"
+"escape" = "workspace::FocusBinder"
+
+[[section]]
+# The manual, its find field included: Ctrl+F finds in the chapter, F3 and
+# Shift+F3 (or Enter and Shift+Enter in the field) go to the next and
+# previous match.
+context = "Manual"
+
+[section.bindings]
+"ctrl-f" = "manual::Find"
+"f3" = "manual::FindNext"
+"shift-f3" = "manual::FindPrevious"
+"alt-left" = "manual::Back"
+"alt-right" = "manual::Forward"
+
+[[section]]
+# Escape leaves the find field.
+context = "Manual > Input"
+
+[section.bindings]
+"escape" = "manual::CloseFind"
