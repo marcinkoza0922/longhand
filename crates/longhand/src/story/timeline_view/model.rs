@@ -46,6 +46,15 @@ impl Order {
         }
     }
 
+    /// What the order shows, for its control's tooltip.
+    pub fn tooltip(self) -> &'static str {
+        match self {
+            Self::Story => "In the order things happen",
+            Self::Reading => "In the order of the manuscript",
+            Self::Both => "The scenes in story order beside reading order",
+        }
+    }
+
     pub fn next(self) -> Self {
         match self {
             Self::Story => Self::Reading,
@@ -86,6 +95,15 @@ impl Lanes {
             Self::None => "None",
             Self::Pov => "POV",
             Self::Thread => "Threads",
+        }
+    }
+
+    /// What the lanes show, for their control's tooltip.
+    pub fn tooltip(self) -> &'static str {
+        match self {
+            Self::None => "One column",
+            Self::Pov => "A column per point-of-view character",
+            Self::Thread => "A column per thread",
         }
     }
 

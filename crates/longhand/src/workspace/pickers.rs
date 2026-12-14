@@ -37,7 +37,8 @@ impl Workspace {
             },
             window,
             cx,
-        );
+        )
+        .update(cx, |picker, _| picker.set_help("keyboard.md#the-command-palette"));
     }
 
     pub(super) fn on_pick_scene(&mut self, _: &picker::Scenes, window: &mut Window, cx: &mut Context<Self>) {
@@ -72,8 +73,24 @@ impl Workspace {
             entries.push((BinderRef::Scene(id.clone()), PickerItem::new(self.scene_title(id)).detail("Unplaced scene")));
         }
         entries.extend(self.entity_items());
-        let (targets, items) = entries.into_iter().unzip();
-        self.open_go_to("Go to anything…", targets, items, window, cx);
+        let (targets, mut items): (Vec<BinderRef>, Vec<PickerItem>) = entries.into_iter().unzip();
+        // Then the manual's sections, after the novel's own items.
+        let (sections, manual): (Vec<String>, Vec<PickerItem>) = super::manual::manual_items(false, cx).into_iter().unzip();
+        items.extend(manual);
+        let this = cx.entity().downgrade();
+        Picker::open(
+            "Go to anything…",
+            items,
+            move |ix, window, cx| {
+                this.update(cx, |ws, cx| match targets.get(ix) {
+                    Some(target) => ws.go_to(target.clone(), window, cx),
+                    None => ws.open_manual(Some(&sections[ix - targets.len()]), true, window, cx),
+                })
+                .ok();
+            },
+            window,
+            cx,
+        );
     }
 
     pub(super) fn on_pick_recent(&mut self, _: &picker::Recent, window: &mut Window, cx: &mut Context<Self>) {
@@ -242,6 +259,7 @@ impl Workspace {
             BinderRef::Event(id) => self.project.record::<Event>(id).map(|r| r.title.clone()),
             BinderRef::Fact(id) => self.project.record::<Fact>(id).map(|r| r.statement.clone()),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).map(|r| r.title.clone()),
+            BinderRef::Manual => Some("Manual".to_owned()),
         }
     }
 

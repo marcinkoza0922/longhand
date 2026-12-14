@@ -607,6 +607,7 @@ impl EntitySheet {
                     .xsmall()
                     .icon(IconName::Plus)
                     .label("Add…")
+                    .tooltip("Choose an entry to add")
                     .on_click(pick),
             )
         } else {

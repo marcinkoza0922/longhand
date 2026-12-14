@@ -317,6 +317,11 @@ impl SceneEditor {
                 .outline()
                 .small()
                 .label(fix.label.clone())
+                .tooltip(if ix == 0 {
+                    crate::keys::tooltip("Replace the flagged text with this", &FixDiagnostic, cx)
+                } else {
+                    "Replace the flagged text with this".into()
+                })
                 .on_click(cx.listener(move |this, _, window, cx| this.apply_fix(&fix, window, cx)))
         });
         let add = spelling.then(|| {
@@ -325,6 +330,11 @@ impl SceneEditor {
                 .ghost()
                 .small()
                 .label("Add to dictionary")
+                .tooltip(crate::keys::tooltip(
+                    "Add the word to the project's dictionary, so it isn't flagged again",
+                    &AddWordToDictionary,
+                    cx,
+                ))
                 .on_click(cx.listener(move |this, _, _, cx| this.add_to_dictionary(&word, cx)))
         });
         let card = card

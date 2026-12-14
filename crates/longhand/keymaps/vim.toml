@@ -93,6 +93,7 @@ context = "SceneEditor && (mode == normal || mode == select) > Input"
 "leader o" = "picker::Everything"
 "leader b" = "picker::Recent"
 "leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
 # Annotations: `leader c` then c (comment), s (suggest), r (reply),
 # d (resolve: done), a (apply), x (reject), D (delete), l (link to entity),
 # n (don't link here), u (remove link override); `] c` and `[ c` move
@@ -189,6 +190,7 @@ context = "Binder > Tree"
 "leader o" = "picker::Everything"
 "leader b" = "picker::Recent"
 "leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
 "leader A" = "picker::Annotations"
 "leader r" = "workspace::ShowReview"
 "leader d" = "workspace::ShowDiagnostics"
@@ -229,6 +231,7 @@ context = "BottomPanel"
 "leader e" = "picker::Entities"
 "leader o" = "picker::Everything"
 "leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
 ":" = "picker::Commands"
 
 [[section]]
@@ -254,6 +257,7 @@ context = "TimelineView"
 "leader e" = "picker::Entities"
 "leader o" = "picker::Everything"
 "leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
 ":" = "picker::Commands"
 
 [[section]]
@@ -282,6 +286,7 @@ context = "KnowledgeView"
 "leader o" = "picker::Everything"
 "leader b" = "picker::Recent"
 "leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
 ":" = "picker::Commands"
 
 [[section]]
@@ -307,6 +312,7 @@ context = "ThreadGraph"
 "leader e" = "picker::Entities"
 "leader o" = "picker::Everything"
 "leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
 ":" = "picker::Commands"
 
 [[section]]
@@ -333,3 +339,37 @@ context = "RecordSheet > Input"
 context = "CalendarEditor"
 
 [section.bindings]
+
+[[section]]
+# The manual's page: j and k scroll, Ctrl+D and Ctrl+U by a page,
+# `g g` and `G` go to the ends, / finds in the chapter and n and N go to the
+# next and previous match; Ctrl+O and Ctrl+I go back and forward after
+# following a link.
+context = "ManualPage"
+
+[section.bindings]
+"j" = "manual::ScrollDown"
+"k" = "manual::ScrollUp"
+"ctrl-d" = "manual::PageDown"
+"ctrl-u" = "manual::PageUp"
+"g g" = "manual::Top"
+"G" = "manual::Bottom"
+"/" = "manual::Find"
+"n" = "manual::FindNext"
+"N" = "manual::FindPrevious"
+"ctrl-o" = "manual::Back"
+"ctrl-i" = "manual::Forward"
+# Space is the leader here, not Standard's page down.
+"space" = false
+"leader r" = "workspace::ShowReview"
+"leader d" = "workspace::ShowDiagnostics"
+"leader v t" = "workspace::OpenTimeline"
+"leader v k" = "workspace::OpenKnowledge"
+"leader v g" = "workspace::OpenThreads"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader b" = "picker::Recent"
+"leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
+":" = "picker::Commands"

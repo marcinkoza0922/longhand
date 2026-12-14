@@ -161,7 +161,7 @@ impl Workspace {
                 Doc::Threads(v) => v.update(cx, |v, cx| v.project_changed(&self.project, cx)),
                 Doc::Record(sheet) => sheet.update(cx, |sheet, cx| sheet.project_changed(&self.project, cx)),
                 Doc::Calendar(editor) => editor.update(cx, |editor, cx| editor.project_changed(&self.project, cx)),
-                Doc::Scene(_) | Doc::Entity(_) | Doc::Type(_) => {}
+                Doc::Scene(_) | Doc::Entity(_) | Doc::Type(_) | Doc::Manual(_) => {}
             }
         }
         self.inspector_dirty = true;

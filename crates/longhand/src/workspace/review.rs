@@ -15,7 +15,7 @@ use longhand_core::story::{Event, Fact, Thread};
 use longhand_core::annotation::{AUTHOR_HUMAN, Kind};
 use longhand_core::proposal::{Proposal, ProposalState, Target};
 
-use super::{CONTEXT, SaveState, Workspace};
+use super::{SaveState, Workspace};
 use crate::binder::BinderRef;
 use crate::bottom_panel::{BottomPanel, BottomPanelEvent, NoteItem, ProposalItem, ReviewItem, Tab};
 use crate::editor::annotations::{author_label, excerpt, time_label};
@@ -414,7 +414,7 @@ impl Workspace {
                     .ghost()
                     .xsmall()
                     .label(label)
-                    .tooltip_with_action("Review changes agents proposed", &ShowReview, Some(CONTEXT))
+                    .tooltip(crate::keys::tooltip("Review changes agents proposed", &ShowReview, cx))
                     .on_click(|_, window, cx| window.dispatch_action(ShowReview.boxed_clone(), cx)),
             ),
         )

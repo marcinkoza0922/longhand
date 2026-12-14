@@ -21,6 +21,8 @@ pub enum BinderRef {
     Event(Slug),
     Fact(Slug),
     Thread(Slug),
+    /// The manual, open in the editor area (not in the binder).
+    Manual,
 }
 
 /// The story views, opened from the binder's Timeline, Knowledge and
@@ -69,6 +71,7 @@ impl BinderRef {
             Self::Event(id) => format!("event:{id}").into(),
             Self::Fact(id) => format!("fact:{id}").into(),
             Self::Thread(id) => format!("thread:{id}").into(),
+            Self::Manual => "manual:".into(),
         }
     }
 
@@ -85,6 +88,7 @@ impl BinderRef {
             "event" => Self::Event(slug()?),
             "fact" => Self::Fact(slug()?),
             "thread" => Self::Thread(slug()?),
+            "manual" => Self::Manual,
             _ => return None,
         })
     }

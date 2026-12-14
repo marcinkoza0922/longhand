@@ -13,7 +13,8 @@ use longhand_core::Project;
 type Result<T, E = Box<dyn std::error::Error>> = std::result::Result<T, E>;
 
 /// Binder id prefixes `shot` accepts.
-const ITEM_KINDS: &[&str] = &["scene:", "entity:", "type:", "event:", "fact:", "thread:", "calendar:", "view:"];
+const ITEM_KINDS: &[&str] =
+    &["scene:", "entity:", "type:", "event:", "fact:", "thread:", "calendar:", "view:", "manual:"];
 
 const USAGE: &str = "\
 cargo xtask <command>
@@ -22,7 +23,9 @@ Commands:
   shot [OPTIONS] [ITEM...]   Launch Longhand on each ITEM in turn and screenshot the window.
                              ITEM is a binder id: scene:<id>, entity:<id>, type:<id>,
                              event:<id>, fact:<id>, thread:<id>, calendar:<id>, or
-                             view:timeline, view:knowledge, view:threads
+                             view:timeline, view:knowledge, view:threads, or
+                             manual:<chapter>[#<section>] for the manual there
+                             (manual:keyboard.md#pickers; manual: alone for its start)
                              (default scene:untitled-scene). Prints each PNG's path.
       --out DIR              Where screenshots go (default: a new temp dir)
       --project DIR          An existing project (default: a fresh copy of the sample)
@@ -235,9 +238,10 @@ fn shot(args: ShotArgs) -> Result<()> {
             let log_text = fs::read_to_string(&log).unwrap_or_default();
             return Err(format!("longhand exited early ({status}); {}:\n{log_text}", log.display()).into());
         }
+        let file_name = item.replace([':', '#'], "-").replace(".md", "");
         let mut name = match &args.annotation {
-            Some(id) => format!("{}-{id}", item.replace(':', "-")),
-            None => item.replace(':', "-"),
+            Some(id) => format!("{file_name}-{id}"),
+            None => file_name,
         };
         if let Some(tab) = &args.panel {
             name.push_str(&format!("-{tab}"));
@@ -286,7 +290,19 @@ fn sample_project(dir: &Path) -> Result<PathBuf> {
 /// at `panel`).
 fn ui_state(item: &str, view: &str, panel: Option<&str>) -> String {
     let mut table = toml::Table::new();
-    table.insert("item".into(), item.into());
+    match item.strip_prefix("manual:") {
+        // The manual is one binder id; where it is open is the view's state.
+        Some(location) => {
+            table.insert("item".into(), "manual:".into());
+            if !location.is_empty() {
+                let manual = toml::Table::from_iter([("location".to_owned(), toml::Value::from(location))]);
+                table.insert("views".into(), toml::Table::from_iter([("manual".to_owned(), manual.into())]).into());
+            }
+        }
+        None => {
+            table.insert("item".into(), item.into());
+        }
+    }
     table.insert("cursor".into(), 0.into());
     table.insert("view".into(), view.into());
     table.insert("hide_binder".into(), false.into());
@@ -445,6 +461,9 @@ mod tests {
     fn ui_state_names_the_item() {
         let table: toml::Table = toml::from_str(&ui_state("type:faction", "rendered", None)).unwrap();
         assert_eq!(table["item"].as_str(), Some("type:faction"));
+        let manual: toml::Table = toml::from_str(&ui_state("manual:keyboard.md#pickers", "source", None)).unwrap();
+        assert_eq!(manual["item"].as_str(), Some("manual:"));
+        assert_eq!(manual["views"]["manual"]["location"].as_str(), Some("keyboard.md#pickers"));
         assert_eq!(table["view"].as_str(), Some("rendered"));
         assert!(!table.contains_key("show_bottom_panel"));
         let table: toml::Table = toml::from_str(&ui_state("scene:a", "source", Some("review"))).unwrap();

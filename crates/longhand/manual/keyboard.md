@@ -1,0 +1,367 @@
+# Keyboard
+
+Everything you do often in Longhand has a key, and every command can be run from the command palette. You can choose between three sets of keys and change any binding.
+
+Keys in this manual are shown as they are in the keymap you use. A command with no key says "not bound"; you can still run it from the [command palette](#the-command-palette) or [give it a key](#keymap-files).
+
+## Presets
+
+Longhand has three keymap presets:
+
+- **Standard**: Ctrl-chords, as in most desktop applications. No modes: what you type goes into the text.
+- **Helix**: modal editing in the style of the Helix editor, where motions select the text they move over.
+- **Vim**: modal editing in the style of Vim, where motions move the cursor and operators wait for a motion.
+
+Switch with **Use the Standard keymap**, **Use the Helix keymap** or **Use the Vim keymap** from the [command palette](#the-command-palette). The change takes effect at once and is saved as `preset` under `[keymap]` in `config.toml` (see [config.toml](configuration.md#configtoml)).
+
+The Helix and Vim presets are built on top of Standard: Standard's Ctrl-chords keep working unless the preset uses the key for something else. They add modal editing in the scene editor and single-letter keys in the panels: `j` and `k` to move in lists, `/` to filter, and so on.
+
+Most Standard chords use `Ctrl+Alt` with a letter, because many plain `Ctrl` chords are already taken by the text fields and by desktops. Some keys are sequences: press the first chord, release, then the next key. The story views, for example, are {workspace::OpenTimeline}, {workspace::OpenKnowledge} and {workspace::OpenThreads}.
+
+### The leader key
+
+In the Helix and Vim presets many commands start with the **leader** key, `Space` unless you choose another: `Space` then `f` to go to a scene, `Space` then `c` then `c` to add a comment. Leader keys work in the editor's normal mode and in the panels (binder, bottom panel, story views), not while you type in insert mode. To use another key, set `leader` under `[keymap]` in `config.toml`, for example `leader = ","`.
+
+## Modal editing
+
+In the Helix and Vim presets, the scene editor (and an entity sheet's prose) has modes. The status bar shows the current one.
+
+- **Normal** mode is for moving and acting on text. The cursor is a block over a character. Keys that aren't bound do nothing; they never type. Scenes open in normal mode.
+- **Insert** mode is ordinary typing, with a bar cursor. `Escape` returns to normal mode (also `Ctrl+[` in Vim).
+- **Select** mode (`v`; called visual mode in Vim) extends the selection with every motion.
+
+You can type a count before most motions and commands: `3w`, `2dd`.
+
+### Selections and the clipboard
+
+- In **Helix**, motions select: `w` selects the word and the space after it, and `d`, `c` and `y` act on the selection. `x` selects the line, `;` collapses the selection to the cursor, `%` selects the whole scene.
+- In **Vim**, motions move the cursor, and `d`, `c` and `y` wait for a motion or a text object: `dw`, `cis`, `yap`. `dd`, `cc` and `yy` act on the line. `x` deletes the character under the cursor.
+- Both treat the cursor as covering a character, and `d`, `c`, `y` and `p` use the system clipboard, so you can paste into and from other applications.
+- In Vim, a line deleted with `dd` or yanked with `yy` pastes as a line of its own. Helix pastes after the selection, so lines selected with `x` paste as lines anyway.
+
+A Markdown paragraph is a single line of the file, so "line" commands and the line text object act on a whole paragraph.
+
+### Moving
+
+| Motion | Helix | Vim |
+|---|---|---|
+| Character left, down, up, right | `h` `j` `k` `l` | `h` `j` `k` `l` |
+| Next word start, previous word start, word end | `w` `b` `e` | `w` `b` `e` |
+| The same for long words (anything between spaces) | `W` `B` `E` | `W` `B` `E` |
+| Next or previous sentence | `] s`, `[ s` | `)`, `(` |
+| Next or previous paragraph | `] p`, `[ p` | `}`, `{` |
+| Start of the line, first non-blank, end of the line | `g h`, `g s`, `g l` | `0`, `^`, `$` |
+| Start or end of the scene | `g g`, `g e` | `g g`, `G` |
+| To the next or previous given character | `f`, `F` (then the character) | `f`, `F` |
+| Up to the next or previous given character | `t`, `T` | `t`, `T` |
+
+`j` and `k` move by rows as they wrap on screen.
+
+### Changing text
+
+| Action | Helix | Vim |
+|---|---|---|
+| Insert before or after the cursor | `i`, `a` | `i`, `a` |
+| Insert at the start or end of the line | `I`, `A` | `I`, `A` |
+| Open a new paragraph below or above | `o`, `O` | `o`, `O` |
+| Delete, change, copy (yank) | `d`, `c`, `y` | `d`, `c`, `y` then a motion or object |
+| Delete the character under the cursor | `d` | `x` |
+| Replace the character under the cursor | `r` then the new character | `r` |
+| Paste after or before | `p`, `P` | `p`, `P` |
+| Undo, redo | `u`, `U` | `u`, `Ctrl+R` |
+| Select mode | `v` | `v` |
+| Select the line | `x` | `V` |
+| Find in the scene | `/` | `/` |
+| Command palette | `:` | `:` |
+
+`o` and `O` open a new *paragraph*, with a blank line between, since a single line break isn't a paragraph break in Markdown. In Vim, `V` selects the current line rather than starting a line-wise visual mode.
+
+### Text objects
+
+Text objects select a piece of prose around the cursor: in Helix after `m i` (inside) or `m a` (around), as in `m i s`; in Vim after an operator or `v`, with `i` or `a`, as in `das`, `ciq` or `vip`.
+
+| Key | Object |
+|---|---|
+| `w` | word |
+| `W` | long word (anything between spaces) |
+| `s` | sentence |
+| `p` | paragraph |
+| `q` or `"` | dialogue: the text between quotation marks |
+| `l` | line |
+| `S` | the whole scene |
+
+"Inside" takes just the object; "around" takes the space or quotation marks around it too.
+
+### How Longhand reads prose
+
+Motions and text objects follow prose conventions rather than a programmer's:
+
+- An apostrophe between letters is part of the word: *didn't* and *Mara's* are one word each.
+- A sentence ends at `.`, `!`, `?` or `…`, after any closing quotes or brackets, followed by a space. It doesn't end after a common abbreviation such as *Mr.* or *Dr.*, or when the next word starts with a lowercase letter, so *“Is she here?” he asked* is one sentence.
+- A paragraph is a run of lines with no blank line between them; paragraph motions go to the start of the next or previous paragraph.
+- Dialogue is a quoted span, in curly or straight quotes. A quote with no closing mark runs to the end of its paragraph, as speech that continues into the next paragraph does.
+- In live preview and rendered, hidden formatting marks are skipped: `w` never lands on a `*`.
+
+## The command palette
+
+**Command palette** ({picker::Commands}) lists every command in Longhand by name. Type a few letters of the name to narrow the list; the letters you typed are highlighted in the names that match. `Up` and `Down` move, `Enter` runs the command and `Escape` closes the palette.
+
+- Each command shows its key, as it applies where you were when you opened the palette.
+- Commands you have run recently come first.
+- A name ending in `…` asks for something before it acts, such as a title or a chapter, in the palette itself.
+
+In the Helix and Vim presets, `:` opens the palette too, like a command line. A few commands have exact short names there, which come first when typed exactly (with or without the `:`):
+
+| Type | Runs |
+|---|---|
+| `w`, `write` | **Save** |
+| `q`, `quit`, `wq`, `x`, `q!` | **Quit Longhand** |
+| `commit` | **Checkpoint…** |
+| `new` | **New scene** |
+| `rename` | **Rename…** |
+| `view` | **Switch editor view** |
+| `entity` | **New entity…** |
+| `comment` | **Add comment…** |
+| `review` | **Review proposals and agents' notes** |
+| `timeline`, `knowledge`, `threads` | Open the timeline, the knowledge matrix, the thread graph |
+
+Saving is automatic, so `:w` only saves sooner, and `:q` saves before quitting.
+
+## Pickers
+
+Pickers find something by name and take you there. They match the same way as the palette: type a few letters, in order, of what you're looking for.
+
+| Picker | Key | Finds |
+|---|---|---|
+| **Go to scene…** | {picker::Scenes} | Scenes, with their chapter |
+| **Go to entity…** | {picker::Entities} | Story-bible entries, by name or alias ("the Voss girl" finds Mara), with their type |
+| **Go to anything…** | {picker::Everything} | Chapters, scenes and story-bible entries |
+| **Go to recent…** | {picker::Recent} | What you opened recently, most recent first. The item that is open is left out, so pressing it twice goes back and forth between two |
+| **Go to annotation…** | {picker::Annotations} | The open scene's comments and suggestions, open ones first; see [Annotations](annotations.md#comments-and-suggestions) |
+| **Search the manual…** | {picker::Manual} | Every section of this manual, by heading and text; see [Getting help](getting-started.md#getting-help) |
+| **Command palette** | {picker::Commands} | Every command; see [above](#the-command-palette) |
+
+A chapter picked in **Go to anything…** is shown in the binder.
+
+## Keymap files
+
+You can change any key in a file of your own, `keymap.toml` in Longhand's configuration folder (`~/.config/longhand/`). It is applied after the preset, so what you write there wins.
+
+```toml
+# ~/.config/longhand/keymap.toml
+
+[[section]]
+context = "SceneEditor && mode == normal > Input"
+
+[section.bindings]
+"g w" = "workspace::Save"          # a command, by name
+"ctrl-alt-q" = false               # remove a binding
+"leader s" = "picker::Scenes"      # leader is the leader key
+
+[[section]]
+context = "Workspace"
+
+[section.bindings]
+"ctrl-alt-h" = "workspace::ToggleInspector"
+```
+
+- A file is a list of `[[section]]`s. Each has a `context`, saying where its keys apply, and a table of `bindings`. A section without a context applies everywhere.
+- A key is written like `ctrl-shift-p` (modifiers `ctrl`, `alt`, `shift`, joined with `-`). A sequence is keys separated by spaces: `"g w"`, `"ctrl-alt-v t"`. `leader` stands for your [leader key](#the-leader-key).
+- A binding's value is a command's name, such as `workspace::Save`, or `false` to remove what an earlier file bound to that key in that context. A command that takes an argument is written as `["command", argument]`.
+- The command names are the ones Longhand uses everywhere. To find one, look at the names in this manual's key tables, or at the preset files below.
+
+Files apply in order: Longhand's own text-field keys, then the Standard preset, then the Helix or Vim preset if you use one, then your `keymap.toml`. A later binding wins in the same context, and a more specific context wins over a broader one, whatever the order.
+
+After editing the file, run **Reload keymaps** ({longhand::ReloadKeymaps}), which also reads `config.toml` again. A line that can't be used (an unknown command, a key Longhand can't read, a broken context) is skipped and reported in the terminal Longhand was started from; the rest of the file still applies.
+
+### Contexts
+
+| Context | Where |
+|---|---|
+| `Longhand` | The whole window, including the welcome screen |
+| `Workspace` | The project window |
+| `Binder` | The binder; its tree is `Binder > Tree`, its filter field `Binder > Input` |
+| `SceneEditor` | The prose editor, in scenes and entity sheets. In Helix and Vim it has a `mode` (`normal`, `select`, `insert`, `operator` while a Vim operator waits for a motion, `pending` while a command such as `f` waits for a character) and `count` while a count is typed |
+| `EntitySheet` | An entity's sheet; its form is `EntitySheetFields` |
+| `TypeEditor` | An entity type's editor |
+| `Inspector` | The inspector |
+| `BottomPanel` | Review and Diagnostics |
+| `TimelineView`, `KnowledgeView`, `ThreadGraph` | The story views |
+| `RecordSheet` | An event's, fact's or thread's sheet |
+| `CalendarEditor` | A calendar's text |
+| `Manual` | This manual |
+
+<!-- m7: check against implementation -->
+The Progress view is `Progress`.
+
+Contexts combine with `&&` (both), `||` (either), `!` (not) and `>` (inside): `EntitySheet > SceneEditor` is the prose editor of an entity sheet. Keys in the scene editor's modes need `> Input` at the end, as in the example above, because the text field inside the editor is a deeper context that has keys of its own.
+
+The preset files are built into Longhand. Their text is in Longhand's source, in `crates/longhand/keymaps/` (`standard.toml`, `helix.toml`, `vim.toml`), and makes a good starting point for your own sections.
+
+## Key reference
+
+Every command, with its key in your keymap.
+
+### The project window
+
+| Command | Key |
+|---|---|
+| **Command palette** | {picker::Commands} |
+| **Help for the focused panel** | {workspace::Help} |
+| **Search the manual…** | {picker::Manual} |
+| **New project…** | {longhand::NewProject} |
+| **Open project…** | {longhand::OpenProject} |
+| **Quit Longhand** | {longhand::Quit} |
+| **Save** | {workspace::Save} |
+| **Checkpoint…** | {workspace::Checkpoint} |
+| **New scene** | {workspace::NewScene} |
+| **New chapter** | {workspace::NewChapter} |
+| **New entity…** | {workspace::NewEntity} |
+| **Mark reviewed** | {workspace::MarkConfirmed} |
+| **Rename…** | {workspace::RenameItem} |
+| **Change ID…** | {workspace::ChangeItemId} |
+| **Move scene to chapter…** | {workspace::MoveSceneToChapter} |
+| **Switch editor view** | {workspace::CycleEditorView} |
+| **Toggle binder** | {workspace::ToggleBinder} |
+| **Toggle inspector** | {workspace::ToggleInspector} |
+| **Toggle bottom panel** | {workspace::ToggleBottomPanel} |
+| **Focus binder** | {workspace::FocusBinder} |
+| **Focus editor** | {workspace::FocusEditor} |
+| **Focus inspector** | {workspace::FocusInspector} |
+| **Focus bottom panel** | {workspace::FocusBottomPanel} |
+| **Review proposals and agents' notes** | {workspace::ShowReview} |
+| **List spelling and grammar issues** | {workspace::ShowDiagnostics} |
+| **Next review item** | {workspace::NextReviewItem} |
+| **Previous review item** | {workspace::PreviousReviewItem} |
+| **Open the timeline** | {workspace::OpenTimeline} |
+| **Open the knowledge matrix** | {workspace::OpenKnowledge} |
+| **Open the thread graph** | {workspace::OpenThreads} |
+| **Go to scene…** | {picker::Scenes} |
+| **Go to entity…** | {picker::Entities} |
+| **Go to anything…** | {picker::Everything} |
+| **Go to recent…** | {picker::Recent} |
+| **Go to annotation…** | {picker::Annotations} |
+
+<!-- m7: check against implementation -->
+| Command | Key |
+|---|---|
+| **Toggle focus mode** | {workspace::ToggleFocusMode} |
+| **Toggle typewriter scrolling** | {workspace::ToggleTypewriter} |
+| **Choose theme…** | {picker::Themes} |
+| **Import theme…** | {workspace::ImportTheme} |
+| **Open progress** | {workspace::OpenProgress} |
+| **Set session goal…** | {workspace::SetSessionGoal} |
+| **Start revision pass…** | {workspace::StartRevisionPass} |
+| **Stop revision pass** | {workspace::StopRevisionPass} |
+| **Accept all marks of pass…** | {workspace::AcceptAllRevisionMarks} |
+
+### The editor
+
+| Command | Key |
+|---|---|
+| **Italic** | {scene_editor::ToggleItalic} |
+| **Bold** | {scene_editor::ToggleBold} |
+| **Block quote** | {scene_editor::ToggleQuote} |
+| **Insert scene break** | {scene_editor::InsertSceneBreak} |
+| **Go to entity under cursor** | {scene_editor::GoToEntity} |
+| **Next spelling or grammar issue** | {scene_editor::NextDiagnostic} |
+| **Previous spelling or grammar issue** | {scene_editor::PreviousDiagnostic} |
+| **Fix spelling or grammar issue…** | {scene_editor::FixDiagnostic} |
+| **Add word to dictionary** | {scene_editor::AddWordToDictionary} |
+| **Add comment…** | {scene_editor::AddComment} |
+| **Suggest a replacement…** | {scene_editor::AddSuggestion} |
+| **Reply to comment…** | {scene_editor::ReplyToComment} |
+| **Resolve comment** | {scene_editor::ResolveComment} |
+| **Apply suggestion** | {scene_editor::ApplySuggestion} |
+| **Reject suggestion** | {scene_editor::RejectSuggestion} |
+| **Next comment or suggestion** | {scene_editor::NextAnnotation} |
+| **Previous comment or suggestion** | {scene_editor::PreviousAnnotation} |
+| **Link selection to entity…** | {scene_editor::LinkSelectionToEntity} |
+| **Don't link here** | {scene_editor::DontLinkHere} |
+| **Remove link override** | {scene_editor::RemoveLinkOverride} |
+| **Delete comment or suggestion** | {scene_editor::DeleteAnnotation} |
+
+In an entity sheet, **Go to sheet fields** ({entity_sheet::FocusFields}) moves from the prose to the form and **Go to sheet prose** ({entity_sheet::FocusProse}) back; `Escape` in a field also goes back to the prose.
+
+### The binder
+
+| Command | Key |
+|---|---|
+| **Open item** | {workspace::OpenItem} |
+| **Filter binder** | {workspace::FilterBinder} |
+| **Move item up** | {workspace::MoveItemUp} |
+| **Move item down** | {workspace::MoveItemDown} |
+| **Delete…** | {workspace::DeleteItem} |
+
+`Up` and `Down` move (`j` and `k` in Helix and Vim), `Left` and `Right` collapse and expand (`h` and `l`). In the filter field, `Escape` clears it and `Down` moves into the tree. See [the binder](structure.md#the-binder).
+
+### The inspector
+
+`Tab` and `Shift+Tab` move between its controls and rows, `Enter` or `Space` activates one, and `Escape` returns to the editor. See [the inspector](structure.md#the-inspector).
+
+### The bottom panel
+
+| To | Press |
+|---|---|
+| Move through the list | `Up` and `Down` (`j` and `k` in Helix and Vim); `Home` and `End` (`g g`, and `g e` or `G`) |
+| Open the selected row | `Enter` |
+| Switch between Review and Diagnostics | `Left` and `Right` (`h` and `l`) |
+| Accept the selected proposal | {workspace::AcceptProposal} |
+| Reject the selected proposal | {workspace::RejectProposal} |
+| Back to the editor | `Escape` |
+
+See [Review](agents.md#review).
+
+### The story views
+
+**Timeline.** `Up` and `Down` select a row (`j` and `k`), `Home` and `End` go to the ends (`g g`, and `g e` or `G`), `Page Up` and `Page Down` move by a page (also `Ctrl+U` and `Ctrl+D` in Helix and Vim). In the Both layout, `Left` and `Right` choose the column. `Escape` goes to the binder.
+
+| Command | Key |
+|---|---|
+| **Timeline: open the selected row** | {timeline_view::OpenSelected} |
+| **Timeline: switch order (story, reading, both)** | {timeline_view::CycleOrder} |
+| **Timeline: switch lanes (none, POV, thread)** | {timeline_view::CycleLanes} |
+
+**Knowledge matrix.** The arrow keys move between cells (`h` `j` `k` `l` in Helix and Vim); `Left` from the first column selects the fact itself. `Ctrl+Home` and `Ctrl+End` go to the first and last fact (`g g`, and `g e` or `G`). `Escape` closes the menu.
+
+| Command | Key |
+|---|---|
+| **Knowledge: set state here…** | {knowledge_view::Activate} |
+| **Knowledge: set unaware here** | {knowledge_view::SetUnaware} |
+| **Knowledge: set suspects here** | {knowledge_view::SetSuspects} |
+| **Knowledge: set knows here** | {knowledge_view::SetKnows} |
+| **Knowledge: set believes otherwise here** | {knowledge_view::SetBelievesFalse} |
+| **Knowledge: set forgot here** | {knowledge_view::SetForgot} |
+| **Knowledge: remove the change here** | {knowledge_view::RemoveChange} |
+| **Knowledge: step back** | {knowledge_view::StepBack} |
+| **Knowledge: step forward** | {knowledge_view::StepForward} |
+| **Knowledge: go to the start** | {knowledge_view::FirstStep} |
+| **Knowledge: go to the end** | {knowledge_view::LastStep} |
+| **Knowledge: switch reading and story order** | {knowledge_view::SwitchOrder} |
+| **Knowledge: open the selected fact** | {knowledge_view::OpenFact} |
+| **Knowledge: open the selected character** | {knowledge_view::OpenCharacter} |
+
+**Thread graph.** The arrow keys move between nodes (`h` `j` `k` `l` in Helix and Vim); `Home` and `End` go to the ends of the lane (`g h` and `g l` in Helix, `0` and `$` in Vim). `Escape` goes to the binder.
+
+| Command | Key |
+|---|---|
+| **Open the selected event or thread** | {thread_graph::OpenSelected} |
+| **Open the selected event's thread** | {thread_graph::OpenThread} |
+
+See [Story records and views](story.md).
+
+### Record sheets and calendars
+
+| Command | Key |
+|---|---|
+| **Go to record fields** | {record_sheet::FocusForm} |
+| **Move list item up** | {record_sheet::MoveItemUp} |
+| **Move list item down** | {record_sheet::MoveItemDown} |
+| **Remove list item** | {record_sheet::RemoveItem} |
+| **Go to the calendar's problem** | {calendar_editor::GoToProblem} |
+
+In a sheet, `Tab` and `Shift+Tab` move between controls, `Escape` leaves a field for the sheet, and from the sheet goes to the binder. See [record sheets](story.md#record-sheets).
+
+### The manual
+
+See [Getting help](getting-started.md#getting-help).

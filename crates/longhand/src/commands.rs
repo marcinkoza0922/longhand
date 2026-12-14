@@ -22,6 +22,7 @@ const NAMESPACES: &[&str] = &[
     "thread_graph",
     "record_sheet",
     "calendar_editor",
+    "manual",
 ];
 
 /// Titles that don't follow from the command's name. A title ends in `…`
@@ -107,6 +108,16 @@ const TITLES: &[(&str, &str)] = &[
     ("knowledge_view::Activate", "Knowledge: set state here…"),
     ("thread_graph::OpenSelected", "Open the selected event or thread"),
     ("thread_graph::OpenThread", "Open the selected event's thread"),
+    ("workspace::Help", "Help for the focused panel"),
+    ("workspace::OpenManual", "Open the manual"),
+    ("picker::Manual", "Search the manual…"),
+    ("manual::NextChapter", "Manual: next chapter"),
+    ("manual::PreviousChapter", "Manual: previous chapter"),
+    ("manual::Back", "Manual: back"),
+    ("manual::Forward", "Manual: forward"),
+    ("manual::Find", "Manual: find in this chapter"),
+    ("manual::FindNext", "Manual: next match"),
+    ("manual::FindPrevious", "Manual: previous match"),
 ];
 
 /// Commands that aren't listed: ones that only make sense from a key.
@@ -133,6 +144,13 @@ const HIDDEN: &[&str] = &[
     "thread_graph::SelectDown",
     "thread_graph::SelectLaneStart",
     "thread_graph::SelectLaneEnd",
+    "manual::ScrollDown",
+    "manual::ScrollUp",
+    "manual::PageDown",
+    "manual::PageUp",
+    "manual::Top",
+    "manual::Bottom",
+    "manual::CloseFind",
 ];
 
 /// Exact names for commands, as typed after `:` in the Helix and Vim
@@ -150,6 +168,7 @@ const ALIASES: &[(&str, &[&str])] = &[
     ("workspace::OpenTimeline", &["timeline"]),
     ("workspace::OpenKnowledge", &["knowledge"]),
     ("workspace::OpenThreads", &["threads"]),
+    ("workspace::Help", &["help", "h"]),
 ];
 
 pub struct Command {

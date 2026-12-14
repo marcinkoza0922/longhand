@@ -28,7 +28,7 @@ use longhand_core::proposal::ProposalState;
 use crate::binder::BinderRef;
 use crate::editor::SceneEditor;
 use crate::inspector::StaleScene;
-use crate::workspace::{AcceptProposal, RejectProposal, ToggleBottomPanel};
+use crate::workspace::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};
 
 mod diff_view;
 
@@ -489,6 +489,10 @@ impl BottomPanel {
         let notes = self.review.len() - proposals;
         let tab = |tab: Tab, label: &'static str, count: usize, cx: &mut Context<Self>| {
             let active = self.tab == tab;
+            let tooltip = match tab {
+                Tab::Review => crate::keys::tooltip("Proposals, agents' notes and stale records", &ShowReview, cx),
+                Tab::Diagnostics => crate::keys::tooltip("Spelling and grammar in the open scene", &ShowDiagnostics, cx),
+            };
             h_flex()
                 .id(tab.key())
                 .debug_selector(move || format!("bottom-tab-{}", tab.key()))
@@ -502,6 +506,7 @@ impl BottomPanel {
                 .hover(|s| s.text_color(c.fg))
                 .child(label)
                 .when(count > 0, |this| this.child(div().text_color(c.muted).child(count.to_string())))
+                .tooltip(crate::keys::tip(tooltip))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.set_tab(tab, cx);
                     this.focus(window, cx);
@@ -524,7 +529,7 @@ impl BottomPanel {
                     .ghost()
                     .xsmall()
                     .icon(IconName::Close)
-                    .tooltip_with_action("Hide the panel", &ToggleBottomPanel, Some(crate::workspace::CONTEXT))
+                    .tooltip(crate::keys::tooltip("Hide the panel", &ToggleBottomPanel, cx))
                     .on_click(|_, window, cx| window.dispatch_action(ToggleBottomPanel.boxed_clone(), cx)),
             )
             .into_any_element()
@@ -651,7 +656,7 @@ impl BottomPanel {
                                 .xsmall()
                                 .label("Accept")
                                 .disabled(p.state == ProposalState::TargetMissing)
-                                .tooltip_with_action("Write the proposed version over the record", &AcceptProposal, Some(CONTEXT))
+                                .tooltip(crate::keys::tooltip("Write the proposed version over the record", &AcceptProposal, cx))
                                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(BottomPanelEvent::Accept(accept_id.clone())))),
                         ),
                     )
@@ -661,7 +666,7 @@ impl BottomPanel {
                                 .outline()
                                 .xsmall()
                                 .label("Reject")
-                                .tooltip_with_action("Discard the proposal; the record stays as it is", &RejectProposal, Some(CONTEXT))
+                                .tooltip(crate::keys::tooltip("Discard the proposal; the record stays as it is", &RejectProposal, cx))
                                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(BottomPanelEvent::Reject(reject_id.clone())))),
                         ),
                     ),

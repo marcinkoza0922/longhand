@@ -235,6 +235,7 @@ fn render_events(sheet: &mut RecordSheet, cx: &mut Context<RecordSheet>) -> Div 
                     .xsmall()
                     .icon(IconName::Plus)
                     .label("Add event…")
+                    .tooltip("Choose an event to put in the thread")
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| this.pick(field, window, cx))),
             ),
         )

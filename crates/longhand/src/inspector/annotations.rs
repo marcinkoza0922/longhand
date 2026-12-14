@@ -225,6 +225,7 @@ impl Inspector {
                             .xsmall()
                             .ghost()
                             .label("Delete")
+                            .tooltip("Delete the comment or suggestion")
                             .on_click(cx.listener(move |_, _, _, cx| {
                                 cx.emit(InspectorEvent::Annotation(AnnotationRequest::Delete(delete_id.clone())))
                             })),

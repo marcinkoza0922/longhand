@@ -585,6 +585,14 @@ impl KnowledgeView {
                 .when(active, |this| this.bg(c.selected).text_color(c.fg).font_semibold())
                 .when(!active, |this| this.text_color(c.muted).hover(|s| s.text_color(c.fg)))
                 .child(label)
+                .tooltip(crate::keys::tip(crate::keys::tooltip(
+                    match order {
+                        Order::Reading => "Step through the story in the order the reader meets it",
+                        Order::Story => "Step through the story in the order things happen",
+                    },
+                    &SwitchOrder,
+                    cx,
+                )))
                 .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                     if this.order != order {
                         this.switch_order(cx);
@@ -600,6 +608,11 @@ impl KnowledgeView {
                 .text_color(if enabled { c.fg } else { c.muted.opacity(0.5) })
                 .when(enabled, |this| this.cursor_pointer().hover(|s| s.bg(c.hover)))
                 .child(Icon::new(icon).small())
+                .tooltip(crate::keys::tip(if forward {
+                    crate::keys::tooltip("Step forward", &StepForward, cx)
+                } else {
+                    crate::keys::tooltip("Step back", &StepBack, cx)
+                }))
                 .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                     let step = if forward { this.step + 1 } else { this.step.saturating_sub(1) };
                     this.set_step(step, cx);

@@ -1,0 +1,94 @@
+# Goals and progress
+
+Longhand counts your words as you write, lets you set goals for scenes, the
+manuscript, each day and each sitting, and keeps a history of your writing
+sessions so you can see how the book is coming along.
+
+## Word counts
+
+The status bar at the bottom of the window always shows:
+
+- **Selection**: the words selected, while there is a selection.
+- **Scene**: the open scene's words, as you type.
+- **Chapter**: the words in the open scene's chapter.
+- **Manuscript**: the words in every chapter.
+
+The binder shows each scene's and each chapter's count beside its title.
+
+A word is anything between spaces that has a letter or a digit in it, so a
+dash or a scene break on its own doesn't count. Markdown markers such as
+`*` don't count as words either.
+
+## Scene goals
+
+To give a scene a word goal, open it and type a number in **Goal** in the
+inspector's scene form ({workspace::FocusInspector}). It is stored in the
+scene's frontmatter as `goal_words`. Leave it empty for no goal.
+
+<!-- m7: check against implementation -->
+A chapter's goal is the sum of its scenes' goals. It is shown, not stored.
+
+<!-- m7: check against implementation -->
+## Project goals
+
+Goals for the whole book are set in the [Progress view](#the-progress-view),
+or by hand in `longhand.toml`. Every one is optional:
+
+```toml
+[goals]
+words = 90000            # the manuscript's target
+deadline = "2027-06-30"  # when you want to be done
+daily = 1000             # words a day
+session = 500            # the goal each new writing session starts with
+```
+
+With a deadline, Longhand works out how many words a day you need to make
+it.
+
+<!-- m7: check against implementation -->
+## Writing sessions
+
+A **writing session** starts the first time you change a scene's prose
+after opening the project, or after 30 minutes without writing. It ends
+after 30 minutes without a change, or when you close the project. Editing
+entity sheets doesn't count.
+
+Each time a scene is saved, the words it gained count as added and the
+words it lost as removed, for the session and for that scene.
+
+The status bar shows the session's words, against its goal if it has one
+("412 / 500 today"). Click it to open the Progress view. To give this
+session a different goal, run **Set session goal…**
+({workspace::SetSessionGoal}) and type a number. New sessions start with
+the `session` goal from `longhand.toml`.
+
+When a session ends it is added to `stats/sessions.jsonl` in the project,
+one line per session, so your history is versioned with the book. A
+session that was still running when Longhand stopped unexpectedly is saved
+the next time you open the project. Days are your local days, counted by
+when a session started.
+
+<!-- m7: check against implementation -->
+## The progress view
+
+Open it with **Open progress** ({workspace::OpenProgress}) or by clicking
+the session count in the status bar. It opens in the editor area, like the
+story views, and shows:
+
+- the manuscript against your word target, as a bar, with the words left;
+- with a deadline, the words a day you need to make it;
+- at your pace over the last 14 days, the date you'd finish;
+- your words per day for the last 30 days, as a bar chart, with your daily
+  goal as a line;
+- your **streak**: days in a row you met the daily goal (or, with no daily
+  goal, days in a row you wrote at all);
+- each chapter with its words and goal;
+- your last 20 sessions.
+
+You can edit the goals there; they are saved to `longhand.toml`.
+
+<!-- m7: check against implementation -->
+## Goals and agents
+
+An agent working on your project sees the manuscript's word count and your
+goals in the project overview it reads first (see [Agents](agents.md)).

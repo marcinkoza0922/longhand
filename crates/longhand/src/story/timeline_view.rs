@@ -481,6 +481,7 @@ impl TimelineView {
         let order_chips = Order::ALL.map(|o| {
             chip(("timeline-order", o as usize), o.label(), o == order, true, c)
                 .debug_selector(move || format!("timeline-order-{}", o.key()))
+                .tooltip(crate::keys::tip(crate::keys::tooltip(o.tooltip(), &CycleOrder, cx)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.focus.focus(window, cx);
                     this.set_order(o, cx);
@@ -490,6 +491,7 @@ impl TimelineView {
         let lane_chips = Lanes::ALL.map(|l| {
             chip(("timeline-lanes", l as usize), l.label(), l == lanes, order != Order::Both, c)
                 .debug_selector(move || format!("timeline-lanes-{}", l.key()))
+                .tooltip(crate::keys::tip(crate::keys::tooltip(l.tooltip(), &CycleLanes, cx)))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.focus.focus(window, cx);
                     this.set_lanes(l, cx);

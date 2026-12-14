@@ -179,13 +179,13 @@ impl LonghandApp {
                         Button::new("new-project")
                             .primary()
                             .label("New project…")
-                            .tooltip_with_action("Create a project in a new folder", &NewProject, None)
+                            .tooltip(crate::keys::tooltip("Create a project in a new folder", &NewProject, cx))
                             .on_click(|_, window, cx| window.dispatch_action(NewProject.boxed_clone(), cx)),
                     )
                     .child(
                         Button::new("open-project")
                             .label("Open project…")
-                            .tooltip_with_action("Open an existing project folder", &OpenProject, None)
+                            .tooltip(crate::keys::tooltip("Open an existing project folder", &OpenProject, cx))
                             .on_click(|_, window, cx| window.dispatch_action(OpenProject.boxed_clone(), cx)),
                     ),
             )

@@ -596,13 +596,14 @@ fn toolbar_button(
     label: &'static str,
     tooltip: &'static str,
     action: impl Action + Clone,
+    cx: &App,
 ) -> Button {
     let dispatch = action.boxed_clone();
     Button::new(id)
         .ghost()
         .xsmall()
         .label(label)
-        .tooltip_with_action(tooltip, &action, Some(CONTEXT))
+        .tooltip(crate::keys::tooltip(tooltip, &action, cx))
         .on_click(move |_, window, cx| window.dispatch_action(dispatch.boxed_clone(), cx))
 }
 
@@ -621,10 +622,10 @@ impl Render for SceneEditor {
             .py_1()
             .border_b_1()
             .border_color(theme.border)
-            .child(toolbar_button("fmt-italic", "Italic", "Italic", ToggleItalic))
-            .child(toolbar_button("fmt-bold", "Bold", "Bold", ToggleBold))
-            .child(toolbar_button("fmt-break", "Scene break", "Insert a scene break", InsertSceneBreak))
-            .child(toolbar_button("fmt-quote", "Quote", "Block quote", ToggleQuote));
+            .child(toolbar_button("fmt-italic", "Italic", "Italic", ToggleItalic, cx))
+            .child(toolbar_button("fmt-bold", "Bold", "Bold", ToggleBold, cx))
+            .child(toolbar_button("fmt-break", "Scene break", "Insert a scene break", InsertSceneBreak, cx))
+            .child(toolbar_button("fmt-quote", "Quote", "Block quote", ToggleQuote, cx));
 
         let root = v_flex()
             .size_full()
