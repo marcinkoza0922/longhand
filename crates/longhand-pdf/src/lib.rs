@@ -2,10 +2,19 @@
 //! with Typst embedded as a library. Its own crate, behind the app's `pdf`
 //! feature, because Typst is large and its embedding API changes with
 //! every minor release; `longhand-core` and `longhand-mcp` never build it.
-//! Placeholder: lands in milestone 8.
+//!
+//! The fonts are bundled (Libertinus Serif for a book, Courier Prime for a
+//! manuscript) and nothing is read from disk or the network, so the same
+//! book gives the same PDF anywhere. [`pdf`] runs headless and can be
+//! called from any thread.
+
+mod markup;
+mod world;
 
 use longhand_core::export::ManuscriptOptions;
 use longhand_core::manuscript::Book;
+use typst::foundations::Smart;
+use typst_layout::PagedDocument;
 
 /// The page layout.
 #[derive(Debug, Clone, PartialEq)]
@@ -27,11 +36,26 @@ pub enum Trim {
 }
 
 /// The Typst markup for `book` (also for looking at, and for tests).
-pub fn typst_source(book: &Book, _layout: &Layout) -> String {
-    format!("= {}\n", book.title)
+pub fn typst_source(book: &Book, layout: &Layout) -> String {
+    markup::source(book, layout)
 }
 
 /// Compile `book` to PDF. Errors are Typst's diagnostics, as text.
-pub fn pdf(_book: &Book, _layout: &Layout) -> Result<Vec<u8>, String> {
-    Err("PDF export isn't built yet".into())
+pub fn pdf(book: &Book, layout: &Layout) -> Result<Vec<u8>, String> {
+    let document = compile(book, layout)?;
+    let options = typst_pdf::PdfOptions {
+        // A stable document id: the same book keeps its PDF identity.
+        ident: Smart::Custom(book.id.to_string()),
+        ..Default::default()
+    };
+    typst_pdf::pdf(&document, &options)
+        .map_err(|errors| errors.iter().map(|e| e.message.to_string()).collect::<Vec<_>>().join("\n"))
 }
+
+/// The laid-out pages, before PDF export.
+fn compile(book: &Book, layout: &Layout) -> Result<PagedDocument, String> {
+    world::compile(typst_source(book, layout))
+}
+
+#[cfg(test)]
+mod tests;
