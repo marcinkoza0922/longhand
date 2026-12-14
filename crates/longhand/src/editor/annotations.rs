@@ -13,6 +13,7 @@ use gpui_kit::*;
 use longhand_core::annotation::SceneAnnotations;
 
 use super::SceneEditor;
+use super::links::Target;
 
 #[derive(Default)]
 pub(super) struct AnnotationLayer {
@@ -32,6 +33,18 @@ impl AnnotationLayer {
 }
 
 impl SceneEditor {
+    /// The annotation a hover card can show at `offset` (see
+    /// `links::Target`): a comment or suggestion whose range holds it.
+    pub(super) fn annotation_target_at(&self, _offset: usize) -> Option<Target> {
+        None
+    }
+
+    /// The hover card for an annotation: a comment thread, or a suggestion
+    /// with Apply and Reject.
+    pub(super) fn render_annotation_card(&self, _id: &str, _: &Window, _: &mut Context<Self>) -> Option<AnyElement> {
+        None
+    }
+
     /// Show these annotations; their ranges must refer to the current text.
     pub fn set_annotations(&mut self, annotations: SceneAnnotations, cx: &mut Context<Self>) {
         self.annotations.annotations = annotations;

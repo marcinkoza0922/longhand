@@ -63,18 +63,27 @@ impl Finder for Linker {
     }
 }
 
-/// A name in the text that a card can show.
+/// Something in the text that a hover card can show: a linked or ambiguous
+/// name, an annotation (`super::annotations`) or a diagnostic
+/// (`super::diagnostics`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Target {
     Entity { range: Range<usize>, id: Slug },
     /// `name` indexes [`Finder::ambiguous`].
     Ambiguous { range: Range<usize>, name: usize },
+    /// A comment, suggestion or link override, by id.
+    Annotation { range: Range<usize>, id: String },
+    /// `index` indexes the editor's diagnostics.
+    Diagnostic { range: Range<usize>, index: usize },
 }
 
 impl Target {
-    fn range(&self) -> &Range<usize> {
+    pub(super) fn range(&self) -> &Range<usize> {
         match self {
-            Self::Entity { range, .. } | Self::Ambiguous { range, .. } => range,
+            Self::Entity { range, .. }
+            | Self::Ambiguous { range, .. }
+            | Self::Annotation { range, .. }
+            | Self::Diagnostic { range, .. } => range,
         }
     }
 }
@@ -209,16 +218,20 @@ impl SceneEditor {
     }
 
     /// The name under a window position, if the pointer is over its glyphs.
+    /// What a card can show at `offset`, smallest first: a diagnostic (a
+    /// word), a name, then an annotation (often a phrase or more).
+    pub(super) fn target_at(&self, offset: usize) -> Option<Target> {
+        self.diagnostic_target_at(offset)
+            .or_else(|| self.links.as_ref().and_then(|l| l.target_at(offset)))
+            .or_else(|| self.annotation_target_at(offset))
+    }
+
     fn target_at_point(&self, position: Point<Pixels>, cx: &App) -> Option<Target> {
-        let links = self.links.as_ref()?;
-        if links.mentions.is_empty() && links.ambiguous.is_empty() {
-            return None;
-        }
         let state = self.state.read(cx);
         let InputHitArea::Text { offset, .. } = state.hit_test(position)?.area else {
             return None;
         };
-        let target = links.target_at(offset)?;
+        let target = self.target_at(offset)?;
         // The hit is the nearest caret position, also past the end of a line
         // or beside a name: check that the pointer is on one of the
         // characters on either side of it.
@@ -312,21 +325,27 @@ impl SceneEditor {
     /// The hover card, positioned under its name, if one is shown.
     pub(super) fn render_card(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let target = self.hover.card.as_ref()?;
-        let links = self.links.as_ref()?;
         let anchor = self.anchor_bounds(target.range(), cx)?;
+        let card = match target {
+            Target::Annotation { id, .. } => self.render_annotation_card(id, window, cx)?,
+            Target::Diagnostic { index, .. } => self.render_diagnostic_card(*index, window, cx)?,
+            Target::Entity { .. } | Target::Ambiguous { .. } => self.render_link_card(target, window, cx)?,
+        };
+        let positioned = Positioner::side(anchor)
+            .placement(Placement::Bottom)
+            .align(Align::Start)
+            .offset(px(4.))
+            .occlude()
+            .child(card);
+        Some(deferred(positioned).with_priority(1).into_any_element())
+    }
+
+    /// The card for a linked or ambiguous name.
+    fn render_link_card(&self, target: &Target, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let links = self.links.as_ref()?;
+        let card = self.card_frame("entity-card", cx);
         let theme = cx.theme();
         let muted = theme.muted_foreground;
-        let card = v_flex()
-            .id("entity-card")
-            .debug_selector(|| "entity-card".into())
-            .w(px(CARD_WIDTH))
-            .max_w(px(CARD_WIDTH))
-            .p_3()
-            .gap_1()
-            .popover_style(cx)
-            .font_family(theme.font_family.clone())
-            .text_sm()
-            .on_hover(cx.listener(Self::on_card_hover));
         let card = match target {
             Target::Entity { id, .. } => {
                 let (name, type_name, aliases, summary) = match links.links.cards.get(id) {
@@ -378,14 +397,25 @@ impl SceneEditor {
                 )
                 .children(candidates)
             }
+            Target::Annotation { .. } | Target::Diagnostic { .. } => return None,
         };
-        let positioned = Positioner::side(anchor)
-            .placement(Placement::Bottom)
-            .align(Align::Start)
-            .offset(px(4.))
-            .occlude()
-            .child(card);
-        Some(deferred(positioned).with_priority(1).into_any_element())
+        Some(card.into_any_element())
+    }
+
+    /// The common frame of every hover card: hovering it keeps it open.
+    pub(super) fn card_frame(&self, id: &'static str, cx: &mut Context<Self>) -> Stateful<Div> {
+        let theme = cx.theme();
+        v_flex()
+            .id(id)
+            .debug_selector(move || id.into())
+            .w(px(CARD_WIDTH))
+            .max_w(px(CARD_WIDTH))
+            .p_3()
+            .gap_1()
+            .popover_style(cx)
+            .font_family(theme.font_family.clone())
+            .text_sm()
+            .on_hover(cx.listener(Self::on_card_hover))
     }
 }
 

@@ -14,6 +14,7 @@ use gpui_kit::*;
 use longhand_core::language::{Checker, Diagnostic};
 
 use super::SceneEditor;
+use super::links::Target;
 
 #[derive(Default)]
 pub(super) struct DiagnosticLayer {
@@ -32,6 +33,17 @@ impl DiagnosticLayer {
 }
 
 impl SceneEditor {
+    /// The diagnostic a hover card can show at `offset` (see `links::Target`).
+    pub(super) fn diagnostic_target_at(&self, _offset: usize) -> Option<Target> {
+        None
+    }
+
+    /// The hover card for a diagnostic: its message, its fixes and, for a
+    /// spelling mistake, "Add to dictionary".
+    pub(super) fn render_diagnostic_card(&self, _index: usize, _: &Window, _: &mut Context<Self>) -> Option<AnyElement> {
+        None
+    }
+
     /// Check the text with `checker` from now on; `None` turns checking off.
     pub fn set_checker(&mut self, checker: Option<Arc<Checker>>, cx: &mut Context<Self>) {
         self.diagnostics.checker = checker;

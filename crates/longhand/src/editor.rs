@@ -517,10 +517,8 @@ impl Render for SceneEditor {
                     .min_h_0()
                     .flex()
                     .justify_center()
-                    .when(self.links.is_some(), |this| {
-                        this.on_mouse_move(cx.listener(Self::on_pointer_move))
-                            .on_hover(cx.listener(Self::on_text_hover))
-                    })
+                    .on_mouse_move(cx.listener(Self::on_pointer_move))
+                    .on_hover(cx.listener(Self::on_text_hover))
                     .child(
                     div().h_full().w_full().max_w(px(MEASURE)).child(
                         Textarea::new(&self.state)
