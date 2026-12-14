@@ -20,6 +20,7 @@ and Longhand keeps it all under version control so nothing is lost.
 | `annotations/<scene>.jsonl` | Comments, suggestions and link overrides for a scene, one per line. |
 | `proposals/<id>.toml` | Changes agents proposed to your records, waiting for review. |
 | `stats/sessions.jsonl` | Your writing sessions, one per line. |
+| `exports/` | Files you exported (see [Import and export](export.md#the-exports-folder)). It is in `.gitignore`, so exports aren't versioned. |
 | `notes/`, `research/` | Your own notes and reference material, in any format. Longhand creates these folders and versions what you put in them, but doesn't show them in the app yet. |
 | `AGENTS.md`, `CLAUDE.md`, `.mcp.json` | Instructions and settings for AI agents (see [Agents](agents.md#connecting-an-agent)). |
 | `.gitignore` | Files version control leaves out. |

@@ -31,6 +31,7 @@ const NAMESPACES: &[&str] = &[
 const TITLES: &[(&str, &str)] = &[
     ("longhand::NewProject", "New project…"),
     ("longhand::OpenProject", "Open project…"),
+    ("longhand::OpenArchive", "Open project archive…"),
     ("longhand::Quit", "Quit Longhand"),
     ("longhand::UseStandardKeymap", "Use the Standard keymap"),
     ("longhand::UseHelixKeymap", "Use the Helix keymap"),
@@ -106,6 +107,8 @@ const TITLES: &[(&str, &str)] = &[
     ("picker::Annotations", "Go to annotation…"),
     ("picker::Themes", "Choose theme…"),
     ("workspace::ImportTheme", "Import theme…"),
+    ("workspace::Export", "Export…"),
+    ("workspace::ExportArchive", "Export project archive…"),
     ("timeline_view::OpenSelected", "Timeline: open the selected row"),
     ("timeline_view::CycleOrder", "Timeline: switch order (story, reading, both)"),
     ("timeline_view::CycleLanes", "Timeline: switch lanes (none, POV, thread)"),
@@ -196,6 +199,7 @@ const ALIASES: &[(&str, &[&str])] = &[
     ("workspace::OpenProgress", &["progress"]),
     ("workspace::StartRevisionPass", &["pass"]),
     ("picker::Themes", &["theme", "colorscheme"]),
+    ("workspace::Export", &["export"]),
 ];
 
 pub struct Command {

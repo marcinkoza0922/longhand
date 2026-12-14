@@ -72,6 +72,19 @@ See [Prose typography](appearance.md#prose-typography).
 
 See [Focus mode](appearance.md#focus-mode).
 
+### [export]
+
+Your details for a standard manuscript's cover, and how you like it laid out. They are yours, not the novel's, so they are here rather than in the project. The [Export dialog](export.md#the-export-dialog) shows them and saves them when you export.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `legal_name` | empty | The name you write under, top left of a manuscript's cover. |
+| `contact` | empty | The lines under it, such as your address, email and phone: a list, `["1 Quay Street", "Calder", "mh@example.com"]`. |
+| `page` | from your locale | A manuscript's paper: `"letter"` or `"a4"`. Without it, Letter in the United States, Canada and much of Latin America, A4 elsewhere. |
+| `font` | `"times"` | A manuscript's font: `"times"` (Times New Roman) or `"courier"` (Courier New, or Courier Prime in a PDF). |
+
+See [Standard manuscript](export.md#standard-manuscript-word-and-opendocument).
+
 ### A complete example
 
 ```toml
@@ -97,6 +110,12 @@ autocorrect = true
 [focus]
 fullscreen = true
 dim = "sentence"
+
+[export]
+legal_name = "Margaret K. Hale"
+contact = ["1 Quay Street", "Calder CA1 2BT", "mkhale@example.com"]
+page = "a4"
+font = "times"
 ```
 
 ## keymap.toml
@@ -196,6 +215,24 @@ color = "thread-3"
 ```
 
 See [Revision passes](revision.md#revision-passes).
+
+### The project's [export]
+
+How the novel is exported (see [Import and export](export.md#export-settings)).
+
+| Key | Default | Meaning |
+|---|---|---|
+| `byline` | the `author` | The name on the cover of a manuscript or e-book. |
+| `scene_break` | `"* * *"` | What separates scenes in an EPUB, a book PDF and Markdown. A standard manuscript always uses `#`. |
+| `include` | all scenes | The lowest status exported: `"idea"`, `"outline"`, `"draft"`, `"revised"` or `"final"`. The Export dialog starts with it and can change it for one export. |
+| `cover` | none | The EPUB's cover picture, a path in the project such as `"research/cover.jpg"`. |
+
+```toml
+[export]
+byline = "M. K. Hale"
+include = "revised"
+cover = "research/cover.jpg"
+```
 
 ## Outside the project
 

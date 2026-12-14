@@ -193,6 +193,14 @@ pub struct Workspace {
     idle_commit: Option<Task<()>>,
     /// The last error from a binder action, shown in the status bar.
     notice: Option<SharedString>,
+    /// The last report that isn't an error (an export done), with more in
+    /// its tooltip (the file's path).
+    info: Option<(SharedString, Option<SharedString>)>,
+    /// The Export dialog's choices and the folder exported to; kept in UI state.
+    export_state: crate::ui_state::ExportState,
+    /// The Export and archive dialogs, while open.
+    export_dialog: Option<WeakEntity<crate::export::ExportDialog>>,
+    archive_dialog: Option<WeakEntity<crate::export::ArchiveDialog>>,
     ui_state: UiStateStore,
     /// Command names, most recently run first.
     recent_commands: Vec<String>,
@@ -281,6 +289,10 @@ impl Workspace {
             held_back: Vec::new(),
             idle_commit: None,
             notice: None,
+            info: None,
+            export_state: restored.export.clone(),
+            export_dialog: None,
+            archive_dialog: None,
             ui_state,
             recent_commands: restored.recent_commands.clone(),
             recent_items: restored.recent.clone(),
@@ -753,6 +765,7 @@ impl Workspace {
             revision_pass: self.revision_pass.clone(),
             hide_revision_marks: !self.show_revision_marks,
             session: self.writing.running.clone(),
+            export: self.export_state.clone(),
         });
     }
 
@@ -1267,8 +1280,17 @@ impl Workspace {
         self.report(error.to_string().into(), cx);
     }
 
-    fn report(&mut self, message: SharedString, cx: &mut Context<Self>) {
+    pub(crate) fn report(&mut self, message: SharedString, cx: &mut Context<Self>) {
         self.notice = Some(message);
+        self.info = None;
+        cx.notify();
+    }
+
+    /// Report something done (not an error) in the status bar, with
+    /// `detail` in its tooltip.
+    fn report_info(&mut self, message: SharedString, detail: Option<SharedString>, cx: &mut Context<Self>) {
+        self.info = Some((message, detail));
+        self.notice = None;
         cx.notify();
     }
 
@@ -1632,6 +1654,14 @@ impl Workspace {
             .children(self.render_revision_status(cx))
             .child(div().flex_1())
             .children(self.notice.clone().map(|n| div().text_color(theme.danger).truncate().child(n)))
+            .children(self.info.clone().map(|(message, detail)| {
+                div()
+                    .id("status-info")
+                    .truncate()
+                    .text_color(theme.foreground)
+                    .child(message)
+                    .when_some(detail, |this, detail| this.tooltip(crate::keys::tip(detail)))
+            }))
             .when(problems > 0, |this| {
                 this.child(
                     div()
@@ -1763,6 +1793,8 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_pick_recent))
             .on_action(cx.listener(Self::on_pick_annotation))
             .on_action(cx.listener(Self::on_import_theme))
+            .on_action(cx.listener(Self::on_export))
+            .on_action(cx.listener(Self::on_export_archive))
             .on_action(cx.listener(Self::on_add_comment))
             .on_action(cx.listener(Self::on_add_suggestion))
             .on_action(cx.listener(Self::on_reply_to_comment))
@@ -1838,6 +1870,7 @@ fn same_type(a: &longhand_core::entity::EntityType, b: &longhand_core::entity::E
 mod annotations;
 mod bible;
 mod diagnostics;
+mod export;
 mod external;
 mod focus;
 mod manual;

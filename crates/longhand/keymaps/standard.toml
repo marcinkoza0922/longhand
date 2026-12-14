@@ -58,6 +58,8 @@ context = "Workspace"
 "f2" = "workspace::RenameItem"
 "shift-f2" = "workspace::ChangeItemId"
 "ctrl-shift-m" = "workspace::MoveSceneToChapter"
+# Export the manuscript: Word, OpenDocument, EPUB, PDF or Markdown.
+"ctrl-shift-x" = "workspace::Export"
 # Pickers
 "ctrl-shift-p" = "picker::Commands"
 "ctrl-p" = "picker::Scenes"

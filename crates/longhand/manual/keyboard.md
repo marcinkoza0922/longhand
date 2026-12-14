@@ -124,6 +124,7 @@ In the Helix and Vim presets, `:` opens the palette too, like a command line. A 
 | `comment` | **Add comment…** |
 | `review` | **Review proposals and agents' notes** |
 | `timeline`, `knowledge`, `threads` | Open the timeline, the knowledge matrix, the thread graph |
+| `export` | **Export…** |
 
 Saving is automatic, so `:w` only saves sooner, and `:q` saves before quitting.
 
@@ -190,6 +191,7 @@ After editing the file, run **Reload keymaps** ({longhand::ReloadKeymaps}), whic
 | `RecordSheet` | An event's, fact's or thread's sheet |
 | `CalendarEditor` | A calendar's text |
 | `Manual` | This manual |
+| `ExportDialog` | The Export and project archive dialogs |
 
 <!-- m7: check against implementation -->
 The Progress view is `Progress`.

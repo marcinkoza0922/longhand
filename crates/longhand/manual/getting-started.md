@@ -12,14 +12,15 @@ A few ideas run through the whole app:
 
 ## Creating or opening a project
 
-When Longhand starts without a project, it shows a welcome screen with two buttons:
+When Longhand starts without a project, it shows a welcome screen with three buttons:
 
 - **New project…** ({longhand::NewProject}) asks for a new folder. Longhand creates it with a first chapter, an empty scene called "Untitled scene", the default entity types (character, location, item, faction and concept) and a first commit. The folder's name becomes the project's title.
 - **Open project…** ({longhand::OpenProject}) asks for an existing project folder.
+- **Open project archive…** ({longhand::OpenArchive}) asks for a `.longhand` file, a whole project in one file, and unpacks it into a folder (see [Project archives](export.md#project-archives)).
 
 Both commands also work from inside a project; opening another project saves the current one first.
 
-You can also start Longhand on a project from a terminal, giving the folder or its `longhand.toml` file:
+You can also start Longhand on a project from a terminal, giving the folder, its `longhand.toml` file or a `.longhand` archive:
 
 ```
 longhand path/to/MyNovel

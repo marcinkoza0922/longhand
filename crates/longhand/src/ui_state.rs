@@ -38,6 +38,35 @@ pub struct UiState {
     /// The writing session in progress, a `stats/sessions.jsonl` line not
     /// written yet (`docs/design.md` §5, Writing aids).
     pub session: Option<longhand_core::stats::Session>,
+    /// What the Export dialog had chosen, and where it last exported.
+    #[serde(skip_serializing_if = "ExportState::is_default")]
+    pub export: ExportState,
+}
+
+/// The Export dialog's choices, remembered per project (`docs/design.md` §9).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ExportState {
+    /// The folder exported to last; the project's `exports/` at first.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder: Option<PathBuf>,
+    /// The format, by its extension (`docx`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
+    /// A PDF's layout: `book` or `manuscript`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pdf_layout: Option<String>,
+    /// A book PDF's trim: `digest` or `a5`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trim: Option<String>,
+    /// The project archive includes the history.
+    pub archive_history: bool,
+}
+
+impl ExportState {
+    pub fn is_default(&self) -> bool {
+        self == &Self::default()
+    }
 }
 
 /// Where a project's UI state lives. `None` keeps nothing (used by tests).

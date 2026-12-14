@@ -7,6 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use gpui_kit::Global;
+use longhand_core::export::{Contact, ManuscriptFont, PageSize};
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -17,6 +18,7 @@ pub struct Config {
     pub prose: ProseConfig,
     pub editor: EditorConfig,
     pub focus: FocusConfig,
+    pub export: ExportConfig,
 }
 
 impl Global for Config {}
@@ -131,6 +133,78 @@ pub enum FocusDim {
     None,
 }
 
+/// `[export]`: the writer's own details for a standard manuscript's cover,
+/// and its page and font (`docs/design.md` §9). Personal, so they are here
+/// and not in the project.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ExportConfig {
+    /// The writer's legal name, top left of a manuscript's cover.
+    pub legal_name: String,
+    /// Under it, one line each: address, email, phone.
+    pub contact: Vec<String>,
+    /// `None`: from the locale (`LC_PAPER`), Letter where unknown.
+    pub page: Option<PageConfig>,
+    pub font: FontConfig,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PageConfig {
+    Letter,
+    A4,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FontConfig {
+    #[default]
+    Times,
+    Courier,
+}
+
+impl ExportConfig {
+    pub fn contact(&self) -> Contact {
+        Contact { legal_name: self.legal_name.trim().to_owned(), lines: self.contact.clone() }
+    }
+
+    /// The page size: the configured one, else the locale's.
+    pub fn page(&self) -> PageSize {
+        match self.page {
+            Some(PageConfig::Letter) => PageSize::Letter,
+            Some(PageConfig::A4) => PageSize::A4,
+            None => locale_page(),
+        }
+    }
+
+    pub fn font(&self) -> ManuscriptFont {
+        match self.font {
+            FontConfig::Times => ManuscriptFont::Times,
+            FontConfig::Courier => ManuscriptFont::Courier,
+        }
+    }
+}
+
+/// The paper size of the writer's locale: `LC_ALL`, else `LC_PAPER`, else
+/// `LANG`.
+fn locale_page() -> PageSize {
+    let locale = ["LC_ALL", "LC_PAPER", "LANG"].iter().find_map(|var| std::env::var(var).ok().filter(|v| !v.is_empty()));
+    locale.map_or(PageSize::Letter, |l| page_for_locale(&l))
+}
+
+/// Letter in the Americas where it is the custom, A4 elsewhere; Letter
+/// when the locale names no country (`C`, `POSIX`).
+pub fn page_for_locale(locale: &str) -> PageSize {
+    const LETTER: &[&str] = &["US", "CA", "MX", "PH", "CL", "CO", "VE", "CR", "GT", "PA", "PR", "SV", "NI", "DO", "BZ"];
+    // language_TERRITORY.codeset@modifier
+    let name = locale.split(['.', '@']).next().unwrap_or("");
+    match name.split_once('_') {
+        Some((_, territory)) if LETTER.contains(&territory) => PageSize::Letter,
+        Some((_, territory)) if territory.len() == 2 => PageSize::A4,
+        _ => PageSize::Letter,
+    }
+}
+
 /// Where the configuration lives; `None` in tests, so nothing is written.
 pub struct ConfigDir(pub Option<PathBuf>);
 
@@ -169,6 +243,12 @@ pub fn save_preset(dir: &Path, preset: Preset) -> Result<(), String> {
 /// Set `[section] key = value` in `config.toml`, keeping the rest of the
 /// file (comments and all) as it is.
 pub fn save_setting(dir: &Path, section: &str, key: &str, value: toml_edit::Item) -> Result<(), String> {
+    save_settings(dir, section, vec![(key, value)])
+}
+
+/// Set several keys of `[section]` in `config.toml` at once, keeping the
+/// rest of the file as it is.
+pub fn save_settings(dir: &Path, section: &str, values: Vec<(&str, toml_edit::Item)>) -> Result<(), String> {
     let path = dir.join("config.toml");
     let text = match std::fs::read_to_string(&path) {
         Ok(text) => text,
@@ -180,7 +260,9 @@ pub fn save_setting(dir: &Path, section: &str, key: &str, value: toml_edit::Item
     let Some(table) = table.as_table_like_mut() else {
         return Err(format!("{}: `{section}` isn't a table", path.display()));
     };
-    table.insert(key, value);
+    for (key, value) in values {
+        table.insert(key, value);
+    }
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     std::fs::write(&path, doc.to_string()).map_err(|e| format!("{}: {e}", path.display()))
 }
@@ -216,6 +298,31 @@ mod tests {
         save_preset(dir.path(), Preset::Helix).unwrap();
         let saved = std::fs::read_to_string(dir.path().join("config.toml")).unwrap();
         assert_eq!(saved, text.replace("\"vim\"", "\"helix\""));
+    }
+
+    #[test]
+    fn reads_the_export_section() {
+        let dir = tempfile::tempdir().unwrap();
+        let text = "[export]\nlegal_name = \"Margaret Hale\"\ncontact = [\"1 Quay St\", \"mh@example.com\"]\n\
+                    page = \"a4\"\nfont = \"courier\"\n";
+        std::fs::write(dir.path().join("config.toml"), text).unwrap();
+        let (config, problem) = load(Some(dir.path()));
+        assert_eq!(problem, None);
+        let contact = config.export.contact();
+        assert_eq!(contact.legal_name, "Margaret Hale");
+        assert_eq!(contact.lines, ["1 Quay St", "mh@example.com"]);
+        assert_eq!(config.export.page(), PageSize::A4);
+        assert_eq!(config.export.font(), ManuscriptFont::Courier);
+    }
+
+    #[test]
+    fn the_page_size_follows_the_locale() {
+        assert_eq!(page_for_locale("en_US.UTF-8"), PageSize::Letter);
+        assert_eq!(page_for_locale("fr_CA.UTF-8"), PageSize::Letter);
+        assert_eq!(page_for_locale("en_GB.UTF-8"), PageSize::A4);
+        assert_eq!(page_for_locale("de_DE@euro"), PageSize::A4);
+        assert_eq!(page_for_locale("C.UTF-8"), PageSize::Letter);
+        assert_eq!(page_for_locale("POSIX"), PageSize::Letter);
     }
 
     #[test]

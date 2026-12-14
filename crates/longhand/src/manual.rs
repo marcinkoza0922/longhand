@@ -27,6 +27,7 @@ const FILES: &[(&str, &str)] = &[
     ("goals.md", include_str!("../manual/goals.md")),
     ("agents.md", include_str!("../manual/agents.md")),
     ("files.md", include_str!("../manual/files.md")),
+    ("export.md", include_str!("../manual/export.md")),
     ("appearance.md", include_str!("../manual/appearance.md")),
     ("configuration.md", include_str!("../manual/configuration.md")),
 ];
