@@ -536,6 +536,8 @@ pub struct InputBaseState<M: InputModeKind> {
     pub(super) touch_selection: super::touch::TouchSelection,
     pub(crate) disabled: bool,
     pub(crate) readonly: bool,
+    // longhand: how the active caret is drawn.
+    pub(crate) cursor_shape: super::cursor::CursorShape,
     pub(crate) text_align: TextAlign,
     pub(super) masked: bool,
     pub(super) clean_on_escape: bool,
@@ -1083,6 +1085,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             touch_selection: Default::default(),
             disabled: false,
             readonly: false,
+            cursor_shape: Default::default(),
             text_align: TextAlign::Left,
             masked: false,
             clean_on_escape: false,
@@ -1559,6 +1562,20 @@ impl<M: InputModeKind> InputBaseState<M> {
     pub(crate) fn readonly(mut self, readonly: bool) -> Self {
         self.readonly = readonly;
         self
+    }
+
+    // longhand: choose the caret's shape.
+    /// Draw the active caret as a bar or as a block over the next character.
+    pub fn set_cursor_shape(&mut self, shape: super::cursor::CursorShape, cx: &mut Context<Self>) {
+        if self.cursor_shape != shape {
+            self.cursor_shape = shape;
+            cx.notify();
+        }
+    }
+
+    /// How the active caret is drawn.
+    pub fn cursor_shape(&self) -> super::cursor::CursorShape {
+        self.cursor_shape
     }
 
     pub fn set_readonly(&mut self, readonly: bool, cx: &mut Context<Self>) {

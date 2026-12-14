@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/longhand-core", "crates/longhand"]
+# Vendored crates are patched in below, not built or tested as members.
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.1.0"
@@ -20,3 +22,7 @@ thiserror = "2"
 toml = "1.2"
 uuid = { version = "1.29", features = ["v4", "serde"] }
 gix = { version = "0.91", default-features = false, features = ["sha1", "index", "excludes"] }
+
+# Vendored third-party crates; see AGENTS.md and each crate's LONGHAND.md.
+[patch.crates-io]
+gpui-base = { path = "vendor/gpui-base" }

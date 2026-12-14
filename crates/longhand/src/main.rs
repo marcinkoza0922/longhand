@@ -2,7 +2,12 @@
 
 mod app;
 mod binder;
+mod commands;
+mod config;
 mod editor;
+mod fuzzy;
+mod keymap;
+mod picker;
 mod ui_state;
 mod workspace;
 

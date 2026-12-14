@@ -31,18 +31,11 @@ const MEASURE: f32 = 720.;
 const PROSE_SIZE: f32 = 17.;
 const PROSE_LINE_HEIGHT: f32 = 1.6;
 
+mod modal;
+
 pub const CONTEXT: &str = "SceneEditor";
 
 actions!(scene_editor, [ToggleItalic, ToggleBold, InsertSceneBreak, ToggleQuote]);
-
-pub fn init(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("ctrl-i", ToggleItalic, Some(CONTEXT)),
-        KeyBinding::new("ctrl-b", ToggleBold, Some(CONTEXT)),
-        KeyBinding::new("ctrl-shift-enter", InsertSceneBreak, Some(CONTEXT)),
-        KeyBinding::new("ctrl-alt-q", ToggleQuote, Some(CONTEXT)),
-    ]);
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViewMode {
@@ -100,6 +93,9 @@ pub struct SceneEditor {
     selection_words: usize,
     /// In live preview: the lines whose markers are shown, as last applied.
     revealed: Option<Range<usize>>,
+    /// The ranges hidden as tokens, which motions skip.
+    hidden: Vec<Range<usize>>,
+    modal: modal::Modal,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -126,9 +122,12 @@ impl SceneEditor {
             selection: 0..0,
             selection_words: 0,
             revealed: None,
+            hidden: Vec::new(),
+            modal: modal::Modal::new(Self::initial_mode(cx)),
             _subscriptions: subscriptions,
         };
         this.text_changed(cx);
+        this.sync_cursor_shape(cx);
         this
     }
 
@@ -242,6 +241,7 @@ impl SceneEditor {
     /// Called whenever the state notifies: cursor moves, selection, focus.
     fn state_notified(&mut self, cx: &mut Context<Self>) {
         if self.update_selection(cx) {
+            self.modal_selection_changed(cx);
             if self.view == ViewMode::Preview && Some(self.reveal_range()) != self.revealed {
                 self.sync_tokens(cx);
             }
@@ -292,6 +292,7 @@ impl SceneEditor {
             return; // A change event is on its way and will call us again.
         }
         let mut content = InputContent::new(state_text);
+        self.hidden.clear();
         if let Some(revealed) = revealed {
             let selection = &self.selection;
             let cuts = |r: &Range<usize>, at: usize| r.start < at && at < r.end;
@@ -312,6 +313,7 @@ impl SceneEditor {
                     Ok(content) => content,
                     Err(_) => continue,
                 };
+                self.hidden.push(r.clone());
             }
         }
         self.state.update(cx, |state, cx| {
@@ -414,6 +416,8 @@ fn toolbar_button(
 
 impl Render for SceneEditor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_modal(cx);
+        let key_context = self.key_context(cx);
         let theme = cx.theme();
         let toolbar = h_flex()
             .flex_none()
@@ -427,9 +431,11 @@ impl Render for SceneEditor {
             .child(toolbar_button("fmt-break", "Scene break", "Insert a scene break", InsertSceneBreak))
             .child(toolbar_button("fmt-quote", "Quote", "Block quote", ToggleQuote));
 
-        v_flex()
+        let root = v_flex()
             .size_full()
-            .key_context(CONTEXT)
+            .key_context(key_context)
+            .capture_key_down(cx.listener(Self::on_modal_key_down));
+        Self::modal_actions(root, cx)
             .on_action(cx.listener(Self::on_toggle_italic))
             .on_action(cx.listener(Self::on_toggle_bold))
             .on_action(cx.listener(Self::on_scene_break))

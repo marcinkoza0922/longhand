@@ -94,7 +94,8 @@ pub(crate) fn init(cx: &mut App) {
 pub use crate::number_input::{NumberInputEvent, NumberStep};
 pub use base::{InputBase, InputContextMenuCapabilities, InputStyles};
 pub use blink_cursor::CursorBlink;
-pub use cursor::Selection;
+// longhand: export CursorShape.
+pub use cursor::{CursorShape, Selection};
 pub use decorations::{
     GutterDecoration, GutterDecorationCollection, OverviewRulerDecoration,
     OverviewRulerDecorationCollection, OverviewRulerLane, RangeDecoration,

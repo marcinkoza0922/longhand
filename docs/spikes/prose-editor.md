@@ -113,6 +113,30 @@ Still open:
 - Typing at a hidden marker's edge: the cursor is either inside or outside the
   emphasis with no visual difference. Arrow keys step over the marker.
 
+### Modal editing (milestone 2)
+
+Helix and Vim modes run on the same `InputState`, with no fork of the editor:
+
+- **Key dispatch.** On Linux, GPUI tries key bindings first, then
+  `capture_key_down` listeners, then text input. Modal bindings are written
+  as `SceneEditor && mode == normal > Input` so they beat the input's own
+  bindings (`Input` is the deeper context). Unbound keys in normal mode are
+  swallowed in `capture_key_down` with `stop_propagation`. `set_readonly`
+  would also block typing, but it blocks undo and redo too
+  (`replay_history` checks `is_editable`).
+- **Selection.** The modal anchor and head are characters, with the
+  selection covering both. That is projected onto the input's byte range
+  (an empty range for a one-character cursor), and read back from it after
+  any change, so mouse clicks and undo keep the modal state right.
+- **Block caret.** GPUI Kit draws only a bar caret, so `gpui-base` is
+  vendored with a `CursorShape::Block` that is as wide as the character
+  under it and drawn translucent (`vendor/gpui-base/LONGHAND.md`).
+- **Hidden markers.** Motions run on the visible text (`motion::Text`, which
+  is the buffer minus the hidden token ranges), so `w` never stops on a
+  marker that can't be seen.
+- **Tests** use `simulate_keystrokes`. `simulate_input` bypasses key events,
+  so it would type even in normal mode.
+
 ## 4. Not verified yet
 
 - **Typing latency on long scenes.** No input injection tool is available on

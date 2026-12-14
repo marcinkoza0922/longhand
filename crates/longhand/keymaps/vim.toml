@@ -1,0 +1,160 @@
+# Longhand's Vim keymap, applied on top of the Standard keymap.
+#
+# Modal sections end in `> Input`: they then take precedence over the text
+# box's own keys (Escape, Enter, Backspace). The scene editor's context has a
+# `mode`: normal, select (visual), insert, operator while d, c or y waits
+# for a motion, or pending while a command (f, t, r) waits for a character;
+# `count` is set while a count is being typed.
+#
+# Text objects: i or a, then w (word), W (WORD), s (sentence),
+# p (paragraph), q or " (dialogue), l (line), S (scene).
+#
+# `leader` is the leader key from ~/.config/longhand/config.toml (default
+# space).
+
+[[section]]
+context = "SceneEditor && mode == insert > Input"
+
+[section.bindings]
+"escape" = "modal::NormalMode"
+"ctrl-[" = "modal::NormalMode"
+
+[[section]]
+context = "SceneEditor && mode == pending > Input"
+
+[section.bindings]
+"escape" = "modal::NormalMode"
+
+[[section]]
+# Motions: in normal mode they move, in visual mode they extend, and after an
+# operator they say what it acts on.
+context = "SceneEditor && (mode == normal || mode == select || mode == operator) > Input"
+
+[section.bindings]
+"escape" = "modal::NormalMode"
+"h" = "modal::Left"
+"j" = "modal::Down"
+"k" = "modal::Up"
+"l" = "modal::Right"
+"backspace" = "modal::Left"
+"enter" = "modal::Down"
+"tab" = false
+"w" = "modal::NextWordStart"
+"b" = "modal::PrevWordStart"
+"e" = "modal::NextWordEnd"
+"W" = "modal::NextLongWordStart"
+"B" = "modal::PrevLongWordStart"
+"E" = "modal::NextLongWordEnd"
+")" = "modal::NextSentence"
+"(" = "modal::PrevSentence"
+"}" = "modal::NextParagraph"
+"{" = "modal::PrevParagraph"
+"0" = "modal::Count0"
+"^" = "modal::FirstNonBlank"
+"$" = "modal::LineEnd"
+"g g" = "modal::DocumentStart"
+"G" = "modal::DocumentEnd"
+"f" = "modal::FindNext"
+"F" = "modal::FindPrev"
+"t" = "modal::TillNext"
+"T" = "modal::TillPrev"
+"1" = "modal::Count1"
+"2" = "modal::Count2"
+"3" = "modal::Count3"
+"4" = "modal::Count4"
+"5" = "modal::Count5"
+"6" = "modal::Count6"
+"7" = "modal::Count7"
+"8" = "modal::Count8"
+"9" = "modal::Count9"
+
+[[section]]
+context = "SceneEditor && (mode == normal || mode == select) > Input"
+
+[section.bindings]
+"d" = "modal::Delete"
+"c" = "modal::Change"
+"y" = "modal::Yank"
+"x" = "modal::DeleteChar"
+"delete" = "modal::DeleteChar"
+"r" = "modal::ReplaceChar"
+"p" = "modal::PasteAfter"
+"P" = "modal::PasteBefore"
+"V" = "modal::SelectLine"
+"/" = "input::Search"
+":" = "picker::Commands"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader b" = "picker::Recent"
+"leader ?" = "picker::Commands"
+
+[[section]]
+context = "SceneEditor && mode == normal > Input"
+
+[section.bindings]
+"i" = "modal::InsertBefore"
+"a" = "modal::InsertAfter"
+"I" = "modal::InsertLineStart"
+"A" = "modal::InsertLineEnd"
+"o" = "modal::OpenBelow"
+"O" = "modal::OpenAbove"
+"v" = "modal::SelectMode"
+"u" = "input::Undo"
+"ctrl-r" = "input::Redo"
+
+[[section]]
+context = "SceneEditor && mode == select > Input"
+
+[section.bindings]
+"v" = "modal::SelectMode"
+
+[[section]]
+# Text objects, after an operator (`dis`) or in visual mode (`vap`).
+context = "SceneEditor && (mode == operator || mode == select) > Input"
+
+[section.bindings]
+"i w" = "modal::InnerWord"
+"a w" = "modal::AroundWord"
+"i W" = "modal::InnerLongWord"
+"a W" = "modal::AroundLongWord"
+"i s" = "modal::InnerSentence"
+"a s" = "modal::AroundSentence"
+"i p" = "modal::InnerParagraph"
+"a p" = "modal::AroundParagraph"
+"i q" = "modal::InnerDialogue"
+"a q" = "modal::AroundDialogue"
+"i \"" = "modal::InnerDialogue"
+"a \"" = "modal::AroundDialogue"
+"i l" = "modal::InnerLine"
+"a l" = "modal::AroundLine"
+"i S" = "modal::InnerScene"
+"a S" = "modal::AroundScene"
+
+[[section]]
+# `dd`, `cc`, `yy`.
+context = "SceneEditor && mode == operator > Input"
+
+[section.bindings]
+"d" = "modal::CurrentLine"
+"c" = "modal::CurrentLine"
+"y" = "modal::CurrentLine"
+
+[[section]]
+# The binder's tree: move with j and k, filter with /.
+context = "Binder > Tree"
+
+[section.bindings]
+"j" = "ui::SelectDown"
+"k" = "ui::SelectUp"
+"h" = "ui::SelectLeft"
+"l" = "ui::SelectRight"
+"g g" = "ui::SelectFirst"
+"G" = "ui::SelectLast"
+"/" = "workspace::FilterBinder"
+"escape" = "workspace::FocusEditor"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader b" = "picker::Recent"
+"leader ?" = "picker::Commands"

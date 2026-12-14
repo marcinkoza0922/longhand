@@ -1,5 +1,17 @@
 use std::ops::{Range, RangeBounds};
 
+// longhand: a block caret, for the normal mode of modal (Helix and Vim)
+// keymaps. See vendor/gpui-base/LONGHAND.md.
+/// How the active caret is drawn.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Default)]
+pub enum CursorShape {
+    /// A thin bar between characters.
+    #[default]
+    Bar,
+    /// A translucent block over the character after the caret.
+    Block,
+}
+
 /// A selection in the text, represented by start and end byte indices.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Default)]
 pub struct Selection {

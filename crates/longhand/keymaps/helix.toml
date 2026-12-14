@@ -1,0 +1,130 @@
+# Longhand's Helix keymap, applied on top of the Standard keymap.
+#
+# Modal sections end in `> Input`: they then take precedence over the text
+# box's own keys (Escape, Enter, Backspace). The scene editor's context has a
+# `mode`: normal, select, insert, or pending while a command (f, t, r) waits
+# for a character; `count` is set while a count is being typed.
+#
+# Text objects follow Helix: `mi` and `ma`, then w (word), W (WORD),
+# s (sentence), p (paragraph), q or " (dialogue), l (line), S (scene).
+#
+# `leader` is the leader key from ~/.config/longhand/config.toml (default
+# space).
+
+[[section]]
+context = "SceneEditor && mode == insert > Input"
+
+[section.bindings]
+"escape" = "modal::NormalMode"
+
+[[section]]
+context = "SceneEditor && mode == pending > Input"
+
+[section.bindings]
+"escape" = "modal::NormalMode"
+
+[[section]]
+# Normal and select mode share most keys; select mode extends instead of
+# moving.
+context = "SceneEditor && (mode == normal || mode == select) > Input"
+
+[section.bindings]
+"escape" = "modal::NormalMode"
+"h" = "modal::Left"
+"j" = "modal::Down"
+"k" = "modal::Up"
+"l" = "modal::Right"
+"backspace" = "modal::Left"
+"enter" = "modal::Down"
+"tab" = false
+"w" = "modal::NextWordStart"
+"b" = "modal::PrevWordStart"
+"e" = "modal::NextWordEnd"
+"W" = "modal::NextLongWordStart"
+"B" = "modal::PrevLongWordStart"
+"E" = "modal::NextLongWordEnd"
+"g g" = "modal::DocumentStart"
+"g e" = "modal::DocumentEnd"
+"g h" = "modal::LineStart"
+"g l" = "modal::LineEnd"
+"g s" = "modal::FirstNonBlank"
+"] p" = "modal::NextParagraph"
+"[ p" = "modal::PrevParagraph"
+"] s" = "modal::NextSentence"
+"[ s" = "modal::PrevSentence"
+"f" = "modal::FindNext"
+"F" = "modal::FindPrev"
+"t" = "modal::TillNext"
+"T" = "modal::TillPrev"
+"r" = "modal::ReplaceChar"
+"i" = "modal::InsertBefore"
+"a" = "modal::InsertAfter"
+"I" = "modal::InsertLineStart"
+"A" = "modal::InsertLineEnd"
+"o" = "modal::OpenBelow"
+"O" = "modal::OpenAbove"
+"v" = "modal::SelectMode"
+"x" = "modal::SelectLine"
+";" = "modal::CollapseSelection"
+"%" = "modal::SelectAll"
+"d" = "modal::Delete"
+"delete" = "modal::Delete"
+"c" = "modal::Change"
+"y" = "modal::Yank"
+"p" = "modal::PasteAfter"
+"P" = "modal::PasteBefore"
+"u" = "input::Undo"
+"U" = "input::Redo"
+"/" = "input::Search"
+":" = "picker::Commands"
+"m i w" = "modal::InnerWord"
+"m a w" = "modal::AroundWord"
+"m i W" = "modal::InnerLongWord"
+"m a W" = "modal::AroundLongWord"
+"m i s" = "modal::InnerSentence"
+"m a s" = "modal::AroundSentence"
+"m i p" = "modal::InnerParagraph"
+"m a p" = "modal::AroundParagraph"
+"m i q" = "modal::InnerDialogue"
+"m a q" = "modal::AroundDialogue"
+"m i \"" = "modal::InnerDialogue"
+"m a \"" = "modal::AroundDialogue"
+"m i l" = "modal::InnerLine"
+"m a l" = "modal::AroundLine"
+"m i S" = "modal::InnerScene"
+"m a S" = "modal::AroundScene"
+"0" = "modal::Count0"
+"1" = "modal::Count1"
+"2" = "modal::Count2"
+"3" = "modal::Count3"
+"4" = "modal::Count4"
+"5" = "modal::Count5"
+"6" = "modal::Count6"
+"7" = "modal::Count7"
+"8" = "modal::Count8"
+"9" = "modal::Count9"
+# Pickers
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader b" = "picker::Recent"
+"leader ?" = "picker::Commands"
+
+[[section]]
+# The binder's tree: move with j and k, filter with /.
+context = "Binder > Tree"
+
+[section.bindings]
+"j" = "ui::SelectDown"
+"k" = "ui::SelectUp"
+"h" = "ui::SelectLeft"
+"l" = "ui::SelectRight"
+"g g" = "ui::SelectFirst"
+"g e" = "ui::SelectLast"
+"/" = "workspace::FilterBinder"
+"escape" = "workspace::FocusEditor"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader b" = "picker::Recent"
+"leader ?" = "picker::Commands"

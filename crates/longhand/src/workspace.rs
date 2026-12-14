@@ -12,9 +12,10 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::list::ListItem;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::tree::{TreeState, tree};
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use gpui_base::actions::{SelectFirst, SelectLast};
 use longhand_core::vcs::{CommitOutcome, HeldBack, Vcs};
 use longhand_core::{Error, Project, Slug};
 
@@ -43,31 +44,17 @@ actions!(
         MoveItemUp,
         MoveItemDown,
         DeleteItem,
+        MoveSceneToChapter,
+        /// Type to filter the binder.
+        FilterBinder,
+        ClearBinderFilter,
+        /// Open the item selected in the binder.
+        OpenItem,
     ]
 );
 
-const CONTEXT: &str = "Workspace";
+pub const CONTEXT: &str = "Workspace";
 const BINDER_CONTEXT: &str = "Binder";
-
-pub fn init(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("ctrl-n", NewScene, Some(CONTEXT)),
-        KeyBinding::new("ctrl-alt-n", NewChapter, Some(CONTEXT)),
-        KeyBinding::new("ctrl-s", Save, Some(CONTEXT)),
-        KeyBinding::new("ctrl-alt-s", Checkpoint, Some(CONTEXT)),
-        KeyBinding::new("ctrl-alt-b", ToggleBinder, Some(CONTEXT)),
-        KeyBinding::new("ctrl-e", CycleEditorView, Some(CONTEXT)),
-        KeyBinding::new("ctrl-1", FocusBinder, Some(CONTEXT)),
-        KeyBinding::new("ctrl-2", FocusEditor, Some(CONTEXT)),
-        KeyBinding::new("f2", RenameItem, Some(CONTEXT)),
-        KeyBinding::new("shift-f2", ChangeItemId, Some(CONTEXT)),
-        // Reordering and deleting only from the binder, so they can't happen
-        // by accident while writing.
-        KeyBinding::new("alt-up", MoveItemUp, Some(BINDER_CONTEXT)),
-        KeyBinding::new("alt-down", MoveItemDown, Some(BINDER_CONTEXT)),
-        KeyBinding::new("delete", DeleteItem, Some(BINDER_CONTEXT)),
-    ]);
-}
 
 #[derive(Debug)]
 enum SaveState {
@@ -96,6 +83,7 @@ struct OpenScene {
 pub struct Workspace {
     project: Project,
     binder: Entity<TreeState>,
+    binder_filter: Entity<InputState>,
     open: Option<OpenScene>,
     view_mode: ViewMode,
     show_binder: bool,
@@ -109,6 +97,10 @@ pub struct Workspace {
     /// The last error from a binder action, shown in the status bar.
     notice: Option<SharedString>,
     ui_state: UiStateStore,
+    /// Command names, most recently run first.
+    recent_commands: Vec<String>,
+    /// Binder ids of recently opened items, most recent first.
+    recent_items: Vec<String>,
     focus: FocusHandle,
     _dialog_subscription: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
@@ -124,9 +116,11 @@ impl Workspace {
         for problem in &project.problems {
             eprintln!("longhand: {}: {}", problem.path.display(), problem.message);
         }
-        let binder = cx.new(|cx| TreeState::new(cx).items(binder::items(&project)));
+        let binder = cx.new(|cx| TreeState::new(cx).items(binder::items(&project, "")));
+        let binder_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
         let subscriptions = vec![
             cx.observe_in(&binder, window, Self::on_binder_changed),
+            cx.subscribe_in(&binder_filter, window, Self::on_binder_filter_event),
             cx.on_app_quit(|this, cx| {
                 this.shutdown(cx);
                 async {}
@@ -140,6 +134,7 @@ impl Workspace {
         let mut this = Self {
             project,
             binder,
+            binder_filter,
             open: None,
             view_mode: restored.view.as_deref().and_then(ViewMode::from_key).unwrap_or(ViewMode::Source),
             show_binder: !restored.hide_binder,
@@ -151,6 +146,8 @@ impl Workspace {
             idle_commit: None,
             notice: None,
             ui_state,
+            recent_commands: restored.recent_commands.clone(),
+            recent_items: restored.recent.clone(),
             focus: cx.focus_handle(),
             _dialog_subscription: None,
             _subscriptions: subscriptions,
@@ -197,8 +194,8 @@ impl Workspace {
             editor.update(cx, |editor, cx| editor.focus(window, cx));
         }
         self.open = Some(OpenScene { id: id.clone(), editor, _subscription: subscription });
-        self.select_in_binder(&BinderRef::Scene(id), cx);
-        self.persist_ui_state(cx);
+        self.select_in_binder(&BinderRef::Scene(id.clone()), cx);
+        self.remember_item(&BinderRef::Scene(id), cx);
         cx.notify();
     }
 
@@ -279,6 +276,8 @@ impl Workspace {
             cursor,
             view: Some(self.view_mode.key().to_owned()),
             hide_binder: !self.show_binder,
+            recent_commands: self.recent_commands.clone(),
+            recent: self.recent_items.clone(),
         });
     }
 
@@ -376,7 +375,8 @@ impl Workspace {
 
     fn refresh_binder(&mut self, cx: &mut Context<Self>) {
         let selected = self.target(cx);
-        let items = binder::items(&self.project);
+        let filter = self.binder_filter.read(cx).value();
+        let items = binder::items(&self.project, &filter);
         self.binder.update(cx, |tree, cx| tree.set_items(items, cx));
         if let Some(item) = selected {
             self.select_in_binder(&item, cx);
@@ -384,9 +384,80 @@ impl Workspace {
         cx.notify();
     }
 
+    fn on_binder_filter_event(
+        &mut self,
+        _: &Entity<InputState>,
+        event: &InputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            InputEvent::Change => {
+                self.refresh_binder(cx);
+                self.select_first_binder_match(cx);
+            }
+            // Enter takes the writer to the results.
+            InputEvent::PressEnter { .. } => self.binder.update(cx, |tree, cx| tree.focus(window, cx)),
+            _ => {}
+        }
+    }
+
+    /// Select the first scene or entity in the binder, if the filter left any.
+    fn select_first_binder_match(&mut self, cx: &mut Context<Self>) {
+        self.binder.update(cx, |tree, cx| {
+            let first = (0..).map_while(|ix| tree.entry(ix).map(|e| (ix, e.is_folder()))).find(|(_, folder)| !folder);
+            if let Some((ix, _)) = first {
+                tree.set_selected_index(Some(ix), cx);
+                tree.scroll_to_item(ix, ScrollStrategy::Nearest);
+            }
+        });
+    }
+
+    fn on_filter_binder(&mut self, _: &FilterBinder, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_binder = true;
+        self.binder_filter.update(cx, |input, cx| {
+            let len = input.text().len();
+            input.set_selected_range(0..len, cx);
+            input.focus(window, cx);
+        });
+        cx.notify();
+    }
+
+    fn on_clear_binder_filter(&mut self, _: &ClearBinderFilter, window: &mut Window, cx: &mut Context<Self>) {
+        self.binder_filter.update(cx, |input, cx| input.set_value("", window, cx));
+        self.refresh_binder(cx);
+        self.binder.update(cx, |tree, cx| tree.focus(window, cx));
+    }
+
+    fn on_open_item(&mut self, _: &OpenItem, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(BinderRef::Scene(id)) = self.target(cx) {
+            self.open_scene(id, true, window, cx);
+            self.on_focus_editor(&FocusEditor, window, cx);
+        }
+    }
+
+    fn on_binder_first(&mut self, _: &SelectFirst, _: &mut Window, cx: &mut Context<Self>) {
+        self.binder.update(cx, |tree, cx| {
+            tree.set_selected_index(Some(0), cx);
+            tree.scroll_to_item(0, ScrollStrategy::Top);
+        });
+    }
+
+    fn on_binder_last(&mut self, _: &SelectLast, _: &mut Window, cx: &mut Context<Self>) {
+        self.binder.update(cx, |tree, cx| {
+            let last = (0..).take_while(|ix| tree.entry(*ix).is_some()).last();
+            if let Some(ix) = last {
+                tree.set_selected_index(Some(ix), cx);
+                tree.scroll_to_item(ix, ScrollStrategy::Bottom);
+            }
+        });
+    }
+
     fn select_in_binder(&self, item: &BinderRef, cx: &mut Context<Self>) {
         let id = item.id();
         self.binder.update(cx, |tree, cx| {
+            // Expands collapsed groups on the way, for items picked by name.
+            tree.reveal_item(&id, ScrollStrategy::Nearest, cx);
             let ix = tree.index_of(&id);
             if ix != tree.selected_index() {
                 tree.set_selected_index(ix, cx);
@@ -779,6 +850,9 @@ impl Workspace {
                     .text_color(theme.muted_foreground)
                     .child(self.project.title().to_uppercase()),
             )
+            .on_action(cx.listener(Self::on_binder_first))
+            .on_action(cx.listener(Self::on_binder_last))
+            .child(div().px_2().pb_2().child(Input::new(&self.binder_filter).small()))
             .child(
                 tree(&self.binder, move |ix, entry, selected, _, _| {
                     let item = entry.item();
@@ -814,6 +888,7 @@ impl Workspace {
                             .separator()
                             .menu("Move up", Box::new(MoveItemUp))
                             .menu("Move down", Box::new(MoveItemDown))
+                            .menu("Move to chapter…", Box::new(MoveSceneToChapter))
                             .separator()
                             .menu("Delete…", Box::new(DeleteItem)),
                         _ => menu.menu("New scene", Box::new(NewScene)).menu("New chapter", Box::new(NewChapter)),
@@ -856,6 +931,7 @@ impl Workspace {
         let held = self.held_back.len();
         let plural = |n: usize| if n == 1 { "" } else { "s" };
 
+        let mode = self.open.as_ref().and_then(|open| open.editor.read(cx).mode_label(cx));
         h_flex()
             .h(px(26.))
             .px_3()
@@ -866,6 +942,7 @@ impl Workspace {
             .border_color(theme.status_bar_border)
             .text_xs()
             .text_color(theme.muted_foreground)
+            .children(mode.map(|m| div().min_w(px(64.)).font_semibold().text_color(theme.foreground).child(m)))
             .children(title.map(|t| div().text_color(theme.foreground).child(t)))
             .when(counts.selection > 0, |this| this.child(format!("Selection: {}", format_count(counts.selection))))
             .children(counts.scene.map(|w| format!("Scene: {}", format_count(w))))
@@ -973,11 +1050,21 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_move_up))
             .on_action(cx.listener(Self::on_move_down))
             .on_action(cx.listener(Self::on_delete))
+            .on_action(cx.listener(Self::on_move_to_chapter))
+            .on_action(cx.listener(Self::on_filter_binder))
+            .on_action(cx.listener(Self::on_clear_binder_filter))
+            .on_action(cx.listener(Self::on_open_item))
+            .on_action(cx.listener(Self::on_commands))
+            .on_action(cx.listener(Self::on_pick_scene))
+            .on_action(cx.listener(Self::on_pick_entity))
+            .on_action(cx.listener(Self::on_pick_anything))
+            .on_action(cx.listener(Self::on_pick_recent))
             .size_full()
             .child(div().flex_1().min_h_0().child(main))
             .child(self.render_status_bar(&counts, cx))
     }
 }
 
+mod pickers;
 #[cfg(test)]
 mod tests;

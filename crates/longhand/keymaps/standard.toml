@@ -1,0 +1,70 @@
+# Longhand's Standard keymap: CUA-style Ctrl-chords.
+#
+# The Helix and Vim presets are applied on top of this file, so these
+# bindings work in every preset unless a preset rebinds the key. To change a
+# binding, add a section to ~/.config/longhand/keymap.toml in the same format;
+# it is applied last. `false` unbinds a key.
+#
+# Contexts: Workspace (the whole project window), Binder (the left panel:
+# its filter field is `Binder > Input`, the tree `Binder > Tree`),
+# SceneEditor (the prose editor).
+
+[[section]]
+# Everywhere, including the welcome screen.
+
+[section.bindings]
+"ctrl-shift-n" = "longhand::NewProject"
+"ctrl-o" = "longhand::OpenProject"
+"ctrl-q" = "longhand::Quit"
+
+[[section]]
+context = "Workspace"
+
+[section.bindings]
+"ctrl-n" = "workspace::NewScene"
+"ctrl-alt-n" = "workspace::NewChapter"
+"ctrl-s" = "workspace::Save"
+"ctrl-alt-s" = "workspace::Checkpoint"
+"ctrl-alt-b" = "workspace::ToggleBinder"
+"ctrl-e" = "workspace::CycleEditorView"
+"ctrl-1" = "workspace::FocusBinder"
+"ctrl-2" = "workspace::FocusEditor"
+"f2" = "workspace::RenameItem"
+"shift-f2" = "workspace::ChangeItemId"
+"ctrl-shift-m" = "workspace::MoveSceneToChapter"
+# Pickers
+"ctrl-shift-p" = "picker::Commands"
+"ctrl-p" = "picker::Scenes"
+"ctrl-shift-e" = "picker::Entities"
+"ctrl-t" = "picker::Everything"
+"ctrl-r" = "picker::Recent"
+
+[[section]]
+# Reordering and deleting only from the binder's tree, so they can't happen
+# by accident while writing or filtering.
+context = "Binder > Tree"
+
+[section.bindings]
+"alt-up" = "workspace::MoveItemUp"
+"alt-down" = "workspace::MoveItemDown"
+"delete" = "workspace::DeleteItem"
+"enter" = "workspace::OpenItem"
+"ctrl-f" = "workspace::FilterBinder"
+"home" = "ui::SelectFirst"
+"end" = "ui::SelectLast"
+
+[[section]]
+context = "Binder > Input"
+
+[section.bindings]
+"escape" = "workspace::ClearBinderFilter"
+"down" = "workspace::FocusBinder"
+
+[[section]]
+context = "SceneEditor"
+
+[section.bindings]
+"ctrl-i" = "scene_editor::ToggleItalic"
+"ctrl-b" = "scene_editor::ToggleBold"
+"ctrl-shift-enter" = "scene_editor::InsertSceneBreak"
+"ctrl-alt-q" = "scene_editor::ToggleQuote"

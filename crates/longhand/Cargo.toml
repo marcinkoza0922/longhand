@@ -11,9 +11,14 @@ publish.workspace = true
 longhand-core.workspace = true
 anyhow.workspace = true
 gpui-kit = "0.13"
+# Vendored (vendor/gpui-base); used directly for what gpui-kit doesn't re-export.
+gpui-base = "0.13"
 serde.workspace = true
+serde_json.workspace = true
 toml.workspace = true
 uuid.workspace = true
+nucleo-matcher = "0.3.1"
+toml_edit = "0.25.21"
 
 [dev-dependencies]
 # GPUI's headless test platform. `gpui` must name the same crate gpui-kit uses,

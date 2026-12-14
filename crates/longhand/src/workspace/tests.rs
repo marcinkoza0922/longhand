@@ -15,7 +15,7 @@ const SCENE: &str = "manuscript/scenes/untitled-scene.md";
 fn init(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
-        crate::app::init(cx);
+        crate::app::init_with(crate::config::Config::default(), None, cx);
     });
 }
 
@@ -400,4 +400,186 @@ fn checkpoint_commits_with_the_writers_message(cx: &mut TestAppContext) {
     let message = repo.head_commit().unwrap().message_raw().unwrap().to_string();
     assert!(message.contains("M manuscript/scenes/untitled-scene.md"), "{message}");
     workspace.read_with(cx, |ws, _| assert!(matches!(&ws.commit_state, super::CommitState::Done(s) if s == "Before the rewrite")));
+}
+
+#[gpui::test]
+fn command_palette_runs_commands_and_remembers_them(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    workspace.read_with(cx, |ws, _| assert!(ws.show_binder));
+    cx.simulate_keystrokes("ctrl-shift-p");
+    cx.run_until_parked();
+    cx.simulate_input("tog bind");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| {
+        assert!(!ws.show_binder, "the command ran");
+        assert_eq!(ws.recent_commands, ["workspace::ToggleBinder"]);
+    });
+
+    // Focus is back in the editor.
+    cx.simulate_input("Prose.");
+    assert_eq!(editor_text(&workspace, cx), "Prose.");
+
+    // The recent command comes first, so Enter runs it again.
+    cx.simulate_keystrokes("ctrl-shift-p");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| assert!(ws.show_binder));
+}
+
+#[gpui::test]
+fn scene_picker_opens_the_scene(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    workspace.update(cx, |ws, cx| {
+        let id = Slug::new("untitled-scene").unwrap();
+        ws.project.rename_scene(&id, "Dockside").unwrap();
+        ws.refresh_binder(cx);
+    });
+    cx.simulate_keystrokes("ctrl-n");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open.as_ref().unwrap().id.as_str(), "untitled-scene-2"));
+
+    cx.simulate_keystrokes("ctrl-p");
+    cx.run_until_parked();
+    cx.simulate_input("dock");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open.as_ref().unwrap().id.as_str(), "untitled-scene"));
+    cx.simulate_input("Typed.");
+    assert_eq!(editor_text(&workspace, cx), "Typed.", "the picked scene has focus");
+
+    // Recent toggles back to the previous scene.
+    cx.simulate_keystrokes("ctrl-r enter");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open.as_ref().unwrap().id.as_str(), "untitled-scene-2"));
+}
+
+#[gpui::test]
+fn entity_picker_reveals_the_entity_in_the_binder(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
+    fs::create_dir_all(root.join("bible/characters")).unwrap();
+    fs::write(
+        root.join("bible/characters/mara-voss.md"),
+        "---\nid: mara-voss\ntype: character\nname: Mara Voss\naliases: [the Voss girl]\n---\n",
+    )
+    .unwrap();
+    workspace.update(cx, |ws, cx| {
+        ws.project = Project::open(&root).unwrap();
+        ws.refresh_binder(cx);
+    });
+    cx.simulate_keystrokes("ctrl-shift-e");
+    cx.run_until_parked();
+    cx.simulate_input("voss girl");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| {
+        let selected = ws.binder.read(cx).selected_item().map(|i| i.id.clone());
+        assert_eq!(selected.as_deref(), Some("entity:mara-voss"));
+    });
+}
+
+#[gpui::test]
+fn move_to_chapter_asks_which_chapter(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_keystrokes("ctrl-alt-n");
+    cx.run_until_parked();
+    workspace.update_in(cx, |ws, window, cx| ws.open_scene(Slug::new("untitled-scene").unwrap(), true, window, cx));
+    cx.run_until_parked();
+
+    // Through the palette, as a command that asks for its argument.
+    cx.simulate_keystrokes("ctrl-shift-p");
+    cx.simulate_input("move scene to");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_input("chapter 2");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| {
+        let chapters = &ws.project.structure.chapters;
+        assert!(chapters[0].scenes.is_empty());
+        assert_eq!(chapters[1].scenes.iter().map(|s| s.as_str()).collect::<Vec<_>>(), ["untitled-scene-2", "untitled-scene"]);
+    });
+}
+
+#[gpui::test]
+fn binder_filter_narrows_the_tree(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    workspace.update(cx, |ws, cx| {
+        let id = Slug::new("untitled-scene").unwrap();
+        ws.project.rename_scene(&id, "Dockside").unwrap();
+        ws.project.create_scene(&ws.project.structure.chapters[0].id.clone(), "The Admiralty").unwrap();
+        ws.refresh_binder(cx);
+    });
+    let visible = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
+        workspace.read_with(cx, |ws, cx| {
+            let tree = ws.binder.read(cx);
+            (0..).map_while(|ix| tree.entry(ix).map(|e| e.item().label.to_string())).collect::<Vec<_>>()
+        })
+    };
+    assert!(visible(&workspace, cx).contains(&"The Admiralty".to_owned()));
+
+    cx.simulate_keystrokes("ctrl-1 ctrl-f");
+    cx.simulate_input("dock");
+    cx.run_until_parked();
+    assert_eq!(visible(&workspace, cx), ["Manuscript", "Chapter 1", "Dockside"]);
+
+    // Enter goes to the results, and Enter again opens the scene.
+    cx.simulate_keystrokes("enter enter");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open.as_ref().unwrap().id.as_str(), "untitled-scene"));
+    cx.simulate_input("Typed.");
+    assert_eq!(editor_text(&workspace, cx), "Typed.", "the scene has focus");
+
+    // Escape in the filter clears it.
+    cx.simulate_keystrokes("ctrl-1 ctrl-f escape");
+    cx.run_until_parked();
+    assert!(visible(&workspace, cx).contains(&"The Admiralty".to_owned()));
+}
+
+#[gpui::test]
+fn vim_keys_move_in_the_binder(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        let config = crate::config::Config {
+            keymap: crate::config::KeymapConfig { preset: crate::config::Preset::Vim, ..Default::default() },
+        };
+        crate::app::init_with(config, None, cx);
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    let selected = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
+        workspace.read_with(cx, |ws, cx| ws.binder.read(cx).selected_item().map(|i| i.id.to_string()))
+    };
+    cx.simulate_keystrokes("ctrl-1 g g");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("group:manuscript"));
+    cx.simulate_keystrokes("j j");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("scene:untitled-scene"));
+    cx.simulate_keystrokes("G");
+    cx.run_until_parked();
+    let last = workspace.read_with(cx, |ws, cx| {
+        let tree = ws.binder.read(cx);
+        (0..).map_while(|ix| tree.entry(ix).map(|e| e.item().id.to_string())).last()
+    });
+    assert!(last.as_deref().is_some_and(|id| id.starts_with("type:")), "{last:?}");
+    assert_eq!(selected(&workspace, cx), last);
+    // Typing letters in the binder doesn't leak anywhere: k moves back up.
+    cx.simulate_keystrokes("k");
+    cx.run_until_parked();
+    assert_ne!(selected(&workspace, cx), last);
+}
+
+#[gpui::test]
+fn command_line_aliases_win(cx: &mut TestAppContext) {
+    let (_dir, root, _workspace, cx) = setup_with_root(cx);
+    cx.simulate_input("Unsaved.");
+    cx.simulate_keystrokes("ctrl-shift-p");
+    cx.simulate_input(":w");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(fs::read_to_string(root.join(SCENE)).unwrap().ends_with("\nUnsaved."), ":w saved");
 }

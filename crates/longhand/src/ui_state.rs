@@ -17,6 +17,10 @@ pub struct UiState {
     /// Editor view: `source`, `preview` or `rendered`.
     pub view: Option<String>,
     pub hide_binder: bool,
+    /// Command names, most recently run first.
+    pub recent_commands: Vec<String>,
+    /// Binder ids (`scene:dockside`) of recently opened items, most recent first.
+    pub recent: Vec<String>,
 }
 
 /// Where a project's UI state lives. `None` keeps nothing (used by tests).
