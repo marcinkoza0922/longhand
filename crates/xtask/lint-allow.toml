@@ -25,7 +25,6 @@ rs_files = [
     "crates/longhand-core/src/agent/tests.rs",
     "crates/longhand-core/src/annotation.rs",
     "crates/longhand-core/src/diff.rs",
-    "crates/longhand-core/src/export/epub/tests.rs",
     "crates/longhand-core/src/import/docx.rs",
     "crates/longhand-core/src/import/rtf.rs",
     "crates/longhand-core/src/import/scrivener.rs",
