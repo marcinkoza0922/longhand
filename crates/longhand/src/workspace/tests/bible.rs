@@ -1,0 +1,252 @@
+//! The story bible in the workspace: entity sheets, bible actions, the
+//! inspector's data.
+
+use std::fs;
+use std::path::PathBuf;
+
+use gpui::{Entity, TestAppContext, VisualTestContext};
+use longhand_core::{Project, Slug};
+
+use super::{head_summary, init, open};
+use crate::binder::BinderRef;
+use crate::inspector::InspectorEvent;
+use crate::ui_state::UiStateStore;
+use crate::workspace::{Doc, Workspace};
+
+const SCENE: &str = "manuscript/scenes/untitled-scene.md";
+const MARA: &str = "bible/characters/mara-voss.md";
+
+fn slug(s: &str) -> Slug {
+    Slug::new(s).unwrap()
+}
+
+/// A project with Mara (agent-generated), a location, and a scene that
+/// mentions both.
+fn bible_project(dir: &tempfile::TempDir) -> PathBuf {
+    let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    fs::create_dir_all(root.join("bible/characters")).unwrap();
+    fs::create_dir_all(root.join("bible/locations")).unwrap();
+    fs::write(
+        root.join(MARA),
+        "---\nid: mara-voss\ntype: character\nname: Mara Voss\naliases: [Mara]\nprovenance: agent\n---\n\nA smuggler's daughter.\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("bible/characters/tobin.md"),
+        "---\nid: tobin\ntype: character\nname: Tobin\nprovenance: human\n---\n\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("bible/locations/dockside.md"),
+        "---\nid: dockside\ntype: location\nname: Dockside\n---\n\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join(SCENE),
+        "---\nid: untitled-scene\ntitle: Untitled scene\npov: mara-voss\n---\n\nMara walked to Dockside. Mara's hands were cold.\n",
+    )
+    .unwrap();
+    root
+}
+
+fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspace>, &mut VisualTestContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = bible_project(&dir);
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    (dir, root, workspace, cx)
+}
+
+fn open_target(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<BinderRef> {
+    workspace.read_with(cx, |ws, _| ws.open.as_ref().map(|open| open.target.clone()))
+}
+
+fn select(workspace: &Entity<Workspace>, item: BinderRef, cx: &mut VisualTestContext) {
+    workspace.update(cx, |ws, cx| ws.select_in_binder(&item, cx));
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn selecting_an_entity_in_the_binder_opens_its_sheet(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    select(&workspace, BinderRef::Entity(slug("mara-voss")), cx);
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("mara-voss"))));
+    workspace.read_with(cx, |ws, cx| {
+        let Some(Doc::Entity(sheet)) = ws.open.as_ref().map(|o| &o.doc) else { panic!("not a sheet") };
+        assert_eq!(sheet.read(cx).prose(cx), "A smuggler's daughter.\n");
+    });
+
+    // Entity types open with Enter, not on selection.
+    select(&workspace, BinderRef::EntityType(slug("character")), cx);
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("mara-voss"))));
+    cx.simulate_keystrokes("ctrl-1 enter");
+    cx.run_until_parked();
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::EntityType(slug("character"))));
+}
+
+#[gpui::test]
+fn new_entity_asks_for_a_name_and_opens_the_sheet(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    // The type comes from the selection.
+    select(&workspace, BinderRef::EntityType(slug("character")), cx);
+    cx.simulate_keystrokes("ctrl-alt-e");
+    cx.run_until_parked();
+    cx.simulate_input("Lira Hale");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let text = fs::read_to_string(root.join("bible/characters/lira-hale.md")).unwrap();
+    assert!(text.contains("name: Lira Hale"), "{text}");
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("lira-hale"))));
+    workspace.read_with(cx, |ws, _| assert!(ws.notice.is_none(), "{:?}", ws.notice));
+
+    // Without a type to go by, a picker asks for one first.
+    workspace.update_in(cx, |ws, window, cx| ws.open_scene(slug("untitled-scene"), true, window, cx));
+    select(&workspace, BinderRef::Scene(slug("untitled-scene")), cx);
+    cx.simulate_keystrokes("ctrl-alt-e");
+    cx.run_until_parked();
+    cx.simulate_input("Locat");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_input("Saint Aldric");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(root.join("bible/locations/saint-aldric.md").is_file());
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("saint-aldric"))));
+}
+
+#[gpui::test]
+fn the_open_entity_is_restored(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = bible_project(&dir);
+    let state = dir.path().join("state/ui.toml");
+    {
+        let (workspace, cx) = open(cx, &root, UiStateStore::at(state.clone()));
+        workspace.update_in(cx, |ws, window, cx| ws.go_to(BinderRef::Entity(slug("tobin")), window, cx));
+        workspace.update(cx, |ws, cx| ws.shutdown(cx));
+    }
+    let (workspace, cx) = open(cx, &root, UiStateStore::at(state));
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("tobin"))));
+}
+
+#[gpui::test]
+fn inspector_data_for_scenes_and_entities(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    workspace.read_with(cx, |ws, cx| {
+        let scene = ws.scene_info(&slug("untitled-scene"), cx).unwrap();
+        assert_eq!(scene.mentions, vec![(slug("mara-voss"), 2), (slug("dockside"), 1)]);
+        assert_eq!(scene.chapter.as_deref(), Some("Chapter 1"));
+
+        let mara = ws.entity_info(&slug("mara-voss"));
+        assert_eq!(mara.mentioned_in, vec![(slug("untitled-scene"), "Untitled scene".to_owned(), 2)]);
+        assert_eq!(
+            mara.referenced_by,
+            vec![(BinderRef::Scene(slug("untitled-scene")), "POV of Untitled scene".to_owned())]
+        );
+    });
+}
+
+#[gpui::test]
+fn inspector_edits_scene_metadata(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    let mut meta = workspace.read_with(cx, |ws, _| ws.project.scene(&slug("untitled-scene")).unwrap().meta().clone());
+    meta.title = "Arrival".into();
+    meta.pov = Some(slug("tobin"));
+    let inspector = workspace.read_with(cx, |ws, _| ws.inspector.clone());
+    inspector.update(cx, |_, cx| cx.emit(InspectorEvent::SceneMetaChanged(meta)));
+    cx.run_until_parked();
+    let text = fs::read_to_string(root.join(SCENE)).unwrap();
+    assert!(text.contains("title: Arrival") && text.contains("pov: tobin"), "{text}");
+    assert!(text.ends_with("Mara's hands were cold.\n"), "prose kept: {text}");
+    workspace.read_with(cx, |ws, cx| {
+        let label = ws.binder.read(cx).selected_item().map(|i| i.label.clone());
+        assert_eq!(label.as_deref(), Some("Arrival"));
+    });
+
+    // Opening something from the inspector.
+    inspector.update(cx, |_, cx| cx.emit(InspectorEvent::Open(BinderRef::Entity(slug("dockside")))));
+    cx.run_until_parked();
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("dockside"))));
+}
+
+#[gpui::test]
+fn changing_an_entity_id_updates_references(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    select(&workspace, BinderRef::Entity(slug("mara-voss")), cx);
+    cx.simulate_keystrokes("shift-f2");
+    cx.run_until_parked();
+    cx.simulate_input("mara");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| assert!(ws.notice.is_none(), "{:?}", ws.notice));
+    assert!(!root.join(MARA).exists());
+    assert!(root.join("bible/characters/mara.md").is_file());
+    let scene = fs::read_to_string(root.join(SCENE)).unwrap();
+    assert!(scene.contains("pov: mara\n"), "{scene}");
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("mara"))));
+}
+
+#[gpui::test]
+fn marking_an_entity_reviewed(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    select(&workspace, BinderRef::Entity(slug("mara-voss")), cx);
+    cx.simulate_keystrokes("ctrl-alt-enter");
+    cx.run_until_parked();
+    let text = fs::read_to_string(root.join(MARA)).unwrap();
+    assert!(text.contains("provenance: confirmed"), "{text}");
+    workspace.read_with(cx, |ws, _| assert!(ws.notice.is_none(), "{:?}", ws.notice));
+
+    // Only generated entities can be confirmed.
+    select(&workspace, BinderRef::Entity(slug("tobin")), cx);
+    cx.simulate_keystrokes("ctrl-alt-enter");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| assert!(ws.notice.is_some()));
+}
+
+#[gpui::test]
+fn deleting_an_entity_asks_and_commits_first(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    select(&workspace, BinderRef::Entity(slug("tobin")), cx);
+    cx.simulate_keystrokes("ctrl-1");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("delete");
+    cx.run_until_parked();
+    assert!(root.join("bible/characters/tobin.md").is_file(), "deleted without asking");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(!root.join("bible/characters/tobin.md").exists());
+    assert_ne!(head_summary(&root), "Created project", "a snapshot was committed first");
+    workspace.read_with(cx, |ws, _| {
+        assert!(ws.open.is_none());
+        assert!(ws.project.entity(&slug("tobin")).is_none());
+    });
+}
+
+#[gpui::test]
+fn entity_types_with_entities_cant_be_deleted(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    select(&workspace, BinderRef::EntityType(slug("character")), cx);
+    cx.simulate_keystrokes("ctrl-1 delete");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| assert!(ws.notice.is_some()));
+    assert!(root.join("bible/types/character.toml").is_file());
+
+    select(&workspace, BinderRef::EntityType(slug("concept")), cx);
+    cx.simulate_keystrokes("ctrl-1 delete");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(!root.join("bible/types/concept.toml").exists());
+}
+
+#[gpui::test]
+fn new_entity_type_opens_the_type_editor(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    workspace.update_in(cx, |ws, window, cx| ws.on_new_entity_type(&super::super::NewEntityType, window, cx));
+    cx.run_until_parked();
+    cx.simulate_input("Ship");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(root.join("bible/types/ship.toml").is_file());
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::EntityType(slug("ship"))));
+}

@@ -28,6 +28,10 @@ const TITLES: &[(&str, &str)] = &[
     ("workspace::ChangeItemId", "Change ID…"),
     ("workspace::DeleteItem", "Delete…"),
     ("workspace::MoveSceneToChapter", "Move scene to chapter…"),
+    ("workspace::NewEntity", "New entity…"),
+    ("workspace::NewEntityType", "New entity type…"),
+    ("workspace::MarkConfirmed", "Mark entity reviewed"),
+    ("scene_editor::GoToEntity", "Go to entity under cursor"),
     ("scene_editor::ToggleItalic", "Italic"),
     ("scene_editor::ToggleBold", "Bold"),
     ("scene_editor::ToggleQuote", "Block quote"),
@@ -50,6 +54,7 @@ const ALIASES: &[(&str, &[&str])] = &[
     ("workspace::NewScene", &["new"]),
     ("workspace::RenameItem", &["rename"]),
     ("workspace::CycleEditorView", &["view"]),
+    ("workspace::NewEntity", &["entity"]),
 ];
 
 pub struct Command {

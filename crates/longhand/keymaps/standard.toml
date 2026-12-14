@@ -7,7 +7,9 @@
 #
 # Contexts: Workspace (the whole project window), Binder (the left panel:
 # its filter field is `Binder > Input`, the tree `Binder > Tree`),
-# SceneEditor (the prose editor).
+# SceneEditor (the prose editor, in scenes and in entity sheets),
+# EntitySheet (an entity's form and prose), TypeEditor (an entity type),
+# Inspector (the right panel).
 
 [[section]]
 # Everywhere, including the welcome screen.
@@ -29,6 +31,10 @@ context = "Workspace"
 "ctrl-e" = "workspace::CycleEditorView"
 "ctrl-1" = "workspace::FocusBinder"
 "ctrl-2" = "workspace::FocusEditor"
+"ctrl-3" = "workspace::FocusInspector"
+"ctrl-alt-i" = "workspace::ToggleInspector"
+"ctrl-alt-e" = "workspace::NewEntity"
+"ctrl-alt-enter" = "workspace::MarkConfirmed"
 "f2" = "workspace::RenameItem"
 "shift-f2" = "workspace::ChangeItemId"
 "ctrl-shift-m" = "workspace::MoveSceneToChapter"
@@ -68,3 +74,4 @@ context = "SceneEditor"
 "ctrl-b" = "scene_editor::ToggleBold"
 "ctrl-shift-enter" = "scene_editor::InsertSceneBreak"
 "ctrl-alt-q" = "scene_editor::ToggleQuote"
+"f12" = "scene_editor::GoToEntity"

@@ -10,13 +10,16 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UiState {
-    /// The scene that was open.
+    /// The scene that was open. Kept for UI state written before `item`.
     pub scene: Option<String>,
-    /// Cursor in that scene, as a byte offset into its Markdown.
+    /// The item that was open, as a binder id (`scene:dockside`, `entity:mara-voss`).
+    pub item: Option<String>,
+    /// Cursor in that item's prose, as a byte offset into its Markdown.
     pub cursor: usize,
     /// Editor view: `source`, `preview` or `rendered`.
     pub view: Option<String>,
     pub hide_binder: bool,
+    pub hide_inspector: bool,
     /// Command names, most recently run first.
     pub recent_commands: Vec<String>,
     /// Binder ids (`scene:dockside`) of recently opened items, most recent first.

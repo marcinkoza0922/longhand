@@ -76,7 +76,7 @@ impl Workspace {
     }
 
     pub(super) fn on_pick_recent(&mut self, _: &picker::Recent, window: &mut Window, cx: &mut Context<Self>) {
-        let open = self.open.as_ref().map(|o| BinderRef::Scene(o.id.clone()).id());
+        let open = self.open.as_ref().map(|o| o.target.id());
         let (targets, items) = self
             .recent_items
             .iter()
@@ -94,7 +94,11 @@ impl Workspace {
                     }
                     BinderRef::Entity(id) => {
                         let entity = self.project.entity(id)?.meta();
-                        PickerItem::new(entity.name.clone()).detail(entity.kind.to_string())
+                        let kind = self.project.entity_type(&entity.kind).map_or(entity.kind.to_string(), |t| t.name.clone());
+                        PickerItem::new(entity.name.clone()).detail(kind)
+                    }
+                    BinderRef::EntityType(id) => {
+                        PickerItem::new(self.project.entity_type(id)?.name.clone()).detail("Entity type")
                     }
                     _ => return None,
                 };
@@ -163,20 +167,12 @@ impl Workspace {
         );
     }
 
-    /// Open a scene, or show anything else in the binder.
+    /// Open a scene, an entity or a type; show a chapter in the binder.
     pub(super) fn go_to(&mut self, target: BinderRef, window: &mut Window, cx: &mut Context<Self>) {
-        match target {
-            BinderRef::Scene(id) => self.open_scene(id, true, window, cx),
-            other => {
-                // Entity sheets open in the editor from milestone 3; until
-                // then the binder shows where the item is.
-                self.show_binder = true;
-                self.select_in_binder(&other, cx);
-                self.binder.update(cx, |tree, cx| tree.focus(window, cx));
-                self.remember_item(&other, cx);
-                cx.notify();
-            }
+        if let BinderRef::Chapter(_) = &target {
+            self.remember_item(&target, cx);
         }
+        self.open_item(target, true, window, cx);
     }
 
     fn entity_items(&self) -> Vec<(BinderRef, PickerItem)> {
@@ -196,7 +192,18 @@ impl Workspace {
             .collect()
     }
 
-    fn scene_title(&self, id: &Slug) -> String {
+    /// What the status bar and pickers call an item.
+    pub(super) fn title_of(&self, item: &BinderRef) -> Option<String> {
+        match item {
+            BinderRef::Scene(id) => self.project.scene(id).map(|s| s.meta().title.clone()),
+            BinderRef::Chapter(id) => self.project.structure.chapter(id).map(|c| c.title.clone()),
+            BinderRef::Entity(id) => self.project.entity(id).map(|e| e.meta().name.clone()),
+            BinderRef::EntityType(id) => self.project.entity_type(id).map(|t| format!("{} (type)", t.name)),
+            BinderRef::Group(_) => None,
+        }
+    }
+
+    pub(super) fn scene_title(&self, id: &Slug) -> String {
         self.project.scene(id).map(|s| s.meta().title.clone()).unwrap_or_else(|| id.to_string())
     }
 

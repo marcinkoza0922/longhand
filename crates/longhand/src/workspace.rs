@@ -19,8 +19,12 @@ use gpui_base::actions::{SelectFirst, SelectLast};
 use longhand_core::vcs::{CommitOutcome, HeldBack, Vcs};
 use longhand_core::{Error, Project, Slug};
 
+use crate::bible::{self as bible_data, Cards};
 use crate::binder::{self, BinderRef};
-use crate::editor::{SceneEditor, SceneEditorEvent, ViewMode};
+use crate::editor::{Links, SceneEditor, SceneEditorEvent, ViewMode};
+use crate::inspector::Inspector;
+use crate::sheet::EntitySheet;
+use crate::type_editor::TypeEditor;
 use crate::ui_state::{UiState, UiStateStore};
 
 /// How long typing must pause before the scene is written to disk.
@@ -50,6 +54,15 @@ actions!(
         ClearBinderFilter,
         /// Open the item selected in the binder.
         OpenItem,
+        /// Create a story-bible entry: a character, a place, …
+        NewEntity,
+        NewEntityType,
+        /// Edit the fields of the selected entity's type.
+        EditEntityType,
+        /// Mark a generated entity as reviewed, so agents only propose changes to it.
+        MarkConfirmed,
+        ToggleInspector,
+        FocusInspector,
     ]
 );
 
@@ -74,19 +87,52 @@ enum CommitState {
     Failed(SharedString),
 }
 
-struct OpenScene {
-    id: Slug,
-    editor: Entity<SceneEditor>,
+/// What the editor area shows.
+enum Doc {
+    Scene(Entity<SceneEditor>),
+    Entity(Entity<EntitySheet>),
+    Type(Entity<TypeEditor>),
+}
+
+struct OpenDoc {
+    /// A scene, an entity or an entity type.
+    target: BinderRef,
+    doc: Doc,
     _subscription: Subscription,
+}
+
+impl OpenDoc {
+    fn scene_id(&self) -> Option<&Slug> {
+        match (&self.target, &self.doc) {
+            (BinderRef::Scene(id), Doc::Scene(_)) => Some(id),
+            _ => None,
+        }
+    }
+
+    /// The prose editor: a scene's, or an entity sheet's body.
+    fn prose(&self, cx: &App) -> Option<Entity<SceneEditor>> {
+        match &self.doc {
+            Doc::Scene(editor) => Some(editor.clone()),
+            Doc::Entity(sheet) => Some(sheet.read(cx).body().clone()),
+            Doc::Type(_) => None,
+        }
+    }
 }
 
 pub struct Workspace {
     project: Project,
     binder: Entity<TreeState>,
     binder_filter: Entity<InputState>,
-    open: Option<OpenScene>,
+    open: Option<OpenDoc>,
     view_mode: ViewMode,
     show_binder: bool,
+    show_inspector: bool,
+    inspector: Entity<Inspector>,
+    /// The inspector shows stale data; refreshed on the next render.
+    inspector_dirty: bool,
+    /// Entity names for links, and short descriptions of entities.
+    linker: Rc<longhand_core::mentions::Linker>,
+    cards: Cards,
     save_state: SaveState,
     pending_save: Option<Task<()>>,
     /// Version control, if the project's repository could be opened.
@@ -118,9 +164,12 @@ impl Workspace {
         }
         let binder = cx.new(|cx| TreeState::new(cx).items(binder::items(&project, "")));
         let binder_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
+        let cards = bible_data::cards(&project);
+        let inspector = cx.new(|cx| Inspector::new(cards.clone(), window, cx));
         let subscriptions = vec![
             cx.observe_in(&binder, window, Self::on_binder_changed),
             cx.subscribe_in(&binder_filter, window, Self::on_binder_filter_event),
+            cx.subscribe_in(&inspector, window, Self::on_inspector_event),
             cx.on_app_quit(|this, cx| {
                 this.shutdown(cx);
                 async {}
@@ -131,6 +180,7 @@ impl Workspace {
             Err(e) => (None, CommitState::Failed(e.to_string().into())),
         };
         let restored = ui_state.load();
+        let linker = Rc::new(project.linker().clone());
         let mut this = Self {
             project,
             binder,
@@ -138,6 +188,11 @@ impl Workspace {
             open: None,
             view_mode: restored.view.as_deref().and_then(ViewMode::from_key).unwrap_or(ViewMode::Source),
             show_binder: !restored.hide_binder,
+            show_inspector: !restored.hide_inspector,
+            inspector,
+            inspector_dirty: true,
+            linker,
+            cards,
             save_state: SaveState::Saved,
             pending_save: None,
             vcs,
@@ -153,19 +208,56 @@ impl Workspace {
             _subscriptions: subscriptions,
         };
 
-        let last = restored.scene.and_then(|s| Slug::new(s).ok()).filter(|id| this.project.scene(id).is_some());
-        let first = this.project.structure.scenes().next().cloned();
+        // The last item open, or the last scene (as UI state from before
+        // milestone 3 recorded it), or the first scene.
+        let last = restored
+            .item
+            .as_deref()
+            .and_then(BinderRef::parse)
+            .or_else(|| restored.scene.and_then(|s| Slug::new(s).ok()).map(BinderRef::Scene))
+            .filter(|item| this.exists(item));
+        let first = this.project.structure.scenes().next().cloned().map(BinderRef::Scene);
         match (last, first) {
-            (Some(id), _) => {
-                this.open_scene(id, true, window, cx);
-                if let Some(open) = &this.open {
-                    open.editor.update(cx, |editor, cx| editor.set_cursor(restored.cursor, window, cx));
+            (Some(item), _) => {
+                this.open_item(item, true, window, cx);
+                if let Some(editor) = this.open.as_ref().and_then(|open| open.prose(cx)) {
+                    editor.update(cx, |editor, cx| editor.set_cursor(restored.cursor, window, cx));
                 }
             }
-            (None, Some(id)) => this.open_scene(id, true, window, cx),
+            (None, Some(item)) => this.open_item(item, true, window, cx),
             (None, None) => this.focus.focus(window, cx),
         }
         this
+    }
+
+    /// Whether an item still exists in the project.
+    fn exists(&self, item: &BinderRef) -> bool {
+        match item {
+            BinderRef::Scene(id) => self.project.scene(id).is_some(),
+            BinderRef::Entity(id) => self.project.entity(id).is_some(),
+            BinderRef::EntityType(id) => self.project.entity_type(id).is_some(),
+            BinderRef::Chapter(id) => self.project.structure.chapter(id).is_some(),
+            BinderRef::Group(_) => false,
+        }
+    }
+
+    /// The id of the open scene, if a scene is open.
+    pub(crate) fn open_scene_id(&self) -> Option<&Slug> {
+        self.open.as_ref().and_then(OpenDoc::scene_id)
+    }
+
+    /// The open scene's editor, if a scene is open.
+    #[cfg(test)]
+    pub(crate) fn scene_editor(&self) -> Option<&Entity<SceneEditor>> {
+        match &self.open.as_ref()?.doc {
+            Doc::Scene(editor) => Some(editor),
+            _ => None,
+        }
+    }
+
+    /// The prose editor of whatever is open (a scene, an entity sheet).
+    fn prose_editor(&self, cx: &App) -> Option<Entity<SceneEditor>> {
+        self.open.as_ref().and_then(|open| open.prose(cx))
     }
 
     /// Save everything, remember the UI state and commit. Called when the
@@ -178,33 +270,103 @@ impl Workspace {
 
     // ---- Scenes ---------------------------------------------------------
 
+    /// Open a scene, an entity sheet or an entity type in the editor area.
+    /// Anything else is shown in the binder.
+    fn open_item(&mut self, item: BinderRef, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
+        match item {
+            BinderRef::Scene(id) => self.open_scene(id, focus, window, cx),
+            BinderRef::Entity(id) => self.open_entity(id, focus, window, cx),
+            BinderRef::EntityType(id) => self.open_entity_type(id, focus, window, cx),
+            other => {
+                self.show_binder = true;
+                self.select_in_binder(&other, cx);
+                if focus {
+                    self.binder.update(cx, |tree, cx| tree.focus(window, cx));
+                }
+                cx.notify();
+            }
+        }
+    }
+
+    fn is_open(&self, item: &BinderRef) -> bool {
+        self.open.as_ref().is_some_and(|open| &open.target == item)
+    }
+
     fn open_scene(&mut self, id: Slug, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if self.open.as_ref().is_some_and(|open| open.id == id) {
+        let target = BinderRef::Scene(id.clone());
+        if self.is_open(&target) {
             return;
         }
         self.save_now(cx);
         let Some(scene) = self.project.scene(&id) else { return };
         let view_mode = self.view_mode;
-        let editor = cx.new(|cx| SceneEditor::new(scene.prose(), view_mode, window, cx));
+        let links = self.links(None);
+        let editor = cx.new(|cx| {
+            let mut editor = SceneEditor::new(scene.prose(), view_mode, window, cx);
+            editor.set_links(Some(links), cx);
+            editor
+        });
         let subscription = cx.subscribe_in(&editor, window, |this, _, event, window, cx| match event {
             SceneEditorEvent::Changed => this.schedule_save(window, cx),
             SceneEditorEvent::SelectionChanged => cx.notify(),
-            SceneEditorEvent::OpenEntity(_) => {}
+            SceneEditorEvent::OpenEntity(id) => this.open_entity(id.clone(), true, window, cx),
         });
         if focus {
             editor.update(cx, |editor, cx| editor.focus(window, cx));
         }
-        self.open = Some(OpenScene { id: id.clone(), editor, _subscription: subscription });
-        self.select_in_binder(&BinderRef::Scene(id.clone()), cx);
-        self.remember_item(&BinderRef::Scene(id), cx);
+        self.set_open(OpenDoc { target, doc: Doc::Scene(editor), _subscription: subscription }, cx);
+    }
+
+    /// Make `item` the open document; the previous one must be saved.
+    fn set_open(&mut self, item: OpenDoc, cx: &mut Context<Self>) {
+        let target = item.target.clone();
+        self.pending_save = None;
+        self.save_state = SaveState::Saved;
+        self.open = Some(item);
+        self.inspector_dirty = true;
+        self.select_in_binder(&target, cx);
+        self.remember_item(&target, cx);
         cx.notify();
     }
 
-    fn close_scene(&mut self, cx: &mut Context<Self>) {
+    fn close_open(&mut self, cx: &mut Context<Self>) {
         self.pending_save = None;
         self.open = None;
         self.save_state = SaveState::Saved;
+        self.inspector_dirty = true;
         cx.notify();
+    }
+
+    /// Link settings for a prose editor; `exclude` is the entity whose
+    /// sheet it shows.
+    fn links(&self, exclude: Option<Slug>) -> Links {
+        Links { linker: self.linker.clone(), cards: self.cards.clone(), exclude }
+    }
+
+    /// After entities were added, removed or renamed: refresh links, cards,
+    /// the binder and the inspector.
+    fn bible_changed(&mut self, cx: &mut Context<Self>) {
+        self.linker = Rc::new(self.project.linker().clone());
+        self.cards = bible_data::cards(&self.project);
+        if let Some(open) = &self.open {
+            match &open.doc {
+                Doc::Scene(editor) => {
+                    let links = self.links(None);
+                    editor.update(cx, |editor, cx| editor.set_links(Some(links), cx));
+                }
+                Doc::Entity(sheet) => {
+                    let links = self.links(Some(sheet.read(cx).id().clone()));
+                    let cards = self.cards.clone();
+                    sheet.update(cx, |sheet, cx| {
+                        sheet.set_cards(cards, cx);
+                        sheet.body().update(cx, |body, cx| body.set_links(Some(links), cx));
+                    });
+                }
+                Doc::Type(_) => {}
+            }
+        }
+        self.inspector_dirty = true;
+        self.refresh_binder(cx);
     }
 
     fn schedule_save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -221,46 +383,113 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Write the open scene to disk if it changed.
+    /// Write the open document to disk if it changed.
     pub fn save_now(&mut self, cx: &mut Context<Self>) {
         self.pending_save = None;
         let Some(open) = &self.open else { return };
         if matches!(self.save_state, SaveState::Conflict) {
             return;
         }
-        let text = open.editor.read(cx).text(cx);
-        self.save_state = match self.project.save_scene_prose(&open.id, &text) {
-            Ok(()) => SaveState::Saved,
-            Err(Error::ChangedOnDisk(_)) => SaveState::Conflict,
-            Err(e) => SaveState::Failed(e.to_string().into()),
+        let mut bible_changed = false;
+        let result = match &open.doc {
+            Doc::Scene(editor) => {
+                let id = open.scene_id().expect("a scene").clone();
+                let text = editor.read(cx).text(cx);
+                let result = self.project.save_scene_prose(&id, &text);
+                if result.is_ok() {
+                    self.inspector_dirty = true;
+                }
+                result.map_err(SaveError::from)
+            }
+            Doc::Entity(sheet) => {
+                let sheet = sheet.read(cx);
+                let (meta, prose) = (sheet.meta(cx), sheet.prose(cx));
+                let before = self.project.entity(&meta.id).map(|e| (e.meta().clone(), e.prose().to_owned()));
+                let changed = before.as_ref().is_none_or(|(m, p)| m != &meta || p != &prose);
+                let result = self.project.save_entity(meta.clone(), &prose);
+                if result.is_ok() && changed {
+                    bible_changed = true;
+                    let provenance = self.project.entity(&meta.id).map(|e| e.meta().provenance);
+                    if let (Some(provenance), Doc::Entity(sheet)) = (provenance, &open.doc) {
+                        sheet.update(cx, |sheet, cx| sheet.set_provenance(provenance, cx));
+                    }
+                }
+                result.map_err(SaveError::from)
+            }
+            Doc::Type(editor) => {
+                let editor = editor.read(cx);
+                let id = editor.id().clone();
+                match editor.entity_type(cx) {
+                    Ok(ty) => {
+                        let unchanged = self.project.entity_type(&id).is_some_and(|old| same_type(old, &ty));
+                        if unchanged {
+                            Ok(())
+                        } else {
+                            bible_changed = true;
+                            self.project.save_entity_type(&id, ty).map_err(SaveError::from)
+                        }
+                    }
+                    Err(message) => Err(SaveError::Invalid(message)),
+                }
+            }
         };
+        self.save_state = match result {
+            Ok(()) => SaveState::Saved,
+            Err(SaveError::Core(Error::ChangedOnDisk(_))) => SaveState::Conflict,
+            Err(SaveError::Core(e)) => SaveState::Failed(e.to_string().into()),
+            Err(SaveError::Invalid(message)) => SaveState::Failed(format!("not saved: {message}").into()),
+        };
+        if bible_changed {
+            self.bible_changed(cx);
+        }
         self.persist_ui_state(cx);
         cx.notify();
     }
 
-    /// Resolve a conflict by reading the scene from disk, dropping the
-    /// edits made in Longhand since the last save.
-    fn reload_open_scene(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Resolve a conflict by reading the open document from disk, dropping
+    /// the edits made in Longhand since the last save.
+    fn reload_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(open) = &self.open else { return };
-        let id = open.id.clone();
-        let cursor = open.editor.read(cx).cursor(cx);
-        if let Err(e) = self.project.reload_scene(&id) {
+        let target = open.target.clone();
+        let cursor = open.prose(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
+        let result = match &target {
+            BinderRef::Scene(id) => self.project.reload_scene(id),
+            BinderRef::Entity(id) => self.project.reload_entity(id),
+            _ => Ok(()),
+        };
+        if let Err(e) = result {
             self.save_state = SaveState::Failed(e.to_string().into());
             return cx.notify();
         }
-        self.close_scene(cx);
-        self.open_scene(id, true, window, cx);
-        if let Some(open) = &self.open {
-            open.editor.update(cx, |editor, cx| editor.set_cursor(cursor, window, cx));
+        self.close_open(cx);
+        self.open_item(target.clone(), true, window, cx);
+        if let Some(editor) = self.prose_editor(cx) {
+            editor.update(cx, |editor, cx| editor.set_cursor(cursor, window, cx));
         }
-        self.refresh_binder(cx);
+        if matches!(target, BinderRef::Entity(_)) {
+            self.bible_changed(cx);
+        } else {
+            self.refresh_binder(cx);
+        }
     }
 
     /// Resolve a conflict by writing Longhand's version over the file.
-    fn keep_open_scene(&mut self, cx: &mut Context<Self>) {
+    fn keep_open(&mut self, cx: &mut Context<Self>) {
         let Some(open) = &self.open else { return };
-        let text = open.editor.read(cx).text(cx);
-        self.save_state = match self.project.overwrite_scene_prose(&open.id, &text) {
+        let result = match &open.doc {
+            Doc::Scene(editor) => {
+                let id = open.scene_id().expect("a scene").clone();
+                let text = editor.read(cx).text(cx);
+                self.project.overwrite_scene_prose(&id, &text)
+            }
+            Doc::Entity(sheet) => {
+                let sheet = sheet.read(cx);
+                let (meta, prose) = (sheet.meta(cx), sheet.prose(cx));
+                self.project.overwrite_entity(meta, &prose)
+            }
+            Doc::Type(_) => Ok(()),
+        };
+        self.save_state = match result {
             Ok(()) => SaveState::Saved,
             Err(e) => SaveState::Failed(e.to_string().into()),
         };
@@ -268,15 +497,15 @@ impl Workspace {
     }
 
     fn persist_ui_state(&self, cx: &App) {
-        let (scene, cursor) = match &self.open {
-            Some(open) => (Some(open.id.to_string()), open.editor.read(cx).cursor(cx)),
-            None => (None, 0),
-        };
+        let item = self.open.as_ref().map(|open| open.target.id().to_string());
+        let cursor = self.prose_editor(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
         self.ui_state.save(&UiState {
-            scene,
+            scene: self.open_scene_id().map(|id| id.to_string()),
+            item,
             cursor,
             view: Some(self.view_mode.key().to_owned()),
             hide_binder: !self.show_binder,
+            hide_inspector: !self.show_inspector,
             recent_commands: self.recent_commands.clone(),
             recent: self.recent_items.clone(),
         });
@@ -369,8 +598,12 @@ impl Workspace {
 
     fn on_binder_changed(&mut self, tree: Entity<TreeState>, window: &mut Window, cx: &mut Context<Self>) {
         let selected = tree.read(cx).selected_item().and_then(|item| BinderRef::parse(&item.id));
-        if let Some(BinderRef::Scene(id)) = selected {
-            self.open_scene(id, false, window, cx);
+        // Scenes and entities open as the selection moves; entity types
+        // open with Enter, since they are folders to move through.
+        match selected {
+            Some(BinderRef::Scene(id)) => self.open_scene(id, false, window, cx),
+            Some(BinderRef::Entity(id)) => self.open_entity(id, false, window, cx),
+            _ => {}
         }
     }
 
@@ -431,8 +664,8 @@ impl Workspace {
     }
 
     fn on_open_item(&mut self, _: &OpenItem, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(BinderRef::Scene(id)) = self.target(cx) {
-            self.open_scene(id, true, window, cx);
+        if let Some(item @ (BinderRef::Scene(_) | BinderRef::Entity(_) | BinderRef::EntityType(_))) = self.target(cx) {
+            self.open_item(item, true, window, cx);
             self.on_focus_editor(&FocusEditor, window, cx);
         }
     }
@@ -473,7 +706,7 @@ impl Workspace {
     /// follows the open scene.
     fn target(&self, cx: &App) -> Option<BinderRef> {
         let selected = self.binder.read(cx).selected_item().and_then(|item| BinderRef::parse(&item.id));
-        selected.or_else(|| self.open.as_ref().map(|open| BinderRef::Scene(open.id.clone())))
+        selected.or_else(|| self.open.as_ref().map(|open| open.target.clone()))
     }
 
     // ---- Structure actions ----------------------------------------------
@@ -545,6 +778,11 @@ impl Workspace {
                     Ok(())
                 }, window, cx);
             }
+            Some(BinderRef::Entity(id)) => self.rename_entity(id, window, cx),
+            Some(BinderRef::EntityType(id)) => {
+                // The type editor has the name field.
+                self.open_entity_type(id, true, window, cx);
+            }
             _ => {}
         }
     }
@@ -569,6 +807,8 @@ impl Workspace {
                     Ok(())
                 }, window, cx);
             }
+            Some(BinderRef::Entity(id)) => self.change_entity_id(id, window, cx),
+            Some(BinderRef::EntityType(id)) => self.change_entity_type_id(id, window, cx),
             _ => {}
         }
     }
@@ -577,10 +817,11 @@ impl Workspace {
         self.save_now(cx);
         self.project.change_scene_id(id, new)?;
         if let Some(open) = &mut self.open
-            && &open.id == id
+            && open.target == BinderRef::Scene(id.clone())
         {
-            open.id = new.clone();
+            open.target = BinderRef::Scene(new.clone());
         }
+        self.inspector_dirty = true;
         self.persist_ui_state(cx);
         self.structure_changed(cx);
         self.select_in_binder(&BinderRef::Scene(new.clone()), cx);
@@ -654,6 +895,8 @@ impl Workspace {
                         })
                 });
             }
+            Some(BinderRef::Entity(id)) => self.delete_entity(id, window, cx),
+            Some(BinderRef::EntityType(id)) => self.delete_entity_type(id, window, cx),
             _ => {}
         }
     }
@@ -661,8 +904,8 @@ impl Workspace {
     fn delete_scene(&mut self, id: &Slug, cx: &mut Context<Self>) {
         // Commit first, so the scene can be restored from history.
         self.commit_blocking(None, cx);
-        if self.open.as_ref().is_some_and(|open| &open.id == id) {
-            self.close_scene(cx);
+        if self.open_scene_id() == Some(id) {
+            self.close_open(cx);
         }
         match self.project.delete_scene(id) {
             Ok(()) => self.structure_changed(cx),
@@ -673,6 +916,7 @@ impl Workspace {
     /// After any change to the manuscript's structure or titles.
     fn structure_changed(&mut self, cx: &mut Context<Self>) {
         self.notice = None;
+        self.inspector_dirty = true;
         self.refresh_binder(cx);
         self.schedule_commit(cx);
     }
@@ -691,9 +935,9 @@ impl Workspace {
 
     fn on_cycle_view(&mut self, _: &CycleEditorView, _: &mut Window, cx: &mut Context<Self>) {
         self.view_mode = self.view_mode.next();
-        if let Some(open) = &self.open {
+        if let Some(editor) = self.prose_editor(cx) {
             let mode = self.view_mode;
-            open.editor.update(cx, |editor, cx| editor.set_view(mode, cx));
+            editor.update(cx, |editor, cx| editor.set_view(mode, cx));
         }
         self.persist_ui_state(cx);
         cx.notify();
@@ -706,9 +950,26 @@ impl Workspace {
     }
 
     fn on_focus_editor(&mut self, _: &FocusEditor, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(open) = &self.open {
-            open.editor.update(cx, |editor, cx| editor.focus(window, cx));
+        match self.open.as_ref().map(|open| &open.doc) {
+            Some(Doc::Scene(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
+            Some(Doc::Entity(sheet)) => sheet.update(cx, |sheet, cx| sheet.focus(window, cx)),
+            Some(Doc::Type(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
+            None => {}
         }
+    }
+
+    fn on_toggle_inspector(&mut self, _: &ToggleInspector, _: &mut Window, cx: &mut Context<Self>) {
+        self.show_inspector = !self.show_inspector;
+        self.inspector_dirty = true;
+        self.persist_ui_state(cx);
+        cx.notify();
+    }
+
+    fn on_focus_inspector(&mut self, _: &FocusInspector, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_inspector = true;
+        self.refresh_inspector(window, cx);
+        self.inspector.update(cx, |inspector, cx| inspector.focus(window, cx));
+        cx.notify();
     }
 
     fn report_error(&mut self, error: Error, cx: &mut Context<Self>) {
@@ -725,8 +986,8 @@ impl Workspace {
     #[allow(clippy::too_many_arguments)]
     fn prompt(
         &mut self,
-        title: &'static str,
-        detail: &'static str,
+        title: impl Into<SharedString>,
+        detail: impl Into<SharedString>,
         initial: String,
         ok: &'static str,
         submit: impl Fn(&mut Self, String, &mut Window, &mut Context<Self>) -> Result<(), String> + 'static,
@@ -766,6 +1027,7 @@ impl Workspace {
                 }
             }
         }));
+        let (title, detail) = (title.into(), detail.into());
         let this = cx.entity().downgrade();
         let initial_focus = Cell::new(true);
         window.open_dialog(cx, move |dialog, window, cx| {
@@ -774,12 +1036,12 @@ impl Workspace {
             }
             let (this, run) = (this.clone(), run.clone());
             dialog
-                .title(title)
+                .title(title.clone())
                 .w(px(420.))
                 .child(
                     v_flex()
                         .gap_2()
-                        .child(div().text_sm().text_color(cx.theme().muted_foreground).child(detail))
+                        .child(div().text_sm().text_color(cx.theme().muted_foreground).child(detail.clone()))
                         .child(Input::new(&input)),
                 )
                 .footer(
@@ -798,7 +1060,10 @@ impl Workspace {
 
     /// Live word counts: the open scene's from its editor, the rest as saved.
     fn word_counts(&self, cx: &App) -> WordCounts {
-        let live = self.open.as_ref().map(|open| (open.id.clone(), open.editor.read(cx).words()));
+        let live = self.open.as_ref().and_then(|open| {
+            let (id, Doc::Scene(editor)) = (open.scene_id()?, &open.doc) else { return None };
+            Some((id.clone(), editor.read(cx).words()))
+        });
         let scene = |id: &Slug| match &live {
             Some((open, words)) if open == id => *words,
             _ => self.project.scene_word_count(id),
@@ -818,12 +1083,12 @@ impl Workspace {
         for id in self.project.unplaced_scenes() {
             by_item.insert(BinderRef::Scene(id.clone()).id(), scene(id));
         }
-        let open = self.open.as_ref();
+        let open_scene = self.open_scene_id();
         WordCounts {
-            selection: open.map_or(0, |open| open.editor.read(cx).selection_words()),
+            selection: self.prose_editor(cx).map_or(0, |editor| editor.read(cx).selection_words()),
             scene: live.as_ref().map(|(_, words)| *words),
-            chapter: open
-                .and_then(|open| self.project.structure.chapter_of(&open.id))
+            chapter: open_scene
+                .and_then(|id| self.project.structure.chapter_of(id))
                 .and_then(|c| by_item.get(&BinderRef::Chapter(c.id.clone()).id()).copied()),
             manuscript,
             by_item: Rc::new(by_item),
@@ -892,6 +1157,26 @@ impl Workspace {
                             .menu("Move to chapter…", Box::new(MoveSceneToChapter))
                             .separator()
                             .menu("Delete…", Box::new(DeleteItem)),
+                        Some(BinderRef::Entity(_)) => menu
+                            .menu("New entity…", Box::new(NewEntity))
+                            .separator()
+                            .menu("Rename…", Box::new(RenameItem))
+                            .menu("Change ID…", Box::new(ChangeItemId))
+                            .menu("Mark reviewed", Box::new(MarkConfirmed))
+                            .menu("Edit type", Box::new(EditEntityType))
+                            .separator()
+                            .menu("Delete…", Box::new(DeleteItem)),
+                        Some(BinderRef::EntityType(_)) => menu
+                            .menu("New entity…", Box::new(NewEntity))
+                            .menu("New entity type…", Box::new(NewEntityType))
+                            .separator()
+                            .menu("Edit type", Box::new(EditEntityType))
+                            .menu("Change ID…", Box::new(ChangeItemId))
+                            .separator()
+                            .menu("Delete…", Box::new(DeleteItem)),
+                        _ if entry.item().id == binder::BIBLE.id() => menu
+                            .menu("New entity…", Box::new(NewEntity))
+                            .menu("New entity type…", Box::new(NewEntityType)),
                         _ => menu.menu("New scene", Box::new(NewScene)).menu("New chapter", Box::new(NewChapter)),
                     }
                 })
@@ -900,22 +1185,24 @@ impl Workspace {
     }
 
     fn render_editor(&self, cx: &mut Context<Self>) -> AnyElement {
-        match &self.open {
-            Some(open) => open.editor.clone().into_any_element(),
+        match self.open.as_ref().map(|open| &open.doc) {
+            Some(Doc::Scene(editor)) => editor.clone().into_any_element(),
+            Some(Doc::Entity(sheet)) => sheet.clone().into_any_element(),
+            Some(Doc::Type(editor)) => editor.clone().into_any_element(),
             None => div()
                 .size_full()
                 .flex()
                 .items_center()
                 .justify_center()
                 .text_color(cx.theme().muted_foreground)
-                .child("Select a scene in the binder, or press Ctrl+N to create one.")
+                .child("Select a scene or a story-bible entry in the binder, or press Ctrl+N to create a scene.")
                 .into_any_element(),
         }
     }
 
     fn render_status_bar(&self, counts: &WordCounts, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let title = self.open.as_ref().and_then(|open| self.project.scene(&open.id)).map(|s| s.meta().title.clone());
+        let title = self.open.as_ref().and_then(|open| self.title_of(&open.target));
         let (save_label, save_color) = match &self.save_state {
             SaveState::Saved => (SharedString::from("Saved"), theme.muted_foreground),
             SaveState::Pending => ("Unsaved changes".into(), theme.muted_foreground),
@@ -932,7 +1219,7 @@ impl Workspace {
         let held = self.held_back.len();
         let plural = |n: usize| if n == 1 { "" } else { "s" };
 
-        let mode = self.open.as_ref().and_then(|open| open.editor.read(cx).mode_label(cx));
+        let mode = self.prose_editor(cx).and_then(|editor| editor.read(cx).mode_label(cx));
         h_flex()
             .h(px(26.))
             .px_3()
@@ -981,7 +1268,7 @@ impl Workspace {
                         .xsmall()
                         .label("Reload from disk")
                         .tooltip("Discard edits made here since the last save and load the file's version")
-                        .on_click(cx.listener(|this, _, window, cx| this.reload_open_scene(window, cx))),
+                        .on_click(cx.listener(|this, _, window, cx| this.reload_open(window, cx))),
                 )
                 .child(
                     Button::new("conflict-keep")
@@ -989,7 +1276,7 @@ impl Workspace {
                         .xsmall()
                         .label("Keep mine")
                         .tooltip("Write this version over the file")
-                        .on_click(cx.listener(|this, _, _, cx| this.keep_open_scene(cx))),
+                        .on_click(cx.listener(|this, _, _, cx| this.keep_open(cx))),
                 )
             })
             .child(div().text_color(save_color).child(save_label))
@@ -1019,18 +1306,28 @@ fn format_count(n: usize) -> String {
 }
 
 impl Render for Workspace {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.inspector_dirty && self.show_inspector {
+            self.refresh_inspector(window, cx);
+        }
         let counts = self.word_counts(cx);
-        let main = if self.show_binder {
-            h_resizable("workspace")
-                .child(
+        let main = if self.show_binder || self.show_inspector {
+            let mut panels = h_resizable("workspace");
+            if self.show_binder {
+                panels = panels.child(
                     resizable_panel()
                         .size(px(260.))
                         .size_range(px(160.)..px(520.))
                         .child(self.render_binder(&counts, cx)),
-                )
-                .child(resizable_panel().child(self.render_editor(cx)))
-                .into_any_element()
+                );
+            }
+            panels = panels.child(resizable_panel().child(self.render_editor(cx)));
+            if self.show_inspector {
+                panels = panels.child(
+                    resizable_panel().size(px(300.)).size_range(px(220.)..px(560.)).child(self.inspector.clone()),
+                );
+            }
+            panels.into_any_element()
         } else {
             self.render_editor(cx)
         };
@@ -1060,12 +1357,37 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_pick_entity))
             .on_action(cx.listener(Self::on_pick_anything))
             .on_action(cx.listener(Self::on_pick_recent))
+            .on_action(cx.listener(Self::on_new_entity))
+            .on_action(cx.listener(Self::on_new_entity_type))
+            .on_action(cx.listener(Self::on_edit_entity_type))
+            .on_action(cx.listener(Self::on_mark_confirmed))
+            .on_action(cx.listener(Self::on_toggle_inspector))
+            .on_action(cx.listener(Self::on_focus_inspector))
             .size_full()
             .child(div().flex_1().min_h_0().child(main))
             .child(self.render_status_bar(&counts, cx))
     }
 }
 
+/// Why the open document couldn't be saved.
+enum SaveError {
+    Core(Error),
+    /// The type editor's definition isn't valid yet.
+    Invalid(String),
+}
+
+impl From<Error> for SaveError {
+    fn from(e: Error) -> Self {
+        Self::Core(e)
+    }
+}
+
+/// Whether two type definitions would write the same file.
+fn same_type(a: &longhand_core::entity::EntityType, b: &longhand_core::entity::EntityType) -> bool {
+    toml::to_string(a).ok() == toml::to_string(b).ok()
+}
+
+mod bible;
 mod pickers;
 #[cfg(test)]
 mod tests;

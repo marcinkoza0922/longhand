@@ -40,16 +40,16 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
 }
 
 fn editor_text(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
-    workspace.read_with(cx, |ws, cx| ws.open.as_ref().unwrap().editor.read(cx).text(cx))
+    workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).text(cx))
 }
 
 fn token_count(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> usize {
-    workspace.read_with(cx, |ws, cx| ws.open.as_ref().unwrap().editor.read(cx).state().read(cx).tokens().len())
+    workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).state().read(cx).tokens().len())
 }
 
 fn select(workspace: &Entity<Workspace>, range: std::ops::Range<usize>, cx: &mut VisualTestContext) {
     workspace.update(cx, |ws, cx| {
-        let editor = ws.open.as_ref().unwrap().editor.clone();
+        let editor = ws.scene_editor().unwrap().clone();
         editor.update(cx, |editor, cx| editor.state().update(cx, |s, cx| s.set_selected_range(range, cx)));
     });
     cx.run_until_parked();
@@ -85,7 +85,7 @@ fn new_scene_shortcut_creates_and_opens_a_scene(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(root.join("manuscript/scenes/untitled-scene-2.md").is_file());
     workspace.read_with(cx, |ws, cx| {
-        assert_eq!(ws.open.as_ref().unwrap().id.as_str(), "untitled-scene-2");
+        assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene-2");
         assert_eq!(ws.project.structure.chapters[0].scenes.len(), 2);
         let selected = ws.binder.read(cx).selected_item().map(|i| i.id.clone());
         assert_eq!(selected.as_deref(), Some("scene:untitled-scene-2"));
@@ -110,7 +110,7 @@ fn three_views_hide_markers_differently(cx: &mut TestAppContext) {
     cx.run_until_parked();
     workspace.read_with(cx, |ws, cx| {
         assert_eq!(ws.view_mode, ViewMode::Preview);
-        assert_eq!(ws.open.as_ref().unwrap().editor.read(cx).view(), ViewMode::Preview);
+        assert_eq!(ws.scene_editor().unwrap().read(cx).view(), ViewMode::Preview);
     });
     assert_eq!(token_count(&workspace, cx), 2, "preview hides markers away from the cursor");
 
@@ -188,7 +188,7 @@ fn external_changes_are_never_overwritten(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(fs::read_to_string(&scene).unwrap(), theirs);
 
-    workspace.update(cx, |ws, cx| ws.keep_open_scene(cx));
+    workspace.update(cx, |ws, cx| ws.keep_open(cx));
     assert!(fs::read_to_string(&scene).unwrap().ends_with("\nMine. More. Even more."));
     workspace.read_with(cx, |ws, _| assert!(matches!(ws.save_state, SaveState::Saved)));
 }
@@ -202,7 +202,7 @@ fn reload_takes_the_version_on_disk(cx: &mut TestAppContext) {
     cx.simulate_input(" More.");
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
-    workspace.update_in(cx, |ws, window, cx| ws.reload_open_scene(window, cx));
+    workspace.update_in(cx, |ws, window, cx| ws.reload_open(window, cx));
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "Theirs.\n");
     workspace.read_with(cx, |ws, _| assert!(matches!(ws.save_state, SaveState::Saved)));
@@ -225,9 +225,8 @@ fn restores_scene_cursor_and_view(cx: &mut TestAppContext) {
     }
     let (workspace, cx) = open(cx, &root, UiStateStore::at(state));
     workspace.read_with(cx, |ws, cx| {
-        let open = ws.open.as_ref().unwrap();
-        assert_eq!(open.id.as_str(), "untitled-scene-2");
-        assert_eq!(open.editor.read(cx).cursor(cx), 5);
+        assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene-2");
+        assert_eq!(ws.scene_editor().unwrap().read(cx).cursor(cx), 5);
         assert_eq!(ws.view_mode, ViewMode::Preview);
     });
     // Leaving also committed.
@@ -282,7 +281,7 @@ fn renaming_and_changing_ids(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     workspace.read_with(cx, |ws, cx| {
-        assert_eq!(ws.open.as_ref().unwrap().id, new, "the open scene follows its new id");
+        assert_eq!(ws.open_scene_id().unwrap(), &new, "the open scene follows its new id");
         let selected = ws.binder.read(cx).selected_item().map(|i| i.id.clone());
         assert_eq!(selected.as_deref(), Some("scene:dockside"));
     });
@@ -357,7 +356,7 @@ fn change_id_dialog_rejects_invalid_ids(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert!(root.join("manuscript/scenes/dockside.md").is_file());
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open.as_ref().unwrap().id.as_str(), "dockside"));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id().unwrap().as_str(), "dockside"));
 }
 
 #[gpui::test]
@@ -439,21 +438,21 @@ fn scene_picker_opens_the_scene(cx: &mut TestAppContext) {
     });
     cx.simulate_keystrokes("ctrl-n");
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open.as_ref().unwrap().id.as_str(), "untitled-scene-2"));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene-2"));
 
     cx.simulate_keystrokes("ctrl-p");
     cx.run_until_parked();
     cx.simulate_input("dock");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open.as_ref().unwrap().id.as_str(), "untitled-scene"));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene"));
     cx.simulate_input("Typed.");
     assert_eq!(editor_text(&workspace, cx), "Typed.", "the picked scene has focus");
 
     // Recent toggles back to the previous scene.
     cx.simulate_keystrokes("ctrl-r enter");
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open.as_ref().unwrap().id.as_str(), "untitled-scene-2"));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene-2"));
 }
 
 #[gpui::test]
@@ -528,7 +527,7 @@ fn binder_filter_narrows_the_tree(cx: &mut TestAppContext) {
     // Enter goes to the results, and Enter again opens the scene.
     cx.simulate_keystrokes("enter enter");
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open.as_ref().unwrap().id.as_str(), "untitled-scene"));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene"));
     cx.simulate_input("Typed.");
     assert_eq!(editor_text(&workspace, cx), "Typed.", "the scene has focus");
 
@@ -583,3 +582,5 @@ fn command_line_aliases_win(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(fs::read_to_string(root.join(SCENE)).unwrap().ends_with("\nUnsaved."), ":w saved");
 }
+
+mod bible;
