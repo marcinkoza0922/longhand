@@ -256,7 +256,7 @@ mod tests {
         let written = propose(&project, &id, proposed);
         let (all, problems) = project.proposals();
         assert!(problems.is_empty(), "{problems:?}");
-        assert_eq!(all, [written.clone()]);
+        assert_eq!(all, std::slice::from_ref(&written));
         assert_eq!(project.proposal_state(&written), ProposalState::Current);
 
         project.accept_proposal(&written.id).unwrap();

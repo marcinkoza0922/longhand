@@ -53,11 +53,10 @@ fn trim(line: &[Atom]) -> Vec<(char, Style)> {
 
 /// A paragraph of one or more lines.
 fn block(lines: &[Vec<(char, Style)>]) -> String {
-    if let [line] = lines {
-        if is_scene_break(line) {
+    if let [line] = lines
+        && is_scene_break(line) {
             return "***".into();
         }
-    }
     let lines: Vec<String> = lines.iter().map(|line| write_line(line)).collect();
     lines.join("\\\n")
 }

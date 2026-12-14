@@ -6,8 +6,7 @@
 //! Views and sheets don't hold the project: the workspace gives them what
 //! they show (`new`, `project_changed`) and acts on their [`StoryEvent`]s.
 
-// Milestone 6: the views and sheets are being built against this module.
-#![allow(dead_code)]
+#![expect(dead_code, reason = "milestone 6: the views and sheets are being built against this module")]
 
 pub mod calendar_editor;
 pub mod colors;
@@ -45,6 +44,7 @@ pub enum StoryEvent {
 }
 
 /// An event, fact or thread, as a record sheet edits it.
+#[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum AnyRecord {
     Event(Event),

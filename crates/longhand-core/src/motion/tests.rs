@@ -103,7 +103,7 @@ fn find_on_the_line() {
     let at = 0;
     let plain = text.replace('|', "");
     let t = Text::new(&plain, &[]);
-    let find = |c, fwd, till, n| super::find(&t, at, c, fwd, till, n).map(|b| &plain[b..]);
+    let find = |c, fwd, till, n| find(&t, at, c, fwd, till, n).map(|b| &plain[b..]);
     assert_eq!(find(',', true, false, 1), Some(", “No, no.” Then\nno."));
     assert_eq!(find(',', true, false, 2), Some(", no.” Then\nno."));
     assert_eq!(find(',', true, true, 1), Some("d, “No, no.” Then\nno."));
@@ -152,7 +152,7 @@ fn dialogue_objects() {
     assert_eq!(obj("He said, \"Co|me.\" Then", Object::Dialogue, false), "He said, \"[Come.]\" Then");
     assert_eq!(obj("“It went on and o|n\n\n“And on.”", Object::Dialogue, false), "“[It went on and on]\n\n“And on.”", "unclosed quote runs to the paragraph's end");
     let none = "No quotes |here.".replace('|', "");
-    assert_eq!(super::object(&Text::new(&none, &[]), 3, Object::Dialogue, false), None);
+    assert_eq!(object(&Text::new(&none, &[]), 3, Object::Dialogue, false), None);
 }
 
 #[test]

@@ -143,7 +143,7 @@ impl LonghandApp {
     ) {
         self.scrivener_preview = None;
         let folder = scriv.parent().map_or_else(|| PathBuf::from("."), Path::to_path_buf);
-        let dest = cx.prompt_for_new_path(&folder, Some(&crate::export::file_name(&title, "x").trim_end_matches(".x")));
+        let dest = cx.prompt_for_new_path(&folder, Some(crate::export::file_name(&title, "x").trim_end_matches(".x")));
         cx.spawn_in(window, async move |this, cx| {
             let dest = match dest.await {
                 Ok(Ok(Some(dest))) => dest,

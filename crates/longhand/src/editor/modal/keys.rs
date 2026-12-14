@@ -89,7 +89,6 @@ impl SceneEditor {
         macro_rules! on {
             ($div:expr, $( $action:ident => |$this:ident, $window:ident, $cx:ident| $body:expr ),* $(,)?) => {
                 $div $( .on_action(cx.listener(|$this: &mut SceneEditor, _: &$action, $window: &mut Window, $cx: &mut Context<SceneEditor>| {
-                    #[allow(clippy::unused_unit)]
                     { $body; }
                     $cx.notify();
                 })) )*

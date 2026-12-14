@@ -193,7 +193,7 @@ fn the_writers_themes_load_and_win(cx: &mut TestAppContext) {
 fn the_picker_previews_and_escape_restores(cx: &mut TestAppContext) {
     init(cx);
     let cx = window(cx);
-    cx.update(|window, cx| open_picker(window, cx));
+    cx.update(open_picker);
     cx.run_until_parked();
     assert_eq!(cx.read(|cx| active(cx).name.clone()), LONGHAND_LIGHT_NAME, "the current theme is first");
 
@@ -204,7 +204,7 @@ fn the_picker_previews_and_escape_restores(cx: &mut TestAppContext) {
 
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
-    assert!(!cx.update(|window, cx| gpui_kit::component::WindowExt::has_active_dialog(window, cx)));
+    assert!(!cx.update(gpui_kit::component::WindowExt::has_active_dialog));
     assert_eq!(cx.read(|cx| active(cx).name.clone()), LONGHAND_LIGHT_NAME, "restored");
     cx.read(|cx| {
         assert!(!cx.theme().is_dark());
@@ -218,7 +218,7 @@ fn picking_a_theme_keeps_and_saves_it(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     cx.update(|cx| cx.set_global(ConfigDir(Some(dir.path().to_path_buf()))));
     let cx = window(cx);
-    cx.update(|window, cx| open_picker(window, cx));
+    cx.update(open_picker);
     cx.run_until_parked();
     cx.simulate_input("gruvbox dark hard");
     cx.run_until_parked();

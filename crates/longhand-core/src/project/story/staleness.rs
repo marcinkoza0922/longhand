@@ -84,10 +84,10 @@ impl Project {
 
     /// Every record that has source hashes, in [`RecordRef`] order.
     fn all_source_hashes(&self) -> impl Iterator<Item = (RecordRef, &SourceHashes)> {
-        fn of<'a, R: StoryRecord>(
-            map: &'a BTreeMap<Slug, R>,
+        fn of<R: StoryRecord>(
+            map: &BTreeMap<Slug, R>,
             make: fn(Slug) -> RecordRef,
-        ) -> impl Iterator<Item = (RecordRef, &'a SourceHashes)> {
+        ) -> impl Iterator<Item = (RecordRef, &SourceHashes)> {
             map.iter().map(move |(id, r)| (make(id.clone()), r.source_hashes()))
         }
         let entities = self.entities.iter().map(|(id, e)| (RecordRef::Entity(id.clone()), &e.meta().source_hashes));

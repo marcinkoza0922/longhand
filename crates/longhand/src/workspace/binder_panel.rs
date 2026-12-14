@@ -266,10 +266,10 @@ impl Workspace {
 
 /// The binder's menu for an event, fact or thread.
 fn story_record_menu(
-    menu: gpui_kit::component::menu::PopupMenu,
+    menu: component::menu::PopupMenu,
     new: &'static str,
     action: Box<dyn Action>,
-) -> gpui_kit::component::menu::PopupMenu {
+) -> component::menu::PopupMenu {
     menu.menu(new, action)
         .separator()
         .menu("Rename…", Box::new(RenameItem))

@@ -1,6 +1,7 @@
 //! Fill a project with many characters and facts, to see the knowledge
 //! matrix at scale:
 //! `cargo run -p longhand-core --example many_facts -- PROJECT [FACTS] [CHARACTERS]`.
+#![expect(clippy::unwrap_used, reason = "a development tool; a panic is its error report")]
 //!
 //! Adds CHARACTERS characters (20 by default) and FACTS facts (150), each
 //! with changes for some of the characters (and the reader) at the

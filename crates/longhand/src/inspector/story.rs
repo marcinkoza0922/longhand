@@ -305,7 +305,7 @@ impl Inspector {
     }
 
     /// A link row with a stale marker.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "a render helper: colors and the GPUI context take two of the slots")]
     fn marked_row(
         &mut self,
         selector: String,

@@ -16,7 +16,7 @@ use super::{Workspace, prompt};
 impl Workspace {
     /// Ask for one line of text in a dialog. `submit` returns an error
     /// message to show in the status bar, or `Ok` to close.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "a dialog's parts, plus GPUI's window and context")]
     pub(super) fn prompt(
         &mut self,
         title: impl Into<SharedString>,
@@ -34,7 +34,7 @@ impl Workspace {
     /// Ask for text that may run to several lines (a comment, a reply): Enter
     /// starts a new line, Ctrl+Enter (or the OK button) submits, Escape
     /// cancels. Otherwise like [`Self::prompt`].
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "a dialog's parts, plus GPUI's window and context")]
     pub(super) fn prompt_text(
         &mut self,
         title: impl Into<SharedString>,
@@ -45,13 +45,13 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let input = cx.new(|cx| gpui_kit::component::input::TextareaState::new(window, cx).auto_grow(4, 12).default_value(initial));
+        let input = cx.new(|cx| component::input::TextareaState::new(window, cx).auto_grow(4, 12).default_value(initial));
         self.ask(prompt::PromptBox::Text(input), title.into(), detail.into(), ok, Rc::new(submit), window, cx);
     }
 
     /// The dialog behind [`Self::prompt`] and [`Self::prompt_text`]. The
     /// initial text starts selected, so typing replaces it.
-    #[allow(clippy::too_many_arguments)]
+    #[expect(clippy::too_many_arguments, reason = "a dialog's parts, plus GPUI's window and context")]
     pub(super) fn ask(
         &mut self,
         input: prompt::PromptBox,

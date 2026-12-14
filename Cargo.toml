@@ -30,6 +30,44 @@ harper-core = "3.2"
 # Dates and time zones (writing sessions, local days); gix already uses it.
 jiff = "1"
 
+# Lints for every crate (each opts in with `[lints] workspace = true`). Clippy's
+# default groups stay on; these add robustness checks and guardrails. They are
+# warnings here, so editors don't drown work in progress in errors;
+# `cargo lint-rs` (.cargo/config.toml) fails on any warning. Thresholds and
+# test exemptions are in clippy.toml. To suppress one, use
+# `#[expect(clippy::x, reason = "...")]`, never `#[allow]`: an expectation that
+# stops firing is itself reported, so stale suppressions don't pile up.
+[workspace.lints.rust]
+unsafe_code = "deny"
+unused_qualifications = "warn"
+trivial_numeric_casts = "warn"
+
+[workspace.lints.clippy]
+# Don't panic outside tests: return an error, or `.expect("why it can't fail")`
+# for a real invariant. (clippy.toml allows these in tests.)
+unwrap_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+get_unwrap = "warn"
+fallible_impl_from = "warn"
+unchecked_time_subtraction = "warn"
+# `process::exit` skips destructors, so buffered writes can be lost.
+exit = "warn"
+mem_forget = "warn"
+# Silent wrong results: lossy or fragile numeric conversions and comparisons.
+cast_lossless = "warn"
+float_cmp = "warn"
+lossy_float_literal = "warn"
+# Project files live in git: what we write must not depend on hash order.
+iter_over_hash_type = "warn"
+# Leftovers and suppressions.
+dbg_macro = "warn"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+# Modules are `foo.rs` + `foo/`, never `foo/mod.rs`.
+mod_module_files = "warn"
+
 # Vendored third-party crates; see AGENTS.md and each crate's LONGHAND.md.
 [patch.crates-io]
 gpui-base = { path = "vendor/gpui-base" }

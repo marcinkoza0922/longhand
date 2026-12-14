@@ -1,3 +1,6 @@
 [alias]
 # Development tools: `cargo xtask help`.
 xtask = "run --quiet --package xtask --"
+# Clippy over every crate and target, terse, failing on any warning. Lint
+# levels: [workspace.lints] in the root Cargo.toml, and clippy.toml.
+lint-rs = "clippy --quiet --workspace --all-targets --message-format=short -- --deny warnings"

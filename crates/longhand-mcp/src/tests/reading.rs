@@ -41,9 +41,9 @@ fn project_info_reports_goals_and_writing() {
     assert!(info.contains("- Writing sessions (stats/sessions.jsonl): none recorded yet"), "{info}");
 
     let manifest = h.root.join("longhand.toml");
-    let text = std::fs::read_to_string(&manifest).unwrap();
+    let text = fs::read_to_string(&manifest).unwrap();
     let goals = "[goals]\nwords = 1000\ndeadline = \"2026-12-23\"\ndaily = 10\nsession = 5\n";
-    std::fs::write(&manifest, format!("{text}\n{goals}")).unwrap();
+    fs::write(&manifest, format!("{text}\n{goals}")).unwrap();
     let mut session = longhand_core::stats::Session::start("2026-12-14T09:00:00Z".parse().unwrap(), None);
     session.record("dockside", 0, 32);
     longhand_core::stats::append(&h.root, &session).unwrap();

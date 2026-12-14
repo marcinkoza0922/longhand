@@ -186,7 +186,7 @@ impl SceneEditor {
 }
 
 /// Whether `before` can be the text `edit` applied to: the lengths agree.
-fn fits(before: &str, edit: &gpui_kit::component::input::InputEdit, after: &gpui_kit::component::input::Rope) -> bool {
+fn fits(before: &str, edit: &component::input::InputEdit, after: &component::input::Rope) -> bool {
     before.len() + (edit.new_end_byte - edit.start_byte) == after.len() + (edit.old_end_byte - edit.start_byte)
 }
 
@@ -197,8 +197,8 @@ fn fits(before: &str, edit: &gpui_kit::component::input::InputEdit, after: &gpui
 /// the edit is kept whole.
 fn narrow_edit(
     before: &str,
-    edit: &gpui_kit::component::input::InputEdit,
-    after: &gpui_kit::component::input::Rope,
+    edit: &component::input::InputEdit,
+    after: &component::input::Rope,
 ) -> (Range<usize>, usize) {
     let range = edit.start_byte..edit.old_end_byte;
     let new_len = edit.new_end_byte - edit.start_byte;
@@ -221,11 +221,11 @@ fn narrow_edit(
 }
 
 /// Line and UTF-16 column of a byte offset, as the editor's cursor API takes them.
-pub(super) fn longhand_core_position(text: &str, offset: usize) -> gpui_kit::component::input::Position {
+pub(super) fn longhand_core_position(text: &str, offset: usize) -> component::input::Position {
     let before = &text[..offset];
     let line = before.matches('\n').count();
     let line_start = before.rfind('\n').map_or(0, |i| i + 1);
     let character = before[line_start..].encode_utf16().count();
-    gpui_kit::component::input::Position::new(line as u32, character as u32)
+    component::input::Position::new(line as u32, character as u32)
 }
 

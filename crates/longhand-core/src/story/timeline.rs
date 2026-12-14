@@ -123,7 +123,7 @@ impl Timeline {
 
 /// Dated items first, by start, then end; then by reading position
 /// (unplaced last), a scene before an event, title, and id.
-#[allow(clippy::type_complexity)]
+#[expect(clippy::type_complexity, reason = "a sort key tuple, read field by field above")]
 fn sort_key<'k>(
     (item, is_event, title): &'k (Item, bool, &str),
 ) -> (bool, Option<(i64, i64)>, bool, Option<usize>, bool, &'k str, &'k TimeRef) {

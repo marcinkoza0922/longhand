@@ -64,7 +64,7 @@ pub struct Project {
     /// What [`Self::refresh`] last saw of each file.
     disk: refresh::DiskCache,
     /// Calendars, events, facts and threads.
-    story: story::StoryStore,
+    story: StoryStore,
 }
 
 impl Project {

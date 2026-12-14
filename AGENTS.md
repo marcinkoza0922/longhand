@@ -32,10 +32,25 @@ novel projects.
 cargo run -p longhand -- path/to/project
 cargo nextest run --profile agent    # quiet unless something fails
 cargo xtask lint                     # the size and structure rules below
+cargo lint-rs                        # clippy, every crate and target; fails on any warning
 ```
 
 Use `cargo nextest`, not `cargo test`. The `agent` profile in
 `.config/nextest.toml` prints only failures, grouped at the end.
+
+## Lints
+
+The last three commands above must pass before a change is done. Lint levels
+are in `[workspace.lints]` in the root `Cargo.toml`, with a comment on why
+each is there; thresholds and test exemptions are in `clippy.toml`.
+
+- Outside tests, don't `unwrap()` or `panic!`: return an error, or use
+  `.expect("why this can't fail")` for a real invariant.
+- To suppress a lint, write `#[expect(lint, reason = "...")]` on the
+  smallest item that needs it. `#[allow]` is itself a warning: an
+  expectation that stops firing is reported, so stale ones get removed.
+- Fix the code rather than suppress when you reasonably can, and never
+  turn a workspace lint off to get a change through.
 
 ## Size and structure
 

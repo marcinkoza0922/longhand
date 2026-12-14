@@ -130,6 +130,7 @@ fn line_col(text: &str, offset: usize) -> (usize, usize) {
     (line, col)
 }
 
+#[expect(clippy::exit, reason = "nothing is buffered here; the exit code tells scripts it failed")]
 fn fail(message: &str) -> ! {
     eprintln!("{message}");
     std::process::exit(2)

@@ -79,6 +79,7 @@ fn scene_break_lines(text: &str, concealed: &[Concealed]) -> Vec<usize> {
 /// whole rows, as do those at the start and end of the text. None when
 /// `spacing` is one row.
 pub(super) fn paragraph_heights(text: &str, concealed: &[Concealed], spacing: f32) -> Vec<LineHeight> {
+    #[expect(clippy::float_cmp, reason = "1.0 is the setting's exact default, not a computed value")]
     if spacing == 1. {
         return Vec::new();
     }

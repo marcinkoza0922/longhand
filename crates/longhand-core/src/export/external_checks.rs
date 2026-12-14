@@ -116,7 +116,7 @@ fn epubs(out: &Path) -> Vec<PathBuf> {
     let modified = Some(jiff::Timestamp::UNIX_EPOCH);
     let cases = [
         ("plain.epub", EpubOptions { cover: None, modified }),
-        ("cover.epub", EpubOptions { cover: Some((super::epub::tests::tiny_png(), "image/png".into())), modified }),
+        ("cover.epub", EpubOptions { cover: Some((epub::tests::tiny_png(), "image/png".into())), modified }),
     ];
     cases
         .into_iter()

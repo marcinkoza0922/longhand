@@ -44,8 +44,8 @@ fn main() {
     // `.longhand` archive to unpack.
     let path = first.map(PathBuf::from);
 
-    gpui_kit::application().with_assets(assets::Assets).run(move |cx| {
-        gpui_kit::init(cx);
+    application().with_assets(assets::Assets).run(move |cx| {
+        init(cx);
         app::init(cx);
 
         let options = WindowOptions {
@@ -55,7 +55,7 @@ fn main() {
             window_min_size: Some(size(px(640.), px(400.))),
             ..Default::default()
         };
-        gpui_kit::open_window(options, cx, move |window, cx| {
+        open_window(options, cx, move |window, cx| {
             cx.new(|cx| app::LonghandApp::new(path, window, cx))
         })
         .detach();

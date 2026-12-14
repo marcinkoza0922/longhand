@@ -115,7 +115,7 @@ fn every_bundled_theme_is_legible() {
     for entry in &collected.bundled {
         let theme = &entry.theme;
         assert_eq!(Theme::parse(&theme.to_toml()).as_ref(), Ok(theme), "{} round-trips", theme.name);
-        assert!(crate::license::verdict(theme.license.as_deref().unwrap()) == Verdict::Bundle, "{}", theme.name);
+        assert!(license::verdict(theme.license.as_deref().unwrap()) == Verdict::Bundle, "{}", theme.name);
         let r = Resolved::new(theme);
         let bg = r.background;
         if r.foreground != theme.colors.foreground {

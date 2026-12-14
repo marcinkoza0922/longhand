@@ -4,7 +4,7 @@
 //! deleting a pass; the inspector and the annotation picker.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
 use longhand_core::Project;
@@ -34,7 +34,7 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
 }
 
 /// A pass in `longhand.toml`, and a mark of it in each scene.
-fn with_marks(root: &PathBuf) {
+fn with_marks(root: &Path) {
     let manifest = root.join("longhand.toml");
     let toml = fs::read_to_string(&manifest).unwrap();
     fs::write(

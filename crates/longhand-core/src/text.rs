@@ -40,6 +40,7 @@ mod tests {
     use super::*;
 
     #[test]
+    #[expect(clippy::single_range_in_vec_init, reason = "a list of one paragraph range")]
     fn splits_paragraphs() {
         let prose = "First line\nstill first.\n\n  \nSecond.\n\n***\n";
         let got: Vec<&str> = paragraphs(prose).into_iter().map(|r| &prose[r]).collect();

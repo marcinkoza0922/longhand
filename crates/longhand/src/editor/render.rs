@@ -32,6 +32,7 @@ fn toolbar_button(
 impl Render for SceneEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_modal(cx);
+        #[expect(clippy::float_cmp, reason = "detects a changed setting: any difference counts")]
         if self.paragraph_spacing != paragraph_spacing(cx) {
             self.sync_spacing(cx);
         }
