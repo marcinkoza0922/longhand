@@ -36,7 +36,6 @@ rs_files = [
     "crates/longhand-core/src/project/refresh/tests.rs",
     "crates/longhand-core/src/project/story.rs",
     "crates/longhand-core/src/project/story/tests.rs",
-    "crates/longhand-core/src/story/calendar.rs",
     "crates/longhand-mcp/src/read.rs",
     "crates/longhand-mcp/src/story.rs",
     "crates/longhand-mcp/src/tests.rs",
