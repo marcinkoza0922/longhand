@@ -105,6 +105,8 @@ const TITLES: &[(&str, &str)] = &[
     ("knowledge_view::SetForgot", "Knowledge: set forgot here"),
     ("knowledge_view::RemoveChange", "Knowledge: remove the change here"),
     ("knowledge_view::Activate", "Knowledge: set state here…"),
+    ("thread_graph::OpenSelected", "Open the selected event or thread"),
+    ("thread_graph::OpenThread", "Open the selected event's thread"),
 ];
 
 /// Commands that aren't listed: ones that only make sense from a key.
@@ -125,6 +127,12 @@ const HIDDEN: &[&str] = &[
     "knowledge_view::FirstFact",
     "knowledge_view::LastFact",
     "knowledge_view::Cancel",
+    "thread_graph::SelectLeft",
+    "thread_graph::SelectRight",
+    "thread_graph::SelectUp",
+    "thread_graph::SelectDown",
+    "thread_graph::SelectLaneStart",
+    "thread_graph::SelectLaneEnd",
 ];
 
 /// Exact names for commands, as typed after `:` in the Helix and Vim

@@ -251,10 +251,28 @@ context = "KnowledgeView"
 ":" = "picker::Commands"
 
 [[section]]
-# Milestone 6: the thread graph.
+# The thread graph: h j k l move between nodes, `g h` and `g l` go to the
+# lane's first and last node, Enter opens, `t` opens the node's thread.
 context = "ThreadGraph"
 
 [section.bindings]
+"h" = "thread_graph::SelectLeft"
+"l" = "thread_graph::SelectRight"
+"k" = "thread_graph::SelectUp"
+"j" = "thread_graph::SelectDown"
+"g h" = "thread_graph::SelectLaneStart"
+"g l" = "thread_graph::SelectLaneEnd"
+"t" = "thread_graph::OpenThread"
+"leader r" = "workspace::ShowReview"
+"leader d" = "workspace::ShowDiagnostics"
+"leader v t" = "workspace::OpenTimeline"
+"leader v k" = "workspace::OpenKnowledge"
+"leader v g" = "workspace::OpenThreads"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader ?" = "picker::Commands"
+":" = "picker::Commands"
 
 [[section]]
 # An event's, fact's or thread's sheet: as in Standard (Tab between fields,
