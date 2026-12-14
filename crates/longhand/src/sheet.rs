@@ -293,16 +293,6 @@ impl EntitySheet {
         cx.notify();
     }
 
-    /// After the entity's id changed (Change ID…).
-    pub fn set_id(&mut self, id: Slug, cx: &mut Context<Self>) {
-        self.meta.id = id;
-        cx.notify();
-    }
-
-    pub fn set_view(&mut self, view: ViewMode, cx: &mut Context<Self>) {
-        self.body.update(cx, |b, cx| b.set_view(view, cx));
-    }
-
     /// Focus the prose.
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
         self.body.update(cx, |b, cx| b.focus(window, cx));

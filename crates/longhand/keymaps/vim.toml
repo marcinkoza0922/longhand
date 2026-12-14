@@ -159,3 +159,10 @@ context = "Binder > Tree"
 "leader o" = "picker::Everything"
 "leader b" = "picker::Recent"
 "leader ?" = "picker::Commands"
+
+[[section]]
+# In an entity sheet's prose: `g f` goes to the form above it.
+context = "EntitySheet > SceneEditor && (mode == normal || mode == select) > Input"
+
+[section.bindings]
+"g f" = "entity_sheet::FocusFields"

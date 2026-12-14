@@ -725,6 +725,9 @@ context = "SceneEditor && mode == normal > Input"
 - The binder has a filter field (`Ctrl+F` or `/` in the tree): it narrows
   the tree to matching scenes and entities, keeping the chapters and types
   they're in; Enter moves to the results and Enter again opens the scene.
+- In an entity sheet, the form and the prose are two stops: `Ctrl+Alt+F` (or
+  `g f` in normal mode) goes to the form, `Escape` or `Ctrl+Alt+P` back to
+  the prose. Tab moves through the form's controls.
 - Every frequent action is keyboard-reachable. Settings screens are allowed to
   be mouse-first.
 

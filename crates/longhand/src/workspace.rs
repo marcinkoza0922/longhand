@@ -362,7 +362,14 @@ impl Workspace {
                         sheet.body().update(cx, |body, cx| body.set_links(Some(links), cx));
                     });
                 }
-                Doc::Type(_) => {}
+                Doc::Type(editor) => {
+                    let types = self.type_names();
+                    let count = self.project.entities_of(editor.read(cx).id()).len();
+                    editor.update(cx, |editor, cx| {
+                        editor.set_types(types, cx);
+                        editor.set_entities(count, cx);
+                    });
+                }
             }
         }
         self.inspector_dirty = true;

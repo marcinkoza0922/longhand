@@ -75,3 +75,18 @@ context = "SceneEditor"
 "ctrl-shift-enter" = "scene_editor::InsertSceneBreak"
 "ctrl-alt-q" = "scene_editor::ToggleQuote"
 "f12" = "scene_editor::GoToEntity"
+
+[[section]]
+# An entity sheet: its form (EntitySheetFields) above its prose.
+context = "EntitySheet"
+
+[section.bindings]
+"ctrl-alt-f" = "entity_sheet::FocusFields"
+"ctrl-alt-p" = "entity_sheet::FocusProse"
+
+[[section]]
+# Escape leaves the form for the prose.
+context = "EntitySheetFields > Input"
+
+[section.bindings]
+"escape" = "entity_sheet::FocusProse"

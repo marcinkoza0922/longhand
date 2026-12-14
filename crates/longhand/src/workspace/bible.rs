@@ -55,7 +55,12 @@ impl Workspace {
         self.save_now(cx);
         let Some(ty) = self.project.entity_type(&id).cloned() else { return };
         let count = self.project.entities_of(&id).len();
-        let editor = cx.new(|cx| TypeEditor::new(id, ty, count, window, cx));
+        let types = self.type_names();
+        let editor = cx.new(|cx| {
+            let mut editor = TypeEditor::new(id, ty, count, window, cx);
+            editor.set_types(types, cx);
+            editor
+        });
         let subscription = cx.subscribe_in(&editor, window, |this, _, event, window, cx| match event {
             TypeEditorEvent::Changed => this.schedule_save(window, cx),
         });
@@ -63,6 +68,11 @@ impl Workspace {
             editor.update(cx, |editor, cx| editor.focus(window, cx));
         }
         self.set_open(OpenDoc { target, doc: Doc::Type(editor), _subscription: subscription }, cx);
+    }
+
+    /// Entity types as `(id, name)`, for reference targets.
+    pub(super) fn type_names(&self) -> Vec<(Slug, String)> {
+        self.project.entity_types().map(|(id, ty)| (id.clone(), ty.name.clone())).collect()
     }
 
     /// Open the entity sheet again from the project, after a change made

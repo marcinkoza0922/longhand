@@ -4,9 +4,10 @@
 use std::fs;
 use std::path::PathBuf;
 
-use gpui::{Entity, TestAppContext, VisualTestContext};
+use gpui::{Entity, Focusable as _, TestAppContext, VisualTestContext};
 use longhand_core::{Project, Slug};
 
+use super::super::AUTOSAVE_DELAY;
 use super::{head_summary, init, open_with_root as open};
 use crate::binder::BinderRef;
 use crate::inspector::InspectorEvent;
@@ -277,4 +278,73 @@ fn go_to_entity_follows_a_name_in_the_prose(cx: &mut TestAppContext) {
         assert_eq!(body.mention_at(0), None, "its own name");
         assert_eq!(body.mention_at(17), Some(slug("mara-voss")));
     });
+}
+
+#[gpui::test]
+fn editing_a_sheet_autosaves_and_marks_it_human(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    select(&workspace, BinderRef::Entity(slug("mara-voss")), cx);
+    // F2 on an open sheet goes to its name field.
+    cx.simulate_keystrokes("f2 ctrl-a");
+    cx.simulate_input("Mara Hale");
+    cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
+    cx.run_until_parked();
+    let text = fs::read_to_string(root.join(MARA)).unwrap();
+    assert!(text.contains("name: Mara Hale"), "{text}");
+    assert!(text.contains("provenance: human"), "edited in the app: {text}");
+    assert!(text.ends_with("A smuggler's daughter.\n"), "prose kept: {text}");
+    workspace.read_with(cx, |ws, cx| {
+        let label = ws.binder.read(cx).selected_item().map(|i| i.label.clone());
+        assert_eq!(label.as_deref(), Some("Mara Hale"));
+        assert_eq!(ws.cards[&slug("mara-voss")].name, "Mara Hale", "hover cards follow");
+    });
+
+    // The prose autosaves too.
+    cx.simulate_keystrokes("escape");
+    workspace.update_in(cx, |ws, window, cx| {
+        let editor = ws.prose_editor(cx).unwrap();
+        editor.update(cx, |editor, cx| editor.set_cursor(usize::MAX, window, cx));
+    });
+    cx.simulate_input("More.");
+    cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
+    cx.run_until_parked();
+    let text = fs::read_to_string(root.join(MARA)).unwrap();
+    assert!(text.ends_with("daughter.\nMore."), "{text}");
+}
+
+#[gpui::test]
+fn vim_g_d_and_g_f_in_sheets(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        let config = crate::config::Config {
+            keymap: crate::config::KeymapConfig { preset: crate::config::Preset::Vim, ..Default::default() },
+        };
+        crate::app::init_with(config, None, cx);
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let root = bible_project(&dir);
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    // Normal mode in the scene: `g d` on "Dockside" opens its sheet.
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.scene_editor().unwrap().update(cx, |editor, cx| editor.set_cursor(17, window, cx));
+    });
+    cx.simulate_keystrokes("g d");
+    cx.run_until_parked();
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("dockside"))));
+
+    // In the sheet's prose, `g f` goes to the form, and Escape comes back.
+    workspace.update_in(cx, |ws, window, cx| ws.on_focus_editor(&super::super::FocusEditor, window, cx));
+    let in_prose = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
+        workspace.update_in(cx, |ws, window, cx| {
+            let editor = ws.prose_editor(cx).unwrap();
+            editor.read(cx).state().read(cx).focus_handle(cx).is_focused(window)
+        })
+    };
+    assert!(in_prose(&workspace, cx));
+    cx.simulate_keystrokes("g f");
+    cx.run_until_parked();
+    assert!(!in_prose(&workspace, cx), "g f left the prose");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(in_prose(&workspace, cx), "escape came back");
 }
