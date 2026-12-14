@@ -6718,6 +6718,7 @@ name = "longhand-mcp"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "gix",
  "longhand-core",
  "serde",
  "serde_json",
