@@ -26,8 +26,6 @@ rs_files = [
     "crates/longhand-core/src/annotation.rs",
     "crates/longhand-core/src/diff.rs",
     "crates/longhand-core/src/language.rs",
-    "crates/longhand-core/src/manuscript/parse.rs",
-    "crates/longhand-core/src/manuscript/parse/tests.rs",
     "crates/longhand-core/src/mentions.rs",
     "crates/longhand-core/src/motion.rs",
     "crates/longhand-core/src/project.rs",
