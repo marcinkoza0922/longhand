@@ -102,7 +102,8 @@ pub fn run(args: ExportArgs) -> Result<()> {
         None => sample_project(&out.join("Harbour"))?,
     };
     let project = Project::open(&root)?;
-    let book = Book::from_project(&project, &BookOptions { min_status: args.include });
+    let min_status = args.include.or(project.manifest.export.include);
+    let book = Book::from_project(&project, &BookOptions { min_status });
     let path = out.join(format!("{}.{}", project.title(), args.format.extension()));
     let bytes = write(&args, &book, &project)?;
     export::write_file(&path, &bytes)?;

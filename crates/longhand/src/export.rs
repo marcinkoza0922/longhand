@@ -144,11 +144,9 @@ fn is_manuscript(format: Format, layout: PdfLayout) -> bool {
     }
 }
 
-/// The scenes a book holds for a status filter. `Book::from_project` falls
-/// back to the project's `[export] include` when given no status, so
-/// "every scene" is asked for as the lowest status.
+/// The scenes a book holds for a status filter; `None` is every scene.
 pub fn book_options(min_status: Option<SceneStatus>) -> BookOptions {
-    BookOptions { min_status: Some(min_status.unwrap_or(SceneStatus::Idea)) }
+    BookOptions { min_status }
 }
 
 /// The file's bytes. Runs off the UI thread: a PDF takes a while.
@@ -732,7 +730,7 @@ mod tests {
 
     #[test]
     fn every_scene_is_asked_for_as_the_lowest_status() {
-        assert_eq!(book_options(None).min_status, Some(SceneStatus::Idea));
+        assert_eq!(book_options(None).min_status, None);
         assert_eq!(book_options(Some(SceneStatus::Revised)).min_status, Some(SceneStatus::Revised));
     }
 

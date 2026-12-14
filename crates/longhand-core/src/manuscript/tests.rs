@@ -119,9 +119,10 @@ fn the_status_filter_leaves_out_scenes_and_their_notes() {
     assert_eq!(scene_ids(&final_only), [vec!["the-tower"]]);
     assert_eq!(final_only.word_count(), project.scene_word_count(&slug("the-tower")));
 
-    // `[export] include` is the default; the options override it.
+    // `[export] include` is the project's own filter; no status keeps every scene.
     project.manifest.export.include = Some(SceneStatus::Final);
-    assert_eq!(scene_ids(&Book::from_project(&project, &BookOptions::default())), [vec!["the-tower"]]);
+    assert_eq!(scene_ids(&Book::from_project(&project, &BookOptions::for_project(&project))), [vec!["the-tower"]]);
+    assert_eq!(Book::from_project(&project, &BookOptions::default()), all);
     let idea = BookOptions { min_status: Some(SceneStatus::Idea) };
     assert_eq!(Book::from_project(&project, &idea).chapters.len(), 2);
 }

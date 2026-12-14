@@ -108,8 +108,14 @@ pub struct SceneContent {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct BookOptions {
     /// Leave out scenes below this status; `None` keeps them all.
-    /// Defaults to `[export] include`.
     pub min_status: Option<SceneStatus>,
+}
+
+impl BookOptions {
+    /// The project's own filter, `[export] include`.
+    pub fn for_project(project: &Project) -> Self {
+        Self { min_status: project.manifest.export.include }
+    }
 }
 
 /// Parse one scene's prose (its Markdown, without the frontmatter).
@@ -122,12 +128,14 @@ pub fn parse(prose: &str) -> SceneContent {
 
 impl Book {
     /// The chapters and scenes of `structure.toml`, in order, with the
-    /// project's export settings. Scenes outside the structure are never
-    /// included; a chapter left with no scene is dropped.
+    /// project's export settings, filtered by `options` (see
+    /// [`BookOptions::for_project`] for the project's own filter). Scenes
+    /// outside the structure are never included; a chapter left with no
+    /// scene is dropped.
     pub fn from_project(project: &Project, options: &BookOptions) -> Book {
         let manifest = &project.manifest;
         let settings = &manifest.export;
-        let min_status = options.min_status.or(settings.include);
+        let min_status = options.min_status;
         let mut book = Book {
             id: manifest.id,
             title: manifest.title.clone(),
