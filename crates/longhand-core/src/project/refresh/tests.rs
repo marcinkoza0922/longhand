@@ -323,3 +323,46 @@ fn two_processes_writing_one_annotations_file_merge() {
     assert_eq!(ids(&gui), [first, theirs.clone()]);
     assert_eq!(gui.annotations(&scene).get(&theirs).unwrap().body, "Which ship? The Gull?");
 }
+
+#[test]
+fn agent_writes_are_own_writes_too() {
+    use crate::agent::{Agent, AnnotationInput, EntityInput};
+    let (_dir, mut project, scene, mara) = project_with_content();
+    let agent = Agent { name: "claude".into(), task: None };
+    let entity = |kind: &str, id: Option<&str>, name: &str| EntityInput {
+        kind: slug(kind),
+        id: id.map(slug),
+        name: Some(name.into()),
+        fields: Default::default(),
+        prose: Some("From the agent.".into()),
+        note: String::new(),
+    };
+    // A new entity, then a change to it (still `agent`): written.
+    project.agent_upsert_entity(&agent, entity("character", None, "Reyes")).unwrap();
+    project.agent_upsert_entity(&agent, entity("character", Some("reyes"), "Captain Reyes")).unwrap();
+    // A new type.
+    let mut ship = project.entity_type(&slug("item")).unwrap().clone();
+    ship.name = "Ship".into();
+    ship.plural = slug("ships");
+    project.agent_upsert_entity_type(&agent, &slug("ship"), ship, "").unwrap();
+    project.agent_upsert_entity(&agent, entity("ship", None, "The Gull")).unwrap();
+    // An annotation.
+    let note = AnnotationInput {
+        scene: scene.clone(),
+        kind: Kind::Comment,
+        quote: "Nobody was waiting".into(),
+        paragraph: None,
+        occurrence: None,
+        body: "Really?".into(),
+        replacement: None,
+        target: None,
+        reply_to: None,
+    };
+    project.agent_add_annotation(&agent, note).unwrap();
+    assert!(project.refresh().is_empty());
+
+    // A change to the writer's entity is a proposal: only that flag.
+    project.agent_upsert_entity(&agent, entity("character", Some(mara.as_str()), "Mara")).unwrap();
+    assert_eq!(project.refresh(), ExternalChanges { proposals: true, ..Default::default() });
+    assert!(project.problems.is_empty(), "{:?}", project.problems);
+}
