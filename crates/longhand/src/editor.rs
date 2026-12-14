@@ -4,11 +4,15 @@
 //! - **Live preview**: markers hidden, except in the paragraph with the cursor.
 //! - **Rendered**: markers always hidden, with a formatting toolbar.
 //!
-//! All three use one GPUI Kit `TextareaState`, so switching views keeps the
-//! text, the selection and the undo history. Hidden markers are *inline
-//! tokens*: atomic ranges drawn by our own (empty) element, which the cursor
-//! steps over in one keypress and backspace deletes whole. See
-//! `docs/spikes/prose-editor.md`.
+//! All three use one GPUI Kit `EditorState` (the code-editor mode, set up for
+//! prose: soft wrap, a serif font, no line numbers, folding, indent guides,
+//! auto-closing or active-line band), so switching views keeps the text, the
+//! selection and the undo history. Hidden markers are *inline tokens*:
+//! atomic ranges drawn by our own (empty) element, which the cursor steps
+//! over in one keypress and backspace deletes whole (tokens in the code
+//! editor are a vendored change, `vendor/gpui-base/LONGHAND.md`). The code
+//! editor adds what the textarea lacks: the overview ruler and spacers
+//! (`marks`, `spacing`). See `docs/spikes/prose-editor.md`.
 
 use std::ops::Range;
 
@@ -382,6 +386,7 @@ impl SceneEditor {
     }
 
     /// The text decorations of every layer, as `restyle` applies them.
+    #[cfg(test)]
     pub(crate) fn decorations(&self, cx: &App) -> Vec<TextDecoration> {
         self.composed_decorations(cx)
     }
