@@ -333,6 +333,21 @@ impl Project {
 
     /// Create an empty scene at `index` in `chapter`.
     pub fn create_scene_at(&mut self, chapter: &Slug, index: usize, title: &str) -> Result<Slug> {
+        self.create_scene_with(chapter, index, title, "", |_| {})
+    }
+
+    /// Create a scene at `index` in `chapter` with `prose`, and its
+    /// frontmatter (synopsis, status…) filled in by `fill`, in one write;
+    /// for imports. The id comes from the title, as for
+    /// [`Self::create_scene_at`]; `fill` can't change it.
+    pub fn create_scene_with(
+        &mut self,
+        chapter: &Slug,
+        index: usize,
+        title: &str,
+        prose: &str,
+        fill: impl FnOnce(&mut SceneMeta),
+    ) -> Result<Slug> {
         if self.structure.chapter(chapter).is_none() {
             return Err(Error::Invalid(format!("no chapter {chapter}")));
         }
@@ -341,10 +356,13 @@ impl Project {
         let id = Slug::unique(base, |s| {
             self.scenes.contains_key(s) || self.scene_path(s).exists() || self.annotations_path(s).exists()
         });
-        let scene = SceneFile::new(SceneMeta::new(id.clone(), title), "")?;
+        let mut meta = SceneMeta::new(id.clone(), title);
+        fill(&mut meta);
+        meta.id = id.clone();
+        let scene = SceneFile::new(meta, prose)?;
         write_atomic(&self.scene_path(&id), scene.to_text().as_bytes())?;
         self.scenes.insert(id.clone(), scene);
-        self.words.insert(id.clone(), 0);
+        self.words.insert(id.clone(), crate::text::word_count(prose));
         self.update_scene_mentions(&id);
         let scenes = &mut self.structure.chapter_mut(chapter).expect("checked").scenes;
         scenes.insert(index.min(scenes.len()), id.clone());
