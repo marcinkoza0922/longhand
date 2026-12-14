@@ -1,0 +1,335 @@
+# Longhand's Vim keymap, applied on top of the Standard keymap.
+#
+# Modal sections end in `> Input`: they then take precedence over the text
+# box's own keys (Escape, Enter, Backspace). The scene editor's context has a
+# `mode`: normal, select (visual), insert, operator while d, c or y waits
+# for a motion, or pending while a command (f, t, r) waits for a character;
+# `count` is set while a count is being typed.
+#
+# Text objects: i or a, then w (word), W (WORD), s (sentence),
+# p (paragraph), q or " (dialogue), l (line), S (scene).
+#
+# `leader` is the leader key from ~/.config/longhand/config.toml (default
+# space).
+
+[[section]]
+context = "SceneEditor && mode == insert > Input"
+
+[section.bindings]
+"escape" = "modal::NormalMode"
+"ctrl-[" = "modal::NormalMode"
+
+[[section]]
+context = "SceneEditor && mode == pending > Input"
+
+[section.bindings]
+"escape" = "modal::NormalMode"
+
+[[section]]
+# Motions: in normal mode they move, in visual mode they extend, and after an
+# operator they say what it acts on.
+context = "SceneEditor && (mode == normal || mode == select || mode == operator) > Input"
+
+[section.bindings]
+"escape" = "modal::NormalMode"
+"h" = "modal::Left"
+"j" = "modal::Down"
+"k" = "modal::Up"
+"l" = "modal::Right"
+"backspace" = "modal::Left"
+"enter" = "modal::Down"
+"tab" = false
+"w" = "modal::NextWordStart"
+"b" = "modal::PrevWordStart"
+"e" = "modal::NextWordEnd"
+"W" = "modal::NextLongWordStart"
+"B" = "modal::PrevLongWordStart"
+"E" = "modal::NextLongWordEnd"
+")" = "modal::NextSentence"
+"(" = "modal::PrevSentence"
+"}" = "modal::NextParagraph"
+"{" = "modal::PrevParagraph"
+"0" = "modal::Count0"
+"^" = "modal::FirstNonBlank"
+"$" = "modal::LineEnd"
+"g g" = "modal::DocumentStart"
+"G" = "modal::DocumentEnd"
+"f" = "modal::FindNext"
+"F" = "modal::FindPrev"
+"t" = "modal::TillNext"
+"T" = "modal::TillPrev"
+"1" = "modal::Count1"
+"2" = "modal::Count2"
+"3" = "modal::Count3"
+"4" = "modal::Count4"
+"5" = "modal::Count5"
+"6" = "modal::Count6"
+"7" = "modal::Count7"
+"8" = "modal::Count8"
+"9" = "modal::Count9"
+
+[[section]]
+context = "SceneEditor && (mode == normal || mode == select) > Input"
+
+[section.bindings]
+"d" = "modal::Delete"
+"c" = "modal::Change"
+"y" = "modal::Yank"
+"x" = "modal::DeleteChar"
+"delete" = "modal::DeleteChar"
+"r" = "modal::ReplaceChar"
+"p" = "modal::PasteAfter"
+"P" = "modal::PasteBefore"
+"V" = "modal::SelectLine"
+"/" = "input::Search"
+":" = "picker::Commands"
+"leader f" = "picker::Scenes"
+"g d" = "scene_editor::GoToEntity"
+"] d" = "scene_editor::NextDiagnostic"
+"[ d" = "scene_editor::PreviousDiagnostic"
+"z =" = "scene_editor::FixDiagnostic"
+"z g" = "scene_editor::AddWordToDictionary"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader b" = "picker::Recent"
+"leader ?" = "picker::Commands"
+# Annotations: `leader c` then c (comment), s (suggest), r (reply),
+# d (resolve: done), a (apply), x (reject), D (delete), l (link to entity),
+# n (don't link here), u (remove link override); `] c` and `[ c` move
+# between comments and suggestions.
+"] c" = "scene_editor::NextAnnotation"
+"[ c" = "scene_editor::PreviousAnnotation"
+"leader c c" = "scene_editor::AddComment"
+"leader c s" = "scene_editor::AddSuggestion"
+"leader c r" = "scene_editor::ReplyToComment"
+"leader c d" = "scene_editor::ResolveComment"
+"leader c a" = "scene_editor::ApplySuggestion"
+"leader c x" = "scene_editor::RejectSuggestion"
+"leader c D" = "scene_editor::DeleteAnnotation"
+"leader c l" = "scene_editor::LinkSelectionToEntity"
+"leader c n" = "scene_editor::DontLinkHere"
+"leader c u" = "scene_editor::RemoveLinkOverride"
+"leader A" = "picker::Annotations"
+# The bottom panel: `leader r` Review, `leader d` Diagnostics; `] r` and
+# `[ r` go to the next and previous item to review.
+"leader r" = "workspace::ShowReview"
+"leader d" = "workspace::ShowDiagnostics"
+"leader v t" = "workspace::OpenTimeline"
+"leader v k" = "workspace::OpenKnowledge"
+"leader v g" = "workspace::OpenThreads"
+"] r" = "workspace::NextReviewItem"
+"[ r" = "workspace::PreviousReviewItem"
+
+[[section]]
+context = "SceneEditor && mode == normal > Input"
+
+[section.bindings]
+"i" = "modal::InsertBefore"
+"a" = "modal::InsertAfter"
+"I" = "modal::InsertLineStart"
+"A" = "modal::InsertLineEnd"
+"o" = "modal::OpenBelow"
+"O" = "modal::OpenAbove"
+"v" = "modal::SelectMode"
+"u" = "input::Undo"
+"ctrl-r" = "input::Redo"
+
+[[section]]
+context = "SceneEditor && mode == select > Input"
+
+[section.bindings]
+"v" = "modal::SelectMode"
+
+[[section]]
+# Text objects, after an operator (`dis`) or in visual mode (`vap`).
+context = "SceneEditor && (mode == operator || mode == select) > Input"
+
+[section.bindings]
+"i w" = "modal::InnerWord"
+"a w" = "modal::AroundWord"
+"i W" = "modal::InnerLongWord"
+"a W" = "modal::AroundLongWord"
+"i s" = "modal::InnerSentence"
+"a s" = "modal::AroundSentence"
+"i p" = "modal::InnerParagraph"
+"a p" = "modal::AroundParagraph"
+"i q" = "modal::InnerDialogue"
+"a q" = "modal::AroundDialogue"
+"i \"" = "modal::InnerDialogue"
+"a \"" = "modal::AroundDialogue"
+"i l" = "modal::InnerLine"
+"a l" = "modal::AroundLine"
+"i S" = "modal::InnerScene"
+"a S" = "modal::AroundScene"
+
+[[section]]
+# `dd`, `cc`, `yy`.
+context = "SceneEditor && mode == operator > Input"
+
+[section.bindings]
+"d" = "modal::CurrentLine"
+"c" = "modal::CurrentLine"
+"y" = "modal::CurrentLine"
+
+[[section]]
+# The binder's tree: move with j and k, filter with /.
+context = "Binder > Tree"
+
+[section.bindings]
+"j" = "ui::SelectDown"
+"k" = "ui::SelectUp"
+"h" = "ui::SelectLeft"
+"l" = "ui::SelectRight"
+"g g" = "ui::SelectFirst"
+"G" = "ui::SelectLast"
+"/" = "workspace::FilterBinder"
+"escape" = "workspace::FocusEditor"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader b" = "picker::Recent"
+"leader ?" = "picker::Commands"
+"leader A" = "picker::Annotations"
+"leader r" = "workspace::ShowReview"
+"leader d" = "workspace::ShowDiagnostics"
+"leader v t" = "workspace::OpenTimeline"
+"leader v k" = "workspace::OpenKnowledge"
+"leader v g" = "workspace::OpenThreads"
+
+[[section]]
+# In an entity sheet's prose: `g f` goes to the form above it.
+context = "EntitySheet > SceneEditor && (mode == normal || mode == select) > Input"
+
+[section.bindings]
+"g f" = "entity_sheet::FocusFields"
+
+[[section]]
+# The bottom panel: j and k move, h and l switch tabs, Enter opens the
+# selected row; `a` accepts and `x` rejects the selected proposal (as
+# `leader c a` and `leader c x` do for a suggestion).
+context = "BottomPanel"
+
+[section.bindings]
+"j" = "bottom_panel::SelectNext"
+"k" = "bottom_panel::SelectPrevious"
+"g g" = "bottom_panel::SelectFirst"
+"G" = "bottom_panel::SelectLast"
+"h" = "bottom_panel::PreviousTab"
+"l" = "bottom_panel::NextTab"
+"a" = "workspace::AcceptProposal"
+"x" = "workspace::RejectProposal"
+"] r" = "workspace::NextReviewItem"
+"[ r" = "workspace::PreviousReviewItem"
+"leader r" = "workspace::ShowReview"
+"leader d" = "workspace::ShowDiagnostics"
+"leader v t" = "workspace::OpenTimeline"
+"leader v k" = "workspace::OpenKnowledge"
+"leader v g" = "workspace::OpenThreads"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader ?" = "picker::Commands"
+":" = "picker::Commands"
+
+[[section]]
+# The timeline view: j and k move, `g g` and `G` go to the ends; Ctrl+F and
+# Ctrl+B (or Ctrl+D and Ctrl+U) move by a page.
+context = "TimelineView"
+
+[section.bindings]
+"j" = "timeline_view::SelectNext"
+"k" = "timeline_view::SelectPrevious"
+"g g" = "timeline_view::SelectFirst"
+"G" = "timeline_view::SelectLast"
+"ctrl-f" = "timeline_view::SelectPageDown"
+"ctrl-b" = "timeline_view::SelectPageUp"
+"ctrl-d" = "timeline_view::SelectPageDown"
+"ctrl-u" = "timeline_view::SelectPageUp"
+"leader r" = "workspace::ShowReview"
+"leader d" = "workspace::ShowDiagnostics"
+"leader v t" = "workspace::OpenTimeline"
+"leader v k" = "workspace::OpenKnowledge"
+"leader v g" = "workspace::OpenThreads"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader ?" = "picker::Commands"
+":" = "picker::Commands"
+
+[[section]]
+# The knowledge matrix: h j k l move between cells, `g f` opens the fact,
+# `g d` the character; x removes the change at the scrubber's step.
+# The Standard keys work too: Enter, 1–5, [ and ], Home and End, o.
+context = "KnowledgeView"
+
+[section.bindings]
+"h" = "knowledge_view::MoveLeft"
+"j" = "knowledge_view::MoveDown"
+"k" = "knowledge_view::MoveUp"
+"l" = "knowledge_view::MoveRight"
+"g g" = "knowledge_view::FirstFact"
+"G" = "knowledge_view::LastFact"
+"g f" = "knowledge_view::OpenFact"
+"g d" = "knowledge_view::OpenCharacter"
+"x" = "knowledge_view::RemoveChange"
+"leader r" = "workspace::ShowReview"
+"leader d" = "workspace::ShowDiagnostics"
+"leader v t" = "workspace::OpenTimeline"
+"leader v k" = "workspace::OpenKnowledge"
+"leader v g" = "workspace::OpenThreads"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader b" = "picker::Recent"
+"leader ?" = "picker::Commands"
+":" = "picker::Commands"
+
+[[section]]
+# The thread graph: h j k l move between nodes, 0 and $ go to the lane's
+# first and last node, Enter opens, `t` opens the node's thread.
+context = "ThreadGraph"
+
+[section.bindings]
+"h" = "thread_graph::SelectLeft"
+"l" = "thread_graph::SelectRight"
+"k" = "thread_graph::SelectUp"
+"j" = "thread_graph::SelectDown"
+"0" = "thread_graph::SelectLaneStart"
+"^" = "thread_graph::SelectLaneStart"
+"$" = "thread_graph::SelectLaneEnd"
+"t" = "thread_graph::OpenThread"
+"leader r" = "workspace::ShowReview"
+"leader d" = "workspace::ShowDiagnostics"
+"leader v t" = "workspace::OpenTimeline"
+"leader v k" = "workspace::OpenKnowledge"
+"leader v g" = "workspace::OpenThreads"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader ?" = "picker::Commands"
+":" = "picker::Commands"
+
+[[section]]
+# An event's, fact's or thread's sheet: as in Standard (Tab between fields,
+# Escape out of one, then back to the binder); with a list item focused,
+# `alt-k` and `alt-j` move it, `x` removes it.
+context = "RecordSheet"
+
+[section.bindings]
+"alt-k" = "record_sheet::MoveItemUp"
+"alt-j" = "record_sheet::MoveItemDown"
+"x" = "record_sheet::RemoveItem"
+
+[[section]]
+# Typing `x` in a field types it.
+context = "RecordSheet > Input"
+
+[section.bindings]
+"x" = false
+
+[[section]]
+# A calendar's text is edited as in Standard (it isn't modal): F8 goes to
+# its problem.
+context = "CalendarEditor"
+
+[section.bindings]

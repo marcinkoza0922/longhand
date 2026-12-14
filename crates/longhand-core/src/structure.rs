@@ -43,6 +43,72 @@ impl Structure {
         self.chapters.iter().flat_map(|c| c.scenes.iter())
     }
 
+    pub fn chapter_index(&self, id: &Slug) -> Option<usize> {
+        self.chapters.iter().position(|c| &c.id == id)
+    }
+
+    /// Where `scene` is placed: `(chapter index, index within the chapter)`.
+    pub fn position(&self, scene: &Slug) -> Option<(usize, usize)> {
+        self.chapters
+            .iter()
+            .enumerate()
+            .find_map(|(c, chapter)| chapter.scenes.iter().position(|s| s == scene).map(|s| (c, s)))
+    }
+
+    /// Take `scene` out of its chapter. Returns whether it was placed.
+    pub fn unplace(&mut self, scene: &Slug) -> bool {
+        match self.position(scene) {
+            Some((c, s)) => {
+                self.chapters[c].scenes.remove(s);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Move `scene` one step earlier or later in reading order. At the edge of
+    /// a chapter it moves into the neighbouring chapter (to its end going up,
+    /// to its start going down). An unplaced scene goes to the end of the last
+    /// chapter going up. Returns whether anything moved.
+    pub fn step_scene(&mut self, scene: &Slug, up: bool) -> bool {
+        let Some((c, s)) = self.position(scene) else {
+            if up && let Some(last) = self.chapters.last_mut() {
+                last.scenes.push(scene.clone());
+                return true;
+            }
+            return false;
+        };
+        let len = self.chapters[c].scenes.len();
+        match (up, s) {
+            (true, 0) if c > 0 => {
+                let id = self.chapters[c].scenes.remove(0);
+                self.chapters[c - 1].scenes.push(id);
+            }
+            (true, 0) => return false,
+            (true, s) => self.chapters[c].scenes.swap(s, s - 1),
+            (false, s) if s + 1 == len && c + 1 < self.chapters.len() => {
+                let id = self.chapters[c].scenes.remove(s);
+                self.chapters[c + 1].scenes.insert(0, id);
+            }
+            (false, s) if s + 1 == len => return false,
+            (false, s) => self.chapters[c].scenes.swap(s, s + 1),
+        }
+        true
+    }
+
+    /// Move `chapter` one place earlier or later. Returns whether it moved.
+    pub fn step_chapter(&mut self, chapter: &Slug, up: bool) -> bool {
+        let Some(ix) = self.chapter_index(chapter) else { return false };
+        let other = if up { ix.checked_sub(1) } else { Some(ix + 1).filter(|&i| i < self.chapters.len()) };
+        match other {
+            Some(other) => {
+                self.chapters.swap(ix, other);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// Check that chapter ids are unique and that no scene is placed twice.
     pub fn validate(&self) -> Result<()> {
         let mut chapters = HashSet::new();
@@ -58,5 +124,62 @@ impl Structure {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn slug(s: &str) -> Slug {
+        Slug::new(s).unwrap()
+    }
+
+    fn structure(chapters: &[(&str, &[&str])]) -> Structure {
+        Structure {
+            chapters: chapters
+                .iter()
+                .map(|(id, scenes)| Chapter {
+                    id: slug(id),
+                    title: id.to_string(),
+                    scenes: scenes.iter().map(|s| slug(s)).collect(),
+                })
+                .collect(),
+        }
+    }
+
+    fn layout(s: &Structure) -> Vec<Vec<&str>> {
+        s.chapters.iter().map(|c| c.scenes.iter().map(Slug::as_str).collect()).collect()
+    }
+
+    #[test]
+    fn scenes_step_within_and_across_chapters() {
+        let mut s = structure(&[("one", &["a", "b"]), ("two", &["c"])]);
+        assert!(s.step_scene(&slug("b"), true));
+        assert_eq!(layout(&s), vec![vec!["b", "a"], vec!["c"]]);
+        assert!(s.step_scene(&slug("a"), false));
+        assert_eq!(layout(&s), vec![vec!["b"], vec!["a", "c"]]);
+        assert!(s.step_scene(&slug("a"), true));
+        assert_eq!(layout(&s), vec![vec!["b", "a"], vec!["c"]]);
+        assert!(!s.step_scene(&slug("b"), true), "first scene can't go up");
+        assert!(!s.step_scene(&slug("c"), false), "last scene can't go down");
+        assert!(s.step_scene(&slug("loose"), true), "unplaced scene joins the last chapter");
+        assert_eq!(layout(&s), vec![vec!["b", "a"], vec!["c", "loose"]]);
+    }
+
+    #[test]
+    fn scene_steps_into_empty_chapter() {
+        let mut s = structure(&[("one", &["a"]), ("two", &[]), ("three", &["b"])]);
+        assert!(s.step_scene(&slug("a"), false));
+        assert_eq!(layout(&s), vec![vec![], vec!["a"], vec!["b"]]);
+    }
+
+    #[test]
+    fn chapters_step() {
+        let mut s = structure(&[("one", &[]), ("two", &[])]);
+        assert!(!s.step_chapter(&slug("one"), true));
+        assert!(s.step_chapter(&slug("one"), false));
+        assert_eq!(s.chapters[0].id.as_str(), "two");
+        assert!(!s.step_chapter(&slug("one"), false));
     }
 }

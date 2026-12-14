@@ -1,0 +1,82 @@
+//! Per-project UI state: `~/.local/state/longhand/<project-uuid>/ui.toml`.
+//!
+//! Losing this file is harmless (`docs/design.md` §2): it only lets Longhand
+//! reopen the last scene with the cursor where the writer left it.
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UiState {
+    /// The scene that was open. Kept for UI state written before `item`.
+    pub scene: Option<String>,
+    /// The item that was open, as a binder id (`scene:dockside`, `entity:mara-voss`).
+    pub item: Option<String>,
+    /// Cursor in that item's prose, as a byte offset into its Markdown.
+    pub cursor: usize,
+    /// Editor view: `source`, `preview` or `rendered`.
+    pub view: Option<String>,
+    pub hide_binder: bool,
+    pub hide_inspector: bool,
+    /// The bottom panel (Review, Diagnostics) is shown; hidden by default.
+    pub show_bottom_panel: bool,
+    /// Its tab: `review` or `diagnostics`.
+    pub bottom_tab: Option<String>,
+    /// Command names, most recently run first.
+    pub recent_commands: Vec<String>,
+    /// Binder ids (`scene:dockside`) of recently opened items, most recent first.
+    pub recent: Vec<String>,
+    /// What each story view remembers (order, lanes, position), by view key
+    /// (`timeline`, `knowledge`, `threads`).
+    pub views: std::collections::BTreeMap<String, toml::Table>,
+}
+
+/// Where a project's UI state lives. `None` keeps nothing (used by tests).
+#[derive(Debug, Clone)]
+pub struct UiStateStore {
+    path: Option<PathBuf>,
+}
+
+impl UiStateStore {
+    /// The default location for the project with this manifest id.
+    pub fn for_project(id: uuid::Uuid) -> Self {
+        let base = std::env::var_os("XDG_STATE_HOME")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .or_else(|| std::env::var_os("HOME").map(|home| Path::new(&home).join(".local/state")));
+        Self { path: base.map(|b| b.join("longhand").join(id.to_string()).join("ui.toml")) }
+    }
+
+    #[cfg(test)]
+    pub fn none() -> Self {
+        Self { path: None }
+    }
+
+    #[cfg(test)]
+    pub fn at(path: PathBuf) -> Self {
+        Self { path: Some(path) }
+    }
+
+    pub fn load(&self) -> UiState {
+        self.path
+            .as_ref()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|text| toml::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    /// Best effort: failing to remember the cursor must never bother the writer.
+    pub fn save(&self, state: &UiState) {
+        let Some(path) = &self.path else { return };
+        let Ok(text) = toml::to_string(state) else { return };
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let tmp = path.with_extension("toml.tmp");
+        if std::fs::write(&tmp, text).is_ok() {
+            let _ = std::fs::rename(&tmp, path);
+        }
+    }
+}

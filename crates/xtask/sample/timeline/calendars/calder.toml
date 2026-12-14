@@ -1,0 +1,60 @@
+# The reckoning of Port Calder: years After the Charter.
+name = "Calder Reckoning"
+epoch_label = "AC"
+hours_per_day = 24
+weekdays = ["Firstday", "Tideday", "Midweek", "Marketday", "Restday"]
+first_weekday = "Tideday"
+epoch = { at = "803-03-21", calendar = "gregorian" }
+
+[[month]]
+name = "Thaw"
+days = 30
+
+[[month]]
+name = "Seedfall"
+days = 30
+
+[[month]]
+name = "Greenmonth"
+days = 30
+
+[[month]]
+name = "Blossom"
+days = 30
+
+[[month]]
+name = "Highsun"
+days = 30
+
+[[month]]
+name = "Midsummer"
+days = 30
+
+[[month]]
+name = "Reaping"
+days = 30
+
+[[month]]
+name = "Harvest"
+days = 30
+
+[[month]]
+name = "Embers"
+days = 30
+
+[[month]]
+name = "Frostfall"
+days = 30
+
+[[month]]
+name = "Longnight"
+days = 30
+
+[[month]]
+name = "Deepwinter"
+days = 35
+
+[leap]
+every = 4
+month = "Deepwinter"
+extra_days = 1

@@ -1,8 +1,21 @@
 //! Longhand: a desktop application for writing novels.
 
 mod app;
+mod assets;
+mod bible;
+mod bottom_panel;
 mod binder;
+mod commands;
+mod config;
 mod editor;
+mod fuzzy;
+mod inspector;
+mod keymap;
+mod picker;
+mod sheet;
+mod story;
+mod type_editor;
+mod ui_state;
 mod workspace;
 
 use std::path::PathBuf;
@@ -10,10 +23,16 @@ use std::path::PathBuf;
 use gpui_kit::*;
 
 fn main() {
+    let mut args = std::env::args_os().skip(1);
+    let first = args.next();
+    // `longhand mcp [--project PATH]`: the MCP server, headless.
+    if first.as_deref() == Some(std::ffi::OsStr::new("mcp")) {
+        std::process::exit(run_mcp(args));
+    }
     // `longhand [PROJECT]`: a project folder or its longhand.toml.
-    let path = std::env::args_os().nth(1).map(PathBuf::from);
+    let path = first.map(PathBuf::from);
 
-    gpui_kit::application().with_assets(gpui_kit::assets::Assets).run(move |cx| {
+    gpui_kit::application().with_assets(assets::Assets).run(move |cx| {
         gpui_kit::init(cx);
         app::init(cx);
 
@@ -29,4 +48,31 @@ fn main() {
         })
         .detach();
     });
+}
+
+/// `longhand mcp [--project PATH]`; returns the exit code.
+fn run_mcp(mut args: impl Iterator<Item = std::ffi::OsString>) -> i32 {
+    let mut project = None;
+    while let Some(arg) = args.next() {
+        match arg.to_str() {
+            Some("--project") => match args.next() {
+                Some(path) => project = Some(PathBuf::from(path)),
+                None => {
+                    eprintln!("longhand mcp: --project needs a path");
+                    return 2;
+                }
+            },
+            _ => {
+                eprintln!("longhand mcp: unexpected argument {arg:?}; usage: longhand mcp [--project PATH]");
+                return 2;
+            }
+        }
+    }
+    match longhand_mcp::main(project) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("longhand mcp: {e:#}");
+            1
+        }
+    }
 }

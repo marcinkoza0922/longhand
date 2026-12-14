@@ -1,0 +1,270 @@
+# Longhand's Standard keymap: CUA-style Ctrl-chords.
+#
+# The Helix and Vim presets are applied on top of this file, so these
+# bindings work in every preset unless a preset rebinds the key. To change a
+# binding, add a section to ~/.config/longhand/keymap.toml in the same format;
+# it is applied last. `false` unbinds a key.
+#
+# Contexts: Workspace (the whole project window), Binder (the left panel:
+# its filter field is `Binder > Input`, the tree `Binder > Tree`),
+# SceneEditor (the prose editor, in scenes and in entity sheets),
+# EntitySheet (an entity's form and prose), TypeEditor (an entity type),
+# Inspector (the right panel), BottomPanel (Review and Diagnostics, under
+# the editor).
+
+[[section]]
+# Everywhere, including the welcome screen.
+
+[section.bindings]
+"ctrl-shift-n" = "longhand::NewProject"
+"ctrl-o" = "longhand::OpenProject"
+"ctrl-q" = "longhand::Quit"
+
+[[section]]
+context = "Workspace"
+
+[section.bindings]
+"ctrl-n" = "workspace::NewScene"
+"ctrl-alt-n" = "workspace::NewChapter"
+"ctrl-s" = "workspace::Save"
+"ctrl-alt-s" = "workspace::Checkpoint"
+"ctrl-alt-b" = "workspace::ToggleBinder"
+"ctrl-e" = "workspace::CycleEditorView"
+"ctrl-1" = "workspace::FocusBinder"
+"ctrl-2" = "workspace::FocusEditor"
+"ctrl-3" = "workspace::FocusInspector"
+"ctrl-alt-i" = "workspace::ToggleInspector"
+# The bottom panel: Review (proposals, agents' notes) and Diagnostics.
+"ctrl-4" = "workspace::FocusBottomPanel"
+"ctrl-alt-j" = "workspace::ToggleBottomPanel"
+"ctrl-shift-r" = "workspace::ShowReview"
+"ctrl-shift-d" = "workspace::ShowDiagnostics"
+"f7" = "workspace::NextReviewItem"
+"shift-f7" = "workspace::PreviousReviewItem"
+"ctrl-alt-e" = "workspace::NewEntity"
+"ctrl-alt-enter" = "workspace::MarkConfirmed"
+# Story views: Ctrl+Alt+V, then T (timeline), K (knowledge) or G (threads).
+"ctrl-alt-v t" = "workspace::OpenTimeline"
+"ctrl-alt-v k" = "workspace::OpenKnowledge"
+"ctrl-alt-v g" = "workspace::OpenThreads"
+"f2" = "workspace::RenameItem"
+"shift-f2" = "workspace::ChangeItemId"
+"ctrl-shift-m" = "workspace::MoveSceneToChapter"
+# Pickers
+"ctrl-shift-p" = "picker::Commands"
+"ctrl-p" = "picker::Scenes"
+"ctrl-shift-e" = "picker::Entities"
+"ctrl-t" = "picker::Everything"
+"ctrl-r" = "picker::Recent"
+"ctrl-shift-o" = "picker::Annotations"
+
+[[section]]
+# Reordering and deleting only from the binder's tree, so they can't happen
+# by accident while writing or filtering.
+context = "Binder > Tree"
+
+[section.bindings]
+"alt-up" = "workspace::MoveItemUp"
+"alt-down" = "workspace::MoveItemDown"
+"delete" = "workspace::DeleteItem"
+"enter" = "workspace::OpenItem"
+"ctrl-f" = "workspace::FilterBinder"
+"home" = "ui::SelectFirst"
+"end" = "ui::SelectLast"
+
+[[section]]
+context = "Binder > Input"
+
+[section.bindings]
+"escape" = "workspace::ClearBinderFilter"
+"down" = "workspace::FocusBinder"
+
+[[section]]
+context = "SceneEditor"
+
+[section.bindings]
+"ctrl-i" = "scene_editor::ToggleItalic"
+"ctrl-b" = "scene_editor::ToggleBold"
+"ctrl-shift-enter" = "scene_editor::InsertSceneBreak"
+"ctrl-alt-q" = "scene_editor::ToggleQuote"
+"f12" = "scene_editor::GoToEntity"
+"f8" = "scene_editor::NextDiagnostic"
+"shift-f8" = "scene_editor::PreviousDiagnostic"
+
+# Annotations: comments, suggestions and link overrides.
+"ctrl-alt-m" = "scene_editor::AddComment"
+"ctrl-alt-shift-m" = "scene_editor::AddSuggestion"
+"ctrl-alt-r" = "scene_editor::ReplyToComment"
+"ctrl-alt-d" = "scene_editor::ResolveComment"
+"ctrl-alt-a" = "scene_editor::ApplySuggestion"
+"ctrl-alt-x" = "scene_editor::RejectSuggestion"
+"ctrl-alt-." = "scene_editor::NextAnnotation"
+"ctrl-alt-," = "scene_editor::PreviousAnnotation"
+"ctrl-alt-k" = "scene_editor::LinkSelectionToEntity"
+"ctrl-alt-shift-k" = "scene_editor::DontLinkHere"
+
+[[section]]
+# Takes precedence over the text box's own Ctrl+. (code actions, which
+# prose has none of).
+context = "SceneEditor > Input"
+
+[section.bindings]
+"ctrl-." = "scene_editor::FixDiagnostic"
+# Prose, not code: Home and End go to the start and end of the paragraph
+# (not of the wrapped row first), Enter adds no indentation, and Tab and the
+# indent keys do nothing (indented lines are code blocks in Markdown). In
+# the search panel these keys keep their usual meaning.
+"home" = "prose::LineStart"
+"end" = "prose::LineEnd"
+"shift-home" = "prose::SelectToLineStart"
+"shift-end" = "prose::SelectToLineEnd"
+"enter" = "prose::Newline"
+"shift-enter" = "prose::Newline"
+"tab" = "prose::NoIndent"
+"shift-tab" = "prose::NoIndent"
+"ctrl-]" = "prose::NoIndent"
+"ctrl-[" = "prose::NoIndent"
+
+[[section]]
+# An entity sheet: its form (EntitySheetFields) above its prose.
+context = "EntitySheet"
+
+[section.bindings]
+"ctrl-alt-f" = "entity_sheet::FocusFields"
+"ctrl-alt-p" = "entity_sheet::FocusProse"
+
+[[section]]
+# Escape leaves the form for the prose.
+context = "EntitySheetFields > Input"
+
+[section.bindings]
+"escape" = "entity_sheet::FocusProse"
+
+[[section]]
+# The inspector: Escape returns to the editor.
+context = "Inspector"
+
+[section.bindings]
+"escape" = "workspace::FocusEditor"
+
+[[section]]
+context = "Inspector > Input"
+
+[section.bindings]
+"escape" = "workspace::FocusEditor"
+
+[[section]]
+# The bottom panel: move through the list, open the selected row, switch
+# tabs; accept or reject the selected proposal (as Apply and Reject do for
+# a suggestion in the editor). Escape returns to the editor.
+context = "BottomPanel"
+
+[section.bindings]
+"up" = "bottom_panel::SelectPrevious"
+"down" = "bottom_panel::SelectNext"
+"home" = "bottom_panel::SelectFirst"
+"end" = "bottom_panel::SelectLast"
+"enter" = "bottom_panel::Activate"
+"left" = "bottom_panel::PreviousTab"
+"right" = "bottom_panel::NextTab"
+"ctrl-alt-a" = "workspace::AcceptProposal"
+"ctrl-alt-x" = "workspace::RejectProposal"
+"escape" = "workspace::FocusEditor"
+
+[[section]]
+# The timeline view: move through the rows, open the selected one; `o`
+# switches the order (story, reading, both side by side), `l` the lanes
+# (none, POV, thread). In Both, Left and Right choose the column Up and Down
+# follow. Escape returns to the binder.
+context = "TimelineView"
+
+[section.bindings]
+"up" = "timeline_view::SelectPrevious"
+"down" = "timeline_view::SelectNext"
+"home" = "timeline_view::SelectFirst"
+"end" = "timeline_view::SelectLast"
+"pageup" = "timeline_view::SelectPageUp"
+"pagedown" = "timeline_view::SelectPageDown"
+"enter" = "timeline_view::OpenSelected"
+"left" = "timeline_view::SelectStoryColumn"
+"right" = "timeline_view::SelectReadingColumn"
+"o" = "timeline_view::CycleOrder"
+"l" = "timeline_view::CycleLanes"
+"escape" = "workspace::FocusBinder"
+
+[[section]]
+# The knowledge matrix: arrows move between cells (Left from the first
+# column selects the fact itself); Enter sets the selected character's state
+# at the scrubber's step from a menu, or opens the selected fact; 1–5 set a
+# state directly (unaware, suspects, knows, believes otherwise, forgot).
+# [ and ] step the scrubber, Home and End jump to the start and the end, o
+# switches between reading and story order. Escape closes the menu.
+context = "KnowledgeView"
+
+[section.bindings]
+"up" = "knowledge_view::MoveUp"
+"down" = "knowledge_view::MoveDown"
+"left" = "knowledge_view::MoveLeft"
+"right" = "knowledge_view::MoveRight"
+"ctrl-home" = "knowledge_view::FirstFact"
+"ctrl-end" = "knowledge_view::LastFact"
+"enter" = "knowledge_view::Activate"
+"escape" = "knowledge_view::Cancel"
+"[" = "knowledge_view::StepBack"
+"]" = "knowledge_view::StepForward"
+"home" = "knowledge_view::FirstStep"
+"end" = "knowledge_view::LastStep"
+"o" = "knowledge_view::SwitchOrder"
+"ctrl-enter" = "knowledge_view::OpenFact"
+"f12" = "knowledge_view::OpenCharacter"
+"1" = "knowledge_view::SetUnaware"
+"2" = "knowledge_view::SetSuspects"
+"3" = "knowledge_view::SetKnows"
+"4" = "knowledge_view::SetBelievesFalse"
+"5" = "knowledge_view::SetForgot"
+"delete" = "knowledge_view::RemoveChange"
+
+[[section]]
+# The thread graph: arrows move between nodes (along a lane, and to the
+# nearest node in the lane above or below; left from a lane's first node
+# selects its title), Enter opens the event or thread, Shift+Enter the
+# selected node's thread. Escape goes back to the binder.
+context = "ThreadGraph"
+
+[section.bindings]
+"left" = "thread_graph::SelectLeft"
+"right" = "thread_graph::SelectRight"
+"up" = "thread_graph::SelectUp"
+"down" = "thread_graph::SelectDown"
+"home" = "thread_graph::SelectLaneStart"
+"end" = "thread_graph::SelectLaneEnd"
+"enter" = "thread_graph::OpenSelected"
+"shift-enter" = "thread_graph::OpenThread"
+"escape" = "workspace::FocusBinder"
+
+[[section]]
+# An event's, fact's or thread's sheet. Tab to an item of a list (a
+# thread's events, an event's participants) to move it (a thread's events)
+# or remove it. Escape goes back to the binder.
+context = "RecordSheet"
+
+[section.bindings]
+"ctrl-alt-f" = "record_sheet::FocusForm"
+"alt-up" = "record_sheet::MoveItemUp"
+"alt-down" = "record_sheet::MoveItemDown"
+"delete" = "record_sheet::RemoveItem"
+"escape" = "workspace::FocusBinder"
+
+[[section]]
+# Escape leaves a field for the sheet, so its keys apply.
+context = "RecordSheet > Input"
+
+[section.bindings]
+"escape" = "record_sheet::LeaveField"
+
+[[section]]
+# A calendar's text: F8 goes to its problem, as to a spelling issue in prose.
+context = "CalendarEditor"
+
+[section.bindings]
+"f8" = "calendar_editor::GoToProblem"

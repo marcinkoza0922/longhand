@@ -1,0 +1,301 @@
+//! Following changes made to the project folder outside the app: agents
+//! through the MCP server, a text editor, git (`docs/design.md` §4,
+//! Conflicts, "In the app").
+//!
+//! A `notify` watcher on the project folder raises a [`Signal`] from its
+//! own thread; the workspace waits for it on the main thread and, once no
+//! event came for [`DEBOUNCE`], calls [`Workspace::refresh_from_disk`]:
+//! [`Project::refresh`] says what changed, and the workspace follows.
+//!
+//! - The open document changed on disk: with no unsaved edits it is opened
+//!   again from the project (cursor kept); with unsaved edits the save
+//!   state becomes [`SaveState::Conflict`] at once, so autosave stops and
+//!   the status bar offers **Reload from disk** / **Keep mine**. Keep mine
+//!   writes over the file without the on-disk check (which no longer
+//!   fires: the project now holds the disk version).
+//! - The open scene's annotations file changed: merged into the editor's
+//!   annotations (`SceneEditor::merge_annotations`), no prompt.
+//! - The open document deleted: closed, with a note in the status bar.
+//! - Entities or types: the `bible_changed` path (binder, links, cards,
+//!   checker); scenes or structure: the binder; `longhand.toml`: the
+//!   checker (dictionary); proposals or annotations: the Review panel.
+//!
+//! Longhand's own writes raise events too; `refresh` finds nothing changed
+//! for them, so they cost a directory scan and a few stats.
+
+use std::future::poll_fn;
+use std::path::{Component, Path};
+use std::sync::{Arc, Mutex};
+use std::task::{Poll, Waker};
+use std::time::Duration;
+
+use gpui_kit::*;
+use longhand_core::annotation::SceneAnnotations;
+use longhand_core::ExternalChanges;
+use notify::event::{AccessKind, AccessMode};
+use notify::{Event, EventKind, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher as _};
+
+use super::{Doc, SaveState, Workspace};
+use crate::binder::BinderRef;
+
+/// How long the folder must be quiet before the workspace looks at it.
+pub(super) const DEBOUNCE: Duration = Duration::from_millis(200);
+
+/// The folder watcher and the task that follows it; dropping it stops both.
+pub(super) struct FolderWatcher {
+    _watcher: RecommendedWatcher,
+    _task: Task<()>,
+}
+
+/// Raised on the watcher's thread, awaited on the main thread.
+#[derive(Default)]
+pub(crate) struct Signal {
+    state: Mutex<SignalState>,
+}
+
+#[derive(Default)]
+struct SignalState {
+    raised: bool,
+    waker: Option<Waker>,
+}
+
+impl Signal {
+    pub(crate) fn raise(&self) {
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.raised = true;
+        if let Some(waker) = state.waker.take() {
+            waker.wake();
+        }
+    }
+
+    /// Whether it was raised since last taken; lowers it.
+    pub(crate) fn take(&self) -> bool {
+        std::mem::take(&mut self.state.lock().unwrap_or_else(|e| e.into_inner()).raised)
+    }
+
+    /// Wait until it is raised, and lower it.
+    async fn wait(&self) {
+        poll_fn(|cx| {
+            let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            if std::mem::take(&mut state.raised) {
+                Poll::Ready(())
+            } else {
+                state.waker = Some(cx.waker().clone());
+                Poll::Pending
+            }
+        })
+        .await
+    }
+}
+
+/// Watch `root` recursively, raising `signal` for every event that can
+/// matter to the project ([`is_relevant`]).
+pub(crate) fn watch(root: &Path, signal: Arc<Signal>) -> notify::Result<RecommendedWatcher> {
+    let base = root.to_path_buf();
+    let handler = move |event: notify::Result<Event>| match event {
+        Ok(event) if is_relevant(&base, &event) => signal.raise(),
+        Ok(_) => {}
+        // Events may have been lost (a queue overflow): look anyway.
+        Err(_) => signal.raise(),
+    };
+    // No open events: `refresh` reads files, and must not wake itself up.
+    let config = notify::Config::default().with_event_kinds(EventKindMask::CORE | EventKindMask::ACCESS_CLOSE);
+    let mut watcher = RecommendedWatcher::new(handler, config)?;
+    watcher.watch(root, RecursiveMode::Recursive)?;
+    Ok(watcher)
+}
+
+/// Whether an event can change the project: not a read, and about a file
+/// that isn't hidden (`.git/`, our `.name.tmp` files) or an editor's swap or
+/// backup file.
+pub(crate) fn is_relevant(root: &Path, event: &Event) -> bool {
+    match event.kind {
+        EventKind::Access(AccessKind::Close(AccessMode::Write)) => {}
+        EventKind::Access(_) => return false,
+        _ => {}
+    }
+    event.paths.is_empty() || event.paths.iter().any(|path| is_project_path(root, path))
+}
+
+fn is_project_path(root: &Path, path: &Path) -> bool {
+    let relative = path.strip_prefix(root).unwrap_or(path);
+    let hidden = relative.components().any(|c| match c {
+        Component::Normal(name) => {
+            let name = name.to_string_lossy();
+            name.starts_with('.') || name == "target"
+        }
+        _ => false,
+    });
+    let name = relative.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
+    let scratch = name.ends_with('~')
+        || name.ends_with(".swp")
+        || name.ends_with(".swx")
+        || name.ends_with(".tmp")
+        || name.starts_with('#')
+        || name == "4913"; // Vim's test file
+    !hidden && !scratch
+}
+
+impl Workspace {
+    /// Start following changes to the project folder. Logs and does
+    /// nothing if the folder can't be watched.
+    pub(super) fn watch_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let signal = Arc::new(Signal::default());
+        let watcher = match watch(self.project.root(), signal.clone()) {
+            Ok(watcher) => watcher,
+            Err(e) => {
+                eprintln!("longhand: can't watch {} for changes: {e}", self.project.root().display());
+                return;
+            }
+        };
+        let task = cx.spawn_in(window, async move |this, cx| {
+            loop {
+                signal.wait().await;
+                // Until the folder has been quiet for a while.
+                loop {
+                    cx.background_executor().timer(DEBOUNCE).await;
+                    if !signal.take() {
+                        break;
+                    }
+                }
+                if this.update_in(cx, |this, window, cx| this.refresh_from_disk(window, cx)).is_err() {
+                    break;
+                }
+            }
+        });
+        self.folder_watcher = Some(FolderWatcher { _watcher: watcher, _task: task });
+    }
+
+    /// Pick up whatever changed in the project folder, and follow it.
+    pub(crate) fn refresh_from_disk(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The open scene's annotations as the project holds them: the base
+        // for merging a change into the editor's.
+        let base = self.open_scene_id().map(|id| self.project.annotations(id));
+        let known = self.project.problems.clone();
+        let changes = self.project.refresh();
+        for problem in self.project.problems.iter().filter(|p| !known.contains(p)) {
+            eprintln!("longhand: {}: {}", problem.path.display(), problem.message);
+        }
+        if !changes.is_empty() {
+            self.apply_external_changes(&changes, base, window, cx);
+        }
+    }
+
+    /// Follow changes [`Project::refresh`] found. `base`: the open scene's
+    /// annotations before it.
+    pub(crate) fn apply_external_changes(
+        &mut self,
+        changes: &ExternalChanges,
+        base: Option<SceneAnnotations>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.follow_open_document(changes, base, window, cx);
+        if !changes.entities.is_empty() || !changes.entity_types.is_empty() {
+            self.bible_changed(cx);
+        } else {
+            if !changes.scenes.is_empty() || changes.structure {
+                self.refresh_binder(cx);
+            }
+            if changes.manifest {
+                self.language_changed(cx);
+            }
+        }
+        if changes.proposals || !changes.annotations.is_empty() {
+            self.review_changed(cx);
+        }
+        // Scenes count too: their times, threads and prose (staleness).
+        let story = !changes.calendars.is_empty()
+            || !changes.events.is_empty()
+            || !changes.facts.is_empty()
+            || !changes.threads.is_empty()
+            || !changes.scenes.is_empty()
+            || changes.structure
+            || changes.manifest;
+        if story {
+            self.story_changed(cx);
+        }
+        self.inspector_dirty = true;
+        cx.notify();
+    }
+
+    fn follow_open_document(
+        &mut self,
+        changes: &ExternalChanges,
+        base: Option<SceneAnnotations>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(open) = &self.open else { return };
+        let target = open.target.clone();
+        let changed = match &target {
+            BinderRef::Scene(id) => changes.scenes.contains(id),
+            BinderRef::Entity(id) => changes.entities.contains(id),
+            BinderRef::EntityType(id) => changes.entity_types.contains(id),
+            BinderRef::Calendar(id) => changes.calendars.contains(id),
+            BinderRef::Event(id) => changes.events.contains(id),
+            BinderRef::Fact(id) => changes.facts.contains(id),
+            BinderRef::Thread(id) => changes.threads.contains(id),
+            // Views follow every change (`story_changed`); nothing to reload.
+            _ => false,
+        };
+        // A sheet's form follows its type.
+        let type_changed = match &open.doc {
+            Doc::Entity(sheet) => self
+                .project
+                .entity(sheet.read(cx).id())
+                .is_some_and(|e| changes.entity_types.contains(&e.meta().kind)),
+            _ => false,
+        };
+        let saved = matches!(self.save_state, SaveState::Saved);
+
+        if changed && !self.exists(&target) {
+            let (what, id) = match &target {
+                BinderRef::Scene(id) => ("scene", id),
+                BinderRef::Entity(id) => ("entity", id),
+                BinderRef::EntityType(id) => ("entity type", id),
+                BinderRef::Calendar(id) => ("calendar", id),
+                BinderRef::Event(id) => ("event", id),
+                BinderRef::Fact(id) => ("fact", id),
+                BinderRef::Thread(id) => ("thread", id),
+                _ => unreachable!("only documents are open"),
+            };
+            let lost = if saved { "" } else { "; its unsaved edits were dropped" };
+            self.close_open(cx);
+            self.report(format!("The open {what} {id} was deleted outside Longhand{lost}.").into(), cx);
+        } else if (changed || type_changed) && saved {
+            let focus = self.prose_editor(cx).is_some_and(|editor| editor.read(cx).is_focused(window, cx));
+            self.reopen(focus, window, cx);
+        } else {
+            if changed {
+                // Unsaved edits: stop autosave and ask (the status bar).
+                self.pending_save = None;
+                self.save_state = SaveState::Conflict;
+            }
+            if let (BinderRef::Scene(id), Some(base), Some(Doc::Scene(editor))) =
+                (&target, base, self.open.as_ref().map(|open| &open.doc))
+                && changes.annotations.contains(id)
+                && let Some(scene) = self.project.scene(id)
+            {
+                let theirs = self.project.annotations(id);
+                editor.update(cx, |editor, cx| editor.merge_annotations(&base, &theirs, scene.prose(), cx));
+            }
+        }
+    }
+
+    /// Open the open document again from the project, keeping the cursor:
+    /// after it was reloaded from disk.
+    pub(super) fn reopen(&mut self, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(open) = &self.open else { return };
+        let target = open.target.clone();
+        let cursor = open.prose(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
+        self.close_open(cx);
+        self.open_item(target, focus, window, cx);
+        if let Some(editor) = self.prose_editor(cx) {
+            editor.update(cx, |editor, cx| editor.set_cursor(cursor, window, cx));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,7 @@
+id = "smuggling-ring"
+title = "The Smuggling Ring"
+kind = "subplot"
+color = "thread-2"
+summary = "Tobin's debt to the Tide Guild."
+events = ["tobin-borrows"]
+provenance = "agent"

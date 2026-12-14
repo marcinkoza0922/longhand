@@ -9,8 +9,10 @@ help = "Other names for this group. Used for automatic links."
 
 [[field]]
 key = "members"
-kind = "list"
-help = "Ids of characters who belong to this faction."
+kind = "ref"
+to = "character"
+multiple = true
+help = "Characters who belong to this faction."
 
 [[field]]
 key = "summary"

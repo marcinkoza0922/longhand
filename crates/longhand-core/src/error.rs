@@ -22,6 +22,12 @@ pub enum Error {
     AlreadyExists(PathBuf),
     #[error("{0}")]
     Invalid(String),
+    /// The file changed on disk since Longhand last read or wrote it, so
+    /// saving would overwrite someone else's edits.
+    #[error("{} changed on disk since it was opened", .0.display())]
+    ChangedOnDisk(PathBuf),
+    #[error("version control: {0}")]
+    Vcs(String),
 }
 
 impl Error {

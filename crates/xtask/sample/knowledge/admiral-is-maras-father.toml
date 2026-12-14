@@ -1,0 +1,29 @@
+id = "admiral-is-maras-father"
+statement = "Admiral Hale is Mara's father."
+truth = true
+provenance = "human"
+
+[[state]]
+who = "mara-voss"
+changes = [
+  { state = "unaware", from = "start" },
+  { state = "suspects", at_scene = "the-audience" },
+  { state = "knows", at_scene = "the-letter", source = "her mother's letter" },
+]
+
+[[state]]
+who = "admiral-hale"
+changes = [
+  { state = "suspects", from = "start" },
+  { state = "knows", at_event = "the-audience-held" },
+]
+
+[[state]]
+who = "tobin-hale"
+changes = [
+  { state = "believes_false", from = "start", belief = "Mara's father died at sea." },
+]
+
+[[state]]
+who = "@reader"
+changes = [ { state = "knows", at_scene = "the-summer-house" } ]

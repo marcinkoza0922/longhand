@@ -25,7 +25,10 @@ pub struct SceneMeta {
     pub threads: Vec<Slug>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub goal_words: Option<u32>,
-    /// Fields this version doesn't model yet (such as `time`), or that the
+    /// The scene's story time; else the events it depicts give it one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time: Option<crate::story::TimeSpec>,
+    /// Fields this version doesn't model yet, or that the
     /// writer or an agent added. Kept so they survive a save.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
@@ -41,6 +44,7 @@ impl SceneMeta {
             synopsis: String::new(),
             threads: Vec::new(),
             goal_words: None,
+            time: None,
             extra: BTreeMap::new(),
         }
     }
@@ -81,7 +85,7 @@ mod tests {
         let doc = SceneFile::parse(Path::new("x.md"), text, || unreachable!()).unwrap();
         assert_eq!(doc.meta().id.as_str(), "dockside");
         assert_eq!(doc.meta().status, SceneStatus::Draft);
-        assert!(doc.meta().extra.contains_key("time"));
+        assert_eq!(doc.meta().time, Some(crate::story::TimeSpec::at("1182-03-14")));
         assert_eq!(doc.prose(), "The ship came in.\n");
         assert_eq!(doc.to_text(), text);
     }

@@ -1,0 +1,16 @@
+id = "tobin-owes-the-guild"
+statement = "Tobin owes the Tide Guild more than he can pay."
+provenance = "agent"
+source_hashes = { the-lantern = "b3:0000000000000000" }
+
+[[state]]
+who = "tobin-hale"
+changes = [ { state = "knows", from = "start" } ]
+
+[[state]]
+who = "mara-voss"
+changes = [ { state = "suspects", at_event = "supper-at-the-lantern" } ]
+
+[[state]]
+who = "@reader"
+changes = [ { state = "suspects", at_scene = "the-lantern" } ]
