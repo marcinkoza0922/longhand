@@ -597,4 +597,5 @@ mod annotations;
 mod bible;
 mod diagnostics;
 mod external;
+mod records;
 mod review;

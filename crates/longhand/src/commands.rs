@@ -41,7 +41,7 @@ const TITLES: &[(&str, &str)] = &[
     ("workspace::MoveSceneToChapter", "Move scene to chapter…"),
     ("workspace::NewEntity", "New entity…"),
     ("workspace::NewEntityType", "New entity type…"),
-    ("workspace::MarkConfirmed", "Mark entity reviewed"),
+    ("workspace::MarkConfirmed", "Mark reviewed"),
     ("workspace::OpenTimeline", "Open the timeline"),
     ("workspace::OpenKnowledge", "Open the knowledge matrix"),
     ("workspace::OpenThreads", "Open the thread graph"),
@@ -77,6 +77,11 @@ const TITLES: &[(&str, &str)] = &[
     ("scene_editor::DontLinkHere", "Don't link here"),
     ("scene_editor::RemoveLinkOverride", "Remove link override"),
     ("scene_editor::DeleteAnnotation", "Delete comment or suggestion"),
+    ("record_sheet::FocusForm", "Go to record fields"),
+    ("record_sheet::MoveItemUp", "Move list item up"),
+    ("record_sheet::MoveItemDown", "Move list item down"),
+    ("record_sheet::RemoveItem", "Remove list item"),
+    ("calendar_editor::GoToProblem", "Go to the calendar's problem"),
     ("picker::Commands", "Command palette"),
     ("picker::Scenes", "Go to scene…"),
     ("picker::Entities", "Go to entity…"),
@@ -86,7 +91,7 @@ const TITLES: &[(&str, &str)] = &[
 ];
 
 /// Commands that aren't listed: ones that only make sense from a key.
-const HIDDEN: &[&str] = &[];
+const HIDDEN: &[&str] = &["record_sheet::LeaveField"];
 
 /// Exact names for commands, as typed after `:` in the Helix and Vim
 /// keymaps (`:w` saves). Saving is automatic, but the habit is strong.

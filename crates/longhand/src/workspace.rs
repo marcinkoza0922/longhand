@@ -963,6 +963,10 @@ impl Workspace {
                 // The type editor has the name field.
                 self.open_entity_type(id, true, window, cx);
             }
+            Some(BinderRef::Event(id)) => self.rename_record(RecordKind::Event, id, window, cx),
+            Some(BinderRef::Fact(id)) => self.rename_record(RecordKind::Fact, id, window, cx),
+            Some(BinderRef::Thread(id)) => self.rename_record(RecordKind::Thread, id, window, cx),
+            Some(BinderRef::Calendar(id)) => self.rename_calendar(id, window, cx),
             _ => {}
         }
     }
@@ -989,6 +993,10 @@ impl Workspace {
             }
             Some(BinderRef::Entity(id)) => self.change_entity_id(id, window, cx),
             Some(BinderRef::EntityType(id)) => self.change_entity_type_id(id, window, cx),
+            Some(BinderRef::Event(id)) => self.change_record_id(RecordKind::Event, id, window, cx),
+            Some(BinderRef::Fact(id)) => self.change_record_id(RecordKind::Fact, id, window, cx),
+            Some(BinderRef::Thread(id)) => self.change_record_id(RecordKind::Thread, id, window, cx),
+            Some(BinderRef::Calendar(id)) => self.change_calendar_id(id, window, cx),
             _ => {}
         }
     }
@@ -1077,6 +1085,10 @@ impl Workspace {
             }
             Some(BinderRef::Entity(id)) => self.delete_entity(id, window, cx),
             Some(BinderRef::EntityType(id)) => self.delete_entity_type(id, window, cx),
+            Some(BinderRef::Event(id)) => self.delete_record(RecordKind::Event, id, window, cx),
+            Some(BinderRef::Fact(id)) => self.delete_record(RecordKind::Fact, id, window, cx),
+            Some(BinderRef::Thread(id)) => self.delete_record(RecordKind::Thread, id, window, cx),
+            Some(BinderRef::Calendar(id)) => self.delete_calendar(id, window, cx),
             _ => {}
         }
     }
@@ -1417,6 +1429,32 @@ impl Workspace {
                             .menu("Change ID…", Box::new(ChangeItemId))
                             .separator()
                             .menu("Delete…", Box::new(DeleteItem)),
+                        Some(BinderRef::Event(_)) => story_record_menu(menu, "New event…", Box::new(NewEvent)),
+                        Some(BinderRef::Fact(_)) => story_record_menu(menu, "New fact…", Box::new(NewFact)),
+                        Some(BinderRef::Thread(_)) => story_record_menu(menu, "New thread…", Box::new(NewThread)),
+                        Some(BinderRef::Calendar(_)) => menu
+                            .menu("New calendar…", Box::new(NewCalendar))
+                            .separator()
+                            .menu("Rename…", Box::new(RenameItem))
+                            .menu("Change ID…", Box::new(ChangeItemId))
+                            .separator()
+                            .menu("Delete…", Box::new(DeleteItem)),
+                        Some(BinderRef::View(StoryView::Timeline)) => menu
+                            .menu("Open the timeline", Box::new(OpenTimeline))
+                            .separator()
+                            .menu("New event…", Box::new(NewEvent))
+                            .menu("New calendar…", Box::new(NewCalendar)),
+                        Some(BinderRef::View(StoryView::Knowledge)) => menu
+                            .menu("Open the knowledge matrix", Box::new(OpenKnowledge))
+                            .separator()
+                            .menu("New fact…", Box::new(NewFact)),
+                        Some(BinderRef::View(StoryView::Threads)) => menu
+                            .menu("Open the thread graph", Box::new(OpenThreads))
+                            .separator()
+                            .menu("New thread…", Box::new(NewThread)),
+                        _ if entry.item().id == binder::CALENDARS.id() => {
+                            menu.menu("New calendar…", Box::new(NewCalendar))
+                        }
                         _ if entry.item().id == binder::BIBLE.id() => menu
                             .menu("New entity…", Box::new(NewEntity))
                             .menu("New entity type…", Box::new(NewEntityType)),
@@ -1648,6 +1686,22 @@ impl Render for Workspace {
     }
 }
 
+/// The binder's menu for an event, fact or thread.
+fn story_record_menu(
+    menu: gpui_kit::component::menu::PopupMenu,
+    new: &'static str,
+    action: Box<dyn Action>,
+) -> gpui_kit::component::menu::PopupMenu {
+    menu.menu(new, action)
+        .separator()
+        .menu("Rename…", Box::new(RenameItem))
+        .menu("Change ID…", Box::new(ChangeItemId))
+        .menu("Mark reviewed", Box::new(MarkConfirmed))
+        .menu("Mark up to date", Box::new(MarkUpToDate))
+        .separator()
+        .menu("Delete…", Box::new(DeleteItem))
+}
+
 /// Why the open document couldn't be saved.
 enum SaveError {
     Core(Error),
@@ -1672,6 +1726,7 @@ mod diagnostics;
 mod external;
 mod pickers;
 mod prompt;
+mod records;
 mod review;
 mod story;
 pub use review::{AcceptProposal, RejectProposal, ToggleBottomPanel};
