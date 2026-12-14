@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::CONTEXT_BYTES;
 use crate::Slug;
+use crate::num::LossyFrom;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -66,20 +67,16 @@ pub struct Anchor {
 }
 
 impl Anchor {
-    /// The anchor for `range` of `prose`. `range` must be on char boundaries.
+    /// The anchor for `range` of `prose`. `range` should be on char
+    /// boundaries; any part that isn't (a stale range) is left empty.
     pub fn new(prose: &str, range: Range<usize>) -> Self {
-        let mut before = range.start.saturating_sub(CONTEXT_BYTES);
-        while !prose.is_char_boundary(before) {
-            before += 1;
-        }
-        let mut after = (range.end + CONTEXT_BYTES).min(prose.len());
-        while !prose.is_char_boundary(after) {
-            after -= 1;
-        }
+        let before = prose.ceil_char_boundary(range.start.saturating_sub(CONTEXT_BYTES));
+        let after = prose.floor_char_boundary(range.end.saturating_add(CONTEXT_BYTES));
+        let part = |r: Range<usize>| prose.get(r).unwrap_or_default().to_owned();
         Self {
-            quote: prose[range.clone()].to_owned(),
-            prefix: prose[before..range.start].to_owned(),
-            suffix: prose[range.end..after].to_owned(),
+            quote: part(range.clone()),
+            prefix: part(before..range.start),
+            suffix: part(range.end..after),
             hint: range.start,
             extra: serde_json::Map::new(),
         }
@@ -167,7 +164,7 @@ impl Annotation {
 pub fn now_rfc3339() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs()) as i64;
+        .map_or(0, |d| i64::lossy_from(d.as_secs()));
     let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
     // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
     let z = days + 719_468;

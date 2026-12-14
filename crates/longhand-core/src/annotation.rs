@@ -114,8 +114,9 @@ impl SceneAnnotations {
         for line in &self.lines {
             match line {
                 Line::Parsed(ix) => {
-                    let mut annotation = self.items[*ix].clone();
-                    if let Some(range) = &self.ranges[*ix] {
+                    let Some(item) = self.items.get(*ix) else { continue };
+                    let mut annotation = item.clone();
+                    if let Some(Some(range)) = self.ranges.get(*ix) {
                         Anchor::set(&mut annotation.anchor, prose, range);
                     }
                     out.push_str(&serde_json::to_string(&annotation).expect("annotations serialize"));
@@ -136,8 +137,8 @@ impl SceneAnnotations {
     /// are always on char boundaries. Anchors are left as they are.
     pub fn attach(&mut self, prose: &str) {
         let prose = attach::Prose::new(prose);
-        for (ix, annotation) in self.items.iter().enumerate() {
-            self.ranges[ix] = annotation.anchor.as_ref().and_then(|anchor| attach::locate(&prose, anchor));
+        for (annotation, slot) in self.items.iter().zip(&mut self.ranges) {
+            *slot = annotation.anchor.as_ref().and_then(|anchor| attach::locate(&prose, anchor));
         }
     }
 
@@ -206,11 +207,17 @@ impl SceneAnnotations {
 
     /// Where an annotation is; for a reply, where its thread is.
     pub fn range(&self, id: &str) -> Option<Range<usize>> {
-        let ix = self.index(id)?;
-        match &self.items[ix].reply_to {
-            Some(parent) if parent != id => self.range(parent),
-            _ => self.ranges[ix].clone(),
+        let mut ix = self.index(id)?;
+        // At most one hop per annotation, so a reply cycle in a hand-edited
+        // file ends (as no range) instead of recursing forever.
+        for _ in 0..self.items.len() {
+            let item = self.items.get(ix)?;
+            match &item.reply_to {
+                Some(parent) if *parent != item.id => ix = self.index(parent)?,
+                _ => return self.ranges.get(ix)?.clone(),
+            }
         }
+        None
     }
 
     /// Anchored annotations that couldn't be placed (replies excluded).
@@ -240,9 +247,9 @@ impl SceneAnnotations {
 
     /// Change an annotation in place (body, status…). Returns whether it exists.
     pub fn update(&mut self, id: &str, edit: impl FnOnce(&mut Annotation)) -> bool {
-        match self.index(id) {
-            Some(ix) => {
-                edit(&mut self.items[ix]);
+        match self.items.iter_mut().find(|a| a.id == id) {
+            Some(item) => {
+                edit(item);
                 true
             }
             None => false,
@@ -260,29 +267,31 @@ impl SceneAnnotations {
 
     /// Put an annotation (an orphan, usually) at `range` of `prose`.
     pub fn place(&mut self, id: &str, range: Range<usize>, prose: &str) {
-        if let Some(ix) = self.index(id) {
-            Anchor::set(&mut self.items[ix].anchor, prose, &range);
-            self.ranges[ix] = Some(range);
+        if let Some((item, slot)) = self.index(id).and_then(|ix| self.at_mut(ix)) {
+            Anchor::set(&mut item.anchor, prose, &range);
+            *slot = Some(range);
         }
     }
 
     /// Delete an annotation and, for a comment, its replies.
     pub fn remove(&mut self, id: &str) {
-        let keep: Vec<bool> = self.items.iter().map(|a| a.id != id && a.reply_to.as_deref() != Some(id)).collect();
-        let mut map = vec![None; self.items.len()];
+        // Old index → new index, `None` for a removed one.
+        let mut map = Vec::with_capacity(self.items.len());
         let mut items = Vec::new();
         let mut ranges = Vec::new();
-        for (ix, (item, range)) in self.items.drain(..).zip(self.ranges.drain(..)).enumerate() {
-            if keep[ix] {
-                map[ix] = Some(items.len());
+        for (item, range) in self.items.drain(..).zip(self.ranges.drain(..)) {
+            if item.id != id && item.reply_to.as_deref() != Some(id) {
+                map.push(Some(items.len()));
                 items.push(item);
                 ranges.push(range);
+            } else {
+                map.push(None);
             }
         }
         self.items = items;
         self.ranges = ranges;
         self.lines.retain_mut(|line| match line {
-            Line::Parsed(ix) => match map[*ix] {
+            Line::Parsed(ix) => match map.get(*ix).copied().flatten() {
                 Some(new) => {
                     *ix = new;
                     true
@@ -315,7 +324,7 @@ impl SceneAnnotations {
                 match a.kind {
                     Kind::Link => Some(LinkOverride { range, target: Some(a.target.clone()?) }),
                     Kind::NoLink => Some(LinkOverride { range, target: None }),
-                    _ => None,
+                    Kind::Comment | Kind::Suggestion | Kind::Revision | Kind::Other(_) => None,
                 }
             })
             .collect();
@@ -341,7 +350,7 @@ impl SceneAnnotations {
     /// A short hex id not used in this file.
     pub fn new_id(&self) -> String {
         loop {
-            let id = uuid::Uuid::new_v4().simple().to_string()[..6].to_owned();
+            let id: String = uuid::Uuid::new_v4().simple().to_string().chars().take(6).collect();
             if self.get(&id).is_none() {
                 return id;
             }
@@ -350,6 +359,16 @@ impl SceneAnnotations {
 
     fn index(&self, id: &str) -> Option<usize> {
         self.items.iter().position(|a| a.id == id)
+    }
+
+    /// The annotation at index `ix` and its range.
+    fn at(&self, ix: usize) -> Option<(&Annotation, &Option<Range<usize>>)> {
+        self.items.get(ix).zip(self.ranges.get(ix))
+    }
+
+    /// [`Self::at`], mutably.
+    fn at_mut(&mut self, ix: usize) -> Option<(&mut Annotation, &mut Option<Range<usize>>)> {
+        self.items.get_mut(ix).zip(self.ranges.get_mut(ix))
     }
 }
 

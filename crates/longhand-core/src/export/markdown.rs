@@ -72,7 +72,7 @@ fn yaml_string(text: &str) -> String {
             '\\' => out.push_str("\\\\"),
             '\n' => out.push_str("\\n"),
             '\t' => out.push_str("\\t"),
-            c if c.is_control() => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c if c.is_control() => out.push_str(&format!("\\u{:04x}", u32::from(c))),
             c => out.push(c),
         }
     }
@@ -96,7 +96,8 @@ fn scene_break(text: &str) -> String {
 /// Three or more `*`, `-` or `_`, all the same, with only spaces between.
 fn is_thematic_break(text: &str) -> bool {
     let marks: Vec<char> = text.chars().filter(|c| *c != ' ' && *c != '\t').collect();
-    marks.len() >= 3 && matches!(marks[0], '*' | '-' | '_') && marks.iter().all(|c| *c == marks[0])
+    marks.len() >= 3
+        && marks.first().is_some_and(|&mark| matches!(mark, '*' | '-' | '_') && marks.iter().all(|c| *c == mark))
 }
 
 /// Blocks separated by blank lines.
@@ -134,13 +135,11 @@ fn prefix_lines(text: &str, prefix: &str, empty: &str) -> String {
 /// would read as a closing sequence escaped.
 fn heading_text(text: &str) -> String {
     let mut text = text.replace("\\\n", " ").replace('\n', " ");
-    let hashes = text.len() - text.trim_end_matches('#').len();
-    if hashes > 0 {
-        let at = text.len() - hashes;
-        // A `#` that is already escaped doesn't close anything.
-        if !text[..at].ends_with('\\') || text[..at].ends_with("\\\\") {
-            text.insert(at, '\\');
-        }
+    let at = text.trim_end_matches('#').len();
+    // A `#` that is already escaped doesn't close anything.
+    let escaped = |body: &str| body.ends_with('\\') && !body.ends_with("\\\\");
+    if at < text.len() && text.get(..at).is_some_and(|body| !escaped(body)) {
+        text.insert(at, '\\');
     }
     text
 }
@@ -204,10 +203,10 @@ fn raw_inline(text: &str) -> String {
 fn delimited(out: &mut String, content: &[Inline], strong: bool, next_alphanumeric: bool, line_start: &mut LineStart) {
     let mut inner = LineStart::No;
     let text = inlines(content, &mut inner);
-    let trimmed = text.trim_start();
-    let leading = &text[..text.len() - trimmed.len()];
-    let trimmed = trimmed.trim_end();
-    let trailing = &text[leading.len() + trimmed.len()..];
+    let after_leading = text.trim_start();
+    let leading = text.strip_suffix(after_leading).unwrap_or_default();
+    let trimmed = after_leading.trim_end();
+    let trailing = after_leading.strip_prefix(trimmed).unwrap_or_default();
     if *line_start == LineStart::No {
         out.push_str(leading);
     }
@@ -244,7 +243,7 @@ fn text_into(out: &mut String, text: &str, line_start: &mut LineStart) {
         if text.is_empty() {
             return;
         }
-        text = &text[escape_line_start(out, text)..];
+        text = escape_line_start(out, text);
         *line_start = LineStart::No;
     }
     for (i, c) in text.char_indices() {
@@ -253,7 +252,7 @@ fn text_into(out: &mut String, text: &str, line_start: &mut LineStart) {
             // After `]`, these would make a link or a span of what came before.
             '(' if out.ends_with(']') => out.push('\\'),
             '{' if out.ends_with([']', ')']) => out.push('\\'),
-            '&' if is_entity(&text[i..]) => out.push('\\'),
+            '&' if text.get(i..).is_some_and(is_entity) => out.push('\\'),
             // `[^1]:` at the start of a line would define a note.
             ':' if footnote_ref_line(out) => out.push('\\'),
             _ => {}
@@ -263,29 +262,34 @@ fn text_into(out: &mut String, text: &str, line_start: &mut LineStart) {
 }
 
 /// Write the start of a line's text escaped if it would start block
-/// syntax (a heading, a quote, a list…); returns how many bytes it wrote.
-fn escape_line_start(out: &mut String, text: &str) -> usize {
-    let first = text.chars().next().expect("not empty");
-    let rest = &text[first.len_utf8()..];
+/// syntax (a heading, a quote, a list…); returns the rest of the text, still
+/// to write.
+fn escape_line_start<'t>(out: &mut String, text: &'t str) -> &'t str {
+    let mut chars = text.chars();
+    let Some(first) = chars.next() else { return text };
+    let rest = chars.as_str();
     let escape_first = match first {
         '#' | '>' | '-' | '+' | '=' | ':' | '%' => true,
         // `(1)`, `(a)`: a list marker.
-        '(' => list_marker(rest).is_some_and(|end| rest[end..].starts_with(')')),
+        '(' => list_marker(rest).and_then(|end| rest.get(end..)).is_some_and(|after| after.starts_with(')')),
         _ => false,
     };
     if escape_first {
         out.push('\\');
         out.push(first);
-        return first.len_utf8();
+        return rest;
     }
     // A list marker: escaping its punctuation makes it text.
-    if let Some(end) = list_marker(text) {
-        out.push_str(&text[..end]);
-        out.push('\\');
-        out.push_str(&text[end..end + 1]);
-        return end + 1;
+    if let Some((marker, after)) = list_marker(text).and_then(|end| text.split_at_checked(end)) {
+        let mut after = after.chars();
+        if let Some(punctuation) = after.next() {
+            out.push_str(marker);
+            out.push('\\');
+            out.push(punctuation);
+            return after.as_str();
+        }
     }
-    0
+    text
 }
 
 /// The length of a list marker's number or letters at the start of
@@ -306,26 +310,28 @@ fn list_marker(text: &str) -> Option<usize> {
     } else {
         return None;
     };
-    let after = &text[end..];
+    let mut after = text.get(end..)?.chars();
+    let punctuation = after.next();
+    let after = after.as_str();
     let spaced = |s: &str| s.is_empty() || s.starts_with([' ', '\t']);
-    match after.chars().next() {
-        Some(')') if spaced(&after[1..]) => Some(end),
-        Some('.') if !capital && spaced(&after[1..]) => Some(end),
-        Some('.') if after[1..].starts_with("  ") || after[1..].starts_with('\t') => Some(end),
+    match punctuation {
+        Some(')') if spaced(after) => Some(end),
+        Some('.') if !capital && spaced(after) => Some(end),
+        Some('.') if after.starts_with("  ") || after.starts_with('\t') => Some(end),
         _ => None,
     }
 }
 
 /// Whether `text` starts with an HTML entity (`&amp;`, `&#38;`).
 fn is_entity(text: &str) -> bool {
-    let body = &text[1..];
-    let name = body.len() - body.trim_start_matches(|c: char| c == '#' || c.is_ascii_alphanumeric()).len();
-    name > 0 && body[name..].starts_with(';')
+    let Some(body) = text.strip_prefix('&') else { return false };
+    let after = body.trim_start_matches(|c: char| c == '#' || c.is_ascii_alphanumeric());
+    after.len() < body.len() && after.starts_with(';')
 }
 
 /// Whether the current line so far is just a footnote reference.
 fn footnote_ref_line(out: &str) -> bool {
-    let line = &out[out.rfind('\n').map_or(0, |i| i + 1)..];
+    let line = out.rsplit_once('\n').map_or(out, |(_, line)| line);
     line.strip_prefix("[^").and_then(|l| l.strip_suffix(']')).is_some_and(|n| n.chars().all(|c| c.is_ascii_digit()))
 }
 

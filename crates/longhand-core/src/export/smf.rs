@@ -137,7 +137,7 @@ pub(super) fn running_title(title: &str) -> String {
         return main.to_owned();
     }
     let mut words: Vec<&str> = main.split_whitespace().collect();
-    if words.len() > 1 && matches!(words[0], "A" | "AN" | "THE") {
+    if words.len() > 1 && matches!(words.first(), Some(&("A" | "AN" | "THE"))) {
         words.remove(0);
     }
     let mut kept: Vec<&str> = Vec::new();
