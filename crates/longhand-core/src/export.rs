@@ -16,6 +16,7 @@ mod docx;
 mod epub;
 mod markdown;
 mod odt;
+mod smf;
 
 /// The export formats. [`Format::Pdf`] is written by `longhand-pdf`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
