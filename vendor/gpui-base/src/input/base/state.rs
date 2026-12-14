@@ -166,6 +166,17 @@ impl InputEditsEvent {
     }
 }
 
+/// longhand: an undo step was undone or redone (emitted after the change it
+/// replayed). `step` is the id [`InputBaseState::last_undo_step`] or
+/// [`InputBaseState::push_undo_marker`] gave it, so a host can undo or redo
+/// state of its own that goes with the step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InputHistoryEvent {
+    pub step: u64,
+    /// `true` for undo, `false` for redo.
+    pub undo: bool,
+}
+
 pub(super) const CONTEXT: &str = "Input";
 
 pub(crate) fn init(cx: &mut App) {
@@ -794,6 +805,8 @@ impl InputPresentation {
 
 impl<M: InputModeKind> EventEmitter<InputEvent> for InputBaseState<M> {}
 impl<M: InputModeKind> EventEmitter<InputEditsEvent> for InputBaseState<M> {}
+// longhand: see `InputHistoryEvent`.
+impl<M: InputModeKind> EventEmitter<InputHistoryEvent> for InputBaseState<M> {}
 
 impl<M: InputModeKind> InputBaseState<M> {
     #[doc(hidden)]
@@ -1183,6 +1196,20 @@ impl<M: InputModeKind> InputBaseState<M> {
     pub fn undo_group_interval(mut self, interval: Duration) -> Self {
         self.undo_manager.set_group_interval(interval);
         self
+    }
+
+    /// longhand: the id of the newest undo step: the one an edit just made
+    /// recorded (or was coalesced into). [`InputHistoryEvent`] names it when
+    /// it is undone or redone.
+    pub fn last_undo_step(&self) -> Option<u64> {
+        self.undo_manager.last_id()
+    }
+
+    /// longhand: add an undo step that changes no text, for state the host
+    /// keeps beside the text. Undo and redo reach it in order with the text's
+    /// steps and report it with [`InputHistoryEvent`]; they replay nothing.
+    pub fn push_undo_marker(&mut self) -> u64 {
+        self.undo_manager.push_marker()
     }
 
     /// Set placeholder
@@ -3717,6 +3744,9 @@ impl<M: InputModeKind> InputBaseState<M> {
             cx.propagate();
             return;
         };
+        // longhand: a marker (`push_undo_marker`) replays no text.
+        let step = replay.id;
+        let changes_text = !replay.changes.is_empty();
         let token_aware = self.inline_tokens.is_some()
             || replay
                 .changes
@@ -3751,12 +3781,15 @@ impl<M: InputModeKind> InputBaseState<M> {
         self.replaying_history = false;
         self.emit_events = emit_events;
         if token_aware {
-            if emit_events {
+            // longhand: not for a marker, which changed no text.
+            if emit_events && changes_text {
                 self.emit_change(cx);
             } else {
                 self.last_input_edits.clear();
             }
         }
+        // longhand: after the change, so the host sees the replayed text.
+        cx.emit(InputHistoryEvent { step, undo });
         cx.notify();
     }
 

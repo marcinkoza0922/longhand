@@ -42,6 +42,11 @@ adding scripts.
 - `--collapse <keys>` starts those inspector sections collapsed (`scene`,
   `facts`, `mentions`, `ambiguous`, `annotations`, `orphaned`, `closed`;
   `+closed` expands one), to bring lower sections into view.
+- `--keys '<keys>'` presses keys a second after opening (the app reads
+  `LONGHAND_KEYS`): keystrokes separated by spaces, text in double quotes
+  with `\n` for Enter. E.g. the comment dialog with text in it:
+  `--wait 12 --keys 'ctrl-alt-m "Two\nlines"'` (typing takes ~60 ms a key,
+  so give it time). Standard keymap keys.
 - The tool builds `longhand` first and stops each app it starts. Don't
   stop leftovers with `pkill -f <project path>`: that matches the calling
   shell's own command line too.
@@ -58,7 +63,7 @@ always has the current default types (a test checks it opens cleanly). It holds:
 - the scene `untitled-scene` ("Arrival"), POV Mara, with a goal and a
   synopsis, mentioning all of them;
 - its annotations (`annotations/untitled-scene.jsonl`): comments `c1a7f3`
-  (an agent's, with a reply) and `c3d401`, suggestion `s2c9e1`, a `no-link`
+  (an agent's, with a reply) and `c3d401` (several lines), suggestion `s2c9e1`, a `no-link`
   on the second "Hale", an orphan `o5f312` and a resolved comment. E.g.
   `cargo xtask shot --annotation s2c9e1 --collapse scene,facts,mentions,+closed`.
 

@@ -22,6 +22,7 @@ use gpui_kit::component::input::{
     Editor, EditorState, InlineToken, InlineTokenContext, InputContent, InputEditsEvent, InputEvent, TextDecoration,
     TextDecorationCollection,
 };
+use gpui_base::input::InputHistoryEvent;
 use gpui_kit::component::theme::Theme;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -187,6 +188,8 @@ impl SceneEditor {
                 }
             }),
             cx.observe(&state, |this, _, cx| this.state_notified(cx)),
+            // After the change it replayed.
+            cx.subscribe(&state, |this, _, event: &InputHistoryEvent, cx| this.history_replayed(event, cx)),
         ];
         let mut this = Self {
             state,

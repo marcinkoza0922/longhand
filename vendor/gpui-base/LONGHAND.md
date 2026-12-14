@@ -54,6 +54,15 @@ Each is marked with a `// longhand:` comment.
    moves the cursor there. Files: `src/input/base/element.rs`
    (`OverviewRulerRows::hits`, `layout_overview_ruler`),
    `src/input/base/state.rs`.
+6. **Undo steps a host can follow.** Each undo step has an id:
+   `InputBaseState::last_undo_step` gives the newest one's, and
+   `InputHistoryEvent { step, undo }` is emitted when a step is undone or
+   redone (after the change it replayed). `push_undo_marker` adds a step
+   that changes no text, which undo and redo reach in order and replay as
+   nothing (no `Change` is emitted for it). Longhand ties annotation
+   statuses to them: undoing an applied suggestion opens it again, and
+   rejects and resolves are undo steps. Files:
+   `src/input/base/undo_manager.rs`, `src/input/base/state.rs`.
 
 ## Upstream
 
@@ -61,4 +70,4 @@ Not yet proposed upstream. A cursor-shape option would help any modal
 editor built on GPUI Kit; worth an issue once the API has settled here.
 The same goes for tokens in the code editor (with a `token()` builder on the
 styled `Editor`, which would make change 3 unnecessary), an active-line
-switch and clickable overview-ruler marks.
+switch, clickable overview-ruler marks and undo-step ids.
