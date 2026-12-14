@@ -23,6 +23,7 @@ pub mod motion;
 pub mod project;
 pub mod proposal;
 pub mod scene;
+pub mod stats;
 pub mod story;
 pub mod structure;
 pub mod text;

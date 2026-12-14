@@ -1111,6 +1111,16 @@ impl Project {
         write_toml(&self.root.join(MANIFEST_FILE), &self.manifest, "manifest")
     }
 
+    /// Replace `[goals]` in `longhand.toml` (`docs/design.md` §5, Writing
+    /// aids) and write the manifest, if they changed.
+    pub fn set_goals(&mut self, goals: crate::manifest::Goals) -> Result<()> {
+        if self.manifest.goals == goals {
+            return Ok(());
+        }
+        self.manifest.goals = goals;
+        write_toml(&self.root.join(MANIFEST_FILE), &self.manifest, "manifest")
+    }
+
     // ---- Scene metadata -------------------------------------------------
 
     /// Replace a scene's frontmatter (title, pov, status, synopsis, goal…)
@@ -2155,5 +2165,28 @@ compact = true
         assert_eq!(flagged(&reopened), Vec::<String>::new());
         let text = fs::read_to_string(&manifest).unwrap();
         assert!(text.contains("[custom]") && text.contains("key = \"kept\""), "{text}");
+    }
+
+    #[test]
+    fn goals_are_saved_in_the_manifest() {
+        let (_dir, project) = temp_project();
+        let manifest = project.root().join(MANIFEST_FILE);
+        let text = fs::read_to_string(&manifest).unwrap();
+        assert!(!text.contains("[goals]"), "no goals, no table: {text}");
+        fs::write(&manifest, format!("{text}\n[goals]\nwords = 1000\nsprint = 15\n")).unwrap();
+        let mut project = Project::open(project.root()).unwrap();
+        assert_eq!(project.manifest.goals.words, Some(1000));
+
+        let mut goals = project.manifest.goals.clone();
+        goals.words = Some(90_000);
+        goals.deadline = Some("2027-06-30".into());
+        goals.daily = Some(1000);
+        project.set_goals(goals.clone()).unwrap();
+        let reopened = Project::open(project.root()).unwrap();
+        assert_eq!(reopened.manifest.goals, goals);
+        let text = fs::read_to_string(&manifest).unwrap();
+        assert!(text.contains("words = 90000") && text.contains("deadline = \"2027-06-30\""), "{text}");
+        assert!(text.contains("sprint = 15"), "keys it doesn't know are kept: {text}");
+        assert!(!text.contains("session ="), "unset goals aren't written: {text}");
     }
 }

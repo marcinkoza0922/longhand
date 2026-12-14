@@ -18,6 +18,7 @@ uuid.workspace = true
 gix.workspace = true
 aho-corasick.workspace = true
 harper-core.workspace = true
+jiff.workspace = true
 similar = "3.3.0"
 toml_edit = "0.25.21"
 blake3 = { version = "1", default-features = false, features = ["pure"] }

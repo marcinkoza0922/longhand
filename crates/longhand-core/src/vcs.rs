@@ -411,6 +411,8 @@ struct Changes {
     scenes_edited: Vec<String>,
     scenes_deleted: Vec<String>,
     structure: bool,
+    /// `stats/sessions.jsonl`: a writing session was recorded.
+    sessions: bool,
     other: Vec<String>,
 }
 
@@ -425,6 +427,10 @@ impl Changes {
             }
             if path == STRUCTURE_FILE {
                 changes.structure = true;
+                continue;
+            }
+            if path == crate::stats::SESSIONS_FILE {
+                changes.sessions = true;
                 continue;
             }
             let scene = path
@@ -447,6 +453,7 @@ impl Changes {
             && self.scenes_edited.is_empty()
             && self.scenes_deleted.is_empty()
             && !self.structure
+            && !self.sessions
             && self.other.is_empty()
     }
 
@@ -472,6 +479,9 @@ impl Changes {
         parts.extend(scenes("Deleted", &self.scenes_deleted));
         if self.structure {
             parts.push("Reorganized the manuscript".into());
+        }
+        if self.sessions {
+            parts.push("Recorded writing sessions".into());
         }
         if !self.other.is_empty() {
             let n = self.other.len();
@@ -502,6 +512,9 @@ impl Changes {
         lines.extend(self.scenes_deleted.iter().map(|id| format!("D {}", scene(id))));
         if self.structure {
             lines.push(format!("M {STRUCTURE_FILE}"));
+        }
+        if self.sessions {
+            lines.push(format!("  {}", crate::stats::SESSIONS_FILE));
         }
         lines.extend(self.other.iter().map(|p| format!("  {p}")));
         lines.join("\n")
@@ -604,6 +617,15 @@ mod tests {
         fs::write(scenes.join("c.md"), "changed").unwrap();
         let out = vcs.commit_all(Some("Before the big rewrite"), &author(), &limits).unwrap();
         assert_eq!(out.summary.as_deref(), Some("Before the big rewrite"));
+
+        fs::create_dir_all(root.join("stats")).unwrap();
+        fs::write(root.join(crate::stats::SESSIONS_FILE), "{}\n").unwrap();
+        let out = vcs.commit_all(None, &author(), &limits).unwrap();
+        assert_eq!(out.summary.as_deref(), Some("Recorded writing sessions"));
+        fs::write(scenes.join("c.md"), "changed again").unwrap();
+        fs::write(root.join(crate::stats::SESSIONS_FILE), "{}\n{}\n").unwrap();
+        let out = vcs.commit_all(None, &author(), &limits).unwrap();
+        assert_eq!(out.summary.as_deref(), Some("Edited scene c; recorded writing sessions"));
     }
 
     #[test]
