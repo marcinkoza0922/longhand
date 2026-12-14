@@ -575,13 +575,28 @@ happen with bible, timeline, knowledge and thread files.
   refused, listing what's allowed. A new entity, or an `agent` one, is
   written (as `agent`); a `human` or `confirmed` one becomes a proposal.
   `upsert_entity_type` creates a type, or proposes a change to one.
+  - Creating without an id is refused when the type already has an entity
+    of that name (case aside): the message gives its id, so agents don't
+    make duplicates.
+  - Values are taken as the sheet takes them: an `enum` value matches its
+    option case-insensitively and is stored in the option's spelling; a
+    number may come as a numeric string; a `date` is a string or
+    `{at, calendar}`, and a string for a date stored as a map sets its `at`
+    and keeps the calendar. `null` also removes a field the type doesn't
+    define (left over on the sheet).
+  - An agent's proposals add up: a new write to a record builds on that
+    agent's open proposal for it, if the proposal was made against the
+    file as it is now (else on the file), and replaces it, keeping its id.
+    A write that takes every change back withdraws the proposal.
 - **Annotation writes.** `add_annotation` takes `scene`, `kind` (`comment`,
   `suggestion`, `link`, `no-link`), `quote` (exact text from the prose) and,
   when the quote occurs more than once, `paragraph` or `occurrence`
   (1-based); an ambiguous quote is refused, naming the paragraphs it occurs
   in. A reply takes `reply_to` instead of a quote. `resolve_annotation`
   works only on the agent's own annotations: a comment becomes `resolved`,
-  a suggestion is withdrawn (`rejected`).
+  a suggestion is withdrawn (`rejected`). A reply is resolved with its
+  thread (through the first comment); links and no-links aren't resolved;
+  one already closed is left as it is.
 - **Tasks and commits.** `begin_task(title)` first commits the writer's
   outstanding changes, as the writer. `end_task` commits the files the
   agent wrote during the task, as the agent, with the title as the message
