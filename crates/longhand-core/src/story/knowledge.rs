@@ -1,9 +1,10 @@
 //! Who knows what, when: each character's state of each fact at a position
 //! in the story (`docs/design.md` §3, "Knowledge").
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
-use super::records::{Event, Fact, KnowledgeState};
+use super::records::{Anchor, Change, Event, Fact, KnowledgeState};
+use super::time::TimeRef;
 use super::timeline::Timeline;
 use crate::Slug;
 
@@ -61,16 +62,63 @@ impl Knowledge {
         events: &BTreeMap<Slug, Event>,
         reading: &[Slug],
     ) -> Self {
-        // Placeholder until the real one: only the start.
-        let _ = (timeline, facts, events, reading);
-        Self { order, steps: vec![Step::Start], placed: BTreeMap::new() }
+        let mut steps = vec![Step::Start];
+        match order {
+            Order::Reading => steps.extend(reading.iter().cloned().map(Step::Scene)),
+            Order::Story => {
+                steps.extend(timeline.story.iter().filter(|item| item.span.is_some()).map(|item| match &item.item {
+                    TimeRef::Event(id) => Step::Event(id.clone()),
+                    TimeRef::Scene(id) => Step::Scene(id.clone()),
+                }))
+            }
+        }
+        let mut index: HashMap<&Step, usize> = HashMap::new();
+        for (i, step) in steps.iter().enumerate() {
+            index.entry(step).or_insert(i);
+        }
+        let step_of = |step: Step| index.get(&step).copied();
+        let place = |change: &Change| match change.anchor()? {
+            Anchor::Start => Some(0),
+            Anchor::Scene(scene) => step_of(Step::Scene(scene)),
+            Anchor::Event(event) => match order {
+                Order::Story => step_of(Step::Event(event)),
+                // At the event's first depicting scene.
+                Order::Reading => {
+                    events.get(&event)?.depicted_in.iter().filter_map(|scene| step_of(Step::Scene(scene.clone()))).min()
+                }
+            },
+        };
+        let mut placed = BTreeMap::new();
+        for fact in facts.values() {
+            for states in &fact.states {
+                // A character listed twice: the first `[[state]]` counts, as in `cell`.
+                placed
+                    .entry((fact.id.clone(), states.who.clone()))
+                    .or_insert_with(|| states.changes.iter().map(place).collect());
+            }
+        }
+        Self { order, steps, placed }
     }
 
     /// The state of `who` regarding `fact` at step `step`: the last change
     /// placed at or before it (later in the file wins a tie).
+    /// A fact this wasn't built with has all its changes unplaced.
     pub fn cell(&self, fact: &Fact, who: &str, step: usize) -> Cell {
-        let _ = (fact, who, step);
-        todo!("milestone 6: Knowledge::cell")
+        let count = fact.states.iter().find(|states| states.who == who).map_or(0, |states| states.changes.len());
+        let placed = self.placed.get(&(fact.id.clone(), who.to_owned()));
+        let steps = (0..count).map(|i| placed.and_then(|placed| placed.get(i).copied().flatten()));
+        let mut in_effect: Option<(usize, usize)> = None;
+        let mut unplaced = 0;
+        for (i, at) in steps.enumerate() {
+            match at {
+                None => unplaced += 1,
+                Some(at) if at <= step && in_effect.is_none_or(|(best, _)| at >= best) => in_effect = Some((at, i)),
+                Some(_) => {}
+            }
+        }
+        let change = in_effect.map(|(_, i)| i);
+        let state = change.and_then(|i| Some(fact.states.iter().find(|s| s.who == who)?.changes[i].state));
+        Cell { state: state.unwrap_or(KnowledgeState::Unaware), change, unplaced }
     }
 
     /// The step of a fact's character's change, if placed.
@@ -98,3 +146,6 @@ pub fn characters<'a>(facts: impl IntoIterator<Item = &'a Fact>) -> Vec<String> 
     out.sort_by_key(|who| who == super::records::READER);
     out
 }
+
+#[cfg(test)]
+mod tests;
