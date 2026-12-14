@@ -83,10 +83,22 @@ const TITLES: &[(&str, &str)] = &[
     ("picker::Everything", "Go to anything…"),
     ("picker::Recent", "Go to recent…"),
     ("picker::Annotations", "Go to annotation…"),
+    ("timeline_view::OpenSelected", "Timeline: open the selected row"),
+    ("timeline_view::CycleOrder", "Timeline: switch order (story, reading, both)"),
+    ("timeline_view::CycleLanes", "Timeline: switch lanes (none, POV, thread)"),
 ];
 
 /// Commands that aren't listed: ones that only make sense from a key.
-const HIDDEN: &[&str] = &[];
+const HIDDEN: &[&str] = &[
+    "timeline_view::SelectNext",
+    "timeline_view::SelectPrevious",
+    "timeline_view::SelectFirst",
+    "timeline_view::SelectLast",
+    "timeline_view::SelectPageDown",
+    "timeline_view::SelectPageUp",
+    "timeline_view::SelectStoryColumn",
+    "timeline_view::SelectReadingColumn",
+];
 
 /// Exact names for commands, as typed after `:` in the Helix and Vim
 /// keymaps (`:w` saves). Saving is automatic, but the habit is strong.

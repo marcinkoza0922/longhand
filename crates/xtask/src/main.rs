@@ -43,6 +43,9 @@ Commands:
                              (relative to the project) as an agent would (temp file,
                              then rename), to see the app follow a change from
                              outside; may be repeated
+      --view-state KEY=VALUE For a view: item, a mode to open it in, as UI state
+                             keeps it (e.g. order=both, lanes=pov for the timeline);
+                             may be repeated
   help                       Show this.
 ";
 
@@ -85,6 +88,8 @@ struct ShotArgs {
     external: Vec<(PathBuf, PathBuf)>,
     /// The bottom panel's tab, to show it.
     panel: Option<String>,
+    /// A story view's modes, as its UI state keeps them.
+    view_state: Vec<(String, String)>,
 }
 
 /// How long after opening `--external` writes happen.
@@ -103,6 +108,7 @@ impl ShotArgs {
             keys: None,
             external: Vec::new(),
             panel: None,
+            view_state: Vec::new(),
         };
         let mut args = args.iter();
         while let Some(arg) = args.next() {
@@ -117,6 +123,11 @@ impl ShotArgs {
                     let spec = value("--external")?;
                     let (path, file) = spec.split_once('=').ok_or("--external takes PATH=FILE")?;
                     parsed.external.push((path.into(), file.into()));
+                }
+                "--view-state" => {
+                    let spec = value("--view-state")?;
+                    let (key, value) = spec.split_once('=').ok_or("--view-state takes KEY=VALUE")?;
+                    parsed.view_state.push((key.into(), value.into()));
                 }
                 "--panel" => {
                     let tab = value("--panel")?;
@@ -187,7 +198,7 @@ fn shot(args: ShotArgs) -> Result<()> {
     let log = out.join("app.log");
 
     for item in &args.items {
-        fs::write(&ui, ui_state(item, &args.view, args.panel.as_deref()))?;
+        fs::write(&ui, with_view_state(&ui_state(item, &args.view, args.panel.as_deref()), item, &args.view_state))?;
         let mut command = Command::new(&app);
         if let Some(id) = &args.annotation {
             command.env("LONGHAND_SHOW_ANNOTATION", id);
@@ -271,6 +282,19 @@ fn ui_state(item: &str, view: &str, panel: Option<&str>) -> String {
     if let Some(tab) = panel {
         table.insert("show_bottom_panel".into(), true.into());
         table.insert("bottom_tab".into(), tab.into());
+    }
+    toml::to_string(&table).expect("plain values serialize")
+}
+
+/// UI state with a story view's modes (`[views.timeline]`), for a `view:`
+/// item.
+fn with_view_state(ui: &str, item: &str, modes: &[(String, String)]) -> String {
+    let Some(view) = item.strip_prefix("view:").filter(|_| !modes.is_empty()) else { return ui.to_owned() };
+    let mut table: toml::Table = toml::from_str(ui).expect("ui_state writes TOML");
+    let state: toml::Table = modes.iter().map(|(k, v)| (k.clone(), toml::Value::from(v.as_str()))).collect();
+    let views = table.entry("views").or_insert_with(|| toml::Table::new().into());
+    if let Some(views) = views.as_table_mut() {
+        views.insert(view.into(), state.into());
     }
     toml::to_string(&table).expect("plain values serialize")
 }
@@ -384,5 +408,10 @@ mod tests {
         assert!(!table.contains_key("show_bottom_panel"));
         let table: toml::Table = toml::from_str(&ui_state("scene:a", "source", Some("review"))).unwrap();
         assert_eq!((table["show_bottom_panel"].as_bool(), table["bottom_tab"].as_str()), (Some(true), Some("review")));
+        let modes = [("order".to_owned(), "both".to_owned())];
+        let ui = with_view_state(&ui_state("view:timeline", "source", None), "view:timeline", &modes);
+        let table: toml::Table = toml::from_str(&ui).unwrap();
+        assert_eq!(table["views"]["timeline"]["order"].as_str(), Some("both"));
+        assert_eq!(with_view_state("item = \"scene:a\"\n", "scene:a", &modes), "item = \"scene:a\"\n");
     }
 }

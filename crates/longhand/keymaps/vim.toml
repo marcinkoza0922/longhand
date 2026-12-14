@@ -232,10 +232,29 @@ context = "BottomPanel"
 ":" = "picker::Commands"
 
 [[section]]
-# Milestone 6: the timeline view (filled in by its module).
+# The timeline view: j and k move, `g g` and `G` go to the ends; Ctrl+F and
+# Ctrl+B (or Ctrl+D and Ctrl+U) move by a page.
 context = "TimelineView"
 
 [section.bindings]
+"j" = "timeline_view::SelectNext"
+"k" = "timeline_view::SelectPrevious"
+"g g" = "timeline_view::SelectFirst"
+"G" = "timeline_view::SelectLast"
+"ctrl-f" = "timeline_view::SelectPageDown"
+"ctrl-b" = "timeline_view::SelectPageUp"
+"ctrl-d" = "timeline_view::SelectPageDown"
+"ctrl-u" = "timeline_view::SelectPageUp"
+"leader r" = "workspace::ShowReview"
+"leader d" = "workspace::ShowDiagnostics"
+"leader v t" = "workspace::OpenTimeline"
+"leader v k" = "workspace::OpenKnowledge"
+"leader v g" = "workspace::OpenThreads"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader ?" = "picker::Commands"
+":" = "picker::Commands"
 
 [[section]]
 # Milestone 6: the knowledge matrix.
