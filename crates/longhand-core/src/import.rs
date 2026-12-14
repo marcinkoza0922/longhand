@@ -180,7 +180,9 @@ fn safe_relative(path: &Path) -> Result<PathBuf> {
         match part {
             Component::Normal(name) => out.push(name),
             Component::CurDir => {}
-            _ => return Err(Error::Invalid(format!("{} isn't a path inside the project", path.display()))),
+            Component::Prefix(_) | Component::RootDir | Component::ParentDir => {
+                return Err(Error::Invalid(format!("{} isn't a path inside the project", path.display())));
+            }
         }
     }
     if out.as_os_str().is_empty() {

@@ -33,7 +33,33 @@ impl Props {
             Element::OutlineLvl => self.outline = attr(e, b"val").and_then(|v| v.trim().parse().ok()),
             Element::Jc => self.center = Some(attr(e, b"val").is_some_and(|v| v == "center")),
             Element::PageBreakBefore => self.page_break_before = Some(bool_val(e)),
-            _ => {}
+            // Not a property Longhand reads.
+            Element::P
+            | Element::PPr
+            | Element::PStyle
+            | Element::SectPr
+            | Element::Type
+            | Element::R
+            | Element::RPr
+            | Element::RStyle
+            | Element::T
+            | Element::Tab
+            | Element::PTab
+            | Element::Br
+            | Element::Cr
+            | Element::NoBreakHyphen
+            | Element::FootnoteReference
+            | Element::Footnote
+            | Element::Style
+            | Element::StyleName
+            | Element::BasedOn
+            | Element::RPrDefault
+            | Element::PPrDefault
+            | Element::TblStylePr
+            | Element::RPrChange
+            | Element::PPrChange
+            | Element::Skipped
+            | Element::Other => {}
         }
     }
 }
@@ -78,7 +104,13 @@ impl Styles {
                     continue;
                 }
                 Event::Eof => break,
-                _ => continue,
+                Event::Text(_)
+                | Event::CData(_)
+                | Event::Comment(_)
+                | Event::Decl(_)
+                | Event::PI(_)
+                | Event::DocType(_)
+                | Event::GeneralRef(_) => continue,
             };
             if skip > 0 {
                 skip += usize::from(!empty);
@@ -90,7 +122,7 @@ impl Styles {
                 continue;
             }
             let parent = stack.last().copied();
-            let grandparent = stack.len().checked_sub(2).map(|i| stack[i]);
+            let grandparent = stack.iter().rev().nth(1).copied();
             match (element, parent) {
                 (Element::Style, _) => {
                     let id = attr(e, b"styleId").unwrap_or_default();

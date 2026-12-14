@@ -18,6 +18,7 @@ use std::io::{Cursor, Read};
 use quick_xml::events::BytesStart;
 
 use super::split::SourceDoc;
+use crate::num::LossyFrom;
 use crate::{Error, Result};
 
 mod body;
@@ -60,7 +61,7 @@ fn part(zip: &mut zip::ZipArchive<Cursor<&[u8]>>, name: &str) -> Result<Option<S
     file.take(MAX_PART + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| Error::Invalid(format!("the DOCX file is damaged: can't read {name} ({e})")))?;
-    if bytes.len() as u64 > MAX_PART {
+    if u64::lossy_from(bytes.len()) > MAX_PART {
         return Err(Error::Invalid(format!("{name} in the DOCX file is too large")));
     }
     Ok(Some(decode(bytes)))

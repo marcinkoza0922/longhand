@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use encoding_rs::Encoding;
 
 use super::{Atom, Dropped};
+use crate::num::LossyFrom;
 
 mod text;
 mod words;
@@ -122,8 +123,9 @@ impl<'a> Parser<'a> {
     pub(super) fn run(&mut self) {
         // Skip to the document's first group.
         self.pos = self.input.iter().position(|&b| b == b'{').unwrap_or(self.input.len());
-        while self.pos < self.input.len() && !self.done {
-            let b = self.input[self.pos];
+        while !self.done
+            && let Some(&b) = self.input.get(self.pos)
+        {
             match b {
                 b'{' => {
                     self.pos += 1;
@@ -199,25 +201,23 @@ impl<'a> Parser<'a> {
         self.flush_bytes();
         let input = self.input;
         let start = self.pos + 1;
-        let mut end = start;
-        while end < input.len() && input[end].is_ascii_alphabetic() {
-            end += 1;
-        }
+        let letters = input.get(start..).unwrap_or_default();
+        let letters = letters.get(..letters.iter().take_while(|b| b.is_ascii_alphabetic()).count()).unwrap_or_default();
         // Only ASCII letters: always valid UTF-8.
-        let name = std::str::from_utf8(&input[start..end]).unwrap_or("");
-        let mut pos = end;
+        let name = std::str::from_utf8(letters).unwrap_or("");
+        let mut pos = start + letters.len();
         let negative = input.get(pos) == Some(&b'-') && input.get(pos + 1).is_some_and(u8::is_ascii_digit);
         if negative {
             pos += 1;
         }
         let digits_start = pos;
         let mut value: i64 = 0;
-        while pos < input.len() && input[pos].is_ascii_digit() {
+        while let Some(&digit) = input.get(pos).filter(|b| b.is_ascii_digit()) {
             // Absurdly long numbers are read to their end but saturate.
-            value = (value * 10 + i64::from(input[pos] - b'0')).min(i64::from(i32::MAX));
+            value = (value * 10 + i64::from(digit - b'0')).min(i64::from(i32::MAX));
             pos += 1;
         }
-        let param = (pos > digits_start).then(|| (if negative { -value } else { value }) as i32);
+        let param = (pos > digits_start).then(|| i32::lossy_from(if negative { -value } else { value }));
         // A space after a control word is its delimiter, not text.
         if input.get(pos) == Some(&b' ') {
             pos += 1;
@@ -225,7 +225,7 @@ impl<'a> Parser<'a> {
         self.pos = pos;
         if name == "bin" {
             // Raw binary data follows: skip it whatever the destination.
-            let len = param.unwrap_or(0).max(0) as usize;
+            let len = usize::try_from(param.unwrap_or(0)).unwrap_or(0);
             self.pos = self.pos.saturating_add(len).min(input.len());
             return;
         }
@@ -234,7 +234,7 @@ impl<'a> Parser<'a> {
 
     /// `\'hh`: a byte in the current code page.
     fn hex_byte(&mut self) {
-        let hex = |b: Option<&u8>| b.and_then(|b| (*b as char).to_digit(16));
+        let hex = |b: Option<&u8>| b.and_then(|b| char::from(*b).to_digit(16)).and_then(|d| u8::try_from(d).ok());
         let high = hex(self.input.get(self.pos + 2));
         let low = hex(self.input.get(self.pos + 3));
         let (Some(high), Some(low)) = (high, low) else {
@@ -248,7 +248,7 @@ impl<'a> Parser<'a> {
             return;
         }
         if self.state.dest == Dest::Text && !self.state.hidden {
-            self.bytes.push((high * 16 + low) as u8);
+            self.bytes.push(high * 16 + low);
         }
     }
 
@@ -268,7 +268,7 @@ impl<'a> Parser<'a> {
             return;
         }
         match symbol {
-            b'\\' | b'{' | b'}' => self.literal(symbol as char),
+            b'\\' | b'{' | b'}' => self.literal(char::from(symbol)),
             b'~' => self.literal('\u{a0}'),
             // A non-breaking hyphen: a plain hyphen reads (and counts) better.
             b'_' => self.literal('-'),
@@ -293,7 +293,7 @@ impl<'a> Parser<'a> {
         self.flush_bytes();
         match b {
             b'\t' => self.literal(' '),
-            _ => self.literal(b as char),
+            _ => self.literal(char::from(b)),
         }
     }
 }

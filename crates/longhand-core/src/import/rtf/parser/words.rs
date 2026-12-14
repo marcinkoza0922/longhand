@@ -72,7 +72,7 @@ impl Parser<'_> {
                 self.state.font = None;
             }
             "f" => self.state.font = param,
-            "uc" => self.state.uc = param.unwrap_or(1).clamp(0, 16) as u32,
+            "uc" => self.state.uc = param.unwrap_or(1).clamp(0, 16).unsigned_abs(),
             "u" => self.unicode(param.unwrap_or(0)),
             // Characters.
             "emdash" => self.literal('—'),
