@@ -75,6 +75,16 @@ context = "SceneEditor"
 "ctrl-shift-enter" = "scene_editor::InsertSceneBreak"
 "ctrl-alt-q" = "scene_editor::ToggleQuote"
 "f12" = "scene_editor::GoToEntity"
+"f8" = "scene_editor::NextDiagnostic"
+"shift-f8" = "scene_editor::PreviousDiagnostic"
+
+[[section]]
+# Takes precedence over the text box's own Ctrl+. (code actions, which
+# prose has none of).
+context = "SceneEditor > Input"
+
+[section.bindings]
+"ctrl-." = "scene_editor::FixDiagnostic"
 
 [[section]]
 # An entity sheet: its form (EntitySheetFields) above its prose.

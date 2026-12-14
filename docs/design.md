@@ -553,9 +553,13 @@ by default; the defaults live in `language` and are listed in the manual.
 Checking runs on a background thread after typing pauses, and diagnostics
 follow edits until the next check. A squiggle's hover card lists the fixes
 and "Add to dictionary"; `]d`/`[d` (Helix/Vim) and `F8`/`Shift+F8` move
-between diagnostics; "Turn diagnostics into suggestions" adds one
-`suggestion` annotation (author `harper`) per diagnostic with a fix. The
-status bar shows the count.
+between diagnostics and show the card. "Fix spelling or grammar issue"
+(`Ctrl+.`; `Space a` in Helix, `z=` in Vim) picks a fix for the one at the
+cursor, or applies it if there is only one; "Add word to dictionary" (`zg`
+in Vim) takes the misspelling or word at the cursor. "Turn diagnostics into
+suggestions" adds one `suggestion` annotation (author `harper`) per
+diagnostic with a fix, skipping changes an open one already proposes. The
+status bar shows the count; clicking it goes to the next one.
 
 ### Writing aids
 

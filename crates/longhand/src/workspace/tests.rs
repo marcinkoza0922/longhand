@@ -594,3 +594,4 @@ fn command_line_aliases_win(cx: &mut TestAppContext) {
 }
 
 mod bible;
+mod diagnostics;
