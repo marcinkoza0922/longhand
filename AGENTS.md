@@ -35,6 +35,23 @@ cargo nextest run --profile agent    # quiet unless something fails
 Use `cargo nextest`, not `cargo test`. The `agent` profile in
 `.config/nextest.toml` prints only failures, grouped at the end.
 
+## Size and structure
+
+- Keep every `.rs` file at or under 500 lines. Split along clean seams:
+  submodules, one concern per file.
+- Exception: a file holding one large function with no clean seam to split
+  on, or a file that is only large constant tables, may stay over the limit.
+- Every `.rs` file in `crates/` starts with a `//!` doc saying what it holds.
+- Docs (`docs/`, `skills/`, `AGENTS.md`) aim for under 2,000 words and must
+  stay at or under 3,000. Above that, split along clean seams: the doc
+  becomes a directory `<name>/` whose `README.md` is the overview and index
+  of its parts. A doc that is one large table may stay over the limit.
+- Every directory under `docs/` has a `README.md` linking each file and
+  subdirectory with a one-line summary. Update it in the same change that
+  adds, splits, moves or renames a doc.
+- Links, and `docs/….md#anchor` mentions in docs, code comments and config,
+  must resolve. Mention a doc a plan will create as `` `docs/x.md` (new)``.
+
 ## Tooling for testing and debugging: build it
 
 Don't hesitate to build whatever tooling or functionality you need to test
