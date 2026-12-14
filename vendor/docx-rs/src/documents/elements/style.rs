@@ -168,6 +168,18 @@ impl Style {
         self
     }
 
+    // longhand: caps.
+    pub fn caps(mut self) -> Self {
+        self.run_property = self.run_property.caps();
+        self
+    }
+
+    // longhand: small caps.
+    pub fn small_caps(mut self) -> Self {
+        self.run_property = self.run_property.small_caps();
+        self
+    }
+
     pub fn text_border(mut self, b: TextBorder) -> Self {
         self.run_property = self.run_property.text_border(b);
         self
@@ -443,6 +455,18 @@ mod tests {
         assert_eq!(
             str::from_utf8(&b).unwrap(),
             r#"<w:style w:type="paragraph" w:styleId="MyStyle"><w:name w:val="My Style" /><w:rPr /><w:pPr><w:rPr /></w:pPr><w:uiPriority w:val="99" /><w:semiHidden /><w:unhideWhenUsed /></w:style>"#
+        );
+    }
+    // longhand
+    #[test]
+    fn test_build_small_caps() {
+        let c = Style::new("SmallCaps", StyleType::Character)
+            .name("Small Caps")
+            .small_caps();
+        let b = c.build();
+        assert_eq!(
+            str::from_utf8(&b).unwrap(),
+            r#"<w:style w:type="character" w:styleId="SmallCaps"><w:name w:val="Small Caps" /><w:rPr><w:smallCaps w:val="true" /></w:rPr><w:pPr><w:rPr /></w:pPr><w:qFormat /></w:style>"#
         );
     }
 }

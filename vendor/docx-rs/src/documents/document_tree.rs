@@ -231,7 +231,9 @@ fn visit_run(run: &mut Run, visitor: &mut impl DocumentTreeVisitor) {
             | RunChild::InstrText(_)
             | RunChild::DeleteInstrText(_)
             | RunChild::InstrTextString(_)
-            | RunChild::Shading(_) => {}
+            | RunChild::Shading(_)
+            // longhand
+            | RunChild::FootnoteRef(_) => {}
         }
     }
 }

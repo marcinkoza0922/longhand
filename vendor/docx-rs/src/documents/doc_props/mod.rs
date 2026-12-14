@@ -41,6 +41,31 @@ impl DocProps {
         self
     }
 
+    // longhand: the core properties' title, creator, last modifier and
+    // language.
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.core = self.core.title(title);
+        self
+    }
+
+    // longhand
+    pub fn creator(mut self, creator: impl Into<String>) -> Self {
+        self.core = self.core.creator(creator);
+        self
+    }
+
+    // longhand
+    pub fn last_modified_by(mut self, name: impl Into<String>) -> Self {
+        self.core = self.core.last_modified_by(name);
+        self
+    }
+
+    // longhand
+    pub fn language(mut self, language: impl Into<String>) -> Self {
+        self.core = self.core.language(language);
+        self
+    }
+
     pub(crate) fn build(&self) -> XMLDocProps {
         XMLDocProps {
             app: self.app.build(),

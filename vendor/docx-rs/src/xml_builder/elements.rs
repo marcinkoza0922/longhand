@@ -190,6 +190,10 @@ impl<W: Write> XMLBuilder<W> {
     }
 
     closed_with_str!(caps, "w:caps");
+    // longhand: small caps.
+    closed_with_str!(small_caps, "w:smallCaps");
+    // longhand: a run's language.
+    closed_with_str!(lang, "w:lang");
 
     closed!(i, "w:i");
     closed!(i_cs, "w:iCs");
@@ -760,6 +764,10 @@ impl<W: Write> XMLBuilder<W> {
             .close()
     }
 
+    // longhand: the footnote's own number mark, inside the footnote.
+    // w:footnoteRef
+    closed!(footnote_ref, "w:footnoteRef");
+
     // Footnotes
     open!(open_footnote, "w:footnote", "w:id");
 }
@@ -854,6 +862,31 @@ mod tests {
         assert_eq!(
             str::from_utf8(&r).unwrap(),
             r#"<w:footnoteReference w:id="1" />"#
+        );
+        Ok(())
+    }
+
+    // longhand
+    #[test]
+    fn test_footnote_ref() -> Result<()> {
+        let b = XMLBuilder::new(Vec::new());
+        let r = b.footnote_ref()?.into_inner()?.into_inner()?;
+        assert_eq!(str::from_utf8(&r).unwrap(), r#"<w:footnoteRef />"#);
+        Ok(())
+    }
+
+    // longhand
+    #[test]
+    fn test_small_caps_and_lang() -> Result<()> {
+        let b = XMLBuilder::new(Vec::new());
+        let r = b
+            .small_caps("true")?
+            .lang("en-GB")?
+            .into_inner()?
+            .into_inner()?;
+        assert_eq!(
+            str::from_utf8(&r).unwrap(),
+            r#"<w:smallCaps w:val="true" /><w:lang w:val="en-GB" />"#
         );
         Ok(())
     }

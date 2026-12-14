@@ -34,6 +34,12 @@ impl DocDefaults {
         self
     }
 
+    // longhand: the default language.
+    pub fn lang(mut self, lang: impl Into<String>) -> Self {
+        self.run_property_default = self.run_property_default.lang(lang);
+        self
+    }
+
     pub fn line_spacing(mut self, spacing: LineSpacing) -> Self {
         self.paragraph_property_default = self.paragraph_property_default.line_spacing(spacing);
         self
@@ -90,6 +96,17 @@ mod tests {
         assert_eq!(
             str::from_utf8(&b).unwrap(),
             r#"<w:docDefaults><w:rPrDefault><w:rPr /></w:rPrDefault><w:pPrDefault><w:pPr><w:rPr /></w:pPr></w:pPrDefault></w:docDefaults>"#
+        );
+    }
+
+    // longhand
+    #[test]
+    fn test_build_with_lang() {
+        let c = DocDefaults::new().lang("en-GB");
+        let b = c.build();
+        assert_eq!(
+            str::from_utf8(&b).unwrap(),
+            r#"<w:docDefaults><w:rPrDefault><w:rPr><w:lang w:val="en-GB" /></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:rPr /></w:pPr></w:pPrDefault></w:docDefaults>"#
         );
     }
 }

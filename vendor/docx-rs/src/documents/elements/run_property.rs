@@ -29,6 +29,9 @@ pub struct RunProperty {
     pub bold_cs: Option<BoldCs>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caps: Option<Caps>,
+    // longhand: small caps.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub small_caps: Option<SmallCaps>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub italic: Option<Italic>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -59,6 +62,9 @@ pub struct RunProperty {
     pub positional_tab: Option<PositionalTab>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shading: Option<Shading>,
+    // longhand: the run's language.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lang: Option<Lang>,
 }
 
 impl RunProperty {
@@ -135,6 +141,12 @@ impl RunProperty {
 
     pub fn caps(mut self) -> RunProperty {
         self.caps = Some(Caps::new());
+        self
+    }
+
+    // longhand: small caps.
+    pub fn small_caps(mut self) -> RunProperty {
+        self.small_caps = Some(SmallCaps::new());
         self
     }
 
@@ -235,6 +247,12 @@ impl RunProperty {
         self.shading = Some(s);
         self
     }
+
+    // longhand: the run's language, a BCP 47 tag such as `en-GB`.
+    pub fn lang(mut self, lang: impl Into<String>) -> Self {
+        self.lang = Some(Lang::new(lang));
+        self
+    }
 }
 
 impl BuildXML for RunProperty {
@@ -250,6 +268,8 @@ impl BuildXML for RunProperty {
             .add_optional_child(&self.bold)?
             .add_optional_child(&self.bold_cs)?
             .add_optional_child(&self.caps)?
+            // longhand
+            .add_optional_child(&self.small_caps)?
             .add_optional_child(&self.italic)?
             .add_optional_child(&self.italic_cs)?
             .add_optional_child(&self.strike)?
@@ -269,6 +289,8 @@ impl BuildXML for RunProperty {
             .add_optional_child(&self.style)?
             .add_optional_child(&self.positional_tab)?
             .add_optional_child(&self.shading)?
+            // longhand
+            .add_optional_child(&self.lang)?
             .close()?
             .into_inner()
     }
@@ -408,6 +430,38 @@ mod tests {
         assert_eq!(
             str::from_utf8(&b).unwrap(),
             r#"<w:rPr><w:shd w:val="clear" w:color="auto" w:fill="FFFFFF" /></w:rPr>"#
+        );
+    }
+
+    // longhand
+    #[test]
+    fn test_caps_and_small_caps() {
+        let c = RunProperty::new().caps().small_caps();
+        let b = c.build();
+        assert_eq!(
+            str::from_utf8(&b).unwrap(),
+            r#"<w:rPr><w:caps w:val="true" /><w:smallCaps w:val="true" /></w:rPr>"#
+        );
+    }
+
+    // longhand
+    #[test]
+    fn test_lang() {
+        let c = RunProperty::new().size(24).lang("en-GB");
+        let b = c.build();
+        assert_eq!(
+            str::from_utf8(&b).unwrap(),
+            r#"<w:rPr><w:sz w:val="24" /><w:szCs w:val="24" /><w:lang w:val="en-GB" /></w:rPr>"#
+        );
+    }
+
+    // longhand
+    #[test]
+    fn test_small_caps_and_lang_json() {
+        let c = RunProperty::new().small_caps().lang("en-GB");
+        assert_eq!(
+            serde_json::to_string(&c).unwrap(),
+            r#"{"smallCaps":true,"lang":"en-GB"}"#
         );
     }
 

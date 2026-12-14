@@ -2,6 +2,7 @@ use serde::Serialize;
 use std::io::Write;
 
 use crate::documents::BuildXML;
+use crate::escape::escape_owned;
 use crate::xml_builder::*;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Default)]
@@ -36,6 +37,32 @@ impl CoreProps {
 
     pub fn updated_at(mut self, date: &str) -> Self {
         self.config.modified = Some(date.to_owned());
+        self
+    }
+
+    // longhand: setters for the title, creator, last modifier and language,
+    // which were private and written as "unknown" or not at all. Escaped
+    // here, as `Text::new` escapes, since the builder writes them as is.
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.config.title = Some(escape_owned(title.into()));
+        self
+    }
+
+    // longhand
+    pub fn creator(mut self, creator: impl Into<String>) -> Self {
+        self.config.creator = Some(escape_owned(creator.into()));
+        self
+    }
+
+    // longhand
+    pub fn last_modified_by(mut self, name: impl Into<String>) -> Self {
+        self.config.last_modified_by = Some(escape_owned(name.into()));
+        self
+    }
+
+    // longhand: a BCP 47 tag such as `en-GB`.
+    pub fn language(mut self, language: impl Into<String>) -> Self {
+        self.config.language = Some(escape_owned(language.into()));
         self
     }
 }
@@ -121,6 +148,21 @@ mod tests {
         assert_eq!(
             str::from_utf8(&b).unwrap(),
             r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dcterms:created xsi:type="dcterms:W3CDTF">1970-01-01T00:00:00Z</dcterms:created><dc:creator>unknown</dc:creator><cp:lastModifiedBy>unknown</cp:lastModifiedBy><dcterms:modified xsi:type="dcterms:W3CDTF">1970-01-01T00:00:00Z</dcterms:modified><cp:revision>1</cp:revision></cp:coreProperties>"#
+        );
+    }
+
+    // longhand
+    #[test]
+    fn test_doc_props_core_setters() {
+        let c = CoreProps::new(CorePropsConfig::new())
+            .title("Tom & Jerry")
+            .creator("foo")
+            .last_modified_by("go")
+            .language("en-GB");
+        let b = c.build();
+        assert_eq!(
+            str::from_utf8(&b).unwrap(),
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dcterms:created xsi:type="dcterms:W3CDTF">1970-01-01T00:00:00Z</dcterms:created><dc:creator>foo</dc:creator><cp:lastModifiedBy>go</cp:lastModifiedBy><dcterms:modified xsi:type="dcterms:W3CDTF">1970-01-01T00:00:00Z</dcterms:modified><cp:revision>1</cp:revision><dc:language>en-GB</dc:language><dc:title>Tom &amp; Jerry</dc:title></cp:coreProperties>"#
         );
     }
 

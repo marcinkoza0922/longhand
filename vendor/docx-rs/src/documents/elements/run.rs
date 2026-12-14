@@ -44,6 +44,8 @@ pub enum RunChild {
     InstrTextString(String),
     FootnoteReference(FootnoteReference),
     Shading(Shading),
+    // longhand: the footnote's own number mark, inside a footnote.
+    FootnoteRef(FootnoteRef),
 }
 
 impl Serialize for RunChild {
@@ -150,6 +152,12 @@ impl Serialize for RunChild {
                 let mut t = serializer.serialize_struct("Shading", 2)?;
                 t.serialize_field("type", "shading")?;
                 t.serialize_field("data", f)?;
+                t.end()
+            }
+            // longhand
+            RunChild::FootnoteRef(_) => {
+                let mut t = serializer.serialize_struct("FootnoteRef", 1)?;
+                t.serialize_field("type", "footnoteRef")?;
                 t.end()
             }
         }
@@ -353,6 +361,24 @@ impl Run {
         self
     }
 
+    // longhand: caps.
+    pub fn caps(mut self) -> Run {
+        self.run_property = self.run_property.caps();
+        self
+    }
+
+    // longhand: small caps.
+    pub fn small_caps(mut self) -> Run {
+        self.run_property = self.run_property.small_caps();
+        self
+    }
+
+    // longhand: the run's language, a BCP 47 tag such as `en-GB`.
+    pub fn lang(mut self, lang: impl Into<String>) -> Run {
+        self.run_property = self.run_property.lang(lang);
+        self
+    }
+
     pub fn fonts(mut self, f: RunFonts) -> Run {
         self.run_property = self.run_property.fonts(f);
         self
@@ -372,6 +398,17 @@ impl Run {
 
     pub fn shading(mut self, shading: Shading) -> Run {
         self.run_property = self.run_property.shading(shading);
+        self
+    }
+
+    // longhand: the footnote reference mark (`w:footnoteRef`), the number
+    // at the start of a footnote's own text; Word shows none without it.
+    // For a footnote's content: the number in the body that refers to the
+    // footnote is `add_footnote_reference`. Unlike that, it leaves the run's
+    // properties alone; Word styles the run "FootnoteReference".
+    pub fn add_footnote_ref(mut self) -> Run {
+        self.children
+            .push(RunChild::FootnoteRef(FootnoteRef::new()));
         self
     }
 }
@@ -401,6 +438,8 @@ impl BuildXML for RunChild {
             RunChild::InstrTextString(_) => unreachable!(),
             RunChild::FootnoteReference(c) => c.build_to(stream),
             RunChild::Shading(s) => s.build_to(stream),
+            // longhand
+            RunChild::FootnoteRef(f) => f.build_to(stream),
         }
     }
 }
@@ -451,6 +490,49 @@ mod tests {
         assert_eq!(
             str::from_utf8(&b).unwrap(),
             r#"<w:r><w:rPr><w:strike /></w:rPr><w:t xml:space="preserve">Hello</w:t></w:r>"#
+        );
+    }
+
+    // longhand
+    #[test]
+    fn test_caps_and_small_caps() {
+        let b = Run::new().add_text("Hello").caps().small_caps().build();
+        assert_eq!(
+            str::from_utf8(&b).unwrap(),
+            r#"<w:r><w:rPr><w:caps w:val="true" /><w:smallCaps w:val="true" /></w:rPr><w:t xml:space="preserve">Hello</w:t></w:r>"#
+        );
+    }
+
+    // longhand
+    #[test]
+    fn test_lang() {
+        let b = Run::new().add_text("Hello").lang("en-GB").build();
+        assert_eq!(
+            str::from_utf8(&b).unwrap(),
+            r#"<w:r><w:rPr><w:lang w:val="en-GB" /></w:rPr><w:t xml:space="preserve">Hello</w:t></w:r>"#
+        );
+    }
+
+    // longhand
+    #[test]
+    fn test_footnote_ref() {
+        let b = Run::new()
+            .style("FootnoteReference")
+            .add_footnote_ref()
+            .build();
+        assert_eq!(
+            str::from_utf8(&b).unwrap(),
+            r#"<w:r><w:rPr><w:rStyle w:val="FootnoteReference" /></w:rPr><w:footnoteRef /></w:r>"#
+        );
+    }
+
+    // longhand
+    #[test]
+    fn test_footnote_ref_json() {
+        let c = RunChild::FootnoteRef(FootnoteRef::new());
+        assert_eq!(
+            serde_json::to_string(&c).unwrap(),
+            r#"{"type":"footnoteRef"}"#
         );
     }
 

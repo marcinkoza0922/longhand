@@ -43,6 +43,12 @@ impl Styles {
         self
     }
 
+    // longhand: the default language.
+    pub fn default_lang(mut self, lang: impl Into<String>) -> Self {
+        self.doc_defaults = self.doc_defaults.lang(lang);
+        self
+    }
+
     pub(crate) fn doc_defaults(mut self, doc_defaults: DocDefaults) -> Self {
         self.doc_defaults = doc_defaults;
         self

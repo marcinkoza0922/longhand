@@ -684,6 +684,32 @@ impl Docx {
         self
     }
 
+    // longhand: the core properties (`docProps/core.xml`): title, creator,
+    // last modifier and language. Docx::default_lang sets the language
+    // Word checks the text in.
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.doc_props = self.doc_props.title(title);
+        self
+    }
+
+    // longhand
+    pub fn creator(mut self, creator: impl Into<String>) -> Self {
+        self.doc_props = self.doc_props.creator(creator);
+        self
+    }
+
+    // longhand
+    pub fn last_modified_by(mut self, name: impl Into<String>) -> Self {
+        self.doc_props = self.doc_props.last_modified_by(name);
+        self
+    }
+
+    // longhand
+    pub fn language(mut self, language: impl Into<String>) -> Self {
+        self.doc_props = self.doc_props.language(language);
+        self
+    }
+
     pub fn doc_id(mut self, id: &str) -> Self {
         self.settings = self.settings.doc_id(id);
         self
@@ -736,6 +762,14 @@ impl Docx {
 
     pub fn default_line_spacing(mut self, spacing: LineSpacing) -> Self {
         self.styles = self.styles.default_line_spacing(spacing);
+        self
+    }
+
+    // longhand: the document's default language (`w:lang` in the default
+    // run properties), a BCP 47 tag such as `en-GB`, for Word's spelling,
+    // grammar and hyphenation.
+    pub fn default_lang(mut self, lang: impl Into<String>) -> Self {
+        self.styles = self.styles.default_lang(lang);
         self
     }
 
@@ -2541,6 +2575,50 @@ mod document_traversal_tests {
 
         assert!(String::from_utf8_lossy(&xml.footnotes).contains("nested footnote"));
         assert!(String::from_utf8_lossy(&xml.document_rels).contains("relationships/footnotes"));
+    }
+
+    // longhand
+    #[test]
+    fn footnote_ref_marks_are_written_in_footnotes() {
+        let footnote = Footnote::new().add_content(
+            Paragraph::new()
+                .add_run(Run::new().style("FootnoteReference").add_footnote_ref())
+                .add_run(Run::new().add_text(" note")),
+        );
+        let xml = Docx::new()
+            .add_paragraph(Paragraph::new().add_run(Run::new().add_footnote_reference(footnote)))
+            .build();
+
+        let footnotes = String::from_utf8_lossy(&xml.footnotes);
+        assert!(footnotes.contains(
+            r#"<w:r><w:rPr><w:rStyle w:val="FootnoteReference" /></w:rPr><w:footnoteRef /></w:r>"#
+        ));
+        assert!(!String::from_utf8_lossy(&xml.document).contains("footnoteRef "));
+    }
+}
+
+// longhand
+#[cfg(test)]
+mod longhand_tests {
+    use super::*;
+
+    #[test]
+    fn core_properties_and_default_lang_are_written() {
+        let xml = Docx::new()
+            .title("Tom & Jerry")
+            .creator("M. K. Hale")
+            .last_modified_by("M. K. Hale")
+            .language("en-GB")
+            .default_lang("en-GB")
+            .build();
+
+        let core = String::from_utf8_lossy(&xml.doc_props.core);
+        assert!(core.contains("<dc:title>Tom &amp; Jerry</dc:title>"));
+        assert!(core.contains("<dc:creator>M. K. Hale</dc:creator>"));
+        assert!(core.contains("<cp:lastModifiedBy>M. K. Hale</cp:lastModifiedBy>"));
+        assert!(core.contains("<dc:language>en-GB</dc:language>"));
+        assert!(String::from_utf8_lossy(&xml.styles)
+            .contains(r#"<w:rPrDefault><w:rPr><w:lang w:val="en-GB" /></w:rPr></w:rPrDefault>"#));
     }
 }
 

@@ -31,6 +31,12 @@ impl RunPropertyDefault {
         self
     }
 
+    // longhand: the default language.
+    pub fn lang(mut self, lang: impl Into<String>) -> Self {
+        self.run_property = self.run_property.lang(lang);
+        self
+    }
+
     pub(crate) fn run_property(mut self, p: RunProperty) -> Self {
         self.run_property = p;
         self
@@ -72,6 +78,17 @@ mod tests {
         assert_eq!(
             str::from_utf8(&b).unwrap(),
             r#"<w:rPrDefault><w:rPr /></w:rPrDefault>"#
+        );
+    }
+
+    // longhand
+    #[test]
+    fn test_build_with_lang() {
+        let c = RunPropertyDefault::new().size(24).lang("en-GB");
+        let b = c.build();
+        assert_eq!(
+            str::from_utf8(&b).unwrap(),
+            r#"<w:rPrDefault><w:rPr><w:sz w:val="24" /><w:szCs w:val="24" /><w:lang w:val="en-GB" /></w:rPr></w:rPrDefault>"#
         );
     }
 }

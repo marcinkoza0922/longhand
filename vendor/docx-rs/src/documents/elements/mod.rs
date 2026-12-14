@@ -37,6 +37,8 @@ mod font_scheme;
 mod footer_reference;
 mod footnote;
 mod footnote_reference;
+// longhand: the footnote's own number mark (`w:footnoteRef`).
+mod footnote_ref;
 mod frame_property;
 mod grid_span;
 mod header_reference;
@@ -56,6 +58,8 @@ mod is_lgl;
 mod italic;
 mod italic_cs;
 mod justification;
+// longhand: a run's language (`w:lang`).
+mod lang;
 mod level;
 mod level_jc;
 mod level_override;
@@ -97,6 +101,8 @@ mod section;
 mod section_property;
 mod shading;
 mod shape;
+// longhand: small caps (`w:smallCaps`).
+mod small_caps;
 mod spec_vanish;
 mod start;
 mod stretch;
@@ -183,6 +189,8 @@ pub use font_scheme::*;
 pub use footer_reference::*;
 pub use footnote::*;
 pub use footnote_reference::*;
+// longhand: `w:footnoteRef`.
+pub use footnote_ref::*;
 pub use frame_property::*;
 pub use grid_span::*;
 pub use header_reference::*;
@@ -202,6 +210,8 @@ pub use is_lgl::*;
 pub use italic::*;
 pub use italic_cs::*;
 pub use justification::*;
+// longhand: `w:lang`.
+pub use lang::*;
 pub use level::*;
 pub use level_jc::*;
 pub use level_override::*;
@@ -241,6 +251,8 @@ pub use section::*;
 pub use section_property::*;
 pub use shading::*;
 pub use shape::*;
+// longhand: `w:smallCaps`.
+pub use small_caps::*;
 pub use spec_vanish::*;
 pub use start::*;
 pub use stretch::*;
