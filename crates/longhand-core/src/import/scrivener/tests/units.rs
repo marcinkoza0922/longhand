@@ -1,0 +1,58 @@
+//! Scrivener import tests of the small pieces on their own: the status
+//! table, safe and unique file names, and counting comments.
+use super::*;
+use crate::import::scrivener::importer::documents::count_comments;
+use crate::import::scrivener::names::{NOTES, Names, RESEARCH, safe_name};
+
+#[test]
+fn status_table() {
+    for (name, status) in [
+        ("To Do", SceneStatus::Idea),
+        ("idea", SceneStatus::Idea),
+        ("OUTLINE", SceneStatus::Outline),
+        ("In Progress", SceneStatus::Draft),
+        ("First Draft", SceneStatus::Draft),
+        ("Revised Draft", SceneStatus::Revised),
+        ("Final Draft", SceneStatus::Final),
+        (" Done ", SceneStatus::Final),
+    ] {
+        assert_eq!(map_status(name), Some(status), "{name}");
+    }
+    assert_eq!(map_status("Needs Work"), None);
+    assert_eq!(map_status("No Status"), None);
+}
+
+#[test]
+fn safe_file_names() {
+    assert_eq!(safe_name("Ships/Boats: a list"), "Ships-Boats- a list");
+    assert_eq!(safe_name("  .hidden.  "), "hidden");
+    assert_eq!(safe_name("a\tb\nc"), "a-b-c");
+    assert_eq!(safe_name("CON"), "CON_");
+    assert_eq!(safe_name("com1"), "com1_");
+    assert_eq!(safe_name("Comet"), "Comet");
+    assert_eq!(safe_name("..."), "Untitled");
+    assert_eq!(safe_name(&"x".repeat(300)).len(), 100);
+    assert_eq!(safe_name("Café “Noir”"), "Café “Noir”");
+}
+
+#[test]
+fn names_are_unique_case_insensitively() {
+    let mut names = Names::default();
+    assert_eq!(names.file(NOTES, Path::new(""), "A", ".md"), Path::new("A.md"));
+    assert_eq!(names.file(NOTES, Path::new(""), "a", ".md"), Path::new("a 2.md"));
+    // Another space: no clash.
+    assert_eq!(names.file(RESEARCH, Path::new(""), "A", ".md"), Path::new("A.md"));
+    assert_eq!(names.dir(Path::new(""), "A"), Path::new("A"));
+    assert_eq!(names.dir(Path::new(""), "A"), Path::new("A 2"));
+    assert_eq!(names.file(RESEARCH, Path::new("A"), "x", ""), Path::new("A/x"));
+}
+
+#[test]
+fn counting_comments_beside_a_document() {
+    let scrivener_3 =
+        br#"<Comments><Comment ID="1"/><Comment ID="2" Footnote="Yes"/><Comment ID="3" Footnote="No"/></Comments>"#;
+    assert_eq!(count_comments(scrivener_3), Some((2, 1)));
+    let scrivener_2 = br#"<Links><CommentsAndFootnotes><Comment IsFootnote="Yes"/></CommentsAndFootnotes></Links>"#;
+    assert_eq!(count_comments(scrivener_2), Some((0, 1)));
+    assert_eq!(count_comments(b"not xml <"), None);
+}

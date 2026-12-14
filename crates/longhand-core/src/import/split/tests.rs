@@ -1,5 +1,7 @@
 //! Tests for the assisted split of an imported manuscript.
+use super::render::footnote_refs;
 use super::*;
+use crate::import::ImportPlan;
 
 use SourceKind::{Centered, Heading, PageBreak, Paragraph, Quote};
 

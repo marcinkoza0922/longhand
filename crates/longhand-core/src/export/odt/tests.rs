@@ -2,9 +2,11 @@
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read};
 
+use super::styles::language_attributes;
 use super::*;
-use crate::export::PageSize;
+use crate::export::{ManuscriptFont, PageSize};
 use crate::export::smf::{sample_book, sample_options};
+use crate::manuscript::{Block, Inline};
 
 const PARTS: [&str; 6] = ["mimetype", "META-INF/manifest.xml", "meta.xml", "settings.xml", "styles.xml", "content.xml"];
 
