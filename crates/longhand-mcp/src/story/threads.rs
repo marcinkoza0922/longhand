@@ -3,8 +3,8 @@
 
 use std::fmt::Write as _;
 
-use longhand_core::story::{Event, RecordRef, Thread};
 use longhand_core::Slug;
+use longhand_core::story::{Event, RecordRef, Thread};
 
 use crate::read::{one_line, provenance_key, reading_order};
 use crate::server::{Server, plural};

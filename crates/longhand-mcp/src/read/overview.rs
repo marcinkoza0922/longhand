@@ -1,0 +1,166 @@
+//! project_info, the overview an agent starts from, and the goals and
+//! writing-progress lines it shows.
+
+use std::fmt::Write as _;
+
+use longhand_core::Project;
+use longhand_core::annotation::Kind;
+use longhand_core::entity::Provenance;
+use longhand_core::story::{Event, Fact, Thread};
+
+use crate::server::{Server, plural};
+use crate::tools::ToolResult;
+
+use super::reading_order;
+
+pub fn project_info(server: &mut Server) -> ToolResult {
+    let project = &server.project;
+    let mut out = format!("# {}\n", project.title());
+    if !project.manifest.author.trim().is_empty() {
+        let _ = writeln!(out, "by {}", project.manifest.author.trim());
+    }
+    out.push('\n');
+    let _ = writeln!(out, "- Project folder: {}", project.root().display());
+
+    let chapters = project.structure.chapters.len();
+    let scenes = project.scenes().count();
+    let unplaced = project.unplaced_scenes().len();
+    let _ = write!(
+        out,
+        "- Manuscript: {chapters} chapter{}, {scenes} scene{}, {} words",
+        plural(chapters),
+        plural(scenes),
+        project.manuscript_word_count()
+    );
+    if unplaced > 0 {
+        let _ = write!(out, " ({unplaced} scene{} not placed in any chapter)", plural(unplaced));
+    }
+    out.push('\n');
+    for line in progress_lines(project, jiff::Timestamp::now(), &jiff::tz::TimeZone::system()) {
+        let _ = writeln!(out, "- {line}");
+    }
+
+    let types: Vec<String> = project
+        .entity_types()
+        .filter_map(|(id, ty)| match project.entities_of(id).len() {
+            0 => None,
+            1 => Some(format!("1 {}", ty.name.to_lowercase())),
+            n => Some(format!("{n} {}", ty.plural)),
+        })
+        .collect();
+    let entities = project.entities().count();
+    let unreviewed = project.entities().filter(|(_, e)| e.meta().provenance == Provenance::Agent).count();
+    let _ = writeln!(
+        out,
+        "- Story bible: {entities} entit{} ({}); {unreviewed} not reviewed yet (provenance `agent`)",
+        if entities == 1 { "y" } else { "ies" },
+        if types.is_empty() { "none yet".to_owned() } else { types.join(", ") }
+    );
+
+    let events = project.records::<Event>().len();
+    let facts = project.records::<Fact>().len();
+    let threads = project.records::<Thread>().len();
+    let calendars = project.calendars();
+    let _ = writeln!(
+        out,
+        "- Story records: {events} event{}, {facts} fact{}, {threads} thread{}; dates in {} (`{}`)",
+        plural(events),
+        plural(facts),
+        plural(threads),
+        calendars.default_calendar().name,
+        calendars.default_id()
+    );
+    let stale = project.stale_records().len();
+    match stale {
+        0 => out.push_str("- Stale records: none\n"),
+        n => _ = writeln!(out, "- Stale records: {n}, based on scenes that changed since (list_stale)"),
+    }
+
+    let author = server.agent.author();
+    let (mut open, mut mine) = (0, 0);
+    for id in reading_order(project) {
+        for (a, _) in project.annotations(&id).iter() {
+            if a.status.is_open() && matches!(a.kind, Kind::Comment | Kind::Suggestion) {
+                open += 1;
+                mine += usize::from(a.author == author);
+            }
+        }
+    }
+    let _ = writeln!(out, "- Open comments and suggestions: {open} ({mine} yours)");
+    let proposals = project.proposals().0;
+    let mine = proposals.iter().filter(|p| p.author == author).count();
+    let _ = writeln!(out, "- Open proposals: {} ({mine} yours)", proposals.len());
+    let _ = writeln!(out, "- You are `{author}`");
+    match &server.agent.task {
+        Some(task) => _ = writeln!(out, "- Current task: \"{task}\" (end it with end_task)"),
+        None => _ = writeln!(out, "- No task in progress (begin_task groups your writes into one commit)"),
+    }
+
+    if !project.problems.is_empty() {
+        out.push_str("\n## Files Longhand couldn't read\n\n");
+        for problem in &project.problems {
+            let path = problem.path.strip_prefix(project.root()).unwrap_or(&problem.path);
+            let _ = writeln!(out, "- {}: {}", path.display(), problem.message);
+        }
+    }
+    out.push_str(
+        "\nRules: the manuscript is read-only (use add_annotation); records (entities, events, facts, threads) \
+         with provenance `human` or `confirmed` only get proposals; see AGENTS.md in the project folder.\n",
+    );
+    Ok(out)
+}
+
+/// The goals (`[goals]` in longhand.toml) and the writing sessions
+/// (`stats/sessions.jsonl`) at `now`, in local days of `tz`: one line each.
+pub fn progress_lines(project: &Project, now: jiff::Timestamp, tz: &jiff::tz::TimeZone) -> Vec<String> {
+    use longhand_core::stats;
+    let goals = &project.manifest.goals;
+    let (sessions, problems) = stats::read(project.root()).unwrap_or_default();
+    let p = stats::progress(&sessions, goals, project.manuscript_word_count(), now, tz);
+    let mut parts = Vec::new();
+    if let (Some(target), Some(left)) = (p.target, p.words_left) {
+        parts.push(format!("manuscript {target} words ({} written, {left} left)", p.manuscript));
+    }
+    match (&p.deadline, p.days_to_deadline) {
+        (Some(Ok(date)), Some(days)) if days > 0 => {
+            let needed = p.needed_per_day.map(|n| format!(", {n} words a day needed")).unwrap_or_default();
+            parts.push(format!("deadline {date} ({days} day{} left{needed})", plural(days as usize)));
+        }
+        (Some(Ok(date)), _) => parts.push(format!("deadline {date} (passed)")),
+        (Some(Err(e)), _) => parts.push(format!("deadline: {e}")),
+        (None, _) => {}
+    }
+    if let Some(daily) = p.daily {
+        parts.push(format!("{daily} words a day"));
+    }
+    if let Some(session) = goals.session.filter(|s| *s > 0) {
+        parts.push(format!("sessions of {session} words"));
+    }
+    let mut lines = vec![if parts.is_empty() {
+        "Goals: none set (`[goals]` in longhand.toml)".to_owned()
+    } else {
+        format!("Goals: {}", parts.join("; "))
+    }];
+    if sessions.is_empty() {
+        lines.push(format!("Writing sessions ({}): none recorded yet", stats::SESSIONS_FILE));
+    } else {
+        let what = if p.daily.is_some() { "meeting the daily goal" } else { "writing" };
+        let mut line = format!(
+            "Writing sessions ({}): {} words today; {} day{} in a row {what}; {:.0} words a day over the last {} days",
+            stats::SESSIONS_FILE,
+            p.today_words,
+            p.streak.days,
+            plural(p.streak.days as usize),
+            p.pace,
+            stats::PACE_DAYS,
+        );
+        if let (Some(finish), Some(left)) = (p.projected_finish, p.words_left.filter(|l| *l > 0)) {
+            let _ = write!(line, " (the {left} words left at that pace: done on {finish})");
+        }
+        if !problems.is_empty() {
+            let _ = write!(line, "; {} line{} couldn't be read", problems.len(), plural(problems.len()));
+        }
+        lines.push(line);
+    }
+    lines
+}
