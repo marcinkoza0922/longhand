@@ -29,7 +29,6 @@ rs_files = [
     "crates/longhand-core/src/import/scrivener.rs",
     "crates/longhand-core/src/import/scrivener/tests.rs",
     "crates/longhand-core/src/import/split.rs",
-    "crates/longhand-core/src/language.rs",
     "crates/longhand-core/src/manuscript/parse.rs",
     "crates/longhand-core/src/manuscript/parse/tests.rs",
     "crates/longhand-core/src/motion.rs",
