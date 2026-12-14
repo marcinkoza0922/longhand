@@ -66,6 +66,46 @@ impl Spacer {
     }
 }
 
+/// longhand: the height of the rows of a buffer line, other than one line
+/// height.
+///
+/// Each display row of the line, every soft-wrapped row, is `height` line
+/// heights tall, and its text is drawn centered in it, as with a smaller or
+/// larger line height. The rows stay rows of text: the caret stands on them,
+/// a click lands on them and selections cover them, at their height. A
+/// prose editor draws the blank line between two paragraphs half a row tall
+/// this way, and the line is still there to type on. Spacer rows keep the
+/// line height.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LineHeight {
+    line: usize,
+    height: f32,
+}
+
+impl LineHeight {
+    /// The rows of a zero-based buffer line, each `height` line heights tall.
+    /// The height is kept from 0.05 to 100; a height that is not a number is
+    /// one.
+    pub fn new(line: usize, height: f32) -> Self {
+        let height = if height.is_nan() {
+            1.0
+        } else {
+            height.clamp(0.05, 100.0)
+        };
+        Self { line, height }
+    }
+
+    /// The zero-based buffer line.
+    pub fn line(&self) -> usize {
+        self.line
+    }
+
+    /// The height of each of its rows, in line heights.
+    pub fn height(&self) -> f32 {
+        self.height
+    }
+}
+
 /// Supplies the spacers of an editor.
 ///
 /// Unlike line decorations, spacers move every row below them, so the editor
@@ -76,6 +116,14 @@ impl Spacer {
 pub trait SpacerProvider {
     /// Return the spacers of the buffer lines within `lines`.
     fn spacers(&self, lines: Range<usize>, cx: &App) -> Vec<Spacer>;
+
+    /// longhand: return the buffer lines within `lines` whose rows are not
+    /// one line height tall, in any order. Like spacers, they move every row
+    /// below them, so they are asked for at the same times. None by default.
+    fn line_heights(&self, lines: Range<usize>, cx: &App) -> Vec<LineHeight> {
+        let _ = (lines, cx);
+        Vec::new()
+    }
 }
 
 impl InputBaseState<EditorMode> {
@@ -95,7 +143,8 @@ impl InputBaseState<EditorMode> {
         cx.notify();
     }
 
-    /// Ask the spacer provider again during the next layout.
+    /// Ask the spacer provider again during the next layout, for its spacers
+    /// and (longhand) its line heights.
     ///
     /// The editor asks by itself after its own rows change; call this when
     /// something the answer depends on changes elsewhere, such as the rows of

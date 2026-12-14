@@ -11,15 +11,16 @@ use ropey::Rope;
 
 use super::fold_map::FoldMap;
 use super::folding::FoldRange;
+use super::row_heights::RowHeights;
 use super::spacer_map::{DisplayRow, SpacerMap};
 pub use super::text_wrapper::WrappingIndent;
 use super::text_wrapper::{FontSpan, LineItem, WrapDisplayPoint};
 use super::wrap_map::WrapMap;
 use super::{BufferPoint, DisplayPoint};
 use crate::input::Point as TreeSitterPoint;
-use crate::input::Spacer;
 use crate::input::display_map::WrapPoint;
 use crate::input::rope_ext::RopeExt as _;
+use crate::input::{LineHeight, Spacer};
 
 /// DisplayMap is the main interface for Editor/Input coordinate mapping.
 ///
@@ -46,6 +47,15 @@ pub struct DisplayMap {
     /// Counts the changes of the spacers, so that [`Self::version`] moves with
     /// them.
     spacers_version: usize,
+    /// longhand: the line heights as they were last set, sorted by line, and
+    /// the heights of the display rows they give (`row_heights`).
+    line_heights: Vec<LineHeight>,
+    row_heights: RowHeights,
+    /// longhand: the display rows version the line heights were last
+    /// projected at, `None` when they must be projected again.
+    heights_projected: Option<usize>,
+    /// longhand: counts the changes of the line heights.
+    heights_version: usize,
 }
 
 impl DisplayMap {
@@ -57,6 +67,10 @@ impl DisplayMap {
             spacers: Vec::new(),
             spacers_projected: None,
             spacers_version: 0,
+            line_heights: Vec::new(),
+            row_heights: RowHeights::default(),
+            heights_projected: None,
+            heights_version: 0,
         }
     }
 
@@ -96,7 +110,8 @@ impl DisplayMap {
     }
 
     /// A number that changes whenever a buffer line may have taken different
-    /// display rows: an edit, a rewrap, a change of folds or of spacers.
+    /// display rows: an edit, a rewrap, a change of folds or of spacers, or
+    /// (longhand) of line heights, which move the rows below them.
     ///
     /// Compare versions for equality on the same map to invalidate cached
     /// queries. The counter can wrap; it is not a document revision or a count
@@ -105,6 +120,14 @@ impl DisplayMap {
     /// already shown.
     #[inline]
     pub fn version(&self) -> usize {
+        self.display_rows_version()
+            .wrapping_add(self.heights_version)
+    }
+
+    /// longhand: like [`Self::version`], without the line heights: what the
+    /// display rows the line heights are projected onto depend on.
+    #[inline]
+    fn display_rows_version(&self) -> usize {
         self.rows_version().wrapping_add(self.spacers_version)
     }
 
@@ -206,7 +229,101 @@ impl DisplayMap {
         self.spacers = spacers;
         self.spacers_version = self.spacers_version.wrapping_add(1);
         self.spacers_projected = None;
+        self.project_rows();
+    }
+
+    // ==================== Row heights (longhand) ====================
+
+    /// longhand: replace the line heights. They are projected onto the
+    /// display rows again whenever the rows move.
+    pub(crate) fn set_line_heights(&mut self, mut heights: Vec<LineHeight>) {
+        heights.retain(|height| height.height() != 1.0);
+        heights.sort_by_key(|height| height.line());
+        heights.dedup_by_key(|height| height.line());
+        if heights == self.line_heights {
+            return;
+        }
+        self.line_heights = heights;
+        self.heights_version = self.heights_version.wrapping_add(1);
+        self.heights_projected = None;
+        self.project_heights();
+    }
+
+    /// longhand: the heights of the display rows, in line heights.
+    #[inline]
+    pub(crate) fn row_heights(&self) -> &RowHeights {
+        &self.row_heights
+    }
+
+    /// longhand: the top of a display row, in line heights from the top of
+    /// the first: the row itself when every row is one line height tall.
+    /// `display_row_top(display_row_count())` is the height of every row.
+    #[inline]
+    pub fn display_row_top(&self, display_row: usize) -> f64 {
+        self.row_heights.top(display_row)
+    }
+
+    /// longhand: the height of a display row, in line heights.
+    #[inline]
+    pub fn display_row_height(&self, display_row: usize) -> f32 {
+        self.row_heights.height(display_row)
+    }
+
+    /// longhand: the display row at `y`, in line heights from the top of the
+    /// first row, clamped to the rows there are.
+    pub fn display_row_at_y(&self, y: f64) -> usize {
+        self.row_heights
+            .row_at(y)
+            .min(self.display_row_count().saturating_sub(1))
+    }
+
+    /// longhand: the height of each row of a buffer line, in line heights.
+    pub fn buffer_line_height(&self, line: usize) -> f32 {
+        if self.row_heights.is_uniform() {
+            return 1.0;
+        }
+        match self.buffer_line_to_display_row_range(line) {
+            Some(rows) => self.row_heights.height(rows.start),
+            None => 1.0,
+        }
+    }
+
+    /// longhand: how many line heights the display rows fall short of one
+    /// line height each, in total (negative when they are taller).
+    pub(crate) fn row_height_shortfall(&self) -> f64 {
+        let count = self.display_row_count();
+        count as f64 - self.row_heights.top(count)
+    }
+
+    /// longhand: place the spacers, then the line heights, again if the rows
+    /// moved since they were last placed.
+    fn project_rows(&mut self) {
         self.project_spacers();
+        self.project_heights();
+    }
+
+    /// longhand: project the line heights onto the display rows again if the
+    /// rows moved since they were last projected.
+    fn project_heights(&mut self) {
+        if self.line_heights.is_empty() && self.row_heights.is_uniform() {
+            return;
+        }
+        let version = self.display_rows_version();
+        if self.heights_projected == Some(version) {
+            return;
+        }
+        self.heights_projected = Some(version);
+        let line_count = self.buffer_line_count();
+        let runs: Vec<_> = self
+            .line_heights
+            .iter()
+            .filter(|height| height.line() < line_count)
+            .filter_map(|height| {
+                let rows = self.buffer_line_to_display_row_range(height.line())?;
+                Some((rows, height.height()))
+            })
+            .collect();
+        self.row_heights = RowHeights::new(runs);
     }
 
     /// How many spacer rows there are, beside lines not hidden by a fold.
@@ -491,7 +608,8 @@ impl DisplayMap {
             self.fold_map
                 .mark_dirty_with_wrap_count(self.wrap_map.wrap_row_count());
         }
-        self.project_spacers();
+        // longhand: the line heights too.
+        self.project_rows();
     }
 
     // ==================== Wrap Display Point Operations ====================

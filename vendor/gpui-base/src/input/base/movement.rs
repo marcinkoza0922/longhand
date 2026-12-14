@@ -163,7 +163,8 @@ impl<M: InputModeKind> InputBaseState<M> {
                 if let Some((x, line_end_affinity)) = line.closest_index_for_position(
                     Point {
                         x: preferred_x,
-                        y: next_display_point.local_row * last_layout.line_height,
+                        // longhand: at this line's row height.
+                        y: next_display_point.local_row * line.row_height(last_layout.line_height),
                     },
                     last_layout,
                 ) {
@@ -409,6 +410,28 @@ impl<M: InputModeKind> InputBaseState<M> {
         self.move_vertical(1, true, PLAIN_MOVE_REACHES_EDGE, window, cx);
     }
 
+    /// longhand: how many display rows a page up or down moves the cursor
+    /// by: a viewport's height of them from the cursor's row, which is the
+    /// viewport's height in line heights when every row is one tall.
+    fn page_rows(&self, last_layout: &super::layout::LastLayout, down: bool) -> isize {
+        let page = self.input_bounds.size.height / last_layout.line_height;
+        if self.display_map.row_heights().is_uniform() {
+            return page as isize;
+        }
+        let selection = *self.active_selection();
+        let row = self.display_map.offset_to_display_row(
+            selection.cursor_offset(),
+            self.line_end_affinity_for(&selection),
+        );
+        let top = self.display_map.display_row_top(row);
+        let page = f64::from(page);
+        if down {
+            self.display_map.display_row_at_y(top + page) as isize - row as isize
+        } else {
+            row as isize - self.display_map.display_row_at_y((top - page).max(0.0)) as isize
+        }
+    }
+
     pub(super) fn page_up(&mut self, _: &MovePageUp, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_single_line() {
             return;
@@ -418,7 +441,8 @@ impl<M: InputModeKind> InputBaseState<M> {
             return;
         };
 
-        let display_lines = (self.input_bounds.size.height / last_layout.line_height) as isize;
+        // longhand: as many rows as a viewport holds, at their heights.
+        let display_lines = self.page_rows(last_layout, false);
         self.move_vertical(-display_lines, false, false, window, cx);
     }
 
@@ -436,7 +460,8 @@ impl<M: InputModeKind> InputBaseState<M> {
             return;
         };
 
-        let display_lines = (self.input_bounds.size.height / last_layout.line_height) as isize;
+        // longhand: as many rows as a viewport holds, at their heights.
+        let display_lines = self.page_rows(last_layout, true);
         self.move_vertical(display_lines, false, false, window, cx);
     }
 
