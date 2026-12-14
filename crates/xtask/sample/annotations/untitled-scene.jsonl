@@ -5,3 +5,7 @@
 {"id":"n4e877","kind":"no-link","author":"human","created":"2026-12-13T11:20:00Z","anchor":{"quote":"Hale","hint":242}}
 {"id":"o5f312","kind":"comment","author":"agent:claude","created":"2026-12-13T09:40:00Z","anchor":{"quote":"the harbourmaster's lantern","hint":120},"body":"Move this to chapter 2?"}
 {"id":"d6a090","kind":"comment","author":"human","created":"2026-12-12T18:00:00Z","anchor":{"quote":"evening tide","hint":24},"body":"Check the tide tables for Calder.","status":"resolved"}
+{"id":"v1a004","kind":"revision","author":"human","created":"2026-12-13T14:02:00Z","anchor":{"quote":"Gulls quarrelled","hint":470},"pass":"trim","original":"Gulls were quarrelling noisily"}
+{"id":"v1a003","kind":"revision","author":"human","created":"2026-12-13T14:05:00Z","anchor":{"quote":"","prefix":"the price of coal since the war","suffix":". She let him.","hint":455},"pass":"trim","original":"; the Admiralty's new taxes, too"}
+{"id":"v2b001","kind":"revision","author":"human","created":"2026-12-14T09:12:00Z","anchor":{"quote":"Everyone wants the Lantern. ","hint":628},"pass":"dialogue","original":""}
+{"id":"v2b002","kind":"revision","author":"human","created":"2026-12-14T09:20:00Z","anchor":{"quote":"That stopped him.","hint":734},"pass":"dialogue","original":"He stopped walking."}

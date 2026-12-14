@@ -37,6 +37,8 @@ Commands:
                              (sets LONGHAND_KEYS for the app)
       --panel TAB            Show the bottom panel at a tab: review or diagnostics
       --hide-panels          Start with the binder and the inspector hidden
+      --pass ID              Start with this revision pass active (the sample has
+                             `trim` and `dialogue`)
       --view-state KEY=VALUE For a view:… item, what the view remembers in UI state
                              (a TOML value, or else a string), e.g. the thread
                              graph's `event=mara-arrives` or the timeline's
@@ -94,6 +96,8 @@ struct ShotArgs {
     hide_panels: bool,
     /// What a story view remembers: (key, TOML value).
     view_state: Vec<(String, String)>,
+    /// The active revision pass.
+    pass: Option<String>,
 }
 
 /// How long after opening `--external` writes happen.
@@ -114,6 +118,7 @@ impl ShotArgs {
             panel: None,
             hide_panels: false,
             view_state: Vec::new(),
+            pass: None,
         };
         let mut args = args.iter();
         while let Some(arg) = args.next() {
@@ -125,6 +130,7 @@ impl ShotArgs {
                 "--collapse" => parsed.collapse = Some(value("--collapse")?),
                 "--keys" => parsed.keys = Some(value("--keys")?),
                 "--hide-panels" => parsed.hide_panels = true,
+                "--pass" => parsed.pass = Some(value("--pass")?),
                 "--view-state" => {
                     let spec = value("--view-state")?;
                     let (key, value) = spec.split_once('=').ok_or("--view-state takes KEY=VALUE")?;
@@ -205,7 +211,13 @@ fn shot(args: ShotArgs) -> Result<()> {
 
     for item in &args.items {
         let ui_text = ui_state(item, &args.view, args.panel.as_deref());
-        fs::write(&ui, with_layout(&ui_text, item, args.hide_panels, &args.view_state))?;
+        let mut ui_text = with_layout(&ui_text, item, args.hide_panels, &args.view_state);
+        if let Some(pass) = &args.pass {
+            let mut table: toml::Table = ui_text.parse()?;
+            table.insert("revision_pass".into(), pass.as_str().into());
+            ui_text = toml::to_string(&table)?;
+        }
+        fs::write(&ui, ui_text)?;
         let mut command = Command::new(&app);
         if let Some(id) = &args.annotation {
             command.env("LONGHAND_SHOW_ANNOTATION", id);
@@ -278,6 +290,16 @@ fn sample_project(dir: &Path) -> Result<PathBuf> {
     table.insert("language".into(), toml::Table::from_iter([("dialect".to_owned(), "british".into())]).into());
     // Dates are in the sample's own calendar (timeline/calendars/calder.toml).
     table.insert("timeline".into(), toml::Table::from_iter([("calendar".to_owned(), "calder".into())]).into());
+    // Two revision passes; Arrival has marks of both.
+    let pass = |id: &str, name: &str, color: &str| {
+        toml::Value::from(toml::Table::from_iter([
+            ("id".to_owned(), id.into()),
+            ("name".to_owned(), name.into()),
+            ("color".to_owned(), color.into()),
+        ]))
+    };
+    let passes = vec![pass("trim", "Pass 1 – trim", "thread-1"), pass("dialogue", "Pass 2 – dialogue", "thread-3")];
+    table.insert("revision".into(), toml::Table::from_iter([("passes".to_owned(), passes.into())]).into());
     fs::write(&manifest, toml::to_string(&table)?)?;
     Ok(project.root().canonicalize()?)
 }
@@ -420,6 +442,12 @@ mod tests {
         let prose = project.scene(&scene).unwrap().prose();
         let no_link = notes.range("n4e877").unwrap();
         assert!(prose[no_link.start..].starts_with("Hale said"), "{no_link:?}");
+        // Revision marks of two passes, one of them where text was deleted.
+        let marks: Vec<_> = notes.iter().filter(|(a, _)| a.is_revision()).map(|(_, r)| r.cloned().unwrap()).collect();
+        assert_eq!(marks.len(), 4);
+        let empty = notes.range("v1a003").unwrap();
+        assert!(empty.is_empty() && prose[empty.start..].starts_with(". She let him."), "{empty:?}");
+        assert_eq!(project.revision_passes().len(), 2);
         // Proposals: an entity and a type, both still current.
         let (proposals, problems) = project.proposals();
         assert!(problems.is_empty(), "{problems:?}");
