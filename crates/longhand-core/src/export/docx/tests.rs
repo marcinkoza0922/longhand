@@ -304,12 +304,18 @@ fn footnotes_are_word_footnotes() {
     let notes: Vec<_> = named(notes.root(), "footnote");
     assert_eq!(notes.len(), 2);
     assert_eq!(attr(notes[0], "id"), Some("1"));
-    assert_eq!(named(notes[0], "footnoteRef").len(), 1, "the note starts with its number");
     let p = named(notes[0], "p")[0];
     assert_eq!(style(p), "FootnoteText");
     assert_eq!(text(p), " Low tide, probably");
     assert_eq!(text(named(notes[1], "p")[0]), " A second note & more.");
-    assert!(!parts["word/footnotes.xml"].contains(package::FOOTNOTE_REF_MARKER));
+    // Each note starts with its number, a footnoteRef run in the reference
+    // style.
+    for note in notes {
+        assert_eq!(named(note, "footnoteRef").len(), 1, "the note starts with its number");
+        let first = named(note, "r")[0];
+        assert_eq!(named(first, "footnoteRef").len(), 1);
+        assert_eq!(attr(named(first, "rStyle")[0], "val"), Some("FootnoteReference"));
+    }
 }
 
 #[test]
@@ -332,6 +338,10 @@ fn core_properties_have_title_author_and_language() {
     assert_eq!(get("title"), "The Harbour & the Sea");
     assert_eq!(get("creator"), "M. K. Hale");
     assert_eq!(get("language"), "en-GB");
+    assert_eq!(get("lastModifiedBy"), "M. K. Hale");
+    // Dated now, not docx-rs's 1970 placeholder.
+    assert!(!get("created").starts_with("1970") && get("created").ends_with('Z'), "{}", get("created"));
+    assert_eq!(get("created"), get("modified"));
 }
 
 #[test]

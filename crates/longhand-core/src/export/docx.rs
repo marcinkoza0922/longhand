@@ -8,10 +8,10 @@
 //! titles…), so an editor can change the look in one place; chapter
 //! titles are Word's "heading 1", so the navigation pane lists them.
 //!
-//! docx-rs can't write three things a manuscript needs: small caps, the
-//! footnote number inside a footnote, and the title and author in the
-//! core properties. [`package`] adds them to the XML parts docx-rs
-//! builds, before they're zipped.
+//! docx-rs is vendored (`vendor/docx-rs/LONGHAND.md`) for three things a
+//! manuscript needs that it couldn't write: small caps, the footnote number
+//! inside a footnote, and the title, author and language in the core
+//! properties and the default run properties.
 
 use std::io::Cursor;
 
@@ -25,7 +25,6 @@ use super::{ManuscriptFont, ManuscriptOptions};
 use crate::manuscript::{Block, Book, Inline};
 use crate::{Error, Result};
 
-mod package;
 #[cfg(test)]
 mod tests;
 
@@ -48,7 +47,6 @@ mod style {
     pub const HEADER: &str = "Header";
     pub const FOOTNOTE_TEXT: &str = "FootnoteText";
     pub const FOOTNOTE_REFERENCE: &str = "FootnoteReference";
-    /// Defined by [`super::package`]: docx-rs has no small caps.
     pub const SMALL_CAPS: &str = "SmallCaps";
 }
 
@@ -76,14 +74,28 @@ pub(super) fn write(book: &Book, options: &ManuscriptOptions) -> Result<Vec<u8>>
         .add_run(Run::new().add_text(smf::xml_text(&smf::running_head(book, options))))
         .add_page_num(PageNum::new());
 
+    // The byline is the author, in the core properties as on the cover.
+    let author = if book.byline.trim().is_empty() { &book.author } else { &book.byline };
+    let author = smf::xml_text(author.trim());
+    // Dated now, like an EPUB's dcterms:modified; docx-rs writes 1970 otherwise.
+    let now = jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
+
     // The manuscript's section is the document's last, so its settings are
     // the document's; the cover is a section of its own before it.
     let mut docx = Docx::new()
+        .title(smf::xml_text(book.title.trim()))
+        .creator(author.clone())
+        .last_modified_by(author)
+        .language(smf::xml_text(&book.language))
+        .created_at(&now)
+        .updated_at(&now)
         .page_size(width as u32, height as u32)
         .page_margin(margin.clone())
         .default_fonts(RunFonts::new().ascii(font).hi_ansi(font).cs(font).east_asia(font))
         .default_size(24)
         .default_line_spacing(LineSpacing::new().line(DOUBLE).line_rule(LineSpacingType::Auto).before(0).after(0))
+        // For Word's spelling and hyphenation.
+        .default_lang(smf::xml_text(&book.language))
         .header(Header::new().add_paragraph(head))
         .page_num_type(PageNumType::new().start(1))
         .default_tab_stop(smf::INDENT as usize);
@@ -103,10 +115,8 @@ pub(super) fn write(book: &Book, options: &ManuscriptOptions) -> Result<Vec<u8>>
         docx = docx.add_paragraph(p);
     }
 
-    let mut xml = docx.build();
-    package::patch(&mut xml, book);
     let mut out = Cursor::new(Vec::new());
-    xml.pack(&mut out).map_err(|e| Error::Serialize { what: "DOCX", message: e.to_string() })?;
+    docx.build().pack(&mut out).map_err(|e| Error::Serialize { what: "DOCX", message: e.to_string() })?;
     Ok(out.into_inner())
 }
 
@@ -204,6 +214,7 @@ fn styles(options: &ManuscriptOptions) -> Vec<Style> {
     let mut reference = Style::new(style::FOOTNOTE_REFERENCE, StyleType::Character).name("footnote reference");
     reference.run_property = reference.run_property.vert_align(VertAlignType::SuperScript);
     styles.push(reference);
+    styles.push(Style::new(style::SMALL_CAPS, StyleType::Character).name("Small Caps").q_format(true).small_caps());
     styles
 }
 
@@ -295,7 +306,7 @@ impl Writer<'_> {
     fn footnote(&mut self, blocks: &[Block]) -> Footnote {
         self.footnotes += 1;
         let mut footnote = Footnote { id: self.footnotes, content: Vec::new() };
-        let mark = || Run::new().style(style::FOOTNOTE_REFERENCE).add_text(package::FOOTNOTE_REF_MARKER);
+        let mark = || Run::new().style(style::FOOTNOTE_REFERENCE).add_footnote_ref();
         for (i, para) in smf::note(blocks).iter().enumerate() {
             let lead = (i == 0).then(mark);
             footnote.content.push(self.paragraph(para, true, lead));
