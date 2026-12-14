@@ -24,6 +24,10 @@ mod workspace;
 
 use std::path::PathBuf;
 
+// PDF export lands in milestone 8; named here so the feature builds without warnings.
+#[cfg(feature = "pdf")]
+use longhand_pdf as _;
+
 use gpui_kit::*;
 
 fn main() {

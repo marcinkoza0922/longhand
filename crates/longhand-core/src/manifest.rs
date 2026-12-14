@@ -33,6 +33,9 @@ pub struct Manifest {
     /// Revision passes (`[revision]`).
     #[serde(default, skip_serializing_if = "RevisionSettings::is_default")]
     pub revision: RevisionSettings,
+    /// Export settings (`[export]`).
+    #[serde(default, skip_serializing_if = "ExportSettings::is_default")]
+    pub export: ExportSettings,
     /// Keys this version doesn't know, kept so they survive a save.
     #[serde(flatten)]
     pub extra: toml::Table,
@@ -50,6 +53,7 @@ impl Manifest {
             timeline: TimelineSettings::default(),
             goals: Goals::default(),
             revision: RevisionSettings::default(),
+            export: ExportSettings::default(),
             extra: toml::Table::new(),
         }
     }
@@ -96,6 +100,35 @@ pub struct Goals {
 }
 
 impl Goals {
+    pub fn is_default(&self) -> bool {
+        self == &Self::default()
+    }
+}
+
+/// `[export]` in `longhand.toml` (`docs/design.md` §9). The writer's own
+/// contact block for a standard manuscript is in the app's config, not
+/// here.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ExportSettings {
+    /// The name on the cover; empty means the manifest's `author`.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub byline: String,
+    /// Between scenes, outside a standard manuscript; default `* * *`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scene_break: Option<String>,
+    /// The lowest status exported; `None` exports every scene.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub include: Option<crate::scene::SceneStatus>,
+    /// The EPUB's cover image, relative to the project.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
+    /// Keys this version doesn't know.
+    #[serde(flatten)]
+    pub extra: toml::Table,
+}
+
+impl ExportSettings {
     pub fn is_default(&self) -> bool {
         self == &Self::default()
     }

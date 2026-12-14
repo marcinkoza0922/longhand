@@ -2755,6 +2755,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "docx-rs"
+version = "0.4.22"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7fdf00e8af6d0b3e92d4bbf9b76f773d8b84ea80f310324ad16cbdc2e653e02c"
+dependencies = [
+ "base64 0.22.1",
+ "crc32fast",
+ "quick-xml",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "thiserror 2.0.21",
+ "zip 8.6.0",
+]
+
+[[package]]
 name = "downcast-rs"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6708,6 +6724,7 @@ dependencies = [
  "jiff 1.1.1",
  "longhand-core",
  "longhand-mcp",
+ "longhand-pdf",
  "longhand-theme",
  "notify",
  "nucleo-matcher",
@@ -6725,10 +6742,14 @@ version = "0.1.0"
 dependencies = [
  "aho-corasick",
  "blake3",
+ "docx-rs",
+ "encoding_rs",
  "gix",
  "harper-core",
  "jiff 1.1.1",
  "pulldown-cmark",
+ "quick-xml",
+ "roxmltree",
  "serde",
  "serde-saphyr 3.1.0",
  "serde_json",
@@ -6738,6 +6759,7 @@ dependencies = [
  "toml 1.2.3+spec-1.1.0",
  "toml_edit 0.25.21+spec-1.1.0",
  "uuid",
+ "zip 8.6.0",
 ]
 
 [[package]]
@@ -6752,6 +6774,13 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "longhand-pdf"
+version = "0.1.0"
+dependencies = [
+ "longhand-core",
 ]
 
 [[package]]
@@ -8606,6 +8635,7 @@ version = "0.41.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e660451e55124f798a69a5af3f49ccfbefbd41910eefd25caf2393e1f3473ec1"
 dependencies = [
+ "encoding_rs",
  "memchr",
 ]
 
