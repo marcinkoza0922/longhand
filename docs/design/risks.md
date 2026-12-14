@@ -10,7 +10,7 @@ These need to be checked early, mostly as part of the milestone 0 spike.
    `gpui-base` is vendored since milestone 2 (block caret, tokens in the code
    editor; `vendor/gpui-base/LONGHAND.md`). Milestone 7 added rows of
    different heights, for paragraph spacing ([Editor](editor/README.md#gutter-overview-ruler-and-spacing)).
-2. **Git push.** Push runs the system `git` binary (see [Version control](version-control.md)). If `gix`'s own
+2. **Git push.** Push runs the system `git` binary (see [Version control](version-control/README.md)). If `gix`'s own
    push support turns out to be mature enough, that could change later; it
    isn't needed for anything else.
 3. **Lossy WebP encoding.** The `image` crate only writes lossless WebP.

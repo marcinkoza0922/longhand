@@ -14,7 +14,7 @@ All interview questions are resolved. Known technical risks are listed under
 - [Agents](agents/README.md): the MCP server, proposals, conflicts with the writer's edits.
 - [Editor](editor/README.md): the three views of a scene, entity links, language tools, writing aids.
 - [Revision tools](revision-tools.md): comments, suggestions, revision passes, snapshots.
-- [Version control](version-control.md): automatic commits, remotes, images and large files.
+- [Version control](version-control/README.md): automatic commits, remotes, images and large files.
 - [UI](ui/README.md): layout, startup, the views, keymaps, themes and help.
 - [Import and export](import-export/README.md): manuscripts, the project archive, Scrivener and DOCX import.
 - [Risks](risks.md): technical risks and how each turned out.
@@ -63,3 +63,4 @@ All interview questions are resolved. Known technical risks are listed under
 | 6 | Story views | Calendars, timeline, knowledge matrix, thread graph, staleness; their MCP tools (`get_timeline`, `get_knowledge`, `get_threads`, `upsert_event`, `upsert_fact`, `upsert_thread`, `list_stale`) — *done* (a thread graph drawn to scale, with zoom, is unscheduled; long values in the inspector's detail rows are cut off instead of wrapping, for milestone 7) |
 | 7 | Polish | Themes (bundled kitty, Ghostty and Helix collections, theme picker, user import), manual, stats and goals, revision passes, focus mode, typewriter scrolling, typographic autocorrect, paragraph spacing in the prose editor, wrapping long values in the inspector — *done* |
 | 8 | Interchange | The manuscript model; export to Markdown, DOCX and ODT (Standard Manuscript Format), EPUB 3, PDF (Typst, book or manuscript); the `.longhand` project archive and desktop integration; Scrivener import; DOCX and Markdown import with an assisted split — *done* (parts in the structure, imported footnotes and comments, and History, remotes and adding images are unscheduled) |
+| 9 | Version control | History tab (per-document and whole-project history, diffs, restore, undo an agent task), remotes and push through the system `git`, adding research and images (WebP/JPEG, downscaling), the list of large files ([milestone 9](version-control/milestone-9.md)) |

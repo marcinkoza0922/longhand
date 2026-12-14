@@ -169,7 +169,7 @@ pub struct RevisionPass {
 }
 
 /// `[versioning]` in `longhand.toml`: limits that keep large files out of
-/// automatic commits (see `docs/design/version-control.md`).
+/// automatic commits (see `docs/design/version-control/README.md`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Versioning {

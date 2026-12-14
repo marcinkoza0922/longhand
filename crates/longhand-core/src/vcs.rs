@@ -1,5 +1,5 @@
 //! Version control: every project is a git repository
-//! (`docs/design/version-control.md`).
+//! (`docs/design/version-control/README.md`).
 //!
 //! Longhand commits a snapshot of the whole project folder, the way
 //! `git add --all && git commit` would, respecting `.gitignore`. All local

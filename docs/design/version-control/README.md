@@ -3,6 +3,9 @@
 Every project is a git repository, managed through `gix`. The writer doesn't
 need to know git is there, and it still works with normal git tooling.
 
+- [In the app (milestone 9)](milestone-9.md): the History tab, undoing an
+  agent task, remotes, adding images and the list of large files.
+
 **Automatic commits** happen:
 - when a session ends or the app closes;
 - after N minutes idle following edits;
