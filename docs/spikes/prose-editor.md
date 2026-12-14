@@ -157,10 +157,36 @@ to textarea mode) wasn't needed:
   `indent_guides(false)`, `auto_close(false)`, `smart_indent(false)`,
   `soft_wrap(true)`, `searchable(true)`, and a vendored `active_line(false)`
   (the band would light up the whole paragraph). The serif font and line
-  height refine over the editor's monospace defaults. Differences from the
-  textarea that remain: Home/End go to the start and end of the *visual*
-  row (a second press goes to the paragraph's), and Enter keeps a line's
-  leading whitespace. Both are fine for prose.
+  height refine over the editor's monospace defaults.
+- **Prose keys** (`editor/prose_keys.rs`). Two code-editor behaviours came
+  with the move and were wrong for prose: Home/End went to the start and
+  end of the *visual* row first (`start_of_line_at` / `end_of_line_at`
+  check `soft_wrap && is_code_editor()`; the textarea went straight to the
+  logical line's), and Enter copied the line's leading whitespace
+  (`enter` adds `indent_of_next_line` whenever `is_code_editor()`, whatever
+  `smart_indent` says). Tab indented, as it did in the textarea too, and
+  four spaces or a tab at a line's start make a Markdown code block. No
+  `EditorState` option turns these off, so the Standard keymap binds the
+  keys in `SceneEditor > Input` to Longhand's own `prose::` actions: Home,
+  End, Shift+Home and Shift+End go to the paragraph's start and end in one
+  press (at every cursor); Enter and Shift+Enter type a plain `\n` through
+  the input handler, like any character, so it coalesces in the undo
+  history; Tab, Shift+Tab, Ctrl+] and Ctrl+[ do nothing. The handlers act
+  only when the editor's own text has focus and otherwise propagate, so
+  GPUI falls through to the next binding: the search panel's fields (which
+  are inputs inside `SceneEditor` too) keep their keys. The modal line
+  motions (`0`, `^`, `$`, `gh`, `gs`, `gl`, `I`, `A`) were never affected:
+  they run on logical lines in `longhand_core::motion`; Home, End, Enter and
+  Tab in insert mode (and Home/End in normal mode) reach the `prose::`
+  actions. The other code-editor niceties are already off: auto-closing
+  pairs, typing over a closer and deleting a pair with Backspace
+  (`auto_close(false)`), extra indentation after an opener and splitting
+  `{|}` on Enter (`smart_indent(false)`). There is no smart Backspace over
+  indentation and no dedent on typing in GPUI Kit. Still open: Shift+Home
+  in a paragraph taller than the window scrolls to the selection's anchor
+  rather than its head (`set_selections` reveals the anchor), and macOS's
+  own line keys (Cmd+Left/Right, Ctrl+A/E) still go by visual row, as
+  native macOS text fields do.
 - **Gutter.** The editor's own gutter icons (line decorations) are per
   buffer line, which is a whole paragraph, and only show with line numbers.
   So the gutter is Longhand's element (`editor/marks.rs`, `MarkGutter`): it
@@ -190,6 +216,11 @@ to textarea mode) wasn't needed:
   hidden markers), collapsing, clicks on an icon and on a ruler tick
   (`simulate_click`), tokens and one-step formatting in editor mode, and
   the cursor moving through spaced lines and typing on a blank line.
+  `editor/prose_keys/tests.rs`: Home/End on a wrapped paragraph and with
+  several cursors, Enter after an indented line, a block quote and inside
+  a wrapped indented paragraph, Tab and the indent keys, and the search
+  panel keeping its keys; `modal/tests.rs`: the Vim and Helix line motions
+  and insert-mode keys on a wrapped paragraph.
 
 ## 4. Not verified yet
 

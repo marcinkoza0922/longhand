@@ -257,3 +257,111 @@ fn standard_preset_has_no_modes(cx: &mut TestAppContext) {
     keys(cx, "w");
     assert_eq!(show(&editor, cx), "w|Ship.");
 }
+
+// ---- Prose keys -----------------------------------------------------------
+//
+// Line motions go by paragraph (the logical line), not by wrapped row, and
+// insert mode's Home, End, Enter and Tab behave as in the Standard keymap
+// (`prose_keys`).
+
+/// An indented paragraph that wraps onto several rows, with the cursor in
+/// the middle of a later row; and where the paragraph's text ends.
+fn wrapped(cx: &mut TestAppContext, preset: Preset) -> (Entity<SceneEditor>, &mut VisualTestContext, String, usize) {
+    let text = format!("  {}", super::super::prose_keys::tests::long_paragraph());
+    let mid = text.match_indices("nobody").nth(4).unwrap().0;
+    let (editor, cx) = editor(cx, preset, &format!("{}|{}", &text[..mid], &text[mid..]));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let top = |at: usize, cx: &mut VisualTestContext| {
+        editor.read_with(cx, |e, cx| e.state.read(cx).range_to_bounds(&(at..at)).unwrap().top())
+    };
+    let end = text.find("\n\n").unwrap();
+    assert!(top(0, cx) < top(mid, cx) && top(mid, cx) < top(end, cx), "the cursor is on a middle row");
+    (editor, cx, text, mid)
+}
+
+fn at(text: &str, offset: usize) -> String {
+    format!("{}|{}", &text[..offset], &text[offset..])
+}
+
+fn select_at(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, offset: usize) {
+    editor.update(cx, |e, cx| e.state.update(cx, |s, cx| s.set_selected_range(offset..offset, cx)));
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn vim_line_motions_go_by_paragraph(cx: &mut TestAppContext) {
+    let (editor, cx, text, mid) = wrapped(cx, Preset::Vim);
+    let end = text.find("\n\n").unwrap();
+    keys(cx, "0");
+    assert_eq!(show(&editor, cx), at(&text, 0), "0");
+    keys(cx, "$");
+    assert_eq!(show(&editor, cx), at(&text, end - 1), "$: the paragraph's last character");
+    keys(cx, "^");
+    assert_eq!(show(&editor, cx), at(&text, 2), "^: past the indentation");
+    select_at(&editor, cx, mid);
+    keys(cx, "end");
+    assert_eq!(show(&editor, cx), at(&text, end - 1), "End in normal mode");
+    keys(cx, "home");
+    assert_eq!(show(&editor, cx), at(&text, 0), "Home in normal mode");
+
+    select_at(&editor, cx, mid);
+    keys(cx, "A");
+    assert_eq!(show(&editor, cx), at(&text, end), "A appends at the paragraph's end");
+    keys(cx, "escape");
+    select_at(&editor, cx, mid);
+    keys(cx, "I");
+    assert_eq!(show(&editor, cx), at(&text, 2), "I inserts at its first non-blank");
+}
+
+#[gpui::test]
+fn vim_insert_mode_keys_are_prose_keys(cx: &mut TestAppContext) {
+    let (editor, cx, text, mid) = wrapped(cx, Preset::Vim);
+    let end = text.find("\n\n").unwrap();
+    keys(cx, "i");
+    assert_eq!(mode(&editor, cx), Mode::Insert);
+    keys(cx, "home");
+    assert_eq!(show(&editor, cx), at(&text, 0));
+    keys(cx, "end");
+    assert_eq!(show(&editor, cx), at(&text, end));
+    select_at(&editor, cx, mid);
+    keys(cx, "enter tab");
+    assert_eq!(show(&editor, cx), format!("{}\n|{}", &text[..mid], &text[mid..]), "no indentation, Tab does nothing");
+}
+
+#[gpui::test]
+fn helix_line_motions_go_by_paragraph(cx: &mut TestAppContext) {
+    let (editor, cx, text, mid) = wrapped(cx, Preset::Helix);
+    let end = text.find("\n\n").unwrap();
+    keys(cx, "g h");
+    assert_eq!(show(&editor, cx), at(&text, 0), "gh");
+    keys(cx, "g l");
+    assert_eq!(show(&editor, cx), at(&text, end - 1), "gl: the paragraph's last character");
+    keys(cx, "g s");
+    assert_eq!(show(&editor, cx), at(&text, 2), "gs: past the indentation");
+    select_at(&editor, cx, mid);
+    keys(cx, "home");
+    assert_eq!(show(&editor, cx), at(&text, 0), "Home in normal mode");
+
+    select_at(&editor, cx, mid);
+    keys(cx, "A");
+    assert_eq!(show(&editor, cx), at(&text, end), "A appends at the paragraph's end");
+    keys(cx, "escape");
+    select_at(&editor, cx, mid);
+    keys(cx, "I");
+    assert_eq!(show(&editor, cx), at(&text, 2), "I inserts at its first non-blank");
+}
+
+#[gpui::test]
+fn helix_insert_mode_keys_are_prose_keys(cx: &mut TestAppContext) {
+    let (editor, cx, text, mid) = wrapped(cx, Preset::Helix);
+    let end = text.find("\n\n").unwrap();
+    keys(cx, "i");
+    assert_eq!(mode(&editor, cx), Mode::Insert);
+    keys(cx, "end");
+    assert_eq!(show(&editor, cx), at(&text, end));
+    keys(cx, "home");
+    assert_eq!(show(&editor, cx), at(&text, 0));
+    select_at(&editor, cx, mid);
+    keys(cx, "enter tab");
+    assert_eq!(show(&editor, cx), format!("{}\n|{}", &text[..mid], &text[mid..]), "no indentation, Tab does nothing");
+}
