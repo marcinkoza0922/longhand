@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::entity::{self, EntityFile, EntityMeta, EntityType};
+use crate::entity::{self, EntityFile, EntityMeta, EntityType, Provenance, Reference};
+use crate::mentions::{Linker, MentionIndex};
 use crate::fsutil::{read_to_string, write_atomic};
 use crate::manifest::{FORMAT_VERSION, MANIFEST_FILE, Manifest};
 use crate::scene::{SCENES_DIR, SceneFile, SceneMeta};
@@ -419,6 +420,134 @@ impl Project {
 
     pub fn entity(&self, id: &Slug) -> Option<&EntityFile> {
         self.entities.get(id)
+    }
+
+    /// All entities, by id.
+    pub fn entities(&self) -> impl Iterator<Item = (&Slug, &EntityFile)> {
+        self.entities.iter()
+    }
+
+    pub fn entity_type(&self, id: &Slug) -> Option<&EntityType> {
+        self.entity_types.iter().find(|(t, _)| t == id).map(|(_, ty)| ty)
+    }
+
+    /// `bible/types/<id>.toml`.
+    pub fn entity_type_path(&self, id: &Slug) -> PathBuf {
+        self.root.join(entity::TYPES_DIR).join(format!("{id}.toml"))
+    }
+
+    /// `bible/<plural>/<id>.md`, if the entity and its type exist.
+    pub fn entity_path(&self, id: &Slug) -> Option<PathBuf> {
+        let _ = id;
+        todo!("core agent")
+    }
+
+    /// Create an entity of type `kind` named `name`, with an id derived from
+    /// the name (unique across all entities). Written as `human`.
+    pub fn create_entity(&mut self, kind: &Slug, name: &str) -> Result<Slug> {
+        let _ = (kind, name);
+        todo!("core agent")
+    }
+
+    /// Replace an entity's metadata and prose and write its file; a no-op if
+    /// nothing changed. `meta.id` and `meta.kind` must not change (use
+    /// [`Self::change_entity_id`]). If anything changed and the entity was
+    /// `agent`, it becomes `human` (`docs/design.md` §3, Provenance).
+    ///
+    /// Fails with [`Error::ChangedOnDisk`] if the file changed on disk since
+    /// it was read or written; nothing is written then.
+    pub fn save_entity(&mut self, meta: EntityMeta, prose: &str) -> Result<()> {
+        let _ = (meta, prose);
+        todo!("core agent")
+    }
+
+    /// Like [`Self::save_entity`], but writes even if the file changed on disk.
+    pub fn overwrite_entity(&mut self, meta: EntityMeta, prose: &str) -> Result<()> {
+        let _ = (meta, prose);
+        todo!("core agent")
+    }
+
+    /// Read an entity from disk again, replacing what's in memory.
+    pub fn reload_entity(&mut self, id: &Slug) -> Result<()> {
+        let _ = id;
+        todo!("core agent")
+    }
+
+    /// Set an entity's provenance (e.g. mark it confirmed) without counting
+    /// as an edit.
+    pub fn set_entity_provenance(&mut self, id: &Slug, provenance: Provenance) -> Result<()> {
+        let _ = (id, provenance);
+        todo!("core agent")
+    }
+
+    /// Change an entity's id: its file name, frontmatter `id`, and every
+    /// [`Reference`] to it (scene `pov`, `ref` fields of other entities).
+    /// Returns how many references were updated.
+    pub fn change_entity_id(&mut self, id: &Slug, new_id: &Slug) -> Result<usize> {
+        let _ = (id, new_id);
+        todo!("core agent")
+    }
+
+    /// Everything that refers to an entity, sorted.
+    pub fn references_to(&self, id: &Slug) -> Vec<Reference> {
+        let _ = id;
+        todo!("core agent")
+    }
+
+    /// Delete an entity's file. References to it are left as they are
+    /// (callers warn first). Callers commit a snapshot first.
+    pub fn delete_entity(&mut self, id: &Slug) -> Result<()> {
+        let _ = id;
+        todo!("core agent")
+    }
+
+    /// Create an entity type named `name` (plural folder derived from it),
+    /// starting with an `aliases` list and a `summary` field.
+    pub fn create_entity_type(&mut self, name: &str) -> Result<Slug> {
+        let _ = name;
+        todo!("core agent")
+    }
+
+    /// Replace an entity type's definition and write it. If `plural` changed,
+    /// its sheets' folder is renamed.
+    pub fn save_entity_type(&mut self, id: &Slug, ty: EntityType) -> Result<()> {
+        let _ = (id, ty);
+        todo!("core agent")
+    }
+
+    /// Change a type's id: its file name and the `type` of every sheet.
+    pub fn change_entity_type_id(&mut self, id: &Slug, new_id: &Slug) -> Result<()> {
+        let _ = (id, new_id);
+        todo!("core agent")
+    }
+
+    /// Delete an entity type. Refused while it has entities.
+    pub fn delete_entity_type(&mut self, id: &Slug) -> Result<()> {
+        let _ = id;
+        todo!("core agent")
+    }
+
+    // ---- Mentions -------------------------------------------------------
+
+    /// Finds entity names in prose; current with the bible.
+    pub fn linker(&self) -> &Linker {
+        todo!("core agent")
+    }
+
+    /// Which scenes mention which entities; current with the saved prose.
+    pub fn mentions(&self) -> &MentionIndex {
+        todo!("core agent")
+    }
+
+    // ---- Scene metadata -------------------------------------------------
+
+    /// Replace a scene's frontmatter (title, pov, status, synopsis, goal…)
+    /// and write it, keeping the prose as last saved. `meta.id` must not
+    /// change. Fails with [`Error::ChangedOnDisk`] like
+    /// [`Self::save_scene_prose`].
+    pub fn set_scene_meta(&mut self, meta: SceneMeta) -> Result<()> {
+        let _ = meta;
+        todo!("core agent")
     }
 
     // ---- Statistics -----------------------------------------------------

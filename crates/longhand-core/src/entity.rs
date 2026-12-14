@@ -45,11 +45,69 @@ pub struct FieldDef {
     pub options: Vec<String>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub help: String,
+    /// For `ref` fields: the entity type the reference must point to. Any
+    /// entity if absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<Slug>,
+    /// For `ref` fields: a list of references rather than one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub multiple: bool,
     #[serde(flatten)]
     pub extra: toml::Table,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+impl FieldDef {
+    pub fn new(key: impl Into<String>, kind: FieldKind) -> Self {
+        Self {
+            key: key.into(),
+            kind,
+            options: Vec::new(),
+            help: String::new(),
+            to: None,
+            multiple: false,
+            extra: toml::Table::new(),
+        }
+    }
+}
+
+impl FieldKind {
+    pub const ALL: [FieldKind; 7] = [
+        FieldKind::Text,
+        FieldKind::Longtext,
+        FieldKind::Number,
+        FieldKind::Enum,
+        FieldKind::List,
+        FieldKind::Ref,
+        FieldKind::Date,
+    ];
+
+    /// The name used in type files: `text`, `longtext`, …
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Longtext => "longtext",
+            Self::Number => "number",
+            Self::Enum => "enum",
+            Self::List => "list",
+            Self::Ref => "ref",
+            Self::Date => "date",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Text => "Text",
+            Self::Longtext => "Long text",
+            Self::Number => "Number",
+            Self::Enum => "Choice",
+            Self::List => "List",
+            Self::Ref => "Reference",
+            Self::Date => "Date",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum FieldKind {
     Text,
@@ -89,6 +147,53 @@ pub struct EntityMeta {
     /// Type-specific fields (see [`EntityType::fields`]) and anything else.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
+}
+
+/// Keys of [`EntityMeta`] that aren't type fields.
+pub const RESERVED_KEYS: &[&str] = &["id", "type", "name", "provenance"];
+
+impl EntityMeta {
+    pub fn new(id: Slug, kind: Slug, name: impl Into<String>) -> Self {
+        Self { id, kind, name: name.into(), aliases: Vec::new(), provenance: Provenance::Human, extra: BTreeMap::new() }
+    }
+
+    /// The value of a type field. `aliases` is a field like any other here,
+    /// though it is stored in [`Self::aliases`].
+    pub fn field(&self, key: &str) -> Option<serde_json::Value> {
+        let _ = key;
+        todo!("core agent")
+    }
+
+    /// Set a type field; `None` (or an empty string or list) removes it.
+    pub fn set_field(&mut self, key: &str, value: Option<serde_json::Value>) {
+        let _ = (key, value);
+        todo!("core agent")
+    }
+
+    /// Ids this entity's `ref` fields point to, as `(field key, target)`.
+    pub fn refs<'a>(&'a self, ty: &'a EntityType) -> Vec<(&'a str, Slug)> {
+        let _ = ty;
+        todo!("core agent")
+    }
+}
+
+impl Provenance {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Agent => "Generated, not reviewed",
+            Self::Human => "Written by you",
+            Self::Confirmed => "Generated, reviewed",
+        }
+    }
+}
+
+/// Something that refers to an entity by id.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Reference {
+    /// A scene whose `pov` is the entity.
+    ScenePov(Slug),
+    /// An entity whose `ref` field `field` points to the entity.
+    EntityField { entity: Slug, field: String },
 }
 
 #[cfg(test)]

@@ -13,6 +13,7 @@ mod fsutil;
 pub mod id;
 pub mod manifest;
 pub mod markdown;
+pub mod mentions;
 pub mod motion;
 pub mod project;
 pub mod scene;

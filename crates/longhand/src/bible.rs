@@ -1,0 +1,79 @@
+//! Story-bible data the views share: short descriptions of entities for
+//! hover cards, pickers and the inspector.
+
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use longhand_core::{Project, Slug};
+
+/// What a view needs to show an entity without the project.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EntityCard {
+    pub id: Slug,
+    pub name: String,
+    pub type_id: Slug,
+    /// The type's display name ("Character").
+    pub type_name: String,
+    pub aliases: Vec<String>,
+    /// The `summary` field if set, else the first paragraph of the sheet's
+    /// prose, trimmed to a few sentences. May be empty.
+    pub summary: String,
+}
+
+/// All entities, by id.
+pub type Cards = Rc<BTreeMap<Slug, EntityCard>>;
+
+/// Cards for every entity in the project.
+pub fn cards(project: &Project) -> Cards {
+    let mut out = BTreeMap::new();
+    for (id, entity) in project.entities() {
+        let meta = entity.meta();
+        let type_name = project.entity_type(&meta.kind).map(|t| t.name.clone()).unwrap_or_else(|| meta.kind.to_string());
+        let summary = meta
+            .extra
+            .get("summary")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| first_paragraph(entity.prose()));
+        out.insert(
+            id.clone(),
+            EntityCard {
+                id: id.clone(),
+                name: meta.name.clone(),
+                type_id: meta.kind.clone(),
+                type_name,
+                aliases: meta.aliases.clone(),
+                summary,
+            },
+        );
+    }
+    Rc::new(out)
+}
+
+/// The first non-heading paragraph of `prose`, at most ~300 characters.
+fn first_paragraph(prose: &str) -> String {
+    let para = prose
+        .split("\n\n")
+        .map(str::trim)
+        .find(|p| !p.is_empty() && !p.starts_with('#'))
+        .unwrap_or("");
+    let para = para.split_whitespace().collect::<Vec<_>>().join(" ");
+    if para.chars().count() <= 300 {
+        return para;
+    }
+    let cut: String = para.chars().take(300).collect();
+    let end = cut.rfind(' ').unwrap_or(cut.len());
+    format!("{}…", &cut[..end])
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn first_paragraph_skips_headings_and_trims() {
+        assert_eq!(super::first_paragraph("\n## Voice\n\nDry,   wry.\nShort.\n\nMore."), "Dry, wry. Short.");
+        let long = "word ".repeat(100);
+        assert!(super::first_paragraph(&long).ends_with('…'));
+    }
+}

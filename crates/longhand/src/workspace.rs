@@ -189,6 +189,7 @@ impl Workspace {
         let subscription = cx.subscribe_in(&editor, window, |this, _, event, window, cx| match event {
             SceneEditorEvent::Changed => this.schedule_save(window, cx),
             SceneEditorEvent::SelectionChanged => cx.notify(),
+            SceneEditorEvent::OpenEntity(_) => {}
         });
         if focus {
             editor.update(cx, |editor, cx| editor.focus(window, cx));

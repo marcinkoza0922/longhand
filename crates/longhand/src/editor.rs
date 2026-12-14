@@ -35,7 +35,17 @@ mod modal;
 
 pub const CONTEXT: &str = "SceneEditor";
 
-actions!(scene_editor, [ToggleItalic, ToggleBold, InsertSceneBreak, ToggleQuote]);
+actions!(
+    scene_editor,
+    [
+        ToggleItalic,
+        ToggleBold,
+        InsertSceneBreak,
+        ToggleQuote,
+        /// Open the entity whose name is under the cursor.
+        GoToEntity,
+    ]
+);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViewMode {
@@ -80,6 +90,19 @@ pub enum SceneEditorEvent {
     Changed,
     /// The selection moved; word counts for the selection may differ.
     SelectionChanged,
+    /// The writer asked to open a linked entity (`GoToEntity`, or a click
+    /// on a hover card).
+    OpenEntity(longhand_core::Slug),
+}
+
+/// What the editor needs to link entity names (`docs/design.md` §5,
+/// Automatic entity links).
+#[derive(Clone)]
+pub struct Links {
+    pub linker: std::rc::Rc<longhand_core::mentions::Linker>,
+    pub cards: crate::bible::Cards,
+    /// An entity not to link: the one whose sheet this editor shows.
+    pub exclude: Option<longhand_core::Slug>,
 }
 
 pub struct SceneEditor {
@@ -178,6 +201,12 @@ impl SceneEditor {
             let position = longhand_core_position(&source, offset);
             state.set_cursor_position(position, window, cx);
         });
+    }
+
+    /// Link entity names from now on; `None` turns links off.
+    /// STUB: implemented by the editor agent.
+    pub fn set_links(&mut self, links: Option<Links>, cx: &mut Context<Self>) {
+        let _ = (links, cx);
     }
 
     #[cfg(test)]

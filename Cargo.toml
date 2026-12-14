@@ -22,6 +22,7 @@ thiserror = "2"
 toml = "1.2"
 uuid = { version = "1.29", features = ["v4", "serde"] }
 gix = { version = "0.91", default-features = false, features = ["sha1", "index", "excludes"] }
+aho-corasick = "1"
 
 # Vendored third-party crates; see AGENTS.md and each crate's LONGHAND.md.
 [patch.crates-io]

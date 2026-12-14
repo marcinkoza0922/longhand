@@ -1,13 +1,17 @@
 //! Longhand: a desktop application for writing novels.
 
 mod app;
+mod bible;
 mod binder;
 mod commands;
 mod config;
 mod editor;
 mod fuzzy;
+mod inspector;
 mod keymap;
 mod picker;
+mod sheet;
+mod type_editor;
 mod ui_state;
 mod workspace;
 
