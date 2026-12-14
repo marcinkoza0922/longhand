@@ -63,6 +63,11 @@ Each is marked with a `// longhand:` comment.
    statuses to them: undoing an applied suggestion opens it again, and
    rejects and resolves are undo steps. Files:
    `src/input/base/undo_manager.rs`, `src/input/base/state.rs`.
+7. **Telling replayed edits apart.** `InputEditsEvent::is_replay` is true
+   for the edits undo and redo make (a `replaying_step` flag on the state
+   while a step is replayed), so a host that reacts to the writer's edits
+   can leave those alone: Longhand marks edits made during a revision pass,
+   but not undoing them. File: `src/input/base/state.rs`.
 
 ## Upstream
 
