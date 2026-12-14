@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Links Version="1.0">
+    <CommentsAndFootnotes>
+        <Comment IsFootnote="No" Collapsed="No">
+            <Range>19,23</Range>
+            <Color>0.992 0.929 0.525</Color>
+            <RTF><![CDATA[{\rtf1\ansi\ansicpg1252\cocoartf1138\cocoasubrtf510
+{\fonttbl\f0\fswiss\fcharset0 Optima-Regular;}
+\pard\f0\fs22 \cf0 Check the count.}]]></RTF>
+        </Comment>
+        <Comment IsFootnote="Yes" Collapsed="No">
+            <Range>60,5</Range>
+            <RTF><![CDATA[{\rtf1\ansi\ansicpg1252 A linked footnote.}]]></RTF>
+        </Comment>
+    </CommentsAndFootnotes>
+</Links>
