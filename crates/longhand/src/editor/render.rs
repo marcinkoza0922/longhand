@@ -1,0 +1,110 @@
+//! Drawing the scene editor: the formatting toolbar (rendered view), the
+//! text column and the mark gutter.
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::Editor;
+use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use super::{
+    GUTTER_RIGHT, InsertSceneBreak, SceneEditor, TEXT_PADDING, ToggleBold, ToggleItalic, ToggleQuote, ViewMode, marks,
+    paragraph_spacing, prose_column_width, prose_font, prose_size,
+};
+
+fn toolbar_button(
+    id: &'static str,
+    label: &'static str,
+    tooltip: &'static str,
+    action: impl Action + Clone,
+    cx: &App,
+) -> Button {
+    let dispatch = action.boxed_clone();
+    Button::new(id)
+        .ghost()
+        .xsmall()
+        .label(label)
+        .tooltip(crate::keys::tooltip(tooltip, &action, cx))
+        .on_click(move |_, window, cx| window.dispatch_action(dispatch.boxed_clone(), cx))
+}
+
+impl Render for SceneEditor {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_modal(cx);
+        if self.paragraph_spacing != paragraph_spacing(cx) {
+            self.sync_spacing(cx);
+        }
+        self.sync_typewriter(window, cx);
+        let key_context = self.key_context(cx);
+        let theme = cx.theme();
+        let toolbar = h_flex()
+            .debug_selector(|| "format-toolbar".into())
+            .flex_none()
+            .justify_center()
+            .gap_1()
+            .py_1()
+            .border_b_1()
+            .border_color(theme.border)
+            .child(toolbar_button("fmt-italic", "Italic", "Italic", ToggleItalic, cx))
+            .child(toolbar_button("fmt-bold", "Bold", "Bold", ToggleBold, cx))
+            .child(toolbar_button("fmt-break", "Scene break", "Insert a scene break", InsertSceneBreak, cx))
+            .child(toolbar_button("fmt-quote", "Quote", "Block quote", ToggleQuote, cx));
+
+        let root = v_flex()
+            .size_full()
+            .key_context(key_context)
+            .capture_key_down(cx.listener(Self::on_modal_key_down));
+        let root = Self::diagnostic_actions(root, cx);
+        let root = Self::prose_key_actions(root, cx);
+        let root = Self::revision_actions(root, cx);
+        Self::annotation_actions(Self::modal_actions(root, cx), cx)
+            .on_action(cx.listener(Self::on_toggle_italic))
+            .on_action(cx.listener(Self::on_toggle_bold))
+            .on_action(cx.listener(Self::on_scene_break))
+            .on_action(cx.listener(Self::on_toggle_quote))
+            .on_action(cx.listener(Self::on_go_to_entity))
+            .capture_action(cx.listener(Self::on_backspace))
+            .when(self.view == ViewMode::Rendered && !self.focus_mode, |this| this.child(toolbar))
+            .child(
+                div()
+                    .id("scene-text")
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .justify_center()
+                    .on_mouse_move(cx.listener(Self::on_pointer_move))
+                    .on_hover(cx.listener(Self::on_text_hover))
+                    .capture_any_mouse_down(cx.listener(Self::on_ruler_mouse_down))
+                    .capture_any_mouse_down(cx.listener(Self::on_typewriter_mouse_down))
+                    .capture_any_mouse_up(cx.listener(Self::on_typewriter_mouse_up))
+                    .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_typewriter_mouse_up))
+                    .child(
+                    div().relative().h_full().w_full().max_w(prose_column_width(cx)).child(
+                        Editor::new(&self.state)
+                            .appearance(false)
+                            .bordered(false)
+                            .h_full()
+                            .px(px(TEXT_PADDING))
+                            .py_4()
+                            .font_family(prose_font(cx))
+                            .text_size(prose_size(cx).0)
+                            .line_height(relative(prose_size(cx).1)),
+                    )
+                    // After the editor, so it lays out from this frame's text.
+                    .child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .bottom_0()
+                            .left(px(GUTTER_RIGHT - marks::GUTTER_WIDTH))
+                            .w(px(marks::GUTTER_WIDTH))
+                            .child(self.render_gutter(cx)),
+                    )
+                    // Empty revision marks, over the text.
+                    .child(div().absolute().top_0().bottom_0().left_0().right_0().child(self.render_caret_marks(cx))),
+                ),
+            )
+            .children(self.render_card(window, cx))
+    }
+}
