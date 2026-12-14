@@ -29,7 +29,7 @@ impl Workspace {
             BinderRef::Calendar(id) => self.open_calendar(id, focus, window, cx),
             BinderRef::Manual => self.open_manual(None, focus, window, cx),
             BinderRef::Import => {}
-            other => {
+            other @ (BinderRef::Group(_) | BinderRef::Chapter(_)) => {
                 self.show_binder = true;
                 self.select_in_binder(&other, cx);
                 if focus {
@@ -148,7 +148,14 @@ impl Workspace {
                     });
                 }
                 // Entity names show in the story views and sheets.
-                _ => self.story_changed(cx),
+                Doc::Timeline(_)
+                | Doc::Knowledge(_)
+                | Doc::Threads(_)
+                | Doc::Record(_)
+                | Doc::Calendar(_)
+                | Doc::Manual(_)
+                | Doc::Progress(_)
+                | Doc::Import(_) => self.story_changed(cx),
             }
         }
         self.inspector_dirty = true;
@@ -166,13 +173,13 @@ impl Workspace {
         let task = cx.background_spawn(async move { Arc::new(build()) });
         self.building_checker = Some(cx.spawn(async move |this, cx| {
             let checker = task.await;
-            let _ = this.update(cx, |this, cx| {
+            this.update(cx, |this, cx| {
                 this.building_checker = None;
                 this.checker = Some(checker.clone());
                 if let Some(editor) = this.prose_editor(cx) {
                     editor.update(cx, |editor, cx| editor.set_checker(Some(checker), cx));
                 }
-            });
+            }).ok();
         }));
     }
 

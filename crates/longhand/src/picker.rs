@@ -351,7 +351,7 @@ fn find(items: &[PickerItem], haystacks: &[String], query: &str) -> Vec<Match> {
             let Some(text) = item.search_text.as_ref().filter(|_| !matched.contains(&ix)) else { continue };
             let lower = text.to_ascii_lowercase();
             if words.iter().all(|w| lower.contains(w.as_str())) {
-                let at = lower.find(words[0].as_str()).unwrap_or(0);
+                let at = words.first().and_then(|w| lower.find(w.as_str())).unwrap_or(0);
                 matches.push(Match { item: ix, positions: Vec::new(), snippet: Some(snippet(text, at).into()) });
             }
         }
@@ -376,26 +376,21 @@ fn only_items(on_pick: impl FnOnce(usize, &mut Window, &mut App) + 'static) -> O
 
 /// Some words of `text` around byte `at`.
 fn snippet(text: &str, at: usize) -> String {
-    let floor = |mut i: usize| {
-        while !text.is_char_boundary(i) {
-            i -= 1;
-        }
-        i
-    };
+    let at = text.floor_char_boundary(at);
     // Whole words: from after a space, to before one.
-    let mut start = floor(at.saturating_sub(30));
+    let mut start = text.floor_char_boundary(at.saturating_sub(30));
     if start > 0 {
-        start = text[start..at].find(' ').map_or(start, |space| start + space + 1);
+        start = text.get(start..at).and_then(|t| t.find(' ')).map_or(start, |space| start + space + 1);
     }
-    let mut end = floor((at + 90).min(text.len()));
+    let mut end = text.floor_char_boundary(at.saturating_add(90));
     if end < text.len() {
-        end = text[at..end].rfind(' ').map_or(end, |space| at + space);
+        end = text.get(at..end).and_then(|t| t.rfind(' ')).map_or(end, |space| at + space);
     }
     let mut out = String::new();
     if start > 0 {
         out.push('…');
     }
-    out.push_str(text[start..end].trim());
+    out.push_str(text.get(start..end).unwrap_or_default().trim());
     if end < text.len() {
         out.push('…');
     }

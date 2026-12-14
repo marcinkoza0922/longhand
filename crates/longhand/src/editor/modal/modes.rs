@@ -6,7 +6,7 @@ use longhand_core::format::Edit;
 use longhand_core::motion::{self, Object};
 
 use super::super::SceneEditor;
-use super::{Flavor, Mode, char_len_not_newline, flavor, line_end, line_start, prev_char};
+use super::{Flavor, Mode, before, char_len_not_newline, flavor, line_end, line_start, prev_char};
 
 impl SceneEditor {
     pub(super) fn on_normal_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -17,7 +17,7 @@ impl SceneEditor {
             Mode::Insert => {
                 // Vim steps back onto the last character typed.
                 let cursor = self.state.read(cx).cursor();
-                let to = if flavor == Some(Flavor::Vim) && cursor > 0 && !self.text[..cursor].ends_with('\n') {
+                let to = if flavor == Some(Flavor::Vim) && cursor > 0 && !before(&self.text, cursor).ends_with('\n') {
                     prev_char(&self.text, cursor)
                 } else {
                     cursor
@@ -62,7 +62,7 @@ impl SceneEditor {
             line_end(&self.text, span.end.saturating_sub(1).max(span.start))
         } else {
             let start = line_start(&self.text, span.start);
-            start + self.text[start..].chars().take_while(|c| matches!(c, ' ' | '\t')).count()
+            start + self.text.get(start..).unwrap_or_default().chars().take_while(|c| matches!(c, ' ' | '\t')).count()
         };
         self.enter_insert(at, cx);
     }
@@ -73,7 +73,7 @@ impl SceneEditor {
         let span = self.selected_span(cx);
         let line = if below { span.end.saturating_sub(1).max(span.start) } else { span.start };
         let (start, end) = (line_start(&self.text, line), line_end(&self.text, line));
-        let blank = self.text[start..end].trim().is_empty();
+        let blank = self.text.get(start..end).unwrap_or_default().trim().is_empty();
         let breaks = if blank { "\n" } else { "\n\n" };
         let (at, cursor) = if below { (end, end + breaks.len()) } else { (start, start) };
         self.apply(Edit { range: at..at, text: breaks.into(), selection: cursor..cursor }, window, cx);

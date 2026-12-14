@@ -56,7 +56,7 @@ fn is_empty(value: &Value) -> bool {
         Value::String(s) => s.trim().is_empty(),
         Value::Array(items) => items.is_empty(),
         Value::Object(map) => map.is_empty(),
-        _ => false,
+        Value::Bool(_) | Value::Number(_) => false,
     }
 }
 
@@ -68,7 +68,7 @@ pub fn scalar_text(value: &Value) -> String {
         Value::String(s) => s.clone(),
         Value::Bool(b) => b.to_string(),
         Value::Number(n) => n.to_string(),
-        other => other.to_string(),
+        other @ (Value::Array(_) | Value::Object(_)) => other.to_string(),
     }
 }
 
@@ -82,7 +82,9 @@ pub fn text_value(text: &str) -> Option<Value> {
 pub fn list_text(value: &Value) -> String {
     match value {
         Value::Array(items) => items.iter().map(scalar_text).collect::<Vec<_>>().join(", "),
-        other => scalar_text(other),
+        other @ (Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Object(_)) => {
+            scalar_text(other)
+        }
     }
 }
 
@@ -115,7 +117,9 @@ pub fn parse_number(text: &str) -> Result<Option<Value>, String> {
 pub fn date_text(value: &Value) -> String {
     match value {
         Value::Object(map) => map.get("at").map(scalar_text).unwrap_or_default(),
-        other => scalar_text(other),
+        other @ (Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_)) => {
+            scalar_text(other)
+        }
     }
 }
 
@@ -166,7 +170,7 @@ pub fn other_fields(meta: &EntityMeta, ty: Option<&EntityType>) -> Vec<(String, 
         }
         let text = match value {
             Value::Array(_) => list_text(value),
-            _ => scalar_text(value),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Object(_) => scalar_text(value),
         };
         out.push((key.clone(), text));
     }

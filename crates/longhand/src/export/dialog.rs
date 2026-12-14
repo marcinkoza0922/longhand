@@ -80,7 +80,7 @@ impl ExportDialog {
     pub fn new(init: DialogInit, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let DialogInit { config, state, include, cover, book } = init;
         let formats = formats();
-        let format = state.format.as_deref().and_then(format_from_key).unwrap_or(formats[0]);
+        let format = state.format.as_deref().and_then(format_from_key).or(formats.first().copied()).unwrap_or(Format::Markdown);
         let filter = cx.new(|cx| {
             let mut select = SelectState::new(FILTERS.map(Filter).to_vec(), None, window, cx);
             let min = include.filter(|s| *s != SceneStatus::Idea);

@@ -66,7 +66,7 @@ impl SceneEditor {
             all.iter().rposition(|d| d.range.start < cursor).or(all.len().checked_sub(1))
         };
         let Some(index) = index else { return };
-        let range = all[index].range.clone();
+        let Some(range) = all.get(index).map(|d| d.range.clone()) else { return };
         self.set_cursor(range.start, window, cx);
         // After the cursor move, which hides cards, has been handled.
         cx.defer_in(window, move |this, _, cx| {
@@ -101,12 +101,13 @@ impl SceneEditor {
     /// dictionary" for a spelling mistake) in a picker.
     fn on_fix_diagnostic(&mut self, _: &FixDiagnostic, window: &mut Window, cx: &mut Context<Self>) {
         let Some(index) = self.diagnostic_at_cursor(cx) else { return };
-        let diagnostic = &self.diagnostics.diagnostics[index];
+        let Some(diagnostic) = self.diagnostics.diagnostics.get(index) else { return };
         let mut choices: Vec<(Choice, PickerItem)> = (diagnostic.fixes.iter())
             .map(|fix| (Choice::Fix(fix.clone()), PickerItem::new(fix.label.clone())))
             .collect();
-        if diagnostic.kind == DiagnosticKind::Spelling {
-            let word = self.text[diagnostic.range.clone()].to_owned();
+        if diagnostic.kind == DiagnosticKind::Spelling
+            && let Some(word) = self.text.get(diagnostic.range.clone()).map(str::to_owned)
+        {
             let item = PickerItem::new(format!("Add “{word}” to dictionary"));
             choices.push((Choice::AddToDictionary(word), item));
         }
@@ -129,12 +130,12 @@ impl SceneEditor {
             placeholder,
             items,
             move |ix, window, cx| {
-                let choice = choices[ix].clone();
-                let _ = this.update(cx, |this, cx| {
+                let Some(choice) = choices.get(ix).cloned() else { return };
+                this.update(cx, |this, cx| {
                     if this.text == text {
                         this.choose(choice, window, cx);
                     }
-                });
+                }).ok();
             },
             window,
             cx,
@@ -156,7 +157,7 @@ impl SceneEditor {
             .find(|d| d.kind == DiagnosticKind::Spelling && d.range.start <= offset && offset <= d.range.end)
             .map(|d| d.range.clone());
         let Some(range) = misspelled.or_else(|| word_at(&self.text, offset)) else { return };
-        let word = self.text[range].to_owned();
+        let Some(word) = self.text.get(range).map(str::to_owned) else { return };
         self.add_to_dictionary(&word, cx);
     }
 

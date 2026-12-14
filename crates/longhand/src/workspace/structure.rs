@@ -15,7 +15,9 @@ impl Workspace {
         // After the selected scene, at the end of the selected chapter, or at
         // the end of the manuscript.
         let place = match self.target(cx) {
-            Some(BinderRef::Scene(id)) => structure.position(&id).map(|(c, s)| (structure.chapters[c].id.clone(), s + 1)),
+            Some(BinderRef::Scene(id)) => {
+                structure.position(&id).and_then(|(c, s)| Some((structure.chapters.get(c)?.id.clone(), s + 1)))
+            }
             Some(BinderRef::Chapter(id)) => structure.chapter(&id).map(|c| (id.clone(), c.scenes.len())),
             _ => None,
         };

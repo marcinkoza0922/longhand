@@ -115,7 +115,11 @@ fn build_action(value: &toml::Value, cx: &App) -> Result<Box<dyn gpui_kit::Actio
             }
             _ => return Err("expected [\"command\", argument]".into()),
         },
-        _ => return Err("expected a command name, [\"command\", argument] or false".into()),
+        toml::Value::Integer(_)
+        | toml::Value::Float(_)
+        | toml::Value::Boolean(true)
+        | toml::Value::Datetime(_)
+        | toml::Value::Table(_) => return Err("expected a command name, [\"command\", argument] or false".into()),
     };
     cx.build_action(name, argument).map_err(|e| e.to_string())
 }

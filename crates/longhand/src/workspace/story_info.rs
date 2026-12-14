@@ -41,7 +41,14 @@ impl Workspace {
         let open = self.open.as_ref()?;
         match &open.doc {
             Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Threads(_) => self.story_selection.clone(),
-            _ => Some(open.target.clone()),
+            Doc::Scene(_)
+            | Doc::Entity(_)
+            | Doc::Type(_)
+            | Doc::Record(_)
+            | Doc::Calendar(_)
+            | Doc::Manual(_)
+            | Doc::Progress(_)
+            | Doc::Import(_) => Some(open.target.clone()),
         }
     }
 
@@ -50,7 +57,17 @@ impl Workspace {
     pub(super) fn inspected_scene(&self) -> Option<Slug> {
         match self.inspected()? {
             BinderRef::Scene(id) => Some(id),
-            _ => None,
+            BinderRef::Group(_)
+            | BinderRef::Chapter(_)
+            | BinderRef::EntityType(_)
+            | BinderRef::Entity(_)
+            | BinderRef::View(_)
+            | BinderRef::Calendar(_)
+            | BinderRef::Event(_)
+            | BinderRef::Fact(_)
+            | BinderRef::Thread(_)
+            | BinderRef::Manual
+            | BinderRef::Import => None,
         }
     }
 
@@ -192,7 +209,15 @@ impl Workspace {
                     details,
                 )
             }
-            _ => return None,
+            BinderRef::Group(_)
+            | BinderRef::Chapter(_)
+            | BinderRef::Scene(_)
+            | BinderRef::EntityType(_)
+            | BinderRef::Entity(_)
+            | BinderRef::View(_)
+            | BinderRef::Calendar(_)
+            | BinderRef::Manual
+            | BinderRef::Import => return None,
         };
         Some(RecordInfo {
             target: target.clone(),
@@ -388,7 +413,14 @@ pub(super) fn record_ref(item: &BinderRef) -> Option<RecordRef> {
         BinderRef::Event(id) => RecordRef::Event(id.clone()),
         BinderRef::Fact(id) => RecordRef::Fact(id.clone()),
         BinderRef::Thread(id) => RecordRef::Thread(id.clone()),
-        _ => return None,
+        BinderRef::Group(_)
+        | BinderRef::Chapter(_)
+        | BinderRef::Scene(_)
+        | BinderRef::EntityType(_)
+        | BinderRef::View(_)
+        | BinderRef::Calendar(_)
+        | BinderRef::Manual
+        | BinderRef::Import => return None,
     })
 }
 

@@ -323,7 +323,7 @@ impl SceneEditor {
         self.state.update(cx, |state, cx| {
             // Tokens must not cut through the range being replaced; they are
             // recomputed from the new text right after.
-            let _ = state.set_tokens(InputContent::new(state.value()), cx);
+            state.set_tokens(InputContent::new(state.value()), cx).ok();
             state.set_selected_range(edit.range.clone(), cx);
             state.replace(edit.text.clone(), window, cx);
             state.set_selected_range(edit.selection.clone(), cx);

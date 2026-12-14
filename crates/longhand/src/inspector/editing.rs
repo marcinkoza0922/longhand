@@ -36,7 +36,7 @@ impl Inspector {
                 cx.notify();
                 return;
             }
-            _ => return,
+            InputEvent::PressEnter { .. } | InputEvent::Focus | InputEvent::Blur => return,
         }
         let title = self.title.read(cx).value().trim().to_owned();
         self.title_empty = title.is_empty();
@@ -109,7 +109,7 @@ impl Inspector {
             "Point-of-view character…",
             items,
             move |ix, _, cx| {
-                let pov = targets[ix].clone();
+                let Some(pov) = targets.get(ix).cloned() else { return };
                 this.update(cx, |this, cx| this.apply(|meta| meta.pov = pov, cx)).ok();
             },
             window,

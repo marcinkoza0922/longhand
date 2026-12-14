@@ -188,7 +188,7 @@ impl SceneEditor {
                     cx,
                     move |this, _, cx| this.remove_annotation(&id, cx),
                 ))),
-            _ => return None,
+            Kind::Link | Kind::Other(_) => return None,
         };
         Some(card.into_any_element())
     }

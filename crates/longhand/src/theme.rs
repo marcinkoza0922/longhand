@@ -294,7 +294,8 @@ pub fn semantic_color(slot: &str, cx: &App) -> Hsla {
 
 /// A semantic palette color by index, 0–7 (wrapping).
 pub fn semantic_color_at(index: usize, cx: &App) -> Hsla {
-    cx.global::<ThemeState>().semantic[index % 8]
+    let semantic = &cx.global::<ThemeState>().semantic;
+    semantic.get(index % semantic.len()).copied().unwrap_or_default()
 }
 
 /// "Choose theme…": every theme, the one in use first. Moving through the

@@ -305,8 +305,8 @@ impl SceneEditor {
         if anchor != head {
             return;
         }
-        let at_line_end = matches!(self.text[head..].chars().next(), Some('\n') | None);
-        let line_has_text = head > 0 && !self.text[..head].ends_with('\n');
+        let at_line_end = matches!(char_at(&self.text, head), Some('\n') | None);
+        let line_has_text = head > 0 && !before(&self.text, head).ends_with('\n');
         if at_line_end && line_has_text {
             let to = prev_char(&self.text, head);
             self.select_ends(to, to, cx);
@@ -347,18 +347,29 @@ fn char_class(c: Option<char>) -> u8 {
 }
 
 fn is_space_at(text: &str, at: usize) -> bool {
-    text[at..].chars().next().is_none_or(char::is_whitespace)
+    char_at(text, at).is_none_or(char::is_whitespace)
+}
+
+/// The character starting at `at`, if any.
+fn char_at(text: &str, at: usize) -> Option<char> {
+    text.get(at..).and_then(|t| t.chars().next())
+}
+
+/// The text before `at`, which is clamped to the text and moved back to the
+/// start of a character, so an offset that doesn't fit can't panic.
+fn before(text: &str, at: usize) -> &str {
+    text.get(..text.floor_char_boundary(at)).unwrap_or_default()
 }
 
 /// The length of the character at `at`, or 0 at the end.
 fn char_len(text: &str, at: usize) -> usize {
-    text.get(at..).and_then(|t| t.chars().next()).map_or(0, char::len_utf8)
+    char_at(text, at).map_or(0, char::len_utf8)
 }
 
 /// Like [`char_len`], but 0 for a line break: appending after the last
 /// character of a line stays on the line.
 fn char_len_not_newline(text: &str, at: usize) -> usize {
-    match text.get(at..).and_then(|t| t.chars().next()) {
+    match char_at(text, at) {
         Some('\n') | None => 0,
         Some(c) => c.len_utf8(),
     }
@@ -366,17 +377,17 @@ fn char_len_not_newline(text: &str, at: usize) -> usize {
 
 /// The start of the character before `at`, or 0.
 fn prev_char(text: &str, at: usize) -> usize {
-    text[..at.min(text.len())].char_indices().next_back().map_or(0, |(i, _)| i)
+    before(text, at).char_indices().next_back().map_or(0, |(i, _)| i)
 }
 
 fn line_start(text: &str, at: usize) -> usize {
-    text[..at.min(text.len())].rfind('\n').map_or(0, |i| i + 1)
+    before(text, at).rfind('\n').map_or(0, |i| i + 1)
 }
 
 /// The offset of the line break ending the line at `at`, or the end.
 fn line_end(text: &str, at: usize) -> usize {
-    let at = at.min(text.len());
-    text[at..].find('\n').map_or(text.len(), |i| at + i)
+    let at = text.floor_char_boundary(at);
+    text.get(at..).unwrap_or_default().find('\n').map_or(text.len(), |i| at + i)
 }
 
 mod keys;

@@ -283,7 +283,11 @@ impl LonghandApp {
         crate::picker::Picker::open(
             "Run a command…",
             items,
-            move |ix, window, cx| window.dispatch_action(commands[ix].action.boxed_clone(), cx),
+            move |ix, window, cx| {
+                if let Some(command) = commands.get(ix) {
+                    window.dispatch_action(command.action.boxed_clone(), cx);
+                }
+            },
             window,
             cx,
         );

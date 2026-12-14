@@ -9,9 +9,10 @@ use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
+use longhand_core::entity::FieldDef;
 
 use super::{
-    CONTEXT, Control, EntitySheet, EntitySheetEvent, FIELDS_CONTEXT, fields, form_row, provenance_badge,
+    CONTEXT, Control, EntitySheet, EntitySheetEvent, FIELDS_CONTEXT, Field, fields, form_row, provenance_badge,
     tab_moves_focus,
 };
 
@@ -63,8 +64,7 @@ impl EntitySheet {
             .children(stale)
     }
 
-    fn render_field(&self, ix: usize, cx: &mut Context<Self>) -> impl IntoElement {
-        let field = &self.fields[ix];
+    fn render_field(&self, ix: usize, field: &Field, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let (muted, danger) = (theme.muted_foreground, theme.danger);
         let control = match &field.control {
@@ -73,7 +73,7 @@ impl EntitySheet {
             Control::Choice(select) => {
                 div().w(px(220.)).child(Select::new(select).small().menu_width(px(220.))).into_any_element()
             }
-            Control::Ref => self.render_ref(ix, cx).into_any_element(),
+            Control::Ref => self.render_ref(ix, &field.def, cx).into_any_element(),
         };
         form_row(fields::humanize(&field.def.key), cx)
             .child(
@@ -97,8 +97,7 @@ impl EntitySheet {
         }
     }
 
-    fn render_ref(&self, ix: usize, cx: &mut Context<Self>) -> impl IntoElement {
-        let def = &self.fields[ix].def;
+    fn render_ref(&self, ix: usize, def: &FieldDef, cx: &mut Context<Self>) -> impl IntoElement {
         let ids = self.ref_ids(ix);
         let theme = cx.theme();
         let (danger, border) = (theme.danger, theme.border);
@@ -195,7 +194,8 @@ impl EntitySheet {
 impl Render for EntitySheet {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let border = cx.theme().border;
-        let rows: Vec<_> = (0..self.fields.len()).map(|ix| self.render_field(ix, cx).into_any_element()).collect();
+        let rows: Vec<_> =
+            self.fields.iter().enumerate().map(|(ix, field)| self.render_field(ix, field, cx).into_any_element()).collect();
         let column = v_flex()
             .w_full()
             .max_w(crate::editor::prose_column_width(cx))

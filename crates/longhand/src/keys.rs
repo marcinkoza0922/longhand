@@ -173,7 +173,7 @@ fn format_stroke(modifiers: Modifiers, key: &str, chorded: bool) -> String {
         }
         _ if letter => key.to_owned(),
         // F1, F12.
-        _ if key.starts_with('f') && key[1..].parse::<u8>().is_ok() => key.to_uppercase(),
+        _ if key.strip_prefix('f').is_some_and(|n| n.parse::<u8>().is_ok()) => key.to_uppercase(),
         _ => {
             let mut chars = key.chars();
             chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()

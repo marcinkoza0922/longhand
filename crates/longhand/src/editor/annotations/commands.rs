@@ -235,7 +235,7 @@ impl SceneEditor {
             format!("Link “{quote}” to…"),
             items,
             move |ix, _, cx| {
-                let target = targets[ix].clone();
+                let Some(target) = targets.get(ix).cloned() else { return };
                 this.update(cx, |this, cx| {
                     let mut link = Annotation::new(Kind::Link, AUTHOR_HUMAN);
                     link.target = Some(target);

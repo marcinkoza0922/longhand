@@ -144,7 +144,7 @@ impl Workspace {
             "New entity of type…",
             items,
             move |ix, window, cx| {
-                let kind = types[ix].clone();
+                let Some(kind) = types.get(ix).cloned() else { return };
                 this.update(cx, |ws, cx| ws.ask_entity_name(kind, window, cx)).ok();
             },
             window,

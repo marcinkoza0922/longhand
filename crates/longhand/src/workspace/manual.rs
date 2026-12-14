@@ -71,7 +71,7 @@ impl Workspace {
             "Search the manual…",
             items,
             move |ix, window, cx| {
-                let location = locations[ix].clone();
+                let Some(location) = locations.get(ix).cloned() else { return };
                 this.update(cx, |ws, cx| ws.open_manual(Some(&location), true, window, cx)).ok();
             },
             window,

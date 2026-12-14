@@ -30,7 +30,7 @@ fn main() {
     rs.push_str("pub static BUNDLED: &[longhand_theme::Bundled] = &[\n");
     for entry in &collected.bundled {
         let t = &entry.theme;
-        let _ = writeln!(
+        writeln!(
             rs,
             "    longhand_theme::Bundled {{ name: {:?}, mode: longhand_theme::Mode::{:?}, collection: longhand_theme::Collection::{:?}, \
              author: {:?}, license: {:?}, upstream: {:?}, toml: {:?} }},",
@@ -41,7 +41,8 @@ fn main() {
             entry.license.spdx,
             t.upstream,
             t.to_toml(),
-        );
+        )
+        .expect("writing to a String can't fail");
     }
     rs.push_str("];\n\npub static HELIX_SOURCES: &[(&str, &str)] = &[\n");
     let mut helix: Vec<(String, PathBuf)> = std::fs::read_dir(&sources.helix_themes)
@@ -52,7 +53,8 @@ fn main() {
         .collect();
     helix.sort();
     for (stem, path) in &helix {
-        let _ = writeln!(rs, "    ({stem:?}, include_str!({:?})),", path.display().to_string());
+        writeln!(rs, "    ({stem:?}, include_str!({:?})),", path.display().to_string())
+            .expect("writing to a String can't fail");
     }
     rs.push_str("];\n");
     write(&out_dir.join("themes.rs"), &rs);

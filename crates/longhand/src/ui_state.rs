@@ -110,11 +110,11 @@ impl UiStateStore {
         let Some(path) = &self.path else { return };
         let Ok(text) = toml::to_string(state) else { return };
         if let Some(dir) = path.parent() {
-            let _ = std::fs::create_dir_all(dir);
+            std::fs::create_dir_all(dir).ok();
         }
         let tmp = path.with_extension("toml.tmp");
         if std::fs::write(&tmp, text).is_ok() {
-            let _ = std::fs::rename(&tmp, path);
+            std::fs::rename(&tmp, path).ok();
         }
     }
 }

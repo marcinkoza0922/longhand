@@ -274,7 +274,9 @@ impl Row {
     }
 
     fn add(&mut self, kind: MarkKind) {
-        self.counts[kind.slot()] += 1;
+        if let Some(count) = self.counts.get_mut(kind.slot()) {
+            *count += 1;
+        }
         if let MarkKind::Revision(color) = kind {
             self.revision.get_or_insert(color);
         }
@@ -452,7 +454,7 @@ impl MarkGutter {
             .tooltip(move |window, cx| Tooltip::new(tooltip.clone()).build(window, cx))
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .on_click(move |_, window, cx| {
-                let _ = editor.update(cx, |editor, cx| editor.go_to_mark(offset, window, cx));
+                editor.update(cx, |editor, cx| editor.go_to_mark(offset, window, cx)).ok();
             })
             .into_any_element()
     }
