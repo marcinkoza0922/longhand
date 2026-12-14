@@ -429,3 +429,21 @@ fn staleness_follows_changes_from_outside(cx: &mut TestAppContext) {
     });
     assert_eq!(sheet.read_with(cx, |sheet, _| sheet.stale_scenes().len()), 1, "the open sheet says so");
 }
+
+#[gpui::test]
+fn long_detail_values_wrap_inside_the_inspector(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(&dir);
+    // A long name for Mara, a participant of `arrives`.
+    let long = "name: Mara Voss of the Long Harbour Families and the Southern Tide Guild";
+    let text = fs::read_to_string(root.join(MARA)).unwrap().replace("name: Mara Voss", long);
+    fs::write(root.join(MARA), text).unwrap();
+    let (workspace, cx) = open_with_root(cx, &root, UiStateStore::none());
+    open(&workspace, BinderRef::Event(slug("arrives")), cx);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let link = cx.debug_bounds("detail-1-0").expect("the participant is drawn");
+    let section = cx.debug_bounds("section-details").expect("the details are drawn");
+    assert!(link.right() <= section.right() + gpui::px(1.), "{link:?} runs past {section:?}");
+    assert!(link.size.height > gpui::px(30.), "on more than one line: {link:?}");
+}

@@ -552,10 +552,13 @@ impl Inspector {
     ) -> AnyElement {
         let handle = self.next_stop(cx);
         let ix = self.next_stop;
+        // A long name wraps rather than being cut off; what is beside it
+        // keeps at most half the row.
         h_flex()
             .id(("inspector-row", ix))
             .debug_selector(move || selector)
             .track_focus(&handle)
+            .items_start()
             .gap_2()
             .px_1()
             .py_0p5()
@@ -566,8 +569,10 @@ impl Inspector {
             .cursor_pointer()
             .hover(|s| s.bg(c.hover))
             .focus(|s| s.border_color(c.ring))
-            .child(div().flex_1().min_w_0().truncate().child(label))
-            .children(trailing.map(|t| div().flex_none().text_xs().text_color(c.muted).child(t)))
+            .child(div().flex_1().min_w_0().child(label))
+            .children(trailing.map(|t| {
+                div().flex_shrink_0().max_w(relative(0.5)).pt(px(2.)).text_xs().text_color(c.muted).child(t)
+            }))
             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| cx.emit(InspectorEvent::Open(target.clone()))))
             .into_any_element()
     }
@@ -740,7 +745,7 @@ impl Inspector {
         };
         let header = v_flex()
             .px_1()
-            .child(div().text_base().font_semibold().truncate().child(name))
+            .child(div().text_base().font_semibold().child(name))
             .child(div().text_xs().text_color(c.muted).child(type_name));
         let stale = self.render_stale(&BinderRef::Entity(info.id.clone()), &info.stale, c, cx);
 
@@ -834,7 +839,7 @@ fn render_facts(info: &SceneInfo, c: Colors) -> AnyElement {
             .child(div().flex_1().min_w_0().child(value))
     };
     let chapter = match &info.chapter {
-        Some(title) => div().truncate().child(title.clone()),
+        Some(title) => div().child(title.clone()),
         None => div().text_color(c.muted).child("Unplaced"),
     };
     let words = match info.meta.goal_words {
