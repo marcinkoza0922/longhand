@@ -1,7 +1,8 @@
 //! Calendar arithmetic: leap years, days in years and months, and turning
 //! a date into seconds from the calendar's own 1-01-01 and back.
 
-use super::{Calendar, DateTime, counted};
+use super::{Calendar, DateTime, Month, counted};
+use crate::num::LossyFrom;
 use crate::story::time::{Date, Span};
 
 impl Calendar {
@@ -17,9 +18,14 @@ impl Calendar {
 
     /// Days in a month (1-based) of a year, leap days included.
     pub fn days_in_month(&self, year: i64, month: u32) -> u32 {
-        let Some(m) = (month as usize).checked_sub(1).and_then(|i| self.months.get(i)) else { return 0 };
+        let Some(m) = self.month(month) else { return 0 };
         let leap = self.leap.as_ref().filter(|leap| leap.month == m.name && self.is_leap(year));
         m.days + leap.map_or(0, |leap| leap.extra_days)
+    }
+
+    /// A month by its 1-based number.
+    pub(super) fn month(&self, month: u32) -> Option<&Month> {
+        self.months.get(usize::try_from(month.checked_sub(1)?).ok()?)
     }
 
     pub fn seconds_per_day(&self) -> i64 {
@@ -35,10 +41,10 @@ impl Calendar {
         let (start_day, end_day) = match date.month {
             None => (year_start, self.days_before_year(year + 1)),
             Some(month) => {
-                if month == 0 || month as usize > self.months.len() {
-                    let count = counted(self.months.len() as i64, "month");
+                let Some(m) = self.month(month) else {
+                    let count = counted(i64::lossy_from(self.months.len()), "month");
                     return Err(format!("{} has {count}, so there is no month {month}.", self.name));
-                }
+                };
                 let month_start =
                     year_start + (1..month).map(|m| i128::from(self.days_in_month(date.year, m))).sum::<i128>();
                 let month_days = self.days_in_month(date.year, month);
@@ -46,7 +52,7 @@ impl Calendar {
                     None => (month_start, month_start + i128::from(month_days)),
                     Some(day) => {
                         if day == 0 || day > month_days {
-                            let name = &self.months[month as usize - 1].name;
+                            let name = &m.name;
                             let count = counted(i64::from(month_days), "day");
                             return Err(format!("{name} {} has {count}, so there is no day {day}.", date.year));
                         }
@@ -85,10 +91,11 @@ impl Calendar {
         let days = i128::from(seconds.div_euclid(per_day));
         let rest = seconds.rem_euclid(per_day);
         let year = self.year_of_day(days);
-        let year64 = year as i64;
+        let year64 = i64::lossy_from(year);
         let mut day_of_year = days - self.days_before_year(year);
+        let months = u32::lossy_from(self.months.len());
         let mut month = 1;
-        while (month as usize) < self.months.len() {
+        while month < months {
             let days = i128::from(self.days_in_month(year64, month));
             if day_of_year < days {
                 break;
@@ -99,10 +106,10 @@ impl Calendar {
         DateTime {
             year: year64,
             month,
-            day: day_of_year as u32 + 1,
-            hour: (rest / 3600) as u32,
-            minute: (rest % 3600 / 60) as u32,
-            second: (rest % 60) as u32,
+            day: u32::lossy_from(day_of_year + 1),
+            hour: u32::lossy_from(rest / 3600),
+            minute: u32::lossy_from(rest % 3600 / 60),
+            second: u32::lossy_from(rest % 60),
         }
     }
 
@@ -113,15 +120,15 @@ impl Calendar {
             return None;
         }
         let first = self.first_weekday.as_ref().and_then(|f| self.weekdays.iter().position(|w| w == f)).unwrap_or(0);
-        let count = self.weekdays.len() as i64;
+        let count = i64::lossy_from(self.weekdays.len());
         let days = seconds.div_euclid(self.seconds_per_day().max(1));
-        let index = (days.rem_euclid(count) + first as i64) % count;
-        Some(&self.weekdays[index as usize])
+        let index = (usize::lossy_from(days.rem_euclid(count)) + first) % self.weekdays.len();
+        self.weekdays.get(index).map(String::as_str)
     }
 
     /// The 1-based number of the month with this name.
     pub fn month_number(&self, name: &str) -> Option<u32> {
-        self.months.iter().position(|m| m.name == name).map(|i| i as u32 + 1)
+        self.months.iter().position(|m| m.name == name).and_then(|i| u32::try_from(i + 1).ok())
     }
 
     /// The days of a year that isn't a leap year.
@@ -167,22 +174,22 @@ impl Calendar {
         let mut leap_share = 0.0;
         if let Some(leap) = self.leap.as_ref().filter(|leap| leap.every > 0) {
             let every = i128::from(leap.every);
-            leap_share = 1.0 / every as f64;
+            leap_share = 1.0 / f64::lossy_from(every);
             if let Some(except) = leap.except_every.filter(|&n| n > 0) {
                 let both = lcm(every, i128::from(except));
-                leap_share -= 1.0 / both as f64;
+                leap_share -= 1.0 / f64::lossy_from(both);
                 if let Some(but) = leap.but_every.filter(|&n| n > 0) {
-                    leap_share += 1.0 / lcm(both, i128::from(but)) as f64;
+                    leap_share += 1.0 / f64::lossy_from(lcm(both, i128::from(but)));
                 }
             }
         }
-        (self.common_year_days() as f64 + self.leap_days() as f64 * leap_share).max(1.0)
+        (f64::lossy_from(self.common_year_days()) + f64::lossy_from(self.leap_days()) * leap_share).max(1.0)
     }
 
     /// The year that day number `day` (0 = 1-01-01) falls in: estimated
     /// from the average year, then corrected by a step or two.
     fn year_of_day(&self, day: i128) -> i128 {
-        let mut year = (day as f64 / self.average_year_days()).floor() as i128 + 1;
+        let mut year = i128::lossy_from((f64::lossy_from(day) / self.average_year_days()).floor()) + 1;
         while self.days_before_year(year) > day {
             year -= 1;
         }

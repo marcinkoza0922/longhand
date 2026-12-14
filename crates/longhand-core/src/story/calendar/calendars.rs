@@ -101,8 +101,7 @@ impl Calendars {
         if let Some(&offset) = self.offsets.get(id) {
             return offset;
         }
-        if let Some(pos) = stack.iter().position(|s| s == id) {
-            let cycle = &stack[pos..];
+        if let Some(cycle) = stack.iter().position(|s| s == id).and_then(|pos| stack.get(pos..)) {
             let path = cycle.iter().chain([id]).map(Slug::as_str).collect::<Vec<_>>().join(" → ");
             for calendar in cycle {
                 self.offsets.insert(calendar.clone(), 0);
@@ -162,7 +161,7 @@ impl Calendars {
     }
 
     pub fn default_calendar(&self) -> &Calendar {
-        &self.calendars[&self.default]
+        self.calendars.get(&self.default).expect("`new` and `default` only pick a calendar that's there")
     }
 
     pub fn get(&self, id: &Slug) -> Option<&Calendar> {

@@ -280,7 +280,7 @@ fn strip_notes(blocks: &[Block]) -> Vec<Block> {
                 Inline::Emphasis(c) => Inline::Emphasis(inlines(c)),
                 Inline::Strong(c) => Inline::Strong(inlines(c)),
                 Inline::SmallCaps(c) => Inline::SmallCaps(inlines(c)),
-                other => other.clone(),
+                other @ (Inline::Text(_) | Inline::LineBreak | Inline::Raw(_)) => other.clone(),
             })
             .collect()
     }
@@ -291,7 +291,7 @@ fn strip_notes(blocks: &[Block]) -> Vec<Block> {
             Block::Heading { level, content } => Block::Heading { level: *level, content: inlines(content) },
             Block::Quote(b) => Block::Quote(strip_notes(b)),
             Block::Centered(b) => Block::Centered(strip_notes(b)),
-            other => other.clone(),
+            other @ (Block::SceneBreak | Block::Raw(_)) => other.clone(),
         })
         .collect()
 }

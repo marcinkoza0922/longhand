@@ -77,9 +77,9 @@ impl Stored for Thread {
             return;
         }
         let used = |c: &&str| store.threads.values().any(|t| t.color.as_deref() == Some(*c));
-        let color = THREAD_COLORS.iter().find(|c| !used(c)).copied();
-        let color = color.unwrap_or(THREAD_COLORS[store.threads.len() % THREAD_COLORS.len()]);
-        self.color = Some(color.to_owned());
+        let color = THREAD_COLORS.iter().find(|c| !used(c));
+        let color = color.or_else(|| THREAD_COLORS.iter().cycle().nth(store.threads.len()));
+        self.color = color.map(|c| (*c).to_owned());
     }
 }
 

@@ -44,8 +44,8 @@ pub fn adjusted(background: Color) -> [Color; 8] {
 pub fn palette(theme: &Theme) -> [Color; 8] {
     let mut colors = adjusted(theme.colors.background.with_alpha(1.));
     for (slot, color) in &theme.semantic {
-        if let Some(i) = slot_index(slot) {
-            colors[i] = *color;
+        if let Some(entry) = slot_index(slot).and_then(|i| colors.get_mut(i)) {
+            *entry = *color;
         }
     }
     colors

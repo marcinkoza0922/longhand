@@ -83,9 +83,8 @@ pub fn parse_ghostty(text: &str) -> Result<Palette, String> {
             let (index, color) =
                 value.split_once('=').ok_or_else(|| format!("“{line}”: expected palette = N=#rrggbb"))?;
             let index: usize = index.trim().parse().map_err(|_| format!("“{line}”: not a palette index"))?;
-            if index < 16 {
-                palette.ansi[index] =
-                    Some(ghostty_color(color.trim()).ok_or_else(|| format!("“{line}”: not a color"))?);
+            if let Some(slot) = palette.ansi.get_mut(index) {
+                *slot = Some(ghostty_color(color.trim()).ok_or_else(|| format!("“{line}”: not a color"))?);
             }
             continue;
         }
@@ -112,10 +111,13 @@ fn set(palette: &mut Palette, key: &str, value: &str, format: &str) -> Result<()
         "cursor" => &mut palette.cursor,
         "selection_background" => &mut palette.selection_background,
         "url_color" => &mut palette.url,
-        _ => match key.strip_prefix("color").and_then(|n| n.parse::<usize>().ok()) {
-            Some(n) if n < 16 => &mut palette.ansi[n],
-            _ => return Ok(()),
-        },
+        _ => {
+            let index = key.strip_prefix("color").and_then(|n| n.parse::<usize>().ok());
+            match index.and_then(|n| palette.ansi.get_mut(n)) {
+                Some(slot) => slot,
+                None => return Ok(()),
+            }
+        }
     };
     // `none`: kitty's "use the cell's own color".
     if value == "none" {
@@ -159,18 +161,25 @@ impl Palette {
         if foreground.contrast(background) < 2. {
             return Err(format!("text ({foreground}) is unreadable on the background ({background})"));
         }
-        let ansi = |i: usize| self.ansi[i];
         let mut colors = Colors::new(background, foreground);
-        [colors.red, colors.green, colors.yellow, colors.blue, colors.magenta, colors.cyan] =
-            [1, 2, 3, 4, 5, 6].map(ansi);
         [
+            _,
+            colors.red,
+            colors.green,
+            colors.yellow,
+            colors.blue,
+            colors.magenta,
+            colors.cyan,
+            _,
+            _,
             colors.bright_red,
             colors.bright_green,
             colors.bright_yellow,
             colors.bright_blue,
             colors.bright_magenta,
             colors.bright_cyan,
-        ] = [9, 10, 11, 12, 13, 14].map(ansi);
+            _,
+        ] = self.ansi;
         colors.cursor = self.cursor;
         colors.accent = self
             .cursor

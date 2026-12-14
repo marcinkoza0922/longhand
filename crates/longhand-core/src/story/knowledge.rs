@@ -117,7 +117,7 @@ impl Knowledge {
             }
         }
         let change = in_effect.map(|(_, i)| i);
-        let state = change.and_then(|i| Some(fact.states.iter().find(|s| s.who == who)?.changes[i].state));
+        let state = change.and_then(|i| Some(fact.states.iter().find(|s| s.who == who)?.changes.get(i)?.state));
         Cell { state: state.unwrap_or(KnowledgeState::Unaware), change, unplaced }
     }
 

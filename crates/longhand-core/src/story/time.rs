@@ -106,15 +106,16 @@ fn field(text: &str) -> Option<u32> {
 /// seconds are always 00 to 59.
 fn parse_clock(text: &str) -> Result<(u32, u32, Option<u32>), String> {
     let shape = || "the time of day should be HH:MM or HH:MM:SS".to_owned();
-    let parts: Vec<&str> = text.split(':').collect();
-    if !matches!(parts.len(), 2 | 3) {
-        return Err(shape());
-    }
-    let fields: Vec<u32> = parts.iter().map(|p| field(p)).collect::<Option<_>>().ok_or_else(shape)?;
-    if fields[1..].iter().any(|&n| n >= 60) {
+    let fields: Vec<u32> = text.split(':').map(field).collect::<Option<_>>().ok_or_else(shape)?;
+    let (hour, minute, second) = match *fields.as_slice() {
+        [hour, minute] => (hour, minute, None),
+        [hour, minute, second] => (hour, minute, Some(second)),
+        _ => return Err(shape()),
+    };
+    if minute >= 60 || second.is_some_and(|s| s >= 60) {
         return Err("minutes and seconds go from 00 to 59".to_owned());
     }
-    Ok((fields[0], fields[1], fields.get(2).copied()))
+    Ok((hour, minute, second))
 }
 
 impl fmt::Display for Date {
@@ -369,11 +370,11 @@ pub fn parse_offset(text: &str, seconds_per_day: i64) -> Result<i64, String> {
     let mut total: i64 = 0;
     while !rest.is_empty() {
         let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
-        if digits == 0 {
+        let Some((number, after)) = rest.split_at_checked(digits).filter(|_| digits > 0) else {
             return Err(wrong());
-        }
-        let amount: i64 = rest[..digits].parse().map_err(|_| too_large())?;
-        let mut after = rest[digits..].chars();
+        };
+        let amount: i64 = number.parse().map_err(|_| too_large())?;
+        let mut after = after.chars();
         let unit = match after.next() {
             Some('w') => seconds_per_day.checked_mul(7).ok_or_else(too_large)?,
             Some('d') => seconds_per_day,

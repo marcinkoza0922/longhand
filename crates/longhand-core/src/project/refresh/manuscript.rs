@@ -114,15 +114,16 @@ impl Project {
                     touched.insert(id.clone());
                 }
                 Some(old) => {
-                    let new = &self.scenes[&id];
-                    if old.meta() != new.meta() || old.prose() != new.prose() {
-                        changes.scenes.insert(id.clone());
-                    }
-                    if old.prose() != new.prose()
-                        && let Some(annotations) = self.annotations.get_mut(&id)
-                    {
-                        annotations.reanchor(old.prose());
-                        annotations.attach(new.prose());
+                    if let Some(new) = self.scenes.get(&id) {
+                        if old.meta() != new.meta() || old.prose() != new.prose() {
+                            changes.scenes.insert(id.clone());
+                        }
+                        if old.prose() != new.prose()
+                            && let Some(annotations) = self.annotations.get_mut(&id)
+                        {
+                            annotations.reanchor(old.prose());
+                            annotations.attach(new.prose());
+                        }
                     }
                 }
             }
@@ -157,7 +158,7 @@ impl Project {
             match self.disk.check(&path) {
                 Seen::Changed => {}
                 Seen::Same if touched.contains(&id) => {}
-                _ => continue,
+                Seen::Same | Seen::Missing => continue,
             }
             let Some(prose) = self.scenes.get(&id).map(|s| s.prose().to_owned()) else {
                 let message = format!("annotations for scene {id}, which doesn't exist (or didn't load); not loaded");
