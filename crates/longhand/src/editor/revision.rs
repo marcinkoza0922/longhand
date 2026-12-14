@@ -519,11 +519,12 @@ impl Element for CaretMarks {
     }
 }
 
-/// Excerpts for lists: what a mark changed, on one line.
+/// Excerpts for lists, which quote the text now above it: what a mark
+/// changed, on one line.
 pub fn mark_summary(mark: &Annotation, now: &str, max: usize) -> String {
     let original = mark.original.as_deref().unwrap_or_default();
     match (original.is_empty(), now.is_empty()) {
-        (true, _) => format!("added “{}”", excerpt(now, max)),
+        (true, _) => "added".to_owned(),
         (false, true) => format!("deleted “{}”", excerpt(original, max)),
         (false, false) => format!("was “{}”", excerpt(original, max)),
     }
