@@ -1,0 +1,183 @@
+//! The scrubber along the top of the knowledge matrix: the order, the
+//! step arrows, the current scene or event, and a tick per step.
+
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use longhand_core::story::knowledge::Order;
+
+use super::model::StepKind;
+use super::view_state::order_key;
+use super::{Colors, KnowledgeView, StepForward, StepBack, SwitchOrder};
+
+impl KnowledgeView {
+    pub(super) fn render_scrubber(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+        let steps = &self.matrix.order(self.order).steps;
+        let info = steps.get(self.step);
+        let order_tab = |order: Order, label: &'static str, cx: &mut Context<Self>| {
+            let active = self.order == order;
+            div()
+                .id(order_key(order))
+                .debug_selector(move || format!("knowledge-order-{}", order_key(order)))
+                .px_2()
+                .py_0p5()
+                .rounded_sm()
+                .text_xs()
+                .cursor_pointer()
+                .when(active, |this| this.bg(c.selected).text_color(c.fg).font_semibold())
+                .when(!active, |this| this.text_color(c.muted).hover(|s| s.text_color(c.fg)))
+                .child(label)
+                .tooltip(crate::keys::tip(crate::keys::tooltip(
+                    match order {
+                        Order::Reading => "Step through the story in the order the reader meets it",
+                        Order::Story => "Step through the story in the order things happen",
+                    },
+                    &SwitchOrder,
+                    cx,
+                )))
+                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    if this.order != order {
+                        this.switch_order(cx);
+                    }
+                    this.focus(window, cx);
+                }))
+        };
+        let arrow = |id: &'static str, icon: IconName, enabled: bool, forward: bool, cx: &mut Context<Self>| {
+            div()
+                .id(id)
+                .p_0p5()
+                .rounded_sm()
+                .text_color(if enabled { c.fg } else { c.muted.opacity(0.5) })
+                .when(enabled, |this| this.cursor_pointer().hover(|s| s.bg(c.hover)))
+                .child(Icon::new(icon).small())
+                .tooltip(crate::keys::tip(if forward {
+                    crate::keys::tooltip("Step forward", &StepForward, cx)
+                } else {
+                    crate::keys::tooltip("Step back", &StepBack, cx)
+                }))
+                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    let step = if forward { this.step + 1 } else { this.step.saturating_sub(1) };
+                    this.set_step(step, cx);
+                    this.focus(window, cx);
+                }))
+        };
+        let last = steps.len().saturating_sub(1);
+        let kind = info.map(|i| match i.kind {
+            StepKind::Start => "START",
+            StepKind::Scene => "SCENE",
+            StepKind::Event => "EVENT",
+        });
+        let title = info.map(|i| match i.kind {
+            StepKind::Start => match self.order {
+                Order::Reading => "Before the first scene".to_owned(),
+                Order::Story => "Before the first dated scene or event".to_owned(),
+            },
+            _ => i.title.clone(),
+        });
+        let mut details: Vec<String> = Vec::new();
+        if let Some(info) = info {
+            if let Some(place) = &info.place {
+                details.push(place.clone());
+            }
+            match &info.date {
+                Some(date) => details.push(date.clone()),
+                None if info.kind == StepKind::Scene => details.push("undated".into()),
+                None => {}
+            }
+        }
+        let line = h_flex()
+            .gap_2()
+            .px_3()
+            .pt_1p5()
+            .pb_1()
+            .child(
+                h_flex()
+                    .flex_none()
+                    .gap_0p5()
+                    .p_0p5()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(c.border)
+                    .child(order_tab(Order::Reading, "Reading order", cx))
+                    .child(order_tab(Order::Story, "Story order", cx)),
+            )
+            .child(
+                h_flex()
+                    .flex_none()
+                    .gap_0p5()
+                    .child(arrow("knowledge-step-back", IconName::ChevronLeft, self.step > 0, false, cx))
+                    .child(arrow("knowledge-step-forward", IconName::ChevronRight, self.step < last, true, cx)),
+            )
+            .child(div().flex_none().text_xs().text_color(c.muted).child(format!("{} / {}", self.step, last)))
+            .children(kind.map(|kind| {
+                div()
+                    .flex_none()
+                    .px_1()
+                    .rounded_sm()
+                    .border_1()
+                    .border_color(c.border)
+                    .text_size(px(10.))
+                    .text_color(c.muted)
+                    .child(kind)
+            }))
+            .child(
+                div()
+                    .debug_selector(|| "knowledge-step-title".into())
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_sm()
+                    .font_semibold()
+                    .child(title.unwrap_or_default()),
+            )
+            .child(div().flex_none().text_xs().text_color(c.muted).child(details.join("  ·  ")));
+        // One tick per step, the current one raised; scenes are full
+        // height and events short, so the two read apart without color.
+        let ticks = steps.iter().enumerate().map(|(i, s)| {
+            let current = i == self.step;
+            let passed = i <= self.step;
+            let height = match s.kind {
+                StepKind::Event => 6.,
+                _ => 10.,
+            };
+            div()
+                .id(("knowledge-tick", i))
+                .flex_1()
+                .max_w(px(48.))
+                .h(px(16.))
+                .flex()
+                .items_end()
+                .justify_center()
+                .cursor_pointer()
+                .child(div().w_full().mx(px(1.)).h(px(if current { 16. } else { height })).rounded_sm().bg(
+                    if current {
+                        c.selected_border
+                    } else if passed {
+                        c.muted.opacity(0.55)
+                    } else {
+                        c.muted.opacity(0.2)
+                    },
+                ))
+                .tooltip({
+                    let text = match s.kind {
+                        StepKind::Start => "Start".to_owned(),
+                        StepKind::Scene => format!("Scene: {}", s.title),
+                        StepKind::Event => format!("Event: {}", s.title),
+                    };
+                    move |window, cx| Tooltip::new(text.clone()).build(window, cx)
+                })
+                .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    this.set_step(i, cx);
+                    this.focus(window, cx);
+                }))
+        });
+        v_flex()
+            .flex_none()
+            .border_b_1()
+            .border_color(c.border)
+            .child(line)
+            .child(h_flex().px_3().pb_1p5().items_end().children(ticks.collect::<Vec<_>>()))
+            .into_any_element()
+    }
+}
