@@ -117,6 +117,7 @@ context = "SceneEditor && (mode == normal || mode == select) > Input"
 "leader v t" = "workspace::OpenTimeline"
 "leader v k" = "workspace::OpenKnowledge"
 "leader v g" = "workspace::OpenThreads"
+"leader v p" = "workspace::OpenProgress"
 "] r" = "workspace::NextReviewItem"
 "[ r" = "workspace::PreviousReviewItem"
 
@@ -195,6 +196,7 @@ context = "Binder > Tree"
 "leader v t" = "workspace::OpenTimeline"
 "leader v k" = "workspace::OpenKnowledge"
 "leader v g" = "workspace::OpenThreads"
+"leader v p" = "workspace::OpenProgress"
 
 [[section]]
 # In an entity sheet's prose: `g f` goes to the form above it.
@@ -225,6 +227,7 @@ context = "BottomPanel"
 "leader v t" = "workspace::OpenTimeline"
 "leader v k" = "workspace::OpenKnowledge"
 "leader v g" = "workspace::OpenThreads"
+"leader v p" = "workspace::OpenProgress"
 "leader f" = "picker::Scenes"
 "leader e" = "picker::Entities"
 "leader o" = "picker::Everything"
@@ -250,6 +253,7 @@ context = "TimelineView"
 "leader v t" = "workspace::OpenTimeline"
 "leader v k" = "workspace::OpenKnowledge"
 "leader v g" = "workspace::OpenThreads"
+"leader v p" = "workspace::OpenProgress"
 "leader f" = "picker::Scenes"
 "leader e" = "picker::Entities"
 "leader o" = "picker::Everything"
@@ -277,6 +281,7 @@ context = "KnowledgeView"
 "leader v t" = "workspace::OpenTimeline"
 "leader v k" = "workspace::OpenKnowledge"
 "leader v g" = "workspace::OpenThreads"
+"leader v p" = "workspace::OpenProgress"
 "leader f" = "picker::Scenes"
 "leader e" = "picker::Entities"
 "leader o" = "picker::Everything"
@@ -303,6 +308,7 @@ context = "ThreadGraph"
 "leader v t" = "workspace::OpenTimeline"
 "leader v k" = "workspace::OpenKnowledge"
 "leader v g" = "workspace::OpenThreads"
+"leader v p" = "workspace::OpenProgress"
 "leader f" = "picker::Scenes"
 "leader e" = "picker::Entities"
 "leader o" = "picker::Everything"
@@ -333,3 +339,51 @@ context = "RecordSheet > Input"
 context = "CalendarEditor"
 
 [section.bindings]
+
+[[section]]
+# Progress: j and k scroll, Ctrl+D and Ctrl+U by a screen, `g g` and `G`
+# to the ends. The Standard keys work too (Ctrl+Alt+F to the goals, Tab
+# between them, Escape).
+context = "Progress"
+
+[section.bindings]
+"j" = "progress::ScrollDown"
+"k" = "progress::ScrollUp"
+"ctrl-d" = "progress::ScrollPageDown"
+"ctrl-u" = "progress::ScrollPageUp"
+"g g" = "progress::ScrollToTop"
+"G" = "progress::ScrollToBottom"
+"leader r" = "workspace::ShowReview"
+"leader d" = "workspace::ShowDiagnostics"
+"leader v t" = "workspace::OpenTimeline"
+"leader v k" = "workspace::OpenKnowledge"
+"leader v g" = "workspace::OpenThreads"
+"leader v p" = "workspace::OpenProgress"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader ?" = "picker::Commands"
+":" = "picker::Commands"
+
+[[section]]
+# Typing in a goal types: none of the view's keys apply there.
+context = "Progress > Input"
+
+[section.bindings]
+"j" = false
+"k" = false
+"ctrl-d" = false
+"ctrl-u" = false
+"g g" = false
+"G" = false
+"leader r" = false
+"leader d" = false
+"leader v t" = false
+"leader v k" = false
+"leader v g" = false
+"leader v p" = false
+"leader f" = false
+"leader e" = false
+"leader o" = false
+"leader ?" = false
+":" = false

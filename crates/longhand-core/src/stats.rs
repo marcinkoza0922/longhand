@@ -295,7 +295,7 @@ pub fn projected_finish(words_left: u64, pace: f64, today: Date) -> Option<Date>
     if words_left == 0 {
         return Some(today);
     }
-    if !(pace > 0.) {
+    if pace.is_nan() || pace <= 0. {
         return None;
     }
     // Today is the first of the days; a hundred years is "never".

@@ -12,6 +12,7 @@ mod fuzzy;
 mod inspector;
 mod keymap;
 mod picker;
+mod progress;
 mod sheet;
 mod story;
 mod type_editor;

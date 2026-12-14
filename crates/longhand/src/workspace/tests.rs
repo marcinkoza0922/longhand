@@ -229,8 +229,11 @@ fn restores_scene_cursor_and_view(cx: &mut TestAppContext) {
         assert_eq!(ws.scene_editor().unwrap().read(cx).cursor(cx), 5);
         assert_eq!(ws.view_mode, ViewMode::Preview);
     });
-    // Leaving also committed.
-    assert_eq!(head_summary(&root), "Added scene untitled-scene-2; reorganized the manuscript");
+    // Leaving also ended the writing session and committed.
+    assert_eq!(
+        head_summary(&root),
+        "Added scene untitled-scene-2; reorganized the manuscript; recorded writing sessions"
+    );
 }
 
 #[gpui::test]
@@ -575,7 +578,7 @@ fn vim_keys_move_in_the_binder(cx: &mut TestAppContext) {
         let tree = ws.binder.read(cx);
         (0..).map_while(|ix| tree.entry(ix).map(|e| e.item().id.to_string())).last()
     });
-    assert_eq!(last.as_deref(), Some("view:threads"), "the story views come last");
+    assert_eq!(last.as_deref(), Some("view:progress"), "the views come last, Progress last");
     assert_eq!(selected(&workspace, cx), last);
     // Typing letters in the binder doesn't leak anywhere: k moves back up.
     cx.simulate_keystrokes("k");
@@ -601,3 +604,4 @@ mod external;
 mod records;
 mod review;
 mod story_inspector;
+mod writing;

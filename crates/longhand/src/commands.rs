@@ -22,6 +22,7 @@ const NAMESPACES: &[&str] = &[
     "thread_graph",
     "record_sheet",
     "calendar_editor",
+    "progress",
 ];
 
 /// Titles that don't follow from the command's name. A title ends in `…`
@@ -50,6 +51,9 @@ const TITLES: &[(&str, &str)] = &[
     ("workspace::NewThread", "New thread…"),
     ("workspace::NewCalendar", "New calendar…"),
     ("workspace::MarkUpToDate", "Mark record up to date"),
+    ("workspace::OpenProgress", "Open progress"),
+    ("workspace::SetSessionGoal", "Set session goal…"),
+    ("progress::FocusGoals", "Progress: edit goals"),
     ("workspace::ShowReview", "Review proposals and agents' notes"),
     ("workspace::ShowDiagnostics", "List spelling and grammar issues"),
     ("workspace::AcceptProposal", "Accept selected proposal"),
@@ -133,6 +137,13 @@ const HIDDEN: &[&str] = &[
     "thread_graph::SelectDown",
     "thread_graph::SelectLaneStart",
     "thread_graph::SelectLaneEnd",
+    "progress::LeaveField",
+    "progress::ScrollUp",
+    "progress::ScrollDown",
+    "progress::ScrollPageUp",
+    "progress::ScrollPageDown",
+    "progress::ScrollToTop",
+    "progress::ScrollToBottom",
 ];
 
 /// Exact names for commands, as typed after `:` in the Helix and Vim
@@ -150,6 +161,7 @@ const ALIASES: &[(&str, &[&str])] = &[
     ("workspace::OpenTimeline", &["timeline"]),
     ("workspace::OpenKnowledge", &["knowledge"]),
     ("workspace::OpenThreads", &["threads"]),
+    ("workspace::OpenProgress", &["progress"]),
 ];
 
 pub struct Command {

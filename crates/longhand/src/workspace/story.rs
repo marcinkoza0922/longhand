@@ -55,6 +55,7 @@ impl Workspace {
                     let s = cx.subscribe_in(&v, window, |this, _, event, window, cx| this.on_story_event(event, window, cx));
                     (Doc::Threads(v), s)
                 }
+                StoryView::Progress => self.new_progress_doc(window, cx),
             };
             self.set_open(OpenDoc { target, doc, _subscription: subscription }, cx);
             // The view starts with a row selected: the inspector shows it
@@ -125,7 +126,7 @@ impl Workspace {
         }
     }
 
-    fn on_story_event(&mut self, event: &StoryEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_story_event(&mut self, event: &StoryEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             StoryEvent::Open(item) => self.open_item(item.clone(), true, window, cx),
             StoryEvent::Selected(selection) => {
@@ -161,9 +162,11 @@ impl Workspace {
                 Doc::Threads(v) => v.update(cx, |v, cx| v.project_changed(&self.project, cx)),
                 Doc::Record(sheet) => sheet.update(cx, |sheet, cx| sheet.project_changed(&self.project, cx)),
                 Doc::Calendar(editor) => editor.update(cx, |editor, cx| editor.project_changed(&self.project, cx)),
-                Doc::Scene(_) | Doc::Entity(_) | Doc::Type(_) => {}
+                Doc::Scene(_) | Doc::Entity(_) | Doc::Type(_) | Doc::Progress(_) => {}
             }
         }
+        // Chapters' words and goals, and the manuscript's.
+        self.refresh_progress(cx);
         self.inspector_dirty = true;
         self.review_dirty = true;
         self.update_stale(cx);

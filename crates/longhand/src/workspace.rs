@@ -25,6 +25,7 @@ use crate::binder::{self, BinderRef, StoryView};
 use crate::bottom_panel::{self, BottomPanel};
 use crate::editor::{Links, SceneEditor, SceneEditorEvent, ViewMode};
 use crate::inspector::Inspector;
+use crate::progress::ProgressView;
 use crate::sheet::EntitySheet;
 use crate::story::calendar_editor::CalendarEditor;
 use crate::story::knowledge_view::KnowledgeView;
@@ -82,6 +83,10 @@ actions!(
         NewCalendar,
         /// Restamp a stale record's sources: it has been checked against the scenes that changed.
         MarkUpToDate,
+        /// Open Progress: the manuscript against its goals, words a day, the streak, sessions.
+        OpenProgress,
+        /// Set the running (or next) writing session's goal, in words.
+        SetSessionGoal,
     ]
 );
 
@@ -117,6 +122,8 @@ enum Doc {
     /// An event, fact or thread.
     Record(Entity<RecordSheet>),
     Calendar(Entity<CalendarEditor>),
+    /// Goals, words a day and sessions (`progress`).
+    Progress(Entity<ProgressView>),
 }
 
 struct OpenDoc {
@@ -196,6 +203,8 @@ pub struct Workspace {
     /// binder ids (1) and their groups' (how many inside).
     stale: Vec<longhand_core::story::stale::StaleRecord>,
     stale_ids: Rc<HashMap<SharedString, usize>>,
+    /// The running writing session (`writing`).
+    writing: writing::Writing,
     _dialog_subscription: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
@@ -268,6 +277,7 @@ impl Workspace {
             story_selection: None,
             stale: Vec::new(),
             stale_ids: Rc::default(),
+            writing: writing::Writing::new(),
             _dialog_subscription: None,
             _subscriptions: subscriptions,
         };
@@ -281,6 +291,10 @@ impl Workspace {
             .or_else(|| restored.scene.and_then(|s| Slug::new(s).ok()).map(BinderRef::Scene))
             .filter(|item| this.exists(item));
         let first = this.project.structure.scenes().next().cloned().map(BinderRef::Scene);
+        // A session the last run didn't get to write down (a crash).
+        if let Some(session) = restored.session.clone() {
+            this.recover_session(session, cx);
+        }
         this.update_stale(cx);
         match (last, first) {
             (Some(item), _) => {
@@ -339,6 +353,7 @@ impl Workspace {
     /// app quits or another project replaces this one.
     pub fn shutdown(&mut self, cx: &mut Context<Self>) {
         self.save_now(cx);
+        self.end_session(cx);
         self.persist_ui_state(cx);
         self.commit_blocking(None, cx);
     }
@@ -391,7 +406,10 @@ impl Workspace {
             editor
         });
         let subscription = cx.subscribe_in(&editor, window, |this, _, event, window, cx| match event {
-            SceneEditorEvent::Changed => this.schedule_save(window, cx),
+            SceneEditorEvent::Changed => {
+                this.scene_prose_changed(cx);
+                this.schedule_save(window, cx);
+            }
             SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
             SceneEditorEvent::SelectionChanged => cx.notify(),
             SceneEditorEvent::OpenEntity(id) => this.open_entity(id.clone(), true, window, cx),
@@ -525,11 +543,15 @@ impl Workspace {
             }
             return;
         }
+        if let Some(result) = self.save_progress_doc(cx) {
+            return self.finish_save(result, false, cx);
+        }
         let Some(open) = &self.open else { return };
         let result = match &open.doc {
             Doc::Scene(editor) => {
                 let id = open.scene_id().expect("a scene").clone();
                 let text = editor.read(cx).text(cx);
+                let words_before = self.project.scene_word_count(&id);
                 // The annotations' ranges refer to the editor's text, so they
                 // are written after the prose.
                 let annotations = editor.read(cx).annotations().clone();
@@ -538,6 +560,11 @@ impl Workspace {
                     .save_scene_prose(&id, &text)
                     .and_then(|()| self.project.set_annotations(&id, annotations.clone()));
                 if result.is_ok() {
+                    let words_after = self.project.scene_word_count(&id);
+                    // The running session counts the words (`writing`).
+                    if let Some(session) = &mut self.writing.running {
+                        session.record(id.as_str(), words_before, words_after);
+                    }
                     self.inspector_dirty = true;
                     // Someone else's annotations merged in on the way to disk.
                     let saved = self.project.annotations(&id);
@@ -694,11 +721,10 @@ impl Workspace {
             recent_commands: self.recent_commands.clone(),
             recent: self.recent_items.clone(),
             views: self.current_view_states(cx),
-            // Milestone 7 fills these: the revision pass (§6) and the
-            // writing session (§5).
+            // Milestone 7 fills these: the revision pass (§6).
             revision_pass: None,
             hide_revision_marks: false,
-            session: None,
+            session: self.writing.running.clone(),
         });
     }
 
@@ -870,7 +896,10 @@ impl Workspace {
     }
 
     fn on_open_item(&mut self, _: &OpenItem, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(item @ (BinderRef::Scene(_) | BinderRef::Entity(_) | BinderRef::EntityType(_))) = self.target(cx) {
+        let target = self.target(cx);
+        if let Some(item @ (BinderRef::Scene(_) | BinderRef::Entity(_) | BinderRef::EntityType(_) | BinderRef::View(_))) =
+            target
+        {
             self.open_item(item, true, window, cx);
             self.on_focus_editor(&FocusEditor, window, cx);
         }
@@ -1138,6 +1167,7 @@ impl Workspace {
         self.review_dirty = true;
         self.update_stale(cx);
         self.refresh_binder(cx);
+        self.refresh_progress(cx);
         self.schedule_commit(cx);
     }
 
@@ -1179,6 +1209,7 @@ impl Workspace {
             Some(Doc::Threads(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Record(sheet)) => sheet.update(cx, |sheet, cx| sheet.focus(window, cx)),
             Some(Doc::Calendar(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
+            Some(Doc::Progress(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             None => {}
         }
     }
@@ -1492,6 +1523,9 @@ impl Workspace {
                             .menu("Open the thread graph", Box::new(OpenThreads))
                             .separator()
                             .menu("New thread…", Box::new(NewThread)),
+                        Some(BinderRef::View(StoryView::Progress)) => menu
+                            .menu("Open progress", Box::new(OpenProgress))
+                            .menu("Set session goal…", Box::new(SetSessionGoal)),
                         _ if entry.item().id == binder::CALENDARS.id() => {
                             menu.menu("New calendar…", Box::new(NewCalendar))
                         }
@@ -1515,6 +1549,7 @@ impl Workspace {
             Some(Doc::Threads(v)) => v.clone().into_any_element(),
             Some(Doc::Record(sheet)) => sheet.clone().into_any_element(),
             Some(Doc::Calendar(editor)) => editor.clone().into_any_element(),
+            Some(Doc::Progress(v)) => v.clone().into_any_element(),
             None => div()
                 .size_full()
                 .flex()
@@ -1562,6 +1597,7 @@ impl Workspace {
             .children(counts.scene.map(|w| format!("Scene: {}", format_count(w))))
             .children(counts.chapter.map(|w| format!("Chapter: {}", format_count(w))))
             .child(format!("Manuscript: {} words", format_count(counts.manuscript)))
+            .children(self.render_session_status(cx))
             .child(div().flex_1())
             .children(self.notice.clone().map(|n| div().text_color(theme.danger).truncate().child(n)))
             .when(problems > 0, |this| {
@@ -1621,7 +1657,7 @@ struct WordCounts {
 }
 
 /// `12345` → `12,345`.
-fn format_count(n: usize) -> String {
+pub(crate) fn format_count(n: usize) -> String {
     let digits = n.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
     for (i, c) in digits.chars().enumerate() {
@@ -1710,6 +1746,8 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_new_thread))
             .on_action(cx.listener(Self::on_new_calendar))
             .on_action(cx.listener(Self::on_mark_up_to_date))
+            .on_action(cx.listener(Self::on_open_progress))
+            .on_action(cx.listener(Self::on_set_session_goal))
             .on_action(cx.listener(Self::on_toggle_inspector))
             .on_action(cx.listener(Self::on_focus_inspector))
             .on_action(cx.listener(Self::on_toggle_bottom_panel))
@@ -1770,6 +1808,7 @@ mod records;
 mod review;
 mod story;
 mod story_info;
+mod writing;
 pub use review::{AcceptProposal, RejectProposal, ToggleBottomPanel};
 #[cfg(test)]
 mod tests;
