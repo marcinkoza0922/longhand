@@ -103,7 +103,7 @@ impl Project {
                 }
                 annotation.target = Some(target.clone());
             }
-            _ => {}
+            Kind::Comment | Kind::NoLink | Kind::Revision | Kind::Other(_) => {}
         }
 
         let id = set.add(annotation, range, &prose);
@@ -144,7 +144,7 @@ impl Project {
             Kind::Suggestion => {
                 set.update(id, |a| a.status = Status::Rejected);
             }
-            other => {
+            other @ (Kind::Link | Kind::NoLink | Kind::Revision | Kind::Other(_)) => {
                 return Err(invalid(format!(
                     "{id} is a {}; only comments and suggestions can be resolved",
                     kind_name(&other)
@@ -180,10 +180,10 @@ pub(super) fn locate_quote(
     let para_of = |at: usize| paras.iter().position(|r| at < r.end).map_or(paras.len().max(1), |i| i + 1);
     let mut hits: Vec<(usize, usize)> = Vec::new();
     let mut from = 0;
-    while let Some(i) = prose[from..].find(quote) {
+    while let Some(i) = prose.get(from..).and_then(|rest| rest.find(quote)) {
         let at = from + i;
         hits.push((at, para_of(at)));
-        from = at + prose[at..].chars().next().map_or(1, char::len_utf8);
+        from = at + prose.get(at..).and_then(|rest| rest.chars().next()).map_or(1, char::len_utf8);
     }
     let shown = short(quote);
     if hits.is_empty() {
@@ -223,11 +223,11 @@ pub(super) fn locate_quote(
                 times(hits.len())
             ));
         }
-        hits = vec![hits[o - 1]];
+        hits = hits.get(o - 1).copied().into_iter().collect();
     }
     if hits.len() > 1 {
         let paras: Vec<usize> = hits.iter().map(|h| h.1).collect();
-        let same_paragraph = paras.windows(2).any(|w| w[0] == w[1]);
+        let same_paragraph = paras.iter().zip(paras.iter().skip(1)).any(|(a, b)| a == b);
         let advice = match (paragraph, same_paragraph) {
             (Some(_), _) => "pass occurrence (1-based, within that paragraph) to pick one".to_owned(),
             (None, false) => "pass paragraph to pick one".to_owned(),
@@ -238,7 +238,9 @@ pub(super) fn locate_quote(
         let place = if paragraph.is_some() { String::new() } else { format!(", in {}", where_(&paras)) };
         return Err(format!("\"{shown}\" occurs {}{within}{place}; {advice}", times(hits.len())));
     }
-    let at = hits[0].0;
+    let Some(&(at, _)) = hits.first() else {
+        return Err(format!("\"{shown}\" isn't in the scene's prose."));
+    };
     Ok(at..at + quote.len())
 }
 
@@ -246,7 +248,7 @@ pub(super) fn locate_quote(
 fn short(quote: &str) -> String {
     const MAX: usize = 60;
     match quote.char_indices().nth(MAX) {
-        Some((at, _)) => format!("{}…", &quote[..at]),
+        Some(_) => format!("{}…", quote.chars().take(MAX).collect::<String>()),
         None => quote.to_owned(),
     }
 }

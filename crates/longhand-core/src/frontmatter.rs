@@ -35,8 +35,10 @@ pub fn split(text: &str) -> Split<'_> {
     let mut offset = 0;
     for line in rest.split_inclusive('\n') {
         let trimmed = line.trim_end_matches(['\n', '\r']).trim_end();
-        if trimmed == "---" || trimmed == "..." {
-            return Split { yaml: Some(&rest[..offset]), body: &rest[offset + line.len()..] };
+        if (trimmed == "---" || trimmed == "...")
+            && let (Some(yaml), Some(body)) = (rest.get(..offset), rest.get(offset + line.len()..))
+        {
+            return Split { yaml: Some(yaml), body };
         }
         offset += line.len();
     }

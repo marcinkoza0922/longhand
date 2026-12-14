@@ -91,7 +91,7 @@ impl Project {
                 }
                 serde_json::from_value::<TimeSpec>(value.clone()).map_err(|e| wrong(e.to_string()))?
             }
-            _ => return Err(wrong(format!("not {} ({value})", value_kind(value)))),
+            Value::Bool(_) | Value::Array(_) => return Err(wrong(format!("not {} ({value})", value_kind(value)))),
         };
         spec.check().map_err(wrong)?;
         if spec.reference() == Some(TimeRef::Event(own.clone())) {
@@ -134,7 +134,7 @@ impl Project {
             let list = match changes {
                 Value::Null => Vec::new(),
                 Value::Array(items) => items.clone(),
-                other => {
+                other @ (Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Object(_)) => {
                     errors.push(format!(
                         "states.{who}: takes the character's complete list of changes, not {} ({other}). {STATES_HELP}",
                         value_kind(other)
@@ -154,7 +154,11 @@ impl Project {
                 (Some(at), true) => {
                     fact.states.remove(at);
                 }
-                (Some(at), false) => fact.states[at].changes = parsed,
+                (Some(at), false) => {
+                    if let Some(states) = fact.states.get_mut(at) {
+                        states.changes = parsed;
+                    }
+                }
                 (None, true) => {}
                 (None, false) => {
                     fact.states.push(CharacterStates { who: who.to_owned(), changes: parsed, extra: toml::Table::new() });

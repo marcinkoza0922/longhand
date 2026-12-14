@@ -8,6 +8,7 @@
 //! project's placed scenes, a few at events, and a few that can't be
 //! placed. Deterministic, so screenshots compare.
 
+use longhand_core::num::LossyFrom;
 use longhand_core::story::records::{Anchor, Change, CharacterStates, Fact, KnowledgeState, READER};
 use longhand_core::story::{Event, StoryRecord as _};
 use longhand_core::{Project, Slug};
@@ -72,7 +73,7 @@ fn main() {
 
     let character = Slug::new("character").unwrap();
     let mut who: Vec<String> = Vec::new();
-    for name in &NAMES[..characters] {
+    for name in NAMES.iter().take(characters) {
         let id = Slug::from_title(name).unwrap();
         if project.entity(&id).is_none() {
             project.create_entity(&character, name).expect("create a character");
@@ -87,15 +88,15 @@ fn main() {
     let mut seed: u64 = 0x5eed;
     let mut next = move |n: usize| {
         seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-        ((seed >> 33) as usize) % n.max(1)
+        usize::lossy_from(seed >> 33) % n.max(1)
     };
     let states =
         [KnowledgeState::Suspects, KnowledgeState::Knows, KnowledgeState::BelievesFalse, KnowledgeState::Forgot];
     for n in 0..facts {
         let statement = format!(
             "{} {} ({}).",
-            capitalize(SUBJECTS[n % SUBJECTS.len()]),
-            PREDICATES[(n / SUBJECTS.len()) % PREDICATES.len()],
+            capitalize(SUBJECTS.get(n % SUBJECTS.len()).copied().unwrap_or_default()),
+            PREDICATES.get((n / SUBJECTS.len()) % PREDICATES.len()).copied().unwrap_or_default(),
             n + 1
         );
         let id = Slug::new(format!("fact-{:03}", n + 1)).unwrap();
@@ -109,12 +110,16 @@ fn main() {
                 changes.push(Change::new(KnowledgeState::Unaware, Anchor::Start));
             }
             for _ in 0..1 + next(3) {
+                // `next(n)` is below `n`, so these lookups always find one.
                 let anchor = match next(12) {
-                    0 if !events.is_empty() => Anchor::Event(events[next(events.len())].clone()),
-                    1 => Anchor::Event(Slug::new("an-event-nobody-wrote").unwrap()),
-                    _ => Anchor::Scene(scenes[next(scenes.len())].clone()),
+                    0 if !events.is_empty() => events.get(next(events.len())).cloned().map(Anchor::Event),
+                    1 => Some(Anchor::Event(Slug::new("an-event-nobody-wrote").unwrap())),
+                    _ => scenes.get(next(scenes.len())).cloned().map(Anchor::Scene),
                 };
-                changes.push(Change::new(states[next(states.len())], anchor));
+                let state = states.get(next(states.len())).copied();
+                if let (Some(anchor), Some(state)) = (anchor, state) {
+                    changes.push(Change::new(state, anchor));
+                }
             }
             fact.states.push(CharacterStates { who: person.to_owned(), changes, extra: toml::Table::new() });
         }

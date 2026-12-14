@@ -8,6 +8,7 @@
 use std::ops::Range;
 
 use crate::markdown::{self, SpanKind};
+use crate::num::LossyFrom;
 
 /// Replace `range` with `text`, then select `selection` (in the new text).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,12 +20,22 @@ pub struct Edit {
 
 impl Edit {
     /// Apply to a string; used by tests and by callers without an editor.
+    /// A range that doesn't fit `text` leaves it unchanged.
     pub fn apply(&self, text: &str) -> String {
+        let (Some(head), Some(tail)) = (text.get(..self.range.start), text.get(self.range.end..)) else {
+            return text.to_owned();
+        };
         let mut out = String::with_capacity(text.len() + self.text.len());
-        out.push_str(&text[..self.range.start]);
+        out.push_str(head);
         out.push_str(&self.text);
-        out.push_str(&text[self.range.end..]);
+        out.push_str(tail);
         out
+    }
+
+    /// Change nothing and keep `selection`: for a selection that doesn't fit
+    /// the text (out of range, or not on character boundaries).
+    fn unchanged(selection: Range<usize>) -> Self {
+        Edit { range: selection.start..selection.start, text: String::new(), selection }
     }
 }
 
@@ -70,9 +81,10 @@ pub fn toggle_inline(text: &str, selection: Range<usize>, style: Inline) -> Edit
     if let Some(span) = enclosing {
         let inner = span.range.start + n..span.range.end - n;
         let clamp = |x: usize| x.clamp(inner.start, inner.end) - n;
+        let Some(unwrapped) = text.get(inner.clone()) else { return Edit::unchanged(selection) };
         return Edit {
             range: span.range.clone(),
-            text: text[inner.clone()].to_owned(),
+            text: unwrapped.to_owned(),
             selection: clamp(selection.start)..clamp(selection.end),
         };
     }
@@ -82,17 +94,20 @@ pub fn toggle_inline(text: &str, selection: Range<usize>, style: Inline) -> Edit
         return Edit { range: at..at, text: format!("{marker}{marker}"), selection: at + n..at + n };
     }
 
-    let selected = &text[selection.clone()];
-    let lead = selected.len() - selected.trim_start().len();
-    let trail = selected.len() - selected.trim_end().len();
-    let inner = &selected[lead..selected.len() - trail];
+    let Some(selected) = text.get(selection.clone()) else { return Edit::unchanged(selection) };
+    let inner = selected.trim();
     if inner.is_empty() {
         return Edit { range: selection.clone(), text: selected.to_owned(), selection };
     }
+    let lead = selected.len() - selected.trim_start().len();
+    let trail = selected.len() - selected.trim_end().len();
+    let (Some(leading), Some(trailing)) = (selected.get(..lead), selected.get(selected.len() - trail..)) else {
+        return Edit::unchanged(selection);
+    };
     let start = selection.start + lead + n;
     Edit {
         range: selection.clone(),
-        text: format!("{}{marker}{inner}{marker}{}", &selected[..lead], &selected[selected.len() - trail..]),
+        text: format!("{leading}{marker}{inner}{marker}{trailing}"),
         selection: start..start + inner.len(),
     }
 }
@@ -101,8 +116,9 @@ pub fn toggle_inline(text: &str, selection: Range<usize>, style: Inline) -> Edit
 /// whitespace around the cursor is replaced by blank lines, so the break
 /// never runs into the surrounding text.
 pub fn insert_scene_break(text: &str, cursor: usize) -> Edit {
-    let before = text[..cursor].trim_end_matches([' ', '\t', '\n', '\r']).len();
-    let after = cursor + (text[cursor..].len() - text[cursor..].trim_start_matches([' ', '\t', '\n', '\r']).len());
+    let Some((head, tail)) = text.split_at_checked(cursor) else { return Edit::unchanged(cursor..cursor) };
+    let before = head.trim_end_matches([' ', '\t', '\n', '\r']).len();
+    let after = cursor + (tail.len() - tail.trim_start_matches([' ', '\t', '\n', '\r']).len());
     let lead = if before == 0 { "" } else { "\n\n" };
     let trail = "\n\n";
     let replacement = format!("{lead}***{trail}");
@@ -114,9 +130,12 @@ pub fn insert_scene_break(text: &str, cursor: usize) -> Edit {
 /// non-blank line is already quoted, the `> ` markers are removed; otherwise
 /// they're added to the lines that lack them.
 pub fn toggle_quote(text: &str, selection: Range<usize>) -> Edit {
-    let start = text[..selection.start].rfind('\n').map_or(0, |i| i + 1);
-    let end = text[selection.end..].find('\n').map_or(text.len(), |i| selection.end + i);
-    let block = &text[start..end];
+    let (Some(head), Some(tail)) = (text.get(..selection.start), text.get(selection.end..)) else {
+        return Edit::unchanged(selection);
+    };
+    let start = head.rfind('\n').map_or(0, |i| i + 1);
+    let end = tail.find('\n').map_or(text.len(), |i| selection.end + i);
+    let Some(block) = text.get(start..end) else { return Edit::unchanged(selection) };
 
     let is_quoted = |line: &str| line.trim_start().starts_with('>');
     let all_quoted = block.lines().filter(|l| !l.trim().is_empty()).all(is_quoted)
@@ -136,12 +155,12 @@ pub fn toggle_quote(text: &str, selection: Range<usize>) -> Edit {
             out.push_str(line);
             0
         } else if all_quoted {
-            let indent = line.len() - line.trim_start().len();
-            let rest = &line[indent + 1..];
+            let (indent, quoted) = line.split_at_checked(line.len() - line.trim_start().len()).unwrap_or(("", line));
+            let rest = quoted.strip_prefix('>').unwrap_or(quoted);
             let rest = rest.strip_prefix(' ').unwrap_or(rest);
-            out.push_str(&line[..indent]);
+            out.push_str(indent);
             out.push_str(rest);
-            rest.len() as isize - line.len() as isize + indent as isize
+            -isize::lossy_from(quoted.len() - rest.len())
         } else if is_quoted(line) {
             out.push_str(line);
             0
@@ -159,7 +178,7 @@ pub fn toggle_quote(text: &str, selection: Range<usize>) -> Edit {
         offset += line.len();
     }
     let new_end = start + out.len();
-    let fix = |x: usize, shift: isize| (x as isize + shift).clamp(start as isize, new_end as isize) as usize;
+    let fix = |x: usize, shift: isize| x.saturating_add_signed(shift).clamp(start, new_end);
     Edit { range: start..end, selection: fix(selection.start, shift_start)..fix(selection.end, shift_end), text: out }
 }
 
@@ -207,6 +226,12 @@ mod tests {
     #[test]
     fn italic_inside_bold_wraps_rather_than_unwrapping_the_bold() {
         assert_eq!(run("**very [loud]**", italic), "**very *[loud]***");
+    }
+
+    #[test]
+    fn selection_of_only_spaces_is_left_alone() {
+        assert_eq!(run("a[  ]b", italic), "a[  ]b");
+        assert_eq!(italic("é", 0..1), Edit::unchanged(0..1));
     }
 
     #[test]

@@ -9,6 +9,7 @@ use harper_core::{Span, Token, TokenKind};
 use pulldown_cmark::{Event, Options, Tag, TagEnd};
 
 use super::ParagraphKey;
+use crate::num::LossyFrom;
 
 /// Byte offset of every char of a text, and of its end.
 pub(super) struct CharOffsets(Vec<usize>);
@@ -19,7 +20,8 @@ impl CharOffsets {
     }
 
     pub(super) fn byte(&self, char_index: usize) -> usize {
-        self.0[char_index.min(self.0.len() - 1)]
+        // The last entry is the text's end, for any index past it.
+        self.0.get(char_index).or(self.0.last()).copied().unwrap_or_default()
     }
 
     /// The char at `byte` (a char boundary).
@@ -39,9 +41,11 @@ pub(super) fn tokenize(text: &str, source: &[char], offsets: &CharOffsets) -> Ve
     let char_span = |range: &Range<usize>| Span::new(offsets.char(range.start), offsets.char(range.end));
     // Tokenize the prose in a byte range with Harper's plain-English parser.
     let prose = |bytes: Range<usize>, tokens: &mut Vec<Token>| {
-        if bytes.start < bytes.end {
-            let span = char_span(&bytes);
-            tokens.extend(PlainEnglish.parse(&source[span.start..span.end]).into_iter().map(|mut token| {
+        let span = char_span(&bytes);
+        if bytes.start < bytes.end
+            && let Some(chars) = source.get(span.start..span.end)
+        {
+            tokens.extend(PlainEnglish.parse(chars).into_iter().map(|mut token| {
                 token.span.push_by(span.start);
                 token
             }));
@@ -58,6 +62,7 @@ pub(super) fn tokenize(text: &str, source: &[char], offsets: &CharOffsets) -> Ve
     for (event, range) in pulldown_cmark::Parser::new_ext(text, Options::ENABLE_FOOTNOTES).into_offset_iter() {
         match event {
             Event::Start(tag) => {
+                #[expect(clippy::wildcard_enum_match_arm, reason = "pulldown-cmark's many tags: the rest change nothing")]
                 match tag {
                     Tag::FootnoteDefinition(_) => footnotes += 1,
                     Tag::Heading { .. } if footnotes == 0 => {
@@ -80,6 +85,7 @@ pub(super) fn tokenize(text: &str, source: &[char], offsets: &CharOffsets) -> Ve
             }
             Event::End(end) => {
                 stack.pop();
+                #[expect(clippy::wildcard_enum_match_arm, reason = "pulldown-cmark's many tags: the rest change nothing")]
                 match end {
                     TagEnd::FootnoteDefinition => footnotes -= 1,
                     TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::Item | TagEnd::CodeBlock if footnotes == 0 => {
@@ -110,7 +116,11 @@ pub(super) fn tokenize(text: &str, source: &[char], offsets: &CharOffsets) -> Ve
                 tokens.push(Token::new(char_span(&range), TokenKind::Unlintable))
             }
             // Footnote references, scene breaks: not prose.
-            _ => {}
+            Event::InlineMath(_)
+            | Event::DisplayMath(_)
+            | Event::FootnoteReference(_)
+            | Event::Rule
+            | Event::TaskListMarker(_) => {}
         }
     }
     tokens
@@ -133,10 +143,20 @@ impl ParagraphKey {
                 let kind = match t.kind {
                     TokenKind::Unlintable => 1,
                     TokenKind::HeadingStart => 2,
-                    TokenKind::Newline(n) => 2 + n.min(250) as u8,
-                    _ => 0,
+                    TokenKind::Newline(n) => 2 + u8::lossy_from(n.min(250)),
+                    TokenKind::Word(_)
+                    | TokenKind::Punctuation(_)
+                    | TokenKind::Decade
+                    | TokenKind::Number(_)
+                    | TokenKind::Space(_)
+                    | TokenKind::EmailAddress
+                    | TokenKind::Url
+                    | TokenKind::Hostname
+                    | TokenKind::ParagraphBreak
+                    | TokenKind::Regexish => 0,
                 };
-                ((t.span.start - start) as u32, (t.span.end - start) as u32, kind)
+                let relative = |at: usize| u32::lossy_from(at.saturating_sub(start));
+                (relative(t.span.start), relative(t.span.end), kind)
             })
             .collect();
         Self { text: text.into(), tokens }
@@ -152,13 +172,13 @@ fn dialect_syntax(text: &str) -> Vec<Range<usize>> {
     for line in text.split_inclusive('\n') {
         let content = line.trim_end_matches(['\n', '\r']);
         let indent = content.len() - content.trim_start().len();
-        if content[indent..].starts_with(":::") {
+        if content.trim_start().starts_with(":::") {
             out.push(offset + indent..offset + content.len());
         } else {
             let mut from = 0;
-            while let Some(i) = content[from..].find("]{") {
+            while let Some(i) = content.get(from..).and_then(|rest| rest.find("]{")) {
                 let open = from + i + 1;
-                match content[open..].find('}') {
+                match content.get(open..).and_then(|rest| rest.find('}')) {
                     Some(close) => {
                         out.push(offset + open..offset + open + close + 1);
                         from = open + close + 1;

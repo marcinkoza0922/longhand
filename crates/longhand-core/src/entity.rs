@@ -215,7 +215,11 @@ impl EntityMeta {
             let Some(value) = self.extra.get(&field.key) else { continue };
             let ids: Vec<&serde_json::Value> = match value {
                 serde_json::Value::Array(items) => items.iter().collect(),
-                other => vec![other],
+                other @ (serde_json::Value::Null
+                | serde_json::Value::Bool(_)
+                | serde_json::Value::Number(_)
+                | serde_json::Value::String(_)
+                | serde_json::Value::Object(_)) => vec![other],
             };
             for id in ids {
                 if let Some(slug) = id.as_str().and_then(|s| Slug::new(s).ok()) {
@@ -236,7 +240,7 @@ fn is_empty_value(value: &serde_json::Value) -> bool {
         serde_json::Value::String(s) => s.trim().is_empty(),
         serde_json::Value::Array(items) => items.is_empty(),
         serde_json::Value::Object(map) => map.is_empty(),
-        _ => false,
+        serde_json::Value::Bool(_) | serde_json::Value::Number(_) => false,
     }
 }
 
@@ -246,7 +250,10 @@ fn alias_text(value: &serde_json::Value) -> Option<String> {
     let text = match value {
         serde_json::Value::String(s) => s.trim().to_owned(),
         serde_json::Value::Number(n) => n.to_string(),
-        _ => return None,
+        serde_json::Value::Null
+        | serde_json::Value::Bool(_)
+        | serde_json::Value::Array(_)
+        | serde_json::Value::Object(_) => return None,
     };
     (!text.is_empty()).then_some(text)
 }

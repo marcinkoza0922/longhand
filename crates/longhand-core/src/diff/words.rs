@@ -5,6 +5,7 @@
 use similar::{Algorithm, ChangeTag, TextDiff};
 
 use super::{MIN_WORD_RATIO, Span};
+use crate::num::LossyFrom;
 
 /// Split an edited line (or value) and its new version into spans, marking
 /// the words that differ. Lines with little in common are left unmarked:
@@ -16,7 +17,7 @@ pub fn words(old: &str, new: &str) -> (Vec<Span>, Vec<Span>) {
     let count = |text: &str| text.split_whitespace().count();
     let same = diff.iter_all_changes().filter(|c| c.tag() == ChangeTag::Equal && !c.value().trim().is_empty()).count();
     let total = count(old) + count(new);
-    if total == 0 || (2 * same) as f32 / (total as f32) < MIN_WORD_RATIO {
+    if total == 0 || f32::lossy_from(2 * same) / f32::lossy_from(total) < MIN_WORD_RATIO {
         let whole = |text: &str| vec![Span { text: text.to_owned(), changed: false }];
         return (whole(old), whole(new));
     }
@@ -51,7 +52,7 @@ pub(super) fn tokens(text: &str) -> Vec<&str> {
         if at == start {
             continue;
         }
-        let prev = chars[i - 1].1;
+        let Some(&(_, prev)) = i.checked_sub(1).and_then(|j| chars.get(j)) else { continue };
         let next = chars.get(i + 1).map(|&(_, n)| n);
         // An apostrophe between letters stays in the word (didn't, Mara's).
         let apostrophe = |c: char| c == '\'' || c == '’';
@@ -61,15 +62,19 @@ pub(super) fn tokens(text: &str) -> Vec<&str> {
         let same = match kind(prev) {
             0 => in_word(c, prev, next),
             1 => kind(c) == 1,
-            _ => apostrophe(prev) && kind(c) == 0 && i >= 2 && chars[i - 2].1.is_alphanumeric(),
+            _ => {
+                apostrophe(prev)
+                    && kind(c) == 0
+                    && i.checked_sub(2).and_then(|j| chars.get(j)).is_some_and(|&(_, c)| c.is_alphanumeric())
+            }
         };
         if !same {
-            out.push(&text[start..at]);
+            out.extend(text.get(start..at));
             start = at;
         }
     }
     if start < text.len() {
-        out.push(&text[start..]);
+        out.extend(text.get(start..));
     }
     out
 }

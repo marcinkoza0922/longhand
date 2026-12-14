@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::num::LossyFrom;
+
 pub const MANIFEST_FILE: &str = "longhand.toml";
 
 /// Version of the on-disk format this build writes.
@@ -202,7 +204,7 @@ impl Versioning {
 }
 
 fn mb_to_bytes(mb: f64) -> u64 {
-    (mb.max(0.) * 1024. * 1024.) as u64
+    u64::lossy_from(mb.max(0.) * 1024. * 1024.)
 }
 
 /// `[language]` in `longhand.toml`: the project dictionary and Harper rules

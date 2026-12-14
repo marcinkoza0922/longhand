@@ -20,7 +20,7 @@ pub(super) fn fields_of(yaml: Option<&str>) -> Option<Vec<(String, serde_json::V
             order.push(key.clone());
         }
     }
-    Some(order.into_iter().map(|k| (k.clone(), map[&k].clone())).collect())
+    Some(order.into_iter().filter_map(|k| Some((k.clone(), map.get(&k)?.clone()))).collect())
 }
 
 /// The top-level keys of a YAML mapping, in the order the text has them.
@@ -149,6 +149,9 @@ fn nested_text(value: &serde_json::Value) -> String {
             let entries: Vec<String> = map.iter().map(|(k, v)| format!("{k}: {}", nested_text(v))).collect();
             format!("{{{}}}", entries.join(", "))
         }
-        other => value_text(other),
+        other @ (serde_json::Value::Null
+        | serde_json::Value::Bool(_)
+        | serde_json::Value::Number(_)
+        | serde_json::Value::String(_)) => value_text(other),
     }
 }
