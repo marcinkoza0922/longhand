@@ -9,7 +9,8 @@ use crate::Slug;
 /// prose (its body, as in the file).
 pub fn prose_hash(prose: &str) -> String {
     let hash = blake3::hash(prose.as_bytes()).to_hex();
-    format!("b3:{}", &hash[..16])
+    let short: String = hash.chars().take(16).collect();
+    format!("b3:{short}")
 }
 
 /// Why a source makes a record stale.

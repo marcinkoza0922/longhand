@@ -55,6 +55,11 @@ const SENTENCES: &[&str] = &[
     "The wind came round to the west before midnight.",
 ];
 
+/// The `n`th of [`SENTENCES`], going round.
+fn sentence(n: usize) -> &'static str {
+    SENTENCES.iter().cycle().nth(n).copied().unwrap_or_default()
+}
+
 /// A manuscript of [`CHAPTERS`], from a throwaway project, as Markdown
 /// or DOCX.
 fn sample(out: &Path, docx: bool) -> Result<PathBuf> {
@@ -63,15 +68,20 @@ fn sample(out: &Path, docx: bool) -> Result<PathBuf> {
         fs::remove_dir_all(&dir)?;
     }
     let mut project = Project::create(dir.join("project"), "Harbour")?;
-    let first = project.structure.chapters[0].id.clone();
-    project.rename_chapter(&first, CHAPTERS[0].0)?;
-    let untitled = project.structure.chapters[0].scenes[0].clone();
+    let first_chapter = project.structure.chapters.first().ok_or("a new project has a chapter")?;
+    let first = first_chapter.id.clone();
+    let untitled = first_chapter.scenes.first().ok_or("a new project has a scene")?.clone();
     let mut n = 0;
     for (ix, (title, scenes)) in CHAPTERS.iter().enumerate() {
-        let chapter = if ix == 0 { first.clone() } else { project.create_chapter(title)? };
+        let chapter = if ix == 0 {
+            project.rename_chapter(&first, title)?;
+            first.clone()
+        } else {
+            project.create_chapter(title)?
+        };
         for (at, scene) in scenes.iter().enumerate() {
             let paragraphs: Vec<String> = (0..4 + (n % 3))
-                .map(|p| (0..3).map(|s| SENTENCES[(n + p * 3 + s) % SENTENCES.len()]).collect::<Vec<_>>().join(" "))
+                .map(|p| (0..3).map(|s| sentence(n + p * 3 + s)).collect::<Vec<_>>().join(" "))
                 .collect();
             let prose = paragraphs.join("\n\n");
             if n == 0 {

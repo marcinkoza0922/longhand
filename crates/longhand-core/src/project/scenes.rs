@@ -151,8 +151,9 @@ impl Project {
         }
         self.mentions.remove_scene(id);
         self.update_scene_mentions(new_id);
-        if let Some((c, s)) = self.structure.position(id) {
-            self.structure.chapters[c].scenes[s] = new_id.clone();
+        let placed = self.structure.position(id);
+        if let Some(slot) = placed.and_then(|(c, s)| self.structure.chapters.get_mut(c)?.scenes.get_mut(s)) {
+            *slot = new_id.clone();
             self.save_structure()?;
         }
         let (old_notes, new_notes) = (self.annotations_path(id), self.annotations_path(new_id));

@@ -75,10 +75,18 @@ impl Resolved {
         let fg = c.foreground.over(bg).ensure_contrast(bg, MIN_TEXT_CONTRAST);
         let legible = |color: Color| color.ensure_contrast(bg, MIN_COLOR_CONTRAST);
         let given = [c.red, c.green, c.yellow, c.blue, c.magenta, c.cyan];
-        let ansi: [Color; 6] = std::array::from_fn(|i| legible(given[i].unwrap_or(DEFAULT_ANSI[i])));
+        let mut ansi = DEFAULT_ANSI;
+        for (slot, given) in ansi.iter_mut().zip(given) {
+            *slot = legible(given.unwrap_or(*slot));
+        }
         let given_bright =
             [c.bright_red, c.bright_green, c.bright_yellow, c.bright_blue, c.bright_magenta, c.bright_cyan];
-        let bright = std::array::from_fn(|i| given_bright[i].map(legible).unwrap_or(ansi[i]));
+        let mut bright = ansi;
+        for (slot, given) in bright.iter_mut().zip(given_bright) {
+            if let Some(given) = given {
+                *slot = legible(given);
+            }
+        }
         let [red, green, yellow, blue, _, _] = ansi;
         let accent = legible(c.accent.unwrap_or(blue));
         let selection =
@@ -261,8 +269,8 @@ fn derived(r: &Resolved, semantic: &[Color; 8]) -> BTreeMap<&'static str, Color>
     set("slider.thumb.background", bg);
     set("progress.bar.background", r.accent);
 
-    for (i, c) in semantic.iter().take(5).enumerate() {
-        set(["chart.1", "chart.2", "chart.3", "chart.4", "chart.5"][i], *c);
+    for (key, c) in ["chart.1", "chart.2", "chart.3", "chart.4", "chart.5"].into_iter().zip(semantic) {
+        set(key, *c);
     }
     set("chart.bullish", r.success);
     set("chart.bearish", r.danger);

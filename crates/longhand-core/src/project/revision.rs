@@ -91,8 +91,9 @@ pub fn next_pass_color(passes: &[RevisionPass]) -> &'static str {
     THREAD_COLORS
         .iter()
         .find(|slot| !passes.iter().any(|p| p.color == **slot))
+        .or_else(|| THREAD_COLORS.iter().cycle().nth(passes.len()))
         .copied()
-        .unwrap_or(THREAD_COLORS[passes.len() % THREAD_COLORS.len()])
+        .unwrap_or_default()
 }
 
 fn no_pass(id: &str) -> Error {

@@ -4,6 +4,7 @@
 
 use std::sync::{LazyLock, OnceLock};
 
+use longhand_core::num::LossyFrom;
 use typst::diag::{FileError, FileResult, Severity, SourceDiagnostic};
 use typst::foundations::{Bytes, Datetime, Duration};
 use typst::syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot};
@@ -84,11 +85,11 @@ impl World for LonghandWorld {
                 if !seconds.is_finite() || seconds.abs() > 86_400.0 {
                     return None;
                 }
-                let offset = jiff::tz::Offset::from_seconds(seconds as i32).ok()?;
+                let offset = jiff::tz::Offset::from_seconds(i32::lossy_from(seconds)).ok()?;
                 now.to_zoned_datetime(jiff::tz::TimeZone::fixed(offset)).date()
             }
         };
-        Datetime::from_ymd(date.year().into(), date.month() as u8, date.day() as u8)
+        Datetime::from_ymd(date.year().into(), u8::try_from(date.month()).ok()?, u8::try_from(date.day()).ok()?)
     }
 }
 
@@ -112,11 +113,12 @@ fn report(world: &LonghandWorld, errors: &[SourceDiagnostic]) -> String {
     let mut lines = Vec::new();
     for error in errors.iter().filter(|e| e.severity == Severity::Error) {
         let mut line = error.message.to_string();
-        if let Some(range) = world.range(error.span) {
-            let start = range.start.min(text.len());
-            let number = text[..start].matches('\n').count() + 1;
-            let source_line = text[..start].rfind('\n').map_or(0, |i| i + 1);
-            let source_line = text[source_line..].lines().next().unwrap_or("").trim();
+        if let Some(range) = world.range(error.span)
+            && let Some(before) = text.get(..range.start.min(text.len()))
+        {
+            let number = before.matches('\n').count() + 1;
+            let line_start = before.rfind('\n').map_or(0, |i| i + 1);
+            let source_line = text.get(line_start..).unwrap_or("").lines().next().unwrap_or("").trim();
             let source_line: String = source_line.chars().take(100).collect();
             line = format!("line {number}: {line} (in `{source_line}`)");
         }

@@ -231,7 +231,7 @@ fn retarget_time(spec: &mut Option<TimeSpec>, target: &StoryTarget, new: &Slug) 
         StoryTarget::Calendar(old) => retarget_option(&mut spec.calendar, old, new),
         StoryTarget::Event(old) => relatives.fold(false, |hit, r| retarget_option(&mut r.event, old, new) | hit),
         StoryTarget::Scene(old) => relatives.fold(false, |hit, r| retarget_option(&mut r.scene, old, new) | hit),
-        _ => false,
+        StoryTarget::Entity(_) | StoryTarget::Fact(_) | StoryTarget::Thread(_) => false,
     }
 }
 
@@ -314,7 +314,7 @@ fn retarget_thread(thread: &mut Thread, target: &StoryTarget, new: &Slug) -> Vec
     match target {
         StoryTarget::Event(old) => fields.hit("events", retarget_slugs(&mut thread.events, old, new)),
         StoryTarget::Scene(old) => fields.hit("source_hashes", retarget_hashes(&mut thread.source_hashes, old, new)),
-        _ => {}
+        StoryTarget::Entity(_) | StoryTarget::Fact(_) | StoryTarget::Thread(_) | StoryTarget::Calendar(_) => {}
     }
     fields.0
 }
@@ -349,7 +349,7 @@ fn retarget_entity(meta: &mut EntityMeta, ty: Option<&EntityType>, target: &Stor
                 fields.hit(field.key.clone(), hit);
             }
         }
-        _ => {}
+        StoryTarget::Entity(_) | StoryTarget::Event(_) | StoryTarget::Fact(_) | StoryTarget::Thread(_) => {}
     }
     fields.0
 }

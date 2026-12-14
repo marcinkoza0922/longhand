@@ -29,6 +29,7 @@ use jiff::{SignedDuration, Span, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::manifest::Goals;
+use crate::num::LossyFrom;
 use crate::{Error, Problem, Result};
 
 /// The session history, relative to the project root.
@@ -70,7 +71,7 @@ impl Session {
 
     /// Words added less words removed.
     pub fn net(&self) -> i64 {
-        self.added as i64 - self.removed as i64
+        net_words(self.added, self.removed)
     }
 
     /// Nothing was added or removed: not worth a line.
@@ -85,12 +86,12 @@ impl Session {
 
     /// A save took `scene` from `before` words to `after`.
     pub fn record(&mut self, scene: &str, before: usize, after: usize) {
-        let delta = after as i64 - before as i64;
+        let delta = i64::lossy_from(after) - i64::lossy_from(before);
         if delta == 0 {
             return;
         }
         if delta > 0 {
-            self.added += delta as u64;
+            self.added += delta.unsigned_abs();
         } else {
             self.removed += delta.unsigned_abs();
         }
@@ -113,7 +114,7 @@ impl Session {
 
     /// Whether the session reached its goal (`None` without one).
     pub fn met_goal(&self) -> Option<bool> {
-        self.goal.filter(|g| *g > 0).map(|g| self.net() >= g as i64)
+        self.goal.filter(|g| *g > 0).map(|g| self.net() >= i64::lossy_from(g))
     }
 
     /// The JSON line, without its newline.
@@ -228,8 +229,13 @@ pub struct DayTotal {
 
 impl DayTotal {
     pub fn net(&self) -> i64 {
-        self.added as i64 - self.removed as i64
+        net_words(self.added, self.removed)
     }
+}
+
+/// `added - removed`, each saturated to `i64` first.
+fn net_words(added: u64, removed: u64) -> i64 {
+    i64::lossy_from(added) - i64::lossy_from(removed)
 }
 
 /// The writing of each day that has any, by the local day of each
@@ -269,7 +275,7 @@ pub fn streak(days: &BTreeMap<Date, DayTotal>, today: Date, daily: Option<u64>) 
     let daily = daily.filter(|d| *d > 0);
     let counts = |date: Date| {
         days.get(&date).is_some_and(|day| match daily {
-            Some(goal) => day.net() >= goal as i64,
+            Some(goal) => day.net() >= i64::lossy_from(goal),
             None => day.sessions > 0,
         })
     };
@@ -286,7 +292,7 @@ pub fn streak(days: &BTreeMap<Date, DayTotal>, today: Date, daily: Option<u64>) 
 /// Net words a day over the last [`PACE_DAYS`] days, today included.
 pub fn pace(days: &BTreeMap<Date, DayTotal>, today: Date) -> f64 {
     let total: i64 = last_days(days, today, PACE_DAYS).iter().map(|(_, day)| day.net()).sum();
-    total as f64 / PACE_DAYS as f64
+    f64::lossy_from(total) / f64::lossy_from(PACE_DAYS)
 }
 
 /// The day `words_left` would be written at `pace` words a day, starting
@@ -299,15 +305,15 @@ pub fn projected_finish(words_left: u64, pace: f64, today: Date) -> Option<Date>
         return None;
     }
     // Today is the first of the days; a hundred years is "never".
-    let days = (words_left as f64 / pace).ceil().min(36_500.) as i64;
+    let days = i64::lossy_from((f64::lossy_from(words_left) / pace).ceil().min(36_500.));
     add_days(today, days - 1)
 }
 
 /// Words a day, from today to `deadline` (both included), to write
 /// `words_left`: `None` once the deadline has passed.
 pub fn needed_per_day(words_left: u64, today: Date, deadline: Date) -> Option<u64> {
-    let days = days_between(today, deadline) + 1;
-    (days > 0).then(|| words_left.div_ceil(days as u64))
+    let days = u64::try_from(days_between(today, deadline) + 1).ok().filter(|d| *d > 0)?;
+    Some(words_left.div_ceil(days))
 }
 
 /// `[goals] deadline` as a date (`YYYY-MM-DD`).
@@ -352,7 +358,7 @@ pub struct Progress {
 pub fn progress(sessions: &[Session], goals: &Goals, manuscript: usize, now: Timestamp, tz: &TimeZone) -> Progress {
     let today = local_date(now, tz);
     let days = by_day(sessions, tz);
-    let manuscript = manuscript as u64;
+    let manuscript = u64::lossy_from(manuscript);
     let target = goals.words.filter(|w| *w > 0);
     let words_left = target.map(|t| t.saturating_sub(manuscript));
     let deadline = goals.deadline.as_deref().filter(|d| !d.trim().is_empty()).map(parse_deadline);

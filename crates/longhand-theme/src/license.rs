@@ -174,7 +174,7 @@ pub fn helix(stem: &str, text: &str, license_files: &[(String, String)]) -> Lice
     for (file, contents) in license_files {
         let file_stem = file.rsplit_once('.').map_or(file.as_str(), |(s, _)| s);
         let matches =
-            stem == file_stem || (stem.starts_with(file_stem) && stem[file_stem.len()..].starts_with(['_', '-']));
+            stem == file_stem || stem.strip_prefix(file_stem).is_some_and(|rest| rest.starts_with(['_', '-']));
         if matches
             && let Some(spdx) = identify_license_text(contents)
             && best.is_none_or(|(len, _, _)| file_stem.len() > len)
@@ -237,8 +237,7 @@ pub fn parse_iterm_credits(markdown: &str) -> BTreeMap<String, String> {
     for paragraph in markdown.split("\n\n") {
         let text = paragraph.split_whitespace().collect::<Vec<_>>().join(" ");
         let text = text.strip_prefix("The ").unwrap_or(&text);
-        let Some(by) = text.find(" by ") else { continue };
-        let subject = &text[..by];
+        let Some((subject, rest)) = text.split_once(" by ") else { continue };
         let Some(end) = [" themes were ", " theme was ", " themes are ", " theme is ", " were ", " was "]
             .iter()
             .filter_map(|m| subject.find(m))
@@ -246,8 +245,7 @@ pub fn parse_iterm_credits(markdown: &str) -> BTreeMap<String, String> {
         else {
             continue;
         };
-        let names = &subject[..end];
-        let rest = &text[by + 4..];
+        let Some(names) = subject.get(..end) else { continue };
         let author = if let Some(link) = rest.strip_prefix('[') {
             link.split(']').next().unwrap_or("")
         } else {

@@ -25,6 +25,7 @@ impl Color {
     pub const WHITE: Color = Color::rgb(255, 255, 255);
     pub const TRANSPARENT: Color = Color { r: 0., g: 0., b: 0., a: 0. };
 
+    #[expect(clippy::as_conversions, reason = "u8 to f32 is exact, and `f32::from` can't be called in a const fn")]
     pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
         Self { r: r as f32 / 255., g: g as f32 / 255., b: b as f32 / 255., a: 1. }
     }
@@ -39,8 +40,8 @@ impl Color {
         if !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
             return None;
         }
-        let digit = |i: usize| u8::from_str_radix(&hex[i..i + 1], 16).ok().map(|d| d * 17);
-        let pair = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
+        let digit = |i: usize| u8::from_str_radix(hex.get(i..i + 1)?, 16).ok().map(|d| d * 17);
+        let pair = |i: usize| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok();
         let (r, g, b, a) = match hex.len() {
             3 => (digit(0)?, digit(1)?, digit(2)?, 255),
             4 => (digit(0)?, digit(1)?, digit(2)?, digit(3)?),
@@ -53,7 +54,6 @@ impl Color {
 
     /// `#rrggbb`, or `#rrggbbaa` when not opaque.
     pub fn to_hex(self) -> String {
-        let byte = |c: f32| (c.clamp(0., 1.) * 255.).round() as u8;
         let (r, g, b, a) = (byte(self.r), byte(self.g), byte(self.b), byte(self.a));
         if a == 255 { format!("#{r:02x}{g:02x}{b:02x}") } else { format!("#{r:02x}{g:02x}{b:02x}{a:02x}") }
     }
@@ -88,7 +88,8 @@ impl Color {
     /// `t` of the way from this color to `other`, in OKLab.
     pub fn mix(self, other: Color, t: f32) -> Self {
         let (a, b) = (self.to_oklab(), other.to_oklab());
-        let lab = [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t);
+        let ([al, aa, ab], [bl, ba, bb]) = (a, b);
+        let lab = [(al, bl), (aa, ba), (ab, bb)].map(|(from, to)| from + (to - from) * t);
         Self::from_oklab(lab).with_alpha(self.a + (other.a - self.a) * t)
     }
 
@@ -169,8 +170,11 @@ impl Color {
     /// Of `candidates`, the one that contrasts most with this color: the
     /// text color for a button of this color.
     pub fn best_text(self, candidates: &[Color]) -> Color {
-        let mut best = candidates[0];
-        for &c in &candidates[1..] {
+        let Some((&first, rest)) = candidates.split_first() else {
+            return if self.is_dark() { Color::WHITE } else { Color::BLACK };
+        };
+        let mut best = first;
+        for &c in rest {
             if c.contrast(self) > best.contrast(self) {
                 best = c;
             }
@@ -189,6 +193,12 @@ impl Color {
         });
         Self { r, g, b, a: 1. }
     }
+}
+
+/// A channel (0–1, clamped) as a byte, rounded to nearest.
+#[expect(clippy::as_conversions, reason = "the value is rounded and within 0–255; there's no `From` for floats")]
+fn byte(c: f32) -> u8 {
+    (c.clamp(0., 1.) * 255.).round() as u8
 }
 
 fn oklab_to_linear([l, a, b]: [f32; 3]) -> [f32; 3] {

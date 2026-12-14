@@ -247,19 +247,18 @@ fn resolve(dir: &str, target: &str) -> Option<String> {
 
 /// `%20` and other percent escapes in a link target.
 fn decode(target: &str) -> String {
-    let bytes = target.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        let hex = (bytes[i] == b'%').then(|| target.get(i + 1..i + 3)).flatten();
+    let mut out = Vec::with_capacity(target.len());
+    let mut rest = target.as_bytes();
+    while let Some((&byte, tail)) = rest.split_first() {
+        let hex = (byte == b'%').then(|| tail.get(..2)).flatten().and_then(|h| std::str::from_utf8(h).ok());
         match hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
             Some(b) => {
                 out.push(b);
-                i += 3;
+                rest = tail.get(2..).unwrap_or_default();
             }
             None => {
-                out.push(bytes[i]);
-                i += 1;
+                out.push(byte);
+                rest = tail;
             }
         }
     }

@@ -4,6 +4,7 @@
 
 use super::{Calendar, Calendars, DateTime, counted};
 use crate::Slug;
+use crate::num::LossyFrom;
 use crate::story::time::{Precision, Span};
 
 impl Calendars {
@@ -35,7 +36,9 @@ impl Calendars {
         let units: &[Unit] = match span.precision {
             Precision::Month => &[Unit::Month, Unit::Day],
             Precision::Day => &[Unit::Day],
-            _ => &[Unit::Year, Unit::Month, Unit::Day],
+            Precision::Year | Precision::Minute | Precision::Second | Precision::Range => {
+                &[Unit::Year, Unit::Month, Unit::Day]
+            }
         };
         match units.iter().find(|&&unit| shown.starts(span.start, unit) && shown.starts(span.end, unit)) {
             Some(&unit) => shown.range(span.start, span.end, unit),
@@ -53,22 +56,22 @@ impl Calendars {
             return "the same day".into();
         }
         let direction = if diff > 0 { "later" } else { "earlier" };
-        let seconds = diff.unsigned_abs() as f64;
+        let seconds = f64::lossy_from(diff.unsigned_abs());
         if seconds < 60.0 {
             return format!("moments {direction}");
         }
         let calendar = self.default_calendar();
-        let day = calendar.seconds_per_day().max(1) as f64;
+        let day = f64::lossy_from(calendar.seconds_per_day().max(1));
         let year = calendar.average_year_days() * day;
-        let month = year / calendar.months.len().max(1) as f64;
-        let count = |n: f64, unit: &str| counted(n.max(1.0) as i64, unit);
+        let month = year / f64::lossy_from(calendar.months.len().max(1));
+        let count = |n: f64, unit: &str| counted(i64::lossy_from(n.max(1.0)), unit);
         let words = if seconds < 3600.0 {
             count((seconds / 60.0).floor(), "minute")
         } else if seconds < day {
             count((seconds / 3600.0).floor(), "hour")
         } else if seconds < month {
             count((seconds / day).floor(), "day")
-        } else if (seconds / month).round() < calendar.months.len() as f64 {
+        } else if (seconds / month).round() < f64::lossy_from(calendar.months.len()) {
             format!("about {}", count((seconds / month).round(), "month"))
         } else {
             count((seconds / year).round(), "year")
@@ -116,7 +119,7 @@ impl Shown<'_> {
     }
 
     fn month(&self, d: &DateTime) -> &str {
-        self.calendar.months.get(d.month as usize - 1).map_or("", |m| m.name.as_str())
+        self.calendar.month(d.month).map_or("", |m| m.name.as_str())
     }
 
     /// "14 Thaw 1182 AC".

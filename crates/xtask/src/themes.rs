@@ -183,8 +183,8 @@ fn git(dir: Option<&Path>, args: &[String]) -> Result<String> {
 /// The iTerm2-Color-Schemes release Ghostty pins: its `build.zig.zon` has
 /// `.iterm2_themes = .{ .url = ".../ghostty-themes-release-20261207-150629-efd3818.tgz", … }`.
 fn iterm_tag(zon: &str) -> Option<String> {
-    let start = zon.find(".iterm2_themes")?;
-    let url = zon[start..].split(".url").nth(1)?.split('"').nth(1)?;
+    let (_, pinned) = zon.split_once(".iterm2_themes")?;
+    let url = pinned.split(".url").nth(1)?.split('"').nth(1)?;
     let file = url.rsplit('/').next()?;
     let tag = file.strip_prefix("ghostty-themes-")?.strip_suffix(".tgz")?;
     tag.starts_with("release-").then(|| tag.to_owned())
