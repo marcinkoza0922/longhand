@@ -11,11 +11,9 @@ use super::{SourceBlock, SourceKind};
 /// one `::: centered` fence.
 pub(super) fn render(blocks: &[SourceBlock]) -> String {
     let mut parts: Vec<String> = Vec::new();
-    let mut i = 0;
-    while i < blocks.len() {
-        let kind = blocks[i].kind;
-        let run = blocks[i..].iter().take_while(|b| b.kind == kind).count();
-        let texts: Vec<&str> = blocks[i..i + run].iter().map(|b| b.text.trim()).filter(|t| !t.is_empty()).collect();
+    for run in blocks.chunk_by(|a, b| a.kind == b.kind) {
+        let Some(kind) = run.first().map(|b| b.kind) else { continue };
+        let texts: Vec<&str> = run.iter().map(|b| b.text.trim()).filter(|t| !t.is_empty()).collect();
         match kind {
             SourceKind::Quote => {
                 let quoted: Vec<String> = texts
@@ -39,7 +37,6 @@ pub(super) fn render(blocks: &[SourceBlock]) -> String {
             SourceKind::Paragraph => parts.extend(texts.into_iter().map(str::to_owned)),
             SourceKind::PageBreak => {}
         }
-        i += run;
     }
     let mut prose = parts.join("\n\n");
     if !prose.is_empty() {
@@ -54,15 +51,17 @@ pub(super) fn footnote_refs(text: &str) -> Vec<(Range<usize>, &str)> {
     let mut out = Vec::new();
     let bytes = text.as_bytes();
     let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
+    while let Some(&byte) = bytes.get(i) {
+        match byte {
             b'\\' => i += 2,
             b'[' if bytes.get(i + 1) == Some(&b'^') => {
-                let rest = &text[i + 2..];
-                match rest.find(']') {
-                    Some(len) if len > 0 && !rest[..len].contains(char::is_whitespace) => {
-                        out.push((i..i + 2 + len + 1, &rest[..len]));
-                        i += 2 + len + 1;
+                // `[^` is ASCII, so the label starts on a character boundary.
+                let label = text.get(i + 2..).and_then(|rest| rest.split_once(']')).map(|(label, _)| label);
+                match label {
+                    Some(label) if !label.is_empty() && !label.contains(char::is_whitespace) => {
+                        let end = i + 2 + label.len() + 1;
+                        out.push((i..end, label));
+                        i = end;
                     }
                     _ => i += 2,
                 }
@@ -95,15 +94,15 @@ pub(super) fn with_footnotes(
     let mut last = 0;
     for (range, label) in &refs {
         if let Some(n) = numbers.iter().position(|l| l == label) {
-            out.push_str(&prose[last..range.start]);
+            out.push_str(prose.get(last..range.start).unwrap_or_default());
             out.push_str(&format!("[^{}]", n + 1));
             last = range.end;
         }
     }
-    out.push_str(&prose[last..]);
+    out.push_str(prose.get(last..).unwrap_or_default());
     for (n, label) in numbers.iter().enumerate() {
         used.insert((*label).to_owned());
-        let text = footnotes[*label].trim();
+        let text = footnotes.get(*label).map_or("", |text| text.trim());
         let mut lines = text.lines();
         out.push_str(&format!("\n[^{}]: {}\n", n + 1, lines.next().unwrap_or("")));
         for line in lines {

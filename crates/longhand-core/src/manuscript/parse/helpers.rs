@@ -28,7 +28,7 @@ pub(super) fn breaks_to_spaces(content: Vec<Inline>) -> Vec<Inline> {
             Inline::Emphasis(c) => out.push(Inline::Emphasis(breaks_to_spaces(c))),
             Inline::Strong(c) => out.push(Inline::Strong(breaks_to_spaces(c))),
             Inline::SmallCaps(c) => out.push(Inline::SmallCaps(breaks_to_spaces(c))),
-            other => out.push(other),
+            other @ (Inline::Note(_) | Inline::Raw(_)) => out.push(other),
         }
     }
     out
@@ -64,17 +64,21 @@ pub(super) fn undefined_notes(inline: Inline) -> Vec<Inline> {
     let Inline::Text(text) = inline else { return vec![inline] };
     let mut out = Vec::new();
     let mut rest = text.as_str();
-    while let Some(at) = rest.find("[^") {
-        let label_len = rest[at + 2..].find(|c: char| c == ']' || c == '[' || c.is_whitespace());
-        match label_len {
-            Some(len) if len > 0 && rest[at + 2 + len..].starts_with(']') => {
-                push_text(&mut out, &rest[..at]);
-                out.push(Inline::Raw(rest[at..at + 3 + len].to_owned()));
-                rest = &rest[at + 3 + len..];
+    while let Some((before, after)) = rest.split_once("[^") {
+        let label = after
+            .find(|c: char| c == ']' || c == '[' || c.is_whitespace())
+            .and_then(|len| after.split_at_checked(len))
+            .filter(|(label, _)| !label.is_empty())
+            .and_then(|(label, tail)| Some((label, tail.strip_prefix(']')?)));
+        push_text(&mut out, before);
+        match label {
+            Some((label, tail)) => {
+                out.push(Inline::Raw(format!("[^{label}]")));
+                rest = tail;
             }
-            _ => {
-                push_text(&mut out, &rest[..at + 2]);
-                rest = &rest[at + 2..];
+            None => {
+                push_text(&mut out, "[^");
+                rest = after;
             }
         }
     }
@@ -88,16 +92,17 @@ pub(super) fn undefined_notes(inline: Inline) -> Vec<Inline> {
 pub(super) fn strip_prefixes<'l>(mut line: &'l str, containers: &[Container]) -> &'l str {
     for container in containers {
         match container {
-            Container::Quote => line = &line[quote_marker(line)..],
+            Container::Quote => line = line.get(quote_marker(line)..).unwrap_or(line),
             Container::Note => {
                 let trimmed = line.trim_start_matches(' ');
                 if trimmed.starts_with("[^")
-                    && let Some(end) = trimmed.find("]:")
+                    && let Some((_, after)) = trimmed.split_once("]:")
                 {
-                    line = trimmed[end + 2..].strip_prefix(' ').unwrap_or(&trimmed[end + 2..]);
+                    line = after.strip_prefix(' ').unwrap_or(after);
                 } else {
+                    // Spaces are one byte each.
                     let spaces = (line.len() - trimmed.len()).min(4);
-                    line = &line[spaces..];
+                    line = line.get(spaces..).unwrap_or(line);
                 }
             }
         }
@@ -108,11 +113,12 @@ pub(super) fn strip_prefixes<'l>(mut line: &'l str, containers: &[Container]) ->
 /// The length of one block quote marker at the start of a line (with up
 /// to three spaces before it and one after), or 0 if there is none.
 pub(super) fn quote_marker(line: &str) -> usize {
-    let spaces = line.len() - line.trim_start_matches(' ').len();
-    if spaces > 3 || !line[spaces..].starts_with('>') {
-        return 0;
+    let rest = line.trim_start_matches(' ');
+    let spaces = line.len() - rest.len();
+    match rest.strip_prefix('>') {
+        Some(after) if spaces <= 3 => spaces + 1 + usize::from(after.starts_with(' ')),
+        _ => 0,
     }
-    spaces + 1 + usize::from(line[spaces + 1..].starts_with(' '))
 }
 
 /// Call `f` with every footnote id referred to in `blocks`, in order.

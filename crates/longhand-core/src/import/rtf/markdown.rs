@@ -43,12 +43,12 @@ fn trim(line: &[Atom]) -> Vec<(char, Style)> {
         .iter()
         .filter_map(|a| match a {
             Atom::Char(c, s) => Some((*c, *s)),
-            _ => None,
+            Atom::Line | Atom::Par => None,
         })
         .collect();
     let start = chars.iter().position(|(c, _)| !c.is_whitespace()).unwrap_or(chars.len());
     let end = chars.iter().rposition(|(c, _)| !c.is_whitespace()).map_or(start, |i| i + 1);
-    chars[start..end].to_vec()
+    chars.get(start..end).unwrap_or_default().to_vec()
 }
 
 /// A paragraph of one or more lines.
@@ -113,22 +113,18 @@ fn write_line(line: &[(char, Style)]) -> String {
 /// the characters on both sides of it share: emphasis never starts or ends
 /// on a space, so the markers sit tight around words.
 fn tighten(line: &[(char, Style)]) -> Vec<Style> {
-    let mut styles: Vec<Style> = line.iter().map(|(_, s)| *s).collect();
-    let mut i = 0;
-    while i < line.len() {
-        if !line[i].0.is_whitespace() {
-            i += 1;
-            continue;
+    let mut styles: Vec<Style> = Vec::with_capacity(line.len());
+    let mut runs = line.chunk_by(|a, b| a.0.is_whitespace() == b.0.is_whitespace()).peekable();
+    // The style of the character before the run.
+    let mut before = Style::default();
+    while let Some(run) = runs.next() {
+        if run.first().is_some_and(|(c, _)| c.is_whitespace()) {
+            let after = runs.peek().and_then(|next| next.first()).map_or(Style::default(), |(_, s)| *s);
+            styles.extend(std::iter::repeat_n(before.and(after), run.len()));
+        } else {
+            styles.extend(run.iter().map(|(_, s)| *s));
         }
-        let start = i;
-        while i < line.len() && line[i].0.is_whitespace() {
-            i += 1;
-        }
-        let before = if start > 0 { styles[start - 1] } else { Style::default() };
-        let after = if i < line.len() { styles[i] } else { Style::default() };
-        for style in &mut styles[start..i] {
-            *style = before.and(after);
-        }
+        before = run.last().map_or(Style::default(), |(_, s)| *s);
     }
     styles
 }
@@ -163,7 +159,7 @@ struct Escapes {
 
 impl Escapes {
     fn new(chars: &[char]) -> Self {
-        let last_link_close = chars.windows(2).rposition(|w| w[0] == ']' && matches!(w[1], '(' | '[' | '{' | ':'));
+        let last_link_close = chars.windows(2).rposition(|w| matches!(w, [']', '(' | '[' | '{' | ':']));
         let first = chars.first().copied().unwrap_or(' ');
         let second = chars.get(1).copied();
         let all_same = |c: char| chars.iter().all(|&x| x == c || x == ' ');
@@ -184,15 +180,15 @@ impl Escapes {
     }
 
     fn write(&self, chars: &[char], i: usize, out: &mut String) {
-        let c = chars[i];
-        let prev = i.checked_sub(1).map(|j| chars[j]);
+        let Some(&c) = chars.get(i) else { return };
+        let prev = i.checked_sub(1).and_then(|j| chars.get(j)).copied();
         let next = chars.get(i + 1).copied();
         let escape = match c {
             '\\' | '*' | '`' => true,
             // Inside a word, `_` can't start or end emphasis.
             '_' => !(prev.is_some_and(char::is_alphanumeric) && next.is_some_and(char::is_alphanumeric)),
             '<' => next.is_some_and(|n| n.is_ascii_alphabetic() || matches!(n, '/' | '!' | '?')),
-            '&' => is_entity(&chars[i + 1..]),
+            '&' => is_entity(chars.get(i + 1..).unwrap_or_default()),
             '[' => next == Some('^') || self.last_link_close.is_some_and(|j| j > i),
             '~' => prev == Some('~') || next == Some('~'),
             _ => false,

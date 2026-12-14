@@ -60,23 +60,24 @@ pub(super) fn render(pieces: &[Piece], one_line: bool) -> String {
     let atoms = atoms(pieces, one_line);
     let mut out = String::new();
     let mut open: Vec<Marker> = Vec::new();
-    for (i, atom) in atoms.iter().enumerate() {
+    let mut ahead = atoms.as_slice();
+    while let Some((atom, after)) = ahead.split_first() {
         match atom {
             Atom::Word(word, fmt) => {
-                set_format(&mut out, &mut open, *fmt, &atoms[i..]);
+                set_format(&mut out, &mut open, *fmt, ahead);
                 out.push_str(word);
             }
             Atom::Raw(raw) => {
-                close_to(&mut out, &mut open, next_format(&atoms[i + 1..]).unwrap_or_default());
+                close_to(&mut out, &mut open, next_format(after).unwrap_or_default());
                 out.push_str(raw);
             }
             Atom::Space => {
                 // Close what the next word doesn't have before the space.
-                let next = next_format(&atoms[i + 1..]);
+                let next = next_format(after);
                 close_to(&mut out, &mut open, next.unwrap_or_default());
                 let skip = out.is_empty() || out.ends_with(['\n', ' ']);
                 // Trailing spaces, before a line break or the end, are dropped.
-                let next = atoms[i + 1..].iter().find(|a| !matches!(a, Atom::Space));
+                let next = after.iter().find(|a| !matches!(a, Atom::Space));
                 let trailing = next.is_none_or(|a| matches!(a, Atom::Break));
                 if !skip && !trailing {
                     out.push(' ');
@@ -89,6 +90,7 @@ pub(super) fn render(pieces: &[Piece], one_line: bool) -> String {
                 }
             }
         }
+        ahead = after;
     }
     close_to(&mut out, &mut open, Fmt::default());
     while let Some(rest) = out.strip_suffix("\\\n") {
@@ -103,20 +105,14 @@ fn atoms(pieces: &[Piece], one_line: bool) -> Vec<Atom<'_>> {
     for piece in pieces {
         match piece {
             Piece::Text(text, fmt) => {
-                let mut start = 0;
-                let mut in_space = None;
-                for (i, c) in text.char_indices() {
-                    let space = is_space(c);
-                    if in_space != Some(space) {
-                        if i > start {
-                            out.push(atom(&text[start..i], in_space == Some(true), *fmt));
-                        }
-                        start = i;
-                        in_space = Some(space);
-                    }
-                }
-                if start < text.len() {
-                    out.push(atom(&text[start..], in_space == Some(true), *fmt));
+                // Alternate runs of whitespace and of the rest.
+                let mut rest = text.as_str();
+                while let Some(first) = rest.chars().next() {
+                    let space = is_space(first);
+                    let end = rest.find(|c| is_space(c) != space).unwrap_or(rest.len());
+                    let (run, after) = rest.split_at_checked(end).unwrap_or((rest, ""));
+                    out.push(atom(run, space, *fmt));
+                    rest = after;
                 }
             }
             Piece::Raw(raw) => out.push(Atom::Raw(raw)),
@@ -145,7 +141,7 @@ fn next_format(ahead: &[Atom]) -> Option<Fmt> {
         .find_map(|a| match a {
             Atom::Word(_, fmt) => Some(Some(*fmt)),
             Atom::Break => Some(None),
-            _ => None,
+            Atom::Space | Atom::Raw(_) => None,
         })
         .flatten()
 }
@@ -171,7 +167,7 @@ fn set_format(out: &mut String, open: &mut Vec<Marker>, fmt: Fmt, ahead: &[Atom]
             .filter_map(|a| match a {
                 Atom::Word(_, f) => Some(marker.on(*f)),
                 Atom::Break => Some(false),
-                _ => None,
+                Atom::Space | Atom::Raw(_) => None,
             })
             .take_while(|on| *on)
             .count()
@@ -211,8 +207,7 @@ fn escape_line_start(line: &str) -> String {
     let needs = line.starts_with(['#', '>'])
         || line.starts_with(":::")
         || line.starts_with("~~~")
-        || (line.starts_with(['-', '+']) && line[1..].starts_with([' ', '\t']))
-        || (line.starts_with(['-', '+']) && line.len() == 1)
+        || line.strip_prefix(['-', '+']).is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '\t']))
         || (!line.is_empty() && line.chars().all(|c| c == '-' || c == ' '))
         || (!line.is_empty() && line.chars().all(|c| c == '=' || c == ' '));
     if needs {
@@ -220,11 +215,11 @@ fn escape_line_start(line: &str) -> String {
     }
     // "1984. It was cold": an ordered list to CommonMark.
     let digits = line.chars().take_while(char::is_ascii_digit).count();
-    if (1..=9).contains(&digits) {
-        let rest = &line[digits..];
-        if rest.starts_with(['.', ')']) && (rest.len() == 1 || rest[1..].starts_with([' ', '\t'])) {
-            return format!("{}\\{rest}", &line[..digits]);
-        }
+    if (1..=9).contains(&digits)
+        && let Some((number, rest)) = line.split_at_checked(digits)
+        && rest.strip_prefix(['.', ')']).is_some_and(|after| after.is_empty() || after.starts_with([' ', '\t']))
+    {
+        return format!("{number}\\{rest}");
     }
     line.to_owned()
 }

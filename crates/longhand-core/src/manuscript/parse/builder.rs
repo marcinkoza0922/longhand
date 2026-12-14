@@ -42,6 +42,12 @@ impl<'e> Builder<'_, 'e> {
         self.events.get(self.pos)
     }
 
+    /// `range` of the source, or nothing if it isn't on character
+    /// boundaries (pulldown-cmark's offsets always are).
+    fn text(&self, range: Range<usize>) -> &str {
+        self.source.get(range).unwrap_or_default()
+    }
+
     /// Skip past the end of the element whose start was just read.
     fn skip_element(&mut self) {
         let mut depth = 1;
@@ -55,7 +61,17 @@ impl<'e> Builder<'_, 'e> {
                         return;
                     }
                 }
-                _ => {}
+                Event::Text(_)
+                | Event::Code(_)
+                | Event::InlineMath(_)
+                | Event::DisplayMath(_)
+                | Event::Html(_)
+                | Event::InlineHtml(_)
+                | Event::FootnoteReference(_)
+                | Event::SoftBreak
+                | Event::HardBreak
+                | Event::Rule
+                | Event::TaskListMarker(_) => {}
             }
         }
     }
@@ -85,7 +101,7 @@ impl<'e> Builder<'_, 'e> {
                     let level = heading_level(*level);
                     // `#` alone on a line is a scene break, not an empty
                     // chapter heading.
-                    if level == 1 && content.is_empty() && self.source[r.clone()].trim_start().starts_with('#') {
+                    if level == 1 && content.is_empty() && self.text(r.clone()).trim_start().starts_with('#') {
                         Block::SceneBreak
                     } else {
                         // A heading is one line (a setext one may have had more).
@@ -116,7 +132,17 @@ impl<'e> Builder<'_, 'e> {
                     self.skip_element();
                     Block::Raw(self.raw_block(r.clone(), containers))
                 }
-                _ => Block::Raw(self.raw_block(r.clone(), containers)),
+                Event::End(_)
+                | Event::Text(_)
+                | Event::Code(_)
+                | Event::InlineMath(_)
+                | Event::DisplayMath(_)
+                | Event::Html(_)
+                | Event::InlineHtml(_)
+                | Event::FootnoteReference(_)
+                | Event::SoftBreak
+                | Event::HardBreak
+                | Event::TaskListMarker(_) => Block::Raw(self.raw_block(r.clone(), containers)),
             };
             items.push((r.start, block));
         }
@@ -185,7 +211,14 @@ impl<'e> Builder<'_, 'e> {
                     self.skip_element();
                     Inline::Raw(self.raw_inline(r, containers))
                 }
-                _ => Inline::Raw(self.raw_inline(r, containers)),
+                Event::End(_)
+                | Event::Code(_)
+                | Event::InlineMath(_)
+                | Event::DisplayMath(_)
+                | Event::Html(_)
+                | Event::InlineHtml(_)
+                | Event::Rule
+                | Event::TaskListMarker(_) => Inline::Raw(self.raw_inline(r, containers)),
             };
             out.push(inline);
         }
@@ -220,7 +253,7 @@ impl<'e> Builder<'_, 'e> {
                     Piece::Text(t) => push_text(&mut out, t),
                     Piece::Open => opens.push(out.len()),
                     Piece::Close(i) => {
-                        let span = &self.spans[i];
+                        let Some(span) = self.spans.get(i) else { continue };
                         match opens.pop() {
                             Some(at) if span.smallcaps => {
                                 let content = out.drain(at..).collect();
@@ -230,7 +263,7 @@ impl<'e> Builder<'_, 'e> {
                                 out.truncate(at);
                                 out.push(Inline::Raw(self.raw_inline(span.open..span.close.end, containers)));
                             }
-                            None => push_text(&mut out, &self.source[span.close.clone()]),
+                            None => push_text(&mut out, self.text(span.close.clone())),
                         }
                     }
                 }
@@ -243,7 +276,12 @@ impl<'e> Builder<'_, 'e> {
         for inline in out {
             match inline {
                 Inline::Text(t) => push_text(&mut merged, &t),
-                other => merged.push(other),
+                other @ (Inline::Emphasis(_)
+                | Inline::Strong(_)
+                | Inline::SmallCaps(_)
+                | Inline::Note(_)
+                | Inline::LineBreak
+                | Inline::Raw(_)) => merged.push(other),
             }
         }
         merged.into_iter().flat_map(undefined_notes).collect()
@@ -262,16 +300,15 @@ impl<'e> Builder<'_, 'e> {
     /// prefixes and spaces come before it (an indented code block keeps
     /// its indent), without the container prefixes on each line.
     fn raw_block(&self, range: Range<usize>, containers: &[Container]) -> String {
-        let line_start = self.source[..range.start].rfind('\n').map_or(0, |i| i + 1);
-        let first = &self.source[line_start..];
-        let first = &first[..first.find('\n').unwrap_or(first.len())];
+        let line_start = self.text(0..range.start).rfind('\n').map_or(0, |i| i + 1);
+        let first = self.text(line_start..self.source.len()).split('\n').next().unwrap_or_default();
         let content = line_start + (first.len() - strip_prefixes(first, containers).len());
-        let start = if content <= range.start && self.source[content..range.start].trim().is_empty() {
+        let start = if content <= range.start && self.text(content..range.start).trim().is_empty() {
             content
         } else {
             range.start
         };
-        let mut lines: Vec<&str> = self.source[start..range.end].lines().collect();
+        let mut lines: Vec<&str> = self.text(start..range.end).lines().collect();
         for line in lines.iter_mut().skip(1) {
             *line = strip_prefixes(line, containers);
         }
@@ -284,7 +321,7 @@ impl<'e> Builder<'_, 'e> {
     /// An inline's source, without the container prefixes of the lines it
     /// continues on.
     fn raw_inline(&self, range: Range<usize>, containers: &[Container]) -> String {
-        let text = &self.source[range];
+        let text = self.text(range);
         if !text.contains('\n') {
             return text.to_owned();
         }
@@ -311,9 +348,11 @@ impl<'e> Builder<'_, 'e> {
         };
         for_each_note(&blocks, &mut |id| visit(id, &mut order));
         let mut next = 0;
-        while next < order.len() {
+        while let Some(id) = order.get(next) {
             let mut found = Vec::new();
-            for_each_note(&self.definitions[&order[next]], &mut |id| found.push(id));
+            if let Some(note) = self.definitions.get(id) {
+                for_each_note(note, &mut |id| found.push(id));
+            }
             for id in found {
                 visit(id, &mut order);
             }
@@ -323,7 +362,7 @@ impl<'e> Builder<'_, 'e> {
         let renumber = |blocks: &mut Vec<Block>| {
             map_notes(blocks, &|id| match number.get(&id) {
                 Some(&n) => Inline::Note(n),
-                None => Inline::Raw(format!("[^{}]", labels[id])),
+                None => Inline::Raw(format!("[^{}]", labels.get(id).map_or("", String::as_str))),
             })
         };
         renumber(&mut blocks);

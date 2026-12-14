@@ -74,7 +74,8 @@ fn remove_notes(atoms: Vec<Atom>, dropped: &mut Dropped) -> Vec<Atom> {
                 region_counts.clear();
                 // A continuation of the note just closed: count it once.
                 let continues = previous.is_some_and(|(end, kind)| {
-                    kind == marker.kind && atoms[end..marker.start].iter().all(|a| !matches!(a, Atom::Char(..)))
+                    let between = atoms.get(end..marker.start).unwrap_or_default();
+                    kind == marker.kind && between.iter().all(|a| !matches!(a, Atom::Char(..)))
                 });
                 if !continues {
                     region_counts.push(marker.kind);
@@ -92,7 +93,7 @@ fn remove_notes(atoms: Vec<Atom>, dropped: &mut Dropped) -> Vec<Atom> {
                 for kind in &region_counts {
                     match kind {
                         Kind::Footnote => dropped.footnotes += 1,
-                        _ => dropped.annotations += 1,
+                        Kind::Annotation | Kind::Preserve => dropped.annotations += 1,
                     }
                 }
                 previous = Some((marker.end, marker.kind));
@@ -107,7 +108,7 @@ fn remove_notes(atoms: Vec<Atom>, dropped: &mut Dropped) -> Vec<Atom> {
     // The note cuts are in order and don't overlap.
     let inside_cut = |i: usize| {
         let after = cuts.partition_point(|&(s, _, _)| s <= i);
-        after > 0 && i < cuts[after - 1].1
+        after.checked_sub(1).and_then(|k| cuts.get(k)).is_some_and(|&(_, end, _)| i < end)
     };
     let mut open_preserve: Option<Marker> = None;
     let mut preserve_cuts = Vec::new();
@@ -129,13 +130,13 @@ fn remove_notes(atoms: Vec<Atom>, dropped: &mut Dropped) -> Vec<Atom> {
         if start < next {
             continue;
         }
-        out.extend_from_slice(&atoms[next..start]);
+        out.extend_from_slice(atoms.get(next..start).unwrap_or_default());
         if keep_break {
             out.push(Atom::Par);
         }
         next = end;
     }
-    out.extend_from_slice(&atoms[next.min(atoms.len())..]);
+    out.extend_from_slice(atoms.get(next..).unwrap_or_default());
     out
 }
 
@@ -143,13 +144,10 @@ fn remove_notes(atoms: Vec<Atom>, dropped: &mut Dropped) -> Vec<Atom> {
 fn find_markers(atoms: &[Atom]) -> Vec<Marker> {
     let mut markers = Vec::new();
     let mut i = 0;
-    while i < atoms.len() {
-        let c = match atoms[i] {
-            Atom::Char(c, _) => c,
-            _ => {
-                i += 1;
-                continue;
-            }
+    while let Some(&atom) = atoms.get(i) {
+        let Atom::Char(c, _) = atom else {
+            i += 1;
+            continue;
         };
         let found = match c {
             '{' => OPENERS.iter().find(|(text, _)| matches_at(atoms, i, text)).map(|&(text, kind)| {
@@ -198,15 +196,16 @@ fn matches_at(atoms: &[Atom], i: usize, text: &str) -> bool {
 /// `<$Scr_Cs::4>`, `<$Scr_H::1>`, `<$ScrKeepWithNext>`.
 fn remove_style_markers(atoms: Vec<Atom>) -> Vec<Atom> {
     let mut out = Vec::with_capacity(atoms.len());
-    let mut i = 0;
-    while i < atoms.len() {
-        if matches!(atoms[i], Atom::Char('<', _))
-            && let Some(len) = style_marker_len(&atoms[i..]) {
-                i += len;
-                continue;
-            }
-        out.push(atoms[i]);
-        i += 1;
+    let mut rest = atoms.as_slice();
+    while let Some((&atom, after)) = rest.split_first() {
+        if matches!(atom, Atom::Char('<', _))
+            && let Some(len) = style_marker_len(rest)
+        {
+            rest = rest.get(len..).unwrap_or_default();
+            continue;
+        }
+        out.push(atom);
+        rest = after;
     }
     out
 }
@@ -215,20 +214,19 @@ fn remove_style_markers(atoms: Vec<Atom>) -> Vec<Atom> {
 fn style_marker_len(atoms: &[Atom]) -> Option<usize> {
     let chars = atoms.iter().take(64).map_while(|a| match a {
         Atom::Char(c, _) => Some(*c),
-        _ => None,
+        Atom::Line | Atom::Par => None,
     });
     let text: String = chars.collect();
     let rest = text.strip_prefix('<')?;
     let rest = rest.strip_prefix('!').unwrap_or(rest);
     let rest = rest.strip_prefix("$Scr")?;
-    let name_len = rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(rest.len());
-    let mut rest = &rest[name_len..];
+    let mut rest = rest.trim_start_matches(|c: char| c.is_ascii_alphanumeric() || c == '_');
     if let Some(after) = rest.strip_prefix("::") {
-        let digits = after.find(|c: char| !c.is_ascii_digit()).unwrap_or(after.len());
-        if digits == 0 {
+        let digits_end = after.trim_start_matches(|c: char| c.is_ascii_digit());
+        if digits_end.len() == after.len() {
             return None;
         }
-        rest = &after[digits..];
+        rest = digits_end;
     }
     let after = rest.strip_prefix('>')?;
     // The marker is ASCII: its bytes are its characters.

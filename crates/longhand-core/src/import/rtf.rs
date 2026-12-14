@@ -139,8 +139,7 @@ pub fn decode_text(bytes: &[u8]) -> String {
 /// whitespace or byte-order mark.
 fn is_rtf(input: &[u8]) -> bool {
     let input = input.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(input);
-    let start = input.iter().position(|b| !b.is_ascii_whitespace()).unwrap_or(input.len());
-    input[start..].starts_with(b"{\\rtf")
+    input.trim_ascii_start().starts_with(b"{\\rtf")
 }
 
 /// Character formatting that survives into Markdown.

@@ -128,7 +128,14 @@ impl<'s> Body<'s> {
                     }
                 }
                 Event::Eof => break,
-                _ => {}
+                // Text outside a `w:t`, or inside a left-out element.
+                Event::Text(_)
+                | Event::CData(_)
+                | Event::Comment(_)
+                | Event::Decl(_)
+                | Event::PI(_)
+                | Event::DocType(_)
+                | Event::GeneralRef(_) => {}
             }
         }
         if !stack.is_empty() || skip > 0 {
@@ -139,13 +146,9 @@ impl<'s> Body<'s> {
 
     /// Whether to leave out `element` and everything in it.
     fn skips(&self, element: Element, stack: &[Element]) -> bool {
-        let parent = stack.last().copied();
-        match element {
-            Element::Skipped | Element::RPrChange | Element::PPrChange => true,
+        matches!(element, Element::Skipped | Element::RPrChange | Element::PPrChange)
             // The paragraph mark's formatting.
-            Element::RPr => parent == Some(Element::PPr),
-            _ => false,
-        }
+            || (element == Element::RPr && stack.last() == Some(&Element::PPr))
     }
 
     fn start(&mut self, element: Element, e: &BytesStart, stack: &[Element]) {
@@ -167,7 +170,7 @@ impl<'s> Body<'s> {
                     para.section = Some(true);
                 }
             }
-            (Element::Type, Some(Element::SectPr)) if stack.len() >= 2 && stack[stack.len() - 2] == Element::PPr => {
+            (Element::Type, Some(Element::SectPr)) if stack.iter().rev().nth(1) == Some(&Element::PPr) => {
                 if let Some(para) = self.paras.last_mut() {
                     // Continuous and column breaks stay on the page.
                     para.section =
@@ -244,7 +247,35 @@ impl<'s> Body<'s> {
                 }
                 self.blocks.clear();
             }
-            _ => {}
+            // Nothing to finish.
+            Element::PPr
+            | Element::PStyle
+            | Element::Jc
+            | Element::OutlineLvl
+            | Element::PageBreakBefore
+            | Element::SectPr
+            | Element::Type
+            | Element::RPr
+            | Element::RStyle
+            | Element::B
+            | Element::I
+            | Element::Vanish
+            | Element::Tab
+            | Element::PTab
+            | Element::Br
+            | Element::Cr
+            | Element::NoBreakHyphen
+            | Element::FootnoteReference
+            | Element::Style
+            | Element::StyleName
+            | Element::BasedOn
+            | Element::RPrDefault
+            | Element::PPrDefault
+            | Element::TblStylePr
+            | Element::RPrChange
+            | Element::PPrChange
+            | Element::Skipped
+            | Element::Other => {}
         }
     }
 

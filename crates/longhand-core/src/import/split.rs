@@ -100,29 +100,31 @@ fn unescape(text: &str) -> String {
 fn plain(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let chars: Vec<char> = text.chars().collect();
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
+    let mut rest = chars.as_slice();
+    while let Some((&c, after)) = rest.split_first() {
+        let next = after.first().copied();
+        rest = after;
         match c {
-            '\\' if chars.get(i + 1).is_some_and(|n| n.is_ascii_punctuation()) => {
-                out.push(chars[i + 1]);
-                i += 1;
+            '\\' if next.is_some_and(|n| n.is_ascii_punctuation()) => {
+                out.extend(next);
+                rest = after.get(1..).unwrap_or_default();
             }
             '*' | '_' => {}
-            '[' if chars.get(i + 1) == Some(&'^') => match chars[i..].iter().position(|&c| c == ']') {
-                Some(end) => i += end,
+            // A footnote reference, `[^id]`: dropped with its brackets.
+            '[' if next == Some('^') => match after.iter().position(|&c| c == ']') {
+                Some(end) => rest = after.get(end + 1..).unwrap_or_default(),
                 None => out.push(c),
             },
             '[' => {}
-            ']' if chars.get(i + 1) == Some(&'{') => {
-                if let Some(end) = chars[i..].iter().position(|&c| c == '}') {
-                    i += end;
+            // Span attributes, `]{.smallcaps}`.
+            ']' if next == Some('{') => {
+                if let Some(end) = after.iter().position(|&c| c == '}') {
+                    rest = after.get(end + 1..).unwrap_or_default();
                 }
             }
             ']' => {}
             c => out.push(c),
         }
-        i += 1;
     }
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
