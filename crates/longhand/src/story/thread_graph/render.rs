@@ -66,7 +66,7 @@ impl Render for ThreadGraph {
             .map(|(n, node)| {
                 let info = self.model.events.get(&node.event);
                 let selected = selected_node == Some(n);
-                let color = lane_colors[node.lane];
+                let color = lane_colors.get(node.lane).copied().unwrap_or(c.muted);
                 self.render_node(n, node.rect, info, color, selected, focused, c, cx)
             })
             .collect::<Vec<_>>();
@@ -80,13 +80,16 @@ impl Render for ThreadGraph {
                 move |bounds, _, cx| {
                     if viewport.replace(bounds).size != bounds.size {
                         cx.defer(move |cx| {
-                            let _ = entity.update(cx, |this, cx| {
-                                this.clamp_scroll();
-                                if this.reveal_pending {
-                                    this.reveal();
-                                }
-                                cx.notify();
-                            });
+                            // The view may have closed since it was drawn.
+                            entity
+                                .update(cx, |this, cx| {
+                                    this.clamp_scroll();
+                                    if this.reveal_pending {
+                                        this.reveal();
+                                    }
+                                    cx.notify();
+                                })
+                                .ok();
                         });
                     }
                 },

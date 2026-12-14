@@ -125,6 +125,16 @@ pub enum Side {
     Reading,
 }
 
+impl Side {
+    /// 0 for the story column, 1 for the reading column, for element ids.
+    pub fn index(self) -> usize {
+        match self {
+            Self::Story => 0,
+            Self::Reading => 1,
+        }
+    }
+}
+
 /// A row of a layout.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Row {
@@ -215,7 +225,7 @@ impl Data {
 
     /// How an entry belongs to a lane, if it does.
     pub fn mark(&self, entry: usize, lanes: Lanes, lane: usize) -> Option<Mark> {
-        let entry = &self.entries[entry];
+        let entry = self.entries.get(entry)?;
         let lane = self.lanes(lanes).get(lane)?;
         match lanes {
             Lanes::None => None,

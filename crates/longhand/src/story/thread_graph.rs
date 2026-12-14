@@ -23,6 +23,7 @@ use std::rc::Rc;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
+use longhand_core::num::LossyFrom as _;
 use longhand_core::{Project, Slug};
 
 use self::layout::{Pt, Selection, Step};
@@ -142,10 +143,15 @@ impl ThreadGraph {
 
     /// The selected event or thread, for the inspector.
     pub fn selected(&self) -> Option<BinderRef> {
+        self.item(self.selected?)
+    }
+
+    /// The event of a node, or the thread of a lane's title.
+    fn item(&self, selection: Selection) -> Option<BinderRef> {
         let graph = &self.model.graph;
-        match self.selected? {
-            Selection::Node(n) => Some(BinderRef::Event(graph.nodes[n].event.clone())),
-            Selection::Lane(l) => graph.lanes[l].thread.clone().map(BinderRef::Thread),
+        match selection {
+            Selection::Node(n) => graph.nodes.get(n).map(|node| BinderRef::Event(node.event.clone())),
+            Selection::Lane(l) => graph.lanes.get(l)?.thread.clone().map(BinderRef::Thread),
         }
     }
 
@@ -174,12 +180,12 @@ impl ThreadGraph {
                 self.selected = Some(selection);
             }
         }
-        let number = |key: &str| state.get(key).and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64)));
+        let number = |key: &str| state.get(key).and_then(|v| v.as_float().or(v.as_integer().map(f64::lossy_from)));
         if let Some(x) = number("scroll_x") {
-            self.scroll.x = x.max(0.) as f32;
+            self.scroll.x = f32::lossy_from(x.max(0.));
         }
         if let Some(y) = number("scroll_y") {
-            self.scroll.y = y.max(0.) as f32;
+            self.scroll.y = f32::lossy_from(y.max(0.));
         }
         self.reveal_pending = true;
         cx.notify();
@@ -193,14 +199,14 @@ impl ThreadGraph {
         let graph = &self.model.graph;
         Some(match self.selected? {
             Selection::Node(n) => {
-                let node = &graph.nodes[n];
+                let node = graph.nodes.get(n)?;
                 SelectionKey {
                     event: Some(node.event.clone()),
-                    thread: graph.lanes[node.lane].thread.clone(),
+                    thread: graph.lanes.get(node.lane)?.thread.clone(),
                     column: node.column,
                 }
             }
-            Selection::Lane(l) => SelectionKey { event: None, thread: graph.lanes[l].thread.clone(), column: 0 },
+            Selection::Lane(l) => SelectionKey { event: None, thread: graph.lanes.get(l)?.thread.clone(), column: 0 },
         })
     }
 
@@ -212,8 +218,10 @@ impl ThreadGraph {
         match &key.event {
             None => lane.map(Selection::Lane),
             Some(event) => graph.find(event, key.thread.as_ref()).map(Selection::Node).or_else(|| {
-                let lane = &graph.lanes[lane?];
-                let nearest = lane.nodes.iter().min_by_key(|&&n| graph.nodes[n].column.abs_diff(key.column))?;
+                let lane = graph.lanes.get(lane?)?;
+                let distance =
+                    |n: usize| graph.nodes.get(n).map_or(usize::MAX, |node| node.column.abs_diff(key.column));
+                let nearest = lane.nodes.iter().min_by_key(|&&n| distance(n))?;
                 Some(Selection::Node(*nearest))
             }),
         }
@@ -237,12 +245,7 @@ impl ThreadGraph {
     }
 
     fn open(&mut self, selection: Selection, cx: &mut Context<Self>) {
-        let graph = &self.model.graph;
-        let item = match selection {
-            Selection::Node(n) => Some(BinderRef::Event(graph.nodes[n].event.clone())),
-            Selection::Lane(l) => graph.lanes[l].thread.clone().map(BinderRef::Thread),
-        };
-        if let Some(item) = item {
+        if let Some(item) = self.item(selection) {
             cx.emit(StoryEvent::Open(item));
         }
     }

@@ -70,8 +70,9 @@ impl ThreadGraph {
         c: Colors,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let lanes = graph.lanes.iter().enumerate().map(|(l, lane)| {
-            let info = &self.model.lanes[l];
+        // The model has a lane's info for each of the graph's lanes, in order.
+        let lanes = graph.lanes.iter().zip(&self.model.lanes).enumerate().map(|(l, (lane, info))| {
+            let color = lane_colors.get(l).copied().unwrap_or(c.muted);
             let selected = self.selected == Some(Selection::Lane(l));
             let unthreaded = lane.thread.is_none();
             div()
@@ -93,7 +94,7 @@ impl ThreadGraph {
                         .border_1()
                         .border_color(if selected && focused { c.ring } else { transparent_black() })
                         .when(selected, |d| d.bg(if focused { c.selected_bg } else { c.selected_bg.opacity(0.6) }))
-                        .child(div().flex_none().w(px(4.)).h(px(LANE_H - 28.)).rounded(px(2.)).bg(lane_colors[l]))
+                        .child(div().flex_none().w(px(4.)).h(px(LANE_H - 28.)).rounded(px(2.)).bg(color))
                         .child(
                             v_flex()
                                 .flex_1()

@@ -1,6 +1,6 @@
 //! The thread graph's layout: threads, events and story order in; lanes,
 //! node rectangles and edge routes out. Pure, so it is tested without a
-//! window. Also the keyboard moves between nodes.
+//! window. The keyboard moves between nodes are in [`moves`].
 //!
 //! Every event gets one **column**, by story order (dated events first,
 //! then the undated ones, so a lane's undated members come after its last
@@ -17,10 +17,15 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use longhand_core::Slug;
+use longhand_core::num::LossyFrom as _;
 use longhand_core::story::records::ThreadKind;
 use longhand_core::story::time::TimeRef;
 use longhand_core::story::timeline::{Timeline, thread_members};
 use longhand_core::story::{Event, Thread};
+
+pub use self::moves::{Selection, Step};
+
+mod moves;
 
 /// Node width.
 pub const NODE_W: f32 = 184.;
@@ -245,36 +250,41 @@ pub fn layout(specs: &[LaneSpec], story: &[Slug], dated: usize, leads_to: &[(Slu
     // Nodes.
     let mut node_of: HashMap<(usize, &Slug), usize> = HashMap::new();
     for (l, spec) in specs.iter().enumerate() {
-        let top = l as f32 * LANE_H;
+        let top = f32::lossy_from(l) * LANE_H;
+        // (column, node), to sort by column.
         let mut nodes = Vec::new();
         for id in &spec.members {
+            // Every member has a column: they were all added above.
+            let Some(&column) = column_of.get(id) else { continue };
             if node_of.contains_key(&(l, id)) {
                 continue;
             }
-            let column = column_of[id];
             let rect = Rect { x: graph.column_x(column), y: top + (LANE_H - NODE_H) / 2., w: NODE_W, h: NODE_H };
             node_of.insert((l, id), graph.nodes.len());
-            nodes.push(graph.nodes.len());
+            nodes.push((column, graph.nodes.len()));
             graph.nodes.push(Node { event: id.clone(), lane: l, column, dated: column < dated_columns, rect });
         }
-        nodes.sort_by_key(|&n| graph.nodes[n].column);
+        nodes.sort_by_key(|&(column, _)| column);
+        let nodes = nodes.into_iter().map(|(_, n)| n).collect();
         graph.lanes.push(Lane { thread: spec.thread.clone(), top, nodes });
     }
     graph.width = columns.len().checked_sub(1).map_or(2. * PAD_X, |last| graph.column_x(last) + NODE_W + PAD_X);
-    graph.height = specs.len() as f32 * LANE_H;
+    graph.height = f32::lossy_from(specs.len()) * LANE_H;
 
     let mut tracks = Tracks::default();
 
     // Thread edges: consecutive members, in thread order. The Unthreaded
     // lane isn't a thread, so its events aren't joined.
     for (l, spec) in specs.iter().enumerate().filter(|(_, spec)| spec.thread.is_some()) {
-        let members: Vec<usize> = spec.members.iter().map(|id| node_of[&(l, id)]).collect();
+        let members: Vec<usize> = spec.members.iter().filter_map(|id| node_of.get(&(l, id)).copied()).collect();
         let mut seen = HashSet::new();
         let members: Vec<usize> = members.into_iter().filter(|n| seen.insert(*n)).collect();
+        let lane_nodes = graph.lanes.get(l).map_or(&[][..], |lane| &lane.nodes);
         for pair in members.windows(2) {
-            let (a, b) = (&graph.nodes[pair[0]], &graph.nodes[pair[1]]);
-            let between = graph.lanes[l].nodes.iter().any(|&n| {
-                let c = graph.nodes[n].column;
+            let &[from, to] = pair else { continue };
+            let (Some(a), Some(b)) = (graph.nodes.get(from), graph.nodes.get(to)) else { continue };
+            let between = lane_nodes.iter().filter_map(|&n| graph.nodes.get(n)).any(|node| {
+                let c = node.column;
                 c > a.column.min(b.column) && c < a.column.max(b.column)
             });
             let route = if b.column > a.column && !between {
@@ -282,7 +292,7 @@ pub fn layout(specs: &[LaneSpec], story: &[Slug], dated: usize, leads_to: &[(Slu
             } else {
                 arc(a, b, Side::Below, &mut tracks)
             };
-            graph.edges.push(Edge { kind: EdgeKind::Thread, from: pair[0], to: pair[1], route });
+            graph.edges.push(Edge { kind: EdgeKind::Thread, from, to, route });
         }
     }
 
@@ -291,9 +301,10 @@ pub fn layout(specs: &[LaneSpec], story: &[Slug], dated: usize, leads_to: &[(Slu
     for id in &columns {
         let nodes: Vec<usize> = (0..specs.len()).filter_map(|l| node_of.get(&(l, id)).copied()).collect();
         for pair in nodes.windows(2) {
-            let (a, b) = (&graph.nodes[pair[0]].rect, &graph.nodes[pair[1]].rect);
-            let route = vec![pt(a.center_x(), a.bottom()), pt(b.center_x(), b.y)];
-            graph.edges.push(Edge { kind: EdgeKind::Shared, from: pair[0], to: pair[1], route });
+            let &[from, to] = pair else { continue };
+            let (Some(a), Some(b)) = (graph.nodes.get(from), graph.nodes.get(to)) else { continue };
+            let route = vec![pt(a.rect.center_x(), a.rect.bottom()), pt(b.rect.center_x(), b.rect.y)];
+            graph.edges.push(Edge { kind: EdgeKind::Shared, from, to, route });
         }
     }
 
@@ -305,12 +316,14 @@ pub fn layout(specs: &[LaneSpec], story: &[Slug], dated: usize, leads_to: &[(Slu
         }
         let nodes_of = |id: &Slug| (0..specs.len()).filter_map(|l| node_of.get(&(l, id)).copied()).collect::<Vec<_>>();
         let (sources, targets) = (nodes_of(from), nodes_of(to));
+        let lane = |n: usize| graph.nodes.get(n).map_or(usize::MAX, |node| node.lane);
         let pair = sources
             .iter()
             .flat_map(|&a| targets.iter().map(move |&b| (a, b)))
-            .min_by_key(|&(a, b)| (graph.nodes[a].lane.abs_diff(graph.nodes[b].lane), graph.nodes[a].lane));
+            .min_by_key(|&(a, b)| (lane(a).abs_diff(lane(b)), lane(a)));
         let Some((a, b)) = pair else { continue };
-        let route = graph.link_route(a, b, &mut tracks);
+        let (Some(na), Some(nb)) = (graph.nodes.get(a), graph.nodes.get(b)) else { continue };
+        let route = link_route(na, nb, &mut tracks);
         graph.edges.push(Edge { kind: EdgeKind::LeadsTo, from: a, to: b, route });
     }
     graph
@@ -334,14 +347,15 @@ struct Tracks {
 /// Runs along a track: (from x, to x, level).
 type Runs = Vec<(f32, f32, usize)>;
 
-/// The lowest level whose runs don't overlap `x0..x1`, capped at `max`.
-fn level(used: &mut Runs, x0: f32, x1: f32, max: usize) -> usize {
+/// The offset of the lowest of `levels` whose runs don't overlap `x0..x1`,
+/// or of the last level if they all do.
+fn level(used: &mut Runs, x0: f32, x1: f32, levels: &[f32]) -> f32 {
     let (x0, x1) = (x0.min(x1), x0.max(x1));
-    let level = (0..max)
+    let level = (0..levels.len())
         .find(|&level| !used.iter().any(|&(a, b, l)| l == level && a < x1 + 4. && x0 < b + 4.))
-        .unwrap_or(max - 1);
+        .unwrap_or(levels.len().saturating_sub(1));
     used.push((x0, x1, level));
-    level
+    levels.get(level).copied().unwrap_or(0.)
 }
 
 /// A route from `a` to `b` in the same lane, through the space above or
@@ -350,7 +364,7 @@ fn arc(a: &Node, b: &Node, side: Side, tracks: &mut Tracks) -> Vec<Pt> {
     let dir = if b.column >= a.column { 1. } else { -1. };
     let (x0, x1) = (a.rect.center_x() + dir * ARC_INSET, b.rect.center_x() - dir * ARC_INSET);
     let used = tracks.used.entry((a.lane, side)).or_default();
-    let offset = ARC_LEVELS[level(used, x0, x1, ARC_LEVELS.len())];
+    let offset = level(used, x0, x1, &ARC_LEVELS);
     let (edge_a, edge_b, y) = match side {
         Side::Above => (a.rect.y, b.rect.y, a.rect.y - offset),
         Side::Below => (a.rect.bottom(), b.rect.bottom(), a.rect.bottom() + offset),
@@ -358,11 +372,42 @@ fn arc(a: &Node, b: &Node, side: Side, tracks: &mut Tracks) -> Vec<Pt> {
     vec![pt(x0, edge_a), pt(x0, y), pt(x1, y), pt(x1, edge_b)]
 }
 
+/// The route of a `leads_to` link from node `na` to node `nb`.
+fn link_route(na: &Node, nb: &Node, tracks: &mut Tracks) -> Vec<Pt> {
+    if na.lane == nb.lane {
+        return arc(na, nb, Side::Above, tracks);
+    }
+    let forward = nb.column > na.column;
+    // Off the nodes' middles, towards each other, so the link doesn't
+    // meet a thread edge at the node.
+    let towards = if nb.lane > na.lane { LINK_OFFSET } else { -LINK_OFFSET };
+    let (ya, yb) = (na.rect.center_y() + towards, nb.rect.center_y() - towards);
+    let (start, end) = if forward {
+        (pt(na.rect.right(), ya), pt(nb.rect.x, yb))
+    } else {
+        (pt(na.rect.x, ya), pt(nb.rect.right(), yb))
+    };
+    if na.column.abs_diff(nb.column) == 1 {
+        // Adjacent columns: straight down (or up) the gap between them.
+        let x = (start.x + end.x) / 2.;
+        return vec![start, pt(x, start.y), pt(x, end.y), end];
+    }
+    // Out into the gap beside the source, along the channel between its
+    // lane and the next one towards the target, and down (or up) the gap
+    // beside the target.
+    let half = COL_GAP / 2.;
+    let (xa, xb) = if forward { (start.x + half, end.x - half) } else { (start.x - half, end.x + half) };
+    let channel = if nb.lane > na.lane { na.lane + 1 } else { na.lane };
+    let used = tracks.channels.entry(channel).or_default();
+    let y = f32::lossy_from(channel) * LANE_H + level(used, xa, xb, &CHANNEL_LEVELS);
+    vec![start, pt(xa, start.y), pt(xa, y), pt(xb, y), pt(xb, end.y), end]
+}
+
 impl Graph {
     /// A column's left edge.
     pub fn column_x(&self, column: usize) -> f32 {
         let undated = self.dated_columns > 0 && column >= self.dated_columns;
-        PAD_X + column as f32 * (NODE_W + COL_GAP) + if undated { UNDATED_GAP } else { 0. }
+        PAD_X + f32::lossy_from(column) * (NODE_W + COL_GAP) + if undated { UNDATED_GAP } else { 0. }
     }
 
     /// Where the divider between dated and undated columns is, if there
@@ -372,41 +417,10 @@ impl Graph {
             .then(|| self.column_x(self.dated_columns) - (COL_GAP + UNDATED_GAP) / 2.)
     }
 
-    /// The route of a `leads_to` link from node `a` to node `b`.
-    fn link_route(&self, a: usize, b: usize, tracks: &mut Tracks) -> Vec<Pt> {
-        let (na, nb) = (&self.nodes[a], &self.nodes[b]);
-        if na.lane == nb.lane {
-            return arc(na, nb, Side::Above, tracks);
-        }
-        let forward = nb.column > na.column;
-        // Off the nodes' middles, towards each other, so the link doesn't
-        // meet a thread edge at the node.
-        let towards = if nb.lane > na.lane { LINK_OFFSET } else { -LINK_OFFSET };
-        let (ya, yb) = (na.rect.center_y() + towards, nb.rect.center_y() - towards);
-        let (start, end) = if forward {
-            (pt(na.rect.right(), ya), pt(nb.rect.x, yb))
-        } else {
-            (pt(na.rect.x, ya), pt(nb.rect.right(), yb))
-        };
-        if na.column.abs_diff(nb.column) == 1 {
-            // Adjacent columns: straight down (or up) the gap between them.
-            let x = (start.x + end.x) / 2.;
-            return vec![start, pt(x, start.y), pt(x, end.y), end];
-        }
-        // Out into the gap beside the source, along the channel between its
-        // lane and the next one towards the target, and down (or up) the gap
-        // beside the target.
-        let half = COL_GAP / 2.;
-        let (xa, xb) = if forward { (start.x + half, end.x - half) } else { (start.x - half, end.x + half) };
-        let channel = if nb.lane > na.lane { na.lane + 1 } else { na.lane };
-        let used = tracks.channels.entry(channel).or_default();
-        let y = channel as f32 * LANE_H + CHANNEL_LEVELS[level(used, xa, xb, CHANNEL_LEVELS.len())];
-        vec![start, pt(xa, start.y), pt(xa, y), pt(xb, y), pt(xb, end.y), end]
-    }
-
     /// The node of an event in a lane (`thread`), or else in any lane.
     pub fn find(&self, event: &Slug, thread: Option<&Slug>) -> Option<usize> {
-        let in_lane = self.nodes.iter().position(|n| &n.event == event && self.lanes[n.lane].thread.as_ref() == thread);
+        let in_thread = |n: &Node| self.lanes.get(n.lane).is_some_and(|lane| lane.thread.as_ref() == thread);
+        let in_lane = self.nodes.iter().position(|n| &n.event == event && in_thread(n));
         in_lane.or_else(|| self.nodes.iter().position(|n| &n.event == event))
     }
 
@@ -414,77 +428,6 @@ impl Graph {
     pub fn lane_of(&self, thread: Option<&Slug>) -> Option<usize> {
         self.lanes.iter().position(|lane| lane.thread.as_ref() == thread)
     }
-
-    /// What to select first: the first lane's first node, or its title if
-    /// it has none.
-    pub fn first_selection(&self) -> Option<Selection> {
-        let lane = self.lanes.first()?;
-        Some(lane.nodes.first().map_or(Selection::Lane(0), |&n| Selection::Node(n)))
-    }
-
-    /// Whether a selection still points at something in this graph.
-    pub fn contains(&self, selection: Selection) -> bool {
-        match selection {
-            Selection::Node(n) => n < self.nodes.len(),
-            Selection::Lane(l) => l < self.lanes.len(),
-        }
-    }
-
-    /// The selection after a move. Left from a lane's first node selects
-    /// the lane's title; up and down go to the nearest node (by column) in
-    /// the lane above or below, or its title if it has none.
-    pub fn step(&self, from: Selection, step: Step) -> Selection {
-        match from {
-            Selection::Node(n) => {
-                let node = &self.nodes[n];
-                let lane = &self.lanes[node.lane];
-                let at = lane.nodes.iter().position(|&m| m == n).unwrap_or(0);
-                match step {
-                    Step::Left if at == 0 => Selection::Lane(node.lane),
-                    Step::Left => Selection::Node(lane.nodes[at - 1]),
-                    Step::Right => Selection::Node(*lane.nodes.get(at + 1).unwrap_or(&n)),
-                    Step::LaneStart => Selection::Node(lane.nodes[0]),
-                    Step::LaneEnd => Selection::Node(*lane.nodes.last().unwrap_or(&n)),
-                    Step::Up | Step::Down => {
-                        let Some(next) = self.next_lane(node.lane, step) else { return from };
-                        let nearest = (self.lanes[next].nodes.iter())
-                            .min_by_key(|&&m| (self.nodes[m].column.abs_diff(node.column), self.nodes[m].column));
-                        nearest.map_or(Selection::Lane(next), |&m| Selection::Node(m))
-                    }
-                }
-            }
-            Selection::Lane(l) => match step {
-                Step::Right | Step::LaneStart => self.lanes[l].nodes.first().map_or(from, |&n| Selection::Node(n)),
-                Step::LaneEnd => self.lanes[l].nodes.last().map_or(from, |&n| Selection::Node(n)),
-                Step::Left => from,
-                Step::Up | Step::Down => self.next_lane(l, step).map_or(from, Selection::Lane),
-            },
-        }
-    }
-
-    fn next_lane(&self, lane: usize, step: Step) -> Option<usize> {
-        match step {
-            Step::Up => lane.checked_sub(1),
-            _ => Some(lane + 1).filter(|&l| l < self.lanes.len()),
-        }
-    }
-}
-
-/// What is selected: a node, or a lane's title.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Selection {
-    Node(usize),
-    Lane(usize),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Step {
-    Left,
-    Right,
-    Up,
-    Down,
-    LaneStart,
-    LaneEnd,
 }
 
 #[cfg(test)]
