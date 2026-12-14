@@ -110,5 +110,39 @@ It adds Longhand to your desktop's applications and teaches it the two kinds of 
 
 ## Importing
 
-<!-- m8: import, written when it lands -->
-Importing a Scrivener project, or a manuscript in Word or Markdown format, is described here once it's ready.
+Longhand imports a Scrivener project as a new project, and a Word or Markdown manuscript into the open project. It first shows what it will make, and writes nothing until you choose **Import**. The import is one entry in the project's history ("Imported 42 scenes from Harbour.scriv").
+
+### Importing a Scrivener project
+
+**Import Scrivener project…** ({longhand::ImportScrivener}) is on the welcome screen and in the [command palette](keyboard.md#the-command-palette). Choose the `.scriv` folder (Scrivener 3 or 2); it is never changed.
+
+A preview shows the new project's title (the `.scriv` folder's name), its chapters, the counts of scenes, words, notes and research files, and warnings about what couldn't come along as it was. **Import…** then asks where to create the project. It suggests a folder beside the `.scriv`, named after it; a folder that already has files in it is refused. Longhand creates the project there and opens it.
+
+How Scrivener's binder becomes chapters and scenes:
+
+- The Draft folder is the manuscript. Each folder in it, or text with texts under it, is a chapter; its texts are scenes, and deeper levels join the chapter in order. A text on its own is a chapter of one scene.
+- Folders holding only folders (parts) are left out, with a warning: Longhand has no parts yet.
+- Each document's synopsis, status, label and notes stay with its scene. A document left out of Scrivener's compile is marked so in the scene's details.
+- The Research folder's texts become notes, and its pictures and PDFs are copied to `research/`. The Trash is skipped.
+- Italics and bold come along. Footnotes, comments and inline annotations are dropped for now, with a warning.
+
+### Importing a manuscript
+
+**Import manuscript…** ({workspace::ImportManuscript}) adds the chapters of a manuscript to the open project, after its last chapter. Choose a Word (`.docx`), Markdown (`.md`) or text (`.txt`) file. To start a new novel from a manuscript, make a new project first, then import into it (and delete its empty first chapter).
+
+The manuscript opens in a view of its own, "Import: Draft.docx". On the left are the **rules** that split it into chapters and scenes; on the right, the **result**: the totals ("14 chapters, 52 scenes, 84,210 words"), each chapter with its scenes, their words and first words, then any warnings. It follows the rules as you change them, starting from the rules that best fit the manuscript.
+
+**Chapters start at** one of:
+
+- **A level-1 heading** or **a level-2 heading**: Heading 1 or Heading 2 in Word, `#` or `##` in Markdown.
+- **A line matching a pattern**, such as `Chapter #`, where `#` stands for a number written in digits, Roman numerals or words: "Chapter 12", "Chapter XII" and "Chapter Twelve" all match. A title after it comes along: "Chapter 12: The Return".
+
+**Scenes start at** any of:
+
+- **A scene-break line**: `***`, `* * *`, `#`, or a short centered line of symbols.
+- **A heading one level down** (a level-2 heading in chapters that start at level 1), whose text becomes the scene's title.
+- **A page break**.
+
+A scene without a heading is called after its chapter ("Arrival – 2"). The lines that start chapters and scenes aren't kept in the prose. Formatting and footnotes come along. Text before the first chapter becomes a chapter of its own, with a warning.
+
+**Import** (`Enter`, or {import_view::Import}) writes the chapters and scenes, closes the view and opens the first new scene. **Cancel** ({import_view::Cancel}) closes the view without importing. `Tab` moves between the rules and the buttons, {import_view::FocusRules} goes to the pattern, and `Escape` there leaves it. `Up`, `Down`, `Page Up` and `Page Down` scroll the result (`j`, `k`, `Ctrl+D` and `Ctrl+U` in Helix and Vim).

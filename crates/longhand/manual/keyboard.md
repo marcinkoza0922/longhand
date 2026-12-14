@@ -125,6 +125,7 @@ In the Helix and Vim presets, `:` opens the palette too, like a command line. A 
 | `review` | **Review proposals and agents' notes** |
 | `timeline`, `knowledge`, `threads` | Open the timeline, the knowledge matrix, the thread graph |
 | `export` | **Export…** |
+| `import` | **Import manuscript…** |
 
 Saving is automatic, so `:w` only saves sooner, and `:q` saves before quitting.
 
@@ -192,6 +193,9 @@ After editing the file, run **Reload keymaps** ({longhand::ReloadKeymaps}), whic
 | `CalendarEditor` | A calendar's text |
 | `Manual` | This manual |
 | `ExportDialog` | The Export and project archive dialogs |
+| `ImportView` | Import manuscript's view; its pattern field is `ImportView > Input` |
+| `ScrivenerPreview` | The Scrivener import's preview |
+| `Welcome` | The welcome screen, before a project is open |
 
 <!-- m7: check against implementation -->
 The Progress view is `Progress`.
@@ -213,6 +217,8 @@ Every command, with its key in your keymap.
 | **Search the manual…** | {picker::Manual} |
 | **New project…** | {longhand::NewProject} |
 | **Open project…** | {longhand::OpenProject} |
+| **Import Scrivener project…** | {longhand::ImportScrivener} |
+| **Import manuscript…** | {workspace::ImportManuscript} |
 | **Quit Longhand** | {longhand::Quit} |
 | **Save** | {workspace::Save} |
 | **Checkpoint…** | {workspace::Checkpoint} |
@@ -363,6 +369,16 @@ See [Story records and views](story.md).
 | **Go to the calendar's problem** | {calendar_editor::GoToProblem} |
 
 In a sheet, `Tab` and `Shift+Tab` move between controls, `Escape` leaves a field for the sheet, and from the sheet goes to the binder. See [record sheets](story.md#record-sheets).
+
+### Importing a manuscript
+
+| Command | Key |
+|---|---|
+| **Import: add the chapters to the project** | {import_view::Import}, or `Enter` |
+| **Import: cancel** | {import_view::Cancel} |
+| **Import: go to the rules** | {import_view::FocusRules} |
+
+`Tab` and `Shift+Tab` move between the rules and the buttons; on a focused checkbox, choice or button, `Enter` and `Space` work it, and `Up` and `Down` change the chapter rule. Otherwise `Up` and `Down` scroll the result (`j` and `k` in Helix and Vim), `Page Up` and `Page Down` by a screen (`Ctrl+D` and `Ctrl+U`), `Home` and `End` to the ends (`g g`, and `g e` or `G`). In the pattern, `Escape` leaves the field. See [Importing a manuscript](export.md#importing-a-manuscript).
 
 ### The manual
 

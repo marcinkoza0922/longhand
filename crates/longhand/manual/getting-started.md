@@ -12,13 +12,14 @@ A few ideas run through the whole app:
 
 ## Creating or opening a project
 
-When Longhand starts without a project, it shows a welcome screen with three buttons:
+When Longhand starts without a project, it shows a welcome screen with four buttons:
 
 - **New project…** ({longhand::NewProject}) asks for a new folder. Longhand creates it with a first chapter, an empty scene called "Untitled scene", the default entity types (character, location, item, faction and concept) and a first commit. The folder's name becomes the project's title.
 - **Open project…** ({longhand::OpenProject}) asks for an existing project folder.
 - **Open project archive…** ({longhand::OpenArchive}) asks for a `.longhand` file, a whole project in one file, and unpacks it into a folder (see [Project archives](export.md#project-archives)).
+- **Import Scrivener project…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
 
-Both commands also work from inside a project; opening another project saves the current one first.
+These commands also work from inside a project; opening another project saves the current one first. The [command palette](keyboard.md#the-command-palette) works on the welcome screen too, with the commands that apply there.
 
 You can also start Longhand on a project from a terminal, giving the folder, its `longhand.toml` file or a `.longhand` archive:
 
