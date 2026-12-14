@@ -12,12 +12,17 @@ use longhand_core::Project;
 
 type Result<T, E = Box<dyn std::error::Error>> = std::result::Result<T, E>;
 
+/// Binder id prefixes `shot` accepts.
+const ITEM_KINDS: &[&str] = &["scene:", "entity:", "type:", "event:", "fact:", "thread:", "calendar:", "view:"];
+
 const USAGE: &str = "\
 cargo xtask <command>
 
 Commands:
   shot [OPTIONS] [ITEM...]   Launch Longhand on each ITEM in turn and screenshot the window.
-                             ITEM is a binder id: scene:<id>, entity:<id> or type:<id>
+                             ITEM is a binder id: scene:<id>, entity:<id>, type:<id>,
+                             event:<id>, fact:<id>, thread:<id>, calendar:<id>, or
+                             view:timeline, view:knowledge, view:threads
                              (default scene:untitled-scene). Prints each PNG's path.
       --out DIR              Where screenshots go (default: a new temp dir)
       --project DIR          An existing project (default: a fresh copy of the sample)
@@ -133,8 +138,8 @@ impl ShotArgs {
                 }
                 flag if flag.starts_with("--") => return Err(format!("unknown option {flag}").into()),
                 item => {
-                    if !["scene:", "entity:", "type:"].iter().any(|p| item.starts_with(p)) {
-                        return Err(format!("{item:?} isn't scene:<id>, entity:<id> or type:<id>").into());
+                    if !ITEM_KINDS.iter().any(|p| item.starts_with(p)) {
+                        return Err(format!("{item:?} isn't a binder id (scene:<id>, entity:<id>, view:timeline, …)").into());
                     }
                     parsed.items.push(item.to_owned());
                 }

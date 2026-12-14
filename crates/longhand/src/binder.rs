@@ -3,7 +3,7 @@
 use gpui_kit::SharedString;
 use gpui_kit::component::tree::TreeItem;
 use longhand_core::proposal::Target;
-use longhand_core::story::RecordKind;
+use longhand_core::story::{Event, Fact, RecordKind, Thread};
 use longhand_core::{Project, Slug};
 
 /// What a binder row refers to. Encoded in the tree item id as `kind:slug`.
@@ -112,6 +112,7 @@ impl BinderRef {
 pub const MANUSCRIPT: BinderRef = BinderRef::Group("manuscript");
 pub const UNPLACED: BinderRef = BinderRef::Group("unplaced");
 pub const BIBLE: BinderRef = BinderRef::Group("bible");
+pub const CALENDARS: BinderRef = BinderRef::Group("calendars");
 
 /// Build the binder tree for `project`. With a `filter`, only items whose
 /// title (or an entity's alias) fuzzy-matches it are shown, with the groups
@@ -169,6 +170,67 @@ pub fn items(project: &Project, filter: &str) -> Vec<TreeItem> {
         .collect();
     if !filtering || !types.is_empty() {
         roots.push(TreeItem::new(BIBLE.id(), "Story bible").expanded(true).children(types));
+    }
+    roots.extend(story_items(project, filtering, &hit));
+    roots
+}
+
+/// The story views and their records (`docs/design.md` §8, milestone 6):
+/// Timeline (calendars, then events in story order), Knowledge (facts) and
+/// Threads. A view's row opens the view.
+fn story_items(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) -> Vec<TreeItem> {
+    let record_item = |item: BinderRef, title: &str| TreeItem::new(item.id(), title.to_owned());
+    let mut roots = Vec::new();
+
+    // Events by title. (Milestone 6: in story order, once `Project::timeline` is in.)
+    let mut events: Vec<&Event> = project.records::<Event>().values().collect();
+    events.sort_by(|a, b| a.title.cmp(&b.title));
+    let event_ids: Vec<Slug> = events.into_iter().map(|e| e.id.clone()).collect();
+    let all = !filtering || hit(StoryView::Timeline.label());
+    // The project's calendars, and the built-in Gregorian when it's the
+    // default (the default first).
+    let calendars: Vec<_> = project
+        .calendars()
+        .iter()
+        .filter(|(id, _)| project.calendar_text(id).is_some() || *id == project.calendars().default_id())
+        .filter(|(_, c)| all || hit(&c.name))
+        .map(|(id, c)| record_item(BinderRef::Calendar(id.clone()), &c.name))
+        .collect();
+    let mut children = Vec::new();
+    if !calendars.is_empty() {
+        children.push(TreeItem::new(CALENDARS.id(), "Calendars").expanded(filtering).children(calendars));
+    }
+    children.extend(
+        event_ids
+            .iter()
+            .filter_map(|id| project.record::<Event>(id))
+            .filter(|e| all || hit(&e.title))
+            .map(|e| record_item(BinderRef::Event(e.id.clone()), &e.title)),
+    );
+    if all || !children.is_empty() {
+        roots.push(TreeItem::new(BinderRef::View(StoryView::Timeline).id(), "Timeline").expanded(filtering).children(children));
+    }
+
+    let all = !filtering || hit(StoryView::Knowledge.label());
+    let facts: Vec<_> = project
+        .records::<Fact>()
+        .values()
+        .filter(|f| all || hit(&f.statement))
+        .map(|f| record_item(BinderRef::Fact(f.id.clone()), &f.statement))
+        .collect();
+    if all || !facts.is_empty() {
+        roots.push(TreeItem::new(BinderRef::View(StoryView::Knowledge).id(), "Knowledge").expanded(filtering).children(facts));
+    }
+
+    let all = !filtering || hit(StoryView::Threads.label());
+    let threads: Vec<_> = project
+        .records::<Thread>()
+        .values()
+        .filter(|t| all || hit(&t.title))
+        .map(|t| record_item(BinderRef::Thread(t.id.clone()), &t.title))
+        .collect();
+    if all || !threads.is_empty() {
+        roots.push(TreeItem::new(BinderRef::View(StoryView::Threads).id(), "Threads").expanded(filtering).children(threads));
     }
     roots
 }

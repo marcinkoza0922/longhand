@@ -17,15 +17,20 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use gpui_base::actions::{SelectFirst, SelectLast};
 use longhand_core::vcs::{CommitOutcome, HeldBack, Vcs};
-use longhand_core::story::{Event, Fact, Thread};
+use longhand_core::story::{Event, Fact, RecordKind, Thread};
 use longhand_core::{Error, Project, Slug};
 
 use crate::bible::{self as bible_data, Cards};
-use crate::binder::{self, BinderRef};
+use crate::binder::{self, BinderRef, StoryView};
 use crate::bottom_panel::{self, BottomPanel};
 use crate::editor::{Links, SceneEditor, SceneEditorEvent, ViewMode};
 use crate::inspector::Inspector;
 use crate::sheet::EntitySheet;
+use crate::story::calendar_editor::CalendarEditor;
+use crate::story::knowledge_view::KnowledgeView;
+use crate::story::record_sheet::RecordSheet;
+use crate::story::thread_graph::ThreadGraph;
+use crate::story::timeline_view::TimelineView;
 use crate::type_editor::TypeEditor;
 use crate::ui_state::{UiState, UiStateStore};
 
@@ -65,6 +70,18 @@ actions!(
         MarkConfirmed,
         ToggleInspector,
         FocusInspector,
+        /// Open the timeline: events and scenes in story or reading order.
+        OpenTimeline,
+        /// Open the knowledge matrix: who knows what, when.
+        OpenKnowledge,
+        /// Open the thread graph.
+        OpenThreads,
+        NewEvent,
+        NewFact,
+        NewThread,
+        NewCalendar,
+        /// Restamp a stale record's sources: it has been checked against the scenes that changed.
+        MarkUpToDate,
     ]
 );
 
@@ -94,6 +111,12 @@ enum Doc {
     Scene(Entity<SceneEditor>),
     Entity(Entity<EntitySheet>),
     Type(Entity<TypeEditor>),
+    Timeline(Entity<TimelineView>),
+    Knowledge(Entity<KnowledgeView>),
+    Threads(Entity<ThreadGraph>),
+    /// An event, fact or thread.
+    Record(Entity<RecordSheet>),
+    Calendar(Entity<CalendarEditor>),
 }
 
 struct OpenDoc {
@@ -116,7 +139,7 @@ impl OpenDoc {
         match &self.doc {
             Doc::Scene(editor) => Some(editor.clone()),
             Doc::Entity(sheet) => Some(sheet.read(cx).body().clone()),
-            Doc::Type(_) => None,
+            _ => None,
         }
     }
 }
@@ -164,6 +187,9 @@ pub struct Workspace {
     focus: FocusHandle,
     /// Follows changes to the project folder made outside the app.
     folder_watcher: Option<external::FolderWatcher>,
+    /// What each story view remembers (order, lanes…), by view key; kept
+    /// in UI state.
+    view_states: std::collections::BTreeMap<String, toml::Table>,
     _dialog_subscription: Option<Subscription>,
     _subscriptions: Vec<Subscription>,
 }
@@ -232,6 +258,7 @@ impl Workspace {
             recent_items: restored.recent.clone(),
             focus: cx.focus_handle(),
             folder_watcher: None,
+            view_states: restored.views.clone(),
             _dialog_subscription: None,
             _subscriptions: subscriptions,
         };
@@ -315,6 +342,11 @@ impl Workspace {
             BinderRef::Scene(id) => self.open_scene(id, focus, window, cx),
             BinderRef::Entity(id) => self.open_entity(id, focus, window, cx),
             BinderRef::EntityType(id) => self.open_entity_type(id, focus, window, cx),
+            BinderRef::View(view) => self.open_view(view, focus, window, cx),
+            BinderRef::Event(id) => self.open_record(RecordKind::Event, id, focus, window, cx),
+            BinderRef::Fact(id) => self.open_record(RecordKind::Fact, id, focus, window, cx),
+            BinderRef::Thread(id) => self.open_record(RecordKind::Thread, id, focus, window, cx),
+            BinderRef::Calendar(id) => self.open_calendar(id, focus, window, cx),
             other => {
                 self.show_binder = true;
                 self.select_in_binder(&other, cx);
@@ -415,6 +447,8 @@ impl Workspace {
                         editor.set_entities(count, cx);
                     });
                 }
+                // Entity names show in the story views and sheets.
+                _ => self.story_changed(cx),
             }
         }
         self.inspector_dirty = true;
@@ -465,11 +499,19 @@ impl Workspace {
     /// Write the open document to disk if it changed.
     pub fn save_now(&mut self, cx: &mut Context<Self>) {
         self.pending_save = None;
-        let Some(open) = &self.open else { return };
-        if matches!(self.save_state, SaveState::Conflict) {
+        if self.open.is_none() || matches!(self.save_state, SaveState::Conflict) {
             return;
         }
         let mut bible_changed = false;
+        if let Some(result) = self.save_story_doc(cx) {
+            let changed = matches!(result, Ok(true));
+            self.finish_save(result.map(|_| ()), false, cx);
+            if changed {
+                self.story_changed(cx);
+            }
+            return;
+        }
+        let Some(open) = &self.open else { return };
         let result = match &open.doc {
             Doc::Scene(editor) => {
                 let id = open.scene_id().expect("a scene").clone();
@@ -524,7 +566,13 @@ impl Workspace {
                     Err(message) => Err(SaveError::Invalid(message)),
                 }
             }
+            _ => Ok(()),
         };
+        self.finish_save(result, bible_changed, cx);
+    }
+
+    /// Record how a save went, then what follows from it.
+    fn finish_save(&mut self, result: Result<(), SaveError>, bible_changed: bool, cx: &mut Context<Self>) {
         self.save_state = match result {
             Ok(()) => SaveState::Saved,
             Err(SaveError::Core(Error::ChangedOnDisk(_))) => SaveState::Conflict,
@@ -549,6 +597,9 @@ impl Workspace {
         let result = match &target {
             BinderRef::Scene(id) => self.project.reload_scene(id),
             BinderRef::Entity(id) => self.project.reload_entity(id),
+            BinderRef::Event(id) => self.project.reload_record::<Event>(id),
+            BinderRef::Fact(id) => self.project.reload_record::<Fact>(id),
+            BinderRef::Thread(id) => self.project.reload_record::<Thread>(id),
             _ => Ok(()),
         };
         if let Err(e) = result {
@@ -567,8 +618,21 @@ impl Workspace {
     /// Writes even though the project, having followed the change on disk
     /// (`external.rs`), no longer sees one.
     fn keep_open(&mut self, cx: &mut Context<Self>) {
-        let Some(open) = &self.open else { return };
-        let result = match &open.doc {
+        let result = match self.keep_story_doc(cx) {
+            Some(result) => result,
+            None => self.keep_document(cx),
+        };
+        self.save_state = match result {
+            Ok(()) => SaveState::Saved,
+            Err(e) => SaveState::Failed(e.to_string().into()),
+        };
+        cx.notify();
+    }
+
+    /// "Keep mine" for a scene, an entity sheet or a type.
+    fn keep_document(&mut self, cx: &mut Context<Self>) -> longhand_core::Result<()> {
+        let Some(open) = &self.open else { return Ok(()) };
+        match &open.doc {
             Doc::Scene(editor) => {
                 let id = open.scene_id().expect("a scene").clone();
                 let text = editor.read(cx).text(cx);
@@ -590,12 +654,8 @@ impl Workspace {
                     Err(message) => Err(Error::Invalid(message)),
                 }
             }
-        };
-        self.save_state = match result {
-            Ok(()) => SaveState::Saved,
-            Err(e) => SaveState::Failed(e.to_string().into()),
-        };
-        cx.notify();
+            _ => Ok(()),
+        }
     }
 
     fn persist_ui_state(&self, cx: &App) {
@@ -612,7 +672,23 @@ impl Workspace {
             bottom_tab: Some(self.bottom_panel.read(cx).tab().key().to_owned()),
             recent_commands: self.recent_commands.clone(),
             recent: self.recent_items.clone(),
+            views: self.current_view_states(cx),
         });
+    }
+
+    /// The story views' remembered modes, the open view's as it is now.
+    fn current_view_states(&self, cx: &App) -> std::collections::BTreeMap<String, toml::Table> {
+        let mut states = self.view_states.clone();
+        let open = match self.open.as_ref().map(|open| &open.doc) {
+            Some(Doc::Timeline(v)) => Some((StoryView::Timeline, v.read(cx).view_state())),
+            Some(Doc::Knowledge(v)) => Some((StoryView::Knowledge, v.read(cx).view_state())),
+            Some(Doc::Threads(v)) => Some((StoryView::Threads, v.read(cx).view_state())),
+            _ => None,
+        };
+        if let Some((view, state)) = open {
+            states.insert(view.key().to_owned(), state);
+        }
+        states
     }
 
     // ---- Version control ------------------------------------------------
@@ -1059,8 +1135,18 @@ impl Workspace {
             Some(Doc::Scene(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
             Some(Doc::Entity(sheet)) => sheet.update(cx, |sheet, cx| sheet.focus(window, cx)),
             Some(Doc::Type(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
+            Some(Doc::Timeline(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
+            Some(Doc::Knowledge(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
+            Some(Doc::Threads(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
+            Some(Doc::Record(sheet)) => sheet.update(cx, |sheet, cx| sheet.focus(window, cx)),
+            Some(Doc::Calendar(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
             None => {}
         }
+    }
+
+    /// Focus whatever is open in the editor area.
+    fn focus_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.on_focus_editor(&FocusEditor, window, cx);
     }
 
     fn on_toggle_inspector(&mut self, _: &ToggleInspector, _: &mut Window, cx: &mut Context<Self>) {
@@ -1346,6 +1432,11 @@ impl Workspace {
             Some(Doc::Scene(editor)) => editor.clone().into_any_element(),
             Some(Doc::Entity(sheet)) => sheet.clone().into_any_element(),
             Some(Doc::Type(editor)) => editor.clone().into_any_element(),
+            Some(Doc::Timeline(v)) => v.clone().into_any_element(),
+            Some(Doc::Knowledge(v)) => v.clone().into_any_element(),
+            Some(Doc::Threads(v)) => v.clone().into_any_element(),
+            Some(Doc::Record(sheet)) => sheet.clone().into_any_element(),
+            Some(Doc::Calendar(editor)) => editor.clone().into_any_element(),
             None => div()
                 .size_full()
                 .flex()
@@ -1533,6 +1624,14 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_new_entity_type))
             .on_action(cx.listener(Self::on_edit_entity_type))
             .on_action(cx.listener(Self::on_mark_confirmed))
+            .on_action(cx.listener(Self::on_open_timeline))
+            .on_action(cx.listener(Self::on_open_knowledge))
+            .on_action(cx.listener(Self::on_open_threads))
+            .on_action(cx.listener(Self::on_new_event))
+            .on_action(cx.listener(Self::on_new_fact))
+            .on_action(cx.listener(Self::on_new_thread))
+            .on_action(cx.listener(Self::on_new_calendar))
+            .on_action(cx.listener(Self::on_mark_up_to_date))
             .on_action(cx.listener(Self::on_toggle_inspector))
             .on_action(cx.listener(Self::on_focus_inspector))
             .on_action(cx.listener(Self::on_toggle_bottom_panel))
@@ -1574,6 +1673,7 @@ mod external;
 mod pickers;
 mod prompt;
 mod review;
+mod story;
 pub use review::{AcceptProposal, RejectProposal, ToggleBottomPanel};
 #[cfg(test)]
 mod tests;

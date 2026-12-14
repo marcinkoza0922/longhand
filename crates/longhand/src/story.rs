@@ -1,0 +1,71 @@
+//! The story views and records in the app (`docs/design.md` §8, "In the app
+//! (milestone 6)"): the timeline, the knowledge matrix and the thread graph,
+//! the sheets for events, facts and threads, and the calendar editor. Each
+//! opens in the editor area like a scene or an entity sheet.
+//!
+//! Views and sheets don't hold the project: the workspace gives them what
+//! they show (`new`, `project_changed`) and acts on their [`StoryEvent`]s.
+
+// Milestone 6: the views and sheets are being built against this module.
+#![allow(dead_code)]
+
+pub mod calendar_editor;
+pub mod colors;
+pub mod knowledge_view;
+pub mod record_sheet;
+pub mod thread_graph;
+pub mod timeline_view;
+
+use longhand_core::Slug;
+use longhand_core::story::{Event, Fact, RecordKind, Thread};
+
+use crate::binder::BinderRef;
+
+/// What a story view or sheet asks of the workspace.
+#[derive(Debug, Clone)]
+pub enum StoryEvent {
+    /// Open an item (Enter on a row, node or cell's fact; a reference in a
+    /// sheet).
+    Open(BinderRef),
+    /// The selection changed; the inspector shows the selected item.
+    Selected(Option<BinderRef>),
+    /// A sheet's or the calendar editor's contents changed: save after a
+    /// pause.
+    Changed,
+    /// A view changed a fact (the knowledge matrix sets a cell's state):
+    /// save it now.
+    SaveFact(Fact),
+    /// The view changed a mode worth remembering (order, lanes, scrubber
+    /// position): persist the UI state.
+    StateChanged,
+}
+
+/// An event, fact or thread, as a record sheet edits it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum AnyRecord {
+    Event(Event),
+    Fact(Fact),
+    Thread(Thread),
+}
+
+impl AnyRecord {
+    pub fn kind(&self) -> RecordKind {
+        match self {
+            Self::Event(_) => RecordKind::Event,
+            Self::Fact(_) => RecordKind::Fact,
+            Self::Thread(_) => RecordKind::Thread,
+        }
+    }
+
+    pub fn id(&self) -> &Slug {
+        match self {
+            Self::Event(r) => &r.id,
+            Self::Fact(r) => &r.id,
+            Self::Thread(r) => &r.id,
+        }
+    }
+
+    pub fn binder_ref(&self) -> BinderRef {
+        BinderRef::story(self.kind(), self.id().clone())
+    }
+}

@@ -28,6 +28,9 @@ pub struct UiState {
     pub recent_commands: Vec<String>,
     /// Binder ids (`scene:dockside`) of recently opened items, most recent first.
     pub recent: Vec<String>,
+    /// What each story view remembers (order, lanes, position), by view key
+    /// (`timeline`, `knowledge`, `threads`).
+    pub views: std::collections::BTreeMap<String, toml::Table>,
 }
 
 /// Where a project's UI state lives. `None` keeps nothing (used by tests).

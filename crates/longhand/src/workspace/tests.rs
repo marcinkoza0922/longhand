@@ -574,7 +574,7 @@ fn vim_keys_move_in_the_binder(cx: &mut TestAppContext) {
         let tree = ws.binder.read(cx);
         (0..).map_while(|ix| tree.entry(ix).map(|e| e.item().id.to_string())).last()
     });
-    assert!(last.as_deref().is_some_and(|id| id.starts_with("type:")), "{last:?}");
+    assert_eq!(last.as_deref(), Some("view:threads"), "the story views come last");
     assert_eq!(selected(&workspace, cx), last);
     // Typing letters in the binder doesn't leak anywhere: k moves back up.
     cx.simulate_keystrokes("k");

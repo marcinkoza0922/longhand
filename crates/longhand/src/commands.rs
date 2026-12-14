@@ -31,6 +31,14 @@ const TITLES: &[(&str, &str)] = &[
     ("workspace::NewEntity", "New entity…"),
     ("workspace::NewEntityType", "New entity type…"),
     ("workspace::MarkConfirmed", "Mark entity reviewed"),
+    ("workspace::OpenTimeline", "Open the timeline"),
+    ("workspace::OpenKnowledge", "Open the knowledge matrix"),
+    ("workspace::OpenThreads", "Open the thread graph"),
+    ("workspace::NewEvent", "New event…"),
+    ("workspace::NewFact", "New fact…"),
+    ("workspace::NewThread", "New thread…"),
+    ("workspace::NewCalendar", "New calendar…"),
+    ("workspace::MarkUpToDate", "Mark record up to date"),
     ("workspace::ShowReview", "Review proposals and agents' notes"),
     ("workspace::ShowDiagnostics", "List spelling and grammar issues"),
     ("workspace::AcceptProposal", "Accept selected proposal"),
@@ -81,6 +89,9 @@ const ALIASES: &[(&str, &[&str])] = &[
     ("workspace::NewEntity", &["entity"]),
     ("scene_editor::AddComment", &["comment"]),
     ("workspace::ShowReview", &["review"]),
+    ("workspace::OpenTimeline", &["timeline"]),
+    ("workspace::OpenKnowledge", &["knowledge"]),
+    ("workspace::OpenThreads", &["threads"]),
 ];
 
 pub struct Command {

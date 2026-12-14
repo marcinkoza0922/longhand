@@ -204,6 +204,17 @@ impl Workspace {
         if changes.proposals || !changes.annotations.is_empty() {
             self.review_changed(cx);
         }
+        // Scenes count too: their times, threads and prose (staleness).
+        let story = !changes.calendars.is_empty()
+            || !changes.events.is_empty()
+            || !changes.facts.is_empty()
+            || !changes.threads.is_empty()
+            || !changes.scenes.is_empty()
+            || changes.structure
+            || changes.manifest;
+        if story {
+            self.story_changed(cx);
+        }
         self.inspector_dirty = true;
         cx.notify();
     }
@@ -221,6 +232,11 @@ impl Workspace {
             BinderRef::Scene(id) => changes.scenes.contains(id),
             BinderRef::Entity(id) => changes.entities.contains(id),
             BinderRef::EntityType(id) => changes.entity_types.contains(id),
+            BinderRef::Calendar(id) => changes.calendars.contains(id),
+            BinderRef::Event(id) => changes.events.contains(id),
+            BinderRef::Fact(id) => changes.facts.contains(id),
+            BinderRef::Thread(id) => changes.threads.contains(id),
+            // Views follow every change (`story_changed`); nothing to reload.
             _ => false,
         };
         // A sheet's form follows its type.
@@ -238,6 +254,10 @@ impl Workspace {
                 BinderRef::Scene(id) => ("scene", id),
                 BinderRef::Entity(id) => ("entity", id),
                 BinderRef::EntityType(id) => ("entity type", id),
+                BinderRef::Calendar(id) => ("calendar", id),
+                BinderRef::Event(id) => ("event", id),
+                BinderRef::Fact(id) => ("fact", id),
+                BinderRef::Thread(id) => ("thread", id),
                 _ => unreachable!("only documents are open"),
             };
             let lost = if saved { "" } else { "; its unsaved edits were dropped" };
