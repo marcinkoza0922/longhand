@@ -2177,7 +2177,7 @@ context = "SceneEditor && mode == normal > Input"
   pickers, the palette); The story bible; Annotations, spelling and
   grammar; Story records and views; Revision; Goals and progress; Agents
   (MCP, provenance, proposals, Review); Files and version control;
-  Appearance (themes, typography, focus mode); Configuration reference;
+  Import and export (milestone 8); Appearance (themes, typography, focus mode); Configuration reference;
   About themes (generated).
 - It opens as a read-only page in the editor area, rendered with GPUI
   Kit's Markdown view, with the chapter list beside it. Links between
@@ -2432,6 +2432,80 @@ block, small caps and a block quote; `cargo xtask` gains `export
 fixtures for imports: a small Scrivener 3 and Scrivener 2 project and a
 DOCX, made by hand.
 
+**Settled while building it (milestone 8).**
+
+- *Manuscript model.* `[language] dialect` holds a spelling name
+  (`british`), so `Book.language` maps it to a tag (`en-GB`); a value
+  shaped like a tag is kept, anything else is `en-US`. Soft line breaks
+  are spaces; empty quotes and centered blocks are dropped. Fenced divs are
+  found at the top level and in block quotes, not in lists or footnotes;
+  a span of another class than `smallcaps` stays raw. A `#` alone on a
+  line is a scene break (CommonMark reads it as an empty heading).
+  `BookOptions { min_status: None }` keeps every scene;
+  `BookOptions::for_project` gives the project's `[export] include`.
+- *Markdown.* Thematic breaks are written as they are, any other scene
+  break as an escaped paragraph (`\#`). A footnote reference with no
+  definition is written escaped, so it can't take another scene's number.
+  Straight quotes and `--` aren't escaped: Pandoc's smart typography may
+  act on them.
+- *All three manuscripts (DOCX, ODT, PDF) agree.* The cover is unnumbered
+  and the first page of text is page 1. Every paragraph is indented, the
+  first after a title or break too. The running head is "Surname / TITLE /
+  n", the title in capitals, shortened past 30 characters (subtitle, then a
+  leading article, then whole words). The cover shows the title as typed
+  and "by <byline>", left out when the byline is empty. Headings inside a
+  scene are centered paragraphs, level 2 bold and deeper italic; chapter
+  titles are real level-1 headings (navigation panes, PDF bookmarks). Raw
+  blocks are plain text with their line breaks. Footnotes are single-spaced.
+  In a PDF manuscript, small caps are capitals (Courier Prime has none).
+- *DOCX.* `docx-rs` is vendored (`vendor/docx-rs/LONGHAND.md`) for small
+  caps, the footnote mark (`w:footnoteRef`, without which Word shows no
+  number), core properties (title, creator, language) and `w:lang`. The
+  created and modified dates are the export time.
+- *ODT* is ODF 1.2, with a `settings.xml` so LibreOffice keeps the space
+  above a chapter title at the top of a page; `meta:word-count` is exact.
+- *EPUB.* Each chapter's notes are `<aside epub:type="footnote">` in an
+  endnotes section at its end, linked both ways; a second reference to a
+  note gets its own id. Navigation labels are English.
+- *PDF.* Typst 0.15.1 with `typst-assets`' fonts (no typst-kit, no system
+  fonts, no network) and Courier Prime 3.018 (OFL, `crates/longhand-pdf/
+  fonts/`). Every text the writer typed is emitted as a Typst string, never
+  parsed as markup. No creation date, so the same book gives the same
+  bytes. Book layout: page numbers run from the title page, chapters open
+  on odd pages, no running head on openings or blanks. Comemo's cache is
+  evicted after each export.
+- *Archive.* Symlinks, special files and non-UTF-8 names are skipped and
+  listed (`ArchiveSummary::skipped`). Unpacking treats a history from an
+  archive as untrusted: its `.git/config` is replaced by a fresh default
+  (remotes aren't carried over), and `hooks/`, `info/attributes`,
+  `config.worktree`, `worktrees/`, `commondir` and object alternates are
+  left out; a `.git` that is a file starts a fresh history.
+- *Scrivener.* A missing `IncludeInCompile` means not compiled (Scrivener
+  writes it only when checked; seen in real 2.x and 3 projects, not
+  documented). Status names: To Do → idea; In Progress, First Draft →
+  draft; Revised Draft → revised; Final Draft, Done → final; ours match
+  without case; others go to `scrivener_status`. A sub-folder's title is
+  kept as `scrivener_folder` on its first scene. Footnotes and inline
+  annotations are escaped text in Scrivener's RTF (`{\Scrv_fn=…}`), and
+  comments are `scrivcmt://` links; all are counted and dropped. A Scrivener
+  import makes two commits ("Created project", then "Imported …").
+- *DOCX reader and split.* A pattern with letters also matches "Chapter
+  12: The Return" (the whole line is the title); a bare `#` pattern never
+  does, and Roman numerals must be well formed, so "Mix" isn't one. With
+  no chapter start at all, the text is one chapter "Chapter 1"; text
+  before the first is "Front matter"; headings above the chapter level
+  ("Part One") are left out with a warning. Bold and italic from a
+  heading's or quote's paragraph style are ignored. Table of contents and
+  hidden text are skipped; tables become paragraphs. A scene's own notes go
+  to `notes/<id>.md` under a link back to it.
+- *In the app.* Page size defaults from the locale (Letter in the US,
+  Canada and most of Latin America). `install-desktop` also registers
+  `application/x-longhand-project` for `longhand.toml`. Because the Linux
+  portal can't pick files and folders together, "Open project archive…"
+  is its own command. The folder watcher ignores `exports/`. The welcome
+  screen has its own palette. The book is built on the UI thread
+  (`Project` isn't `Clone`) and written on a background one.
+
 ---
 
 ## 10. Milestones (proposed)
@@ -2446,7 +2520,7 @@ DOCX, made by hand.
 | 5 | Agents | `longhand mcp`, AGENTS.md/.mcp.json generation, provenance, proposals, Review panel, watching the project folder — *done* (timeline, knowledge and thread tools, and `list_stale`, move to milestone 6; History is unscheduled) |
 | 6 | Story views | Calendars, timeline, knowledge matrix, thread graph, staleness; their MCP tools (`get_timeline`, `get_knowledge`, `get_threads`, `upsert_event`, `upsert_fact`, `upsert_thread`, `list_stale`) — *done* (a thread graph drawn to scale, with zoom, is unscheduled; long values in the inspector's detail rows are cut off instead of wrapping, for milestone 7) |
 | 7 | Polish | Themes (bundled kitty, Ghostty and Helix collections, theme picker, user import), manual, stats and goals, revision passes, focus mode, typewriter scrolling, typographic autocorrect, paragraph spacing in the prose editor, wrapping long values in the inspector — *done* |
-| 8 | Interchange | The manuscript model; export to Markdown, DOCX and ODT (Standard Manuscript Format), EPUB 3, PDF (Typst, book or manuscript); the `.longhand` project archive and desktop integration; Scrivener import; DOCX and Markdown import with an assisted split — *in progress* |
+| 8 | Interchange | The manuscript model; export to Markdown, DOCX and ODT (Standard Manuscript Format), EPUB 3, PDF (Typst, book or manuscript); the `.longhand` project archive and desktop integration; Scrivener import; DOCX and Markdown import with an assisted split — *done* (parts in the structure, imported footnotes and comments, and History, remotes and adding images are unscheduled) |
 
 ---
 
