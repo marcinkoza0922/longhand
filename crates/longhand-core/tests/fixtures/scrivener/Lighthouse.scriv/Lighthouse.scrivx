@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<ScrivenerProject Version="1.0" Creator="SCRMAC-2.9-30301" Modified="2018-03-14 22:15:28 +0000">
+    <Binder>
+        <BinderItem ID="0" Type="DraftFolder" Created="2018-01-02 10:00:00 +0000" Modified="2018-03-14 22:15:28 +0000">
+            <Title>Draft</Title>
+            <MetaData>
+                <IncludeInCompile>Yes</IncludeInCompile>
+            </MetaData>
+            <Children>
+                <BinderItem ID="3" Type="Folder" Created="2018-01-02 10:00:00 +0000" Modified="2018-01-02 10:00:00 +0000">
+                    <Title>Chapter One</Title>
+                    <MetaData>
+                        <IncludeInCompile>Yes</IncludeInCompile>
+                    </MetaData>
+                    <Children>
+                        <BinderItem ID="4" Type="Text" Created="2018-01-02 10:01:00 +0000" Modified="2018-03-01 10:00:00 +0000">
+                            <Title>Keeper</Title>
+                            <MetaData>
+                                <LabelID>0</LabelID>
+                                <StatusID>1</StatusID>
+                                <IncludeInCompile>Yes</IncludeInCompile>
+                            </MetaData>
+                            <TextSettings>
+                                <TextSelection>0,0</TextSelection>
+                            </TextSettings>
+                        </BinderItem>
+                        <BinderItem ID="5" Type="Text" Created="2018-01-02 10:02:00 +0000" Modified="2018-03-02 10:00:00 +0000">
+                            <Title>Fog</Title>
+                            <MetaData>
+                                <StatusID>3</StatusID>
+                                <IncludeInCompile>No</IncludeInCompile>
+                            </MetaData>
+                        </BinderItem>
+                    </Children>
+                </BinderItem>
+                <BinderItem ID="6" Type="Text" Created="2018-01-03 10:00:00 +0000" Modified="2018-03-03 10:00:00 +0000">
+                    <Title>Chapter Two</Title>
+                    <MetaData>
+                        <LabelID>1</LabelID>
+                        <IncludeInCompile>Yes</IncludeInCompile>
+                    </MetaData>
+                    <Children>
+                        <BinderItem ID="7" Type="Text" Created="2018-01-03 10:01:00 +0000" Modified="2018-01-03 10:01:00 +0000">
+                            <Title>Wreck</Title>
+                            <MetaData>
+                                <IncludeInCompile>Yes</IncludeInCompile>
+                            </MetaData>
+                        </BinderItem>
+                    </Children>
+                </BinderItem>
+                <BinderItem ID="8" Type="Text" Created="2018-01-04 10:00:00 +0000" Modified="2018-03-04 10:00:00 +0000">
+                    <Title>Épilogue</Title>
+                    <MetaData>
+                        <StatusID>4</StatusID>
+                        <IncludeInCompile>Yes</IncludeInCompile>
+                    </MetaData>
+                </BinderItem>
+            </Children>
+        </BinderItem>
+        <BinderItem ID="1" Type="ResearchFolder" Created="2018-01-02 10:00:00 +0000" Modified="2018-01-02 10:00:00 +0000">
+            <Title>Research</Title>
+            <MetaData>
+                <IncludeInCompile>Yes</IncludeInCompile>
+            </MetaData>
+            <Children>
+                <BinderItem ID="9" Type="Image" Created="2018-01-05 10:00:00 +0000" Modified="2018-01-05 10:00:00 +0000">
+                    <Title>Lens</Title>
+                    <MetaData>
+                        <IncludeInCompile>Yes</IncludeInCompile>
+                        <FileExtension>jpg</FileExtension>
+                    </MetaData>
+                </BinderItem>
+                <BinderItem ID="10" Type="Text" Created="2018-01-05 10:00:00 +0000" Modified="2018-01-05 10:00:00 +0000">
+                    <Title>Notes on fog</Title>
+                    <MetaData>
+                        <IncludeInCompile>Yes</IncludeInCompile>
+                    </MetaData>
+                </BinderItem>
+            </Children>
+        </BinderItem>
+        <BinderItem ID="2" Type="TrashFolder" Created="2018-01-02 10:00:00 +0000" Modified="2018-01-02 10:00:00 +0000">
+            <Title>Trash</Title>
+            <MetaData>
+                <IncludeInCompile>Yes</IncludeInCompile>
+            </MetaData>
+        </BinderItem>
+    </Binder>
+    <Collections>
+        <Collection Type="Binder" ID="CAFEBABE-0000-0000-0000-000000000000" Color="0.784753 0.815752 0.848702">
+            <Title>Binder</Title>
+        </Collection>
+    </Collections>
+    <LabelSettings>
+        <Title>Label</Title>
+        <DefaultLabelID>-1</DefaultLabelID>
+        <Labels>
+            <Label ID="-1">No Label</Label>
+            <Label ID="0" Color="0.9 0.92 0.95">Concept</Label>
+            <Label ID="1" Color="0.985 0.875 0.85">Chapter</Label>
+        </Labels>
+    </LabelSettings>
+    <StatusSettings>
+        <Title>Status</Title>
+        <DefaultStatusID>-1</DefaultStatusID>
+        <StatusItems>
+            <Status ID="-1">No Status</Status>
+            <Status ID="0">To Do</Status>
+            <Status ID="1">First Draft</Status>
+            <Status ID="2">Revised Draft</Status>
+            <Status ID="3">Final Draft</Status>
+            <Status ID="4">Done</Status>
+        </StatusItems>
+    </StatusSettings>
+</ScrivenerProject>
