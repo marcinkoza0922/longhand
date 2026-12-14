@@ -65,8 +65,6 @@ rs_files = [
     "crates/longhand/src/manual/view.rs",
     "crates/longhand/src/progress.rs",
     "crates/longhand/src/sheet.rs",
-    "crates/longhand/src/story/record_sheet.rs",
-    "crates/longhand/src/story/record_sheet/tests.rs",
     "crates/longhand/src/story/thread_graph.rs",
     "crates/longhand/src/story/timeline_view.rs",
     "crates/longhand/src/story/timeline_view/model.rs",
