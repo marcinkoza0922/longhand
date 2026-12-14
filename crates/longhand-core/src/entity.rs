@@ -160,21 +160,83 @@ impl EntityMeta {
     /// The value of a type field. `aliases` is a field like any other here,
     /// though it is stored in [`Self::aliases`].
     pub fn field(&self, key: &str) -> Option<serde_json::Value> {
-        let _ = key;
-        todo!("core agent")
+        if key == ALIASES_KEY {
+            return (!self.aliases.is_empty()).then(|| {
+                serde_json::Value::Array(self.aliases.iter().cloned().map(serde_json::Value::String).collect())
+            });
+        }
+        self.extra.get(key).cloned()
     }
 
     /// Set a type field; `None` (or an empty string or list) removes it.
+    /// Reserved keys ([`RESERVED_KEYS`]) can't be set this way and are
+    /// ignored. A string of only whitespace counts as empty.
     pub fn set_field(&mut self, key: &str, value: Option<serde_json::Value>) {
-        let _ = (key, value);
-        todo!("core agent")
+        if RESERVED_KEYS.contains(&key) {
+            return;
+        }
+        let value = value.filter(|v| !is_empty_value(v));
+        if key == ALIASES_KEY {
+            self.aliases = match value {
+                Some(serde_json::Value::Array(items)) => items.iter().filter_map(alias_text).collect(),
+                Some(single) => alias_text(&single).into_iter().collect(),
+                None => Vec::new(),
+            };
+            return;
+        }
+        match value {
+            Some(value) => {
+                self.extra.insert(key.to_owned(), value);
+            }
+            None => {
+                self.extra.remove(key);
+            }
+        }
     }
 
     /// Ids this entity's `ref` fields point to, as `(field key, target)`.
+    /// A field holds one id or a list of them; anything that isn't a valid
+    /// id is skipped.
     pub fn refs<'a>(&'a self, ty: &'a EntityType) -> Vec<(&'a str, Slug)> {
-        let _ = ty;
-        todo!("core agent")
+        let mut out = Vec::new();
+        for field in ty.fields.iter().filter(|f| f.kind == FieldKind::Ref) {
+            let Some(value) = self.extra.get(&field.key) else { continue };
+            let ids: Vec<&serde_json::Value> = match value {
+                serde_json::Value::Array(items) => items.iter().collect(),
+                other => vec![other],
+            };
+            for id in ids {
+                if let Some(slug) = id.as_str().and_then(|s| Slug::new(s).ok()) {
+                    out.push((field.key.as_str(), slug));
+                }
+            }
+        }
+        out
     }
+}
+
+/// The field stored in [`EntityMeta::aliases`].
+const ALIASES_KEY: &str = "aliases";
+
+fn is_empty_value(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Null => true,
+        serde_json::Value::String(s) => s.trim().is_empty(),
+        serde_json::Value::Array(items) => items.is_empty(),
+        serde_json::Value::Object(map) => map.is_empty(),
+        _ => false,
+    }
+}
+
+/// An alias from a list item: strings are trimmed, numbers written out,
+/// anything else (or anything blank) skipped.
+fn alias_text(value: &serde_json::Value) -> Option<String> {
+    let text = match value {
+        serde_json::Value::String(s) => s.trim().to_owned(),
+        serde_json::Value::Number(n) => n.to_string(),
+        _ => return None,
+    };
+    (!text.is_empty()).then_some(text)
 }
 
 impl Provenance {
@@ -198,6 +260,8 @@ pub enum Reference {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
@@ -206,5 +270,92 @@ mod tests {
             let ty: EntityType = toml::from_str(text).unwrap_or_else(|e| panic!("{id}: {e}"));
             assert!(!ty.fields.is_empty());
         }
+        let faction: EntityType = toml::from_str(DEFAULT_TYPES[3].1).unwrap();
+        let members = faction.fields.iter().find(|f| f.key == "members").unwrap();
+        assert_eq!(members.kind, FieldKind::Ref);
+        assert_eq!(members.to.as_ref().map(Slug::as_str), Some("character"));
+        assert!(members.multiple);
+        let location: EntityType = toml::from_str(DEFAULT_TYPES[1].1).unwrap();
+        let within = location.fields.iter().find(|f| f.key == "within").unwrap();
+        assert_eq!(within.to.as_ref().map(Slug::as_str), Some("location"));
+        let item: EntityType = toml::from_str(DEFAULT_TYPES[2].1).unwrap();
+        let owner = item.fields.iter().find(|f| f.key == "owner").unwrap();
+        assert_eq!((owner.kind, owner.to.as_ref()), (FieldKind::Ref, None));
+    }
+
+    fn meta() -> EntityMeta {
+        EntityMeta::new(Slug::new("mara").unwrap(), Slug::new("character").unwrap(), "Mara")
+    }
+
+    #[test]
+    fn aliases_are_a_field() {
+        let mut m = meta();
+        assert_eq!(m.field("aliases"), None);
+        m.set_field("aliases", Some(json!(["Mara Voss", "  the Voss girl ", "", 7])));
+        assert_eq!(m.aliases, vec!["Mara Voss", "the Voss girl", "7"]);
+        assert_eq!(m.field("aliases"), Some(json!(["Mara Voss", "the Voss girl", "7"])));
+        assert!(!m.extra.contains_key("aliases"));
+        m.set_field("aliases", Some(json!("Miss Voss")));
+        assert_eq!(m.aliases, vec!["Miss Voss"]);
+        m.set_field("aliases", Some(json!([])));
+        assert!(m.aliases.is_empty());
+        assert_eq!(m.field("aliases"), None);
+    }
+
+    #[test]
+    fn set_and_clear_fields() {
+        let mut m = meta();
+        m.set_field("role", Some(json!("protagonist")));
+        m.set_field("age", Some(json!(32)));
+        assert_eq!(m.field("role"), Some(json!("protagonist")));
+        assert_eq!(m.field("age"), Some(json!(32)));
+        m.set_field("role", Some(json!("  ")));
+        m.set_field("age", None);
+        m.set_field("tags", Some(json!(["a"])));
+        m.set_field("tags", Some(json!([])));
+        assert!(m.extra.is_empty(), "{:?}", m.extra);
+    }
+
+    #[test]
+    fn reserved_keys_are_ignored() {
+        let mut m = meta();
+        for key in RESERVED_KEYS {
+            m.set_field(key, Some(json!("changed")));
+        }
+        assert_eq!(m, meta());
+        assert_eq!(m.field("name"), None);
+    }
+
+    #[test]
+    fn refs_of_ref_fields() {
+        let ty: EntityType = toml::from_str(
+            r#"
+                name = "Faction"
+                plural = "factions"
+
+                [[field]]
+                key = "leader"
+                kind = "ref"
+
+                [[field]]
+                key = "members"
+                kind = "ref"
+                multiple = true
+
+                [[field]]
+                key = "motto"
+                kind = "text"
+            "#,
+        )
+        .unwrap();
+        let mut m = meta();
+        m.set_field("leader", Some(json!("mara")));
+        m.set_field("members", Some(json!(["tobin", "Not An Id", 3, "reyes"])));
+        m.set_field("motto", Some(json!("not-a-ref")));
+        let refs: Vec<_> = m.refs(&ty).into_iter().map(|(k, s)| (k, s.to_string())).collect();
+        assert_eq!(
+            refs,
+            vec![("leader", "mara".into()), ("members", "tobin".into()), ("members", "reyes".into())]
+        );
     }
 }
