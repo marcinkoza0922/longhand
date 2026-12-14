@@ -31,13 +31,13 @@ use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::annotation::{Annotation, MarkSnapshot};
-use longhand_core::format::Edit;
 
 use super::SceneEditor;
 use super::annotations::{ApplySuggestion, RejectSuggestion, excerpt, time_label};
-use super::links::Target;
 use super::marks::{Mark, MarkKind};
 
+mod caret;
+mod commands;
 #[cfg(test)]
 mod tests;
 
@@ -57,8 +57,6 @@ actions!(
 
 /// How thick a mark's underline is.
 const UNDERLINE: f32 = 2.;
-/// An empty mark's bar.
-const CARET_WIDTH: f32 = 2.;
 
 /// A pass's color: a slot of the semantic palette (`thread-1` …
 /// `thread-8`). The one place the editor, the status bar and the inspector
@@ -187,19 +185,6 @@ impl SceneEditor {
             .collect()
     }
 
-    /// The empty marks' bars, drawn over the text.
-    pub(super) fn render_caret_marks(&self, cx: &App) -> CaretMarks {
-        let points = if self.revision.hidden {
-            Vec::new()
-        } else {
-            (self.annotations.annotations.iter())
-                .filter(|(a, _)| a.is_revision())
-                .filter_map(|(a, r)| r.filter(|r| r.is_empty()).map(|r| (r.start, self.revision.color(a, cx))))
-                .collect()
-        };
-        CaretMarks { state: self.state.clone(), points }
-    }
-
     /// The hover card for a revision mark: the pass, the original struck
     /// through and the text now, Accept and Revert.
     pub(super) fn render_revision_card(
@@ -326,196 +311,6 @@ impl SceneEditor {
             (marks.iter()).map(|(a, r)| (a.clone(), r.clone().filter(|r| text.get(r.clone()).is_some()))).collect();
         self.annotations.annotations.restore_revision_marks(&change.ids, &marks);
         self.annotations_changed(cx);
-    }
-
-    // ---- Commands ----------------------------------------------------------
-
-    /// Accept a mark, as a step of the undo history.
-    pub fn accept_revision_mark(&mut self, id: &str, cx: &mut Context<Self>) {
-        let before: MarkSnapshot =
-            self.annotations.annotations.revision_marks().into_iter().filter(|(a, _)| a.id == id).collect();
-        if !self.annotations.annotations.accept_mark(id) {
-            return;
-        }
-        let step = self.state.update(cx, |state, _| state.push_undo_marker());
-        self.revision.step = None;
-        self.revision.history.insert(step, MarkChange { ids: vec![id.to_owned()], before, after: Vec::new() });
-        self.annotations_changed(cx);
-    }
-
-    /// Accept every mark of a pass in this scene, as one undo step. Returns
-    /// how many.
-    pub fn accept_revision_pass(&mut self, pass: &str, cx: &mut Context<Self>) -> usize {
-        let before: MarkSnapshot = (self.annotations.annotations.revision_marks().into_iter())
-            .filter(|(a, _)| a.pass.as_deref() == Some(pass))
-            .collect();
-        let ids = self.annotations.annotations.accept_pass(pass);
-        if ids.is_empty() {
-            return 0;
-        }
-        let step = self.state.update(cx, |state, _| state.push_undo_marker());
-        self.revision.step = None;
-        let n = ids.len();
-        self.revision.history.insert(step, MarkChange { ids, before, after: Vec::new() });
-        self.annotations_changed(cx);
-        n
-    }
-
-    /// Revert a mark: put its original back, as one undo step with the mark
-    /// dropped. The edit isn't marked, even with a pass active.
-    pub fn revert_revision_mark(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((range, original)) = self.annotations.annotations.revert_edit(id) else { return };
-        if self.text.get(range.clone()) == Some(original.as_str()) {
-            return self.accept_revision_mark(id, cx);
-        }
-        self.revision.pending_revert = Some(id.to_owned());
-        let end = range.start + original.len();
-        self.apply(Edit { range, text: original, selection: end..end }, window, cx);
-    }
-
-    /// The marks in text order, for moving between them.
-    fn navigable_marks(&self) -> Vec<(String, Range<usize>)> {
-        let mut marks: Vec<_> = (self.annotations.annotations.iter())
-            .filter(|(a, _)| a.is_revision())
-            .filter_map(|(a, r)| Some((a.id.clone(), r?.clone())))
-            .collect();
-        marks.sort_by_key(|(_, r)| (r.start, r.end));
-        marks
-    }
-
-    /// Move to the next or previous mark, wrapping around, and show its card.
-    fn step_revision_mark(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if self.revision.hidden {
-            return;
-        }
-        let all = self.navigable_marks();
-        let at = self.selection(cx).start;
-        let found = if forward {
-            all.iter().find(|(_, r)| r.start > at).or_else(|| all.first())
-        } else {
-            all.iter().rev().find(|(_, r)| r.start < at).or_else(|| all.last())
-        };
-        if let Some((id, _)) = found.cloned() {
-            self.reveal_annotation(&id, window, cx);
-        }
-    }
-
-    /// The mark a command acts on: the one whose card is shown, else the
-    /// smallest under the cursor.
-    pub(super) fn mark_for_command(&self, cx: &App) -> Option<String> {
-        if !self.revision.shown() {
-            return None;
-        }
-        if let Some(Target::Annotation { id, .. }) = self.shown_card()
-            && self.annotations.annotations.get(id).is_some_and(is_mark)
-        {
-            return Some(id.clone());
-        }
-        let offset = self.selection(cx).start;
-        self.annotations.at(offset, is_mark).map(|(a, _)| a.id.clone())
-    }
-
-    fn on_next_revision_mark(&mut self, _: &NextRevisionMark, window: &mut Window, cx: &mut Context<Self>) {
-        self.step_revision_mark(true, window, cx);
-    }
-
-    fn on_previous_revision_mark(&mut self, _: &PreviousRevisionMark, window: &mut Window, cx: &mut Context<Self>) {
-        self.step_revision_mark(false, window, cx);
-    }
-
-    fn on_accept_revision_mark(&mut self, _: &AcceptRevisionMark, _: &mut Window, cx: &mut Context<Self>) {
-        if let Some(id) = self.mark_for_command(cx) {
-            self.accept_revision_mark(&id, cx);
-        }
-    }
-
-    fn on_revert_revision_mark(&mut self, _: &RevertRevisionMark, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(id) = self.mark_for_command(cx) {
-            self.revert_revision_mark(&id, window, cx);
-        }
-    }
-
-    /// Register the revision commands on the editor's root element.
-    pub(super) fn revision_actions(div: Div, cx: &mut Context<Self>) -> Div {
-        div.on_action(cx.listener(Self::on_next_revision_mark))
-            .on_action(cx.listener(Self::on_previous_revision_mark))
-            .on_action(cx.listener(Self::on_accept_revision_mark))
-            .on_action(cx.listener(Self::on_revert_revision_mark))
-    }
-}
-
-/// Empty marks, drawn over the text as thin bars where text was deleted,
-/// with a short foot so they don't read as the cursor. Laid out in
-/// prepaint, after the editor's, from its text positions in the same frame.
-pub(super) struct CaretMarks {
-    state: Entity<gpui_kit::component::input::EditorState>,
-    /// Offsets, with their colors.
-    points: Vec<(usize, Hsla)>,
-}
-
-impl Element for CaretMarks {
-    type RequestLayoutState = ();
-    type PrepaintState = Vec<(Bounds<Pixels>, Hsla)>;
-
-    fn id(&self) -> Option<ElementId> {
-        None
-    }
-
-    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
-        None
-    }
-
-    fn request_layout(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> (LayoutId, ()) {
-        let mut style = Style::default();
-        style.size.width = relative(1.).into();
-        style.size.height = relative(1.).into();
-        (window.request_layout(style, [], cx), ())
-    }
-
-    fn prepaint(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
-        _: &mut (),
-        _: &mut Window,
-        cx: &mut App,
-    ) -> Self::PrepaintState {
-        let state = self.state.read(cx);
-        (self.points.iter()).filter_map(|(at, color)| Some((state.range_to_bounds(&(*at..*at))?, *color))).collect()
-    }
-
-    fn paint(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        bounds: Bounds<Pixels>,
-        _: &mut (),
-        carets: &mut Self::PrepaintState,
-        window: &mut Window,
-        _: &mut App,
-    ) {
-        window.with_content_mask(Some(ContentMask { bounds }), |window| {
-            for (at, color) in carets.iter() {
-                let height = at.size.height;
-                let bar = Bounds::new(
-                    point(at.left() - px(CARET_WIDTH / 2.), at.top() + height * 0.12),
-                    size(px(CARET_WIDTH), height * 0.76),
-                );
-                let foot = Bounds::new(
-                    point(at.left() - px(3.), bar.bottom() - px(CARET_WIDTH)),
-                    size(px(6.), px(CARET_WIDTH)),
-                );
-                window.paint_quad(fill(bar, *color));
-                window.paint_quad(fill(foot, *color));
-            }
-        });
     }
 }
 

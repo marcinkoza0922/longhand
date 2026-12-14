@@ -10,10 +10,9 @@ use longhand_core::stats::{self, Session, Streak};
 use longhand_core::{Project, Slug};
 
 // Not `use super::*`: that would import GPUI's `test` attribute.
-use super::{
-    Data, GoalField, RECENT_SESSIONS, duration, long_date, nice_max, parse_words, short_date, signed, streak_text,
-    summary_lines,
-};
+use super::chart::nice_max;
+use super::text::{duration, long_date, short_date, signed, streak_text, summary_lines};
+use super::{Data, GoalField, RECENT_SESSIONS, parse_words};
 
 fn at(text: &str) -> Timestamp {
     text.parse().unwrap()

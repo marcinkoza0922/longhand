@@ -1,0 +1,281 @@
+//! The binder: following its selection and filter, moving through it, and
+//! drawing it with its context menus.
+
+use gpui_base::actions::{SelectFirst, SelectLast};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::list::ListItem;
+use gpui_kit::component::tree::{TreeState, tree};
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
+use gpui_kit::*;
+
+use super::status_bar::WordCounts;
+use super::{
+    BINDER_CONTEXT, ChangeItemId, ClearBinderFilter, DeleteItem, EditEntityType, FilterBinder, FocusEditor, MarkConfirmed,
+    MarkUpToDate, MoveItemDown, MoveItemUp, MoveSceneToChapter, NewCalendar, NewChapter, NewEntity, NewEntityType,
+    NewEvent, NewFact, NewScene, NewThread, OpenItem, OpenKnowledge, OpenProgress, OpenThreads, OpenTimeline,
+    RenameItem, SetSessionGoal, Workspace, format_count,
+};
+use crate::binder::{self, BinderRef, StoryView};
+
+impl Workspace {
+    pub(super) fn on_binder_changed(&mut self, tree: Entity<TreeState>, window: &mut Window, cx: &mut Context<Self>) {
+        let selected = tree.read(cx).selected_item().and_then(|item| BinderRef::parse(&item.id));
+        // Scenes and entities open as the selection moves; entity types
+        // open with Enter, since they are folders to move through.
+        match selected {
+            Some(BinderRef::Scene(id)) => self.open_scene(id, false, window, cx),
+            Some(BinderRef::Entity(id)) => self.open_entity(id, false, window, cx),
+            _ => {}
+        }
+    }
+
+    pub(super) fn refresh_binder(&mut self, cx: &mut Context<Self>) {
+        let selected = self.target(cx);
+        let filter = self.binder_filter.read(cx).value();
+        let items = binder::items(&self.project, &filter);
+        self.binder.update(cx, |tree, cx| tree.set_items(items, cx));
+        if let Some(item) = selected {
+            self.select_in_binder(&item, cx);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn on_binder_filter_event(
+        &mut self,
+        _: &Entity<InputState>,
+        event: &InputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            InputEvent::Change => {
+                self.refresh_binder(cx);
+                self.select_first_binder_match(cx);
+            }
+            // Enter takes the writer to the results.
+            InputEvent::PressEnter { .. } => self.binder.update(cx, |tree, cx| tree.focus(window, cx)),
+            _ => {}
+        }
+    }
+
+    /// Select the first scene or entity in the binder, if the filter left any.
+    fn select_first_binder_match(&mut self, cx: &mut Context<Self>) {
+        self.binder.update(cx, |tree, cx| {
+            let first = (0..).map_while(|ix| tree.entry(ix).map(|e| (ix, e.is_folder()))).find(|(_, folder)| !folder);
+            if let Some((ix, _)) = first {
+                tree.set_selected_index(Some(ix), cx);
+                tree.scroll_to_item(ix, ScrollStrategy::Nearest);
+            }
+        });
+    }
+
+    pub(super) fn on_filter_binder(&mut self, _: &FilterBinder, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_binder = true;
+        self.binder_filter.update(cx, |input, cx| {
+            let len = input.text().len();
+            input.set_selected_range(0..len, cx);
+            input.focus(window, cx);
+        });
+        cx.notify();
+    }
+
+    pub(super) fn on_clear_binder_filter(&mut self, _: &ClearBinderFilter, window: &mut Window, cx: &mut Context<Self>) {
+        self.binder_filter.update(cx, |input, cx| input.set_value("", window, cx));
+        self.refresh_binder(cx);
+        self.binder.update(cx, |tree, cx| tree.focus(window, cx));
+    }
+
+    pub(super) fn on_open_item(&mut self, _: &OpenItem, window: &mut Window, cx: &mut Context<Self>) {
+        // Groups and chapters have nothing to open; everything else opens in the editor area.
+        if let Some(item) = self.target(cx).filter(|item| !matches!(item, BinderRef::Group(_) | BinderRef::Chapter(_))) {
+            self.open_item(item, true, window, cx);
+            self.on_focus_editor(&FocusEditor, window, cx);
+        }
+    }
+
+    fn on_binder_first(&mut self, _: &SelectFirst, _: &mut Window, cx: &mut Context<Self>) {
+        self.binder.update(cx, |tree, cx| {
+            tree.set_selected_index(Some(0), cx);
+            tree.scroll_to_item(0, ScrollStrategy::Top);
+        });
+    }
+
+    fn on_binder_last(&mut self, _: &SelectLast, _: &mut Window, cx: &mut Context<Self>) {
+        self.binder.update(cx, |tree, cx| {
+            let last = (0..).take_while(|ix| tree.entry(*ix).is_some()).last();
+            if let Some(ix) = last {
+                tree.set_selected_index(Some(ix), cx);
+                tree.scroll_to_item(ix, ScrollStrategy::Bottom);
+            }
+        });
+    }
+
+    pub(super) fn select_in_binder(&self, item: &BinderRef, cx: &mut Context<Self>) {
+        let id = item.id();
+        self.binder.update(cx, |tree, cx| {
+            // Expands collapsed groups on the way, for items picked by name.
+            tree.reveal_item(&id, ScrollStrategy::Nearest, cx);
+            let ix = tree.index_of(&id);
+            if ix != tree.selected_index() {
+                tree.set_selected_index(ix, cx);
+            }
+            if let Some(ix) = ix {
+                tree.scroll_to_item(ix, ScrollStrategy::Nearest);
+            }
+        });
+    }
+
+    /// What structure actions apply to: the binder's selection, which
+    /// follows the open scene.
+    pub(super) fn target(&self, cx: &App) -> Option<BinderRef> {
+        let selected = self.binder.read(cx).selected_item().and_then(|item| BinderRef::parse(&item.id));
+        selected.or_else(|| self.open.as_ref().map(|open| open.target.clone()))
+    }
+
+    pub(super) fn render_binder(&self, counts: &WordCounts, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let counts = counts.by_item.clone();
+        let stale = self.stale_ids.clone();
+        let (muted, warning) = (theme.muted_foreground, theme.warning);
+        let menu_target = self.focus.clone();
+        let binder = self.binder.clone();
+        v_flex()
+            .size_full()
+            .key_context(BINDER_CONTEXT)
+            .bg(theme.sidebar)
+            .text_color(theme.sidebar_foreground)
+            .border_r_1()
+            .border_color(theme.sidebar_border)
+            .child(
+                h_flex()
+                    .px_3()
+                    .py_2()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child(self.project.title().to_uppercase()),
+            )
+            .on_action(cx.listener(Self::on_binder_first))
+            .on_action(cx.listener(Self::on_binder_last))
+            .child(div().px_2().pb_2().child(Input::new(&self.binder_filter).small()))
+            .child(
+                tree(&self.binder, move |ix, entry, selected, _, _| {
+                    let item = entry.item();
+                    let chevron = if entry.is_folder() {
+                        let icon = if entry.is_expanded() { IconName::ChevronDown } else { IconName::ChevronRight };
+                        Icon::new(icon).xsmall().into_any_element()
+                    } else {
+                        div().w_3().into_any_element()
+                    };
+                    let words = counts.get(&item.id).map(|w| format_count(*w));
+                    // A stale record: a dot, and the word, so color isn't the
+                    // only sign; a collapsed group, how many it holds.
+                    let stale = match stale.get(&item.id) {
+                        Some(_) if !entry.is_folder() => Some("stale".to_owned()),
+                        Some(n) if !entry.is_expanded() => Some(format!("{n} stale")),
+                        _ => None,
+                    }
+                    .map(|label| {
+                        h_flex().flex_none().pr_2().gap_1().text_xs().text_color(warning).child("●").child(label)
+                    });
+                    ListItem::new(ix).selected(selected).py_0p5().child(
+                        h_flex()
+                            .w_full()
+                            .gap_1()
+                            .pl(px(entry.depth() as f32 * 14.))
+                            .child(chevron)
+                            .child(div().flex_1().min_w_0().text_sm().truncate().child(item.label.clone()))
+                            .children(stale)
+                            .children(words.map(|w| div().flex_none().pr_2().text_xs().text_color(muted).child(w))),
+                    )
+                })
+                .context_menu(move |ix, entry, menu, window, cx| {
+                    // Right-clicking a row selects it, so the actions apply to it.
+                    binder.update(cx, |tree, cx| tree.set_selected_index(Some(ix), cx));
+                    let menu = menu.action_context(menu_target.clone());
+                    let _ = window;
+                    match BinderRef::parse(&entry.item().id) {
+                        Some(BinderRef::Scene(_)) | Some(BinderRef::Chapter(_)) => menu
+                            .menu("New scene", Box::new(NewScene))
+                            .menu("New chapter", Box::new(NewChapter))
+                            .separator()
+                            .menu("Rename…", Box::new(RenameItem))
+                            .menu("Change ID…", Box::new(ChangeItemId))
+                            .separator()
+                            .menu("Move up", Box::new(MoveItemUp))
+                            .menu("Move down", Box::new(MoveItemDown))
+                            .menu("Move to chapter…", Box::new(MoveSceneToChapter))
+                            .separator()
+                            .menu("Delete…", Box::new(DeleteItem)),
+                        Some(BinderRef::Entity(_)) => menu
+                            .menu("New entity…", Box::new(NewEntity))
+                            .separator()
+                            .menu("Rename…", Box::new(RenameItem))
+                            .menu("Change ID…", Box::new(ChangeItemId))
+                            .menu("Mark reviewed", Box::new(MarkConfirmed))
+                            .menu("Mark up to date", Box::new(MarkUpToDate))
+                            .menu("Edit type", Box::new(EditEntityType))
+                            .separator()
+                            .menu("Delete…", Box::new(DeleteItem)),
+                        Some(BinderRef::EntityType(_)) => menu
+                            .menu("New entity…", Box::new(NewEntity))
+                            .menu("New entity type…", Box::new(NewEntityType))
+                            .separator()
+                            .menu("Edit type", Box::new(EditEntityType))
+                            .menu("Change ID…", Box::new(ChangeItemId))
+                            .separator()
+                            .menu("Delete…", Box::new(DeleteItem)),
+                        Some(BinderRef::Event(_)) => story_record_menu(menu, "New event…", Box::new(NewEvent)),
+                        Some(BinderRef::Fact(_)) => story_record_menu(menu, "New fact…", Box::new(NewFact)),
+                        Some(BinderRef::Thread(_)) => story_record_menu(menu, "New thread…", Box::new(NewThread)),
+                        Some(BinderRef::Calendar(_)) => menu
+                            .menu("New calendar…", Box::new(NewCalendar))
+                            .separator()
+                            .menu("Rename…", Box::new(RenameItem))
+                            .menu("Change ID…", Box::new(ChangeItemId))
+                            .separator()
+                            .menu("Delete…", Box::new(DeleteItem)),
+                        Some(BinderRef::View(StoryView::Timeline)) => menu
+                            .menu("Open the timeline", Box::new(OpenTimeline))
+                            .separator()
+                            .menu("New event…", Box::new(NewEvent))
+                            .menu("New calendar…", Box::new(NewCalendar)),
+                        Some(BinderRef::View(StoryView::Knowledge)) => menu
+                            .menu("Open the knowledge matrix", Box::new(OpenKnowledge))
+                            .separator()
+                            .menu("New fact…", Box::new(NewFact)),
+                        Some(BinderRef::View(StoryView::Threads)) => menu
+                            .menu("Open the thread graph", Box::new(OpenThreads))
+                            .separator()
+                            .menu("New thread…", Box::new(NewThread)),
+                        Some(BinderRef::View(StoryView::Progress)) => menu
+                            .menu("Open progress", Box::new(OpenProgress))
+                            .menu("Set session goal…", Box::new(SetSessionGoal)),
+                        _ if entry.item().id == binder::CALENDARS.id() => {
+                            menu.menu("New calendar…", Box::new(NewCalendar))
+                        }
+                        _ if entry.item().id == binder::BIBLE.id() => menu
+                            .menu("New entity…", Box::new(NewEntity))
+                            .menu("New entity type…", Box::new(NewEntityType)),
+                        _ => menu.menu("New scene", Box::new(NewScene)).menu("New chapter", Box::new(NewChapter)),
+                    }
+                })
+                .flex_1(),
+            )
+    }
+}
+
+/// The binder's menu for an event, fact or thread.
+fn story_record_menu(
+    menu: gpui_kit::component::menu::PopupMenu,
+    new: &'static str,
+    action: Box<dyn Action>,
+) -> gpui_kit::component::menu::PopupMenu {
+    menu.menu(new, action)
+        .separator()
+        .menu("Rename…", Box::new(RenameItem))
+        .menu("Change ID…", Box::new(ChangeItemId))
+        .menu("Mark reviewed", Box::new(MarkConfirmed))
+        .menu("Mark up to date", Box::new(MarkUpToDate))
+        .separator()
+        .menu("Delete…", Box::new(DeleteItem))
+}
