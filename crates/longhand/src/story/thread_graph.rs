@@ -808,6 +808,11 @@ impl ThreadGraph {
                                 ),
                         ),
                 )
+                .tooltip(crate::keys::tip(if unthreaded {
+                    "Unthreaded: events in no thread".to_owned()
+                } else {
+                    format!("{}: double-click to open the thread", info.title)
+                }))
                 .on_click(
                     cx.listener(move |this, event: &ClickEvent, _, cx| this.on_click(Selection::Lane(l), event, cx)),
                 )

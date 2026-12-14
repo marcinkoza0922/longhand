@@ -1603,7 +1603,7 @@ impl Workspace {
                     .ghost()
                     .xsmall()
                     .label(self.view_mode.label())
-                    .tooltip_with_action("Switch editor view", &CycleEditorView, Some(CONTEXT))
+                    .tooltip(crate::keys::tooltip("Switch editor view: source, preview or rendered", &CycleEditorView, cx))
                     .on_click(|_, window, cx| window.dispatch_action(CycleEditorView.boxed_clone(), cx)),
             )
             .when(matches!(self.save_state, SaveState::Conflict), |this| {
@@ -1791,6 +1791,6 @@ mod records;
 mod review;
 mod story;
 mod story_info;
-pub use review::{AcceptProposal, RejectProposal, ToggleBottomPanel};
+pub use review::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};
 #[cfg(test)]
 mod tests;

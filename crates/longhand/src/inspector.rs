@@ -511,6 +511,7 @@ impl Inspector {
         let header = h_flex()
             .id(("inspector-section", section as usize))
             .debug_selector(|| format!("section-{}", section.key()))
+            .tooltip(crate::keys::tip(if collapsed { "Show this section" } else { "Hide this section" }))
             .track_focus(&handle)
             .gap_1()
             .px_1()

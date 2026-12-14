@@ -299,6 +299,7 @@ impl TypeEditor {
                     .child(
                         Checkbox::new(("multiple", uid))
                             .label("Multiple")
+                            .tooltip("The field can link to more than one entry")
                             .checked(row.def.multiple)
                             .on_click(cx.listener(move |this, checked: &bool, _, cx| this.set_multiple(uid, *checked, cx))),
                     )
@@ -429,6 +430,7 @@ impl Render for TypeEditor {
                         .outline()
                         .icon(IconName::Plus)
                         .label("Add field")
+                        .tooltip("Add a field to entries of this type")
                         .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.add_field(window, cx))),
                 ),
             );

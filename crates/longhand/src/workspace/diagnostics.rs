@@ -23,7 +23,7 @@ impl Workspace {
                 .ghost()
                 .xsmall()
                 .label(label)
-                .tooltip_with_action("Go to the next spelling or grammar issue", &NextDiagnostic, Some(crate::editor::CONTEXT))
+                .tooltip(crate::keys::tooltip("Go to the next spelling or grammar issue", &NextDiagnostic, cx))
                 .on_click(move |_, window, cx| {
                     editor.update(cx, |editor, cx| {
                         editor.focus(window, cx);

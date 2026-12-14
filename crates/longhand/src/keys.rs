@@ -10,7 +10,8 @@
 //! there the key bound last wins, as it would when pressed: the writer's
 //! keymap over the preset, the preset over Standard.
 
-use gpui_kit::{Action, App, KeyBinding, KeyContext, Modifiers, SharedString};
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::{Action, AnyView, App, KeyBinding, KeyContext, Modifiers, SharedString, Window};
 
 use crate::config::{Config, Preset};
 
@@ -103,6 +104,13 @@ pub fn tooltip(label: &str, action: &dyn Action, cx: &App) -> SharedString {
         Some(keys) => format!("{label} ({keys})").into(),
         None => label.to_owned().into(),
     }
+}
+
+/// A tooltip for an element that isn't a GPUI Kit button, which takes text:
+/// `.tooltip(keys::tip(keys::tooltip("Story order", &SwitchOrder, cx)))`.
+pub fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let text = text.into();
+    move |window, cx| Tooltip::new(text.clone()).build(window, cx)
 }
 
 /// A binding's keystrokes as the writer types them: `Ctrl+Alt+V T`,

@@ -577,6 +577,7 @@ impl RecordSheet {
                     .xsmall()
                     .icon(IconName::Plus)
                     .label("Add…")
+                    .tooltip("Choose one to add")
                     .on_click(pick),
             )
             .into_any_element()
