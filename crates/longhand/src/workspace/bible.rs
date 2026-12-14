@@ -28,9 +28,13 @@ impl Workspace {
         let (meta, prose) = (entity.meta().clone(), entity.prose().to_owned());
         let ty = self.project.entity_type(&meta.kind).cloned();
         let (cards, view, links) = (self.cards.clone(), self.view_mode, self.links(Some(id.clone())));
+        let checker = self.checker.clone();
         let sheet = cx.new(|cx| {
             let sheet = EntitySheet::new(meta, &prose, ty, cards, view, window, cx);
-            sheet.body().update(cx, |body, cx| body.set_links(Some(links), cx));
+            sheet.body().update(cx, |body, cx| {
+                body.set_links(Some(links), cx);
+                body.set_checker(Some(checker), cx);
+            });
             sheet
         });
         let subscription = cx.subscribe_in(&sheet, window, |this, _, event, window, cx| match event {

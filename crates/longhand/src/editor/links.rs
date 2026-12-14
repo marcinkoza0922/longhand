@@ -217,6 +217,18 @@ impl SceneEditor {
         }
     }
 
+    /// Show the card for `target` now, as for a key rather than the mouse.
+    pub(super) fn show_card(&mut self, target: Target, cx: &mut Context<Self>) {
+        self.hover.task = None;
+        self.hover.card = Some(target);
+        cx.notify();
+    }
+
+    /// What the card shown is for.
+    pub(super) fn card_target(&self) -> Option<&Target> {
+        self.hover.card.as_ref()
+    }
+
     /// The name under a window position, if the pointer is over its glyphs.
     /// What a card can show at `offset`, smallest first: a diagnostic (a
     /// word), a name, then an annotation (often a phrase or more).

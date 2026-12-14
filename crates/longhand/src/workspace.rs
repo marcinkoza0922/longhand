@@ -390,10 +390,10 @@ impl Workspace {
     }
 
     /// After the dictionary or the bible's names changed: a new checker for
-    /// the open editor.
+    /// the open editor (a scene's, or an entity sheet's body).
     fn language_changed(&mut self, cx: &mut Context<Self>) {
         self.checker = Arc::new(self.project.language_checker());
-        if let Some(Doc::Scene(editor)) = self.open.as_ref().map(|open| &open.doc) {
+        if let Some(editor) = self.prose_editor(cx) {
             let checker = self.checker.clone();
             editor.update(cx, |editor, cx| editor.set_checker(Some(checker), cx));
         }
@@ -1303,6 +1303,7 @@ impl Workspace {
                         .child(format!("{held} large file{} not versioned (see terminal)", plural(held))),
                 )
             })
+            .children(self.render_diagnostic_count(cx))
             .children(commit.map(|(label, color)| div().max_w(px(320.)).truncate().text_color(color).child(label)))
             .child(
                 Button::new("view-mode")
@@ -1447,6 +1448,7 @@ fn same_type(a: &longhand_core::entity::EntityType, b: &longhand_core::entity::E
 }
 
 mod bible;
+mod diagnostics;
 mod pickers;
 #[cfg(test)]
 mod tests;

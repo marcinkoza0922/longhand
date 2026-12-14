@@ -40,6 +40,8 @@ mod modal;
 
 pub const CONTEXT: &str = "SceneEditor";
 
+pub use diagnostics::NextDiagnostic;
+
 actions!(
     scene_editor,
     [
@@ -297,6 +299,7 @@ impl SceneEditor {
         self.restyle(cx);
         self.update_selection(cx);
         self.sync_tokens(cx);
+        self.diagnostics_text_changed(cx);
         cx.emit(SceneEditorEvent::Changed);
     }
 
@@ -503,6 +506,7 @@ impl Render for SceneEditor {
             .size_full()
             .key_context(key_context)
             .capture_key_down(cx.listener(Self::on_modal_key_down));
+        let root = Self::diagnostic_actions(root, cx);
         Self::modal_actions(root, cx)
             .on_action(cx.listener(Self::on_toggle_italic))
             .on_action(cx.listener(Self::on_toggle_bold))

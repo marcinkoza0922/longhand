@@ -53,6 +53,8 @@ context = "SceneEditor && (mode == normal || mode == select) > Input"
 "[ p" = "modal::PrevParagraph"
 "] s" = "modal::NextSentence"
 "[ s" = "modal::PrevSentence"
+"] d" = "scene_editor::NextDiagnostic"
+"[ d" = "scene_editor::PreviousDiagnostic"
 "f" = "modal::FindNext"
 "F" = "modal::FindPrev"
 "t" = "modal::TillNext"
@@ -110,6 +112,7 @@ context = "SceneEditor && (mode == normal || mode == select) > Input"
 "leader o" = "picker::Everything"
 "leader b" = "picker::Recent"
 "leader ?" = "picker::Commands"
+"leader a" = "scene_editor::FixDiagnostic"
 
 [[section]]
 # The binder's tree: move with j and k, filter with /.
