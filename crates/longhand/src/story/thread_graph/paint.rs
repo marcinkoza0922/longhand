@@ -4,7 +4,7 @@
 
 use gpui_kit::*;
 
-use super::layout::{EdgeKind, Graph, LANE_H, Pt, Rect};
+use super::layout::{Edge, EdgeKind, Graph, LANE_H, Pt, Rect};
 use super::{Colors, GUTTER_W, HEADER_H};
 
 /// Paint the lanes' bands, the divider before the undated events and the
@@ -26,10 +26,11 @@ pub(super) fn paint_graph(
     let at = |p: Pt| point(origin.x + px(p.x), origin.y + px(p.y));
     let visible = Rect { x: scroll.x, y: scroll.y, w: f32::from(area.size.width), h: f32::from(area.size.height) };
     window.with_content_mask(Some(ContentMask { bounds: area }), |window| {
+        let lane_color = |l: usize| lane_colors.get(l).copied().unwrap_or(c.muted);
         for (l, lane) in graph.lanes.iter().enumerate() {
             let top = origin.y + px(lane.top);
             let band = Bounds::new(point(area.origin.x, top), size(area.size.width, px(LANE_H)));
-            window.paint_quad(fill(band, lane_colors[l].opacity(0.05)));
+            window.paint_quad(fill(band, lane_color(l).opacity(0.05)));
             let line = Bounds::new(point(area.origin.x, top + px(LANE_H - 1.)), size(area.size.width, px(1.)));
             window.paint_quad(fill(line, c.border));
         }
@@ -43,13 +44,10 @@ pub(super) fn paint_graph(
         }
         // Thread edges first, then the shared-event lines, then the links on
         // top; the selected node's own edges last.
-        let mut order: Vec<usize> = (0..graph.edges.len()).collect();
-        let touches = |e: usize| selected.is_some_and(|n| graph.edges[e].from == n || graph.edges[e].to == n);
-        order.sort_by_key(|&e| {
-            (touches(e), graph.edges[e].kind != EdgeKind::Thread, graph.edges[e].kind == EdgeKind::LeadsTo)
-        });
-        for e in order {
-            let edge = &graph.edges[e];
+        let touches = |edge: &Edge| selected.is_some_and(|n| edge.from == n || edge.to == n);
+        let mut order: Vec<&Edge> = graph.edges.iter().collect();
+        order.sort_by_key(|edge| (touches(edge), edge.kind != EdgeKind::Thread, edge.kind == EdgeKind::LeadsTo));
+        for edge in order {
             if !Rect::around(&edge.route).intersects(&Rect {
                 x: visible.x - 2.,
                 y: visible.y - 2.,
@@ -58,9 +56,12 @@ pub(super) fn paint_graph(
             }) {
                 continue;
             }
-            let highlight = touches(e);
+            let highlight = touches(edge);
             let (color, width, dashed, arrow) = match edge.kind {
-                EdgeKind::Thread => (lane_colors[graph.nodes[edge.from].lane], 2., false, edge.is_routed()),
+                EdgeKind::Thread => {
+                    let lane = graph.nodes.get(edge.from).map_or(usize::MAX, |node| node.lane);
+                    (lane_color(lane), 2., false, edge.is_routed())
+                }
                 EdgeKind::Shared => (if highlight { c.ring } else { c.muted }, 1., false, false),
                 EdgeKind::LeadsTo => (
                     if highlight { c.ring } else { c.foreground.opacity(0.6) },
@@ -94,7 +95,7 @@ fn paint_route(
     }
     path.move_to(at(first));
     for w in route.windows(3) {
-        let (prev, corner, next) = (w[0], w[1], w[2]);
+        let &[prev, corner, next] = w else { continue };
         let r = RADIUS.min(distance(prev, corner) / 2.).min(distance(corner, next) / 2.);
         path.line_to(at(toward(corner, prev, r)));
         path.curve_to(at(toward(corner, next, r)), at(corner));

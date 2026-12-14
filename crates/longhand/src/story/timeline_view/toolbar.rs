@@ -23,26 +23,30 @@ impl TimelineView {
         }
         let order = self.order;
         let lanes = self.lanes;
-        let order_chips = Order::ALL.map(|o| {
-            chip(("timeline-order", o as usize), o.label(), o == order, true, c)
-                .debug_selector(move || format!("timeline-order-{}", o.key()))
-                .tooltip(crate::keys::tip(crate::keys::tooltip(o.tooltip(), &CycleOrder, cx)))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.focus.focus(window, cx);
-                    this.set_order(o, cx);
-                }))
-                .into_any_element()
-        });
-        let lane_chips = Lanes::ALL.map(|l| {
-            chip(("timeline-lanes", l as usize), l.label(), l == lanes, order != Order::Both, c)
-                .debug_selector(move || format!("timeline-lanes-{}", l.key()))
-                .tooltip(crate::keys::tip(crate::keys::tooltip(l.tooltip(), &CycleLanes, cx)))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.focus.focus(window, cx);
-                    this.set_lanes(l, cx);
-                }))
-                .into_any_element()
-        });
+        let order_chips: Vec<AnyElement> = (Order::ALL.into_iter().enumerate())
+            .map(|(i, o)| {
+                chip(("timeline-order", i), o.label(), o == order, true, c)
+                    .debug_selector(move || format!("timeline-order-{}", o.key()))
+                    .tooltip(crate::keys::tip(crate::keys::tooltip(o.tooltip(), &CycleOrder, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.focus.focus(window, cx);
+                        this.set_order(o, cx);
+                    }))
+                    .into_any_element()
+            })
+            .collect();
+        let lane_chips: Vec<AnyElement> = (Lanes::ALL.into_iter().enumerate())
+            .map(|(i, l)| {
+                chip(("timeline-lanes", i), l.label(), l == lanes, order != Order::Both, c)
+                    .debug_selector(move || format!("timeline-lanes-{}", l.key()))
+                    .tooltip(crate::keys::tip(crate::keys::tooltip(l.tooltip(), &CycleLanes, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.focus.focus(window, cx);
+                        this.set_lanes(l, cx);
+                    }))
+                    .into_any_element()
+            })
+            .collect();
         h_flex()
             .flex_none()
             .h(px(36.))
@@ -70,7 +74,12 @@ impl TimelineView {
 }
 
 /// A labelled group of chips, with the key that cycles through them.
-fn segmented(label: &'static str, key: Option<Kbd>, chips: [AnyElement; 3], c: Colors) -> AnyElement {
+fn segmented(
+    label: &'static str,
+    key: Option<Kbd>,
+    chips: impl IntoIterator<Item = AnyElement>,
+    c: Colors,
+) -> AnyElement {
     h_flex()
         .flex_none()
         .gap_1()
