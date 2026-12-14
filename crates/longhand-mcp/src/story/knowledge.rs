@@ -8,11 +8,10 @@ use longhand_core::story::records::{Anchor, Change, KnowledgeState, READER};
 use longhand_core::story::{Fact, RecordRef};
 use longhand_core::{Project, Slug};
 
+use super::{Story, find_record, record_header, record_toml};
 use crate::read::{find_entity, find_scene, one_line, provenance_key};
 use crate::server::{Server, plural};
 use crate::tools::{Args, ToolResult};
-
-use super::{Story, find_record, record_header, record_toml};
 
 pub fn get_knowledge(server: &mut Server, args: &Args) -> ToolResult {
     let project = &server.project;

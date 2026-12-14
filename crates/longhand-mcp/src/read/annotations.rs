@@ -8,10 +8,9 @@ use longhand_core::annotation::{SceneAnnotations, Status};
 use longhand_core::proposal::{Proposal, ProposalState, Target};
 use longhand_core::text::paragraphs;
 
+use super::{find_scene, indent, kind_name, one_line, paragraph_of, reading_order, status_name, who};
 use crate::server::Server;
 use crate::tools::{Args, ToolResult};
-
-use super::{find_scene, indent, kind_name, one_line, paragraph_of, reading_order, status_name, who};
 
 pub fn list_annotations(server: &mut Server, args: &Args) -> ToolResult {
     let include_closed = args.bool("include_closed")?;

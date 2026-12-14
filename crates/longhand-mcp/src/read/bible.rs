@@ -7,14 +7,13 @@ use longhand_core::entity::{FieldDef, FieldKind};
 use longhand_core::proposal::{Proposal, Target};
 use longhand_core::story::RecordRef;
 
-use crate::server::{Server, plural};
-use crate::story::stale_text;
-use crate::tools::{Args, ToolResult};
-
 use super::{
     article, find_entity, find_scene, one_line, provenance_key, provenance_rule, reading_order, relative, toml_block,
     truncate, type_ids,
 };
+use crate::server::{Server, plural};
+use crate::story::stale_text;
+use crate::tools::{Args, ToolResult};
 
 pub fn list_entity_types(server: &mut Server) -> ToolResult {
     let project = &server.project;

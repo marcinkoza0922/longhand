@@ -10,11 +10,10 @@ use longhand_core::story::timeline::Item;
 use longhand_core::story::{Event, RecordRef, Thread};
 use longhand_core::{Project, Slug};
 
+use super::{Story, find_record, record_header, record_toml, stored_time};
 use crate::read::find_entity;
 use crate::server::{Server, plural};
 use crate::tools::{Args, ToolResult};
-
-use super::{Story, find_record, record_header, record_toml, stored_time};
 
 pub fn get_timeline(server: &mut Server, args: &Args) -> ToolResult {
     let project = &server.project;

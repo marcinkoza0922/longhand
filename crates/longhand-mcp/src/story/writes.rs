@@ -12,12 +12,11 @@ use longhand_core::story::{Event, Fact, RecordKind, RecordRef, StoryRecord, Thre
 use longhand_core::{Project, Slug};
 use serde_json::{Map, Value};
 
+use super::{Story, stale_text, where_listed};
 use crate::read::{did_you_mean, find_scene};
 use crate::server::Server;
 use crate::tools::{Args, ToolResult};
 use crate::write::{outcome_id, own_proposals, refused, report};
-
-use super::{Story, stale_text, where_listed};
 
 pub fn upsert_event(server: &mut Server, args: &Args) -> ToolResult {
     upsert::<Event>(server, args)

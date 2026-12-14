@@ -7,10 +7,9 @@ use longhand_core::annotation::Kind;
 use longhand_core::text::paragraphs;
 use longhand_core::{Project, Slug};
 
+use super::{find_scene, one_line, toml_block};
 use crate::server::{Server, plural};
 use crate::tools::{Args, ToolResult};
-
-use super::{find_scene, one_line, toml_block};
 
 pub fn list_structure(server: &mut Server) -> ToolResult {
     let project = &server.project;

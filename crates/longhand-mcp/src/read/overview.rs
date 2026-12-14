@@ -8,10 +8,9 @@ use longhand_core::annotation::Kind;
 use longhand_core::entity::Provenance;
 use longhand_core::story::{Event, Fact, Thread};
 
+use super::reading_order;
 use crate::server::{Server, plural};
 use crate::tools::ToolResult;
-
-use super::reading_order;
 
 pub fn project_info(server: &mut Server) -> ToolResult {
     let project = &server.project;

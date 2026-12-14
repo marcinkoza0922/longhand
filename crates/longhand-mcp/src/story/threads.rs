@@ -6,11 +6,10 @@ use std::fmt::Write as _;
 use longhand_core::Slug;
 use longhand_core::story::{Event, RecordRef, Thread};
 
+use super::{Story, find_record, record_header, record_toml};
 use crate::read::{one_line, provenance_key, reading_order};
 use crate::server::{Server, plural};
 use crate::tools::{Args, ToolResult};
-
-use super::{Story, find_record, record_header, record_toml};
 
 pub fn get_threads(server: &mut Server, args: &Args) -> ToolResult {
     let project = &server.project;
