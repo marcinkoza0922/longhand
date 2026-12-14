@@ -46,7 +46,6 @@ rs_files = [
     "crates/longhand-core/src/project/story/tests.rs",
     "crates/longhand-core/src/story/calendar.rs",
     "crates/longhand-core/src/vcs.rs",
-    "crates/longhand-theme/src/bundle.rs",
     "crates/longhand/src/bottom_panel.rs",
     "crates/longhand/src/editor.rs",
     "crates/longhand/src/editor/annotations.rs",
