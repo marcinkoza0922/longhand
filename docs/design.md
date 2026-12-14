@@ -179,6 +179,12 @@ options = ["protagonist", "antagonist", "supporting", "minor"]
 [[field]]
 key = "born"
 kind = "date"
+
+[[field]]
+key = "mentor"
+kind = "ref"
+to = "character"         # optional: the type a reference must point to
+# multiple = true        # a list of references (faction members)
 ```
 
 ```markdown
@@ -194,6 +200,17 @@ provenance: human
 
 Free-form notes, history, voice, and so on.
 ```
+
+**In the app** (milestone 3), an entity sheet opens in the editor area: a
+form with one control per type field (text, long text, number, a choice for
+`enum`, comma-separated `list`, a picker for `ref`, the `at` of a `date`),
+above the sheet's prose in the same prose editor as scenes. Fields a sheet
+has but its type doesn't are kept and shown read-only. Types are edited in a
+type editor (name, folder, fields), and the binder creates, renames,
+re-identifies and deletes entities and types. Changing an entity's id
+updates every reference to it: scene `pov` and `ref` fields of other
+entities (and, once they exist, events, facts and annotations). Deleting
+an entity leaves references to it in place and says how many there are.
 
 ### Timeline
 
@@ -345,7 +362,9 @@ Every derived record (entity, event, fact, thread) has a `provenance` field:
 | `confirmed` | Agent-generated, then reviewed by the writer | Only propose changes |
 
 Editing an `agent` record in the app automatically changes it to `human`.
-Generated records can be **marked confirmed** with one key.
+Generated records can be **marked confirmed** with one key (`Ctrl+Alt+Enter`,
+"Mark entity reviewed"). Entity sheets show their provenance in the header,
+with unreviewed (`agent`) records marked.
 
 **Staleness.** Derived records store `source_hashes` of the scenes they were
 derived from. When a scene changes, the records that depend on it are flagged
@@ -446,13 +465,24 @@ with milestone 4, which is the first to need the gutter and ruler.
 ### Automatic entity links
 
 - Names and `aliases` from all entities are matched in the manuscript with word
-  boundaries, including possessives ("Mara's").
-- Matches are highlighted subtly. Hovering shows a summary card, and a key
-  jumps to the entity.
+  boundaries, including possessives ("Mara's", "Voss’"). Matching is
+  case-sensitive, except that a name with a lowercase first letter ("the
+  Voss girl") also matches capitalized at the start of a sentence. Where
+  matches overlap, the leftmost and then the longest wins ("Mara Voss" over
+  "Mara"). The matching lives in `longhand-core` (`mentions`), for the MCP
+  server's `list_mentions` too.
+- Matches are underlined subtly. Hovering shows a summary card (name, type,
+  aliases, the `summary` field or the sheet's first paragraph), and a key
+  jumps to the entity (`F12`; `g d` in Helix and Vim). Entity sheets link
+  other entities too.
 - An alias shared by two entities is **not** linked automatically; it is
   listed as ambiguous.
-- `link` and `no-link` annotations override the matching.
-- The mention index lives in the cache and is always rebuilt from the files.
+- `link` and `no-link` annotations override the matching (with annotations,
+  milestone 4).
+- The mention index (which scenes mention which entities) is always rebuilt
+  from the files. Through milestone 3 it is built in memory when a project
+  opens, which takes milliseconds for a novel; it moves into the SQLite
+  cache if full-text search (milestone 5) needs it there.
 
 ### Language tools
 
@@ -573,7 +603,11 @@ from the keyboard.
 - **Center: Editor tabs and splits.** Scenes, entity sheets, and the
   timeline, knowledge and thread views.
 - **Right: Inspector.** Context for the current item: scene metadata, entities
-  mentioned in it, annotations, threads.
+  mentioned in it, annotations, threads. For a scene (milestone 3): an
+  editable form for title, status, POV, synopsis and word goal; the
+  entities mentioned, grouped by type, with counts; ambiguous names. For an
+  entity: the scenes that mention it, in reading order, and what refers to
+  it. Toggled with `Ctrl+Alt+I`, focused with `Ctrl+3`.
 - **Bottom: Review, Diagnostics and History.** Proposals, suggestions, Harper
   diagnostics, agent activity and git history.
 
