@@ -83,10 +83,32 @@ const TITLES: &[(&str, &str)] = &[
     ("picker::Everything", "Go to anything…"),
     ("picker::Recent", "Go to recent…"),
     ("picker::Annotations", "Go to annotation…"),
+    ("knowledge_view::StepForward", "Knowledge: step forward"),
+    ("knowledge_view::StepBack", "Knowledge: step back"),
+    ("knowledge_view::FirstStep", "Knowledge: go to the start"),
+    ("knowledge_view::LastStep", "Knowledge: go to the end"),
+    ("knowledge_view::SwitchOrder", "Knowledge: switch reading and story order"),
+    ("knowledge_view::OpenFact", "Knowledge: open the selected fact"),
+    ("knowledge_view::OpenCharacter", "Knowledge: open the selected character"),
+    ("knowledge_view::SetUnaware", "Knowledge: set unaware here"),
+    ("knowledge_view::SetSuspects", "Knowledge: set suspects here"),
+    ("knowledge_view::SetKnows", "Knowledge: set knows here"),
+    ("knowledge_view::SetBelievesFalse", "Knowledge: set believes otherwise here"),
+    ("knowledge_view::SetForgot", "Knowledge: set forgot here"),
+    ("knowledge_view::RemoveChange", "Knowledge: remove the change here"),
+    ("knowledge_view::Activate", "Knowledge: set state here…"),
 ];
 
 /// Commands that aren't listed: ones that only make sense from a key.
-const HIDDEN: &[&str] = &[];
+const HIDDEN: &[&str] = &[
+    "knowledge_view::MoveUp",
+    "knowledge_view::MoveDown",
+    "knowledge_view::MoveLeft",
+    "knowledge_view::MoveRight",
+    "knowledge_view::FirstFact",
+    "knowledge_view::LastFact",
+    "knowledge_view::Cancel",
+];
 
 /// Exact names for commands, as typed after `:` in the Helix and Vim
 /// keymaps (`:w` saves). Saving is automatic, but the habit is strong.

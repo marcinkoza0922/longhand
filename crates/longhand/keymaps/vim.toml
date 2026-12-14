@@ -238,10 +238,32 @@ context = "TimelineView"
 [section.bindings]
 
 [[section]]
-# Milestone 6: the knowledge matrix.
+# The knowledge matrix: h j k l move between cells, `g f` opens the fact,
+# `g d` the character; x removes the change at the scrubber's step.
+# The Standard keys work too: Enter, 1–5, [ and ], Home and End, o.
 context = "KnowledgeView"
 
 [section.bindings]
+"h" = "knowledge_view::MoveLeft"
+"j" = "knowledge_view::MoveDown"
+"k" = "knowledge_view::MoveUp"
+"l" = "knowledge_view::MoveRight"
+"g g" = "knowledge_view::FirstFact"
+"G" = "knowledge_view::LastFact"
+"g f" = "knowledge_view::OpenFact"
+"g d" = "knowledge_view::OpenCharacter"
+"x" = "knowledge_view::RemoveChange"
+"leader r" = "workspace::ShowReview"
+"leader d" = "workspace::ShowDiagnostics"
+"leader v t" = "workspace::OpenTimeline"
+"leader v k" = "workspace::OpenKnowledge"
+"leader v g" = "workspace::OpenThreads"
+"leader f" = "picker::Scenes"
+"leader e" = "picker::Entities"
+"leader o" = "picker::Everything"
+"leader b" = "picker::Recent"
+"leader ?" = "picker::Commands"
+":" = "picker::Commands"
 
 [[section]]
 # Milestone 6: the thread graph.
