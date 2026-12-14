@@ -1,8 +1,6 @@
 //! The server driven in-process, message by message, on a sample project.
-//!
-//! Tests of the write tools that go through `longhand_core::agent` are
-//! ignored until those writes are implemented; the task and commit
-//! machinery is tested with writes simulated by `Server::record_write`.
+//! The task and commit machinery is also tested with writes simulated by
+//! `Server::record_write`. The story tools are in `tests/story.rs`.
 
 use std::fs;
 use std::io::Write as _;
@@ -100,6 +98,11 @@ impl Harness {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("novel");
         let project = sample_project(&root);
+        Self::serve(dir, root, project, options)
+    }
+
+    /// A server on `project`, in `dir`, initialized by "Test Client".
+    fn serve(dir: tempfile::TempDir, root: PathBuf, project: Project, options: Options) -> Self {
         let server = Server::new(project, options).unwrap();
         let mut h = Self { _dir: dir, root, server, next_id: 0 };
         h.request("initialize", json!({
@@ -222,7 +225,7 @@ fn protocol_errors() {
 }
 
 #[test]
-fn lists_the_milestone_5_tools() {
+fn lists_the_tools() {
     let mut h = Harness::new();
     let response = h.request("tools/list", json!({}));
     let tools = response["result"]["tools"].as_array().unwrap();
@@ -231,8 +234,9 @@ fn lists_the_milestone_5_tools() {
         names,
         [
             "project_info", "list_structure", "read_scene", "list_entity_types", "list_entities", "read_entity",
-            "search", "list_mentions", "list_annotations", "upsert_entity", "upsert_entity_type", "add_annotation",
-            "resolve_annotation", "list_proposals", "begin_task", "end_task",
+            "search", "list_mentions", "list_annotations", "get_timeline", "get_knowledge", "get_threads",
+            "list_stale", "upsert_entity", "upsert_entity_type", "upsert_event", "upsert_fact", "upsert_thread",
+            "add_annotation", "resolve_annotation", "list_proposals", "begin_task", "end_task",
         ]
     );
     for tool in tools {
@@ -632,3 +636,5 @@ fn annotates_and_resolves() {
     assert!(head_file(&h.root, "annotations/dockside.jsonl").unwrap().contains("Which quay?"));
     assert_eq!(head_file(&h.root, "manuscript/scenes/dockside.md").unwrap().matches("nobody").count(), 1, "prose untouched");
 }
+
+mod story;

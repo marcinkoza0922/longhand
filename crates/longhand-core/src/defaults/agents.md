@@ -6,7 +6,8 @@
 
 This folder is one novel, written with Longhand. The writer writes the
 manuscript; agents help build and maintain the story bible (characters,
-places, items, …) and leave comments and suggestions. The writer reviews
+places, items, …) and the story records (timeline, who knows what, plot
+threads), and leave comments and suggestions. The writer reviews
 everything an agent does.
 
 ## Rules
@@ -20,7 +21,8 @@ everything an agent does.
    directly. They check writes against the entity types, apply the
    provenance rules, record proposals and commit your work. Without them,
    follow the same rules by hand.
-3. **Provenance.** Every bible record has a `provenance`:
+3. **Provenance.** Every record (entity, event, fact, thread) has a
+   `provenance`:
    - `agent`: written by an agent, not reviewed yet. You may overwrite it.
    - `human` (written or edited by the writer) and `confirmed` (written by
      an agent, then reviewed): you may not change these. A write to one
@@ -48,7 +50,10 @@ everything an agent does.
 | `bible/<plural>/<id>.md` | Entity sheets, e.g. `bible/characters/mara-voss.md` |
 | `annotations/<scene>.jsonl` | Comments, suggestions and link overrides, per scene |
 | `proposals/<id>.toml` | Agents' proposed changes to the writer's records |
-| `timeline/`, `knowledge/`, `threads/` | Reserved for later versions of Longhand |
+| `timeline/calendars/<id>.toml` | Calendars (the writer's; the default is in `longhand.toml`) |
+| `timeline/events/<id>.toml` | Events: what happens when, on the page or off it |
+| `knowledge/<id>.toml` | Facts: who knows what, and from when |
+| `threads/<id>.toml` | Plot threads: main plot, subplots, arcs |
 | `notes/`, `research/` | The writer's free-form notes and reference material |
 
 ## File formats
@@ -70,6 +75,33 @@ everything an agent does.
 - **Annotations**: one JSON object per line, anchored to an exact quote of
   the prose.
 
+## Story records
+
+- **Events** have a `title`, a `time`, `participants` and a `location`
+  (entity ids), the `threads` they belong to, the scenes that show them
+  (`depicted_in`) and the events they cause (`leads_to`). A scene without
+  a time of its own is dated by the events it depicts.
+- **Times** are in the project's default calendar (`get_timeline` lists
+  the calendars and their months). A date is `"1182"`, `"1182-03"`,
+  `"1182-03-14"` or `"1182-03-14T18:00"` and means that whole year, month,
+  day or minute. A range is `{ from = "1182-03", to = "1182-05" }`; a
+  relative time is `{ after = { event = "the-wedding", offset = "2d" } }`
+  (or `before`, or `scene` for `event`; units `w`, `d`, `h`, `m`, `s`).
+  Add `calendar` for another calendar and `label` ("spring of 1182") for
+  words to show instead. Don't invent dates the text doesn't give: leave
+  the time out, use a range, or make it relative to another event.
+- **Facts** are statements (`truth = false` for a lie or rumour) with, for
+  each character (or `@reader`), their changes in story order: `unaware`,
+  `suspects`, `knows`, `believes_false` (with the `belief`) or `forgot`,
+  `from = "start"`, `at_scene` or `at_event`, and where they learned it
+  (`source`).
+- **Threads** have a `kind` (`main`, `subplot`, `arc`) and their `events`
+  in order; an event also joins a thread by naming it in its `threads`.
+- **Sources and staleness.** Pass the scenes you based a write on as
+  `sources` on every upsert. Longhand stamps each with a hash of the
+  scene, and when the writer later changes that scene the record shows
+  as **stale**. Never write `source_hashes` yourself.
+
 ## Common tasks
 
 - **Build the bible from the manuscript.** `list_structure`, then
@@ -77,9 +109,18 @@ everything an agent does.
   characters, locations, items, factions and concepts it introduces, with
   their aliases and a short summary. Check `list_entities` and `search`
   first to avoid duplicates.
-- **Keep the bible up to date** after the writer revises: re-read the
-  changed scenes; update `agent` records, and propose changes to `human`
-  and `confirmed` ones with a note.
+- **Build the timeline, knowledge and threads.** Read the scenes in
+  reading order and `upsert_event` what happens (with `depicted_in`),
+  `upsert_fact` the secrets and who learns them where, and
+  `upsert_thread` the plot lines. Check `get_timeline`, `get_knowledge`
+  and `get_threads` first; pass each scene you read as a source.
+- **Keep everything up to date** after the writer revises: `list_stale`
+  groups the stale records by changed scene. Re-read each scene once,
+  then update every record listed under it with that scene in
+  `sources`: change `agent` records, propose changes to `human` and
+  `confirmed` ones with a note, and if a record is still right, send only
+  its `id` and `sources`, which marks it up to date (even the writer's
+  records, without a proposal).
 - **Comment and suggest.** `read_scene` with numbered paragraphs, then
   `add_annotation` with an exact `quote` (and `paragraph` when the quote
   occurs more than once). Check `list_annotations` first to avoid repeats;

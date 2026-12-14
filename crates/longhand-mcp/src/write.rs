@@ -10,12 +10,14 @@ use longhand_core::agent::{AnnotationInput, EntityInput, WriteOutcome};
 use longhand_core::annotation::Kind;
 use longhand_core::entity::{EntityType, FieldDef};
 use longhand_core::proposal::Proposal;
+use longhand_core::story::RecordRef;
 use longhand_core::text::paragraphs;
 use longhand_core::{Error, Slug};
 use serde_json::Value;
 
 use crate::read::{find_entity, find_scene, kind_name, paragraph_of, relative, type_ids};
 use crate::server::{Server, plural};
+use crate::story;
 use crate::tools::{Args, ToolResult};
 
 pub fn upsert_entity(server: &mut Server, args: &Args) -> ToolResult {
@@ -43,10 +45,32 @@ pub fn upsert_entity(server: &mut Server, args: &Args) -> ToolResult {
         _ => {}
     }
 
+    let current = id.as_ref().and_then(|id| server.project.entity(id)).cloned();
+    let sources = story::sources_arg(&server.project, args, current.as_ref().map(|e| &e.meta().source_hashes))?;
     let before = own_proposals(server);
-    let input = EntityInput { kind: kind.clone(), id, name, fields, prose, sources: Vec::new(), note };
+    let input = EntityInput { kind: kind.clone(), id, name, fields, prose, sources: sources.clone(), note };
     let outcome = server.project.agent_upsert_entity(&server.agent, input).map_err(refused)?;
-    Ok(report(server, outcome, &kind.to_string(), before))
+    let sources_only = match (&outcome, &current) {
+        (WriteOutcome::Updated { id, .. }, Some(old)) => {
+            server.project.entity(id).is_some_and(|new| story::same_entity_but_hashes(old, new))
+        }
+        _ => false,
+    };
+    let record = RecordRef::Entity(outcome_id(&outcome).clone());
+    let proposed = matches!(outcome, WriteOutcome::Proposed { .. });
+    let mut text = report(server, outcome, &kind.to_string(), before, sources_only);
+    text.push_str(&story::sources_note(&server.project, &record, &sources, proposed));
+    Ok(text)
+}
+
+/// The id a write was about.
+pub(crate) fn outcome_id(outcome: &WriteOutcome) -> &Slug {
+    match outcome {
+        WriteOutcome::Created { id, .. }
+        | WriteOutcome::Updated { id, .. }
+        | WriteOutcome::Proposed { id, .. }
+        | WriteOutcome::Unchanged { id } => id,
+    }
 }
 
 pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
@@ -92,21 +116,33 @@ pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
 
     let before = own_proposals(server);
     let outcome = server.project.agent_upsert_entity_type(&server.agent, &id, ty, &note).map_err(refused)?;
-    Ok(report(server, outcome, "entity type", before))
+    Ok(report(server, outcome, "entity type", before, false))
 }
 
 /// Explain a write's outcome to the model and note it for the commit.
-fn report(server: &mut Server, outcome: WriteOutcome, what: &str, before: Vec<(String, PathBuf)>) -> String {
+/// `sources_only`: an update that changed only the record's source hashes.
+pub(crate) fn report(
+    server: &mut Server,
+    outcome: WriteOutcome,
+    what: &str,
+    before: Vec<(String, PathBuf)>,
+    sources_only: bool,
+) -> String {
     let mut paths = outcome.paths();
-    // Proposing again may replace (delete) the agent's earlier proposal.
-    paths.extend(
-        before.into_iter().filter(|(_, path)| !server.project.root().join(path).exists()).map(|(_, path)| path),
-    );
+    // Proposing again may replace (delete) the agent's earlier proposal;
+    // a write that takes its changes back withdraws it.
+    let withdrawn: Vec<(String, PathBuf)> =
+        before.into_iter().filter(|(_, path)| !server.project.root().join(path).exists()).collect();
+    paths.extend(withdrawn.iter().map(|(_, path)| path.clone()));
     let shown = |path: &PathBuf| relative(&server.project, path);
-    let (text, change) = match &outcome {
+    let (mut text, change) = match &outcome {
         WriteOutcome::Created { id, path } => (
             format!("Created {what} `{id}` ({}), with provenance `agent`.", shown(path)),
             Some(format!("Created {what} {id}")),
+        ),
+        WriteOutcome::Updated { id, path } if sources_only => (
+            format!("Updated the sources of {what} `{id}` ({}); nothing else changed.", shown(path)),
+            Some(format!("Updated the sources of {what} {id}")),
         ),
         WriteOutcome::Updated { id, path } => {
             (format!("Updated {what} `{id}` ({}).", shown(path)), Some(format!("Updated {what} {id}")))
@@ -122,6 +158,17 @@ fn report(server: &mut Server, outcome: WriteOutcome, what: &str, before: Vec<(S
         ),
         WriteOutcome::Unchanged { id } => (format!("No change: {what} `{id}` already says that."), None),
     };
+    if !matches!(outcome, WriteOutcome::Proposed { .. }) {
+        for (proposal, _) in &withdrawn {
+            text.push_str(&format!(
+                " Your open proposal `{proposal}` for it was withdrawn: it no longer changes anything the writer wrote."
+            ));
+        }
+    }
+    let change = change.or_else(|| {
+        let (proposal, _) = withdrawn.first()?;
+        Some(format!("Withdrew proposal {proposal} for {what} {}", outcome_id(&outcome)))
+    });
     if let Some(change) = change {
         server.record_write(paths, change);
     }
@@ -129,7 +176,7 @@ fn report(server: &mut Server, outcome: WriteOutcome, what: &str, before: Vec<(S
 }
 
 /// The agent's open proposals, by id with their files, before a write.
-fn own_proposals(server: &Server) -> Vec<(String, PathBuf)> {
+pub(crate) fn own_proposals(server: &Server) -> Vec<(String, PathBuf)> {
     let me = server.agent.author();
     server.project.proposals().0.into_iter().filter(|p| p.author == me).map(|p| (p.id.clone(), Proposal::file_path(&p.id))).collect()
 }
@@ -274,7 +321,7 @@ pub fn end_task(server: &mut Server) -> ToolResult {
 }
 
 /// A refused write: what core said, and that nothing was written.
-fn refused(error: Error) -> String {
+pub(crate) fn refused(error: Error) -> String {
     match error {
         Error::Invalid(message) => format!("{message}. Nothing was written."),
         Error::ChangedOnDisk(path) => format!(

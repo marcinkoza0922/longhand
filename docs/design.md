@@ -938,6 +938,39 @@ happen with bible, timeline, knowledge and thread files.
 - `project_info` counts events, facts, threads and stale records;
   `read_entity` and `list_entities` say which are stale. `AGENTS.md`
   explains the story records, times and the staleness loop.
+- Settled while building it:
+  - **Dates in results** show as the default calendar formats them; a
+    `label` comes first with those dates in brackets ("the summer of
+    1157 (Highsun – Reaping 1157 AC)"), and a time stored in another
+    calendar adds it (`[in `gregorian`: 1 January 1985]`). The stored
+    form is the TOML of the record, `time = { … }` on one line. Story
+    order shows the gap from the previous dated item ("3 hours later").
+  - `get_timeline`: `who` keeps events it takes part in and scenes from
+    its POV; `thread` keeps the thread's members and the scenes that
+    belong to it. In reading order each event follows the first scene
+    that depicts it; events no placed scene depicts and unplaced scenes
+    are listed after, apart. `id` is for events only (a scene's id is
+    refused, pointing to `read_scene`).
+  - `get_knowledge` without `at_scene` marks changes that can't be
+    placed in reading order; `at_scene` needs a placed scene. A false
+    fact is shown as such.
+  - `get_threads`' links between threads are `leads_to` links whose two
+    events don't belong to the same threads.
+  - **Sources.** A source that is neither an existing scene nor already
+    among the record's sources is refused (a typo, not a deleted scene).
+    The result says which sources were stamped or dropped and, if the
+    record is still stale, from which scenes. An event write also shows
+    the event's time as resolved.
+  - **Commit lines.** A write that changes only source hashes is
+    "Updated the sources of <kind> <id>" (any provenance); one that only
+    withdraws the agent's proposal (taking its changes back) is "Withdrew
+    proposal <p> for <kind> <id>", and the result says so.
+  - `list_stale` lists scenes in reading order (deleted and unplaced ones
+    after), each record under every scene that makes it stale, with the
+    tool that updates it.
+  - Schemas: values that `null` removes have `null` among their JSON
+    Schema types (`["string", "null"]`), so a client that checks
+    arguments lets it through.
 
 ---
 

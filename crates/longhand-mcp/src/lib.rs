@@ -20,6 +20,7 @@ mod read;
 mod rpc;
 mod search;
 mod server;
+mod story;
 #[cfg(test)]
 mod tests;
 mod tools;
