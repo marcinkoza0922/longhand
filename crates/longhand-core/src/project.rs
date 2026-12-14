@@ -23,6 +23,7 @@ const SCAFFOLD_DIRS: &[&str] = &[
     "knowledge",
     "threads",
     ANNOTATIONS_DIR,
+    crate::proposal::PROPOSALS_DIR,
     "notes",
     "research",
     "stats",
@@ -1325,6 +1326,9 @@ fn write_toml<T: serde::Serialize>(path: &Path, value: &T, what: &'static str) -
     let text = toml::to_string_pretty(value).map_err(|e| Error::serialize(what, e))?;
     write_atomic(path, text.as_bytes())
 }
+
+mod refresh;
+pub use refresh::ExternalChanges;
 
 #[cfg(test)]
 mod annotation_tests;

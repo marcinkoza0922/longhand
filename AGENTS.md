@@ -16,6 +16,7 @@ novel projects.
 | Path | Contents |
 |---|---|
 | `crates/longhand-core` | Project model and file formats. No GUI dependencies. |
+| `crates/longhand-mcp` | `longhand mcp`: the MCP server for agents. No GUI dependencies. |
 | `crates/longhand` | The desktop app (GPUI Kit). |
 | `crates/xtask` | Development tools: `cargo xtask help` (e.g. `cargo xtask shot` screenshots the app). |
 | `vendor/` | Vendored third-party crates, if any (see below). |

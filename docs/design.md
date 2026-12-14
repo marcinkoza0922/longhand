@@ -66,6 +66,7 @@ MyNovel/
   knowledge/<slug>.toml      # one file per fact, holding each character's state over time
   threads/<slug>.toml        # plotlines and subplots
   annotations/<scene>.jsonl  # comments, suggestions, link overrides, per scene
+  proposals/<id>.toml        # agents' proposed changes to the writer's records
   notes/                     # free-form notes (Markdown)
   research/                  # arbitrary reference material
   stats/sessions.jsonl       # writing session history
@@ -480,11 +481,121 @@ a proposal. The writer reviews it as a diff in the **Review** panel and accepts
 or rejects it. Manuscript suggestions show up both in the editor and in the
 same panel.
 
+**In the app** (milestone 5):
+
+- A proposal is a file, `proposals/<id>.toml` (files are canonical, and
+  proposals are versioned like everything else):
+
+  ```toml
+  id = "p-3fa2"
+  author = "agent:claude"
+  created = "2026-12-14T10:02:00Z"
+  task = "Bible pass over chapter 3"          # optional: the task it was made in
+  note = "Her eyes are grey in scene 12."     # the agent's reason, shown in Review
+  target = { kind = "entity", id = "mara-voss" }   # kind: entity | entity-type
+  path = "bible/characters/mara-voss.md"
+  base = '''…the file as it was when proposed…'''
+  proposed = '''…the whole file as the agent wants it…'''
+  ```
+
+- Proposals are only for records that exist and are `human` or `confirmed`
+  (entities) or for existing entity types, which are always the writer's
+  templates. Creating a record never needs one. An agent has at most one
+  open proposal per record: proposing again replaces it.
+- **Accept** writes `proposed` over the file (through the same checks as a
+  save from the app: the id and type can't change) and deletes the
+  proposal; **Reject** deletes it. The record keeps its provenance. If the
+  file no longer matches `base`, Review says so, diffs against the current
+  file, and Accept asks first. A proposal whose record is gone can only be
+  rejected.
+- The diff shows changed fields one per row and the prose line by line,
+  with word-level highlights inside changed lines.
+
 ### Conflicts
 
 If an agent changes a file that is open in the GUI with unsaved edits, the GUI
 shows a merge prompt. Because agents can't write to scenes, this can only
 happen with bible, timeline, knowledge and thread files.
+
+**In the app** (milestone 5):
+
+- The GUI watches the project folder (`notify`, recursive, `.git` and
+  `target`-like noise ignored) and, about 200 ms after the last event, calls
+  `Project::refresh`, which re-reads every file whose content differs from
+  what Longhand last read or wrote and reports what changed
+  (`ExternalChanges`). Longhand's own writes cause events but no changes.
+  The MCP server calls the same `refresh` before every tool call.
+- The open document, if it changed on disk: with no unsaved edits it is
+  reloaded in place (cursor kept); with unsaved edits autosave stops and
+  the existing conflict prompt appears (**Reload** / **Keep mine**).
+- Annotations files are the one kind of file both the GUI and agents write.
+  They are merged, never overwritten: `Project::set_annotations`, finding
+  the file changed since it was read, merges three ways by annotation id
+  (base: what was last read; ours: memory; theirs: disk). Added on either
+  side are kept; changed on one side take that side; changed on both, ours
+  wins; deleted on one side and unchanged on the other are deleted. The
+  open scene's editor merges an external change the same way, with no
+  prompt.
+- Binder, inspector, entity names (links, dictionary) and the Review panel
+  follow external changes.
+
+
+### In the app (milestone 5)
+
+- `longhand mcp [--project PATH]` runs the server; without `--project` it
+  uses the current directory or the nearest folder above it that holds a
+  `longhand.toml`. The server lives in `crates/longhand-mcp` (no GUI
+  dependencies); the `longhand` binary hands over to it before starting
+  the GUI.
+- MCP over stdio, newline-delimited JSON-RPC 2.0, written by hand on
+  `serde_json` (no SDK, no async runtime). Protocol version `2025-06-18`,
+  with fallback to what the client asks for when it's an older one. Tools
+  only: no resources, prompts or sampling. Results are text written for a
+  model (Markdown, with TOML for records); a refused write is a tool error
+  (`isError`) whose message says what to do instead.
+- **Author.** The client's `clientInfo.name`, as a slug: `agent:<name>` on
+  annotations and proposals. Agent commits are authored by
+  `<name> (agent)` with the email `<name>@agents.longhand.invalid`, and
+  committed by the writer.
+- **Tools in milestone 5:** `project_info`, `list_structure`, `read_scene`,
+  `list_entity_types`, `list_entities`, `read_entity`, `search`,
+  `list_mentions`, `list_annotations`; `upsert_entity`,
+  `upsert_entity_type`, `add_annotation`, `resolve_annotation`,
+  `list_proposals`; `begin_task`, `end_task`. The timeline, knowledge and
+  thread tools and `list_stale` come with milestone 6, which defines those
+  files and staleness.
+- `read_scene` can number paragraphs (`[3] …`); a paragraph is a run of
+  non-blank lines (`longhand_core::text::paragraphs`).
+- **Entity writes.** `upsert_entity` takes `type`, `id` (optional when
+  creating: made from the name), `name`, `fields` and `prose`. Fields are
+  merged: a key given replaces that field, `null` removes it, and keys not
+  given stay; `prose` replaces the body only if given. Fields are checked
+  against the type: unknown keys, `enum` values outside the options, `ref`s
+  to missing entities (or of the wrong type), non-numbers and non-lists are
+  refused, listing what's allowed. A new entity, or an `agent` one, is
+  written (as `agent`); a `human` or `confirmed` one becomes a proposal.
+  `upsert_entity_type` creates a type, or proposes a change to one.
+- **Annotation writes.** `add_annotation` takes `scene`, `kind` (`comment`,
+  `suggestion`, `link`, `no-link`), `quote` (exact text from the prose) and,
+  when the quote occurs more than once, `paragraph` or `occurrence`
+  (1-based); an ambiguous quote is refused, naming the paragraphs it occurs
+  in. A reply takes `reply_to` instead of a quote. `resolve_annotation`
+  works only on the agent's own annotations: a comment becomes `resolved`,
+  a suggestion is withdrawn (`rejected`).
+- **Tasks and commits.** `begin_task(title)` first commits the writer's
+  outstanding changes, as the writer. `end_task` commits the files the
+  agent wrote during the task, as the agent, with the title as the message
+  and a list of what changed below it. Writes outside a task are committed
+  the same way after 2 minutes without writes, and when the server exits.
+  Agent commits take only the paths the agent wrote (`Vcs::commit_paths`),
+  so the writer's concurrent edits are never attributed to an agent.
+- **Generated files.** `AGENTS.md`, `CLAUDE.md` and `.mcp.json` are written
+  when a project is created and, if missing, when it is opened. `AGENTS.md`
+  keeps Longhand's text between `<!-- longhand:begin -->` and
+  `<!-- longhand:end -->` and refreshes only that part on open, so the
+  writer can add their own instructions around it. `.mcp.json` gets a
+  `longhand` server entry (`"command": "longhand", "args": ["mcp"]`) added
+  if it lacks one; other entries are left alone.
 
 ---
 
@@ -737,6 +848,14 @@ from the keyboard.
   it. Toggled with `Ctrl+Alt+I`, focused with `Ctrl+3`.
 - **Bottom: Review, Diagnostics and History.** Proposals, suggestions, Harper
   diagnostics, agent activity and git history.
+  In milestone 5 the bottom panel has two tabs. **Review** lists open
+  proposals (author, record, note; the diff below the selected one; Accept,
+  Reject), then open suggestions and comments not written by the writer,
+  across all scenes in reading order (activating one opens the scene at it,
+  where Apply and Reject work as in the editor, with undo). **Diagnostics**
+  lists the open scene's diagnostics; activating one moves the cursor
+  there. The status bar counts open proposals. History (per-scene history,
+  restore, "undo this agent task") is not scheduled yet.
 
 ### Views
 
@@ -932,8 +1051,8 @@ context = "SceneEditor && mode == normal > Input"
 | 2 | Keyboard | Keymap system, Helix and Vim presets, pickers, command palette, prose text objects — *done* (annotation picker moves to milestone 4) |
 | 3 | Bible | Entity types and sheets, auto-linking, inspector — *done* (`link`/`no-link` overrides move to milestone 4) |
 | 4 | Annotations | Comments, suggestions, link overrides, re-anchoring, Harper; gutter, overview ruler and spacing in the prose editor (vendored GPUI Kit, §5) — *done* (paragraph spacing of less than a row moves to milestone 7) |
-| 5 | Agents | `longhand mcp`, AGENTS.md/.mcp.json generation, provenance, proposals, Review panel |
-| 6 | Story views | Calendars, timeline, knowledge matrix, thread graph, staleness |
+| 5 | Agents | `longhand mcp`, AGENTS.md/.mcp.json generation, provenance, proposals, Review panel, watching the project folder (timeline, knowledge and thread tools, and `list_stale`, move to milestone 6) |
+| 6 | Story views | Calendars, timeline, knowledge matrix, thread graph, staleness; their MCP tools (`get_timeline`, `get_knowledge`, `get_threads`, `upsert_event`, `upsert_fact`, `upsert_thread`, `list_stale`) |
 | 7 | Polish | Themes (bundled kitty, Ghostty and Helix collections, theme picker, user import), manual, stats and goals, revision passes, focus mode, paragraph spacing in the prose editor |
 | 8 | Interchange | Export formats, project archive, Scrivener and DOCX import |
 
