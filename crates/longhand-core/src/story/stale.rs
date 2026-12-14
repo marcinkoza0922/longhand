@@ -8,8 +8,8 @@ use crate::Slug;
 /// `"b3:"` and the first 16 hex digits of the BLAKE3 hash of a scene's
 /// prose (its body, as in the file).
 pub fn prose_hash(prose: &str) -> String {
-    let _ = prose;
-    todo!("milestone 6: prose_hash")
+    let hash = blake3::hash(prose.as_bytes()).to_hex();
+    format!("b3:{}", &hash[..16])
 }
 
 /// Why a source makes a record stale.

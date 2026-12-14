@@ -58,8 +58,9 @@ impl Timeline {
         scenes: &[SceneTime<'_>],
         reading: &[Slug],
     ) -> Self {
+        // Placeholder until the real one: nothing on the timeline.
         let _ = (calendars, events, scenes, reading);
-        todo!("milestone 6: Timeline::build")
+        Self::default()
     }
 
     /// An item's story time.

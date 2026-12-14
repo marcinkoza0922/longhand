@@ -107,8 +107,8 @@ impl Calendar {
     /// Parse and check a calendar file's text. The error says what's wrong
     /// in words for the writer (or an agent).
     pub fn parse(text: &str) -> Result<Self, String> {
-        let _ = text;
-        todo!("milestone 6: Calendar::parse")
+        // Placeholder until the real one: no checks beyond serde's.
+        toml::from_str(text).map_err(|e| e.to_string())
     }
 
     /// Check what serde can't: at least one month, no month without days,
@@ -190,8 +190,18 @@ impl Calendars {
     /// problems found placing them on the tick line (a bad `epoch`, a
     /// cycle), as `(calendar, message)`; such a calendar starts at tick 0.
     pub fn new(default: Option<&Slug>, calendars: BTreeMap<Slug, Calendar>) -> (Self, Vec<(Slug, String)>) {
-        let _ = (default, calendars);
-        todo!("milestone 6: Calendars::new")
+        // Placeholder until the real one (epochs, problems): every
+        // calendar at tick 0.
+        let mut out = Self::default();
+        for (id, mut calendar) in calendars {
+            calendar.id = Some(id.clone());
+            out.offsets.insert(id.clone(), 0);
+            out.calendars.insert(id, calendar);
+        }
+        if let Some(default) = default.filter(|d| out.calendars.contains_key(*d)) {
+            out.default = default.clone();
+        }
+        (out, Vec::new())
     }
 
     pub fn default_id(&self) -> &Slug {

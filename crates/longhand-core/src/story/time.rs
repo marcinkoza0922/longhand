@@ -190,7 +190,8 @@ impl TimeSpec {
     /// parse, an offset that parses, a relative time naming exactly one of
     /// `event` and `scene`. References and calendars aren't checked here.
     pub fn check(&self) -> Result<(), String> {
-        todo!("milestone 6: TimeSpec::check")
+        // Placeholder until the real one.
+        Ok(())
     }
 
     /// What `after`/`before` refers to, if it's relative.

@@ -61,8 +61,9 @@ impl Knowledge {
         events: &BTreeMap<Slug, Event>,
         reading: &[Slug],
     ) -> Self {
-        let _ = (order, timeline, facts, events, reading);
-        todo!("milestone 6: Knowledge::build")
+        // Placeholder until the real one: only the start.
+        let _ = (timeline, facts, events, reading);
+        Self { order, steps: vec![Step::Start], placed: BTreeMap::new() }
     }
 
     /// The state of `who` regarding `fact` at step `step`: the last change
