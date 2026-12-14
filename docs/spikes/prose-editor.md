@@ -101,9 +101,10 @@ needed.** `crates/longhand/src/editor.rs`:
 collections (it has a single `set_decorations` list), line decorations,
 gutter icons, the overview ruler, folding and `Spacer`s. Spellcheck
 (`SpellChecker`), `InputEditsEvent` and search work in every mode. M4
-annotations can use `TextDecoration` backgrounds and underlines. If the
-missing pieces turn out to matter, the path is to vendor GPUI Kit and enable
-tokens in editor mode (see `AGENTS.md`), not to split the buffer.
+annotations can use `TextDecoration` backgrounds and underlines. The gutter,
+overview ruler and spacers are **planned** for milestone 4, by vendoring GPUI
+Kit and enabling tokens in editor mode, not by splitting the buffer; see
+`docs/design.md` §5, "Planned: editor-mode features in the prose editor".
 
 Still open:
 - Paragraph spacing: blank lines still show as blank rows in live preview and

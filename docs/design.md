@@ -423,6 +423,26 @@ view. In live preview and rendered views, motions count visible characters.
 > prose, hidden markers and inline decorations, and whether a custom prose
 > editor component is needed.
 
+#### Planned: editor-mode features in the prose editor
+
+Milestone 1 built all three views on GPUI Kit's `TextareaState`, the only
+mode with inline tokens (used to hide markers). That mode lacks three
+features of the code-editor mode (`EditorState`) that Longhand wants:
+
+- **Gutter**: icons beside paragraphs for comments, suggestions and
+  revision marks.
+- **Overview ruler**: marks along the scrollbar showing where annotations,
+  diagnostics and search hits are in a long scene.
+- **Spacers**: vertical space instead of blank rows, for paragraph spacing
+  and space around scene breaks in live preview and rendered.
+
+Plan: **vendor GPUI Kit** (see `AGENTS.md`) and remove the restriction that
+disables inline tokens in editor mode (`install_tokens`), then move the
+prose editor to `EditorState`. If that turns out deeper than it looks, the
+fallback is to port the three features to textarea mode in the vendored
+copy. Either way the editor keeps one buffer for all three views. Scheduled
+with milestone 4, which is the first to need the gutter and ruler.
+
 ### Automatic entity links
 
 - Names and `aliases` from all entities are matched in the manuscript with word
@@ -690,7 +710,7 @@ There are three keymap presets: **Standard** (CUA-style), **Helix** and
 | 1 | Writing | Scene editor (three views), structure editing, word counts, autosave, git auto-commit — *done* |
 | 2 | Keyboard | Keymap system, Helix and Vim presets, pickers, command palette, prose text objects |
 | 3 | Bible | Entity types and sheets, auto-linking, inspector |
-| 4 | Annotations | Comments, suggestions, link overrides, re-anchoring, Harper |
+| 4 | Annotations | Comments, suggestions, link overrides, re-anchoring, Harper; gutter, overview ruler and paragraph spacers in the prose editor (vendored GPUI Kit, §5) |
 | 5 | Agents | `longhand mcp`, AGENTS.md/.mcp.json generation, provenance, proposals, Review panel |
 | 6 | Story views | Calendars, timeline, knowledge matrix, thread graph, staleness |
 | 7 | Polish | Themes (bundled kitty, Ghostty and Helix collections, theme picker, user import), manual, stats and goals, revision passes, focus mode |
