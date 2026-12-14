@@ -8,11 +8,13 @@ use longhand_core::annotation::{Annotation, Kind, SceneAnnotations, Status};
 use longhand_core::entity::{EntityFile, FieldDef, FieldKind, Provenance};
 use longhand_core::proposal::{Proposal, ProposalState, Target};
 use longhand_core::scene::SceneFile;
+use longhand_core::story::{Event, Fact, RecordRef, Thread};
 use longhand_core::text::paragraphs;
 use longhand_core::{Project, Slug};
 use serde::Serialize;
 
 use crate::server::{Server, plural};
+use crate::story::stale_text;
 use crate::tools::{Args, ToolResult};
 
 pub fn project_info(server: &mut Server) -> ToolResult {
@@ -56,6 +58,25 @@ pub fn project_info(server: &mut Server) -> ToolResult {
         if types.is_empty() { "none yet".to_owned() } else { types.join(", ") }
     );
 
+    let events = project.records::<Event>().len();
+    let facts = project.records::<Fact>().len();
+    let threads = project.records::<Thread>().len();
+    let calendars = project.calendars();
+    let _ = writeln!(
+        out,
+        "- Story records: {events} event{}, {facts} fact{}, {threads} thread{}; dates in {} (`{}`)",
+        plural(events),
+        plural(facts),
+        plural(threads),
+        calendars.default_calendar().name,
+        calendars.default_id()
+    );
+    let stale = project.stale_records().len();
+    match stale {
+        0 => out.push_str("- Stale records: none\n"),
+        n => _ = writeln!(out, "- Stale records: {n}, based on scenes that changed since (list_stale)"),
+    }
+
     let author = server.agent.author();
     let (mut open, mut mine) = (0, 0);
     for id in reading_order(project) {
@@ -84,8 +105,8 @@ pub fn project_info(server: &mut Server) -> ToolResult {
         }
     }
     out.push_str(
-        "\nRules: the manuscript is read-only (use add_annotation); entities with provenance `human` or \
-         `confirmed` only get proposals; see AGENTS.md in the project folder.\n",
+        "\nRules: the manuscript is read-only (use add_annotation); records (entities, events, facts, threads) \
+         with provenance `human` or `confirmed` only get proposals; see AGENTS.md in the project folder.\n",
     );
     Ok(out)
 }
@@ -253,6 +274,9 @@ pub fn list_entities(server: &mut Server, args: &Args) -> ToolResult {
                 let _ = write!(out, " (aliases: {})", meta.aliases.join(", "));
             }
             let _ = write!(out, "; provenance `{}`", provenance_key(meta.provenance));
+            if let Some(stale) = project.staleness(&RecordRef::Entity(meta.id.clone())) {
+                let _ = write!(out, "; **stale**: {}", stale_text(&stale.scenes));
+            }
             if let Some(summary) = meta.extra.get("summary").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty())
             {
                 let _ = write!(out, "; {}", truncate(&one_line(summary), 160));
@@ -280,6 +304,13 @@ pub fn read_entity(server: &mut Server, args: &Args) -> ToolResult {
         let _ = writeln!(out, "File: {}", relative(project, &path));
     }
     let _ = writeln!(out, "Provenance: `{}`: {}", provenance_key(meta.provenance), provenance_rule(meta.provenance));
+    if let Some(stale) = project.staleness(&RecordRef::Entity(id.clone())) {
+        let _ = writeln!(
+            out,
+            "Stale: {} since it was written; re-read and update it with the scene in `sources` (list_stale).",
+            stale_text(&stale.scenes)
+        );
+    }
     let proposals: Vec<Proposal> = project
         .proposals()
         .0
@@ -550,7 +581,7 @@ pub fn find_entity<'a>(project: &'a Project, id: &Slug) -> Result<&'a EntityFile
     })
 }
 
-fn did_you_mean(id: &Slug, ids: &[Slug]) -> String {
+pub(crate) fn did_you_mean(id: &Slug, ids: &[Slug]) -> String {
     let near: Vec<String> = ids
         .iter()
         .filter(|other| {
