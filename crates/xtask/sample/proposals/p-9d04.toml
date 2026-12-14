@@ -1,0 +1,54 @@
+id = "p-9d04"
+author = "agent:claude"
+created = "2026-12-14T09:15:00Z"
+note = "Factions in the manuscript have leaders; a field for one."
+target = { kind = "entity-type", id = "faction" }
+path = "bible/types/faction.toml"
+base = '''
+name = "Faction"
+plural = "factions"
+icon = "users"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names for this group. Used for automatic links."
+
+[[field]]
+key = "members"
+kind = "ref"
+to = "character"
+multiple = true
+help = "Characters who belong to this faction."
+
+[[field]]
+key = "summary"
+kind = "longtext"
+'''
+proposed = '''
+name = "Faction"
+plural = "factions"
+icon = "users"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names for this group. Used for automatic links."
+
+[[field]]
+key = "members"
+kind = "ref"
+to = "character"
+multiple = true
+help = "Characters who belong to this faction."
+
+[[field]]
+key = "leader"
+kind = "ref"
+to = "character"
+help = "Who runs it."
+
+[[field]]
+key = "summary"
+kind = "longtext"
+'''

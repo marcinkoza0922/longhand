@@ -30,6 +30,7 @@ Commands:
                              double quotes, \\n in it for Enter; e.g. to show the
                              comment dialog: 'ctrl-alt-m \"Two\\nlines\"'
                              (sets LONGHAND_KEYS for the app)
+      --panel TAB            Show the bottom panel at a tab: review or diagnostics
       --collapse KEYS        Inspector sections to start collapsed, comma-separated
                              (scene, facts, mentions, ambiguous, annotations, orphaned,
                              closed; +key expands one), to show those below
@@ -70,6 +71,8 @@ struct ShotArgs {
     collapse: Option<String>,
     /// Keys to press once the window is up.
     keys: Option<String>,
+    /// The bottom panel's tab, to show it.
+    panel: Option<String>,
 }
 
 impl ShotArgs {
@@ -83,6 +86,7 @@ impl ShotArgs {
             annotation: None,
             collapse: None,
             keys: None,
+            panel: None,
         };
         let mut args = args.iter();
         while let Some(arg) = args.next() {
@@ -93,6 +97,13 @@ impl ShotArgs {
                 "--annotation" => parsed.annotation = Some(value("--annotation")?),
                 "--collapse" => parsed.collapse = Some(value("--collapse")?),
                 "--keys" => parsed.keys = Some(value("--keys")?),
+                "--panel" => {
+                    let tab = value("--panel")?;
+                    if !["review", "diagnostics"].contains(&tab.as_str()) {
+                        return Err(format!("--panel must be review or diagnostics, not {tab:?}").into());
+                    }
+                    parsed.panel = Some(tab);
+                }
                 "--view" => {
                     let view = value("--view")?;
                     if !["source", "preview", "rendered"].contains(&view.as_str()) {
@@ -155,7 +166,7 @@ fn shot(args: ShotArgs) -> Result<()> {
     let log = out.join("app.log");
 
     for item in &args.items {
-        fs::write(&ui, ui_state(item, &args.view))?;
+        fs::write(&ui, ui_state(item, &args.view, args.panel.as_deref()))?;
         let mut command = Command::new(&app);
         if let Some(id) = &args.annotation {
             command.env("LONGHAND_SHOW_ANNOTATION", id);
@@ -181,6 +192,9 @@ fn shot(args: ShotArgs) -> Result<()> {
             Some(id) => format!("{}-{id}", item.replace(':', "-")),
             None => item.replace(':', "-"),
         };
+        if let Some(tab) = &args.panel {
+            name.push_str(&format!("-{tab}"));
+        }
         if args.keys.is_some() {
             name.push_str("-keys");
         }
@@ -214,14 +228,19 @@ fn sample_project(dir: &Path) -> Result<PathBuf> {
     Ok(project.root().canonicalize()?)
 }
 
-/// The UI state file that makes Longhand open `item`.
-fn ui_state(item: &str, view: &str) -> String {
+/// The UI state file that makes Longhand open `item` (and the bottom panel
+/// at `panel`).
+fn ui_state(item: &str, view: &str, panel: Option<&str>) -> String {
     let mut table = toml::Table::new();
     table.insert("item".into(), item.into());
     table.insert("cursor".into(), 0.into());
     table.insert("view".into(), view.into());
     table.insert("hide_binder".into(), false.into());
     table.insert("hide_inspector".into(), false.into());
+    if let Some(tab) = panel {
+        table.insert("show_bottom_panel".into(), true.into());
+        table.insert("bottom_tab".into(), tab.into());
+    }
     toml::to_string(&table).expect("plain values serialize")
 }
 
@@ -269,6 +288,8 @@ mod tests {
         let parsed = ShotArgs::parse(&args(&["--annotation", "c1a7f3", "--keys", "ctrl-alt-m"])).unwrap();
         assert_eq!(parsed.annotation.as_deref(), Some("c1a7f3"));
         assert_eq!(parsed.keys.as_deref(), Some("ctrl-alt-m"));
+        assert_eq!(ShotArgs::parse(&args(&["--panel", "review"])).unwrap().panel.as_deref(), Some("review"));
+        assert!(ShotArgs::parse(&args(&["--panel", "history"])).is_err());
     }
 
     #[test]
@@ -290,12 +311,22 @@ mod tests {
         let prose = project.scene(&scene).unwrap().prose();
         let no_link = notes.range("n4e877").unwrap();
         assert!(prose[no_link.start..].starts_with("Hale said"), "{no_link:?}");
+        // Proposals: an entity and a type, both still current.
+        let (proposals, problems) = project.proposals();
+        assert!(problems.is_empty(), "{problems:?}");
+        assert_eq!(proposals.len(), 2);
+        for proposal in &proposals {
+            assert_eq!(project.proposal_state(proposal), longhand_core::proposal::ProposalState::Current, "{}", proposal.id);
+        }
     }
 
     #[test]
     fn ui_state_names_the_item() {
-        let table: toml::Table = toml::from_str(&ui_state("type:faction", "rendered")).unwrap();
+        let table: toml::Table = toml::from_str(&ui_state("type:faction", "rendered", None)).unwrap();
         assert_eq!(table["item"].as_str(), Some("type:faction"));
         assert_eq!(table["view"].as_str(), Some("rendered"));
+        assert!(!table.contains_key("show_bottom_panel"));
+        let table: toml::Table = toml::from_str(&ui_state("scene:a", "source", Some("review"))).unwrap();
+        assert_eq!((table["show_bottom_panel"].as_bool(), table["bottom_tab"].as_str()), (Some(true), Some("review")));
     }
 }

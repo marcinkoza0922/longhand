@@ -1,0 +1,32 @@
+id = "p-7c1e"
+author = "agent:claude"
+created = "2026-12-14T09:12:00Z"
+task = "Bible pass over chapter 1"
+note = "Arrival shows Tobin owing the Guild, and Mara calls him “the clerk”."
+target = { kind = "entity", id = "tobin-hale" }
+path = "bible/characters/tobin-hale.md"
+base = '''
+---
+id: tobin-hale
+type: character
+name: Tobin Hale
+aliases: [Tobin, Hale]
+role: supporting
+---
+
+Harbourmaster's clerk. Owes money to the wrong people.
+'''
+proposed = '''
+---
+id: tobin-hale
+type: character
+name: Tobin Hale
+aliases: [Tobin, Hale, the clerk]
+role: supporting
+age: 24
+---
+
+Harbourmaster's clerk. Owes money to the Tide Guild, and is paying it off in favours.
+
+Meets Mara at the quay in Arrival; the only one who can make her laugh.
+'''
