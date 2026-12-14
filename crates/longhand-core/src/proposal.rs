@@ -190,8 +190,19 @@ impl Project {
     /// Accept a proposal for an event, fact or thread: the id can't change
     /// and the record keeps its provenance.
     fn accept_record_proposal<R: crate::project::Stored>(&mut self, proposal: &Proposal, target: &Slug) -> Result<()> {
-        let _ = (proposal, target);
-        todo!("milestone 6: accept_record_proposal")
+        let id = &proposal.id;
+        let kind = R::KIND.key();
+        let current = self.record::<R>(target).ok_or_else(|| {
+            Error::Invalid(format!("the {kind} proposal {id} changes no longer exists; reject it instead"))
+        })?;
+        let provenance = current.provenance();
+        let mut record: R = crate::story::records::from_toml(&proposal.proposed)
+            .map_err(|e| Error::Invalid(format!("proposal {id} isn't a valid {kind}: {e}")))?;
+        if record.id() != target {
+            return Err(Error::Invalid(format!("proposal {id} changes the id of {target}; only the writer can do that")));
+        }
+        record.set_provenance(provenance);
+        self.overwrite_record(record)
     }
 
     /// Delete the proposal file.

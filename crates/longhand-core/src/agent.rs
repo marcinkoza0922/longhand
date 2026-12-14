@@ -424,14 +424,27 @@ impl Project {
             updated.set_meta(meta)?;
         }
         let unchanged = WriteOutcome::Unchanged { id: id.clone() };
-        if same_entity(&updated, &start) {
-            return Ok(unchanged);
-        }
-        if builds_on_earlier && same_entity(&updated, current) {
-            // Back to the file as it is: the earlier proposal is withdrawn.
-            for p in &earlier {
-                self.reject_proposal(&p.id)?;
+        if same_entity_but_hashes(&updated, current) {
+            // Nothing the writer wrote changes. Back to the file as it is:
+            // the earlier proposal is withdrawn.
+            if builds_on_earlier {
+                for p in &earlier {
+                    self.reject_proposal(&p.id)?;
+                }
             }
+            // New hashes alone are written in place (`docs/design.md` §3,
+            // Staleness).
+            if updated.meta().source_hashes == current.meta().source_hashes {
+                return Ok(unchanged);
+            }
+            let mut stamped = current.clone();
+            let mut meta = current.meta().clone();
+            meta.source_hashes = updated.meta().source_hashes.clone();
+            stamped.set_meta(meta)?;
+            let path = self.put_entity(stamped)?;
+            return Ok(WriteOutcome::Updated { id, path: self.relative(&path) });
+        }
+        if same_entity(&updated, &start) {
             return Ok(unchanged);
         }
         let path = rel_string(&self.relative(&abs));
@@ -441,7 +454,8 @@ impl Project {
     }
 
     /// `base` with `input`'s name, fields and prose merged in, checked
-    /// against the type. Every problem is reported at once.
+    /// against the type, and its sources stamped. Every problem is reported
+    /// at once.
     fn merge_entity_input(&self, ty: &EntityType, base: &EntityFile, input: &EntityInput) -> Result<EntityFile> {
         let mut meta = base.meta().clone();
         let mut errors = Vec::new();
@@ -472,6 +486,7 @@ impl Project {
         if !errors.is_empty() {
             return Err(invalid(errors.join("\n")));
         }
+        self.stamp_sources(&mut meta.source_hashes, &input.sources);
         let mut doc = base.clone();
         if &meta != base.meta() {
             doc.set_meta(meta)?;
@@ -693,6 +708,15 @@ fn no_scene(id: &Slug) -> Error {
 
 fn same_entity(a: &EntityFile, b: &EntityFile) -> bool {
     a.meta() == b.meta() && a.prose() == b.prose()
+}
+
+/// The same but for `source_hashes`: the same as far as the writer is
+/// concerned.
+fn same_entity_but_hashes(a: &EntityFile, b: &EntityFile) -> bool {
+    let (mut x, mut y) = (a.meta().clone(), b.meta().clone());
+    x.source_hashes.clear();
+    y.source_hashes.clear();
+    x == y && a.prose() == b.prose()
 }
 
 /// Prose for a sheet's body: no blank lines before it, one newline after.

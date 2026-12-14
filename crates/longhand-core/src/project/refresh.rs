@@ -10,9 +10,10 @@
 //!
 //! - Scenes and entity sheets compare as text with what Longhand would
 //!   write ([`crate::document::Document::to_text`], which keeps the
-//!   frontmatter as read), annotations files with what was last read or
-//!   written; TOML files (`longhand.toml`, `structure.toml`, entity types)
-//!   compare by value, so a reformatted file is not a change.
+//!   frontmatter as read), annotations and calendar files with what was
+//!   last read or written; other TOML files (`longhand.toml`,
+//!   `structure.toml`, entity types, events, facts, threads) compare by
+//!   value, so a reformatted file is not a change.
 //! - A file whose modification time is within [`RACY`] of now isn't
 //!   trusted to be unchanged next time (a second write in the same tick
 //!   could keep its stat), and is read again.
@@ -27,6 +28,9 @@ use super::{
     SCENES_DIR, STRUCTURE_FILE, SceneAnnotations, SceneFile, SceneMeta, Structure, entity, files_with_extension,
     markdown_files,
 };
+use super::story::{Stored, parse_record, same_value};
+use crate::story::calendar::{CALENDARS_DIR, Calendar};
+use crate::story::records::{Event, Fact, Thread};
 use crate::{Error, Project, Slug};
 
 /// What [`Project::refresh`] found changed on disk. Each set holds ids that
@@ -191,6 +195,7 @@ impl Project {
     /// app compares the result with its open editor (`docs/design.md` §4).
     pub fn refresh(&mut self) -> ExternalChanges {
         let mut changes = ExternalChanges::default();
+        let default_calendar = self.manifest.timeline.calendar.clone();
         self.refresh_manifest(&mut changes);
         self.refresh_structure(&mut changes);
         let touched = self.refresh_scenes(&mut changes);
@@ -199,6 +204,13 @@ impl Project {
         if self.refresh_entities(&types, &mut changes) {
             self.rebuild_mentions();
         }
+        self.refresh_calendars(&mut changes);
+        if !changes.calendars.is_empty() || self.manifest.timeline.calendar != default_calendar {
+            self.rebuild_calendars();
+        }
+        changes.events = self.refresh_records::<Event>();
+        changes.facts = self.refresh_records::<Fact>();
+        changes.threads = self.refresh_records::<Thread>();
         changes.proposals = self.disk.proposals_changed(&self.root.join(crate::proposal::PROPOSALS_DIR));
         self.disk.finish();
         changes
@@ -557,6 +569,83 @@ impl Project {
             }
         }
         names_changed
+    }
+
+    /// Calendar files compare as text: they're kept as the writer typed
+    /// them. A file that no longer parses is reported, and the calendar
+    /// keeps its last good text.
+    fn refresh_calendars(&mut self, changes: &mut ExternalChanges) {
+        let dir = self.root.join(CALENDARS_DIR);
+        let mut listing = Vec::new();
+        let listed = files_with_extension(&dir, "toml", &mut listing);
+        self.report_listing(listing);
+
+        let ids: HashSet<&Slug> = listed.iter().map(|(id, _)| id).collect();
+        let removed: Vec<Slug> = self.story.calendar_texts.keys().filter(|id| !ids.contains(id)).cloned().collect();
+        for id in removed {
+            self.story.calendar_texts.remove(&id);
+            changes.calendars.insert(id);
+        }
+        for (id, path) in listed {
+            if self.disk.check(&path) != Seen::Changed {
+                continue;
+            }
+            let Some(text) = self.read_or_report(&path) else { continue };
+            if self.story.calendar_texts.get(&id) == Some(&text) {
+                continue;
+            }
+            match Calendar::parse(&text) {
+                Ok(_) => {
+                    self.replace_problems(&path, []);
+                    self.story.calendar_texts.insert(id.clone(), text);
+                    changes.calendars.insert(id);
+                }
+                Err(e) => self.report(&path, format!("calendar {id}: {e}")),
+            }
+        }
+        self.forget_problems_of_missing_files(&dir);
+    }
+
+    /// Events, facts or threads: returns the ids added, changed or
+    /// removed. A file that no longer parses (or whose id no longer
+    /// matches its name) is reported, and the record in memory stays.
+    fn refresh_records<R: Stored>(&mut self) -> BTreeSet<Slug> {
+        let dir = self.root.join(R::KIND.dir());
+        let mut listing = Vec::new();
+        let listed = files_with_extension(&dir, "toml", &mut listing);
+        self.report_listing(listing);
+        let mut changed = BTreeSet::new();
+
+        let ids: HashSet<&Slug> = listed.iter().map(|(id, _)| id).collect();
+        let removed: Vec<Slug> = R::map(&self.story).keys().filter(|id| !ids.contains(id)).cloned().collect();
+        for id in removed {
+            R::map_mut(&mut self.story).remove(&id);
+            changed.insert(id);
+        }
+        for (id, path) in listed {
+            if self.disk.check(&path) != Seen::Changed {
+                continue;
+            }
+            let Some(text) = self.read_or_report(&path) else { continue };
+            match parse_record::<R>(&text, &id) {
+                Ok(record) => {
+                    self.replace_problems(&path, []);
+                    if R::map(&self.story).get(&id).is_some_and(|old| same_value(old, &record)) {
+                        continue;
+                    }
+                    R::map_mut(&mut self.story).insert(id.clone(), record);
+                    changed.insert(id);
+                }
+                Err(message) => self.report(&path, message),
+            }
+        }
+        self.forget_problems_of_missing_files(&dir);
+        changed
+    }
+
+    /// Drop what [`Self::problems`] says about files in `dir` that are gone.
+    fn forget_problems_of_missing_files(&mut self, dir: &Path) {
+        self.problems.retain(|p| p.path.parent() != Some(dir) || p.path.exists());
     }
 }
 

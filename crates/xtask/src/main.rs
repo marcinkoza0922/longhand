@@ -362,6 +362,18 @@ mod tests {
         for proposal in &proposals {
             assert_eq!(project.proposal_state(proposal), longhand_core::proposal::ProposalState::Current, "{}", proposal.id);
         }
+        // Story records: all loaded, in the sample's calendar, and only the
+        // two whose hashes are deliberately wrong are stale.
+        use longhand_core::story::{Event, Fact, RecordRef, Thread};
+        assert_eq!(project.records::<Event>().len(), 8);
+        assert_eq!(project.records::<Fact>().len(), 2);
+        assert_eq!(project.records::<Thread>().len(), 2);
+        assert_eq!(project.calendars().default_id().as_str(), "calder");
+        let timeline = project.timeline();
+        assert!(timeline.unresolved.is_empty(), "{:?}", timeline.unresolved);
+        let stale: Vec<RecordRef> = project.stale_records().into_iter().map(|s| s.record).collect();
+        let slug = |s: &str| longhand_core::Slug::new(s).unwrap();
+        assert_eq!(stale, [RecordRef::Event(slug("mara-arrives")), RecordRef::Fact(slug("tobin-owes-the-guild"))]);
     }
 
     #[test]

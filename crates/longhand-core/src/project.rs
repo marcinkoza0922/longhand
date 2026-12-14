@@ -148,6 +148,7 @@ impl Project {
         project.load_scenes(&mut problems);
         project.load_bible(&mut problems);
         project.load_annotations(&mut problems);
+        project.load_story(&mut problems);
         for scene in project.structure.scenes() {
             if !project.scenes.contains_key(scene) {
                 problems.push(Problem {
@@ -160,6 +161,7 @@ impl Project {
         // date (`docs/design.md` §4), so new projects get them too.
         problems.extend(crate::generated::update_agent_files(&project.root));
         project.problems = problems;
+        project.rebuild_calendars();
         project.rebuild_mentions();
         Ok(project)
     }
@@ -269,8 +271,9 @@ impl Project {
     }
 
     /// Change a scene's id: its file name, its frontmatter `id`, and every
-    /// reference to it. In this version the references are the place in
-    /// `structure.toml` and the scene's annotations file.
+    /// reference to it: the place in `structure.toml`, the scene's
+    /// annotations file, and story records, scenes' times and sheets'
+    /// `source_hashes` (`docs/design.md` §3, "Ids").
     pub fn change_scene_id(&mut self, id: &Slug, new_id: &Slug) -> Result<()> {
         if id == new_id {
             return Ok(());
@@ -285,9 +288,12 @@ impl Project {
             )));
         }
         self.check_unchanged_on_disk(id)?;
+        let mut plan = self.plan_retarget(&StoryTarget::Scene(id.clone()), new_id);
+        self.check_retarget(&plan)?;
         let old_path = self.scene_path(id);
         let mut scene = self.scenes.remove(id).ok_or_else(|| no_scene(id))?;
-        let mut meta = scene.meta().clone();
+        // The scene's own time may be relative to itself.
+        let mut meta = plan.take_scene(id).unwrap_or_else(|| scene.meta().clone());
         meta.id = new_id.clone();
         scene.set_meta(meta)?;
         if let Err(e) = write_atomic(&self.scene_path(new_id), scene.to_text().as_bytes()) {
@@ -314,7 +320,8 @@ impl Project {
         if old_notes.exists() {
             fs::rename(&old_notes, &new_notes).map_err(|e| Error::io(&old_notes, e))?;
         }
-        fs::remove_file(&old_path).map_err(|e| Error::io(&old_path, e))
+        fs::remove_file(&old_path).map_err(|e| Error::io(&old_path, e))?;
+        self.apply_retarget(plan).map(|_| ())
     }
 
     /// Create an empty scene at the end of `chapter`.
@@ -595,9 +602,11 @@ impl Project {
     }
 
     /// Change an entity's id: its file name, frontmatter `id`, every
-    /// [`Reference`] to it (scene `pov`, `ref` fields of other entities) and
-    /// every `link` annotation to it. Returns how many references were
-    /// updated (link annotations not counted).
+    /// [`Reference`] to it (scene `pov`, `ref` fields of other entities),
+    /// every `link` annotation to it, and story records' references
+    /// (events' `participants` and `location`, facts' `who` and `source`).
+    /// Returns how many references were updated: each [`Reference`] and
+    /// [`StoryReference`] (link annotations not counted).
     pub fn change_entity_id(&mut self, id: &Slug, new_id: &Slug) -> Result<usize> {
         let old_path = self.entity_path(id).ok_or_else(|| no_entity(id))?;
         if id == new_id {
@@ -619,6 +628,9 @@ impl Project {
         for scene in &linking {
             self.check_annotations_unchanged_on_disk(scene)?;
         }
+        let plan = self.plan_retarget(&StoryTarget::Entity(id.clone()), new_id);
+        self.check_retarget(&plan)?;
+        let story_refs = plan.refs.len();
 
         let mut entity = self.entities.remove(id).expect("entity_path checked");
         let mut meta = entity.meta().clone();
@@ -634,9 +646,10 @@ impl Project {
 
         let result = self
             .retarget_references(&refs, id, new_id)
-            .and_then(|()| self.retarget_links(&linking, id, new_id));
+            .and_then(|()| self.retarget_links(&linking, id, new_id))
+            .and_then(|()| self.apply_retarget(plan));
         self.rebuild_mentions();
-        result.map(|()| refs.len())
+        result.map(|_| refs.len() + story_refs)
     }
 
     /// Scenes with a `link` annotation to an entity.
@@ -1432,7 +1445,7 @@ impl Project {
 
 mod refresh;
 pub use refresh::ExternalChanges;
-mod story;
+pub(crate) mod story;
 pub use story::{Stored, StoryReference, StoryStore, StoryTarget};
 
 #[cfg(test)]

@@ -332,9 +332,10 @@ external changes (`ExternalChanges` gains `calendars`, `events`, `facts`,
 `longhand_core::story` (`calendar`, `time`, `records`, `timeline`,
 `knowledge`, `stale`). A file that doesn't parse is reported as a problem
 and left alone, as for scenes and sheets; unknown keys survive a save.
-Records are written with `toml::to_string_pretty` (comments in them are
-not kept, as for entity types); calendars are the exception, saved as the
-text the writer typed.
+Records are written by Longhand (comments in them are not kept, as for
+entity types), with `time`, `source_hashes` and each fact change as
+inline tables, as in the examples; calendars are the exception, saved as
+the text the writer typed.
 
 **Calendars.**
 
@@ -523,6 +524,38 @@ Settled while building it:
 - **Knowledge.** A change with no anchor, or more than one, can't be
   placed (it counts in `unplaced`). If a fact lists a character in two
   `[[state]]` tables, the first counts.
+- **Writing records.** Keys in the order of the format above, unknown
+  keys after the known ones; a character's changes one per line when
+  there is more than one. A record file counts as changed on disk (for
+  the writer's save) when its value differs from what was last read;
+  reformatting isn't a conflict. Calendar files, kept as typed, compare
+  as text, in `refresh` too; saving a calendar has no on-disk check.
+- **New threads** get the first color no thread has (round again once
+  all eight are used), from the app and from agents unless they give one.
+- **Ids.** Every file a change touches is checked before any is written.
+  `change_record_id` and `change_calendar_id` return how many other files
+  changed; `change_entity_id` counts story references with the others. A
+  fact's `source` changes only if it is exactly the entity's id. Entity
+  dates change only in the type's `date` fields stored as `{at,
+  calendar}`. A calendar's `epoch` is changed in its text, the rest kept
+  as typed (so `StoryReference` has a `Calendar` case). References are
+  counted one per field of each thing that refers. Deleting the default
+  calendar leaves `longhand.toml` naming it (a problem; Gregorian is
+  used). Calendar problems go on the calendar's file, or on
+  `longhand.toml` for a default that doesn't exist.
+- **Agent writes.** `time` may be a string, meaning `{at = …}`. A time's
+  references and calendar are checked before it is resolved, so the
+  error names what's missing; a relative time to something with no time
+  is refused. An event can't refer to itself (`leads_to`, `time`).
+  States, kinds and colors are matched ignoring case (states also with
+  spaces or hyphens for underscores: "believes false"); `null` or an
+  empty list removes a character from a fact. **Only hashes** is judged
+  against the record as it is, after building on the agent's open
+  proposal: if nothing the writer sees would change, that proposal is
+  withdrawn and the new hashes are written in place. Entities likewise.
+- **Diffs.** A fact's state rows are keyed by `who` and read like
+  "unaware from the start; knows at scene the-letter (source: …)"; the
+  long text is `summary`.
 
 ### Annotations
 

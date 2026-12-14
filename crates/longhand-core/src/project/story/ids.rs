@@ -1,0 +1,369 @@
+//! Changing ids: every reference to a scene, entity, event, thread or
+//! calendar from story records, scenes, sheets, calendars and the manifest
+//! (`docs/design.md` §3, "Ids").
+//!
+//! A change is planned first ([`Project::plan_retarget`]: what every
+//! referring record becomes), checked against the disk, and only then
+//! written, so a conflict in one file leaves all of them alone.
+
+use std::collections::BTreeSet;
+
+use super::{StoryReference, StoryTarget, Stored};
+use crate::entity::{EntityMeta, EntityType, FieldKind};
+use crate::manifest::{MANIFEST_FILE, Manifest};
+use crate::project::{no_entity, no_scene, write_toml};
+use crate::scene::SceneMeta;
+use crate::story::records::{Change, CharacterStates, Event, Fact, RecordKind, SourceHashes, Thread};
+use crate::story::time::TimeSpec;
+use crate::fsutil::write_atomic;
+use crate::{Project, Result, Slug};
+
+/// What changing an id does to everything that refers to it.
+#[derive(Debug, Default)]
+pub(crate) struct Retarget {
+    pub events: Vec<Event>,
+    pub facts: Vec<Fact>,
+    pub threads: Vec<Thread>,
+    /// Scenes' new frontmatter.
+    pub scenes: Vec<SceneMeta>,
+    /// Entities' new frontmatter.
+    pub entities: Vec<EntityMeta>,
+    /// Calendars' new text.
+    pub calendars: Vec<(Slug, String)>,
+    pub manifest: Option<Manifest>,
+    /// The references found, one per field of each thing.
+    pub refs: BTreeSet<StoryReference>,
+}
+
+impl Retarget {
+    /// The new version of the record being renamed, if it refers to
+    /// itself; it's written under its new id rather than its old one.
+    pub fn take_own<R: Stored>(&mut self, id: &Slug) -> Option<R> {
+        fn take<T: serde::Serialize>(list: &mut Vec<T>, id: impl Fn(&T) -> &Slug, own: &Slug) -> Option<toml::Value> {
+            let at = list.iter().position(|r| id(r) == own)?;
+            toml::Value::try_from(list.remove(at)).ok()
+        }
+        let value = match R::KIND {
+            RecordKind::Event => take(&mut self.events, |e| &e.id, id),
+            RecordKind::Fact => take(&mut self.facts, |f| &f.id, id),
+            RecordKind::Thread => take(&mut self.threads, |t| &t.id, id),
+        }?;
+        value.try_into().ok()
+    }
+
+    /// The new frontmatter of the scene being renamed, if it refers to
+    /// itself.
+    pub fn take_scene(&mut self, id: &Slug) -> Option<SceneMeta> {
+        let at = self.scenes.iter().position(|m| &m.id == id)?;
+        Some(self.scenes.remove(at))
+    }
+}
+
+impl Project {
+    /// Work out what every story record, scene, sheet, calendar and the
+    /// manifest become when `target`'s id becomes `new`.
+    pub(crate) fn plan_retarget(&self, target: &StoryTarget, new: &Slug) -> Retarget {
+        let mut plan = Retarget::default();
+        for (id, event) in &self.story.events {
+            let mut event = event.clone();
+            let fields = retarget_event(&mut event, target, new);
+            if !fields.is_empty() {
+                plan.refs.extend(fields.into_iter().map(|field| StoryReference::Event { event: id.clone(), field }));
+                plan.events.push(event);
+            }
+        }
+        for (id, fact) in &self.story.facts {
+            let mut fact = fact.clone();
+            let fields = retarget_fact(&mut fact, target, new);
+            if !fields.is_empty() {
+                plan.refs.extend(fields.into_iter().map(|field| StoryReference::Fact { fact: id.clone(), field }));
+                plan.facts.push(fact);
+            }
+        }
+        for (id, thread) in &self.story.threads {
+            let mut thread = thread.clone();
+            let fields = retarget_thread(&mut thread, target, new);
+            if !fields.is_empty() {
+                plan.refs.extend(fields.into_iter().map(|field| StoryReference::Thread { thread: id.clone(), field }));
+                plan.threads.push(thread);
+            }
+        }
+        for (id, scene) in &self.scenes {
+            let mut meta = scene.meta().clone();
+            let fields = retarget_scene(&mut meta, target, new);
+            if !fields.is_empty() {
+                plan.refs.extend(fields.into_iter().map(|field| StoryReference::Scene { scene: id.clone(), field }));
+                plan.scenes.push(meta);
+            }
+        }
+        for (id, entity) in &self.entities {
+            let mut meta = entity.meta().clone();
+            let ty = self.entity_type(&entity.meta().kind);
+            let fields = retarget_entity(&mut meta, ty, target, new);
+            if !fields.is_empty() {
+                plan.refs.extend(fields.into_iter().map(|field| StoryReference::Entity { entity: id.clone(), field }));
+                plan.entities.push(meta);
+            }
+        }
+        if let StoryTarget::Calendar(old) = target {
+            for (id, text) in &self.story.calendar_texts {
+                if let Some(text) = retarget_epoch(text, old, new) {
+                    plan.refs.insert(StoryReference::Calendar { calendar: id.clone(), field: "epoch" });
+                    plan.calendars.push((id.clone(), text));
+                }
+            }
+            if self.manifest.timeline.calendar.as_ref() == Some(old) {
+                let mut manifest = self.manifest.clone();
+                manifest.timeline.calendar = Some(new.clone());
+                plan.refs.insert(StoryReference::Manifest);
+                plan.manifest = Some(manifest);
+            }
+        }
+        plan
+    }
+
+    /// Fail with [`crate::Error::ChangedOnDisk`] if any file the plan
+    /// changes changed on disk since it was read.
+    pub(crate) fn check_retarget(&self, plan: &Retarget) -> Result<()> {
+        for event in &plan.events {
+            self.check_record_on_disk::<Event>(&event.id)?;
+        }
+        for fact in &plan.facts {
+            self.check_record_on_disk::<Fact>(&fact.id)?;
+        }
+        for thread in &plan.threads {
+            self.check_record_on_disk::<Thread>(&thread.id)?;
+        }
+        for meta in &plan.scenes {
+            self.check_unchanged_on_disk(&meta.id)?;
+        }
+        for meta in &plan.entities {
+            self.check_entity_unchanged_on_disk(&meta.id)?;
+        }
+        for (id, _) in &plan.calendars {
+            self.check_calendar_on_disk(id)?;
+        }
+        Ok(())
+    }
+
+    /// Write what the plan changes. Returns how many files were written.
+    pub(crate) fn apply_retarget(&mut self, plan: Retarget) -> Result<usize> {
+        let mut written = 0;
+        for event in plan.events {
+            self.put_record(event)?;
+            written += 1;
+        }
+        for fact in plan.facts {
+            self.put_record(fact)?;
+            written += 1;
+        }
+        for thread in plan.threads {
+            self.put_record(thread)?;
+            written += 1;
+        }
+        for meta in plan.scenes {
+            let id = meta.id.clone();
+            let path = self.scene_path(&id);
+            let scene = self.scenes.get_mut(&id).ok_or_else(|| no_scene(&id))?;
+            scene.set_meta(meta)?;
+            write_atomic(&path, scene.to_text().as_bytes())?;
+            written += 1;
+        }
+        for meta in plan.entities {
+            let id = meta.id.clone();
+            let path = self.entity_path(&id).ok_or_else(|| no_entity(&id))?;
+            let entity = self.entities.get_mut(&id).expect("entity_path checked");
+            entity.set_meta(meta)?;
+            write_atomic(&path, entity.to_text().as_bytes())?;
+            written += 1;
+        }
+        let calendars_changed = !plan.calendars.is_empty() || plan.manifest.is_some();
+        for (id, text) in plan.calendars {
+            write_atomic(&self.calendar_path(&id), text.as_bytes())?;
+            self.story.calendar_texts.insert(id, text);
+            written += 1;
+        }
+        if let Some(manifest) = plan.manifest {
+            write_toml(&self.root.join(MANIFEST_FILE), &manifest, "manifest")?;
+            self.manifest = manifest;
+            written += 1;
+        }
+        if calendars_changed {
+            self.rebuild_calendars();
+        }
+        Ok(written)
+    }
+}
+
+/// Point `slot` at `new` if it is `old`.
+fn retarget_slug(slot: &mut Slug, old: &Slug, new: &Slug) -> bool {
+    let hit = slot == old;
+    if hit {
+        *slot = new.clone();
+    }
+    hit
+}
+
+fn retarget_slugs(list: &mut [Slug], old: &Slug, new: &Slug) -> bool {
+    list.iter_mut().fold(false, |hit, slot| retarget_slug(slot, old, new) | hit)
+}
+
+fn retarget_option(slot: &mut Option<Slug>, old: &Slug, new: &Slug) -> bool {
+    slot.as_mut().is_some_and(|slot| retarget_slug(slot, old, new))
+}
+
+/// Move a scene's hash to its new id.
+fn retarget_hashes(hashes: &mut SourceHashes, old: &Slug, new: &Slug) -> bool {
+    match hashes.remove(old) {
+        Some(hash) => {
+            hashes.insert(new.clone(), hash);
+            true
+        }
+        None => false,
+    }
+}
+
+/// A time's `calendar`, or the event or scene of its `after`/`before`.
+fn retarget_time(spec: &mut Option<TimeSpec>, target: &StoryTarget, new: &Slug) -> bool {
+    let Some(spec) = spec else { return false };
+    let relatives = [spec.after.as_mut(), spec.before.as_mut()].into_iter().flatten();
+    match target {
+        StoryTarget::Calendar(old) => retarget_option(&mut spec.calendar, old, new),
+        StoryTarget::Event(old) => relatives.fold(false, |hit, r| retarget_option(&mut r.event, old, new) | hit),
+        StoryTarget::Scene(old) => relatives.fold(false, |hit, r| retarget_option(&mut r.scene, old, new) | hit),
+        _ => false,
+    }
+}
+
+/// Collects the fields that referred to the target.
+struct Fields<T>(Vec<T>);
+
+impl<T> Fields<T> {
+    fn hit(&mut self, field: impl Into<T>, yes: bool) {
+        if yes {
+            self.0.push(field.into());
+        }
+    }
+}
+
+fn retarget_event(event: &mut Event, target: &StoryTarget, new: &Slug) -> Vec<&'static str> {
+    let mut fields = Fields(Vec::new());
+    match target {
+        StoryTarget::Scene(old) => {
+            fields.hit("depicted_in", retarget_slugs(&mut event.depicted_in, old, new));
+            fields.hit("time", retarget_time(&mut event.time, target, new));
+            fields.hit("source_hashes", retarget_hashes(&mut event.source_hashes, old, new));
+        }
+        StoryTarget::Entity(old) => {
+            fields.hit("participants", retarget_slugs(&mut event.participants, old, new));
+            fields.hit("location", retarget_option(&mut event.location, old, new));
+        }
+        StoryTarget::Event(old) => {
+            fields.hit("leads_to", retarget_slugs(&mut event.leads_to, old, new));
+            fields.hit("time", retarget_time(&mut event.time, target, new));
+        }
+        StoryTarget::Thread(old) => fields.hit("threads", retarget_slugs(&mut event.threads, old, new)),
+        StoryTarget::Calendar(_) => fields.hit("time", retarget_time(&mut event.time, target, new)),
+        StoryTarget::Fact(_) => {}
+    }
+    fields.0
+}
+
+fn retarget_fact(fact: &mut Fact, target: &StoryTarget, new: &Slug) -> Vec<&'static str> {
+    let mut fields = Fields(Vec::new());
+    fn changes(states: &mut [CharacterStates]) -> impl Iterator<Item = &mut Change> {
+        states.iter_mut().flat_map(|s| s.changes.iter_mut())
+    }
+    match target {
+        StoryTarget::Scene(old) => {
+            let hit = changes(&mut fact.states).fold(false, |hit, c| retarget_option(&mut c.at_scene, old, new) | hit);
+            fields.hit("at_scene", hit);
+            fields.hit("source_hashes", retarget_hashes(&mut fact.source_hashes, old, new));
+        }
+        StoryTarget::Entity(old) => {
+            let mut who = false;
+            for states in &mut fact.states {
+                if states.who == old.as_str() {
+                    states.who = new.to_string();
+                    who = true;
+                }
+            }
+            fields.hit("who", who);
+            let mut source = false;
+            for change in changes(&mut fact.states) {
+                if let Some(s) = &mut change.source
+                    && s == old.as_str()
+                {
+                    *s = new.to_string();
+                    source = true;
+                }
+            }
+            fields.hit("source", source);
+        }
+        StoryTarget::Event(old) => {
+            let hit = changes(&mut fact.states).fold(false, |hit, c| retarget_option(&mut c.at_event, old, new) | hit);
+            fields.hit("at_event", hit);
+        }
+        StoryTarget::Fact(_) | StoryTarget::Thread(_) | StoryTarget::Calendar(_) => {}
+    }
+    fields.0
+}
+
+fn retarget_thread(thread: &mut Thread, target: &StoryTarget, new: &Slug) -> Vec<&'static str> {
+    let mut fields = Fields(Vec::new());
+    match target {
+        StoryTarget::Event(old) => fields.hit("events", retarget_slugs(&mut thread.events, old, new)),
+        StoryTarget::Scene(old) => fields.hit("source_hashes", retarget_hashes(&mut thread.source_hashes, old, new)),
+        _ => {}
+    }
+    fields.0
+}
+
+fn retarget_scene(meta: &mut SceneMeta, target: &StoryTarget, new: &Slug) -> Vec<&'static str> {
+    let mut fields = Fields(Vec::new());
+    match target {
+        StoryTarget::Thread(old) => fields.hit("threads", retarget_slugs(&mut meta.threads, old, new)),
+        StoryTarget::Event(_) | StoryTarget::Scene(_) | StoryTarget::Calendar(_) => {
+            fields.hit("time", retarget_time(&mut meta.time, target, new));
+        }
+        StoryTarget::Entity(_) | StoryTarget::Fact(_) => {}
+    }
+    fields.0
+}
+
+/// An entity's `source_hashes` (a scene), or the `calendar` of its `date`
+/// fields (as `{at, calendar}`).
+fn retarget_entity(meta: &mut EntityMeta, ty: Option<&EntityType>, target: &StoryTarget, new: &Slug) -> Vec<String> {
+    let mut fields = Fields(Vec::new());
+    match target {
+        StoryTarget::Scene(old) => fields.hit("source_hashes", retarget_hashes(&mut meta.source_hashes, old, new)),
+        StoryTarget::Calendar(old) => {
+            let dates = ty.into_iter().flat_map(|ty| &ty.fields).filter(|f| f.kind == FieldKind::Date);
+            for field in dates {
+                let Some(serde_json::Value::Object(date)) = meta.extra.get_mut(&field.key) else { continue };
+                let Some(calendar) = date.get_mut("calendar") else { continue };
+                let hit = calendar.as_str() == Some(old.as_str());
+                if hit {
+                    *calendar = serde_json::Value::String(new.to_string());
+                }
+                fields.hit(field.key.clone(), hit);
+            }
+        }
+        _ => {}
+    }
+    fields.0
+}
+
+/// A calendar's text with its `epoch`'s `calendar` changed, if it names
+/// `old`; the rest of the text is kept as typed.
+fn retarget_epoch(text: &str, old: &Slug, new: &Slug) -> Option<String> {
+    let mut doc: toml_edit::DocumentMut = text.parse().ok()?;
+    let value = doc.get_mut("epoch")?.get_mut("calendar")?.as_value_mut()?;
+    if value.as_str() != Some(old.as_str()) {
+        return None;
+    }
+    let decor = value.decor().clone();
+    *value = new.as_str().into();
+    *value.decor_mut() = decor;
+    Some(doc.to_string())
+}
