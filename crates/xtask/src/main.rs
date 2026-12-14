@@ -35,6 +35,8 @@ Commands:
                              double quotes, \\n in it for Enter; e.g. to show the
                              comment dialog: 'ctrl-alt-m \"Two\\nlines\"'
                              (sets LONGHAND_KEYS for the app)
+      --config FILE          Start with FILE as config.toml, in a private
+                             XDG_CONFIG_HOME (default: the writer's own config)
       --panel TAB            Show the bottom panel at a tab: review or diagnostics
       --hide-panels          Start with the binder and the inspector hidden
       --view-state KEY=VALUE For a view:… item, what the view remembers in UI state
@@ -85,6 +87,8 @@ struct ShotArgs {
     collapse: Option<String>,
     /// Keys to press once the window is up.
     keys: Option<String>,
+    /// A config.toml to start with, instead of the writer's.
+    config: Option<PathBuf>,
     /// Files to write into the project while the app runs: (path in the
     /// project, file whose contents to write).
     external: Vec<(PathBuf, PathBuf)>,
@@ -110,6 +114,7 @@ impl ShotArgs {
             annotation: None,
             collapse: None,
             keys: None,
+            config: None,
             external: Vec::new(),
             panel: None,
             hide_panels: false,
@@ -124,6 +129,7 @@ impl ShotArgs {
                 "--annotation" => parsed.annotation = Some(value("--annotation")?),
                 "--collapse" => parsed.collapse = Some(value("--collapse")?),
                 "--keys" => parsed.keys = Some(value("--keys")?),
+                "--config" => parsed.config = Some(value("--config")?.into()),
                 "--hide-panels" => parsed.hide_panels = true,
                 "--view-state" => {
                     let spec = value("--view-state")?;
@@ -202,6 +208,17 @@ fn shot(args: ShotArgs) -> Result<()> {
     let ui = state.join("longhand").join(uuid.to_string()).join("ui.toml");
     fs::create_dir_all(ui.parent().expect("has a parent"))?;
     let log = out.join("app.log");
+    // With --config, a private XDG_CONFIG_HOME holding it, so the writer's
+    // own config is neither read nor written (settings saved from the app).
+    let config_home = match &args.config {
+        Some(file) => {
+            let home = out.join("config");
+            fs::create_dir_all(home.join("longhand"))?;
+            fs::copy(file, home.join("longhand/config.toml"))?;
+            Some(home)
+        }
+        None => None,
+    };
 
     for item in &args.items {
         let ui_text = ui_state(item, &args.view, args.panel.as_deref());
@@ -215,6 +232,9 @@ fn shot(args: ShotArgs) -> Result<()> {
         }
         if let Some(keys) = &args.keys {
             command.env("LONGHAND_KEYS", keys);
+        }
+        if let Some(home) = &config_home {
+            command.env("XDG_CONFIG_HOME", home);
         }
         let mut child = command
             .arg(&project)
@@ -394,6 +414,8 @@ mod tests {
         let parsed = ShotArgs::parse(&args(&["--annotation", "c1a7f3", "--keys", "ctrl-alt-m"])).unwrap();
         assert_eq!(parsed.annotation.as_deref(), Some("c1a7f3"));
         assert_eq!(parsed.keys.as_deref(), Some("ctrl-alt-m"));
+        let parsed = ShotArgs::parse(&args(&["--config", "/tmp/focus.toml"])).unwrap();
+        assert_eq!(parsed.config, Some(PathBuf::from("/tmp/focus.toml")));
         let parsed = ShotArgs::parse(&args(&["--external", "bible/x.md=/tmp/x.md"])).unwrap();
         assert_eq!(parsed.external, vec![(PathBuf::from("bible/x.md"), PathBuf::from("/tmp/x.md"))]);
         assert!(ShotArgs::parse(&args(&["--external", "bible/x.md"])).is_err());

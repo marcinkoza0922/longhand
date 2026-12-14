@@ -132,7 +132,7 @@ impl Workspace {
     /// `LONGHAND_KEYS` set, press those keys once the window has settled
     /// (after `LONGHAND_SHOW_ANNOTATION`'s card). Keystrokes are separated by
     /// spaces, as in tests (`ctrl-alt-m enter`); text in double quotes is
-    /// typed as it is, a `\n` in it pressing Enter.
+    /// typed as it is, a `\n` in it pressing Enter, `\"` typing a quote.
     pub(super) fn press_keys_from_env(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(script) = std::env::var("LONGHAND_KEYS").ok().filter(|k| !k.trim().is_empty()) else { return };
         let os = cx.platform_info().os;
@@ -181,19 +181,31 @@ impl Workspace {
 /// characters of text in double quotes (`\n` for Enter).
 fn keystrokes(script: &str) -> Vec<String> {
     let mut keys = Vec::new();
-    for (ix, part) in script.split('"').enumerate() {
-        if ix % 2 == 0 {
-            keys.extend(part.split_whitespace().map(str::to_owned));
-            continue;
-        }
-        let mut chars = part.chars().peekable();
-        while let Some(c) = chars.next() {
-            if c == '\\' && chars.next_if_eq(&'n').is_some() {
-                keys.push("enter".into());
-            } else {
-                keys.push(c.to_string());
+    let mut chars = script.chars().peekable();
+    let mut key = String::new();
+    let mut quoted = false;
+    while let Some(c) = chars.next() {
+        if quoted {
+            match c {
+                '"' => quoted = false,
+                // `\n` presses Enter; `\"` and `\\` type themselves.
+                '\\' if chars.next_if_eq(&'n').is_some() => keys.push("enter".into()),
+                '\\' if chars.peek().is_some_and(|&c| c == '"' || c == '\\') => {
+                    keys.push(chars.next().expect("peeked").to_string())
+                }
+                c => keys.push(c.to_string()),
             }
+        } else if c == '"' || c.is_whitespace() {
+            if !key.is_empty() {
+                keys.push(std::mem::take(&mut key));
+            }
+            quoted = c == '"';
+        } else {
+            key.push(c);
         }
+    }
+    if !key.is_empty() {
+        keys.push(key);
     }
     keys
 }
@@ -204,5 +216,7 @@ mod tests {
     fn keystrokes_split_keys_and_text() {
         let keys = super::keystrokes(r#"ctrl-alt-m "a b\nc" ctrl-enter"#);
         assert_eq!(keys, ["ctrl-alt-m", "a", " ", "b", "enter", "c", "ctrl-enter"]);
+        let keys = super::keystrokes(r#""\"Hi\" \\" escape"#);
+        assert_eq!(keys, ["\"", "H", "i", "\"", " ", "\\", "escape"]);
     }
 }

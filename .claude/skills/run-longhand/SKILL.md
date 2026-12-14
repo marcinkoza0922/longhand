@@ -50,6 +50,11 @@ adding scripts.
   with `\n` for Enter. E.g. the comment dialog with text in it:
   `--wait 12 --keys 'ctrl-alt-m "Two\nlines"'` (typing takes ~60 ms a key,
   so give it time). Standard keymap keys.
+- `--config FILE` starts the app with FILE as its `config.toml`, in a
+  private `XDG_CONFIG_HOME` (so the writer's config is neither read nor
+  written): e.g. `[focus]\nfullscreen = false` with `--keys 'ctrl-alt-z'`
+  to see focus mode in the window, `[editor]\ntypewriter = true`, or a
+  Vim/Helix `[keymap] preset`.
 - `--external PATH=FILE` (repeatable) writes FILE's contents to PATH in the
   project two seconds after opening, as an agent would (temp file, then
   rename), so the shot shows the app following a change from outside (the
