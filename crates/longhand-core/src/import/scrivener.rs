@@ -16,7 +16,10 @@
 //! The Research folder, and any other top-level item outside the Draft
 //! and the Trash: texts become notes, other files (images, PDFs) are
 //! copied to `research/`, both keeping the folder tree. The Trash is
-//! skipped.
+//! skipped. What has no scene to go with (the synopsis and notes of a media
+//! item or a folder, the text of the Draft and Research folders) becomes a
+//! note too. A media item in the Draft is copied, and if it has documents
+//! under it, is a chapter or sub-folder as well.
 //!
 //! Per scene: synopsis → `synopsis`; status → `status` when it is one of
 //! ours or one of Scrivener's defaults (`map_status`), else

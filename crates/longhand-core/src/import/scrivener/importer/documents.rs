@@ -20,6 +20,10 @@ impl Doc {
     pub(super) fn has_prose(&self) -> bool {
         !self.prose.trim().is_empty()
     }
+
+    pub(super) fn is_empty(&self) -> bool {
+        !self.has_prose() && self.synopsis.trim().is_empty() && self.notes.is_none()
+    }
 }
 
 impl Importer<'_> {

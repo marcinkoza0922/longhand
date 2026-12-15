@@ -44,6 +44,13 @@ impl Names {
 pub(super) const NOTES: char = 'n';
 pub(super) const RESEARCH: char = 'r';
 
+/// The longest name [`safe_name`] makes, in characters, and in bytes: file
+/// systems commonly allow 255 bytes, and the number of a second file, the
+/// extension and what an atomic write adds must fit too. Outside Latin
+/// script a character takes 2 to 4 bytes.
+const MAX_CHARS: usize = 100;
+const MAX_BYTES: usize = 190;
+
 /// A title as a file name: no path separators or characters Windows
 /// refuses, no leading dot, not too long; "Untitled" if nothing is left.
 pub(super) fn safe_name(title: &str) -> String {
@@ -60,8 +67,10 @@ pub(super) fn safe_name(title: &str) -> String {
             .collect();
     let mut name: String = replaced.split_whitespace().collect::<Vec<_>>().join(" ");
     name = name.trim_start_matches(['.', ' ']).trim_end_matches(['.', ' ']).to_owned();
-    if name.chars().count() > 100 {
-        name = name.chars().take(100).collect::<String>().trim_end_matches(['.', ' ']).to_owned();
+    let fits = |(n, (at, c)): &(usize, (usize, char))| *n < MAX_CHARS && at + c.len_utf8() <= MAX_BYTES;
+    let cut: String = name.char_indices().enumerate().take_while(fits).map(|(_, (_, c))| c).collect();
+    if cut.len() < name.len() {
+        name = cut.trim_end_matches(['.', ' ']).to_owned();
     }
     if name.is_empty() {
         return "Untitled".into();

@@ -36,6 +36,17 @@ fn safe_file_names() {
 }
 
 #[test]
+fn long_names_fit_in_a_file_system() {
+    for title in ["港".repeat(90), "é".repeat(300), "a港".repeat(80), "🌊".repeat(90)] {
+        let name = safe_name(&title);
+        assert!(title.starts_with(&name) && name.chars().count() >= 45, "{name}");
+        // With a number, the longest extension, and what an atomic write
+        // adds to its temporary file's name.
+        assert!(name.len() + " 1000".len() + ".abcdefghijklmnop".len() + 32 <= 255, "{} bytes", name.len());
+    }
+}
+
+#[test]
 fn names_are_unique_case_insensitively() {
     let mut names = Names::default();
     assert_eq!(names.file(NOTES, Path::new(""), "A", ".md"), Path::new("A.md"));

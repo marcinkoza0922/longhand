@@ -94,6 +94,35 @@ fn markdown_empty_and_frontmatter_only() {
     assert_eq!(read_markdown("---\ntitle: x\n---\n"), SourceDoc::default());
 }
 
+#[test]
+fn an_opening_scene_break_is_not_frontmatter() {
+    let text = "---\n\nOnce upon a time.\n\n---\n\nThen the end.\n";
+    let plan = split(&read_markdown(text), &SplitRules::default());
+    let prose: Vec<&str> = plan.chapters.iter().flat_map(|c| &c.scenes).map(|s| s.prose.as_str()).collect();
+    assert_eq!(prose, ["Once upon a time.\n", "Then the end.\n"]);
+
+    let all = |text: &str| read_markdown(text).blocks.iter().map(|b| b.text.clone()).collect::<Vec<_>>().join("|");
+    // Prose with a colon would do for a YAML mapping, but for the blank line.
+    for text in [
+        "---\n\nShe thought: this is it.\n\n---\n\nThen the end.\n",
+        "\u{feff}---\r\n\r\nShe thought: this is it.\r\n\r\n---\r\n\r\nThen the end.\r\n",
+        "---\nShe thought nothing of it.\n\n---\n\nThen the end.\n",
+        "---\n# Chapter 1\n\nShe thought.\n\n...\n\nThen the end.\n",
+    ] {
+        let read = all(text);
+        assert!(read.contains("She thought") && read.contains("Then the end."), "{text:?}: {read}");
+    }
+    // Frontmatter still is.
+    for text in [
+        "---\ntitle: x\ntags:\n  - a\n\nauthor: y\n---\n\nText.\n",
+        "---\r\ntitle: x\r\n---\r\nText.\r\n",
+        "---\n# a comment\ntitle: x\n...\nText.\n",
+        "---\n---\nText.\n",
+    ] {
+        assert_eq!(all(text), "Text.", "{text:?}");
+    }
+}
+
 // ---- Plain text and break lines ------------------------------------------
 
 #[test]

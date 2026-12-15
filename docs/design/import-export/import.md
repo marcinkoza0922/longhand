@@ -23,7 +23,10 @@ scenes from Harbour.scriv").
   `IncludeInCompile = No` → `compile: false`, kept and warned about.
   Document notes become `notes/<scene>.md`. The Research folder: texts to
   `notes/`, other files (images, PDFs) copied to `research/`, keeping the
-  folder tree. Trash is skipped. RTF goes to Markdown through our own
+  folder tree. What has no scene to go with becomes a note as well: the
+  synopsis and notes of folders and of images and other files, and the text
+  of the Draft and Research folders themselves. File names are cut to 190
+  bytes, so they fit common file systems in any script. Trash is skipped. RTF goes to Markdown through our own
   converter (no crate handles Scrivener's RTF: code pages, `\uN` with
   `\ucN`, Cocoa line breaks, pictures to skip): paragraphs, italic, bold,
   page breaks dropped, typographic characters kept as Unicode; anything
@@ -57,6 +60,9 @@ scenes from Harbour.scriv").
   annotations are escaped text in Scrivener's RTF (`{\Scrv_fn=…}`), and
   comments are `scrivcmt://` links; all are counted and dropped. A Scrivener
   import makes two commits ("Created project", then "Imported …").
+- *Markdown.* A `---` at the very start opens frontmatter only if the next
+  line isn't blank and the block is a YAML mapping; otherwise it is a scene
+  break, and nothing is left out.
 - *DOCX reader and split.* A pattern with letters also matches "Chapter
   12: The Return" (the whole line is the title); a bare `#` pattern never
   does, and Roman numerals must be well formed, so "Mix" isn't one. With
