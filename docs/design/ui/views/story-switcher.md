@@ -34,7 +34,8 @@ way in and a dropdown between them. Designed 2026-12-14, from the
   row's name opens the Story document at the view shown last (Timeline the
   first time); its chevron expands the records under it, as groups:
   **Events** (in story order), **Facts**, **Threads**, **Findings** (open
-  first), **Calendars**. Stale marks and counts stay as they are ("● 1
+  first), **Calendars** (which move to the
+  [Codex](../../sections/codex.md#calendars) in milestone 15). Stale marks and counts stay as they are ("● 1
   stale" on a collapsed group).
 - **Rows that open and rows that expand.** Across the binder, a click on a
   folder row's chevron expands it, and a click on its name opens it if it

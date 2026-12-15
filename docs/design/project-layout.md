@@ -29,6 +29,10 @@ MyNovel/
   stats/sessions.jsonl       # writing session history
 ```
 
+This is the layout today. Milestone 15 renames `bible/` to `codex/` and
+moves the calendars into it, and milestone 16 puts the writer's own levels
+in `structure.toml` ([Sections](sections/README.md)).
+
 ## Identity and references
 
 - Every object has a **stable slug ID**, such as `mara-voss` or `dockside`. The ID is

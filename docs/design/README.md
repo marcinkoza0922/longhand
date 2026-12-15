@@ -10,6 +10,7 @@ All interview questions are resolved. Known technical risks are listed under
 ## Parts
 
 - [Project layout](project-layout.md): the project folder, ids and references, and what lives outside it.
+- [Sections](sections/README.md): the Manuscript and its levels, the Codex (the story bible, renamed), and Notes (milestones 15 to 17).
 - [File formats](file-formats/README.md): scenes, entity sheets, story records, annotations and provenance.
 - [Agents](agents/README.md): the MCP server, proposals, conflicts with the writer's edits.
 - [Editor](editor/README.md): the three views of a scene, entity links, language tools, writing aids.
@@ -70,3 +71,6 @@ All interview questions are resolved. Known technical risks are listed under
 | 12 | Key bindings | Changing single key bindings in Settings: every command and its keys, find by key, conflicts, reset, written to `keymap.toml` ([Keymaps](ui/keymaps.md#the-key-binding-editor-milestone-12)) — *done* (a sequence ending in Enter, and Escape, are still bound by hand in `keymap.toml`) |
 | 13 | Page and panels | The writing area as a centred sheet on a desk, with `page`, `desk` and `page_border` theme colors derived for every theme; collapse buttons on the binder and inspector, rails to reopen them, dragging to collapse, panel sizes kept between runs ([Page and panels](ui/page-and-panels.md)) — *done* |
 | 14 | Story views and findings | One Story document with a dropdown of views (Timeline, Knowledge, Threads, Findings, Progress) and one Story row in the binder ([Where the story views live](ui/views/story-switcher.md)); findings: plot holes, loose ends, contradictions and other problems, as records with anchored passages, a Findings view, marks in the prose, the writer's own findings, and the agent's tools and `find_problems` prompt, which never suggest fixes ([Findings](ui/views/findings.md)) — *done* |
+| 15 | The Codex | The story bible renamed to the Codex, on disk (`codex/`) and everywhere else (format 2); calendars moved into it from Story; writer-defined groups in a type, with defaults for characters; icons and colors for the binder's sections ([The Codex](sections/codex.md)) |
+| 16 | Manuscript levels | The writer's schema of levels above the scene, Part › Chapter by default, each level required or optional, in the book or not; its page in Novel settings, and what a change does to the novel; parts in exports and imports (format 3) ([Manuscript levels](sections/manuscript-levels.md)) |
+| 17 | Notes | Notes in the binder, with folders to any depth; a note editor; notes with an entity type's fields; moving between Notes and the Codex ([Notes](sections/notes.md)) |
