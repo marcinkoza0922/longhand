@@ -4,11 +4,14 @@
 //! The presets live in `crates/longhand/keymaps/` and are built into the
 //! binary. The Helix and Vim presets are applied on top of Standard, so its
 //! Ctrl-chords work in every preset. The writer's own
-//! `~/.config/longhand/keymap.toml` is applied last and wins.
+//! `~/.config/longhand/keymap.toml` is applied after them and wins; a
+//! section of it can name a preset, and then applies only under that one
+//! ([`layers`] has the order).
 //!
 //! ```toml
 //! [[section]]
 //! context = "Workspace"          # a GPUI key context predicate; omit for everywhere
+//! preset = "vim"                 # only in the Vim preset; omit for every preset
 //!
 //! [section.bindings]
 //! "ctrl-n" = "workspace::NewScene"        # a command name
@@ -18,44 +21,28 @@
 //! ```
 //!
 //! Command names are GPUI action names, the same names the command palette
-//! lists, so every command can be bound.
+//! lists, so every command can be bound. The key binding editor in Settings
+//! reads the same layers ([`table`]), describes contexts ([`describe`]) and
+//! writes the writer's file ([`edit`]).
 
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use gpui_kit::{App, Global, KeyBinding, KeyBindingContextPredicate, NoAction};
-use serde::Deserialize;
 
-use crate::config::{Config, Preset};
+use crate::config::Config;
+#[cfg(test)]
+use crate::config::Preset;
 
-const STANDARD: &str = include_str!("../keymaps/standard.toml");
-const HELIX: &str = include_str!("../keymaps/helix.toml");
-const VIM: &str = include_str!("../keymaps/vim.toml");
+pub mod describe;
+pub mod edit;
+pub mod layers;
+pub mod table;
 
-/// The keymap files a preset is made of, in the order they apply.
-fn preset_files(preset: Preset) -> Vec<(&'static str, &'static str)> {
-    let mut files = vec![("standard.toml", STANDARD)];
-    match preset {
-        Preset::Standard => {}
-        Preset::Helix => files.push(("helix.toml", HELIX)),
-        Preset::Vim => files.push(("vim.toml", VIM)),
-    }
-    files
-}
+use layers::{Entry, Value};
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct KeymapFile {
-    #[serde(default)]
-    section: Vec<Section>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Section {
-    context: Option<String>,
-    #[serde(default)]
-    bindings: toml::Table,
-}
+/// A section's context, parsed; `None` is everywhere.
+type Predicate = Option<Rc<KeyBindingContextPredicate>>;
 
 /// The bindings loaded from one file, and what was wrong with the rest.
 #[derive(Default)]
@@ -64,68 +51,77 @@ pub struct Parsed {
     pub problems: Vec<String>,
 }
 
-/// Parse one keymap file. A bad entry is reported and skipped; the rest of
-/// the file still applies.
-pub fn parse(name: &str, source: &str, leader: &str, cx: &App) -> Parsed {
+/// Turn entries into bindings. A bad entry is reported and skipped; the
+/// rest still apply.
+pub fn load(file: &str, entries: &[Entry], leader: &str, cx: &App) -> Parsed {
     let mut parsed = Parsed::default();
-    let file: KeymapFile = match toml::from_str(source) {
-        Ok(file) => file,
-        Err(e) => {
-            parsed.problems.push(format!("{name}: {e}"));
-            return parsed;
-        }
-    };
-    for section in file.section {
-        let context = section.context.as_deref().unwrap_or("everywhere");
-        let predicate = match section.context.as_deref().map(KeyBindingContextPredicate::parse) {
-            None => None,
-            Some(Ok(predicate)) => Some(predicate.into()),
-            Some(Err(e)) => {
-                parsed.problems.push(format!("{name}: context “{context}”: {e}"));
+    // Each section's context is parsed once, though its entries share it.
+    let mut predicates: Vec<(Option<String>, Result<Predicate, String>)> = Vec::new();
+    for entry in entries {
+        let context = entry.context.as_deref().unwrap_or("everywhere");
+        let predicate = match predicates.iter().find(|(c, _)| *c == entry.context) {
+            Some((_, predicate)) => predicate.clone(),
+            None => {
+                let predicate = predicate(entry.context.as_deref());
+                predicates.push((entry.context.clone(), predicate.clone()));
+                if let Err(e) = &predicate {
+                    parsed.problems.push(format!("{file}: context “{context}”: {e}"));
+                }
+                predicate
+            }
+        };
+        let Ok(predicate) = predicate else { continue };
+        let problem = |message: String| format!("{file}: [{context}] “{}”: {message}", entry.keys);
+        let action = match build_action(&entry.value, cx) {
+            Ok(action) => action,
+            Err(message) => {
+                parsed.problems.push(problem(message));
                 continue;
             }
         };
-        for (keys, value) in section.bindings {
-            let problem = |message: String| format!("{name}: [{context}] “{keys}”: {message}");
-            let action = match build_action(&value, cx) {
-                Ok(action) => action,
-                Err(message) => {
-                    parsed.problems.push(problem(message));
-                    continue;
-                }
-            };
-            let keystrokes = expand_leader(&keys, leader);
-            match KeyBinding::load(&keystrokes, action, predicate.clone(), false, None, cx) {
-                Ok(binding) => parsed.bindings.push(binding),
-                Err(e) => parsed.problems.push(problem(e.to_string())),
-            }
+        let keystrokes = expand_leader(&entry.keys, leader);
+        match KeyBinding::load(&keystrokes, action, predicate, false, None, cx) {
+            Ok(binding) => parsed.bindings.push(binding),
+            Err(e) => parsed.problems.push(problem(e.to_string())),
         }
     }
     parsed
 }
 
-fn build_action(value: &toml::Value, cx: &App) -> Result<Box<dyn gpui_kit::Action>, String> {
-    let (name, argument) = match value {
-        toml::Value::Boolean(false) => return Ok(Box::new(NoAction)),
-        toml::Value::String(name) => (name.as_str(), None),
-        toml::Value::Array(items) => match items.as_slice() {
-            [toml::Value::String(name), argument] => {
-                let argument = serde_json::to_value(argument).map_err(|e| e.to_string())?;
-                (name.as_str(), Some(argument))
-            }
-            _ => return Err("expected [\"command\", argument]".into()),
-        },
-        toml::Value::Integer(_)
-        | toml::Value::Float(_)
-        | toml::Value::Boolean(true)
-        | toml::Value::Datetime(_)
-        | toml::Value::Table(_) => return Err("expected a command name, [\"command\", argument] or false".into()),
-    };
-    cx.build_action(name, argument).map_err(|e| e.to_string())
+/// A section's context, parsed; `None` is everywhere.
+pub fn predicate(context: Option<&str>) -> Result<Predicate, String> {
+    match context.map(KeyBindingContextPredicate::parse) {
+        None => Ok(None),
+        Some(Ok(predicate)) => Ok(Some(Rc::new(predicate))),
+        Some(Err(e)) => Err(e.to_string()),
+    }
+}
+
+/// The action an entry runs: [`NoAction`] for `false`.
+pub fn build_action(value: &Value, cx: &App) -> Result<Box<dyn gpui_kit::Action>, String> {
+    match value {
+        Value::Unbind => Ok(Box::new(NoAction)),
+        Value::Invalid(message) => Err(message.clone()),
+        Value::Command { name, argument } => {
+            let argument = argument.as_ref().map(serde_json::to_value).transpose().map_err(|e| e.to_string())?;
+            cx.build_action(name, argument).map_err(|e| e.to_string())
+        }
+    }
+}
+
+/// Parse one keymap file as if it were the only one, every section
+/// applying: for tests of the bundled files.
+#[cfg(test)]
+pub fn parse(name: &str, source: &str, leader: &str, cx: &App) -> Parsed {
+    let (layers, problems) = layers::layers(Preset::Standard, Some((name, source)));
+    let entries: Vec<Entry> = layers.into_iter().flat_map(|l| l.entries).filter(|e| e.origin.is_mine()).collect();
+    let mut parsed = load(name, &entries, leader, cx);
+    parsed.problems.splice(0..0, problems);
+    parsed
 }
 
 /// Replace each `leader` keystroke with the configured leader key.
-fn expand_leader(keys: &str, leader: &str) -> String {
+pub fn expand_leader(keys: &str, leader: &str) -> String {
     keys.split_whitespace().map(|k| if k == "leader" { leader } else { k }).collect::<Vec<_>>().join(" ")
 }
 
@@ -160,30 +156,42 @@ pub fn init(user_file: Option<PathBuf>, cx: &mut App) {
     reload(cx);
 }
 
+/// The writer's keymap file, if there is a config directory.
+pub fn user_file(cx: &App) -> Option<PathBuf> {
+    cx.try_global::<Keymaps>().and_then(|k| k.user_file.clone())
+}
+
+/// The writer's keymap file's text: empty if there is none. `Err` if it
+/// can't be read.
+pub fn read_user_file(cx: &App) -> Result<Option<(String, String)>, String> {
+    let Some(path) = user_file(cx) else { return Ok(None) };
+    match std::fs::read_to_string(&path) {
+        Ok(text) => Ok(Some((path.display().to_string(), text))),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Some((path.display().to_string(), String::new()))),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
 /// Rebind everything from the preset in [`Config`] and the user's file.
 pub fn reload(cx: &mut App) {
     let keymap = cx.global::<Config>().keymap.clone();
-    let user_file = cx.global::<Keymaps>().user_file.clone();
-    let mut bindings = Vec::new();
     let mut problems = Vec::new();
-    let mut add = |parsed: Parsed| {
+    let mine = read_user_file(cx).unwrap_or_else(|e| {
+        problems.push(e);
+        None
+    });
+    let (layers, read_problems) = layers::layers(keymap.preset, mine.as_ref().map(|(n, t)| (n.as_str(), t.as_str())));
+    problems.extend(read_problems);
+    let mut bindings = Vec::new();
+    for layer in layers {
+        // Alt and a menu's letter opens it, in Standard only: Helix and Vim
+        // keymaps may bind Alt-letters. Before the writer's file, which can unbind them.
+        if layer.menus_before {
+            bindings.extend(crate::menus::mnemonic_bindings(cx));
+        }
+        let parsed = load(&layer.file, &layer.entries, &keymap.leader, cx);
         bindings.extend(parsed.bindings);
         problems.extend(parsed.problems);
-    };
-    for (name, source) in preset_files(keymap.preset) {
-        add(parse(name, source, &keymap.leader, cx));
-    }
-    // Alt and a menu's letter opens it, in Standard only: Helix and Vim
-    // keymaps may bind Alt-letters. Before the writer's file, which can unbind them.
-    if keymap.preset == Preset::Standard {
-        add(Parsed { bindings: crate::menus::mnemonic_bindings(cx), problems: Vec::new() });
-    }
-    if let Some(path) = user_file {
-        match std::fs::read_to_string(&path) {
-            Ok(source) => add(parse(&path.display().to_string(), &source, &keymap.leader, cx)),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => problems.push(format!("{}: {e}", path.display())),
-        }
     }
     for problem in &problems {
         eprintln!("longhand: keymap: {problem}");
@@ -199,7 +207,8 @@ pub fn reload(cx: &mut App) {
 mod tests {
     use gpui::TestAppContext;
 
-    use super::{HELIX, STANDARD, VIM, expand_leader, parse};
+    use super::layers::{HELIX, STANDARD, VIM};
+    use super::{expand_leader, parse};
 
     fn init(cx: &mut TestAppContext) {
         cx.update(|cx| {
