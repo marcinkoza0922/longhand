@@ -17,13 +17,13 @@ background color, not the panels'.
   no such color; whether the page is a centred sheet at the prose measure
   or fills the pane; how focus mode and the three views use it.
 
-## Recent projects and reopening the last one
+## Comments kept in `longhand.toml`
 
-Being built in milestone 11: the welcome screen lists recent projects
-([Menus](ui/menus.md#smaller-additions)), and Settings has a choice
-between showing the welcome screen at launch and opening the last project
-([Settings](ui/settings.md)); the two are wired together when both land.
-Kept here until it's merged.
+Novel settings change one key at a time and keep the file's comments, but
+other commands still rewrite the file whole and drop them: Add to
+dictionary, Progress's goals, revision passes, and Commit anyway in Large
+files. They should all write through the same one-key path
+(`Project::write_manifest_text`).
 
 ## Collapsible sidebars
 
