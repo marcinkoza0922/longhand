@@ -20,13 +20,17 @@ pub struct Document<M> {
     /// round-tripping a file is exact.
     lead: String,
     prose: String,
+    /// The whole text as it was read, if it isn't what the parts above make
+    /// (no frontmatter, a BOM, Windows line endings, a `...` closer). Gone
+    /// once anything changes.
+    source: Option<String>,
 }
 
 impl<M: Serialize + DeserializeOwned> Document<M> {
     /// A new document. A blank line separates the frontmatter from the prose.
     pub fn new(meta: M, prose: impl Into<String>) -> Result<Self> {
         let yaml = to_yaml(&meta)?;
-        Ok(Self { meta, yaml, lead: "\n".into(), prose: prose.into() })
+        Ok(Self { meta, yaml, lead: "\n".into(), prose: prose.into(), source: None })
     }
 
     /// Parse a document. If it has no frontmatter, `fallback` provides the
@@ -48,7 +52,11 @@ impl<M: Serialize + DeserializeOwned> Document<M> {
             }
         };
         let lead = if split.yaml.is_none() && lead.is_empty() { "\n" } else { lead };
-        Ok(Self { meta, yaml, lead: lead.to_owned(), prose: prose.to_owned() })
+        let mut doc = Self { meta, yaml, lead: lead.to_owned(), prose: prose.to_owned(), source: None };
+        if doc.to_text() != text {
+            doc.source = Some(text.to_owned());
+        }
+        Ok(doc)
     }
 
     pub fn meta(&self) -> &M {
@@ -59,7 +67,14 @@ impl<M: Serialize + DeserializeOwned> Document<M> {
     pub fn set_meta(&mut self, meta: M) -> Result<()> {
         self.yaml = to_yaml(&meta)?;
         self.meta = meta;
+        self.source = None;
         Ok(())
+    }
+
+    /// Correct the metadata in memory only: [`Self::to_text`] keeps the
+    /// frontmatter as it was read until [`Self::set_meta`].
+    pub(crate) fn correct_meta(&mut self, correct: impl FnOnce(&mut M)) {
+        correct(&mut self.meta);
     }
 
     pub fn prose(&self) -> &str {
@@ -68,9 +83,15 @@ impl<M: Serialize + DeserializeOwned> Document<M> {
 
     pub fn set_prose(&mut self, prose: impl Into<String>) {
         self.prose = prose.into();
+        self.source = None;
     }
 
+    /// The file's text: exactly as it was read until something changes, so
+    /// it can be compared with the file.
     pub fn to_text(&self) -> String {
+        if let Some(source) = &self.source {
+            return source.clone();
+        }
         let mut body = String::with_capacity(self.lead.len() + self.prose.len());
         body.push_str(&self.lead);
         body.push_str(&self.prose);

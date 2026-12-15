@@ -1,0 +1,127 @@
+//! Scene and entity files as other programs leave them: saving ones that
+//! aren't written the way Longhand writes them, ids that don't match the
+//! file name, and scenes whose file is gone.
+
+use super::*;
+
+/// The same scene as files Longhand wouldn't write that way.
+const ODD_SCENES: &[(&str, &str)] = &[
+    ("no frontmatter", "The ship came in.\n"),
+    ("a blank line first", "\nThe ship came in.\n"),
+    ("a BOM", "\u{feff}---\nid: loose\ntitle: Loose\n---\n\nThe ship came in.\n"),
+    ("Windows line endings", "---\r\nid: loose\r\ntitle: Loose\r\n---\r\n\r\nThe ship came in.\r\n"),
+    ("spaces after the delimiter", "---  \nid: loose\ntitle: Loose\n--- \n\nThe ship came in.\n"),
+    ("a ... closer", "---\nid: loose\ntitle: Loose\n...\n\nThe ship came in.\n"),
+];
+
+#[test]
+fn scenes_written_another_way_can_be_saved() {
+    for (what, text) in ODD_SCENES {
+        let (_dir, project) = temp_project();
+        let id = slug("loose");
+        let path = project.scene_path(&id);
+        fs::write(&path, text).unwrap();
+        let open = || Project::open(project.root()).unwrap();
+
+        let mut prose = open();
+        prose.save_scene_prose(&id, "It sailed.").unwrap_or_else(|e| panic!("{what}: {e}"));
+        prose.save_scene_prose(&id, "It sailed again.").unwrap_or_else(|e| panic!("{what}, again: {e}"));
+        assert_eq!(open().scene(&id).unwrap().prose(), "It sailed again.", "{what}");
+
+        fs::write(&path, text).unwrap();
+        let mut meta = open();
+        meta.rename_scene(&id, "Dockside").unwrap_or_else(|e| panic!("{what}: {e}"));
+        assert_eq!(open().scene(&id).unwrap().meta().title, "Dockside", "{what}");
+
+        // A change made by someone else is still noticed, also after a reload.
+        fs::write(&path, text).unwrap();
+        let mut project = open();
+        fs::write(&path, format!("{text}More.")).unwrap();
+        assert!(matches!(project.save_scene_prose(&id, "Mine."), Err(Error::ChangedOnDisk(_))), "{what}");
+        project.reload_scene(&id).unwrap();
+        project.save_scene_prose(&id, "Mine.").unwrap_or_else(|e| panic!("{what}, reloaded: {e}"));
+    }
+}
+
+#[test]
+fn sheets_written_another_way_can_be_saved() {
+    let (_dir, project) = temp_project();
+    let id = slug("mara");
+    let path = project.root().join("bible/characters/mara.md");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    for text in ["A smuggler.\n", "---\r\nid: mara\r\ntype: character\r\nname: Mara\r\n---\r\n\r\nA smuggler.\r\n"] {
+        fs::write(&path, text).unwrap();
+        let mut project = Project::open(project.root()).unwrap();
+        let mut meta = project.entity(&id).unwrap().meta().clone();
+        meta.name = "Mara Voss".into();
+        project.save_entity(meta.clone(), "A captain.\n").unwrap_or_else(|e| panic!("{text:?}: {e}"));
+        project.save_entity(meta, "A captain now.\n").unwrap_or_else(|e| panic!("{text:?}, again: {e}"));
+        assert_eq!(Project::open(project.root()).unwrap().entity(&id).unwrap().prose(), "A captain now.\n");
+    }
+}
+
+/// A project with scenes `a` and `b`, where b's frontmatter says `id: a`,
+/// as after copying the file.
+fn copied_scene() -> (tempfile::TempDir, Project) {
+    let (dir, project) = temp_project();
+    let text = "---\nid: a\ntitle: A\nthreads:\n- storm\n---\n\nThe ship came in.\n";
+    for id in ["a", "b"] {
+        fs::write(project.scene_path(&slug(id)), text).unwrap();
+    }
+    let project = Project::open(project.root()).unwrap();
+    (dir, project)
+}
+
+#[test]
+fn a_scene_with_anothers_id_keeps_its_own_file() {
+    let (_dir, mut project) = copied_scene();
+    let (a, b) = (slug("a"), slug("b"));
+    let before = fs::read_to_string(project.scene_path(&a)).unwrap();
+    let reported = |p: &Project| p.problems.iter().filter(|p| p.message.contains("using b")).count();
+    assert_eq!(reported(&project), 1, "{:?}", project.problems);
+
+    let mut meta = project.scene(&b).unwrap().meta().clone();
+    assert_eq!(meta.id, b);
+    meta.synopsis = "Arrival.".into();
+    project.set_scene_meta(meta).unwrap();
+    assert_eq!(fs::read_to_string(project.scene_path(&a)).unwrap(), before, "a is left alone");
+    let reopened = Project::open(project.root()).unwrap();
+    assert_eq!(reopened.scene(&b).unwrap().meta().synopsis, "Arrival.");
+    assert_eq!(reported(&reopened), 0, "writing b's details corrects its id");
+}
+
+#[test]
+fn a_scene_given_anothers_id_outside_the_app_keeps_its_own_file() {
+    let (_dir, mut project) = temp_project();
+    let chapter = project.structure.chapters[0].id.clone();
+    let b = project.create_scene(&chapter, "B").unwrap();
+    project.refresh();
+    let path = project.scene_path(&b);
+    let text = "---\nid: untitled-scene\ntitle: B, changed\n---\n\nThe ship came in.\n";
+
+    fs::write(&path, text).unwrap();
+    project.refresh();
+    assert_eq!(project.scene(&b).unwrap().meta().title, "B, changed");
+    assert_eq!(project.scene(&b).unwrap().meta().id, b, "read again by refresh");
+
+    project.reload_scene(&b).unwrap();
+    assert_eq!(project.scene(&b).unwrap().meta().id, b, "read again by reload");
+    // Saving the prose isn't a conflict, and leaves the frontmatter as it was.
+    project.save_scene_prose(&b, "It sailed.\n").unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), text.replace("The ship came in.", "It sailed."));
+}
+
+#[test]
+fn a_new_scene_doesnt_take_the_id_of_a_missing_one() {
+    let (_dir, project) = temp_project();
+    let chapter = project.structure.chapters[0].id.clone();
+    let gone = first_scene(&project);
+    fs::remove_file(project.scene_path(&gone)).unwrap();
+
+    let mut project = Project::open(project.root()).unwrap();
+    let new = project.create_scene(&chapter, "Untitled scene").unwrap();
+    assert_eq!(new.as_str(), "untitled-scene-2");
+    assert!(project.change_scene_id(&new, &gone).is_err(), "its id can't be taken either");
+    project.create_chapter("Chapter 2").unwrap();
+    assert_eq!(Project::open(project.root()).unwrap().structure.chapters[0].scenes, [gone, new]);
+}

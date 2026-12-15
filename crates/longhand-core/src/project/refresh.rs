@@ -8,10 +8,9 @@
 //! what's in memory, so Longhand's own writes, which change the stat but
 //! not the content, count as no change.
 //!
-//! - Scenes and entity sheets compare as text with what Longhand would
-//!   write ([`crate::document::Document::to_text`], which keeps the
-//!   frontmatter as read), annotations and calendar files with what was
-//!   last read or written; other TOML files (`longhand.toml`,
+//! - Scenes and entity sheets compare as text with what was last read or
+//!   written ([`crate::document::Document::to_text`]), and so do
+//!   annotations and calendar files; other TOML files (`longhand.toml`,
 //!   `structure.toml`, entity types, events, facts, threads) compare by
 //!   value, so a reformatted file is not a change.
 //! - A file whose modification time is within [`RACY`] of now isn't

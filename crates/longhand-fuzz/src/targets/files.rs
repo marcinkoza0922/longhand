@@ -82,7 +82,11 @@ fn document<M: Serialize + DeserializeOwned + Clone + Debug>(text: &str, fallbac
     let split = frontmatter::split(text);
     assert!(text.ends_with(split.body), "the body is the end of the file");
     let Ok(mut doc) = Document::parse(path, text, &fallback) else { return };
+    assert_eq!(doc.to_text(), text, "unchanged, it is the file as read");
     if split.yaml.is_some() {
+        // Put together from its parts, with the frontmatter as it was read.
+        let prose = doc.prose().to_owned();
+        doc.set_prose(prose);
         let written = Document::parse(path, &doc.to_text(), &fallback).expect("what was written parses");
         assert_eq!((json(written.meta()), written.prose()), (json(doc.meta()), doc.prose()));
     }

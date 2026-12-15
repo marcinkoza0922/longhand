@@ -9,7 +9,7 @@ use crate::entity::{self, EntityFile, EntityMeta, EntityType};
 use crate::fsutil::{read_to_string, write_atomic};
 use crate::mentions::{Linker, MentionIndex};
 use crate::manifest::{FORMAT_VERSION, MANIFEST_FILE, Manifest};
-use crate::scene::{SCENES_DIR, SceneFile, SceneMeta};
+use crate::scene::{SCENES_DIR, SceneFile};
 use crate::structure::{STRUCTURE_FILE, Structure};
 use crate::vcs::Vcs;
 use crate::{Error, Result, Slug};
