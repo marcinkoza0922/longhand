@@ -7277,6 +7277,7 @@ dependencies = [
  "gpui-base",
  "gpui-kit",
  "gpui-pre",
+ "image",
  "jiff 1.1.1",
  "longhand-core",
  "longhand-mcp",
