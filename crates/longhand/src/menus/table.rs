@@ -105,8 +105,8 @@ pub const MENUS: &[Menu] = &[
             cmd("Select All", "input::SelectAll"),
             SEP,
             cmd("Find", "input::Search"),
-            // Find in Project goes here: cmd("Find in Project", "workspace::FindInProject") (Ctrl+Shift+F).
-            // Replace in Project after it: cmd("Replace in Project", "workspace::ReplaceInProject").
+            cmd("Find in Project", "workspace::FindInProject"),
+            cmd("Replace in Project", "workspace::ReplaceInProject"),
             SEP,
             cmd("Rename…", "workspace::RenameItem"),
             cmd("Change ID…", "workspace::ChangeItemId"),
