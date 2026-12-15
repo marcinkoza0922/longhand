@@ -404,3 +404,39 @@ context = "ImportView > Input"
 
 [section.bindings]
 "escape" = "import_view::LeaveField"
+
+[[section]]
+# Everywhere, the welcome screen included: Settings, your own settings for
+# every novel.
+
+[section.bindings]
+"ctrl-," = "workspace::OpenSettings"
+
+[[section]]
+# Settings' search field: Down moves into the results, Escape clears the
+# search and then goes back. (Enter goes into the first result, or with
+# none, searches the manual.)
+context = "SettingsSearch > Input"
+
+[section.bindings]
+"down" = "settings::SelectNext"
+"escape" = "settings::Back"
+
+[[section]]
+# A setting's row in Settings: Up and Down move between settings, Enter
+# works its control (flips a switch, opens a choice, goes into a field),
+# Tab moves through its controls, Escape goes back.
+context = "SettingsRow"
+
+[section.bindings]
+"up" = "settings::SelectPrevious"
+"down" = "settings::SelectNext"
+"enter" = "settings::Activate"
+"escape" = "settings::Back"
+
+[[section]]
+# Escape leaves a setting's field for its row.
+context = "SettingsRow > Input"
+
+[section.bindings]
+"escape" = "settings::LeaveField"

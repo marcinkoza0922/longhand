@@ -80,6 +80,7 @@ impl Workspace {
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Manual(_)
+            | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Import(_) => None,
         }
@@ -169,7 +170,7 @@ impl Workspace {
                 Doc::Threads(v) => v.update(cx, |v, cx| v.project_changed(&self.project, cx)),
                 Doc::Record(sheet) => sheet.update(cx, |sheet, cx| sheet.project_changed(&self.project, cx)),
                 Doc::Calendar(editor) => editor.update(cx, |editor, cx| editor.project_changed(&self.project, cx)),
-                Doc::Scene(_) | Doc::Entity(_) | Doc::Type(_) | Doc::Manual(_) | Doc::Progress(_) | Doc::Import(_) => {}
+                Doc::Scene(_) | Doc::Entity(_) | Doc::Type(_) | Doc::Manual(_) | Doc::Settings(_) | Doc::Progress(_) | Doc::Import(_) => {}
             }
         }
         // Chapters' words and goals, and the manuscript's.
@@ -193,6 +194,7 @@ impl Workspace {
             | Doc::Knowledge(_)
             | Doc::Threads(_)
             | Doc::Manual(_)
+            | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Import(_) => return None,
         };
@@ -253,6 +255,7 @@ impl Workspace {
             | Doc::Knowledge(_)
             | Doc::Threads(_)
             | Doc::Manual(_)
+            | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Import(_) => return None,
         };

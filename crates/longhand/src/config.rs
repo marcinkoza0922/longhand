@@ -9,9 +9,9 @@ use std::path::{Path, PathBuf};
 
 use gpui_kit::Global;
 use longhand_core::export::{Contact, ManuscriptFont, PageSize};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub keymap: KeymapConfig,
@@ -23,11 +23,34 @@ pub struct Config {
     /// What to do with images added to `research/`
     /// (`docs/design/version-control/milestone-9.md#adding-images`).
     pub images: longhand_core::research::ImageSettings,
+    pub startup: StartupConfig,
 }
 
 impl Global for Config {}
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+/// `[startup]`: what opens with a project (`docs/design/ui/README.md#startup`).
+/// A project's `longhand.toml` can override it.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct StartupConfig {
+    /// What opens inside a project when it opens.
+    pub open: longhand_core::manifest::StartupOpen,
+    /// What Longhand does when it starts without a project to open.
+    pub launch: Launch,
+}
+
+/// `[startup] launch`: what Longhand shows when started without a project.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Launch {
+    /// The welcome screen, with the recent projects.
+    #[default]
+    Welcome,
+    /// The project open last.
+    LastProject,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct KeymapConfig {
     pub preset: Preset,
@@ -42,7 +65,7 @@ impl Default for KeymapConfig {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Preset {
     #[default]
@@ -64,7 +87,7 @@ impl Preset {
 
 /// `[theme]`: `name` picks one theme; otherwise `light` and `dark` follow
 /// the system's appearance (`docs/design/ui/themes.md`).
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ThemeConfig {
     pub name: Option<String>,
@@ -75,7 +98,7 @@ pub struct ThemeConfig {
 }
 
 /// `[prose]`: typography of the prose editor, separate from the theme.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ProseConfig {
     /// A font family; `None` is the platform's serif.
@@ -98,7 +121,7 @@ impl Default for ProseConfig {
 }
 
 /// `[editor]`: writing aids (`docs/design/editor/writing-aids.md`).
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct EditorConfig {
     /// Keep the cursor's row in the middle of the editor.
@@ -114,7 +137,7 @@ impl Default for EditorConfig {
 }
 
 /// `[focus]`: focus mode.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct FocusConfig {
     /// Make the window fullscreen in focus mode.
@@ -129,7 +152,7 @@ impl Default for FocusConfig {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum FocusDim {
     #[default]
@@ -141,7 +164,7 @@ pub enum FocusDim {
 /// `[export]`: the writer's own details for a standard manuscript's cover,
 /// and its page and font (`docs/design/import-export/export.md`). Personal,
 /// so they are here and not in the project.
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ExportConfig {
     /// The writer's legal name, top left of a manuscript's cover.
@@ -153,14 +176,14 @@ pub struct ExportConfig {
     pub font: FontConfig,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PageConfig {
     Letter,
     A4,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum FontConfig {
     #[default]

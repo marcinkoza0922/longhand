@@ -248,7 +248,7 @@ impl Workspace {
             BinderRef::Fact(id) => Some(("fact", id, &changes.facts)),
             BinderRef::Thread(id) => Some(("thread", id, &changes.threads)),
             // Views follow every change (`story_changed`); nothing to reload.
-            BinderRef::Group(_) | BinderRef::Chapter(_) | BinderRef::View(_) | BinderRef::Manual | BinderRef::Import => {
+            BinderRef::Group(_) | BinderRef::Chapter(_) | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
                 None
             }
         };
@@ -267,6 +267,7 @@ impl Workspace {
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Manual(_)
+            | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Import(_) => false,
         };

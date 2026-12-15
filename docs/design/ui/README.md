@@ -69,8 +69,12 @@ is configurable:
 ```toml
 # ~/.config/longhand/config.toml
 [startup]
-open = "last-position"   # last-position | corkboard | outline | overview | none
+open = "last-position"   # last-position | progress | timeline | none
+launch = "welcome"       # welcome | last-project
 ```
 
-It can also be overridden per project in `longhand.toml`. (Not built yet:
-milestone 11 builds it, with its control in [Settings](settings.md).)
+It can also be overridden per project in `longhand.toml` (`[startup] open`).
+Built in milestone 11, with its control in [Settings](settings.md#the-pages).
+The corkboard and the outline aren't built yet; they join the choices when
+they are. `launch` is what Longhand does when started without a project:
+the welcome screen (with the recent projects) or the project open last.

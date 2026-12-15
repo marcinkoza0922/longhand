@@ -32,6 +32,7 @@ const FILES: &[(&str, &str)] = &[
     ("files.md", include_str!("../manual/files.md")),
     ("export.md", include_str!("../manual/export.md")),
     ("appearance.md", include_str!("../manual/appearance.md")),
+    ("settings.md", include_str!("../manual/settings.md")),
     ("configuration.md", include_str!("../manual/configuration.md")),
 ];
 
@@ -52,6 +53,7 @@ fn about_themes_markdown() -> &'static str {
 pub const CONTEXT_HELP: &[(&str, &str)] = &[
     ("Picker", "keyboard.md#pickers"),
     ("Manual", "getting-started.md#getting-help"),
+    ("Settings", "settings.md"),
     ("Progress", "goals.md#the-progress-view"),
     ("ImportView", "export.md#importing-a-manuscript"),
     ("CalendarEditor", "story.md#calendars"),

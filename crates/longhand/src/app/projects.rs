@@ -6,6 +6,7 @@ use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 
 use super::{LonghandApp, Screen};
+use crate::config::{Config, Launch};
 use crate::picker::{Picker, PickerItem};
 use crate::recent_projects::{self, OpenRecent, OpenRecentProject};
 
@@ -97,5 +98,14 @@ impl LonghandApp {
 
     pub(super) fn on_about(&mut self, _: &crate::about::About, window: &mut Window, cx: &mut Context<Self>) {
         crate::about::open(window, cx);
+    }
+}
+
+/// The project to open when Longhand starts without one: the last one
+/// opened, if Settings › Startup asks for it (`[startup] launch`).
+pub(super) fn launch_project(cx: &App) -> Option<std::path::PathBuf> {
+    match cx.global::<Config>().startup.launch {
+        Launch::Welcome => None,
+        Launch::LastProject => recent_projects::list(cx).into_iter().next(),
     }
 }

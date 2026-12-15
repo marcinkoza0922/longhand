@@ -28,6 +28,7 @@ impl Workspace {
             BinderRef::Thread(id) => self.open_record(RecordKind::Thread, id, focus, window, cx),
             BinderRef::Calendar(id) => self.open_calendar(id, focus, window, cx),
             BinderRef::Manual => self.open_manual(None, focus, window, cx),
+            BinderRef::Settings => self.open_settings(None, focus, window, cx),
             BinderRef::Import => {}
             other @ (BinderRef::Group(_) | BinderRef::Chapter(_)) => {
                 self.show_binder = true;
@@ -154,6 +155,7 @@ impl Workspace {
                 | Doc::Record(_)
                 | Doc::Calendar(_)
                 | Doc::Manual(_)
+                | Doc::Settings(_)
                 | Doc::Progress(_)
                 | Doc::Import(_) => self.story_changed(cx),
             }

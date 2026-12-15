@@ -10,6 +10,7 @@ use gpui_kit::component::tree::TreeState;
 use gpui_kit::*;
 use longhand_core::story::{Event, Fact, Thread};
 use longhand_core::vcs::{HeldBack, Vcs};
+use longhand_core::manifest::StartupOpen;
 use longhand_core::{Project, Slug};
 
 use crate::bible::{self as bible_data, Cards};
@@ -122,6 +123,8 @@ enum Doc {
     Calendar(Entity<CalendarEditor>),
     /// The user manual, read-only.
     Manual(Entity<ManualView>),
+    /// The writer's settings (`settings`).
+    Settings(Entity<crate::settings::SettingsView>),
     /// Goals, words a day and sessions (`progress`).
     Progress(Entity<ProgressView>),
     /// A manuscript being imported: the split view (`import`).
@@ -155,6 +158,7 @@ impl OpenDoc {
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Manual(_)
+            | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Import(_) => None,
         }
@@ -353,15 +357,20 @@ impl Workspace {
             this.revision_pass = None;
         }
         this.update_stale(cx);
-        match (last, first) {
-            (Some(item), _) => {
-                this.open_item(item, true, window, cx);
-                if let Some(editor) = this.open.as_ref().and_then(|open| open.prose(cx)) {
-                    editor.update(cx, |editor, cx| editor.set_cursor(restored.cursor, window, cx));
+        match this.startup(cx) {
+            StartupOpen::LastPosition => match (last, first) {
+                (Some(item), _) => {
+                    this.open_item(item, true, window, cx);
+                    if let Some(editor) = this.open.as_ref().and_then(|open| open.prose(cx)) {
+                        editor.update(cx, |editor, cx| editor.set_cursor(restored.cursor, window, cx));
+                    }
                 }
-            }
-            (None, Some(item)) => this.open_item(item, true, window, cx),
-            (None, None) => this.focus.focus(window, cx),
+                (None, Some(item)) => this.open_item(item, true, window, cx),
+                (None, None) => this.focus.focus(window, cx),
+            },
+            StartupOpen::Progress => this.open_item(BinderRef::View(binder::StoryView::Progress), true, window, cx),
+            StartupOpen::Timeline => this.open_item(BinderRef::View(binder::StoryView::Timeline), true, window, cx),
+            StartupOpen::None => this.focus.focus(window, cx),
         }
         this.show_annotation_from_env(window, cx);
         // After the first item opened, so it shows at once; it gets the
@@ -385,7 +394,7 @@ impl Workspace {
             BinderRef::Event(id) => self.project.record::<Event>(id).is_some(),
             BinderRef::Fact(id) => self.project.record::<Fact>(id).is_some(),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).is_some(),
-            BinderRef::Manual => true,
+            BinderRef::Manual | BinderRef::Settings => true,
             // The split view's manuscript isn't kept.
             BinderRef::Import => false,
         }
@@ -443,6 +452,7 @@ mod research;
 mod review;
 mod revision;
 mod save;
+mod settings;
 mod status_bar;
 mod story;
 mod story_info;

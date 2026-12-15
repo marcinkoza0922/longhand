@@ -120,7 +120,7 @@ fn the_welcome_screen_has_file_view_and_help(cx: &mut TestAppContext) {
         assert_eq!(names, ["File", "View", "Help"]);
         assert_eq!(
             labels(find(&menus, "File")),
-            ["New Project…", "Open Project…", "Open Recent >", "Open Archive…", "-", "Import >", "-", "Quit"]
+            ["New Project…", "Open Project…", "Open Recent >", "Open Archive…", "-", "Import >", "-", "Settings…", "Quit"]
         );
         assert_eq!(labels(find(&menus, "View")), ["Color Theme…", "Keymap >"]);
         assert_eq!(labels(find(&menus, "Help")), ["About Longhand"]);

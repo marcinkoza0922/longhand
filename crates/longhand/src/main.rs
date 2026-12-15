@@ -36,6 +36,7 @@ mod picker;
 mod progress;
 mod recent_projects;
 mod research_dialog;
+mod settings;
 mod sheet;
 mod story;
 mod theme;

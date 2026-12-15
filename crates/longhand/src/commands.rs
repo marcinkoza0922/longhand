@@ -280,7 +280,8 @@ const KEYWORDS: &[(&str, &[&str])] = &[
     ("scene_editor::ShowContextMenu", &["right click", "menu key"]),
     ("longhand::UseVimKeymap", &["modal editing", "vi"]),
     ("longhand::UseHelixKeymap", &["modal editing", "kakoune"]),
-    ("longhand::ReloadKeymaps", &["key bindings", "shortcuts", "config", "settings", "preferences"]),
+    ("longhand::ReloadKeymaps", &["key bindings", "shortcuts", "config"]),
+    ("workspace::OpenSettings", &["preferences", "options", "configure", "config", "setup"]),
     ("longhand::ImportScrivener", &["scrivx", "migrate"]),
 ];
 

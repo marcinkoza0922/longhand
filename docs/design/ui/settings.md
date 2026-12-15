@@ -99,10 +99,50 @@ Both places, their search and the reset buttons are built from it.
   ([Keymaps](keymaps.md#the-key-binding-editor-milestone-12), milestone 12;
   until then this group is absent).
 - **Startup**: What opens with a project (`[startup] open`: last position,
-  corkboard, outline, overview, nothing). Already designed ([UI](README.md#startup))
-  but never built; this milestone builds it, with the per-novel override
-  in Novel settings.
+  Progress, the timeline, nothing; the corkboard and outline join when they
+  are built). Already designed ([UI](README.md#startup)) but never built;
+  this milestone builds it, with the per-novel override in Novel settings
+  (`[startup] open` in `longhand.toml`, read today; its control comes with
+  Novel settings). And When Longhand starts (`[startup] launch`: show the
+  welcome screen, the default, or open the last project), for starting
+  without a project to open.
 - **Export**: Legal name, Contact lines (a list), Page size (Letter, A4,
   from the locale), Font (Times, Courier).
 - **Images**: what to do with images added to research (format, quality,
   downscaling), as in the Add research dialog.
+
+## Settled while building it
+
+- **Choices open as pickers.** A choice, a theme or a font is a button
+  showing the current value; it (or Enter on its row) opens a picker with
+  the values, filtered as you type, rather than a drop-down: one keyboard
+  model for every list, and themes and fonts preview as the selection
+  moves (Escape puts the old one back), as the theme picker does.
+- **Rows are focusable.** Up and Down move the keyboard from row to row,
+  so Tab goes on to the row's controls in order; Enter on a row works its
+  control (flips a switch, opens the picker, goes into a field, starts
+  recording a key); Escape in a field goes back to its row. Escape with no
+  search goes back to the item open before Settings (the binder if none).
+- **Ranking.** Name, then page, group or key, then keywords (each fuzzy,
+  with nucleo), then the description, where every word of the query must
+  appear: fuzzy matching finds almost any query in a sentence.
+- **Writing the default removes the key**, as the reset button does, so
+  the file holds only what the writer changed. Text and lists are written
+  as they change, numbers on Enter or leaving the field.
+- **A file broken while the app runs** keeps the settings it had (not the
+  defaults, which only apply at startup), and the page is read-only until
+  it parses again or Start over renames it (`config.toml.broken`, or
+  `.broken-2` if that is taken).
+- **On the welcome screen** there is no manual to open, so rows have no
+  manual links and no match doesn't offer to search it. Settings there
+  are the same view, in place of the welcome content, with Back.
+- **Where it is in code.** `crates/longhand/src/settings/`: `registry`
+  (the table, a `Scope` per file), `search`, `source` (the
+  `SettingsSource` trait a view reads and writes through, and
+  `ConfigSource`), `view` (rows, controls, keyboard), `watch` (following
+  `config.toml`), `keys` (test-only: the keys a serde type accepts, for the
+  test against the files). Novel settings add a table for
+  `Scope::Novel`, a source for `longhand.toml` (with `overridden` for the
+  "This novel uses …" note) and handle `SettingsEvent::OpenOther`; the
+  view's `set_show_other` already draws the "N matches in Novel settings"
+  line once that table has entries.

@@ -245,6 +245,14 @@ impl Picker {
         }
     }
 
+    /// Start with `query` typed in the field, as when one place hands a
+    /// search over to another ("Search the manual for …").
+    pub fn type_query(&mut self, query: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_query(query);
+        self.state.update(cx, |state, cx| state.set_query(query.to_owned(), window, cx));
+        cx.notify();
+    }
+
     /// The manual's section F1 opens from this picker.
     pub fn set_help(&mut self, section: &'static str) {
         self.help = section;

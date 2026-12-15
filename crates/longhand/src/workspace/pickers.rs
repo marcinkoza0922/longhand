@@ -131,6 +131,7 @@ impl Workspace {
                     | BinderRef::Fact(_)
                     | BinderRef::Thread(_)
                     | BinderRef::Manual
+                    | BinderRef::Settings
                     | BinderRef::Import => return None,
                 };
                 Some((target, item))
@@ -285,6 +286,7 @@ impl Workspace {
             BinderRef::Fact(id) => self.project.record::<Fact>(id).map(|r| r.statement.clone()),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).map(|r| r.title.clone()),
             BinderRef::Manual => Some("Manual".to_owned()),
+            BinderRef::Settings => Some("Settings".to_owned()),
             BinderRef::Import => self.import.as_ref().map(|i| format!("Import: {}", i.name)),
         }
     }

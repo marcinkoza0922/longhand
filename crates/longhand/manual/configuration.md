@@ -16,22 +16,28 @@ Longhand creates it when it first saves a setting for you, such as the
 keymap you chose. When it does, it keeps the rest of the file as you wrote
 it, comments included.
 
-If the file has a mistake (an unknown key, a misspelled value), Longhand
-uses the defaults for everything, so a typo never stops you from opening
-your novel, and says so: the status bar counts "config problems" (click
-for the list, with the line that's wrong), and the terminal it was started
-from has the details too.
+Every setting here has a control in [Settings](settings.md), which is
+where you'd usually change it; the last column says where. You can still
+edit the file by hand: Longhand notices when it changes and follows it.
 
-Longhand reads the file when it starts. **Reload keymaps** in the command
-palette reads it again, with your key bindings.
+If the file has a mistake (an unknown key, a misspelled value), Longhand
+says so at the top of Settings (and in the terminal it was started from)
+and uses what it had before (the defaults, when it starts), so a typo never
+stops you from opening your novel. Settings can't be changed until the
+file is fixed; **Start over** there sets it aside as `config.toml.broken`.
+The status bar counts "config problems" too: click it for the list, with
+the line that's wrong.
+
+**Reload keymaps** in the command palette reads it again, with your key
+bindings.
 
 ### [keymap]
 <!-- keywords: keyboard preset -->
 
-| Key | Default | Meaning |
-|---|---|---|
-| `preset` | `"standard"` | The keymap: `"standard"`, `"helix"` or `"vim"`. Also set by **Use the Standard keymap**, **Use the Helix keymap** and **Use the Vim keymap** in the command palette. |
-| `leader` | `"space"` | The key that `leader` means in keymap files, used by the Helix and Vim keymaps (`leader f` opens the scene picker). |
+| Key | Default | Meaning | In Settings |
+|---|---|---|---|
+| `preset` | `"standard"` | The keymap: `"standard"`, `"helix"` or `"vim"`. Also set by **Use the Standard keymap**, **Use the Helix keymap** and **Use the Vim keymap** in the command palette. | Settings › Keyboard › Keymap |
+| `leader` | `"space"` | The key that `leader` means in keymap files, used by the Helix and Vim keymaps (`leader f` opens the scene picker). | Settings › Keyboard › Leader key |
 
 See [Keyboard](keyboard.md#presets).
 
@@ -39,11 +45,11 @@ See [Keyboard](keyboard.md#presets).
 ### [theme]
 <!-- keywords: colors, dark mode -->
 
-| Key | Default | Meaning |
-|---|---|---|
-| `name` | none | One theme, always. The theme picker sets it. |
-| `light` | `"Longhand Light"` | With no `name`: the theme while the system is light. |
-| `dark` | `"Longhand Dark"` | With no `name`: the theme while the system is dark. |
+| Key | Default | Meaning | In Settings |
+|---|---|---|---|
+| `name` | none | One theme, always. The theme picker sets it. | Settings › Appearance › Theme |
+| `light` | `"Longhand Light"` | With no `name`: the theme while the system is light. | Settings › Appearance › Light theme |
+| `dark` | `"Longhand Dark"` | With no `name`: the theme while the system is dark. | Settings › Appearance › Dark theme |
 
 See [Themes](appearance.md#themes).
 
@@ -51,13 +57,13 @@ See [Themes](appearance.md#themes).
 ### [prose]
 <!-- keywords: typeface, line spacing, paragraph spacing, text width -->
 
-| Key | Default | Meaning |
-|---|---|---|
-| `font` | your system's serif | The prose font family, such as `"Literata"`. |
-| `size` | `17` | Font size, in pixels. |
-| `line_height` | `1.6` | Line height, as a multiple of the size. |
-| `measure` | `70` | Line length, in characters of the prose font. |
-| `paragraph_spacing` | `0.5` | Space between paragraphs in live preview and rendered, in lines. |
+| Key | Default | Meaning | In Settings |
+|---|---|---|---|
+| `font` | your system's serif | The prose font family, such as `"Literata"`. | Settings › Appearance › Prose font |
+| `size` | `17` | Font size, in pixels. | Settings › Appearance › Size |
+| `line_height` | `1.6` | Line height, as a multiple of the size. | Settings › Appearance › Line height |
+| `measure` | `70` | Line length, in characters of the prose font. | Settings › Appearance › Line length |
+| `paragraph_spacing` | `0.5` | Space between paragraphs in live preview and rendered, in lines. | Settings › Appearance › Paragraph spacing |
 
 See [Prose typography](appearance.md#prose-typography).
 
@@ -65,19 +71,19 @@ See [Prose typography](appearance.md#prose-typography).
 ### [editor]
 <!-- keywords: smart quotes -->
 
-| Key | Default | Meaning |
-|---|---|---|
-| `typewriter` | `false` | Typewriter scrolling: keep the cursor's line in the middle of the editor. **Toggle typewriter scrolling** sets it. |
-| `autocorrect` | `true` | Typographic autocorrect: curly quotes, `—` for `--`, `…` for `...` as you type. |
+| Key | Default | Meaning | In Settings |
+|---|---|---|---|
+| `typewriter` | `false` | Typewriter scrolling: keep the cursor's line in the middle of the editor. **Toggle typewriter scrolling** sets it. | Settings › Editor › Typewriter scrolling |
+| `autocorrect` | `true` | Typographic autocorrect: curly quotes, `—` for `--`, `…` for `...` as you type. | Settings › Editor › Autocorrect |
 
 <!-- m7: check against implementation -->
 ### [focus]
 <!-- keywords: distraction free, zen -->
 
-| Key | Default | Meaning |
-|---|---|---|
-| `fullscreen` | `true` | Make the window fullscreen in focus mode. |
-| `dim` | `"paragraph"` | What stays undimmed in focus mode: `"paragraph"`, `"sentence"` (the cursor's sentence), or `"none"` (nothing is dimmed). |
+| Key | Default | Meaning | In Settings |
+|---|---|---|---|
+| `fullscreen` | `true` | Make the window fullscreen in focus mode. | Settings › Editor › Fullscreen |
+| `dim` | `"paragraph"` | What stays undimmed in focus mode: `"paragraph"`, `"sentence"` (the cursor's sentence), or `"none"` (nothing is dimmed). | Settings › Editor › What stays bright |
 
 See [Focus mode](appearance.md#focus-mode).
 
@@ -86,12 +92,12 @@ See [Focus mode](appearance.md#focus-mode).
 
 Your details for a standard manuscript's cover, and how you like it laid out. They are yours, not the novel's, so they are here rather than in the project. The [Export dialog](export.md#the-export-dialog) shows them and saves them when you export.
 
-| Key | Default | Meaning |
-|---|---|---|
-| `legal_name` | empty | The name you write under, top left of a manuscript's cover. |
-| `contact` | empty | The lines under it, such as your address, email and phone: a list, `["1 Quay Street", "Calder", "mh@example.com"]`. |
-| `page` | from your locale | A manuscript's paper: `"letter"` or `"a4"`. Without it, Letter in the United States, Canada and much of Latin America, A4 elsewhere. |
-| `font` | `"times"` | A manuscript's font: `"times"` (Times New Roman) or `"courier"` (Courier New, or Courier Prime in a PDF). |
+| Key | Default | Meaning | In Settings |
+|---|---|---|---|
+| `legal_name` | empty | The name you write under, top left of a manuscript's cover. | Settings › Export › Legal name |
+| `contact` | empty | The lines under it, such as your address, email and phone: a list, `["1 Quay Street", "Calder", "mh@example.com"]`. | Settings › Export › Contact lines |
+| `page` | from your locale | A manuscript's paper: `"letter"` or `"a4"`. Without it, Letter in the United States, Canada and much of Latin America, A4 elsewhere. | Settings › Export › Page size |
+| `font` | `"times"` | A manuscript's font: `"times"` (Times New Roman) or `"courier"` (Courier New, or Courier Prime in a PDF). | Settings › Export › Font |
 
 See [Standard manuscript](export.md#standard-manuscript-word-and-opendocument).
 
@@ -100,11 +106,20 @@ See [Standard manuscript](export.md#standard-manuscript-word-and-opendocument).
 
 What to do with an image you add to `research/` (see [Adding research](files.md#adding-research)). Each question asks until you answer it with **Don't ask again**, which saves the answer here. A project's `longhand.toml` can override any of these in its own `[images]`.
 
-| Key | Default | Meaning |
-|---|---|---|
-| `convert` | `"ask"` | The format: `"ask"`, `"keep"`, `"webp"` or `"jpeg"`. |
-| `downscale` | `"ask"` | The resolution: `"ask"`, `"keep"`, or the most pixels on the long edge, such as `1920`. |
-| `quality` | `85` | WebP and JPEG quality, from 1 to 100. |
+| Key | Default | Meaning | In Settings |
+|---|---|---|---|
+| `convert` | `"ask"` | The format: `"ask"`, `"keep"`, `"webp"` or `"jpeg"`. | Settings › Images › Format |
+| `downscale` | `"ask"` | The resolution: `"ask"`, `"keep"`, or the most pixels on the long edge, such as `1920`. | Settings › Images › Downscaling |
+| `quality` | `85` | WebP and JPEG quality, from 1 to 100. | Settings › Images › Quality |
+
+### [startup]
+
+| Key | Default | Meaning | In Settings |
+|---|---|---|---|
+| `open` | `"last-position"` | What opens with a project: `"last-position"` (the item open last, with the cursor where it was), `"progress"`, `"timeline"` or `"none"`. A project's `longhand.toml` can choose its own. | Settings › Startup › What opens with a project |
+| `launch` | `"welcome"` | What Longhand does when started without a project to open: `"welcome"` (the welcome screen, with your recent projects) or `"last-project"` (open the project you had open last). | Settings › Startup › When Longhand starts |
+
+See [Startup](settings.md#startup).
 
 ### A complete example
 
@@ -142,6 +157,10 @@ font = "times"
 convert = "webp"
 downscale = 1920
 quality = 85
+
+[startup]
+open = "last-position"
+launch = "welcome"
 ```
 
 ## keymap.toml

@@ -297,6 +297,7 @@ mod remote;
 mod research;
 mod revision;
 mod review;
+mod settings;
 mod status_bar;
 mod story_inspector;
 mod structure;

@@ -228,13 +228,26 @@ impl Workspace {
                 })
                 .unwrap_or_default();
             let config = config_problems(cx);
+            let config_file_broken = cx.try_global::<crate::keymap::Keymaps>().is_some_and(|k| k.config_problem.is_some());
             let reload = crate::keys::tooltip("Read config.toml and the keymaps again", &crate::app::ReloadKeymaps, cx);
+            let settings = crate::keys::tooltip("Settings show what's wrong, and can start over", &crate::settings::OpenSettings, cx);
             dialog
                 .title("Problems")
                 .w(px(640.))
                 .child(render_problems(&config, &files, cx))
                 .footer(
                     DialogFooter::new()
+                        .when(config_file_broken, |this| {
+                            this.child(
+                                Button::new("problems-settings")
+                                    .label("Open Settings")
+                                    .tooltip(settings)
+                                    .on_click(|_, window, cx| {
+                                        window.close_dialog(cx);
+                                        window.dispatch_action(crate::settings::OpenSettings.boxed_clone(), cx);
+                                    }),
+                            )
+                        })
                         .when(!config.is_empty(), |this| {
                             this.child(
                                 Button::new("problems-reload")
@@ -292,7 +305,7 @@ fn render_problems(
         .when(!config.is_empty(), |this| {
             this.child(group(
                 "Configuration",
-                "Fix the file in a text editor, then run Reload keymaps. A line that can't be used is skipped; the rest applies.",
+                "A problem in config.toml is shown in Settings too. A keymap line that can't be used is skipped; the rest applies.",
                 config,
             ))
         })

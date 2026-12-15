@@ -238,6 +238,7 @@ Every command, with its key in your keymap.
 | **Import Scrivener project…** | {longhand::ImportScrivener} |
 | **Import manuscript…** | {workspace::ImportManuscript} |
 | **Quit Longhand** | {longhand::Quit} |
+| **Open settings** | {workspace::OpenSettings} |
 | **Save** | {workspace::Save} |
 | **Checkpoint…** | {workspace::Checkpoint} |
 | **New scene** | {workspace::NewScene} |
@@ -411,3 +412,7 @@ In a sheet, `Tab` and `Shift+Tab` move between controls, `Escape` leaves a field
 ### The manual
 
 See [Getting help](getting-started.md#getting-help).
+
+### Settings
+
+See [Keys in Settings](settings.md#keys-in-settings).

@@ -88,7 +88,7 @@ pub const MENUS: &[Menu] = &[
                 items: &[cmd("Manuscript…", "workspace::Export"), cmd("Project Archive…", "workspace::ExportArchive")],
             },
             SEP,
-            // Settings… goes here: app("Settings…", "workspace::OpenSettings") (Ctrl+,).
+            app("Settings…", "workspace::OpenSettings"),
             // Novel Settings… after it: cmd("Novel Settings…", "workspace::OpenNovelSettings") (Ctrl+K ,).
             app("Quit", "longhand::Quit"),
         ],

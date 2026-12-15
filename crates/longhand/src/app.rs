@@ -19,6 +19,7 @@ use crate::workspace::Workspace;
 mod menu_bar;
 mod projects;
 mod scrivener;
+mod welcome_settings;
 
 actions!(
     longhand,
@@ -50,7 +51,7 @@ pub fn init(cx: &mut App) {
     }
     cx.set_global(crate::recent_projects::RecentProjects::load(crate::recent_projects::default_file()));
     init_with(config, dir, cx);
-    keymap::set_config_problem(problem, cx);
+    crate::settings::start(problem, cx);
 }
 
 /// Set up the app with the given configuration, read from `config_dir`.
@@ -66,6 +67,7 @@ pub fn init_with(config: Config, config_dir: Option<PathBuf>, cx: &mut App) {
         cx.set_global(crate::recent_projects::RecentProjects::default());
     }
     crate::menus::init(cx);
+    crate::settings::init(cx);
     cx.on_action(|_: &UseStandardKeymap, cx| use_preset(Preset::Standard, cx));
     cx.on_action(|_: &UseHelixKeymap, cx| use_preset(Preset::Helix, cx));
     cx.on_action(|_: &UseVimKeymap, cx| use_preset(Preset::Vim, cx));
@@ -81,7 +83,7 @@ pub fn init_with(config: Config, config_dir: Option<PathBuf>, cx: &mut App) {
                     Some(problem)
                 }
             };
-            keymap::set_config_problem(problem, cx);
+            crate::settings::set_problem(problem, cx);
         }
         keymap::reload(cx);
         crate::theme::reload(cx);
@@ -126,6 +128,8 @@ pub struct LonghandApp {
     info: Option<SharedString>,
     /// The Scrivener preview, while it's open.
     scrivener_preview: Option<WeakEntity<crate::import::ScrivenerPreview>>,
+    /// Settings, shown in place of the welcome content (`welcome_settings`).
+    settings: Option<(Entity<crate::settings::SettingsView>, Subscription)>,
     /// Where an opened project's UI state is kept: in the writer's state
     /// folder, or nowhere in tests.
     ui_state: fn(uuid::Uuid) -> UiStateStore,
@@ -154,6 +158,7 @@ impl LonghandApp {
             error: None,
             info: None,
             scrivener_preview: None,
+            settings: None,
             ui_state: UiStateStore::for_project,
             focus: cx.focus_handle(),
             menu_bar: AppMenuBar::new(cx),
@@ -162,7 +167,7 @@ impl LonghandApp {
             _menus: menus,
         };
         this.rebuild_menus(cx);
-        match path {
+        match path.or_else(|| projects::launch_project(cx)) {
             Some(path) => this.open_path(&path, window, cx),
             None => this.focus.focus(window, cx),
         }
@@ -226,6 +231,7 @@ impl LonghandApp {
         let store = (self.ui_state)(project.manifest.id);
         let workspace = cx.new(|cx| Workspace::new(project, store, window, cx));
         self.screen = Screen::Workspace(workspace);
+        self.settings = None;
         self.error = None;
         self.info = None;
         self.rebuild_menus(cx);
@@ -301,7 +307,9 @@ impl LonghandApp {
     fn on_commands(&mut self, _: &crate::picker::Commands, window: &mut Window, cx: &mut Context<Self>) {
         let commands: Vec<_> = crate::commands::all(cx)
             .into_iter()
-            .filter(|c| c.name.starts_with("longhand::") || c.name == "picker::Themes")
+            .filter(|c| {
+                c.name.starts_with("longhand::") || c.name == "picker::Themes" || c.name == "workspace::OpenSettings"
+            })
             // Not Close Project, with no project to close.
             .filter(|c| window.is_action_available(c.action.as_ref(), cx))
             .collect();
@@ -387,7 +395,10 @@ impl LonghandApp {
 impl Render for LonghandApp {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = match &self.screen {
-            Screen::Welcome => self.render_welcome(cx).into_any_element(),
+            Screen::Welcome => match &self.settings {
+                Some((settings, _)) => welcome_settings::render(settings, cx),
+                None => self.render_welcome(cx).into_any_element(),
+            },
             Screen::Workspace(ws) => ws.clone().into_any_element(),
         };
         let mut context = KeyContext::default();
@@ -414,6 +425,7 @@ impl Render for LonghandApp {
             .on_action(cx.listener(Self::on_import_scrivener))
             .on_action(cx.listener(Self::on_commands))
             .on_action(cx.listener(Self::on_new_project))
+            .on_action(cx.listener(Self::on_open_settings))
             .on_action(|_: &crate::theme::Themes, window, cx| crate::theme::open_picker(window, cx))
             .size_full()
             .flex()
@@ -439,58 +451,4 @@ fn is_archive(path: &Path) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use gpui::TestAppContext;
-
-    use super::{LonghandApp, Screen, is_archive};
-
-    #[test]
-    fn archives_are_longhand_files() {
-        let dir = tempfile::tempdir().unwrap();
-        let archive = dir.path().join("Harbour.longhand");
-        std::fs::write(&archive, "PK").unwrap();
-        assert!(is_archive(&archive));
-        let upper = dir.path().join("Harbour.LONGHAND");
-        std::fs::write(&upper, "PK").unwrap();
-        assert!(is_archive(&upper));
-        // A folder named so is a project folder, and other files aren't archives.
-        let folder = dir.path().join("Odd.longhand");
-        std::fs::create_dir(&folder).unwrap();
-        assert!(!is_archive(&folder));
-        assert!(!is_archive(&dir.path().join("Missing.longhand")));
-        let toml = dir.path().join("longhand.toml");
-        std::fs::write(&toml, "").unwrap();
-        assert!(!is_archive(&toml));
-    }
-
-    #[gpui::test]
-    fn opening_an_archive_asks_where_to_unpack_it(cx: &mut TestAppContext) {
-        cx.update(|cx| {
-            gpui_kit::init(cx);
-            crate::app::init_with(crate::config::Config::default(), None, cx);
-        });
-        let dir = tempfile::tempdir().unwrap();
-        // Not a real archive: unpacking it fails, before archives are built
-        // and after.
-        let archive = dir.path().join("Harbour.longhand");
-        std::fs::write(&archive, "not a zip file").unwrap();
-        let (app, cx) = cx.add_window_view({
-            let archive = archive.clone();
-            move |window, cx| LonghandApp::new(Some(archive), window, cx)
-        });
-        cx.run_until_parked();
-        assert!(cx.did_prompt_for_new_path(), "asks where to unpack it");
-        let mut folder = None;
-        cx.simulate_new_path_selection(|dir| {
-            folder = Some(dir.to_path_buf());
-            Some(dir.join("Harbour"))
-        });
-        cx.run_until_parked();
-        assert_eq!(folder.as_deref(), Some(dir.path()), "beside the archive");
-        app.read_with(cx, |app, _| {
-            assert!(matches!(app.screen, Screen::Welcome));
-            let error = app.error.as_deref().unwrap_or_default();
-            assert!(error.starts_with("Couldn't unpack Harbour.longhand: "), "{error}");
-        });
-    }
-}
+mod tests;
