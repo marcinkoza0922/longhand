@@ -69,9 +69,16 @@ impl Workspace {
         committed
     }
 
-    /// [`Self::commit_first`] for deleting `item`.
+    /// [`Self::commit_first`] for deleting `item`. `false` too if it has
+    /// edits that can't be saved, so the commit wouldn't have them: the
+    /// writer was asked about those (`ask_to_delete`), but its file may have
+    /// changed on disk since.
     pub(super) fn commit_before_deleting(&mut self, item: &BinderRef, cx: &mut Context<Self>) -> bool {
         let name = self.title_of(item).unwrap_or_else(|| item.id().to_string());
+        if !self.save_to_delete(item, cx) {
+            self.report(format!("“{name}” wasn't deleted: it has edits that can't be saved.").into(), cx);
+            return false;
+        }
         self.commit_first(&format!("“{name}” wasn't deleted"), cx)
     }
 

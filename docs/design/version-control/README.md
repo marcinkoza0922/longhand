@@ -13,7 +13,9 @@ need to know git is there, and it still works with normal git tooling.
   idle timeout in the MCP server);
 - before a change that deletes or replaces files: deleting, replacing all,
   restoring a version, undoing an agent task, accepting a proposal. If that
-  commit fails, the change isn't made (`Workspace::commit_first`);
+  commit fails, the change isn't made (`Workspace::commit_first`). A
+  document with edits that can't be saved asks about those before it is
+  deleted (`ask_to_delete`), since the commit wouldn't have them;
 - on demand ("Checkpoint…", with an optional message).
 
 Commit messages are readable ("Edited 3 scenes: dockside, …").

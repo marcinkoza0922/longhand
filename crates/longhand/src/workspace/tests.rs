@@ -286,6 +286,7 @@ mod bible;
 mod binder;
 mod commands;
 mod commit_first;
+mod deleting;
 mod diagnostics;
 mod export;
 mod external;

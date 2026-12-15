@@ -159,9 +159,27 @@ impl Workspace {
     }
 
     pub(super) fn on_delete(&mut self, _: &DeleteItem, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(item) = self.target(cx) {
+            self.ask_to_delete(item, window, cx);
+        }
+    }
+
+    /// Ask whether to delete `item`, then delete it. If it has edits that
+    /// can't be saved, which the history wouldn't have, ask about those first.
+    pub(super) fn ask_to_delete(&mut self, item: BinderRef, window: &mut Window, cx: &mut Context<Self>) {
         let this = cx.entity().downgrade();
-        match self.target(cx) {
-            Some(BinderRef::Scene(id)) => {
+        if !self.save_to_delete(&item, cx) {
+            // Once the dialog that asks has closed: closing it closes
+            // whichever is on top.
+            let then = move |window: &mut Window, cx: &mut App| {
+                window.defer(cx, move |window, cx| {
+                    this.update(cx, |this, cx| this.ask_to_delete(item, window, cx)).ok();
+                });
+            };
+            return self.ask_to_leave(then, window, cx);
+        }
+        match item {
+            BinderRef::Scene(id) => {
                 let title = self.project.scene(&id).map(|s| s.meta().title.clone()).unwrap_or_else(|| id.to_string());
                 window.open_alert_dialog(cx, move |alert, _, _| {
                     let (this, id) = (this.clone(), id.clone());
@@ -179,7 +197,7 @@ impl Workspace {
                         })
                 });
             }
-            Some(BinderRef::Chapter(id)) => {
+            BinderRef::Chapter(id) => {
                 let Some(chapter) = self.project.structure.chapter(&id) else { return };
                 let (title, scenes) = (chapter.title.clone(), chapter.scenes.len());
                 window.open_alert_dialog(cx, move |alert, _, _| {
@@ -204,13 +222,14 @@ impl Workspace {
                         })
                 });
             }
-            Some(BinderRef::Entity(id)) => self.delete_entity(id, window, cx),
-            Some(BinderRef::EntityType(id)) => self.delete_entity_type(id, window, cx),
-            Some(BinderRef::Event(id)) => self.delete_record(RecordKind::Event, id, window, cx),
-            Some(BinderRef::Fact(id)) => self.delete_record(RecordKind::Fact, id, window, cx),
-            Some(BinderRef::Thread(id)) => self.delete_record(RecordKind::Thread, id, window, cx),
-            Some(BinderRef::Calendar(id)) => self.delete_calendar(id, window, cx),
-            _ => {}
+            BinderRef::Entity(id) => self.delete_entity(id, window, cx),
+            BinderRef::EntityType(id) => self.delete_entity_type(id, window, cx),
+            BinderRef::Event(id) => self.delete_record(RecordKind::Event, id, window, cx),
+            BinderRef::Fact(id) => self.delete_record(RecordKind::Fact, id, window, cx),
+            BinderRef::Thread(id) => self.delete_record(RecordKind::Thread, id, window, cx),
+            BinderRef::Calendar(id) => self.delete_calendar(id, window, cx),
+            // Nothing that can be deleted.
+            BinderRef::Group(_) | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {}
         }
     }
 

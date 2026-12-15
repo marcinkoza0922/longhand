@@ -91,7 +91,7 @@ Longhand also commits your work to the project's history after a few minutes wit
 
 If a file you are editing changes on disk while you have unsaved edits in Longhand (an agent or another editor changed it), the status bar says **Changed on disk** and offers **Reload from disk** or **Keep mine**. Saving waits until you choose.
 
-If your edits can't be saved (you haven't chosen yet, the disk is full, a calendar has a mistake in it), Longhand asks before dropping them: when you open something else, open or close a project, close the window or quit. **Discard edits** goes on without them; cancel to stay and keep them.
+If your edits can't be saved (you haven't chosen yet, the disk is full, a calendar has a mistake in it), Longhand asks before dropping them: when you open something else, delete the document, open or close a project, close the window or quit. **Discard edits** goes on without them; cancel to stay and keep them.
 
 ## Getting help
 <!-- keywords: documentation, docs, how do i, search help, f1 -->

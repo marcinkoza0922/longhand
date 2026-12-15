@@ -1,7 +1,8 @@
 //! Leaving the open document: it is saved first, and if it can't be (the
 //! file changed on disk, the disk is full, a calendar has a mistake in it),
 //! the writer is asked before the edits are dropped. Opening another
-//! document, closing the project and quitting all go through here.
+//! document, deleting the open one, closing the project and quitting all go
+//! through here.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -10,6 +11,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 
 use super::{SaveState, Workspace};
+use crate::binder::BinderRef;
 
 impl Workspace {
     /// Save the open document before it is left. `false` if it has edits
@@ -17,6 +19,17 @@ impl Workspace {
     pub(crate) fn save_to_leave(&mut self, cx: &mut Context<Self>) -> bool {
         self.save_now(cx);
         self.open.is_none() || matches!(self.save_state, SaveState::Saved)
+    }
+
+    /// Save what the writer changed in `item`, which is about to be deleted.
+    /// `false` if it has edits that couldn't be saved, in the open document
+    /// or made to it in the inspector from a story view.
+    pub(super) fn save_to_delete(&mut self, item: &BinderRef, cx: &mut Context<Self>) -> bool {
+        if self.save_to_leave(cx) {
+            return true;
+        }
+        let inspected = matches!(item, BinderRef::Scene(id) if self.pending_meta.contains_key(id));
+        !(self.is_open(item) || inspected)
     }
 
     /// Save the open document so that another can take its place. If it
