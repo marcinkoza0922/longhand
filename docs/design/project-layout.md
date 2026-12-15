@@ -13,11 +13,11 @@ MyNovel/
   manuscript/
     structure.toml           # the order of parts, chapters and scenes
     scenes/<slug>.md         # one scene per file: frontmatter + prose
-  bible/
+  codex/
     types/<type>.toml        # entity type templates (character, location, …)
+    calendars/<slug>.toml    # calendar definitions
     <type-plural>/<slug>.md  # entity sheets: frontmatter fields + free prose
   timeline/
-    calendars/<slug>.toml    # calendar definitions
     events/<slug>.toml       # timeline events
   knowledge/<slug>.toml      # one file per fact, holding each character's state over time
   threads/<slug>.toml        # plotlines and subplots
@@ -28,6 +28,10 @@ MyNovel/
   research/                  # arbitrary reference material
   stats/sessions.jsonl       # writing session history
 ```
+
+This is format 2, since milestone 15 (format 1 had `bible/`, and the
+calendars in `timeline/`). Milestone 16 puts the writer's own levels in
+`structure.toml` ([Sections](sections/README.md)).
 
 ## Identity and references
 

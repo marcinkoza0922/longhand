@@ -192,7 +192,7 @@ change it until it is fixed; **Restore from History** there brings back
 the last committed version that reads.
 
 ```toml
-format = 1
+format = 2
 id = "5d2f…"
 title = "Harbour"
 author = "Mara Voss"

@@ -5,7 +5,7 @@
 # A Longhand novel project
 
 This folder is one novel, written with Longhand. The writer writes the
-manuscript; agents help build and maintain the story bible (characters,
+manuscript; agents help build and maintain the Codex (characters,
 places, items, …) and the story records (timeline, who knows what, plot
 threads), leave comments and suggestions, and find problems in the story.
 The writer reviews everything an agent does.
@@ -33,7 +33,7 @@ The writer reviews everything an agent does.
 4. **Work in tasks.** Call `begin_task` with a short title before a batch
    of changes and `end_task` when done. Each task becomes one git commit
    authored by you, which the writer can review and undo as a whole.
-5. **Stay grounded in the text.** Bible entries record what the manuscript
+5. **Stay grounded in the text.** Codex entries record what the manuscript
    says. Say so when you infer something; when in doubt, ask the writer in
    a comment rather than guess.
 6. Resolve only your own annotations. Don't delete or rewrite the writer's
@@ -46,11 +46,11 @@ The writer reviews everything an agent does.
 | `longhand.toml` | Manifest: title, author, settings |
 | `manuscript/structure.toml` | Order of chapters and scenes (read-only for agents) |
 | `manuscript/scenes/<id>.md` | One scene per file (read-only for agents) |
-| `bible/types/<type>.toml` | Entity types: the fields each kind of entity has |
-| `bible/<plural>/<id>.md` | Entity sheets, e.g. `bible/characters/mara-voss.md` |
+| `codex/types/<type>.toml` | Entity types: the fields and groups each kind of entity has |
+| `codex/<plural>/<id>.md` | Entity sheets, e.g. `codex/characters/mara-voss.md` |
 | `annotations/<scene>.jsonl` | Comments, suggestions and link overrides, per scene |
 | `proposals/<id>.toml` | Agents' proposed changes to the writer's records |
-| `timeline/calendars/<id>.toml` | Calendars (the writer's; the default is in `longhand.toml`) |
+| `codex/calendars/<id>.toml` | Calendars (the writer's; the default is in `longhand.toml`) |
 | `timeline/events/<id>.toml` | Events: what happens when, on the page or off it |
 | `knowledge/<id>.toml` | Facts: who knows what, and from when |
 | `threads/<id>.toml` | Plot threads: main plot, subplots, arcs |
@@ -65,9 +65,12 @@ The writer reviews everything an agent does.
   `status`, `synopsis`, …). A paragraph is a run of non-blank lines; tools
   number paragraphs from 1.
 - **Entity sheets**: YAML frontmatter (`id`, `type`, `name`, `aliases`,
-  `provenance`, then the type's fields) and free Markdown prose below.
-- **Entity types**: TOML with `name`, `plural` (the sheets' folder) and
-  `[[field]]` entries: `key`, `kind` (`text`, `longtext`, `number`, `enum`,
+  `group`, `provenance`, then the type's fields) and free Markdown prose
+  below. Together they are the **Codex**: the story bible.
+- **Entity types**: TOML with `name`, `plural` (the sheets' folder),
+  `icon` (a Lucide icon name), optional `[[group]]` entries (`id`, `name`)
+  that sort the type's entities in the app, such as main and minor
+  characters, and `[[field]]` entries: `key`, `kind` (`text`, `longtext`, `number`, `enum`,
   `list`, `ref`, `date`), `options` (enum), `to` (ref: the type it points
   to), `multiple` (ref: a list of ids), `help`.
 - Entity **names and `aliases` are linked automatically** wherever they
@@ -126,7 +129,7 @@ A **finding** is a problem in the story, with every passage involved:
 
 ## Common tasks
 
-- **Build the bible from the manuscript.** `list_structure`, then
+- **Build the Codex from the manuscript.** `list_structure`, then
   `read_scene` each scene in reading order and `upsert_entity` the
   characters, locations, items, factions and concepts it introduces, with
   their aliases and a short summary. Check `list_entities` and `search`

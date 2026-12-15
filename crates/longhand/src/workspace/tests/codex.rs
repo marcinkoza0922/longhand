@@ -1,4 +1,4 @@
-//! The story bible in the workspace: entity sheets, bible actions, the
+//! The Codex in the workspace: entity sheets, Codex actions, the
 //! inspector's data.
 
 use std::fs;
@@ -15,7 +15,7 @@ use crate::ui_state::UiStateStore;
 use crate::workspace::{Doc, Workspace};
 
 const SCENE: &str = "manuscript/scenes/untitled-scene.md";
-const MARA: &str = "bible/characters/mara-voss.md";
+const MARA: &str = "codex/characters/mara-voss.md";
 
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
@@ -23,22 +23,22 @@ fn slug(s: &str) -> Slug {
 
 /// A project with Mara (agent-generated), a location, and a scene that
 /// mentions both.
-fn bible_project(dir: &tempfile::TempDir) -> PathBuf {
+fn codex_project(dir: &tempfile::TempDir) -> PathBuf {
     let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
-    fs::create_dir_all(root.join("bible/characters")).unwrap();
-    fs::create_dir_all(root.join("bible/locations")).unwrap();
+    fs::create_dir_all(root.join("codex/characters")).unwrap();
+    fs::create_dir_all(root.join("codex/locations")).unwrap();
     fs::write(
         root.join(MARA),
         "---\nid: mara-voss\ntype: character\nname: Mara Voss\naliases: [Mara]\nprovenance: agent\n---\n\nA smuggler's daughter.\n",
     )
     .unwrap();
     fs::write(
-        root.join("bible/characters/tobin.md"),
+        root.join("codex/characters/tobin.md"),
         "---\nid: tobin\ntype: character\nname: Tobin\nprovenance: human\n---\n\n",
     )
     .unwrap();
     fs::write(
-        root.join("bible/locations/dockside.md"),
+        root.join("codex/locations/dockside.md"),
         "---\nid: dockside\ntype: location\nname: Dockside\n---\n\nDockside, where Mara grew up.\n",
     )
     .unwrap();
@@ -53,7 +53,7 @@ fn bible_project(dir: &tempfile::TempDir) -> PathBuf {
 fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspace>, &mut VisualTestContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
-    let root = bible_project(&dir);
+    let root = codex_project(&dir);
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     (dir, root, workspace, cx)
 }
@@ -98,7 +98,7 @@ fn new_entity_asks_for_a_name_and_opens_the_sheet(cx: &mut TestAppContext) {
     cx.simulate_input("Lira Hale");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    let text = fs::read_to_string(root.join("bible/characters/lira-hale.md")).unwrap();
+    let text = fs::read_to_string(root.join("codex/characters/lira-hale.md")).unwrap();
     assert!(text.contains("name: Lira Hale"), "{text}");
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("lira-hale"))));
     workspace.read_with(cx, |ws, _| assert!(ws.notice.is_none(), "{:?}", ws.notice));
@@ -114,7 +114,7 @@ fn new_entity_asks_for_a_name_and_opens_the_sheet(cx: &mut TestAppContext) {
     cx.simulate_input("Saint Aldric");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(root.join("bible/locations/saint-aldric.md").is_file());
+    assert!(root.join("codex/locations/saint-aldric.md").is_file());
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("saint-aldric"))));
 }
 
@@ -122,7 +122,7 @@ fn new_entity_asks_for_a_name_and_opens_the_sheet(cx: &mut TestAppContext) {
 fn the_open_entity_is_restored(cx: &mut TestAppContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
-    let root = bible_project(&dir);
+    let root = codex_project(&dir);
     let state = dir.path().join("state/ui.toml");
     {
         let (workspace, cx) = open(cx, &root, UiStateStore::at(state.clone()));
@@ -187,7 +187,7 @@ fn changing_an_entity_id_updates_references(cx: &mut TestAppContext) {
     cx.run_until_parked();
     workspace.read_with(cx, |ws, _| assert!(ws.notice.is_none(), "{:?}", ws.notice));
     assert!(!root.join(MARA).exists());
-    assert!(root.join("bible/characters/mara.md").is_file());
+    assert!(root.join("codex/characters/mara.md").is_file());
     let scene = fs::read_to_string(root.join(SCENE)).unwrap();
     assert!(scene.contains("pov: mara\n"), "{scene}");
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("mara"))));
@@ -218,10 +218,10 @@ fn deleting_an_entity_asks_and_commits_first(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.simulate_keystrokes("delete");
     cx.run_until_parked();
-    assert!(root.join("bible/characters/tobin.md").is_file(), "deleted without asking");
+    assert!(root.join("codex/characters/tobin.md").is_file(), "deleted without asking");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(!root.join("bible/characters/tobin.md").exists());
+    assert!(!root.join("codex/characters/tobin.md").exists());
     assert_ne!(head_summary(&root), "Created project", "a snapshot was committed first");
     workspace.read_with(cx, |ws, _| {
         assert!(ws.open.is_none());
@@ -236,14 +236,14 @@ fn entity_types_with_entities_cant_be_deleted(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-1 delete");
     cx.run_until_parked();
     workspace.read_with(cx, |ws, _| assert!(ws.notice.is_some()));
-    assert!(root.join("bible/types/character.toml").is_file());
+    assert!(root.join("codex/types/character.toml").is_file());
 
     select(&workspace, BinderRef::EntityType(slug("concept")), cx);
     cx.simulate_keystrokes("ctrl-1 delete");
     cx.run_until_parked();
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(!root.join("bible/types/concept.toml").exists());
+    assert!(!root.join("codex/types/concept.toml").exists());
 }
 
 #[gpui::test]
@@ -254,7 +254,7 @@ fn new_entity_type_opens_the_type_editor(cx: &mut TestAppContext) {
     cx.simulate_input("Ship");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(root.join("bible/types/ship.toml").is_file());
+    assert!(root.join("codex/types/ship.toml").is_file());
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::EntityType(slug("ship"))));
 }
 
@@ -326,7 +326,7 @@ fn vim_g_d_and_g_f_in_sheets(cx: &mut TestAppContext) {
         crate::app::init_with(config, None, cx);
     });
     let dir = tempfile::tempdir().unwrap();
-    let root = bible_project(&dir);
+    let root = codex_project(&dir);
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     // Normal mode in the scene: `g d` on "Dockside" opens its sheet.
     workspace.update_in(cx, |ws, window, cx| {
@@ -351,4 +351,65 @@ fn vim_g_d_and_g_f_in_sheets(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert!(in_prose(&workspace, cx), "escape came back");
+}
+
+/// The binder's rows under a type, as `label` or `  label` for what is in a
+/// group.
+fn rows_of(workspace: &Entity<Workspace>, kind: &str, filter: &str, cx: &mut VisualTestContext) -> Vec<String> {
+    workspace.read_with(cx, |ws, _| {
+        let items = crate::binder::items(&ws.project, filter);
+        let codex = items.iter().find(|i| i.id == crate::binder::CODEX.id()).unwrap();
+        let ty = codex.children.iter().find(|i| i.id == BinderRef::EntityType(slug(kind)).id()).unwrap();
+        let mut rows = Vec::new();
+        for item in &ty.children {
+            rows.push(item.label.to_string());
+            rows.extend(item.children.iter().map(|i| format!("  {}", i.label)));
+        }
+        rows
+    })
+}
+
+#[gpui::test]
+fn entities_are_listed_and_moved_in_groups(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    assert_eq!(rows_of(&workspace, "character", "", cx), ["Main (0)", "Supporting (0)", "Minor (0)", "Mara Voss", "Tobin"]);
+
+    // The command moves the open sheet's entity; the sheet shows it.
+    select(&workspace, BinderRef::Entity(slug("mara-voss")), cx);
+    cx.dispatch_action(crate::workspace::MoveToGroup);
+    cx.run_until_parked();
+    cx.simulate_input("Main");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(
+        rows_of(&workspace, "character", "", cx),
+        ["Main (1)", "  Mara Voss", "Supporting (0)", "Minor (0)", "Tobin"]
+    );
+    let text = fs::read_to_string(root.join(MARA)).unwrap();
+    assert!(text.contains("group: main") && text.contains("provenance: human"), "{text}");
+    workspace.read_with(cx, |ws, cx| {
+        let Some(Doc::Entity(sheet)) = ws.open.as_ref().map(|o| &o.doc) else { panic!("not a sheet") };
+        assert_eq!(sheet.read(cx).meta(cx).group.as_deref(), Some("main"));
+    });
+
+    // A new entity goes in the selected group.
+    let group = BinderRef::EntityGroup { kind: slug("character"), group: slug("minor") };
+    select(&workspace, group, cx);
+    cx.dispatch_action(crate::workspace::NewEntity);
+    cx.run_until_parked();
+    cx.simulate_input("Lira Hale");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(rows_of(&workspace, "character", "", cx).ends_with(&["Minor (1)".into(), "  Lira Hale".into(), "Tobin".into()]));
+
+    // Filtering by an entity keeps its group; by a group, all that's in it.
+    assert_eq!(rows_of(&workspace, "character", "lira", cx), ["Minor (1)", "  Lira Hale"]);
+    assert_eq!(rows_of(&workspace, "character", "minor", cx), ["Minor (1)", "  Lira Hale"]);
+}
+
+#[test]
+fn binder_ids_of_groups_parse_back() {
+    let row = BinderRef::EntityGroup { kind: slug("character"), group: slug("main") };
+    assert_eq!(BinderRef::parse(&row.id()), Some(row));
+    assert_eq!(BinderRef::parse("entity-group:character"), None);
 }

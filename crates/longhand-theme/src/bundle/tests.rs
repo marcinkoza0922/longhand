@@ -206,6 +206,9 @@ fn every_bundled_theme_is_legible() {
         for c in crate::semantic::palette(theme) {
             assert!(c.contrast(bg) >= MIN_COLOR_CONTRAST - 0.05, "{}: semantic {c:?}", theme.name);
         }
+        for c in crate::semantic::sections(theme) {
+            assert!(c.contrast(r.panel) >= MIN_TEXT_CONTRAST - 0.05, "{}: section {c:?}", theme.name);
+        }
     }
     // Most themes' text is legible as it is, on the page and around it.
     assert!(

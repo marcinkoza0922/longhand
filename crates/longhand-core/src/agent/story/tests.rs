@@ -465,6 +465,7 @@ fn entities_take_sources_too() {
         kind: slug("character"),
         id: id.map(slug),
         name: name.map(str::to_owned),
+        group: None,
         fields: fields.as_object().unwrap().clone().into_iter().collect(),
         prose: None,
         sources: vec![dockside.clone()],

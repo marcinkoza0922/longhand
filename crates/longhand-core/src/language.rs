@@ -2,7 +2,7 @@
 //! Longhand's Markdown dialect (`docs/design/editor/language-tools.md`).
 //!
 //! A [`Checker`] is built once per project from its [`LanguageSettings`]
-//! and the bible's names (which are always spelled right), and is cheap to
+//! and the Codex's names (which are always spelled right), and is cheap to
 //! share across threads: the app checks on a background thread.
 //!
 //! [`Checker::check`] lints only the prose: Markdown syntax, footnote
@@ -107,7 +107,7 @@ pub struct Diagnostic {
 }
 
 /// Checks prose with Harper. Build one with [`Checker::new`]; rebuild it
-/// when the settings or the bible's names change.
+/// when the settings or the Codex's names change.
 pub struct Checker {
     dictionary: Arc<MergedDictionary>,
     /// Harper's linters take `&mut self` (they cache), and so does our

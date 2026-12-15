@@ -2,6 +2,18 @@ name = "Character"
 plural = "characters"
 icon = "user"
 
+[[group]]
+id = "main"
+name = "Main"
+
+[[group]]
+id = "supporting"
+name = "Supporting"
+
+[[group]]
+id = "minor"
+name = "Minor"
+
 [[field]]
 key = "aliases"
 kind = "list"
@@ -10,7 +22,7 @@ help = "Other names the manuscript uses for this character. Used for automatic l
 [[field]]
 key = "role"
 kind = "enum"
-options = ["protagonist", "antagonist", "supporting", "minor"]
+options = ["protagonist", "antagonist", "ally", "rival", "mentor", "other"]
 
 [[field]]
 key = "born"

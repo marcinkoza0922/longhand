@@ -23,7 +23,7 @@ pub fn search(server: &Server, args: &Args, limit: usize) -> ToolResult {
     }
     let key = args.str("scope")?.unwrap_or("everything");
     let scope = Scope::from_key(key)
-        .ok_or_else(|| format!("`scope` must be `manuscript`, `bible` or `everything`, not `{key}`"))?;
+        .ok_or_else(|| format!("`scope` must be `manuscript`, `codex` or `everything`, not `{key}`"))?;
     let options = Options {
         match_case: args.bool("match_case")?,
         whole_word: args.bool("whole_word")?,

@@ -103,7 +103,7 @@ impl Workspace {
         }
     }
 
-    /// After story records, scenes' times or threads, or the bible changed:
+    /// After story records, scenes' times or threads, or the Codex changed:
     /// refresh the binder, the inspector, Review and the open view or
     /// sheet.
     pub(super) fn story_changed(&mut self, cx: &mut Context<Self>) {

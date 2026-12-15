@@ -1,4 +1,4 @@
-//! The write tools' definitions: bible upserts, annotations, proposals
+//! The write tools' definitions: Codex upserts, annotations, proposals
 //! (list_proposals, read-only, sits with them) and tasks.
 
 use serde_json::json;
@@ -6,8 +6,8 @@ use serde_json::json;
 use super::Tool;
 use crate::{read, story, write};
 
-/// The bible upserts, after the story read tools.
-pub(super) const BIBLE: &[Tool] = &[
+/// The Codex upserts, after the story read tools.
+pub(super) const CODEX: &[Tool] = &[
     Tool {
         name: "upsert_entity",
         title: "Create or update an entity",
@@ -28,6 +28,7 @@ pub(super) const BIBLE: &[Tool] = &[
                 "type": { "type": "string", "description": "The entity type id, e.g. `character`." },
                 "id": { "type": "string", "description": "The entity's id, to change an existing one. Omit to create: the id is made from the name." },
                 "name": { "type": "string", "description": "The entity's name. Required when creating." },
+                "group": { "type": "string", "description": "The id of one of the type's groups, e.g. `main` (list_entity_types shows them). Empty for none." },
                 "fields": { "type": "object", "additionalProperties": true, "description": "Type fields to set, by key, e.g. {\"aliases\": [\"Mara\", \"Miss Voss\"], \"role\": \"protagonist\"}. null removes a field." },
                 "prose": { "type": "string", "description": "The sheet's free Markdown prose: description, history, notes. Replaces the current prose." },
                 "sources": story::sources_schema(),
@@ -50,8 +51,21 @@ pub(super) const BIBLE: &[Tool] = &[
             json!({
                 "id": { "type": "string", "description": "The type id, a singular slug, e.g. `ship`." },
                 "name": { "type": "string", "description": "Display name, e.g. \"Ship\". Required when creating." },
-                "plural": { "type": "string", "description": "The folder under bible/ for its sheets, e.g. `ships`. Defaults to the existing one, or the id made plural." },
+                "plural": { "type": "string", "description": "The folder under codex/ for its sheets, e.g. `ships`. Defaults to the existing one, or the id made plural." },
                 "icon": { "type": "string", "description": "Optional icon name." },
+                "groups": {
+                    "type": "array",
+                    "description": "Groups that entities of the type can be in, in order, e.g. main and minor characters. Omit to keep the existing ones.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": { "type": "string", "description": "A slug, e.g. `main`." },
+                            "name": { "type": "string", "description": "Display name, e.g. \"Main\"." },
+                        },
+                        "required": ["id", "name"],
+                        "additionalProperties": false,
+                    },
+                },
                 "fields": {
                     "type": "array",
                     "description": "The type's fields, in order.",
@@ -140,13 +154,13 @@ pub(super) const REVIEW: &[Tool] = &[
     Tool {
         name: "begin_task",
         title: "Begin a task",
-        description: "Start a task: a batch of related changes (\"Bible pass over chapter 3\") that becomes one git \
+        description: "Start a task: a batch of related changes (\"Codex pass over chapter 3\") that becomes one git \
             commit, authored by you, when you call end_task. The writer's outstanding changes are committed \
             first, so the task's commit holds only yours and can be undone as a whole. Call it before writing; \
             one task at a time.",
         read_only: false,
         properties: || {
-            json!({ "title": { "type": "string", "description": "A short title in the imperative or past tense, e.g. \"Build the bible for chapter 1\"." } })
+            json!({ "title": { "type": "string", "description": "A short title in the imperative or past tense, e.g. \"Build the Codex for chapter 1\"." } })
         },
         required: &["title"],
         run: write::begin_task,

@@ -80,8 +80,8 @@ impl Workspace {
                 }, window, cx);
             }
             Some(BinderRef::Entity(id)) => self.rename_entity(id, window, cx),
-            Some(BinderRef::EntityType(id)) => {
-                // The type editor has the name field.
+            Some(BinderRef::EntityType(id) | BinderRef::EntityGroup { kind: id, .. }) => {
+                // The type editor has the name fields.
                 self.open_entity_type(id, true, window, cx);
             }
             Some(BinderRef::Event(id)) => self.rename_record(RecordKind::Event, id, window, cx),
@@ -230,7 +230,7 @@ impl Workspace {
             BinderRef::Calendar(id) => self.delete_calendar(id, window, cx),
             BinderRef::Finding(id) => self.ask_to_delete_finding(id, window, cx),
             // Nothing that can be deleted.
-            BinderRef::Group(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {}
+            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {}
         }
     }
 

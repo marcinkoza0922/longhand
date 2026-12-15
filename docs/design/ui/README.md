@@ -16,7 +16,7 @@ from the keyboard. The writing area is a sheet on a desk, and the panels
 have collapse buttons and rails ([Page and
 panels](page-and-panels.md)).
 
-- **Left: Binder.** The structure tree (parts, chapters, scenes), the bible
+- **Left: Binder.** The structure tree (parts, chapters, scenes), the Codex
   grouped by type, notes and research. Filter-as-you-type.
 - **Center: Editor tabs and splits.** Scenes, entity sheets, and the
   timeline, knowledge and thread views.

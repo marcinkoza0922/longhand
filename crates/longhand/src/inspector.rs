@@ -2,7 +2,7 @@
 //! (`docs/design/ui/README.md#layout`).
 //!
 //! For a scene: its metadata as a form, a few facts (chapter, words toward
-//! the goal), the story-bible entries its prose mentions and the names it
+//! the goal), the Codex entries its prose mentions and the names it
 //! can't link, its annotations (`annotations`), and its story: its time and
 //! threads in the form, the events it shows and the records based on it
 //! (`story`). For an entity: whether it's stale, the scenes that mention it
@@ -25,7 +25,7 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::scene::{SceneMeta, SceneStatus};
 
-use crate::bible::Cards;
+use crate::codex::Cards;
 use crate::binder::BinderRef;
 
 mod annotations;

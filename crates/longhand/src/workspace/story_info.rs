@@ -59,6 +59,7 @@ impl Workspace {
         match self.inspected()? {
             BinderRef::Scene(id) => Some(id),
             BinderRef::Group(_)
+            | BinderRef::EntityGroup { .. }
             | BinderRef::Chapter(_)
             | BinderRef::EntityType(_)
             | BinderRef::Entity(_)
@@ -214,6 +215,7 @@ impl Workspace {
                 )
             }
             BinderRef::Group(_)
+            | BinderRef::EntityGroup { .. }
             | BinderRef::Chapter(_)
             | BinderRef::Scene(_)
             | BinderRef::EntityType(_)
@@ -309,7 +311,7 @@ impl Workspace {
             *ids.entry(group.id()).or_default() += 1;
             // And the row the groups are in.
             let root = match record {
-                RecordRef::Entity(_) => crate::binder::BIBLE,
+                RecordRef::Entity(_) => crate::binder::CODEX,
                 RecordRef::Event(_) | RecordRef::Fact(_) | RecordRef::Thread(_) => BinderRef::Story,
             };
             *ids.entry(root.id()).or_default() += 1;
@@ -426,6 +428,7 @@ pub(super) fn record_ref(item: &BinderRef) -> Option<RecordRef> {
         BinderRef::Fact(id) => RecordRef::Fact(id.clone()),
         BinderRef::Thread(id) => RecordRef::Thread(id.clone()),
         BinderRef::Group(_)
+        | BinderRef::EntityGroup { .. }
         | BinderRef::Chapter(_)
         | BinderRef::Scene(_)
         | BinderRef::EntityType(_)

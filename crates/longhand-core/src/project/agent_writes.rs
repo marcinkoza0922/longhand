@@ -67,7 +67,7 @@ impl Project {
         ty.id = Some(id.clone());
         let path = self.entity_type_path(id);
         write_toml(&path, &ty, "entity type")?;
-        let dir = self.root.join(entity::BIBLE_DIR).join(ty.plural.as_str());
+        let dir = self.root.join(entity::CODEX_DIR).join(ty.plural.as_str());
         fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
         self.entity_types.push((id.clone(), ty));
         self.sort_entity_types();

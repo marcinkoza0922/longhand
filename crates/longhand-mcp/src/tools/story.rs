@@ -120,7 +120,7 @@ pub(super) const READ: &[Tool] = &[
     },
 ];
 
-/// The story upserts, after the bible writes.
+/// The story upserts, after the Codex writes.
 pub(super) const WRITE: &[Tool] = &[
     Tool {
         name: "upsert_event",

@@ -1,7 +1,7 @@
 # Longhand — Design
 
 A desktop application for writing novels, with first-class support for
-delegating story-bible maintenance to AI agents.
+delegating the upkeep of the Codex (the story bible) to AI agents.
 
 Status: **draft**, assembled from the design interview (2026-12-13).
 All interview questions are resolved. Known technical risks are listed under
@@ -10,6 +10,7 @@ All interview questions are resolved. Known technical risks are listed under
 ## Parts
 
 - [Project layout](project-layout.md): the project folder, ids and references, and what lives outside it.
+- [Sections](sections/README.md): the Manuscript and its levels, the Codex (the story bible, renamed), and Notes (milestones 15 to 17).
 - [File formats](file-formats/README.md): scenes, entity sheets, story records, annotations and provenance.
 - [Agents](agents/README.md): the MCP server, proposals, conflicts with the writer's edits.
 - [Editor](editor/README.md): the three views of a scene, entity links, language tools, writing aids.
@@ -28,8 +29,8 @@ All interview questions are resolved. Known technical risks are listed under
 2. **Files are canonical.** Everything the writer might want to keep lives in
    plain text files in the project folder. Nothing important exists only in a
    database.
-3. **Agents assist, the writer decides.** Agents can build and maintain the story
-   bible, but they never change manuscript prose directly. They leave
+3. **Agents assist, the writer decides.** Agents can build and maintain the
+   Codex, but they never change manuscript prose directly. They leave
    annotations and suggestions that the writer accepts or rejects.
 4. **Everything is editable by hand.** Anything an agent generates can be viewed
    and edited in the app, and in a text editor.
@@ -66,7 +67,10 @@ All interview questions are resolved. Known technical risks are listed under
 | 8 | Interchange | The manuscript model; export to Markdown, DOCX and ODT (Standard Manuscript Format), EPUB 3, PDF (Typst, book or manuscript); the `.longhand` project archive and desktop integration; Scrivener import; DOCX and Markdown import with an assisted split — *done* (parts in the structure, imported footnotes and comments, and History, remotes and adding images are unscheduled) |
 | 9 | Version control | History tab (per-document and whole-project history, diffs, restore, undo an agent task), remotes and push through the system `git`, adding research and images (WebP/JPEG, downscaling), the list of large files ([milestone 9](version-control/milestone-9.md)) — *done* (following a renamed file's history, fetching and merging from the remote, and showing `research/` in the binder are unscheduled) |
 | 10 | Thread graph to scale | A second spacing for the thread graph, along story time: axis breaks for long empty stretches, sub-rows for crowded lanes, zoom, a calendar axis ([Thread graph](ui/views/thread-graph.md#to-scale-milestone-10)) — *done* |
-| 11 | Menus, settings and search | The menu bar with every command and its keys, Open Recent, Close Project, About, the editor's context menu, a clickable status bar ([Menus](ui/menus.md)); the writer's settings page with fuzzy search over names and keywords, and `[startup]` ([Settings](ui/settings.md)); the novel's settings in a dialog from the binder ([Novel settings](ui/novel-settings.md)); keywords for Search the manual and the palette ([Help](ui/help.md)); find and replace across the novel ([Find and replace](editor/find-replace.md)); the manual on the welcome screen — *done* (names that follow the story bible are still to be planned, in [Find and replace](editor/find-replace.md); some commands still rewrite `longhand.toml` whole, losing its comments, in the [Backlog](backlog.md)) |
+| 11 | Menus, settings and search | The menu bar with every command and its keys, Open Recent, Close Project, About, the editor's context menu, a clickable status bar ([Menus](ui/menus.md)); the writer's settings page with fuzzy search over names and keywords, and `[startup]` ([Settings](ui/settings.md)); the novel's settings in a dialog from the binder ([Novel settings](ui/novel-settings.md)); keywords for Search the manual and the palette ([Help](ui/help.md)); find and replace across the novel ([Find and replace](editor/find-replace.md)); the manual on the welcome screen — *done* (names that follow the Codex are still to be planned, in [Find and replace](editor/find-replace.md); some commands still rewrite `longhand.toml` whole, losing its comments, in the [Backlog](backlog.md)) |
 | 12 | Key bindings | Changing single key bindings in Settings: every command and its keys, find by key, conflicts, reset, written to `keymap.toml` ([Keymaps](ui/keymaps.md#the-key-binding-editor-milestone-12)) — *done* (a sequence ending in Enter, and Escape, are still bound by hand in `keymap.toml`) |
 | 13 | Page and panels | The writing area as a centred sheet on a desk, with `page`, `desk` and `page_border` theme colors derived for every theme; collapse buttons on the binder and inspector, rails to reopen them, dragging to collapse, panel sizes kept between runs ([Page and panels](ui/page-and-panels.md)) — *done* |
 | 14 | Story views and findings | One Story document with a dropdown of views (Timeline, Knowledge, Threads, Findings, Progress) and one Story row in the binder ([Where the story views live](ui/views/story-switcher.md)); findings: plot holes, loose ends, contradictions and other problems, as records with anchored passages, a Findings view, marks in the prose, the writer's own findings, and the agent's tools and `find_problems` prompt, which never suggest fixes ([Findings](ui/views/findings.md)) — *done* |
+| 15 | The Codex | The story bible renamed to the Codex, on disk (`codex/`) and everywhere else (format 2); calendars moved into it from Story; writer-defined groups in a type, with defaults for characters; icons and colors for the binder's sections ([The Codex](sections/codex.md)) — *done* |
+| 16 | Manuscript levels | The writer's schema of levels above the scene, Part › Chapter by default, each level required or optional, in the book or not; its page in Novel settings, and what a change does to the novel; parts in exports and imports (format 3) ([Manuscript levels](sections/manuscript-levels.md)) |
+| 17 | Notes | Notes in the binder, with folders to any depth; a note editor; notes with an entity type's fields; moving between Notes and the Codex ([Notes](sections/notes.md)) |

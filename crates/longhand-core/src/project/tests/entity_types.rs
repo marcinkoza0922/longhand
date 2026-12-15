@@ -29,7 +29,7 @@ fn create_entity_type() {
     assert_eq!(ty.id.as_ref(), Some(&ship));
     let keys: Vec<_> = ty.fields.iter().map(|f| (f.key.as_str(), f.kind)).collect();
     assert_eq!(keys, vec![("aliases", FieldKind::List), ("summary", FieldKind::Longtext)]);
-    assert!(project.root().join("bible/ships").is_dir());
+    assert!(project.root().join("codex/ships").is_dir());
     let names: Vec<_> = project.entity_types().map(|(_, t)| t.name.as_str()).collect();
     assert_eq!(names, vec!["Character", "Concept", "Faction", "Item", "Location", "Ship"]);
 
@@ -38,7 +38,7 @@ fn create_entity_type() {
     let city = project.create_entity_type("City").unwrap();
     assert_eq!(project.entity_type(&city).unwrap().plural.as_str(), "cities");
     let ty = project.create_entity_type("Type").unwrap();
-    assert_eq!(project.entity_type(&ty).unwrap().plural.as_str(), "types-2", "bible/types is taken");
+    assert_eq!(project.entity_type(&ty).unwrap().plural.as_str(), "types-2", "codex/types is taken");
     assert_eq!(project.create_entity_type("…").unwrap().as_str(), "type-2");
     assert!(project.create_entity_type(" ").is_err());
 
@@ -71,7 +71,7 @@ to = "character"
 [display]
 compact = true
 "#;
-    fs::write(root.join("bible/types/ship.toml"), text).unwrap();
+    fs::write(root.join("codex/types/ship.toml"), text).unwrap();
     let mut project = Project::open(&root).unwrap();
     let id = slug("ship");
     let mut ty = project.entity_type(&id).unwrap().clone();
@@ -143,24 +143,24 @@ fn changing_plural_moves_the_folder() {
     let mut ty = project.entity_type(&id).unwrap().clone();
     ty.plural = slug("people");
     project.save_entity_type(&id, ty.clone()).unwrap();
-    assert!(!project.root().join("bible/characters").exists());
-    assert_eq!(project.entity_path(&mara).unwrap(), project.root().join("bible/people/mara.md"));
+    assert!(!project.root().join("codex/characters").exists());
+    assert_eq!(project.entity_path(&mara).unwrap(), project.root().join("codex/people/mara.md"));
     assert!(project.entity_path(&mara).unwrap().is_file());
     let reopened = Project::open(project.root()).unwrap();
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
     assert!(reopened.entity(&mara).is_some());
 
     // A non-empty folder in the way is refused; an empty one isn't.
-    let crowd = project.root().join("bible/crowd");
+    let crowd = project.root().join("codex/crowd");
     fs::create_dir_all(&crowd).unwrap();
     fs::write(crowd.join("x.md"), "").unwrap();
     ty.plural = slug("crowd");
     assert!(matches!(project.save_entity_type(&id, ty.clone()), Err(Error::Invalid(_))));
     assert!(project.entity_path(&mara).unwrap().is_file());
-    fs::create_dir_all(project.root().join("bible/folk")).unwrap();
+    fs::create_dir_all(project.root().join("codex/folk")).unwrap();
     ty.plural = slug("folk");
     project.save_entity_type(&id, ty).unwrap();
-    assert!(project.root().join("bible/folk/mara.md").is_file());
+    assert!(project.root().join("codex/folk/mara.md").is_file());
 }
 
 #[test]
@@ -199,13 +199,32 @@ fn delete_entity_type() {
     project.delete_entity_type(&ship).unwrap();
     assert!(project.entity_type(&ship).is_none());
     assert!(!project.entity_type_path(&ship).exists());
-    assert!(!project.root().join("bible/ships").exists());
+    assert!(!project.root().join("codex/ships").exists());
     assert!(project.delete_entity_type(&ship).is_err());
 
     // A folder with other files in it is kept.
     let item = slug("item");
-    fs::create_dir_all(project.root().join("bible/items")).unwrap();
-    fs::write(project.root().join("bible/items/README.txt"), "mine").unwrap();
+    fs::create_dir_all(project.root().join("codex/items")).unwrap();
+    fs::write(project.root().join("codex/items/README.txt"), "mine").unwrap();
     project.delete_entity_type(&item).unwrap();
-    assert!(project.root().join("bible/items/README.txt").is_file());
+    assert!(project.root().join("codex/items/README.txt").is_file());
+}
+
+#[test]
+fn groups_and_folders_are_checked() {
+    let (_dir, mut project) = temp_project();
+    let ty = project.create_entity_type("Calendar").unwrap();
+    assert_eq!(project.entity_type(&ty).unwrap().plural.as_str(), "calendars-2", "codex/calendars is taken");
+
+    let character = slug("character");
+    let before = project.entity_type(&character).unwrap().clone();
+    let mut refused = |change: &dyn Fn(&mut EntityType)| {
+        let mut ty = before.clone();
+        change(&mut ty);
+        project.save_entity_type(&character, ty).unwrap_err().to_string()
+    };
+    assert!(refused(&|ty| ty.plural = slug("calendars")).contains("reserved"));
+    assert!(refused(&|ty| ty.groups[1].id = slug("main")).contains("more than once"));
+    assert!(refused(&|ty| ty.groups[0].name = " ".into()).contains("needs a name"));
+    assert!(refused(&|ty| ty.fields[0].key = "group".into()).contains("built in"));
 }

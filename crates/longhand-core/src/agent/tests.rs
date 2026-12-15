@@ -20,7 +20,7 @@ fn project() -> (tempfile::TempDir, Project) {
 }
 
 fn claude() -> Agent {
-    Agent { name: "claude".into(), task: Some("Bible pass".into()) }
+    Agent { name: "claude".into(), task: Some("Codex pass".into()) }
 }
 
 fn input(kind: &str, id: Option<&str>, name: Option<&str>, fields: Value) -> EntityInput {
@@ -29,6 +29,7 @@ fn input(kind: &str, id: Option<&str>, name: Option<&str>, fields: Value) -> Ent
         kind: slug(kind),
         id: id.map(slug),
         name: name.map(str::to_owned),
+        group: None,
         fields: map.into_iter().collect(),
         prose: None,
         sources: Vec::new(),
@@ -90,7 +91,7 @@ fn ship_type(project: &mut Project) -> Slug {
     .unwrap();
     let id = slug("ship");
     let outcome = project.agent_upsert_entity_type(&claude(), &id, ty, "Ships matter here.").unwrap();
-    assert_eq!(outcome, WriteOutcome::Created { id: id.clone(), path: PathBuf::from("bible/types/ship.toml") });
+    assert_eq!(outcome, WriteOutcome::Created { id: id.clone(), path: PathBuf::from("codex/types/ship.toml") });
     id
 }
 

@@ -28,8 +28,8 @@ fn open<'a>(
     });
     let dir = tempfile::tempdir().unwrap();
     let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
-    fs::create_dir_all(root.join("timeline/calendars")).unwrap();
-    fs::write(root.join("timeline/calendars/calder.toml"), CALDER).unwrap();
+    fs::create_dir_all(root.join("codex/calendars")).unwrap();
+    fs::write(root.join("codex/calendars/calder.toml"), CALDER).unwrap();
     let project = Project::open(&root).unwrap();
     let id = slug(id);
     let text = project.calendar_text(&id).unwrap_or(GREGORIAN_TOML).to_owned();

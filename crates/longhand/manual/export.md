@@ -21,7 +21,7 @@ Longhand saves your work first, then exports in the background, so you can go on
 - The chapters and scenes of the manuscript, in the binder's order. Unplaced scenes are never exported.
 - Chapter titles become headings. Scene titles are your own labels and are left out; the scenes of a chapter are separated by a scene break (`* * *`, or `#` in a standard manuscript). A scene with no text is left out, without a break of its own.
 - Italics, bold, block quotes, centered blocks, small caps and footnotes come along as you wrote them (see [the Markdown dialect](writing.md)). Footnotes are numbered through the whole book.
-- Never exported: synopses and other scene details, comments and suggestions, revision marks, the story bible and the story records.
+- Never exported: synopses and other scene details, comments and suggestions, revision marks, the Codex and the story records.
 
 **Scenes** chooses which scenes go in by their status: **All scenes**, **Outline and up**, **Draft and up**, **Revised and up** or **Final only**. A chapter left with no scene is left out. The line under it counts what will be exported: "12 chapters, 48 scenes, 84,210 words". The choice starts at the project's `include` setting (see [Export settings](#export-settings)).
 

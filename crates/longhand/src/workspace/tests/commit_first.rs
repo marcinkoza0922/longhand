@@ -15,10 +15,10 @@ use crate::bottom_panel::HistoryScope;
 use crate::ui_state::UiStateStore;
 use crate::workspace::{ShowHistory, UndoAgentTask, Workspace};
 
-const TOBIN: &str = "bible/characters/tobin.md";
+const TOBIN: &str = "codex/characters/tobin.md";
 const WEDDING: &str = "timeline/events/the-wedding.toml";
-const CALDER: &str = "timeline/calendars/calder.toml";
-const LOCATION: &str = "bible/types/location.toml";
+const CALDER: &str = "codex/calendars/calder.toml";
+const LOCATION: &str = "codex/types/location.toml";
 
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
@@ -135,12 +135,12 @@ fn nothing_is_restored_if_the_commit_before_fails(cx: &mut TestAppContext) {
 #[gpui::test]
 fn an_agents_task_isnt_undone_if_the_commit_before_fails(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    let sheet = root.join("bible/characters/ivo.md");
+    let sheet = root.join("codex/characters/ivo.md");
     fs::write(&sheet, "---\nid: ivo\ntype: character\nname: Ivo\nprovenance: agent\n---\n").unwrap();
     let mut vcs = Vcs::open_or_init(&root).unwrap();
     let limits = longhand_core::manifest::Versioning::default();
     let agent = Author::agent("claude-code");
-    vcs.commit_paths(&["bible/characters/ivo.md"], "Build the bible", &agent, None, &limits).unwrap();
+    vcs.commit_paths(&["codex/characters/ivo.md"], "Build the Codex", &agent, None, &limits).unwrap();
     workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
     cx.dispatch_action(ShowHistory);
     workspace.update(cx, |ws, cx| ws.bottom_panel.update(cx, |p, cx| p.set_history_scope(HistoryScope::Project, cx)));

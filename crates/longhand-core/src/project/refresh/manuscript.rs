@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashSet};
 
 use super::{ExternalChanges, Seen, same_toml};
 use crate::project::{
-    ANNOTATIONS_DIR, FORMAT_VERSION, MANIFEST_FILE, Manifest, Problem, SCENES_DIR, STRUCTURE_FILE, SceneAnnotations,
+    ANNOTATIONS_DIR, MANIFEST_FILE, Manifest, Problem, SCENES_DIR, STRUCTURE_FILE, SceneAnnotations,
     Structure, files_with_extension, markdown_files,
 };
 use crate::project::scenes::parse_scene;
@@ -19,15 +19,10 @@ impl Project {
         }
         let Some(text) = self.read_or_report(&path) else { return };
         let manifest = match toml::from_str::<Manifest>(&text) {
-            Ok(m) if m.format > FORMAT_VERSION => {
-                let message = format!(
-                    "this project now uses format {}, which this version of Longhand doesn't understand; \
-                     kept the settings it opened with",
-                    m.format
-                );
-                return self.report(&path, message);
-            }
-            Ok(m) => m,
+            Ok(m) => match m.check_format() {
+                Ok(()) => m,
+                Err(e) => return self.report(&path, format!("{e}; kept the settings it opened with")),
+            },
             Err(e) => return self.report(&path, Error::parse(&path, e).to_string()),
         };
         self.replace_problems(&path, []);

@@ -129,7 +129,7 @@ pub enum SceneEditorEvent {
 #[derive(Clone)]
 pub struct Links {
     pub linker: std::rc::Rc<longhand_core::mentions::Linker>,
-    pub cards: crate::bible::Cards,
+    pub cards: crate::codex::Cards,
     /// An entity not to link: the one whose sheet this editor shows.
     pub exclude: Option<longhand_core::Slug>,
 }

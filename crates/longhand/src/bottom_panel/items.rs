@@ -99,7 +99,7 @@ impl ReviewItem {
 pub enum BottomPanelEvent {
     /// Open what a Review row is about: a note's scene at the note, a
     /// proposal's record.
-    Activate(ReviewItem),
+    Activate(Box<ReviewItem>),
     Accept(String),
     Reject(String),
     /// History: open a file a commit changed (relative to the project root).

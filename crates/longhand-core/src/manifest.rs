@@ -9,7 +9,7 @@ use crate::research::ImageOverrides;
 pub const MANIFEST_FILE: &str = "longhand.toml";
 
 /// Version of the on-disk format this build writes.
-pub const FORMAT_VERSION: u32 = 1;
+pub const FORMAT_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Manifest {
@@ -53,6 +53,27 @@ pub struct Manifest {
 }
 
 impl Manifest {
+    /// Whether this version reads the manifest's `format`. Older ones aren't
+    /// updated while Longhand is in development
+    /// (`docs/design/sections/codex.md`, "Existing novels").
+    pub fn check_format(&self) -> crate::Result<()> {
+        use std::cmp::Ordering;
+        let message = match self.format.cmp(&FORMAT_VERSION) {
+            Ordering::Equal => return Ok(()),
+            Ordering::Greater => format!(
+                "this project uses format {}, but this version of Longhand only understands format {FORMAT_VERSION}; \
+                 please update Longhand",
+                self.format
+            ),
+            Ordering::Less => format!(
+                "this project was made by an older version of Longhand (format {}), and this version can only open \
+                 format {FORMAT_VERSION}",
+                self.format
+            ),
+        };
+        Err(crate::Error::Invalid(message))
+    }
+
     pub fn new(title: impl Into<String>) -> Self {
         Self {
             format: FORMAT_VERSION,

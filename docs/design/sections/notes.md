@@ -1,0 +1,95 @@
+# Notes (milestone 17)
+
+Whatever the writer wants to keep, organised as they like. Notes are loose
+where the Codex is canonical: nothing links to them, and nothing depends on
+them. Until now `notes/` was only written by imports and read by search.
+
+## Folders and files
+
+- **Notes are the files in `notes/`**, and folders on disk are folders in
+  the binder, at any depth. There is no list of them anywhere else: what
+  the writer moves in the file manager moves in the app.
+- **A note's name is its file's name** (`Ideas for act two.md`), with no id
+  and no frontmatter needed. Renaming the note renames the file. Characters
+  a file system refuses are refused with a message, and a taken name gets a
+  number, as imports do.
+- **Order**: folders first, then notes, alphabetically, numbers by value.
+- **`.md` and `.txt` files are notes.** Others are left alone and not
+  listed ([research](../version-control/milestone-9.md) is for those);
+  hidden files and links to outside the project are skipped.
+- A new novel's Notes is empty, and the row is shown even so.
+
+## In the app
+
+- **Commands**: **New note** and **New folder**, in the selected folder, or
+  beside the selected note; **New note from template…**; Rename…; **Move to
+  folder…**; Delete…. They are in the context menu and the palette.
+- **Deleting** asks and commits a snapshot first, as for scenes. A folder's
+  dialog counts everything in it, unlisted files included. If some of it
+  isn't in version control (too large, or ignored), the dialog names those
+  files and the folder can't be deleted from the app.
+- **A note opens in the prose editor**, with its views, spelling and
+  grammar, history and find. Names of Codex entries are linked in it, to
+  open them; that doesn't count as a mention, and the inspector's
+  "Mentioned in" stays about scenes. A `.txt` file opens in Source view.
+- **Search results** in notes open the note, where they couldn't before,
+  and **Go to anything** lists notes with their folder.
+- **Changes from outside** reload as for scenes. UI state is kept by path
+  and follows a rename made in the app.
+
+## Notes with fields
+
+**New note from template…** offers the novel's entity types. The note gets
+the type's fields, shown as a form above the prose, as on a sheet:
+
+```markdown
+---
+template: character
+aliases: [the ferryman]
+---
+
+Maybe Tobin's father? Decide before Part Two.
+```
+
+- **It isn't an entity.** Its name and aliases aren't linked, nothing can
+  refer to it, it isn't in the inspector, and agents' entity tools don't
+  list it. The header says "Note · Character fields".
+- Templates are the entity types: there is no second format to define. A
+  blank note can have a template set later, or removed (its fields stay in
+  the file).
+- Frontmatter without `template` is the writer's own, from another tool
+  perhaps. It is shown as text and never rewritten. A `template` that
+  names no type shows the fields read-only.
+
+## To the Codex and back
+
+- **Move to Codex…** makes the note an entry: of its template's type, or of
+  one the writer picks. The file's name becomes the entry's name, its
+  fields and prose are kept, and its provenance is `human`. The note's file
+  goes, and the new sheet opens.
+- **Move to Notes…** does the reverse, into a folder the writer picks. It
+  says how many references and links the entry has, as deleting it does:
+  they are left and point nowhere.
+- **Going back restores them.** The note keeps the entry's id, as
+  `codex_id` in its frontmatter, and Move to Codex uses it again if it is
+  free. The group and any field the type doesn't have are kept the same
+  way.
+- Each is one commit, after a snapshot.
+
+## Agents
+
+Notes are the writer's scratch space. Agents find and read them with
+`search` (scope `everything`), as today, and have no tool to write them.
+The generated `AGENTS.md` says that notes aren't canon: what they say isn't
+evidence for a Codex entry or a finding.
+
+## Not in this milestone
+
+Templates other than entity types, links to notes, pictures in notes, and
+`research/` in the binder.
+
+## Testing
+
+- Core: names (case, reserved characters, numbers), folders moved and
+  deleted, links leading out of the project, unlisted files; a round trip
+  from the Codex to Notes and back keeps the id, fields, group and prose.

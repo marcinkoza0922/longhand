@@ -205,6 +205,12 @@ impl Project {
                 name => meta.name = name.to_owned(),
             }
         }
+        match input.group.as_deref().map(str::trim) {
+            None => {}
+            Some("") => meta.group = None,
+            Some(group) if ty.group(group).is_some() => meta.group = Some(group.to_owned()),
+            Some(group) => errors.push(no_group(ty, group)),
+        }
         for (key, value) in &input.fields {
             match self.check_field(ty, &meta, key, value) {
                 Ok(value) => meta.set_field(key, value),
@@ -237,6 +243,14 @@ impl Project {
             }
         }
         Ok(doc)
+    }
+}
+
+fn no_group(ty: &EntityType, group: &str) -> String {
+    let groups: Vec<&str> = ty.groups.iter().map(|g| g.id.as_str()).collect();
+    match groups.as_slice() {
+        [] => format!("{} has no groups, so \"{group}\" can't be one", ty.name),
+        _ => format!("{} has no group \"{group}\"; its groups are: {}", ty.name, groups.join(", ")),
     }
 }
 

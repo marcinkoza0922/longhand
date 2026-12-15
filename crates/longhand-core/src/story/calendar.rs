@@ -1,4 +1,4 @@
-//! Calendars: `timeline/calendars/<id>.toml`, and the tick line every
+//! Calendars: `codex/calendars/<id>.toml`, and the tick line every
 //! calendar maps to (`docs/design/file-formats/calendars-and-times.md`).
 //!
 //! A tick is a second. Tick 0 is the start of 1-01-01 in the default
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::time::Date;
 use crate::Slug;
 
-pub const CALENDARS_DIR: &str = "timeline/calendars";
+pub const CALENDARS_DIR: &str = "codex/calendars";
 
 /// The id of the built-in calendar.
 pub const GREGORIAN: &str = "gregorian";

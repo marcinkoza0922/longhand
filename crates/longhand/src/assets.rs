@@ -1,36 +1,28 @@
-//! The app's assets: GPUI Kit's default icons plus the few others Longhand
-//! draws (the default bundle holds only the icons components use).
+//! The app's assets: every Lucide icon. The default bundle holds only the
+//! icons components use, and an entity type's file can name any.
 
 use std::borrow::Cow;
 
 use gpui_kit::*;
 
-gpui_kit::assets::icon_assets!(
-    ExtraIcons,
-    [
-        CircleDashed, CircleQuestionMark, Flag, GitCompareArrows, Highlighter, MessageSquareText, PanelBottomClose,
-        PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, PencilLine, RotateCcw, Shuffle,
-        SpellCheck2, Unlink, WholeWord, X
-    ]
-);
-
 pub struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        if let Some(bytes) = ExtraIcons.load(path)? {
-            return Ok(Some(bytes));
-        }
-        assets::Assets.load(path)
+        assets::AllAssets.load(path)
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-        let mut paths = assets::Assets.list(path)?;
-        paths.extend(ExtraIcons.list(path)?);
-        paths.sort();
-        paths.dedup();
-        Ok(paths)
+        assets::AllAssets.list(path)
     }
+}
+
+/// The icon an entity type's file names (`user`, `book-open`), or a general
+/// one if it names none, or one that doesn't exist.
+pub fn type_icon(name: Option<&str>) -> SharedString {
+    name.map(|name| format!("icons/{}.svg", name.trim()))
+        .filter(|path| Assets.load(path).is_ok_and(|icon| icon.is_some()))
+        .map_or_else(|| assets::IconName::Shapes.path(), Into::into)
 }
 
 #[cfg(test)]
@@ -38,14 +30,26 @@ mod tests {
     use gpui::AssetSource as _;
     use longhand_core::finding::FindingKind;
 
-    use super::Assets;
+    use super::{Assets, type_icon};
 
     /// An icon that isn't bundled draws nothing, without an error.
     #[test]
     fn every_finding_kinds_icon_is_bundled() {
         for kind in FindingKind::ALL {
             let path = crate::story::colors::finding_icon(kind).path();
-            assert!(Assets.load(&path).unwrap().is_some(), "{kind:?}: add its icon to ExtraIcons ({path})");
+            assert!(Assets.load(&path).unwrap().is_some(), "{kind:?}: no such icon ({path})");
         }
+    }
+
+    #[test]
+    fn type_icons_are_lucides_by_name() {
+        for (id, text) in longhand_core::entity::DEFAULT_TYPES {
+            let ty: longhand_core::entity::EntityType = toml::from_str(text).unwrap();
+            let icon = ty.icon.unwrap();
+            assert_eq!(type_icon(Some(&icon)).as_ref(), format!("icons/{icon}.svg"), "{id}");
+        }
+        assert_eq!(type_icon(Some("sailboat")).as_ref(), "icons/sailboat.svg");
+        assert_eq!(type_icon(Some("no-such-icon")), type_icon(None));
+        assert!(Assets.load(&type_icon(None)).unwrap().is_some());
     }
 }

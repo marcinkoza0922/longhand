@@ -1,7 +1,7 @@
 //! Read tools. Their text is written for a model: Markdown, with TOML for
 //! records.
 //!
-//! Each group of tools has a submodule (overview, manuscript, bible,
+//! Each group of tools has a submodule (overview, manuscript, codex,
 //! annotations); this file holds the helpers they share with the other tools.
 
 use std::ops::Range;
@@ -13,12 +13,12 @@ use longhand_core::{Project, Slug};
 use serde::Serialize;
 
 mod annotations;
-mod bible;
+mod codex;
 mod manuscript;
 mod overview;
 
 pub use annotations::{list_annotations, list_proposals};
-pub use bible::{list_entities, list_entity_types, list_mentions, read_entity};
+pub use codex::{list_entities, list_entity_types, list_mentions, read_entity};
 pub use manuscript::{list_structure, read_scene};
 #[cfg(test)]
 pub use overview::progress_lines;

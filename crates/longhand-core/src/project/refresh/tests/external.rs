@@ -54,7 +54,7 @@ fn scenes_added_and_removed_outside() {
 fn entities_added_changed_and_removed_outside() {
     let (_dir, mut project, scene, mara) = project_with_content();
     let root = project.root().to_path_buf();
-    let reyes_path = root.join("bible/characters/reyes.md");
+    let reyes_path = root.join("codex/characters/reyes.md");
     fs::write(&reyes_path, "---\nid: reyes\ntype: character\nname: Reyes\naliases: [The captain]\n---\n\nOld.").unwrap();
 
     let changes = project.refresh();
@@ -122,7 +122,7 @@ fn types_structure_and_manifest() {
     project.refresh();
     let root = project.root().to_path_buf();
 
-    fs::write(root.join("bible/types/ship.toml"), "name = \"Ship\"\nplural = \"ships\"\n").unwrap();
+    fs::write(root.join("codex/types/ship.toml"), "name = \"Ship\"\nplural = \"ships\"\n").unwrap();
     replace_in(&project.entity_type_path(&slug("item")), "name = \"Item\"", "name = \"Object\"");
     fs::remove_file(project.entity_type_path(&slug("concept"))).unwrap();
     let changes = project.refresh();
@@ -130,8 +130,8 @@ fn types_structure_and_manifest() {
     assert_eq!(project.entity_type(&slug("item")).unwrap().name, "Object");
     assert!(project.entity_type(&slug("concept")).is_none());
     // Sheets of a new type are found.
-    fs::create_dir_all(root.join("bible/ships")).unwrap();
-    fs::write(root.join("bible/ships/gull.md"), "---\nid: gull\ntype: ship\nname: The Gull\n---\n").unwrap();
+    fs::create_dir_all(root.join("codex/ships")).unwrap();
+    fs::write(root.join("codex/ships/gull.md"), "---\nid: gull\ntype: ship\nname: The Gull\n---\n").unwrap();
     assert_eq!(project.refresh().entities, [slug("gull")].into());
 
     let structure = root.join(STRUCTURE_FILE);

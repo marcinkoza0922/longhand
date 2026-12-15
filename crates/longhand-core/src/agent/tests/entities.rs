@@ -10,7 +10,7 @@ fn creates_an_entity_as_agent() {
     new.prose = Some("\n\nGrey eyes.".into());
     let outcome = project.agent_upsert_entity(&claude(), new).unwrap();
     let id = slug("mara-voss");
-    let path = PathBuf::from("bible/characters/mara-voss.md");
+    let path = PathBuf::from("codex/characters/mara-voss.md");
     assert_eq!(outcome, WriteOutcome::Created { id: id.clone(), path: path.clone() });
     assert_eq!(outcome.paths(), std::slice::from_ref(&path));
 
@@ -69,7 +69,7 @@ fn refuses_unknown_types_and_fields_listing_whats_allowed() {
         input("character", None, Some("Mara"), json!({ "eyes": "grey", "hair": "red" })),
     ));
     assert!(error.contains("no field \"eyes\"") && error.contains("no field \"hair\""), "{error}");
-    assert!(error.contains("role (enum: protagonist, antagonist, supporting, minor)"), "{error}");
+    assert!(error.contains("role (enum: protagonist, antagonist, ally, rival, mentor, other)"), "{error}");
     assert!(error.contains("born (date)") && error.contains("aliases (list)"), "{error}");
     assert!(project.entity(&slug("mara")).is_none(), "nothing was written");
 
@@ -176,7 +176,7 @@ fn checks_numbers_and_dates() {
 #[test]
 fn updates_agent_entities_in_place_with_merge_semantics() {
     let (_dir, mut project) = project();
-    let fields = json!({ "role": "minor", "summary": "A sailor.", "aliases": ["M"] });
+    let fields = json!({ "role": "rival", "summary": "A sailor.", "aliases": ["M"] });
     let mut first = input("character", None, Some("Mara"), fields);
     first.prose = Some("Notes.".into());
     project.agent_upsert_entity(&claude(), first).unwrap();
@@ -184,7 +184,7 @@ fn updates_agent_entities_in_place_with_merge_semantics() {
 
     let change = input("character", Some("mara"), None, json!({ "role": "protagonist", "aliases": null }));
     let outcome = project.agent_upsert_entity(&claude(), change).unwrap();
-    assert_eq!(outcome, WriteOutcome::Updated { id: id.clone(), path: PathBuf::from("bible/characters/mara.md") });
+    assert_eq!(outcome, WriteOutcome::Updated { id: id.clone(), path: PathBuf::from("codex/characters/mara.md") });
     let entity = project.entity(&id).unwrap();
     assert_eq!(entity.meta().provenance, Provenance::Agent, "an agent's write keeps it agent");
     assert_eq!(entity.meta().field("role"), Some(json!("protagonist")));
@@ -211,14 +211,14 @@ fn an_agent_entity_changed_on_disk_is_not_overwritten() {
     project.agent_upsert_entity(&claude(), input("character", None, Some("Mara"), json!({}))).unwrap();
     let path = project.entity_path(&slug("mara")).unwrap();
     fs::write(&path, fs::read_to_string(&path).unwrap() + "Edited elsewhere.\n").unwrap();
-    let result = project.agent_upsert_entity(&claude(), input("character", Some("mara"), None, json!({ "role": "minor" })));
+    let result = project.agent_upsert_entity(&claude(), input("character", Some("mara"), None, json!({ "role": "rival" })));
     assert!(matches!(result, Err(Error::ChangedOnDisk(_))), "{result:?}");
 }
 
 #[test]
 fn human_and_confirmed_entities_get_proposals() {
     let (_dir, mut project) = project();
-    let id = human_entity(&mut project, "character", "Mara", json!({ "role": "minor" }));
+    let id = human_entity(&mut project, "character", "Mara", json!({ "role": "rival" }));
     let before = file_text(&project, &id);
 
     let mut change = input("character", Some("mara"), None, json!({ "role": "protagonist" }));
@@ -233,10 +233,10 @@ fn human_and_confirmed_entities_get_proposals() {
 
     let p = project.proposal(&proposal).unwrap();
     assert_eq!(p.author, "agent:claude");
-    assert_eq!(p.task.as_deref(), Some("Bible pass"));
+    assert_eq!(p.task.as_deref(), Some("Codex pass"));
     assert_eq!(p.note, "She drives the plot from scene 3.");
     assert_eq!(p.target, Target::Entity(id.clone()));
-    assert_eq!(p.path, "bible/characters/mara.md");
+    assert_eq!(p.path, "codex/characters/mara.md");
     assert_eq!(p.base, before);
     assert_eq!(project.proposal_state(&p), ProposalState::Current);
     assert!(p.proposed.contains("role: protagonist") && p.proposed.contains("provenance: human"), "{}", p.proposed);
@@ -248,7 +248,7 @@ fn human_and_confirmed_entities_get_proposals() {
     assert_eq!(meta.provenance, Provenance::Human);
 
     project.set_entity_provenance(&id, Provenance::Confirmed).unwrap();
-    let outcome = project.agent_upsert_entity(&claude(), input("character", Some("mara"), None, json!({ "role": "minor" })));
+    let outcome = project.agent_upsert_entity(&claude(), input("character", Some("mara"), None, json!({ "role": "rival" })));
     let WriteOutcome::Proposed { proposal, .. } = outcome.unwrap() else { panic!() };
     assert!(project.proposal(&proposal).unwrap().proposed.contains("provenance: confirmed"));
 }
@@ -256,11 +256,11 @@ fn human_and_confirmed_entities_get_proposals() {
 #[test]
 fn proposals_are_checked_and_no_op_writes_propose_nothing() {
     let (_dir, mut project) = project();
-    let id = human_entity(&mut project, "character", "Mara", json!({ "role": "minor" }));
+    let id = human_entity(&mut project, "character", "Mara", json!({ "role": "rival" }));
     let bad = input("character", Some("mara"), None, json!({ "role": "x" }));
     let error = message(project.agent_upsert_entity(&claude(), bad));
     assert!(error.contains("options"), "{error}");
-    let mut same = input("character", Some("mara"), Some("Mara"), json!({ "role": "minor" }));
+    let mut same = input("character", Some("mara"), Some("Mara"), json!({ "role": "rival" }));
     same.prose = Some("Written by the writer.".into());
     assert_eq!(project.agent_upsert_entity(&claude(), same).unwrap(), WriteOutcome::Unchanged { id });
     assert!(project.proposals().0.is_empty());
@@ -272,14 +272,14 @@ fn proposing_again_replaces_and_builds_on_the_earlier_proposal() {
     let id = human_entity(&mut project, "character", "Mara", json!({}));
     let change = |fields| input("character", Some("mara"), None, fields);
 
-    let first = project.agent_upsert_entity(&claude(), change(json!({ "role": "minor" }))).unwrap();
+    let first = project.agent_upsert_entity(&claude(), change(json!({ "role": "rival" }))).unwrap();
     let WriteOutcome::Proposed { proposal: p1, .. } = first else { panic!() };
     let second = project.agent_upsert_entity(&claude(), change(json!({ "summary": "A sailor." }))).unwrap();
     let WriteOutcome::Proposed { proposal: p2, .. } = second else { panic!() };
     assert_eq!(p1, p2, "one open proposal per record per agent");
     let (all, _) = project.proposals();
     assert_eq!(all.len(), 1);
-    assert!(all[0].proposed.contains("role: minor") && all[0].proposed.contains("summary: A sailor."), "{}", all[0].proposed);
+    assert!(all[0].proposed.contains("role: rival") && all[0].proposed.contains("summary: A sailor."), "{}", all[0].proposed);
 
     // Repeating it changes nothing.
     let again = project.agent_upsert_entity(&claude(), change(json!({ "summary": "A sailor." }))).unwrap();
@@ -296,9 +296,9 @@ fn proposing_again_replaces_and_builds_on_the_earlier_proposal() {
     // Once the record changes, a new proposal starts from the file again.
     let meta = project.entity(&id).unwrap().meta().clone();
     project.save_entity(meta, "Rewritten.\n").unwrap();
-    project.agent_upsert_entity(&claude(), change(json!({ "role": "supporting" }))).unwrap();
+    project.agent_upsert_entity(&claude(), change(json!({ "role": "ally" }))).unwrap();
     let p = project.proposal(&p1).unwrap();
-    assert!(p.proposed.contains("role: supporting") && !p.proposed.contains("summary"), "{}", p.proposed);
+    assert!(p.proposed.contains("role: ally") && !p.proposed.contains("summary"), "{}", p.proposed);
     assert_eq!(project.proposal_state(&p), ProposalState::Current);
 
     // Taking every change back withdraws it.
@@ -306,4 +306,26 @@ fn proposing_again_replaces_and_builds_on_the_earlier_proposal() {
     assert_eq!(back, WriteOutcome::Unchanged { id });
     assert!(project.proposal(&p1).is_err(), "withdrawn");
     assert_eq!(project.proposals().0.len(), 1, "the other agent's stays");
+}
+
+#[test]
+fn groups_are_the_types() {
+    let (_dir, mut project) = project();
+    let grouped = |id: Option<&str>, name: Option<&str>, group: &str| EntityInput {
+        group: Some(group.into()),
+        ..input("character", id, name, json!({}))
+    };
+    let unknown = message(project.agent_upsert_entity(&claude(), grouped(None, Some("Reyes"), "extras")));
+    assert!(unknown.contains("main, supporting, minor"), "{unknown}");
+    project.agent_upsert_entity(&claude(), grouped(None, Some("Reyes"), "minor")).unwrap();
+    let group = |project: &Project| project.entity(&slug("reyes")).unwrap().meta().group.clone();
+    assert_eq!(group(&project).as_deref(), Some("minor"));
+    // Not given, it stays; empty takes it out.
+    project.agent_upsert_entity(&claude(), input("character", Some("reyes"), Some("Captain Reyes"), json!({}))).unwrap();
+    assert_eq!(group(&project).as_deref(), Some("minor"));
+    project.agent_upsert_entity(&claude(), grouped(Some("reyes"), None, "")).unwrap();
+    assert_eq!(group(&project), None);
+
+    let no_groups = EntityInput { group: Some("main".into()), ..input("item", None, Some("Compass"), json!({})) };
+    assert!(message(project.agent_upsert_entity(&claude(), no_groups)).contains("no groups"));
 }

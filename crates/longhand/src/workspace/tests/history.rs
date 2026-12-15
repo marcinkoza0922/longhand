@@ -76,12 +76,12 @@ fn undoing_an_agent_task(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     workspace.update(cx, |ws, cx| ws.commit_blocking(None, cx));
     // An agent adds a character, in a commit of its own (as the MCP server makes them).
-    let sheet = root.join("bible/characters/ivo.md");
+    let sheet = root.join("codex/characters/ivo.md");
     fs::create_dir_all(sheet.parent().unwrap()).unwrap();
     fs::write(&sheet, "---\nid: ivo\ntype: character\nname: Ivo\nprovenance: agent\n---\n").unwrap();
     let mut vcs = Vcs::open_or_init(&root).unwrap();
     let limits = longhand_core::manifest::Versioning::default();
-    vcs.commit_paths(&["bible/characters/ivo.md"], "Build the bible", &Author::agent("claude-code"), None, &limits).unwrap();
+    vcs.commit_paths(&["codex/characters/ivo.md"], "Build the Codex", &Author::agent("claude-code"), None, &limits).unwrap();
     workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
 
     cx.dispatch_action(ShowHistory);
@@ -95,20 +95,20 @@ fn undoing_an_agent_task(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(!sheet.exists());
     assert!(workspace.read_with(cx, |ws, _| ws.project.entity(&longhand_core::Slug::new("ivo").unwrap()).is_none()));
-    assert_eq!(head_summary(&root), "Undid agent task: Build the bible");
+    assert_eq!(head_summary(&root), "Undid agent task: Build the Codex");
 }
 
 #[gpui::test]
 fn undo_keeps_a_file_changed_while_the_dialog_was_open(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     workspace.update(cx, |ws, cx| ws.commit_blocking(None, cx));
-    let sheet = root.join("bible/characters/ivo.md");
+    let sheet = root.join("codex/characters/ivo.md");
     fs::create_dir_all(sheet.parent().unwrap()).unwrap();
     fs::write(&sheet, "---\nid: ivo\ntype: character\nname: Ivo\nprovenance: agent\n---\n").unwrap();
     let mut vcs = Vcs::open_or_init(&root).unwrap();
     let limits = longhand_core::manifest::Versioning::default();
     let agent = Author::agent("claude-code");
-    let out = vcs.commit_paths(&["bible/characters/ivo.md"], "Build the bible", &agent, None, &limits).unwrap();
+    let out = vcs.commit_paths(&["codex/characters/ivo.md"], "Build the Codex", &agent, None, &limits).unwrap();
     let task = out.commit.unwrap();
 
     // The plan shown deletes the sheet; then the agent writes it again.

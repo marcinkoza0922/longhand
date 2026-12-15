@@ -70,30 +70,30 @@ fn undoing_an_agent_task() {
     let (_dir, root, mut vcs) = setup();
     let scene_path = root.join(SCENES_DIR).join("dockside.md");
     fs::write(&scene_path, "---\ntitle: Dockside\n---\n\nThe ship came in on the evening tide.\n").unwrap();
-    fs::create_dir_all(root.join("bible/characters")).unwrap();
-    fs::write(root.join("bible/characters/mara.md"), "Mara, as the writer wrote her.").unwrap();
-    fs::write(root.join("bible/characters/tom.md"), "Tom.").unwrap();
+    fs::create_dir_all(root.join("codex/characters")).unwrap();
+    fs::write(root.join("codex/characters/mara.md"), "Mara, as the writer wrote her.").unwrap();
+    fs::write(root.join("codex/characters/tom.md"), "Tom.").unwrap();
     commit(&mut vcs, &author());
 
     // The agent's task: adds a sheet, changes two, adds an annotation.
-    fs::write(root.join("bible/characters/ivo.md"), "Ivo, added by the agent.").unwrap();
-    fs::write(root.join("bible/characters/mara.md"), "Mara, rewritten by the agent.").unwrap();
-    fs::write(root.join("bible/characters/tom.md"), "Tom, by the agent.").unwrap();
+    fs::write(root.join("codex/characters/ivo.md"), "Ivo, added by the agent.").unwrap();
+    fs::write(root.join("codex/characters/mara.md"), "Mara, rewritten by the agent.").unwrap();
+    fs::write(root.join("codex/characters/tom.md"), "Tom, by the agent.").unwrap();
     fs::create_dir_all(root.join("annotations")).unwrap();
     let agent_note = r#"{"id":"a1","kind":"comment","author":"agent:claude-code","anchor":{"quote":"evening tide","type":"TextQuoteSelector"},"body":"Which tide?"}"#;
     fs::write(root.join("annotations/dockside.jsonl"), format!("{agent_note}\n")).unwrap();
     let task = commit(&mut vcs, &Author::agent("claude-code"));
 
     // Since then the writer edited Tom and replied with a comment of their own.
-    fs::write(root.join("bible/characters/tom.md"), "Tom, edited by the writer since.").unwrap();
+    fs::write(root.join("codex/characters/tom.md"), "Tom, edited by the writer since.").unwrap();
     let writer_note = r#"{"id":"w1","kind":"comment","author":"human","anchor":{"quote":"The ship","type":"TextQuoteSelector"},"body":"Name the ship."}"#;
     fs::write(root.join("annotations/dockside.jsonl"), format!("{agent_note}\n{writer_note}\n")).unwrap();
 
     let plan = undo::plan(&root, &task).unwrap();
     let action = |path: &str| plan.steps.iter().find(|s| s.path == path).map(|s| s.action.clone()).unwrap();
-    assert_eq!(action("bible/characters/ivo.md"), UndoAction::Delete);
-    assert_eq!(action("bible/characters/mara.md"), UndoAction::Restore(b"Mara, as the writer wrote her.".to_vec()));
-    assert_eq!(action("bible/characters/tom.md"), UndoAction::Kept);
+    assert_eq!(action("codex/characters/ivo.md"), UndoAction::Delete);
+    assert_eq!(action("codex/characters/mara.md"), UndoAction::Restore(b"Mara, as the writer wrote her.".to_vec()));
+    assert_eq!(action("codex/characters/tom.md"), UndoAction::Kept);
     let UndoAction::Merge(Some(merged)) = action("annotations/dockside.jsonl") else { panic!("merged") };
     let merged = String::from_utf8(merged).unwrap();
     assert!(merged.contains("\"w1\"") && !merged.contains("\"a1\""), "{merged}");
@@ -101,9 +101,9 @@ fn undoing_an_agent_task() {
 
     let written = plan.apply(&root).unwrap();
     assert_eq!(written.len(), 3);
-    assert!(!root.join("bible/characters/ivo.md").exists());
-    assert_eq!(fs::read_to_string(root.join("bible/characters/mara.md")).unwrap(), "Mara, as the writer wrote her.");
-    assert_eq!(fs::read_to_string(root.join("bible/characters/tom.md")).unwrap(), "Tom, edited by the writer since.");
+    assert!(!root.join("codex/characters/ivo.md").exists());
+    assert_eq!(fs::read_to_string(root.join("codex/characters/mara.md")).unwrap(), "Mara, as the writer wrote her.");
+    assert_eq!(fs::read_to_string(root.join("codex/characters/tom.md")).unwrap(), "Tom, edited by the writer since.");
 
     // Planned again, everything is undone or kept.
     let again = undo::plan(&root, &task).unwrap();

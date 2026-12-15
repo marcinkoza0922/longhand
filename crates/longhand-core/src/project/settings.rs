@@ -2,7 +2,8 @@
 //! (the checker and the project dictionary), goals and versioning; and the
 //! whole file as Novel settings write it, one key at a time.
 
-use super::{FORMAT_VERSION, MANIFEST_FILE, Manifest, write_atomic, write_toml};
+use super::{MANIFEST_FILE, Manifest, write_atomic, write_toml};
+use crate::manifest::FORMAT_VERSION;
 use crate::{Error, Project, Result};
 
 impl Project {
@@ -74,7 +75,7 @@ impl Project {
     pub fn write_manifest_text(&mut self, text: &str) -> Result<()> {
         let path = self.root.join(MANIFEST_FILE);
         let manifest: Manifest = toml::from_str(text).map_err(|e| Error::parse(&path, e))?;
-        if manifest.id != self.manifest.id || manifest.format > FORMAT_VERSION {
+        if manifest.id != self.manifest.id || manifest.format != FORMAT_VERSION {
             return Err(Error::Invalid(format!("{}: the project's id and format can't change", path.display())));
         }
         write_atomic(&path, text.as_bytes())?;

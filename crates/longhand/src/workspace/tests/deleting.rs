@@ -15,9 +15,9 @@ use crate::story::StoryEvent;
 use crate::ui_state::UiStateStore;
 use crate::workspace::{SaveState, Workspace};
 
-const TOBIN: &str = "bible/characters/tobin.md";
+const TOBIN: &str = "codex/characters/tobin.md";
 const WEDDING: &str = "timeline/events/the-wedding.toml";
-const CALDER: &str = "timeline/calendars/calder.toml";
+const CALDER: &str = "codex/calendars/calder.toml";
 
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
@@ -111,7 +111,7 @@ fn every_kind_of_document_asks(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     for (path, item) in [
         (TOBIN, BinderRef::Entity(slug("tobin"))),
-        ("bible/types/location.toml", BinderRef::EntityType(slug("location"))),
+        ("codex/types/location.toml", BinderRef::EntityType(slug("location"))),
         (WEDDING, BinderRef::Event(slug("the-wedding"))),
         (CALDER, BinderRef::Calendar(slug("calder"))),
     ] {

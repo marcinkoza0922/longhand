@@ -19,7 +19,7 @@ use crate::story::StoryEvent;
 use crate::ui_state::UiStateStore;
 use crate::workspace::{AUTOSAVE_DELAY, Doc, MarkUpToDate, Workspace};
 
-const MARA: &str = "bible/characters/mara-voss.md";
+const MARA: &str = "codex/characters/mara-voss.md";
 const HARBOUR: &str = "manuscript/scenes/harbour.md";
 const ARRIVES: &str = "timeline/events/arrives.toml";
 
@@ -43,7 +43,7 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
     let hash = |id: &str| project.scene_hash(&slug(id)).unwrap();
     let (arrival, harbour) = (hash("untitled-scene"), hash("harbour"));
 
-    fs::create_dir_all(root.join("bible/characters")).unwrap();
+    fs::create_dir_all(root.join("codex/characters")).unwrap();
     fs::write(
         root.join(MARA),
         format!(
@@ -405,7 +405,9 @@ fn the_binder_lists_events_in_story_order(cx: &mut TestAppContext) {
     let items = binder::items(&project, "");
     let story = items.iter().find(|i| i.id == BinderRef::Story.id()).unwrap();
     let groups: Vec<_> = story.children.iter().map(|i| i.label.to_string()).collect();
-    assert_eq!(groups, ["Events", "Facts", "Threads", "Findings", "Calendars"]);
+    assert_eq!(groups, ["Events", "Facts", "Threads", "Findings"]);
+    let codex = items.iter().find(|i| i.id == binder::CODEX.id()).unwrap();
+    assert_eq!(codex.children.last().unwrap().id, binder::CALENDARS.id(), "the calendars are in the Codex");
     let events: Vec<_> = (story.children[0].children.iter())
         .filter_map(|i| match BinderRef::parse(&i.id) {
             Some(BinderRef::Event(id)) => Some(id.to_string()),

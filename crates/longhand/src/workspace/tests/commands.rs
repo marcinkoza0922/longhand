@@ -65,9 +65,9 @@ fn scene_picker_opens_the_scene(cx: &mut TestAppContext) {
 #[gpui::test]
 fn entity_picker_reveals_the_entity_in_the_binder(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup_with_root(cx);
-    fs::create_dir_all(root.join("bible/characters")).unwrap();
+    fs::create_dir_all(root.join("codex/characters")).unwrap();
     fs::write(
-        root.join("bible/characters/mara-voss.md"),
+        root.join("codex/characters/mara-voss.md"),
         "---\nid: mara-voss\ntype: character\nname: Mara Voss\naliases: [the Voss girl]\n---\n",
     )
     .unwrap();

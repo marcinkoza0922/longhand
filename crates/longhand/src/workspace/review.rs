@@ -299,7 +299,7 @@ impl Workspace {
                     let focused = self.prose_editor(cx).is_some_and(|editor| editor.read(cx).is_focused(window, cx));
                     self.reopen(focused, window, cx);
                 }
-                self.bible_changed(cx);
+                self.codex_changed(cx);
                 self.schedule_commit(cx);
             }
             Err(e) => self.report_error(e, cx),

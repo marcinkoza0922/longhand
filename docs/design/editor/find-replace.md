@@ -2,7 +2,7 @@
 
 Searching and replacing across the novel (milestone 11), beyond the open
 document's own find (`Ctrl+F`). A later step, keeping names in the prose in
-step with the story bible, is sketched at the end and still to be planned.
+step with the Codex, is sketched at the end and still to be planned.
 
 ## Find in project
 
@@ -14,7 +14,7 @@ step with the story bible, is sketched at the end and still to be planned.
   replace field focused.
 - **Options**: Match case, Whole word, Regular expression (Rust `regex`; an
   invalid one says why under the field). Scope: **Manuscript** (scenes, in
-  reading order; the default), **Story bible** (entity sheets and story
+  reading order; the default), **Codex** (entity sheets and story
   records, their prose and their fields' text), or **Everything** (both,
   plus notes). The options are kept in the UI state.
 - **Results** are grouped by document in the scope's order (scenes in
@@ -77,7 +77,7 @@ step with the story bible, is sketched at the end and still to be planned.
   field, paragraph and byte offset into the field's text.
 - In an active revision pass, replacements are marked like any other edit.
 
-## Later: names that follow the story bible (to be planned)
+## Later: names that follow the Codex (to be planned)
 
 When the writer renames a character or place on its sheet (or changes an
 alias), Longhand could offer to update the prose to match. Not part of

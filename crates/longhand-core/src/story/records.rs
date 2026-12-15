@@ -1,5 +1,5 @@
 //! Events (`timeline/events/<id>.toml`), facts (`knowledge/<id>.toml`) and
-//! threads (`threads/<id>.toml`): the story records besides the bible
+//! threads (`threads/<id>.toml`): the story records besides the Codex
 //! (`docs/design/file-formats/story-records.md`).
 //!
 //! They share [`StoryRecord`], so the project stores, saves, renames and

@@ -31,11 +31,11 @@ fn project(dir: &tempfile::TempDir) -> Project {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
     };
-    write("bible/characters/mara-voss.md", "---\nid: mara-voss\ntype: character\nname: Mara Voss\n---\n");
-    write("bible/characters/tobin.md", "---\nid: tobin\ntype: character\nname: Tobin\n---\n");
-    write("bible/locations/dockside.md", "---\nid: dockside\ntype: location\nname: Dockside\n---\n");
+    write("codex/characters/mara-voss.md", "---\nid: mara-voss\ntype: character\nname: Mara Voss\n---\n");
+    write("codex/characters/tobin.md", "---\nid: tobin\ntype: character\nname: Tobin\n---\n");
+    write("codex/locations/dockside.md", "---\nid: dockside\ntype: location\nname: Dockside\n---\n");
     write(
-        "timeline/calendars/calder.toml",
+        "codex/calendars/calder.toml",
         "name = \"Calder\"\nepoch_label = \"AC\"\n[[month]]\nname = \"Thaw\"\ndays = 100\n[[month]]\nname = \"Frost\"\ndays = 265\n",
     );
     write(

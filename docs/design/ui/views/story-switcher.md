@@ -30,12 +30,13 @@ way in and a dropdown between them. Designed 2026-12-14, from the
 ## Ways in
 
 - **The binder** replaces its Timeline, Knowledge, Threads and Progress
-  rows with one top-level **Story** row, after the bible. Clicking the
+  rows with one top-level **Story** row, after the Codex. Clicking the
   row's name opens the Story document at the view shown last (Timeline the
   first time); its chevron expands the records under it, as groups:
   **Events** (in story order), **Facts**, **Threads**, **Findings** (open
-  first), **Calendars**. Stale marks and counts stay as they are ("● 1
-  stale" on a collapsed group).
+  first). Calendars were here too until milestone 15 moved them to the
+  [Codex](../../sections/codex.md#calendars). Stale marks and counts stay
+  as they are ("● 1 stale" on a collapsed group).
 - **Rows that open and rows that expand.** Across the binder, a click on a
   folder row's chevron expands it, and a click on its name opens it if it
   has anything to open (Story; later a chapter); otherwise the name

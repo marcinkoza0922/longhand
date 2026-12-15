@@ -1,4 +1,4 @@
-//! The story's records besides the bible: calendars, times, events, facts
+//! The story's records besides the Codex: calendars, times, events, facts
 //! (who knows what, when) and threads, and what's derived from them: the
 //! timeline, knowledge at a point in the story, and staleness
 //! (`docs/design/file-formats/story-records.md`).

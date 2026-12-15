@@ -38,7 +38,7 @@ project.
 
 What you write is on a page: a sheet in the middle of the editor area, in
 the theme's background color, with the darker desk around it. (In some
-themes the desk is lighter than the page.) Scenes, story-bible entries,
+themes the desk is lighter than the page.) Scenes, Codex entries,
 events, facts and threads are all on a page, in each of the
 [three views](writing.md#the-three-views). The timeline and the other story
 views fill the whole area.
@@ -129,6 +129,16 @@ eight colors (`thread-1` … `thread-8`) chosen to be told apart by people
 with color blindness. Every theme adjusts them so they stay readable on its
 background. Longhand never relies on color alone: there is always an icon,
 a word or a pattern too.
+
+The binder's Manuscript and Codex rows have a color each, made from the same
+set and adjusted to be readable on the theme's panels. A theme file can set
+its own:
+
+```toml
+[semantic]
+manuscript = "#1f6fb2"
+codex = "#a0457f"
+```
 
 <!-- m7: check against implementation -->
 ## Prose typography

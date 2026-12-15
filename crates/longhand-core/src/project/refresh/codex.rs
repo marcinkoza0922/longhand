@@ -1,4 +1,4 @@
-//! Refreshing the bible: entity types and entity sheets.
+//! Refreshing the Codex: entity types and entity sheets.
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
@@ -61,7 +61,7 @@ impl Project {
         let mut listing = Vec::new();
         let mut listed = Vec::new();
         for (kind, ty) in &self.entity_types {
-            let dir = self.root.join(entity::BIBLE_DIR).join(ty.plural.as_str());
+            let dir = self.root.join(entity::CODEX_DIR).join(ty.plural.as_str());
             if dir.is_dir() {
                 for (id, path) in markdown_files(&dir, &mut listing) {
                     listed.push((kind.clone(), ty.plural.clone(), id, path));
@@ -100,12 +100,13 @@ impl Project {
             }
             let fallback = {
                 let (id, kind) = (id.clone(), kind.clone());
-                // As when the project opens (`Project::load_bible`).
+                // As when the project opens (`Project::load_codex`).
                 move || EntityMeta {
                     name: id.to_string(),
                     id,
                     kind,
                     aliases: Vec::new(),
+                    group: None,
                     provenance: Default::default(),
                     source_hashes: Default::default(),
                     extra: Default::default(),
@@ -128,7 +129,7 @@ impl Project {
             }
             if entity.meta().kind != kind {
                 let message = format!(
-                    "frontmatter type {} doesn't match the folder (bible/{plural} holds {kind} sheets); file skipped",
+                    "frontmatter type {} doesn't match the folder (codex/{plural} holds {kind} sheets); file skipped",
                     entity.meta().kind
                 );
                 self.report(&path, message);

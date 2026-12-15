@@ -1,4 +1,4 @@
-//! The read tools: the overview, the manuscript, the bible, search,
+//! The read tools: the overview, the manuscript, the Codex, search,
 //! mentions, annotations and proposals.
 
 use std::fs;
@@ -87,10 +87,10 @@ fn reads_scenes() {
 }
 
 #[test]
-fn reads_the_bible() {
+fn reads_the_codex() {
     let mut h = Harness::new();
     let types = h.ok("list_entity_types", json!({}));
-    assert!(types.contains("## Character (`character`): 2 sheets in bible/characters/"), "{types}");
+    assert!(types.contains("## Character (`character`): 2 sheets in codex/characters/"), "{types}");
     assert!(types.contains("key = \"role\"\nkind = \"enum\""), "{types}");
 
     let all = h.ok("list_entities", json!({}));
@@ -103,14 +103,36 @@ fn reads_the_bible() {
 
     let mara = h.ok("read_entity", json!({ "id": "mara-voss" }));
     assert!(mara.starts_with("# Mara Voss (`mara-voss`), a character\n"), "{mara}");
-    assert!(mara.contains("File: bible/characters/mara-voss.md"), "{mara}");
+    assert!(mara.contains("File: codex/characters/mara-voss.md"), "{mara}");
     assert!(mara.contains("Provenance: `human`: written or edited by the writer; your changes become proposals"), "{mara}");
     assert!(mara.contains("Open proposal `p-0001` by agent:test-client"), "{mara}");
     assert!(mara.contains("Mentioned 2 times in 1 scene"), "{mara}");
     assert!(mara.contains("role = \"protagonist\""), "{mara}");
     assert!(mara.contains("Grey eyes, a sailor's walk."), "{mara}");
-    assert!(mara.contains("- `role` (enum: one of protagonist, antagonist, supporting, minor)"), "{mara}");
+    assert!(mara.contains("- `role` (enum: one of protagonist, antagonist, ally, rival, mentor, other)"), "{mara}");
     assert!(h.err("read_entity", json!({ "id": "mara" })).contains("Did you mean `mara-voss`?"));
+}
+
+#[test]
+fn groups_are_read_and_written() {
+    let mut h = Harness::new();
+    h.ok("upsert_entity", json!({ "type": "character", "id": "tobin", "group": "minor" }));
+    let minor = h.ok("list_entities", json!({ "type": "character", "group": "minor" }));
+    assert!(minor.contains("- `tobin`: Tobin; group `minor`") && !minor.contains("mara-voss"), "{minor}");
+    assert!(h.ok("read_entity", json!({ "id": "tobin" })).contains("Groups of type `character`: `main` (Main), "));
+    assert!(h.err("upsert_entity", json!({ "type": "character", "id": "tobin", "group": "extras" })).contains("main, supporting, minor"));
+    assert!(h.err("list_entities", json!({ "type": "character", "group": "extras" })).contains("`minor`"));
+    assert!(h.err("list_entities", json!({ "group": "minor" })).contains("give its `type`"));
+
+    // Types keep their groups when a change doesn't give any.
+    let ship = json!({ "id": "ship", "name": "Ship", "groups": [{ "id": "navy", "name": "The Navy" }], "fields": [] });
+    h.ok("upsert_entity_type", ship);
+    assert!(h.ok("list_entity_types", json!({})).contains("[[group]]\nid = \"navy\"\nname = \"The Navy\""));
+    let rig = json!({ "id": "ship", "fields": [{ "key": "rig", "kind": "text" }] });
+    h.ok("upsert_entity_type", rig);
+    let proposals = h.server.project.proposals().0;
+    let ship = proposals.iter().find(|p| p.path == "codex/types/ship.toml").unwrap();
+    assert!(ship.proposed.contains("The Navy") && ship.proposed.contains("rig"), "{}", ship.proposed);
 }
 
 #[test]
@@ -189,7 +211,7 @@ fn lists_annotations_and_proposals() {
 
     let mine = h.ok("list_proposals", json!({}));
     assert!(mine.contains("- `p-0001` by agent:test-client"), "{mine}");
-    assert!(mine.contains("entity `mara-voss` (bible/characters/mara-voss.md); waiting for the writer"), "{mine}");
+    assert!(mine.contains("entity `mara-voss` (codex/characters/mara-voss.md); waiting for the writer"), "{mine}");
     assert!(mine.contains("Note: Her eyes are green in scene 3."), "{mine}");
     let one = h.ok("list_proposals", json!({ "id": "p-0001" }));
     assert!(one.contains("Green eyes, a sailor's walk."), "{one}");

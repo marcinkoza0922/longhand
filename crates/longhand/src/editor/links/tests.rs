@@ -12,7 +12,7 @@ use longhand_core::mentions::{Ambiguous, AmbiguousMention, Linker, Mention};
 
 use super::super::{GoToEntity, Links, SceneEditor, SceneEditorEvent, ViewMode};
 use super::{Finder, HIDE_DELAY, HOVER_DELAY, Target};
-use crate::bible::EntityCard;
+use crate::codex::EntityCard;
 use crate::config::{Config, KeymapConfig, Preset};
 
 fn slug(s: &str) -> Slug {

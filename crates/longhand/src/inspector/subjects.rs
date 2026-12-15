@@ -94,7 +94,7 @@ impl Inspector {
 
     fn render_mentions(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         if info.mentions.is_empty() {
-            return empty_note("No story-bible entries are mentioned in this scene.", c);
+            return empty_note("No Codex entries are mentioned in this scene.", c);
         }
         // Grouped by type, types by name; within a type, most mentioned first.
         let mut groups: BTreeMap<String, Vec<(Slug, usize)>> = BTreeMap::new();

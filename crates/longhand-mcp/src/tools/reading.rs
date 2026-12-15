@@ -1,5 +1,5 @@
 //! The read tools' definitions: the project overview, the manuscript, the
-//! story bible, search, mentions and annotations.
+//! Codex, search, mentions and annotations.
 
 use serde_json::json;
 
@@ -10,8 +10,8 @@ pub(super) const TOOLS: &[Tool] = &[
     Tool {
         name: "project_info",
         title: "Project overview",
-        description: "Overview of the Longhand novel project: title, author, size of the manuscript and the story \
-            bible, the word goals and recent writing (words today, streak, pace), the story records (events, facts, threads) and how many are stale, open annotations and \
+        description: "Overview of the Longhand novel project: title, author, size of the manuscript and the \
+            Codex, the word goals and recent writing (words today, streak, pace), the story records (events, facts, threads) and how many are stale, open annotations and \
             proposals, your agent name and current task, and files that couldn't be read. Start here. The rules \
             (see AGENTS.md in the project): manuscript prose is read-only; records with provenance `human` or \
             `confirmed` only get proposals; group writes in begin_task/end_task.",
@@ -50,8 +50,8 @@ pub(super) const TOOLS: &[Tool] = &[
     Tool {
         name: "list_entity_types",
         title: "List entity types",
-        description: "The story bible's entity types (character, location, …) as TOML: name, `plural` (the folder \
-            under bible/ for its sheets) and the fields each type's sheets have, with their kinds (text, longtext, \
+        description: "The Codex's entity types (character, location, …) as TOML: name, `plural` (the folder \
+            under codex/ for its sheets) and the fields each type's sheets have, with their kinds (text, longtext, \
             number, enum with `options`, list, ref with `to` and `multiple`, date), plus how many sheets each has.",
         read_only: true,
         properties: || json!({}),
@@ -61,12 +61,15 @@ pub(super) const TOOLS: &[Tool] = &[
     Tool {
         name: "list_entities",
         title: "List entities",
-        description: "Entities in the story bible, grouped by type: id, name, aliases, provenance, summary, and \
+        description: "Entities in the Codex, grouped by type: id, name, aliases, group, provenance, summary, and \
             whether it is stale (a scene it was based on changed since; see list_stale). Provenance `agent` means \
             unreviewed agent work you may overwrite; `human` and `confirmed` records only get proposals.",
         read_only: true,
         properties: || {
-            json!({ "type": { "type": "string", "description": "Only entities of this type id, e.g. `character`." } })
+            json!({
+                "type": { "type": "string", "description": "Only entities of this type id, e.g. `character`." },
+                "group": { "type": "string", "description": "With `type`: only entities in this group of it, by id, e.g. `main`." },
+            })
         },
         required: &[],
         run: read::list_entities,
@@ -91,7 +94,7 @@ pub(super) const TOOLS: &[Tool] = &[
             approximately. Curly and straight quotes match each other; Markdown emphasis is ignored. With any of \
             `match_case`, `whole_word`, `regex` or `scope` it searches exactly as Find in Project does in the app \
             (every exact match, Markdown markers included, with its byte offset), over `scope` (default \
-            `everything`: scenes, the story bible and notes).",
+            `everything`: scenes, the Codex and notes).",
         read_only: true,
         properties: || {
             json!({
@@ -103,8 +106,8 @@ pub(super) const TOOLS: &[Tool] = &[
                 "regex": { "type": "boolean", "description": "Exact search: `query` is a regular expression (Rust `regex` syntax)." },
                 "scope": {
                     "type": "string",
-                    "enum": ["manuscript", "bible", "everything"],
-                    "description": "Exact search: scenes (prose, in reading order), the story bible (sheets and records), or both plus notes. Default `everything`."
+                    "enum": ["manuscript", "codex", "everything"],
+                    "description": "Exact search: scenes (prose, in reading order), the Codex (sheets and records), or both plus notes. Default `everything`."
                 },
             })
         },

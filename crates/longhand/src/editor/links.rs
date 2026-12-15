@@ -239,7 +239,7 @@ impl SceneEditor {
     }
 
     /// Every entity's card, when links are set.
-    pub(super) fn entity_cards(&self) -> Option<crate::bible::Cards> {
+    pub(super) fn entity_cards(&self) -> Option<crate::codex::Cards> {
         self.links.as_ref().map(|l| l.links.cards.clone())
     }
 

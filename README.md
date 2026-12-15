@@ -4,7 +4,7 @@ A desktop application for writing novels, built in Rust on
 [GPUI Kit](https://github.com/longbridge/gpui-kit).
 
 Longhand keeps a novel as a folder of plain files: scenes in Markdown with
-YAML frontmatter, and the story bible, timeline and outline in TOML and
+YAML frontmatter, and the Codex (the story bible), timeline and outline in TOML and
 Markdown. You can read, edit, diff and version the files with any tool.
 It is meant to work with AI agents: an agent can build and maintain the story
 bible (characters, timelines, who knows what and when), and can suggest

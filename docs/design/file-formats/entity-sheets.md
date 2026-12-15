@@ -4,10 +4,14 @@ Entity types are **user-defined templates**. A new project comes with
 `character`, `location`, `item`, `faction` and `concept`.
 
 ```toml
-# bible/types/character.toml
+# codex/types/character.toml
 name = "Character"
 plural = "characters"
-icon = "person"
+icon = "user"            # a Lucide icon name
+
+[[group]]                # optional; in the order the binder shows them
+id = "main"
+name = "Main"
 
 [[field]]
 key = "aliases"
@@ -17,7 +21,7 @@ help = "Other names the manuscript uses for this character; used for auto-linkin
 [[field]]
 key = "role"
 kind = "enum"
-options = ["protagonist", "antagonist", "supporting", "minor"]
+options = ["protagonist", "antagonist", "ally", "rival", "mentor", "other"]
 
 [[field]]
 key = "born"
@@ -35,6 +39,7 @@ to = "character"         # optional: the type a reference must point to
 id: mara-voss
 type: character
 name: Mara Voss
+group: main              # optional: one of the type's groups
 aliases: [Mara, Miss Voss, the Voss girl]
 role: protagonist
 born: { at: "1158-11-02", calendar: calder }
@@ -43,6 +48,10 @@ provenance: human
 
 Free-form notes, history, voice, and so on.
 ```
+
+**Groups** (milestone 15) sort a type's entities in the binder; files don't
+move, and a group the type doesn't have is kept in the sheet
+([The Codex](../sections/codex.md#groups)).
 
 **In the app** (milestone 3), an entity sheet opens in the editor area: a
 form with one control per type field (text, long text, number, a choice for

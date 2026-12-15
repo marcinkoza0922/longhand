@@ -79,7 +79,7 @@ fn novel(root: &Path) {
     for (id, name) in [("alice", "Alice Ames"), ("bob", "Bob Brand")] {
         write(
             root,
-            &format!("bible/characters/{id}.md"),
+            &format!("codex/characters/{id}.md"),
             &format!("---\nid: {id}\ntype: character\nname: {name}\n---\n"),
         );
     }

@@ -43,7 +43,7 @@ actions!(
         ToggleRegex,
         /// Give replacements the case of what they replace.
         TogglePreserveCase,
-        /// Search the manuscript, the story bible, or everything.
+        /// Search the manuscript, the Codex, or everything.
         CycleScope,
     ]
 );
@@ -352,8 +352,8 @@ impl SearchPanel {
 
     fn on_cycle_scope(&mut self, _: &CycleScope, _: &mut Window, cx: &mut Context<Self>) {
         let next = match self.scope {
-            Scope::Manuscript => Scope::Bible,
-            Scope::Bible => Scope::Everything,
+            Scope::Manuscript => Scope::Codex,
+            Scope::Codex => Scope::Everything,
             Scope::Everything => Scope::Manuscript,
         };
         self.set_scope(next, cx);

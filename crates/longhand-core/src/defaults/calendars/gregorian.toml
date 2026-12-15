@@ -1,6 +1,6 @@
 # The Gregorian calendar, proleptic (used for dates before 1582 too), with
 # astronomical year numbering: year 0 is 1 BC. Built into Longhand; a
-# project file timeline/calendars/gregorian.toml replaces it.
+# project file codex/calendars/gregorian.toml replaces it.
 name = "Gregorian"
 hours_per_day = 24
 weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]

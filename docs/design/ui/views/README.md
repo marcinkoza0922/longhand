@@ -16,7 +16,7 @@ first and discovery writing use the same data.
 thread graph open in the editor area, like scenes and sheets, and so do
 events, facts, threads and calendars.
 
-- **Binder.** After the bible, one **Story** row whose name opens the
+- **Binder.** After the Codex, one **Story** row whose name opens the
   views and whose groups hold the events, facts, threads, findings and
   calendars ([Where the story views live](story-switcher.md), milestone
   14; before it, each view had a row of its own). Stale records are marked. Commands: open each
@@ -87,7 +87,7 @@ Settled while building it (inspector, binder, Review, staleness):
   saved); scene edits are saved after a pause and then `story_changed`
   runs, so the views follow.
 - **Staleness** is kept as a set in the workspace, recomputed after a
-  scene's prose is saved, after story, bible, structure and outside
+  scene's prose is saved, after story, Codex, structure and outside
   changes, and after Mark up to date; only when the set differs do the
   binder's marks, the inspector, Review and the open entity sheet
   change. The binder isn't rebuilt for it: a stale record's row shows

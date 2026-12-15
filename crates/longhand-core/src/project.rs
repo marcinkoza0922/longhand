@@ -8,7 +8,7 @@ use crate::annotation::{ANNOTATIONS_DIR, SceneAnnotations};
 use crate::entity::{self, EntityFile, EntityMeta, EntityType};
 use crate::fsutil::{read_to_string, write_atomic};
 use crate::mentions::{Linker, MentionIndex};
-use crate::manifest::{FORMAT_VERSION, MANIFEST_FILE, Manifest};
+use crate::manifest::{MANIFEST_FILE, Manifest};
 use crate::scene::{SCENES_DIR, SceneFile};
 use crate::structure::{STRUCTURE_FILE, Structure};
 use crate::vcs::Vcs;
@@ -18,7 +18,7 @@ use crate::{Error, Result, Slug};
 const SCAFFOLD_DIRS: &[&str] = &[
     SCENES_DIR,
     entity::TYPES_DIR,
-    "timeline/calendars",
+    "codex/calendars",
     "timeline/events",
     "knowledge",
     "threads",
@@ -115,12 +115,7 @@ impl Project {
             return Err(Error::NotAProject(root));
         }
         let manifest: Manifest = read_toml(&manifest_path)?;
-        if manifest.format > FORMAT_VERSION {
-            return Err(Error::Invalid(format!(
-                "this project uses format {}, but this version of Longhand only understands up to {FORMAT_VERSION}; please update Longhand",
-                manifest.format
-            )));
-        }
+        manifest.check_format()?;
 
         let mut problems = Vec::new();
         let structure_path = root.join(STRUCTURE_FILE);
@@ -149,7 +144,7 @@ impl Project {
             findings: Default::default(),
         };
         project.load_scenes(&mut problems);
-        project.load_bible(&mut problems);
+        project.load_codex(&mut problems);
         project.load_annotations(&mut problems);
         project.load_story(&mut problems);
         project.load_findings(&mut problems);

@@ -52,7 +52,7 @@ struct Sample {
 
 fn load() -> Sample {
     let calendars =
-        files("timeline/calendars", "toml").into_iter().map(|(id, (_, text))| (id, Calendar::parse(&text).unwrap()));
+        files("codex/calendars", "toml").into_iter().map(|(id, (_, text))| (id, Calendar::parse(&text).unwrap()));
     // `cargo xtask` writes the sample's longhand.toml with Calder as the default.
     let (calendars, problems) = Calendars::new(Some(&slug("calder")), calendars.collect());
     assert_eq!(problems, []);

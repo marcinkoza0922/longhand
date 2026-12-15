@@ -161,7 +161,7 @@ impl Render for Inspector {
                 .pt_2()
                 .text_sm()
                 .text_color(c.muted)
-                .child("Open a scene or a story-bible entry to see its details here.")
+                .child("Open a scene or a Codex entry to see its details here.")
                 .into_any_element(),
             Subject::Scene(info) => self.render_scene(info, c, cx),
             Subject::Entity(info) => self.render_entity(info, c, cx),

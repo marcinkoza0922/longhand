@@ -126,7 +126,7 @@ pub struct Theme {
     /// over what [`derive`] derives.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub overrides: BTreeMap<String, Color>,
-    /// `thread-1` … `thread-8`, used as given; derived when absent.
+    /// `thread-1` … `thread-8`, `manuscript` and `codex`, used as given; derived when absent.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub semantic: BTreeMap<String, Color>,
 }
@@ -259,8 +259,10 @@ impl Theme {
             }
         }
         for key in self.semantic.keys() {
-            if semantic::slot_index(key).is_none() {
-                problems.push(format!("[semantic] “{key}” is not one of thread-1 … thread-8; ignored"));
+            if semantic::slot_index(key).is_none() && !semantic::SECTION_SLOTS.contains(&key.as_str()) {
+                problems.push(format!(
+                    "[semantic] “{key}” is not one of thread-1 … thread-8, manuscript or codex; ignored"
+                ));
             }
         }
         problems
