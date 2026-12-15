@@ -86,3 +86,36 @@ fn large_files_can_be_committed_anyway_or_left_out(cx: &mut TestAppContext) {
     assert!(tree.lookup_entry_by_path("research/big.bin").unwrap().is_some());
     assert!(tree.lookup_entry_by_path("research/huge.bin").unwrap().is_none());
 }
+
+#[gpui::test]
+fn shrinking_the_cover_keeps_it_the_cover(cx: &mut TestAppContext) {
+    super::init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let (workspace, cx) = super::open_with_root(cx, &root, crate::ui_state::UiStateStore::none());
+    fs::create_dir_all(root.join("research")).unwrap();
+    write_png(&root.join("research/cover.png"), 400, 600);
+    write_png(&root.join("research/map.png"), 400, 200);
+    let manifest = root.join("longhand.toml");
+    let text = fs::read_to_string(&manifest).unwrap();
+    fs::write(&manifest, format!("# My novel\n{text}\n[export]\ncover = \"./research/cover.png\"\n")).unwrap();
+    workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    cx.run_until_parked();
+
+    let cover = |ws: &crate::workspace::Workspace| ws.project.manifest.export.cover.clone().unwrap();
+    for (path, expected) in [
+        ("research/map.png", "./research/cover.png"),
+        ("research/cover.png", "research/cover.webp"),
+    ] {
+        workspace.update_in(cx, |ws, window, cx| ws.large_file_action(path, LargeFileAction::Shrink, window, cx));
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        assert!(!root.join(path).exists(), "{path} was converted");
+        assert_eq!(workspace.read_with(cx, |ws, _| cover(ws)), expected);
+    }
+    assert!(root.join("research/cover.webp").exists());
+    let text = fs::read_to_string(&manifest).unwrap();
+    assert!(text.contains("cover = \"research/cover.webp\""), "{text}");
+    assert!(text.starts_with("# My novel\n"), "the rest of the file is kept: {text}");
+}
