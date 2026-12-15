@@ -46,11 +46,16 @@ pub fn add_to_research(root: &Path, source: &Path, converted: Option<&Converted>
     let extension = converted.map_or(extension, |c| Some(c.extension.as_str()));
     let dir = root.join(RESEARCH_DIR);
     fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
-    let target = unique_name(&dir, stem, extension);
+    let target = reserve_name(&dir, stem, extension)?;
     let path = dir.join(&target);
-    match converted {
-        Some(converted) => write_atomic(&path, &converted.bytes)?,
-        None => copy_atomic(source, &path)?,
+    let written = match converted {
+        Some(converted) => write_atomic(&path, &converted.bytes),
+        None => copy_atomic(source, &path),
+    };
+    if let Err(e) = written {
+        // Give the reserved name back; the write's error is the one to report.
+        fs::remove_file(&path).ok();
+        return Err(e);
     }
     Ok(format!("{RESEARCH_DIR}/{target}"))
 }
@@ -74,8 +79,11 @@ pub fn replace_in_place(root: &Path, rel_path: &str, converted: &Converted) -> R
         return Ok(rel_path.to_owned());
     }
     let dir = path.parent().map_or_else(|| root.to_path_buf(), Path::to_path_buf);
-    let target = unique_name(&dir, stem, Some(&converted.extension));
-    write_atomic(&dir.join(&target), &converted.bytes)?;
+    let target = reserve_name(&dir, stem, Some(&converted.extension))?;
+    if let Err(e) = write_atomic(&dir.join(&target), &converted.bytes) {
+        fs::remove_file(dir.join(&target)).ok();
+        return Err(e);
+    }
     fs::remove_file(&path).map_err(|e| Error::io(&path, e))?;
     Ok(if dir_rel.is_empty() { target } else { format!("{dir_rel}/{target}") })
 }
@@ -89,22 +97,21 @@ fn split_name(name: &str) -> (&str, Option<&str>) {
     }
 }
 
-/// The first of `stem.ext`, `stem-2.ext`, `stem-3.ext`… not taken in `dir`.
-fn unique_name(dir: &Path, stem: &str, extension: Option<&str>) -> String {
+/// The first of `stem.ext`, `stem-2.ext`, `stem-3.ext`… not taken in `dir`,
+/// reserved by creating it empty (`create_new`), so two adds running at once
+/// never pick the same name. The caller writes over it.
+fn reserve_name(dir: &Path, stem: &str, extension: Option<&str>) -> Result<String> {
     let name = |suffix: Option<u32>| {
         let stem = suffix.map_or_else(|| stem.to_owned(), |n| format!("{stem}-{n}"));
         extension.map_or_else(|| stem.clone(), |ext| format!("{stem}.{ext}"))
     };
-    let taken = |name: &str| -> bool {
-        let path: PathBuf = dir.join(name);
-        fs::symlink_metadata(path).is_ok()
-    };
-    let first = name(None);
-    if !taken(&first) {
-        return first;
+    for candidate in std::iter::once(None).chain((2..).map(Some)).map(name) {
+        let path: PathBuf = dir.join(&candidate);
+        match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(_) => return Ok(candidate),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(Error::io(&path, e)),
+        }
     }
-    (2..)
-        .map(|n| name(Some(n)))
-        .find(|candidate| !taken(candidate))
-        .expect("an unbounded range of names has one not taken")
+    Err(Error::Invalid(format!("no free name for {stem} in {}", dir.display())))
 }

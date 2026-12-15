@@ -90,8 +90,9 @@ impl PushError {
 }
 
 /// Push the current branch to `origin`, setting it as the upstream. git
-/// runs with no terminal (stdin closed, `GIT_TERMINAL_PROMPT=0`), so a
-/// missing credential fails instead of waiting for input.
+/// runs with no terminal (stdin closed, `GIT_TERMINAL_PROMPT=0`), and ssh
+/// in batch mode (see [`ssh_command`]), so a missing credential, a key's
+/// passphrase or an unknown host fails instead of waiting for input.
 pub fn push(root: &Path) -> std::result::Result<(), PushError> {
     if !git_available() {
         return Err(PushError::NoGit);
@@ -99,8 +100,13 @@ pub fn push(root: &Path) -> std::result::Result<(), PushError> {
     if remote_url(root).ok().flatten().is_none() {
         return Err(PushError::NoRemote);
     }
-    let output = git(root, &["push", "--porcelain", "--set-upstream", REMOTE, "HEAD"])
-        .map_err(|e| PushError::Failed(e.to_string()))?;
+    let mut command = git_command(root, &["push", "--porcelain", "--set-upstream", REMOTE, "HEAD"]);
+    if let Some(ssh) = ssh_command(root) {
+        command.env("GIT_SSH_COMMAND", ssh);
+    }
+    let output = command
+        .output()
+        .map_err(|e| PushError::Failed(format!("couldn't run git: {e}")))?;
     if output.status.success() {
         return Ok(());
     }
@@ -113,12 +119,29 @@ pub fn push(root: &Path) -> std::result::Result<(), PushError> {
     Err(if rejected { PushError::Rejected(message) } else { PushError::Failed(message) })
 }
 
+/// The ssh command for a push: ssh in batch mode, which never asks on the
+/// terminal (ssh reads `/dev/tty`, not stdin, so closing stdin isn't
+/// enough), with a time limit on connecting. `None` when the writer has
+/// chosen an ssh command of their own (`GIT_SSH_COMMAND`, `GIT_SSH` or
+/// `core.sshCommand`), which is left as it is.
+fn ssh_command(root: &Path) -> Option<&'static str> {
+    let set = |var: &str| std::env::var_os(var).is_some_and(|v| !v.is_empty());
+    if set("GIT_SSH_COMMAND") || set("GIT_SSH") {
+        return None;
+    }
+    let configured = git(root, &["config", "--get", "core.sshCommand"])
+        .is_ok_and(|out| out.status.success() && !out.stdout.trim_ascii().is_empty());
+    (!configured).then_some("ssh -o BatchMode=yes -o ConnectTimeout=30")
+}
+
+fn git_command(root: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new("git");
+    command.args(args).current_dir(root).env("GIT_TERMINAL_PROMPT", "0").stdin(Stdio::null());
+    command
+}
+
 fn git(root: &Path, args: &[&str]) -> Result<Output> {
-    Command::new("git")
-        .args(args)
-        .current_dir(root)
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .stdin(Stdio::null())
+    git_command(root, args)
         .output()
         .map_err(|e| Error::Vcs(format!("couldn't run git: {e}")))
 }

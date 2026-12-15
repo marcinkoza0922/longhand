@@ -97,6 +97,8 @@ pub(super) struct History {
     pub detail: Option<(DetailKey, Detail)>,
     /// The history may have changed since `log` was read.
     stale: bool,
+    /// The detail being read, so drawing again doesn't restart it.
+    loading_detail: Option<DetailKey>,
     _loading_log: Option<Task<()>>,
     _loading_detail: Option<Task<()>>,
 }
@@ -113,6 +115,7 @@ impl History {
             compare: Compare::Commit,
             detail: None,
             stale: true,
+            loading_detail: None,
             _loading_log: None,
             _loading_detail: None,
         }
@@ -163,6 +166,9 @@ impl BottomPanel {
     pub fn history_changed(&mut self, cx: &mut Context<Self>) {
         self.history.stale = true;
         self.history.detail = None;
+        // A detail being read may already be out of date: read it again.
+        self.history.loading_detail = None;
+        self.history._loading_detail = None;
         if self.tab == super::Tab::History {
             cx.notify();
         }
@@ -182,7 +188,13 @@ impl BottomPanel {
     }
 
     /// The selected commit, and the document listed (in This document).
+    /// `None` when the list shown was read for another scope or document
+    /// (the panel was hidden, or is reading), so a commit is never paired
+    /// with a document it wasn't listed for.
     pub fn selected_history(&self) -> Option<(CommitInfo, Option<HistoryDoc>)> {
+        if self.history.log_key.as_ref() != Some(&self.history.wanted_key()) {
+            return None;
+        }
         let commit = self.history.selected_commit()?.clone();
         Some((commit, self.history.listed_doc().cloned()))
     }
@@ -242,6 +254,8 @@ impl BottomPanel {
                         .unwrap_or(0)
                         .min(commits.len().saturating_sub(1));
                     this.history.detail = None;
+                    this.history.loading_detail = None;
+                    this.history._loading_detail = None;
                     cx.notify();
                 })
                 .ok();
@@ -251,16 +265,20 @@ impl BottomPanel {
         let Some(commit) = self.history.selected_commit().map(|c| c.id.clone()) else { return };
         let doc = self.history.listed_doc().cloned();
         let detail_key: DetailKey = (commit.clone(), key.0, self.history.compare, doc.as_ref().map(|d| d.path.clone()));
-        if self.history.detail.as_ref().is_some_and(|(k, _)| k == &detail_key) {
+        if self.history.detail.as_ref().is_some_and(|(k, _)| k == &detail_key)
+            || self.history.loading_detail.as_ref() == Some(&detail_key)
+        {
             return;
         }
         let Some(root) = self.history.root.clone() else { return };
         let compare = self.history.compare;
         let task = cx.background_spawn(async move { read_detail(&root, &commit, doc.as_ref(), compare) });
         let wanted = detail_key.clone();
+        self.history.loading_detail = Some(detail_key.clone());
         self.history._loading_detail = Some(cx.spawn(async move |this, cx| {
             let detail = task.await;
             this.update(cx, |this, cx| {
+                this.history.loading_detail = None;
                 this.history.detail = Some((wanted, detail));
                 cx.notify();
             })

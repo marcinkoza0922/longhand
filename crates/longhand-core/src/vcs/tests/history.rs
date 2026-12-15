@@ -132,3 +132,31 @@ fn undo_removes_an_annotations_file_left_empty() {
     let plan = undo::plan(&root, &task).unwrap();
     assert_eq!(plan.steps[0].action, UndoAction::Delete);
 }
+
+#[test]
+fn undo_anchors_annotations_to_the_restored_scene() {
+    let (_dir, root, mut vcs) = setup();
+    let scene = root.join(SCENES_DIR).join("dockside.md");
+    fs::write(&scene, "The ship came in on the evening tide.").unwrap();
+    commit(&mut vcs, &author());
+    // The agent rewrites the scene and comments on its new words.
+    fs::write(&scene, "The ship came in on the morning fog.").unwrap();
+    fs::create_dir_all(root.join("annotations")).unwrap();
+    let agent_note = r#"{"id":"a1","kind":"comment","anchor":{"quote":"morning fog","type":"TextQuoteSelector"},"body":"Why fog?"}"#;
+    fs::write(root.join("annotations/dockside.jsonl"), format!("{agent_note}\n")).unwrap();
+    let task = commit(&mut vcs, &Author::agent("claude-code"));
+    // The writer comments since, so the annotations are merged, not restored.
+    let writer_note = r#"{"id":"w1","kind":"comment","anchor":{"quote":"The ship","type":"TextQuoteSelector"},"body":"Name it."}"#;
+    fs::write(root.join("annotations/dockside.jsonl"), format!("{agent_note}\n{writer_note}\n")).unwrap();
+
+    let plan = undo::plan(&root, &task).unwrap();
+    let action = |path: &str| plan.steps.iter().find(|s| s.path == path).map(|s| s.action.clone()).unwrap();
+    let restored = b"The ship came in on the evening tide.".to_vec();
+    assert_eq!(action("manuscript/scenes/dockside.md"), UndoAction::Restore(restored));
+    let UndoAction::Merge(Some(merged)) = action("annotations/dockside.jsonl") else { panic!("merged: {plan:?}") };
+    let merged = String::from_utf8(merged).unwrap();
+    assert!(!merged.contains("\"a1\""), "{merged}");
+    // The writer's comment is anchored to the prose as it will be: its
+    // context is the evening tide, not the agent's fog.
+    assert!(merged.contains("evening") && !merged.contains("morning"), "{merged}");
+}

@@ -210,6 +210,41 @@ fn adding_copies_with_unique_names() {
 }
 
 #[test]
+fn adds_at_once_never_share_a_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("novel");
+    let sources: Vec<PathBuf> = (0..8)
+        .map(|n| {
+            let folder = dir.path().join(format!("from-{n}"));
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(folder.join("notes.txt"), format!("copy {n}")).unwrap();
+            folder.join("notes.txt")
+        })
+        .collect();
+    let added: Vec<String> = std::thread::scope(|scope| {
+        let handles: Vec<_> = sources.iter().map(|s| scope.spawn(|| add_to_research(&root, s, None).unwrap())).collect();
+        handles.into_iter().map(|h| h.join().unwrap()).collect()
+    });
+    let mut contents: Vec<String> = added.iter().map(|rel| fs::read_to_string(root.join(rel)).unwrap()).collect();
+    contents.sort();
+    let expected: Vec<String> = (0..8).map(|n| format!("copy {n}")).collect();
+    assert_eq!(contents, expected, "each add kept a file of its own: {added:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_copy_of_a_read_only_file_is_writable() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("scan.pdf");
+    fs::write(&source, "pdf").unwrap();
+    fs::set_permissions(&source, fs::Permissions::from_mode(0o444)).unwrap();
+    let rel = add_to_research(&dir.path().join("novel"), &source, None).unwrap();
+    let copy = dir.path().join("novel").join(rel);
+    assert!(!fs::metadata(copy).unwrap().permissions().readonly());
+}
+
+#[test]
 fn replace_in_place_with_the_same_extension() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

@@ -97,3 +97,27 @@ fn undoing_an_agent_task(cx: &mut TestAppContext) {
     assert!(workspace.read_with(cx, |ws, _| ws.project.entity(&longhand_core::Slug::new("ivo").unwrap()).is_none()));
     assert_eq!(head_summary(&root), "Undid agent task: Build the bible");
 }
+
+#[gpui::test]
+fn undo_keeps_a_file_changed_while_the_dialog_was_open(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    workspace.update(cx, |ws, cx| ws.commit_blocking(None, cx));
+    let sheet = root.join("bible/characters/ivo.md");
+    fs::create_dir_all(sheet.parent().unwrap()).unwrap();
+    fs::write(&sheet, "---\nid: ivo\ntype: character\nname: Ivo\nprovenance: agent\n---\n").unwrap();
+    let mut vcs = Vcs::open_or_init(&root).unwrap();
+    let limits = longhand_core::manifest::Versioning::default();
+    let agent = Author::agent("claude-code");
+    let out = vcs.commit_paths(&["bible/characters/ivo.md"], "Build the bible", &agent, None, &limits).unwrap();
+    let task = out.commit.unwrap();
+
+    // The plan shown deletes the sheet; then the agent writes it again.
+    let shown = longhand_core::vcs::undo::plan(&root, &task).unwrap();
+    assert_eq!(shown.writes().count(), 1);
+    let rewritten = "---\nid: ivo\ntype: character\nname: Ivo Brand\nprovenance: agent\n---\n";
+    fs::write(&sheet, rewritten).unwrap();
+
+    workspace.update_in(cx, |ws, window, cx| ws.undo_agent_task(&shown, window, cx));
+    cx.run_until_parked();
+    assert_eq!(fs::read_to_string(&sheet).unwrap(), rewritten, "the newer edit is kept");
+}

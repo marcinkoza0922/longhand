@@ -160,8 +160,10 @@ origin" or "Push failed", with git's message in its tooltip; pushing never
 interrupts your writing.
 
 Pushing runs `git` itself, so it uses your own SSH keys, agent and
-credential helpers. It never asks for a password: set up a key or a
-credential helper first. Longhand doesn't fetch or merge: if the remote
+credential helpers. It never asks for a password, a key's passphrase or
+whether to trust a new host: set up a key (loaded in your SSH agent, if it
+has a passphrase) or a credential helper first, and connect once with git
+or ssh to accept a new host. Longhand doesn't fetch or merge: if the remote
 has commits the project doesn't, the push fails and says so, and you pull
 them with git. Without git installed, remotes are off, and the settings
 say so.

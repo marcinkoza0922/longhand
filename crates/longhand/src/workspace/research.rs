@@ -252,8 +252,7 @@ impl Workspace {
                 self.commit_blocking(None, cx);
             }
             LargeFileAction::LeaveOut => {
-                let pattern = format!("/{path}");
-                if let Err(e) = longhand_core::vcs::ensure_ignored(self.project.root(), &pattern) {
+                if let Err(e) = longhand_core::vcs::ignore_file(self.project.root(), path) {
                     return self.report_error(e, cx);
                 }
                 self.commit_blocking(None, cx);

@@ -82,8 +82,10 @@ work.
 
 **Push** (command palette, `workspace::Push`) runs `git push
 --set-upstream origin HEAD` in the background, with no terminal (stdin
-closed, `GIT_TERMINAL_PROMPT=0`), so a missing credential fails instead of
-waiting. The status bar says "Pushing…", then "Pushed to origin" or "Push
+closed, `GIT_TERMINAL_PROMPT=0`, and ssh in batch mode with a connect
+timeout unless the writer set an ssh command of their own), so a missing
+credential, a passphrase or an unknown host fails instead of waiting: ssh
+asks on `/dev/tty`, which closing stdin doesn't stop. The status bar says "Pushing…", then "Pushed to origin" or "Push
 failed", with git's message in the tooltip; writing is never interrupted.
 A push asked for while one runs waits for it, and only one waits. A
 rejected push (the remote has commits the project doesn't) says so:

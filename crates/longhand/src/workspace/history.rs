@@ -180,8 +180,16 @@ impl Workspace {
         });
     }
 
-    pub(super) fn undo_agent_task(&mut self, plan: &UndoPlan, window: &mut Window, cx: &mut Context<Self>) {
+    /// Undo the task `shown` was planned for. The plan is made again first,
+    /// against the files as they are now, since an agent or the writer may
+    /// have changed one while the dialog was open: a file changed since is
+    /// then kept, never overwritten.
+    pub(super) fn undo_agent_task(&mut self, shown: &UndoPlan, window: &mut Window, cx: &mut Context<Self>) {
         self.save_now(cx);
+        let plan = match undo::plan(self.project.root(), &shown.commit) {
+            Ok(plan) => plan,
+            Err(e) => return self.report_error(e, cx),
+        };
         if let Err(e) = plan.apply(self.project.root()) {
             return self.report_error(e, cx);
         }

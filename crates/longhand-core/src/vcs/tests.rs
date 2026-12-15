@@ -88,6 +88,21 @@ fn respects_gitignore_and_skips_temp_files() {
 }
 
 #[test]
+fn ignore_file_leaves_out_only_that_file() {
+    let (_dir, root, mut vcs) = setup();
+    fs::create_dir_all(root.join("research")).unwrap();
+    for name in ["photo [1].tif", "photo 1.tif", "scan*.tif", "scan2.tif", "!odd.tif"] {
+        fs::write(root.join("research").join(name), name).unwrap();
+    }
+    for name in ["photo [1].tif", "scan*.tif", "!odd.tif"] {
+        assert!(ignore_file(&root, &format!("research/{name}")).unwrap());
+    }
+    vcs.commit_all(None, &author(), &Versioning::default()).unwrap();
+    let research: Vec<_> = head_files(&root).into_iter().filter(|f| f.starts_with("research/")).collect();
+    assert_eq!(research, ["research/photo 1.tif", "research/scan2.tif"]);
+}
+
+#[test]
 fn holds_back_large_files_until_allowed() {
     let (_dir, root, mut vcs) = setup();
     fs::create_dir_all(root.join("research")).unwrap();

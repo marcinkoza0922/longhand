@@ -325,7 +325,7 @@ use changes::Changes;
 use large_files::{hold_back, is_binary, sniff_binary};
 use tree::{head_files, relative_slash_path, write_commit};
 
-pub use gitignore::ensure_ignored;
+pub use gitignore::{ensure_ignored, ignore_file};
 
 #[cfg(test)]
 mod tests;

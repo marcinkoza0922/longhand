@@ -94,7 +94,10 @@ pub fn plan(root: &Path, commit: &str) -> Result<UndoPlan> {
     let id = resolve(&repo, commit)?;
     let parent = first_parent(&repo, id)?;
     let summary = super::history::commit_info(root, commit)?.summary;
+    // Annotations to merge wait until every scene's step is known, so they
+    // are anchored to the prose the scene will have after the undo.
     let mut steps = Vec::new();
+    let mut to_merge = Vec::new();
     for change in changes(root, commit)? {
         let after = blob_at(&repo, id, &change.path)?;
         let before = match parent {
@@ -115,35 +118,58 @@ pub fn plan(root: &Path, commit: &str) -> Result<UndoPlan> {
                 None => UndoAction::Delete,
             }
         } else {
-            match merge_annotations(root, &change.path, now.as_deref(), after.as_deref(), before.as_deref()) {
-                None => UndoAction::Kept,
-                Some(merged) if merged == now => UndoAction::AlreadyUndone,
-                Some(merged) => UndoAction::Merge(merged),
-            }
+            to_merge.push((steps.len(), now, after, before));
+            UndoAction::Kept
         };
         steps.push(UndoStep { path: change.path, action });
+    }
+    for (index, now, after, before) in to_merge {
+        let Some(path) = steps.get(index).map(|s| s.path.clone()) else { continue };
+        let Some(scene) = annotations_scene(&path) else { continue };
+        let scene_path = format!("{SCENES_DIR}/{scene}.md");
+        let restored = steps.iter().find_map(|s| match &s.action {
+            UndoAction::Restore(bytes) if s.path == scene_path => Some(bytes.clone()),
+            UndoAction::Restore(_)
+            | UndoAction::Delete
+            | UndoAction::Merge(_)
+            | UndoAction::AlreadyUndone
+            | UndoAction::Kept => None,
+        });
+        let scene_text = match restored {
+            Some(bytes) => String::from_utf8(bytes).ok(),
+            None => fs::read_to_string(root.join(&scene_path)).ok(),
+        };
+        let Some(scene_text) = scene_text else { continue };
+        let action = match merge_annotations(&scene_text, now.as_deref(), after.as_deref(), before.as_deref()) {
+            None => UndoAction::Kept,
+            Some(merged) if merged == now => UndoAction::AlreadyUndone,
+            Some(merged) => UndoAction::Merge(merged),
+        };
+        if let Some(step) = steps.get_mut(index) {
+            step.action = action;
+        }
     }
     Ok(UndoPlan { commit: id.to_string(), summary, steps })
 }
 
+/// The scene id an annotations file (`annotations/<id>.jsonl`) belongs to.
+fn annotations_scene(path: &str) -> Option<&str> {
+    let scene = path.strip_prefix(ANNOTATIONS_DIR)?.strip_prefix('/')?.strip_suffix(".jsonl")?;
+    (!scene.contains('/')).then_some(scene)
+}
+
 /// For an annotations file: the file now with the commit's changes taken
 /// out, merged by id with the commit's version as the base
-/// ([`SceneAnnotations::merge`]); `Some(None)` if nothing is left. `None`
-/// if `path` isn't an annotations file, or its scene or a version can't be
-/// read as text.
+/// ([`SceneAnnotations::merge`]) and anchored to `scene_text`, the scene as
+/// it will be after the undo; `Some(None)` if nothing is left. `None` if a
+/// version can't be read as text.
 fn merge_annotations(
-    root: &Path,
-    path: &str,
+    scene_text: &str,
     now: Option<&[u8]>,
     after: Option<&[u8]>,
     before: Option<&[u8]>,
 ) -> Option<Option<Vec<u8>>> {
-    let scene = path.strip_prefix(ANNOTATIONS_DIR)?.strip_prefix('/')?.strip_suffix(".jsonl")?;
-    if scene.contains('/') {
-        return None;
-    }
-    let scene_text = fs::read_to_string(root.join(SCENES_DIR).join(format!("{scene}.md"))).ok()?;
-    let prose = frontmatter::split(&scene_text).body.trim_start_matches(['\n', '\r']).to_owned();
+    let prose = frontmatter::split(scene_text).body.trim_start_matches(['\n', '\r']).to_owned();
     let text = |bytes: Option<&[u8]>| -> Option<String> {
         match bytes {
             Some(bytes) => std::str::from_utf8(bytes).ok().map(str::to_owned),
