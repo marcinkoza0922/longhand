@@ -48,30 +48,52 @@ heads, front and back matter.
   the layout lives (committed in the project); how it relates to the
   manuscript format, which stays fixed by convention.
 
-## Canonical entries and looser notes
+## The Manuscript, the Codex and Notes
 
-Two kinds of writing about the story, kept apart:
+Three top-level sections in the binder, with different rules:
 
-- **The story bible stays, renamed the Codex** (folder `codex/`). It
-  holds what is canonical: the entities the
-  prose refers to (characters, places, objects…), made from entity types.
-  Automatic links, the inspector and agents' tools work on it, as today.
-- **Notes are looser**: anything the writer wants to keep, organised as
-  they like. They can make folders and subfolders, and add in any of them a
-  blank note or one made from a template.
+- **The Manuscript and the Codex are structured.** Each has its own icon
+  and text color in the binder, so they stand apart from the writer's
+  notes. They can have levels ("folders"), but only ones the writer has
+  defined in a **schema** that the app follows: for the manuscript, say,
+  Act › Chapter › Scene. The app recognises those levels and nothing else;
+  a folder made by hand outside the schema (an "Act 1" folder in the file
+  manager) means nothing to it.
+- **The Codex** (today's story bible, renamed; folder `codex/`) holds what
+  is canonical: the entities the prose refers to (characters, places,
+  objects…), made from entity types. Automatic links, the inspector and
+  agents' tools work on it, as today.
+- **Notes are loose**: anything the writer wants to keep, organised as
+  they like. A new project gets an empty Notes folder. The writer can make
+  folders at the top level of Notes, and inside their own folders, to any
+  depth, and add in any folder a blank note or one made from a template.
 
-- Today: entity types and sheets live in `bible/`, free-form Markdown in
-  `notes/`, which the binder doesn't organise ([Project layout](project-layout.md)).
+- Today: the manuscript's chapters and optional parts are levels in
+  `manuscript/structure.toml`, and scenes are flat files in
+  `manuscript/scenes/` (ordering never lives in file or folder names,
+  [Project layout](project-layout.md)). Entity types and sheets live in
+  `bible/`, grouped by type in the binder. Free-form Markdown is in
+  `notes/`, which the binder doesn't organise.
 - To settle:
+  - **Where a schema's levels live on disk.** Today's levels are entries
+    in `structure.toml`, not folders, so reordering changes one file and
+    files never move. Defining levels as folders that the app looks for
+    would reverse that rule; keeping them in `structure.toml` keeps it,
+    with folders only in the binder. Pick one before anything else.
+  - The schema format (per project, in `longhand.toml` or its own file),
+    what happens to existing content when the schema changes (Part ›
+    Chapter › Scene to Act › Chapter › Scene, or adding a level), and the
+    defaults (today's Part › Chapter › Scene, Part optional).
+  - The Codex's schema: entity types already group it; whether the writer
+    can add levels under a type (Characters › Main, Minor).
   - Renaming "story bible" to "Codex" everywhere: the binder heading, the
     folder, the manual, the design docs, the MCP tools and the generated
     `AGENTS.md`; migrating existing projects' `bible/` folders to `codex/`.
-  - Whether a note made from an entity template is an entity (linked,
-    in the inspector) or only borrows its fields; and how a note is
-    promoted into the Codex, and back.
-  - Whether notes' folders live only under `notes/` or anywhere at the
-    project root, given the folders Longhand owns (`manuscript/`,
-    `timeline/`, `annotations/`, …).
+  - Whether a note made from an entity template is an entity (linked, in
+    the inspector) or only borrows its fields; and how a note is promoted
+    into the Codex, and back.
+  - The icons and colors: semantic palette entries, so themes can set
+    them, with defaults derived for imported themes.
 
 ## The story views, and an agent that finds problems
 
