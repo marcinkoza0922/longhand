@@ -49,6 +49,7 @@ fn places(modal: bool) -> Vec<Vec<KeyContext>> {
         &["Binder", "Input"],
         &["Inspector"],
         &["BottomPanel"],
+        &["Search", "SearchResults"],
         &["TimelineView"],
         &["KnowledgeView"],
         &["ThreadGraph"],

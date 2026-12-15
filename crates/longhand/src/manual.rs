@@ -65,6 +65,7 @@ pub const CONTEXT_HELP: &[(&str, &str)] = &[
     ("EntitySheet", "bible.md#entity-sheets"),
     ("SceneEditor", "writing.md"),
     ("Inspector", "structure.md#the-inspector"),
+    ("Search", "writing.md#find-and-replace-in-the-project"),
     ("BottomPanel", "agents.md#review"),
     ("Binder", "structure.md#the-binder"),
     ("Workspace", "getting-started.md"),

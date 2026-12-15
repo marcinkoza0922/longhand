@@ -1532,6 +1532,23 @@ impl<M: InputModeKind> InputBaseState<M> {
         });
     }
 
+    // longhand: replace several ranges at once, as one undo step (Replace
+    // all in Find in Project). Each edit is reported in the
+    // `InputEditsEvent`, so what is anchored to the text follows exactly.
+    /// Replace each `(byte range, text)` of the current text, as one atomic
+    /// undo step. The ranges must not overlap.
+    pub fn replace_ranges(
+        &mut self,
+        edits: &[(Range<usize>, String)],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.with_edits_allowed(|this| {
+            this.undo_manager.set_pending_intent(EditIntent::Atomic);
+            this.replace_text_in_ranges(edits, window, cx);
+        });
+    }
+
     fn replace_text(
         &mut self,
         text: impl Into<SharedString>,

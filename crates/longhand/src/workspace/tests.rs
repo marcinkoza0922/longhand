@@ -296,6 +296,7 @@ mod records;
 mod remote;
 mod research;
 mod revision;
+mod search;
 mod review;
 mod settings;
 mod status_bar;

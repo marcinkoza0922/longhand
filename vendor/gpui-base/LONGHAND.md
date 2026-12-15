@@ -125,6 +125,14 @@ Each is marked with a `// longhand:` comment.
    viewport) and reveals after every selection change. A wrapper around
    `scroll_to_with_padding`; nothing in the row ↔ y mapping changed. File:
    `src/input/base/state.rs`.
+11. **Replacing several ranges as one undo step.**
+   `InputBaseState::replace_ranges` makes the crate's own
+   `replace_text_in_ranges` (multi-cursor edits) available to the host,
+   as one atomic undo step. Replace all in Find in Project uses it, so
+   every match in the open scene is one step to undo and each edit
+   reaches the `InputEditsEvent` (annotations follow exactly, unlike the
+   built-in replace-all, which replaces the whole text). File:
+   `src/input/base/state.rs`.
 
 ## Upstream
 

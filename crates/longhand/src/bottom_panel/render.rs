@@ -7,7 +7,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{BottomPanel, CONTEXT, Tab};
-use crate::workspace::{ShowDiagnostics, ShowHistory, ShowReview, ToggleBottomPanel};
+use crate::workspace::{FindInProject, ShowDiagnostics, ShowHistory, ShowReview, ToggleBottomPanel};
 
 /// Theme colors used while rendering, copied out so `cx` stays free.
 #[derive(Clone, Copy)]
@@ -58,6 +58,7 @@ impl BottomPanel {
                 Tab::Review => crate::keys::tooltip("Proposals, agents' notes and stale records", &ShowReview, cx),
                 Tab::Diagnostics => crate::keys::tooltip("Spelling and grammar in the open scene", &ShowDiagnostics, cx),
                 Tab::History => crate::keys::tooltip("Commits of the open document or the whole project", &ShowHistory, cx),
+                Tab::Search => crate::keys::tooltip("Find and replace in the whole novel", &FindInProject, cx),
             };
             h_flex()
                 .id(tab.key())
@@ -90,6 +91,7 @@ impl BottomPanel {
             .child(tab(Tab::Review, "REVIEW", proposals + notes, cx))
             .child(tab(Tab::Diagnostics, "DIAGNOSTICS", diagnostics, cx))
             .child(tab(Tab::History, "HISTORY", 0, cx))
+            .child(tab(Tab::Search, "SEARCH", self.search.as_ref().map_or(0, |s| s.read(cx).results().total), cx))
             .child(div().flex_1())
             .child(
                 Button::new("bottom-panel-close")
@@ -148,11 +150,18 @@ impl Render for BottomPanel {
             Tab::Review => self.render_review(focused, c, cx),
             Tab::Diagnostics => self.render_diagnostics(diagnostics, focused, c, cx),
             Tab::History => self.render_history(focused, c, cx),
+            Tab::Search => match &self.search {
+                Some(search) => search.clone().into_any_element(),
+                None => empty("", c),
+            },
         };
         let theme = cx.theme();
         v_flex()
             .id("bottom-panel")
-            .key_context(CONTEXT)
+            // The Search tab has key contexts of its own: the panel's
+            // single-key bindings would otherwise take what is typed in
+            // its fields.
+            .when(self.tab != Tab::Search, |this| this.key_context(CONTEXT))
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::on_select_next))
             .on_action(cx.listener(Self::on_select_previous))

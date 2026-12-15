@@ -1,0 +1,174 @@
+//! Replacing text in a document that isn't open in the app
+//! (`docs/design/editor/find-replace.md#replace`): a scene's prose, with
+//! its annotations moved exactly as the edits move them (and the edits
+//! marked in an active revision pass); an entity sheet's fields and prose;
+//! a story record's text; a note.
+
+use std::path::{Component, Path};
+
+use super::{no_entity, no_scene};
+use crate::fsutil::{read_to_string, write_atomic};
+use crate::search::{self, DocRef, Field, NOTES_DIR, Replacement};
+use crate::story::{Event, Fact, Thread};
+use crate::{Error, Project, Result, Slug};
+
+impl Project {
+    /// Make replacements planned by [`search::plan_doc`] in one document,
+    /// and save it. `pass` is the active revision pass, if any: a scene's
+    /// replacements are marked like any edit then. Every replacement's
+    /// `found` must still be where it was, or nothing is changed. Returns
+    /// how many were made.
+    ///
+    /// A scene's annotations move with each edit (as
+    /// [`crate::annotation::SceneAnnotations::apply_edit`] moves them for an
+    /// edit in the app), not by re-attaching them to the new prose.
+    pub fn replace_text(&mut self, doc: &DocRef, edits: &[Replacement], pass: Option<&str>) -> Result<usize> {
+        if edits.is_empty() {
+            return Ok(0);
+        }
+        match doc {
+            DocRef::Scene(id) => self.replace_in_scene(id, edits, pass)?,
+            DocRef::Entity(id) => self.replace_in_entity(id, edits)?,
+            DocRef::Event(id) => {
+                let mut event = self.record::<Event>(id).cloned().ok_or_else(|| no_record("event", id))?;
+                replace_fields(&mut event, edits, |e, field| match field {
+                    Field::Title => Some(&mut e.title),
+                    Field::Summary => Some(&mut e.summary),
+                    Field::Prose
+                    | Field::Name
+                    | Field::Alias(_)
+                    | Field::Value(_)
+                    | Field::Item(..)
+                    | Field::Statement
+                    | Field::Belief(..)
+                    | Field::ChangeNote(..) => None,
+                })?;
+                self.save_record(event)?;
+            }
+            DocRef::Fact(id) => {
+                let mut fact = self.record::<Fact>(id).cloned().ok_or_else(|| no_record("fact", id))?;
+                replace_fields(&mut fact, edits, |f, field| match field {
+                    Field::Statement => Some(&mut f.statement),
+                    Field::Belief(s, c) => change(f, *s, *c)?.belief.as_mut(),
+                    Field::ChangeNote(s, c) => change(f, *s, *c)?.note.as_mut(),
+                    Field::Prose
+                    | Field::Name
+                    | Field::Alias(_)
+                    | Field::Value(_)
+                    | Field::Item(..)
+                    | Field::Title
+                    | Field::Summary => None,
+                })?;
+                self.save_record(fact)?;
+            }
+            DocRef::Thread(id) => {
+                let mut thread = self.record::<Thread>(id).cloned().ok_or_else(|| no_record("thread", id))?;
+                replace_fields(&mut thread, edits, |t, field| match field {
+                    Field::Title => Some(&mut t.title),
+                    Field::Summary => Some(&mut t.summary),
+                    Field::Prose
+                    | Field::Name
+                    | Field::Alias(_)
+                    | Field::Value(_)
+                    | Field::Item(..)
+                    | Field::Statement
+                    | Field::Belief(..)
+                    | Field::ChangeNote(..) => None,
+                })?;
+                self.save_record(thread)?;
+            }
+            DocRef::Note(path) => self.replace_in_note(path, edits)?,
+        }
+        Ok(edits.len())
+    }
+
+    fn replace_in_scene(&mut self, id: &Slug, edits: &[Replacement], pass: Option<&str>) -> Result<()> {
+        if let Some(other) = edits.iter().find(|e| e.field != Field::Prose) {
+            return Err(Error::Invalid(format!("a scene has no field {:?}", other.field)));
+        }
+        let mut text = self.scene(id).ok_or_else(|| no_scene(id))?.prose().to_owned();
+        let before = text.clone();
+        let refs: Vec<&Replacement> = edits.iter().collect();
+        let done = search::apply(&mut text, &refs).map_err(Error::Invalid)?;
+        // Replay the edits (last first) on the annotations, as the editor
+        // follows edits.
+        let mut annotations = self.annotations(id);
+        let mut current = before;
+        for (range, with) in done {
+            match pass {
+                Some(pass) => {
+                    annotations.mark_edit(&current, range.clone(), &with, pass);
+                }
+                None => {
+                    annotations.apply_edit(range.clone(), with.len());
+                }
+            }
+            current.replace_range(range, &with);
+        }
+        self.save_scene_prose(id, &text)?;
+        if !annotations.is_empty() || !self.annotations(id).is_empty() {
+            self.set_annotations(id, annotations)?;
+        }
+        Ok(())
+    }
+
+    fn replace_in_entity(&mut self, id: &Slug, edits: &[Replacement]) -> Result<()> {
+        let entity = self.entity(id).ok_or_else(|| no_entity(id))?;
+        let mut sheet = (entity.meta().clone(), entity.prose().to_owned());
+        replace_fields(&mut sheet, edits, |(meta, prose), field| match field {
+            Field::Prose => Some(prose),
+            Field::Name => Some(&mut meta.name),
+            Field::Alias(i) => meta.aliases.get_mut(*i),
+            Field::Value(key) => meta.extra.get_mut(key).and_then(as_string),
+            Field::Item(key, i) => {
+                meta.extra.get_mut(key).and_then(|v| v.as_array_mut()).and_then(|a| a.get_mut(*i)).and_then(as_string)
+            }
+            Field::Title | Field::Summary | Field::Statement | Field::Belief(..) | Field::ChangeNote(..) => None,
+        })?;
+        let (meta, prose) = sheet;
+        self.save_entity(meta, &prose)
+    }
+
+    fn replace_in_note(&mut self, path: &str, edits: &[Replacement]) -> Result<()> {
+        let relative = Path::new(path);
+        let inside =
+            relative.starts_with(NOTES_DIR) && relative.components().all(|c| matches!(c, Component::Normal(_)));
+        if !inside {
+            return Err(Error::Invalid(format!("{path} isn't a note")));
+        }
+        let full = self.root.join(relative);
+        let mut text = read_to_string(&full)?;
+        replace_fields(&mut text, edits, |text, field| (*field == Field::Prose).then_some(text))?;
+        write_atomic(&full, text.as_bytes())
+    }
+}
+
+/// Apply each field's replacements to the text `slot` finds for it in
+/// `target`; a field it has no text for is an error.
+fn replace_fields<T>(
+    target: &mut T,
+    edits: &[Replacement],
+    slot: impl for<'t> Fn(&'t mut T, &Field) -> Option<&'t mut String>,
+) -> Result<()> {
+    let mut fields: Vec<&Field> = edits.iter().map(|e| &e.field).collect();
+    fields.sort();
+    fields.dedup();
+    for field in fields {
+        let text = slot(target, field).ok_or_else(|| Error::Invalid(format!("no text at {field:?} to replace in")))?;
+        let refs: Vec<&Replacement> = edits.iter().filter(|e| &e.field == field).collect();
+        search::apply(text, &refs).map_err(Error::Invalid)?;
+    }
+    Ok(())
+}
+
+fn as_string(value: &mut serde_json::Value) -> Option<&mut String> {
+    if let serde_json::Value::String(text) = value { Some(text) } else { None }
+}
+
+fn change(fact: &mut Fact, state: usize, change: usize) -> Option<&mut crate::story::records::Change> {
+    fact.states.get_mut(state)?.changes.get_mut(change)
+}
+
+fn no_record(kind: &str, id: &Slug) -> Error {
+    Error::Invalid(format!("no {kind} {id}"))
+}

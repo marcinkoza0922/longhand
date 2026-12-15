@@ -25,6 +25,7 @@ impl Workspace {
             this.update(cx, |this, cx| this.save_now(cx)).ok();
         }));
         self.schedule_commit(cx);
+        self.search_changed(cx);
         cx.notify();
     }
 
@@ -258,6 +259,7 @@ impl Workspace {
             hide_revision_marks: !self.show_revision_marks,
             session: self.writing.running.clone(),
             export: self.export_state.clone(),
+            search: self.search.ui_state(cx),
         });
     }
 

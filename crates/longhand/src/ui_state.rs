@@ -23,7 +23,7 @@ pub struct UiState {
     pub hide_inspector: bool,
     /// The bottom panel (Review, Diagnostics) is shown; hidden by default.
     pub show_bottom_panel: bool,
-    /// Its tab: `review`, `diagnostics` or `history`.
+    /// Its tab: `review`, `diagnostics`, `history` or `search`.
     pub bottom_tab: Option<String>,
     /// History's scope: `document` or `project`.
     pub history_scope: Option<String>,
@@ -44,6 +44,24 @@ pub struct UiState {
     /// What the Export dialog had chosen, and where it last exported.
     #[serde(skip_serializing_if = "ExportState::is_default")]
     pub export: ExportState,
+    /// Find in Project's options and scope.
+    #[serde(skip_serializing_if = "SearchUiState::is_default")]
+    pub search: SearchUiState,
+}
+
+/// Find in Project's options and scope, kept between sessions
+/// (`docs/design/editor/find-replace.md`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SearchUiState {
+    pub options: longhand_core::search::Options,
+    pub scope: longhand_core::search::Scope,
+}
+
+impl SearchUiState {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// The Export dialog's choices, remembered per project

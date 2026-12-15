@@ -26,6 +26,8 @@ toml = "1.2"
 uuid = { version = "1.29", features = ["v4", "serde"] }
 gix = { version = "0.91", default-features = false, features = ["sha1", "index", "excludes"] }
 aho-corasick = "1"
+# Find in Project's regular expressions (`longhand_core::search`).
+regex = "1"
 harper-core = "3.2"
 # Dates and time zones (writing sessions, local days); gix already uses it.
 jiff = "1"

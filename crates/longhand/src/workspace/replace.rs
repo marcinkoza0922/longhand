@@ -1,0 +1,214 @@
+//! Replace in Project (`docs/design/editor/find-replace.md#replace`):
+//! replacing the selected match, and every match after asking.
+//!
+//! The open document is changed through its editor, so the change is a
+//! step to undo there and its annotations move exactly (a sheet's fields
+//! and a record are saved, changed through the project and reopened).
+//! Other documents are changed through `longhand-core`
+//! ([`longhand_core::Project::replace_text`]), which moves their
+//! annotations as an edit in the app would. In an active revision pass,
+//! both mark the replacements. Replace all commits what was there first,
+//! then the replacement as one commit of its own.
+
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::*;
+use longhand_core::search::{self, DocRef, Field, Replacement};
+
+use super::{Doc, Workspace};
+use crate::binder::BinderRef;
+use crate::search_panel::short_count;
+
+/// What kinds of document a replacement changed, for what follows.
+#[derive(Default)]
+struct Changed {
+    scenes: bool,
+    bible: bool,
+    story: bool,
+}
+
+impl Changed {
+    fn add(&mut self, doc: &DocRef) {
+        match doc {
+            DocRef::Scene(_) => self.scenes = true,
+            DocRef::Entity(_) => self.bible = true,
+            DocRef::Event(_) | DocRef::Fact(_) | DocRef::Thread(_) => self.story = true,
+            DocRef::Note(_) => {}
+        }
+    }
+}
+
+impl Workspace {
+    /// Replace the listed match at `index`, then select the next.
+    pub(super) fn replace_one(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let panel = self.search.panel.clone();
+        let (query, with, scope) = {
+            let panel = panel.read(cx);
+            (panel.compiled(cx), panel.replacement(cx), panel.scope())
+        };
+        let Ok(Some(query)) = query else { return };
+        let Some((doc, field, range)) =
+            panel.read(cx).results().hit(index).map(|(d, h)| (d.doc.clone(), h.field.clone(), h.range.clone()))
+        else {
+            return;
+        };
+        // The match as the document is now (the results may be stale).
+        let corpus = self.search_corpus(scope, cx);
+        let text = corpus.doc(&doc).and_then(|d| d.text(&field)).unwrap_or_default();
+        if !query.find(text).contains(&range) {
+            self.report("That match changed since the search; searching again.".into(), cx);
+            return self.run_search(cx);
+        }
+        let found = text.get(range.clone()).unwrap_or_default().to_owned();
+        let edit = Replacement { with: query.replacement(text, &range, &with), field, range, found };
+        match self.apply_replacements(&doc, &[edit], window, cx) {
+            Ok(_) => {
+                let mut changed = Changed::default();
+                changed.add(&doc);
+                self.after_replacing(&changed, cx);
+                self.schedule_commit(cx);
+                panel.update(cx, |panel, _| panel.resume_after(index));
+            }
+            Err(e) => self.report(e.into(), cx),
+        }
+        self.run_search(cx);
+    }
+
+    /// Ask, then replace every match.
+    pub(super) fn confirm_replace_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let panel = self.search.panel.read(cx);
+        let Ok(Some(query)) = panel.compiled(cx) else { return };
+        let results = panel.results().clone();
+        if results.total == 0 {
+            return self.report("Nothing to replace.".into(), cx);
+        }
+        let all_scenes = results.docs.iter().all(|d| matches!(d.doc, DocRef::Scene(_)));
+        let count = short_count(results.total, results.total_docs, all_scenes);
+        let matches = if results.total == 1 { "match" } else { "matches" };
+        let (count, rest) = count.split_once(" in ").unwrap_or((&count, ""));
+        let title = format!("Replace {count} {matches} in {rest}?");
+        let description = format!(
+            "“{}” becomes “{}”. Everything is saved and checkpointed as one commit, which History can show and \
+             restore; in the open document, it is also one step to undo.",
+            query.pattern(),
+            panel.replacement(cx)
+        );
+        let this = cx.entity().downgrade();
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let this = this.clone();
+            alert.confirm().title(title.clone()).description(description.clone()).ok_text("Replace all").on_ok(
+                move |_, window, cx| {
+                    this.update(cx, |this, cx| this.replace_all(window, cx)).ok();
+                    true
+                },
+            )
+        });
+    }
+
+    /// Replace every match in the search's scope, save, and commit it as
+    /// one checkpoint ("Replace “Calder” with “Kader”: 42 in 17 scenes").
+    pub(super) fn replace_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let panel = self.search.panel.clone();
+        let (query, with, scope) = {
+            let panel = panel.read(cx);
+            (panel.compiled(cx), panel.replacement(cx), panel.scope())
+        };
+        let Ok(Some(query)) = query else { return };
+        // What was there before is a commit of its own, so this one is
+        // only the replacement.
+        self.commit_blocking(None, cx);
+        let corpus = self.search_corpus(scope, cx);
+        let mut changed = Changed::default();
+        let (mut made, mut docs, mut all_scenes) = (0, 0, true);
+        let mut failed = Vec::new();
+        for (doc, edits) in search::plan(&corpus, &query, &with) {
+            match self.apply_replacements(&doc, &edits, window, cx) {
+                Ok(n) => {
+                    made += n;
+                    docs += 1;
+                    all_scenes &= matches!(doc, DocRef::Scene(_));
+                    changed.add(&doc);
+                }
+                Err(e) => failed.push(format!("{}: {e}", corpus.doc(&doc).map_or("", |d| d.title.as_str()))),
+            }
+        }
+        self.save_now(cx);
+        self.after_replacing(&changed, cx);
+        if made > 0 {
+            let count = short_count(made, docs, all_scenes);
+            self.commit(Some(format!("Replace “{}” with “{with}”: {count}", query.pattern())), cx);
+        }
+        match failed.as_slice() {
+            [] => self.notice = None,
+            [one] => self.report(format!("Not replaced in {one}").into(), cx),
+            [first, rest @ ..] => {
+                self.report(format!("Not replaced in {} documents: {first}; …", rest.len() + 1).into(), cx)
+            }
+        }
+        self.run_search(cx);
+    }
+
+    /// Make `edits` in `doc`: through the editor if it's the open
+    /// document's prose, otherwise through the project. Returns how many
+    /// were made.
+    fn apply_replacements(
+        &mut self,
+        doc: &DocRef,
+        edits: &[Replacement],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<usize, String> {
+        let pass = self.revision_pass.clone();
+        if !self.open_is(doc) {
+            return self.project.replace_text(doc, edits, pass.as_deref()).map_err(|e| e.to_string());
+        }
+        let (prose, fields): (Vec<&Replacement>, Vec<&Replacement>) =
+            edits.iter().partition(|e| e.field == Field::Prose);
+        if !fields.is_empty() {
+            // A sheet's fields or a record: saved, changed in the project,
+            // and shown again.
+            self.save_now(cx);
+            let fields: Vec<Replacement> = fields.into_iter().cloned().collect();
+            self.project.replace_text(doc, &fields, pass.as_deref()).map_err(|e| e.to_string())?;
+            let focused = self.prose_editor(cx).is_some_and(|editor| editor.read(cx).is_focused(window, cx));
+            self.reopen(focused, window, cx);
+        }
+        if !prose.is_empty() {
+            let editor = self.prose_editor(cx).ok_or("the open document has no prose")?;
+            let edits: Vec<_> = prose.iter().map(|e| (e.range.clone(), e.found.clone(), e.with.clone())).collect();
+            let done = editor.update(cx, |editor, cx| editor.replace_matches(&edits, window, cx));
+            if !done {
+                return Err("the text changed since the search".into());
+            }
+        }
+        Ok(edits.len())
+    }
+
+    /// Whether `doc` is the open document.
+    fn open_is(&self, doc: &DocRef) -> bool {
+        let Some(open) = &self.open else { return false };
+        match (doc, &open.target, &open.doc) {
+            (DocRef::Scene(a), BinderRef::Scene(b), Doc::Scene(_))
+            | (DocRef::Entity(a), BinderRef::Entity(b), Doc::Entity(_))
+            | (DocRef::Event(a), BinderRef::Event(b), Doc::Record(_))
+            | (DocRef::Fact(a), BinderRef::Fact(b), Doc::Record(_))
+            | (DocRef::Thread(a), BinderRef::Thread(b), Doc::Record(_)) => a == b,
+            _ => false,
+        }
+    }
+
+    /// Bring everything that shows the documents up to date.
+    fn after_replacing(&mut self, changed: &Changed, cx: &mut Context<Self>) {
+        if changed.bible {
+            self.bible_changed(cx);
+        }
+        if changed.story {
+            self.story_changed(cx);
+        }
+        if changed.scenes {
+            self.update_stale(cx);
+            self.refresh_binder(cx);
+        }
+        self.inspector_dirty = true;
+        self.review_changed(cx);
+    }
+}

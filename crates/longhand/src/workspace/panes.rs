@@ -132,7 +132,7 @@ impl Render for Workspace {
         } else {
             self.render_center(cx)
         };
-        Self::revision_actions(v_flex().id("workspace"), cx)
+        Self::search_actions(Self::revision_actions(v_flex().id("workspace"), cx), cx)
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             // Files dropped on the window go to research/, as with Add research….

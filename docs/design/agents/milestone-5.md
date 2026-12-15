@@ -80,7 +80,8 @@
   with the proposed file). `search` tries the phrase, then all its words in
   any order, then words spelled approximately (edit distance up to a
   quarter of the word); it ignores case, Markdown emphasis and curly versus
-  straight quotes. `upsert_entity_type` takes the complete field list;
+  straight quotes. Milestone 11 adds an exact mode with Find in Project's
+  options ([Find and replace](../editor/find-replace.md#replace)). `upsert_entity_type` takes the complete field list;
   `name`, `plural` and `icon` default to the existing type's (`plural` to
   the id made plural for a new one). Mistakes in a tool's arguments
   (unknown keys, wrong types, missing values) are tool errors, so the

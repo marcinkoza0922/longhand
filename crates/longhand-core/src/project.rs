@@ -264,6 +264,7 @@ mod entities;
 mod entity_types;
 mod mentions;
 mod refresh;
+mod replace;
 pub use refresh::ExternalChanges;
 mod revision;
 pub use revision::next_pass_color;

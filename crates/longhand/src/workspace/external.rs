@@ -179,6 +179,7 @@ impl Workspace {
         }
         if !changes.is_empty() {
             self.apply_external_changes(&changes, base, window, cx);
+            self.search_changed(cx);
         }
         // A changed file: History's Compared with now, or a commit made
         // along with it.

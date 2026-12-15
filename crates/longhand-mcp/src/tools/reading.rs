@@ -88,13 +88,24 @@ pub(super) const TOOLS: &[Tool] = &[
         description: "Case-insensitive full-text search of scenes (title, synopsis, prose) and entity sheets (name, \
             aliases, fields, prose). Returns where each match is (scene or entity, paragraph number or field) \
             with a snippet. Matches the phrase first, then all its words in any order, then words spelled \
-            approximately. Curly and straight quotes match each other; Markdown emphasis is ignored.",
+            approximately. Curly and straight quotes match each other; Markdown emphasis is ignored. With any of \
+            `match_case`, `whole_word`, `regex` or `scope` it searches exactly as Find in Project does in the app \
+            (every exact match, Markdown markers included, with its byte offset), over `scope` (default \
+            `everything`: scenes, the story bible and notes).",
         read_only: true,
         properties: || {
             json!({
                 "query": { "type": "string", "description": "Words or a phrase to find." },
                 "in": { "type": "string", "enum": ["all", "scenes", "entities"], "description": "Where to search. Default `all`." },
                 "limit": { "type": "integer", "minimum": 1, "description": "Most results to return. Default 30." },
+                "match_case": { "type": "boolean", "description": "Exact search: match case exactly." },
+                "whole_word": { "type": "boolean", "description": "Exact search: skip matches inside a longer word." },
+                "regex": { "type": "boolean", "description": "Exact search: `query` is a regular expression (Rust `regex` syntax)." },
+                "scope": {
+                    "type": "string",
+                    "enum": ["manuscript", "bible", "everything"],
+                    "description": "Exact search: scenes (prose, in reading order), the story bible (sheets and records), or both plus notes. Default `everything`."
+                },
             })
         },
         required: &["query"],

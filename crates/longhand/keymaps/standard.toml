@@ -9,8 +9,10 @@
 # its filter field is `Binder > Input`, the tree `Binder > Tree`),
 # SceneEditor (the prose editor, in scenes and in entity sheets),
 # EntitySheet (an entity's form and prose), TypeEditor (an entity type),
-# Inspector (the right panel), BottomPanel (Review and Diagnostics, under
-# the editor), Manual (the manual: its page and chapter list are
+# Inspector (the right panel), BottomPanel (Review, Diagnostics and
+# History, under the editor), Search (the bottom panel's Search tab: its
+# results `SearchResults`, its fields `SearchQuery > Input` and
+# `SearchReplace > Input`), Manual (the manual: its page and chapter list are
 # `Manual > ManualPage`, its find field `Manual > Input`).
 
 [[section]]
@@ -57,6 +59,11 @@ context = "Workspace"
 "ctrl-shift-h" = "workspace::ShowHistory"
 "f7" = "workspace::NextReviewItem"
 "shift-f7" = "workspace::PreviousReviewItem"
+# Find in Project: the bottom panel's Search tab; F4 and Shift+F4 go
+# through its results from anywhere.
+"ctrl-shift-f" = "workspace::FindInProject"
+"f4" = "workspace::NextSearchResult"
+"shift-f4" = "workspace::PreviousSearchResult"
 "ctrl-alt-e" = "workspace::NewEntity"
 "ctrl-alt-enter" = "workspace::MarkConfirmed"
 # Views: Ctrl+Alt+V, then T (timeline), K (knowledge), G (threads) or P (progress).
@@ -440,3 +447,58 @@ context = "SettingsRow > Input"
 
 [section.bindings]
 "escape" = "settings::LeaveField"
+
+[[section]]
+# Find in Project (the bottom panel's Search tab): Alt+C, Alt+W and Alt+R
+# switch Match case, Whole word and Regular expression; Alt+P matching case
+# in replacements; Alt+S the scope (manuscript, story bible, everything).
+# Ctrl+Shift+Enter replaces the selected match, Ctrl+Alt+Enter every match
+# after asking. Escape returns to the editor.
+context = "Search"
+
+[section.bindings]
+"alt-c" = "search::ToggleMatchCase"
+"alt-w" = "search::ToggleWholeWord"
+"alt-r" = "search::ToggleRegex"
+"alt-p" = "search::TogglePreserveCase"
+"alt-s" = "search::CycleScope"
+"ctrl-shift-enter" = "search::Replace"
+"ctrl-alt-enter" = "search::ReplaceAll"
+"escape" = "workspace::FocusEditor"
+
+[[section]]
+# Its results: move through them, open the selected match (the keyboard
+# stays here), switch tabs.
+context = "SearchResults"
+
+[section.bindings]
+"up" = "bottom_panel::SelectPrevious"
+"down" = "bottom_panel::SelectNext"
+"home" = "bottom_panel::SelectFirst"
+"end" = "bottom_panel::SelectLast"
+"enter" = "bottom_panel::Activate"
+"left" = "bottom_panel::PreviousTab"
+"right" = "bottom_panel::NextTab"
+
+[[section]]
+# In its fields, Up and Down still move through the results.
+context = "Search > Input"
+
+[section.bindings]
+"up" = "bottom_panel::SelectPrevious"
+"down" = "bottom_panel::SelectNext"
+"escape" = "workspace::FocusEditor"
+
+[[section]]
+# Enter in the query opens the selected match.
+context = "SearchQuery > Input"
+
+[section.bindings]
+"enter" = "bottom_panel::Activate"
+
+[[section]]
+# Enter in the replacement replaces the selected match and selects the next.
+context = "SearchReplace > Input"
+
+[section.bindings]
+"enter" = "search::Replace"

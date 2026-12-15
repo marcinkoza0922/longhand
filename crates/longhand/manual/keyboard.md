@@ -201,6 +201,7 @@ After editing the file, run **Reload keymaps** ({longhand::ReloadKeymaps}), whic
 | `TypeEditor` | An entity type's editor |
 | `Inspector` | The inspector |
 | `BottomPanel` | Review, Diagnostics and History |
+| `Search` | The bottom panel's Search tab; its results are `SearchResults`, its fields `SearchQuery > Input` and `SearchReplace > Input` |
 | `TimelineView`, `KnowledgeView`, `ThreadGraph` | The story views |
 | `RecordSheet` | An event's, fact's or thread's sheet |
 | `CalendarEditor` | A calendar's text |
@@ -261,6 +262,10 @@ Every command, with its key in your keymap.
 | **Show history** | {workspace::ShowHistory} |
 | **Next review item** | {workspace::NextReviewItem} |
 | **Previous review item** | {workspace::PreviousReviewItem} |
+| **Find in project** | {workspace::FindInProject} |
+| **Replace in project** | {workspace::ReplaceInProject} |
+| **Next search result** | {workspace::NextSearchResult} |
+| **Previous search result** | {workspace::PreviousSearchResult} |
 | **Open the timeline** | {workspace::OpenTimeline} |
 | **Open the knowledge matrix** | {workspace::OpenKnowledge} |
 | **Open the thread graph** | {workspace::OpenThreads} |
@@ -334,7 +339,7 @@ In an entity sheet, **Go to sheet fields** ({entity_sheet::FocusFields}) moves f
 |---|---|
 | Move through the list | `Up` and `Down` (`j` and `k` in Helix and Vim); `Home` and `End` (`g g`, and `g e` or `G`) |
 | Open the selected row | `Enter` |
-| Switch between Review, Diagnostics and History | `Left` and `Right` (`h` and `l`) |
+| Switch between Review, Diagnostics, History and Search | `Left` and `Right` (`h` and `l`) |
 | Accept the selected proposal | {workspace::AcceptProposal} |
 | Reject the selected proposal | {workspace::RejectProposal} |
 | History: the open document, or the whole project | `s` |
@@ -344,6 +349,21 @@ In an entity sheet, **Go to sheet fields** ({entity_sheet::FocusFields}) moves f
 | Back to the editor | `Escape` |
 
 See [Review](agents.md#review) and [History](files.md#history).
+
+In the Search tab:
+
+| To | Press |
+|---|---|
+| Move through the results | `Up` and `Down` (`j` and `k` in Helix and Vim), also in its fields |
+| Open the selected match | `Enter` (in the results or the search field) |
+| Replace the selected match | `Enter` in the replacement field, or {search::Replace} |
+| Replace all… | {search::ReplaceAll} |
+| Match case, whole word, regular expression | {search::ToggleMatchCase}, {search::ToggleWholeWord}, {search::ToggleRegex} |
+| Matching case in replacements | {search::TogglePreserveCase} |
+| Search the manuscript, the story bible or everything | {search::CycleScope} |
+| Back to the editor | `Escape` |
+
+See [Find and replace in the project](writing.md#find-and-replace-in-the-project).
 
 ### The story views
 

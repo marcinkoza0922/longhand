@@ -91,6 +91,7 @@ In the Standard keymap the editor behaves like a word processor:
 - `Tab` does nothing, because indented lines would turn into a code block in Markdown.
 - Undo and redo are `Ctrl+Z` and `Ctrl+Y`.
 - `Ctrl+F` opens a find bar in the scene (`/` in normal mode in the Helix and Vim keymaps).
+- {workspace::FindInProject} searches the whole novel: see [Find and replace in the project](#find-and-replace-in-the-project).
 
 In the Helix and Vim keymaps the editor is modal: you move and act in normal mode and type in insert mode, with motions and text objects made for prose (words with apostrophes, sentences, paragraphs, dialogue). See [Keyboard](keyboard.md#modal-editing).
 
@@ -148,3 +149,32 @@ The space is set by `paragraph_spacing` under `[prose]` in `config.toml`, in lin
 **Toggle typewriter scrolling** ({workspace::ToggleTypewriterScrolling}) keeps the line you are writing in the middle of the editor as the cursor moves, with room after the last line so the end of a scene can reach the middle too. Longhand remembers the setting (`typewriter` under `[editor]` in `config.toml`).
 
 It works on its own or together with [focus mode](appearance.md#focus-mode), which hides everything but the page.
+
+## Find and replace in the project
+
+**Find in Project** ({workspace::FindInProject}) searches the whole novel. It opens the **Search** tab of the bottom panel with the selection, or the word at the cursor, in its field. Results appear as you type, grouped by document: scenes in reading order under their chapters, each match on its own row with the words around it. **Replace in Project** ({workspace::ReplaceInProject}) opens the same tab with the keyboard in the replacement field.
+
+Beside the field are the options:
+
+- `Aa`, *Match case* ({search::ToggleMatchCase}): `Harbour` doesn't find `harbour`.
+- `ab|`, *Whole word* ({search::ToggleWholeWord}): `Cal` doesn't find `Calder`, but `Calder` finds `Calder’s`.
+- `.*`, *Regular expression* ({search::ToggleRegex}): the pattern is a regular expression, in [Rust's syntax](https://docs.rs/regex/latest/regex/#syntax). If it isn't a valid one, the line under the fields says why.
+
+and where to search ({search::CycleScope} switches):
+
+- **Manuscript**: the scenes, chapters first in reading order, then scenes in no chapter. The default.
+- **Story bible**: entity sheets and story records (events, facts, threads), their prose and the text in their fields.
+- **Everything**: both, and the Markdown and text files in the project's `notes/` folder.
+
+What is searched is what you wrote: a scene's text without its front matter, Markdown marks included (`*very*` is found by `very` and by `*very*`). Comments and suggestions are kept beside the scene, not in it, so they aren't searched; **Go to annotation…** ({picker::Annotations}) finds those. Unsaved changes in the open document are searched as they are.
+
+In the results, `Up` and `Down` (`j` and `k` in Helix and Vim) move, and `Enter` opens the document with the match selected, leaving the keyboard in the panel so you can go on to the next one. Clicking a row does the same. `Escape` returns to the editor. From anywhere, {workspace::NextSearchResult} and {workspace::PreviousSearchResult} go to the next and previous result. A match in a sheet's field opens the sheet; notes open outside Longhand.
+
+### Replacing
+
+Type the replacement in the second field. **Replace** (`Enter` in that field, or {search::Replace}) replaces the selected match and selects the next. **Replace all** ({search::ReplaceAll}) replaces every match, after asking ("Replace 42 matches in 17 scenes?").
+
+- With `AB`, *Matching case* ({search::TogglePreserveCase}, on unless Match case is), the replacement follows the case of each match: replacing `harbour` with `port` makes `Harbour` into `Port` and `HARBOUR` into `PORT`.
+- With a regular expression, `$1` or `${name}` in the replacement is what the group matched: `(\w+) Calder` replaced with `$1 Kader`.
+- In the open document, a replacement is an edit like any other: **Undo** takes it back (Replace all in it is one step). In other documents, the file is changed directly. Either way, comments, suggestions and links stay on the text they were on, and in a [revision pass](revision.md) replacements are marked like any edit.
+- Replace all saves everything and makes one commit of it, such as "Replace “Calder” with “Kader”: 42 in 17 scenes", so [History](files.md#history) can show it and put it back as a whole.

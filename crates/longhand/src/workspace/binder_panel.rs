@@ -38,6 +38,8 @@ impl Workspace {
         if let Some(item) = selected {
             self.select_in_binder(&item, cx);
         }
+        // Documents added, removed or moved: Find in Project's results.
+        self.search_changed(cx);
         cx.notify();
     }
 

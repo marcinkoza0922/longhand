@@ -241,6 +241,8 @@ pub struct Workspace {
     /// In focus mode: what was shown before it (`focus`).
     focus_mode: Option<focus::FocusMode>,
     _dialog_subscription: Option<Subscription>,
+    /// Find in Project's tab and the search waiting to run (`search`).
+    search: search::SearchState,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -336,9 +338,11 @@ impl Workspace {
             revision_pass: restored.revision_pass.clone(),
             show_revision_marks: !restored.hide_revision_marks,
             focus_mode: None,
+            search: search::SearchState::new(&restored.search, window, cx),
             _dialog_subscription: None,
             _subscriptions: subscriptions,
         };
+        this.connect_search(window, cx);
 
         // The last item open, or the last scene (as UI state from before
         // milestone 3 recorded it), or the first scene.
@@ -448,10 +452,12 @@ mod pickers;
 mod prompt;
 mod records;
 mod remote;
+mod replace;
 mod research;
 mod review;
 mod revision;
 mod save;
+mod search;
 mod settings;
 mod status_bar;
 mod story;
@@ -462,6 +468,7 @@ mod writing;
 pub use history::{RestoreVersion, ShowHistory, UndoAgentTask};
 pub use research::LargeFiles;
 pub use review::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};
+pub use search::FindInProject;
 pub(crate) use status_bar::format_count;
 #[cfg(test)]
 mod tests;

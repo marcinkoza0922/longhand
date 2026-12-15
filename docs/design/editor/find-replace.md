@@ -20,8 +20,11 @@ step with the story bible, is sketched at the end and still to be planned.
 - **Results** are grouped by document in the scope's order (scenes in
   reading order under their chapters), each match one row: the line, cut
   around the match, with the match highlighted. The tab's title counts
-  them ("Search — 42 in 17 scenes"). Searching runs as you type, off the UI
-  thread, against the files and the open documents' unsaved buffers.
+  them: the tab shows the count of matches, and the line under the fields
+  the whole of it ("42 matches in 17 scenes"; "documents" when not all are
+  scenes). Searching runs as you type, off the UI thread, against the
+  files and the open document's unsaved text. The list stops at 5,000
+  matches (the count doesn't); Replace all isn't limited.
 - **What is searched** is the text the writer wrote: a scene's Markdown
   body, without its front matter. Markdown markers count as text in Source
   view terms (`*very*` is found by `very`, and by `*very*` too).
@@ -31,7 +34,16 @@ step with the story bible, is sketched at the end and still to be planned.
 - **Keys** in the tab: Up and Down (`j`/`k`) through the results, Enter
   opens the document at the match with it selected and keeps the keyboard
   in the panel, Escape goes to the editor. `F4` and `Shift+F4` go to the
-  next and previous result from anywhere, as `F7` does for Review.
+  next and previous result from anywhere, as `F7` does for Review. The tab
+  has key contexts of its own (`Search`, `SearchResults`, `SearchQuery`,
+  `SearchReplace`) rather than `BottomPanel`, so the panel's single-letter
+  keys never take what is typed in its fields. `Alt+C`, `Alt+W`, `Alt+R`
+  and `Alt+P` switch the options, `Alt+S` the scope; Enter in the
+  replacement field replaces, `Ctrl+Alt+Enter` replaces all.
+- **Where a match opens**: a scene's or sheet's prose with the match
+  selected; a field's match opens its sheet. Notes (Everything) can't be
+  opened in the app: the status bar says so.
+- **Empty matches** of a regular expression (`a*`, `^`) are skipped.
 
 ## Replace
 
@@ -41,17 +53,28 @@ step with the story bible, is sketched at the end and still to be planned.
   expression, `$1` and `${name}` in the replacement are its groups.
 - **Matching case** (an option, on by default when Match case is off):
   a match in capitals gets the replacement in capitals, one capitalised
-  gets it capitalised (`harbour` → `port`: `Harbour` → `Port`).
+  gets it capitalised (`harbour` → `port`: `Harbour` → `Port`). Any other
+  match gets the replacement as typed (it isn't lowercased).
 - **Open documents** are changed through their editor, so each change is
-  an undo step there and annotations move exactly. **Closed documents** are
+  an undo step there (Replace all in it is one step) and annotations move
+  exactly. The open entity sheet's or record's fields are the exception:
+  the sheet is saved, its fields changed through `longhand-core`, and the
+  sheet shown again. **Closed documents** are
   changed through `longhand-core`, which moves their annotations as an edit
   in the app would, rather than leaving them to fuzzy re-anchoring.
 - **One commit.** Replace all saves everything it touched and checkpoints
   it as one commit ("Replace “Calder” with “Kader”: 42 in 17 scenes"), so
-  History can show and restore it as a whole.
+  History can show and restore it as a whole. What was unsaved or
+  uncommitted before is committed first, so that commit holds only the
+  replacement. Replacing one match is an ordinary edit, committed when
+  idle.
 - **Agents** don't get replace: they change prose only through suggestions
-  (principle 3). `longhand mcp` gains a read-only `search` tool with the
-  same options, which returns matches with their scene and offset.
+  (principle 3). `longhand mcp`'s read-only `search` tool gains the same
+  options, which returns matches with their scene and offset. Its fuzzy
+  search stays the default; passing `match_case`, `whole_word`, `regex` or
+  `scope` switches to the exact search of Find in Project (scope
+  `everything` unless given), listing each match with its document,
+  field, paragraph and byte offset into the field's text.
 - In an active revision pass, replacements are marked like any other edit.
 
 ## Later: names that follow the story bible (to be planned)
