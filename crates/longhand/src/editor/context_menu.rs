@@ -19,6 +19,7 @@ use super::annotations::{AddComment, AddSuggestion, DontLinkHere, LinkSelectionT
 use super::diagnostics::AddWordToDictionary;
 use super::links::Target;
 use super::{GoToEntity, SceneEditor};
+use crate::workspace::{AddToFinding, NewFinding};
 
 actions!(
     scene_editor,
@@ -69,6 +70,8 @@ impl SceneEditor {
         if annotations && self.annotation_range(cx).is_some() {
             notes.push(("Add comment…".into(), Box::new(AddComment)));
             notes.push(("Suggest a replacement…".into(), Box::new(AddSuggestion)));
+            notes.push(("New finding from selection…".into(), Box::new(NewFinding)));
+            notes.push(("Add selection to finding…".into(), Box::new(AddToFinding)));
         }
         if annotations && self.entity_cards().is_some() && self.link_override_range(cx).is_some() {
             notes.push(("Link to entity…".into(), Box::new(LinkSelectionToEntity)));

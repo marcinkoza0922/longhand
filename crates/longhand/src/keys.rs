@@ -55,6 +55,7 @@ pub(crate) fn places(modal: bool) -> Vec<Vec<KeyContext>> {
         &["TimelineView"],
         &["KnowledgeView"],
         &["ThreadGraph"],
+        &["FindingsView"],
         &["RecordSheet"],
         &["CalendarEditor"],
         &["TypeEditor"],

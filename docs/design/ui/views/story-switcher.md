@@ -52,6 +52,20 @@ way in and a dropdown between them. Designed 2026-12-14, from the
 - **Recent items and the "Go to anything" picker** list each view by name
   ("Story › Timeline"), so a view is still one step from the picker.
 
+## Settled while building
+
+- **One header** (`story::toolbar::header`) with the dropdown first, then
+  the view's controls. The view's key context starts under the header, so
+  the view's single-letter keys don't fire while typing in the dropdown.
+- **Views are kept, not rebuilt**: leaving one stashes it in the workspace
+  with its scroll and selection, and it is refreshed from the project when
+  shown again. Between runs, each view's UI state is kept as before.
+- **The dropdown** is the component library's searchable select, with a
+  fix in the vendored copy so that it takes typing when opened by key
+  before it was ever drawn (`vendor/gpui-component/LONGHAND.md`).
+- The Story row and the view share a selection: whichever view is open,
+  the binder marks **Story**, or the finding selected in the Findings view.
+
 ## Settled here, built later
 
 - The corkboard and outline, when they are built, are views of the

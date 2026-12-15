@@ -1,6 +1,7 @@
 //! The story views and records in the app (`docs/design/ui/views/README.md`):
-//! the timeline, the knowledge matrix and the thread graph, the sheets for
-//! events, facts and threads, and the calendar editor. Each opens in the
+//! the timeline, the knowledge matrix, the thread graph and the findings,
+//! the dropdown between them, the sheets for events, facts and threads, and
+//! the calendar editor. Each opens in the
 //! editor area like a scene or an entity sheet.
 //!
 //! Views and sheets don't hold the project: the workspace gives them what
@@ -10,8 +11,10 @@
 
 pub mod calendar_editor;
 pub mod colors;
+pub mod findings_view;
 pub mod knowledge_view;
 pub mod record_sheet;
+pub mod switcher;
 pub mod thread_graph;
 pub mod time_text;
 pub mod timeline_view;
@@ -28,6 +31,8 @@ pub enum StoryEvent {
     /// Open an item (Enter on a row, node or cell's fact; a reference in a
     /// sheet).
     Open(BinderRef),
+    /// Open the scene of a finding's first passage, with the passage selected.
+    OpenPassage(Slug),
     /// The selection changed; the inspector shows the selected item.
     Selected(Option<BinderRef>),
     /// A sheet's or the calendar editor's contents changed: save after a

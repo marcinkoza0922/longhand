@@ -8,8 +8,9 @@ use gpui_kit::*;
 gpui_kit::assets::icon_assets!(
     ExtraIcons,
     [
-        Highlighter, MessageSquareText, PanelBottomClose, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen,
-        Pencil, PencilLine, RotateCcw, SpellCheck2, WholeWord, X
+        CircleDashed, CircleQuestionMark, Flag, GitCompareArrows, Highlighter, MessageSquareText, PanelBottomClose,
+        PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, PencilLine, RotateCcw, Shuffle,
+        SpellCheck2, Unlink, WholeWord, X
     ]
 );
 
@@ -29,5 +30,22 @@ impl AssetSource for Assets {
         paths.sort();
         paths.dedup();
         Ok(paths)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::AssetSource as _;
+    use longhand_core::finding::FindingKind;
+
+    use super::Assets;
+
+    /// An icon that isn't bundled draws nothing, without an error.
+    #[test]
+    fn every_finding_kinds_icon_is_bundled() {
+        for kind in FindingKind::ALL {
+            let path = crate::story::colors::finding_icon(kind).path();
+            assert!(Assets.load(&path).unwrap().is_some(), "{kind:?}: add its icon to ExtraIcons ({path})");
+        }
     }
 }

@@ -1,6 +1,6 @@
 ---
 name: run-longhand
-description: Launch the Longhand desktop app on a sample project and screenshot a scene, an entity sheet, an entity type editor, a story record sheet, a calendar, a story view (timeline, knowledge matrix, thread graph), Progress, the manual or the Export dialog, to check UI changes in the real window (KDE Wayland, no input injection).
+description: Launch the Longhand desktop app on a sample project and screenshot a scene, an entity sheet, an entity type editor, a story record sheet, a calendar, a story view (timeline, knowledge matrix, thread graph, findings), Progress, the manual or the Export dialog, to check UI changes in the real window (KDE Wayland, no input injection).
 ---
 
 # Running Longhand and looking at it
@@ -30,9 +30,10 @@ The tool is `crates/xtask` (`cargo xtask help`); extend it rather than
 adding scripts.
 
 - Each argument is a binder id: `scene:<id>`, `entity:<id>`, `type:<id>`,
-  `event:<id>`, `fact:<id>`, `thread:<id>`, `calendar:<id>` (`gregorian`
+  `event:<id>`, `fact:<id>`, `thread:<id>`, `finding:<id>` (the Findings
+  view with it selected), `calendar:<id>` (`gregorian`
   is the built-in one), or `view:timeline`, `view:knowledge`,
-  `view:threads`, `view:progress`; or `manual:<chapter>[#<section>]` for the manual there
+  `view:threads`, `view:findings`, `view:progress`; or `manual:<chapter>[#<section>]` for the manual there
   (`manual:keyboard.md#pickers`; `manual:` alone for its start), or
   `settings:` for Settings (`settings:"Key bindings"` at that page; with
   `--config FILE` for a broken file).
@@ -44,7 +45,8 @@ adding scripts.
 - `--view` is the editor view: `source`, `preview` or `rendered`.
 - `--wait` (seconds, default 4) is how long the window gets before the shot.
 - `--annotation <id>` shows that annotation of the open scene with its hover
-  card (the app reads `LONGHAND_SHOW_ANNOTATION`), since nothing can hover.
+  card (the app reads `LONGHAND_SHOW_ANNOTATION`), since nothing can hover;
+  `--annotation finding:<id>` goes to a finding's first passage.
 - `--collapse <keys>` starts those inspector sections collapsed (`scene`,
   `facts`, `mentions`, `ambiguous`, `annotations`, `orphaned`, `closed`;
   `+closed` expands one), to bring lower sections into view.

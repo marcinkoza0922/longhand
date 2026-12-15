@@ -10,13 +10,36 @@ Beyond the manuscript and the story bible, Longhand keeps four kinds of
 - **Threads**: plotlines and subplots, as an ordered list of events.
 - **Calendars**: how dates are counted in the story's world.
 
-Three **views** draw them: the **timeline**, the **knowledge matrix** and the
-**thread graph**. Views and records open in the editor area, like scenes.
+It also keeps **findings**: problems someone noticed in the story, such as
+a contradiction or a loose end (see [Findings](#findings)).
 
-In the binder, after the story bible, **Timeline** holds the **Calendars**
-and the events in story order, **Knowledge** the facts, and **Threads** the
-threads. Records written from scenes that have changed since are marked
+In the binder, after the story bible, the **Story** row holds all of them,
+in groups: **Events** (in story order), **Facts**, **Threads**,
+**Findings** (open ones first) and **Calendars**. Click its chevron to show
+them. Records written from scenes that have changed since are marked
 "● stale".
+
+## The Story document
+<!-- keywords: views, switch view, dashboard -->
+
+Clicking the **Story** row's name opens the Story document, in the editor
+area like a scene. It has five views: the **timeline**, the **knowledge
+matrix**, the **threads**, the **findings** and
+[**progress**](goals.md#the-progress-view). The name at the left of its
+header is a menu of them. The commands that open each are:
+
+| View | Key |
+|---|---|
+| [Timeline](#the-timeline) | {workspace::OpenTimeline} |
+| [Knowledge](#the-knowledge-matrix) | {workspace::OpenKnowledge} |
+| [Threads](#the-thread-graph) | {workspace::OpenThreads} |
+| [Findings](#findings) | {workspace::OpenFindings} |
+| [Progress](goals.md#the-progress-view) | {workspace::OpenProgress} |
+| The menu itself: type part of a view's name, then Enter | {workspace::OpenStoryView} |
+
+Each view stays as you left it (its order, filters, scroll and selection)
+while you are in another one or in a scene, and the Story row opens the
+view you used last. The inspector shows what is selected in the view.
 
 ## Calendars
 <!-- keywords: dates, fantasy calendar, custom calendar, weekdays -->
@@ -222,7 +245,7 @@ since the row before ("3 days later") and, for a scene, its place in the
 book ("Ch 2, sc 1").
 
 It has three **orders**; {timeline_view::CycleOrder} switches between them,
-or click one in the toolbar:
+or click one in the header:
 
 - **Story**: in the order things happen. A scene told out of sequence is
   marked as a **flashback** or **flash-forward**. Events and scenes known
@@ -330,7 +353,7 @@ sideways) or by dragging.
 By order, every event takes the same room, so the graph shows the order
 of events but not how far apart they are. **To scale** spaces them out
 along story time instead: the gap between two nodes shows how much time
-passes. Switch with the **Spacing** chips in the toolbar, or
+passes. Switch with the **Spacing** chips in the header, or
 {thread_graph::ToggleSpacing}.
 
 - A node starts at its event's time. An event known only to a year, a
@@ -353,6 +376,69 @@ the selected event, and {thread_graph::ZoomFit} fits all of story time in
 the view (the graph opens fitted). `Ctrl` with the wheel zooms around the
 pointer. The spacing and the zoom are remembered with the project's view
 state.
+
+## Findings
+<!-- keywords: plot holes, contradictions, inconsistencies, continuity errors, loose ends, problems, issues -->
+
+A **finding** is a problem in the story, with the passages it is about:
+Mara says she has never left the city, and three chapters earlier she
+grew up by the sea. An agent adds findings when you ask it to look for
+problems (see [Finding problems](agents.md#finding-problems)); you can note
+your own. Each has a kind: contradiction, plot hole, loose end,
+unexplained, continuity or other.
+
+### In the text
+
+The passages of open findings have a faint orange underline, an icon in
+the gutter and a tick on the scrollbar. Point at one to see what is wrong,
+what this passage has to do with it, and the finding's other passages;
+click one of those to go to it. **Show or hide findings in the prose**
+(also **View › Findings in the Prose**) hides the marks.
+
+**Next finding passage** and **Previous finding passage**, in the **Go**
+menu, go through the passages of every open finding in reading order,
+from scene to scene. They have no key until you [give them
+one](keyboard.md#changing-keys).
+
+### The Findings view
+
+Open it with **Open findings** ({workspace::OpenFindings}). Each row shows
+the kind, what is wrong, the scenes it is about and who found it. "●
+changed since" means that one of its passages reads differently now than
+when the finding was made: perhaps you have fixed it.
+
+Open findings come first, in reading order, with dismissed and resolved
+ones under headings that expand. **Show** ({findings_view::CycleStatus})
+switches between open, dismissed, resolved and all; the kind menu
+({findings_view::FilterKind}) keeps one kind; **In the open scene**
+({findings_view::ToggleInScene}) keeps those about the scene you had open
+last. {findings_view::OpenSelected} or a double click goes to the first
+passage. The inspector shows the selected finding with all its passages;
+click one to go to it.
+
+### What to do about one
+
+In the inspector, on the card in the text, in the **Story** menu or in the
+binder's context menu:
+
+- **Dismiss…**: it isn't a problem. You can say why; agents read the
+  reason, and don't raise the finding again.
+- **Resolve**: you have fixed it. Longhand never resolves a finding by
+  itself, even when its passages change.
+- **Reopen** a dismissed or resolved one.
+- **Delete…** ({workspace::DeleteFinding} in the view) removes it. An agent
+  may raise it again.
+
+### Noting your own
+
+Select the text in a scene and choose **New finding from selection…** (in
+the context menu or the **Story** menu), pick the kind, and write what is
+wrong. **Add selection to finding…** adds the selected text to an open
+finding as another passage.
+
+Passages move with the text as you edit. If you delete a passage's text,
+the finding says so: the scene's inspector lists it under **Findings**,
+where **Place at selection** attaches it to the text you have selected.
 
 ## Staleness
 <!-- keywords: out of date, outdated, needs update -->

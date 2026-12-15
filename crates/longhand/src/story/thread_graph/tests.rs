@@ -15,7 +15,8 @@ use longhand_core::{Project, Slug};
 // Not `use super::*`: that would import GPUI's `test` attribute through
 // `gpui_kit::*`, and `#[gpui::test]` expands to a plain `#[test]`.
 use super::layout::{Pt, Selection};
-use super::{GUTTER_W, HEADER_H, TOOLBAR_H, ThreadGraph};
+use super::{GUTTER_W, HEADER_H, ThreadGraph};
+use crate::story::toolbar::HEADER_H as TOOLBAR_H;
 use crate::binder::BinderRef;
 use crate::story::StoryEvent;
 

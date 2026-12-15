@@ -8,7 +8,7 @@ use crate::Result;
 
 /// Binder id prefixes `shot` accepts.
 const ITEM_KINDS: &[&str] =
-    &["scene:", "entity:", "type:", "event:", "fact:", "thread:", "calendar:", "view:", "manual:", "settings:"];
+    &["scene:", "entity:", "type:", "event:", "fact:", "thread:", "finding:", "calendar:", "view:", "manual:", "settings:"];
 impl ShotArgs {
     pub(crate) fn parse(args: &[String]) -> Result<Self> {
         let mut parsed = Self {

@@ -96,7 +96,8 @@ Settled while building it:
   Picker → keyboard.md#pickers (the command palette →
   #the-command-palette); Manual → getting-started.md#getting-help;
   Progress → goals.md#the-progress-view; CalendarEditor, RecordSheet,
-  TimelineView, KnowledgeView, ThreadGraph → their sections of story.md;
+  TimelineView, KnowledgeView, ThreadGraph, FindingsView → their sections of
+  story.md;
   TypeEditor → bible.md#entity-types; EntitySheet → bible.md#entity-sheets;
   SceneEditor → writing.md; Inspector → structure.md#the-inspector;
   BottomPanel → agents.md#review (annotations.md#spelling-and-grammar on

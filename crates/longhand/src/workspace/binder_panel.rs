@@ -1,6 +1,8 @@
 //! The binder: following its selection and filter, moving through it, and
 //! drawing it with its context menus.
 
+use std::collections::HashMap;
+
 use gpui_base::actions::{SelectFirst, SelectLast};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -12,12 +14,13 @@ use longhand_core::num::LossyFrom;
 
 use super::status_bar::WordCounts;
 use super::{
-    BINDER_CONTEXT, ChangeItemId, ClearBinderFilter, DeleteItem, EditEntityType, FilterBinder, FocusEditor, MarkConfirmed,
-    MarkUpToDate, MoveItemDown, MoveItemUp, MoveSceneToChapter, NewCalendar, NewChapter, NewEntity, NewEntityType,
-    NewEvent, NewFact, NewScene, NewThread, OpenItem, OpenKnowledge, OpenNovelSettings, OpenProgress, OpenThreads,
-    OpenTimeline, RenameItem, SetSessionGoal, ToggleBinder, Workspace, format_count,
+    BINDER_CONTEXT, ChangeItemId, ClearBinderFilter, DeleteItem, DismissFinding, EditEntityType, FilterBinder,
+    FocusEditor, MarkConfirmed, MarkUpToDate, MoveItemDown, MoveItemUp, MoveSceneToChapter, NewCalendar, NewChapter,
+    NewEntity, NewEntityType, NewEvent, NewFact, NewFinding, NewScene, NewThread, OpenFindings, OpenItem,
+    OpenKnowledge, OpenNovelSettings, OpenProgress, OpenStoryView, OpenThreads, OpenTimeline, RenameItem,
+    ReopenFinding, ResolveFinding, SetSessionGoal, ToggleBinder, Workspace, format_count,
 };
-use crate::binder::{self, BinderRef, StoryView};
+use crate::binder::{self, BinderRef};
 
 impl Workspace {
     pub(super) fn on_binder_changed(&mut self, tree: Entity<TreeState>, window: &mut Window, cx: &mut Context<Self>) {
@@ -115,7 +118,8 @@ impl Workspace {
     }
 
     pub(super) fn select_in_binder(&self, item: &BinderRef, cx: &mut Context<Self>) {
-        let id = item.id();
+        // The Story document's views are one row.
+        let id = if matches!(item, BinderRef::View(_)) { BinderRef::Story.id() } else { item.id() };
         self.binder.update(cx, |tree, cx| {
             // Expands collapsed groups on the way, for items picked by name.
             tree.reveal_item(&id, ScrollStrategy::Nearest, cx);
@@ -187,6 +191,8 @@ impl Workspace {
         let (muted, warning) = (theme.muted_foreground, theme.warning);
         let menu_target = self.focus.clone();
         let binder = self.binder.clone();
+        let notes = self.finding_notes();
+        let this = cx.entity().downgrade();
         v_flex()
             .size_full()
             .key_context(BINDER_CONTEXT)
@@ -218,14 +224,29 @@ impl Workspace {
                     .map(|label| {
                         h_flex().flex_none().pr_2().gap_1().text_xs().text_color(warning).child("●").child(label)
                     });
+                    let note = notes.get(&item.id).cloned();
+                    // The Story row opens with a click on its name; one on
+                    // its chevron, or on any other group, shows or hides
+                    // what is in it (the tree's own click).
+                    let name = div().id(("binder-name", ix)).flex_1().min_w_0().text_sm().truncate().child(item.label.clone());
+                    let name = if item.id == BinderRef::Story.id() {
+                        let this = this.clone();
+                        name.debug_selector(|| "binder-story".into()).on_click(move |_, window, cx| {
+                            cx.stop_propagation();
+                            this.update(cx, |this, cx| this.open_story(true, window, cx)).ok(); // gone with its window
+                        })
+                    } else {
+                        name
+                    };
                     ListItem::new(ix).selected(selected).py_0p5().child(
                         h_flex()
                             .w_full()
                             .gap_1()
                             .pl(px(f32::lossy_from(entry.depth()) * 14.))
                             .child(chevron)
-                            .child(div().flex_1().min_w_0().text_sm().truncate().child(item.label.clone()))
+                            .child(name)
                             .children(stale)
+                            .children(note.map(|note| div().flex_none().pr_2().text_xs().text_color(muted).child(note)))
                             .children(words.map(|w| div().flex_none().pr_2().text_xs().text_color(muted).child(w))),
                     )
                 })
@@ -275,22 +296,28 @@ impl Workspace {
                             .menu("Change ID…", Box::new(ChangeItemId))
                             .separator()
                             .menu("Delete…", Box::new(DeleteItem)),
-                        Some(BinderRef::View(StoryView::Timeline)) => menu
-                            .menu("Open the timeline", Box::new(OpenTimeline))
+                        Some(BinderRef::Finding(_)) => menu
+                            .menu("Dismiss…", Box::new(DismissFinding))
+                            .menu("Resolve", Box::new(ResolveFinding))
+                            .menu("Reopen", Box::new(ReopenFinding))
                             .separator()
-                            .menu("New event…", Box::new(NewEvent))
-                            .menu("New calendar…", Box::new(NewCalendar)),
-                        Some(BinderRef::View(StoryView::Knowledge)) => menu
-                            .menu("Open the knowledge matrix", Box::new(OpenKnowledge))
+                            .menu("Delete…", Box::new(DeleteItem)),
+                        Some(BinderRef::Story) => menu
+                            .menu("Timeline", Box::new(OpenTimeline))
+                            .menu("Knowledge", Box::new(OpenKnowledge))
+                            .menu("Threads", Box::new(OpenThreads))
+                            .menu("Findings", Box::new(OpenFindings))
+                            .menu("Progress", Box::new(OpenProgress))
+                            .menu("Open Story view…", Box::new(OpenStoryView))
                             .separator()
-                            .menu("New fact…", Box::new(NewFact)),
-                        Some(BinderRef::View(StoryView::Threads)) => menu
-                            .menu("Open the thread graph", Box::new(OpenThreads))
-                            .separator()
-                            .menu("New thread…", Box::new(NewThread)),
-                        Some(BinderRef::View(StoryView::Progress)) => menu
-                            .menu("Open progress", Box::new(OpenProgress))
                             .menu("Set session goal…", Box::new(SetSessionGoal)),
+                        _ if entry.item().id == binder::EVENTS.id() => menu.menu("New event…", Box::new(NewEvent)),
+                        _ if entry.item().id == binder::FACTS.id() => menu.menu("New fact…", Box::new(NewFact)),
+                        _ if entry.item().id == binder::THREADS.id() => menu.menu("New thread…", Box::new(NewThread)),
+                        _ if entry.item().id == binder::FINDINGS.id() => menu
+                            .menu("Open findings", Box::new(OpenFindings))
+                            .separator()
+                            .menu("New finding from selection…", Box::new(NewFinding)),
                         _ if entry.item().id == binder::CALENDARS.id() => {
                             menu.menu("New calendar…", Box::new(NewCalendar))
                         }
@@ -302,6 +329,20 @@ impl Workspace {
                 })
                 .flex_1(),
             )
+    }
+}
+
+impl Workspace {
+    /// What the binder says beside the Findings group (how many are open)
+    /// and beside the closed findings, by row id.
+    fn finding_notes(&self) -> HashMap<SharedString, SharedString> {
+        let closed = (self.project.findings().into_iter())
+            .map(|placed| placed.finding())
+            .filter(|finding| !finding.status.is_open())
+            .map(|f| (BinderRef::Finding(f.id.clone()).id(), f.status.label().to_lowercase().into()));
+        let open = self.project.open_findings();
+        let group = (open > 0).then(|| (binder::FINDINGS.id(), format!("{open} open").into()));
+        closed.chain(group).collect()
     }
 }
 

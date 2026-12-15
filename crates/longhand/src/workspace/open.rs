@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::story::RecordKind;
+use longhand_core::story::{Event, Fact, RecordKind, Thread};
 
 use super::{Doc, OpenDoc, SaveState, Workspace};
 use crate::binder::BinderRef;
@@ -22,7 +22,9 @@ impl Workspace {
             BinderRef::Scene(id) => self.open_scene(id, focus, window, cx),
             BinderRef::Entity(id) => self.open_entity(id, focus, window, cx),
             BinderRef::EntityType(id) => self.open_entity_type(id, focus, window, cx),
+            BinderRef::Story => self.open_story(focus, window, cx),
             BinderRef::View(view) => self.open_view(view, focus, window, cx),
+            BinderRef::Finding(id) => self.open_finding(id, focus, window, cx),
             BinderRef::Event(id) => self.open_record(RecordKind::Event, id, focus, window, cx),
             BinderRef::Fact(id) => self.open_record(RecordKind::Fact, id, focus, window, cx),
             BinderRef::Thread(id) => self.open_record(RecordKind::Thread, id, focus, window, cx),
@@ -38,6 +40,26 @@ impl Workspace {
                 }
                 cx.notify();
             }
+        }
+    }
+
+    /// Whether an item still exists in the project.
+    pub(super) fn exists(&self, item: &BinderRef) -> bool {
+        match item {
+            BinderRef::Scene(id) => self.project.scene(id).is_some(),
+            BinderRef::Entity(id) => self.project.entity(id).is_some(),
+            BinderRef::EntityType(id) => self.project.entity_type(id).is_some(),
+            BinderRef::Chapter(id) => self.project.structure.chapter(id).is_some(),
+            BinderRef::Group(_) => false,
+            BinderRef::Story | BinderRef::View(_) => true,
+            BinderRef::Calendar(id) => self.project.calendars().get(id).is_some(),
+            BinderRef::Event(id) => self.project.record::<Event>(id).is_some(),
+            BinderRef::Fact(id) => self.project.record::<Fact>(id).is_some(),
+            BinderRef::Thread(id) => self.project.record::<Thread>(id).is_some(),
+            BinderRef::Finding(id) => self.project.finding(id).is_some(),
+            BinderRef::Manual | BinderRef::Settings => true,
+            // The split view's manuscript isn't kept.
+            BinderRef::Import => false,
         }
     }
 
@@ -74,6 +96,7 @@ impl Workspace {
             SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
             SceneEditorEvent::SelectionChanged => cx.notify(),
             SceneEditorEvent::OpenEntity(id) => this.open_entity(id.clone(), true, window, cx),
+            SceneEditorEvent::Finding(request) => this.on_finding_request(request, window, cx),
             SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
         });
         self.configure_revision(&editor, cx);
@@ -81,6 +104,7 @@ impl Workspace {
             editor.update(cx, |editor, cx| editor.focus(window, cx));
         }
         self.set_open(OpenDoc { target, doc: Doc::Scene(editor), _subscription: subscription }, cx);
+        self.sync_findings(cx);
     }
 
     /// Make `item` the open document; the previous one must be saved
@@ -92,7 +116,9 @@ impl Workspace {
         // What the view being closed remembers (the manual's place, a story
         // view's modes), for when it opens again.
         self.view_states = self.current_view_states(cx);
-        self.open = Some(item);
+        if let Some(replaced) = self.open.replace(item) {
+            self.story_doc.keep(replaced);
+        }
         self.sync_focus_mode(cx);
         self.story_selection = None;
         self.inspector_dirty = true;
@@ -158,6 +184,7 @@ impl Workspace {
                 Doc::Timeline(_)
                 | Doc::Knowledge(_)
                 | Doc::Threads(_)
+                | Doc::Findings(_)
                 | Doc::Record(_)
                 | Doc::Calendar(_)
                 | Doc::Manual(_)

@@ -1,14 +1,16 @@
-//! The timeline's toolbar: the order and lanes as chips, with the keys
+//! The timeline's header: the view dropdown, the order and lanes as chips, with the keys
 //! that cycle them, and how many events and scenes there are.
 
 use gpui_kit::component::kbd::Kbd;
-use gpui_kit::component::{Icon, IconName, Sizable as _, StyledExt as _, h_flex};
+use gpui_kit::component::{Icon, IconName, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::model::{Lanes, Order};
 use super::{CONTEXT, Colors, CycleLanes, CycleOrder, TimelineView};
-use crate::story::toolbar::{ChipColors, chip, segmented};
+use crate::binder::StoryView;
+use crate::story::switcher::view_title;
+use crate::story::toolbar::{ChipColors, chip, header, segmented};
 
 impl TimelineView {
     pub(super) fn render_toolbar(&self, c: Colors, window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -49,14 +51,8 @@ impl TimelineView {
                     .into_any_element()
             })
             .collect();
-        h_flex()
-            .flex_none()
-            .h(px(36.))
-            .px_3()
-            .gap_3()
-            .border_b_1()
-            .border_color(c.border)
-            .child(div().flex_none().text_sm().font_semibold().child("Timeline"))
+        header(cx)
+            .child(view_title(self.switcher.as_ref(), StoryView::Timeline))
             .child(segmented("Order", Kbd::binding_for_action(&CycleOrder, Some(CONTEXT), window), order_chips, chips))
             .child(segmented("Lanes", Kbd::binding_for_action(&CycleLanes, Some(CONTEXT), window), lane_chips, chips))
             .child(div().flex_1().min_w_4())

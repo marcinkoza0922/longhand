@@ -9,6 +9,7 @@ use gpui_kit::*;
 use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind};
 
 use super::{Doc, Workspace};
+use crate::binder::BinderRef;
 use crate::editor::SceneEditor;
 use crate::editor::annotations::{AddComment, AddSuggestion, ReplyToComment, excerpt};
 use crate::inspector::{AnnotationList, AnnotationRequest};
@@ -26,6 +27,7 @@ impl Workspace {
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)
+            | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Manual(_)
@@ -129,12 +131,16 @@ impl Workspace {
     /// A debugging aid for screenshots (`cargo xtask shot --annotation`),
     /// where nothing can hover or type: with `LONGHAND_SHOW_ANNOTATION` set
     /// to an id, show that annotation of the open scene and its card once
-    /// the text is laid out.
+    /// the text is laid out; `finding:<id>` shows a finding's first passage.
     pub(super) fn show_annotation_from_env(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(id) = std::env::var("LONGHAND_SHOW_ANNOTATION").ok().filter(|id| !id.is_empty()) else { return };
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(std::time::Duration::from_millis(500)).await;
-            this.update_in(cx, |this, window, cx| this.jump_to_annotation(&id, window, cx)).ok();
+            this.update_in(cx, |this, window, cx| match BinderRef::parse(&id) {
+                Some(BinderRef::Finding(finding)) => this.open_passage(&finding, None, window, cx),
+                _ => this.jump_to_annotation(&id, window, cx),
+            })
+            .ok();
         })
         .detach();
     }

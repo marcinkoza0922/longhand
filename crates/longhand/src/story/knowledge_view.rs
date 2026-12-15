@@ -32,6 +32,7 @@ use longhand_core::num::LossyFrom as _;
 use longhand_core::story::knowledge::{Order, Step};
 
 use super::StoryEvent;
+use super::switcher::StorySwitcher;
 use crate::binder::BinderRef;
 use model::Matrix;
 
@@ -89,6 +90,7 @@ struct Selection {
 
 pub struct KnowledgeView {
     focus: FocusHandle,
+    switcher: Option<Entity<StorySwitcher>>,
     matrix: Matrix,
     order: Order,
     /// The scrubber's position in `order`'s steps.
@@ -116,6 +118,7 @@ impl KnowledgeView {
         let selection = Selection { row: 0, col: (!matrix.characters.is_empty()).then_some(0) };
         Self {
             focus: cx.focus_handle(),
+            switcher: None,
             matrix,
             order,
             step,
@@ -125,6 +128,11 @@ impl KnowledgeView {
             history_scroll: ScrollHandle::new(),
             scroll_pending: true,
         }
+    }
+
+    /// The dropdown between the story views, drawn first in the header.
+    pub fn set_switcher(&mut self, switcher: Entity<StorySwitcher>) {
+        self.switcher = Some(switcher);
     }
 
     /// The project changed (a record, a scene, the bible, an external

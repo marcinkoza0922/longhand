@@ -18,7 +18,7 @@ use longhand_core::story::timeline::{Timeline, thread_members};
 use longhand_core::story::{Event, Fact, RecordKind, Thread};
 
 use super::{Doc, Workspace};
-use crate::binder::{BinderRef, StoryView};
+use crate::binder::BinderRef;
 use crate::bottom_panel::StaleItem;
 use crate::inspector::{Link, RecordInfo, StaleScene, TimeShown};
 
@@ -40,7 +40,7 @@ impl Workspace {
     pub(super) fn inspected(&self) -> Option<BinderRef> {
         let open = self.open.as_ref()?;
         match &open.doc {
-            Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Threads(_) => self.story_selection.clone(),
+            Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Threads(_) | Doc::Findings(_) => self.story_selection.clone(),
             Doc::Scene(_)
             | Doc::Entity(_)
             | Doc::Type(_)
@@ -62,7 +62,9 @@ impl Workspace {
             | BinderRef::Chapter(_)
             | BinderRef::EntityType(_)
             | BinderRef::Entity(_)
+            | BinderRef::Story
             | BinderRef::View(_)
+            | BinderRef::Finding(_)
             | BinderRef::Calendar(_)
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
@@ -216,7 +218,9 @@ impl Workspace {
             | BinderRef::Scene(_)
             | BinderRef::EntityType(_)
             | BinderRef::Entity(_)
+            | BinderRef::Story
             | BinderRef::View(_)
+            | BinderRef::Finding(_)
             | BinderRef::Calendar(_)
             | BinderRef::Manual
             | BinderRef::Settings
@@ -265,6 +269,7 @@ impl Workspace {
                     StoryReference::Event { event, field } => (BinderRef::Event(event), "event", field.to_owned()),
                     StoryReference::Fact { fact, field } => (BinderRef::Fact(fact), "fact", field.to_owned()),
                     StoryReference::Thread { thread, field } => (BinderRef::Thread(thread), "thread", field.to_owned()),
+                    StoryReference::Finding { finding, field } => (BinderRef::Finding(finding), "finding", field.to_owned()),
                     StoryReference::Scene { scene, field } => (BinderRef::Scene(scene), "scene", field.to_owned()),
                     StoryReference::Entity { entity, field } => (BinderRef::Entity(entity), "entry", field),
                     StoryReference::Calendar { calendar, field } => {
@@ -297,14 +302,18 @@ impl Workspace {
                     Some(e) => BinderRef::EntityType(e.meta().kind.clone()),
                     None => continue,
                 },
-                RecordRef::Event(_) => BinderRef::View(StoryView::Timeline),
-                RecordRef::Fact(_) => BinderRef::View(StoryView::Knowledge),
-                RecordRef::Thread(_) => BinderRef::View(StoryView::Threads),
+                RecordRef::Event(_) => crate::binder::EVENTS,
+                RecordRef::Fact(_) => crate::binder::FACTS,
+                RecordRef::Thread(_) => crate::binder::THREADS,
             };
             *ids.entry(group.id()).or_default() += 1;
-            *ids.entry(crate::binder::BIBLE.id()).or_default() += usize::from(matches!(record, RecordRef::Entity(_)));
+            // And the row the groups are in.
+            let root = match record {
+                RecordRef::Entity(_) => crate::binder::BIBLE,
+                RecordRef::Event(_) | RecordRef::Fact(_) | RecordRef::Thread(_) => BinderRef::Story,
+            };
+            *ids.entry(root.id()).or_default() += 1;
         }
-        ids.retain(|_, n| *n > 0);
         self.stale_ids = Rc::new(ids);
         self.stale = stale;
         self.inspector_dirty = true;
@@ -420,7 +429,9 @@ pub(super) fn record_ref(item: &BinderRef) -> Option<RecordRef> {
         | BinderRef::Chapter(_)
         | BinderRef::Scene(_)
         | BinderRef::EntityType(_)
+        | BinderRef::Story
         | BinderRef::View(_)
+        | BinderRef::Finding(_)
         | BinderRef::Calendar(_)
         | BinderRef::Manual
         | BinderRef::Settings

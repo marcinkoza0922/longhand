@@ -1,5 +1,5 @@
-//! The scrubber along the top of the knowledge matrix: the order, the
-//! step arrows, the current scene or event, and a tick per step.
+//! The knowledge matrix's header, with its scrubber: the view dropdown, the
+//! order, the step arrows, the current scene or event, and a tick per step.
 
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -10,6 +10,9 @@ use longhand_core::story::knowledge::Order;
 use super::model::StepKind;
 use super::view_state::order_key;
 use super::{Colors, KnowledgeView, StepForward, StepBack, SwitchOrder};
+use crate::binder::StoryView;
+use crate::story::switcher::view_title;
+use crate::story::toolbar::header;
 
 impl KnowledgeView {
     pub(super) fn render_scrubber(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
@@ -86,11 +89,10 @@ impl KnowledgeView {
                 None => {}
             }
         }
-        let line = h_flex()
+        let line = header(cx)
             .gap_2()
-            .px_3()
-            .pt_1p5()
-            .pb_1()
+            .border_b_0()
+            .child(view_title(self.switcher.as_ref(), StoryView::Knowledge))
             .child(
                 h_flex()
                     .flex_none()

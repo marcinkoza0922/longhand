@@ -23,6 +23,7 @@ const SCAFFOLD_DIRS: &[&str] = &[
     "knowledge",
     "threads",
     ANNOTATIONS_DIR,
+    crate::finding::FINDINGS_DIR,
     crate::proposal::PROPOSALS_DIR,
     "notes",
     "research",
@@ -65,6 +66,7 @@ pub struct Project {
     disk: refresh::DiskCache,
     /// Calendars, events, facts and threads.
     story: StoryStore,
+    findings: findings::FindingStore,
 }
 
 impl Project {
@@ -144,11 +146,13 @@ impl Project {
             problems: Vec::new(),
             disk: Default::default(),
             story: Default::default(),
+            findings: Default::default(),
         };
         project.load_scenes(&mut problems);
         project.load_bible(&mut problems);
         project.load_annotations(&mut problems);
         project.load_story(&mut problems);
+        project.load_findings(&mut problems);
         for scene in project.structure.scenes() {
             if !project.scenes.contains_key(scene) {
                 problems.push(Problem {
@@ -262,6 +266,7 @@ mod agent_writes;
 mod annotations;
 mod entities;
 mod entity_types;
+pub(crate) mod findings;
 mod mentions;
 mod refresh;
 mod replace;
@@ -275,6 +280,9 @@ pub use story::{Stored, StoryReference, StoryStore, StoryTarget};
 
 #[cfg(test)]
 mod annotation_tests;
+
+#[cfg(test)]
+mod finding_tests;
 
 #[cfg(test)]
 mod tests;

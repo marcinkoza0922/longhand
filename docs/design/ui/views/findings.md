@@ -166,3 +166,27 @@ launches nothing.
 The story chapter gets a Findings section (the view, the actions, the
 marks, running the prompt from an agent); the agents chapter lists the
 tools and the prompt.
+
+## Settled while building
+
+- **`dismissed_as`.** "Whose text hasn't changed since it was dismissed"
+  needs the text at that moment, so dismissing writes it to each passage
+  as `dismissed_as`, only where it differs from `found`. Reopening or
+  resolving removes it.
+- **The status filter.** Open shows the open findings with Dismissed and
+  Resolved as collapsed headings below; All shows the same with both
+  expanded; Dismissed and Resolved show only those.
+- **"The open scene"** is the scene open last, since the Findings view
+  takes the editor area.
+- **Enter in the view** opens the finding's first placed passage.
+- **What a command applies to**: the passage under the cursor when the
+  editor has the keyboard, or the view's selection when the Findings view
+  has it; otherwise the binder's selected finding, then whatever is open.
+- **Next and previous passage** wrap around at the ends of the manuscript.
+- **Passages of a deleted scene** are listed in every scene's inspector:
+  the scene they belonged to is gone, and they can be placed in any.
+- **Conflicts.** If a finding's file changed on disk while a scene was
+  being edited, the disk's version is taken in before its anchors are
+  rewritten.
+- **Icons** are bundled by name (`crates/longhand/src/assets.rs`); one left
+  out draws nothing, so a test checks every kind's.

@@ -121,7 +121,12 @@ fn status_name(status: Status) -> &'static str {
 }
 
 fn who(a: &Annotation, me: &str) -> String {
-    match a.author.as_str() {
+    who_is(&a.author, me)
+}
+
+/// An author for a model: which is it, and which the writer.
+pub fn who_is(author: &str, me: &str) -> String {
+    match author {
         "" => "unknown".into(),
         author if author == me => format!("{author} (you)"),
         "human" => "human (the writer)".into(),
@@ -138,7 +143,7 @@ pub fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn indent(text: &str, prefix: &str) -> String {
+pub fn indent(text: &str, prefix: &str) -> String {
     text.lines().collect::<Vec<_>>().join(&format!("\n{prefix}"))
 }
 

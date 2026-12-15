@@ -49,7 +49,8 @@ Each is marked with a `// longhand:` comment.
    theme and font settings); the list adapter calls a new `on_highlight`
    hook from `set_selected_index`, and the select emits deferred, only
    while still open. `SelectState::open` opens the menu with the keyboard
-   in it, and `is_open` says whether it is. Files: `src/select.rs`,
+   in it (in its search field, even before the select was ever drawn), and
+   `is_open` says whether it is. Files: `src/select.rs`,
    `src/searchable_list/adapter.rs`.
 6. **For an application's tests** (`#[doc(hidden)]`):
    `AppMenuBar::open_popup`, `PopupMenu::item_states` (label, enabled,

@@ -1,7 +1,7 @@
 //! The story views and records in the workspace
-//! (`docs/design/ui/views/README.md`): opening the timeline, the knowledge
-//! matrix, the thread graph, record sheets and calendars; saving them;
-//! the commands that make, change and review story records.
+//! (`docs/design/ui/views/README.md`): opening record sheets and calendars
+//! (the views are in `story_doc`), saving them, and the commands that make,
+//! change and review story records.
 
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -9,85 +9,14 @@ use longhand_core::story::calendar::GREGORIAN_TOML;
 use longhand_core::story::{Event, Fact, RecordKind, Thread};
 
 use super::{
-    Doc, MarkUpToDate, NewCalendar, NewEvent, NewFact, NewThread, OpenDoc, OpenKnowledge, OpenThreads, OpenTimeline,
-    Workspace,
+    Doc, MarkUpToDate, NewCalendar, NewEvent, NewFact, NewThread, OpenDoc, Workspace,
 };
-use crate::binder::{BinderRef, StoryView};
+use crate::binder::BinderRef;
 use crate::story::calendar_editor::CalendarEditor;
-use crate::story::knowledge_view::KnowledgeView;
 use crate::story::record_sheet::RecordSheet;
-use crate::story::thread_graph::ThreadGraph;
-use crate::story::timeline_view::TimelineView;
 use crate::story::{AnyRecord, StoryEvent};
 
 impl Workspace {
-    /// Open the timeline, the knowledge matrix or the thread graph.
-    pub(super) fn open_view(&mut self, view: StoryView, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let target = BinderRef::View(view);
-        if !self.is_open(&target) {
-            if !self.may_open(move |this, window, cx| this.open_view(view, focus, window, cx), window, cx) {
-                return;
-            }
-            let state = self.view_states.get(view.key()).cloned().unwrap_or_default();
-            let (doc, subscription) = match view {
-                StoryView::Timeline => {
-                    let v = cx.new(|cx| {
-                        let mut v = TimelineView::new(&self.project, window, cx);
-                        v.restore_view_state(&state, cx);
-                        v
-                    });
-                    let s = cx.subscribe_in(&v, window, |this, _, event, window, cx| this.on_story_event(event, window, cx));
-                    (Doc::Timeline(v), s)
-                }
-                StoryView::Knowledge => {
-                    let v = cx.new(|cx| {
-                        let mut v = KnowledgeView::new(&self.project, window, cx);
-                        v.restore_view_state(&state, cx);
-                        v
-                    });
-                    let s = cx.subscribe_in(&v, window, |this, _, event, window, cx| this.on_story_event(event, window, cx));
-                    (Doc::Knowledge(v), s)
-                }
-                StoryView::Threads => {
-                    let v = cx.new(|cx| {
-                        let mut v = ThreadGraph::new(&self.project, window, cx);
-                        v.restore_view_state(&state, cx);
-                        v
-                    });
-                    let s = cx.subscribe_in(&v, window, |this, _, event, window, cx| this.on_story_event(event, window, cx));
-                    (Doc::Threads(v), s)
-                }
-                StoryView::Progress => self.new_progress_doc(window, cx),
-            };
-            self.set_open(OpenDoc { target, doc, _subscription: subscription }, cx);
-            // The view starts with a row selected: the inspector shows it
-            // from the start, not only once the selection moves.
-            self.story_selection = self.view_selection(cx);
-            self.inspector_dirty = true;
-        }
-        if focus {
-            self.focus_open(window, cx);
-        }
-    }
-
-    /// What the open story view has selected, if a view is open.
-    fn view_selection(&self, cx: &App) -> Option<BinderRef> {
-        match &self.open.as_ref()?.doc {
-            Doc::Timeline(v) => v.read(cx).selected(),
-            Doc::Knowledge(v) => v.read(cx).selected(),
-            Doc::Threads(v) => v.read(cx).selected(),
-            Doc::Scene(_)
-            | Doc::Entity(_)
-            | Doc::Type(_)
-            | Doc::Record(_)
-            | Doc::Calendar(_)
-            | Doc::Manual(_)
-            | Doc::Settings(_)
-            | Doc::Progress(_)
-            | Doc::Import(_) => None,
-        }
-    }
-
     /// Open an event, fact or thread in a record sheet.
     pub(super) fn open_record(
         &mut self,
@@ -145,11 +74,18 @@ impl Workspace {
     pub(super) fn on_story_event(&mut self, event: &StoryEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             StoryEvent::Open(item) => self.open_item(item.clone(), true, window, cx),
+            StoryEvent::OpenPassage(id) => self.open_passage(id, None, window, cx),
             StoryEvent::Selected(selection) => {
                 if self.story_selection != *selection {
                     // Edits to the scene shown before are written first.
                     self.save_now(cx);
                     self.story_selection = selection.clone();
+                    // A finding selected in the binder too: the same one.
+                    if let Some(item @ BinderRef::Finding(_)) = selection
+                        && matches!(self.target(cx), Some(BinderRef::Finding(_)))
+                    {
+                        self.select_in_binder(item, cx);
+                    }
                     self.inspector_dirty = true;
                     cx.notify();
                 }
@@ -171,18 +107,12 @@ impl Workspace {
     /// refresh the binder, the inspector, Review and the open view or
     /// sheet.
     pub(super) fn story_changed(&mut self, cx: &mut Context<Self>) {
-        if let Some(open) = &self.open {
-            match &open.doc {
-                Doc::Timeline(v) => v.update(cx, |v, cx| v.project_changed(&self.project, cx)),
-                Doc::Knowledge(v) => v.update(cx, |v, cx| v.project_changed(&self.project, cx)),
-                Doc::Threads(v) => v.update(cx, |v, cx| v.project_changed(&self.project, cx)),
-                Doc::Record(sheet) => sheet.update(cx, |sheet, cx| sheet.project_changed(&self.project, cx)),
-                Doc::Calendar(editor) => editor.update(cx, |editor, cx| editor.project_changed(&self.project, cx)),
-                Doc::Scene(_) | Doc::Entity(_) | Doc::Type(_) | Doc::Manual(_) | Doc::Settings(_) | Doc::Progress(_) | Doc::Import(_) => {}
-            }
+        match self.open.as_ref().map(|open| &open.doc) {
+            Some(Doc::Record(sheet)) => sheet.update(cx, |sheet, cx| sheet.project_changed(&self.project, cx)),
+            Some(Doc::Calendar(editor)) => editor.update(cx, |editor, cx| editor.project_changed(&self.project, cx)),
+            _ => self.refresh_open_view(cx),
         }
-        // Chapters' words and goals, and the manuscript's.
-        self.refresh_progress(cx);
+        self.sync_findings(cx);
         self.inspector_dirty = true;
         self.review_dirty = true;
         self.update_stale(cx);
@@ -201,6 +131,7 @@ impl Workspace {
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)
+            | Doc::Findings(_)
             | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
@@ -264,6 +195,7 @@ impl Workspace {
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)
+            | Doc::Findings(_)
             | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
@@ -285,18 +217,6 @@ impl Workspace {
     }
 
     // ---- Commands -----------------------------------------------------------
-
-    pub(super) fn on_open_timeline(&mut self, _: &OpenTimeline, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_view(StoryView::Timeline, true, window, cx);
-    }
-
-    pub(super) fn on_open_knowledge(&mut self, _: &OpenKnowledge, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_view(StoryView::Knowledge, true, window, cx);
-    }
-
-    pub(super) fn on_open_threads(&mut self, _: &OpenThreads, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_view(StoryView::Threads, true, window, cx);
-    }
 
     pub(super) fn on_new_event(&mut self, _: &NewEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.new_record(RecordKind::Event, window, cx);

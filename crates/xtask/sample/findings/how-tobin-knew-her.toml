@@ -1,0 +1,16 @@
+id = "how-tobin-knew-her"
+kind = "unexplained"
+summary = "Tobin knows Mara by name on the quay, though nobody in Port Calder has met her."
+status = "dismissed"
+reason = "He was told to look for her. The Guild knows more than it says."
+status_changed = "2026-12-13T18:05:00Z"
+author = "agent:claude"
+created = "2026-12-12T09:31:00Z"
+records = ["entity:tobin-hale"]
+
+[[passages]]
+scene = "untitled-scene"
+quote = "“Miss Voss?” Tobin Hale came running down the steps"
+suffix = ", coat flapping."
+hint = 180
+found = "“Miss Voss?” Tobin Hale came running down the steps"

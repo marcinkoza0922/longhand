@@ -35,6 +35,7 @@ mod autocorrect;
 mod context_menu;
 mod derived;
 mod diagnostics;
+pub mod findings;
 mod focus;
 mod links;
 pub mod marks;
@@ -117,6 +118,8 @@ pub enum SceneEditorEvent {
     /// Annotations changed without the text changing (a comment was added,
     /// a suggestion rejected): they need saving.
     AnnotationsChanged,
+    /// The writer acted on a finding's card.
+    Finding(findings::FindingRequest),
     /// The writer asked to accept a word as spelled right in this project.
     AddToDictionary(String),
 }
@@ -158,6 +161,8 @@ pub struct SceneEditor {
     /// `[prose] paragraph_spacing` as last applied.
     paragraph_spacing: f32,
     annotations: annotations::AnnotationLayer,
+    /// The findings' passages in the scene (`findings`).
+    findings: findings::FindingLayer,
     /// Revision passes: marking edits, drawing marks (`revision`).
     revision: revision::RevisionLayer,
     /// The text an edit the editor made itself ([`Self::apply`]) applies
@@ -242,6 +247,7 @@ impl SceneEditor {
             spacing,
             paragraph_spacing: paragraph_spacing(cx),
             annotations: annotations::AnnotationLayer::default(),
+            findings: findings::FindingLayer::default(),
             revision: revision::RevisionLayer::default(),
             edit_base: None,
             diagnostics: diagnostics::DiagnosticLayer::default(),

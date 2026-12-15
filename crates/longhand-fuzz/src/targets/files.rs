@@ -7,6 +7,7 @@ use std::path::Path;
 use longhand_core::annotation::SceneAnnotations;
 use longhand_core::document::Document;
 use longhand_core::entity::{EntityMeta, EntityType};
+use longhand_core::finding::Finding;
 use longhand_core::frontmatter;
 use longhand_core::manifest::Manifest;
 use longhand_core::proposal::Proposal;
@@ -23,7 +24,7 @@ use crate::input::{Input, SEPARATOR};
 /// Input: which kind of file, then its text.
 pub fn run(data: &[u8]) {
     let mut input = Input::new(data);
-    let kind = input.choice(12);
+    let kind = input.choice(13);
     let Some(text) = input.text() else { return };
     match kind {
         0 => document(text, || SceneMeta::new(slug(), "Scene")),
@@ -36,7 +37,8 @@ pub fn run(data: &[u8]) {
         7 => toml_file::<EntityType>(text),
         8 => toml_file::<Calendar>(text),
         9 => toml_file::<Proposal>(text),
-        10 => sessions(text),
+        10 => toml_file::<Finding>(text),
+        11 => sessions(text),
         _ => agent_files(text),
     }
 }

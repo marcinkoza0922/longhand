@@ -1,0 +1,15 @@
+id = "the-red-ink"
+kind = "loose-end"
+summary = "Someone in the tower underlined the notice hard enough to tear it. Who did, and why, never comes up again."
+status = "open"
+author = "agent:claude"
+created = "2026-12-12T09:24:00Z"
+
+[[passages]]
+scene = "untitled-scene"
+quote = "Someone had underlined *signed* twice in red ink"
+prefix = "nailed to the door at eye level, its corners curled with damp. "
+suffix = ", hard enough to tear the paper."
+hint = 1500
+found = "Someone had underlined *signed* in red ink"
+note = "The only mention."

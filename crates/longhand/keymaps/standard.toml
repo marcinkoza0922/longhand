@@ -68,11 +68,14 @@ context = "Workspace"
 "shift-f4" = "workspace::PreviousSearchResult"
 "ctrl-alt-e" = "workspace::NewEntity"
 "ctrl-alt-enter" = "workspace::MarkConfirmed"
-# Views: Ctrl+Alt+V, then T (timeline), K (knowledge), G (threads) or P (progress).
+# The Story document: Ctrl+Alt+V, then T (timeline), K (knowledge), G
+# (threads), F (findings) or P (progress); V drops down the list of views.
 "ctrl-alt-v t" = "workspace::OpenTimeline"
 "ctrl-alt-v k" = "workspace::OpenKnowledge"
 "ctrl-alt-v g" = "workspace::OpenThreads"
+"ctrl-alt-v f" = "workspace::OpenFindings"
 "ctrl-alt-v p" = "workspace::OpenProgress"
+"ctrl-alt-v v" = "workspace::OpenStoryView"
 # Focus mode: only the text, dimmed away from the cursor.
 "ctrl-alt-z" = "workspace::ToggleFocusMode"
 "f2" = "workspace::RenameItem"
@@ -238,6 +241,27 @@ context = "TimelineView"
 "right" = "timeline_view::SelectReadingColumn"
 "o" = "timeline_view::CycleOrder"
 "l" = "timeline_view::CycleLanes"
+"escape" = "workspace::FocusBinder"
+
+[[section]]
+# The findings: move through them; Enter goes to the selected one's first
+# passage, or shows and hides what is under a heading. `s` switches the
+# status shown, `t` picks a kind, `i` keeps to the open scene. Escape
+# returns to the binder.
+context = "FindingsView"
+
+[section.bindings]
+"up" = "findings_view::SelectPrevious"
+"down" = "findings_view::SelectNext"
+"home" = "findings_view::SelectFirst"
+"end" = "findings_view::SelectLast"
+"pageup" = "findings_view::SelectPageUp"
+"pagedown" = "findings_view::SelectPageDown"
+"enter" = "findings_view::OpenSelected"
+"s" = "findings_view::CycleStatus"
+"t" = "findings_view::FilterKind"
+"i" = "findings_view::ToggleInScene"
+"delete" = "workspace::DeleteFinding"
 "escape" = "workspace::FocusBinder"
 
 [[section]]

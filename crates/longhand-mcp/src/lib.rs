@@ -4,7 +4,7 @@
 //! starting the GUI.
 //!
 //! The protocol is written by hand: newline-delimited JSON-RPC 2.0 on
-//! `serde_json`, tools only. [`Server`] handles one message at a time and
+//! `serde_json`, with tools and prompts. [`Server`] handles one message at a time and
 //! owns the project; [`serve`] runs it over a reader and a writer, with the
 //! idle commit timer in the same loop.
 
@@ -33,6 +33,8 @@ use anyhow::Context as _;
 use longhand_core::Project;
 use longhand_core::manifest::MANIFEST_FILE;
 
+mod findings;
+mod prompts;
 mod read;
 mod rpc;
 mod search;

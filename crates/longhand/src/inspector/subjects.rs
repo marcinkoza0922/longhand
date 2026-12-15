@@ -29,6 +29,7 @@ impl Inspector {
             }));
         }
         body = body.children(self.render_scene_story(info, c, cx));
+        body = body.children(self.render_scene_findings(&info.findings, c, cx));
         body = body.children(self.render_annotations(c, cx));
         body.into_any_element()
     }

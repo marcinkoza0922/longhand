@@ -151,6 +151,7 @@ fn finding_commands_by_their_keys(cx: &mut TestAppContext) {
         assert_eq!(page.find_keys.as_deref(), Some(&["ctrl-alt-v".to_owned()][..]));
         let names: Vec<&str> = page.visible().iter().map(|c| c.name).collect();
         assert!(names.contains(&"workspace::OpenTimeline") && names.contains(&"workspace::OpenProgress"), "{names:?}");
+        assert!(names.contains(&"workspace::OpenFindings") && names.contains(&"workspace::OpenStoryView"), "{names:?}");
         assert!(!names.contains(&"workspace::Save"));
     });
     cx.simulate_keystrokes("escape");

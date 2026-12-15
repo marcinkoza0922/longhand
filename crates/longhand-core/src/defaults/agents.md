@@ -7,8 +7,8 @@
 This folder is one novel, written with Longhand. The writer writes the
 manuscript; agents help build and maintain the story bible (characters,
 places, items, …) and the story records (timeline, who knows what, plot
-threads), and leave comments and suggestions. The writer reviews
-everything an agent does.
+threads), leave comments and suggestions, and find problems in the story.
+The writer reviews everything an agent does.
 
 ## Rules
 
@@ -54,6 +54,7 @@ everything an agent does.
 | `timeline/events/<id>.toml` | Events: what happens when, on the page or off it |
 | `knowledge/<id>.toml` | Facts: who knows what, and from when |
 | `threads/<id>.toml` | Plot threads: main plot, subplots, arcs |
+| `findings/<id>.toml` | Findings: plot holes, loose ends and other problems in the story |
 | `notes/`, `research/` | The writer's free-form notes and reference material |
 
 ## File formats
@@ -102,6 +103,27 @@ everything an agent does.
   scene, and when the writer later changes that scene the record shows
   as **stale**. Never write `source_hashes` yourself.
 
+## Findings
+
+A **finding** is a problem in the story, with every passage involved:
+
+- **Kinds**: `contradiction` (two passages, or a passage and a record,
+  can't both be true), `plot-hole` (an event the story's own logic doesn't
+  allow), `loose-end` (something set up and never paid off), `unexplained`
+  (something that happens without a cause the reader is given),
+  `continuity` (a detail that drifts: a name, an eye color, an injury, a
+  date) and `other`.
+- **Describe the problem, never a fix.** The summary says what is wrong
+  (at most 400 characters), and each passage's `note` what that passage
+  contributes. Don't propose solutions, and don't add suggestions or
+  comments proposing changes while finding problems.
+- The **status** is the writer's: `open`, `dismissed` (often with a
+  `reason`) or `resolved`. A dismissed finding isn't raised again while
+  its passages read as they did. You may change or withdraw only your own
+  open findings.
+- A passage is an exact quote from a scene. One marked as changed has been
+  edited since it was found; the writer may have fixed the problem.
+
 ## Common tasks
 
 - **Build the bible from the manuscript.** `list_structure`, then
@@ -125,6 +147,12 @@ everything an agent does.
   `add_annotation` with an exact `quote` (and `paragraph` when the quote
   occurs more than once). Check `list_annotations` first to avoid repeats;
   `resolve_annotation` withdraws your own.
+- **Find problems in the story.** The `longhand` server's `find_problems`
+  prompt has the full instructions. `list_findings` with `status: "all"`
+  first; read the scenes in reading order with `get_timeline`,
+  `get_knowledge` and `get_threads` beside them; `add_finding` each
+  problem with a quote from every passage involved; extend your own with
+  `update_finding`. Work in one task, and end with a short report by kind.
 - **New kinds of entity.** `list_entity_types` first; `upsert_entity_type`
   creates a type (a change to an existing type is a proposal).
 <!-- longhand:end -->

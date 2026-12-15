@@ -7,8 +7,9 @@
 //! threads in the form, the events it shows and the records based on it
 //! (`story`). For an entity: whether it's stale, the scenes that mention it
 //! and what refers to it. For an event, fact or thread: a summary, whether
-//! it's stale and what refers to it. Every edit in the form is applied at
-//! once and reported to the workspace as the scene's whole new metadata.
+//! it's stale and what refers to it. For a finding: its passages and what
+//! to do about it (`finding`). Every edit in the form is applied at once and
+//! reported to the workspace as the scene's whole new metadata.
 //!
 //! Keyboard: every control, section header and row that leads somewhere is a
 //! tab stop (Tab and Shift-Tab come from GPUI Kit's root); Enter or Space
@@ -29,11 +30,13 @@ use crate::binder::BinderRef;
 
 mod annotations;
 mod editing;
+mod finding;
 mod render;
 mod story;
 mod subjects;
 pub use annotations::{AnnotationList, AnnotationRequest, AnnotationRow};
 use editing::parse_goal;
+pub use finding::{FindingAction, FindingInfo, PassagePlace, PassageRow, ScenePassageRow};
 use render::{empty_note, field};
 pub use story::{Link, RecordInfo, StaleScene, TimeShown};
 
@@ -48,6 +51,7 @@ pub enum Subject {
     Entity(EntityInfo),
     /// An event, fact or thread.
     Record(RecordInfo),
+    Finding(FindingInfo),
 }
 
 #[derive(Clone)]
@@ -72,6 +76,9 @@ pub struct SceneInfo {
     /// Records derived from it (`source_hashes`): target, title, kind
     /// ("Event", "Character"), and whether it's stale.
     pub based_on: Vec<(BinderRef, String, String, bool)>,
+    /// The open findings with a passage in it, and those of deleted scenes
+    /// that could be placed here.
+    pub findings: Vec<ScenePassageRow>,
     /// Every scene id, to read a relative time's bare id as a scene's.
     pub scenes: Rc<HashSet<Slug>>,
 }
@@ -98,6 +105,8 @@ pub enum InspectorEvent {
     Open(BinderRef),
     /// The writer acted on an annotation of the open scene.
     Annotation(AnnotationRequest),
+    /// The writer acted on a finding or one of its passages.
+    Finding(FindingAction),
     /// The writer checked a stale record (an entity, event, fact or
     /// thread) against its changed scenes.
     MarkUpToDate(BinderRef),
@@ -140,6 +149,11 @@ enum Section {
     Stale,
     /// Revision marks, by pass.
     Revisions,
+    /// The open scene's findings.
+    Findings,
+    /// A finding's passages and records.
+    Passages,
+    Records,
 }
 
 impl Section {
@@ -159,6 +173,9 @@ impl Section {
             Self::Details => "Details",
             Self::Stale => "Stale",
             Self::Revisions => "Revision marks",
+            Self::Findings => "Findings",
+            Self::Passages => "Passages",
+            Self::Records => "Records",
         }
     }
 
@@ -178,6 +195,9 @@ impl Section {
             Self::Details => "details",
             Self::Stale => "stale",
             Self::Revisions => "revisions",
+            Self::Findings => "findings",
+            Self::Passages => "passages",
+            Self::Records => "records",
         }
     }
 
@@ -197,6 +217,9 @@ impl Section {
             Self::Details,
             Self::Stale,
             Self::Revisions,
+            Self::Findings,
+            Self::Passages,
+            Self::Records,
         ];
         all.into_iter().find(|s| s.key() == key)
     }
@@ -337,7 +360,7 @@ impl Inspector {
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
         match &self.subject {
             Subject::Scene(_) => self.title.update(cx, |input, cx| input.focus(window, cx)),
-            Subject::Entity(_) | Subject::Record(_) => {
+            Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => {
                 if let Some(first) = self.stops.first() {
                     first.focus(window, cx);
                 }
@@ -355,7 +378,7 @@ impl Inspector {
     pub fn scene_meta(&self) -> Option<&SceneMeta> {
         match &self.subject {
             Subject::Scene(info) => Some(&info.meta),
-            Subject::None | Subject::Entity(_) | Subject::Record(_) => None,
+            Subject::None | Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => None,
         }
     }
 

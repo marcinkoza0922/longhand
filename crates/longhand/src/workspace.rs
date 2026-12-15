@@ -8,7 +8,6 @@ use std::time::Duration;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::tree::TreeState;
 use gpui_kit::*;
-use longhand_core::story::{Event, Fact, Thread};
 use longhand_core::vcs::{HeldBack, Vcs};
 use longhand_core::manifest::StartupOpen;
 use longhand_core::{Project, Slug};
@@ -22,6 +21,7 @@ use crate::manual::view::ManualView;
 use crate::progress::ProgressView;
 use crate::sheet::EntitySheet;
 use crate::story::calendar_editor::CalendarEditor;
+use crate::story::findings_view::FindingsView;
 use crate::story::knowledge_view::KnowledgeView;
 use crate::story::record_sheet::RecordSheet;
 use crate::story::thread_graph::ThreadGraph;
@@ -118,6 +118,7 @@ enum Doc {
     Timeline(Entity<TimelineView>),
     Knowledge(Entity<KnowledgeView>),
     Threads(Entity<ThreadGraph>),
+    Findings(Entity<FindingsView>),
     /// An event, fact or thread.
     Record(Entity<RecordSheet>),
     Calendar(Entity<CalendarEditor>),
@@ -155,6 +156,7 @@ impl OpenDoc {
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)
+            | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Manual(_)
@@ -229,6 +231,8 @@ pub struct Workspace {
     /// What each story view remembers (order, lanes…), by view key; kept
     /// in UI state.
     view_states: BTreeMap<String, toml::Table>,
+    /// The Story document: the dropdown between its views, and the views kept.
+    story_doc: story_doc::StoryDoc,
     /// What is selected in the open story view; the inspector shows it.
     story_selection: Option<BinderRef>,
     /// The stale records (`story_info`), and for the binder's marks, their
@@ -299,6 +303,7 @@ impl Workspace {
             Err(e) => (None, CommitState::Failed(e.to_string().into())),
         };
         let linker = Rc::new(project.linker().clone());
+        let story_doc = story_doc::StoryDoc::new(restored.story_view.as_deref(), restored.hide_findings, window, cx);
         let mut this = Self {
             project,
             binder,
@@ -339,6 +344,7 @@ impl Workspace {
             focus: cx.focus_handle(),
             folder_watcher: None,
             view_states: restored.views.clone(),
+            story_doc,
             story_selection: None,
             stale: Vec::new(),
             stale_ids: Rc::default(),
@@ -370,6 +376,7 @@ impl Workspace {
             this.revision_pass = None;
         }
         this.update_stale(cx);
+        this.sync_findings(cx);
         match this.startup(cx) {
             StartupOpen::LastPosition => match (last, first) {
                 (Some(item), _) => {
@@ -383,6 +390,7 @@ impl Workspace {
             },
             StartupOpen::Progress => this.open_item(BinderRef::View(binder::StoryView::Progress), true, window, cx),
             StartupOpen::Timeline => this.open_item(BinderRef::View(binder::StoryView::Timeline), true, window, cx),
+            StartupOpen::Findings => this.open_item(BinderRef::View(binder::StoryView::Findings), true, window, cx),
             StartupOpen::None => this.focus.focus(window, cx),
         }
         this.show_annotation_from_env(window, cx);
@@ -392,25 +400,6 @@ impl Workspace {
         crate::env_keys::press(window, cx);
         this.report_theme_problems(cx);
         this
-    }
-
-    /// Whether an item still exists in the project.
-    fn exists(&self, item: &BinderRef) -> bool {
-        match item {
-            BinderRef::Scene(id) => self.project.scene(id).is_some(),
-            BinderRef::Entity(id) => self.project.entity(id).is_some(),
-            BinderRef::EntityType(id) => self.project.entity_type(id).is_some(),
-            BinderRef::Chapter(id) => self.project.structure.chapter(id).is_some(),
-            BinderRef::Group(_) => false,
-            BinderRef::View(_) => true,
-            BinderRef::Calendar(id) => self.project.calendars().get(id).is_some(),
-            BinderRef::Event(id) => self.project.record::<Event>(id).is_some(),
-            BinderRef::Fact(id) => self.project.record::<Fact>(id).is_some(),
-            BinderRef::Thread(id) => self.project.record::<Thread>(id).is_some(),
-            BinderRef::Manual | BinderRef::Settings => true,
-            // The split view's manuscript isn't kept.
-            BinderRef::Import => false,
-        }
     }
 
     /// The id of the open scene, if a scene is open.
@@ -450,6 +439,8 @@ mod commit;
 mod diagnostics;
 mod export;
 mod external;
+mod finding_info;
+mod findings;
 mod focus;
 mod history;
 mod import;
@@ -473,10 +464,12 @@ mod search;
 mod settings;
 mod status_bar;
 mod story;
+mod story_doc;
 mod story_info;
 mod structure;
 mod themes;
 mod writing;
+pub use findings::{AddToFinding, DeleteFinding, DismissFinding, NewFinding, ReopenFinding, ResolveFinding};
 pub use history::{RestoreVersion, ShowHistory, UndoAgentTask};
 pub use manual::{KeyboardReference, pick_manual_section};
 pub use novel_settings::OpenNovelSettings;
@@ -484,5 +477,6 @@ pub use research::LargeFiles;
 pub use review::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};
 pub use search::FindInProject;
 pub(crate) use status_bar::format_count;
+pub use story_doc::{OpenFindings, OpenStoryView};
 #[cfg(test)]
 mod tests;

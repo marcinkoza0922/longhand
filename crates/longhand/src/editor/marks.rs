@@ -3,7 +3,7 @@
 //! ruler (`docs/design/editor/README.md#gutter-overview-ruler-and-spacing`).
 //!
 //! Marks come in layers, each set whole by its owner (annotations,
-//! diagnostics) whenever it changes; the owner keeps them in step with
+//! findings, diagnostics) whenever it changes; the owner keeps them in step with
 //! edits. Clicking a gutter icon or a ruler tick puts the cursor at the
 //! mark's start.
 //!
@@ -16,8 +16,8 @@
 //!   the editor). Marks starting on one row collapse into one icon of the
 //!   most important kind, with a count.
 //! - **Overview ruler.** The editor's own (an overview-ruler decoration
-//!   collection, drawn on the scrollbar track): annotations in the left
-//!   lane, diagnostics in the right. Clicks on a tick are caught before the
+//!   collection, drawn on the scrollbar track): annotations and
+//!   findings in the left lane, diagnostics in the right. Clicks on a tick are caught before the
 //!   scrollbar sees them, through the vendored `overview_ruler_mark_at`.
 
 use std::cell::RefCell;
@@ -33,7 +33,10 @@ use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use longhand_core::finding::FindingKind;
+
 use super::SceneEditor;
+use crate::story::colors::finding_icon;
 
 /// Width of the gutter column, from its left edge to the text.
 pub(super) const GUTTER_WIDTH: f32 = 22.;
@@ -46,6 +49,7 @@ const RULER_SLOP: f32 = 3.;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MarkLayer {
     Annotations,
+    Findings,
     Diagnostics,
 }
 
@@ -55,6 +59,9 @@ pub enum MarkLayer {
 pub enum MarkKind {
     Comment,
     Suggestion,
+    /// A passage of an open finding, by its kind, in the findings' color
+    /// (`docs/design/ui/views/findings.md`).
+    Finding(FindingKind, Hsla),
     /// A comment or suggestion that's resolved, applied or rejected.
     Closed,
     Spelling,
@@ -66,13 +73,14 @@ pub enum MarkKind {
 impl MarkKind {
     /// Which kind a row's one icon shows when several marks start there:
     /// the highest. Open annotations first (someone wrote them for the
-    /// writer), then the checker's findings, then closed annotations.
-    /// Revision marks, which a pass leaves many of, come after the
-    /// checker's findings.
+    /// writer), then findings, then the checker's issues, then closed
+    /// annotations. Revision marks, which a pass leaves many of, come after
+    /// the checker's issues.
     pub fn importance(self) -> u8 {
         match self {
-            Self::Comment => 6,
-            Self::Suggestion => 5,
+            Self::Comment => 7,
+            Self::Suggestion => 6,
+            Self::Finding(..) => 5,
             Self::Grammar => 4,
             Self::Spelling => 3,
             Self::Revision(_) => 2,
@@ -89,6 +97,7 @@ impl MarkKind {
             Self::Spelling => 3,
             Self::Revision(_) => 4,
             Self::Closed => 5,
+            Self::Finding(..) => 6,
         }
     }
 
@@ -96,6 +105,7 @@ impl MarkKind {
         match self {
             Self::Comment => IconName::MessageSquareText,
             Self::Suggestion => IconName::PencilLine,
+            Self::Finding(kind, _) => finding_icon(kind),
             Self::Closed => IconName::CircleCheck,
             Self::Spelling => IconName::SpellCheck2,
             Self::Grammar => IconName::WholeWord,
@@ -107,6 +117,7 @@ impl MarkKind {
         match self {
             Self::Comment => theme.blue,
             Self::Suggestion => theme.success,
+            Self::Finding(_, color) => color,
             Self::Closed => theme.muted_foreground,
             Self::Spelling => theme.danger,
             Self::Grammar => theme.warning,
@@ -120,6 +131,8 @@ impl MarkKind {
             (Self::Comment, false) => "comments",
             (Self::Suggestion, true) => "suggestion",
             (Self::Suggestion, false) => "suggestions",
+            (Self::Finding(..), true) => "finding",
+            (Self::Finding(..), false) => "findings",
             (Self::Closed, true) => "closed annotation",
             (Self::Closed, false) => "closed annotations",
             (Self::Spelling, true) => "spelling mistake",
@@ -131,15 +144,17 @@ impl MarkKind {
         }
     }
 
-    /// Every kind, most important first; a revision mark's color is a
-    /// placeholder (a row keeps the color of its first one).
-    const ALL: [Self; 6] = [
+    /// Every kind, in [`Self::slot`]'s order; a revision mark's color and a
+    /// finding's kind and color are placeholders (a row keeps its first
+    /// one's).
+    const ALL: [Self; 7] = [
         Self::Comment,
         Self::Suggestion,
         Self::Grammar,
         Self::Spelling,
         Self::Revision(Hsla { h: 0., s: 0., l: 0., a: 0. }),
         Self::Closed,
+        Self::Finding(FindingKind::Other, Hsla { h: 0., s: 0., l: 0., a: 0. }),
     ];
 }
 
@@ -172,7 +187,7 @@ impl Marks {
         let mut ticks = Vec::new();
         for (layer, marks) in &self.layers {
             let lane = match layer {
-                MarkLayer::Annotations => OverviewRulerLane::Left,
+                MarkLayer::Annotations | MarkLayer::Findings => OverviewRulerLane::Left,
                 MarkLayer::Diagnostics => OverviewRulerLane::Right,
             };
             ticks.extend(marks.iter().map(|m| {
@@ -256,9 +271,11 @@ struct Row {
     bounds: Bounds<Pixels>,
     /// Where a click goes: the first mark's start.
     offset: usize,
-    counts: [usize; 6],
+    counts: [usize; MarkKind::ALL.len()],
     /// The color of the row's first revision mark.
     revision: Option<Hsla>,
+    /// The row's first finding.
+    finding: Option<MarkKind>,
 }
 
 impl Row {
@@ -267,8 +284,9 @@ impl Row {
             .filter(|(_, n)| *n > 0)
             .max_by_key(|(k, _)| k.importance())
             .map_or(MarkKind::Closed, |(k, _)| k);
-        match (kind, self.revision) {
-            (MarkKind::Revision(_), Some(color)) => MarkKind::Revision(color),
+        match (kind, self.revision, self.finding) {
+            (MarkKind::Revision(_), Some(color), _) => MarkKind::Revision(color),
+            (MarkKind::Finding(..), _, Some(finding)) => finding,
             _ => kind,
         }
     }
@@ -279,6 +297,9 @@ impl Row {
         }
         if let MarkKind::Revision(color) = kind {
             self.revision.get_or_insert(color);
+        }
+        if let MarkKind::Finding(..) = kind {
+            self.finding.get_or_insert(kind);
         }
     }
 
@@ -402,7 +423,7 @@ impl MarkGutter {
             match rows.iter_mut().find(|r| (r.bounds.top() - at.top()).abs() < px(1.)) {
                 Some(row) => row.add(mark.kind),
                 None => {
-                    let mut row = Row { bounds: at, offset: start, counts: [0; 6], revision: None };
+                    let mut row = Row { bounds: at, offset: start, counts: [0; MarkKind::ALL.len()], revision: None, finding: None };
                     row.add(mark.kind);
                     rows.push(row);
                 }

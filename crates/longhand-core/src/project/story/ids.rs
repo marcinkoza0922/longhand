@@ -1,5 +1,6 @@
 //! Changing ids: every reference to a scene, entity, event, thread or
-//! calendar from story records, scenes, sheets, calendars and the manifest
+//! calendar from story records, scenes, sheets, calendars, findings and the
+//! manifest
 //! (`docs/design/file-formats/story-records.md`, "Ids").
 //!
 //! A change is planned first ([`Project::plan_retarget`]: what every
@@ -10,10 +11,13 @@ use std::collections::BTreeSet;
 
 use super::{StoryReference, StoryTarget, Stored};
 use crate::entity::{EntityMeta, EntityType, FieldKind};
+use crate::finding::{Finding, PlacedFinding};
 use crate::manifest::{MANIFEST_FILE, Manifest};
 use crate::project::{no_entity, no_scene, write_toml};
 use crate::scene::SceneMeta;
-use crate::story::records::{Change, CharacterStates, Event, Fact, RecordKind, SourceHashes, Thread};
+use crate::story::records::{
+    Change, CharacterStates, Event, Fact, RecordKind, RecordRef, SourceHashes, Thread,
+};
 use crate::story::time::TimeSpec;
 use crate::fsutil::write_atomic;
 use crate::{Project, Result, Slug};
@@ -31,6 +35,7 @@ pub(crate) struct Retarget {
     /// Calendars' new text.
     pub calendars: Vec<(Slug, String)>,
     pub manifest: Option<Manifest>,
+    pub findings: Vec<PlacedFinding>,
     /// The references found, one per field of each thing.
     pub refs: BTreeSet<StoryReference>,
 }
@@ -105,6 +110,15 @@ impl Project {
                 plan.entities.push(meta);
             }
         }
+        for (id, placed) in self.placed_findings() {
+            let mut placed = placed.clone();
+            let mut fields = Vec::new();
+            placed.edit(|finding| fields = retarget_finding(finding, target, new));
+            if !fields.is_empty() {
+                plan.refs.extend(fields.into_iter().map(|field| StoryReference::Finding { finding: id.clone(), field }));
+                plan.findings.push(placed);
+            }
+        }
         if let StoryTarget::Calendar(old) = target {
             for (id, text) in &self.story.calendar_texts {
                 if let Some(text) = retarget_epoch(text, old, new) {
@@ -143,6 +157,9 @@ impl Project {
         for (id, _) in &plan.calendars {
             self.check_calendar_on_disk(id)?;
         }
+        for placed in &plan.findings {
+            self.check_finding_on_disk(&placed.finding().id)?;
+        }
         Ok(())
     }
 
@@ -175,6 +192,10 @@ impl Project {
             let entity = self.entities.get_mut(&id).expect("entity_path checked");
             entity.set_meta(meta)?;
             write_atomic(&path, entity.to_text().as_bytes())?;
+            written += 1;
+        }
+        for placed in plan.findings {
+            self.write_finding(placed)?;
             written += 1;
         }
         let calendars_changed = !plan.calendars.is_empty() || plan.manifest.is_some();
@@ -328,6 +349,31 @@ fn retarget_scene(meta: &mut SceneMeta, target: &StoryTarget, new: &Slug) -> Vec
         }
         StoryTarget::Entity(_) | StoryTarget::Fact(_) => {}
     }
+    fields.0
+}
+
+/// A finding's passages in a scene, or the records it names.
+fn retarget_finding(finding: &mut Finding, target: &StoryTarget, new: &Slug) -> Vec<&'static str> {
+    let mut fields = Fields(Vec::new());
+    let (old, record): (&Slug, fn(Slug) -> RecordRef) = match target {
+        StoryTarget::Scene(old) => {
+            let hit = finding.passages.iter_mut().fold(false, |hit, p| retarget_slug(&mut p.scene, old, new) | hit);
+            fields.hit("passages", hit);
+            return fields.0;
+        }
+        StoryTarget::Calendar(_) => return fields.0,
+        StoryTarget::Entity(old) => (old, RecordRef::Entity),
+        StoryTarget::Event(old) => (old, RecordRef::Event),
+        StoryTarget::Fact(old) => (old, RecordRef::Fact),
+        StoryTarget::Thread(old) => (old, RecordRef::Thread),
+    };
+    let (old, new) = (record(old.clone()), record(new.clone()).key());
+    let mut hit = false;
+    for named in finding.records.iter_mut().filter(|r| RecordRef::parse_key(r).as_ref() == Some(&old)) {
+        named.clone_from(&new);
+        hit = true;
+    }
+    fields.hit("records", hit);
     fields.0
 }
 

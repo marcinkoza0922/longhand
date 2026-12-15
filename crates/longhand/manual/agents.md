@@ -61,14 +61,16 @@ Through `longhand mcp`, an agent can:
   bible exists, what's stale, open notes and proposals), the chapters and
   scenes in order, a scene with its paragraphs numbered, the entity types
   and sheets, which entities each scene mentions, comments and
-  suggestions, the timeline, the knowledge tracker, the threads, and
-  full-text search.
+  suggestions, the timeline, the knowledge tracker, the threads, the
+  findings, and full-text search.
 - **Write the story bible**: create and change entity sheets and entity
   types.
 - **Write story records**: events, facts (who knows what) and threads.
 - **Annotate scenes**: add comments, suggestions, links to entities and
   "don't link here" marks; reply to comments; resolve their own comments
   and withdraw their own suggestions.
+- **Note problems in the story** as findings, and change or add passages to
+  findings it made (`list_findings`, `add_finding`, `update_finding`).
 - **Work in tasks**: group a batch of changes into one commit.
 
 They can't edit scenes, the manuscript's structure, calendars, your
@@ -76,6 +78,22 @@ settings, or annotations someone else wrote. Every write is checked: an
 entity's fields must match its type, references must point to things that
 exist, and times must make sense, or the write is refused with a message
 saying what's allowed.
+
+## Finding problems
+<!-- keywords: plot holes, contradictions, continuity check, consistency check, critique -->
+
+An agent can read the manuscript for contradictions, plot holes, loose
+ends and things left unexplained, and note each as a
+[finding](story.md#findings) with the passages it is about. Longhand gives
+agents a prompt for this, `find_problems`. In Claude Code, type
+`/mcp__longhand__find_problems`; in another agent, look for Longhand's
+prompts, or ask: "Find problems in chapters 3 to 5 and add them as
+findings."
+
+The agent sees the findings you dismissed and your reasons, and doesn't
+raise them again. Only you dismiss, resolve or reopen a finding. Findings
+aren't in Review: go through them in the
+[Findings view](story.md#the-findings-view).
 
 ## Provenance
 <!-- keywords: who wrote this, ai written, authorship, attribution -->

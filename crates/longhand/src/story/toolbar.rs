@@ -1,5 +1,5 @@
-//! Pieces of the story views' toolbars: chips that choose a mode, grouped
-//! under a label with the key that cycles them.
+//! Pieces of the story views' headers: the row itself, and chips that choose
+//! a mode, grouped under a label with the key that cycles them.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::kbd::Kbd;
@@ -69,4 +69,20 @@ pub fn chip(
         .when(!active, |this| this.hover(|s| s.bg(c.hover)))
         .when(!enabled, |this| this.opacity(0.6))
         .child(label)
+}
+
+/// How tall every view's header is.
+pub const HEADER_H: f32 = 36.;
+
+/// The header row every view starts with: the view dropdown
+/// (`super::switcher::view_title`), then the view's own controls.
+pub fn header(cx: &App) -> Div {
+    h_flex()
+        .flex_none()
+        .h(px(HEADER_H))
+        .w_full()
+        .px_3()
+        .gap_3()
+        .border_b_1()
+        .border_color(cx.theme().border)
 }

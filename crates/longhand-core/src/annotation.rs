@@ -375,7 +375,7 @@ impl SceneAnnotations {
 /// Where `r` is after `edit` (bytes before the edit) was replaced by
 /// `new_len` bytes; `None` if the edit removed it (see
 /// [`SceneAnnotations::apply_edit`]).
-fn edited(r: Range<usize>, edit: &Range<usize>, new_len: usize) -> Option<Range<usize>> {
+pub(crate) fn edited(r: Range<usize>, edit: &Range<usize>, new_len: usize) -> Option<Range<usize>> {
     // Where a position at or after the edit's end moves to.
     let shift = |at: usize| at - edit.len() + new_len;
     if edit.end <= r.start {

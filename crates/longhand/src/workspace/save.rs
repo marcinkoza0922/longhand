@@ -59,7 +59,8 @@ impl Workspace {
                 let result = self
                     .project
                     .save_scene_prose(&id, &text)
-                    .and_then(|()| self.project.set_annotations(&id, annotations.clone()));
+                    .and_then(|()| self.project.set_annotations(&id, annotations.clone()))
+                    .and_then(|()| self.project.save_passages(&id, editor.read(cx).finding_passages()));
                 if result.is_ok() {
                     let words_after = self.project.scene_word_count(&id);
                     // The running session counts the words (`writing`).
@@ -76,6 +77,7 @@ impl Workspace {
                     self.review_dirty = true;
                     // The prose changed: records derived from it may be stale now.
                     self.update_stale(cx);
+                    self.sync_findings(cx);
                 }
                 result.map_err(SaveError::from)
             }
@@ -118,6 +120,7 @@ impl Workspace {
             Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)
+            | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Manual(_)
@@ -160,7 +163,9 @@ impl Workspace {
             BinderRef::Group(_)
             | BinderRef::Chapter(_)
             | BinderRef::EntityType(_)
+            | BinderRef::Story
             | BinderRef::View(_)
+            | BinderRef::Finding(_)
             | BinderRef::Calendar(_)
             | BinderRef::Manual
             | BinderRef::Settings
@@ -220,6 +225,7 @@ impl Workspace {
                 self.project
                     .overwrite_scene_prose(&id, &text)
                     .and_then(|()| self.project.set_annotations(&id, annotations))
+                    .and_then(|()| self.project.save_passages(&id, editor.read(cx).finding_passages()))
             }
             Doc::Entity(sheet) => {
                 let sheet = sheet.read(cx);
@@ -237,6 +243,7 @@ impl Workspace {
             Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)
+            | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Manual(_)
@@ -271,6 +278,8 @@ impl Workspace {
             recent_commands: self.recent_commands.clone(),
             recent: self.recent_items.clone(),
             views: self.current_view_states(cx),
+            story_view: Some(self.story_doc.last.key().to_owned()),
+            hide_findings: self.story_doc.findings_hidden,
             revision_pass: self.revision_pass.clone(),
             hide_revision_marks: !self.show_revision_marks,
             session: self.writing.running.clone(),
@@ -289,6 +298,7 @@ impl Workspace {
             Some(Doc::Timeline(v)) => Some((StoryView::Timeline, v.read(cx).view_state())),
             Some(Doc::Knowledge(v)) => Some((StoryView::Knowledge, v.read(cx).view_state())),
             Some(Doc::Threads(v)) => Some((StoryView::Threads, v.read(cx).view_state())),
+            Some(Doc::Findings(v)) => Some((StoryView::Findings, v.read(cx).view_state())),
             _ => None,
         };
         if let Some((view, state)) = open {

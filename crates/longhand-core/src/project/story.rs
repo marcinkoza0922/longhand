@@ -102,6 +102,8 @@ pub enum StoryReference {
     Entity { entity: Slug, field: String },
     /// Another calendar's `epoch`.
     Calendar { calendar: Slug, field: &'static str },
+    /// A finding's `passages` or `records`.
+    Finding { finding: Slug, field: &'static str },
     /// `[timeline] calendar` in `longhand.toml`.
     Manifest,
 }

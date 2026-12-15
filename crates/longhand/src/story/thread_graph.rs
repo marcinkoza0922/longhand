@@ -38,6 +38,7 @@ use longhand_core::{Project, Slug};
 use self::layout::{Pt, Selection, Spacing, Step};
 use self::model::Model;
 use super::StoryEvent;
+use super::switcher::StorySwitcher;
 use crate::binder::BinderRef;
 
 pub const CONTEXT: &str = "ThreadGraph";
@@ -76,8 +77,6 @@ actions!(
 const GUTTER_W: f32 = 188.;
 /// The height of the axis along the top.
 const HEADER_H: f32 = 28.;
-/// The height of the toolbar over the graph.
-const TOOLBAR_H: f32 = 36.;
 /// Space kept between the selection and the edge of the view when
 /// scrolling to it.
 const REVEAL_MARGIN: f32 = 24.;
@@ -106,6 +105,7 @@ struct Drag {
 
 pub struct ThreadGraph {
     focus: FocusHandle,
+    switcher: Option<Entity<StorySwitcher>>,
     model: Model,
     selected: Option<Selection>,
     /// How far the content is scrolled, right and down.
@@ -130,6 +130,7 @@ impl ThreadGraph {
         let selected = model.graph.first_selection();
         Self {
             focus: cx.focus_handle(),
+            switcher: None,
             model,
             selected,
             scroll: Pt::default(),
@@ -139,6 +140,11 @@ impl ThreadGraph {
             reveal_pending: true,
             drag: None,
         }
+    }
+
+    /// The dropdown between the story views, drawn first in the header.
+    pub fn set_switcher(&mut self, switcher: Entity<StorySwitcher>) {
+        self.switcher = Some(switcher);
     }
 
     /// The project changed (a record, a scene, the bible, an external

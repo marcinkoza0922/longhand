@@ -54,6 +54,7 @@ pub const CONTEXT_HELP: &[(&str, &str)] = &[
     ("TimelineView", "story.md#the-timeline"),
     ("KnowledgeView", "story.md#the-knowledge-matrix"),
     ("ThreadGraph", "story.md#the-thread-graph"),
+    ("FindingsView", "story.md#findings"),
     ("TypeEditor", "bible.md#entity-types"),
     ("EntitySheet", "bible.md#entity-sheets"),
     ("SceneEditor", "writing.md"),

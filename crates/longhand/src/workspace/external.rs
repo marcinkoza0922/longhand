@@ -222,6 +222,7 @@ impl Workspace {
             || !changes.events.is_empty()
             || !changes.facts.is_empty()
             || !changes.threads.is_empty()
+            || !changes.findings.is_empty()
             || !changes.scenes.is_empty()
             || changes.structure
             || changes.manifest;
@@ -251,7 +252,7 @@ impl Workspace {
             BinderRef::Fact(id) => Some(("fact", id, &changes.facts)),
             BinderRef::Thread(id) => Some(("thread", id, &changes.threads)),
             // Views follow every change (`story_changed`); nothing to reload.
-            BinderRef::Group(_) | BinderRef::Chapter(_) | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
+            BinderRef::Group(_) | BinderRef::Chapter(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
                 None
             }
         };
@@ -267,6 +268,7 @@ impl Workspace {
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)
+            | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Manual(_)

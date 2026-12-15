@@ -213,7 +213,10 @@ fn rel_string(path: &Path) -> String {
 mod annotations;
 mod entities;
 mod fields;
+mod findings;
 mod story;
+
+pub use findings::{FindingInput, FindingUpdate, PassageInput};
 
 #[cfg(test)]
 mod tests;

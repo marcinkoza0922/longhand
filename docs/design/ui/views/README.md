@@ -16,17 +16,16 @@ first and discovery writing use the same data.
 thread graph open in the editor area, like scenes and sheets, and so do
 events, facts, threads and calendars.
 
-- **Binder.** (Milestone 14 gathers these under one Story row and a
-  dropdown of views: [Where the story views live](story-switcher.md).)
-  After the bible: **Timeline** (activating it opens the
-  timeline view) with a **Calendars** group and the events in story
-  order; **Knowledge** (the matrix) with the facts; **Threads** (the
-  graph) with the threads. Stale records are marked. Commands: open each
+- **Binder.** After the bible, one **Story** row whose name opens the
+  views and whose groups hold the events, facts, threads, findings and
+  calendars ([Where the story views live](story-switcher.md), milestone
+  14; before it, each view had a row of its own). Stale records are marked. Commands: open each
   view; new event, fact, thread, calendar; rename, change id and delete,
   as for entities; Mark reviewed (`agent` → `confirmed`) and Mark up to
   date. Each view is a palette command with a key: Standard
-  `Ctrl+Alt+V` then `T` (timeline), `K` (knowledge) or `G` (threads);
-  `leader v t`, `leader v k`, `leader v g` in Helix and Vim. (Single
+  `Ctrl+Alt+V` then `T` (timeline), `K` (knowledge), `G` (threads), `F`
+  (findings) or `P` (progress), or `V` for the dropdown; `leader v` and the
+  same letters in Helix and Vim. (Single
   chords such as `Ctrl+Alt+T` and `Ctrl+Alt+L` are taken by desktops.)
 - **Record sheets**, the **timeline view**, the **knowledge matrix** and the **thread
   graph**: see [Record sheets](record-sheets.md), [Timeline view](timeline.md),

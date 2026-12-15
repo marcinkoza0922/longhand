@@ -107,7 +107,7 @@ impl Render for TimelineView {
                     .into_any_element()
             }
         };
-        v_flex()
+        let keys = div()
             .id("timeline_view")
             .key_context(CONTEXT)
             .track_focus(&self.focus)
@@ -122,10 +122,9 @@ impl Render for TimelineView {
             .on_action(cx.listener(Self::on_cycle_lanes))
             .on_action(cx.listener(Self::on_story_column))
             .on_action(cx.listener(Self::on_reading_column))
-            .size_full()
-            .bg(c.background)
-            .text_color(c.fg)
-            .child(toolbar)
-            .child(div().flex_1().min_h_0().child(body))
+            .flex_1()
+            .min_h_0();
+        // The keys are the list's, not the header's: its dropdown is typed in.
+        v_flex().size_full().bg(c.background).text_color(c.fg).child(toolbar).child(keys.child(body))
     }
 }

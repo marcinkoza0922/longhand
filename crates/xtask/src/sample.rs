@@ -106,6 +106,12 @@ mod tests {
         for proposal in &proposals {
             assert_eq!(project.proposal_state(proposal), longhand_core::proposal::ProposalState::Current, "{}", proposal.id);
         }
+        // Findings: every passage has its place, and one changed since.
+        let findings = project.findings();
+        assert_eq!((findings.len(), project.open_findings()), (4, 3));
+        assert!(findings.iter().all(|f| f.passages().all(|(_, range)| range.is_some())), "{findings:?}");
+        let changed: Vec<_> = findings.iter().filter(|f| f.changed()).map(|f| f.finding().id.as_str()).collect();
+        assert_eq!(changed, ["the-red-ink"]);
         // Story records: all loaded, in the sample's calendar, and only the
         // two whose hashes are deliberately wrong are stale.
         use longhand_core::story::{Event, Fact, RecordRef, Thread};

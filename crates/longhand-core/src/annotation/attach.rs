@@ -79,6 +79,14 @@ impl<'a> Prose<'a> {
     }
 }
 
+impl Anchor {
+    /// Where this anchor is in `prose`, or `None` if it can't be placed
+    /// confidently.
+    pub fn locate(&self, prose: &str) -> Option<Range<usize>> {
+        locate(&Prose::new(prose), self)
+    }
+}
+
 /// Where `anchor` is in `prose`, or `None` if it can't be placed.
 pub(super) fn locate(prose: &Prose, anchor: &Anchor) -> Option<Range<usize>> {
     if anchor.quote.is_empty() {
