@@ -289,6 +289,7 @@ mod diagnostics;
 mod export;
 mod external;
 mod focus;
+mod history;
 mod import;
 mod manual;
 mod records;

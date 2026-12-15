@@ -247,6 +247,7 @@ impl Workspace {
             hide_inspector: !show_inspector,
             show_bottom_panel,
             bottom_tab: Some(self.bottom_panel.read(cx).tab().key().to_owned()),
+            history_scope: Some(self.bottom_panel.read(cx).history_scope().key().to_owned()),
             recent_commands: self.recent_commands.clone(),
             recent: self.recent_items.clone(),
             views: self.current_view_states(cx),

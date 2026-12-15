@@ -23,7 +23,7 @@ use crate::editor::annotations::{author_label, excerpt, time_label};
 actions!(
     workspace,
     [
-        /// Show or hide the bottom panel (Review, Diagnostics).
+        /// Show or hide the bottom panel (Review, Diagnostics, History).
         ToggleBottomPanel,
         /// Show the bottom panel and move the keyboard to it.
         FocusBottomPanel,
@@ -58,7 +58,11 @@ impl Workspace {
     /// status bar counts proposals even while the panel is hidden).
     pub(super) fn sync_bottom_panel(&mut self, cx: &mut Context<Self>) {
         let editor = self.prose_editor(cx);
-        self.bottom_panel.update(cx, |panel, cx| panel.set_editor(editor, cx));
+        let doc = self.history_doc();
+        self.bottom_panel.update(cx, |panel, cx| {
+            panel.set_editor(editor, cx);
+            panel.set_history_document(doc, cx);
+        });
         if self.review_dirty {
             self.refresh_review(cx);
         }
@@ -189,6 +193,9 @@ impl Workspace {
             BottomPanelEvent::Activate(item) => self.activate_review_item(item, window, cx),
             BottomPanelEvent::Accept(id) => self.accept_proposal(id.clone(), window, cx),
             BottomPanelEvent::Reject(id) => self.reject_proposal(id, cx),
+            BottomPanelEvent::OpenFile(path) => self.open_history_file(path, window, cx),
+            BottomPanelEvent::OpenCommit(id) => self.open_history_commit(id, window, cx),
+            BottomPanelEvent::HistoryScopeChanged(_) => self.persist_ui_state(cx),
         }
     }
 
@@ -325,6 +332,9 @@ impl Workspace {
 
     pub(super) fn on_toggle_bottom_panel(&mut self, _: &ToggleBottomPanel, window: &mut Window, cx: &mut Context<Self>) {
         self.show_bottom_panel = !self.show_bottom_panel;
+        if self.show_bottom_panel {
+            self.history_changed(cx);
+        }
         if !self.show_bottom_panel && self.bottom_panel.read(cx).focus_handle(cx).contains_focused(window, cx) {
             self.on_focus_editor(&super::FocusEditor, window, cx);
         }
@@ -346,7 +356,7 @@ impl Workspace {
     }
 
     /// Show the panel at a tab, with the keyboard in it.
-    fn show_bottom_panel_at(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_bottom_panel_at(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) {
         self.show_bottom_panel = true;
         self.sync_bottom_panel(cx);
         self.bottom_panel.update(cx, |panel, cx| {

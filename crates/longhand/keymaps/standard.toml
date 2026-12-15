@@ -47,11 +47,12 @@ context = "Workspace"
 "ctrl-2" = "workspace::FocusEditor"
 "ctrl-3" = "workspace::FocusInspector"
 "ctrl-alt-i" = "workspace::ToggleInspector"
-# The bottom panel: Review (proposals, agents' notes) and Diagnostics.
+# The bottom panel: Review (proposals, agents' notes), Diagnostics and History.
 "ctrl-4" = "workspace::FocusBottomPanel"
 "ctrl-alt-j" = "workspace::ToggleBottomPanel"
 "ctrl-shift-r" = "workspace::ShowReview"
 "ctrl-shift-d" = "workspace::ShowDiagnostics"
+"ctrl-shift-h" = "workspace::ShowHistory"
 "f7" = "workspace::NextReviewItem"
 "shift-f7" = "workspace::PreviousReviewItem"
 "ctrl-alt-e" = "workspace::NewEntity"
@@ -194,6 +195,12 @@ context = "BottomPanel"
 "right" = "bottom_panel::NextTab"
 "ctrl-alt-a" = "workspace::AcceptProposal"
 "ctrl-alt-x" = "workspace::RejectProposal"
+# History: switch scope (the document or the whole project), switch the
+# diff, restore the selected version, undo the selected agent task.
+"s" = "bottom_panel::ToggleHistoryScope"
+"d" = "bottom_panel::ToggleHistoryCompare"
+"ctrl-alt-r" = "workspace::RestoreVersion"
+"ctrl-alt-u" = "workspace::UndoAgentTask"
 "escape" = "workspace::FocusEditor"
 
 [[section]]

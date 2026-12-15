@@ -1,5 +1,5 @@
-//! The bottom panel, under the editor (`docs/design/ui/README.md#layout`): two
-//! tabs, **Review** and **Diagnostics**.
+//! The bottom panel, under the editor (`docs/design/ui/README.md#layout`): three
+//! tabs, **Review**, **Diagnostics** and **History**.
 //!
 //! Review lists open proposals, with the selected one's diff beside the
 //! list, then open comments and suggestions not written by the writer,
@@ -7,7 +7,8 @@
 //! scenes that changed since). The workspace builds the items
 //! ([`ReviewItem`]) and acts on them ([`BottomPanelEvent`]). Diagnostics
 //! lists the open document's spelling and grammar issues, read live from its
-//! prose editor.
+//! prose editor. History lists commits, of the open document or of the
+//! whole project (`history`).
 //!
 //! Keyboard: the panel is one focus stop with a selected row. Up and Down
 //! (`j`/`k` in the modal keymaps) move, Enter activates, Left and Right
@@ -19,10 +20,14 @@ use crate::editor::SceneEditor;
 
 mod diagnostics;
 mod diff_view;
+mod history;
+mod history_view;
 mod items;
 mod render;
 mod review;
 
+pub use history::{DiffKind, HistoryDoc, HistoryScope};
+pub(crate) use history_view::full_time;
 pub use items::{BottomPanelEvent, NoteItem, ProposalItem, ReviewItem, StaleItem};
 use render::{Colors, empty, group_header, list_row};
 
@@ -41,6 +46,11 @@ actions!(
         Activate,
         NextTab,
         PreviousTab,
+        /// History: switch between the open document and the whole project.
+        ToggleHistoryScope,
+        /// History: switch the diff between the commit's changes and the
+        /// version compared with now.
+        ToggleHistoryCompare,
     ]
 );
 
@@ -48,18 +58,22 @@ actions!(
 pub enum Tab {
     Review,
     Diagnostics,
+    History,
 }
 
 impl Tab {
+    const ALL: [Self; 3] = [Self::Review, Self::Diagnostics, Self::History];
+
     pub fn key(self) -> &'static str {
         match self {
             Self::Review => "review",
             Self::Diagnostics => "diagnostics",
+            Self::History => "history",
         }
     }
 
     pub fn from_key(key: &str) -> Option<Self> {
-        [Self::Review, Self::Diagnostics].into_iter().find(|t| t.key() == key)
+        Self::ALL.into_iter().find(|t| t.key() == key)
     }
 }
 
@@ -75,6 +89,7 @@ pub struct BottomPanel {
     /// The prose editor whose diagnostics the Diagnostics tab lists.
     editor: Option<Entity<SceneEditor>>,
     diagnostics_selected: usize,
+    history: history::History,
     focus: FocusHandle,
     list_scroll: ScrollHandle,
     detail_scroll: ScrollHandle,
@@ -90,7 +105,7 @@ impl Focusable for BottomPanel {
 }
 
 impl BottomPanel {
-    pub fn new(tab: Tab, cx: &mut Context<Self>) -> Self {
+    pub fn new(tab: Tab, history_scope: HistoryScope, cx: &mut Context<Self>) -> Self {
         Self {
             tab,
             review: Vec::new(),
@@ -99,6 +114,7 @@ impl BottomPanel {
             stepped: false,
             editor: None,
             diagnostics_selected: 0,
+            history: history::History::new(history_scope),
             focus: cx.focus_handle(),
             list_scroll: ScrollHandle::new(),
             detail_scroll: ScrollHandle::new(),
@@ -112,6 +128,9 @@ impl BottomPanel {
 
     pub fn set_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
         if self.tab != tab {
+            if tab == Tab::History {
+                self.history_changed(cx);
+            }
             self.tab = tab;
             cx.notify();
         }
@@ -231,6 +250,12 @@ impl BottomPanel {
                     cx.notify();
                 }
             }
+            Tab::History => {
+                let len = self.history.commits().len();
+                if len > 0 {
+                    self.select_history(to(self.history.selected.min(len - 1), len), cx);
+                }
+            }
         }
     }
 
@@ -255,23 +280,49 @@ impl BottomPanel {
                     }
                 });
             }
+            // In This document the diff is the point: switch what it
+            // compares. In Whole project, open what the commit changed.
+            Tab::History => match self.history.scope {
+                HistoryScope::Document => self.toggle_history_compare(cx),
+                HistoryScope::Project => {
+                    if let Some(commit) = self.history.selected_commit() {
+                        cx.emit(BottomPanelEvent::OpenCommit(commit.id.clone()));
+                    }
+                }
+            },
         }
     }
 
     fn on_next_tab(&mut self, _: &NextTab, _: &mut Window, cx: &mut Context<Self>) {
-        self.switch_tab(cx);
+        self.switch_tab(true, cx);
     }
 
     fn on_previous_tab(&mut self, _: &PreviousTab, _: &mut Window, cx: &mut Context<Self>) {
-        self.switch_tab(cx);
+        self.switch_tab(false, cx);
     }
 
-    fn switch_tab(&mut self, cx: &mut Context<Self>) {
-        let tab = match self.tab {
-            Tab::Review => Tab::Diagnostics,
-            Tab::Diagnostics => Tab::Review,
+    fn switch_tab(&mut self, forward: bool, cx: &mut Context<Self>) {
+        let tab = match (self.tab, forward) {
+            (Tab::Review, true) | (Tab::History, false) => Tab::Diagnostics,
+            (Tab::Diagnostics, true) | (Tab::Review, false) => Tab::History,
+            (Tab::History, true) | (Tab::Diagnostics, false) => Tab::Review,
         };
         self.set_tab(tab, cx);
+    }
+
+    fn on_toggle_history_scope(&mut self, _: &ToggleHistoryScope, _: &mut Window, cx: &mut Context<Self>) {
+        self.set_tab(Tab::History, cx);
+        let scope = match self.history.scope {
+            HistoryScope::Document => HistoryScope::Project,
+            HistoryScope::Project => HistoryScope::Document,
+        };
+        self.set_history_scope(scope, cx);
+    }
+
+    fn on_toggle_history_compare(&mut self, _: &ToggleHistoryCompare, _: &mut Window, cx: &mut Context<Self>) {
+        if self.tab == Tab::History {
+            self.toggle_history_compare(cx);
+        }
     }
 
     /// The child index in the list of Review row `index`: headers come

@@ -90,6 +90,14 @@ pub fn log(root: &Path, path: Option<&str>, limit: usize) -> Result<Log> {
     Ok(out)
 }
 
+/// HEAD's commit as a full hex id; `None` before the first commit or if
+/// the repository can't be read. Cheap: History checks it to follow
+/// commits made outside the app.
+pub fn head_id(root: &Path) -> Option<String> {
+    let repo = gix::open(root).ok()?;
+    repo.head_id().ok().map(|id| id.to_string())
+}
+
 /// The commit `id` (a full hex id), as a history row.
 pub fn commit_info(root: &Path, id: &str) -> Result<CommitInfo> {
     let repo = gix::open(root).map_err(vcs)?;
@@ -102,6 +110,18 @@ pub fn file_at(root: &Path, commit: &str, path: &str) -> Result<Option<Vec<u8>>>
     let repo = gix::open(root).map_err(vcs)?;
     let id = resolve(&repo, commit)?;
     blob_at(&repo, id, path)
+}
+
+/// Write a file as it was in `commit` over the work tree's copy. Returns
+/// `false`, writing nothing, if it didn't exist there.
+pub fn restore_file(root: &Path, commit: &str, path: &str) -> Result<bool> {
+    let Some(bytes) = file_at(root, commit, path)? else { return Ok(false) };
+    let target = root.join(path);
+    if let Some(dir) = target.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| crate::Error::io(dir, e))?;
+    }
+    crate::fsutil::write_atomic(&target, &bytes)?;
+    Ok(true)
 }
 
 /// A file's contents as of the first parent of `commit`: before the commit
