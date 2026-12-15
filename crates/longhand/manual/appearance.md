@@ -29,18 +29,17 @@ Longhand comes with its own light and dark themes, **Longhand Light** and
 light when the system is light, dark when it's dark.
 
 To choose a theme, run **Choose theme…** ({picker::Themes}). The list has
-every theme, with whether it's light or dark, the collection it comes from
-and its author; type to filter it. As you move through the list, the window
+every theme, with whether it's light or dark, its author, and whether it's
+one of yours; type to filter it. As you move through the list, the window
 changes to show each theme. Press `Enter` to keep the one you're on, or
 `Escape` to go back to the theme you had. Your choice is saved in
 `config.toml`.
 
-Besides Longhand's own, the list has the well-known color themes: the ones
-that **Helix**, **kitty** and **Ghostty** all come with, such as Gruvbox,
-Dracula, Catppuccin, Nord, Solarized and Tokyo Night. They are built in, so
-nothing is downloaded. Every theme keeps its name, author and license; see
-[About themes](about-themes.md) for the full list. Any other theme from
-those programs can be [imported](#importing-a-theme).
+Besides Longhand's own, the list has well-known color themes such as
+Gruvbox, Dracula, Catppuccin, Nord, Solarized and Tokyo Night. They are
+built in, so nothing is downloaded. See [About themes](about-themes.md) for
+the full list, with their authors and licenses. You can also
+[import a theme](#importing-a-theme).
 
 <!-- m7: check against implementation -->
 ### Following the system with your own pair

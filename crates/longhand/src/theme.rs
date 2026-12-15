@@ -81,6 +81,20 @@ pub struct Listed {
     pub author: Option<SharedString>,
 }
 
+impl Listed {
+    /// What the lists say beside the name: the mode, and whether it's the
+    /// writer's own. Which program a bundled theme was taken from is left to
+    /// the manual's "About themes".
+    pub fn detail(&self) -> String {
+        match self.collection {
+            Collection::User => format!("{} · {}", self.mode.label(), self.collection.label()),
+            Collection::Longhand | Collection::Helix | Collection::Kitty | Collection::Ghostty => {
+                self.mode.label().to_owned()
+            }
+        }
+    }
+}
+
 /// Load the writer's themes and apply the one `config.toml` asks for.
 pub fn init(config_dir: Option<&Path>, cx: &mut App) {
     let dir = config_dir.map(|d| d.join("themes"));
@@ -314,7 +328,7 @@ pub fn open_picker(window: &mut Window, cx: &mut App) {
     let items = listed
         .iter()
         .map(|l| {
-            let mut detail = format!("{} · {}", l.mode.label(), l.collection.label());
+            let mut detail = l.detail();
             if let Some(author) = &l.author {
                 detail.push_str(&format!(" · {author}"));
             }

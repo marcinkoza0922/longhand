@@ -185,6 +185,9 @@ fn the_writers_themes_load_and_win(cx: &mut TestAppContext) {
         let gruvboxes: Vec<_> = listed.iter().filter(|l| l.name.as_ref() == "Gruvbox").collect();
         assert_eq!(gruvboxes.len(), 1, "listed once");
         assert_eq!(gruvboxes[0].collection, Collection::User);
+        assert_eq!(gruvboxes[0].detail(), "Dark · Your themes");
+        let nord = listed.iter().find(|l| l.name.as_ref() == "Nord").unwrap();
+        assert_eq!(nord.detail(), "Dark", "not where it was taken from");
         assert!(cx.global::<ThemeState>().user.iter().all(|(t, _)| t.name != "Broken"));
     });
 }

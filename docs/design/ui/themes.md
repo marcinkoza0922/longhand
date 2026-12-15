@@ -16,8 +16,8 @@
   - The conversion runs at **build time** from pinned snapshots of the
     upstream theme sets. The generated themes are embedded in the binary, so
     nothing is fetched at runtime.
-  - Each theme keeps its upstream name, author and license, shown in the
-    picker and in an "About themes" page. Themes whose license doesn't allow
+  - Each theme keeps its upstream name, author and license, shown with the
+    collection it was taken from in an "About themes" page. Themes whose license doesn't allow
     redistribution are left out.
   - Each is taken from Helix, whose version carries the most UI detail, or
     from kitty, then Ghostty, where Helix's can't be bundled.
@@ -99,8 +99,9 @@
   colors, revision passes and knowledge states use it; knowledge states
   keep their icons.
 - **Theme picker** ("Choose theme…": `Ctrl+K Ctrl+T`; `leader T`): every
-  theme, bundled and user, with its mode, collection and author, filtered
-  as you type. Moving through the list previews the theme live; Enter
+  theme, bundled and user, with its mode and author, and "Your themes" on the
+  writer's own, filtered as you type. The collection isn't shown: these
+  are common themes, not Helix's. Moving through the list previews the theme live; Enter
   keeps it and writes `[theme] name` to `config.toml`; Escape restores
   the one before.
 - **User themes.** "Import theme…" asks for a file (Helix `.toml`, kitty

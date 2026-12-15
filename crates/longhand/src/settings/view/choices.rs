@@ -206,7 +206,7 @@ impl SettingsView {
                     values.push(((*absent).into(), Some("Light and dark themes".into()), None));
                 }
                 for theme in crate::theme::list(cx) {
-                    let detail = format!("{} · {}", theme.mode.label(), theme.collection.label());
+                    let detail = theme.detail();
                     let value = toml::Value::String(theme.name.to_string());
                     values.push((theme.name.clone(), Some(detail.into()), Some(value)));
                 }
