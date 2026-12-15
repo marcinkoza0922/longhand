@@ -1,0 +1,132 @@
+# Page and panels (milestone 13)
+
+Two changes to the window's layout: the writing area becomes a **page**
+that stands apart from the window around it, and the binder and inspector
+get a visible way to **collapse and reopen** them. Designed 2026-12-14,
+from the [Backlog](../backlog.md).
+
+## The page
+
+Today the prose sits in a centred column on the theme's background, and
+the binder and inspector are on `panel`, which for a derived theme is the
+background mixed only 4% toward the foreground: in most themes, dark ones
+especially, the page doesn't read as a page.
+
+### A centred sheet on a desk
+
+- **The sheet** is a column in the page color, as wide as the editor's
+  text column: the gutter on the left, the measure, and a matching margin
+  on the right (where the overview ruler's ticks sit), so the text stays
+  centred on it. It runs the full height of the pane: a continuous column,
+  not paper pages. It has a 1 px border on its sides in `page_border`; no
+  shadow.
+- **The desk** is the rest of the editor pane, around the sheet, in the
+  desk color. Scrolling the wheel over the desk scrolls the sheet, and a
+  click on the desk focuses the editor without moving the cursor.
+- **Narrow panes.** When the pane is narrower than the sheet plus 24 px
+  of desk on each side, the sheet fills the pane and its border is
+  dropped.
+- **What gets a sheet**: the documents the writer writes, in every one of
+  the three views (Source too): scenes, entity sheets and record sheets
+  (event, fact, thread), which already share the prose width
+  ([Themes](themes.md), *Measure*). An entity sheet's header and fields
+  are on the sheet, above its prose.
+- **What doesn't**: the story views, Progress, Settings and the manual are
+  views and pages rather than documents. They fill the pane in the page
+  color, as today, with no desk. They are content too; only the chrome is
+  on the desk color.
+- **Chrome stays on the desk side.** The rendered view's formatting
+  toolbar spans the pane above the sheet, in the panel color, as today.
+- **Focus mode** keeps the sheet on the desk: there is still an edge to
+  the page when everything else is hidden. Dimming and typewriter
+  scrolling are unchanged; typewriter scrolling's room after the last line
+  is inside the sheet.
+- Each editor pane, when there are splits, has its own sheet.
+
+### Colors
+
+Three theme tokens, all optional in a theme's `[colors]`:
+
+| Token | Used for | Derived, when the theme doesn't set it |
+|---|---|---|
+| `page` | The sheet, and views that fill the pane | The theme's `background` |
+| `desk` | Around the sheet | `panel`, moved away from `page` if too close (below) |
+| `page_border` | The sheet's sides | `page` mixed 12% toward the foreground, as `border` |
+
+The **page keeps the theme's background**, the one color every theme sets
+with care; the chrome moves away from it:
+
+- `panel` (binder, inspector, bottom panel, title, tab and status bars)
+  and `desk` must differ from `page` by at least **0.04 in OKLCH
+  lightness**. A theme whose own `panel` already does (a Helix theme's
+  `ui.statusline`, say, in either direction) keeps it: the author's
+  choice wins.
+- Otherwise the chrome is the page moved **0.05 darker**, in light and
+  dark themes alike: paper on a desk.
+- A page too dark to go darker (lightness under 0.05, such as pure black)
+  is **lifted** 0.05 instead, and the chrome takes the theme's background.
+  The page then no longer equals `background`; the rest of the derivation
+  works from `page`.
+- `desk` is `panel` unless set: the page is the one surface that stands
+  apart, and everything around it is chrome.
+- **Legibility is checked on both surfaces.** Text keeps 4.5:1 and muted
+  text 4:1 against `page` and against `desk` and `panel`, as derivation
+  already does against the background; the bundled-themes test covers
+  the new tokens.
+- Longhand Light and Longhand Dark set all three by hand.
+- kitty and Ghostty palettes have only a background, so their chrome is
+  always derived. Helix has no page color either: `ui.background` is the
+  page. The `[overrides]` keys of GPUI Kit's own colors still win over
+  everything derived.
+- The numbers (0.04, 0.05, 24 px) are starting values, to be tuned with
+  `cargo xtask shot --theme` across light, dark and high-contrast themes
+  while building it.
+
+## Collapsible sidebars
+
+The binder and inspector can be hidden from the keyboard (`Ctrl+Alt+B`,
+`Ctrl+Alt+I`) and from the View menu, but there is no visible way to do it,
+and no way back but those.
+
+- **A collapse button** on each panel's header: at the right of the
+  binder's title row, after the novel-settings gear; at the right of the
+  inspector's "INSPECTOR" row. Icons are Lucide's `panel-left-close` and
+  `panel-right-close`, added to the app's assets (GPUI Kit's `IconName`
+  has none). The tooltip names the command and its key ("Hide binder
+  Ctrl+Alt+B"), as every button's does ([Help](help.md)).
+- **A rail** is left on that edge when a panel is collapsed: a strip about
+  28 px wide in the panel color, with a border on its inner side and a
+  reopen button (`panel-left-open`, `panel-right-open`) at the top, in line
+  with the header row. Clicking anywhere on the rail reopens the panel;
+  the rail isn't a tab stop (the keys already do that). A collapsed panel
+  is always a rail: there is no state with neither panel nor rail, except
+  in focus mode.
+- **Dragging to collapse.** Dragging a panel's edge so that it would be
+  narrower than half its minimum width (binder 80 px, inspector 110 px)
+  shows the rail while dragging, and collapses the panel on release.
+  Dragging back above the threshold before releasing cancels it. This
+  needs a change to the vendored resizable group (`vendor/gpui-base`),
+  which today clamps the drag at the minimum; marked `// longhand:`.
+- **Reopening restores the width** the panel had before it was collapsed.
+- **Widths are kept.** Today panel sizes reset to the defaults on every
+  run. The UI state (`ui.toml`) records `binder_width`, `inspector_width`
+  and `bottom_height` when a drag ends, and they are restored, clamped to
+  each panel's range and to the window, on the next run. Whether a panel is
+  collapsed is kept as it already is (`hide_binder`, `hide_inspector`).
+- **Focus binder and Focus inspector** (`Ctrl+1`, `Ctrl+3`) on a collapsed
+  panel open it, as they already do.
+- **Focus mode** hides the rails with the panels. Toggling a panel inside
+  focus mode shows it whole, as today; leaving focus mode restores panels
+  and rails as they were.
+- **The bottom panel** gets a hide button (`panel-bottom-close`) at the
+  right of its tab bar, and collapses by dragging the same way (below
+  60 px). It has no rail: the status bar already reopens it (the proposal
+  count, and the keys).
+- The View menu's Binder, Inspector and Bottom panel entries are unchanged.
+
+## The manual
+
+*Appearance* describes the page and desk (and the three tokens, for
+theme authors), and its *Panels* section the collapse buttons, the rails
+and dragging to collapse; *Getting started* mentions them where it
+introduces the layout.

@@ -34,7 +34,8 @@ adding scripts.
   is the built-in one), or `view:timeline`, `view:knowledge`,
   `view:threads`, `view:progress`; or `manual:<chapter>[#<section>]` for the manual there
   (`manual:keyboard.md#pickers`; `manual:` alone for its start), or
-  `settings:` for Settings (with `--config FILE` for a broken file).
+  `settings:` for Settings (`settings:"Key bindings"` at that page; with
+  `--config FILE` for a broken file).
   One launch and one screenshot per item; the tool prints each PNG path.
   **Read the screenshots**: a blank or welcome-screen frame means the item
   didn't open (wrong id, or the project failed to load: see `app.log` in

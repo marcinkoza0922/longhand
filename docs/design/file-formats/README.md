@@ -9,5 +9,6 @@ The files of a project, and what the app and agents do with them.
 - [Threads](threads.md): plotlines and subplots, and the thread graph they make.
 - [Story records in the app](story-records.md): events, threads, knowledge, staleness and ids as built (milestone 6).
 - [Calendars and times in the app](calendars-and-times.md): calendar files, the tick line, the time format and how times display (milestone 6).
+- [Findings](../ui/views/findings.md#the-record): problems found in the story, one file each, with anchored passages (milestone 14).
 - [Annotations](annotations.md): comments, suggestions and links stored beside a scene, and re-anchoring.
 - [Provenance](provenance.md): who wrote a record, what agents may do with it, and staleness.

@@ -43,6 +43,9 @@ fn ui_state_names_the_item() {
     let manual: toml::Table = toml::from_str(&ui_state("manual:keyboard.md#pickers", "source", None)).unwrap();
     assert_eq!(manual["item"].as_str(), Some("manual:"));
     assert_eq!(manual["views"]["manual"]["location"].as_str(), Some("keyboard.md#pickers"));
+    let settings: toml::Table = toml::from_str(&ui_state("settings:Key bindings", "source", None)).unwrap();
+    assert_eq!(settings["item"].as_str(), Some("settings:"));
+    assert_eq!(settings["views"]["settings"]["page"].as_str(), Some("Key bindings"));
     assert_eq!(table["view"].as_str(), Some("rendered"));
     assert!(!table.contains_key("show_bottom_panel"));
     let table: toml::Table = toml::from_str(&ui_state("scene:a", "source", Some("review"))).unwrap();

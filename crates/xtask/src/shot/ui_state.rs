@@ -5,13 +5,17 @@
 /// at `panel`).
 pub(super) fn ui_state(item: &str, view: &str, panel: Option<&str>) -> String {
     let mut table = toml::Table::new();
-    match item.strip_prefix("manual:") {
-        // The manual is one binder id; where it is open is the view's state.
-        Some(location) => {
-            table.insert("item".into(), "manual:".into());
-            if !location.is_empty() {
-                let manual = toml::Table::from_iter([("location".to_owned(), toml::Value::from(location))]);
-                table.insert("views".into(), toml::Table::from_iter([("manual".to_owned(), manual.into())]).into());
+    // The manual and Settings are one binder id each; where they are open
+    // is the view's state: `manual:keyboard.md#pickers`, `settings:Key bindings`.
+    let place = [("manual:", "manual", "location"), ("settings:", "settings", "page")]
+        .into_iter()
+        .find_map(|(prefix, view, key)| item.strip_prefix(prefix).map(|rest| (prefix, view, key, rest)));
+    match place {
+        Some((prefix, view, key, rest)) => {
+            table.insert("item".into(), prefix.into());
+            if !rest.is_empty() {
+                let state = toml::Table::from_iter([(key.to_owned(), toml::Value::from(rest))]);
+                table.insert("views".into(), toml::Table::from_iter([(view.to_owned(), state.into())]).into());
             }
         }
         None => {

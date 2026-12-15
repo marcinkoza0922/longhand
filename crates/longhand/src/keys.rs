@@ -19,7 +19,7 @@ use crate::config::{Config, Preset};
 
 /// The key contexts the places are made of, outermost first. `Input` is the
 /// text field inside the prose editor, sheets and the find field.
-fn places(modal: bool) -> Vec<Vec<KeyContext>> {
+pub(crate) fn places(modal: bool) -> Vec<Vec<KeyContext>> {
     let context = |name: &str| {
         let mut context = KeyContext::default();
         context.add(name.to_owned());
@@ -127,10 +127,16 @@ pub fn format_binding(binding: &KeyBinding) -> String {
 }
 
 /// Keystrokes as written in a keymap file (`ctrl-alt-v t`, `G`), formatted.
-#[cfg(test)]
-fn format_typed(keys: &'static str) -> String {
-    let parsed: Vec<gpui_kit::Keystroke> =
-        keys.split_whitespace().filter_map(|k| gpui_kit::Keystroke::parse(k).ok()).collect();
+/// A keystroke that can't be read is shown as written.
+pub fn format_written(keys: &str) -> String {
+    let parsed: Vec<Result<gpui_kit::Keystroke, &str>> = keys
+        .split_whitespace()
+        .map(|k| gpui_kit::Keystroke::parse_with_os(k, gpui_kit::OperatingSystem::Linux).map_err(|_| k))
+        .collect();
+    if let Some(bad) = parsed.iter().find_map(|k| k.as_ref().err()) {
+        return (*bad).to_owned();
+    }
+    let parsed: Vec<gpui_kit::Keystroke> = parsed.into_iter().filter_map(Result::ok).collect();
     let strokes: Vec<(Modifiers, &str)> = parsed.iter().map(|k| (k.modifiers, k.key.as_str())).collect();
     format_strokes(&strokes)
 }
@@ -195,7 +201,7 @@ fn format_stroke(modifiers: Modifiers, key: &str, chorded: bool) -> String {
 mod tests {
     use gpui::TestAppContext;
 
-    use super::{format_typed, keys_for_name};
+    use super::{format_written as format_typed, keys_for_name};
     use crate::config::{Config, Preset};
 
     #[test]

@@ -50,6 +50,7 @@
   background = "#282828"
   foreground = "#ebdbb2"
   # muted, border, panel, accent, selection, cursor, status_bar,
+  # page, desk, page_border (milestone 13, page-and-panels.md),
   # info, success, warning, danger,
   # red, green, yellow, blue, magenta, cyan (and bright_*)
 

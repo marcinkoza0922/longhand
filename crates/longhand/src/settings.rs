@@ -8,13 +8,17 @@
 //! - [`source`]: reading and writing a settings file ([`source::SettingsSource`]),
 //!   and [`source::ConfigSource`] for `config.toml`.
 //! - [`view`]: the view itself, rows and controls, built from those.
-//! - `watch`: following changes made to `config.toml` outside the app.
+//! - `watch`: following changes made to `config.toml` (and `keymap.toml`)
+//!   outside the app.
+//! - [`bindings`]: the Key bindings page, changing the keys of any command
+//!   in `keymap.toml`.
 //!
 //! Novel settings (`docs/design/ui/novel-settings.md`) reuse all of it with
 //! a source for `longhand.toml`.
 
 use gpui_kit::{App, actions};
 
+pub mod bindings;
 pub mod file;
 pub mod registry;
 pub mod search;

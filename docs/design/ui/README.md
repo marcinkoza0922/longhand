@@ -1,17 +1,20 @@
 # UI
 
-- [Views](views/README.md): corkboard, outline and the story views; the binder, inspector and Review for story records.
-- [Keymaps](keymaps.md): the Standard, Helix and Vim presets, prose motions, pickers, the command palette, and the key binding editor (milestone 12).
+- [Views](views/README.md): corkboard, outline and the story views; the binder, inspector and Review for story records; findings.
+- [Keymaps](keymaps.md): the Standard, Helix and Vim presets, prose motions, pickers, the command palette, and the key binding editor (milestone 12, done).
 - [Themes](themes.md): the theme format, bundled collections, licenses, the semantic palette, prose typography.
 - [Help](help.md): the in-app manual, F1, tooltips, keywords for search.
 - [Menus](menus.md): the menu bar, Open Recent, Close Project, the editor's context menu, the clickable status bar.
 - [Settings](settings.md): the writer's settings page (`config.toml`), with fuzzy search over names and keywords.
 - [Novel settings](novel-settings.md): the novel's settings (`longhand.toml`), a dialog opened from the gear beside its title.
+- [Page and panels](page-and-panels.md): the writing area as a sheet on a desk, its theme colors, and collapsible sidebars with rails (milestone 13).
 
 ## Layout
 
 An IDE-style dock layout (using GPUI Kit docks). Every panel can be toggled
-from the keyboard.
+from the keyboard. Milestone 13 makes the writing area a sheet on a desk
+and gives the panels collapse buttons and rails ([Page and
+panels](page-and-panels.md)).
 
 - **Left: Binder.** The structure tree (parts, chapters, scenes), the bible
   grouped by type, notes and research. Filter-as-you-type.

@@ -432,7 +432,7 @@ pub fn key_label(key: &str) -> String {
 }
 
 /// A keystroke as keymap files write it: `space`, `ctrl-k`, `alt-,`.
-fn keystroke_text(stroke: &Keystroke) -> String {
+pub(crate) fn keystroke_text(stroke: &Keystroke) -> String {
     let m = &stroke.modifiers;
     let mut text = String::new();
     for (on, name) in [(m.control, "ctrl-"), (m.alt, "alt-"), (m.shift, "shift-"), (m.platform, "super-"), (m.function, "fn-")] {

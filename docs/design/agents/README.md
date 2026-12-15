@@ -27,6 +27,10 @@ Every new project generates:
 | `search` (full text plus fuzzy) | `resolve_annotation` (only for annotations the agent wrote) |
 | `get_timeline`, `get_knowledge`, `get_threads` | `begin_task` / `end_task` (groups writes into one commit) |
 | `list_stale`, `list_mentions` | |
+| `list_findings` (milestone 14) | `add_finding`, `update_finding` (milestone 14) |
+
+Milestone 14 adds the server's first prompt, `find_problems`
+([Findings](../ui/views/findings.md#the-agent)).
 
 **Rules the server enforces:**
 - Manuscript prose is read-only.

@@ -90,9 +90,8 @@ context = "SceneEditor && mode == normal > Input"
 
 ## The key binding editor (milestone 12)
 
-Planned for the milestone after menus and settings: changing single key
-bindings in the app, in [Settings](settings.md) › Keyboard, instead of only
-in `keymap.toml`.
+Built in milestone 12: changing single key bindings in the app, in
+[Settings](settings.md) › Key bindings, instead of only in `keymap.toml`.
 
 - **The list**: every command the palette lists, with its name, its
   description, and its bindings in the active preset, each with its context
@@ -123,3 +122,56 @@ in `keymap.toml`.
   Sections without one apply under every preset, last, as today, so
   existing `keymap.toml` files keep working. The editor writes each change
   to a section for the preset being edited.
+
+### Settled while building it
+
+- **A page of its own.** Key bindings is a page of Settings after
+  Keyboard, not a group on it: the list (every palette command) is long
+  and has its own filter. Settings' search names the commands it matches
+  in one line under its results ("2 commands in Key bindings: …"), which
+  opens the page filtered by the query, as the line for Novel settings
+  does.
+- **Where in code.** `keymap::layers` reads the preset files and the
+  writer's file into entries in the order they apply, each with its origin
+  (a preset, or the writer's sections for one preset or every one); the
+  loader and the editor both use it. `keymap::table` works out, for any
+  preset, each command's bindings and their state (active, removed, given
+  to another command), what Remove and Reset change, and conflicts;
+  `keymap::edit` writes `keymap.toml` with `toml_edit`; `keymap::describe`
+  puts contexts in words. The page is `settings::bindings`.
+- **Order of the writer's sections**: `standard.toml`, the menus'
+  Alt-letters (Standard only), the writer's `preset = "standard"`
+  sections, `helix.toml` or `vim.toml`, the writer's sections for that
+  preset, then sections without a preset.
+- **Conflicts are worked out by GPUI itself.** The keymap is built twice,
+  without and with the new binding, and the keys resolved in a set of
+  sample places (those `keys` uses for the manual's keys, and in Helix and
+  Vim the editor in each mode). Where the new binding wins, the command the
+  keys ran before is named ("Takes Ctrl+N from New scene in a project");
+  where a deeper binding keeps them, that one ("Won't work in the editor:
+  Bold has Ctrl+B there"). GPUI ranks a binding with no context as the
+  deepest, so "everywhere" takes keys from every context. Conflicts don't
+  block saving: the button reads "Save anyway".
+- **Recording.** Every key is recorded, chords and sequences included,
+  except plain Escape, which cancels (an Escape binding is still written by
+  hand). Plain Enter after a key, or a pause of 1.5 s, ends the recording,
+  so a sequence ending in Enter can't be recorded. In a sequence, a first
+  key that is the leader is written `leader`; Shift and a letter is written
+  as the capital (`G`), as the bundled files do.
+- **Shown bindings.** A preset binding that a later preset file replaces
+  isn't part of that preset and isn't listed. One the writer removed is
+  listed struck through, as *removed*; one whose keys the writer gave to
+  another command says which. The writer's bindings have an accent border.
+- **Remove, Reset, Reset all.** Removing the preset's binding writes
+  `false` in the edited preset's section, even for a binding inherited from
+  Standard while editing Helix. Reset on a row removes the writer's
+  bindings of the command and the writer's entries that removed or took
+  its preset bindings, so the preset's keys work again; that can reach
+  another command's row (its key comes back to this one). Both take
+  sections without a preset too, which apply to every preset. Reset all
+  removes the edited preset's sections and those without a preset, after a
+  second click.
+- **Following the file.** The configuration folder's watcher follows
+  `keymap.toml` as well as `config.toml`, reloading the keymaps when it is
+  saved elsewhere. While it doesn't parse, the page says so and changes
+  nothing; the keymaps report it as Reload keymaps does.

@@ -24,11 +24,12 @@ use super::registry::{self, Control, Scope, Setting};
 use super::search::{self, Hit};
 use super::source::SettingsSource;
 
+mod bindings_page;
 mod controls;
 mod render;
 mod rules;
 
-pub(crate) use controls::value_label;
+pub(crate) use controls::{keystroke_text, value_label};
 
 actions!(
     settings,
@@ -105,6 +106,8 @@ pub struct SettingsView {
     scroll: ScrollHandle,
     /// Where each visible row is among the list's children, for scrolling.
     row_items: Vec<usize>,
+    /// The Key bindings page, once shown.
+    bindings: Option<Entity<crate::settings::bindings::KeyBindingsView>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -114,7 +117,7 @@ impl SettingsView {
     /// A view of `source`'s settings, at `page` (the first page if it isn't one).
     pub fn new(source: Rc<dyn SettingsSource>, page: Option<&str>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let scope = source.scope();
-        let pages = registry::pages(scope);
+        let pages = bindings_page::pages(scope);
         let page = page.and_then(|p| pages.iter().copied().find(|q| *q == p)).or(pages.first().copied()).unwrap_or("");
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(format!("Search {}", scope.title().to_lowercase())));
         let this = cx.entity().downgrade();
@@ -140,6 +143,7 @@ impl SettingsView {
             focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
             row_items: Vec::new(),
+            bindings: None,
             _subscriptions: subscriptions,
         }
     }
@@ -223,7 +227,9 @@ impl SettingsView {
 
     /// The settings shown, in order: the search's matches, or the page's.
     pub fn visible(&self) -> Vec<&'static Setting> {
-        if self.query.trim().is_empty() {
+        if self.showing_bindings() {
+            Vec::new()
+        } else if self.query.trim().is_empty() {
             registry::settings(self.scope).iter().filter(|s| s.page == self.page).collect()
         } else {
             self.hits.iter().map(|h| h.setting).collect()
@@ -248,6 +254,10 @@ impl SettingsView {
     }
 
     fn on_select_next(&mut self, _: &SelectNext, window: &mut Window, cx: &mut Context<Self>) {
+        if self.showing_bindings() {
+            self.enter_bindings(window, cx);
+            return;
+        }
         let next = self.selected(window, cx).map_or(0, |ix| ix + 1);
         if next < self.visible().len() {
             self.select(next, window, cx);
