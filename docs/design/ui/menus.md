@@ -111,8 +111,10 @@ Settled while building it:
   writer's `keymap.toml` can unbind them.
 - **Help › Manual** runs `workspace::Help` (F1: the section for where the
   keyboard was). Keyboard Reference is a command of its own,
-  `workspace::KeyboardReference`. Outside a project the manual can't open,
-  so the welcome screen's Help menu has only About Longhand.
+  `workspace::KeyboardReference`. The manual opens on the welcome screen
+  too, in place of the welcome content ([Help](help.md)), so the welcome
+  screen's Help menu has all four items, and its palette lists the
+  manual's commands.
 - **Open Recent** is also a palette command (`longhand::OpenRecent`), a
   picker over the same list; its items run `longhand::OpenRecentProject`,
   which takes the path and so isn't listed. The list is

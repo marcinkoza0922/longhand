@@ -22,6 +22,7 @@ mod binder;
 mod commands;
 mod config;
 mod desktop;
+mod env_keys;
 mod editor;
 mod export;
 mod fuzzy;

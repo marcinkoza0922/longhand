@@ -226,9 +226,9 @@ pub const MENUS: &[Menu] = &[
     Menu {
         name: "&Help",
         items: &[
-            cmd("Manual", "workspace::Help"),
-            cmd("Search the Manual…", "picker::Manual"),
-            cmd("Keyboard Reference", "workspace::KeyboardReference"),
+            app("Manual", "workspace::Help"),
+            app("Search the Manual…", "picker::Manual"),
+            app("Keyboard Reference", "workspace::KeyboardReference"),
             SEP,
             app("About Longhand", "longhand::About"),
         ],

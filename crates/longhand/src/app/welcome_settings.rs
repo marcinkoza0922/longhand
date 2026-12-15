@@ -1,8 +1,9 @@
 //! Settings from the welcome screen (`docs/design/ui/settings.md#the-page`):
 //! `workspace::OpenSettings` shows the Settings view in place of the welcome
-//! content, with a Back button. There is no manual there, so the rows have
-//! no manual links. In a project the workspace handles the command first and
-//! opens Settings in the editor area.
+//! content, with a Back button. Its manual links, and Enter on a search with
+//! no match, show the manual over it (`welcome_manual`), and Back there
+//! returns to Settings. In a project the workspace handles the command first
+//! and opens Settings in the editor area.
 
 use std::rc::Rc;
 
@@ -18,17 +19,18 @@ impl LonghandApp {
         if !matches!(self.screen, Screen::Welcome) {
             return;
         }
+        // From the manual: Settings take its place.
+        self.manual = None;
         let view = match &self.settings {
             Some((view, _)) => view.clone(),
             None => {
-                let view = cx.new(|cx| {
-                    let mut view = SettingsView::new(Rc::new(ConfigSource), None, window, cx);
-                    view.set_manual_links(false, cx);
-                    view
-                });
+                let view = cx.new(|cx| SettingsView::new(Rc::new(ConfigSource), None, window, cx));
                 let subscription = cx.subscribe_in(&view, window, |this, _, event, window, cx| match event {
                     SettingsEvent::Back => this.close_settings(window, cx),
-                    SettingsEvent::OpenManual(_) | SettingsEvent::SearchManual(_) | SettingsEvent::OpenOther(_) => {}
+                    SettingsEvent::OpenManual(location) => this.open_welcome_manual(Some(location), window, cx),
+                    SettingsEvent::SearchManual(query) => this.search_welcome_manual(Some(query), window, cx),
+                    // Novel settings need a project.
+                    SettingsEvent::OpenOther(_) => {}
                 });
                 self.settings = Some((view.clone(), subscription));
                 view

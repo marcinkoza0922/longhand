@@ -87,8 +87,6 @@ pub struct SettingsView {
     /// settings"), when the host can open it.
     other_hits: Vec<Hit>,
     show_other: bool,
-    /// Rows link to the manual, and no match offers to search it.
-    manual_links: bool,
     fields: HashMap<&'static str, Field>,
     /// Each row's focus handle, made when it is first drawn.
     rows: HashMap<&'static str, FocusHandle>,
@@ -128,7 +126,6 @@ impl SettingsView {
             hits: Vec::new(),
             other_hits: Vec::new(),
             show_other: false,
-            manual_links: true,
             fields: HashMap::new(),
             rows: HashMap::new(),
             key_fields: HashMap::new(),
@@ -139,13 +136,6 @@ impl SettingsView {
             row_items: Vec::new(),
             _subscriptions: subscriptions,
         }
-    }
-
-    /// Rows link to the manual, and a search with no match offers to search
-    /// it. On by default; off where the manual can't be opened.
-    pub fn set_manual_links(&mut self, on: bool, cx: &mut Context<Self>) {
-        self.manual_links = on;
-        cx.notify();
     }
 
     /// Say when the query matches settings of the other scope, with a line
@@ -270,9 +260,7 @@ impl SettingsView {
             return;
         }
         if self.hits.is_empty() {
-            if self.manual_links {
-                cx.emit(SettingsEvent::SearchManual(self.query.trim().to_owned()));
-            }
+            cx.emit(SettingsEvent::SearchManual(self.query.trim().to_owned()));
         } else {
             self.select(0, window, cx);
         }

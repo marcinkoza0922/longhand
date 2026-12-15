@@ -1,6 +1,6 @@
 //! The menu bar in the window: F10, Alt alone and Alt-letters, keys from the
 //! active keymap, items greyed out where they can't run, Close Project and
-//! Open Recent.
+//! Open Recent, and the welcome screen's Help menu.
 
 use std::path::Path;
 
@@ -202,4 +202,18 @@ fn close_project_goes_back_to_the_welcome_screen_and_open_recent_returns(cx: &mu
     cx.update(|window, cx| window.dispatch_action(Box::new(crate::recent_projects::OpenRecentProject { path }), cx));
     cx.run_until_parked();
     app.read_with(cx, |app, _| assert!(matches!(app.screen, Screen::Workspace(_))));
+}
+
+#[gpui::test]
+fn the_welcome_screens_help_menu_opens_the_manual(cx: &mut TestAppContext) {
+    let (app, cx) = open(Preset::Standard, None, cx);
+    cx.simulate_keystrokes("alt-h");
+    let items = open_menu(&app, cx).expect("Alt+H opens Help");
+    for label in ["Manual", "Search the Manual…", "Keyboard Reference", "About Longhand"] {
+        assert!(enabled(&items, label), "{label}: {items:?}");
+    }
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let at = app.read_with(cx, |app, cx| app.manual.as_ref().map(|view| view.read(cx).location()));
+    assert_eq!(at.as_deref(), Some("getting-started.md"), "Manual shows the manual in place of the welcome screen");
 }

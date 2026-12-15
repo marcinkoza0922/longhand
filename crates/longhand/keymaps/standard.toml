@@ -31,11 +31,13 @@
 
 [[section]]
 # The welcome screen: the command palette, with the commands that work
-# there (in a project, the Workspace section's key opens the full one).
+# there (in a project, the Workspace section's keys open the full one and
+# search the manual).
 context = "Welcome"
 
 [section.bindings]
 "ctrl-shift-p" = "picker::Commands"
+"shift-f1" = "picker::Manual"
 
 [[section]]
 context = "Workspace"
@@ -360,6 +362,14 @@ context = "Manual > Input"
 
 [section.bindings]
 "escape" = "manual::CloseFind"
+
+[[section]]
+# The manual on the welcome screen: Escape goes back to the welcome screen
+# (or to Settings, if the manual was opened from there).
+context = "Welcome > ManualPage"
+
+[section.bindings]
+"escape" = "longhand::CloseManual"
 
 [[section]]
 # Progress (goals, words a day, sessions): Up and Down scroll, Page Up and

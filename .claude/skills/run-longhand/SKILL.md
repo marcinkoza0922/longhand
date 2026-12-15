@@ -51,7 +51,8 @@ adding scripts.
   `LONGHAND_KEYS`): keystrokes separated by spaces, text in double quotes
   with `\n` for Enter. E.g. the comment dialog with text in it:
   `--wait 12 --keys 'ctrl-alt-m "Two\nlines"'` (typing takes ~60 ms a key,
-  so give it time). Standard keymap keys.
+  so give it time). Standard keymap keys. On the welcome screen too:
+  `welcome --keys f1` shoots the manual there.
 - `--export FORMAT` opens the Export dialog (`ctrl-shift-x`, before any
   `--keys`) with that format chosen: `docx`, `odt`, `epub`, `pdf` or `md`;
   `pdf:manuscript` for a PDF in the manuscript layout. To look at the

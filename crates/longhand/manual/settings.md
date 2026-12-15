@@ -37,7 +37,9 @@ same: *leading* finds Line height, *smart quotes* finds Autocorrect,
 *typeface* finds Prose font. Clearing the field brings the page back.
 
 When nothing matches, Enter (or the button under the field) searches this
-manual for what you typed instead.
+manual for what you typed instead. On the welcome screen, the manual (from
+a search or a setting's link) shows in place of Settings, and its **Back to
+Settings** button or Escape brings them back.
 
 ## Keys in Settings
 

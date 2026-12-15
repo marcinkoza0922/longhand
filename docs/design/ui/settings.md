@@ -133,9 +133,10 @@ Both places, their search and the reset buttons are built from it.
   defaults, which only apply at startup), and the page is read-only until
   it parses again or Start over renames it (`config.toml.broken`, or
   `.broken-2` if that is taken).
-- **On the welcome screen** there is no manual to open, so rows have no
-  manual links and no match doesn't offer to search it. Settings there
-  are the same view, in place of the welcome content, with Back.
+- **On the welcome screen** Settings are the same view, in place of the
+  welcome content, with Back. Rows link to the manual and no match offers
+  to search it there too: the manual shows over Settings, and its Back
+  returns to them ([Help](help.md)).
 - **Where it is in code.** `crates/longhand/src/settings/`: `registry`
   (the table, a `Scope` per file), `search`, `source` (the
   `SettingsSource` trait a view reads and writes through, and

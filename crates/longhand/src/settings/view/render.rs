@@ -125,7 +125,7 @@ impl SettingsView {
             )
             .when(modified, |this| this.child(div().text_xs().text_color(accent).child("Changed")))
             .children(page.map(|p| div().text_xs().text_color(muted).child(format!("{p} › {}", setting.group))));
-        let manual = self.manual_links.then(|| manual_title(setting.manual)).flatten().map(|title| {
+        let manual = manual_title(setting.manual).map(|title| {
             div()
                 .id(("settings-manual", ix))
                 .text_xs()
@@ -263,16 +263,14 @@ impl SettingsView {
         let mut footer = v_flex().gap_2().px_3().py_3();
         if self.hits.is_empty() {
             footer = footer.child(div().text_color(theme.muted_foreground).child("No setting matches."));
-            if self.manual_links {
-                let q = query.clone();
-                footer = footer.child(
-                    Button::new("settings-search-manual")
-                        .ghost()
-                        .small()
-                        .label(format!("Search the manual for “{query}”"))
-                        .on_click(cx.listener(move |_, _, _, cx| cx.emit(SettingsEvent::SearchManual(q.clone())))),
-                );
-            }
+            let q = query.clone();
+            footer = footer.child(
+                Button::new("settings-search-manual")
+                    .ghost()
+                    .small()
+                    .label(format!("Search the manual for “{query}”"))
+                    .on_click(cx.listener(move |_, _, _, cx| cx.emit(SettingsEvent::SearchManual(q.clone())))),
+            );
         }
         if !self.other_hits.is_empty() {
             let names: Vec<&str> = self.other_hits.iter().take(3).map(|h| h.setting.name).collect();

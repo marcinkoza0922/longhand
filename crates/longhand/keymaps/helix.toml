@@ -457,12 +457,23 @@ context = "Progress > Input"
 ":" = false
 
 [[section]]
-# The palette on the welcome screen, as in a project.
+# The palette and Search the manual on the welcome screen, as in a project.
 context = "Welcome"
 
 [section.bindings]
 ":" = "picker::Commands"
 "leader ?" = "picker::Commands"
+"leader h" = "picker::Manual"
+
+[[section]]
+# Typing in a field on the welcome screen (Settings' search, the manual's
+# find field) types: the keys above don't apply there.
+context = "Welcome > Input"
+
+[section.bindings]
+":" = false
+"leader ?" = false
+"leader h" = false
 
 [[section]]
 # Import manuscript's split view: j and k scroll the result, Ctrl+D and

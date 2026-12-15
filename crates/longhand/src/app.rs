@@ -19,6 +19,7 @@ use crate::workspace::Workspace;
 mod menu_bar;
 mod projects;
 mod scrivener;
+mod welcome_manual;
 mod welcome_settings;
 
 actions!(
@@ -99,8 +100,19 @@ pub fn init_with(config: Config, config_dir: Option<PathBuf>, cx: &mut App) {
     keymap::init(user_keymap, cx);
 }
 
+/// Commands outside `longhand::` that work on the welcome screen too, for
+/// its palette.
+const WELCOME_COMMANDS: &[&str] = &[
+    "picker::Themes",
+    "workspace::OpenSettings",
+    "workspace::Help",
+    "workspace::OpenManual",
+    "picker::Manual",
+    "workspace::KeyboardReference",
+];
+
 /// The welcome screen's key context, for the keys that only apply there
-/// (the command palette).
+/// (the command palette, Search the manual, Escape out of the manual).
 pub const WELCOME_CONTEXT: &str = "Welcome";
 
 /// Switch keymap preset now and remember it in `config.toml`.
@@ -130,6 +142,9 @@ pub struct LonghandApp {
     scrivener_preview: Option<WeakEntity<crate::import::ScrivenerPreview>>,
     /// Settings, shown in place of the welcome content (`welcome_settings`).
     settings: Option<(Entity<crate::settings::SettingsView>, Subscription)>,
+    /// The manual, shown in place of the welcome content, over Settings if
+    /// it was opened from there (`welcome_manual`).
+    manual: Option<Entity<crate::manual::view::ManualView>>,
     /// Where an opened project's UI state is kept: in the writer's state
     /// folder, or nowhere in tests.
     ui_state: fn(uuid::Uuid) -> UiStateStore,
@@ -159,6 +174,7 @@ impl LonghandApp {
             info: None,
             scrivener_preview: None,
             settings: None,
+            manual: None,
             ui_state: UiStateStore::for_project,
             focus: cx.focus_handle(),
             menu_bar: AppMenuBar::new(cx),
@@ -169,7 +185,10 @@ impl LonghandApp {
         this.rebuild_menus(cx);
         match path.or_else(|| projects::launch_project(cx)) {
             Some(path) => this.open_path(&path, window, cx),
-            None => this.focus.focus(window, cx),
+            None => {
+                this.focus.focus(window, cx);
+                crate::env_keys::press(window, cx);
+            }
         }
         this.import_from_env(window, cx);
         this
@@ -232,6 +251,7 @@ impl LonghandApp {
         let workspace = cx.new(|cx| Workspace::new(project, store, window, cx));
         self.screen = Screen::Workspace(workspace);
         self.settings = None;
+        self.manual = None;
         self.error = None;
         self.info = None;
         self.rebuild_menus(cx);
@@ -307,9 +327,7 @@ impl LonghandApp {
     fn on_commands(&mut self, _: &crate::picker::Commands, window: &mut Window, cx: &mut Context<Self>) {
         let commands: Vec<_> = crate::commands::all(cx)
             .into_iter()
-            .filter(|c| {
-                c.name.starts_with("longhand::") || c.name == "picker::Themes" || c.name == "workspace::OpenSettings"
-            })
+            .filter(|c| c.name.starts_with("longhand::") || WELCOME_COMMANDS.contains(&c.name))
             // Not Close Project, with no project to close.
             .filter(|c| window.is_action_available(c.action.as_ref(), cx))
             .collect();
@@ -395,9 +413,10 @@ impl LonghandApp {
 impl Render for LonghandApp {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = match &self.screen {
-            Screen::Welcome => match &self.settings {
-                Some((settings, _)) => welcome_settings::render(settings, cx),
-                None => self.render_welcome(cx).into_any_element(),
+            Screen::Welcome => match (&self.manual, &self.settings) {
+                (Some(manual), settings) => welcome_manual::render(manual, settings.is_some(), cx),
+                (None, Some((settings, _))) => welcome_settings::render(settings, cx),
+                (None, None) => self.render_welcome(cx).into_any_element(),
             },
             Screen::Workspace(ws) => ws.clone().into_any_element(),
         };
@@ -417,6 +436,13 @@ impl Render for LonghandApp {
             .on_action(cx.listener(Self::on_open_recent_project))
             .on_action(cx.listener(Self::on_about))
             .when(project, |root| root.on_action(cx.listener(Self::on_close_project)))
+            .when(!project, |root| {
+                root.on_action(cx.listener(Self::on_welcome_help))
+                    .on_action(cx.listener(Self::on_welcome_open_manual))
+                    .on_action(cx.listener(Self::on_welcome_keyboard_reference))
+                    .on_action(cx.listener(Self::on_welcome_pick_manual))
+            })
+            .when(self.manual.is_some(), |root| root.on_action(cx.listener(Self::on_close_manual)))
             .on_modifiers_changed(cx.listener(Self::on_modifiers_changed))
             .capture_key_down(cx.listener(|this, _: &KeyDownEvent, _, _| this.not_lone_alt()))
             .capture_any_mouse_down(cx.listener(|this, _: &MouseDownEvent, _, _| this.not_lone_alt()))

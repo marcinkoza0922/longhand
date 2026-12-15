@@ -77,20 +77,46 @@ impl Workspace {
 
     /// Search every section of the manual, by heading and by text.
     pub(super) fn on_pick_manual(&mut self, _: &picker::Manual, window: &mut Window, cx: &mut Context<Self>) {
-        let (locations, items): (Vec<String>, Vec<PickerItem>) = manual_items(true, cx).into_iter().unzip();
         let this = cx.entity().downgrade();
-        Picker::open(
-            "Search the manual…",
-            items,
-            move |ix, window, cx| {
-                let Some(location) = locations.get(ix).cloned() else { return };
+        pick_manual_section(
+            None,
+            move |location, window, cx| {
                 this.update(cx, |ws, cx| ws.open_manual(Some(&location), true, window, cx)).ok();
             },
             window,
             cx,
-        )
-        .update(cx, |picker, _| picker.set_help("getting-started.md#getting-help"));
+        );
     }
+}
+
+/// Open "Search the manual…", a picker over every section by heading and by
+/// text, with `query` typed if given. `on_pick` gets the chosen section's
+/// location (`keyboard.md#pickers`). The welcome screen opens it too
+/// (`app/welcome_manual.rs`).
+pub fn pick_manual_section(
+    query: Option<&str>,
+    on_pick: impl FnOnce(String, &mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let (locations, items): (Vec<String>, Vec<PickerItem>) = manual_items(true, cx).into_iter().unzip();
+    let picker = Picker::open(
+        "Search the manual…",
+        items,
+        move |ix, window, cx| {
+            if let Some(location) = locations.get(ix).cloned() {
+                on_pick(location, window, cx);
+            }
+        },
+        window,
+        cx,
+    );
+    picker.update(cx, |picker, cx| {
+        picker.set_help("getting-started.md#getting-help");
+        if let Some(query) = query {
+            picker.type_query(query, window, cx);
+        }
+    });
 }
 
 /// Every section of the manual as a picker item ("Keyboard › Pickers"), with

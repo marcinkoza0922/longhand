@@ -380,7 +380,7 @@ impl Workspace {
         // After the first item opened, so it shows at once; it gets the
         // checker when the build is done.
         this.language_changed(cx);
-        this.press_keys_from_env(window, cx);
+        crate::env_keys::press(window, cx);
         this.report_theme_problems(cx);
         this
     }
@@ -466,6 +466,7 @@ mod structure;
 mod themes;
 mod writing;
 pub use history::{RestoreVersion, ShowHistory, UndoAgentTask};
+pub use manual::{KeyboardReference, pick_manual_section};
 pub use research::LargeFiles;
 pub use review::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};
 pub use search::FindInProject;

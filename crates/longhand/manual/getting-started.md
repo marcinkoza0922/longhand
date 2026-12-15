@@ -104,7 +104,7 @@ This manual is built into Longhand.
 
 The **Help** menu has all of these.
 
-The manual opens in the editor area, like a scene, with the list of chapters beside the page. Click a chapter to read it. Links between chapters and to sections work as on a web page. Keys in the manual are shown as they are in the keymap you use, so if you change your keymap the manual changes with it; a command with no key says "not bound".
+The manual opens in the editor area, like a scene, with the list of chapters beside the page. On the welcome screen, before a project is open, it works the same and takes the place of the welcome screen; **Back to the welcome screen**, above it, or {longhand::CloseManual} returns. Opened from [Settings](settings.md) there, it returns to Settings instead. Click a chapter to read it. Links between chapters and to sections work as on a web page. Keys in the manual are shown as they are in the keymap you use, so if you change your keymap the manual changes with it; a command with no key says "not bound".
 
 While the manual has the keyboard:
 
@@ -118,6 +118,6 @@ While the manual has the keyboard:
 | Find text on the page | {manual::Find} |
 | Go to the next or previous match | {manual::FindNext} / {manual::FindPrevious} |
 
-`Escape` closes the find field; pressed again, it goes back to the binder.
+`Escape` closes the find field; pressed again, it goes back to the binder (on the welcome screen, back to the welcome screen).
 
 **Tooltips.** Hover over a button or control to see what it does. When it runs a command, the tooltip shows the command's key in your keymap.

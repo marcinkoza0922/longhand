@@ -27,7 +27,7 @@ pub fn version() -> String {
 }
 
 /// Open the dialog. Its Manual button opens the manual where the keyboard
-/// was, if the manual can open there (a project is open).
+/// was: in the project, or on the welcome screen.
 pub fn open(window: &mut Window, cx: &mut App) {
     let previous = window.focused(cx);
     let manual =
