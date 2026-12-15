@@ -229,3 +229,86 @@ fn unreadable_files_are_imported_empty_with_a_warning() {
     assert_eq!(scene(&plan, "A").prose, "");
     assert_eq!(plan.warnings, ["1 file couldn't be read, and its document was imported empty."]);
 }
+
+#[test]
+fn media_and_the_top_folders_keep_their_text_and_notes() {
+    let photo = |id: &str, title: &str, inner: &str| {
+        item_with(&format!(r#"UUID="{id}""#), "Image", title, "<FileExtension>jpg</FileExtension>", inner)
+    };
+    let chapter = item(
+        r#"UUID="C""#,
+        "Folder",
+        "One",
+        &children(&[item(r#"UUID="S""#, "Text", "Dockside", ""), photo("M1", "Map", "")]),
+    );
+    // Media with documents under them: a chapter, and a folder in one.
+    let album = photo("M2", "Album", &children(&[item(r#"UUID="S2""#, "Text", "Storm", ""), photo("M3", "Inset", &children(&[item(r#"UUID="S3""#, "Text", "Calm", "")]))]));
+    let people = item(r#"UUID="F""#, "Folder", "People", &children(&[photo("M4", "Mara", "")]));
+    let binder = [
+        draft(&[chapter, album]),
+        item(r#"UUID="R""#, "ResearchFolder", "Research", &children(&[people])),
+    ]
+    .concat();
+    let mut files: Vec<(String, &[u8])> = Vec::new();
+    for id in ["M1", "M2", "M3", "M4"] {
+        files.push((format!("Files/Data/{id}/content.jpg"), b"JPEG"));
+        files.push((format!("Files/Data/{id}/synopsis.txt"), b"A picture."));
+        files.push((format!("Files/Data/{id}/notes.rtf"), br"{\rtf1 Grey eyes.}"));
+    }
+    for id in ["D", "R"] {
+        files.push((format!("Files/Data/{id}/content.rtf"), br"{\rtf1 Text.}"));
+        files.push((format!("Files/Data/{id}/synopsis.txt"), b"Synopsis."));
+        files.push((format!("Files/Data/{id}/notes.rtf"), br"{\rtf1 Notes.}"));
+    }
+    let files: Vec<(&str, &[u8])> = files.iter().map(|(p, b)| (p.as_str(), *b)).collect();
+    let (_tmp, scriv) = project(&binder, &files);
+    let plan = plan(&scriv).unwrap();
+
+    assert_eq!(layout(&plan), owned(&[("One", &["Dockside"]), ("Album", &["Storm", "Calm"])]));
+    let picture = "A picture.\n\n## Notes\n\nGrey eyes.\n";
+    let folder = "Synopsis.\n\nText.\n\n## Notes\n\nNotes.\n";
+    let notes: Vec<(&str, &str)> = plan.notes.iter().map(|n| (n.path.to_str().unwrap(), n.text.as_str())).collect();
+    assert_eq!(
+        notes,
+        [
+            ("Draft.md", folder),
+            ("Draft/Map.md", picture),
+            ("Draft/Album.md", picture),
+            ("Draft/Inset.md", picture),
+            ("Research.md", folder),
+            ("People/Mara.md", picture),
+        ]
+    );
+    let copied: Vec<&str> = plan.research.iter().map(|f| f.dest.to_str().unwrap()).collect();
+    assert_eq!(copied, ["Draft/Map.jpg", "Draft/Album.jpg", "Draft/Inset.jpg", "People/Mara.jpg"]);
+    assert!(plan.warnings.contains(&"3 images or other files in the Draft were copied to research/.".to_owned()));
+}
+
+#[test]
+fn long_titles_in_any_script_are_imported() {
+    let title = "港".repeat(90);
+    let binder = [
+        draft(&[item(r#"UUID="S""#, "Text", "Scene", "")]),
+        item(
+            r#"UUID="R""#,
+            "ResearchFolder",
+            "Research",
+            &children(&[
+                item(r#"UUID="T""#, "Text", &title, &children(&[item(r#"UUID="U""#, "Text", &title, "")])),
+                item_with(r#"UUID="P""#, "Image", &title, "<FileExtension>jpg</FileExtension>", ""),
+            ]),
+        ),
+    ]
+    .concat();
+    let (tmp, scriv) = project(
+        &binder,
+        &[
+            ("Files/Data/T/content.rtf", br"{\rtf1 One.}"),
+            ("Files/Data/U/content.rtf", br"{\rtf1 Two.}"),
+            ("Files/Data/P/content.jpg", b"JPEG"),
+        ],
+    );
+    let plan = plan(&scriv).unwrap();
+    let (_, summary) = crate::import::new_project(&tmp.path().join("novel"), "Novel", &plan, "Test.scriv").unwrap();
+    assert_eq!((summary.scenes, summary.notes, summary.research), (1, 2, 1));
+}

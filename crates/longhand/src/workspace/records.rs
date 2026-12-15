@@ -242,7 +242,9 @@ impl Workspace {
                 .ok_text("Delete")
                 .on_ok(move |_, _, cx| {
                     this.update(cx, |this, cx| {
-                        this.commit_blocking(None, cx);
+                        if !this.commit_before_deleting(&item, cx) {
+                            return;
+                        }
                         if this.is_open(&item) {
                             this.close_open(cx);
                         }
@@ -363,8 +365,11 @@ impl Workspace {
                 .ok_text("Delete")
                 .on_ok(move |_, _, cx| {
                     this.update(cx, |this, cx| {
-                        this.commit_blocking(None, cx);
-                        if this.is_open(&BinderRef::Calendar(id.clone())) {
+                        let item = BinderRef::Calendar(id.clone());
+                        if !this.commit_before_deleting(&item, cx) {
+                            return;
+                        }
+                        if this.is_open(&item) {
                             this.close_open(cx);
                         }
                         match this.project.delete_calendar(&id) {

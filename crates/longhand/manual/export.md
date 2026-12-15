@@ -139,6 +139,7 @@ How Scrivener's binder becomes chapters and scenes:
 - Folders holding only folders (parts) are left out, with a warning: Longhand has no parts yet.
 - Each document's synopsis, status, label and notes stay with its scene. A document left out of Scrivener's compile is marked so in the scene's details.
 - The Research folder's texts become notes, and its pictures and PDFs are copied to `research/`. The Trash is skipped.
+- Text with no scene to go with becomes a note too: the synopsis and notes of a folder, a picture or a PDF, and anything written in the Draft and Research folders themselves.
 - Italics and bold come along. Footnotes, comments and inline annotations are dropped for now, with a warning.
 
 ### Importing a manuscript

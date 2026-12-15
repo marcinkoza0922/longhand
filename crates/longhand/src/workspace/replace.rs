@@ -115,7 +115,9 @@ impl Workspace {
         let Ok(Some(query)) = query else { return };
         // What was there before is a commit of its own, so this one is
         // only the replacement.
-        self.commit_blocking(None, cx);
+        if !self.commit_first("Nothing was replaced", cx) {
+            return;
+        }
         let corpus = self.search_corpus(scope, cx);
         let mut changed = Changed::default();
         let (mut made, mut docs, mut all_scenes) = (0, 0, true);

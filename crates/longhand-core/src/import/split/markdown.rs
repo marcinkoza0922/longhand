@@ -17,7 +17,7 @@ use super::{SourceBlock, SourceDoc, SourceKind};
 /// become [`SourceKind::Centered`], and a `\newpage` or form-feed line a
 /// page break.
 pub fn read_markdown(text: &str) -> SourceDoc {
-    let body = crate::frontmatter::split(text).body;
+    let body = without_frontmatter(text);
     let mut doc = SourceDoc::default();
     let lines: Vec<(usize, &str)> = body
         .split_inclusive('\n')
@@ -52,6 +52,20 @@ pub fn read_markdown(text: &str) -> SourceDoc {
     }
     read_chunk(part(body, chunk_start..body.len()), &mut doc);
     doc
+}
+
+/// `text` after its frontmatter. An opening `---` may also be a scene break,
+/// and the next one would then end the first scene, not a header: it is
+/// frontmatter only if the line after it isn't blank (as Pandoc has it) and
+/// the block is a YAML mapping.
+fn without_frontmatter(text: &str) -> &str {
+    let split = crate::frontmatter::split(text);
+    let is_header = split.yaml.is_some_and(|yaml| {
+        yaml.is_empty()
+            || yaml.lines().next().is_some_and(|line| !line.trim().is_empty())
+                && serde_saphyr::from_str::<serde_json::Map<String, serde_json::Value>>(yaml).is_ok()
+    });
+    if is_header { split.body } else { text.strip_prefix('\u{feff}').unwrap_or(text) }
 }
 
 /// `text[range]`, or nothing if `range` doesn't fall on character

@@ -71,14 +71,16 @@ impl<'a> Importer<'a> {
                 Kind::Draft if !self.found_draft => {
                     self.found_draft = true;
                     self.draft_title = title_of(item);
+                    self.note(item, Path::new(""));
                     for child in &item.children {
                         self.top_level(child);
                     }
                 }
                 Kind::Trash => self.trashed += item.count() - 1,
                 // The Research folder's contents go at the top of notes/
-                // and research/.
+                // and research/, beside its own text.
                 Kind::Research => {
+                    self.note(item, Path::new(""));
                     for child in &item.children {
                         self.research(child, Path::new(""));
                     }
@@ -90,9 +92,10 @@ impl<'a> Importer<'a> {
 
     /// An item at the top of the Draft.
     fn top_level(&mut self, item: &Item) {
-        if item.kind == Kind::Other && item.children.is_empty() {
-            self.draft_media(item);
-        } else if !item.is_container() {
+        if self.draft_media(item) {
+            return;
+        }
+        if !item.is_container() {
             let doc = self.read(item);
             let scene = self.scene(item, doc, &mut Vec::new());
             self.plan.chapters.push(PlannedChapter { title: title_of(item), scenes: vec![scene] });
@@ -134,8 +137,7 @@ impl<'a> Importer<'a> {
     /// the chapter's in order. `folders` holds the titles of the folders
     /// entered since the last scene, for that scene's `scrivener_folder`.
     fn flatten(&mut self, item: &Item, scenes: &mut Vec<PlannedScene>, folders: &mut Vec<String>) {
-        if item.kind == Kind::Other && item.children.is_empty() {
-            self.draft_media(item);
+        if self.draft_media(item) {
             return;
         }
         let doc = self.read(item);
@@ -191,24 +193,47 @@ impl<'a> Importer<'a> {
         }
     }
 
-    /// A folder's synopsis and notes, when its text is empty and makes no
-    /// scene: kept as a note in a folder named like the Draft.
+    /// The synopsis and notes of a folder or a media item in the Draft that
+    /// makes no scene: kept as a note in a folder named like the Draft.
     fn loose_note(&mut self, item: &Item, doc: Doc) {
-        let text = compose(&doc.synopsis, "", doc.notes.as_deref());
-        if text.is_empty() {
-            return;
+        if !doc.is_empty() {
+            let dir = self.draft_dir();
+            self.add_note(item, doc, &dir);
         }
-        let dir = self.draft_dir();
-        let path = self.names.file(NOTES, &dir, &safe_name(&title_of(item)), ".md");
-        self.plan.notes.push(PlannedNote { path, text });
     }
 
-    /// An image or other file in the Draft: copied to research/, in a
-    /// folder named like the Draft.
-    fn draft_media(&mut self, item: &Item) {
+    /// An item's text, synopsis and notes as a note in the folder `dir` of
+    /// notes/, if it has any.
+    fn note(&mut self, item: &Item, dir: &Path) {
+        let doc = self.read(item);
+        self.add_note(item, doc, dir);
+    }
+
+    fn add_note(&mut self, item: &Item, doc: Doc, dir: &Path) {
+        let text = compose(&doc.synopsis, &doc.prose, doc.notes.as_deref());
+        if !text.is_empty() {
+            let path = self.names.file(NOTES, dir, &safe_name(&title_of(item)), ".md");
+            self.plan.notes.push(PlannedNote { path, text });
+        }
+    }
+
+    /// If `item`, in the Draft, is an image or other file, copy it to
+    /// research/, in a folder named like the Draft. Returns whether that is
+    /// all there is to it, its notes included: one with documents under it
+    /// is a chapter or a folder besides.
+    fn draft_media(&mut self, item: &Item) -> bool {
+        if item.kind != Kind::Other {
+            return false;
+        }
         self.draft_media += 1;
         let dir = self.draft_dir();
         self.copy(item, &dir);
+        let only_media = item.children.is_empty();
+        if only_media {
+            let doc = self.read(item);
+            self.loose_note(item, doc);
+        }
+        only_media
     }
 
     fn draft_dir(&mut self) -> PathBuf {
@@ -224,14 +249,8 @@ impl<'a> Importer<'a> {
     fn research(&mut self, item: &Item, dir: &Path) {
         if item.kind == Kind::Other {
             self.copy(item, dir);
-        } else {
-            let doc = self.read(item);
-            let text = compose(&doc.synopsis, &doc.prose, doc.notes.as_deref());
-            if !text.is_empty() {
-                let path = self.names.file(NOTES, dir, &safe_name(&title_of(item)), ".md");
-                self.plan.notes.push(PlannedNote { path, text });
-            }
         }
+        self.note(item, dir);
         if !item.children.is_empty() {
             let sub = self.names.dir(dir, &safe_name(&title_of(item)));
             for child in &item.children {

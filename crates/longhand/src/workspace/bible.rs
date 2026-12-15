@@ -326,8 +326,11 @@ impl Workspace {
                 .ok_text("Delete")
                 .on_ok(move |_, window, cx| {
                     this.update(cx, |this, cx| {
-                        this.commit_blocking(None, cx);
-                        if this.is_open(&BinderRef::Entity(id.clone())) {
+                        let item = BinderRef::Entity(id.clone());
+                        if !this.commit_before_deleting(&item, cx) {
+                            return;
+                        }
+                        if this.is_open(&item) {
                             this.close_open(cx);
                         }
                         match this.project.delete_entity(&id) {
@@ -362,8 +365,11 @@ impl Workspace {
                 .ok_text("Delete")
                 .on_ok(move |_, _, cx| {
                     this.update(cx, |this, cx| {
-                        this.commit_blocking(None, cx);
-                        if this.is_open(&BinderRef::EntityType(id.clone())) {
+                        let item = BinderRef::EntityType(id.clone());
+                        if !this.commit_before_deleting(&item, cx) {
+                            return;
+                        }
+                        if this.is_open(&item) {
                             this.close_open(cx);
                         }
                         match this.project.delete_entity_type(&id) {

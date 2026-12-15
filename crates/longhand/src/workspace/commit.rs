@@ -5,6 +5,7 @@ use gpui_kit::*;
 use longhand_core::vcs::CommitOutcome;
 
 use super::{Checkpoint, CommitState, IDLE_COMMIT_DELAY, Workspace};
+use crate::binder::BinderRef;
 
 impl Workspace {
     /// Commit after [`IDLE_COMMIT_DELAY`] without further edits.
@@ -39,7 +40,7 @@ impl Workspace {
         .detach();
     }
 
-    /// Save and commit now, on this thread: before deleting, and on exit.
+    /// Save and commit now, on this thread: before a large change, and on exit.
     /// `false` if the commit failed (the status bar says so); without
     /// version control there is nothing to fail.
     pub(super) fn commit_blocking(&mut self, message: Option<String>, cx: &mut Context<Self>) -> bool {
@@ -54,6 +55,24 @@ impl Workspace {
         let committed = result.is_ok();
         self.commit_finished(result, cx);
         committed
+    }
+
+    /// Commit the project as it is, before something is replaced or deleted,
+    /// so it can be had back from the history. `false` if that failed: then
+    /// the caller does nothing, and the status bar says what (`not_done`,
+    /// such as "Nothing was replaced") and why.
+    pub(super) fn commit_first(&mut self, not_done: &str, cx: &mut Context<Self>) -> bool {
+        let committed = self.commit_blocking(None, cx);
+        if !committed {
+            self.report(format!("{not_done}: the project as it is now couldn't be committed first.").into(), cx);
+        }
+        committed
+    }
+
+    /// [`Self::commit_first`] for deleting `item`.
+    pub(super) fn commit_before_deleting(&mut self, item: &BinderRef, cx: &mut Context<Self>) -> bool {
+        let name = self.title_of(item).unwrap_or_else(|| item.id().to_string());
+        self.commit_first(&format!("“{name}” wasn't deleted"), cx)
     }
 
     fn commit_finished(&mut self, result: longhand_core::Result<CommitOutcome>, cx: &mut Context<Self>) {

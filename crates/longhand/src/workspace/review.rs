@@ -288,13 +288,9 @@ impl Workspace {
         if open && !self.save_open_record(cx) {
             return;
         }
-        if !self.commit_blocking(None, cx) {
-            let name = self.title_of(target).unwrap_or_else(|| target.id().to_string());
-            return self.report(
-                format!("The change to “{name}” wasn't accepted: the record as it is now couldn't be committed first.")
-                    .into(),
-                cx,
-            );
+        let name = self.title_of(target).unwrap_or_else(|| target.id().to_string());
+        if !self.commit_first(&format!("The change to “{name}” wasn't accepted"), cx) {
+            return;
         }
         match self.project.accept_proposal(id) {
             Ok(()) => {

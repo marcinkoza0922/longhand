@@ -216,7 +216,9 @@ impl Workspace {
 
     pub(super) fn delete_scene(&mut self, id: &Slug, cx: &mut Context<Self>) {
         // Commit first, so the scene can be restored from history.
-        self.commit_blocking(None, cx);
+        if !self.commit_before_deleting(&BinderRef::Scene(id.clone()), cx) {
+            return;
+        }
         if self.open_scene_id() == Some(id) {
             self.close_open(cx);
         }

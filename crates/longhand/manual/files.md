@@ -104,7 +104,9 @@ project works with all the usual tools.
 - after you stop writing for five minutes;
 - when you quit, or open another project;
 - before deleting a scene, an entity, an entity type, an event, a fact, a
-  thread or a calendar, so it stays in the history;
+  thread or a calendar, and before replacing all, restoring a version or
+  accepting an agent's proposal, so what was there stays in the history (if
+  that commit fails, nothing is changed and the status bar says so);
 - whenever you run **Checkpoint…** ({workspace::Checkpoint}), with an
   optional message describing the moment ("Finished the first draft").
 
