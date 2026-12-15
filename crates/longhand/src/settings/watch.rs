@@ -59,12 +59,6 @@ impl Signal {
     }
 }
 
-/// `config.toml` is to be watched: set by the app, not in tests, whose
-/// executor can't wait on the watcher's thread.
-struct WatchWanted;
-
-impl Global for WatchWanted {}
-
 /// Set up the Settings page's state.
 pub fn init(cx: &mut App) {
     if !cx.has_global::<ConfigProblem>() {
@@ -74,14 +68,14 @@ pub fn init(cx: &mut App) {
 
 /// Watch `config.toml` from now on.
 pub fn start(cx: &mut App) {
-    cx.set_global(WatchWanted);
     ensure_watching(cx);
 }
 
-/// Start watching the configuration directory if it is wanted, exists and
-/// isn't watched yet (it may only be made by the first setting saved).
+/// Start watching the configuration directory if files are watched at all
+/// ([`crate::app::WatchFiles`]), it exists and isn't watched yet (it may
+/// only be made by the first setting saved).
 pub fn ensure_watching(cx: &mut App) {
-    if cx.has_global::<ConfigWatch>() || !cx.has_global::<WatchWanted>() {
+    if cx.has_global::<ConfigWatch>() || !cx.has_global::<crate::app::WatchFiles>() {
         return;
     }
     let Some(dir) = cx.try_global::<ConfigDir>().and_then(|d| d.0.clone()).filter(|d| d.is_dir()) else { return };

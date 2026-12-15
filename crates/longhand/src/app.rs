@@ -52,8 +52,16 @@ pub fn init(cx: &mut App) {
     }
     cx.set_global(crate::recent_projects::RecentProjects::load(crate::recent_projects::default_file()));
     init_with(config, dir, cx);
+    cx.set_global(WatchFiles);
     crate::settings::start(problem, cx);
 }
+
+/// Files on disk are watched for changes (`config.toml`, a project's
+/// folder): set by the app, not in tests, whose deterministic executor
+/// fails when a watcher's thread wakes.
+pub struct WatchFiles;
+
+impl Global for WatchFiles {}
 
 /// Set up the app with the given configuration, read from `config_dir`.
 /// Tests pass the defaults and no directory, so the developer's own config

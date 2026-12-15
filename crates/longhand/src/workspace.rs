@@ -248,10 +248,12 @@ pub struct Workspace {
 
 impl Workspace {
     /// The workspace for `project`, its UI state kept in `store`, following
-    /// changes to its folder.
+    /// changes to its folder (not in tests: [`crate::app::WatchFiles`]).
     pub fn new(project: Project, store: UiStateStore, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut this = Self::with_ui_state(project, store, window, cx);
-        this.watch_folder(window, cx);
+        if cx.has_global::<crate::app::WatchFiles>() {
+            this.watch_folder(window, cx);
+        }
         this.watch_head(cx);
         this
     }
