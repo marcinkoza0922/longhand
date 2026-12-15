@@ -11,6 +11,9 @@ need to know git is there, and it still works with normal git tooling.
 - after N minutes idle following edits;
 - before and after each agent task (`begin_task` / `end_task`, or after an
   idle timeout in the MCP server);
+- before a change that deletes or replaces files: deleting, replacing all,
+  restoring a version, undoing an agent task, accepting a proposal. If that
+  commit fails, the change isn't made (`Workspace::commit_first`);
 - on demand ("Checkpoint…", with an optional message).
 
 Commit messages are readable ("Edited 3 scenes: dockside, …").

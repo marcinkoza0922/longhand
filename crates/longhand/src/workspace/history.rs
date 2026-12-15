@@ -132,8 +132,11 @@ impl Workspace {
     }
 
     /// Commit, write `doc` as it was in `commit`, reload it, and commit that.
+    /// If the first commit fails, nothing is restored.
     pub(super) fn restore_version(&mut self, commit: &str, doc: &HistoryDoc, when: &str, window: &mut Window, cx: &mut Context<Self>) {
-        self.commit_blocking(None, cx);
+        if !self.commit_first(&format!("{} wasn't restored", doc.label), cx) {
+            return;
+        }
         match history::restore_file(self.project.root(), commit, &doc.path) {
             Ok(true) => {}
             Ok(false) => return self.report(format!("{} didn't exist in that version.", doc.label).into(), cx),
@@ -153,7 +156,9 @@ impl Workspace {
             return self.report("Select an agent's commit in History to undo its task.".into(), cx);
         };
         // Judge the plan against everything saved and committed.
-        self.commit_blocking(None, cx);
+        if !self.commit_first("Nothing was undone", cx) {
+            return;
+        }
         let plan = match undo::plan(self.project.root(), &commit.id) {
             Ok(plan) => plan,
             Err(e) => return self.report_error(e, cx),
