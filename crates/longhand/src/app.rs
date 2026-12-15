@@ -313,6 +313,7 @@ impl LonghandApp {
                 crate::picker::PickerItem::new(c.title.clone())
                     .keys(binding.as_ref().map(crate::picker::format_binding))
                     .aliases(c.aliases)
+                    .keywords(c.keywords.iter().copied())
             })
             .collect();
         crate::picker::Picker::open(
