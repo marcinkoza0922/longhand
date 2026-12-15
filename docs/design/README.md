@@ -18,6 +18,7 @@ All interview questions are resolved. Known technical risks are listed under
 - [UI](ui/README.md): layout, startup, the views, keymaps, themes and help.
 - [Import and export](import-export/README.md): manuscripts, the project archive, Scrivener and DOCX import.
 - [Risks](risks.md): technical risks and how each turned out.
+- [Backlog](backlog.md): changes asked for that still need design.
 
 ## Principles
 
