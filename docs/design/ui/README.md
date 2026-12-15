@@ -28,8 +28,8 @@ from the keyboard.
   across all scenes in reading order (activating one opens the scene at it,
   where Apply and Reject work as in the editor, with undo). **Diagnostics**
   lists the open scene's diagnostics; activating one moves the cursor
-  there. The status bar counts open proposals. History (per-scene history,
-  restore, "undo this agent task") is not scheduled yet.
+  there. The status bar counts open proposals. Milestone 9 adds a third
+  tab, **History** ([Version control in the app](../version-control/milestone-9.md#history)).
   - The panel sits under the editor (between binder and inspector),
     resizable, hidden at first; whether it's shown and its tab are kept
     in UI state. A proposal row shows the record, its type, the author

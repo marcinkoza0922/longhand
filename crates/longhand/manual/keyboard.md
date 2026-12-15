@@ -123,6 +123,7 @@ In the Helix and Vim presets, `:` opens the palette too, like a command line. A 
 | `entity` | **New entity…** |
 | `comment` | **Add comment…** |
 | `review` | **Review proposals and agents' notes** |
+| `history`, `log` | **Show history** |
 | `timeline`, `knowledge`, `threads` | Open the timeline, the knowledge matrix, the thread graph |
 | `export` | **Export…** |
 | `import` | **Import manuscript…** |
@@ -187,7 +188,7 @@ After editing the file, run **Reload keymaps** ({longhand::ReloadKeymaps}), whic
 | `EntitySheet` | An entity's sheet; its form is `EntitySheetFields` |
 | `TypeEditor` | An entity type's editor |
 | `Inspector` | The inspector |
-| `BottomPanel` | Review and Diagnostics |
+| `BottomPanel` | Review, Diagnostics and History |
 | `TimelineView`, `KnowledgeView`, `ThreadGraph` | The story views |
 | `RecordSheet` | An event's, fact's or thread's sheet |
 | `CalendarEditor` | A calendar's text |
@@ -239,6 +240,7 @@ Every command, with its key in your keymap.
 | **Focus bottom panel** | {workspace::FocusBottomPanel} |
 | **Review proposals and agents' notes** | {workspace::ShowReview} |
 | **List spelling and grammar issues** | {workspace::ShowDiagnostics} |
+| **Show history** | {workspace::ShowHistory} |
 | **Next review item** | {workspace::NextReviewItem} |
 | **Previous review item** | {workspace::PreviousReviewItem} |
 | **Open the timeline** | {workspace::OpenTimeline} |
@@ -313,12 +315,16 @@ In an entity sheet, **Go to sheet fields** ({entity_sheet::FocusFields}) moves f
 |---|---|
 | Move through the list | `Up` and `Down` (`j` and `k` in Helix and Vim); `Home` and `End` (`g g`, and `g e` or `G`) |
 | Open the selected row | `Enter` |
-| Switch between Review and Diagnostics | `Left` and `Right` (`h` and `l`) |
+| Switch between Review, Diagnostics and History | `Left` and `Right` (`h` and `l`) |
 | Accept the selected proposal | {workspace::AcceptProposal} |
 | Reject the selected proposal | {workspace::RejectProposal} |
+| History: the open document, or the whole project | `s` |
+| History: changes in the commit, or compared with now | `d` |
+| Restore the selected version | {workspace::RestoreVersion} |
+| Undo the selected agent task | {workspace::UndoAgentTask} |
 | Back to the editor | `Escape` |
 
-See [Review](agents.md#review).
+See [Review](agents.md#review) and [History](files.md#history).
 
 ### The story views
 

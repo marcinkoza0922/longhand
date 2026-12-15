@@ -181,8 +181,8 @@ minutes without further changes, and when it stops.
 Agent commits are authored by "*name* (agent)", for example "claude-code
 (agent)", and include only the files the agent wrote, so your own edits
 made at the same time are never mixed in. That makes an agent's work easy
-to find and to undo with git (see
-[Version control](files.md#version-control)).
+to find in History, and to undo (see
+[Undoing an agent's task](files.md#undoing-an-agents-task)).
 
 ## When files change outside Longhand
 

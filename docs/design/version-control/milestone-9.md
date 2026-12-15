@@ -7,7 +7,7 @@ images and the list of large files.
 ## History
 
 **A third tab in the bottom panel**, after Review and Diagnostics
-(`Ctrl+Shift+H`, `leader h` in the modal keymaps). It lists commits, newest
+(`Ctrl+Shift+H`, `leader H` in the modal keymaps). It lists commits, newest
 first, one row each: when (relative today, a date before that), who, and
 the summary. An agent's commits show the agent's name with an "agent"
 badge (an author whose email ends in `@agents.longhand.invalid`, see
@@ -22,9 +22,11 @@ badge (an author whose email ends in `@agents.longhand.invalid`, see
   is left for later.
 - History is walked from HEAD through all parents, newest first, in the
   background, up to 1,000 commits ("Older commits aren't listed" after
-  that). It is reread after each commit, and when the folder watcher sees
-  `.git/HEAD` or the branch it names change (agents commit from the MCP
-  server's process).
+  that). It is reread after each of the app's commits, after the folder
+  watcher sees a change, when the tab is shown, and when HEAD moves: while
+  History is shown, HEAD is checked every 3 seconds, because agents commit
+  from the MCP server's process without changing a file then. (Watching
+  `.git` made the watcher fire on the app's own commits too.)
 - **The detail beside the list.** In This document: a diff of the file,
   drawn like a proposal's (fields, then prose; `diff::entity` for Markdown
   with frontmatter, `diff::record` for story records, by line otherwise).
@@ -137,6 +139,14 @@ actions for the selected file:
 Each action commits again, which updates the list.
 
 ## Settled while building it
+
+- *Confirmations.* Restore and Undo this agent task ask first, in an alert;
+  the undo's lists what happens to each kind of file and which files are
+  kept. Activating a commit in This document switches the diff (`d`).
+- *Commit messages.* Adding research commits at once, as "Added map.webp
+  to research" (two names, or a count beyond that).
+- *Large files* acts on a row's buttons; the dialog follows the
+  workspace, so each action's commit updates the list.
 
 - *Crate choice.* `zenwebp` (pure Rust) is AGPL; the other pure-Rust lossy
   WebP encoders are young. `webp` builds libwebp from source with `cc`.

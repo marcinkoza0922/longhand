@@ -85,6 +85,16 @@ Your details for a standard manuscript's cover, and how you like it laid out. Th
 
 See [Standard manuscript](export.md#standard-manuscript-word-and-opendocument).
 
+### [images]
+
+What to do with an image you add to `research/` (see [Adding research](files.md#adding-research)). Each question asks until you answer it with **Don't ask again**, which saves the answer here. A project's `longhand.toml` can override any of these in its own `[images]`.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `convert` | `"ask"` | The format: `"ask"`, `"keep"`, `"webp"` or `"jpeg"`. |
+| `downscale` | `"ask"` | The resolution: `"ask"`, `"keep"`, or the most pixels on the long edge, such as `1920`. |
+| `quality` | `85` | WebP and JPEG quality, from 1 to 100. |
+
 ### A complete example
 
 ```toml
@@ -116,6 +126,11 @@ legal_name = "Margaret K. Hale"
 contact = ["1 Quay Street", "Calder CA1 2BT", "mkhale@example.com"]
 page = "a4"
 font = "times"
+
+[images]
+convert = "webp"
+downscale = 1920
+quality = 85
 ```
 
 ## keymap.toml
@@ -180,9 +195,10 @@ See [Calendars](story.md#calendars).
 |---|---|---|
 | `max_file_mb` | `10` | Files larger than this, in MB, are held back from commits. |
 | `max_binaries_mb` | `200` | Binary files beyond this total, in MB, are held back from commits. |
-| `allow_large` | empty | Paths, relative to the project folder, committed even though they exceed a limit. |
+| `allow_large` | empty | Paths, relative to the project folder, committed even though they exceed a limit. **Commit anyway** in Large files adds to it. |
+| `auto_push` | `false` | Push to the remote after each commit Longhand makes. **Version control settings…** sets it, with the limits. |
 
-See [Large files](files.md#large-files).
+The remote itself isn't here: it is the repository's `origin`, in its git config. See [Large files](files.md#large-files) and [Remotes and pushing](files.md#remotes-and-pushing).
 
 <!-- m7: check against implementation -->
 ### [goals]
