@@ -1,0 +1,134 @@
+//! The prose editor's context menu (`docs/design/ui/menus.md`, "Smaller
+//! additions"), on right-click and on the Menu key (Shift+F10 too): the fixes
+//! for the spelling or grammar issue under the cursor, then the annotation
+//! and link commands, then Cut, Copy and Paste. Items that don't apply where
+//! the cursor is are left out.
+//!
+//! A right-click puts the cursor where it was clicked (unless it was inside
+//! the selection), so "under the cursor" is also "under the pointer". The
+//! menu is GPUI Kit's `NativeMenu`: the system's menu on macOS and Windows,
+//! a drawn popup elsewhere. Its items dispatch commands to the editor, which
+//! keeps the focus, so they show their keys.
+
+use gpui_base::input as text_input;
+use gpui_kit::component::native_menu::NativeMenu;
+use gpui_kit::*;
+use longhand_core::language::{DiagnosticKind, Fix};
+
+use super::annotations::{AddComment, AddSuggestion, DontLinkHere, LinkSelectionToEntity};
+use super::diagnostics::AddWordToDictionary;
+use super::links::Target;
+use super::{GoToEntity, SceneEditor};
+
+actions!(
+    scene_editor,
+    [
+        /// Show the editor's context menu at the cursor.
+        ShowContextMenu,
+    ]
+);
+
+/// Apply one fix for diagnostic `index`: a context menu item. Not a command
+/// (it needs its fix), so neither listed nor bindable.
+#[derive(Debug, Clone, PartialEq, Action)]
+#[action(namespace = scene_editor, no_json, no_register)]
+pub struct ApplyFix {
+    index: usize,
+    fix: Fix,
+}
+
+/// One group of the menu: labels and the commands they run.
+type Group = Vec<(SharedString, Box<dyn Action>)>;
+
+impl SceneEditor {
+    /// The menu's groups, in order; separators go between the ones that
+    /// aren't empty.
+    pub(super) fn context_menu_groups(&self, cx: &App) -> Vec<Group> {
+        let selection = self.state.read(cx).selected_range();
+        let at = selection.start;
+
+        let mut fixes: Group = Vec::new();
+        let diagnostic = self.diagnostics.index_at(at).and_then(|ix| Some((ix, self.diagnostics.diagnostics.get(ix)?)));
+        if let Some((index, diagnostic)) = diagnostic {
+            for fix in &diagnostic.fixes {
+                fixes.push((fix.label.clone().into(), Box::new(ApplyFix { index, fix: fix.clone() })));
+            }
+            if diagnostic.kind == DiagnosticKind::Spelling
+                && let Some(word) = self.text.get(diagnostic.range.clone())
+            {
+                fixes.push((format!("Add “{word}” to dictionary").into(), Box::new(AddWordToDictionary)));
+            }
+        }
+
+        let mut notes: Group = Vec::new();
+        let annotations = self.annotations.enabled();
+        // A linked (or ambiguous) name under the cursor.
+        let name = (self.links.as_ref())
+            .and_then(|_| self.target_at(at))
+            .is_some_and(|t| matches!(t, Target::Entity { .. } | Target::Ambiguous { .. }));
+        if annotations && self.annotation_range(cx).is_some() {
+            notes.push(("Add comment…".into(), Box::new(AddComment)));
+            notes.push(("Suggest a replacement…".into(), Box::new(AddSuggestion)));
+        }
+        if annotations && self.entity_cards().is_some() && self.link_override_range(cx).is_some() {
+            notes.push(("Link to entity…".into(), Box::new(LinkSelectionToEntity)));
+        }
+        if annotations && self.links.is_some() && (name || !selection.is_empty()) {
+            notes.push(("Don't link here".into(), Box::new(DontLinkHere)));
+        }
+        if name {
+            notes.push(("Go to entity".into(), Box::new(GoToEntity)));
+        }
+
+        let mut edit: Group = Vec::new();
+        if !selection.is_empty() {
+            edit.push(("Cut".into(), Box::new(text_input::Cut)));
+            edit.push(("Copy".into(), Box::new(text_input::Copy)));
+        }
+        edit.push(("Paste".into(), Box::new(text_input::Paste)));
+        vec![fixes, notes, edit]
+    }
+
+    /// The menu for where the cursor is.
+    pub(super) fn context_menu(&self, cx: &App) -> NativeMenu {
+        let mut menu = NativeMenu::new();
+        for (ix, group) in self.context_menu_groups(cx).into_iter().filter(|g| !g.is_empty()).enumerate() {
+            if ix > 0 {
+                menu = menu.separator();
+            }
+            for (label, action) in group {
+                menu = menu.menu(label, action);
+            }
+        }
+        menu
+    }
+
+    /// The Menu key: the context menu just below the cursor (at the pointer
+    /// if the cursor is scrolled out of sight).
+    fn on_show_context_menu(&mut self, _: &ShowContextMenu, window: &mut Window, cx: &mut Context<Self>) {
+        self.hide_card(cx);
+        let state = self.state.read(cx);
+        let at = state.cursor();
+        let position = state.range_to_bounds(&(at..at)).map_or_else(|| window.mouse_position(), |b| b.bottom_left());
+        let previous = window.focused(cx);
+        self.context_menu(cx).show(position, window, cx);
+        // Keep the selection drawn while the menu has the keyboard.
+        let menu = window.focused(cx).filter(|f| Some(f) != previous.as_ref());
+        if menu.is_some() {
+            self.state.update(cx, |state, cx| state.set_selection_focus(menu, cx));
+        }
+    }
+
+    /// A fix chosen from the menu, if the issue is still there.
+    fn on_apply_fix(&mut self, action: &ApplyFix, window: &mut Window, cx: &mut Context<Self>) {
+        let current = self.diagnostics.diagnostics.get(action.index).is_some_and(|d| d.fixes.contains(&action.fix));
+        if current {
+            self.apply_fix(&action.fix, window, cx);
+        }
+    }
+
+    /// Handlers for the menu's own commands.
+    pub(super) fn context_menu_actions(div: Div, cx: &mut Context<Self>) -> Div {
+        div.on_action(cx.listener(Self::on_show_context_menu)).on_action(cx.listener(Self::on_apply_fix))
+    }
+}

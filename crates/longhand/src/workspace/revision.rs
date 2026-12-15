@@ -6,7 +6,6 @@
 //! edits (`editor/revision.rs`).
 
 use gpui_kit::component::button::ButtonVariant;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -386,11 +385,12 @@ impl Workspace {
         let color = pass_color(&pass.color, cx);
         let hover = cx.theme().accent;
         let hidden = !self.show_revision_marks;
-        let tooltip: SharedString = if hidden {
-            "Your edits are marked as this pass (marks hidden). Click to change the pass.".into()
+        let tooltip = if hidden {
+            "Your edits are marked as this pass (marks hidden). Click to change the pass"
         } else {
-            "Your edits are marked as this pass. Click to change the pass.".into()
+            "Your edits are marked as this pass. Click to change the pass"
         };
+        let tooltip = crate::keys::tooltip(tooltip, &StartRevisionPass, cx);
         let muted = cx.theme().muted_foreground;
         Some(
             div()
@@ -407,7 +407,7 @@ impl Workspace {
                 .child("●")
                 .child(pass.name.clone())
                 .when(hidden, |this| this.child(div().text_color(muted).child("(marks hidden)")))
-                .tooltip(move |window, cx| Tooltip::new(tooltip.clone()).build(window, cx))
+                .tooltip(crate::keys::tip(tooltip))
                 .on_click(|_, window, cx| window.dispatch_action(StartRevisionPass.boxed_clone(), cx))
                 .into_any_element(),
         )

@@ -1,4 +1,5 @@
 # The story bible
+<!-- keywords: codex, wiki, worldbuilding, encyclopedia, series bible -->
 
 The story bible holds what you know about your story's world: its characters,
 places, objects, groups and ideas. Each entry is an **entity**, kept on a
@@ -10,6 +11,7 @@ Longhand finds their names in your prose and links them, so a character's
 sheet is never more than a key away from a scene that mentions them.
 
 ## Entity types
+<!-- keywords: categories, character template, custom fields, kinds -->
 
 Every entity has a type, and the type decides which fields its sheet has. A
 new project comes with five:
@@ -25,6 +27,7 @@ new project comes with five:
 You can change these and add your own: a ship, a spell, a family.
 
 ### Creating a type
+<!-- keywords: new category -->
 
 Run **New entity type…** from the command palette, or from the binder's
 context menu on **Story bible** or on a type. Give the type a singular name
@@ -32,6 +35,7 @@ context menu on **Story bible** or on a type. Give the type a singular name
 field, and opens in the type editor.
 
 ### The type editor
+<!-- keywords: field types, template, schema -->
 
 To change a type, select it in the binder and press Enter, or run **Edit
 entity type** with one of its entities selected or open. The editor shows:
@@ -73,6 +77,7 @@ Removing a field from a type doesn't remove its values from sheets: they
 show under **Other fields** until you put the field back.
 
 ## Entity sheets
+<!-- keywords: character sheet, character profile, location -->
 
 To create an entity, run **New entity…** ({workspace::NewEntity}). With a
 type or one of its entities selected in the binder, the new entity is of
@@ -117,6 +122,7 @@ The form and the prose are two stops:
   does too.
 
 ### What a sheet looks like on disk
+<!-- keywords: file format, toml -->
 
 A sheet is a Markdown file in `bible/<plural>/<id>.md`: its fields as YAML
 frontmatter, then the prose.
@@ -141,6 +147,7 @@ can be a plain string or a table with `at` and `calendar` (see
 calendar.
 
 ## Renaming, changing IDs and deleting
+<!-- keywords: rename character, change name, remove -->
 
 These work from the binder's context menu, or with the item selected in
 the binder:
@@ -163,6 +170,7 @@ An entity's name can change freely: references use its ID, which stays the
 same.
 
 ## Links in the manuscript
+<!-- keywords: mentions, nicknames, references, auto link -->
 
 Longhand finds every entity's name and aliases in your scenes (and in other
 sheets) and underlines them subtly. Rest the mouse on a linked name to see a
@@ -191,6 +199,7 @@ by hand, or stop a name from linking in one place: see
 [Link overrides](annotations.md#link-overrides).
 
 ## Reviewing what agents wrote
+<!-- keywords: ai, unreviewed -->
 
 Agents can fill in the bible for you. What they write is marked "Generated,
 not reviewed" until you check it: **Mark reviewed**

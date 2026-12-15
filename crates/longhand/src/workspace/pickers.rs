@@ -23,7 +23,10 @@ impl Workspace {
             .iter()
             .map(|c| {
                 let binding = window.highest_precedence_binding_for_action_in(c.action.as_ref(), &focus);
-                PickerItem::new(c.title.clone()).keys(binding.as_ref().map(picker::format_binding)).aliases(c.aliases)
+                PickerItem::new(c.title.clone())
+                    .keys(binding.as_ref().map(picker::format_binding))
+                    .aliases(c.aliases)
+                    .keywords(c.keywords.iter().copied())
             })
             .collect();
         let this = cx.entity().downgrade();

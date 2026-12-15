@@ -112,6 +112,9 @@ context = "SceneEditor"
 "f12" = "scene_editor::GoToEntity"
 "f8" = "scene_editor::NextDiagnostic"
 "shift-f8" = "scene_editor::PreviousDiagnostic"
+# The context menu, as on right-click.
+"menu" = "scene_editor::ShowContextMenu"
+"shift-f10" = "scene_editor::ShowContextMenu"
 
 # Annotations: comments, suggestions and link overrides.
 "ctrl-alt-m" = "scene_editor::AddComment"

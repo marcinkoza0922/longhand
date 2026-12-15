@@ -1,10 +1,12 @@
 # Goals and progress
+<!-- keywords: targets, statistics, stats -->
 
 Longhand counts your words as you write, lets you set goals for scenes, the
 manuscript, each day and each sitting, and keeps a history of your writing
 sessions so you can see how the book is coming along.
 
 ## Word counts
+<!-- keywords: statistics, total words, character count -->
 
 The status bar at the bottom of the window always shows:
 
@@ -20,6 +22,7 @@ dash or a scene break on its own doesn't count. Markdown markers such as
 `*` don't count as words either.
 
 ## Scene goals
+<!-- keywords: word target, scene length -->
 
 To give a scene a word goal, open it and type a number in **Goal** in the
 inspector's scene form ({workspace::FocusInspector}). It is stored in the
@@ -30,6 +33,7 @@ A chapter's goal is the sum of its scenes' goals. It is shown, not stored.
 
 <!-- m7: check against implementation -->
 ## Project goals
+<!-- keywords: target word count, book length, nanowrimo, word count goal -->
 
 Goals for the whole book are set in the [Progress view](#the-progress-view),
 or by hand in `longhand.toml`. Every one is optional:
@@ -47,6 +51,7 @@ it.
 
 <!-- m7: check against implementation -->
 ## Writing sessions
+<!-- keywords: sprint, daily words, streak, timer -->
 
 A **writing session** starts the first time you change a scene's prose
 after opening the project, or after 30 minutes without writing. It ends
@@ -70,6 +75,7 @@ when a session started.
 
 <!-- m7: check against implementation -->
 ## The progress view
+<!-- keywords: statistics, stats, dashboard, word count history -->
 
 Open it with **Open progress** ({workspace::OpenProgress}) or by clicking
 the session count in the status bar. It opens in the editor area, like the
@@ -89,6 +95,7 @@ You can edit the goals there; they are saved to `longhand.toml`.
 
 <!-- m7: check against implementation -->
 ## Goals and agents
+<!-- keywords: ai -->
 
 An agent working on your project sees the manuscript's word count and your
 goals in the project overview it reads first (see [Agents](agents.md)).

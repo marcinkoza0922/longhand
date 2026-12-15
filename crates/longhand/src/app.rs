@@ -41,10 +41,11 @@ actions!(
 pub fn init(cx: &mut App) {
     let dir = config::config_dir();
     let (config, problem) = config::load(dir.as_deref());
-    if let Some(problem) = problem {
+    if let Some(problem) = &problem {
         eprintln!("longhand: config: {problem}");
     }
     init_with(config, dir, cx);
+    keymap::set_config_problem(problem, cx);
 }
 
 /// Set up the app with the given configuration, read from `config_dir`.
@@ -60,10 +61,17 @@ pub fn init_with(config: Config, config_dir: Option<PathBuf>, cx: &mut App) {
     cx.on_action(|_: &UseVimKeymap, cx| use_preset(Preset::Vim, cx));
     cx.on_action(|_: &ReloadKeymaps, cx| {
         if let Some(dir) = cx.global::<ConfigDir>().0.clone() {
-            match config::load(Some(&dir)) {
-                (config, None) => cx.set_global(config),
-                (_, Some(problem)) => eprintln!("longhand: config: {problem}"),
-            }
+            let problem = match config::load(Some(&dir)) {
+                (config, None) => {
+                    cx.set_global(config);
+                    None
+                }
+                (_, Some(problem)) => {
+                    eprintln!("longhand: config: {problem}");
+                    Some(problem)
+                }
+            };
+            keymap::set_config_problem(problem, cx);
         }
         keymap::reload(cx);
         crate::theme::reload(cx);

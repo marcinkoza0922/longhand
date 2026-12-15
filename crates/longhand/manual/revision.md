@@ -1,4 +1,5 @@
 # Revision
+<!-- keywords: editing, rewrite, redraft, second draft, track changes -->
 
 Longhand gives you four ways to revise without losing track of what changed:
 
@@ -20,6 +21,7 @@ about revision passes.
 
 <!-- m7: check against implementation -->
 ## Revision passes
+<!-- keywords: track changes, drafts, editing round, revision mode -->
 
 A revision pass is a named round of revision with its own color. While a
 pass is active, every change you make to a scene's prose is marked, and the
@@ -30,6 +32,7 @@ Entity sheets aren't marked; only scenes are.
 
 <!-- m7: check against implementation -->
 ### Starting and stopping a pass
+<!-- keywords: begin pass, end pass -->
 
 1. Run **Start revision pass…** ({workspace::StartRevisionPass}).
 2. Pick a pass from the list, or type a new name ("Pass 2 – dialogue") to
@@ -47,6 +50,7 @@ Deleting a pass accepts all of its marks.
 
 <!-- m7: check against implementation -->
 ### What gets marked
+<!-- keywords: tracked changes, change bars, highlight edits -->
 
 While a pass is active:
 
@@ -68,6 +72,7 @@ pass and showing the original text struck through, with **Accept** and
 
 <!-- m7: check against implementation -->
 ### Accepting and reverting
+<!-- keywords: accept changes, reject changes, undo edits, approve -->
 
 - **Accept** keeps the new text and removes the mark
   ({scene_editor::ApplySuggestion}, the same key as applying a suggestion).

@@ -106,7 +106,19 @@ control page of Novel settings, and the command opens it there.
   proposal count opens Review, the revision pass opens Start Revision Pass,
   and a keymap or config problem opens a list of the problems (a click on
   one opens Settings at the setting, for config problems).
+  Built: keymap and `config.toml` problems, which only went to the
+  terminal before, are counted ("2 config problems"); the count opens a
+  Problems dialog listing each with its file, with Reload keymaps. The
+  "file problems" count (project files that can't be read) opens the same
+  dialog, so it no longer says "see terminal". Opening Settings at the
+  setting waits for the Settings page.
 - **A context menu in the editor**, on right-click and on the Menu key:
   the fixes for the diagnostic under the cursor, then Comment, Suggestion,
   Link to Entity, Don't Link Here, Go to Entity, then Cut, Copy, Paste.
   Items that don't apply where the cursor is are left out.
+  Built: `scene_editor::ShowContextMenu` (Menu and Shift+F10 in Standard)
+  opens it below the cursor; a right-click goes through the text box's
+  own custom-menu hook (`Editor::context_menu`), so nothing was vendored.
+  A misspelling adds "Add “word” to dictionary" after its fixes; a fix
+  is a `no_json` action that isn't a command. GPUI Kit's `NativeMenu` is
+  the system menu on macOS and Windows, a drawn popup on Linux.

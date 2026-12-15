@@ -385,3 +385,44 @@ fn diagnostics_turn_into_suggestions_once(cx: &mut TestAppContext) {
     assert_eq!(suggestions(&mut s).len(), 2);
     assert_eq!(events.borrow().len(), 1);
 }
+
+/// The context menu's labels, by group.
+fn menu_labels(s: &mut Setup) -> Vec<Vec<String>> {
+    let groups = s.editor.read_with(s.cx, |e, cx| e.context_menu_groups(cx));
+    groups.into_iter().map(|g| g.into_iter().map(|(label, _)| label.to_string()).collect()).collect()
+}
+
+#[gpui::test]
+fn the_context_menu_offers_the_fixes_under_the_cursor(cx: &mut TestAppContext) {
+    let mut s = setup(cx, Preset::Standard, "A cat sat on teh mat.");
+    s.set_cursor(2);
+    let paste_only: Vec<Vec<String>> = vec![vec![], vec![], vec!["Paste".into()]];
+    assert_eq!(menu_labels(&mut s), paste_only, "no issue, no selection, no annotations here");
+    s.set_cursor(14);
+    assert_eq!(menu_labels(&mut s)[0], ["Replace with “the”", "Replace with “ten”", "Add “teh” to dictionary"]);
+    s.editor.update(s.cx, |e, cx| e.state.update(cx, |s, cx| s.set_selected_range(2..5, cx)));
+    assert_eq!(menu_labels(&mut s)[2], ["Cut", "Copy", "Paste"]);
+
+    // A right-click on the word opens the menu there; its first item applies.
+    s.set_cursor(0);
+    s.cx.update(|window, cx| window.draw(cx).clear(cx));
+    let teh = s.editor.read_with(s.cx, |e, cx| e.state.read(cx).range_to_bounds(&(13..16))).unwrap();
+    s.cx.simulate_mouse_down(teh.center(), gpui::MouseButton::Right, Modifiers::none());
+    s.cx.simulate_mouse_up(teh.center(), gpui::MouseButton::Right, Modifiers::none());
+    s.cx.run_until_parked();
+    assert_eq!(s.cursor(), 14, "the cursor goes where the click was");
+    let in_editor = s.editor.read_with(s.cx, |e, cx| gpui_kit::Focusable::focus_handle(e.state.read(cx), cx));
+    let menu_has_keys = s.cx.update(|window, _| !in_editor.is_focused(window));
+    assert!(menu_has_keys, "the menu is open");
+    s.keys("down enter");
+    assert_eq!(s.text(), "A cat sat on the mat.");
+
+    // The Menu key opens it at the cursor.
+    s.set_cursor(14);
+    s.keys("shift-f10");
+    let menu_has_keys = s.cx.update(|window, _| !in_editor.is_focused(window));
+    assert!(menu_has_keys, "the menu is open");
+    s.keys("escape");
+    let back = s.cx.update(|window, _| in_editor.is_focused(window));
+    assert!(back, "Escape gives the editor the keyboard back");
+}

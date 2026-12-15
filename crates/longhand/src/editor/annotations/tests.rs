@@ -456,3 +456,17 @@ fn a_hand_made_link_shows_remove_on_its_card(cx: &mut TestAppContext) {
     assert_eq!(editor.read_with(cx, |e, _| e.mention_at(15)), None);
     assert!(editor.read_with(cx, |e, _| e.annotations().is_empty()));
 }
+
+#[gpui::test]
+fn the_context_menu_offers_what_applies_at_the_cursor(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(cx, "Mara met the boatman.", SceneAnnotations::default());
+    let notes = |editor: &Entity<SceneEditor>, cx: &mut VisualTestContext| {
+        let groups = editor.read_with(cx, |e, cx| e.context_menu_groups(cx));
+        groups.get(1).map(|g| g.iter().map(|(label, _)| label.to_string()).collect::<Vec<_>>()).unwrap_or_default()
+    };
+    set_cursor(&editor, cx, 2);
+    let on_name = ["Add comment…", "Suggest a replacement…", "Link to entity…", "Don't link here", "Go to entity"];
+    assert_eq!(notes(&editor, cx), on_name);
+    set_cursor(&editor, cx, 15);
+    assert_eq!(notes(&editor, cx), ["Add comment…", "Suggest a replacement…", "Link to entity…"], "a word, not a name");
+}

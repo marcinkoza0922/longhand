@@ -82,10 +82,11 @@ impl Workspace {
 }
 
 /// Every section of the manual as a picker item ("Keyboard › Pickers"), with
-/// where it is; with `text`, its words are searched too.
+/// where it is and its keywords; with `text`, its words are searched too.
 pub(super) fn manual_items(text: bool, cx: &App) -> Vec<(String, PickerItem)> {
     let mut items = Vec::new();
     for chapter in manual::chapters() {
+        let mut keywords = manual::section_keywords(chapter.source);
         for section in manual::sections(&manual::expand(chapter.source, cx)) {
             let (label, location) = if section.anchor.is_empty() {
                 (chapter.title.clone(), chapter.file.to_owned())
@@ -93,6 +94,9 @@ pub(super) fn manual_items(text: bool, cx: &App) -> Vec<(String, PickerItem)> {
                 (format!("{} › {}", chapter.title, section.title), format!("{}#{}", chapter.file, section.anchor))
             };
             let mut item = PickerItem::new(label);
+            if let Some(ix) = keywords.iter().position(|(anchor, _)| *anchor == section.anchor) {
+                item = item.keywords(keywords.swap_remove(ix).1);
+            }
             if text {
                 item = item.search_text(manual::search_text(&section));
             } else {

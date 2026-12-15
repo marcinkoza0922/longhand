@@ -32,6 +32,7 @@ const GUTTER_RIGHT: f32 = 20.;
 
 pub mod annotations;
 mod autocorrect;
+mod context_menu;
 mod derived;
 mod diagnostics;
 mod focus;

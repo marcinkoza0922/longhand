@@ -3,6 +3,7 @@
 A novel in Longhand is made of **scenes**. Each scene is one file, and its prose is written in a small, readable subset of Markdown. This chapter covers the scene editor; arranging scenes into chapters is in [Structure and the binder](structure.md).
 
 ## Scenes
+<!-- keywords: metadata, properties, document -->
 
 Open a scene by selecting it in the [binder](structure.md#the-binder) or with **Go to scene…** ({picker::Scenes}). Create one with {workspace::NewScene}: it goes after the selected scene, at the end of the selected chapter, or at the end of the manuscript.
 
@@ -37,6 +38,7 @@ The ship came in on the evening tide, and *nobody* was waiting.
 The editor shows only the prose; the frontmatter is edited through the inspector. Fields Longhand doesn't know, added by you or an agent, are kept when the scene is saved.
 
 ## The three views
+<!-- keywords: wysiwyg, hide markup, reading mode, markdown preview -->
 
 The editor can show a scene in three ways. All three edit the same text, with the same undo history and selection, so you can switch at any moment with {workspace::CycleEditorView} or the view button in the status bar:
 
@@ -47,6 +49,7 @@ The editor can show a scene in three ways. All three edit the same text, with th
 The view applies to every scene and entity sheet, and Longhand remembers it. In live preview and rendered, motions in the Helix and Vim keymaps skip hidden marks, so a word motion never lands on a `*`.
 
 ## Markdown in scenes
+<!-- keywords: markup, syntax, rich text, underline, emphasis -->
 
 Longhand uses a deliberately small part of Markdown, the part a novel needs:
 
@@ -67,6 +70,7 @@ Two Pandoc conventions are kept in the file and shown as you typed them: centere
 Quotes and dashes are stored as the real characters (“ ” ’ —), which [autocorrect](#typographic-autocorrect) types for you.
 
 ### Formatting commands
+<!-- keywords: shortcuts, emphasis, strong, toolbar -->
 
 | Command | Key | What it does |
 |---|---|---|
@@ -78,6 +82,7 @@ Quotes and dashes are stored as the real characters (“ ” ’ —), which [au
 Each is one step to undo.
 
 ## Typing and editing
+<!-- keywords: cut, copy, paste, clipboard, search in scene -->
 
 In the Standard keymap the editor behaves like a word processor:
 
@@ -89,13 +94,26 @@ In the Standard keymap the editor behaves like a word processor:
 
 In the Helix and Vim keymaps the editor is modal: you move and act in normal mode and type in insert mode, with motions and text objects made for prose (words with apostrophes, sentences, paragraphs, dialogue). See [Keyboard](keyboard.md#modal-editing).
 
+### The context menu
+<!-- keywords: right click, popup menu, shift+f10 -->
+
+Right-click in the text, or press the `Menu` key or {scene_editor::ShowContextMenu}, for a menu of what you can do where the cursor is (a right-click moves the cursor there first, unless you click inside the selection):
+
+- the fixes for a [spelling or grammar issue](annotations.md#fixing-a-problem) under the cursor, and **Add “word” to dictionary** for a misspelling;
+- **Add comment…** and **Suggest a replacement…** on the selection or the word, **Link to entity…**, **Don't link here** and **Go to entity** on a name (see [Link overrides](annotations.md#link-overrides));
+- **Cut** and **Copy** when there is a selection, and **Paste**.
+
+Only what applies is listed: an entity sheet's prose takes no comments, and a word that isn't a name offers no **Go to entity**. Each item shows its key.
+
 ## Word counts
+<!-- keywords: statistics, stats, length, how long, character count -->
 
 The status bar counts the words in the selection (when there is one), the open scene, its chapter and the whole manuscript, and the binder shows the count beside every scene and chapter. A word is any run of characters between spaces that contains a letter or a digit, so formatting marks, scene breaks and dashes standing alone don't count, and "well—maybe" counts once.
 
 The inspector shows the scene's words against its goal. For goals across the whole book and daily writing, see [Goals and progress](goals.md).
 
 ## Names and links
+<!-- keywords: mentions, wiki links, tags, hover card -->
 
 Names of characters, places and every other story-bible entry, and their aliases, are found in your prose and underlined. Hover over one to see a summary card; {scene_editor::GoToEntity} on a name opens its sheet. A name that more than one entry uses is marked differently and isn't linked until you say which entry it is. See [The story bible](bible.md).
 
@@ -103,6 +121,7 @@ Spelling and grammar issues are underlined as you write, and comments and sugges
 
 <!-- m7: check against implementation -->
 ## Typographic autocorrect
+<!-- keywords: smart quotes, smart punctuation, straight quotes, auto replace, typographer -->
 
 As you type, Longhand turns typewriter punctuation into typographic punctuation:
 
@@ -116,6 +135,7 @@ Autocorrect is on by default. To turn it off, set `autocorrect = false` under `[
 
 <!-- m7: check against implementation -->
 ## Paragraph spacing
+<!-- keywords: space between paragraphs, gap, line spacing, block paragraphs -->
 
 In live preview and rendered, the blank line between two paragraphs is drawn shorter than a full line, so paragraphs are set apart the way a printed page sets them. It is still a real blank line: the cursor can stand on it and you can type there. In Source it shows as a full line.
 
@@ -123,6 +143,7 @@ The space is set by `paragraph_spacing` under `[prose]` in `config.toml`, in lin
 
 <!-- m7: check against implementation -->
 ## Typewriter scrolling
+<!-- keywords: center cursor, centered line, keep line in the middle -->
 
 **Toggle typewriter scrolling** ({workspace::ToggleTypewriterScrolling}) keeps the line you are writing in the middle of the editor as the cursor moves, with room after the last line so the end of a scene can reach the middle too. Longhand remembers the setting (`typewriter` under `[editor]` in `config.toml`).
 

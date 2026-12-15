@@ -3,6 +3,7 @@
 The manuscript is a list of chapters, each a list of scenes. You build and rearrange it in the binder, the panel on the left, and see the details of whatever is open in the inspector, the panel on the right.
 
 ## Chapters and scenes
+<!-- keywords: outline, parts, acts, reorder, sections -->
 
 | To | Use |
 |---|---|
@@ -27,6 +28,7 @@ These act on what is selected in the binder, which follows the open scene. A new
 The order of chapters and scenes is kept in one file, `manuscript/structure.toml`, never in file names, so reordering changes only that file. See [Files and version control](files.md).
 
 ## The binder
+<!-- keywords: sidebar, outline, navigator, tree, project panel -->
 
 The binder lists, from the top:
 
@@ -42,6 +44,7 @@ Selecting a scene or a story-bible entry opens it in the editor while the keyboa
 Right-click a row for the commands that apply to it: new scene or chapter, rename, change ID, move, delete; for entries and records also **Mark reviewed**, **Mark up to date** and **Edit type**, and on the Timeline, Knowledge and Threads rows, opening the view and creating events, calendars, facts or threads.
 
 ### Moving around the binder
+<!-- keywords: navigate, arrow keys, keyboard navigation -->
 
 | To | Press |
 |---|---|
@@ -55,10 +58,12 @@ Right-click a row for the commands that apply to it: new scene or chapter, renam
 In the Helix and Vim keymaps the leader keys for [pickers](keyboard.md#pickers), Review and the story views work in the binder too.
 
 ### Filtering
+<!-- keywords: search, find scene, narrow down -->
 
 Type in the field at the top of the binder (or press {workspace::FilterBinder} in the tree) to narrow the binder to matching scenes, chapters, entries and records. Matching is fuzzy, so a few letters of a title are enough, and an entry's aliases count. The chapters, types and groups the matches belong to stay in view, expanded. `Enter` moves to the results, `Down` moves into the tree, and `Escape` clears the filter.
 
 ## The inspector
+<!-- keywords: properties, metadata, details panel, right panel, scene details -->
 
 The inspector shows the details of what is open. With a story view open, it shows the row or cell selected in the view. Its sections can be collapsed by clicking their headers.
 

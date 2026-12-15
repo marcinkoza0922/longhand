@@ -1,9 +1,11 @@
 # Appearance
+<!-- keywords: look and feel, customize, style -->
 
 You can change Longhand's colors, the typeface and layout of your prose,
 and how much of the window is on screen while you write.
 
 ## Panels
+<!-- keywords: sidebar, layout, hide panels, show panels -->
 
 The binder on the left, the inspector on the right and the bottom panel can
 each be shown or hidden:
@@ -20,6 +22,7 @@ project.
 
 <!-- m7: check against implementation -->
 ## Themes
+<!-- keywords: colors, colour scheme, color scheme, dark mode, light mode, skin -->
 
 Longhand comes with its own light and dark themes, **Longhand Light** and
 **Longhand Dark**. Until you choose a theme, it follows your system:
@@ -42,6 +45,7 @@ because their license doesn't allow them to be shared.
 
 <!-- m7: check against implementation -->
 ### Following the system with your own pair
+<!-- keywords: dark mode, light mode, automatic theme, system theme -->
 
 To follow the system's light or dark appearance with themes of your own
 choosing, set `light` and `dark` instead of `name` in `config.toml`:
@@ -57,6 +61,7 @@ With `name` set, that one theme is always used. See
 
 <!-- m7: check against implementation -->
 ### Importing a theme
+<!-- keywords: custom theme, helix theme -->
 
 If you have a theme file from Helix (`.toml`), kitty (`.conf`) or Ghostty,
 run **Import theme…** ({workspace::ImportTheme}) and pick the file.
@@ -69,6 +74,7 @@ it. A file that can't be read is reported and skipped.
 
 <!-- m7: check against implementation -->
 ### Thread colors and other signals
+<!-- keywords: palette, accessibility, color blind -->
 
 Thread colors, revision passes and knowledge states use a separate set of
 eight colors (`thread-1` … `thread-8`) chosen to be told apart by people
@@ -78,6 +84,7 @@ a word or a pattern too.
 
 <!-- m7: check against implementation -->
 ## Prose typography
+<!-- keywords: typeface, line height, line spacing, text width -->
 
 How your prose looks in the editor is set apart from the theme, in the
 `[prose]` section of `config.toml`:
@@ -103,6 +110,7 @@ See [The three views](writing.md#the-three-views).
 
 <!-- m7: check against implementation -->
 ## Focus mode
+<!-- keywords: distraction free, zen mode -->
 
 Focus mode hides everything but your prose: the binder, the inspector, the
 bottom panel, the status bar and the editor's header. The prose stays
@@ -124,6 +132,7 @@ dim = "paragraph"      # "sentence" dims all but the cursor's sentence; "none" d
 
 <!-- m7: check against implementation -->
 ## Typewriter scrolling
+<!-- keywords: center cursor, centered line -->
 
 With typewriter scrolling on, the line you're writing stays in the middle
 of the editor and the text moves instead, as on a typewriter. There is room

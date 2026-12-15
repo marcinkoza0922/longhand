@@ -117,7 +117,7 @@ impl DiagnosticLayer {
 
     /// The diagnostic whose range holds `offset`, counting both edges; where
     /// two touch, the one starting at `offset`.
-    fn index_at(&self, offset: usize) -> Option<usize> {
+    pub(super) fn index_at(&self, offset: usize) -> Option<usize> {
         let holds = |d: &Diagnostic| d.range.start <= offset && offset <= d.range.end;
         let starting = self.diagnostics.iter().position(|d| d.range.start == offset);
         starting.or_else(|| self.diagnostics.iter().position(holds))

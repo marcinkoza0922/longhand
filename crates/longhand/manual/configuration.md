@@ -1,4 +1,5 @@
 # Configuration reference
+<!-- keywords: preferences, options, configure, customize -->
 
 Longhand has two kinds of settings: yours, which apply to every project, in
 `config.toml` and `keymap.toml`; and the project's, which travel with the
@@ -7,6 +8,7 @@ text editor. Every setting is optional; a missing one has the default given
 here.
 
 ## config.toml
+<!-- keywords: preferences, settings file, options -->
 
 Your settings live in `~/.config/longhand/config.toml` (or
 `$XDG_CONFIG_HOME/longhand/config.toml` if you set `XDG_CONFIG_HOME`).
@@ -15,13 +17,16 @@ keymap you chose. When it does, it keeps the rest of the file as you wrote
 it, comments included.
 
 If the file has a mistake (an unknown key, a misspelled value), Longhand
-says so in the terminal it was started from and uses the defaults for
-everything, so a typo never stops you from opening your novel.
+uses the defaults for everything, so a typo never stops you from opening
+your novel, and says so: the status bar counts "config problems" (click
+for the list, with the line that's wrong), and the terminal it was started
+from has the details too.
 
 Longhand reads the file when it starts. **Reload keymaps** in the command
 palette reads it again, with your key bindings.
 
 ### [keymap]
+<!-- keywords: keyboard preset -->
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -32,6 +37,7 @@ See [Keyboard](keyboard.md#presets).
 
 <!-- m7: check against implementation -->
 ### [theme]
+<!-- keywords: colors, dark mode -->
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -43,6 +49,7 @@ See [Themes](appearance.md#themes).
 
 <!-- m7: check against implementation -->
 ### [prose]
+<!-- keywords: typeface, line spacing, paragraph spacing, text width -->
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -56,6 +63,7 @@ See [Prose typography](appearance.md#prose-typography).
 
 <!-- m7: check against implementation -->
 ### [editor]
+<!-- keywords: smart quotes -->
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -64,6 +72,7 @@ See [Prose typography](appearance.md#prose-typography).
 
 <!-- m7: check against implementation -->
 ### [focus]
+<!-- keywords: distraction free, zen -->
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -73,6 +82,7 @@ See [Prose typography](appearance.md#prose-typography).
 See [Focus mode](appearance.md#focus-mode).
 
 ### [export]
+<!-- keywords: legal name, contact details, page size -->
 
 Your details for a standard manuscript's cover, and how you like it laid out. They are yours, not the novel's, so they are here rather than in the project. The [Export dialog](export.md#the-export-dialog) shows them and saves them when you export.
 
@@ -86,6 +96,7 @@ Your details for a standard manuscript's cover, and how you like it laid out. Th
 See [Standard manuscript](export.md#standard-manuscript-word-and-opendocument).
 
 ### [images]
+<!-- keywords: image quality -->
 
 What to do with an image you add to `research/` (see [Adding research](files.md#adding-research)). Each question asks until you answer it with **Don't ask again**, which saves the answer here. A project's `longhand.toml` can override any of these in its own `[images]`.
 
@@ -134,6 +145,7 @@ quality = 85
 ```
 
 ## keymap.toml
+<!-- keywords: custom shortcuts, rebind keys -->
 
 Your own key bindings go in `~/.config/longhand/keymap.toml`, next to
 `config.toml`. They are applied after the keymap preset, so they win. A
@@ -141,6 +153,7 @@ binding that's wrong is reported and skipped; the rest still apply. See
 [Keymap files](keyboard.md#keymap-files) for the format.
 
 ## longhand.toml
+<!-- keywords: project settings, novel settings, per project -->
 
 Each project's settings are in `longhand.toml` at the top of its folder.
 This file is what makes a folder a Longhand project. Longhand rewrites it
@@ -162,6 +175,7 @@ author = "Mara Voss"
 | `format` | The file format version. Don't change it. |
 
 ### [language]
+<!-- keywords: locale -->
 
 Spelling and grammar settings (see
 [Spelling and grammar](annotations.md#spelling-and-grammar)).
@@ -190,6 +204,7 @@ enabled_rules = ["OxfordComma"]
 See [Calendars](story.md#calendars).
 
 ### [versioning]
+<!-- keywords: backup, size limit -->
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -202,6 +217,7 @@ The remote itself isn't here: it is the repository's `origin`, in its git config
 
 <!-- m7: check against implementation -->
 ### [goals]
+<!-- keywords: word count goal -->
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -214,6 +230,7 @@ See [Goals and progress](goals.md#project-goals).
 
 <!-- m7: check against implementation -->
 ### [revision]
+<!-- keywords: track changes -->
 
 Revision passes, one `[[revision.passes]]` table each:
 
@@ -233,6 +250,7 @@ color = "thread-3"
 See [Revision passes](revision.md#revision-passes).
 
 ### The project's [export]
+<!-- keywords: title page, author name, pen name -->
 
 How the novel is exported (see [Import and export](export.md#export-settings)).
 
@@ -251,6 +269,7 @@ cover = "research/cover.jpg"
 ```
 
 ## Outside the project
+<!-- keywords: cache, data folder -->
 
 Longhand remembers your place in each project (the open item, the cursor,
 which panels are shown, the story views' settings, recent items and
