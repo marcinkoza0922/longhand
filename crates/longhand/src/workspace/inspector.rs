@@ -21,6 +21,7 @@ impl Workspace {
             Some(target @ (BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_))) => {
                 self.record_info(&target).map_or(Subject::None, Subject::Record)
             }
+            Some(BinderRef::Finding(id)) => self.finding_info(&id).map_or(Subject::None, Subject::Finding),
             _ => Subject::None,
         };
         let cards = self.cards.clone();
@@ -62,6 +63,7 @@ impl Workspace {
             event_threads: story.event_threads,
             depicted: story.depicted,
             based_on: story.based_on,
+            findings: self.scene_findings(id),
             scenes: story.scenes,
         })
     }
@@ -147,6 +149,7 @@ impl Workspace {
                 }
             }
             InspectorEvent::Open(target) => self.go_to(target.clone(), window, cx),
+            InspectorEvent::Finding(action) => self.on_finding_action(action, window, cx),
             InspectorEvent::Annotation(request) => self.on_annotation_request(request, window, cx),
         }
     }

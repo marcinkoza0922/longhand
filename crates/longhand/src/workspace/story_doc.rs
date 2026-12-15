@@ -1,0 +1,264 @@
+//! The Story document in the workspace
+//! (`docs/design/ui/views/story-switcher.md`): one document with five views
+//! (the timeline, the knowledge matrix, the threads, the findings and
+//! Progress), the dropdown between them, and what the writer left in each.
+//!
+//! Each view is a document of its own here (`BinderRef::View`). One that
+//! another document replaces is kept as it was, so its selection, scroll
+//! and modes are still there when the writer comes back; its modes are also
+//! in the UI state, for the next time the app starts.
+
+use std::collections::HashMap;
+
+use gpui_kit::*;
+use longhand_core::Slug;
+
+use super::{Doc, OpenDoc, OpenKnowledge, OpenThreads, OpenTimeline, Workspace};
+use crate::binder::{BinderRef, StoryView};
+use crate::story::StoryEvent;
+use crate::story::findings_view::FindingsView;
+use crate::story::knowledge_view::KnowledgeView;
+use crate::story::switcher::{StorySwitcher, SwitcherEvent};
+use crate::story::thread_graph::ThreadGraph;
+use crate::story::timeline_view::TimelineView;
+
+actions!(
+    workspace,
+    [
+        /// Open the findings: problems found in the story, by agents and by you.
+        OpenFindings,
+        /// Choose a view of the Story document by name.
+        OpenStoryView,
+    ]
+);
+
+pub(super) struct StoryDoc {
+    /// The dropdown every view has in its header.
+    pub(super) switcher: Entity<StorySwitcher>,
+    /// Views that were open before, as the writer left them.
+    kept: HashMap<StoryView, OpenDoc>,
+    /// The view the Story row opens.
+    pub(super) last: StoryView,
+    /// Findings aren't marked in the prose; kept in UI state.
+    pub(super) findings_hidden: bool,
+    _subscription: Subscription,
+}
+
+impl StoryDoc {
+    pub(super) fn new(
+        last: Option<&str>,
+        findings_hidden: bool,
+        window: &mut Window,
+        cx: &mut Context<Workspace>,
+    ) -> Self {
+        let last = last.and_then(StoryView::from_key).unwrap_or_default();
+        let switcher = cx.new(|cx| StorySwitcher::new(last, window, cx));
+        let subscription = cx.subscribe_in(&switcher, window, |this, _, event, window, cx| match event {
+            SwitcherEvent::Picked(view) => this.open_view(*view, true, window, cx),
+            SwitcherEvent::Dismissed => this.focus_open(window, cx),
+        });
+        Self { switcher, kept: HashMap::new(), last, findings_hidden, _subscription: subscription }
+    }
+
+    /// Keep a document that another replaced, if it's a view.
+    pub(super) fn keep(&mut self, open: OpenDoc) {
+        if let BinderRef::View(view) = open.target {
+            self.kept.insert(view, open);
+        }
+    }
+}
+
+impl Workspace {
+    /// Open the Story document at a view.
+    pub(super) fn open_view(&mut self, view: StoryView, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.is_open(&BinderRef::View(view)) {
+            if !self.may_open(move |this, window, cx| this.open_view(view, focus, window, cx), window, cx) {
+                return;
+            }
+            self.story_doc.last = view;
+            self.story_doc.switcher.update(cx, |switcher, cx| switcher.set_shown(view, cx));
+            let open = match self.story_doc.kept.remove(&view) {
+                Some(open) => open,
+                None => self.new_view(view, window, cx),
+            };
+            self.set_open(open, cx);
+            // A kept view missed what changed since.
+            self.refresh_open_view(cx);
+            // The view starts with a row selected: the inspector shows it
+            // from the start, not only once the selection moves.
+            self.story_selection = self.view_selection(cx);
+            self.inspector_dirty = true;
+        }
+        if focus {
+            self.focus_open(window, cx);
+        }
+    }
+
+    fn new_view(&mut self, view: StoryView, window: &mut Window, cx: &mut Context<Self>) -> OpenDoc {
+        let state = self.view_states.get(view.key()).cloned().unwrap_or_default();
+        let switcher = self.story_doc.switcher.clone();
+        fn events<V: EventEmitter<StoryEvent>>(
+            view: &Entity<V>,
+            window: &Window,
+            cx: &mut Context<Workspace>,
+        ) -> Subscription {
+            cx.subscribe_in(view, window, |this, _, event, window, cx| this.on_story_event(event, window, cx))
+        }
+        let (doc, subscription) = match view {
+            StoryView::Timeline => {
+                let v = cx.new(|cx| {
+                    let mut v = TimelineView::new(&self.project, window, cx);
+                    v.set_switcher(switcher);
+                    v.restore_view_state(&state, cx);
+                    v
+                });
+                let s = events(&v, window, cx);
+                (Doc::Timeline(v), s)
+            }
+            StoryView::Knowledge => {
+                let v = cx.new(|cx| {
+                    let mut v = KnowledgeView::new(&self.project, window, cx);
+                    v.set_switcher(switcher);
+                    v.restore_view_state(&state, cx);
+                    v
+                });
+                let s = events(&v, window, cx);
+                (Doc::Knowledge(v), s)
+            }
+            StoryView::Threads => {
+                let v = cx.new(|cx| {
+                    let mut v = ThreadGraph::new(&self.project, window, cx);
+                    v.set_switcher(switcher);
+                    v.restore_view_state(&state, cx);
+                    v
+                });
+                let s = events(&v, window, cx);
+                (Doc::Threads(v), s)
+            }
+            StoryView::Findings => {
+                let scene = self.last_scene();
+                let v = cx.new(|cx| {
+                    let mut v = FindingsView::new(&self.project, cx);
+                    v.set_switcher(switcher);
+                    v.set_open_scene(scene, cx);
+                    v.restore_view_state(&state, cx);
+                    v
+                });
+                let s = events(&v, window, cx);
+                (Doc::Findings(v), s)
+            }
+            StoryView::Progress => {
+                let v = self.new_progress_view(window, cx);
+                v.update(cx, |v, _| v.set_switcher(switcher));
+                let s = events(&v, window, cx);
+                (Doc::Progress(v), s)
+            }
+        };
+        OpenDoc { target: BinderRef::View(view), doc, _subscription: subscription }
+    }
+
+    /// Give the open document what the project is now, if it's a view.
+    pub(super) fn refresh_open_view(&mut self, cx: &mut Context<Self>) {
+        let last_scene = self.last_scene();
+        let Some(open) = &self.open else { return };
+        match &open.doc {
+            Doc::Timeline(v) => v.update(cx, |v, cx| v.project_changed(&self.project, cx)),
+            Doc::Knowledge(v) => v.update(cx, |v, cx| v.project_changed(&self.project, cx)),
+            Doc::Threads(v) => v.update(cx, |v, cx| v.project_changed(&self.project, cx)),
+            Doc::Findings(v) => v.update(cx, |v, cx| {
+                v.set_open_scene(last_scene, cx);
+                v.project_changed(&self.project, cx);
+            }),
+            Doc::Progress(_) => self.refresh_progress(cx),
+            Doc::Scene(_)
+            | Doc::Entity(_)
+            | Doc::Type(_)
+            | Doc::Record(_)
+            | Doc::Calendar(_)
+            | Doc::Manual(_)
+            | Doc::Settings(_)
+            | Doc::Import(_) => {}
+        }
+    }
+
+    /// The scene open last, and its title: the Findings view's "In the open
+    /// scene".
+    fn last_scene(&self) -> Option<(Slug, String)> {
+        self.recent_items.iter().find_map(|id| {
+            let Some(BinderRef::Scene(id)) = BinderRef::parse(id) else { return None };
+            let title = self.project.scene(&id)?.meta().title.clone();
+            Some((id, title))
+        })
+    }
+
+    /// What the open story view has selected, if a view is open.
+    pub(super) fn view_selection(&self, cx: &App) -> Option<BinderRef> {
+        match &self.open.as_ref()?.doc {
+            Doc::Timeline(v) => v.read(cx).selected(),
+            Doc::Knowledge(v) => v.read(cx).selected(),
+            Doc::Threads(v) => v.read(cx).selected(),
+            Doc::Findings(v) => v.read(cx).selected(),
+            Doc::Scene(_)
+            | Doc::Entity(_)
+            | Doc::Type(_)
+            | Doc::Record(_)
+            | Doc::Calendar(_)
+            | Doc::Manual(_)
+            | Doc::Settings(_)
+            | Doc::Progress(_)
+            | Doc::Import(_) => None,
+        }
+    }
+
+    /// Open the Story document at the view shown last.
+    pub(super) fn open_story(&mut self, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
+        // Already open: whichever view it shows.
+        if let Some(BinderRef::View(_)) = self.open.as_ref().map(|open| &open.target) {
+            if focus {
+                self.focus_open(window, cx);
+            }
+            return;
+        }
+        self.open_view(self.story_doc.last, focus, window, cx);
+    }
+
+    /// Open the findings with one selected.
+    pub(super) fn open_finding(&mut self, id: Slug, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_view(StoryView::Findings, focus, window, cx);
+        let Some(Doc::Findings(view)) = self.open.as_ref().map(|open| &open.doc) else { return };
+        view.update(cx, |view, cx| view.reveal(&id, cx));
+        self.story_selection = self.view_selection(cx);
+        self.inspector_dirty = true;
+        self.select_in_binder(&BinderRef::Finding(id), cx);
+    }
+
+    // ---- Commands -----------------------------------------------------------
+
+    pub(super) fn story_doc_actions(div: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        div.on_action(cx.listener(|this, _: &OpenTimeline, window, cx| {
+            this.open_view(StoryView::Timeline, true, window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &OpenKnowledge, window, cx| {
+            this.open_view(StoryView::Knowledge, true, window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &OpenThreads, window, cx| {
+            this.open_view(StoryView::Threads, true, window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &OpenFindings, window, cx| {
+            this.open_view(StoryView::Findings, true, window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &super::OpenProgress, window, cx| {
+            this.open_view(StoryView::Progress, true, window, cx);
+        }))
+        .on_action(cx.listener(Self::on_open_story_view))
+    }
+
+    /// Drop the dropdown down, in the Story document.
+    fn on_open_story_view(&mut self, _: &OpenStoryView, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_story(true, window, cx);
+        // Not if the open document couldn't be left.
+        if matches!(self.open.as_ref().map(|open| &open.target), Some(BinderRef::View(_))) {
+            self.story_doc.switcher.update(cx, |switcher, cx| switcher.open(window, cx));
+        }
+    }
+}

@@ -46,6 +46,8 @@ pub struct ExternalChanges {
     pub events: BTreeSet<Slug>,
     pub facts: BTreeSet<Slug>,
     pub threads: BTreeSet<Slug>,
+    /// Findings, or the places of their passages.
+    pub findings: BTreeSet<Slug>,
 }
 
 impl ExternalChanges {
@@ -178,6 +180,7 @@ impl Project {
     ///
     /// - A scene whose prose changed has its annotations re-attached to the
     ///   new prose by fuzzy matching, as [`Self::reload_scene`] does.
+    /// - So are findings' passages in a scene that changed.
     /// - A missing `longhand.toml` or `structure.toml` is left alone (a
     ///   checkout in progress, say); the version in memory stays.
     /// - Anything under `proposals/` changing only sets
@@ -205,6 +208,7 @@ impl Project {
         changes.events = self.refresh_records::<Event>();
         changes.facts = self.refresh_records::<Fact>();
         changes.threads = self.refresh_records::<Thread>();
+        self.refresh_findings(&mut changes);
         changes.proposals = self.disk.proposals_changed(&self.root.join(crate::proposal::PROPOSALS_DIR));
         self.disk.finish();
         changes
@@ -251,6 +255,7 @@ impl Project {
 }
 
 mod bible;
+mod findings;
 mod manuscript;
 mod records;
 

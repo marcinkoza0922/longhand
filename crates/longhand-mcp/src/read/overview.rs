@@ -91,6 +91,9 @@ pub fn project_info(server: &mut Server) -> ToolResult {
     let proposals = project.proposals().0;
     let mine = proposals.iter().filter(|p| p.author == author).count();
     writeln!(out, "- Open proposals: {} ({mine} yours)", proposals.len()).ok();
+    let findings: Vec<_> = project.findings().into_iter().filter(|f| f.finding().status.is_open()).collect();
+    let mine = findings.iter().filter(|f| f.finding().author == author).count();
+    writeln!(out, "- Open findings: {} ({mine} yours; list_findings)", findings.len()).ok();
     writeln!(out, "- You are `{author}`").ok();
     match &server.agent.task {
         Some(task) => _ = writeln!(out, "- Current task: \"{task}\" (end it with end_task)"),

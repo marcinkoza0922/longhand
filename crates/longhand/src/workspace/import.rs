@@ -117,6 +117,7 @@ impl Workspace {
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)
+            | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Manual(_)

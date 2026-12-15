@@ -11,7 +11,7 @@ use longhand_core::vcs::{Author, CommitOutcome, Vcs};
 use serde_json::{Value, json};
 
 use crate::rpc::{self, Incoming, RpcError};
-use crate::{log, tools};
+use crate::{log, prompts, tools};
 
 /// The protocol version this server speaks.
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
@@ -20,7 +20,8 @@ const OLDER_VERSIONS: &[&str] = &["2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS: &str = "Access to a Longhand novel project. Read AGENTS.md in the project folder first: \
 the manuscript is read-only (leave comments and suggestions with add_annotation), records the writer wrote or \
-reviewed can only get proposals, and work is grouped in begin_task/end_task, one git commit per task.";
+reviewed can only get proposals, problems in the story are findings that describe and never fix \
+(add_finding), and work is grouped in begin_task/end_task, one git commit per task.";
 
 #[derive(Debug, Clone)]
 pub struct Options {
@@ -132,6 +133,11 @@ impl Server {
                 };
                 Ok(json!({ "content": [{ "type": "text", "text": text }], "isError": is_error }))
             }
+            "prompts/list" => Ok(prompts::definitions()),
+            "prompts/get" => {
+                self.project.refresh();
+                prompts::get(&self.project, &params)
+            }
             _ => Err(RpcError::new(rpc::METHOD_NOT_FOUND, format!("method not found: {method}"))),
         }
     }
@@ -148,7 +154,7 @@ impl Server {
         log(&format!("client {client:?}, writing as {}", self.agent.author()));
         Ok(json!({
             "protocolVersion": version,
-            "capabilities": { "tools": { "listChanged": false } },
+            "capabilities": { "tools": { "listChanged": false }, "prompts": { "listChanged": false } },
             "serverInfo": { "name": "longhand", "title": "Longhand", "version": env!("CARGO_PKG_VERSION") },
             "instructions": INSTRUCTIONS,
         }))

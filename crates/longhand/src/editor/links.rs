@@ -89,8 +89,8 @@ impl Finder for Linker {
 }
 
 /// Something in the text that a hover card can show: a linked or ambiguous
-/// name, an annotation (`super::annotations`) or a diagnostic
-/// (`super::diagnostics`).
+/// name, an annotation (`super::annotations`), a finding's passage
+/// (`super::findings`) or a diagnostic (`super::diagnostics`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Target {
     Entity { range: Range<usize>, id: Slug },
@@ -98,6 +98,9 @@ pub(super) enum Target {
     Ambiguous { range: Range<usize>, name: usize },
     /// A comment, suggestion or link override, by id.
     Annotation { range: Range<usize>, id: String },
+    /// A finding's passage, by its place among the finding's
+    /// (`super::findings`).
+    Finding { range: Range<usize>, id: Slug, passage: usize },
     /// `index` indexes the editor's diagnostics.
     Diagnostic { range: Range<usize>, index: usize },
 }
@@ -108,6 +111,7 @@ impl Target {
             Self::Entity { range, .. }
             | Self::Ambiguous { range, .. }
             | Self::Annotation { range, .. }
+            | Self::Finding { range, .. }
             | Self::Diagnostic { range, .. } => range,
         }
     }
@@ -269,11 +273,13 @@ impl SceneEditor {
     }
 
     /// What a card can show at `offset`, smallest first: a diagnostic (a
-    /// word), a name, then an annotation (often a phrase or more).
+    /// word), a name, then an annotation (often a phrase or more), then a
+    /// finding's passage (often a sentence).
     pub(super) fn target_at(&self, offset: usize) -> Option<Target> {
         self.diagnostic_target_at(offset)
             .or_else(|| self.links.as_ref().and_then(|l| l.target_at(offset)))
             .or_else(|| self.annotation_target_at(offset))
+            .or_else(|| self.finding_target_at(offset))
     }
 
     /// What is under a window position, if the pointer is over its glyphs.
@@ -385,6 +391,7 @@ impl SceneEditor {
         let anchor = self.anchor_bounds(target.range(), cx)?;
         let card = match target {
             Target::Annotation { id, .. } => self.render_annotation_card(id, window, cx)?,
+            Target::Finding { id, passage, .. } => self.render_finding_card(id, *passage, window, cx)?,
             Target::Diagnostic { index, .. } => self.render_diagnostic_card(*index, window, cx)?,
             Target::Entity { .. } | Target::Ambiguous { .. } => self.render_link_card(target, window, cx)?,
         };
@@ -455,7 +462,7 @@ impl SceneEditor {
                 )
                 .children(candidates)
             }
-            Target::Annotation { .. } | Target::Diagnostic { .. } => return None,
+            Target::Annotation { .. } | Target::Finding { .. } | Target::Diagnostic { .. } => return None,
         };
         Some(card.into_any_element())
     }

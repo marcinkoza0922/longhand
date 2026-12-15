@@ -20,7 +20,7 @@ impl Render for ThreadGraph {
         }
         let c = Colors::of(cx);
         let focused = self.focus.contains_focused(window, cx);
-        let root = v_flex()
+        let keys = div()
             .id("thread_graph")
             .key_context(CONTEXT)
             .track_focus(&self.focus)
@@ -36,14 +36,17 @@ impl Render for ThreadGraph {
             .on_action(cx.listener(Self::on_zoom_in))
             .on_action(cx.listener(Self::on_zoom_out))
             .on_action(cx.listener(Self::on_zoom_fit))
-            .size_full()
-            .overflow_hidden()
-            .bg(c.background)
-            .child(self.render_toolbar(c, window, cx));
-        let area = div().id("thread_graph_area").flex_1().min_h_0().relative().overflow_hidden();
+            .flex_1()
+            .min_h_0();
+        // The keys are the graph's, not the header's: its dropdown is typed in.
+        let toolbar = self.render_toolbar(c, window, cx);
+        let root = |area: Stateful<Div>| {
+            v_flex().size_full().overflow_hidden().bg(c.background).child(toolbar).child(keys.child(area))
+        };
+        let area = div().id("thread_graph_area").size_full().relative().overflow_hidden();
         let graph = self.model.graph.clone();
         if graph.lanes.is_empty() {
-            return root.child(
+            return root(
                 area.flex()
                     .items_center()
                     .justify_center()
@@ -117,7 +120,7 @@ impl Render for ThreadGraph {
             .size_full()
         };
 
-        root.child(
+        root(
             area.on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
                 .on_mouse_move(cx.listener(Self::on_mouse_move))
                 .on_scroll(cx.listener(Self::on_scroll))

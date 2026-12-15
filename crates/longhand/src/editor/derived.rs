@@ -36,6 +36,7 @@ impl SceneEditor {
                 }
                 None => self.follow_edit(range.clone(), new_len),
             }
+            self.findings.edited(&range, new_len);
             self.diagnostics.edited(range, new_len);
             if ix + 1 < edits.len() {
                 before = after.to_string();
@@ -53,6 +54,7 @@ impl SceneEditor {
             links.refresh(&self.text, &overrides);
         }
         self.sync_annotation_marks(cx);
+        self.sync_finding_marks(cx);
         self.hide_card(cx);
         self.restyle(cx);
         self.update_selection(cx);
@@ -120,6 +122,7 @@ impl SceneEditor {
             decorations.extend(links.decorations(theme));
         }
         decorations.extend(self.annotations.decorations(theme));
+        decorations.extend(self.finding_decorations(cx));
         decorations.extend(self.revision_decorations(cx));
         decorations.extend(self.diagnostics.decorations(theme));
         decorations

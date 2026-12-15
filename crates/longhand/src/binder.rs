@@ -15,12 +15,17 @@ pub enum BinderRef {
     Scene(Slug),
     EntityType(Slug),
     Entity(Slug),
-    /// The timeline, knowledge matrix or thread graph.
+    /// The Story row: the Story document, at the view shown last
+    /// (`docs/design/ui/views/story-switcher.md`).
+    Story,
+    /// The Story document at one of its views (not rows of the binder).
     View(StoryView),
     Calendar(Slug),
     Event(Slug),
     Fact(Slug),
     Thread(Slug),
+    /// A problem found in the story (`longhand_core::finding`).
+    Finding(Slug),
     /// The manual, open in the editor area (not in the binder).
     Manual,
     /// Settings, open in the editor area (not in the binder).
@@ -29,25 +34,29 @@ pub enum BinderRef {
     Import,
 }
 
-/// The views that open in the editor area, from the binder's Timeline,
-/// Knowledge, Threads and Progress rows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// The views of the Story document, in the order its dropdown lists them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum StoryView {
+    #[default]
     Timeline,
     Knowledge,
     Threads,
+    /// Problems found in the story, by agents and the writer.
+    Findings,
     /// Goals, words a day and sessions (`crate::progress`).
     Progress,
 }
 
 impl StoryView {
-    pub const ALL: [StoryView; 4] = [Self::Timeline, Self::Knowledge, Self::Threads, Self::Progress];
+    pub const ALL: [StoryView; 5] =
+        [Self::Timeline, Self::Knowledge, Self::Threads, Self::Findings, Self::Progress];
 
     pub fn key(self) -> &'static str {
         match self {
             Self::Timeline => "timeline",
             Self::Knowledge => "knowledge",
             Self::Threads => "threads",
+            Self::Findings => "findings",
             Self::Progress => "progress",
         }
     }
@@ -61,8 +70,15 @@ impl StoryView {
             Self::Timeline => "Timeline",
             Self::Knowledge => "Knowledge",
             Self::Threads => "Threads",
+            Self::Findings => "Findings",
             Self::Progress => "Progress",
         }
+    }
+
+    /// The view by its full name, where it stands among other things (the
+    /// pickers): "Story › Timeline".
+    pub fn path(self) -> String {
+        format!("Story › {}", self.label())
     }
 }
 
@@ -74,11 +90,13 @@ impl BinderRef {
             Self::Scene(id) => format!("scene:{id}").into(),
             Self::EntityType(id) => format!("type:{id}").into(),
             Self::Entity(id) => format!("entity:{id}").into(),
+            Self::Story => "story:".into(),
             Self::View(view) => format!("view:{}", view.key()).into(),
             Self::Calendar(id) => format!("calendar:{id}").into(),
             Self::Event(id) => format!("event:{id}").into(),
             Self::Fact(id) => format!("fact:{id}").into(),
             Self::Thread(id) => format!("thread:{id}").into(),
+            Self::Finding(id) => format!("finding:{id}").into(),
             Self::Manual => "manual:".into(),
             Self::Settings => "settings:".into(),
             Self::Import => "import:".into(),
@@ -93,11 +111,13 @@ impl BinderRef {
             "scene" => Self::Scene(slug()?),
             "type" => Self::EntityType(slug()?),
             "entity" => Self::Entity(slug()?),
+            "story" => Self::Story,
             "view" => Self::View(StoryView::from_key(rest)?),
             "calendar" => Self::Calendar(slug()?),
             "event" => Self::Event(slug()?),
             "fact" => Self::Fact(slug()?),
             "thread" => Self::Thread(slug()?),
+            "finding" => Self::Finding(slug()?),
             "manual" => Self::Manual,
             "settings" => Self::Settings,
             "import" => Self::Import,
@@ -129,6 +149,11 @@ impl BinderRef {
 pub const MANUSCRIPT: BinderRef = BinderRef::Group("manuscript");
 pub const UNPLACED: BinderRef = BinderRef::Group("unplaced");
 pub const BIBLE: BinderRef = BinderRef::Group("bible");
+/// The Story row's groups.
+pub const EVENTS: BinderRef = BinderRef::Group("events");
+pub const FACTS: BinderRef = BinderRef::Group("facts");
+pub const THREADS: BinderRef = BinderRef::Group("threads");
+pub const FINDINGS: BinderRef = BinderRef::Group("findings");
 pub const CALENDARS: BinderRef = BinderRef::Group("calendars");
 
 /// Build the binder tree for `project`. With a `filter`, only items whose
@@ -188,74 +213,60 @@ pub fn items(project: &Project, filter: &str) -> Vec<TreeItem> {
     if !filtering || !types.is_empty() {
         roots.push(TreeItem::new(BIBLE.id(), "Story bible").expanded(true).children(types));
     }
-    roots.extend(story_items(project, filtering, &hit));
-    if !filtering || hit(StoryView::Progress.label()) {
-        roots.push(TreeItem::new(BinderRef::View(StoryView::Progress).id(), StoryView::Progress.label()));
-    }
+    roots.extend(story_item(project, filtering, &hit));
     roots
 }
 
-/// The story views and their records (`docs/design/ui/views/README.md`):
-/// Timeline (calendars, then events in story order), Knowledge (facts) and
-/// Threads. A view's row opens the view.
-fn story_items(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) -> Vec<TreeItem> {
-    let record_item = |item: BinderRef, title: &str| TreeItem::new(item.id(), title.to_owned());
-    let mut roots = Vec::new();
+/// The Story row and the records under it, in groups: events in story
+/// order, facts, threads, findings (open first) and calendars. `None` when
+/// the filter leaves nothing of it.
+fn story_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) -> Option<TreeItem> {
+    let whole = !filtering || hit("Story");
+    // A group with the items the filter leaves: every item if it matches
+    // the group's own name. Without a filter an empty group is a plain row,
+    // whose menu makes the first record.
+    let group = |row: BinderRef, label: &'static str, items: Vec<(BinderRef, String)>| {
+        let all = whole || hit(label);
+        let children: Vec<TreeItem> = (items.into_iter())
+            .filter(|(_, title)| all || hit(title))
+            .map(|(item, title)| TreeItem::new(item.id(), title))
+            .collect();
+        (!filtering || !children.is_empty()).then(|| TreeItem::new(row.id(), label).expanded(filtering).children(children))
+    };
 
-    // Events in story order: dated ones by time, then the undated.
-    let event_ids: Vec<Slug> = (project.timeline().story.into_iter())
+    // Dated events by time, then the undated.
+    let events = (project.timeline().story.into_iter())
         .filter_map(|item| match item.item {
-            TimeRef::Event(id) => Some(id),
+            TimeRef::Event(id) => project.record::<Event>(&id),
             TimeRef::Scene(_) => None,
         })
+        .map(|e| (BinderRef::Event(e.id.clone()), e.title.clone()))
         .collect();
-    let all = !filtering || hit(StoryView::Timeline.label());
+    let facts = project.records::<Fact>().values().map(|f| (BinderRef::Fact(f.id.clone()), f.statement.clone())).collect();
+    let threads = project.records::<Thread>().values().map(|t| (BinderRef::Thread(t.id.clone()), t.title.clone())).collect();
+    let findings = (project.findings().into_iter())
+        .map(|f| (BinderRef::Finding(f.finding().id.clone()), f.finding().summary.clone()))
+        .collect();
     // The project's calendars, and the built-in Gregorian when it's the
     // default (the default first).
-    let calendars: Vec<_> = project
+    let calendars = project
         .calendars()
         .iter()
         .filter(|(id, _)| project.calendar_text(id).is_some() || *id == project.calendars().default_id())
-        .filter(|(_, c)| all || hit(&c.name))
-        .map(|(id, c)| record_item(BinderRef::Calendar(id.clone()), &c.name))
+        .map(|(id, c)| (BinderRef::Calendar(id.clone()), c.name.clone()))
         .collect();
-    let mut children = Vec::new();
-    if !calendars.is_empty() {
-        children.push(TreeItem::new(CALENDARS.id(), "Calendars").expanded(filtering).children(calendars));
-    }
-    children.extend(
-        event_ids
-            .iter()
-            .filter_map(|id| project.record::<Event>(id))
-            .filter(|e| all || hit(&e.title))
-            .map(|e| record_item(BinderRef::Event(e.id.clone()), &e.title)),
-    );
-    if all || !children.is_empty() {
-        roots.push(TreeItem::new(BinderRef::View(StoryView::Timeline).id(), "Timeline").expanded(filtering).children(children));
-    }
 
-    let all = !filtering || hit(StoryView::Knowledge.label());
-    let facts: Vec<_> = project
-        .records::<Fact>()
-        .values()
-        .filter(|f| all || hit(&f.statement))
-        .map(|f| record_item(BinderRef::Fact(f.id.clone()), &f.statement))
-        .collect();
-    if all || !facts.is_empty() {
-        roots.push(TreeItem::new(BinderRef::View(StoryView::Knowledge).id(), "Knowledge").expanded(filtering).children(facts));
-    }
-
-    let all = !filtering || hit(StoryView::Threads.label());
-    let threads: Vec<_> = project
-        .records::<Thread>()
-        .values()
-        .filter(|t| all || hit(&t.title))
-        .map(|t| record_item(BinderRef::Thread(t.id.clone()), &t.title))
-        .collect();
-    if all || !threads.is_empty() {
-        roots.push(TreeItem::new(BinderRef::View(StoryView::Threads).id(), "Threads").expanded(filtering).children(threads));
-    }
-    roots
+    let groups: Vec<TreeItem> = [
+        group(EVENTS, "Events", events),
+        group(FACTS, "Facts", facts),
+        group(THREADS, "Threads", threads),
+        group(FINDINGS, "Findings", findings),
+        group(CALENDARS, "Calendars", calendars),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    (whole || !groups.is_empty()).then(|| TreeItem::new(BinderRef::Story.id(), "Story").expanded(filtering).children(groups))
 }
 
 fn capitalize(s: &str) -> String {

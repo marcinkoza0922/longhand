@@ -1,6 +1,6 @@
 //! The tools: their definitions (what the model reads to learn the rules)
 //! and dispatch. Read tools live in `read.rs` and `search.rs`, write tools
-//! and tasks in `write.rs`; their definitions are grouped in `tools/…`.
+//! and tasks in `write.rs`, findings in `findings.rs`; their definitions are grouped in `tools/…`.
 
 use std::panic::AssertUnwindSafe;
 
@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json};
 use crate::log;
 use crate::server::Server;
 
+mod findings;
 mod reading;
 mod story;
 mod writing;
@@ -31,7 +32,7 @@ struct Tool {
 }
 
 /// Every tool, in the order `tools/list` gives them.
-const GROUPS: &[&[Tool]] = &[reading::TOOLS, story::READ, writing::BIBLE, story::WRITE, writing::REVIEW];
+const GROUPS: &[&[Tool]] = &[reading::TOOLS, story::READ, writing::BIBLE, story::WRITE, findings::TOOLS, writing::REVIEW];
 
 fn all() -> impl Iterator<Item = &'static Tool> {
     GROUPS.iter().flat_map(|group| group.iter())
@@ -102,6 +103,13 @@ pub fn call(server: &mut Server, name: &str, arguments: &Map<String, Value>) -> 
 
 /// A tool's arguments, with typed access that explains mistakes.
 pub struct Args<'a>(&'a Map<String, Value>);
+
+impl<'a> Args<'a> {
+    /// The keys of an object inside an argument.
+    pub fn new(map: &'a Map<String, Value>) -> Self {
+        Self(map)
+    }
+}
 
 impl Args<'_> {
     /// Every argument as given, `null`s included (a `null` removes a value

@@ -45,7 +45,8 @@ impl Workspace {
             BinderRef::Event(id) => (self.record_path(RecordKind::Event, id), DiffKind::Record),
             BinderRef::Fact(id) => (self.record_path(RecordKind::Fact, id), DiffKind::Record),
             BinderRef::Thread(id) => (self.record_path(RecordKind::Thread, id), DiffKind::Record),
-            BinderRef::Group(_) | BinderRef::Chapter(_) | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
+            BinderRef::Finding(id) => (self.project.finding_path(id), DiffKind::Record),
+            BinderRef::Group(_) | BinderRef::Chapter(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
                 return None;
             }
         };
@@ -58,7 +59,8 @@ impl Workspace {
             BinderRef::Event(_) => "Event",
             BinderRef::Fact(_) => "Fact",
             BinderRef::Thread(_) => "Thread",
-            BinderRef::Group(_) | BinderRef::Chapter(_) | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => "",
+            BinderRef::Finding(_) => "Finding",
+            BinderRef::Group(_) | BinderRef::Chapter(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => "",
         };
         let title = self.title_of(target).unwrap_or_else(|| path.clone());
         let label = if kind_label.is_empty() { title } else { format!("{kind_label} {title}") };
@@ -249,6 +251,8 @@ impl Workspace {
             self.project.record::<longhand_core::story::Fact>(&id).map(|_| BinderRef::Fact(id))
         } else if let Some(id) = in_dir(RecordKind::Thread.dir(), ".toml") {
             self.project.record::<longhand_core::story::Thread>(&id).map(|_| BinderRef::Thread(id))
+        } else if let Some(id) = in_dir(longhand_core::finding::FINDINGS_DIR, ".toml") {
+            self.project.finding(&id).map(|_| BinderRef::Finding(id))
         } else {
             let file = Path::new(path);
             let stem = file.file_stem()?.to_str()?;

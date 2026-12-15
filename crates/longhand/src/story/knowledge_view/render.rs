@@ -65,7 +65,7 @@ impl Render for KnowledgeView {
         let body =
             if self.matrix.facts.is_empty() { self.render_empty(c) } else { self.render_grid(window, focused, c, cx) };
         let history = if self.matrix.facts.is_empty() { None } else { Some(self.render_history(c, cx)) };
-        v_flex()
+        let keys = v_flex()
             .id("knowledge_view")
             .key_context(CONTEXT)
             .track_focus(&self.focus)
@@ -90,12 +90,12 @@ impl Render for KnowledgeView {
             .on_action(cx.listener(Self::on_set_believes_false))
             .on_action(cx.listener(Self::on_set_forgot))
             .on_action(cx.listener(Self::on_remove_change))
-            .size_full()
-            .bg(c.bg)
-            .text_color(c.fg)
-            .child(scrubber)
+            .flex_1()
+            .min_h_0()
             .child(div().flex_1().min_h_0().child(body))
             .when(!self.matrix.facts.is_empty(), |this| this.child(self.render_legend(c, cx)))
-            .children(history)
+            .children(history);
+        // The keys are the matrix's, not the header's: its dropdown is typed in.
+        v_flex().size_full().bg(c.bg).text_color(c.fg).child(scrubber).child(keys)
     }
 }

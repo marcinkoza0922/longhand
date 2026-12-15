@@ -325,8 +325,8 @@ fn progress_opens_from_its_key(cx: &mut TestAppContext) {
         assert!(matches!(open.doc, Doc::Progress(_)));
         assert_eq!(
             ws.binder.read(cx).selected_item().map(|i| i.id.to_string()).as_deref(),
-            Some("view:progress"),
-            "the binder has a row for it"
+            Some("story:"),
+            "the binder has one row for the Story document"
         );
     });
     let data = progress_data(&workspace, cx);
@@ -337,12 +337,13 @@ fn progress_opens_from_its_key(cx: &mut TestAppContext) {
     assert_eq!(data.sessions.len(), 4);
     assert!(data.sessions[0].1, "the running session first");
 
-    // Escape goes to the binder, and Enter on Progress's row opens it again.
+    // Escape goes to the binder, and Enter on the Story row opens it again: the
+    // view shown last.
     cx.simulate_keystrokes("escape ctrl-1");
     workspace.update(cx, |ws, cx| ws.select_in_binder(&BinderRef::Scene(Slug::new("untitled-scene").unwrap()), cx));
     cx.run_until_parked();
     assert!(workspace.read_with(cx, |ws, _| ws.progress_view().is_none()));
-    workspace.update(cx, |ws, cx| ws.select_in_binder(&BinderRef::View(StoryView::Progress), cx));
+    workspace.update(cx, |ws, cx| ws.select_in_binder(&BinderRef::Story, cx));
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert!(workspace.read_with(cx, |ws, _| ws.progress_view().is_some()));

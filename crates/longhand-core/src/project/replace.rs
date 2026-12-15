@@ -1,7 +1,7 @@
 //! Replacing text in a document that isn't open in the app
 //! (`docs/design/editor/find-replace.md#replace`): a scene's prose, with
-//! its annotations moved exactly as the edits move them (and the edits
-//! marked in an active revision pass); an entity sheet's fields and prose;
+//! its annotations and findings' passages moved exactly as the edits move
+//! them (and the edits marked in an active revision pass); an entity sheet's fields and prose;
 //! a story record's text; a note.
 
 use std::path::{Component, Path};
@@ -93,8 +93,12 @@ impl Project {
         // Replay the edits (last first) on the annotations, as the editor
         // follows edits.
         let mut annotations = self.annotations(id);
+        let mut passages = self.scene_passages(id);
         let mut current = before;
         for (range, with) in done {
+            for passage in &mut passages {
+                passage.apply_edit(&range, with.len());
+            }
             match pass {
                 Some(pass) => {
                     annotations.mark_edit(&current, range.clone(), &with, pass);
@@ -109,7 +113,7 @@ impl Project {
         if !annotations.is_empty() || !self.annotations(id).is_empty() {
             self.set_annotations(id, annotations)?;
         }
-        Ok(())
+        self.save_passages(id, &passages)
     }
 
     fn replace_in_entity(&mut self, id: &Slug, edits: &[Replacement]) -> Result<()> {

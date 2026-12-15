@@ -228,8 +228,9 @@ impl Workspace {
             BinderRef::Fact(id) => self.delete_record(RecordKind::Fact, id, window, cx),
             BinderRef::Thread(id) => self.delete_record(RecordKind::Thread, id, window, cx),
             BinderRef::Calendar(id) => self.delete_calendar(id, window, cx),
+            BinderRef::Finding(id) => self.ask_to_delete_finding(id, window, cx),
             // Nothing that can be deleted.
-            BinderRef::Group(_) | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {}
+            BinderRef::Group(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {}
         }
     }
 

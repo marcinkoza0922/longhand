@@ -122,7 +122,7 @@ fn stale_marks(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec
     workspace.read_with(cx, |ws, _| {
         let mut ids: Vec<String> = (ws.stale_ids.keys())
             .map(|id| id.to_string())
-            .filter(|id| !id.starts_with("view:") && !id.starts_with("type:") && !id.starts_with("group:"))
+            .filter(|id| !id.starts_with("story:") && !id.starts_with("type:") && !id.starts_with("group:"))
             .collect();
         ids.sort();
         ids
@@ -302,7 +302,8 @@ fn stale_marks_follow_scene_edits_and_mark_up_to_date(cx: &mut TestAppContext) {
     edit_scene("Rain. ", cx);
     assert_eq!(stale_marks(&workspace, cx), ["entity:mara-voss", "fact:owes"]);
     workspace.read_with(cx, |ws, _| {
-        assert_eq!(ws.stale_ids.get(&BinderRef::View(StoryView::Knowledge).id()), Some(&1), "its group counts it");
+        assert_eq!(ws.stale_ids.get(&binder::FACTS.id()), Some(&1), "its group counts it");
+        assert_eq!(ws.stale_ids.get(&BinderRef::Story.id()), Some(&1), "and the Story row, for when it's collapsed");
     });
     let Subject::Scene(info) = subject(&workspace, cx) else { panic!("a scene is open") };
     assert!(info.based_on.iter().all(|(.., stale)| *stale), "marked in the scene's inspector");
@@ -402,8 +403,10 @@ fn the_binder_lists_events_in_story_order(cx: &mut TestAppContext) {
     let project = Project::open(&root).unwrap();
     assert!(project.problems.is_empty(), "{:?}", project.problems);
     let items = binder::items(&project, "");
-    let timeline = items.iter().find(|i| i.id == BinderRef::View(StoryView::Timeline).id()).unwrap();
-    let events: Vec<_> = (timeline.children.iter())
+    let story = items.iter().find(|i| i.id == BinderRef::Story.id()).unwrap();
+    let groups: Vec<_> = story.children.iter().map(|i| i.label.to_string()).collect();
+    assert_eq!(groups, ["Events", "Facts", "Threads", "Findings", "Calendars"]);
+    let events: Vec<_> = (story.children[0].children.iter())
         .filter_map(|i| match BinderRef::parse(&i.id) {
             Some(BinderRef::Event(id)) => Some(id.to_string()),
             _ => None,
@@ -435,7 +438,6 @@ fn enter_in_the_binder_opens_story_records_and_views(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     for item in [
         BinderRef::Event(slug("arrives")),
-        BinderRef::View(StoryView::Knowledge),
         BinderRef::Calendar(slug("gregorian")),
     ] {
         workspace.update_in(cx, |ws, window, cx| {

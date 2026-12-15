@@ -97,3 +97,4 @@ fn ship_type(project: &mut Project) -> Slug {
 mod annotations;
 mod entities;
 mod entity_types;
+mod findings;

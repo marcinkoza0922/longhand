@@ -40,8 +40,12 @@ pub struct UiState {
     /// Binder ids (`scene:dockside`) of recently opened items, most recent first.
     pub recent: Vec<String>,
     /// What each story view remembers (order, lanes, position), by view key
-    /// (`timeline`, `knowledge`, `threads`).
+    /// (`timeline`, `knowledge`, `threads`, `findings`).
     pub views: std::collections::BTreeMap<String, toml::Table>,
+    /// The view the Story document showed last (`timeline`, `findings`…).
+    pub story_view: Option<String>,
+    /// Findings aren't marked in the prose.
+    pub hide_findings: bool,
     /// The active revision pass's id (`docs/design/revision-tools.md`).
     pub revision_pass: Option<String>,
     /// Revision marks are hidden.

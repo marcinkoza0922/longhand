@@ -17,7 +17,7 @@ Switch with **Use the Standard keymap**, **Use the Helix keymap** or **Use the V
 
 The Helix and Vim presets are built on top of Standard: Standard's Ctrl-chords keep working unless the preset uses the key for something else. They add modal editing in the scene editor and single-letter keys in the panels: `j` and `k` to move in lists, `/` to filter, and so on.
 
-Most Standard chords use `Ctrl+Alt` with a letter, because many plain `Ctrl` chords are already taken by the text fields and by desktops. Some keys are sequences: press the first chord, release, then the next key. The story views, for example, are {workspace::OpenTimeline}, {workspace::OpenKnowledge} and {workspace::OpenThreads}.
+Most Standard chords use `Ctrl+Alt` with a letter, because many plain `Ctrl` chords are already taken by the text fields and by desktops. Some keys are sequences: press the first chord, release, then the next key. The story views, for example, are {workspace::OpenTimeline}, {workspace::OpenKnowledge}, {workspace::OpenThreads} and {workspace::OpenFindings}.
 
 ### The leader key
 <!-- keywords: space key, prefix key -->
@@ -133,7 +133,7 @@ In the Helix and Vim presets, `:` opens the palette too, like a command line. A 
 | `comment` | **Add comment…** |
 | `review` | **Review proposals and agents' notes** |
 | `history`, `log` | **Show history** |
-| `timeline`, `knowledge`, `threads` | Open the timeline, the knowledge matrix, the thread graph |
+| `timeline`, `knowledge`, `threads`, `findings`, `progress` | Open the timeline, the knowledge matrix, the thread graph, the findings, progress |
 | `export` | **Export…** |
 | `import` | **Import manuscript…** |
 
@@ -219,7 +219,7 @@ Longhand reads the file again when you save it. **Reload keymaps** ({longhand::R
 | `Inspector` | The inspector |
 | `BottomPanel` | Review, Diagnostics and History |
 | `Search` | The bottom panel's Search tab; its results are `SearchResults`, its fields `SearchQuery > Input` and `SearchReplace > Input` |
-| `TimelineView`, `KnowledgeView`, `ThreadGraph` | The story views |
+| `TimelineView`, `KnowledgeView`, `ThreadGraph`, `FindingsView` | The story views |
 | `RecordSheet` | An event's, fact's or thread's sheet |
 | `CalendarEditor` | A calendar's text |
 | `Manual` | This manual |
@@ -287,6 +287,8 @@ Every command, with its key in your keymap.
 | **Open the timeline** | {workspace::OpenTimeline} |
 | **Open the knowledge matrix** | {workspace::OpenKnowledge} |
 | **Open the thread graph** | {workspace::OpenThreads} |
+| **Open findings** | {workspace::OpenFindings} |
+| **Open Story view…** | {workspace::OpenStoryView} |
 | **Go to scene…** | {picker::Scenes} |
 | **Go to entity…** | {picker::Entities} |
 | **Go to anything…** | {picker::Everything} |
@@ -422,6 +424,17 @@ See [Find and replace in the project](writing.md#find-and-replace-in-the-project
 | **Thread graph: zoom in** | {thread_graph::ZoomIn} |
 | **Thread graph: zoom out** | {thread_graph::ZoomOut} |
 | **Thread graph: fit to the view** | {thread_graph::ZoomFit} |
+
+**Findings.** The keys that select a row are the timeline's. `Delete` deletes the selected finding, after asking. `Escape` goes to the binder.
+
+| Command | Key |
+|---|---|
+| **Findings: go to the selected finding's first passage** | {findings_view::OpenSelected} |
+| **Findings: switch status (open, dismissed, resolved, all)** | {findings_view::CycleStatus} |
+| **Findings: show one kind…** | {findings_view::FilterKind} |
+| **Findings: only those in the open scene, or all** | {findings_view::ToggleInScene} |
+
+These have no key until you [give them one](#changing-keys): **Next finding passage**, **Previous finding passage**, **New finding from selection…**, **Add selection to finding…**, **Dismiss finding…**, **Resolve finding**, **Reopen finding** and **Show or hide findings in the prose**.
 
 See [Story records and views](story.md).
 

@@ -51,8 +51,9 @@ impl Project {
     ///
     /// The scene's annotations in memory are re-attached to the new prose,
     /// as if it had been edited outside the app, so their ranges stay
-    /// valid; the annotations file isn't written. The app, which knows the
-    /// exact ranges, calls [`Self::set_annotations`] right after.
+    /// valid; the annotations file isn't written. So are findings'
+    /// passages. The app, which knows the exact ranges, calls
+    /// [`Self::set_annotations`] and [`Self::save_passages`] right after.
     pub fn overwrite_scene_prose(&mut self, id: &Slug, prose: &str) -> Result<()> {
         let path = self.scene_path(id);
         let scene = self.scenes.get_mut(id).ok_or_else(|| no_scene(id))?;
@@ -66,6 +67,7 @@ impl Project {
             annotations.attach(prose);
         }
         *scene = updated;
+        self.replace_scene_passages(id);
         self.words.insert(id.clone(), crate::text::word_count(prose));
         self.update_scene_mentions(id);
         Ok(())
@@ -81,6 +83,7 @@ impl Project {
         let (scene, wrong_id) = parse_scene(id, &path, &text)?;
         self.words.insert(id.clone(), crate::text::word_count(scene.prose()));
         self.scenes.insert(id.clone(), scene);
+        self.replace_scene_passages(id);
         let notes = self.annotations_path(id);
         self.problems.retain(|p| p.path != notes && p.path != path);
         let mut problems: Vec<Problem> = wrong_id.into_iter().collect();
@@ -117,8 +120,8 @@ impl Project {
 
     /// Change a scene's id: its file name, its frontmatter `id`, and every
     /// reference to it: the place in `structure.toml`, the scene's
-    /// annotations file, and story records, scenes' times and sheets'
-    /// `source_hashes` (`docs/design/file-formats/story-records.md`, "Ids").
+    /// annotations file, findings' passages, and story records, scenes'
+    /// times and sheets' `source_hashes` (`docs/design/file-formats/story-records.md`, "Ids").
     pub fn change_scene_id(&mut self, id: &Slug, new_id: &Slug) -> Result<()> {
         if id == new_id {
             return Ok(());
@@ -252,7 +255,7 @@ impl Project {
     }
 
     /// Delete a scene's file and its annotations file, and remove it from
-    /// the manuscript.
+    /// the manuscript. Findings' passages in it are orphaned.
     ///
     /// The files are gone from the folder but not from history: callers
     /// commit a snapshot first, so the scene can be restored.
@@ -266,6 +269,7 @@ impl Project {
         self.mentions.remove_scene(id);
         self.annotations.remove(id);
         self.annotation_files.remove(id);
+        self.replace_scene_passages(id);
         remove_file_if_exists(&self.annotations_path(id))?;
         remove_file_if_exists(&path)
     }

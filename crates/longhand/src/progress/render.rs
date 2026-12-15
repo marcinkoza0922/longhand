@@ -1,5 +1,6 @@
-//! Drawing Progress: the manuscript meter, the tiles, the goals form, the
-//! chapters and the sessions, in one scrolling column (`Render`).
+//! Drawing Progress: the header with the view dropdown, then the manuscript
+//! meter, the tiles, the goals form, the chapters and the sessions, in one
+//! scrolling column (`Render`).
 
 use gpui_kit::component::input::Input;
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -11,7 +12,10 @@ use longhand_core::stats::{self, PACE_DAYS};
 
 use super::text::{duration, format_u64, plural, short_date, signed, streak_text, summary_lines};
 use super::{CONTEXT, ProgressView, WIDTH};
+use crate::binder::StoryView;
 use crate::sheet::{form_row, tab_moves_focus};
+use crate::story::switcher::view_title;
+use crate::story::toolbar::header;
 use crate::workspace::format_count;
 
 #[derive(Clone, Copy)]
@@ -252,12 +256,7 @@ impl Render for ProgressView {
             .pt_4()
             .pb_8()
             .gap_6()
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(div().text_xs().text_color(c.muted).child("PROGRESS"))
-                    .child(self.render_manuscript(c)),
-            )
+            .child(self.render_manuscript(c))
             .child(self.render_tiles(c))
             .child(
                 div()
@@ -269,12 +268,13 @@ impl Render for ProgressView {
             .child(self.render_goals(cx))
             .child(self.render_chapters(c))
             .child(self.render_sessions(c));
-        tab_moves_focus(
+        let keys = tab_moves_focus(
             div()
                 .id("progress")
                 .key_context(CONTEXT)
                 .track_focus(&self.focus)
-                .size_full()
+                .flex_1()
+                .min_h_0()
                 .on_action(cx.listener(Self::on_focus_goals))
                 .on_action(cx.listener(Self::on_leave_field))
                 .on_action(cx.listener(Self::on_scroll_up))
@@ -292,6 +292,11 @@ impl Render for ProgressView {
                         .child(h_flex().w_full().justify_center().child(column))
                         .vertical_scrollbar(&self.scroll),
                 ),
-        )
+        );
+        // The keys are the page's, not the header's: its dropdown is typed in.
+        v_flex()
+            .size_full()
+            .child(header(cx).child(view_title(self.switcher.as_ref(), StoryView::Progress)))
+            .child(keys)
     }
 }

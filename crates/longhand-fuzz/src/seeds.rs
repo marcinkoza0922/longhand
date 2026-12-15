@@ -88,9 +88,10 @@ pub fn files() -> Seeds {
         format!("7{kind}"),
         format!("8{CALENDAR}"),
         format!("9{}", sample!("proposals/p-7c1e.toml")),
-        format!(":{}", sample!("stats/sessions.jsonl")),
-        format!(";# Mine\n\n{}\nold\n{}\n", longhand_core::generated::BEGIN_MARKER, longhand_core::generated::END_MARKER),
-        ";{\"mcpServers\": {\"other\": {}}}".to_owned(),
+        format!(":{}", sample!("findings/whose-letter-it-is.toml")),
+        format!(";{}", sample!("stats/sessions.jsonl")),
+        format!("<# Mine\n\n{}\nold\n{}\n", longhand_core::generated::BEGIN_MARKER, longhand_core::generated::END_MARKER),
+        "<{\"mcpServers\": {\"other\": {}}}".to_owned(),
     ])
 }
 
@@ -202,6 +203,12 @@ upsert_entity_type {"name":"Ship","plural":"ships","fields":[{"key":"captain","k
 get_threads {}
 list_stale {}
 list_proposals {}"#,
+        r#"add_finding {"kind":"loose-end","summary":"The bell.","passages":[{"scene":"untitled-scene","quote":"a bell was ringing","note":"Why?"}],"records":["event:mara-arrives"]}
+update_finding {"id":"the-bell","summary":"Which bell?","add_passages":[{"scene":"the-letter","quote":"It was short"}],"remove_passages":[1]}
+list_findings {"status":"all"}
+{"jsonrpc":"2.0","id":3,"method":"prompts/list"}
+{"jsonrpc":"2.0","id":4,"method":"prompts/get","params":{"name":"find_problems","arguments":{"scope":"chapter-1","kinds":"plot-hole"}}}
+update_finding {"id":"the-bell","withdraw":true}"#,
     ]
     .map(str::to_owned))
 }
@@ -252,6 +259,7 @@ pub const MCP: &[&str] = &[
     "project_info", "list_structure", "read_scene", "list_entity_types", "list_entities", "read_entity", "search", "list_mentions",
     "list_annotations", "get_timeline", "get_knowledge", "get_threads", "list_stale", "upsert_event", "upsert_fact", "upsert_thread",
     "upsert_entity", "upsert_entity_type", "add_annotation", "resolve_annotation", "list_proposals", "begin_task", "end_task",
+    "list_findings", "add_finding", "update_finding", "\"passages\":", "\"summary\":", "\"plot-hole\"", "\"the-red-ink\"",
     "\"id\":", "\"scene\":", "\"paragraph\":", "\"quote\":", "\"fields\":", "\"time\":", "\"at\":", "\"after\":", "\"offset\":", "\"calendar\":",
     "\"states\":", "\"changes\":", "\"who\":", "\"aliases\":", "\"prose\":", "null", "[]", "{}", "-1", "1e99", "\"../x\"", "\"mara-voss\"",
     "\"the-letter\"", "\"\\u0000\"", "\"\\n---\\n\"", "\"1182-03-14\"", "\n",

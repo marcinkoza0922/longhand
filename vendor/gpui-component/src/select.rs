@@ -442,6 +442,10 @@ where
             return;
         }
         self.set_open(true, cx);
+        // Rendering sets this too, but a select that hasn't been drawn yet
+        // would put the keyboard in the list instead of its search field.
+        let searchable = self.searchable;
+        self.state.list.update(cx, |list, cx| list.set_searchable(searchable, cx));
         self.state.list.focus_handle(cx).focus(window, cx);
     }
 

@@ -42,8 +42,9 @@ cargo xtask <command>
 Commands:
   shot [OPTIONS] [ITEM...]   Launch Longhand on each ITEM in turn and screenshot the window.
                              ITEM is a binder id: scene:<id>, entity:<id>, type:<id>,
-                             event:<id>, fact:<id>, thread:<id>, calendar:<id>, or
-                             view:timeline, view:knowledge, view:threads, view:progress, or
+                             event:<id>, fact:<id>, thread:<id>, finding:<id>,
+                             calendar:<id>, or view:timeline, view:knowledge,
+                             view:threads, view:findings, view:progress, or
                              manual:<chapter>[#<section>] for the manual there
                              (manual:keyboard.md#pickers; manual: alone for its start),
                              settings:[<page>] for Settings at a page (settings:Keyboard),
@@ -55,6 +56,7 @@ Commands:
       --view VIEW            source | preview | rendered (default source)
       --wait SECONDS         How long the window gets before the shot (default 4)
       --annotation ID        In a scene, show this annotation with its hover card
+                             (finding:<id>: that finding's first passage)
                              (sets LONGHAND_SHOW_ANNOTATION for the app)
       --keys KEYS            Press these keys a second after opening (and after
                              --annotation): keystrokes separated by spaces, text in

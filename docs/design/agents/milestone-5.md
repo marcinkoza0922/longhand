@@ -7,8 +7,9 @@
   the GUI.
 - MCP over stdio, newline-delimited JSON-RPC 2.0, written by hand on
   `serde_json` (no SDK, no async runtime). Protocol version `2025-06-18`,
-  with fallback to what the client asks for when it's an older one. Tools
-  only: no resources, prompts or sampling. Results are text written for a
+  with fallback to what the client asks for when it's an older one. Tools,
+  and since milestone 14 one prompt ([Findings](../ui/views/findings.md#the-agent)):
+  no resources or sampling. Results are text written for a
   model (Markdown, with TOML for records); a refused write is a tool error
   (`isError`) whose message says what to do instead.
 - **Author.** The client's `clientInfo.name`, as a slug: `agent:<name>` on

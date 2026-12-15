@@ -25,6 +25,7 @@ const PLACES: &[(&[&str], &str)] = &[
     (&["TimelineView"], "in the timeline"),
     (&["KnowledgeView"], "in the knowledge matrix"),
     (&["ThreadGraph"], "in the thread graph"),
+    (&["FindingsView"], "in the findings"),
     (&["RecordSheet", "Input"], "in a story record's fields"),
     (&["RecordSheet"], "in a story record"),
     (&["CalendarEditor"], "in a calendar"),

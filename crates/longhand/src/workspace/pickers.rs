@@ -5,7 +5,7 @@ use longhand_core::Slug;
 use longhand_core::story::{Event, Fact, Thread};
 
 use super::{MoveSceneToChapter, Workspace};
-use crate::binder::BinderRef;
+use crate::binder::{BinderRef, StoryView};
 use crate::commands;
 use crate::picker::{self, Picker, PickerItem};
 
@@ -76,6 +76,7 @@ impl Workspace {
             entries.push((BinderRef::Scene(id.clone()), PickerItem::new(self.scene_title(id)).detail("Unplaced scene")));
         }
         entries.extend(self.entity_items());
+        entries.extend(StoryView::ALL.map(|v| (BinderRef::View(v), PickerItem::new(v.path()).detail("Story view"))));
         let (targets, mut items): (Vec<BinderRef>, Vec<PickerItem>) = entries.into_iter().unzip();
         // Then the manual's sections, after the novel's own items.
         let (sections, manual): (Vec<String>, Vec<PickerItem>) = super::manual::manual_items(false, cx).into_iter().unzip();
@@ -124,8 +125,10 @@ impl Workspace {
                     BinderRef::EntityType(id) => {
                         PickerItem::new(self.project.entity_type(id)?.name.clone()).detail("Entity type")
                     }
+                    BinderRef::View(view) => PickerItem::new(view.path()).detail("Story view"),
                     BinderRef::Group(_)
-                    | BinderRef::View(_)
+                    | BinderRef::Story
+                    | BinderRef::Finding(_)
                     | BinderRef::Calendar(_)
                     | BinderRef::Event(_)
                     | BinderRef::Fact(_)
@@ -280,11 +283,13 @@ impl Workspace {
             BinderRef::Entity(id) => self.project.entity(id).map(|e| e.meta().name.clone()),
             BinderRef::EntityType(id) => self.project.entity_type(id).map(|t| format!("{} (type)", t.name)),
             BinderRef::Group(_) => None,
-            BinderRef::View(view) => Some(view.label().to_owned()),
+            BinderRef::Story => Some("Story".to_owned()),
+            BinderRef::View(view) => Some(view.path()),
             BinderRef::Calendar(id) => self.project.calendars().get(id).map(|c| format!("{} (calendar)", c.name)),
             BinderRef::Event(id) => self.project.record::<Event>(id).map(|r| r.title.clone()),
             BinderRef::Fact(id) => self.project.record::<Fact>(id).map(|r| r.statement.clone()),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).map(|r| r.title.clone()),
+            BinderRef::Finding(id) => self.project.finding(id).map(|f| f.finding().summary.clone()),
             BinderRef::Manual => Some("Manual".to_owned()),
             BinderRef::Settings => Some("Settings".to_owned()),
             BinderRef::Import => self.import.as_ref().map(|i| format!("Import: {}", i.name)),

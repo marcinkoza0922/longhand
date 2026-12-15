@@ -79,8 +79,8 @@ when a session started.
 <!-- keywords: statistics, stats, dashboard, word count history -->
 
 Open it with **Open progress** ({workspace::OpenProgress}) or by clicking
-the session count in the status bar. It opens in the editor area, like the
-story views, and shows:
+the session count in the status bar. It is one of the views of [the
+Story document](story.md#the-story-document), and shows:
 
 - the manuscript against your word target, as a bar, with the words left;
 - with a deadline, the words a day you need to make it;

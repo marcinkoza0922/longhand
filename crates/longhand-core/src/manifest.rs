@@ -85,6 +85,8 @@ pub enum StartupOpen {
     Progress,
     /// The timeline.
     Timeline,
+    /// The findings: plot holes, loose ends and the like.
+    Findings,
     /// Nothing: the editor area is empty.
     None,
 }

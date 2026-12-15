@@ -66,8 +66,8 @@ key you want, with any modifiers. Escape leaves it as it was.
 
 **Startup › What opens with a project** chooses what you see when a
 project opens: **Where you left off** (the item you had open, with the
-cursor where you left it; the default), **Progress**, **The timeline**, or
-**Nothing**. A novel can choose its own in Novel settings (**Novel › What
+cursor where you left it; the default), **Progress**, **The timeline**,
+**Findings**, or **Nothing**. A novel can choose its own in Novel settings (**Novel › What
 opens with this novel**), which wins over yours; its first choice, **Use
 my setting**, names yours. Where the open novel chooses its own, the row
 in Settings says so ("This novel uses Progress"); click that to go to the

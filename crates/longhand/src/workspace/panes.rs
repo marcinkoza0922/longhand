@@ -38,6 +38,7 @@ impl Workspace {
             Some(Doc::Timeline(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Knowledge(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Threads(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
+            Some(Doc::Findings(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Record(sheet)) => sheet.update(cx, |sheet, cx| sheet.focus(window, cx)),
             Some(Doc::Calendar(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
             Some(Doc::Manual(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
@@ -72,6 +73,7 @@ impl Workspace {
             Some(Doc::Timeline(v)) => v.clone().into_any_element(),
             Some(Doc::Knowledge(v)) => v.clone().into_any_element(),
             Some(Doc::Threads(v)) => v.clone().into_any_element(),
+            Some(Doc::Findings(v)) => v.clone().into_any_element(),
             Some(Doc::Record(sheet)) => sheet.clone().into_any_element(),
             Some(Doc::Calendar(editor)) => editor.clone().into_any_element(),
             Some(Doc::Manual(v)) => v.clone().into_any_element(),
@@ -107,7 +109,8 @@ impl Render for Workspace {
         self.sync_bottom_panel(cx);
         let counts = self.word_counts(cx);
         let main = self.render_columns(&counts, window, cx);
-        Self::search_actions(Self::revision_actions(v_flex().id("workspace"), cx), cx)
+        let root = Self::finding_actions(Self::story_doc_actions(v_flex().id("workspace"), cx), cx);
+        Self::search_actions(Self::revision_actions(root, cx), cx)
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             // Files dropped on the window go to research/, as with Add research….
@@ -148,15 +151,11 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_new_entity_type))
             .on_action(cx.listener(Self::on_edit_entity_type))
             .on_action(cx.listener(Self::on_mark_confirmed))
-            .on_action(cx.listener(Self::on_open_timeline))
-            .on_action(cx.listener(Self::on_open_knowledge))
-            .on_action(cx.listener(Self::on_open_threads))
             .on_action(cx.listener(Self::on_new_event))
             .on_action(cx.listener(Self::on_new_fact))
             .on_action(cx.listener(Self::on_new_thread))
             .on_action(cx.listener(Self::on_new_calendar))
             .on_action(cx.listener(Self::on_mark_up_to_date))
-            .on_action(cx.listener(Self::on_open_progress))
             .on_action(cx.listener(Self::on_set_session_goal))
             .on_action(cx.listener(Self::on_toggle_inspector))
             .on_action(cx.listener(Self::on_focus_inspector))

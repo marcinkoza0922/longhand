@@ -166,6 +166,7 @@ impl Render for Inspector {
             Subject::Scene(info) => self.render_scene(info, c, cx),
             Subject::Entity(info) => self.render_entity(info, c, cx),
             Subject::Record(info) => self.render_record(info, c, cx),
+            Subject::Finding(info) => self.render_finding(info, c, cx),
         };
         let theme = cx.theme();
         v_flex()

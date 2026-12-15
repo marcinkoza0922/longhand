@@ -26,7 +26,6 @@ use longhand_core::num::LossyFrom;
 use longhand_core::stats::{self, Session};
 
 use super::{Doc, OpenProgress, SetSessionGoal, Workspace, format_count};
-use crate::binder::StoryView;
 use crate::progress::{self, ProgressView};
 
 /// Where the time comes from.
@@ -219,26 +218,19 @@ impl Workspace {
 
     // ---- Progress ---------------------------------------------------------
 
-    pub(super) fn on_open_progress(&mut self, _: &OpenProgress, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_view(StoryView::Progress, true, window, cx);
-    }
-
     fn progress_data(&self, cx: &App) -> progress::Data {
         let now = self.writing.clock.now(cx);
         progress::Data::build(&self.project, self.writing.running.as_ref(), now, self.writing.tz.clone())
     }
 
-    /// The Progress view, for `open_view`.
-    pub(super) fn new_progress_doc(&mut self, window: &mut Window, cx: &mut Context<Self>) -> (Doc, Subscription) {
+    /// A Progress view, for the Story document (`story_doc`).
+    pub(super) fn new_progress_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<ProgressView> {
         let data = self.progress_data(cx);
         for problem in &data.problems {
             eprintln!("longhand: {}: {problem}", stats::SESSIONS_FILE);
         }
         let goals = self.project.manifest.goals.clone();
-        let view = cx.new(|cx| ProgressView::new(data, goals, window, cx));
-        let subscription =
-            cx.subscribe_in(&view, window, |this, _, event, window, cx| this.on_story_event(event, window, cx));
-        (Doc::Progress(view), subscription)
+        cx.new(|cx| ProgressView::new(data, goals, window, cx))
     }
 
     /// Show the Progress view what changed, if it's open.

@@ -116,7 +116,7 @@ What to do with an image you add to `research/` (see [Adding research](files.md#
 
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
-| `open` | `"last-position"` | What opens with a project: `"last-position"` (the item open last, with the cursor where it was), `"progress"`, `"timeline"` or `"none"`. A novel can choose its own (Novel settings › Novel). | Settings › Startup › What opens with a project |
+| `open` | `"last-position"` | What opens with a project: `"last-position"` (the item open last, with the cursor where it was), `"progress"`, `"timeline"`, `"findings"` or `"none"`. A novel can choose its own (Novel settings › Novel). | Settings › Startup › What opens with a project |
 | `launch` | `"welcome"` | What Longhand does when started without a project to open: `"welcome"` (the welcome screen, with your recent projects) or `"last-project"` (open the project you had open last). | Settings › Startup › When Longhand starts |
 
 See [Startup](settings.md#startup).
@@ -209,7 +209,7 @@ author = "Mara Voss"
 
 | Key | Default | Meaning | In Novel settings |
 |---|---|---|---|
-| `open` | yours | What opens with this novel, whatever your own [`[startup] open`](#startup) says: `"last-position"`, `"progress"`, `"timeline"` or `"none"`. Left out, your setting applies. | Novel settings › Novel › What opens with this novel |
+| `open` | yours | What opens with this novel, whatever your own [`[startup] open`](#startup) says: `"last-position"`, `"progress"`, `"timeline"`, `"findings"` or `"none"`. Left out, your setting applies. | Novel settings › Novel › What opens with this novel |
 
 ### [language]
 <!-- keywords: locale -->

@@ -19,6 +19,7 @@ and Longhand keeps it all under version control so nothing is lost.
 | `timeline/events/<id>.toml` | Events. |
 | `knowledge/<id>.toml` | Facts: who knows what, and from when. |
 | `threads/<id>.toml` | Plot threads. |
+| `findings/<id>.toml` | Problems found in the story: contradictions, plot holes, loose ends (see [Findings](story.md#findings)). |
 | `annotations/<scene>.jsonl` | Comments, suggestions and link overrides for a scene, one per line. |
 | `proposals/<id>.toml` | Changes agents proposed to your records, waiting for review. |
 | `stats/sessions.jsonl` | Your writing sessions, one per line. |

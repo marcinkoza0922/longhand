@@ -24,6 +24,7 @@ pub mod diff;
 pub mod document;
 pub mod entity;
 pub mod export;
+pub mod finding;
 pub mod format;
 pub mod error;
 pub mod frontmatter;

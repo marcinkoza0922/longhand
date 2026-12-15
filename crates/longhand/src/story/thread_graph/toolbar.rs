@@ -1,13 +1,15 @@
-//! The thread graph's toolbar: the spacing as chips (by order, to scale)
+//! The thread graph's header: the view dropdown, the spacing as chips (by order, to scale)
 //! with the key that switches them, the zoom buttons, and how many
 //! threads and events there are.
 
 use gpui_kit::component::kbd::Kbd;
-use gpui_kit::component::{StyledExt as _, h_flex};
+use gpui_kit::component::h_flex;
 use gpui_kit::*;
 
-use super::{CONTEXT, Colors, TOOLBAR_H, ThreadGraph, ToggleSpacing, ZoomFit, ZoomIn, ZoomOut};
-use crate::story::toolbar::{ChipColors, chip, segmented};
+use super::{CONTEXT, Colors, ThreadGraph, ToggleSpacing, ZoomFit, ZoomIn, ZoomOut};
+use crate::binder::StoryView;
+use crate::story::switcher::view_title;
+use crate::story::toolbar::{ChipColors, chip, header, segmented};
 
 impl ThreadGraph {
     pub(super) fn render_toolbar(&self, c: Colors, window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -54,14 +56,8 @@ impl ThreadGraph {
                         .on_click(cx.listener(|this, _, _, cx| this.zoom_fit(cx))),
                 ),
         );
-        h_flex()
-            .flex_none()
-            .h(px(TOOLBAR_H))
-            .px_3()
-            .gap_3()
-            .border_b_1()
-            .border_color(c.border)
-            .child(div().flex_none().text_sm().font_semibold().child("Thread graph"))
+        header(cx)
+            .child(view_title(self.switcher.as_ref(), StoryView::Threads))
             .child(segmented("Spacing", Kbd::binding_for_action(&ToggleSpacing, Some(CONTEXT), window), spacing, chips))
             .child(zoom)
             .child(div().flex_1().min_w_4())
