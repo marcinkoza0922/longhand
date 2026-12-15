@@ -6,8 +6,8 @@ use super::*;
 fn create_then_open() {
     let (_dir, project) = temp_project();
     assert!(project.problems.is_empty(), "{:?}", project.problems);
-    assert_eq!(project.structure.chapters.len(), 1);
-    let scene = &project.structure.chapters[0].scenes[0];
+    assert_eq!(project.structure.sections.len(), 1);
+    let scene = &project.structure.sections[0].scenes[0];
     assert_eq!(scene.as_str(), "untitled-scene");
 
     let reopened = Project::open(project.root().join(MANIFEST_FILE)).unwrap();
@@ -27,7 +27,7 @@ fn refuses_non_empty_dir() {
 #[test]
 fn save_prose_round_trips() {
     let (_dir, mut project) = temp_project();
-    let id = project.structure.chapters[0].scenes[0].clone();
+    let id = project.structure.sections[0].scenes[0].clone();
     project.save_scene_prose(&id, "The ship came in on the *evening* tide.\n").unwrap();
     let reopened = Project::open(project.root()).unwrap();
     assert_eq!(reopened.scene(&id).unwrap().prose(), "The ship came in on the *evening* tide.\n");
@@ -37,7 +37,7 @@ fn save_prose_round_trips() {
 #[test]
 fn unique_scene_ids() {
     let (_dir, mut project) = temp_project();
-    let ch = project.structure.chapters[0].id.clone();
+    let ch = project.structure.sections[0].id.clone();
     let id = project.create_scene(&ch, "Untitled scene").unwrap();
     assert_eq!(id.as_str(), "untitled-scene-2");
 }
@@ -69,7 +69,7 @@ fn create_commits_the_new_project() {
 #[test]
 fn refuses_to_overwrite_changes_made_on_disk() {
     let (_dir, mut project) = temp_project();
-    let id = project.structure.chapters[0].scenes[0].clone();
+    let id = project.structure.sections[0].scenes[0].clone();
     let path = project.scene_path(&id);
     fs::write(&path, "---\nid: untitled-scene\ntitle: Untitled scene\n---\n\nWritten elsewhere.\n").unwrap();
 
@@ -87,31 +87,31 @@ fn refuses_to_overwrite_changes_made_on_disk() {
 #[test]
 fn structure_editing() {
     let (_dir, mut project) = temp_project();
-    let one = project.structure.chapters[0].id.clone();
-    let a = project.structure.chapters[0].scenes[0].clone();
+    let one = project.structure.sections[0].id.clone();
+    let a = project.structure.sections[0].scenes[0].clone();
     let two = project.create_chapter("Chapter 2").unwrap();
     let b = project.create_scene(&two, "Second").unwrap();
     let c = project.create_scene_at(&two, 0, "First of two").unwrap();
-    assert_eq!(project.structure.chapter(&two).unwrap().scenes, vec![c.clone(), b.clone()]);
+    assert_eq!(project.structure.section(&two).unwrap().scenes, vec![c.clone(), b.clone()]);
 
-    project.rename_chapter(&one, "  The Arrival ").unwrap();
+    project.rename_section(&one, "  The Arrival ").unwrap();
     project.rename_scene(&a, "Dockside").unwrap();
     assert!(project.step_scene(&c, true).unwrap());
-    assert!(project.step_chapter(&two, true).unwrap());
+    assert!(project.step_section(&two, true).unwrap());
 
     let reopened = Project::open(project.root()).unwrap();
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
-    assert_eq!(reopened.structure.chapters[0].id, two);
-    assert_eq!(reopened.structure.chapters[1].title, "The Arrival");
-    assert_eq!(reopened.structure.chapters[1].scenes, vec![a.clone(), c.clone()]);
+    assert_eq!(reopened.structure.sections[0].id, two);
+    assert_eq!(reopened.structure.sections[1].title, "The Arrival");
+    assert_eq!(reopened.structure.sections[1].scenes, vec![a.clone(), c.clone()]);
     assert_eq!(reopened.scene(&a).unwrap().meta().title, "Dockside");
     assert_eq!(reopened.scene(&a).unwrap().meta().id, a, "renaming keeps the id");
 
-    let unplaced = project.delete_chapter(&two).unwrap();
+    let unplaced = project.delete_section(&two).unwrap();
     assert_eq!(unplaced, vec![b.clone()]);
     assert_eq!(project.unplaced_scenes(), vec![&b]);
     project.place_scene(&b, Some((&one, 0))).unwrap();
-    assert_eq!(project.structure.chapters[0].scenes, vec![b.clone(), a.clone(), c.clone()]);
+    assert_eq!(project.structure.sections[0].scenes, vec![b.clone(), a.clone(), c.clone()]);
 
     project.delete_scene(&c).unwrap();
     assert!(!project.scene_path(&c).exists());
@@ -121,8 +121,8 @@ fn structure_editing() {
 #[test]
 fn changing_ids_updates_references() {
     let (_dir, mut project) = temp_project();
-    let chapter = project.structure.chapters[0].id.clone();
-    let old = project.structure.chapters[0].scenes[0].clone();
+    let chapter = project.structure.sections[0].id.clone();
+    let old = project.structure.sections[0].scenes[0].clone();
     let new = Slug::new("dockside").unwrap();
     let notes = project.root().join(ANNOTATIONS_DIR);
     fs::write(notes.join(format!("{old}.jsonl")), "{\"id\":\"a1\",\"kind\":\"comment\",\"body\":\"Note\"}\n").unwrap();
@@ -133,17 +133,17 @@ fn changing_ids_updates_references() {
     assert!(notes.join("dockside.jsonl").is_file());
     let reopened = Project::open(project.root()).unwrap();
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
-    assert_eq!(reopened.structure.chapters[0].scenes, vec![new.clone()]);
+    assert_eq!(reopened.structure.sections[0].scenes, vec![new.clone()]);
     assert_eq!(reopened.scene(&new).unwrap().meta().id, new);
     assert_eq!(reopened.scene(&new).unwrap().prose(), "Some prose here.");
-    assert_eq!(reopened.chapter_word_count(&chapter), 3);
+    assert_eq!(reopened.section_word_count(&chapter), 3);
 
     let taken = project.create_scene(&chapter, "Other").unwrap();
     assert!(project.change_scene_id(&taken, &new).is_err());
 
     let arrival = Slug::new("arrival").unwrap();
-    project.change_chapter_id(&chapter, &arrival).unwrap();
-    assert_eq!(Project::open(project.root()).unwrap().structure.chapters[0].id, arrival);
+    project.change_section_id(&chapter, &arrival).unwrap();
+    assert_eq!(Project::open(project.root()).unwrap().structure.sections[0].id, arrival);
 }
 
 #[test]

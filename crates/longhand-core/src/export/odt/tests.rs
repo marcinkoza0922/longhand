@@ -5,7 +5,7 @@ use std::io::{Cursor, Read};
 use super::styles::language_attributes;
 use super::*;
 use crate::export::{ManuscriptFont, PageSize};
-use crate::export::smf::{sample_book, sample_options};
+use crate::export::smf::{sample_book, sample_book_in_parts, sample_options};
 use crate::manuscript::{Block, Inline};
 
 const PARTS: [&str; 6] = ["mimetype", "META-INF/manifest.xml", "meta.xml", "settings.xml", "styles.xml", "content.xml"];
@@ -384,6 +384,7 @@ fn an_empty_book_is_a_cover_and_end() {
         byline: String::new(),
         language: String::new(),
         scene_break: "* * *".into(),
+        divisions: Vec::new(),
         chapters: Vec::new(),
         notes: Vec::new(),
     };
@@ -420,4 +421,27 @@ fn deeper_scene_headings_are_italic_paragraphs() {
     let paras = paragraphs(&parts["content.xml"]);
     assert!(paras.contains(&("Scene_20_Subheading".into(), "Three".into())));
     assert!(paras.contains(&("Scene_20_Subheading".into(), "Six".into())));
+}
+
+#[test]
+fn parts_are_headings_above_the_chapters_on_pages_of_their_own() {
+    let parts = export(&sample_book_in_parts(), &sample_options());
+    let content = parse(&parts["content.xml"]);
+    let headings: Vec<_> = named(content.root(), "h")
+        .into_iter()
+        .map(|h| (base_style(&content, h), text(h), attr(h, "outline-level").unwrap().to_owned()))
+        .collect();
+    let expected = [
+        ("Heading_20_3", "Chapter One", "3"),
+        ("Heading_20_1", "Book One", "1"),
+        ("Heading_20_2", "Part <One>", "2"),
+        ("Heading_20_3", "Chapter <Two>", "3"),
+    ];
+    assert_eq!(headings, expected.map(|(style, text, level)| (style.into(), text.into(), level.into())));
+    let styles = parse(&parts["styles.xml"]);
+    for (name, drop) in [("Heading_20_1", "4.5in"), ("Heading_20_2", "4.5in"), ("Heading_20_3", "2.6667in")] {
+        let properties = properties(&styles, name, "paragraph-properties");
+        assert_eq!(attr(properties, "margin-top"), Some(drop), "{name}");
+        assert_eq!(attr(properties, "break-before"), Some("page"), "{name}");
+    }
 }

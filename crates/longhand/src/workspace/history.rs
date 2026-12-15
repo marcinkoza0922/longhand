@@ -46,7 +46,7 @@ impl Workspace {
             BinderRef::Fact(id) => (self.record_path(RecordKind::Fact, id), DiffKind::Record),
             BinderRef::Thread(id) => (self.record_path(RecordKind::Thread, id), DiffKind::Record),
             BinderRef::Finding(id) => (self.project.finding_path(id), DiffKind::Record),
-            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Chapter(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
+            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
                 return None;
             }
         };
@@ -60,7 +60,7 @@ impl Workspace {
             BinderRef::Fact(_) => "Fact",
             BinderRef::Thread(_) => "Thread",
             BinderRef::Finding(_) => "Finding",
-            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Chapter(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => "",
+            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => "",
         };
         let title = self.title_of(target).unwrap_or_else(|| path.clone());
         let label = if kind_label.is_empty() { title } else { format!("{kind_label} {title}") };

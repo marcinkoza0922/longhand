@@ -24,7 +24,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-    let chapter = project.structure.chapters[0].id.clone();
+    let chapter = project.structure.sections[0].id.clone();
     project.create_scene(&chapter, "Harbour").unwrap();
     let root = project.root().to_path_buf();
     let (workspace, cx) = open_with_root(cx, &root, UiStateStore::none());

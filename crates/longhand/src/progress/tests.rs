@@ -111,7 +111,7 @@ fn data_from_a_project() {
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let first = Slug::new("untitled-scene").unwrap();
-    let chapter = project.structure.chapters[0].id.clone();
+    let chapter = project.structure.sections[0].id.clone();
     let second = project.create_scene(&chapter, "The lantern").unwrap();
     project.save_scene_prose(&first, "One two three four.").unwrap();
     for (id, goal) in [(&first, 1000), (&second, 1500)] {

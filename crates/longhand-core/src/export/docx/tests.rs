@@ -4,7 +4,7 @@ use std::io::{Cursor, Read};
 
 use super::*;
 use crate::export::PageSize;
-use crate::export::smf::{sample_book, sample_options};
+use crate::export::smf::{sample_book, sample_book_in_parts, sample_options};
 
 /// The package's parts, by name.
 fn unzip(bytes: &[u8]) -> BTreeMap<String, String> {
@@ -369,6 +369,7 @@ fn an_empty_book_is_a_cover_and_end() {
         byline: String::new(),
         language: "en-US".into(),
         scene_break: "* * *".into(),
+        divisions: Vec::new(),
         chapters: Vec::new(),
         notes: Vec::new(),
     };
@@ -391,4 +392,28 @@ fn deeper_scene_headings_are_italic_paragraphs() {
     let paras = paragraphs(&parts["word/document.xml"]);
     assert!(paras.contains(&("SceneSubheading".into(), "Three".into())));
     assert!(paras.contains(&("SceneSubheading".into(), "Six".into())));
+}
+
+#[test]
+fn parts_are_headings_above_the_chapters_on_pages_of_their_own() {
+    let parts = export(&sample_book_in_parts(), &sample_options());
+    let doc = parse(&parts["word/document.xml"]);
+    let titles: Vec<_> =
+        named(doc.root(), "p").into_iter().filter(|p| style(*p).starts_with("Heading")).collect();
+    let shown: Vec<_> =
+        titles.iter().map(|p| (style(*p), text(*p), named(*p, "pageBreakBefore").len())).collect();
+    let expected = [
+        ("Heading3", "Chapter One", 0),
+        ("Heading1", "Book One", 1),
+        ("Heading2", "Part <One>", 1),
+        ("Heading3", "Chapter <Two>", 1),
+    ];
+    assert_eq!(shown, expected.map(|(style, text, breaks)| (style.to_owned(), text.to_owned(), breaks)));
+    let styles = parse(&parts["word/styles.xml"]);
+    let find = |id: &str| named(styles.root(), "style").into_iter().find(|s| attr(*s, "styleId") == Some(id)).unwrap();
+    for (id, outline, before) in [("Heading1", "0", "6480"), ("Heading2", "1", "6480"), ("Heading3", "2", "3840")] {
+        assert_eq!(attr(named(find(id), "outlineLvl")[0], "val"), Some(outline), "{id}");
+        assert_eq!(attr(named(find(id), "spacing")[0], "before"), Some(before), "{id}");
+        assert_eq!(attr(named(find(id), "jc")[0], "val"), Some("center"), "{id}");
+    }
 }

@@ -43,7 +43,7 @@ impl ExportDialog {
                 .min_w_0()
                 .gap_1()
                 .child(div().w(px(200.)).child(Select::new(&self.filter).small().menu_width(px(200.))))
-                .child(div().debug_selector(|| "export-summary".into()).text_sm().child(summary.to_string())),
+                .child(div().debug_selector(|| "export-summary".into()).text_sm().child(summary)),
         );
         let mut column = v_flex().flex_1().min_w_0().gap_3().child(heading("Options", cx)).child(scenes);
         if self.format == Format::Pdf {

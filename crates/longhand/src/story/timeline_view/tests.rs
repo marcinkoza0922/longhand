@@ -45,8 +45,8 @@ fn novel(root: &Path) {
         root,
         "manuscript/structure.toml",
         concat!(
-            "[[chapter]]\nid = \"one\"\ntitle = \"One\"\nscenes = [\"opening\", \"dinner\"]\n\n",
-            "[[chapter]]\nid = \"two\"\ntitle = \"Two\"\nscenes = [\"childhood\", \"ending\", \"no-time\"]\n",
+            "[[section]]\nlevel = \"chapter\"\nid = \"one\"\ntitle = \"One\"\nscenes = [\"opening\", \"dinner\"]\n\n",
+            "[[section]]\nlevel = \"chapter\"\nid = \"two\"\ntitle = \"Two\"\nscenes = [\"childhood\", \"ending\", \"no-time\"]\n",
         ),
     );
     fs::remove_file(root.join("manuscript/scenes/untitled-scene.md")).unwrap();

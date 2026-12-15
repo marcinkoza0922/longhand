@@ -28,6 +28,7 @@ fn book(chapters: Vec<Chapter>, notes: Vec<Note>) -> Book {
         byline: "M. K. Hale".into(),
         language: "en-GB".into(),
         scene_break: "* * *".into(),
+        divisions: Vec::new(),
         chapters,
         notes,
     }
@@ -431,4 +432,37 @@ fn odd_input_never_panics() {
         let markdown = write(&one_scene(parse(&prose)));
         parse(body(&markdown));
     }
+}
+
+#[test]
+fn parts_are_headings_above_the_chapters() {
+    let heading = |level| Block::Heading { level, content: vec![t("Inside")] };
+    let chapters = ["Prologue", "One", "Two"]
+        .map(|title| chapter(&title.to_lowercase(), title, vec![scene("s", vec![heading(2), heading(5)])]));
+    let mut book = book(chapters.into(), vec![]);
+    let headings = |book: &Book| -> Vec<String> {
+        write(book).lines().filter(|l| l.starts_with('#')).map(str::to_owned).collect()
+    };
+    assert_eq!(
+        headings(&book)[..3],
+        ["# Prologue", "## Inside", "##### Inside"],
+        "without parts, chapters are at the top"
+    );
+    let id = Slug::new("part").unwrap();
+    book.divisions = vec![crate::manuscript::Division { id, title: "Part #".into(), level: 1, chapters: 1..3 }];
+    assert_eq!(
+        headings(&book),
+        [
+            "## Prologue",
+            "### Inside",
+            "###### Inside",
+            "# Part \\#",
+            "## One",
+            "### Inside",
+            "###### Inside",
+            "## Two",
+            "### Inside",
+            "###### Inside",
+        ]
+    );
 }

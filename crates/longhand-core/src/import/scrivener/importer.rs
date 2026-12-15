@@ -10,7 +10,7 @@ use super::files::Files;
 use super::map_status;
 use super::names::{NOTES, Names, RESEARCH, safe_name};
 use crate::import::rtf::Dropped;
-use crate::import::{ImportPlan, PlannedChapter, PlannedFile, PlannedNote, PlannedScene};
+use crate::import::{ImportPlan, PlannedChapter, PlannedFile, PlannedNote, PlannedScene, PlannedSection};
 
 pub(super) mod documents;
 
@@ -19,6 +19,19 @@ use documents::{Doc, compose};
 /// An item's title, or "Untitled".
 fn title_of(item: &Item) -> String {
     if item.title.is_empty() { "Untitled".into() } else { item.title.clone() }
+}
+
+/// The levels above the chapter that the new novel has
+/// ([`crate::levels::Levels::default`]): parts.
+const UPPER_LEVELS: usize = 1;
+
+/// How many levels of sections a folder at the top of the Draft has in it:
+/// none for a chapter, one for a part that holds chapters.
+fn levels_above(item: &Item) -> usize {
+    if item.children.is_empty() || !item.children.iter().all(Item::is_container) {
+        return 0;
+    }
+    1 + item.children.iter().map(levels_above).max().unwrap_or(0)
 }
 
 pub(super) struct Importer<'a> {
@@ -32,8 +45,8 @@ pub(super) struct Importer<'a> {
     draft_dir: Option<PathBuf>,
     draft_title: String,
     found_draft: bool,
-    /// Titles of the parts flattened.
-    parts: Vec<String>,
+    /// Titles of the folders of parts flattened: deeper than the levels.
+    flattened: Vec<String>,
     /// Folders inside chapters, flattened.
     sub_folders: usize,
     not_compiled: usize,
@@ -54,7 +67,7 @@ impl<'a> Importer<'a> {
             draft_dir: None,
             draft_title: "Draft".into(),
             found_draft: false,
-            parts: Vec::new(),
+            flattened: Vec::new(),
             sub_folders: 0,
             not_compiled: 0,
             unreadable: 0,
@@ -100,9 +113,17 @@ impl<'a> Importer<'a> {
             let scene = self.scene(item, doc, &mut Vec::new());
             self.plan.chapters.push(PlannedChapter { title: title_of(item), scenes: vec![scene] });
         } else if !item.children.is_empty() && item.children.iter().all(Item::is_container) {
-            // A part: its chapters stand on their own. Its own text, if any,
-            // is a chapter of one scene before them.
-            self.parts.push(title_of(item));
+            // A part. Its own text, if any, is a chapter of one scene
+            // before its other chapters.
+            let up = levels_above(item);
+            let start = self.plan.chapters.len();
+            let section = (up <= UPPER_LEVELS).then(|| {
+                self.plan.sections.push(PlannedSection { title: title_of(item), up, chapters: start..start });
+                self.plan.sections.len() - 1
+            });
+            if section.is_none() {
+                self.flattened.push(title_of(item));
+            }
             let doc = self.read(item);
             if doc.has_prose() {
                 let scene = self.scene(item, doc, &mut Vec::new());
@@ -112,6 +133,10 @@ impl<'a> Importer<'a> {
             }
             for child in &item.children {
                 self.top_level(child);
+            }
+            let end = self.plan.chapters.len();
+            if let Some(section) = section.and_then(|ix| self.plan.sections.get_mut(ix)) {
+                section.chapters.end = end;
             }
         } else {
             self.chapter(item);
@@ -275,15 +300,18 @@ impl<'a> Importer<'a> {
         if !self.found_draft {
             warnings.push("The project has no Draft folder, so there is no manuscript to import.".to_owned());
         }
-        if !self.parts.is_empty() {
-            let n = self.parts.len();
-            let mut titles: Vec<String> = self.parts.iter().take(5).map(|t| format!("“{t}”")).collect();
+        // A part of nothing but images has no chapters.
+        self.plan.sections.retain(|s| !s.chapters.is_empty());
+        if !self.flattened.is_empty() {
+            let n = self.flattened.len();
+            let mut titles: Vec<String> = self.flattened.iter().take(5).map(|t| format!("“{t}”")).collect();
             if n > 5 {
                 titles.push("…".into());
             }
             warnings.push(format!(
-                "{} flattened, since Longhand has no parts yet; {} lost: {}.",
-                count(n, "part was", "parts were"),
+                "{} of parts {} flattened, since a new novel has only parts above its chapters; {} lost: {}.",
+                count(n, "folder", "folders"),
+                if n == 1 { "was" } else { "were" },
                 if n == 1 { "its title is" } else { "their titles are" },
                 titles.join(", ")
             ));

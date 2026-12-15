@@ -219,7 +219,7 @@ fn delete_entity_removes_file_and_links() {
 #[test]
 fn mention_index_follows_scenes_and_codex() {
     let (_dir, mut project) = temp_project();
-    let chapter = project.structure.chapters[0].id.clone();
+    let chapter = project.structure.sections[0].id.clone();
     let scene = first_scene(&project);
     let mara = entity_with_aliases(&mut project, "character", "Mara Voss", &["Mara"]);
     project.save_scene_prose(&scene, "Mara Voss came in. Mara sat. Tobin didn't.").unwrap();

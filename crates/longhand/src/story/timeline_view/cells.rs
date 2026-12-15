@@ -85,7 +85,7 @@ pub(super) fn place_cell(entry: &Entry, c: Colors) -> Stateful<Div> {
     let cell = div().id("place").flex_none().text_xs().text_color(c.muted).truncate();
     match (&entry.place, entry.is_scene()) {
         (Some(place), _) => {
-            let full = format!("Chapter {} ({}), scene {}", place.chapter, place.chapter_title, place.scene);
+            let full = format!("{} {} ({}), scene {}", place.level, place.chapter, place.chapter_title, place.scene);
             cell.child(place.short()).tooltip(move |window, cx| Tooltip::new(full.clone()).build(window, cx))
         }
         (None, true) => cell.child("unplaced"),

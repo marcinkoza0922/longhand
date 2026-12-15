@@ -4,7 +4,8 @@
 
 *The manuscript model.* Every export goes through one model,
 `longhand_core::manuscript`, built from `structure.toml` and the scenes
-with no GUI: a `Book` (title, byline, language, chapters) whose chapters
+with no GUI: a `Book` (title, byline, language, chapters, and since
+milestone 16 the divisions, such as parts, over them) whose chapters
 hold scenes, and whose scenes hold blocks. Blocks: paragraph, heading
 (levels 2–6), block quote, scene break, centered block (`::: centered`),
 footnote definition, raw (anything outside the dialect, kept verbatim).
@@ -16,7 +17,9 @@ local to a scene; the model numbers them through the book, so two scenes'
 `[^1]` don't collide. Each writer (Markdown, DOCX, ODT, EPUB, Typst for
 PDF) takes a `Book` and options, and is tested on the model without files.
 
-*What is exported.* The chapters and scenes of `structure.toml`, in order.
+*What is exported.* The sections and scenes of `structure.toml`, in order;
+an upper level only if it is `in_book`
+([Manuscript levels](../sections/manuscript-levels.md#export-and-import)).
 Scenes outside the structure are never exported. A **status filter**
 leaves out scenes below a status (default: none left out; "Final only",
 "Revised and up" are the common choices). Chapter titles are headings;
@@ -168,6 +171,16 @@ DOCX, made by hand.
   bytes. Book layout: page numbers run from the title page, chapters open
   on odd pages, no running head on openings or blanks. Comemo's cache is
   evicted after each export.
+- *Parts (milestone 16).* `Book::divisions` are the upper sections that
+  are `in_book` and have a chapter in the book, with their rank among the
+  levels used; `Book::contents` walks them and the chapters in order. A
+  book without any is exactly what it was. A title page has the title
+  halfway down (a chapter's is a third), and chapters follow on a new page.
+  DOCX and ODT use Heading 1 for the top level used and the next for those
+  under it; Markdown shifts the headings inside scenes as well, to at most
+  level 6; EPUB has `part-N.xhtml`, nested in `nav.xhtml` and `toc.ncx`.
+  LibreOffice ignores the space above a DOCX title after a page break, for
+  parts as for chapters; Word doesn't.
 - *Archive.* Symlinks, special files and non-UTF-8 names are skipped and
   listed (`ArchiveSummary::skipped`). Unpacking treats a history from an
   archive as untrusted: its `.git/config` is replaced by a fresh default

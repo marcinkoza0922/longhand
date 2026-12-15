@@ -9,6 +9,7 @@
 //! until it has a registry entry.
 
 use longhand_core::Slug;
+use longhand_core::levels::{Level, Levels, ManuscriptSettings};
 use longhand_core::manifest::{
     ExportSettings, FORMAT_VERSION, Goals, LanguageSettings, Manifest, RevisionPass, RevisionSettings, StartupOpen,
     StartupSettings, TimelineSettings, Versioning,
@@ -24,6 +25,12 @@ use crate::settings::registry::{self, Control, GIT_REMOTE, Lit, Scope};
 /// revision passes, which the Revise menu's commands manage.
 const NOT_SETTINGS: &[&str] = &["format", "id", "revision.passes"];
 
+/// Levels that aren't the default.
+fn levels() -> Levels {
+    let level = |name: &str| Level::new(Slug::from_title(name).unwrap(), name);
+    Levels::try_from(vec![level("Act"), level("Scene group")]).unwrap()
+}
+
 /// A manifest with every field set, so that writing it names every key.
 fn full_manifest() -> Manifest {
     let slug = |s: &str| Slug::new(s).unwrap();
@@ -33,6 +40,7 @@ fn full_manifest() -> Manifest {
         title: "Harbour".into(),
         author: "Mara Voss".into(),
         versioning: Versioning { max_file_mb: 5., max_binaries_mb: 50., allow_large: vec!["a.png".into()], auto_push: true },
+        manuscript: ManuscriptSettings { levels: levels(), extra: toml::Table::new() },
         language: LanguageSettings {
             dialect: Some("british".into()),
             dictionary: vec!["Calder".into()],
@@ -173,6 +181,10 @@ fn defaults_choices_and_bounds_are_what_longhand_toml_takes() {
                 assert!(with_value(s.key, Some("x".into())).is_ok(), "{}", s.key);
             }
             Control::Switch => assert!(with_value(s.key, Some(true.into())).is_ok(), "{}", s.key),
+            Control::Levels => {
+                let value = toml::Value::try_from(levels()).unwrap();
+                assert_eq!(with_value(s.key, Some(value)).unwrap().manuscript.levels, levels());
+            }
             Control::Key | Control::Theme { .. } | Control::Font { .. } => panic!("{}: not a novel's kind of setting", s.key),
         }
     }

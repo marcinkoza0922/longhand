@@ -6,7 +6,8 @@
 //! `META-INF/manifest.xml`, `meta.xml` (title, author, word count),
 //! `settings.xml`, `styles.xml` and `content.xml`. `styles.xml` holds the
 //! named paragraph styles (Body, Quote, Scene Break, Scene Heading,
-//! Heading 1 for chapter titles…) and two master pages: "First Page" for the cover, with no header, and
+//! Heading 1 for chapter titles, or for parts with the chapters' below…) and
+//! two master pages: "First Page" for the cover, with no header, and
 //! "Standard", whose header is the running head with a page-number field.
 //! The first page after the cover switches to "Standard" and restarts the
 //! numbering at 1.
@@ -45,8 +46,11 @@ const NAMESPACES: &str = concat!(
 /// Named styles, as ODF encodes their display names (a space is `_20_`).
 mod style {
     pub const BODY: &str = "Body";
-    /// "Heading 1", as in the DOCX.
-    pub const CHAPTER: &str = "Heading_20_1";
+    /// "Heading 1" and so on, as in the DOCX: the chapters' titles, below
+    /// the parts'.
+    pub fn heading(level: u8) -> String {
+        format!("Heading_20_{level}")
+    }
     pub const CENTERED: &str = "Centered";
     pub const SCENE_BREAK: &str = "Scene_20_Break";
     /// A level 2 heading inside a scene: centered, bold.

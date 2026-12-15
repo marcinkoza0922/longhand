@@ -31,7 +31,7 @@ impl TimelineView {
     }
 
     fn render_column_header(&self, g: Geometry, lane_colors: &[Hsla], c: Colors) -> AnyElement {
-        let label = |text: &'static str| div().truncate().text_xs().font_medium().text_color(c.muted).child(text);
+        let label = |text: &str| div().truncate().text_xs().font_medium().text_color(c.muted).child(text.to_owned());
         let header = h_flex().flex_none().h(px(24.)).border_b_1().border_color(c.border);
         if g.order == Order::Both {
             return header
@@ -60,7 +60,7 @@ impl TimelineView {
                     .child(div().min_w_0().truncate().text_xs().font_medium().text_color(c.fg).child(lane.name.clone()))
             }))
             .child(div().flex_1().min_w_0().pl_1().child(label("EVENT OR SCENE")))
-            .child(div().flex_none().w(px(PLACE_W)).pl_2().child(label("CHAPTER")))
+            .child(div().flex_none().w(px(PLACE_W)).pl_2().child(label(&self.data.level.to_uppercase())))
             .into_any_element()
     }
 

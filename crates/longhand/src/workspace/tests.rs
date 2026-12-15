@@ -228,9 +228,9 @@ fn word_counts_are_live(cx: &mut TestAppContext) {
         let counts = ws.word_counts(cx);
         assert_eq!(counts.selection, 1);
         assert_eq!(counts.scene, Some(2));
-        assert_eq!(counts.chapter, Some(5));
+        assert_eq!(counts.chapter, Some(("Chapter".to_owned(), 5)));
         assert_eq!(counts.manuscript, 5);
-        assert_eq!(counts.by_item.get("chapter:chapter-1"), Some(&5));
+        assert_eq!(counts.by_item.get("section:chapter-1"), Some(&5));
     });
 }
 
@@ -303,6 +303,7 @@ mod remote;
 mod research;
 mod revision;
 mod search;
+mod sections;
 mod review;
 mod settings;
 mod status_bar;

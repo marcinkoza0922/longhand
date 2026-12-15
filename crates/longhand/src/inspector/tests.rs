@@ -46,6 +46,7 @@ fn scene(id: &str, title: &str) -> SceneInfo {
     meta.extra.insert("mood".into(), serde_json::json!("grim"));
     SceneInfo {
         meta,
+        level: "Chapter".into(),
         chapter: Some("Arrival".into()),
         words: 1200,
         mentions: vec![(slug("mara-voss"), 3), (slug("brass-key"), 1)],

@@ -1,0 +1,255 @@
+//! The sections that order the scenes (chapters, and the parts they are in,
+//! or whatever levels the novel has): adding, renaming, moving and deleting
+//! them, their word counts, and changing the levels themselves.
+
+use super::{MANIFEST_FILE, Problem, check_file_unchanged, write_toml};
+use crate::fsutil::read_to_string;
+use crate::levels::{Level, Levels};
+use crate::structure::moves::no_section;
+use crate::structure::schema::{LevelChange, Reshaped};
+use crate::structure::{STRUCTURE_FILE, Section, Structure};
+use crate::{Error, Project, Result, Slug};
+
+/// A scene's place among the novel's chapters.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ChapterPlace<'a> {
+    pub section: &'a Section,
+    /// The section's number among the chapters, from 1 through the novel.
+    pub number: usize,
+    /// The scene's number in it, from 1.
+    pub scene: usize,
+}
+
+impl Project {
+    /// The levels above the scene, from the top down.
+    pub fn levels(&self) -> &Levels {
+        &self.manifest.manuscript.levels
+    }
+
+    /// The sections that hold the scenes, in reading order: chapters, or
+    /// whatever the lowest level is called ([`Structure::chapters`]).
+    pub fn chapters(&self) -> impl Iterator<Item = &Section> {
+        self.structure.chapters(self.levels())
+    }
+
+    pub fn chapter_place(&self, scene: &Slug) -> Option<ChapterPlace<'_>> {
+        self.chapters().enumerate().find_map(|(ix, section)| {
+            let at = section.scenes.iter().position(|s| s == scene)?;
+            Some(ChapterPlace { section, number: ix + 1, scene: at + 1 })
+        })
+    }
+
+    /// The titles of the sections that section `id` is in, the top one
+    /// first: "Book One › Part Two". Empty if it is in none.
+    pub fn section_path(&self, id: &Slug) -> String {
+        self.structure.ancestors(id).iter().map(|s| s.title.as_str()).collect::<Vec<_>>().join(" › ")
+    }
+
+    /// What a section's level is called ("Chapter"); its id, if the novel
+    /// has no such level.
+    pub fn level_name(&self, section: &Section) -> String {
+        self.levels().get(&section.level).map_or_else(|| section.level.to_string(), |l| l.name.clone())
+    }
+
+    /// Words in the scenes of a section and of everything in it.
+    pub fn section_word_count(&self, id: &Slug) -> usize {
+        self.structure.scenes_in(id).map(|s| self.scene_word_count(s)).sum()
+    }
+
+    /// Add an empty section of the lowest level at the end of the
+    /// manuscript (in the last part, if there are any).
+    pub fn create_chapter(&mut self, title: &str) -> Result<Slug> {
+        let level = self.levels().lowest().id.clone();
+        self.create_section(&level, title, None)
+    }
+
+    /// Add an empty section of `level` near the section `near`, or at the
+    /// end ([`Structure::add_section`]).
+    pub fn create_section(&mut self, level: &Slug, title: &str, near: Option<&Slug>) -> Result<Slug> {
+        let mut structure = self.structure.clone();
+        let id = structure.add_section(level, title, near, self.levels())?;
+        self.set_structure(structure)?;
+        Ok(id)
+    }
+
+    /// Add an empty section of `level` at the end of section `into`, or on
+    /// its own after everything else; for imports.
+    pub(crate) fn append_section(&mut self, level: &Slug, title: &str, into: Option<&Slug>) -> Result<Slug> {
+        if !self.levels().allows(into.and_then(|id| self.structure.section(id)).map(|s| &s.level), level) {
+            return self.create_section(level, title, into);
+        }
+        let mut structure = self.structure.clone();
+        let id = structure.append_section(level, title, into);
+        self.set_structure(structure)?;
+        Ok(id)
+    }
+
+    pub fn rename_section(&mut self, id: &Slug, title: &str) -> Result<()> {
+        let title = title.trim();
+        if title.is_empty() {
+            return Err(Error::Invalid("a section needs a title".into()));
+        }
+        let mut structure = self.structure.clone();
+        structure.section_mut(id).ok_or_else(|| no_section(id))?.title = title.to_owned();
+        self.set_structure(structure)
+    }
+
+    /// Change a section's id, here and in the sections that are in it.
+    pub fn change_section_id(&mut self, id: &Slug, new_id: &Slug) -> Result<()> {
+        if id == new_id {
+            return Ok(());
+        }
+        if self.structure.section(new_id).is_some() {
+            return Err(Error::Invalid(format!("a section with the id {new_id} already exists")));
+        }
+        let mut structure = self.structure.clone();
+        structure.section_mut(id).ok_or_else(|| no_section(id))?.id = new_id.clone();
+        for section in &mut structure.sections {
+            if section.parent.as_ref() == Some(id) {
+                section.parent = Some(new_id.clone());
+            }
+        }
+        self.set_structure(structure)
+    }
+
+    /// Move a section one place up or down ([`Structure::step_section`]).
+    pub fn step_section(&mut self, id: &Slug, up: bool) -> Result<bool> {
+        if self.structure.section(id).is_none() {
+            return Err(no_section(id));
+        }
+        let mut structure = self.structure.clone();
+        let moved = structure.step_section(id, up, self.levels());
+        if moved {
+            self.set_structure(structure)?;
+        }
+        Ok(moved)
+    }
+
+    /// Move a section to the end of another, or out of those it is in
+    /// ([`Structure::move_section`]).
+    pub fn move_section(&mut self, id: &Slug, into: Option<&Slug>) -> Result<()> {
+        let mut structure = self.structure.clone();
+        structure.move_section(id, into, self.levels())?;
+        self.set_structure(structure)
+    }
+
+    /// Delete a section. What is in it stays, and the scenes it held itself
+    /// become unplaced ([`Structure::delete_section`]); returns them.
+    pub fn delete_section(&mut self, id: &Slug) -> Result<Vec<Slug>> {
+        let mut structure = self.structure.clone();
+        let scenes = structure.delete_section(id, self.levels())?;
+        self.set_structure(structure)?;
+        Ok(scenes)
+    }
+
+    pub fn save_structure(&mut self) -> Result<()> {
+        self.set_structure(self.structure.clone())
+    }
+
+    /// Write `structure`, and have it in memory once it is written.
+    fn set_structure(&mut self, structure: Structure) -> Result<()> {
+        structure.validate()?;
+        let path = self.root.join(STRUCTURE_FILE);
+        write_toml(&path, &structure, "structure")?;
+        self.structure = structure;
+        self.problems.retain(|p| p.path != path);
+        let mistakes = self.structure_problems();
+        self.problems.extend(mistakes);
+        Ok(())
+    }
+
+    /// What `structure.toml` has that the levels don't allow.
+    pub(super) fn structure_problems(&self) -> Vec<Problem> {
+        let path = self.root.join(STRUCTURE_FILE);
+        let mistakes = self.structure.mistakes(self.levels()).into_iter();
+        mistakes.map(|m| Problem { path: path.clone(), message: m.message }).collect()
+    }
+
+    /// Put `manifest` in place of the one in memory. Other levels make other
+    /// mistakes in `structure.toml`.
+    pub(super) fn replace_manifest(&mut self, manifest: super::Manifest) {
+        let before = self.structure_problems();
+        self.manifest = manifest;
+        self.problems.retain(|p| !before.contains(p));
+        let now = self.structure_problems();
+        self.problems.extend(now);
+    }
+
+    /// What `change` to the levels would come to, changing nothing.
+    pub fn plan_levels(&self, change: &LevelChange) -> Result<Reshaped> {
+        self.structure.reshaped(self.levels(), change)
+    }
+
+    /// Change the levels, and the novel's sections with them. The structure
+    /// is written first: if the app stops between the two, the sections are
+    /// shown marked, and none are lost. The caller commits before and after
+    /// a change that has effects on the sections.
+    pub fn change_levels(&mut self, change: &LevelChange) -> Result<Reshaped> {
+        let planned = self.plan_levels(change)?;
+        let path = self.root.join(MANIFEST_FILE);
+        let text = read_to_string(&path)?;
+        let edited = with_levels(&text, &planned.levels).map_err(|e| Error::parse(&path, e))?;
+        // A longhand.toml that can't be written back must not cost the
+        // sections their levels.
+        toml::from_str::<super::Manifest>(&edited).map_err(|e| Error::parse(&path, e))?.check_format()?;
+        let old = self.structure.clone();
+        if planned.structure != old {
+            let structure = self.root.join(STRUCTURE_FILE);
+            if structure.is_file() {
+                let on_disk: Structure = super::read_toml(&structure)?;
+                if on_disk != old {
+                    return Err(Error::ChangedOnDisk(structure));
+                }
+            }
+            self.set_structure(planned.structure.clone())?;
+        }
+        let written = check_file_unchanged(&path, &text).and_then(|()| self.write_manifest_text(&edited));
+        if let Err(e) = written {
+            if planned.structure != old {
+                self.set_structure(old)?;
+            }
+            return Err(e);
+        }
+        Ok(planned)
+    }
+}
+
+/// `longhand.toml` with these levels, everything else in it kept as it is.
+fn with_levels(text: &str, levels: &Levels) -> std::result::Result<String, toml_edit::TomlError> {
+    use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
+    let mut doc: DocumentMut = text.parse()?;
+    let old = doc.get("manuscript").and_then(|m| m.get("level")).and_then(Item::as_array_of_tables).cloned();
+    let old = old.unwrap_or_default();
+    let table = |level: &Level| {
+        let same = |t: &&Table| t.get("id").and_then(Item::as_str) == Some(level.id.as_str());
+        let mut table = old.iter().find(same).cloned().unwrap_or_default();
+        let mut set = |key: &str, mut now: toml_edit::Value| {
+            // With the comment beside the old value.
+            if let Some(old) = table.get(key).and_then(Item::as_value) {
+                *now.decor_mut() = old.decor().clone();
+            }
+            table.insert(key, Item::Value(now));
+        };
+        set("id", level.id.as_str().into());
+        set("name", level.name.as_str().into());
+        if levels.is_lowest(&level.id) {
+            table.remove("required");
+            table.remove("in_book");
+        } else {
+            set("required", level.required.into());
+            set("in_book", level.in_book.into());
+        }
+        table
+    };
+    let tables: ArrayOfTables = levels.iter().map(table).collect();
+    let mut implicit = Table::new();
+    implicit.set_implicit(true);
+    let manuscript = doc.entry("manuscript").or_insert(Item::Table(implicit));
+    if let Some(manuscript) = manuscript.as_table_like_mut() {
+        manuscript.insert("level", Item::ArrayOfTables(tables));
+    }
+    Ok(doc.to_string())
+}
+
+#[cfg(test)]
+mod tests;

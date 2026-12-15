@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use longhand_core::export::{self as core_export, EpubOptions, Format, ManuscriptOptions};
+use longhand_core::levels::Level;
 use longhand_core::manuscript::{Book, BookOptions};
 use longhand_core::scene::SceneStatus;
 
@@ -219,15 +220,17 @@ impl Summary {
     }
 }
 
-impl std::fmt::Display for Summary {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl Summary {
+    /// "12 chapters, 48 scenes, 84,210 words", with the chapters by the name
+    /// of their level.
+    pub fn text(&self, level: &Level) -> String {
         let plural = |n: usize, one: &str, many: &str| {
             format!("{} {}", crate::workspace::format_count(n), if n == 1 { one } else { many })
         };
-        write!(
-            f,
+        let one = level.lower();
+        format!(
             "{}, {}, {}",
-            plural(self.chapters, "chapter", "chapters"),
+            plural(self.chapters, &one, &longhand_core::levels::plural(&one)),
             plural(self.scenes, "scene", "scenes"),
             plural(self.words, "word", "words")
         )
@@ -318,7 +321,11 @@ mod tests {
     #[test]
     fn summaries_count_and_pluralize() {
         let summary = Summary { chapters: 12, scenes: 48, words: 84_210 };
-        assert_eq!(summary.to_string(), "12 chapters, 48 scenes, 84,210 words");
-        assert_eq!(Summary { chapters: 1, scenes: 1, words: 1 }.to_string(), "1 chapter, 1 scene, 1 word");
+        use longhand_core::levels::{Level, Levels};
+        let level = Levels::default().lowest().clone();
+        assert_eq!(summary.text(&level), "12 chapters, 48 scenes, 84,210 words");
+        assert_eq!(Summary { chapters: 1, scenes: 1, words: 1 }.text(&level), "1 chapter, 1 scene, 1 word");
+        let act = Level { name: "Act".into(), ..level };
+        assert_eq!(summary.text(&act), "12 acts, 48 scenes, 84,210 words");
     }
 }

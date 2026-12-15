@@ -21,7 +21,7 @@ const PROSE: &str = "Nobody was waiting. The tide was out.";
 /// A project with two scenes (`untitled-scene`, then `harbour`).
 fn project(dir: &tempfile::TempDir) -> PathBuf {
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-    let chapter = project.structure.chapters[0].id.clone();
+    let chapter = project.structure.sections[0].id.clone();
     project.create_scene(&chapter, "Harbour").unwrap();
     let root = project.root().to_path_buf();
     fs::write(root.join(SCENE), format!("---\nid: untitled-scene\ntitle: Untitled scene\n---\n\n{PROSE}\n")).unwrap();

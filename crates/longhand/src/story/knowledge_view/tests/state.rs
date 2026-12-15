@@ -81,7 +81,7 @@ fn following_a_project_change(cx: &mut TestAppContext) {
     // The scene at the scrubber goes: it stays at its place.
     keys(cx, "home ] ]");
     let mut structure = s.project.structure.clone();
-    structure.chapters[0].scenes.retain(|id| id.as_str() != "two");
+    structure.sections[0].scenes.retain(|id| id.as_str() != "two");
     s.project.structure = structure;
     s.view.update(cx, |v, cx| v.project_changed(&s.project, cx));
     assert_eq!(step(&s.view, cx), Step::Scene(slug("three")));

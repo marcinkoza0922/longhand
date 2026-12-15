@@ -10,8 +10,9 @@
 //!   sub-folder's title is kept as `scrivener_folder` on the first scene
 //!   from it, since a heading would be exported;
 //! - each top-level text with no children is a chapter of one scene;
-//! - folders that hold only folders (parts) are flattened, their titles
-//!   lost, with a warning: structure has no parts yet.
+//! - a folder that holds only folders is a part; one of parts is flattened,
+//!   its title lost, with a warning: a new novel has one level above the
+//!   chapter.
 //!
 //! The Research folder, and any other top-level item outside the Draft
 //! and the Trash: texts become notes, other files (images, PDFs) are

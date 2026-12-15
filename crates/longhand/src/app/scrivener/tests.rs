@@ -104,7 +104,7 @@ fn a_scrivener_project_becomes_a_new_project(cx: &mut TestAppContext) {
         let Screen::Workspace(workspace) = &app.screen else { panic!("the project isn't open") };
         let ws = workspace.read(cx);
         assert_eq!(ws.project().title(), "Harbour");
-        assert_eq!(ws.project().structure.chapters.len(), plan.chapters.len());
+        assert_eq!(ws.project().chapters().count(), plan.chapters.len());
         assert_eq!(ws.info_message(), Some(message));
         assert!(ws.open_scene_id().is_some(), "its first scene is open");
     });

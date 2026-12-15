@@ -31,7 +31,7 @@ pub fn get_knowledge(server: &mut Server, args: &Args) -> ToolResult {
         Some(scene) => {
             let title = find_scene(project, scene)?.meta().title.clone();
             let step = knowledge.step_of(&Step::Scene(scene.clone())).ok_or_else(|| {
-                format!("scene `{scene}` isn't placed in any chapter, so it has no place in reading order")
+                format!("scene `{scene}` isn't placed in any {}, so it has no place in reading order", project.levels().lowest().lower())
             })?;
             Some((scene, title, step))
         }

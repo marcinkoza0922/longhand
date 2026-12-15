@@ -264,7 +264,7 @@ impl Corpus {
 }
 
 fn manuscript(project: &Project, docs: &mut Vec<Doc>) {
-    for chapter in &project.structure.chapters {
+    for chapter in &project.structure.sections {
         for id in &chapter.scenes {
             if let Some(scene) = project.scene(id) {
                 docs.push(Doc::scene(id.clone(), scene.meta().title.clone(), chapter.title.clone(), scene.prose()));

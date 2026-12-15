@@ -24,6 +24,7 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use longhand_core::import::ImportPlan;
+use longhand_core::levels::Levels;
 use longhand_core::import::split::{self, ChapterRule, SourceDoc, SplitRules};
 
 use super::heading;
@@ -103,6 +104,8 @@ pub struct ImportView {
     scene_at_page_breaks: bool,
     /// What the rules make of the manuscript now.
     plan: ImportPlan,
+    /// The project's.
+    levels: Levels,
     focus: FocusHandle,
     scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
@@ -111,7 +114,7 @@ pub struct ImportView {
 impl EventEmitter<ImportViewEvent> for ImportView {}
 
 impl ImportView {
-    pub fn new(name: String, doc: SourceDoc, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(name: String, doc: SourceDoc, levels: Levels, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let rules = split::guess_rules(&doc);
         let pattern_text = match &rules.chapter {
             ChapterRule::Pattern(p) => p.clone(),
@@ -136,6 +139,7 @@ impl ImportView {
             scene_at_headings: rules.scene_at_headings,
             scene_at_page_breaks: rules.scene_at_page_breaks,
             plan: ImportPlan::default(),
+            levels,
             focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
             _subscriptions: vec![subscription],
@@ -166,6 +170,7 @@ impl ImportView {
             scene_at_breaks: self.scene_at_breaks,
             scene_at_headings: self.scene_at_headings,
             scene_at_page_breaks: self.scene_at_page_breaks,
+            parts: self.levels.count() > 1,
         }
     }
 
@@ -353,7 +358,7 @@ impl ImportView {
                     .primary()
                     .label(import_label)
                     .disabled(scenes_count == 0)
-                    .tooltip(crate::keys::tooltip("Add these chapters after the project's last chapter", &Import, cx))
+                    .tooltip(crate::keys::tooltip("Add these after the project's last chapter", &Import, cx))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(ImportViewEvent::Import))),
             );
         v_flex()
@@ -382,7 +387,7 @@ impl ImportView {
             .h_full()
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
-            .child(h_flex().w_full().justify_center().child(result::column(&self.name, &self.plan, cx)))
+            .child(h_flex().w_full().justify_center().child(result::column(&self.name, &self.plan, &self.levels, cx)))
             .vertical_scrollbar(&self.scroll)
     }
 }

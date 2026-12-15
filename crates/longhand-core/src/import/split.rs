@@ -51,6 +51,9 @@ pub struct SplitRules {
     /// A scene starts at a heading one level below the chapter's.
     pub scene_at_headings: bool,
     pub scene_at_page_breaks: bool,
+    /// Headings above the chapters' ("Part One") are sections of the level
+    /// above. Off for a novel without one: they are left out, with a warning.
+    pub parts: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -64,7 +67,7 @@ pub enum ChapterRule {
 
 impl Default for SplitRules {
     fn default() -> Self {
-        Self { chapter: ChapterRule::Heading(1), scene_at_breaks: true, scene_at_headings: true, scene_at_page_breaks: false }
+        Self { chapter: ChapterRule::Heading(1), scene_at_breaks: true, scene_at_headings: true, scene_at_page_breaks: false, parts: true }
     }
 }
 
@@ -160,12 +163,18 @@ fn pattern_match(pattern: &str, block: &SourceBlock) -> Option<pattern::Match> {
     }
 }
 
+/// Whether a heading names a part, book or act by its number ("Part One").
+fn is_numbered_part(block: &SourceBlock) -> bool {
+    ["Part #", "Book #", "Act #"].iter().any(|pattern| pattern_match(pattern, block).is_some())
+}
+
 // ---- Guessing rules -----------------------------------------------------
 
 /// Rules that fit `doc`: headings if it has them, else a "Chapter #"
 /// pattern if lines match it.
 ///
-/// Chapters are level-1 headings if there's more than one, else level-2
+/// Chapters are level-1 headings if there's more than one (and they aren't
+/// "Part One" and so on, with headings under them), else level-2
 /// headings if there's more than one, else lines matching "Chapter #",
 /// else (with at least two) bare numbers. Scenes start at breaks when the
 /// text has break lines, and at page breaks only when no chapter rule
@@ -175,9 +184,11 @@ pub fn guess_rules(doc: &SourceDoc) -> SplitRules {
         doc.blocks.iter().filter(|b| b.kind == SourceKind::Heading(level) && !plain(&b.text).is_empty()).count()
     };
     let lines = |pattern: &str| doc.blocks.iter().filter(|b| pattern_match(pattern, b).is_some()).count();
-    let (chapter, found) = if headings(1) > 1 {
+    let mut top = doc.blocks.iter().filter(|b| b.kind == SourceKind::Heading(1) && !plain(&b.text).is_empty());
+    let parts = headings(1) > 0 && headings(2) > 0 && top.all(is_numbered_part);
+    let (chapter, found) = if headings(1) > 1 && !parts {
         (ChapterRule::Heading(1), true)
-    } else if headings(2) > 1 {
+    } else if headings(2) > 1 || parts {
         (ChapterRule::Heading(2), true)
     } else if lines("Chapter #") > 0 {
         (ChapterRule::Pattern("Chapter #".into()), true)
@@ -191,5 +202,6 @@ pub fn guess_rules(doc: &SourceDoc) -> SplitRules {
         scene_at_breaks: doc.blocks.iter().any(is_break_line),
         scene_at_headings: true,
         scene_at_page_breaks: !found,
+        parts: true,
     }
 }

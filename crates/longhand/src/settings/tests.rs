@@ -77,6 +77,7 @@ fn defaults_and_choices_are_what_config_toml_takes() {
             | Control::Theme { .. }
             | Control::Font { .. }
             | Control::Options { .. }
+            | Control::Levels
             | Control::Rules { .. } => {}
         }
     }

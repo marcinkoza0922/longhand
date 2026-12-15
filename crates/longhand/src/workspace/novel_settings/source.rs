@@ -12,6 +12,7 @@ use std::cell::RefCell;
 
 use gpui_kit::*;
 use longhand_core::manifest::MANIFEST_FILE;
+use longhand_core::structure::schema::LevelChange;
 use longhand_core::vcs::remote;
 
 use super::super::Workspace;
@@ -111,6 +112,14 @@ impl SettingsSource for NovelSource {
         let mine = registry::find(Scope::Config, key)?;
         let config = to_table(cx.try_global::<Config>()?);
         Some(value_label(mine, file::get(&config, key)))
+    }
+
+    fn change_levels(&self, change: LevelChange, window: &mut Window, cx: &mut App) -> Result<(), String> {
+        if let Some(problem) = self.problem(cx) {
+            return Err(format!("longhand.toml can't be changed until it's fixed: {problem}"));
+        }
+        let ws = self.workspace.upgrade().ok_or("The project is closed.")?;
+        ws.update(cx, |ws, cx| ws.change_levels(change, window, cx))
     }
 
     fn options(&self, key: &str, cx: &App) -> Vec<(SharedString, toml::Value)> {

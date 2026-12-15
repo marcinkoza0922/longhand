@@ -24,12 +24,44 @@ fn project_info_and_structure() {
     assert!(info.contains("No task in progress"), "{info}");
 
     let structure = h.ok("list_structure", json!({}));
-    assert!(structure.contains("## 1. Chapter 1 (`chapter-1`)"), "{structure}");
+    assert!(structure.contains("## Chapter 1: Chapter 1 (`chapter-1`)"), "{structure}");
     assert!(structure.contains("1. `untitled-scene`: Untitled scene (draft, 0 words)"), "{structure}");
     assert!(
         structure.contains("2. `dockside`: Dockside (draft, 32 words, POV `mara-voss`): Mara arrives in Port Calder"),
         "{structure}"
     );
+}
+
+#[test]
+fn levels_are_nested_and_named() {
+    let mut h = Harness::new();
+    let manifest = h.root.join("longhand.toml");
+    let text = fs::read_to_string(&manifest).unwrap();
+    let levels = "\n[[manuscript.level]]\nid = \"part\"\nname = \"Act\"\n\n[[manuscript.level]]\nid = \"chapter\"\nname = \"Sequence\"\n";
+    fs::write(&manifest, format!("{text}{levels}")).unwrap();
+    let section = |level: &str, id: &str, rest: &str| format!("[[section]]\nlevel = \"{level}\"\nid = \"{id}\"\n{rest}\n");
+    let structure = [
+        section("chapter", "prologue", "title = \"Prologue\"\nscenes = [\"untitled-scene\"]"),
+        section("part", "one", "title = \"The Harbour\""),
+        section("chapter", "arrival", "in = \"one\"\ntitle = \"Arrival\"\nscenes = [\"dockside\"]"),
+        section("part", "two", "title = \"The Sea\""),
+    ];
+    fs::write(h.root.join("manuscript/structure.toml"), structure.concat()).unwrap();
+
+    let structure = h.ok("list_structure", json!({}));
+    assert!(structure.starts_with("# The Tide: acts, sequences and scenes in reading order\n"), "{structure}");
+    assert!(structure.contains("## Sequence 1: Prologue (`prologue`), 0 words"), "{structure}");
+    assert!(structure.contains("## Act 1: The Harbour (`one`), 32 words\n\n### Sequence 2: Arrival (`arrival`)"), "{structure}");
+    assert!(structure.contains("## Act 2: The Sea (`two`), 0 words\n\nEmpty.\n"), "{structure}");
+
+    assert!(h.ok("project_info", json!({})).contains("- Manuscript: 2 acts, 2 sequences, 2 scenes, 32 words"));
+    let scene = h.ok("read_scene", json!({ "scene": "dockside" }));
+    assert!(scene.contains("Scene 1 of 1 in sequence 2, Arrival (`arrival`), in The Harbour; 32 words"), "{scene}");
+
+    // A whole act can be looked through.
+    let prompt = json!({ "name": "find_problems", "arguments": { "scope": "one" } });
+    let prompt = h.request("prompts/get", prompt).to_string();
+    assert!(prompt.contains("`dockside`") && !prompt.contains("`untitled-scene`"), "{prompt}");
 }
 
 #[test]

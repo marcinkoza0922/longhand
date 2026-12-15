@@ -1,60 +1,44 @@
-//! Structure actions on the binder's selection: new scenes and chapters,
-//! renaming, changing IDs, moving and deleting.
+//! Structure actions on the binder's selection: new scenes, renaming,
+//! changing IDs, moving and deleting. Those on the manuscript's sections are
+//! in [`super::sections`].
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::story::RecordKind;
 
-use super::{ChangeItemId, DeleteItem, MoveItemDown, MoveItemUp, NewChapter, NewScene, RenameItem, Workspace};
+use super::{ChangeItemId, DeleteItem, MoveItemDown, MoveItemUp, NewScene, NewSection, RenameItem, Workspace};
 use crate::binder::BinderRef;
 
 impl Workspace {
     pub(super) fn on_new_scene(&mut self, _: &NewScene, window: &mut Window, cx: &mut Context<Self>) {
         let structure = &self.project.structure;
-        // After the selected scene, at the end of the selected chapter, or at
-        // the end of the manuscript.
+        let lowest = |id: &Slug| structure.section(id).is_some_and(|s| self.project.levels().is_lowest(&s.level));
+        // After the selected scene, at the end of the selected chapter (the
+        // last one in a selected part), or at the end of the manuscript.
         let place = match self.target(cx) {
             Some(BinderRef::Scene(id)) => {
-                structure.position(&id).and_then(|(c, s)| Some((structure.chapters.get(c)?.id.clone(), s + 1)))
+                structure.position(&id).and_then(|(c, s)| Some((structure.sections.get(c)?.id.clone(), s + 1)))
             }
-            Some(BinderRef::Chapter(id)) => structure.chapter(&id).map(|c| (id.clone(), c.scenes.len())),
+            Some(BinderRef::Section(id)) => {
+                let inside = structure.subtree(&id).and_then(|range| structure.sections.get(range)).unwrap_or_default();
+                let last = inside.iter().rfind(|s| lowest(&s.id));
+                match last {
+                    Some(last) => Some((last.id.clone(), last.scenes.len())),
+                    // A part with no chapter yet gets its first.
+                    None => return self.on_new_section(&NewSection, window, cx),
+                }
+            }
             _ => None,
         };
-        let place = place.or_else(|| structure.chapters.last().map(|c| (c.id.clone(), c.scenes.len())));
-        let (chapter, index) = match place {
-            Some(place) => place,
-            None => match self.project.create_chapter("Chapter 1") {
-                Ok(id) => (id, 0),
-                Err(e) => return self.report_error(e, cx),
-            },
-        };
+        let place = place.filter(|(id, _)| lowest(id));
+        let place = place
+            .or_else(|| structure.sections.iter().rfind(|s| lowest(&s.id)).map(|s| (s.id.clone(), s.scenes.len())));
+        let Some((chapter, index)) = place else { return self.on_new_section(&NewSection, window, cx) };
         match self.project.create_scene_at(&chapter, index, "Untitled scene") {
             Ok(id) => {
                 self.structure_changed(cx);
                 self.open_scene(id, true, window, cx);
-            }
-            Err(e) => self.report_error(e, cx),
-        }
-    }
-
-    pub(super) fn on_new_chapter(&mut self, _: &NewChapter, window: &mut Window, cx: &mut Context<Self>) {
-        let structure = &self.project.structure;
-        let after = match self.target(cx) {
-            Some(BinderRef::Scene(id)) => structure.position(&id).map(|(c, _)| c),
-            Some(BinderRef::Chapter(id)) => structure.chapter_index(&id),
-            _ => None,
-        };
-        let index = after.map_or(structure.chapters.len(), |c| c + 1);
-        let title = format!("Chapter {}", structure.chapters.len() + 1);
-        let created = self
-            .project
-            .create_chapter_at(index, &title)
-            .and_then(|chapter| self.project.create_scene(&chapter, "Untitled scene"));
-        match created {
-            Ok(scene) => {
-                self.structure_changed(cx);
-                self.open_scene(scene, true, window, cx);
             }
             Err(e) => self.report_error(e, cx),
         }
@@ -71,14 +55,7 @@ impl Workspace {
                     Ok(())
                 }, window, cx);
             }
-            Some(BinderRef::Chapter(id)) => {
-                let Some(title) = self.project.structure.chapter(&id).map(|c| c.title.clone()) else { return };
-                self.prompt("Rename chapter", "Title", title, "Rename", move |this, title, _, cx| {
-                    this.project.rename_chapter(&id, &title).map_err(|e| e.to_string())?;
-                    this.structure_changed(cx);
-                    Ok(())
-                }, window, cx);
-            }
+            Some(BinderRef::Section(id)) => self.rename_section(id, window, cx),
             Some(BinderRef::Entity(id)) => self.rename_entity(id, window, cx),
             Some(BinderRef::EntityType(id) | BinderRef::EntityGroup { kind: id, .. }) => {
                 // The type editor has the name fields.
@@ -102,16 +79,7 @@ impl Workspace {
                     this.change_scene_id(&id, &new, cx).map_err(|e| e.to_string())
                 }, window, cx);
             }
-            Some(BinderRef::Chapter(id)) => {
-                let detail = "Chapter ID (lowercase letters, digits and hyphens)";
-                self.prompt("Change chapter ID", detail, id.to_string(), "Change ID", move |this, new, _, cx| {
-                    let new = parse(&new)?;
-                    this.project.change_chapter_id(&id, &new).map_err(|e| e.to_string())?;
-                    this.structure_changed(cx);
-                    this.select_in_binder(&BinderRef::Chapter(new), cx);
-                    Ok(())
-                }, window, cx);
-            }
+            Some(BinderRef::Section(id)) => self.change_section_id(id, window, cx),
             Some(BinderRef::Entity(id)) => self.change_entity_id(id, window, cx),
             Some(BinderRef::EntityType(id)) => self.change_entity_type_id(id, window, cx),
             Some(BinderRef::Event(id)) => self.change_record_id(RecordKind::Event, id, window, cx),
@@ -148,7 +116,7 @@ impl Workspace {
     pub(super) fn step(&mut self, up: bool, cx: &mut Context<Self>) {
         let moved = match self.target(cx) {
             Some(BinderRef::Scene(id)) => self.project.step_scene(&id, up),
-            Some(BinderRef::Chapter(id)) => self.project.step_chapter(&id, up),
+            Some(BinderRef::Section(id)) => self.project.step_section(&id, up),
             _ => return,
         };
         match moved {
@@ -197,31 +165,7 @@ impl Workspace {
                         })
                 });
             }
-            BinderRef::Chapter(id) => {
-                let Some(chapter) = self.project.structure.chapter(&id) else { return };
-                let (title, scenes) = (chapter.title.clone(), chapter.scenes.len());
-                window.open_alert_dialog(cx, move |alert, _, _| {
-                    let (this, id) = (this.clone(), id.clone());
-                    let description = match scenes {
-                        0 => "The chapter is empty.".to_owned(),
-                        1 => "Its scene is kept, under “Unplaced scenes”.".to_owned(),
-                        n => format!("Its {n} scenes are kept, under “Unplaced scenes”."),
-                    };
-                    alert
-                        .confirm()
-                        .title(format!("Delete the chapter “{title}”?"))
-                        .description(description)
-                        .ok_text("Delete")
-                        .on_ok(move |_, _, cx| {
-                            this.update(cx, |this, cx| match this.project.delete_chapter(&id) {
-                                Ok(_) => this.structure_changed(cx),
-                                Err(e) => this.report_error(e, cx),
-                            })
-                            .ok();
-                            true
-                        })
-                });
-            }
+            BinderRef::Section(id) => self.ask_to_delete_section(id, window, cx),
             BinderRef::Entity(id) => self.delete_entity(id, window, cx),
             BinderRef::EntityType(id) => self.delete_entity_type(id, window, cx),
             BinderRef::Event(id) => self.delete_record(RecordKind::Event, id, window, cx),

@@ -6,7 +6,7 @@ use std::collections::HashMap;
 // `write!` to a `String` can't fail: its `fmt::Result` is dropped with `.ok()`.
 use std::fmt::Write as _;
 
-use crate::manuscript::{Block, Book, Inline};
+use crate::manuscript::{Block, Book, Division, Inline};
 
 /// Escape text for XML content and attribute values, dropping the
 /// characters XML can't hold at all (most C0 controls, U+FFFE, U+FFFF).
@@ -69,6 +69,18 @@ pub(super) fn title_page(book: &Book) -> String {
     }
     body.push_str("</section>\n");
     page(&super::language_of(book), &title, Some("frontmatter"), &body)
+}
+
+/// The page of a part or the like: its title, centered.
+pub(super) fn division_page(book: &Book, division: &Division) -> String {
+    let title = division.title.trim();
+    let mut body = String::from("<section epub:type=\"part\" class=\"part\">\n");
+    if !title.is_empty() {
+        writeln!(body, "<h1>{}</h1>", esc(title)).ok();
+    }
+    body.push_str("</section>\n");
+    let title = if title.is_empty() { super::title_of(book) } else { title.to_owned() };
+    page(&super::language_of(book), &title, Some("bodymatter"), &body)
 }
 
 /// Where each footnote lives and how references to it link there.

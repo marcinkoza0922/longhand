@@ -51,7 +51,7 @@ fn fixture(dir: &Path) -> std::path::PathBuf {
     write(
         &root,
         "manuscript/structure.toml",
-        "[[chapter]]\nid = \"c1\"\ntitle = \"Part One\"\nscenes = [\"one\", \"two\", \"three\"]\n",
+        "[[section]]\nlevel = \"chapter\"\nid = \"c1\"\ntitle = \"Part One\"\nscenes = [\"one\", \"two\", \"three\"]\n",
     );
     write(&root, "manuscript/scenes/one.md", &scene("one", "One", Some("1200-01-01")));
     write(&root, "manuscript/scenes/two.md", &scene("two", "Two", Some("1199-01")));

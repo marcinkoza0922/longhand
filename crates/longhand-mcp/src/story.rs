@@ -175,9 +175,12 @@ impl<'a> Story<'a> {
 
     /// "chapter 2, scene 1", or "not placed in any chapter".
     fn place(&self, scene: &Slug) -> String {
-        match self.project.structure.position(scene) {
-            Some((c, s)) => format!("chapter {}, scene {}", c + 1, s + 1),
-            None => "not placed in any chapter".into(),
+        match self.project.chapter_place(scene) {
+            Some(place) => {
+                let level = self.project.level_name(place.section).to_lowercase();
+                format!("{level} {}, scene {}", place.number, place.scene)
+            }
+            None => format!("not placed in any {}", self.project.levels().lowest().lower()),
         }
     }
 

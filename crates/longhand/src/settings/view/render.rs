@@ -152,7 +152,21 @@ impl SettingsView {
                 .tooltip(keys::tip(format!("Open it in {}", self.scope.other().title())))
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(SettingsEvent::OpenOther(setting.key.to_owned()))))
         });
-        let rules = matches!(setting.control, Control::Rules { .. }).then(|| self.render_rules(setting, read_only, cx));
+        let under = match setting.control {
+            Control::Rules { .. } => Some(self.render_rules(setting, read_only, cx)),
+            Control::Levels => Some(self.render_levels(setting, read_only, cx)),
+            Control::Switch
+            | Control::Choice(_)
+            | Control::Number(_)
+            | Control::Text { .. }
+            | Control::Line { .. }
+            | Control::Lines { .. }
+            | Control::Date
+            | Control::Key
+            | Control::Theme { .. }
+            | Control::Font { .. }
+            | Control::Options { .. } => None,
+        };
         let error = self.errors.get(setting.key).cloned();
         let reset = (modified && !read_only).then(|| {
             Button::new(("settings-reset", ix))
@@ -189,7 +203,7 @@ impl SettingsView {
                     )
                     .child(h_flex().flex_none().gap_1().items_start().child(control).children(reset)),
             )
-            .children(rules)
+            .children(under)
             .into_any_element()
     }
 
@@ -217,7 +231,7 @@ impl SettingsView {
             Control::Choice(_) | Control::Theme { .. } | Control::Font { .. } | Control::Options { .. } => {
                 self.render_dropdown(setting, read_only)
             }
-            Control::Rules { .. } => div().into_any_element(),
+            Control::Rules { .. } | Control::Levels => div().into_any_element(),
             Control::Date => {
                 let input = match self.fields.get(setting.key).map(|f| &f.input) {
                     Some(FieldInput::Line(input)) => Input::new(input).small().disabled(read_only).into_any_element(),
@@ -340,6 +354,7 @@ impl Render for SettingsView {
                 Control::Choice(_) | Control::Options { .. } | Control::Theme { .. } | Control::Font { .. } => {
                     self.sync_dropdown(setting, window, cx);
                 }
+                Control::Levels => self.sync_levels(setting, window, cx),
                 Control::Switch | Control::Key | Control::Rules { .. } => {}
             }
         }

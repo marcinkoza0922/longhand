@@ -1,15 +1,17 @@
-//! Scenes, and the chapters that order them: creating, saving, renaming,
-//! moving and deleting them, their frontmatter, and their word counts.
+//! Scenes: creating, saving, renaming, moving and deleting them, their
+//! frontmatter, and their word counts. The chapters that order them are in
+//! [`super::sections`].
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{
-    Problem, StoryTarget, check_file_unchanged, markdown_files, no_chapter, no_scene, remove_file_if_exists, write_toml,
+    Problem, StoryTarget, check_file_unchanged, markdown_files, no_scene, remove_file_if_exists,
 };
 use crate::fsutil::{read_to_string, write_atomic};
 use crate::scene::{SCENES_DIR, SceneFile, SceneMeta};
-use crate::structure::{Chapter, STRUCTURE_FILE};
+use crate::structure::Section;
+use crate::structure::moves::no_section;
 use crate::{Error, Project, Result, Slug};
 
 impl Project {
@@ -27,7 +29,7 @@ impl Project {
         self.scenes.iter()
     }
 
-    /// Scenes that have a file but aren't placed in any chapter.
+    /// Scenes that have a file but aren't placed in any section.
     pub fn unplaced_scenes(&self) -> Vec<&Slug> {
         let placed: std::collections::HashSet<_> = self.structure.scenes().collect();
         self.scenes.keys().filter(|id| !placed.contains(id)).collect()
@@ -161,7 +163,7 @@ impl Project {
         self.mentions.remove_scene(id);
         self.update_scene_mentions(new_id);
         let placed = self.structure.position(id);
-        if let Some(slot) = placed.and_then(|(c, s)| self.structure.chapters.get_mut(c)?.scenes.get_mut(s)) {
+        if let Some(slot) = placed.and_then(|(c, s)| self.structure.sections.get_mut(c)?.scenes.get_mut(s)) {
             *slot = new_id.clone();
             self.save_structure()?;
         }
@@ -179,10 +181,20 @@ impl Project {
         self.scenes.contains_key(id) || self.scene_path(id).exists() || self.structure.position(id).is_some()
     }
 
-    /// Create an empty scene at the end of `chapter`.
+    /// The section `id`, if scenes can be put in it: one of the lowest level.
+    fn scene_holder(&self, id: &Slug) -> Result<&Section> {
+        let section = self.structure.section(id).ok_or_else(|| no_section(id))?;
+        if !self.levels().is_lowest(&section.level) {
+            let (title, lowest) = (&section.title, self.levels().lowest().lower());
+            return Err(Error::Invalid(format!("“{title}” can't hold scenes itself; they go in a {lowest}")));
+        }
+        Ok(section)
+    }
+
+    /// Create an empty scene at the end of `chapter`, a section of the
+    /// lowest level.
     pub fn create_scene(&mut self, chapter: &Slug, title: &str) -> Result<Slug> {
-        let len = self.structure.chapter(chapter).map(|c| c.scenes.len());
-        let len = len.ok_or_else(|| Error::Invalid(format!("no chapter {chapter}")))?;
+        let len = self.scene_holder(chapter)?.scenes.len();
         self.create_scene_at(chapter, len, title)
     }
 
@@ -203,9 +215,7 @@ impl Project {
         prose: &str,
         fill: impl FnOnce(&mut SceneMeta),
     ) -> Result<Slug> {
-        if self.structure.chapter(chapter).is_none() {
-            return Err(Error::Invalid(format!("no chapter {chapter}")));
-        }
+        self.scene_holder(chapter)?;
         let base = Slug::from_title(title).unwrap_or_else(|| Slug::new("scene").expect("valid"));
         // A stray annotations file would otherwise be taken for the new scene's.
         let id = Slug::unique(base, |s| self.scene_id_taken(s) || self.annotations_path(s).exists());
@@ -217,7 +227,7 @@ impl Project {
         self.scenes.insert(id.clone(), scene);
         self.words.insert(id.clone(), crate::text::word_count(prose));
         self.update_scene_mentions(&id);
-        let scenes = &mut self.structure.chapter_mut(chapter).expect("checked").scenes;
+        let scenes = &mut self.structure.section_mut(chapter).expect("checked").scenes;
         scenes.insert(index.min(scenes.len()), id.clone());
         self.save_structure()?;
         Ok(id)
@@ -228,7 +238,7 @@ impl Project {
         if !self.scenes.contains_key(id) && self.structure.position(id).is_none() {
             return Err(no_scene(id));
         }
-        let moved = self.structure.step_scene(id, up);
+        let moved = self.structure.step_scene(id, up, &self.manifest.manuscript.levels);
         if moved {
             self.save_structure()?;
         }
@@ -241,14 +251,12 @@ impl Project {
         if !self.scenes.contains_key(id) {
             return Err(no_scene(id));
         }
-        if let Some((chapter, _)) = target
-            && self.structure.chapter(chapter).is_none()
-        {
-            return Err(Error::Invalid(format!("no chapter {chapter}")));
+        if let Some((chapter, _)) = target {
+            self.scene_holder(chapter)?;
         }
         self.structure.unplace(id);
         if let Some((chapter, index)) = target {
-            let scenes = &mut self.structure.chapter_mut(chapter).expect("checked").scenes;
+            let scenes = &mut self.structure.section_mut(chapter).expect("checked").scenes;
             scenes.insert(index.min(scenes.len()), id.clone());
         }
         self.save_structure()
@@ -272,70 +280,6 @@ impl Project {
         self.replace_scene_passages(id);
         remove_file_if_exists(&self.annotations_path(id))?;
         remove_file_if_exists(&path)
-    }
-
-    // ---- Chapters -------------------------------------------------------
-
-    /// Add an empty chapter at the end of the manuscript.
-    pub fn create_chapter(&mut self, title: &str) -> Result<Slug> {
-        self.create_chapter_at(self.structure.chapters.len(), title)
-    }
-
-    /// Add an empty chapter at `index`.
-    pub fn create_chapter_at(&mut self, index: usize, title: &str) -> Result<Slug> {
-        let base = Slug::from_title(title).unwrap_or_else(|| Slug::new("chapter").expect("valid"));
-        let id = Slug::unique(base, |s| self.structure.chapter(s).is_some());
-        let chapter = Chapter { id: id.clone(), title: title.to_owned(), scenes: Vec::new() };
-        let index = index.min(self.structure.chapters.len());
-        self.structure.chapters.insert(index, chapter);
-        self.save_structure()?;
-        Ok(id)
-    }
-
-    pub fn rename_chapter(&mut self, id: &Slug, title: &str) -> Result<()> {
-        let title = title.trim();
-        if title.is_empty() {
-            return Err(Error::Invalid("a chapter needs a title".into()));
-        }
-        let chapter = self.structure.chapter_mut(id).ok_or_else(|| no_chapter(id))?;
-        chapter.title = title.to_owned();
-        self.save_structure()
-    }
-
-    pub fn change_chapter_id(&mut self, id: &Slug, new_id: &Slug) -> Result<()> {
-        if id == new_id {
-            return Ok(());
-        }
-        if self.structure.chapter(new_id).is_some() {
-            return Err(Error::Invalid(format!("a chapter with the id {new_id} already exists")));
-        }
-        let chapter = self.structure.chapter_mut(id).ok_or_else(|| no_chapter(id))?;
-        chapter.id = new_id.clone();
-        self.save_structure()
-    }
-
-    pub fn step_chapter(&mut self, id: &Slug, up: bool) -> Result<bool> {
-        if self.structure.chapter(id).is_none() {
-            return Err(no_chapter(id));
-        }
-        let moved = self.structure.step_chapter(id, up);
-        if moved {
-            self.save_structure()?;
-        }
-        Ok(moved)
-    }
-
-    /// Remove a chapter. Its scenes are kept, as unplaced scenes; returns them.
-    pub fn delete_chapter(&mut self, id: &Slug) -> Result<Vec<Slug>> {
-        let ix = self.structure.chapter_index(id).ok_or_else(|| no_chapter(id))?;
-        let chapter = self.structure.chapters.remove(ix);
-        self.save_structure()?;
-        Ok(chapter.scenes)
-    }
-
-    pub fn save_structure(&self) -> Result<()> {
-        self.structure.validate()?;
-        write_toml(&self.root.join(STRUCTURE_FILE), &self.structure, "structure")
     }
 
     // ---- Scene metadata -------------------------------------------------
@@ -368,11 +312,6 @@ impl Project {
     /// Words in one scene, as last loaded or saved.
     pub fn scene_word_count(&self, id: &Slug) -> usize {
         self.words.get(id).copied().unwrap_or(0)
-    }
-
-    /// Words in a chapter's scenes.
-    pub fn chapter_word_count(&self, id: &Slug) -> usize {
-        self.structure.chapter(id).map(|c| c.scenes.iter().map(|s| self.scene_word_count(s)).sum()).unwrap_or(0)
     }
 
     /// Words in all placed scenes.

@@ -27,6 +27,7 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
+use longhand_core::levels::Level;
 use longhand_core::manifest::Goals;
 use longhand_core::stats::{self, Session};
 use longhand_core::{Project, Slug};
@@ -67,6 +68,8 @@ actions!(
 pub struct Data {
     pub progress: stats::Progress,
     pub chapters: Vec<ChapterRow>,
+    /// What the chapters are called: the novel's lowest level.
+    pub level: Level,
     /// The last sessions, newest first: the running one (if it has words)
     /// first, marked `true`.
     pub sessions: Vec<(Session, bool)>,
@@ -101,9 +104,7 @@ impl Data {
         }
         let progress = stats::progress(&sessions, &project.manifest.goals, project.manuscript_word_count(), now, &tz);
         let chapters = project
-            .structure
-            .chapters
-            .iter()
+            .chapters()
             .map(|chapter| {
                 let goals: Vec<u64> = (chapter.scenes.iter())
                     .filter_map(|id| project.scene(id)?.meta().goal_words.map(u64::from))
@@ -111,7 +112,7 @@ impl Data {
                 ChapterRow {
                     id: chapter.id.clone(),
                     title: chapter.title.clone(),
-                    words: project.chapter_word_count(&chapter.id),
+                    words: project.section_word_count(&chapter.id),
                     goal: (!goals.is_empty()).then(|| goals.iter().sum()),
                 }
             })
@@ -125,7 +126,8 @@ impl Data {
         recent.sort_by_key(|(s, running)| std::cmp::Reverse((*running, s.start)));
         recent.truncate(RECENT_SESSIONS);
         let scene_titles = project.scenes().map(|(id, s)| (id.to_string(), s.meta().title.clone())).collect();
-        Self { progress, chapters, sessions: recent, scene_titles, problems, tz }
+        let level = project.levels().lowest().clone();
+        Self { progress, chapters, level, sessions: recent, scene_titles, problems, tz }
     }
 }
 

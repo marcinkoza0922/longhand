@@ -138,14 +138,14 @@ fn types_structure_and_manifest() {
     replace_in(&structure, "title = \"Chapter 1\"", "title = \"Arrivals\"");
     let changes = project.refresh();
     assert!(changes.structure && changes.entities.is_empty(), "{changes:?}");
-    assert_eq!(project.structure.chapters[0].title, "Arrivals");
+    assert_eq!(project.structure.sections[0].title, "Arrivals");
     fs::write(&structure, "[[chapters]\nid = ").unwrap();
     assert!(!project.refresh().structure);
     assert_eq!(problems_for(&project, &structure).len(), 1);
-    assert_eq!(project.structure.chapters[0].title, "Arrivals", "kept");
+    assert_eq!(project.structure.sections[0].title, "Arrivals", "kept");
     fs::remove_file(&structure).unwrap();
     assert!(!project.refresh().structure, "a missing structure.toml is left alone");
-    assert_eq!(project.structure.chapters.len(), 1);
+    assert_eq!(project.structure.sections.len(), 1);
 
     let manifest = root.join(MANIFEST_FILE);
     let text = fs::read_to_string(&manifest).unwrap();

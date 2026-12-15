@@ -8,6 +8,8 @@
 //! scenes in order, filters them by status and numbers the footnotes
 //! through the book.
 
+use std::ops::Range;
+
 use uuid::Uuid;
 
 use crate::scene::SceneStatus;
@@ -31,6 +33,9 @@ pub struct Book {
     /// `[export] scene_break`, default `* * *`.
     pub scene_break: String,
     pub chapters: Vec<Chapter>,
+    /// The parts and the like that the chapters are in, in reading order,
+    /// one before those inside it.
+    pub divisions: Vec<Division>,
     /// Footnotes, numbered through the book: [`Inline::Note`]`(n)` refers
     /// to `notes[n - 1]`.
     pub notes: Vec<Note>,
@@ -41,6 +46,26 @@ pub struct Chapter {
     pub id: Slug,
     pub title: String,
     pub scenes: Vec<Scene>,
+}
+
+/// A section above the chapters, such as a part, of a level that is in the
+/// book.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Division {
+    pub id: Slug,
+    pub title: String,
+    /// Its heading's level, from 1: how far down its level is among those
+    /// the book uses.
+    pub level: u8,
+    /// The chapters in it, as indices in [`Book::chapters`]; never empty.
+    pub chapters: Range<usize>,
+}
+
+/// What a book is made of, as [`Book::contents`] lists it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Item<'a> {
+    Division(&'a Division),
+    Chapter(&'a Chapter),
 }
 
 impl Chapter {
@@ -136,10 +161,10 @@ pub fn parse(prose: &str) -> SceneContent {
 }
 
 impl Book {
-    /// The chapters and scenes of `structure.toml`, in order, with the
+    /// The sections and scenes of `structure.toml`, in order, with the
     /// project's export settings, filtered by `options` (see
     /// [`BookOptions::for_project`] for the project's own filter). Scenes
-    /// outside the structure are never included; a chapter left with no
+    /// outside the structure are never included; a section left with no
     /// scene is dropped.
     pub fn from_project(project: &Project, options: &BookOptions) -> Book {
         let manifest = &project.manifest;
@@ -153,9 +178,12 @@ impl Book {
             language: language_tag(manifest.language.dialect.as_deref()),
             scene_break: settings.scene_break.clone().unwrap_or_else(|| "* * *".into()),
             chapters: Vec::new(),
+            divisions: Vec::new(),
             notes: Vec::new(),
         };
-        for chapter in &project.structure.chapters {
+        // The level of each division, as its place in the schema.
+        let mut depths: Vec<usize> = Vec::new();
+        for chapter in &project.structure.sections {
             let mut scenes = Vec::new();
             for id in &chapter.scenes {
                 let Some(file) = project.scene(id) else { continue };
@@ -183,9 +211,50 @@ impl Book {
             }
             if !scenes.is_empty() {
                 book.chapters.push(Chapter { id: chapter.id.clone(), title: chapter.title.clone(), scenes });
+                let end = book.chapters.len();
+                for section in project.structure.ancestors(&chapter.id) {
+                    let levels = project.levels();
+                    let Some(depth) = levels.index(&section.level) else { continue };
+                    if !levels.get(&section.level).is_some_and(|l| l.in_book) {
+                        continue;
+                    }
+                    if let Some(division) = book.divisions.iter_mut().find(|d| d.id == section.id) {
+                        division.chapters.end = end;
+                        continue;
+                    }
+                    let (id, title) = (section.id.clone(), section.title.clone());
+                    book.divisions.push(Division { id, title, level: 1, chapters: end - 1..end });
+                    depths.push(depth);
+                }
             }
         }
+        let used: std::collections::BTreeSet<usize> = depths.iter().copied().collect();
+        for (division, depth) in book.divisions.iter_mut().zip(depths) {
+            division.level = u8::try_from(used.range(..=depth).count()).unwrap_or(u8::MAX);
+        }
         book
+    }
+
+    /// The divisions and chapters in reading order, each with how many
+    /// divisions it is in.
+    pub fn contents(&self) -> Vec<(usize, Item<'_>)> {
+        let mut out = Vec::new();
+        for (index, chapter) in self.chapters.iter().enumerate() {
+            let mut around = 0;
+            for division in self.divisions.iter().filter(|d| d.chapters.contains(&index)) {
+                if division.chapters.start == index {
+                    out.push((around, Item::Division(division)));
+                }
+                around += 1;
+            }
+            out.push((around, Item::Chapter(chapter)));
+        }
+        out
+    }
+
+    /// The level of the chapters' headings: 1, or below the divisions'.
+    pub fn chapter_level(&self) -> u8 {
+        self.divisions.iter().map(|d| d.level).max().unwrap_or(0) + 1
     }
 
     /// The words of the scenes it holds.

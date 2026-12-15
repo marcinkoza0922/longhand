@@ -102,6 +102,7 @@ impl Setting {
         match &self.control {
             Control::Rules { enabled } => vec![self.key, enabled],
             Control::Switch
+            | Control::Levels
             | Control::Choice(_)
             | Control::Number(_)
             | Control::Text { .. }
@@ -157,6 +158,10 @@ pub enum Control {
     /// turned off, `enabled` those turned on, each only where that differs
     /// from the rule's default.
     Rules { enabled: &'static str },
+    /// The manuscript's levels, each with its name and options. A change to
+    /// them changes the novel's sections too, so it isn't written as a value:
+    /// `SettingsSource::change_levels` makes it.
+    Levels,
 }
 
 /// A choice: what it's called and the value written.

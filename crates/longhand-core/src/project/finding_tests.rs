@@ -27,7 +27,7 @@ fn at(quote: &str) -> Range<usize> {
 fn fixture() -> Fixture {
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("Novel"), "My Novel").unwrap();
-    let scene = project.structure.chapters[0].scenes[0].clone();
+    let scene = project.structure.sections[0].scenes[0].clone();
     project.save_scene_prose(&scene, PROSE).unwrap();
     let passages = [
         (scene.clone(), at("Nobody was waiting"), "Nobody?".to_owned()),

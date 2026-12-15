@@ -149,7 +149,11 @@ fn items(items: &[Item], options: Options, cx: &App) -> Vec<MenuItem> {
 
 fn command_item(label: &str, command: &str, checked: bool, cx: &App) -> Option<MenuItem> {
     let action = cx.build_action(command, None).ok()?;
-    Some(MenuItem::Action { name: label.to_owned().into(), action, os_action: None, checked, disabled: false })
+    let name = match command {
+        crate::commands::NEW_SECTION => format!("New {}", crate::commands::LowestLevel::name(cx)).into(),
+        _ => label.to_owned().into(),
+    };
+    Some(MenuItem::Action { name, action, os_action: None, checked, disabled: false })
 }
 
 /// Open Recent's items: the projects opened last, or a note that there are none.

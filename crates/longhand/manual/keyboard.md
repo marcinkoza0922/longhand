@@ -148,13 +148,13 @@ Pickers find something by name and take you there. They match the same way as th
 |---|---|---|
 | **Go to scene…** | {picker::Scenes} | Scenes, with their chapter |
 | **Go to entity…** | {picker::Entities} | Codex entries, by name or alias ("the Voss girl" finds Mara), with their type |
-| **Go to anything…** | {picker::Everything} | Chapters, scenes and Codex entries |
+| **Go to anything…** | {picker::Everything} | Parts, chapters, scenes and Codex entries |
 | **Go to recent…** | {picker::Recent} | What you opened recently, most recent first. The item that is open is left out, so pressing it twice goes back and forth between two |
 | **Go to annotation…** | {picker::Annotations} | The open scene's comments and suggestions, open ones first; see [Annotations](annotations.md#comments-and-suggestions) |
 | **Search the manual…** | {picker::Manual} | Every section of this manual, by heading and text; see [Getting help](getting-started.md#getting-help) |
 | **Command palette** | {picker::Commands} | Every command; see [above](#the-command-palette) |
 
-A chapter picked in **Go to anything…** is shown in the binder.
+A chapter or part picked in **Go to anything…** is shown in the binder.
 
 ## Changing keys
 <!-- keywords: custom shortcuts, rebind keys, remap, key bindings, keybindings, change shortcut -->
@@ -261,12 +261,13 @@ Every command, with its key in your keymap.
 | **Save** | {workspace::Save} |
 | **Checkpoint…** | {workspace::Checkpoint} |
 | **New scene** | {workspace::NewScene} |
-| **New chapter** | {workspace::NewChapter} |
+| **New chapter** (or whatever your novel's [lowest level](structure.md#levels) is called) | {workspace::NewSection} |
+| **New section…** | {workspace::NewSectionOfLevel} |
 | **New entity…** | {workspace::NewEntity} |
 | **Mark reviewed** | {workspace::MarkConfirmed} |
 | **Rename…** | {workspace::RenameItem} |
 | **Change ID…** | {workspace::ChangeItemId} |
-| **Move scene to chapter…** | {workspace::MoveSceneToChapter} |
+| **Move scene or section to…** | {workspace::MoveTo} |
 | **Switch editor view** | {workspace::CycleEditorView} |
 | **Toggle binder** | {workspace::ToggleBinder} |
 | **Toggle inspector** | {workspace::ToggleInspector} |

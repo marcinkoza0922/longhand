@@ -74,8 +74,10 @@ pub fn search() -> Seeds {
 }
 
 pub fn files() -> Seeds {
-    let manifest = "format = 2\nid = \"6f0c8a52-6f0b-4c56-9b1c-0d9d1a3f7a11\"\ntitle = \"T\"\nauthor = \"A\"\n\n\
-                    [export]\nbyline = \"B\"\ninclude = \"draft\"\n\n[goals]\nwords = 10\ndeadline = \"2027-01-01\"\n";
+    let manifest = "format = 3\nid = \"6f0c8a52-6f0b-4c56-9b1c-0d9d1a3f7a11\"\ntitle = \"T\"\nauthor = \"A\"\n\n\
+                    [export]\nbyline = \"B\"\ninclude = \"draft\"\n\n[goals]\nwords = 10\ndeadline = \"2027-01-01\"\n\n\
+                    [[manuscript.level]]\nid = \"act\"\nname = \"Act\"\nrequired = true\nin_book = false\n\n\
+                    [[manuscript.level]]\nid = \"chapter\"\nname = \"Chapter\"\n";
     let kind = "name = \"Ship\"\nplural = \"ships\"\n\n[[field]]\nkey = \"captain\"\nkind = \"reference\"\nto = \"character\"\n";
     bytes([
         format!("0{SCENE}"),
@@ -92,6 +94,20 @@ pub fn files() -> Seeds {
         format!(";{}", sample!("stats/sessions.jsonl")),
         format!("<# Mine\n\n{}\nold\n{}\n", longhand_core::generated::BEGIN_MARKER, longhand_core::generated::END_MARKER),
         "<{\"mcpServers\": {\"other\": {}}}".to_owned(),
+    ])
+}
+
+pub fn structure() -> Seeds {
+    let sample = sample!("manuscript/structure.toml");
+    // A part in a chapter, a level there isn't, and one in itself.
+    let mistaken = "[[section]]\nlevel = \"chapter\"\nid = \"a\"\ntitle = \"A\"\nscenes = [\"one\"]\n\n\
+                    [[section]]\nlevel = \"part\"\nid = \"b\"\nin = \"a\"\ntitle = \"B\"\nscenes = [\"two\"]\n\n\
+                    [[section]]\nlevel = \"verse\"\nid = \"c\"\nin = \"c\"\ntitle = \"C\"\nscenes = [\"three\"]\n";
+    bytes([
+        format!("1000000100111212031411512{sample}"),
+        format!("1100050120121513141021113{sample}"),
+        format!("3000051240510251300123456{sample}"),
+        format!("1000000111201231041251152{mistaken}"),
     ])
 }
 
@@ -147,6 +163,7 @@ pub fn docx() -> Seeds {
         byline: "A".into(),
         language: "en-US".into(),
         scene_break: "#".into(),
+        divisions: Vec::new(),
         chapters: Vec::new(),
         notes: Vec::new(),
     };
@@ -175,7 +192,7 @@ pub fn scrivener() -> Seeds {
 pub fn titled() -> Seeds {
     let titles = ["The Tide", "#1 & <co> $x$ \\ \"q\" @a", "// *T* _u_ [x] ~ `"];
     bytes(DIALECT.iter().zip(titles.iter().cycle()).enumerate().map(|(i, (prose, title))| {
-        format!("{}{}", i % 2, joined(&[&format!("\n\n{prose}"), title]))
+        format!("{}{}", i % 2, joined(&[&format!("\n\n{prose}"), title, "Part #1 & <co>"]))
     }))
 }
 

@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use gpui::{Entity, Focusable as _, TestAppContext, VisualTestContext};
 use longhand_core::Project;
 use longhand_core::export::{self, ManuscriptOptions};
+use longhand_core::levels::Levels;
 use longhand_core::import::split::{ChapterRule, SplitRules};
 use longhand_core::manuscript::{Book, BookOptions};
 
@@ -90,7 +91,7 @@ fn rules_change_the_result_and_import_is_one_commit(cx: &mut TestAppContext) {
         assert_eq!(rules.chapter, ChapterRule::Heading(1), "guessed from the headings");
         assert!(rules.scene_at_breaks && rules.scene_at_headings && !rules.scene_at_page_breaks);
         let plan = view.read(cx).plan();
-        assert_eq!(crate::import::totals(plan), "2 chapters, 4 scenes, 28 words");
+        assert_eq!(crate::import::totals(plan, &Levels::default()), "2 chapters, 4 scenes, 28 words");
         let titles: Vec<_> = plan.chapters[1].scenes.iter().map(|s| s.title.as_str()).collect();
         assert_eq!(titles, ["The Letter", "The Answer"]);
     });
@@ -101,7 +102,7 @@ fn rules_change_the_result_and_import_is_one_commit(cx: &mut TestAppContext) {
         view.set_rules(&rules, window, cx);
     });
     view.read_with(cx, |view, _| {
-        assert_eq!(crate::import::totals(view.plan()), "2 chapters, 3 scenes, 28 words");
+        assert_eq!(crate::import::totals(view.plan(), &Levels::default()), "2 chapters, 3 scenes, 28 words");
         assert_eq!(view.plan().chapters[0].scenes[0].title, "Chapter One: Arrival", "its only scene has its title");
     });
 
@@ -127,9 +128,9 @@ fn rules_change_the_result_and_import_is_one_commit(cx: &mut TestAppContext) {
     assert_eq!(head_summary(&root), "Imported 3 scenes from Draft.md");
     assert_eq!(commit_count(&root), commits + 1, "one commit");
     let project = Project::open(&root).unwrap();
-    let titles: Vec<_> = project.structure.chapters.iter().map(|c| c.title.as_str()).collect();
+    let titles: Vec<_> = project.structure.sections.iter().map(|c| c.title.as_str()).collect();
     assert_eq!(titles, ["Chapter 1", "Chapter One: Arrival", "Chapter Two"]);
-    let first = project.structure.chapters[1].scenes[0].clone();
+    let first = project.structure.sections[1].scenes[0].clone();
     let scene = fs::read_to_string(root.join(format!("manuscript/scenes/{first}.md"))).unwrap();
     assert!(scene.contains("The ship came in") && scene.contains("Mara walked the quay"), "{scene}");
     workspace.read_with(cx, |ws, cx| {
@@ -137,7 +138,7 @@ fn rules_change_the_result_and_import_is_one_commit(cx: &mut TestAppContext) {
         assert_eq!(ws.open_scene_id(), Some(&first), "the first new scene is open");
         let selected = ws.binder.read(cx).selected_item().map(|i| i.id.to_string());
         assert_eq!(selected, Some(format!("scene:{first}")), "and shown in the binder");
-        assert_eq!(ws.project.structure.chapters.len(), 3);
+        assert_eq!(ws.project.structure.sections.len(), 3);
     });
     assert_eq!(info(&workspace, cx).as_deref(), Some("Imported 3 scenes from Draft.md"));
     assert_eq!(notice(&workspace, cx), None);
@@ -199,7 +200,7 @@ fn cancel_goes_back_and_writes_nothing(cx: &mut TestAppContext) {
     workspace.read_with(cx, |ws, _| {
         assert!(ws.import_view().is_none() && ws.import.is_none());
         assert_eq!(ws.open_scene_id().map(|s| s.as_str()), Some("untitled-scene"), "the scene open before");
-        assert_eq!(ws.project.structure.chapters.len(), 1);
+        assert_eq!(ws.project.structure.sections.len(), 1);
     });
     assert_eq!(fs::read_to_string(root.join("manuscript/structure.toml")).ok(), before);
     assert_eq!(commit_count(&root), commits);
@@ -229,8 +230,8 @@ fn a_docx_longhand_exported_imports_back(cx: &mut TestAppContext) {
     // A manuscript of two chapters, exported as Standard Manuscript Format.
     let source = Project::create(dir.path().join("source"), "Harbour").unwrap();
     let mut source = source;
-    let chapter = source.structure.chapters[0].id.clone();
-    let scene = source.structure.chapters[0].scenes[0].clone();
+    let chapter = source.structure.sections[0].id.clone();
+    let scene = source.structure.sections[0].scenes[0].clone();
     source.save_scene_prose(&scene, "The ship came in on the *evening* tide.").unwrap();
     source.create_scene_with(&chapter, 1, "Second", "Mara walked the quay.", |_| {}).unwrap();
     let second = source.create_chapter("The Admiralty").unwrap();

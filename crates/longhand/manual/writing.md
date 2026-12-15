@@ -109,7 +109,7 @@ Only what applies is listed: an entity sheet's prose takes no comments, and a wo
 ## Word counts
 <!-- keywords: statistics, stats, length, how long, character count -->
 
-The status bar counts the words in the selection (when there is one), the open scene, its chapter and the whole manuscript, and the binder shows the count beside every scene and chapter. A word is any run of characters between spaces that contains a letter or a digit, so formatting marks, scene breaks and dashes standing alone don't count, and "well—maybe" counts once.
+The status bar counts the words in the selection (when there is one), the open scene, its chapter and the whole manuscript, and the binder shows the count beside every scene, chapter and part. A word is any run of characters between spaces that contains a letter or a digit, so formatting marks, scene breaks and dashes standing alone don't count, and "well—maybe" counts once.
 
 The inspector shows the scene's words against its goal. For goals across the whole book and daily writing, see [Goals and progress](goals.md).
 

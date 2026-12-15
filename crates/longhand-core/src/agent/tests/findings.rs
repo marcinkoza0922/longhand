@@ -8,7 +8,7 @@ const PROSE: &str = "The tide was out. Nobody came.\n\nThe tide was in. Nobody c
 
 fn with_prose() -> (tempfile::TempDir, Project, Slug) {
     let (dir, mut project) = project();
-    let scene = project.structure.chapters[0].scenes[0].clone();
+    let scene = project.structure.sections[0].scenes[0].clone();
     project.save_scene_prose(&scene, PROSE).unwrap();
     (dir, project, scene)
 }

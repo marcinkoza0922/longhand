@@ -3,7 +3,8 @@
 The levels above the scene are the novel's schema, defined by the writer:
 Part › Chapter by default, or Act › Chapter, Book › Part › Chapter, or only
 Chapter. Before this, chapters were the only level: parts were in the design
-but never built.
+but never built. **Built in milestone 16**; what was settled on the way is at
+the end.
 
 ## The schema
 
@@ -99,12 +100,14 @@ What a change does to the novel's sections:
 
 ## In the app
 
-- **Commands.** New chapter becomes **New section…**: with the Standard
-  key it has today, it makes a section of the lowest level, and its label
-  uses that level's name ("New Chapter"). The binder's context menu lists
-  every level that can be made there ("New Part", "New Chapter", "New
-  Scene"). **Move scene to chapter…** becomes **Move to…**, for scenes and
-  for sections, and lists only the places the schema allows.
+- **Commands.** **New chapter** (`workspace::NewSection`, with the Standard
+  key it had) makes a section of the lowest level, and its label uses that
+  level's name ("New chapter"). **New section…**
+  (`workspace::NewSectionOfLevel`) asks which level. The binder's context
+  menu lists every level ("New part", "New chapter", "New scene"). **Move
+  scene to chapter…** becomes **Move scene or section to…**
+  (`workspace::MoveTo`; "Move to…" in the menus), for scenes and for
+  sections, and lists only the places the schema allows.
 - **Moving** up or down goes among a section's neighbours and, at the edge,
   into the next parent, as scenes do now. With an optional level it also
   stops between two parents.
@@ -143,3 +146,33 @@ What a change does to the novel's sections:
   `structure.toml` reader and writer get a fuzz target
   ([Fuzzing](../../fuzzing.md)).
 - Golden exports with and without parts, and with a prologue outside them.
+
+## Settled while building it
+
+- **Two commands**, not one: a key that makes a chapter at once and one that
+  asks are both wanted. With a single level, New section… doesn't ask.
+- **A new upper section starts empty** and is selected in the binder; only
+  one of the lowest level gets a first scene. A new scene with a part
+  selected goes to its last chapter, and one with no chapter gets one.
+- **The level's name in commands** is in a global (`commands::LowestLevel`)
+  that the workspace keeps; the menus are rebuilt when it changes.
+- **"Chapters" in code** are the sections of the lowest level and any other
+  that holds scenes by mistake (`Project::chapters`), so a misplaced scene
+  is still counted, exported and listed. They are numbered through the
+  novel, not within their part.
+- **Mistakes** are marked "● misplaced" in the binder, with the reason in
+  the tooltip.
+- **Settings.** The levels are one setting, `manuscript.level`, with a
+  control of its own (`Control::Levels`). It isn't written as a value:
+  `SettingsSource::change_levels` plans the change, and asks when it has
+  effects on the sections (`Reshaped::effects` says them). The presets
+  stand in for Reset. Comments in `longhand.toml` are kept. If it can't be
+  written, `structure.toml` is put back as it was.
+- **A level made required** takes in each run of neighbours outside it,
+  even when there are existing sections of it beside them: joining those
+  would be a guess.
+- **Exports**: see [Export](../import-export/export.md). Imports: see
+  [Import](../import-export/import.md).
+- **Agents**: `find_problems` takes any section's id as its `scope`.
+- **The fuzz target** is `structure`: a hand-written `structure.toml`
+  through what the binder and the settings page do.

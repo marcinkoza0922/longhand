@@ -1,7 +1,7 @@
 //! Tests for the assisted split of an imported manuscript.
 use super::render::footnote_refs;
 use super::*;
-use crate::import::ImportPlan;
+use crate::import::{ImportPlan, PlannedSection};
 
 use SourceKind::{Centered, Heading, PageBreak, Paragraph, Quote};
 
@@ -250,11 +250,36 @@ fn breaks_off_keeps_break_lines() {
 }
 
 #[test]
-fn chapters_at_level_two_leave_out_parts() {
+fn headings_above_the_chapters_are_parts() {
+    let text = "## Prologue\n\nBefore.\n\n# Part One\n\n## Chapter A\n\nText.\n\n## Chapter B\n\nText.\n\n\
+                # Part Two\n\nAn epigraph.\n\n## Chapter C\n\nMore.\n\n# Part Three\n";
+    let doc = read_markdown(text);
+    let r = guess_rules(&doc);
+    assert_eq!(r.chapter, ChapterRule::Heading(2), "“Part One” and so on aren't chapters");
+    let plan = split(&doc, &r);
+    let titles: Vec<&str> = plan.chapters.iter().map(|c| c.title.as_str()).collect();
+    assert_eq!(titles, ["Prologue", "Chapter A", "Chapter B", "Part Two", "Chapter C"]);
+    let section = |title: &str, chapters| PlannedSection { title: title.into(), up: 1, chapters };
+    assert_eq!(plan.sections, [section("Part One", 1..3), section("Part Two", 3..5)]);
+    assert_eq!(plan.warnings, ["1 part with no chapters was left out: “Part Three”."]);
+}
+
+#[test]
+fn a_novel_without_parts_leaves_their_headings_out() {
     let text = "# Part One\n\n## Chapter A\n\nText.\n\n# Part Two\n\n## Chapter B\n\nMore.\n";
-    let plan = split(&read_markdown(text), &rules(ChapterRule::Heading(2)));
-    assert_eq!(outline(&plan), owned(&[("Chapter A", &["Chapter A"]), ("Chapter B", &["Chapter B"])]));
+    let plan = split(&read_markdown(text), &SplitRules { parts: false, ..rules(ChapterRule::Heading(2)) });
+    assert_eq!(plan.chapters.len(), 2);
+    assert_eq!(plan.sections, []);
     assert_eq!(plan.warnings, vec!["2 headings above the chapters’ level were left out: “Part One”, “Part Two”."]);
+}
+
+#[test]
+fn one_heading_over_everything_is_the_title() {
+    let plan = split(&read_markdown("# Harbour\n\n## One\n\nText.\n\n## Two\n\nMore.\n"), &rules(ChapterRule::Heading(2)));
+    assert_eq!(plan.sections, []);
+    assert_eq!(plan.warnings, ["1 heading above the chapters’ level was left out: “Harbour”."]);
+    let plan = split(&read_markdown("# Part One\n\n## One\n\nText.\n"), &rules(ChapterRule::Heading(2)));
+    assert_eq!(plan.sections.len(), 1, "unless it says it's a part");
 }
 
 #[test]

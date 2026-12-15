@@ -8,6 +8,7 @@ use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::select::{SelectItem, SelectState};
 use gpui_kit::*;
 use longhand_core::export::{Format, ManuscriptFont, ManuscriptOptions, PageSize};
+use longhand_core::levels::Level;
 use longhand_core::manuscript::Book;
 use longhand_core::scene::SceneStatus;
 
@@ -58,6 +59,8 @@ pub struct DialogInit {
     pub cover: Option<(String, PathBuf)>,
     /// Every scene of the structure, for the summary.
     pub book: Book,
+    /// What its chapters are called.
+    pub level: Level,
 }
 
 pub struct ExportDialog {
@@ -73,12 +76,13 @@ pub struct ExportDialog {
     config: ExportConfig,
     cover: Option<(String, PathBuf)>,
     book: Book,
+    level: Level,
     focus: FocusHandle,
 }
 
 impl ExportDialog {
     pub fn new(init: DialogInit, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let DialogInit { config, state, include, cover, book } = init;
+        let DialogInit { config, state, include, cover, book, level } = init;
         let formats = formats();
         let format = state.format.as_deref().and_then(format_from_key).or(formats.first().copied()).unwrap_or(Format::Markdown);
         let filter = cx.new(|cx| {
@@ -111,6 +115,7 @@ impl ExportDialog {
             config,
             cover,
             book,
+            level,
             focus: cx.focus_handle(),
         }
     }
@@ -198,8 +203,8 @@ impl ExportDialog {
         state.trim = Some(self.trim.key().to_owned());
     }
 
-    pub fn summary(&self, cx: &App) -> Summary {
-        Summary::of(&self.book, self.min_status(cx))
+    pub fn summary(&self, cx: &App) -> String {
+        Summary::of(&self.book, self.min_status(cx)).text(&self.level)
     }
 
     /// F1: close the dialog and open the manual at its section.

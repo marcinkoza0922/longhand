@@ -47,7 +47,10 @@ pub fn from_markdown(data: &[u8]) {
         2 => ChapterRule::Heading(2),
         _ => ChapterRule::Pattern(pattern.to_owned()),
     };
-    split_up(&doc, &SplitRules { chapter, scene_at_breaks, scene_at_headings, scene_at_page_breaks });
+    for parts in [true, false] {
+        let chapter = chapter.clone();
+        split_up(&doc, &SplitRules { chapter, scene_at_breaks, scene_at_headings, scene_at_page_breaks, parts });
+    }
 }
 
 /// Input: a `.scrivx` file and, separated, a document of it as RTF.
@@ -86,6 +89,13 @@ fn split_up(doc: &SourceDoc, rules: &SplitRules) {
 /// What `import::apply` does with a plan won't go wrong.
 fn usable(plan: &ImportPlan) {
     plan.word_count();
+    let mut after = 0;
+    for section in &plan.sections {
+        let inside = section.chapters.start < section.chapters.end && section.chapters.end <= plan.chapters.len();
+        assert!(inside, "{section:?} isn't of the plan's {} chapters", plan.chapters.len());
+        assert!(section.chapters.start >= after, "{section:?} overlaps the one before it");
+        after = section.chapters.end;
+    }
     for chapter in &plan.chapters {
         for title in chapter.scenes.iter().map(|s| &s.title).chain([&chapter.title]) {
             if let Some(id) = Slug::from_title(title) {

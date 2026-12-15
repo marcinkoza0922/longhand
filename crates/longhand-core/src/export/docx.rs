@@ -4,7 +4,7 @@
 //! The document has two sections: the cover, with no header, and the
 //! manuscript, whose header is the running head with a PAGE field and
 //! whose pages are numbered from 1. Every paragraph has a named style
-//! (Body, Quote, Scene Break, Scene Heading, a heading 1 for chapter
+//! (Body, Quote, Scene Break, Scene Heading, a heading for chapter
 //! titles…), so an editor can change the look in one place; chapter
 //! titles are Word's "heading 1", so the navigation pane lists them.
 //!
@@ -32,9 +32,11 @@ mod tests;
 /// Paragraph and character style ids.
 mod style {
     pub const BODY: &str = "Body";
-    /// Word's own "heading 1", so Word's navigation pane, Pandoc and other
-    /// readers take chapter titles for headings.
-    pub const CHAPTER: &str = "Heading1";
+    /// Word's own "heading 1" and so on, so Word's navigation pane, Pandoc
+    /// and other readers take the titles of parts and chapters for headings.
+    pub fn heading(level: u8) -> String {
+        format!("Heading{level}")
+    }
     pub const CENTERED: &str = "Centered";
     pub const SCENE_BREAK: &str = "SceneBreak";
     /// A level 2 heading inside a scene: centered, bold.
@@ -100,7 +102,7 @@ pub(super) fn write(book: &Book, options: &ManuscriptOptions) -> Result<Vec<u8>>
         .header(Header::new().add_paragraph(head))
         .page_num_type(PageNumType::new().start(1))
         .default_tab_stop(usize::lossy_from(INDENT));
-    for style in styles(options) {
+    for style in styles(book, options) {
         docx = docx.add_style(style);
     }
     docx = docx.add_section(cover(book, options, margin));
@@ -108,9 +110,9 @@ pub(super) fn write(book: &Book, options: &ManuscriptOptions) -> Result<Vec<u8>>
     let mut writer = Writer { book, footnotes: 0 };
     for (i, para) in smf::body(book).iter().enumerate() {
         let mut p = writer.paragraph(para, false, None);
-        // The first chapter follows the cover's section break, which already
+        // The first title follows the cover's section break, which already
         // starts a new page.
-        if para.role == Role::ChapterTitle && i > 0 {
+        if matches!(para.role, Role::ChapterTitle | Role::Division(_)) && i > 0 {
             p = p.page_break_before(true);
         }
         docx = docx.add_paragraph(p);
@@ -159,7 +161,7 @@ fn cover(book: &Book, options: &ManuscriptOptions, margin: PageMargin) -> Sectio
 
 /// The document's styles. Everything is 12 pt and double-spaced (the
 /// defaults) unless a style says otherwise.
-fn styles(options: &ManuscriptOptions) -> Vec<Style> {
+fn styles(book: &Book, options: &ManuscriptOptions) -> Vec<Style> {
     fn paragraph(id: &str, name: &str) -> Style {
         Style::new(id, StyleType::Paragraph).name(name).q_format(true)
     }
@@ -174,11 +176,17 @@ fn styles(options: &ManuscriptOptions) -> Vec<Style> {
     let first_line = |n| Some(SpecialIndentType::FirstLine(n));
     let single = LineSpacing::new().line(SINGLE).line_rule(LineSpacingType::Auto);
 
-    let mut chapter = centered(style::CHAPTER, "heading 1")
-        .next(style::BODY)
-        .line_spacing(LineSpacing::new().before(u32::lossy_from(smf::chapter_drop(options.page))))
-        .outline_lvl(0);
-    chapter.paragraph_property = chapter.paragraph_property.keep_next(true);
+    let title = |level: u8, drop: i32| {
+        let mut title = centered(&style::heading(level), &format!("heading {level}"))
+            .next(style::BODY)
+            .line_spacing(LineSpacing::new().before(u32::lossy_from(drop)))
+            .outline_lvl(usize::from(level.saturating_sub(1)));
+        title.paragraph_property = title.paragraph_property.keep_next(true);
+        title
+    };
+    let chapter_level = book.chapter_level();
+    let chapter = title(chapter_level, smf::chapter_drop(options.page));
+    let divisions = (1..chapter_level).map(|level| title(level, smf::division_drop(options.page)));
 
     let mut styles = vec![
         paragraph(style::BODY, "Body").indent(Some(0), first_line(INDENT), Some(0), None),
@@ -202,6 +210,7 @@ fn styles(options: &ManuscriptOptions) -> Vec<Style> {
             None,
         ),
     ];
+    styles.extend(divisions);
     // Headings inside a scene are centered paragraphs, not document
     // headings, as in the PDF manuscript.
     for heading in [
@@ -254,8 +263,13 @@ impl Writer<'_> {
     /// footnote's number).
     fn paragraph(&mut self, para: &Para, in_note: bool, lead: Option<Run>) -> Paragraph {
         let quoted = para.depth > 0;
+        let heading;
         let style = match para.role {
-            Role::ChapterTitle => style::CHAPTER,
+            Role::ChapterTitle | Role::Division(_) => {
+                let level = if let Role::Division(level) = para.role { level } else { self.book.chapter_level() };
+                heading = style::heading(level);
+                heading.as_str()
+            }
             Role::Centered => style::CENTERED,
             Role::SceneBreak => style::SCENE_BREAK,
             Role::Heading(..=2) => style::SCENE_HEADING,

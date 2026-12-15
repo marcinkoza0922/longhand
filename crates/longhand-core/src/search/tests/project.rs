@@ -16,8 +16,8 @@ fn slug(s: &str) -> Slug {
 fn project() -> (tempfile::TempDir, Project) {
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-    let one = project.structure.chapters[0].id.clone();
-    let first = project.structure.chapters[0].scenes[0].clone();
+    let one = project.structure.sections[0].id.clone();
+    let first = project.structure.sections[0].scenes[0].clone();
     project.save_scene_prose(&first, "Calder waited.").unwrap();
     let two = project.create_chapter("Chapter 2").unwrap();
     let b = project.create_scene(&two, "B").unwrap();
@@ -92,7 +92,7 @@ fn scopes_cover_their_documents_in_order() {
 fn open_documents_text_replaces_the_saved_one() {
     let (_dir, project) = project();
     let mut corpus = Corpus::build(&project, Scope::Manuscript);
-    let first = project.structure.chapters[0].scenes[0].clone();
+    let first = project.structure.sections[0].scenes[0].clone();
     assert!(corpus.set_text(&DocRef::Scene(first.clone()), &Field::Prose, "Unsaved Calder, Calder."));
     assert!(!corpus.set_text(&DocRef::Scene(first), &Field::Name, "x"));
     assert_eq!(search(&corpus, &query("calder")).docs[0].hits.len(), 2);

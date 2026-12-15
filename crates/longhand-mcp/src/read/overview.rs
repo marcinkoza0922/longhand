@@ -23,18 +23,24 @@ pub fn project_info(server: &mut Server) -> ToolResult {
     out.push('\n');
     writeln!(out, "- Project folder: {}", project.root().display()).ok();
 
-    let chapters = project.structure.chapters.len();
+    // Every level in use, and the lowest always: "2 parts, 14 chapters".
+    let levels = project.levels();
+    let sections: Vec<String> = (levels.iter())
+        .map(|level| (level, project.structure.sections.iter().filter(|s| s.level == level.id).count()))
+        .filter(|(level, n)| *n > 0 || levels.is_lowest(&level.id))
+        .map(|(level, n)| level.count(n))
+        .collect();
     let scenes = project.scenes().count();
     let unplaced = project.unplaced_scenes().len();
     write!(
         out,
-        "- Manuscript: {chapters} chapter{}, {scenes} scene{}, {} words",
-        plural(chapters),
+        "- Manuscript: {}, {scenes} scene{}, {} words",
+        sections.join(", "),
         plural(scenes),
         project.manuscript_word_count()
     ).ok();
     if unplaced > 0 {
-        write!(out, " ({unplaced} scene{} not placed in any chapter)", plural(unplaced)).ok();
+        write!(out, " ({unplaced} scene{} not placed in any {})", plural(unplaced), levels.lowest().lower()).ok();
     }
     out.push('\n');
     for line in progress_lines(project, jiff::Timestamp::now(), &jiff::tz::TimeZone::system()) {

@@ -29,9 +29,10 @@ MyNovel/
   stats/sessions.jsonl       # writing session history
 ```
 
-This is format 2, since milestone 15 (format 1 had `bible/`, and the
-calendars in `timeline/`). Milestone 16 puts the writer's own levels in
-`structure.toml` ([Sections](sections/README.md)).
+This is format 3, since milestone 16, which put the writer's own levels in
+`structure.toml` ([Manuscript levels](sections/manuscript-levels.md)).
+Format 1 had `bible/`, and the calendars in `timeline/`; format 2 had only
+chapters. Older formats are refused.
 
 ## Identity and references
 
@@ -45,18 +46,27 @@ calendars in `timeline/`). Milestone 16 puts the writer's own levels in
 
 ```toml
 # manuscript/structure.toml
-[[chapter]]
+[[section]]
+level = "part"
+id = "part-one"
+title = "Part One: The Harbour"
+
+[[section]]
+level = "chapter"
 id = "arrival"
+in = "part-one"
 title = "The Arrival"
 scenes = ["dockside", "customs-house", "first-night"]
 
-[[chapter]]
+[[section]]
+level = "chapter"
 id = "the-admiralty"
+in = "part-one"
 title = "The Admiralty"
 scenes = ["summons", "audience"]
 ```
 
-Parts (groups of chapters) are an optional extra level.
+The levels are the writer's, in `longhand.toml`: Part › Chapter by default.
 
 ## Outside the project (XDG)
 

@@ -192,7 +192,7 @@ change it until it is fixed; **Restore from History** there brings back
 the last committed version that reads.
 
 ```toml
-format = 2
+format = 3
 id = "5d2f…"
 title = "Harbour"
 author = "Mara Voss"
@@ -204,6 +204,28 @@ author = "Mara Voss"
 | `author` | Your name. Commits use it if git has no name configured. | Novel settings › Novel › Author |
 | `id` | The project's identity. Your place in the project (open item, cursor) is remembered by it. Don't change it. | |
 | `format` | The file format version. Don't change it. | |
+
+### [[manuscript.level]]
+<!-- keywords: parts, acts, levels, structure -->
+
+The [levels](structure.md#levels) above the scene, one table each, from the top down. Change them in Novel settings › Manuscript › Levels rather than here: that changes the sections in `structure.toml` with them. Left out, a novel has parts and chapters:
+
+```toml
+[[manuscript.level]]
+id = "part"
+name = "Part"
+
+[[manuscript.level]]
+id = "chapter"
+name = "Chapter"
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `id` | | What `structure.toml` calls the level. It stays when you rename the level. |
+| `name` | | What the app calls it. |
+| `required` | `false` | Whether everything below must be in a section of this level. Not for the lowest level, which always is. |
+| `in_book` | `true` | Whether its titles are printed in exports. Not for the lowest level, whose always are. |
 
 ### The project's [startup]
 

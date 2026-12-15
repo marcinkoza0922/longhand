@@ -240,7 +240,7 @@ mod tests {
                 "ctrl-n" = "workspace::NewScene"
                 "ctrl-m" = "workspace::NoSuchCommand"
                 "ctrl-alt-n" = false
-                "ctrl-wat-n" = "workspace::NewChapter"
+                "ctrl-wat-n" = "workspace::NewSection"
 
                 [[section]]
                 context = "Workspace &&"

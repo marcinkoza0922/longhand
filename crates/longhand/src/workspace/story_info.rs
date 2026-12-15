@@ -60,7 +60,7 @@ impl Workspace {
             BinderRef::Scene(id) => Some(id),
             BinderRef::Group(_)
             | BinderRef::EntityGroup { .. }
-            | BinderRef::Chapter(_)
+            | BinderRef::Section(_)
             | BinderRef::EntityType(_)
             | BinderRef::Entity(_)
             | BinderRef::Story
@@ -216,7 +216,7 @@ impl Workspace {
             }
             BinderRef::Group(_)
             | BinderRef::EntityGroup { .. }
-            | BinderRef::Chapter(_)
+            | BinderRef::Section(_)
             | BinderRef::Scene(_)
             | BinderRef::EntityType(_)
             | BinderRef::Entity(_)
@@ -429,7 +429,7 @@ pub(super) fn record_ref(item: &BinderRef) -> Option<RecordRef> {
         BinderRef::Thread(id) => RecordRef::Thread(id.clone()),
         BinderRef::Group(_)
         | BinderRef::EntityGroup { .. }
-        | BinderRef::Chapter(_)
+        | BinderRef::Section(_)
         | BinderRef::Scene(_)
         | BinderRef::EntityType(_)
         | BinderRef::Story

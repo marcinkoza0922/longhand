@@ -11,7 +11,7 @@ and Longhand keeps it all under version control so nothing is lost.
 | Path | What it holds |
 |---|---|
 | `longhand.toml` | The project's title, author and settings (see [Configuration](configuration.md#longhandtoml)). Opening this file opens the project. |
-| `manuscript/structure.toml` | The order of chapters and scenes. |
+| `manuscript/structure.toml` | The order of [parts, chapters and scenes](#the-manuscripts-structure). |
 | `manuscript/scenes/<id>.md` | One scene per file: its details (title, POV, status, …) at the top, then the prose. |
 | `codex/types/<type>.toml` | Entity types: the fields and [groups](codex.md#groups) each kind of entity has. |
 | `codex/<plural>/<id>.md` | Entity sheets, such as `codex/characters/mara-voss.md`. |
@@ -40,10 +40,40 @@ commit.
 Order is kept in `manuscript/structure.toml`, never in file names, so
 moving a scene changes one file.
 
+### The manuscript's structure
+<!-- keywords: structure.toml, parts file, chapter file -->
+
+`manuscript/structure.toml` lists the parts and chapters in reading order:
+
+```toml
+[[section]]
+level = "chapter"
+id = "prologue"
+title = "Prologue"
+scenes = ["the-wreck"]
+
+[[section]]
+level = "part"
+id = "part-one"
+title = "Part One: The Harbour"
+
+[[section]]
+level = "chapter"
+id = "arrival"
+in = "part-one"
+title = "The Arrival"
+scenes = ["dockside", "customs-house"]
+```
+
+`level` is the id of one of the novel's [levels](structure.md#levels), `in`
+is the section it is in (left out for one that stands on its own), and
+`scenes` are the scenes' ids, in order. A scene file that no section lists
+is an unplaced scene.
+
 ## Ids
 <!-- keywords: slugs, file names, identifiers -->
 
-Every scene, chapter, entity, entity type, event, fact, thread and calendar
+Every scene, chapter, part, entity, entity type, event, fact, thread and calendar
 has an **id**: lowercase letters and digits joined by hyphens, such as
 `mara-voss` or `the-wedding`. It is the file's name and is also written
 inside the file. Ids are made from the title when you create something

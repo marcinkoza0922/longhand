@@ -1,6 +1,7 @@
 //! The window's menu bar (`docs/design/ui/menus.md#the-menu-bar`): built
 //! from [`crate::menus`] for the screen showing, rebuilt when the preset,
-//! the keymaps or the recent projects change, and reached from the keyboard
+//! the keymaps, the recent projects or the name of the novel's lowest level
+//! change, and reached from the keyboard
 //! with F10, Alt alone, or (Standard) Alt and a menu's letter. The letters
 //! are underlined only while Alt is held or a menu opened from the keyboard
 //! is open.
@@ -26,6 +27,7 @@ impl LonghandApp {
     pub(super) fn observe_menus(cx: &mut Context<Self>) -> Vec<Subscription> {
         vec![
             cx.observe_global::<crate::keymap::Keymaps>(|this, cx| this.rebuild_menus(cx)),
+            cx.observe_global::<crate::commands::LowestLevel>(|this, cx| this.rebuild_menus(cx)),
             cx.observe_global::<crate::recent_projects::RecentProjects>(|this, cx| this.rebuild_menus(cx)),
         ]
     }

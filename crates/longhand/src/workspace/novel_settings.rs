@@ -6,6 +6,7 @@
 //! and followed at once (the checker, Progress, the commit's limits); a
 //! change on disk while it is open (an agent, a text editor) shows in it.
 
+mod levels;
 mod source;
 
 use std::cell::{Cell, RefCell};
@@ -119,6 +120,12 @@ impl Workspace {
                 .close_button(false)
                 .child(div().h((size.height * (2. / 3.)).max(px(420.))).child(view.clone()))
                 .footer(DialogFooter::new().px_4().child(DialogClose::new().trigger(|button| button.label("Close"))))
+                // Enter doesn't close the dialog: it is the fields' and the
+                // rows', or the focused button's, which needs it passed on.
+                .on_ok(|_, _, cx| {
+                    cx.propagate();
+                    false
+                })
                 .on_close(move |_, _, cx| {
                     this.update(cx, |ws, _| ws.novel_settings = None).ok();
                 })

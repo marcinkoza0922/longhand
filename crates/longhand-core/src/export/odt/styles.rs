@@ -87,17 +87,24 @@ pub(super) fn styles(book: &Book, options: &ManuscriptOptions) -> String {
         r#" style:class="text""#,
         &format!(r#"fo:text-indent="{indent}""#),
     );
-    paragraph(
-        &mut xml,
-        style::CHAPTER,
-        "Heading 1",
-        "Standard",
-        &format!(r#" style:next-style-name="{}" style:default-outline-level="1" style:class="text""#, style::BODY),
-        &format!(
-            r#"{centered} fo:margin-top="{}" fo:break-before="page" fo:keep-with-next="always""#,
-            inches(smf::chapter_drop(options.page))
-        ),
-    );
+    let chapter_level = book.chapter_level();
+    for level in 1..=chapter_level {
+        let drop = if level == chapter_level { smf::chapter_drop(options.page) } else { smf::division_drop(options.page) };
+        paragraph(
+            &mut xml,
+            &style::heading(level),
+            &format!("Heading {level}"),
+            "Standard",
+            &format!(
+                r#" style:next-style-name="{}" style:default-outline-level="{level}" style:class="text""#,
+                style::BODY
+            ),
+            &format!(
+                r#"{centered} fo:margin-top="{}" fo:break-before="page" fo:keep-with-next="always""#,
+                inches(drop)
+            ),
+        );
+    }
     paragraph(&mut xml, style::CENTERED, "Centered", "Standard", "", &centered);
     paragraph(
         &mut xml,

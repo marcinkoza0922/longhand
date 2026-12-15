@@ -58,8 +58,8 @@ files stay too.
 Through `longhand mcp`, an agent can:
 
 - **Read** the project: an overview (title, word count, how much of the
-  Codex exists, what's stale, open notes and proposals), the chapters and
-  scenes in order, a scene with its paragraphs numbered, the entity types
+  Codex exists, what's stale, open notes and proposals), the parts, chapters
+  and scenes in order, a scene with its paragraphs numbered, the entity types
   and sheets, which entities each scene mentions, comments and
   suggestions, the timeline, the knowledge tracker, the threads, the
   findings, and full-text search.

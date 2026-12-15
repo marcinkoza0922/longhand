@@ -119,7 +119,11 @@ impl Body<'_> {
     fn paragraph(&mut self, para: &Para, in_note: bool, start: bool) {
         let quoted = para.depth > 0;
         let (element, level, base) = match para.role {
-            Role::ChapterTitle => ("h", Some(1), style::CHAPTER.to_owned()),
+            Role::ChapterTitle => {
+                let level = self.book.chapter_level();
+                ("h", Some(level), style::heading(level))
+            }
+            Role::Division(level) => ("h", Some(level), style::heading(level)),
             Role::Heading(..=2) => ("p", None, style::SCENE_HEADING.to_owned()),
             Role::Heading(_) => ("p", None, style::SCENE_SUBHEADING.to_owned()),
             Role::Centered => ("p", None, style::CENTERED.to_owned()),

@@ -65,6 +65,7 @@ impl Workspace {
             include: settings.include,
             cover: cover.map(|c| (c.to_owned(), self.project.root().join(c))),
             book: Book::from_project(&self.project, &export::book_options(None)),
+            level: self.project.levels().lowest().clone(),
         }
     }
 

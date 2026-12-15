@@ -50,7 +50,7 @@ macro_rules! replays {
 }
 
 replays! {
-    prose editing motions annotations search files diffs story themes
+    prose editing motions annotations search files structure diffs story themes
     import_rtf import_docx import_markdown import_scrivener
     export_markdown export_packages export_pdf language mcp
 }

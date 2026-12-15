@@ -1,9 +1,23 @@
-[[chapter]]
+[[section]]
+level = "part"
+id = "part-one"
+title = "Part One: The Harbour"
+
+[[section]]
+level = "chapter"
 id = "chapter-1"
+in = "part-one"
 title = "Port Calder"
 scenes = ["untitled-scene", "the-lantern"]
 
-[[chapter]]
+[[section]]
+level = "part"
+id = "part-two"
+title = "Part Two: The Capital"
+
+[[section]]
+level = "chapter"
 id = "the-admiralty"
+in = "part-two"
 title = "The Admiralty"
 scenes = ["the-summer-house", "the-audience", "the-letter"]

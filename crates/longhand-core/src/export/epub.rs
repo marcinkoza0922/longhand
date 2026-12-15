@@ -1,8 +1,9 @@
 //! EPUB 3 export (`docs/design/import-export/export.md`), written by hand with
 //! the `zip` crate: `mimetype` first and stored, `META-INF/container.xml`,
 //! the package document, `nav.xhtml` (plus `toc.ncx` for older readers),
-//! a small stylesheet, the cover if there is one, a title page and one
-//! XHTML file per chapter, whose footnotes are endnotes at its end.
+//! a small stylesheet, the cover if there is one, a title page, one
+//! XHTML file per part (or the like), and one per chapter, whose footnotes
+//! are endnotes at its end.
 
 // `write!` to a `String` can't fail: its `fmt::Result` is dropped with `.ok()`.
 use std::fmt::Write as _;
@@ -11,7 +12,7 @@ use std::io::{Cursor, Write as _};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, ZipWriter};
 
-use crate::manuscript::Book;
+use crate::manuscript::{Book, Item};
 use crate::{Error, Result};
 
 mod xhtml;
@@ -61,8 +62,8 @@ section.chapter > p:first-child { text-indent: 0; }
 p.raw { text-indent: 0; text-align: left; }
 sup { line-height: 0; }
 a.noteref, a.backlink { text-decoration: none; }
-section.titlepage { text-align: center; margin-top: 30%; }
-section.titlepage h1 { margin: 0 0 1.5em; page-break-before: auto; }
+section.titlepage, section.part { text-align: center; margin-top: 30%; }
+section.titlepage h1, section.part h1 { margin: 0 0 1.5em; page-break-before: auto; }
 p.byline { text-align: center; text-indent: 0; font-size: 1.2em; }
 section.cover { text-align: center; margin: 0; padding: 0; }
 section.cover img { max-width: 100%; max-height: 100%; }
@@ -90,6 +91,9 @@ pub(super) fn write(book: &Book, options: &super::EpubOptions) -> Result<Vec<u8>
         zip.deflated(&content(COVER_FILE), xhtml::cover_page(book, &cover.href).as_bytes())?;
     }
     zip.deflated(&content(TITLE_FILE), xhtml::title_page(book).as_bytes())?;
+    for (index, division) in book.divisions.iter().enumerate() {
+        zip.deflated(&content(&division_file(index)), xhtml::division_page(book, division).as_bytes())?;
+    }
     let notes = xhtml::NoteMap::new(book);
     for index in 0..book.chapters.len() {
         zip.deflated(&content(&chapter_file(index)), xhtml::chapter_page(book, index, &notes).as_bytes())?;
@@ -155,6 +159,11 @@ fn content(href: &str) -> String {
 /// The file name of chapter `index` (from 0), relative to the package document.
 fn chapter_file(index: usize) -> String {
     format!("chapter-{}.xhtml", index + 1)
+}
+
+/// The file name of division `index` (from 0).
+fn division_file(index: usize) -> String {
+    format!("part-{}.xhtml", index + 1)
 }
 
 /// The book's title, or "Untitled": EPUB requires one.
@@ -232,8 +241,9 @@ fn package_document(book: &Book, modified: jiff::Timestamp, cover: Option<&Cover
         item(&mut opf, "cover", COVER_FILE, "application/xhtml+xml", None);
     }
     item(&mut opf, "title-page", TITLE_FILE, "application/xhtml+xml", None);
-    for index in 0..book.chapters.len() {
-        item(&mut opf, &format!("chapter-{}", index + 1), &chapter_file(index), "application/xhtml+xml", None);
+    let entries = entries(book);
+    for entry in &entries {
+        item(&mut opf, &entry.id, &entry.href, "application/xhtml+xml", None);
     }
 
     opf.push_str("</manifest>\n<spine toc=\"ncx\">\n");
@@ -241,8 +251,8 @@ fn package_document(book: &Book, modified: jiff::Timestamp, cover: Option<&Cover
         opf.push_str("<itemref idref=\"cover\"/>\n");
     }
     opf.push_str("<itemref idref=\"title-page\"/>\n");
-    for index in 0..book.chapters.len() {
-        writeln!(opf, "<itemref idref=\"chapter-{}\"/>", index + 1).ok();
+    for entry in &entries {
+        writeln!(opf, "<itemref idref=\"{}\"/>", entry.id).ok();
     }
     opf.push_str("</spine>\n</package>\n");
     opf
@@ -253,21 +263,62 @@ fn modified_date(modified: jiff::Timestamp) -> String {
     modified.strftime("%Y-%m-%dT%H:%M:%SZ").to_string()
 }
 
-/// The contents, one entry per chapter, or the title page if there are
+/// One line of the contents.
+struct Entry {
+    /// How many entries it is nested in.
+    depth: usize,
+    /// Its id in the manifest.
+    id: String,
+    href: String,
+    title: String,
+}
+
+/// The book's parts and chapters in reading order, the chapters nested in
+/// the parts.
+fn entries(book: &Book) -> Vec<Entry> {
+    let (mut divisions, mut chapters) = (0, 0);
+    (book.contents().into_iter())
+        .map(|(depth, item)| match item {
+            Item::Division(division) => {
+                let (index, title) = (divisions, division.title.trim());
+                divisions += 1;
+                let title = if title.is_empty() { format!("Part {divisions}") } else { title.to_owned() };
+                Entry { depth, id: format!("part-{divisions}"), href: division_file(index), title }
+            }
+            Item::Chapter(_) => {
+                let index = chapters;
+                chapters += 1;
+                let title = chapter_title(book, index);
+                Entry { depth, id: format!("chapter-{chapters}"), href: chapter_file(index), title }
+            }
+        })
+        .collect()
+}
+
+/// The contents: every part and chapter, or the title page if there are
 /// none (a navigation list can't be empty).
-fn toc_entries(book: &Book) -> Vec<(String, String)> {
-    if book.chapters.is_empty() {
-        return vec![(TITLE_FILE.into(), title_of(book))];
+fn toc_entries(book: &Book) -> Vec<Entry> {
+    let entries = entries(book);
+    if entries.is_empty() {
+        return vec![Entry { depth: 0, id: "title-page".into(), href: TITLE_FILE.into(), title: title_of(book) }];
     }
-    (0..book.chapters.len()).map(|i| (chapter_file(i), chapter_title(book, i))).collect()
+    entries
 }
 
 /// `nav.xhtml`: the table of contents and the landmarks.
 fn nav_document(book: &Book, has_cover: bool) -> String {
     let esc = xhtml::esc;
     let mut body = String::from("<nav epub:type=\"toc\" id=\"toc\">\n<h1>Contents</h1>\n<ol>\n");
-    for (href, title) in toc_entries(book) {
-        writeln!(body, "<li><a href=\"{}\">{}</a></li>", esc(&href), esc(&title)).ok();
+    let toc = toc_entries(book);
+    let next_depths = toc.iter().skip(1).map(|e| e.depth).chain([0]);
+    for (entry, next) in toc.iter().zip(next_depths) {
+        write!(body, "<li><a href=\"{}\">{}</a>", esc(&entry.href), esc(&entry.title)).ok();
+        if next > entry.depth {
+            body.push_str("\n<ol>\n");
+        } else {
+            body.push_str("</li>\n");
+            body.push_str(&"</ol>\n</li>\n".repeat(entry.depth - next));
+        }
     }
     body.push_str(
         "</ol>\n</nav>\n<nav epub:type=\"landmarks\" id=\"landmarks\" hidden=\"hidden\">\n<h2>Landmarks</h2>\n<ol>\n",
@@ -277,8 +328,8 @@ fn nav_document(book: &Book, has_cover: bool) -> String {
     }
     writeln!(body, "<li><a epub:type=\"titlepage\" href=\"{TITLE_FILE}\">Title page</a></li>").ok();
     writeln!(body, "<li><a epub:type=\"toc\" href=\"{NAV_FILE}#toc\">Contents</a></li>").ok();
-    if !book.chapters.is_empty() {
-        writeln!(body, "<li><a epub:type=\"bodymatter\" href=\"{}\">Start of content</a></li>", chapter_file(0)).ok();
+    if let Some(first) = toc.first().filter(|_| !book.chapters.is_empty()) {
+        writeln!(body, "<li><a epub:type=\"bodymatter\" href=\"{}\">Start of content</a></li>", first.href).ok();
     }
     body.push_str("</ol>\n</nav>\n");
     xhtml::page(&language_of(book), &title_of(book), None, &body)
@@ -287,6 +338,7 @@ fn nav_document(book: &Book, has_cover: bool) -> String {
 /// `toc.ncx`: the contents again, for EPUB 2 readers.
 fn ncx_document(book: &Book) -> String {
     let esc = xhtml::esc;
+    let toc = toc_entries(book);
     let mut ncx = String::new();
     write!(
         ncx,
@@ -294,27 +346,34 @@ fn ncx_document(book: &Book) -> String {
          <ncx xmlns=\"http://www.daisy.org/z3986/2005/ncx/\" version=\"2005-1\" xml:lang=\"{}\">\n\
          <head>\n\
          <meta name=\"dtb:uid\" content=\"urn:uuid:{}\"/>\n\
-         <meta name=\"dtb:depth\" content=\"1\"/>\n\
+         <meta name=\"dtb:depth\" content=\"{}\"/>\n\
          <meta name=\"dtb:totalPageCount\" content=\"0\"/>\n\
          <meta name=\"dtb:maxPageNumber\" content=\"0\"/>\n\
          </head>\n\
          <docTitle><text>{}</text></docTitle>\n",
         esc(&language_of(book)),
         book.id,
+        toc.iter().map(|e| e.depth).max().unwrap_or(0) + 1,
         esc(&title_of(book)),
     ).ok();
     if !book.byline.trim().is_empty() {
         writeln!(ncx, "<docAuthor><text>{}</text></docAuthor>", esc(book.byline.trim())).ok();
     }
     ncx.push_str("<navMap>\n");
-    for (i, (href, title)) in toc_entries(book).into_iter().enumerate() {
-        writeln!(
+    let next_depths = toc.iter().skip(1).map(|e| e.depth).chain([0]);
+    for ((i, entry), next) in toc.iter().enumerate().zip(next_depths) {
+        write!(
             ncx,
-            "<navPoint id=\"nav-{n}\" playOrder=\"{n}\"><navLabel><text>{}</text></navLabel><content src=\"{}\"/></navPoint>",
-            esc(&title),
-            esc(&href),
+            "<navPoint id=\"nav-{n}\" playOrder=\"{n}\"><navLabel><text>{}</text></navLabel><content src=\"{}\"/>",
+            esc(&entry.title),
+            esc(&entry.href),
             n = i + 1,
         ).ok();
+        // One that the next is in stays open.
+        if next <= entry.depth {
+            ncx.push_str(&"</navPoint>".repeat(entry.depth - next + 1));
+        }
+        ncx.push('\n');
     }
     ncx.push_str("</navMap>\n</ncx>\n");
     ncx

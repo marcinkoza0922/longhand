@@ -114,6 +114,10 @@ other way. Escape clears the search, then closes the dialog; so does
 The pages:
 
 - **Novel**: the title and author, and what opens with this novel.
+- **Manuscript**: the levels above the scene, such as parts and chapters:
+  their names, which are required, which are in the book, and presets. A
+  change that moves or removes something asks first. See
+  [Levels](structure.md#levels).
 - **Language**: the dialect, the dictionary (the words **Add word to
   dictionary** adds), and the grammar rules: every rule the checker knows,
   with a switch, what it looks for, and whether it is on by default (some

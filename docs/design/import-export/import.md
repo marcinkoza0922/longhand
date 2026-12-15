@@ -16,8 +16,8 @@ scenes from Harbour.scriv").
   folder, or text with children, is a chapter (its own text, if any, is
   its first scene); its texts are scenes, deeper levels flattened into it
   in order; each top-level text with no children is a chapter of one
-  scene. Folders that hold only folders (parts) are flattened, their
-  titles lost, with a warning (structure has no parts yet). Synopsis →
+  scene. Folders that hold only folders are parts (since milestone 16);
+  above those, flattened with a warning. Synopsis →
   `synopsis`; status → `status` when its name matches one of ours
   (otherwise `scrivener_status`, kept), label → `label`;
   `IncludeInCompile = No` → `compile: false`, kept and warned about.
@@ -73,7 +73,19 @@ scenes from Harbour.scriv").
   does, and Roman numerals must be well formed, so "Mix" isn't one. With
   no chapter start at all, the text is one chapter "Chapter 1"; text
   before the first is "Front matter"; headings above the chapter level
-  ("Part One") are left out with a warning. Bold and italic from a
+  ("Part One") are parts (below). Bold and italic from a
   heading's or quote's paragraph style are ignored. Table of contents and
   hidden text are skipped; tables become paragraphs. A scene's own notes go
   to `notes/<id>.md` under a link back to it.
+
+**Parts (milestone 16).** Both imports make sections of the level right
+above the chapters. The open project's own levels are used; if it has only
+one, parts are left out, with a warning.
+
+- *DOCX and Markdown.* Text between a part's heading and its first chapter
+  becomes a chapter titled like the part. One heading alone above every
+  chapter is taken for the book's title and left out, with a warning,
+  unless it reads as a numbered part ("Part One", "Book 2", "Act III").
+  When level-1 headings read like that and have level-2 headings under
+  them, the rules start at level 2.
+- *The split view* shows each part above its chapters.

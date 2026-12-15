@@ -44,7 +44,7 @@ context = "Workspace"
 
 [section.bindings]
 "ctrl-n" = "workspace::NewScene"
-"ctrl-alt-n" = "workspace::NewChapter"
+"ctrl-alt-n" = "workspace::NewSection"
 "ctrl-s" = "workspace::Save"
 "ctrl-alt-s" = "workspace::Checkpoint"
 "ctrl-alt-b" = "workspace::ToggleBinder"
@@ -80,7 +80,7 @@ context = "Workspace"
 "ctrl-alt-z" = "workspace::ToggleFocusMode"
 "f2" = "workspace::RenameItem"
 "shift-f2" = "workspace::ChangeItemId"
-"ctrl-shift-m" = "workspace::MoveSceneToChapter"
+"ctrl-shift-m" = "workspace::MoveTo"
 # Export the manuscript: Word, OpenDocument, EPUB, PDF or Markdown.
 "ctrl-shift-x" = "workspace::Export"
 # Pickers
