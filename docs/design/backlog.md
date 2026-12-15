@@ -48,28 +48,30 @@ heads, front and back matter.
   the layout lives (committed in the project); how it relates to the
   manuscript format, which stays fixed by convention.
 
-## Notes instead of the story bible
+## Canonical entries and looser notes
 
-A freer way to organise notes. The writer can make folders at the project
-root as they like and organise notes in them. The `bible/` folder becomes
-**Notes**, otherwise unchanged. In any folder, the writer adds either a
-blank file or one made from a template; templates (today's entity types)
-are now called **Entities**.
+Two kinds of writing about the story, kept apart:
 
-- Today: entity types and sheets live in `bible/`, and free-form Markdown
-  in `notes/` ([Project layout](project-layout.md)). The binder groups the
-  bible by type.
+- **The story bible stays, renamed the Codex** (folder `codex/`). It
+  holds what is canonical: the entities the
+  prose refers to (characters, places, objects…), made from entity types.
+  Automatic links, the inspector and agents' tools work on it, as today.
+- **Notes are looser**: anything the writer wants to keep, organised as
+  they like. They can make folders and subfolders, and add in any of them a
+  blank note or one made from a template.
+
+- Today: entity types and sheets live in `bible/`, free-form Markdown in
+  `notes/`, which the binder doesn't organise ([Project layout](project-layout.md)).
 - To settle:
-  - `notes/` already exists for free-form notes: merge it into the renamed
-    folder, or rename it.
-  - What "a folder at the project root" may be called, given the folders
-    Longhand owns (`manuscript/`, `timeline/`, `annotations/`, …), and how
-    the binder shows them.
-  - Whether automatic links, the inspector and agents' tools (MCP) treat
-    any note made from an entity template as an entity, wherever it is, and
-    what a blank file is to them.
-  - Renaming the terms everywhere: the app, the manual, the MCP tools, the
-    generated `AGENTS.md`, and migrating existing projects.
+  - Renaming "story bible" to "Codex" everywhere: the binder heading, the
+    folder, the manual, the design docs, the MCP tools and the generated
+    `AGENTS.md`; migrating existing projects' `bible/` folders to `codex/`.
+  - Whether a note made from an entity template is an entity (linked,
+    in the inspector) or only borrows its fields; and how a note is
+    promoted into the Codex, and back.
+  - Whether notes' folders live only under `notes/` or anywhere at the
+    project root, given the folders Longhand owns (`manuscript/`,
+    `timeline/`, `annotations/`, …).
 
 ## The story views, and an agent that finds problems
 
