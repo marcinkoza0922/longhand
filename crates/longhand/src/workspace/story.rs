@@ -25,7 +25,9 @@ impl Workspace {
     pub(super) fn open_view(&mut self, view: StoryView, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         let target = BinderRef::View(view);
         if !self.is_open(&target) {
-            self.save_now(cx);
+            if !self.may_open(move |this, window, cx| this.open_view(view, focus, window, cx), window, cx) {
+                return;
+            }
             let state = self.view_states.get(view.key()).cloned().unwrap_or_default();
             let (doc, subscription) = match view {
                 StoryView::Timeline => {
@@ -97,7 +99,10 @@ impl Workspace {
     ) {
         let target = BinderRef::story(kind, id.clone());
         if !self.is_open(&target) {
-            self.save_now(cx);
+            let again = id.clone();
+            if !self.may_open(move |this, window, cx| this.open_record(kind, again, focus, window, cx), window, cx) {
+                return;
+            }
             let record = match kind {
                 RecordKind::Event => self.project.record::<Event>(&id).cloned().map(AnyRecord::Event),
                 RecordKind::Fact => self.project.record::<Fact>(&id).cloned().map(AnyRecord::Fact),
@@ -118,7 +123,10 @@ impl Workspace {
     pub(super) fn open_calendar(&mut self, id: Slug, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         let target = BinderRef::Calendar(id.clone());
         if !self.is_open(&target) {
-            self.save_now(cx);
+            let again = id.clone();
+            if !self.may_open(move |this, window, cx| this.open_calendar(again, focus, window, cx), window, cx) {
+                return;
+            }
             let text = match self.project.calendar_text(&id) {
                 Some(text) => text.to_owned(),
                 None if self.project.calendars().get(&id).is_some() => GREGORIAN_TOML.to_owned(),
@@ -214,8 +222,10 @@ impl Workspace {
             (None, Some(editor)) => {
                 let editor = editor.read(cx);
                 let (id, text) = (editor.id().clone(), editor.text(cx));
-                if !editor.can_save(cx) || self.project.calendar_text(&id) == Some(text.as_str()) {
+                if editor.is_read_only() || self.project.calendar_text(&id) == Some(text.as_str()) {
                     Ok(false)
+                } else if let Err(problem) = editor.preview() {
+                    Err(super::SaveError::Invalid(problem.message.clone()))
                 } else {
                     self.project.save_calendar_text(&id, &text).map(|()| true).map_err(super::SaveError::from)
                 }

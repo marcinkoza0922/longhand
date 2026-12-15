@@ -33,7 +33,8 @@ A calendar opens as text in an editor, with a preview beside it:
 words), **Week**, and **On the time line** (how it lines up with the
 project's other calendars). While the text has a mistake, the preview says
 what is wrong and on which line instead, and the calendar isn't saved: the
-file keeps its last valid version. {calendar_editor::GoToProblem} puts the
+file keeps its last valid version. Opening something else then asks before
+dropping what you typed. {calendar_editor::GoToProblem} puts the
 cursor on the problem.
 
 The built-in Gregorian calendar opens read-only. To change it, make a

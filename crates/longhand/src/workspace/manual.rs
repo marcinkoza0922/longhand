@@ -39,7 +39,13 @@ impl Workspace {
                 view.update(cx, |view, cx| view.go_to(location, true, cx));
             }
         } else {
-            self.save_now(cx);
+            let again = location.map(str::to_owned);
+            let open = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                this.open_manual(again.as_deref(), focus, window, cx)
+            };
+            if !self.may_open(open, window, cx) {
+                return;
+            }
             let remembered = self.view_states.get(VIEW_KEY).and_then(|state| state.get("location")?.as_str());
             let location = location.or(remembered).unwrap_or(manual::DEFAULT_HELP).to_owned();
             let view = cx.new(|cx| ManualView::new(&location, window, cx));

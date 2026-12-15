@@ -50,7 +50,10 @@ impl Workspace {
         if self.is_open(&target) {
             return;
         }
-        self.save_now(cx);
+        let again = id.clone();
+        if !self.may_open(move |this, window, cx| this.open_scene(again, focus, window, cx), window, cx) {
+            return;
+        }
         let Some(scene) = self.project.scene(&id) else { return };
         let view_mode = self.view_mode;
         let links = self.links(None);
@@ -80,7 +83,8 @@ impl Workspace {
         self.set_open(OpenDoc { target, doc: Doc::Scene(editor), _subscription: subscription }, cx);
     }
 
-    /// Make `item` the open document; the previous one must be saved.
+    /// Make `item` the open document; the previous one must be saved
+    /// ([`Self::may_open`]).
     pub(super) fn set_open(&mut self, item: OpenDoc, cx: &mut Context<Self>) {
         let target = item.target.clone();
         self.pending_save = None;
@@ -104,8 +108,10 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Close the open document, dropping edits that weren't saved.
     pub(super) fn close_open(&mut self, cx: &mut Context<Self>) {
         self.pending_save = None;
+        self.pending_meta.clear();
         self.open = None;
         self.import = None;
         self.story_selection = None;

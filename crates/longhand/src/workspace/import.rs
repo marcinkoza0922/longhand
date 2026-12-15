@@ -73,7 +73,13 @@ impl Workspace {
     }
 
     fn open_import_view(&mut self, name: String, doc: SourceDoc, window: &mut Window, cx: &mut Context<Self>) {
-        self.save_now(cx);
+        if !self.save_to_leave(cx) {
+            let this = cx.entity().downgrade();
+            let then = move |window: &mut Window, cx: &mut App| {
+                this.update(cx, |this, cx| this.open_import_view(name, doc, window, cx)).ok();
+            };
+            return self.ask_to_leave(then, window, cx);
+        }
         let previous = match (&self.open, self.import.take()) {
             // Another manuscript replaces the one in the view.
             (Some(open), Some(import)) if open.target == BinderRef::Import => import.previous,

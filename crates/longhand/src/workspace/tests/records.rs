@@ -387,7 +387,15 @@ fn calendars_are_edited_as_text_and_saved_while_valid(cx: &mut TestAppContext) {
     pause(cx);
     assert!(!editor.read_with(cx, |e, cx| e.can_save(cx)));
     assert!(!read(&root, CALDER).contains("Frost"), "not saved while invalid");
-    assert_eq!(save_state(&workspace, cx), "Saved");
+    assert!(save_state(&workspace, cx).starts_with("Failed(\"not saved: "), "{}", save_state(&workspace, cx));
+
+    // Opening something else asks before dropping what was typed.
+    go_to(&workspace, BinderRef::Event(slug("the-wedding")), cx);
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Calendar(slug("calder"))));
+    assert!(cx.update(gpui_kit::component::WindowExt::has_active_dialog));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    editor.update_in(cx, |e, window, cx| e.focus(window, cx));
 
     cx.simulate_input("30\n");
     pause(cx);

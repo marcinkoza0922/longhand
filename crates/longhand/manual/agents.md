@@ -205,7 +205,7 @@ by other programs and by you in a text editor:
 - If you do have unsaved edits, autosave stops, the status bar says
   "Changed on disk", and you choose: **Reload from disk** drops your edits
   since the last save and loads the file, **Keep mine** writes your
-  version over the file.
+  version over the file. Both cover what you changed in the inspector too.
 - Comments and suggestions are merged, never overwritten, so a note an
   agent adds while you are writing in the same scene is kept.
 - If the open document is deleted outside, it closes and the status bar

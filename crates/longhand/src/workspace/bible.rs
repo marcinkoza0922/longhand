@@ -24,7 +24,10 @@ impl Workspace {
         if self.is_open(&target) {
             return;
         }
-        self.save_now(cx);
+        let again = id.clone();
+        if !self.may_open(move |this, window, cx| this.open_entity(again, focus, window, cx), window, cx) {
+            return;
+        }
         let Some(entity) = self.project.entity(&id) else { return };
         let (meta, prose) = (entity.meta().clone(), entity.prose().to_owned());
         let ty = self.project.entity_type(&meta.kind).cloned();
@@ -61,7 +64,10 @@ impl Workspace {
             }
             return;
         }
-        self.save_now(cx);
+        let again = id.clone();
+        if !self.may_open(move |this, window, cx| this.open_entity_type(again, focus, window, cx), window, cx) {
+            return;
+        }
         let Some(ty) = self.project.entity_type(&id).cloned() else { return };
         let count = self.project.entities_of(&id).len();
         let types = self.type_names();

@@ -68,3 +68,58 @@ fn starting_without_a_project_opens_the_last_one_only_if_asked(cx: &mut TestAppC
         assert_eq!(last, dir.path().canonicalize().unwrap());
     });
 }
+
+/// Closing the window, quitting or closing the project with edits that
+/// can't be saved asks first.
+#[gpui::test]
+fn closing_with_unsaved_edits_asks_first(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::app::init_with(crate::config::Config::default(), None, cx);
+        cx.set_reduce_motion(true);
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let slot = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let (_, cx) = cx.add_window_view({
+        let slot = slot.clone();
+        move |window, cx| {
+            let app = gpui::AppContext::new(cx, |cx| {
+                let mut app = LonghandApp::new(None, window, cx);
+                app.ui_state = |_| crate::ui_state::UiStateStore::none();
+                app.open_path(&root, window, cx);
+                app
+            });
+            *slot.borrow_mut() = Some(app.clone());
+            gpui_kit::base::Root::new(app, window, cx)
+        }
+    });
+    let app = slot.borrow_mut().take().unwrap();
+    cx.run_until_parked();
+    let asking = |cx: &mut gpui::VisualTestContext| cx.update(gpui_kit::component::WindowExt::has_active_dialog);
+
+    cx.simulate_input("Mine.");
+    let scene = dir.path().join("novel/manuscript/scenes/untitled-scene.md");
+    std::fs::write(&scene, "---\nid: untitled-scene\ntitle: Theirs\n---\n\nTheirs.\n").unwrap();
+
+    cx.dispatch_action(super::Quit);
+    cx.run_until_parked();
+    assert!(asking(cx), "quitting asks");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+
+    assert!(!cx.simulate_close(), "the window stays open");
+    cx.run_until_parked();
+    assert!(asking(cx), "closing the window asks");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+
+    cx.dispatch_action(super::projects::CloseProject);
+    cx.run_until_parked();
+    assert!(asking(cx), "closing the project asks");
+    app.read_with(cx, |app, _| assert!(matches!(app.screen, Screen::Workspace(_))));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    app.read_with(cx, |app, _| assert!(matches!(app.screen, Screen::Welcome), "closed once the edits are given up"));
+    assert!(std::fs::read_to_string(&scene).unwrap().ends_with("Theirs.\n"));
+}

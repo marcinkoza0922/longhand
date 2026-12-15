@@ -20,6 +20,9 @@ actions!(
 
 impl LonghandApp {
     pub(super) fn on_close_project(&mut self, _: &CloseProject, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.save_to_leave(cx) {
+            return self.ask_to_leave(|this, window, cx| this.on_close_project(&CloseProject, window, cx), window, cx);
+        }
         let Screen::Workspace(workspace) = &self.screen else { return };
         workspace.update(cx, |ws, cx| ws.shutdown(cx));
         self.screen = Screen::Welcome;
