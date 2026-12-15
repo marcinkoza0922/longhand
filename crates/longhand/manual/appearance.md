@@ -35,13 +35,12 @@ changes to show each theme. Press `Enter` to keep the one you're on, or
 `Escape` to go back to the theme you had. Your choice is saved in
 `config.toml`.
 
-Besides Longhand's own, the list has the color themes that come with
-**Helix**, **kitty** and **Ghostty**, converted for Longhand. They are
-built in, so nothing is downloaded. Where a theme exists in more than one of
-these collections (Gruvbox, Dracula, Catppuccin, …) it is listed once.
-Every theme keeps its name, author and license; see
-[About themes](about-themes.md) for the full list, and for themes left out
-because their license doesn't allow them to be shared.
+Besides Longhand's own, the list has the well-known color themes: the ones
+that **Helix**, **kitty** and **Ghostty** all come with, such as Gruvbox,
+Dracula, Catppuccin, Nord, Solarized and Tokyo Night. They are built in, so
+nothing is downloaded. Every theme keeps its name, author and license; see
+[About themes](about-themes.md) for the full list. Any other theme from
+those programs can be [imported](#importing-a-theme).
 
 <!-- m7: check against implementation -->
 ### Following the system with your own pair
@@ -53,7 +52,7 @@ choosing, set `light` and `dark` instead of `name` in `config.toml`:
 ```toml
 [theme]
 light = "Solarized Light"
-dark = "Gruvbox Dark"
+dark = "Gruvbox"
 ```
 
 With `name` set, that one theme is always used. See
@@ -66,7 +65,9 @@ With `name` set, that one theme is always used. See
 If you have a theme file from Helix (`.toml`), kitty (`.conf`) or Ghostty,
 run **Import theme…** ({workspace::ImportTheme}) and pick the file.
 Longhand works out which kind it is, converts it, saves it in
-`~/.config/longhand/themes/`, and switches to it.
+`~/.config/longhand/themes/`, and switches to it. If a Helix theme builds on
+another (`inherits`) that Longhand doesn't have, put that theme's file in the
+same folder first.
 
 You can also put Longhand theme files in `~/.config/longhand/themes/`
 yourself. A theme of yours with the same name as a built-in one replaces

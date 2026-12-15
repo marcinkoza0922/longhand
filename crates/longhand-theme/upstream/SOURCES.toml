@@ -1,4 +1,5 @@
-# Where the theme snapshots come from. Written by `cargo xtask themes update`.
+# Where the bundled themes come from: the ones all three collections have, from the first
+# that allows it. Written by `cargo xtask themes update`.
 
 [helix]
 repository = "https://github.com/helix-editor/helix"
@@ -6,6 +7,56 @@ commit = "ffcec2edeb996a0169ca50e5d3e707cf1a1fb4b4"
 date = "2026-11-30T15:30:28+09:00"
 path = "runtime/themes"
 license = "MPL-2.0"
+bundled = [
+    "adwaita-dark.toml",
+    "ayu_dark.toml",
+    "ayu_light.toml",
+    "ayu_mirage.toml",
+    "carbonfox.toml",
+    "catppuccin_frappe.toml",
+    "catppuccin_latte.toml",
+    "catppuccin_macchiato.toml",
+    "catppuccin_mocha.toml",
+    "doom-one.toml",
+    "dracula.toml",
+    "everforest_dark.toml",
+    "everforest_light.toml",
+    "flexoki_dark.toml",
+    "flexoki_light.toml",
+    "github_dark.toml",
+    "github_dark_colorblind.toml",
+    "github_dark_dimmed.toml",
+    "github_dark_high_contrast.toml",
+    "github_light.toml",
+    "github_light_colorblind.toml",
+    "github_light_high_contrast.toml",
+    "gruvbox.toml",
+    "gruvbox_dark_hard.toml",
+    "gruvbox_light.toml",
+    "gruvbox_light_hard.toml",
+    "jellybeans.toml",
+    "kanagawa.toml",
+    "kanagawa-dragon.toml",
+    "mellow.toml",
+    "molokai.toml",
+    "monokai_soda.toml",
+    "night_owl.toml",
+    "nightfox.toml",
+    "nord.toml",
+    "onedark.toml",
+    "onelight.toml",
+    "rose_pine.toml",
+    "rose_pine_dawn.toml",
+    "rose_pine_moon.toml",
+    "snazzy.toml",
+    "solarized_dark.toml",
+    "solarized_light.toml",
+    "tokyonight.toml",
+    "tokyonight_day.toml",
+    "tokyonight_moon.toml",
+    "tokyonight_storm.toml",
+    "vesper.toml",
+]
 
 [kitty]
 repository = "https://github.com/kovidgoyal/kitty-themes"
@@ -21,4 +72,4 @@ date = "2026-12-06T22:09:26Z"
 path = "ghostty"
 license = "MIT (the collection; each theme's own license is in licenses.yml)"
 tag = "release-20261207-150629-efd3818"
-note = "the release Ghostty's build.zig.zon pins (iterm2_themes), as of https://github.com/ghostty-org/ghostty commit ebb232093749521599599e4f9455b6cad84d7ac8"
+note = "the release Ghostty's build.zig.zon pins (iterm2_themes), as of https://github.com/ghostty-org/ghostty commit 1364e5a27cd97b0bec82147f0581876400cc2502"
