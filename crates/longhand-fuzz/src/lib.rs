@@ -70,6 +70,13 @@ pub const TARGETS: &[Target] = &[
         words: seeds::FILES,
     },
     Target {
+        name: "structure",
+        about: "Parts and chapters moved, deleted and given other levels",
+        run: targets::structure::run,
+        seeds: seeds::structure,
+        words: seeds::FILES,
+    },
+    Target {
         name: "diffs",
         about: "Diffs of entities, records and texts",
         run: targets::files::diffs,

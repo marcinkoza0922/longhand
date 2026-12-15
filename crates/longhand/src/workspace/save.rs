@@ -162,7 +162,7 @@ impl Workspace {
             BinderRef::Thread(id) => self.project.reload_record::<Thread>(id),
             BinderRef::Group(_)
             | BinderRef::EntityGroup { .. }
-            | BinderRef::Chapter(_)
+            | BinderRef::Section(_)
             | BinderRef::EntityType(_)
             | BinderRef::Story
             | BinderRef::View(_)

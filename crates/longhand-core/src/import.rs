@@ -10,10 +10,11 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::ops::Range;
 use std::path::{Component, Path, PathBuf};
 
 use crate::scene::SceneStatus;
-use crate::{Error, Project, Result};
+use crate::{Error, Project, Result, Slug};
 
 pub mod docx;
 mod emphasis;
@@ -25,12 +26,16 @@ pub mod split;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ImportPlan {
     pub chapters: Vec<PlannedChapter>,
+    /// The parts and the like that the chapters are in, in reading order,
+    /// one before those inside it. Ranges are inside each other or apart,
+    /// and none is empty.
+    pub sections: Vec<PlannedSection>,
     /// Markdown files for `notes/`.
     pub notes: Vec<PlannedNote>,
     /// Files copied into `research/`.
     pub research: Vec<PlannedFile>,
     /// What was dropped or changed, for the writer to read before
-    /// importing ("3 parts flattened; their titles are lost").
+    /// importing ("2 folders flattened; their titles are lost").
     pub warnings: Vec<String>,
 }
 
@@ -38,6 +43,16 @@ pub struct ImportPlan {
 pub struct PlannedChapter {
     pub title: String,
     pub scenes: Vec<PlannedScene>,
+}
+
+/// A section above the chapters.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PlannedSection {
+    pub title: String,
+    /// How many levels above the chapters': 1 for the one next to theirs.
+    pub up: usize,
+    /// The chapters in it, as indices in [`ImportPlan::chapters`].
+    pub chapters: Range<usize>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -71,6 +86,11 @@ pub struct PlannedFile {
 }
 
 impl ImportPlan {
+    /// The sections that begin with chapter `index`, the highest first.
+    pub fn sections_at(&self, index: usize) -> impl Iterator<Item = &PlannedSection> {
+        self.sections.iter().filter(move |s| s.chapters.start == index)
+    }
+
     pub fn scene_count(&self) -> usize {
         self.chapters.iter().map(|c| c.scenes.len()).sum()
     }
@@ -83,6 +103,8 @@ impl ImportPlan {
 /// What [`apply`] wrote.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ImportSummary {
+    /// Parts and the like.
+    pub sections: usize,
     pub chapters: usize,
     pub scenes: usize,
     pub notes: usize,
@@ -96,6 +118,9 @@ pub struct ImportSummary {
 /// ids come from titles like a new scene's; notes and research files
 /// never overwrite (" 2" is added to the name). `source` names what was
 /// imported, for the summary's message. The caller commits.
+///
+/// The plan's parts become sections of the project's levels, counted from
+/// the one above the lowest; what the project has no level for is left out.
 ///
 /// A scene's own notes go to `notes/<scene id>.md`, under a line that
 /// links back to the scene.
@@ -115,9 +140,25 @@ pub fn apply(project: &mut Project, plan: &ImportPlan, source: &str) -> Result<I
         .collect::<Result<_>>()?;
 
     let mut summary = ImportSummary::default();
-    for chapter in &plan.chapters {
+    let levels = project.levels().clone();
+    // The sections made so far, by their index in the plan.
+    let mut made: BTreeMap<usize, Slug> = BTreeMap::new();
+    for (index, chapter) in plan.chapters.iter().enumerate() {
+        let mut inside: Option<Slug> = None;
+        for (ix, section) in plan.sections.iter().enumerate().filter(|(_, s)| s.chapters.contains(&index)) {
+            if let Some(id) = made.get(&ix) {
+                inside = Some(id.clone());
+                continue;
+            }
+            let Some(level) = levels.upper().iter().nth_back(section.up.saturating_sub(1)) else { continue };
+            let title = non_empty(&section.title, "Untitled");
+            let id = project.append_section(&level.id, title, inside.as_ref())?;
+            made.insert(ix, id.clone());
+            inside = Some(id);
+            summary.sections += 1;
+        }
         let title = non_empty(&chapter.title, "Untitled chapter");
-        let chapter_id = project.create_chapter(title)?;
+        let chapter_id = project.append_section(&levels.lowest().id, title, inside.as_ref())?;
         summary.chapters += 1;
         for (index, scene) in chapter.scenes.iter().enumerate() {
             let title = non_empty(&scene.title, "Untitled scene");
@@ -159,9 +200,9 @@ pub fn apply(project: &mut Project, plan: &ImportPlan, source: &str) -> Result<I
 /// only `plan`: unlike [`Project::create`], with no starting chapter.
 pub fn new_project(dir: &Path, title: &str, plan: &ImportPlan, source: &str) -> Result<(Project, ImportSummary)> {
     let mut project = Project::create(dir, title)?;
-    let chapters: Vec<_> = project.structure.chapters.iter().map(|c| c.id.clone()).collect();
-    for chapter in chapters {
-        for scene in project.delete_chapter(&chapter)? {
+    let sections: Vec<_> = project.structure.sections.iter().map(|c| c.id.clone()).collect();
+    for section in sections {
+        for scene in project.delete_section(&section)? {
             project.delete_scene(&scene)?;
         }
     }

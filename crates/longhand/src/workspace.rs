@@ -39,7 +39,10 @@ actions!(
     workspace,
     [
         NewScene,
-        NewChapter,
+        /// Make a section of the manuscript's lowest level (a chapter), with a first scene in it.
+        NewSection,
+        /// Make a section of a level you choose, such as a part.
+        NewSectionOfLevel,
         Save,
         Checkpoint,
         ToggleBinder,
@@ -51,7 +54,8 @@ actions!(
         MoveItemUp,
         MoveItemDown,
         DeleteItem,
-        MoveSceneToChapter,
+        /// Move the selected scene or section to another section.
+        MoveTo,
         /// Type to filter the binder.
         FilterBinder,
         ClearBinderFilter,
@@ -463,6 +467,7 @@ mod review;
 mod revision;
 mod save;
 mod search;
+mod sections;
 mod settings;
 mod status_bar;
 mod story;

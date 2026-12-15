@@ -85,6 +85,7 @@ fn sample_book() -> Book {
         byline: "M. K. Hale".into(),
         language: "en-GB".into(),
         scene_break: "~ ❦ ~".into(),
+        divisions: Vec::new(),
         chapters: vec![one, two],
         notes: vec![
             Note {

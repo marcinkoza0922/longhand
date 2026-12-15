@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use super::*;
-use crate::import::PlannedScene;
+use crate::import::{PlannedScene, PlannedSection};
 
 mod crafted;
 mod fixtures;

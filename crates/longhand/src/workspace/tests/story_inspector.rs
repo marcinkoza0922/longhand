@@ -32,7 +32,7 @@ fn slug(s: &str) -> Slug {
 /// Arrival; a fact derived from Harbour; a thread. Nothing is stale yet.
 fn project(dir: &tempfile::TempDir) -> PathBuf {
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-    let chapter = project.structure.chapters[0].id.clone();
+    let chapter = project.structure.sections[0].id.clone();
     project.create_scene(&chapter, "Harbour").unwrap();
     let root = project.root().to_path_buf();
     let scene = |id: &str, title: &str, prose: &str| format!("---\nid: {id}\ntitle: {title}\n---\n\n{prose}\n");

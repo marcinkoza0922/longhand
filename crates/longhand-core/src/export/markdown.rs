@@ -2,14 +2,14 @@
 //! Pandoc-compatible file.
 //!
 //! A YAML metadata block (`title`, `author`, `lang`), then each chapter as
-//! a `# ` heading with its scenes separated by the book's scene break, then
+//! a `# ` heading (below the parts' headings, if the book has any) with its scenes separated by the book's scene break, then
 //! the footnotes, numbered through the book. Blocks are written back in
 //! Longhand's dialect (fenced divs and bracketed spans as Pandoc writes
 //! them), and text is escaped so that reading the file back, with
 //! Longhand or Pandoc, gives the same text: a paragraph starting with `#`
 //! stays a paragraph, a `*` stays a star.
 
-use crate::manuscript::{Block, Book, Inline};
+use crate::manuscript::{Block, Book, Inline, Item};
 
 mod nesting;
 use nesting::simplified;
@@ -24,17 +24,29 @@ pub(super) fn write(book: &Book) -> String {
     out.push_str("---\n");
 
     let scene_break = scene_break(&book.scene_break);
-    for chapter in &book.chapters {
-        out.push_str("\n# ");
-        out.push_str(&heading_text(&inlines(&[Inline::Text(chapter.title.clone())], &mut LineStart::Yes)));
+    let dialect = Dialect { scene_break: &scene_break, above: usize::from(book.chapter_level() - 1) };
+    let chapter_level = book.chapter_level();
+    let title = |out: &mut String, level: u8, title: &str| {
+        out.push_str(&format!("\n{} ", "#".repeat(usize::from(level.min(6)))));
+        out.push_str(&heading_text(&inlines(&[Inline::Text(title.to_owned())], &mut LineStart::Yes)));
         out.push('\n');
+    };
+    for (_, item) in book.contents() {
+        let chapter = match item {
+            Item::Division(division) => {
+                title(&mut out, division.level, &division.title);
+                continue;
+            }
+            Item::Chapter(chapter) => chapter,
+        };
+        title(&mut out, chapter_level, &chapter.title);
         for (i, scene) in chapter.written_scenes().enumerate() {
             if i > 0 {
                 out.push('\n');
                 out.push_str(&scene_break);
                 out.push('\n');
             }
-            for block in scene.blocks.iter().map(|b| block(b, &scene_break)).filter(|b| !b.is_empty()) {
+            for block in scene.blocks.iter().map(|b| block(b, &dialect)).filter(|b| !b.is_empty()) {
                 out.push('\n');
                 out.push_str(&block);
                 out.push('\n');
@@ -43,7 +55,7 @@ pub(super) fn write(book: &Book) -> String {
     }
     for (i, note) in book.notes.iter().enumerate() {
         out.push('\n');
-        let text = blocks(&note.blocks, &scene_break);
+        let text = blocks(&note.blocks, &dialect);
         out.push_str(&format!("[^{}]:", i + 1));
         let mut lines = text.lines();
         if let Some(first) = lines.next().filter(|l| !l.is_empty()) {
@@ -102,23 +114,31 @@ fn is_thematic_break(text: &str) -> bool {
         && marks.first().is_some_and(|&mark| matches!(mark, '*' | '-' | '_') && marks.iter().all(|c| *c == mark))
 }
 
-/// Blocks separated by blank lines.
-fn blocks(blocks: &[Block], scene_break: &str) -> String {
-    blocks.iter().map(|b| block(b, scene_break)).filter(|b| !b.is_empty()).collect::<Vec<_>>().join("\n\n")
+/// How this book's blocks are written.
+struct Dialect<'a> {
+    scene_break: &'a str,
+    /// The heading levels above the chapters': headings in scenes go as
+    /// much further down.
+    above: usize,
 }
 
-fn block(block: &Block, scene_break: &str) -> String {
+/// Blocks separated by blank lines.
+fn blocks(blocks: &[Block], dialect: &Dialect) -> String {
+    blocks.iter().map(|b| block(b, dialect)).filter(|b| !b.is_empty()).collect::<Vec<_>>().join("\n\n")
+}
+
+fn block(block: &Block, dialect: &Dialect) -> String {
     match block {
         Block::Paragraph(content) => without_last_break(inlines(&simplified(content), &mut LineStart::Yes)),
         Block::Heading { level, content } => {
-            let level = usize::from((*level).clamp(2, 6));
+            let level = (usize::from((*level).clamp(2, 6)) + dialect.above).min(6);
             let text = heading_text(&inlines(&simplified(content), &mut LineStart::No));
             if text.is_empty() { "#".repeat(level) } else { format!("{} {text}", "#".repeat(level)) }
         }
-        Block::Quote(content) => prefix_lines(&blocks(content, scene_break), "> ", ">"),
-        Block::SceneBreak => scene_break.to_owned(),
+        Block::Quote(content) => prefix_lines(&blocks(content, dialect), "> ", ">"),
+        Block::SceneBreak => dialect.scene_break.to_owned(),
         Block::Centered(content) => {
-            let inner = blocks(content, scene_break);
+            let inner = blocks(content, dialect);
             if inner.is_empty() { String::new() } else { format!("::: centered\n{inner}\n:::") }
         }
         Block::Raw(text) => text.trim_end_matches(['\n', '\r']).to_owned(),

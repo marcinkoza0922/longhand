@@ -70,7 +70,7 @@ fn the_dialog_starts_from_config_and_the_project(cx: &mut TestAppContext) {
         assert_eq!(request.manuscript.font, ManuscriptFont::Courier);
         assert_eq!(request.cover, Some(root.join("research/cover.png")));
         // The new project's one scene is a draft: nothing is revised yet.
-        assert_eq!(dialog.summary(cx).to_string(), "0 chapters, 0 scenes, 0 words");
+        assert_eq!(dialog.summary(cx), "0 chapters, 0 scenes, 0 words");
         assert!(dialog.config_changes(cx).is_empty(), "nothing to save until something changes");
     });
 }
@@ -86,7 +86,7 @@ fn markdown_exports_to_the_projects_exports_folder(cx: &mut TestAppContext) {
         dialog.set_format(Format::Markdown, cx);
         dialog.set_contact("Margaret Hale", "1 Quay Street\n\nmh@example.com\n", window, cx);
     });
-    dialog.read_with(cx, |dialog, cx| assert_eq!(dialog.summary(cx).to_string(), "1 chapter, 1 scene, 4 words"));
+    dialog.read_with(cx, |dialog, cx| assert_eq!(dialog.summary(cx), "1 chapter, 1 scene, 4 words"));
 
     let folder = export_as("Novel", cx);
     assert_eq!(folder, root.join("exports"), "the project's exports/, at first");

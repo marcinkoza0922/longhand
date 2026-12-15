@@ -3,9 +3,11 @@
 //! scenes, with their warnings, that come of it.
 
 use super::render::{render, with_footnotes};
-use super::{ChapterRule, SourceBlock, SourceDoc, SourceKind, SplitRules, is_break_line, pattern_match, plain};
+use super::{
+    ChapterRule, SourceBlock, SourceDoc, SourceKind, SplitRules, is_break_line, is_numbered_part, pattern_match, plain,
+};
 use super::pattern;
-use crate::import::{ImportPlan, PlannedChapter, PlannedScene};
+use crate::import::{ImportPlan, PlannedChapter, PlannedScene, PlannedSection};
 
 /// What a block does in the split.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,7 +16,7 @@ enum Role {
     SceneHeading,
     /// A scene-break line, or a page break that starts a scene.
     Break,
-    /// A heading above the chapters' level ("Part One"): left out.
+    /// A heading above the chapters' level ("Part One").
     Above,
     /// Left out without a word: a page break that doesn't start a scene.
     Skip,
@@ -102,6 +104,8 @@ impl SceneAcc {
 
 struct ChapterAcc {
     title: String,
+    /// The part it is in, as an index of those found.
+    part: Option<usize>,
     scenes: Vec<SceneAcc>,
 }
 
@@ -113,10 +117,16 @@ struct ChapterAcc {
 /// chapter's title when they're its only scene. Empty scenes, and then
 /// chapters left without scenes, are dropped. Each scene gets the
 /// footnotes it refers to, numbered from 1.
+///
+/// With [`SplitRules::parts`], the chapters after a heading above theirs are
+/// in a part, and text before the first of them is a chapter titled like the
+/// part. One heading over the whole manuscript is taken as the book's title.
 pub fn split(doc: &SourceDoc, rules: &SplitRules) -> ImportPlan {
     let mut chapters: Vec<ChapterAcc> = Vec::new();
     let mut warnings = Vec::new();
     let mut above = Vec::new();
+    let parts = find_parts(doc, rules);
+    let mut part: Option<usize> = None;
     let mut front = false;
     let base = structural_level(rules);
     let mut i = 0;
@@ -131,11 +141,11 @@ pub fn split(doc: &SourceDoc, rules: &SplitRules) -> ImportPlan {
                 if title.is_empty() {
                     title = "Untitled chapter".into();
                 }
-                chapters.push(ChapterAcc { title, scenes: vec![SceneAcc::default()] });
+                chapters.push(ChapterAcc { title, part, scenes: vec![SceneAcc::default()] });
             }
             Role::SceneHeading => {
                 let title = plain(&block.text);
-                let chapter = current_chapter(&mut chapters, &mut front);
+                let chapter = current_chapter(&mut chapters, &parts, part, &mut front);
                 let scene = chapter.scenes.last_mut().expect("a chapter has a scene");
                 if scene.is_empty() && scene.title.is_none() {
                     scene.title = Some(title);
@@ -145,12 +155,14 @@ pub fn split(doc: &SourceDoc, rules: &SplitRules) -> ImportPlan {
             }
             Role::Break => {
                 if let Some(chapter) = chapters.last_mut()
+                    && chapter.part == part
                     && chapter.scenes.last().is_some_and(|s| !s.is_empty())
                 {
                     chapter.scenes.push(SceneAcc::default());
                 }
             }
-            Role::Above => above.push(plain(&block.text)),
+            Role::Above if parts.is_empty() => above.push(plain(&block.text)),
+            Role::Above => part = Some(part.map_or(0, |p| p + 1)),
             Role::Skip => {}
             Role::Content => {
                 if block.text.trim().is_empty() {
@@ -161,7 +173,7 @@ pub fn split(doc: &SourceDoc, rules: &SplitRules) -> ImportPlan {
                 if let SourceKind::Heading(level) = block.kind {
                     block.kind = SourceKind::Heading((level.saturating_sub(base) + 1).clamp(2, 6));
                 }
-                let chapter = current_chapter(&mut chapters, &mut front);
+                let chapter = current_chapter(&mut chapters, &parts, part, &mut front);
                 chapter.scenes.last_mut().expect("a chapter has a scene").blocks.push(block);
             }
         }
@@ -192,6 +204,7 @@ pub fn split(doc: &SourceDoc, rules: &SplitRules) -> ImportPlan {
     let mut used = std::collections::BTreeSet::new();
     let mut empty = Vec::new();
     let mut plan = ImportPlan::default();
+    let mut part_of = Vec::new();
     for chapter in chapters {
         let scenes: Vec<SceneAcc> = chapter.scenes.into_iter().filter(|s| !s.is_empty()).collect();
         if scenes.is_empty() {
@@ -213,6 +226,25 @@ pub fn split(doc: &SourceDoc, rules: &SplitRules) -> ImportPlan {
             })
             .collect();
         plan.chapters.push(PlannedChapter { title: chapter.title, scenes: planned });
+        part_of.push(chapter.part);
+    }
+    let mut bare = Vec::new();
+    for (ix, title) in parts.into_iter().enumerate() {
+        match part_of.iter().position(|p| *p == Some(ix)) {
+            Some(start) => {
+                let count = part_of.iter().filter(|p| **p == Some(ix)).count();
+                plan.sections.push(PlannedSection { title, up: 1, chapters: start..start + count });
+            }
+            None => bare.push(title),
+        }
+    }
+    if !bare.is_empty() {
+        warnings.push(format!(
+            "{} with no chapters {} left out: {}.",
+            plural(bare.len(), "part", "parts"),
+            if bare.len() == 1 { "was" } else { "were" },
+            quoted_list(&bare)
+        ));
     }
     if !empty.is_empty() {
         warnings.push(format!(
@@ -234,12 +266,36 @@ pub fn split(doc: &SourceDoc, rules: &SplitRules) -> ImportPlan {
     plan
 }
 
-/// The chapter content goes into: the last one, or a new "Front matter"
-/// chapter for text before the first.
-fn current_chapter<'a>(chapters: &'a mut Vec<ChapterAcc>, front: &mut bool) -> &'a mut ChapterAcc {
-    if chapters.is_empty() {
-        *front = true;
-        chapters.push(ChapterAcc { title: "Front matter".into(), scenes: vec![SceneAcc::default()] });
+/// The titles of the headings that are parts; none if they are to be left
+/// out, or if all there is is the book's title, over everything else.
+fn find_parts(doc: &SourceDoc, rules: &SplitRules) -> Vec<String> {
+    if !rules.parts {
+        return Vec::new();
+    }
+    let above: Vec<&SourceBlock> = doc.blocks.iter().filter(|b| role(b, rules) == Role::Above).collect();
+    if let [only] = above.as_slice()
+        && !is_numbered_part(only)
+        && doc.blocks.iter().map(|b| role(b, rules)).find(|r| matches!(r, Role::Above | Role::Chapter)) == Some(Role::Above)
+    {
+        return Vec::new();
+    }
+    above.into_iter().map(|b| plain(&b.text)).collect()
+}
+
+/// The chapter content goes into: the last one; or a new one, titled like
+/// the part, for text between a part's heading and its first chapter; or a
+/// new "Front matter" chapter for text before anything else.
+fn current_chapter<'a>(
+    chapters: &'a mut Vec<ChapterAcc>,
+    parts: &[String],
+    part: Option<usize>,
+    front: &mut bool,
+) -> &'a mut ChapterAcc {
+    if chapters.last().is_none_or(|last| last.part != part) {
+        let title = part.and_then(|ix| parts.get(ix)).cloned();
+        *front |= title.is_none();
+        let title = title.unwrap_or_else(|| "Front matter".into());
+        chapters.push(ChapterAcc { title, part, scenes: vec![SceneAcc::default()] });
     }
     chapters.last_mut().expect("just pushed")
 }

@@ -22,7 +22,7 @@ fn slug(s: &str) -> Slug {
 fn project() -> (tempfile::TempDir, Project) {
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-    let chapter = project.structure.chapters[0].id.clone();
+    let chapter = project.structure.sections[0].id.clone();
     for (title, prose) in [("Dockside", "The ship came in."), ("The Letter", "She opened it at last.")] {
         let id = project.create_scene(&chapter, title).unwrap();
         project.save_scene_prose(&id, prose).unwrap();

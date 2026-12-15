@@ -32,7 +32,7 @@ impl Workspace {
             BinderRef::Manual => self.open_manual(None, focus, window, cx),
             BinderRef::Settings => self.open_settings(None, focus, window, cx),
             BinderRef::Import => {}
-            other @ (BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Chapter(_)) => {
+            other @ (BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_)) => {
                 self.show_binder = true;
                 self.select_in_binder(&other, cx);
                 if focus {
@@ -49,7 +49,7 @@ impl Workspace {
             BinderRef::Scene(id) => self.project.scene(id).is_some(),
             BinderRef::Entity(id) => self.project.entity(id).is_some(),
             BinderRef::EntityType(id) => self.project.entity_type(id).is_some(),
-            BinderRef::Chapter(id) => self.project.structure.chapter(id).is_some(),
+            BinderRef::Section(id) => self.project.structure.section(id).is_some(),
             BinderRef::Group(_) => false,
             BinderRef::EntityGroup { kind, group } => {
                 self.project.entity_type(kind).is_some_and(|ty| ty.group(group.as_str()).is_some())

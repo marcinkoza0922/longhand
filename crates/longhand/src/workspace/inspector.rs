@@ -54,7 +54,11 @@ impl Workspace {
         }
         Some(SceneInfo {
             meta,
-            chapter: self.project.structure.chapter_of(id).map(|c| c.title.clone()),
+            level: self.project.structure.section_of(id).map_or_else(
+                || self.project.levels().lowest().name.clone(),
+                |section| self.project.level_name(section),
+            ),
+            chapter: self.project.structure.section_of(id).map(|c| c.title.clone()),
             words,
             mentions: self.project.mentions().entities_in(id),
             ambiguous,

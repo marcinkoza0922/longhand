@@ -1,5 +1,7 @@
 //! The binder: the project tree in the left panel.
 
+use std::collections::HashMap;
+
 use gpui_kit::SharedString;
 use gpui_kit::component::tree::TreeItem;
 use longhand_core::entity::EntityFile;
@@ -12,7 +14,8 @@ use longhand_core::{Project, Slug};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BinderRef {
     Group(&'static str),
-    Chapter(Slug),
+    /// A section of the manuscript: a chapter, a part… (`longhand_core::levels`).
+    Section(Slug),
     Scene(Slug),
     EntityType(Slug),
     /// A group of an entity type's entities (`docs/design/sections/codex.md`).
@@ -89,7 +92,7 @@ impl BinderRef {
     pub fn id(&self) -> SharedString {
         match self {
             Self::Group(name) => format!("group:{name}").into(),
-            Self::Chapter(id) => format!("chapter:{id}").into(),
+            Self::Section(id) => format!("section:{id}").into(),
             Self::Scene(id) => format!("scene:{id}").into(),
             Self::EntityType(id) => format!("type:{id}").into(),
             Self::EntityGroup { kind, group } => format!("entity-group:{kind}/{group}").into(),
@@ -111,7 +114,7 @@ impl BinderRef {
         let (kind, rest) = id.split_once(':')?;
         let slug = || Slug::new(rest).ok();
         Some(match kind {
-            "chapter" => Self::Chapter(slug()?),
+            "section" => Self::Section(slug()?),
             "scene" => Self::Scene(slug()?),
             "type" => Self::EntityType(slug()?),
             "entity-group" => {
@@ -184,7 +187,7 @@ impl Section {
             return Some(Self::Codex);
         }
         match id.split_once(':')?.0 {
-            "chapter" => Some(Self::Manuscript),
+            "section" => Some(Self::Manuscript),
             "type" | "entity-group" => Some(Self::Codex),
             _ => None,
         }
@@ -193,37 +196,22 @@ impl Section {
 
 /// Build the binder tree for `project`. With a `filter`, only items whose
 /// title (or an entity's alias) fuzzy-matches it are shown, with the groups
-/// they're in, all expanded; a matching chapter or entity type shows all of
+/// they're in, all expanded; a matching section or entity type shows all of
 /// its items.
 pub fn items(project: &Project, filter: &str) -> Vec<TreeItem> {
     let filter = filter.trim();
     let filtering = !filter.is_empty();
     let hit = |text: &str| filtering && crate::fuzzy::matches(filter, text);
-    let scene_title = |id: &Slug| -> String {
-        project.scene(id).map(|s| s.meta().title.clone()).unwrap_or_else(|| format!("{id} (missing)"))
-    };
-    let scene_item = |id: &Slug| TreeItem::new(BinderRef::Scene(id.clone()).id(), scene_title(id));
-
-    let chapters: Vec<TreeItem> = project
-        .structure
-        .chapters
-        .iter()
-        .filter_map(|chapter| {
-            let all = !filtering || hit(&chapter.title);
-            let scenes: Vec<_> = chapter.scenes.iter().filter(|id| all || hit(&scene_title(id))).map(scene_item).collect();
-            if filtering && !all && scenes.is_empty() {
-                return None;
-            }
-            Some(TreeItem::new(BinderRef::Chapter(chapter.id.clone()).id(), chapter.title.clone()).expanded(true).children(scenes))
-        })
-        .collect();
+    let sections = section_items(project, filtering, &hit);
     let mut roots = Vec::new();
-    if !filtering || !chapters.is_empty() {
-        roots.push(TreeItem::new(MANUSCRIPT.id(), "Manuscript").expanded(true).children(chapters));
+    if !filtering || !sections.is_empty() {
+        roots.push(TreeItem::new(MANUSCRIPT.id(), "Manuscript").expanded(true).children(sections));
     }
 
     let unplaced: Vec<_> =
-        project.unplaced_scenes().into_iter().filter(|id| !filtering || hit(&scene_title(id))).map(scene_item).collect();
+        project.unplaced_scenes().into_iter().filter(|id| !filtering || hit(&scene_title(project, id)))
+        .map(|id| scene_item(project, id))
+        .collect();
     if !unplaced.is_empty() {
         roots.push(TreeItem::new(UNPLACED.id(), "Unplaced scenes").expanded(true).children(unplaced));
     }
@@ -231,6 +219,41 @@ pub fn items(project: &Project, filter: &str) -> Vec<TreeItem> {
     roots.extend(codex_item(project, filtering, &hit));
     roots.extend(story_item(project, filtering, &hit));
     roots
+}
+
+fn scene_title(project: &Project, id: &Slug) -> String {
+    project.scene(id).map(|s| s.meta().title.clone()).unwrap_or_else(|| format!("{id} (missing)"))
+}
+
+fn scene_item(project: &Project, id: &Slug) -> TreeItem {
+    TreeItem::new(BinderRef::Scene(id.clone()).id(), scene_title(project, id))
+}
+
+/// The manuscript's sections, each with the scenes and the sections in it.
+fn section_items(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) -> Vec<TreeItem> {
+    let sections = &project.structure.sections;
+    let parents = project.structure.parents();
+    // From the last to the first, so what is in a section is made before it:
+    // `None` holds those in no other.
+    let mut made: HashMap<Option<usize>, Vec<TreeItem>> = HashMap::new();
+    // A section that matches the filter shows everything in it.
+    let mut shown = vec![false; sections.len()];
+    for (ix, section) in sections.iter().enumerate() {
+        let above = parents.get(ix).copied().flatten().and_then(|p| shown.get(p).copied()).unwrap_or(!filtering);
+        if let Some(shown) = shown.get_mut(ix) {
+            *shown = above || hit(&section.title);
+        }
+    }
+    for (ix, (section, (parent, all))) in sections.iter().zip(parents.into_iter().zip(shown)).enumerate().rev() {
+        let scenes = section.scenes.iter().filter(|id| all || hit(&scene_title(project, id)));
+        let mut children: Vec<TreeItem> = scenes.map(|id| scene_item(project, id)).collect();
+        children.extend(made.remove(&Some(ix)).unwrap_or_default().into_iter().rev());
+        if all || !children.is_empty() {
+            let row = TreeItem::new(BinderRef::Section(section.id.clone()).id(), section.title.clone());
+            made.entry(parent).or_default().push(row.expanded(true).children(children));
+        }
+    }
+    made.remove(&None).unwrap_or_default().into_iter().rev().collect()
 }
 
 /// The Codex: the entity types with their entities, in the types' groups
@@ -337,7 +360,7 @@ mod tests {
     fn the_structure_of_a_section_has_its_color() {
         let slug = |s: &str| Slug::new(s).unwrap();
         let section = |row: BinderRef| Section::of_row(&row.id());
-        for row in [MANUSCRIPT, UNPLACED, BinderRef::Chapter(slug("one"))] {
+        for row in [MANUSCRIPT, UNPLACED, BinderRef::Section(slug("one"))] {
             assert_eq!(section(row.clone()), Some(Section::Manuscript), "{row:?}");
         }
         let group = BinderRef::EntityGroup { kind: slug("character"), group: slug("main") };

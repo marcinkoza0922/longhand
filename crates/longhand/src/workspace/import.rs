@@ -4,10 +4,11 @@
 //! in the editor area, and on Import write its plan into the project as
 //! one commit.
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 use gpui_kit::*;
-use longhand_core::import;
+use longhand_core::{Slug, import};
 use longhand_core::import::split::SourceDoc;
 
 use super::{Doc, OpenDoc, Workspace};
@@ -85,7 +86,8 @@ impl Workspace {
             (Some(open), Some(import)) if open.target == BinderRef::Import => import.previous,
             (open, _) => open.as_ref().map(|open| open.target.clone()),
         };
-        let view = cx.new(|cx| ImportView::new(name.clone(), doc, window, cx));
+        let levels = self.project.levels().clone();
+        let view = cx.new(|cx| ImportView::new(name.clone(), doc, levels, window, cx));
         let subscription = cx.subscribe_in(&view, window, |this, _, event, window, cx| match event {
             ImportViewEvent::Import => this.import_from_view(window, cx),
             ImportViewEvent::Cancel => this.cancel_import(window, cx),
@@ -149,9 +151,9 @@ impl Workspace {
         }
         // The writer's own changes first, so the import is a commit of its own.
         self.commit_blocking(None, cx);
-        let first_new = self.project.structure.chapters.len();
+        let before: HashSet<Slug> = self.project.structure.scenes().cloned().collect();
         let result = import::apply(&mut self.project, &plan, &name);
-        let first_scene = self.project.structure.chapters.get(first_new).and_then(|c| c.scenes.first()).cloned();
+        let first_scene = self.project.structure.scenes().find(|id| !before.contains(id)).cloned();
         self.import = None;
         self.close_open(cx);
         self.structure_changed(cx);

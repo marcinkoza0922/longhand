@@ -94,7 +94,7 @@ fn a_scene_with_anothers_id_keeps_its_own_file() {
 #[test]
 fn a_scene_given_anothers_id_outside_the_app_keeps_its_own_file() {
     let (_dir, mut project) = temp_project();
-    let chapter = project.structure.chapters[0].id.clone();
+    let chapter = project.structure.sections[0].id.clone();
     let b = project.create_scene(&chapter, "B").unwrap();
     project.refresh();
     let path = project.scene_path(&b);
@@ -115,7 +115,7 @@ fn a_scene_given_anothers_id_outside_the_app_keeps_its_own_file() {
 #[test]
 fn a_new_scene_doesnt_take_the_id_of_a_missing_one() {
     let (_dir, project) = temp_project();
-    let chapter = project.structure.chapters[0].id.clone();
+    let chapter = project.structure.sections[0].id.clone();
     let gone = first_scene(&project);
     fs::remove_file(project.scene_path(&gone)).unwrap();
 
@@ -124,7 +124,7 @@ fn a_new_scene_doesnt_take_the_id_of_a_missing_one() {
     assert_eq!(new.as_str(), "untitled-scene-2");
     assert!(project.change_scene_id(&new, &gone).is_err(), "its id can't be taken either");
     project.create_chapter("Chapter 2").unwrap();
-    assert_eq!(Project::open(project.root()).unwrap().structure.chapters[0].scenes, [gone, new]);
+    assert_eq!(Project::open(project.root()).unwrap().structure.sections[0].scenes, [gone, new]);
 }
 
 #[test]

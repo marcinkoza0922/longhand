@@ -10,4 +10,5 @@ pub mod mcp;
 pub mod prose;
 pub mod search;
 pub mod story;
+pub mod structure;
 pub mod themes;

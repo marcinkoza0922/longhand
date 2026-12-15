@@ -223,7 +223,8 @@ impl SettingsView {
             | Control::Lines { .. }
             | Control::Date
             | Control::Key
-            | Control::Rules { .. } => {}
+            | Control::Rules { .. }
+            | Control::Levels => {}
         }
         let mut selected = match &setting.control {
             Control::Choice(choices) => choices.iter().position(|c| c.value.is(current)),
@@ -237,7 +238,8 @@ impl SettingsView {
             | Control::Theme { .. }
             | Control::Font { .. }
             | Control::Options { .. }
-            | Control::Rules { .. } => values.iter().position(|(_, _, value)| same(value.as_ref(), current)),
+            | Control::Rules { .. }
+            | Control::Levels => values.iter().position(|(_, _, value)| same(value.as_ref(), current)),
         };
         if selected.is_none()
             && let Some(current) = current
@@ -275,7 +277,8 @@ impl SettingsView {
             | Control::Date
             | Control::Key
             | Control::Options { .. }
-            | Control::Rules { .. } => (px(200.), px(240.)),
+            | Control::Rules { .. }
+            | Control::Levels => (px(200.), px(240.)),
         };
         div()
             .w(width)

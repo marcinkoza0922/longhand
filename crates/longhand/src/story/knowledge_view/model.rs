@@ -130,10 +130,7 @@ impl Matrix {
                 },
                 Step::Scene(id) => {
                     let scene = project.scene(id);
-                    let place = project.structure.position(id).and_then(|(c, s)| {
-                        let chapter = project.structure.chapters.get(c)?;
-                        Some(format!("{} · {}", chapter.title, s + 1))
-                    });
+                    let place = project.chapter_place(id).map(|p| format!("{} · {}", p.section.title, p.scene));
                     StepInfo {
                         step: step.clone(),
                         kind: StepKind::Scene,

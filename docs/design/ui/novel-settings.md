@@ -45,6 +45,8 @@ every novel, so it is always clear which one a change affects.
 
 - **Novel**: Title, Author · What opens with this novel (overrides the
   writer's Startup setting).
+- **Manuscript** (milestone 16): the levels above the scene, with presets
+  ([Manuscript levels](../sections/manuscript-levels.md#changing-the-schema)).
 - **Language**: Dialect · Dictionary (a list; the same words as "Add to
   dictionary") · Grammar rules: every Harper rule with a switch, its
   description, and whether it is on by default (writes `disabled_rules`

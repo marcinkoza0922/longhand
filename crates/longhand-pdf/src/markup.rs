@@ -9,7 +9,7 @@
 use std::collections::HashSet;
 
 use longhand_core::export::{ManuscriptOptions, PageSize, approximate_words};
-use longhand_core::manuscript::{Block, Book, Inline};
+use longhand_core::manuscript::{Block, Book, Inline, Item};
 
 use crate::{Layout, Trim};
 
@@ -100,6 +100,8 @@ impl Writer<'_> {
         ));
         self.line(&format!("#let lh-title = {}", lit(&book.title)));
         self.line(&format!("#let lh-byline = {}", lit(&book.byline)));
+        // The headings of parts, if there are any, are above the chapters'.
+        self.line(&format!("#let lh-level = {}", book.chapter_level()));
     }
 
     // ---- Book layout ----
@@ -123,8 +125,15 @@ impl Writer<'_> {
         self.line("]");
         let book = self.book;
         let scene_break = lit(&book.scene_break);
-        for chapter in &book.chapters {
+        for (_, item) in book.contents() {
             self.out.push('\n');
+            let chapter = match item {
+                Item::Division(division) => {
+                    self.line(&format!("#lh-part({}, {})", division.level, lit(&division.title)));
+                    continue;
+                }
+                Item::Chapter(chapter) => chapter,
+            };
             self.line(&format!("#lh-chapter({})", lit(&chapter.title)));
             for (i, scene) in chapter.written_scenes().enumerate() {
                 if i > 0 {
@@ -171,8 +180,15 @@ impl Writer<'_> {
         self.line(&format!("  #place(center + horizon, stack(spacing: 2em, lh-title{byline}))"));
         self.line("]");
         self.line("#counter(page).update(1)");
-        for chapter in &book.chapters {
+        for (_, item) in book.contents() {
             self.out.push('\n');
+            let chapter = match item {
+                Item::Division(division) => {
+                    self.line(&format!("#lh-part({}, {})", division.level, lit(&division.title)));
+                    continue;
+                }
+                Item::Chapter(chapter) => chapter,
+            };
             self.line(&format!("#lh-chapter({})", lit(&chapter.title)));
             for (i, scene) in chapter.written_scenes().enumerate() {
                 if i > 0 {
@@ -306,7 +322,7 @@ const BOOK_PREAMBLE: &str = r#"#set par(justify: true, leading: 0.62em, spacing:
 #show footnote.entry: set text(size: 9pt)
 #show footnote.entry: set par(first-line-indent: 0pt)
 #let lh-quiet(p) = {
-  let opens = query(heading.where(level: 1)).map(h => h.location().page())
+  let opens = query(heading).map(h => h.location().page())
   let ends = query(<lh-end>).map(m => m.location().page())
   p == 1 or opens.contains(p) or (ends.contains(p - 1) and not ends.contains(p) and opens.contains(p + 1))
 }
@@ -320,22 +336,28 @@ const BOOK_PREAMBLE: &str = r#"#set par(justify: true, leading: 0.62em, spacing:
   },
   footer: context {
     let p = here().page()
-    let opens = query(heading.where(level: 1)).map(h => h.location().page())
+    let opens = query(heading.where(level: lh-level)).map(h => h.location().page())
     if opens.contains(p) or not lh-quiet(p) {
       align(center, text(size: 9pt, counter(page).display()))
     }
   },
 )
-#show heading.where(level: 1): it => block(width: 100%, below: 3.5em, {
+#show heading: it => block(width: 100%, below: 3.5em, {
   set align(center)
-  set text(size: 17pt, weight: "regular")
+  set text(size: if it.level == lh-level { 17pt } else { 22pt }, weight: "regular")
   set par(justify: false)
   it.body
 })
 #let lh-chapter(title) = {
   pagebreak(to: "odd", weak: true)
   v(1.4in)
-  heading(level: 1, title)
+  heading(level: lh-level, title)
+}
+// A part's title on a page of its own, with a blank verso.
+#let lh-part(level, title) = {
+  pagebreak(to: "odd", weak: true)
+  align(center + horizon, heading(level: level, title))
+  [#metadata(none) <lh-end>]
 }
 #let lh-break(mark) = block(width: 100%, above: 1.1em, below: 1.1em, align(center, mark))
 #let lh-quote(body) = block(above: 1em, below: 1em, pad(x: 1.5em, body))
@@ -370,7 +392,7 @@ const MANUSCRIPT_PREAMBLE: &str = r#"#set text(top-edge: 0.8em, bottom-edge: -0.
 #set page(header: context {
   if here().page() > 1 { align(right, [#lh-running#counter(page).display()]) }
 })
-#show heading.where(level: 1): it => block(width: 100%, below: 3em, {
+#show heading: it => block(width: 100%, below: 3em, {
   set align(center)
   set text(size: 12pt, weight: "regular")
   set par(first-line-indent: 0pt)
@@ -383,7 +405,11 @@ const MANUSCRIPT_PREAMBLE: &str = r#"#set text(top-edge: 0.8em, bottom-edge: -0.
 #let lh-chapter(title) = {
   pagebreak(weak: true)
   v(lh-sink)
-  heading(level: 1, title)
+  heading(level: lh-level, title)
+}
+#let lh-part(level, title) = {
+  pagebreak(weak: true)
+  align(center + horizon, heading(level: level, title))
 }
 #let lh-centered(body) = block(width: 100%, {
   set par(first-line-indent: 0pt)

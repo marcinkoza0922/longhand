@@ -17,7 +17,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use super::smf::{sample_book, sample_options};
+use super::smf::{sample_book, sample_book_in_parts, sample_options};
 use super::{EpubOptions, docx, epub, odt};
 
 /// Whether `program` runs (with `--version`, or `--help` for tools without it).
@@ -42,10 +42,16 @@ fn report(out: &Output) -> String {
     format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr))
 }
 
-/// The two standard manuscripts, written into `out`.
-fn manuscripts(out: &Path) -> [PathBuf; 2] {
-    let (book, options) = (sample_book(), sample_options());
-    let files = [("manuscript-docx.docx", docx(&book, &options).unwrap()), ("manuscript-odt.odt", odt(&book, &options).unwrap())];
+/// The standard manuscripts, of the sample book and of it in parts, written
+/// into `out`: a DOCX and an ODT of each.
+fn manuscripts(out: &Path) -> [PathBuf; 4] {
+    let (book, in_parts, options) = (sample_book(), sample_book_in_parts(), sample_options());
+    let files = [
+        ("manuscript-docx.docx", docx(&book, &options).unwrap()),
+        ("manuscript-odt.odt", odt(&book, &options).unwrap()),
+        ("parts-docx.docx", docx(&in_parts, &options).unwrap()),
+        ("parts-odt.odt", odt(&in_parts, &options).unwrap()),
+    ];
     files.map(|(name, bytes)| {
         let path = out.join(name);
         std::fs::write(&path, bytes).unwrap();
@@ -61,13 +67,15 @@ fn wordcraft_reads_both_manuscripts() {
     }
     let temp = tempfile::tempdir().unwrap();
     let out = out_dir(temp.path());
-    let [docx, odt] = manuscripts(&out);
+    let [docx, odt, parts_docx, parts_odt] = manuscripts(&out);
 
     // `validate` checks a Word package; an ODT has none of its parts.
-    let validated = Command::new("wordcraft-cli").arg("validate").arg(&docx).output().unwrap();
-    assert!(validated.status.success() && report(&validated).contains("PASS"), "{}", report(&validated));
+    for docx in [&docx, &parts_docx] {
+        let validated = Command::new("wordcraft-cli").arg("validate").arg(docx).output().unwrap();
+        assert!(validated.status.success() && report(&validated).contains("PASS"), "{}", report(&validated));
+    }
 
-    for path in [&docx, &odt] {
+    for path in [&docx, &odt, &parts_docx, &parts_odt] {
         let info = Command::new("wordcraft-cli").arg("info").arg(path).output().unwrap();
         assert!(info.status.success(), "{}: {}", path.display(), report(&info));
         let info: serde_json::Value = serde_json::from_slice(&info.stdout).unwrap();
@@ -111,18 +119,19 @@ fn libreoffice_converts_both_manuscripts_to_pdf() {
     }
 }
 
-/// The sample book as an EPUB, with and without a cover.
+/// The sample book as an EPUB, with and without a cover, and in parts.
 fn epubs(out: &Path) -> Vec<PathBuf> {
     let modified = Some(jiff::Timestamp::UNIX_EPOCH);
     let cases = [
-        ("plain.epub", EpubOptions { cover: None, modified }),
-        ("cover.epub", EpubOptions { cover: Some((epub::tests::tiny_png(), "image/png".into())), modified }),
+        ("plain.epub", sample_book(), EpubOptions { cover: None, modified }),
+        ("parts.epub", sample_book_in_parts(), EpubOptions { cover: None, modified }),
+        ("cover.epub", sample_book(), EpubOptions { cover: Some((epub::tests::tiny_png(), "image/png".into())), modified }),
     ];
     cases
         .into_iter()
-        .map(|(name, options)| {
+        .map(|(name, book, options)| {
             let path = out.join(name);
-            std::fs::write(&path, epub(&sample_book(), &options).unwrap()).unwrap();
+            std::fs::write(&path, epub(&book, &options).unwrap()).unwrap();
             path
         })
         .collect()

@@ -7,6 +7,7 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use longhand_core::levels::plural as plural_level;
 use longhand_core::num::{LossyFrom as _, LossyInto as _};
 use longhand_core::stats::{self, PACE_DAYS};
 
@@ -46,8 +47,8 @@ impl Colors {
     }
 }
 
-pub(super) fn section(title: &'static str, c: Colors) -> Div {
-    v_flex().gap_2().child(div().text_sm().font_semibold().text_color(c.fg).child(title))
+pub(super) fn section(title: &str, c: Colors) -> Div {
+    v_flex().gap_2().child(div().text_sm().font_semibold().text_color(c.fg).child(title.to_owned()))
 }
 
 /// A horizontal bar, `part` of `whole` filled.
@@ -161,10 +162,11 @@ impl ProgressView {
                     this.child(meter(f64::lossy_from(ch.words), f64::lossy_from(g), if met { c.met } else { c.bar.opacity(1.) }, c))
                 }))
         });
+        let many = plural_level(&self.data.level.lower());
         let empty =
-            self.data.chapters.is_empty().then(|| div().text_sm().text_color(c.muted).child("No chapters yet."));
-        section("Chapters", c)
-            .child(div().text_xs().text_color(c.muted).child("A chapter's goal is the sum of its scenes' word goals."))
+            self.data.chapters.is_empty().then(|| div().text_sm().text_color(c.muted).child(format!("No {many} yet.")));
+        section(&plural_level(&self.data.level.name), c)
+            .child(div().text_xs().text_color(c.muted).child("The goal of each is the sum of its scenes' word goals."))
             .children(rows)
             .children(empty)
     }

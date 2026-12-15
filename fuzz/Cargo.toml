@@ -77,6 +77,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "structure"
+path = "fuzz_targets/structure.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "diffs"
 path = "fuzz_targets/diffs.rs"
 test = false

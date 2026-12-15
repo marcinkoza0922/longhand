@@ -13,7 +13,7 @@ fn binder_filter_narrows_the_tree(cx: &mut TestAppContext) {
     workspace.update(cx, |ws, cx| {
         let id = Slug::new("untitled-scene").unwrap();
         ws.project.rename_scene(&id, "Dockside").unwrap();
-        ws.project.create_scene(&ws.project.structure.chapters[0].id.clone(), "The Admiralty").unwrap();
+        ws.project.create_scene(&ws.project.structure.sections[0].id.clone(), "The Admiralty").unwrap();
         ws.refresh_binder(cx);
     });
     let visible = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {

@@ -9,7 +9,15 @@
 use std::borrow::Cow;
 
 use super::{ManuscriptOptions, PageSize, approximate_words};
-use crate::manuscript::{Block, Book, Inline};
+use crate::manuscript::{Block, Book, Inline, Item};
+
+#[cfg(test)]
+mod samples;
+#[cfg(test)]
+mod tests;
+
+#[cfg(test)]
+pub(super) use samples::{sample_book, sample_book_in_parts, sample_options};
 
 /// One inch, in twips.
 pub(super) const INCH: i32 = 1440;
@@ -41,6 +49,11 @@ pub(super) fn text_width(page: PageSize) -> i32 {
 /// down the page.
 pub(super) fn chapter_drop(page: PageSize) -> i32 {
     page_twips(page).1 / 3 - MARGIN
+}
+
+/// The space above a part's title, so it sits about halfway down the page.
+pub(super) fn division_drop(page: PageSize) -> i32 {
+    cover_title_drop(page, 0)
 }
 
 /// The space above the cover's title, so it sits about halfway down the
@@ -159,7 +172,11 @@ pub(super) fn running_title(title: &str) -> String {
 /// What a paragraph of the manuscript is, which decides its style.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Role {
+    /// The title of a part or the like, with its heading level: a page of
+    /// its own, centered, halfway down.
+    Division(u8),
     /// A chapter's title: a new page, a third of the way down, centered.
+    /// Its heading level is [`Book::chapter_level`].
     ChapterTitle,
     /// Prose, with a first-line indent: every paragraph has one, the first
     /// after a chapter title or scene break too, like the PDF manuscript.
@@ -199,11 +216,19 @@ pub(super) const SCENE_BREAK: &str = "#";
 /// What closes the manuscript.
 pub(super) const END: &str = "END";
 
-/// The book after the cover, in order: each chapter's title, its scenes
-/// with a scene break between them, and "END".
+/// The book after the cover, in order: each part's title, each chapter's, its
+/// scenes with a scene break between them, and "END".
 pub(super) fn body(book: &Book) -> Vec<Para<'_>> {
     let mut out = Vec::new();
-    for chapter in &book.chapters {
+    for (_, item) in book.contents() {
+        let chapter = match item {
+            Item::Division(division) => {
+                let content = Content::Text(division.title.trim());
+                out.push(Para { role: Role::Division(division.level), depth: 0, content });
+                continue;
+            }
+            Item::Chapter(chapter) => chapter,
+        };
         out.push(Para { role: Role::ChapterTitle, depth: 0, content: Content::Text(chapter.title.trim()) });
         for (i, scene) in chapter.written_scenes().enumerate() {
             if i > 0 {
@@ -279,222 +304,4 @@ pub(super) fn escape(text: &str) -> Cow<'_, str> {
         }
     }
     Cow::Owned(out)
-}
-
-/// A book with every block and inline kind, for the writers' tests.
-#[cfg(test)]
-pub(super) fn sample_book() -> Book {
-    use crate::manuscript::{Chapter, Note, Scene};
-    use crate::scene::SceneStatus;
-
-    fn text(s: &str) -> Inline {
-        Inline::Text(s.into())
-    }
-    fn para(content: Vec<Inline>) -> Block {
-        Block::Paragraph(content)
-    }
-    fn scene(id: &str, blocks: Vec<Block>, words: usize) -> Scene {
-        Scene { id: crate::Slug::new(id).unwrap(), title: id.into(), status: SceneStatus::Draft, blocks, words }
-    }
-
-    let one = vec![
-        Block::Quote(vec![
-            para(vec![text("The sea remembers everything.")]),
-            Block::Quote(vec![para(vec![text("Nested, as a letter in a letter.")])]),
-        ]),
-        para(vec![
-            text("Mara walked to the "),
-            Inline::Emphasis(vec![text("harbour")]),
-            text(" at dawn"),
-            Inline::Note(1),
-            text("."),
-        ]),
-        para(vec![
-            text("Fish & chips < \"lobster\" > 'crab'"),
-            Inline::Strong(vec![text(" loud"), Inline::Emphasis(vec![text(" and slanted")])]),
-            text("."),
-        ]),
-        Block::SceneBreak,
-        para(vec![
-            Inline::SmallCaps(vec![text("The Gull")]),
-            text(" was closed."),
-            Inline::LineBreak,
-            text("Second line  with two spaces."),
-        ]),
-        Block::Heading { level: 2, content: vec![text("Tuesday")] },
-        para(vec![text("After the heading."), Inline::Raw("<kbd>x</kbd>".into())]),
-        para(vec![text("Indented, after a paragraph.")]),
-    ];
-    let two = vec![
-        Block::Centered(vec![para(vec![text("A centered line")])]),
-        Block::Raw("- a list\n- of things".into()),
-        para(vec![text("Second scene"), Inline::Note(2), text(".")]),
-    ];
-    let three = vec![para(vec![text("Chapter two begins.")])];
-    Book {
-        id: uuid::Uuid::nil(),
-        title: "The Harbour & the Sea".into(),
-        author: "Mara K. Hale".into(),
-        byline: "M. K. Hale".into(),
-        language: "en-GB".into(),
-        scene_break: "* * *".into(),
-        chapters: vec![
-            Chapter {
-                id: crate::Slug::new("one").unwrap(),
-                title: "Chapter One".into(),
-                scenes: vec![scene("arrival", one, 84_000), scene("gull", two, 210)],
-            },
-            Chapter {
-                id: crate::Slug::new("two").unwrap(),
-                title: "Chapter <Two>".into(),
-                scenes: vec![scene("later", three, 4)],
-            },
-        ],
-        notes: vec![
-            Note { chapter: 0, blocks: vec![para(vec![text("Low tide, "), Inline::Emphasis(vec![text("probably")])])] },
-            Note { chapter: 0, blocks: vec![para(vec![text("A second note & more.")])] },
-        ],
-    }
-}
-
-/// Options with a full contact block.
-#[cfg(test)]
-pub(super) fn sample_options() -> ManuscriptOptions {
-    use super::{Contact, ManuscriptFont};
-    ManuscriptOptions {
-        contact: Contact {
-            legal_name: "Mara Kestrel Hale".into(),
-            lines: vec!["12 Quay Street".into(), "Portwen, PW1 2AB".into(), "mara@example.com".into()],
-        },
-        page: PageSize::Letter,
-        font: ManuscriptFont::Times,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn thousands_separates_groups_of_three() {
-        assert_eq!(thousands(0), "0");
-        assert_eq!(thousands(999), "999");
-        assert_eq!(thousands(1000), "1,000");
-        assert_eq!(thousands(84_000), "84,000");
-        assert_eq!(thousands(1_234_567), "1,234,567");
-    }
-
-    #[test]
-    fn cover_has_contact_words_title_and_byline() {
-        let cover = Cover::new(&sample_book(), &sample_options());
-        assert_eq!(cover.contact, ["Mara Kestrel Hale", "12 Quay Street", "Portwen, PW1 2AB", "mara@example.com"]);
-        assert_eq!(cover.words, "about 84,000 words");
-        assert_eq!(cover.title, "The Harbour & the Sea");
-        assert_eq!(cover.byline, "by M. K. Hale");
-        assert_eq!(cover.top_lines(), 4);
-    }
-
-    #[test]
-    fn cover_without_contact_still_has_a_top_line() {
-        let mut book = sample_book();
-        book.byline = String::new();
-        let cover = Cover::new(&book, &ManuscriptOptions::default());
-        assert!(cover.contact.is_empty());
-        assert_eq!(cover.top_lines(), 1);
-        assert_eq!(cover.byline, "");
-    }
-
-    #[test]
-    fn running_head_has_surname_and_upper_title() {
-        let book = sample_book();
-        assert_eq!(running_head(&book, &sample_options()), "Hale / THE HARBOUR & THE SEA / ");
-        // No legal name: the byline's last word.
-        assert_eq!(running_head(&book, &ManuscriptOptions::default()), "Hale / THE HARBOUR & THE SEA / ");
-        let mut nameless = book.clone();
-        nameless.byline = String::new();
-        assert_eq!(running_head(&nameless, &ManuscriptOptions::default()), "THE HARBOUR & THE SEA / ");
-    }
-
-    #[test]
-    fn long_titles_shorten_to_a_keyword_title() {
-        assert_eq!(running_title("Harbour"), "HARBOUR");
-        assert_eq!(running_title("The Harbour: A Novel of the Western Isles"), "THE HARBOUR");
-        assert_eq!(running_title("The Long and Winding Road to Somewhere Far Away"), "LONG AND WINDING ROAD");
-        assert_eq!(
-            running_title("Supercalifragilisticexpialidocious Adventures"),
-            "SUPERCALIFRAGILISTICEXPIALIDOCIOUS"
-        );
-        assert!(running_title("A very long title that goes on and on and on").chars().count() <= 30);
-    }
-
-    #[test]
-    fn geometry_puts_chapters_a_third_down() {
-        assert_eq!(chapter_drop(PageSize::Letter), 3840);
-        assert_eq!(inches(chapter_drop(PageSize::Letter)), "2.6667in");
-        assert_eq!(inches(INCH), "1in");
-        assert_eq!(inches(INDENT), "0.5in");
-        assert_eq!(text_width(PageSize::Letter), 9360);
-        assert_eq!(cover_title_drop(PageSize::Letter, 4), 7920 - 1440 - 4 * 276);
-        assert_eq!(cover_title_drop(PageSize::A4, 1000), INCH / 2);
-    }
-
-    #[test]
-    fn body_flattens_chapters_scenes_and_blocks() {
-        let book = sample_book();
-        let body = body(&book);
-        let roles: Vec<(Role, usize)> = body.iter().map(|p| (p.role, p.depth)).collect();
-        assert_eq!(
-            roles,
-            [
-                (Role::ChapterTitle, 0),
-                (Role::Body, 1), // quote
-                (Role::Body, 2), // nested quote
-                (Role::Body, 0),
-                (Role::Body, 0),
-                (Role::SceneBreak, 0),
-                (Role::Body, 0),
-                (Role::Heading(2), 0),
-                (Role::Body, 0),
-                (Role::Body, 0),
-                (Role::SceneBreak, 0), // between scenes
-                (Role::Centered, 0),
-                (Role::Raw, 0),
-                (Role::Body, 0),
-                (Role::ChapterTitle, 0),
-                (Role::Body, 0),
-                (Role::Centered, 0), // END
-            ]
-        );
-        assert_eq!(body[0].content, Content::Text("Chapter One"));
-        assert_eq!(body[5].content, Content::Text("#"));
-        assert_eq!(body[12].content, Content::Text("- a list\n- of things"));
-        assert_eq!(body.last().unwrap().content, Content::Text("END"));
-    }
-
-    #[test]
-    fn empty_scenes_get_no_scene_break() {
-        let mut book = sample_book();
-        let whole = sample_book();
-        let empty = crate::manuscript::Scene { blocks: Vec::new(), ..book.chapters[0].scenes[0].clone() };
-        for at in [2, 1, 1, 0] {
-            book.chapters[0].scenes.insert(at, empty.clone());
-        }
-        assert_eq!(body(&book), body(&whole));
-    }
-
-    #[test]
-    fn note_paragraphs_are_a_flow_of_their_own() {
-        let book = sample_book();
-        let paras = note(&book.notes[0].blocks);
-        assert_eq!(paras.len(), 1);
-        assert_eq!(paras[0].role, Role::Body);
-    }
-
-    #[test]
-    fn escape_handles_markup_and_control_characters() {
-        assert_eq!(escape("plain"), "plain");
-        assert_eq!(escape("a & b < c > d \"e\" 'f'"), "a &amp; b &lt; c &gt; d &quot;e&quot; &apos;f&apos;");
-        assert_eq!(escape("bell\u{7}here"), "bellhere");
-        assert_eq!(xml_text("a\r\nb\rc\td"), "a\nb\nc\td");
-    }
 }

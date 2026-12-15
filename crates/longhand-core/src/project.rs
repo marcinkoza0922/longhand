@@ -93,7 +93,8 @@ impl Project {
         write_toml(&root.join(STRUCTURE_FILE), &Structure::default(), "structure")?;
 
         let mut project = Self::open(&root)?;
-        let chapter = project.create_chapter("Chapter 1")?;
+        let title = format!("{} 1", project.levels().lowest().name);
+        let chapter = project.create_chapter(&title)?;
         project.create_scene(&chapter, "Untitled scene")?;
 
         let mut vcs = Vcs::open_or_init(&root)?;
@@ -160,6 +161,7 @@ impl Project {
         // date (`docs/design/agents/milestone-5.md`, "Generated files"),
         // so new projects get them too.
         problems.extend(crate::generated::update_agent_files(&project.root));
+        problems.extend(project.structure_problems());
         project.problems = problems;
         project.rebuild_calendars();
         project.rebuild_mentions();
@@ -205,10 +207,6 @@ fn files_with_extension(dir: &Path, ext: &str, problems: &mut Vec<Problem>) -> V
 
 fn no_scene(id: &Slug) -> Error {
     Error::Invalid(format!("no scene {id}"))
-}
-
-fn no_chapter(id: &Slug) -> Error {
-    Error::Invalid(format!("no chapter {id}"))
 }
 
 fn no_entity(id: &Slug) -> Error {
@@ -269,6 +267,8 @@ pub use refresh::ExternalChanges;
 mod revision;
 pub use revision::next_pass_color;
 mod scenes;
+pub(crate) mod sections;
+pub use sections::ChapterPlace;
 mod settings;
 pub(crate) mod story;
 pub use story::{Stored, StoryReference, StoryStore, StoryTarget};

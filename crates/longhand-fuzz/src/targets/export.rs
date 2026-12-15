@@ -5,7 +5,7 @@
 use std::io::{Cursor, Read as _};
 
 use longhand_core::export::{self, Contact, EpubOptions, ManuscriptOptions};
-use longhand_core::manuscript::{self, Block, Book, Chapter, Inline, Note, Scene};
+use longhand_core::manuscript::{self, Block, Book, Chapter, Division, Inline, Note, Scene};
 use longhand_core::scene::SceneStatus;
 use longhand_core::{Slug, import};
 use uuid::Uuid;
@@ -31,7 +31,8 @@ pub fn roundtrip(data: &[u8]) {
     assert_eq!(text(&again), text(&content), "{prose:?} was exported as {body:?}");
 }
 
-/// Input: the prose and, separated, a title (also the author's name).
+/// Input: the prose and, separated, a title (also the author's name) and
+/// the title of the part it is in, if it is in one.
 pub fn packages(data: &[u8]) {
     let Some(book) = titled(data) else { return };
     let options = manuscript_options(&book);
@@ -62,7 +63,16 @@ pub fn pdf(data: &[u8]) {
 fn titled(data: &[u8]) -> Option<Book> {
     let text = Input::new(data).text()?;
     let (prose, title) = text.split_once(SEPARATOR).unwrap_or((text, TITLE));
-    Some(book(prose, title))
+    let (title, part) = title.split_once(SEPARATOR).map_or((title, None), |(title, part)| (title, Some(part)));
+    let mut book = book(prose, title);
+    book.divisions = part.map(|part| part_of(&book, part)).into_iter().collect();
+    Some(book)
+}
+
+/// A part with every chapter of `book` in it.
+fn part_of(book: &Book, title: &str) -> Division {
+    let id = Slug::new("part").expect("a slug");
+    Division { id, title: title.to_owned(), level: 1, chapters: 0..book.chapters.len() }
 }
 
 fn manuscript_options(book: &Book) -> ManuscriptOptions {
@@ -94,6 +104,7 @@ fn book(prose: &str, title: &str) -> Book {
         byline: title.to_owned(),
         language: "en-US".to_owned(),
         scene_break: "* * *".to_owned(),
+        divisions: Vec::new(),
         notes: notes.collect(),
         chapters: vec![Chapter { id, title: title.to_owned(), scenes: vec![scene] }],
     }

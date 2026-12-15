@@ -27,7 +27,7 @@ impl Project {
         };
         self.replace_problems(&path, []);
         if !same_toml(&manifest, &self.manifest) {
-            self.manifest = manifest;
+            self.replace_manifest(manifest);
             changes.manifest = true;
         }
     }
@@ -43,11 +43,12 @@ impl Project {
             .and_then(|s| s.validate().map_err(|e| Error::parse(&path, e)).map(|()| s));
         match structure {
             Ok(structure) => {
-                self.replace_problems(&path, []);
                 if structure != self.structure {
                     self.structure = structure;
                     changes.structure = true;
                 }
+                let mistakes = self.structure_problems();
+                self.replace_problems(&path, mistakes);
             }
             Err(e) => self.report(&path, e.to_string()),
         }

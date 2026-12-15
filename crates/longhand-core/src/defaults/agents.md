@@ -44,7 +44,7 @@ The writer reviews everything an agent does.
 | Path | Contents |
 |---|---|
 | `longhand.toml` | Manifest: title, author, settings |
-| `manuscript/structure.toml` | Order of chapters and scenes (read-only for agents) |
+| `manuscript/structure.toml` | Order of parts, chapters and scenes (read-only for agents) |
 | `manuscript/scenes/<id>.md` | One scene per file (read-only for agents) |
 | `codex/types/<type>.toml` | Entity types: the fields and groups each kind of entity has |
 | `codex/<plural>/<id>.md` | Entity sheets, e.g. `codex/characters/mara-voss.md` |

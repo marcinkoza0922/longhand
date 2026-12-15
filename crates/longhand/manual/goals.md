@@ -12,10 +12,11 @@ The status bar at the bottom of the window always shows:
 
 - **Selection**: the words selected, while there is a selection.
 - **Scene**: the open scene's words, as you type.
-- **Chapter**: the words in the open scene's chapter.
+- **Chapter**: the words in the open scene's chapter, under the name of your novel's
+  [lowest level](structure.md#levels).
 - **Manuscript**: the words in every chapter.
 
-The binder shows each scene's and each chapter's count beside its title.
+The binder shows the count of each scene, chapter and part beside its title.
 
 A word is anything between spaces that has a letter or a digit in it, so a
 dash or a scene break on its own doesn't count. Markdown markers such as

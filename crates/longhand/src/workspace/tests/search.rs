@@ -27,7 +27,7 @@ fn slug(s: &str) -> Slug {
 /// `dockside` after it, which has a comment on "the harbourmaster".
 fn project(dir: &tempfile::TempDir) -> PathBuf {
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-    let chapter = project.structure.chapters[0].id.clone();
+    let chapter = project.structure.sections[0].id.clone();
     let dockside = project.create_scene(&chapter, "Dockside").unwrap();
     project.save_scene_prose(&dockside, DOCKSIDE).unwrap();
     let mut set = project.annotations(&dockside);

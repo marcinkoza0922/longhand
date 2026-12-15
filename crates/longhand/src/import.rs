@@ -18,6 +18,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::import::split::{self, SourceDoc};
 use longhand_core::import::{ImportPlan, PlannedChapter, docx};
+use longhand_core::levels::Levels;
 
 use crate::workspace::format_count;
 
@@ -75,11 +76,18 @@ fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{} {}", format_count(n), if n == 1 { one } else { many })
 }
 
-/// "14 chapters, 52 scenes, 84,210 words".
-pub fn totals(plan: &ImportPlan) -> String {
+/// "2 parts, 14 chapters, 52 scenes, 84,210 words", the sections
+/// under the names of the project's `levels`, with the parts before them if
+/// the plan has any.
+pub fn totals(plan: &ImportPlan, levels: &Levels) -> String {
+    let parts = levels.upper().iter().rev().enumerate().rev().filter_map(|(ix, level)| {
+        let count = plan.sections.iter().filter(|s| s.up == ix + 1).count();
+        (count > 0).then(|| format!("{}, ", level.count(count)))
+    });
     format!(
-        "{}, {}, {}",
-        plural(plan.chapters.len(), "chapter", "chapters"),
+        "{}{}, {}, {}",
+        parts.collect::<String>(),
+        levels.lowest().count(plan.chapters.len()),
         plural(plan.scene_count(), "scene", "scenes"),
         plural(plan.word_count(), "word", "words")
     )
@@ -186,7 +194,7 @@ impl Render for ScrivenerPreview {
         let theme = cx.theme();
         let (fg, muted, border) = (theme.foreground, theme.muted_foreground, theme.border);
         let chapters = self.plan.chapters.iter().enumerate().map(|(ix, chapter)| {
-            h_flex()
+            let row = h_flex()
                 .gap_3()
                 .py_1()
                 .border_b_1()
@@ -203,7 +211,9 @@ impl Render for ScrivenerPreview {
                     chapter_words(chapter),
                     "word",
                     "words",
-                )))
+                )));
+            // The new project's levels are the usual ones.
+            v_flex().children(part_rows(&self.plan, ix, &Levels::default(), cx)).child(row)
         });
         let empty = self.plan.chapters.is_empty().then(|| {
             div().text_sm().text_color(muted).child("The project's Draft folder is empty: there is nothing to import.")
@@ -223,7 +233,7 @@ impl Render for ScrivenerPreview {
             .child(
                 v_flex()
                     .gap_0p5()
-                    .child(div().debug_selector(|| "scrivener-totals".into()).text_sm().child(totals(&self.plan)))
+                    .child(div().debug_selector(|| "scrivener-totals".into()).text_sm().child(totals(&self.plan, &Levels::default())))
                     .children(self.extras().map(|e| div().text_sm().text_color(muted).child(e))),
             )
             .child(
@@ -277,6 +287,25 @@ pub(crate) fn warning_list(plan: &ImportPlan, cx: &App) -> Vec<Div> {
 }
 
 /// A small heading in capitals, as in the Export dialog.
+/// The parts that begin with chapter `index`, as rows above it: what each
+/// is, and its title.
+pub(crate) fn part_rows(plan: &ImportPlan, index: usize, levels: &Levels, cx: &App) -> Vec<Div> {
+    let (fg, muted) = (cx.theme().foreground, cx.theme().muted_foreground);
+    let level = |up: usize| levels.upper().iter().rev().nth(up.checked_sub(1)?);
+    (plan.sections_at(index))
+        // What there is no level for isn't imported.
+        .filter_map(|section| Some((level(section.up)?, section)))
+        .map(|(level, section)| {
+            h_flex()
+                .gap_2()
+                .pt_3()
+                .pb_1()
+                .child(div().flex_none().text_xs().text_color(muted).child(level.name.to_uppercase()))
+                .child(div().flex_1().min_w_0().truncate().font_semibold().text_color(fg).child(section.title.clone()))
+        })
+        .collect()
+}
+
 pub(crate) fn heading(text: &str, cx: &App) -> Div {
     div().pb_1().text_xs().font_semibold().text_color(cx.theme().muted_foreground).child(text.to_uppercase())
 }
@@ -285,7 +314,8 @@ pub(crate) fn heading(text: &str, cx: &App) -> Div {
 mod tests {
     use std::path::Path;
 
-    use longhand_core::import::{ImportPlan, PlannedChapter, PlannedScene};
+    use longhand_core::import::{ImportPlan, PlannedChapter, PlannedScene, PlannedSection};
+    use longhand_core::levels::Levels;
 
     use super::{ManuscriptKind, first_words, totals};
 
@@ -314,7 +344,10 @@ mod tests {
             chapters: vec![PlannedChapter { title: "One".into(), scenes: vec![scene("One two."), scene("Three.")] }],
             ..Default::default()
         };
-        assert_eq!(totals(&plan), "1 chapter, 2 scenes, 3 words");
-        assert_eq!(totals(&ImportPlan::default()), "0 chapters, 0 scenes, 0 words");
+        assert_eq!(totals(&plan, &Levels::default()), "1 chapter, 2 scenes, 3 words");
+        assert_eq!(totals(&ImportPlan::default(), &Levels::default()), "0 chapters, 0 scenes, 0 words");
+        let part = PlannedSection { title: "Part One".into(), up: 1, chapters: 0..1 };
+        let plan = ImportPlan { sections: vec![part], ..plan };
+        assert_eq!(totals(&plan, &Levels::default()), "1 part, 1 chapter, 2 scenes, 3 words");
     }
 }

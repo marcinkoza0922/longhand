@@ -28,7 +28,7 @@ fn slug(s: &str) -> Slug {
 /// all committed.
 fn sample_project(root: &Path) -> Project {
     let mut project = Project::create(root, "The Tide").unwrap();
-    let chapter = project.structure.chapters[0].id.clone();
+    let chapter = project.structure.sections[0].id.clone();
     let dockside = project.create_scene(&chapter, "Dockside").unwrap();
     project.save_scene_prose(&dockside, PROSE).unwrap();
     let mut meta = project.scene(&dockside).unwrap().meta().clone();

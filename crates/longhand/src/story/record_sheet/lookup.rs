@@ -77,7 +77,7 @@ impl Lookup {
             .scenes()
             .filter_map(|id| {
                 let scene = project.scene(id)?;
-                let chapter = structure.chapter_of(id).map(|c| c.title.clone()).unwrap_or_default();
+                let chapter = structure.section_of(id).map(|c| c.title.clone()).unwrap_or_default();
                 Some(Named { id: id.clone(), name: scene.meta().title.clone(), detail: chapter })
             })
             .collect();

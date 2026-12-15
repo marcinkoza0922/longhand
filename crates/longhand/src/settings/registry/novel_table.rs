@@ -9,6 +9,7 @@
 use super::{Choice, Control, GIT_REMOTE, Lit, NumberRange, Scope, Setting};
 
 const NOVEL: &str = "Novel";
+const MANUSCRIPT: &str = "Manuscript";
 const LANGUAGE: &str = "Language";
 const GOALS: &str = "Goals";
 const EXPORT: &str = "Export";
@@ -66,6 +67,19 @@ pub(super) const SETTINGS: &[Setting] = &[
         ]),
         default: Lit::Absent,
         manual: "settings.md#startup",
+    },
+    // ---- Manuscript ---------------------------------------------------------
+    Setting {
+        scope: Scope::Novel,
+        key: "manuscript.level",
+        page: MANUSCRIPT,
+        group: "Structure",
+        name: "Levels",
+        description: "What the novel is divided into above its scenes, from the top down.",
+        keywords: &["part", "chapter", "act", "book", "volume", "structure", "hierarchy", "sections", "prologue"],
+        control: Control::Levels,
+        default: Lit::Absent,
+        manual: "structure.md#levels",
     },
     // ---- Language -----------------------------------------------------------
     Setting {

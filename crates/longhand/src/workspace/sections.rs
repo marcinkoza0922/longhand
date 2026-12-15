@@ -1,0 +1,215 @@
+//! The manuscript's sections in the binder: chapters, parts and whatever
+//! else the novel's levels are called (`docs/design/sections/manuscript-levels.md`).
+//! New ones, renaming, moving and deleting.
+
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::*;
+use longhand_core::Slug;
+
+use super::{MoveTo, NewSection, NewSectionOfLevel, Workspace};
+use crate::binder::BinderRef;
+use crate::picker::{Picker, PickerItem};
+
+/// Make a section of `level` near the selection: an item of the binder's
+/// menu. Not a command (it needs its level), so neither listed nor bindable.
+#[derive(Debug, Clone, PartialEq, Action)]
+#[action(namespace = workspace, no_json, no_register)]
+pub struct NewSectionOf {
+    pub level: Slug,
+}
+
+impl Workspace {
+    /// The section the selection is in, or is.
+    pub(super) fn target_section(&self, cx: &App) -> Option<Slug> {
+        let target = self.target(cx)?;
+        if let BinderRef::Scene(id) = &target {
+            return self.project.structure.section_of(id).map(|s| s.id.clone());
+        }
+        if let BinderRef::Section(id) = target { Some(id) } else { None }
+    }
+
+    /// A new section of the lowest level, with a first scene in it.
+    pub(super) fn on_new_section(&mut self, _: &NewSection, window: &mut Window, cx: &mut Context<Self>) {
+        let level = self.project.levels().lowest().id.clone();
+        self.new_section(&level, window, cx);
+    }
+
+    pub(super) fn on_new_section_of(&mut self, action: &NewSectionOf, window: &mut Window, cx: &mut Context<Self>) {
+        self.new_section(&action.level, window, cx);
+    }
+
+    /// New section…: ask for the level, if the novel has more than one.
+    pub(super) fn on_new_section_of_level(
+        &mut self,
+        _: &NewSectionOfLevel,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let levels = self.project.levels();
+        if levels.count() == 1 {
+            return self.on_new_section(&NewSection, window, cx);
+        }
+        let (ids, items): (Vec<Slug>, Vec<PickerItem>) =
+            levels.iter().map(|l| (l.id.clone(), PickerItem::new(l.name.clone()))).unzip();
+        let this = cx.entity().downgrade();
+        Picker::open(
+            "New section…",
+            items,
+            move |ix, window, cx| {
+                let Some(level) = ids.get(ix) else { return };
+                this.update(cx, |ws, cx| ws.new_section(level, window, cx)).ok(); // gone with its window
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Make a section of `level` near the selection. One that holds scenes
+    /// gets its first, which opens; any other is selected in the binder.
+    fn new_section(&mut self, level: &Slug, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(name) = self.project.levels().get(level).map(|l| l.name.clone()) else { return };
+        let number = self.project.structure.sections.iter().filter(|s| &s.level == level).count() + 1;
+        let near = self.target_section(cx);
+        let lowest = self.project.levels().is_lowest(level);
+        let created = self.project.create_section(level, &format!("{name} {number}"), near.as_ref()).and_then(|id| {
+            let scene = if lowest { Some(self.project.create_scene(&id, "Untitled scene")?) } else { None };
+            Ok((id, scene))
+        });
+        match created {
+            Ok((_, Some(scene))) => {
+                self.structure_changed(cx);
+                self.open_scene(scene, true, window, cx);
+            }
+            Ok((id, None)) => {
+                self.structure_changed(cx);
+                self.select_in_binder(&BinderRef::Section(id), cx);
+            }
+            Err(e) => self.report_error(e, cx),
+        }
+    }
+
+    /// What the section's level is called, inside a sentence: "chapter".
+    fn level_word(&self, id: &Slug) -> String {
+        self.project.structure.section(id).map_or_else(String::new, |s| self.project.level_name(s).to_lowercase())
+    }
+
+    pub(super) fn rename_section(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(title) = self.project.structure.section(&id).map(|s| s.title.clone()) else { return };
+        let heading = format!("Rename {}", self.level_word(&id));
+        self.prompt(heading, "Title", title, "Rename", move |this, title, _, cx| {
+            this.project.rename_section(&id, &title).map_err(|e| e.to_string())?;
+            this.structure_changed(cx);
+            Ok(())
+        }, window, cx);
+    }
+
+    pub(super) fn change_section_id(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
+        let heading = format!("Change {} ID", self.level_word(&id));
+        let detail = "ID in structure.toml (lowercase letters, digits and hyphens)";
+        self.prompt(heading, detail, id.to_string(), "Change ID", move |this, new, _, cx| {
+            let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
+            this.project.change_section_id(&id, &new).map_err(|e| e.to_string())?;
+            this.structure_changed(cx);
+            this.select_in_binder(&BinderRef::Section(new), cx);
+            Ok(())
+        }, window, cx);
+    }
+
+    /// Ask whether to delete a section, saying what becomes of what it holds.
+    pub(super) fn ask_to_delete_section(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
+        let structure = &self.project.structure;
+        let (Some(section), Some(inside)) = (structure.section(&id), structure.subtree(&id)) else { return };
+        let word = self.level_word(&id);
+        let scenes = match section.scenes.len() {
+            0 => None,
+            1 => Some("Its scene is kept, under “Unplaced scenes”.".to_owned()),
+            n => Some(format!("Its {n} scenes are kept, under “Unplaced scenes”.")),
+        };
+        let held = match inside.len().saturating_sub(1) {
+            0 => None,
+            1 => Some("The section in it is kept, in its place in the order.".to_owned()),
+            n => Some(format!("The {n} sections in it are kept, in their places in the order.")),
+        };
+        let description = match (held, scenes) {
+            (None, None) => format!("The {word} is empty."),
+            (held, scenes) => held.into_iter().chain(scenes).collect::<Vec<_>>().join(" "),
+        };
+        let heading = format!("Delete the {word} “{}”?", section.title);
+        let this = cx.entity().downgrade();
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let (this, id) = (this.clone(), id.clone());
+            alert.confirm().title(heading.clone()).description(description.clone()).ok_text("Delete").on_ok(
+                move |_, _, cx| {
+                    this.update(cx, |this, cx| match this.project.delete_section(&id) {
+                        Ok(_) => this.structure_changed(cx),
+                        Err(e) => this.report_error(e, cx),
+                    })
+                    .ok(); // gone with its window
+                    true
+                },
+            )
+        });
+    }
+
+    /// Move to…: the places the levels allow for the selected scene or
+    /// section. It goes to the end of the one picked.
+    pub(super) fn on_move_to(&mut self, _: &MoveTo, window: &mut Window, cx: &mut Context<Self>) {
+        let structure = &self.project.structure;
+        let (title, places, current) = match self.target(cx) {
+            Some(BinderRef::Scene(id)) => {
+                let lowest = |s: &&longhand_core::structure::Section| self.project.levels().is_lowest(&s.level);
+                let places = structure.sections.iter().filter(lowest).map(|s| Some(s.id.clone())).collect();
+                (self.scene_title(&id), places, structure.section_of(&id).map(|s| Some(s.id.clone())))
+            }
+            Some(BinderRef::Section(id)) => {
+                let Some(section) = structure.section(&id) else { return };
+                let around = structure.ancestors(&id).last().map(|s| s.id.clone());
+                (section.title.clone(), structure.section_places(&id, self.project.levels()), Some(around))
+            }
+            _ => return self.report("Select a scene or a section of the manuscript to move.".into(), cx),
+        };
+        if places.iter().all(|place| Some(place) == current.as_ref()) {
+            return self.report(format!("There is nowhere else to move “{title}” to.").into(), cx);
+        }
+        let items = places.iter().map(|place| {
+            let here = Some(place) == current.as_ref();
+            let Some(id) = place else {
+                let item = PickerItem::new("On its own, in no other section");
+                return if here { item.detail("where it is now") } else { item };
+            };
+            let path = self.project.section_path(id);
+            let detail = [path.as_str(), if here { "where it is now" } else { "" }];
+            let detail = detail.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+            PickerItem::new(self.title_of(&BinderRef::Section(id.clone())).unwrap_or_default()).detail(detail)
+        });
+        let items = items.collect();
+        let Some(moving) = self.target(cx) else { return };
+        let this = cx.entity().downgrade();
+        Picker::open(
+            format!("Move “{title}” to…"),
+            items,
+            move |ix, _, cx| {
+                let Some(place) = places.get(ix) else { return };
+                this.update(cx, |ws, cx| ws.move_into(&moving, place.as_ref(), cx)).ok(); // gone with its window
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Move a scene or a section to the end of section `into`.
+    fn move_into(&mut self, moving: &BinderRef, into: Option<&Slug>, cx: &mut Context<Self>) {
+        let moved = match (moving, into) {
+            (BinderRef::Scene(scene), Some(into)) => {
+                let end = self.project.structure.section(into).map_or(0, |s| s.scenes.len());
+                self.project.place_scene(scene, Some((into, end)))
+            }
+            (BinderRef::Section(section), into) => self.project.move_section(section, into),
+            _ => return,
+        };
+        match moved {
+            Ok(()) => self.structure_changed(cx),
+            Err(e) => self.report_error(e, cx),
+        }
+    }
+}

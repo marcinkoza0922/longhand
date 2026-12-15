@@ -184,3 +184,73 @@ fn notes_with_odd_placement_are_never_lost() {
     parse(one);
     parse(two);
 }
+
+/// Two parts, the second in a book of its own level, after a chapter in
+/// neither: `(depth, title, href)` of every entry of the contents.
+#[test]
+fn parts_have_pages_and_hold_their_chapters_in_the_contents() {
+    use crate::manuscript::Division;
+    let mut book = sample_book();
+    let more: Vec<_> = (book.chapters.iter().cloned().cycle().skip(1)).take(4).collect();
+    book.chapters = more.into_iter().zip(["Prologue", "One", "Two", "Three"]).map(|(mut chapter, title)| {
+        chapter.title = title.into();
+        chapter
+    }).collect();
+    let division = |id: &str, title: &str, level, chapters| Division {
+        id: Slug::new(id).unwrap(),
+        title: title.into(),
+        level,
+        chapters,
+    };
+    book.divisions = vec![
+        division("a", "Part <A>", 2, 1..2),
+        division("b", "Book B", 1, 2..4),
+        division("c", "Part C", 2, 2..3),
+    ];
+    let files = files(&write(&book, &options()).unwrap());
+    let expected = [
+        (0, "Prologue", "chapter-1.xhtml"),
+        (0, "Part <A>", "part-1.xhtml"),
+        (1, "One", "chapter-2.xhtml"),
+        (0, "Book B", "part-2.xhtml"),
+        (1, "Part C", "part-3.xhtml"),
+        (2, "Two", "chapter-3.xhtml"),
+        (1, "Three", "chapter-4.xhtml"),
+    ];
+
+    let nav = parse(&files["OEBPS/nav.xhtml"]);
+    let toc = find(&nav, XHTML_NS, "nav").into_iter().find(|n| epub_type(n) == Some("toc")).unwrap();
+    let entries: Vec<_> = (toc.descendants().filter(|n| n.has_tag_name((XHTML_NS, "a"))))
+        .map(|a| {
+            let depth = a.ancestors().filter(|n| n.has_tag_name((XHTML_NS, "ol"))).count() - 1;
+            (depth, a.text().unwrap(), a.attribute("href").unwrap())
+        })
+        .collect();
+    assert_eq!(entries, expected);
+
+    let ncx = parse(&files["OEBPS/toc.ncx"]);
+    let points = find(&ncx, NCX_NS, "navPoint");
+    let entries: Vec<_> = (points.iter())
+        .map(|p| {
+            let depth = p.ancestors().skip(1).filter(|n| n.has_tag_name((NCX_NS, "navPoint"))).count();
+            let child = |name: &str| p.children().find(|n| n.has_tag_name((NCX_NS, name))).unwrap();
+            let title = child("navLabel").descendants().find_map(|n| n.text()).unwrap();
+            (depth, title, child("content").attribute("src").unwrap())
+        })
+        .collect();
+    assert_eq!(entries, expected);
+    let order: Vec<_> = points.iter().map(|p| p.attribute("playOrder").unwrap().to_owned()).collect();
+    assert_eq!(order, (1..=7).map(|n| n.to_string()).collect::<Vec<_>>());
+    let depth = find(&ncx, NCX_NS, "meta").into_iter().find(|m| m.attribute("name") == Some("dtb:depth")).unwrap();
+    assert_eq!(depth.attribute("content"), Some("3"));
+
+    let opf = parse(&files["OEBPS/content.opf"]);
+    let spine: Vec<_> = find(&opf, OPF_NS, "itemref").iter().map(|i| i.attribute("idref").unwrap().to_owned()).collect();
+    assert_eq!(
+        spine,
+        ["title-page", "chapter-1", "part-1", "chapter-2", "part-2", "part-3", "chapter-3", "chapter-4"]
+    );
+    let page = parse(&files["OEBPS/part-1.xhtml"]);
+    assert_eq!(texts(&find(&page, XHTML_NS, "h1")), ["Part <A>"]);
+    assert_eq!(epub_type(&find(&page, XHTML_NS, "section")[0]), Some("part"));
+}

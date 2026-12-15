@@ -16,7 +16,7 @@ fn slug(s: &str) -> Slug {
 }
 
 fn first_scene(project: &Project) -> Slug {
-    project.structure.chapters[0].scenes[0].clone()
+    project.structure.sections[0].scenes[0].clone()
 }
 
 /// Add an annotation of `kind` (a link if `target` is set) at `range` of
@@ -78,7 +78,7 @@ fn annotations_survive_save_and_reopen() {
 #[test]
 fn link_overrides_apply_in_every_scene_at_open() {
     let (_dir, mut project) = temp_project();
-    let chapter = project.structure.chapters[0].id.clone();
+    let chapter = project.structure.sections[0].id.clone();
     let one = first_scene(&project);
     let two = project.create_scene(&chapter, "Two").unwrap();
     let mara = project.create_entity(&slug("character"), "Mara Voss").unwrap();
@@ -218,7 +218,7 @@ fn annotations_without_a_scene_are_reported() {
 
     // A new scene doesn't take over the stray file.
     let mut project = reopened;
-    let chapter = project.structure.chapters[0].id.clone();
+    let chapter = project.structure.sections[0].id.clone();
     assert_eq!(project.create_scene(&chapter, "Gone").unwrap().as_str(), "gone-2");
 }
 
@@ -265,7 +265,7 @@ fn changing_a_scene_id_moves_its_annotations() {
     assert_eq!(reopened.annotations(&dock), project.annotations(&dock));
 
     // A stray annotations file under the new id is not overwritten.
-    let chapter = project.structure.chapters[0].id.clone();
+    let chapter = project.structure.sections[0].id.clone();
     let other = project.create_scene(&chapter, "Other").unwrap();
     fs::write(project.annotations_path(&slug("taken")), "keep me\n").unwrap();
     assert!(project.change_scene_id(&other, &slug("taken")).is_err());
@@ -288,7 +288,7 @@ fn deleting_a_scene_deletes_its_annotations() {
 #[test]
 fn changing_an_entity_id_retargets_links_everywhere() {
     let (_dir, mut project) = temp_project();
-    let chapter = project.structure.chapters[0].id.clone();
+    let chapter = project.structure.sections[0].id.clone();
     let one = first_scene(&project);
     let two = project.create_scene(&chapter, "Two").unwrap();
     let three = project.create_scene(&chapter, "Three").unwrap();

@@ -22,9 +22,10 @@ pub(super) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "list_structure",
-        title: "List chapters and scenes",
-        description: "The manuscript's chapters and scenes in reading order, with each scene's id, title, status, \
-            word count, POV and synopsis, and scenes not placed in any chapter. Use scene ids with read_scene.",
+        title: "List the manuscript's structure",
+        description: "The manuscript in reading order: its parts and chapters (or whatever the writer calls the \
+            novel's levels), one inside the other, and their scenes, with each scene's id, title, status, \
+            word count, POV and synopsis, and scenes not placed anywhere. Use scene ids with read_scene.",
         read_only: true,
         properties: || json!({}),
         required: &[],

@@ -36,6 +36,8 @@ impl Shift {
 /// A scene's place in the manuscript.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Place {
+    /// What its section is called, "Chapter".
+    pub level: String,
     /// 1-based.
     pub chapter: usize,
     /// 1-based, within the chapter.
@@ -44,9 +46,10 @@ pub struct Place {
 }
 
 impl Place {
-    /// "Ch 2, sc 1".
+    /// "Ch 2, sc 1"; levels with other names are short enough: "Act 2, sc 1".
     pub fn short(&self) -> String {
-        format!("Ch {}, sc {}", self.chapter, self.scene)
+        let level = if self.level == "Chapter" { "Ch" } else { &self.level };
+        format!("{level} {}, sc {}", self.chapter, self.scene)
     }
 }
 
@@ -204,6 +207,8 @@ pub struct Data {
     pub story: Layout,
     pub reading: Layout,
     pub both: Layout,
+    /// What the sections that hold scenes are called, "Chapter".
+    pub level: String,
 }
 
 impl Data {

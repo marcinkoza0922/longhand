@@ -30,7 +30,7 @@ fn slug(s: &str) -> Slug {
 /// Two scenes, and an open contradiction with a passage in each.
 fn project(dir: &tempfile::TempDir) -> (PathBuf, Slug) {
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-    let chapter = project.structure.chapters[0].id.clone();
+    let chapter = project.structure.sections[0].id.clone();
     let dock = project.create_scene(&chapter, "Dock").unwrap();
     let first = slug("untitled-scene");
     project.save_scene_prose(&first, FIRST).unwrap();

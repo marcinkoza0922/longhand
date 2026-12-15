@@ -1,9 +1,11 @@
-//! The manuscript: list_structure (chapters and scenes in reading order)
+//! The manuscript: list_structure (its levels and scenes in reading order)
 //! and read_scene.
 
+use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use longhand_core::annotation::Kind;
+use longhand_core::levels::plural as plural_name;
 use longhand_core::text::paragraphs;
 use longhand_core::{Project, Slug};
 
@@ -13,35 +15,57 @@ use crate::tools::{Args, ToolResult};
 
 pub fn list_structure(server: &mut Server) -> ToolResult {
     let project = &server.project;
-    let mut out = format!("# {}: chapters and scenes in reading order\n", project.title());
-    if project.structure.chapters.is_empty() {
-        out.push_str("\nNo chapters yet.\n");
-    }
-    for (ix, chapter) in project.structure.chapters.iter().enumerate() {
+    let levels = project.levels();
+    let lowest = levels.lowest().lower();
+    let mut kinds: Vec<String> = levels.iter().map(|level| plural_name(&level.lower())).collect();
+    kinds.push("scenes".into());
+    let mut out = format!("# {}: {} in reading order\n", project.title(), list(&kinds));
+    if project.structure.sections.is_empty() {
         // Writing to a `String` can't fail, here and throughout this file.
+        writeln!(out, "\nNo {} yet.", plural_name(&lowest)).ok();
+    }
+    // Sections are numbered within their level, through the whole novel.
+    let mut numbers: HashMap<&Slug, usize> = HashMap::new();
+    for (section, depth) in project.structure.sections.iter().zip(project.structure.depths()) {
+        let number = numbers.entry(&section.level).or_default();
+        *number += 1;
         writeln!(
             out,
-            "\n## {}. {} (`{}`), {} words\n",
-            ix + 1,
-            chapter.title,
-            chapter.id,
-            project.chapter_word_count(&chapter.id)
+            "\n{} {} {number}: {} (`{}`), {} words",
+            "#".repeat(depth + 2),
+            project.level_name(section),
+            section.title,
+            section.id,
+            project.section_word_count(&section.id)
         ).ok();
-        if chapter.scenes.is_empty() {
-            out.push_str("No scenes.\n");
+        let holds_sections = project.structure.subtree(&section.id).is_some_and(|inside| inside.len() > 1);
+        if levels.is_lowest(&section.level) && section.scenes.is_empty() {
+            out.push_str("\nNo scenes.\n");
+        } else if section.scenes.is_empty() && !holds_sections {
+            out.push_str("\nEmpty.\n");
+        } else if !section.scenes.is_empty() {
+            out.push('\n');
         }
-        for (n, id) in chapter.scenes.iter().enumerate() {
+        for (n, id) in section.scenes.iter().enumerate() {
             scene_line(&mut out, project, &format!("{}.", n + 1), id);
         }
     }
     let unplaced = project.unplaced_scenes();
     if !unplaced.is_empty() {
-        out.push_str("\n## Not placed in any chapter\n\n");
+        writeln!(out, "\n## Not placed in any {lowest}\n").ok();
         for id in unplaced {
             scene_line(&mut out, project, "-", id);
         }
     }
     Ok(out)
+}
+
+/// "parts, chapters and scenes".
+fn list(names: &[String]) -> String {
+    match names {
+        [names @ .., last] if !names.is_empty() => format!("{} and {last}", names.join(", ")),
+        names => names.concat(),
+    }
 }
 
 fn scene_line(out: &mut String, project: &Project, bullet: &str, id: &Slug) {
@@ -75,20 +99,27 @@ pub fn read_scene(server: &mut Server, args: &Args) -> ToolResult {
     let meta = scene.meta();
     let mut out = format!("# Scene `{id}`: {}\n\n", meta.title);
 
-    let place = project.structure.position(&id).and_then(|(c, s)| Some((c, s, project.structure.chapters.get(c)?)));
-    match place {
-        Some((c, s, chapter)) => {
+    match project.chapter_place(&id) {
+        Some(place) => {
+            let section = place.section;
             write!(
                 out,
-                "Scene {} of {} in chapter {}, {} (`{}`)",
-                s + 1,
-                chapter.scenes.len(),
-                c + 1,
-                chapter.title,
-                chapter.id
+                "Scene {} of {} in {} {}, {} (`{}`)",
+                place.scene,
+                section.scenes.len(),
+                project.level_name(section).to_lowercase(),
+                place.number,
+                section.title,
+                section.id
             ).ok();
+            let path = project.section_path(&section.id);
+            if !path.is_empty() {
+                write!(out, ", in {path}").ok();
+            }
         }
-        None => out.push_str("Not placed in any chapter"),
+        None => {
+            write!(out, "Not placed in any {}", project.levels().lowest().lower()).ok();
+        }
     }
     write!(out, "; {} words", project.scene_word_count(&id)).ok();
     let annotations = project.annotations(&id);

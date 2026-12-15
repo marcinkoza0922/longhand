@@ -7,7 +7,7 @@
 //! name (`workspace::NewScene`). Its title is derived from the name unless
 //! [`TITLES`] says otherwise.
 
-use gpui_kit::{Action, App, SharedString};
+use gpui_kit::{Action, App, Global, SharedString};
 
 /// Namespaces whose actions are commands. GPUI Kit's own actions (text
 /// input, lists) and the modal editing primitives (`modal::NextWordStart`)
@@ -48,7 +48,10 @@ const TITLES: &[(&str, &str)] = &[
     ("workspace::RenameItem", "Rename…"),
     ("workspace::ChangeItemId", "Change ID…"),
     ("workspace::DeleteItem", "Delete…"),
-    ("workspace::MoveSceneToChapter", "Move scene to chapter…"),
+    // With the name of the novel's lowest level ([`LowestLevel`]).
+    ("workspace::NewSection", "New chapter"),
+    ("workspace::NewSectionOfLevel", "New section…"),
+    ("workspace::MoveTo", "Move scene or section to…"),
     ("workspace::NewEntity", "New entity…"),
     ("workspace::NewEntityType", "New entity type…"),
     ("workspace::MoveToGroup", "Move entity to group…"),
@@ -282,6 +285,8 @@ const KEYWORDS: &[(&str, &[&str])] = &[
     ("workspace::ToggleRevisionMarks", &["track changes", "show changes", "hide changes"]),
     ("workspace::AddResearch", &["image", "picture", "attachment", "reference", "pdf"]),
     ("workspace::NewEntity", &["character", "place", "location", "story bible", "codex", "wiki"]),
+    ("workspace::NewSectionOfLevel", &["part", "act", "book", "chapter", "folder"]),
+    ("workspace::MoveTo", &["move scene to chapter", "move chapter to part", "reorder", "rearrange"]),
     ("workspace::MoveToGroup", &["main character", "minor character", "folder", "category"]),
     ("workspace::OpenTimeline", &["chronology", "calendar", "events", "dates"]),
     ("workspace::OpenKnowledge", &["who knows what", "secrets", "reveals"]),
@@ -325,6 +330,33 @@ pub struct Command {
     pub keywords: &'static [&'static str],
 }
 
+/// What the open novel calls its lowest level ("Chapter"), for the titles of
+/// the command that makes one. The workspace keeps it.
+pub struct LowestLevel(pub SharedString);
+
+impl Global for LowestLevel {}
+
+impl LowestLevel {
+    pub fn name(cx: &App) -> SharedString {
+        cx.try_global::<Self>().map_or_else(|| "Chapter".into(), |level| level.0.clone())
+    }
+
+    /// Change it, if it did: the menus follow.
+    pub fn set(name: &str, cx: &mut App) {
+        if Self::name(cx).as_ref() != name {
+            cx.set_global(Self(name.to_owned().into()));
+        }
+    }
+}
+
+/// The command that makes a section of the lowest level.
+pub const NEW_SECTION: &str = "workspace::NewSection";
+
+/// Its title: "New chapter".
+pub fn new_section(cx: &App) -> SharedString {
+    format!("New {}", LowestLevel::name(cx).to_lowercase()).into()
+}
+
 /// Every listed command, sorted by title.
 pub fn all(cx: &App) -> Vec<Command> {
     let mut commands: Vec<Command> = cx
@@ -337,7 +369,8 @@ pub fn all(cx: &App) -> Vec<Command> {
             let action = cx.build_action(name, None).ok()?;
             let aliases = ALIASES.iter().find(|(n, _)| *n == name).map_or(&[][..], |(_, a)| *a);
             let keywords = KEYWORDS.iter().find(|(n, _)| *n == name).map_or(&[][..], |(_, k)| *k);
-            Some(Command { name, title: title(name).into(), action, aliases, keywords })
+            let title = if name == NEW_SECTION { new_section(cx) } else { title(name).into() };
+            Some(Command { name, title, action, aliases, keywords })
         })
         .collect();
     commands.sort_by(|a, b| a.title.cmp(&b.title));

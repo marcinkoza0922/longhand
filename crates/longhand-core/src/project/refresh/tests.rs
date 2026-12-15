@@ -22,7 +22,7 @@ fn slug(s: &str) -> Slug {
 }
 
 fn first_scene(project: &Project) -> Slug {
-    project.structure.chapters[0].scenes[0].clone()
+    project.structure.sections[0].scenes[0].clone()
 }
 
 /// A project whose first scene holds [`PROSE`] with a comment on "evening

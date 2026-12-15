@@ -23,7 +23,7 @@ pub fn definitions() -> Value {
         "arguments": [
             {
                 "name": "scope",
-                "description": "What to read: all (the default), a chapter id, or scene ids separated by commas.",
+                "description": "What to read: all (the default), or ids of chapters, parts (any section in list_structure) or scenes, separated by commas.",
                 "required": false,
             },
             {
@@ -73,11 +73,12 @@ fn scope(project: &Project, text: &str) -> Result<Option<Vec<Slug>>, String> {
     let mut wanted = Vec::new();
     for word in words(text) {
         let id = Slug::new(word).map_err(|e| format!("`scope`: {e}"))?;
-        match project.structure.chapter(&id) {
-            Some(chapter) => wanted.extend(chapter.scenes.iter().cloned()),
+        match project.structure.section(&id) {
+            // With everything in it: a part's chapters' scenes.
+            Some(section) => wanted.extend(project.structure.scenes_in(&section.id).cloned()),
             None => {
                 find_scene(project, &id)
-                    .map_err(|e| format!("`scope`: {id} is neither a chapter nor a scene; {e}"))?;
+                    .map_err(|e| format!("`scope`: {id} is neither a section of the manuscript nor a scene; {e}"))?;
                 wanted.push(id);
             }
         }

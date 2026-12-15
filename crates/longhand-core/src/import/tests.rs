@@ -1,5 +1,6 @@
 //! Tests for import plans and writing them into a project.
 use super::*;
+use crate::structure::schema::LevelChange;
 use crate::Slug;
 
 fn temp_project() -> (tempfile::TempDir, Project) {
@@ -54,6 +55,7 @@ fn applies_chapters_scenes_and_metadata() {
     assert_eq!(
         summary,
         ImportSummary {
+            sections: 0,
             chapters: 2,
             scenes: 3,
             notes: 1,
@@ -64,7 +66,7 @@ fn applies_chapters_scenes_and_metadata() {
 
     let project = Project::open(project.root()).unwrap();
     assert!(project.problems.is_empty(), "{:?}", project.problems);
-    let chapters = &project.structure.chapters;
+    let chapters = &project.structure.sections;
     // After the starting chapter.
     let titles: Vec<&str> = chapters.iter().map(|c| c.title.as_str()).collect();
     assert_eq!(titles, vec!["Chapter 1", "Arrival", "Departure"]);
@@ -84,7 +86,7 @@ fn applies_chapters_scenes_and_metadata() {
     assert_eq!(inn.meta().status, SceneStatus::Draft);
     assert!(inn.meta().extra.is_empty());
     assert_eq!(project.scene_word_count(&slug("dockside")), 8);
-    assert_eq!(project.chapter_word_count(&slug("arrival")), 10);
+    assert_eq!(project.section_word_count(&slug("arrival")), 10);
 
     let notes = read(&project.root().join("notes/dockside.md"));
     assert_eq!(
@@ -108,7 +110,7 @@ fn duplicate_titles_get_unique_ids() {
     };
     apply(&mut project, &plan, "x.md").unwrap();
     let project = Project::open(project.root()).unwrap();
-    let chapters = &project.structure.chapters;
+    let chapters = &project.structure.sections;
     assert_eq!(
         chapters.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
         vec!["chapter-1", "chapter-1-2", "chapter-1-3"]
@@ -149,7 +151,7 @@ fn notes_and_research_never_overwrite() {
             PlannedFile { source: bare.clone(), dest: "README".into() },
             PlannedFile { source: bare, dest: "README".into() },
         ],
-        warnings: vec![],
+        ..Default::default()
     };
     let summary = apply(&mut project, &plan, "Harbour.scriv").unwrap();
     assert_eq!((summary.notes, summary.research), (4, 4));
@@ -216,7 +218,7 @@ fn new_project_has_only_the_plan() {
     let project = Project::open(&path).unwrap();
     assert!(project.problems.is_empty(), "{:?}", project.problems);
     assert_eq!(project.title(), "Harbour");
-    let chapters = &project.structure.chapters;
+    let chapters = &project.structure.sections;
     assert_eq!(chapters.iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), vec!["Arrival", "Chapter 1"]);
     // The starting chapter and scene are gone, so their ids are free again.
     assert_eq!(chapters[0].scenes, vec![slug("untitled-scene")]);
@@ -241,8 +243,37 @@ fn an_import_of_a_split_markdown_manuscript() {
     let summary = apply(&mut project, &plan, "harbour.md").unwrap();
     assert_eq!(summary.message, "Imported 3 scenes from harbour.md");
     let project = Project::open(project.root()).unwrap();
-    assert_eq!(project.structure.chapters[1].scenes, vec![slug("one-1"), slug("one-2")]);
+    assert_eq!(project.structure.sections[1].scenes, vec![slug("one-1"), slug("one-2")]);
     assert_eq!(project.scene(&slug("one-1")).unwrap().meta().title, "One – 1");
     assert_eq!(project.scene(&slug("one-1")).unwrap().prose(), "It rained.[^1]\n\n[^1]: Always.\n");
     assert_eq!(project.scene(&slug("two")).unwrap().prose(), "Sun.\n");
+}
+
+#[test]
+fn parts_become_the_level_above() {
+    let (_dir, mut project) = temp_project();
+    let section = |title: &str, up, chapters| PlannedSection { title: title.into(), up, chapters };
+    let plan = ImportPlan {
+        chapters: ["Prologue", "A", "B", "C"].map(|t| chapter(t, vec![scene(t, "Text.\n")])).to_vec(),
+        sections: vec![section("Book One", 2, 1..4), section("Part One", 1, 1..3), section("Part Two", 1, 3..4)],
+        ..Default::default()
+    };
+    let summary = apply(&mut project, &plan, "x.md").unwrap();
+    assert_eq!(summary.sections, 2, "a novel of parts and chapters has no level for books");
+    let places = |project: &Project| -> Vec<(String, String)> {
+        project.chapters().map(|c| (c.title.clone(), project.section_path(&c.id))).collect()
+    };
+    let place = |title: &str, path: &str| (title.to_owned(), path.to_owned());
+    assert_eq!(places(&project), [
+        place("Chapter 1", ""),
+        place("Prologue", ""),
+        place("A", "Part One"),
+        place("B", "Part One"),
+        place("C", "Part Two"),
+    ]);
+    // Again, after a part: the prologue isn't in it, unless it must be.
+    project.change_levels(&LevelChange::Require { level: slug("part"), required: true }).unwrap();
+    apply(&mut project, &plan, "x.md").unwrap();
+    assert_eq!(project.problems, []);
+    assert_eq!(places(&project)[5], place("Prologue", "Part Two"));
 }

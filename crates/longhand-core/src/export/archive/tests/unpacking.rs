@@ -23,7 +23,7 @@ fn craft(path: &Path, entries: &[(&str, Kind)]) {
         match kind {
             Kind::File | Kind::Pipe => {
                 zip.start_file(*name, options).unwrap();
-                zip.write_all(b"format = 2\nid = \"6f1c1a8e-2b7d-4a3c-9e5f-0123456789ab\"\ntitle = \"Harbour\"\n")
+                zip.write_all(b"format = 3\nid = \"6f1c1a8e-2b7d-4a3c-9e5f-0123456789ab\"\ntitle = \"Harbour\"\n")
                     .unwrap();
             }
             Kind::Dir => zip.add_directory(*name, options).unwrap(),

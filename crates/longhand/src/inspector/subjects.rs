@@ -177,12 +177,12 @@ impl Inspector {
 }
 
 fn render_facts(info: &SceneInfo, c: Colors) -> AnyElement {
-    let fact = |label: &'static str, value: AnyElement| {
+    let fact = |label: SharedString, value: AnyElement| {
         h_flex()
             .items_start()
             .gap_2()
             .text_sm()
-            .child(div().flex_none().w(px(64.)).text_color(c.muted).child(label))
+            .child(div().flex_none().w(px(64.)).truncate().text_color(c.muted).child(label))
             .child(div().flex_1().min_w_0().child(value))
     };
     let chapter = match &info.chapter {
@@ -217,8 +217,8 @@ fn render_facts(info: &SceneInfo, c: Colors) -> AnyElement {
     v_flex()
         .gap_1()
         .px_1()
-        .child(fact("Chapter", chapter.into_any_element()))
-        .child(fact("Words", words))
+        .child(fact(info.level.clone().into(), chapter.into_any_element()))
+        .child(fact("Words".into(), words))
         .into_any_element()
 }
 

@@ -49,15 +49,22 @@ impl Workspace {
         };
         let mut by_item = HashMap::new();
         let mut manuscript = 0;
-        for chapter in &self.project.structure.chapters {
-            let mut total = 0;
-            for id in &chapter.scenes {
+        let sections = &self.project.structure.sections;
+        let mut totals = vec![0; sections.len()];
+        // From the last to the first: what is in a section is counted before
+        // it is.
+        for (ix, (section, parent)) in sections.iter().zip(self.project.structure.parents()).enumerate().rev() {
+            let mut total = totals.get(ix).copied().unwrap_or_default();
+            for id in &section.scenes {
                 let words = scene(id);
                 total += words;
                 by_item.insert(BinderRef::Scene(id.clone()).id(), words);
             }
-            manuscript += total;
-            by_item.insert(BinderRef::Chapter(chapter.id.clone()).id(), total);
+            match parent.and_then(|parent| totals.get_mut(parent)) {
+                Some(around) => *around += total,
+                None => manuscript += total,
+            }
+            by_item.insert(BinderRef::Section(section.id.clone()).id(), total);
         }
         for id in self.project.unplaced_scenes() {
             by_item.insert(BinderRef::Scene(id.clone()).id(), scene(id));
@@ -67,8 +74,11 @@ impl Workspace {
             selection: self.prose_editor(cx).map_or(0, |editor| editor.read(cx).selection_words()),
             scene: live.as_ref().map(|(_, words)| *words),
             chapter: open_scene
-                .and_then(|id| self.project.structure.chapter_of(id))
-                .and_then(|c| by_item.get(&BinderRef::Chapter(c.id.clone()).id()).copied()),
+                .and_then(|id| self.project.structure.section_of(id))
+                .and_then(|c| {
+                    let words = by_item.get(&BinderRef::Section(c.id.clone()).id()).copied()?;
+                    Some((self.project.level_name(c), words))
+                }),
             manuscript,
             by_item: Rc::new(by_item),
         }
@@ -202,7 +212,7 @@ impl Workspace {
             .hover(move |s| s.bg(hover))
             .when(counts.selection > 0, |this| this.child(format!("Selection: {}", format_count(counts.selection))))
             .children(counts.scene.map(|w| format!("Scene: {}", format_count(w))))
-            .children(counts.chapter.map(|w| format!("Chapter: {}", format_count(w))))
+            .children(counts.chapter.as_ref().map(|(level, words)| format!("{level}: {}", format_count(*words))))
             .child(format!("Manuscript: {} words", format_count(counts.manuscript)))
             .tooltip(crate::keys::tip(crate::keys::tooltip("Open progress: goals and words written", &OpenProgress, cx)))
             .on_click(|_, window, cx| window.dispatch_action(OpenProgress.boxed_clone(), cx))
@@ -321,7 +331,8 @@ fn render_problems(
 pub(super) struct WordCounts {
     pub(super) selection: usize,
     pub(super) scene: Option<usize>,
-    pub(super) chapter: Option<usize>,
+    /// What the open scene's section is called, and its words.
+    pub(super) chapter: Option<(String, usize)>,
     pub(super) manuscript: usize,
     /// By binder item id.
     pub(super) by_item: Rc<HashMap<SharedString, usize>>,

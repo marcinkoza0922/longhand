@@ -33,6 +33,7 @@ pub mod generated;
 pub mod id;
 pub mod import;
 pub mod language;
+pub mod levels;
 pub mod manifest;
 pub mod manuscript;
 pub mod markdown;

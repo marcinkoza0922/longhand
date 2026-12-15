@@ -80,7 +80,7 @@ impl Project {
         }
         write_atomic(&path, text.as_bytes())?;
         let calendar = manifest.timeline.calendar != self.manifest.timeline.calendar;
-        self.manifest = manifest;
+        self.replace_manifest(manifest);
         if calendar {
             self.rebuild_calendars();
         }

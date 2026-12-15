@@ -1,6 +1,7 @@
 //! Tests for building the manuscript model from a project.
 use super::*;
 use crate::scene::SceneStatus;
+use crate::structure::schema::LevelChange;
 
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
@@ -20,7 +21,7 @@ fn pt(text: &str) -> Block {
 fn project(dir: &std::path::Path) -> Project {
     let mut project = Project::create(dir.join("novel"), "Harbour").unwrap();
     let first = slug("chapter-1");
-    project.rename_chapter(&first, "Port Calder").unwrap();
+    project.rename_section(&first, "Port Calder").unwrap();
     let arrival = slug("untitled-scene");
     project.save_scene_prose(&arrival, "The ship came in.[^1]\n\n[^1]: On the evening tide.").unwrap();
     let tower = project.create_scene(&first, "The Tower").unwrap();
@@ -175,4 +176,53 @@ fn scene_break_comes_from_the_settings() {
     assert_eq!(Book::from_project(&project, &BookOptions::default()).scene_break, "* * *");
     project.manifest.export.scene_break = Some("❦".into());
     assert_eq!(Book::from_project(&project, &BookOptions::default()).scene_break, "❦");
+}
+
+/// The divisions as `(id, level, chapters)`.
+fn divisions(book: &Book) -> Vec<(&str, u8, Range<usize>)> {
+    book.divisions.iter().map(|d| (d.id.as_str(), d.level, d.chapters.clone())).collect()
+}
+
+#[test]
+fn parts_hold_their_written_chapters() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = project(dir.path());
+    let part = slug("part");
+    // The first chapter stays outside, as a prologue would.
+    let one = project.create_section(&part, "Part One", Some(&slug("chapter-1"))).unwrap();
+    let empty = project.create_section(&part, "Part Two", Some(&one)).unwrap();
+    for id in ["interlude", "the-admiralty"] {
+        project.move_section(&slug(id), Some(&one)).unwrap();
+    }
+    assert_eq!(project.structure.scenes_in(&empty).count(), 0);
+    let book = Book::from_project(&project, &BookOptions::default());
+    assert_eq!(divisions(&book), [("part-one", 1, 1..2)], "a part with nothing in it is left out");
+    let contents: Vec<_> = (book.contents().into_iter())
+        .map(|(depth, item)| match item {
+            Item::Division(d) => (depth, d.id.as_str()),
+            Item::Chapter(c) => (depth, c.id.as_str()),
+        })
+        .collect();
+    assert_eq!(contents, [(0, "chapter-1"), (0, "part-one"), (1, "the-admiralty")]);
+    assert_eq!(book.chapter_level(), 2);
+
+    // A level that isn't in the book leaves no trace of itself.
+    let change = LevelChange::InBook { level: part, in_book: false };
+    project.change_levels(&change).unwrap();
+    let book = Book::from_project(&project, &BookOptions::default());
+    assert_eq!(divisions(&book), []);
+    assert_eq!(book.chapter_level(), 1);
+    assert_eq!(scene_ids(&book).len(), 2);
+}
+
+#[test]
+fn headings_count_only_the_levels_the_book_uses() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = project(dir.path());
+    // Book › Part › Chapter, with no Part made.
+    project.change_levels(&LevelChange::Add { at: 0, name: "Book".into(), required: true }).unwrap();
+    let book = Book::from_project(&project, &BookOptions::default());
+    assert_eq!(book.divisions.len(), 1);
+    assert_eq!((book.divisions[0].level, book.divisions[0].chapters.clone()), (1, 0..2));
+    assert_eq!(book.chapter_level(), 2);
 }

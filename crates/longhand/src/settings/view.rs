@@ -27,6 +27,7 @@ use super::source::SettingsSource;
 mod bindings_page;
 mod choices;
 mod controls;
+mod levels;
 mod render;
 mod rules;
 
@@ -95,6 +96,8 @@ pub struct SettingsView {
     other_hits: Vec<Hit>,
     show_other: bool,
     fields: HashMap<&'static str, Field>,
+    /// The manuscript's levels: their names.
+    level_fields: levels::LevelFields,
     /// Choices, options, themes and fonts: each one's dropdown.
     dropdowns: HashMap<&'static str, choices::Dropdown>,
     /// Each row's focus handle, made when it is first drawn.
@@ -139,6 +142,7 @@ impl SettingsView {
             other_hits: Vec::new(),
             show_other: false,
             fields: HashMap::new(),
+            level_fields: HashMap::new(),
             dropdowns: HashMap::new(),
             rows: HashMap::new(),
             key_fields: HashMap::new(),
@@ -286,6 +290,8 @@ impl SettingsView {
 
     fn on_activate(&mut self, _: &Activate, window: &mut Window, cx: &mut Context<Self>) {
         match self.selected(window, cx).and_then(|ix| self.visible().get(ix).copied()) {
+            // On one of the row's own buttons or boxes, Enter is its.
+            Some(setting) if self.rows.get(setting.key).is_some_and(|row| !row.is_focused(window)) => cx.propagate(),
             Some(setting) => self.activate(setting, window, cx),
             None => self.activate_search(window, cx),
         }
@@ -339,6 +345,7 @@ impl SettingsView {
             }
             // Its switches are reached with Tab.
             Control::Rules { .. } => {}
+            Control::Levels => self.focus_levels(setting, window, cx),
             Control::Number(_) | Control::Text { .. } | Control::Line { .. } | Control::Lines { .. } | Control::Date => {
                 if let Some(focus) = self.fields.get(setting.key).map(|f| f.focus_handle(cx)) {
                     focus.focus(window, cx);
@@ -365,14 +372,16 @@ impl SettingsView {
     /// Change `setting` to `value`; its default removes it from the file.
     pub fn write(&mut self, setting: &'static Setting, value: Option<toml::Value>, cx: &mut Context<Self>) {
         let value = value.filter(|v| !setting.default.is(Some(v)));
-        match self.source.write(setting.key, value, cx) {
-            Ok(()) => {
-                self.errors.remove(setting.key);
-            }
-            Err(e) => {
-                self.errors.insert(setting.key, e.into());
-            }
-        }
+        let written = self.source.write(setting.key, value, cx);
+        self.set_error(setting.key, written.err(), cx);
+    }
+
+    /// Why `key`'s last change wasn't made, to say in its row; `None` if it was.
+    pub fn set_error(&mut self, key: &'static str, error: Option<String>, cx: &mut Context<Self>) {
+        match error {
+            Some(error) => self.errors.insert(key, error.into()),
+            None => self.errors.remove(key),
+        };
         cx.notify();
     }
 
@@ -385,6 +394,8 @@ impl SettingsView {
                 let named = |key: &str| super::file::get(&table, key).and_then(toml::Value::as_array).is_some_and(|l| !l.is_empty());
                 named(setting.key) || named(enabled)
             }
+            // Its presets are the way back.
+            Control::Levels => false,
             Control::Switch
             | Control::Choice(_)
             | Control::Number(_)

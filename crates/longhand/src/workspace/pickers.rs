@@ -4,7 +4,7 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::story::{Event, Fact, Thread};
 
-use super::{MoveSceneToChapter, Workspace};
+use super::Workspace;
 use crate::binder::{BinderRef, StoryView};
 use crate::commands;
 use crate::picker::{self, Picker, PickerItem};
@@ -46,7 +46,7 @@ impl Workspace {
 
     pub(super) fn on_pick_scene(&mut self, _: &picker::Scenes, window: &mut Window, cx: &mut Context<Self>) {
         let structure = &self.project.structure;
-        let placed = structure.chapters.iter().flat_map(|c| c.scenes.iter().map(move |s| (s, Some(c.title.as_str()))));
+        let placed = structure.sections.iter().flat_map(|c| c.scenes.iter().map(move |s| (s, Some(c.title.as_str()))));
         let unplaced = self.project.unplaced_scenes().into_iter().map(|s| (s, None));
         let (targets, items) = placed
             .chain(unplaced)
@@ -65,8 +65,9 @@ impl Workspace {
 
     pub(super) fn on_pick_anything(&mut self, _: &picker::Everything, window: &mut Window, cx: &mut Context<Self>) {
         let mut entries = Vec::new();
-        for chapter in &self.project.structure.chapters {
-            entries.push((BinderRef::Chapter(chapter.id.clone()), PickerItem::new(chapter.title.clone()).detail("Chapter")));
+        for chapter in &self.project.structure.sections {
+            let item = PickerItem::new(chapter.title.clone()).detail(self.project.level_name(chapter));
+            entries.push((BinderRef::Section(chapter.id.clone()), item));
             for id in &chapter.scenes {
                 let detail = format!("Scene in {}", chapter.title);
                 entries.push((BinderRef::Scene(id.clone()), PickerItem::new(self.scene_title(id)).detail(detail)));
@@ -114,8 +115,9 @@ impl Workspace {
                     BinderRef::Scene(id) => {
                         PickerItem::new(self.project.scene(id)?.meta().title.clone()).detail("Scene")
                     }
-                    BinderRef::Chapter(id) => {
-                        PickerItem::new(self.project.structure.chapter(id)?.title.clone()).detail("Chapter")
+                    BinderRef::Section(id) => {
+                        let section = self.project.structure.section(id)?;
+                        PickerItem::new(section.title.clone()).detail(self.project.level_name(section))
                     }
                     BinderRef::Entity(id) => {
                         let entity = self.project.entity(id)?.meta();
@@ -192,43 +194,6 @@ impl Workspace {
         );
     }
 
-    pub(super) fn on_move_to_chapter(&mut self, _: &MoveSceneToChapter, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(BinderRef::Scene(scene)) = self.target(cx) else {
-            return self.report("Select a scene to move.".into(), cx);
-        };
-        let current = self.project.structure.chapter_of(&scene).map(|c| c.id.clone());
-        let (chapters, items): (Vec<Slug>, Vec<PickerItem>) = self
-            .project
-            .structure
-            .chapters
-            .iter()
-            .map(|c| {
-                let item = PickerItem::new(c.title.clone());
-                let item = if Some(&c.id) == current.as_ref() { item.detail("current chapter") } else { item };
-                (c.id.clone(), item)
-            })
-            .unzip();
-        let this = cx.entity().downgrade();
-        let title = self.scene_title(&scene);
-        Picker::open(
-            format!("Move “{title}” to chapter…"),
-            items,
-            move |ix, _, cx| {
-                let Some(chapter) = chapters.get(ix) else { return };
-                this.update(cx, |ws, cx| {
-                    let end = ws.project.structure.chapter(chapter).map_or(0, |c| c.scenes.len());
-                    match ws.project.place_scene(&scene, Some((chapter, end))) {
-                        Ok(()) => ws.structure_changed(cx),
-                        Err(e) => ws.report_error(e, cx),
-                    }
-                })
-                .ok();
-            },
-            window,
-            cx,
-        );
-    }
-
     /// Open a picker whose items are places to go.
     fn open_go_to(
         &mut self,
@@ -251,9 +216,9 @@ impl Workspace {
         );
     }
 
-    /// Open a scene, an entity or a type; show a chapter in the binder.
+    /// Open a scene, an entity or a type; show a section in the binder.
     pub(super) fn go_to(&mut self, target: BinderRef, window: &mut Window, cx: &mut Context<Self>) {
-        if let BinderRef::Chapter(_) = &target {
+        if let BinderRef::Section(_) = &target {
             self.remember_item(&target, cx);
         }
         self.open_item(target, true, window, cx);
@@ -280,7 +245,7 @@ impl Workspace {
     pub(super) fn title_of(&self, item: &BinderRef) -> Option<String> {
         match item {
             BinderRef::Scene(id) => self.project.scene(id).map(|s| s.meta().title.clone()),
-            BinderRef::Chapter(id) => self.project.structure.chapter(id).map(|c| c.title.clone()),
+            BinderRef::Section(id) => self.project.structure.section(id).map(|c| c.title.clone()),
             BinderRef::Entity(id) => self.project.entity(id).map(|e| e.meta().name.clone()),
             BinderRef::EntityType(id) => self.project.entity_type(id).map(|t| format!("{} (type)", t.name)),
             BinderRef::Group(_) | BinderRef::EntityGroup { .. } => None,

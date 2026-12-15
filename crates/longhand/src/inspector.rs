@@ -57,6 +57,8 @@ pub enum Subject {
 #[derive(Clone)]
 pub struct SceneInfo {
     pub meta: SceneMeta,
+    /// What the section it is in is called, "Chapter".
+    pub level: String,
     /// The chapter's title; `None` for an unplaced scene.
     pub chapter: Option<String>,
     pub words: usize,

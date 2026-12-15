@@ -6,7 +6,7 @@ use serde_json::json;
 use super::*;
 
 #[test]
-fn parts_of_parts_are_flattened() {
+fn folders_of_parts_are_flattened() {
     let book = item(
         r#"UUID="B""#,
         "Folder",
@@ -30,8 +30,10 @@ fn parts_of_parts_are_flattened() {
     assert_eq!(layout(&plan), owned(&[("One", &["A"]), ("Two", &[]), ("Three", &[])]));
     assert_eq!(
         plan.warnings[0],
-        "2 parts were flattened, since Longhand has no parts yet; their titles are lost: “Book One”, “Part One”."
+        "1 folder of parts was flattened, since a new novel has only parts above its chapters; \
+         its title is lost: “Book One”."
     );
+    assert_eq!(plan.sections, [PlannedSection { title: "Part One".into(), up: 1, chapters: 0..2 }]);
 }
 
 #[test]
@@ -49,6 +51,7 @@ fn a_parts_own_text_is_a_chapter() {
     let plan = plan(&scriv).unwrap();
     assert_eq!(layout(&plan), owned(&[("Part Two", &["Part Two"]), ("Seven", &["Untitled"])]));
     assert_eq!(scene(&plan, "Part Two").prose, "Epigraph.\n");
+    assert_eq!(plan.sections, [PlannedSection { title: "Part Two".into(), up: 1, chapters: 0..2 }]);
 }
 
 #[test]

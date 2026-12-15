@@ -5,13 +5,14 @@ use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::import::ImportPlan;
+use longhand_core::levels::{Levels, plural};
 
 use super::{FIRST_WORDS, RESULT_WIDTH};
-use crate::import::{chapter_words, first_words, heading, totals, warning_list};
+use crate::import::{chapter_words, first_words, heading, part_rows, totals, warning_list};
 use crate::workspace::format_count;
 
 /// The result, as a column to center in the view's scrolling area.
-pub(super) fn column(name: &str, plan: &ImportPlan, cx: &App) -> Div {
+pub(super) fn column(name: &str, plan: &ImportPlan, levels: &Levels, cx: &App) -> Div {
     let theme = cx.theme();
     let (fg, muted, border, warning) = (theme.foreground, theme.muted_foreground, theme.border, theme.warning);
     let words = |n: usize| if n == 1 { "1 word".to_owned() } else { format!("{} words", format_count(n)) };
@@ -38,6 +39,7 @@ pub(super) fn column(name: &str, plan: &ImportPlan, cx: &App) -> Div {
             .pb_2()
             .border_b_1()
             .border_color(border)
+            .children(part_rows(plan, ix, levels, cx))
             .child(
                 h_flex()
                     .gap_3()
@@ -74,8 +76,8 @@ pub(super) fn column(name: &str, plan: &ImportPlan, cx: &App) -> Div {
     });
     let warned = match plan.warnings.len() {
         0 => None,
-        1 => Some("1 warning, listed after the chapters".to_owned()),
-        n => Some(format!("{n} warnings, listed after the chapters")),
+        1 => Some("1 warning, listed last".to_owned()),
+        n => Some(format!("{n} warnings, listed last")),
     };
     v_flex()
         .w_full()
@@ -89,11 +91,11 @@ pub(super) fn column(name: &str, plan: &ImportPlan, cx: &App) -> Div {
                 .gap_1()
                 .child(div().text_xs().text_color(muted).child("IMPORT"))
                 .child(div().text_xl().font_semibold().text_color(fg).child(name.to_owned()))
-                .child(div().debug_selector(|| "import-totals".into()).text_color(fg).child(totals(plan)))
-                .child(div().text_xs().text_color(muted).child("Added after the project's last chapter."))
+                .child(div().debug_selector(|| "import-totals".into()).text_color(fg).child(totals(plan, levels)))
+                .child(div().text_xs().text_color(muted).child(format!("Added after the project's last {}.", levels.lowest().lower())))
                 .children(warned.map(|text| div().text_xs().text_color(warning).child(text))),
         )
-        .child(v_flex().child(heading("Chapters", cx)).children(chapters).children(empty))
+        .child(v_flex().child(heading(&plural(&levels.lowest().name), cx)).children(chapters).children(empty))
         .when(!plan.warnings.is_empty(), |this| {
             this.child(
                 v_flex()

@@ -3,13 +3,14 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::levels::ManuscriptSettings;
 use crate::num::LossyFrom;
 use crate::research::ImageOverrides;
 
 pub const MANIFEST_FILE: &str = "longhand.toml";
 
 /// Version of the on-disk format this build writes.
-pub const FORMAT_VERSION: u32 = 2;
+pub const FORMAT_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Manifest {
@@ -21,6 +22,9 @@ pub struct Manifest {
     pub title: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub author: String,
+    /// The levels above the scene (`[[manuscript.level]]`).
+    #[serde(default, skip_serializing_if = "ManuscriptSettings::is_default")]
+    pub manuscript: ManuscriptSettings,
     /// Version-control settings (`[versioning]`).
     #[serde(default, skip_serializing_if = "Versioning::is_default")]
     pub versioning: Versioning,
@@ -80,6 +84,7 @@ impl Manifest {
             id: Uuid::new_v4(),
             title: title.into(),
             author: String::new(),
+            manuscript: ManuscriptSettings::default(),
             versioning: Versioning::default(),
             language: LanguageSettings::default(),
             timeline: TimelineSettings::default(),

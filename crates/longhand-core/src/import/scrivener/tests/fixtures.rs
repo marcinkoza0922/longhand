@@ -12,7 +12,7 @@ fn scrivener_3_chapters_and_scenes() {
     assert_eq!(
         layout(&plan),
         owned(&[
-            // "Part One" holds only folders: flattened into its chapters.
+            // "Part One" holds only folders: a part.
             ("Arrival", &["Arrival", "Dockside", "The Lamp", "Untitled", "Customs House"]),
             ("The Admiralty", &["The Admiralty", "Summons"]),
             ("Interlude", &["Interlude"]),
@@ -20,6 +20,7 @@ fn scrivener_3_chapters_and_scenes() {
         ])
     );
     assert_eq!(plan.scene_count(), 9);
+    assert_eq!(plan.sections, [PlannedSection { title: "Part One".into(), up: 1, chapters: 0..2 }]);
 }
 
 #[test]
@@ -134,7 +135,6 @@ fn scrivener_3_warnings() {
     assert_eq!(
         plan.warnings,
         [
-            "1 part was flattened, since Longhand has no parts yet; its title is lost: “Part One”.",
             "1 folder inside chapters was flattened into them; each title is kept as scrivener_folder on its first scene.",
             "2 documents aren't included in Scrivener's compile; they're marked compile: false.",
             "2 footnotes dropped (not imported yet).",

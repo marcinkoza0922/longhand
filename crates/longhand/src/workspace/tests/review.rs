@@ -36,7 +36,7 @@ fn note(id: &str, kind: &str, author: &str, quote: &str, hint: usize, extra: &st
 /// notes by agents, Harper and the writer, and a proposal for Mara.
 fn project(dir: &tempfile::TempDir) -> PathBuf {
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-    let chapter = project.structure.chapters[0].id.clone();
+    let chapter = project.structure.sections[0].id.clone();
     project.create_scene(&chapter, "Harbour").unwrap();
     let root = project.root().to_path_buf();
     fs::create_dir_all(root.join("codex/characters")).unwrap();

@@ -12,13 +12,15 @@ use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use longhand_core::levels::Levels;
 use longhand_core::num::LossyFrom;
 
+use super::sections::NewSectionOf;
 use super::status_bar::WordCounts;
 use super::{
     BINDER_CONTEXT, ChangeItemId, ClearBinderFilter, DeleteItem, DismissFinding, EditEntityType, FilterBinder,
-    FocusEditor, MarkConfirmed, MarkUpToDate, MoveItemDown, MoveItemUp, MoveSceneToChapter, MoveToGroup, NewCalendar, NewChapter,
-    NewEntity, NewEntityType, NewEvent, NewFact, NewFinding, NewScene, NewThread, OpenFindings, OpenItem,
+    FocusEditor, MarkConfirmed, MarkUpToDate, MoveItemDown, MoveItemUp, MoveTo, MoveToGroup, NewCalendar,
+    NewEntity, NewEntityType, NewEvent, NewFact, NewFinding, NewScene, NewSection, NewThread, OpenFindings, OpenItem,
     OpenKnowledge, OpenNovelSettings, OpenProgress, OpenStoryView, OpenThreads, OpenTimeline, RenameItem,
     ReopenFinding, ResolveFinding, SetSessionGoal, ToggleBinder, Workspace, format_count,
 };
@@ -38,6 +40,7 @@ impl Workspace {
     }
 
     pub(super) fn refresh_binder(&mut self, cx: &mut Context<Self>) {
+        crate::commands::LowestLevel::set(&self.project.levels().lowest().name, cx);
         let selected = self.target(cx);
         let filter = self.binder_filter.read(cx).value();
         let items = binder::items(&self.project, &filter);
@@ -96,8 +99,8 @@ impl Workspace {
     }
 
     pub(super) fn on_open_item(&mut self, _: &OpenItem, window: &mut Window, cx: &mut Context<Self>) {
-        // Groups and chapters have nothing to open; everything else opens in the editor area.
-        if let Some(item) = self.target(cx).filter(|item| !matches!(item, BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Chapter(_))) {
+        // Groups and sections have nothing to open; everything else opens in the editor area.
+        if let Some(item) = self.target(cx).filter(|item| !matches!(item, BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_))) {
             self.open_item(item, true, window, cx);
             self.on_focus_editor(&FocusEditor, window, cx);
         }
@@ -194,6 +197,8 @@ impl Workspace {
         let (muted, warning) = (theme.muted_foreground, theme.warning);
         let menu_target = self.focus.clone();
         let binder = self.binder.clone();
+        let levels = self.project.levels().clone();
+        let mistakes = self.misplaced_sections();
         let notes = self.finding_notes();
         let icons = self.binder_icons();
         let [manuscript, codex] = crate::theme::section_colors(cx);
@@ -228,6 +233,19 @@ impl Workspace {
                     }
                     .map(|label| {
                         h_flex().flex_none().pr_2().gap_1().text_xs().text_color(warning).child("●").child(label)
+                    });
+                    // A section the novel's levels don't allow where it is.
+                    let misplaced = mistakes.get(&item.id).cloned().map(|message| {
+                        h_flex()
+                            .id(("binder-misplaced", ix))
+                            .flex_none()
+                            .pr_2()
+                            .gap_1()
+                            .text_xs()
+                            .text_color(warning)
+                            .child("●")
+                            .child("misplaced")
+                            .tooltip(crate::keys::tip(message))
                     });
                     let note = notes.get(&item.id).cloned();
                     // The Story row opens with a click on its name; one on
@@ -264,6 +282,7 @@ impl Workspace {
                                     .child(name),
                             )
                             .children(stale)
+                            .children(misplaced)
                             .children(note.map(|note| div().flex_none().pr_2().text_xs().text_color(muted).child(note)))
                             .children(words.map(|w| div().flex_none().pr_2().text_xs().text_color(muted).child(w))),
                     )
@@ -274,16 +293,14 @@ impl Workspace {
                     let menu = menu.action_context(menu_target.clone());
                     let _ = window;
                     match BinderRef::parse(&entry.item().id) {
-                        Some(BinderRef::Scene(_)) | Some(BinderRef::Chapter(_)) => menu
-                            .menu("New scene", Box::new(NewScene))
-                            .menu("New chapter", Box::new(NewChapter))
+                        Some(BinderRef::Scene(_)) | Some(BinderRef::Section(_)) => new_items(menu, &levels)
                             .separator()
                             .menu("Rename…", Box::new(RenameItem))
                             .menu("Change ID…", Box::new(ChangeItemId))
                             .separator()
                             .menu("Move up", Box::new(MoveItemUp))
                             .menu("Move down", Box::new(MoveItemDown))
-                            .menu("Move to chapter…", Box::new(MoveSceneToChapter))
+                            .menu("Move to…", Box::new(MoveTo))
                             .separator()
                             .menu("Delete…", Box::new(DeleteItem)),
                         Some(BinderRef::Entity(_)) => menu
@@ -348,7 +365,7 @@ impl Workspace {
                             .menu("New entity…", Box::new(NewEntity))
                             .menu("New entity type…", Box::new(NewEntityType))
                             .menu("New calendar…", Box::new(NewCalendar)),
-                        _ => menu.menu("New scene", Box::new(NewScene)).menu("New chapter", Box::new(NewChapter)),
+                        _ => new_items(menu, &levels),
                     }
                 })
                 .flex_1(),
@@ -370,6 +387,13 @@ impl Workspace {
         types.chain(sections.map(|(row, icon)| (row.id(), icon.path()))).collect()
     }
 
+    /// Why each section that the novel's levels don't allow where it is isn't
+    /// allowed there, by row id.
+    pub(super) fn misplaced_sections(&self) -> HashMap<SharedString, SharedString> {
+        let mistakes = self.project.structure.mistakes(self.project.levels()).into_iter();
+        mistakes.map(|m| (BinderRef::Section(m.section).id(), m.message.into())).collect()
+    }
+
     /// What the binder says beside the Findings group (how many are open)
     /// and beside the closed findings, by row id.
     fn finding_notes(&self) -> HashMap<SharedString, SharedString> {
@@ -381,6 +405,21 @@ impl Workspace {
         let group = (open > 0).then(|| (binder::FINDINGS.id(), format!("{open} open").into()));
         closed.chain(group).collect()
     }
+}
+
+/// The binder's items that make a section of each level, from the top one
+/// down, and a scene.
+fn new_items(menu: component::menu::PopupMenu, levels: &Levels) -> component::menu::PopupMenu {
+    let menu = levels.iter().fold(menu, |menu, level| {
+        let label = format!("New {}", level.lower());
+        // The lowest has a command of its own, whose key the menu shows.
+        let action: Box<dyn Action> = match levels.is_lowest(&level.id) {
+            true => Box::new(NewSection),
+            false => Box::new(NewSectionOf { level: level.id.clone() }),
+        };
+        menu.menu(label, action)
+    });
+    menu.menu("New scene", Box::new(NewScene))
 }
 
 /// The binder's menu for an event, fact or thread.

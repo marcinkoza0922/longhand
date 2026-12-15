@@ -18,12 +18,17 @@ Longhand saves your work first, then exports in the background, so you can go on
 ### What is exported
 <!-- keywords: exclude, leave out -->
 
-- The chapters and scenes of the manuscript, in the binder's order. Unplaced scenes are never exported.
+- The parts, chapters and scenes of the manuscript, in the binder's order. Unplaced scenes are never exported.
 - Chapter titles become headings. Scene titles are your own labels and are left out; the scenes of a chapter are separated by a scene break (`* * *`, or `#` in a standard manuscript). A scene with no text is left out, without a break of its own.
 - Italics, bold, block quotes, centered blocks, small caps and footnotes come along as you wrote them (see [the Markdown dialect](writing.md)). Footnotes are numbered through the whole book.
 - Never exported: synopses and other scene details, comments and suggestions, revision marks, the Codex and the story records.
 
-**Scenes** chooses which scenes go in by their status: **All scenes**, **Outline and up**, **Draft and up**, **Revised and up** or **Final only**. A chapter left with no scene is left out. The line under it counts what will be exported: "12 chapters, 48 scenes, 84,210 words". The choice starts at the project's `include` setting (see [Export settings](#export-settings)).
+**Scenes** chooses which scenes go in by their status: **All scenes**, **Outline and up**, **Draft and up**, **Revised and up** or **Final only**. A chapter left with no scene is left out, and so is a part left with no chapter. The line under it counts what will be exported: "12 chapters, 48 scenes, 84,210 words". The choice starts at the project's `include` setting (see [Export settings](#export-settings)).
+
+### Parts in the book
+<!-- keywords: part title, acts, divider page -->
+
+A part's title comes before its first chapter: on a page of its own, centered, in Word, OpenDocument and PDF; as a page of its own, with its chapters under it in the table of contents, in EPUB; and as a heading above the chapters' in Markdown. The same goes for every other [level](structure.md#levels) above the chapters. To leave a level's titles out, turn off its **In the book** on the Manuscript page of Novel settings.
 
 ### The exports folder
 <!-- keywords: output folder, where exported files go -->
@@ -72,7 +77,7 @@ The cover is a picture in the project, named by `cover` in the project's setting
 ### Markdown
 <!-- keywords: plain text -->
 
-**Markdown** is the whole book in one plain-text file: the title, author and language at the top, each chapter as a `#` heading, scene breaks as `* * *`, and your formatting as you wrote it. [Pandoc](https://pandoc.org) can turn it into almost any other format, for example `pandoc Harbour.md -o Harbour.html`.
+**Markdown** is the whole book in one plain-text file: the title, author and language at the top, each chapter as a `#` heading (or under its part's, as `##`), scene breaks as `* * *`, and your formatting as you wrote it. [Pandoc](https://pandoc.org) can turn it into almost any other format, for example `pandoc Harbour.md -o Harbour.html`.
 
 ## Export settings
 <!-- keywords: page size, legal name, title page -->
@@ -131,12 +136,12 @@ Longhand imports a Scrivener project as a new project, and a Word or Markdown ma
 
 **Import Scrivener project…** ({longhand::ImportScrivener}) is on the welcome screen and in the [command palette](keyboard.md#the-command-palette). Choose the `.scriv` folder (Scrivener 3 or 2); it is never changed.
 
-A preview shows the new project's title (the `.scriv` folder's name), its chapters, the counts of scenes, words, notes and research files, and warnings about what couldn't come along as it was. **Import…** then asks where to create the project. It suggests a folder beside the `.scriv`, named after it; a folder that already has files in it is refused. Longhand creates the project there and opens it.
+A preview shows the new project's title (the `.scriv` folder's name), its parts and chapters, the counts of scenes, words, notes and research files, and warnings about what couldn't come along as it was. **Import…** then asks where to create the project. It suggests a folder beside the `.scriv`, named after it; a folder that already has files in it is refused. Longhand creates the project there and opens it.
 
 How Scrivener's binder becomes chapters and scenes:
 
 - The Draft folder is the manuscript. Each folder in it, or text with texts under it, is a chapter; its texts are scenes, and deeper levels join the chapter in order. A text on its own is a chapter of one scene.
-- Folders holding only folders (parts) are left out, with a warning: Longhand has no parts yet.
+- A folder holding only folders is a part, and the folders in it are its chapters. If parts are in folders of their own (books, say), only the parts are kept, with a warning.
 - Each document's synopsis, status, label and notes stay with its scene. A document left out of Scrivener's compile is marked so in the scene's details.
 - The Research folder's texts become notes, and its pictures and PDFs are copied to `research/`. The Trash is skipped.
 - Text with no scene to go with becomes a note too: the synopsis and notes of a folder, a picture or a PDF, and anything written in the Draft and Research folders themselves.
@@ -147,7 +152,7 @@ How Scrivener's binder becomes chapters and scenes:
 
 **Import manuscript…** ({workspace::ImportManuscript}) adds the chapters of a manuscript to the open project, after its last chapter. Choose a Word (`.docx`), Markdown (`.md`) or text (`.txt`) file. To start a new novel from a manuscript, make a new project first, then import into it (and delete its empty first chapter).
 
-The manuscript opens in a view of its own, "Import: Draft.docx". On the left are the **rules** that split it into chapters and scenes; on the right, the **result**: the totals ("14 chapters, 52 scenes, 84,210 words"), each chapter with its scenes, their words and first words, then any warnings. It follows the rules as you change them, starting from the rules that best fit the manuscript.
+The manuscript opens in a view of its own, "Import: Draft.docx". On the left are the **rules** that split it into chapters and scenes; on the right, the **result**: the totals ("14 chapters, 52 scenes, 84,210 words"), each part and chapter with its scenes, their words and first words, then any warnings. It follows the rules as you change them, starting from the rules that best fit the manuscript.
 
 **Chapters start at** one of:
 
@@ -160,6 +165,10 @@ The manuscript opens in a view of its own, "Import: Draft.docx". On the left are
 - **A heading one level down** (a level-2 heading in chapters that start at level 1), whose text becomes the scene's title.
 - **A page break**.
 
-A scene without a heading is called after its chapter ("Arrival – 2"). The lines that start chapters and scenes aren't kept in the prose. Formatting and footnotes come along; a Word document's endnotes become footnotes. Text before the first chapter becomes a chapter of its own, with a warning.
+A scene without a heading is called after its chapter ("Arrival – 2"). The lines that start chapters and scenes aren't kept in the prose.
+
+**Parts** come from the headings above the chapters': with chapters at level-2 headings, each level-1 heading starts a part. Text between a part's heading and its first chapter becomes a chapter named after the part. A single level-1 heading above all the chapters is taken for the book's title and left out, with a warning, unless it is numbered ("Part One"). A novel whose only level is the chapter has nowhere to put parts, so they are left out, with a warning.
+
+ Formatting and footnotes come along; a Word document's endnotes become footnotes. Text before the first chapter becomes a chapter of its own, with a warning.
 
 **Import** (`Enter`, or {import_view::Import}) writes the chapters and scenes, closes the view and opens the first new scene. **Cancel** ({import_view::Cancel}) closes the view without importing. `Tab` moves between the rules and the buttons, {import_view::FocusRules} goes to the pattern, and `Escape` there leaves it. `Up`, `Down`, `Page Up` and `Page Down` scroll the result (`j`, `k`, `Ctrl+D` and `Ctrl+U` in Helix and Vim).

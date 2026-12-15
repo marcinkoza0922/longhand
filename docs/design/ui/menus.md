@@ -41,7 +41,8 @@ Keys shown are Standard's. *(new)* marks a command this milestone adds.
 
 **File.** New Project (`Ctrl+Shift+N`), Open Project… (`Ctrl+O`), Open
 Recent ▸ *(new)*, Open Archive…, Close Project *(new)* · New Scene
-(`Ctrl+N`), New Chapter (`Ctrl+Alt+N`) · Save (`Ctrl+S`), Checkpoint
+(`Ctrl+N`), New Chapter (`Ctrl+Alt+N`; named after the
+novel's lowest level), New Section… · Save (`Ctrl+S`), Checkpoint
 (`Ctrl+Alt+S`) · Import ▸ Manuscript…, Scrivener Project…, Theme… · Add
 Research… · Export ▸ Manuscript… (`Ctrl+Shift+X`), Project Archive… ·
 Settings… (`Ctrl+,`) *(new)*, Novel Settings… (`Ctrl+K ,`) *(new)* · Quit
@@ -50,7 +51,7 @@ Settings… (`Ctrl+,`) *(new)*, Novel Settings… (`Ctrl+K ,`) *(new)* · Quit
 **Edit.** Undo, Redo, Cut, Copy, Paste, Select All (the text box's own
 commands) · Find (`Ctrl+F`), Find in Project (`Ctrl+Shift+F`) *(new)*,
 Replace in Project *(new)* · Rename (`F2`),
-Change ID (`Shift+F2`), Move Scene to Chapter (`Ctrl+Shift+M`), Delete.
+Change ID (`Shift+F2`), Move to… (`Ctrl+Shift+M`), Delete.
 
 **Format.** Bold (`Ctrl+B`), Italic (`Ctrl+I`), Quote (`Ctrl+Alt+Q`), Scene
 Break (`Ctrl+Shift+Enter`) · Comment (`Ctrl+Alt+M`), Suggestion

@@ -84,12 +84,11 @@ impl Data {
                 None => (None, None),
             };
             let place = match &item.item {
-                TimeRef::Scene(id) => project.structure.position(id).and_then(|(c, s)| {
-                    Some(Place {
-                        chapter: c + 1,
-                        scene: s + 1,
-                        chapter_title: project.structure.chapters.get(c)?.title.clone(),
-                    })
+                TimeRef::Scene(id) => project.chapter_place(id).map(|place| Place {
+                    level: project.level_name(place.section),
+                    chapter: place.number,
+                    scene: place.scene,
+                    chapter_title: place.section.title.clone(),
                 }),
                 TimeRef::Event(_) => None,
             };
@@ -151,7 +150,8 @@ impl Data {
         let story = story_layout(&entries, calendars);
         let reading = reading_layout(&entries, &reading_order, calendars);
         let both = both_layout(&entries, &reading_order, calendars);
-        Self { entries, povs, threads: thread_lanes, story, reading, both }
+        let level = project.levels().lowest().name.clone();
+        Self { entries, povs, threads: thread_lanes, story, reading, both, level }
     }
 }
 
