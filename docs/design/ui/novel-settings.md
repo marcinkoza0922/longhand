@@ -7,8 +7,8 @@ every novel, so it is always clear which one a change affects.
 
 ## Opening it
 
-- **The gear.** A gear button sits at the right of the binder's top row,
-  beside the novel's title (tooltip: "Novel settings (keys)"). Clicking the
+- **The gear.** A gear button sits right after the novel's title, at the
+  top of the binder (tooltip: "Novel settings (keys)"). Clicking the
   title opens it too.
 - **Novel Settings…** (`workspace::OpenNovelSettings`, `Ctrl+K ,` in every
   preset, as `Ctrl+K Ctrl+T` is the theme picker) in the File menu,

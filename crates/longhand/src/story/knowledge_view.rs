@@ -27,7 +27,7 @@ mod view_state;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
-use longhand_core::Project;
+use longhand_core::{Project, Slug};
 use longhand_core::num::LossyFrom as _;
 use longhand_core::story::knowledge::{Order, Step};
 
@@ -171,6 +171,13 @@ impl KnowledgeView {
     /// The selected fact, for the inspector.
     pub fn selected(&self) -> Option<BinderRef> {
         self.selected_fact().map(|f| BinderRef::Fact(f.id.clone()))
+    }
+
+    /// Select a fact's row.
+    pub fn reveal(&mut self, fact: &Slug, cx: &mut Context<Self>) {
+        if let Some(row) = self.matrix.fact_index(fact) {
+            self.select(Selection { row, col: self.selection.col }, cx);
+        }
     }
 
     // ---- State ----------------------------------------------------------

@@ -31,6 +31,9 @@ pub struct UiState {
     pub inspector_width: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bottom_height: Option<f32>,
+    /// How large prose is drawn, in percent, if not 100 (`crate::zoom`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zoom: Option<u16>,
     /// The bottom panel's tab: `review`, `diagnostics`, `history` or `search`.
     pub bottom_tab: Option<String>,
     /// History's scope: `document` or `project`.

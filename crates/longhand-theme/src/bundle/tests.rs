@@ -202,6 +202,16 @@ fn every_bundled_theme_is_legible() {
         for surface in [r.page, r.panel] {
             assert!(field.distance(surface) >= 0.05, "{}: a field's border {field:?} on {surface:?}", theme.name);
         }
+        // What lights up under the pointer shows on the page and the panels;
+        // GPUI Kit draws a button's at half strength in dark themes.
+        let color = |key: &str| colors.iter().find(|(k, _)| *k == key).unwrap().1;
+        let strength = if r.mode.is_dark() { 0.5 } else { 1. };
+        for surface in [r.page, r.panel] {
+            let button = surface.mix(color("accent.background"), strength);
+            assert!(button.distance(surface) >= 0.025, "{}: a hovered button {button:?} on {surface:?}", theme.name);
+            let row = color("list.hover.background");
+            assert!(row.distance(surface) >= 0.02, "{}: a hovered row {row:?} on {surface:?}", theme.name);
+        }
         assert!(r.foreground.contrast(r.selection) >= MIN_SELECTION_CONTRAST - 0.05, "{}: selection", theme.name);
         for c in crate::semantic::palette(theme) {
             assert!(c.contrast(bg) >= MIN_COLOR_CONTRAST - 0.05, "{}: semantic {c:?}", theme.name);

@@ -163,7 +163,9 @@
     4.5:1, muted text at 4:1 and the accent at 3:1 against the page, the
     desk, the panels and the status bar, and selected text at 2.5:1 against the selection
     (trying smaller mixes toward the accent when a theme's own selection
-    is too strong). A test checks every bundled theme.
+    is too strong). What lights up under the pointer (menus, buttons, list
+    rows) is mixed from the page or the panel, whichever is nearer the text,
+    so it shows on both. A test checks every bundled theme.
   - **What derivation leaves to GPUI Kit.** Button variants
     (`button.primary.*` etc.) unless overridden; GPUI Kit derives them
     from the base colors. `chart.1`–`chart.5` are the semantic palette's

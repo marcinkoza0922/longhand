@@ -28,6 +28,7 @@ use crate::story::thread_graph::ThreadGraph;
 use crate::story::timeline_view::TimelineView;
 use crate::type_editor::TypeEditor;
 use crate::ui_state::UiStateStore;
+use crate::zoom::Zoom;
 use save::SaveError;
 
 /// How long typing must pause before the scene is written to disk.
@@ -253,6 +254,8 @@ pub struct Workspace {
     show_revision_marks: bool,
     /// In focus mode: what was shown before it (`focus`).
     focus_mode: Option<focus::FocusMode>,
+    /// A smooth scroll with `Ctrl`, short of a zoom level yet (`zoom`).
+    zoom_scrolled: Rc<std::cell::Cell<f32>>,
     _dialog_subscription: Option<Subscription>,
     /// The open Novel settings dialog (`novel_settings`).
     novel_settings: Option<novel_settings::NovelSettings>,
@@ -309,6 +312,7 @@ impl Workspace {
             Err(e) => (None, CommitState::Failed(e.to_string().into())),
         };
         let linker = Rc::new(project.linker().clone());
+        cx.set_global(restored.zoom.map(Zoom::from_percent).unwrap_or_default());
         let story_doc = story_doc::StoryDoc::new(restored.story_view.as_deref(), restored.hide_findings, window, cx);
         let mut this = Self {
             project,
@@ -358,6 +362,7 @@ impl Workspace {
             revision_pass: restored.revision_pass.clone(),
             show_revision_marks: !restored.hide_revision_marks,
             focus_mode: None,
+            zoom_scrolled: Rc::default(),
             search: search::SearchState::new(&restored.search, window, cx),
             _dialog_subscription: None,
             novel_settings: None,
@@ -433,6 +438,7 @@ impl Workspace {
         self.save_now(cx);
         self.end_session(cx);
         self.persist_ui_state(cx);
+        crate::recent_projects::note(&self.project, cx);
         self.commit_blocking(None, cx);
     }
 }
@@ -476,6 +482,7 @@ mod story_info;
 mod structure;
 mod themes;
 mod writing;
+mod zoom;
 pub use findings::{AddToFinding, DeleteFinding, DismissFinding, NewFinding, ReopenFinding, ResolveFinding};
 pub use history::{RestoreVersion, ShowHistory, UndoAgentTask};
 pub use manual::{KeyboardReference, pick_manual_section};

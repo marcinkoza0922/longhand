@@ -8,6 +8,7 @@ use longhand_core::story::{Event, Fact, Thread};
 use super::{AUTOSAVE_DELAY, Doc, Save, SaveState, Workspace, manual, settings};
 use crate::binder::{BinderRef, StoryView};
 use crate::ui_state::UiState;
+use crate::zoom::Zoom;
 
 impl Workspace {
     pub(super) fn on_save(&mut self, _: &Save, _: &mut Window, cx: &mut Context<Self>) {
@@ -286,6 +287,7 @@ impl Workspace {
             session: self.writing.running.clone(),
             export: self.export_state.clone(),
             search: self.search.ui_state(cx),
+            zoom: Some(Zoom::get(cx)).filter(|zoom| *zoom != Zoom::default()).map(Zoom::percent),
             ..UiState::default()
         };
         self.panels.save_to(&mut state);

@@ -138,6 +138,14 @@ pub const MENUS: &[Menu] = &[
             cmd("Bottom Panel", "workspace::ToggleBottomPanel"),
             SEP,
             cmd("Cycle Editor View", "workspace::CycleEditorView"),
+            Item::Submenu {
+                label: "Zoom",
+                items: &[
+                    cmd("Zoom In", "workspace::ZoomIn"),
+                    cmd("Zoom Out", "workspace::ZoomOut"),
+                    cmd("Reset Zoom", "workspace::ResetZoom"),
+                ],
+            },
             cmd("Focus Mode", "workspace::ToggleFocusMode"),
             cmd("Typewriter Scrolling", "workspace::ToggleTypewriterScrolling"),
             cmd("Revision Marks", "workspace::ToggleRevisionMarks"),

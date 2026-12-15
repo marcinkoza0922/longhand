@@ -41,6 +41,20 @@ Each view stays as you left it (its order, filters, scroll and selection)
 while you are in another one or in a scene, and the Story row opens the
 view you used last. The inspector shows what is selected in the view.
 
+The rows under **Story** open the view they belong to:
+
+| Click | Opens |
+|---|---|
+| **Events**, or an event | The timeline |
+| **Facts**, or a fact | The knowledge matrix |
+| **Threads**, or a thread | The thread graph |
+| **Findings**, or a finding | The findings |
+
+Clicking a record selects it in its view, and selecting one in a view
+selects it in the binder. Double-click an event, fact or thread, or press
+Enter on it, to open its [sheet](#record-sheets). A group's chevron shows
+what is in it without opening anything.
+
 ## Calendars
 <!-- keywords: dates, fantasy calendar, custom calendar, weekdays -->
 

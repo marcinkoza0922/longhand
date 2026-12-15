@@ -309,5 +309,7 @@ mod settings;
 mod status_bar;
 mod story_doc;
 mod story_inspector;
+mod story_rows;
 mod structure;
 mod writing;
+mod zoom;

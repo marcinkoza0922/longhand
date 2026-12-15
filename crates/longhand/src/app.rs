@@ -3,9 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::AppMenuBar;
-use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Project;
@@ -20,6 +19,7 @@ mod leave;
 mod menu_bar;
 mod projects;
 mod scrivener;
+mod welcome;
 mod welcome_manual;
 mod welcome_settings;
 
@@ -265,6 +265,7 @@ impl LonghandApp {
         }
         window.set_window_title(&format!("{} — Longhand", project.title()));
         crate::recent_projects::add(project.root(), cx);
+        crate::recent_projects::note(&project, cx);
         let store = (self.ui_state)(project.manifest.id);
         let workspace = cx.new(|cx| Workspace::new(project, store, window, cx));
         self.screen = Screen::Workspace(workspace);
@@ -372,69 +373,15 @@ impl LonghandApp {
             cx,
         );
     }
-
-    fn render_welcome(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        v_flex()
-            .size_full()
-            .items_center()
-            .justify_center()
-            .gap_4()
-            .child(div().text_2xl().font_semibold().child("Longhand"))
-            .child(
-                div()
-                    .text_color(theme.muted_foreground)
-                    .child("Open a project folder, or create a new one."),
-            )
-            .child(
-                h_flex()
-                    .gap_2()
-                    .child(
-                        Button::new("new-project")
-                            .primary()
-                            .label("New project…")
-                            .tooltip(crate::keys::tooltip("Create a project in a new folder", &NewProject, cx))
-                            .on_click(|_, window, cx| window.dispatch_action(NewProject.boxed_clone(), cx)),
-                    )
-                    .child(
-                        Button::new("open-project")
-                            .label("Open project…")
-                            .tooltip(crate::keys::tooltip("Open an existing project folder", &OpenProject, cx))
-                            .on_click(|_, window, cx| window.dispatch_action(OpenProject.boxed_clone(), cx)),
-                    )
-                    .child(
-                        Button::new("open-archive")
-                            .ghost()
-                            .label("Open project archive…")
-                            .tooltip(crate::keys::tooltip("Unpack a .longhand file into a folder and open it", &OpenArchive, cx))
-                            .on_click(|_, window, cx| window.dispatch_action(OpenArchive.boxed_clone(), cx)),
-                    )
-                    .child(
-                        Button::new("import-scrivener")
-                            .ghost()
-                            .label("Import Scrivener project…")
-                            .tooltip(crate::keys::tooltip(
-                                "Make a new project from a Scrivener project (.scriv)",
-                                &ImportScrivener,
-                                cx,
-                            ))
-                            .on_click(|_, window, cx| window.dispatch_action(ImportScrivener.boxed_clone(), cx)),
-                    ),
-            )
-            .children(self.render_recent(cx))
-            .child(div().text_sm().text_color(theme.muted_foreground).child(welcome_hint(cx)))
-            .children(self.info.clone().map(|i| div().max_w(px(640.)).text_color(theme.muted_foreground).child(i)))
-            .children(self.error.clone().map(|e| div().max_w(px(640.)).text_color(theme.danger).child(e)))
-    }
 }
 
 impl Render for LonghandApp {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = match &self.screen {
             Screen::Welcome => match (&self.manual, &self.settings) {
                 (Some(manual), settings) => welcome_manual::render(manual, settings.is_some(), cx),
                 (None, Some((settings, _))) => welcome_settings::render(settings, cx),
-                (None, None) => self.render_welcome(cx).into_any_element(),
+                (None, None) => self.render_welcome(window, cx).into_any_element(),
             },
             Screen::Workspace(ws) => ws.clone().into_any_element(),
         };
@@ -453,6 +400,7 @@ impl Render for LonghandApp {
             .on_action(cx.listener(Self::on_open_recent))
             .on_action(cx.listener(Self::on_open_recent_project))
             .on_action(cx.listener(Self::on_about))
+            .on_action(cx.listener(Self::on_clear_recent))
             .on_action(cx.listener(Self::on_quit))
             .when(project, |root| root.on_action(cx.listener(Self::on_close_project)))
             .when(!project, |root| {
@@ -480,14 +428,6 @@ impl Render for LonghandApp {
             .children(self.render_menu_bar(cx))
             .child(v_flex().flex_1().min_h_0().w_full().child(body))
     }
-}
-
-/// Under the welcome screen's buttons: where to find help and every command,
-/// with the active keymap's keys.
-fn welcome_hint(cx: &App) -> String {
-    let help = crate::keys::keys(&crate::workspace::Help, cx).unwrap_or_else(|| "F1".into());
-    let commands = crate::keys::keys(&crate::picker::Commands, cx).unwrap_or_else(|| "Ctrl+Shift+P".into());
-    format!("{help} opens the manual · {commands} lists every command")
 }
 
 /// A `.longhand` project archive, to unpack rather than open.

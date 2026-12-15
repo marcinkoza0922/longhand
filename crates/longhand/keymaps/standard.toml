@@ -78,6 +78,12 @@ context = "Workspace"
 "ctrl-alt-v v" = "workspace::OpenStoryView"
 # Focus mode: only the text, dimmed away from the cursor.
 "ctrl-alt-z" = "workspace::ToggleFocusMode"
+# Zoom: the text's size on screen, leaving its size in Settings as it is.
+# Ctrl+Plus is Ctrl+Shift+= on many keyboards.
+"ctrl-+" = "workspace::ZoomIn"
+"ctrl-=" = "workspace::ZoomIn"
+"ctrl--" = "workspace::ZoomOut"
+"ctrl-0" = "workspace::ResetZoom"
 "f2" = "workspace::RenameItem"
 "shift-f2" = "workspace::ChangeItemId"
 "ctrl-shift-m" = "workspace::MoveTo"

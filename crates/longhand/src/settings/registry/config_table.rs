@@ -162,6 +162,18 @@ pub(super) const SETTINGS: &[Setting] = &[
         default: Lit::Str("paragraph"),
         manual: "appearance.md#focus-mode",
     },
+    Setting {
+        scope: Scope::Config,
+        key: "focus.measure",
+        page: EDITOR,
+        group: "Focus mode",
+        name: "Line length in focus mode",
+        description: "How wide the text column is in focus mode, in characters. Never narrower than outside it.",
+        keywords: &["measure", "width", "column", "margins", "wide", "narrow"],
+        control: Control::Number(NumberRange { min: 20., max: 200., integer: false, unit: "characters" }),
+        default: Lit::Float(120.),
+        manual: "appearance.md#focus-mode",
+    },
     // ---- Keyboard -----------------------------------------------------------
     Setting {
         scope: Scope::Config,

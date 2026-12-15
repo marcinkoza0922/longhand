@@ -29,7 +29,7 @@ use std::rc::Rc;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
-use longhand_core::Project;
+use longhand_core::{Project, Slug};
 use longhand_core::num::LossyFrom as _;
 use longhand_core::story::time::TimeRef;
 
@@ -290,6 +290,21 @@ impl TimelineView {
         }
         self.scroll_to_selection();
         cx.emit(StoryEvent::StateChanged);
+        cx.notify();
+    }
+
+    /// Select an event, in story order if the order shown doesn't have it.
+    pub fn reveal(&mut self, event: &Slug, cx: &mut Context<Self>) {
+        let item = TimeRef::Event(event.clone());
+        if self.data.find(&item).is_none() {
+            return;
+        }
+        self.set_selected(Some(item.clone()), cx);
+        if self.selected_row().is_none() {
+            self.set_order(Order::Story, cx);
+            self.set_selected(Some(item), cx);
+        }
+        self.scroll_to_selection();
         cx.notify();
     }
 

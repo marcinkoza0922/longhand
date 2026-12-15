@@ -144,11 +144,13 @@ pub struct FocusConfig {
     pub fullscreen: bool,
     /// What stays undimmed around the cursor.
     pub dim: FocusDim,
+    /// Characters per line in focus mode, if more than `[prose] measure`.
+    pub measure: f32,
 }
 
 impl Default for FocusConfig {
     fn default() -> Self {
-        Self { fullscreen: true, dim: FocusDim::Paragraph }
+        Self { fullscreen: true, dim: FocusDim::Paragraph, measure: 120. }
     }
 }
 

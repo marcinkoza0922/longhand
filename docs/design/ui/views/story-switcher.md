@@ -41,6 +41,13 @@ way in and a dropdown between them. Designed 2026-12-14, from the
   folder row's chevron expands it, and a click on its name opens it if it
   has anything to open (Story; later a chapter); otherwise the name
   expands it too. Enter opens, Right and Left expand and collapse, as now.
+- **The rows under Story** open the view that shows them (2026-12-15;
+  before, a click on a group only expanded it, and one on an event, fact
+  or thread opened its sheet). Events and an event open the Timeline, Facts
+  the Knowledge matrix, Threads the thread graph, Findings the Findings
+  view, with the record selected and scrolled to. Double-click or Enter
+  opens the record's sheet. Moving through the rows with the arrow keys
+  opens nothing.
 - **Keys** stay: `Ctrl+Alt+V` then `T`, `K`, `G`, `P`, and `F` for
   Findings (`leader v t`… in Helix and Vim) open the Story document at that
   view. `Ctrl+Alt+V V` (`leader v v`) opens the dropdown itself, focused,
@@ -65,7 +72,8 @@ way in and a dropdown between them. Designed 2026-12-14, from the
   fix in the vendored copy so that it takes typing when opened by key
   before it was ever drawn (`vendor/gpui-component/LONGHAND.md`).
 - The Story row and the view share a selection: whichever view is open,
-  the binder marks **Story**, or the finding selected in the Findings view.
+  the binder marks the record selected in it, or **Story** when that is
+  something else (a scene in the timeline) or nothing.
 
 ## Settled here, built later
 
