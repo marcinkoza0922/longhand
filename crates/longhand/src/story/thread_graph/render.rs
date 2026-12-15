@@ -7,10 +7,10 @@ use gpui_kit::component::{Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::layout::{Rect, Selection};
+use super::layout::{NODE_W, Rect, Selection};
 use super::model::EventInfo;
 use super::paint::paint_graph;
-use super::{CONTEXT, Colors, GUTTER_W, HEADER_H, ThreadGraph};
+use super::{CONTEXT, Colors, GUTTER_W, HEADER_H, ThreadGraph, ticks};
 use crate::story::colors::thread_color;
 
 impl Render for ThreadGraph {
@@ -20,7 +20,7 @@ impl Render for ThreadGraph {
         }
         let c = Colors::of(cx);
         let focused = self.focus.contains_focused(window, cx);
-        let root = div()
+        let root = v_flex()
             .id("thread_graph")
             .key_context(CONTEXT)
             .track_focus(&self.focus)
@@ -32,18 +32,24 @@ impl Render for ThreadGraph {
             .on_action(cx.listener(Self::on_select_lane_end))
             .on_action(cx.listener(Self::on_open_selected))
             .on_action(cx.listener(Self::on_open_thread))
+            .on_action(cx.listener(Self::on_toggle_spacing))
+            .on_action(cx.listener(Self::on_zoom_in))
+            .on_action(cx.listener(Self::on_zoom_out))
+            .on_action(cx.listener(Self::on_zoom_fit))
             .size_full()
-            .relative()
             .overflow_hidden()
-            .bg(c.background);
+            .bg(c.background)
+            .child(self.render_toolbar(c, window, cx));
+        let area = div().id("thread_graph_area").flex_1().min_h_0().relative().overflow_hidden();
         let graph = self.model.graph.clone();
         if graph.lanes.is_empty() {
-            return root
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_color(c.muted)
-                .child("No threads or events yet. New thread and New event in the command palette add them.");
+            return root.child(
+                area.flex()
+                    .items_center()
+                    .justify_center()
+                    .text_color(c.muted)
+                    .child("No threads or events yet. New thread and New event in the command palette add them."),
+            );
         }
 
         let lane_colors: Vec<Hsla> = (self.model.lanes.iter())
@@ -67,10 +73,17 @@ impl Render for ThreadGraph {
                 let info = self.model.events.get(&node.event);
                 let selected = selected_node == Some(n);
                 let color = lane_colors.get(node.lane).copied().unwrap_or(c.muted);
-                self.render_node(n, node.rect, info, color, selected, focused, c, cx)
+                // A node wider than usual (a fuzzy time to scale) keeps its
+                // title in sight while it is scrolled through.
+                let inset = (visible.x - node.rect.x).clamp(0., (node.rect.w - NODE_W).max(0.));
+                self.render_node(n, node.rect, inset, info, color, selected, focused, c, cx)
             })
             .collect::<Vec<_>>();
 
+        let ticks = graph.axis.as_ref().map_or_else(Vec::new, |axis| {
+            ticks::ticks(axis, &self.model.calendars, visible.x - visible.w, visible.x + visible.w)
+        });
+        let tick_xs: Vec<f32> = ticks.iter().map(|tick| tick.x).collect();
         let canvas = {
             let graph = graph.clone();
             let viewport = self.viewport.clone();
@@ -83,6 +96,7 @@ impl Render for ThreadGraph {
                             // The view may have closed since it was drawn.
                             entity
                                 .update(cx, |this, cx| {
+                                    this.size_changed();
                                     this.clamp_scroll();
                                     if this.reveal_pending {
                                         this.reveal();
@@ -94,7 +108,7 @@ impl Render for ThreadGraph {
                     }
                 },
                 move |bounds, _, window, _| {
-                    paint_graph(&graph, bounds, scroll, &lane_colors, selected_node, c, window);
+                    paint_graph(&graph, bounds, scroll, &lane_colors, &tick_xs, selected_node, c, window);
                 },
             )
             .absolute()
@@ -103,13 +117,15 @@ impl Render for ThreadGraph {
             .size_full()
         };
 
-        root.on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
-            .on_mouse_move(cx.listener(Self::on_mouse_move))
-            .on_scroll(cx.listener(Self::on_scroll))
-            .child(canvas)
-            .children(nodes)
-            .child(self.render_axis(&graph, scroll, visible, c))
-            .child(self.render_gutter(&graph, scroll, &lane_colors, focused, c, cx))
+        root.child(
+            area.on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
+                .on_mouse_move(cx.listener(Self::on_mouse_move))
+                .on_scroll(cx.listener(Self::on_scroll))
+                .child(canvas)
+                .children(nodes)
+                .child(self.render_axis(&graph, scroll, visible, &ticks, c))
+                .child(self.render_gutter(&graph, scroll, &lane_colors, focused, c, cx)),
+        )
     }
 }
 
@@ -119,6 +135,7 @@ impl ThreadGraph {
         &self,
         n: usize,
         rect: Rect,
+        inset: f32,
         info: Option<&EventInfo>,
         color: Hsla,
         selected: bool,
@@ -157,6 +174,7 @@ impl ThreadGraph {
                     .flex_1()
                     .min_w_0()
                     .px_2()
+                    .pl(px(8. + inset))
                     .justify_center()
                     .child(
                         h_flex()

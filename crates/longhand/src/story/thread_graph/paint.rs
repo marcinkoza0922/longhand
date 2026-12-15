@@ -1,19 +1,24 @@
-//! Painting under the thread graph's nodes: the lanes' bands, the divider
-//! before the undated events, and the edges as orthogonal routes with
-//! rounded corners and arrowheads.
+//! Painting under the thread graph's nodes: the lanes' bands, the axis's
+//! tick lines and breaks (to scale), the divider before the undated
+//! events, and the edges as orthogonal routes with rounded corners and
+//! arrowheads.
 
 use gpui_kit::*;
 
-use super::layout::{Edge, EdgeKind, Graph, LANE_H, Pt, Rect};
+use super::layout::axis::BREAK_W;
+use super::layout::{Edge, EdgeKind, Graph, Pt, Rect};
 use super::{Colors, GUTTER_W, HEADER_H};
 
-/// Paint the lanes' bands, the divider before the undated events and the
-/// edges, under the nodes.
+/// Paint the lanes' bands, the tick lines at `ticks` (content x) and the
+/// breaks, the divider before the undated events and the edges, under the
+/// nodes.
+#[expect(clippy::too_many_arguments, reason = "a paint helper: what to paint, where, and the window")]
 pub(super) fn paint_graph(
     graph: &Graph,
     bounds: Bounds<Pixels>,
     scroll: Pt,
     lane_colors: &[Hsla],
+    ticks: &[f32],
     selected: Option<usize>,
     c: Colors,
     window: &mut Window,
@@ -29,10 +34,33 @@ pub(super) fn paint_graph(
         let lane_color = |l: usize| lane_colors.get(l).copied().unwrap_or(c.muted);
         for (l, lane) in graph.lanes.iter().enumerate() {
             let top = origin.y + px(lane.top);
-            let band = Bounds::new(point(area.origin.x, top), size(area.size.width, px(LANE_H)));
+            let band = Bounds::new(point(area.origin.x, top), size(area.size.width, px(lane.height)));
             window.paint_quad(fill(band, lane_color(l).opacity(0.05)));
-            let line = Bounds::new(point(area.origin.x, top + px(LANE_H - 1.)), size(area.size.width, px(1.)));
+            let line = Bounds::new(point(area.origin.x, top + px(lane.height - 1.)), size(area.size.width, px(1.)));
             window.paint_quad(fill(line, c.border));
+        }
+        let bottom = origin.y + px(graph.height);
+        for &x in ticks {
+            let line = Bounds::new(point(origin.x + px(x), area.origin.y), size(px(1.), bottom - area.origin.y));
+            window.paint_quad(fill(line, c.border.opacity(0.5)));
+        }
+        for b in graph.axis.iter().flat_map(|axis| &axis.breaks) {
+            if b.x + BREAK_W < visible.x || b.x > visible.x + visible.w {
+                continue;
+            }
+            // The break hides what's under it, with two slanted lines.
+            let left = origin.x + px(b.x);
+            let band = Bounds::new(point(left, area.origin.y), size(px(BREAK_W), bottom - area.origin.y));
+            window.paint_quad(fill(band, c.background));
+            let middle = b.x + BREAK_W / 2.;
+            for dx in [-4., 4.] {
+                let mut path = PathBuilder::stroke(px(1.));
+                path.move_to(point(origin.x + px(middle + dx - 5.), bottom));
+                path.line_to(point(origin.x + px(middle + dx + 5.), area.origin.y));
+                if let Ok(path) = path.build() {
+                    window.paint_path(path, c.muted.opacity(0.6));
+                }
+            }
         }
         if let Some(x) = graph.undated_divider() {
             let mut path = PathBuilder::stroke(px(1.)).dash_array(&[px(4.), px(4.)]);

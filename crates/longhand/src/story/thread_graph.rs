@@ -6,10 +6,16 @@
 //! and edges on a canvas, nodes and titles as elements), scrolls it both
 //! ways, and moves the selection with the keyboard and the mouse.
 //!
+//! The graph is spaced **by order** (a column per event) or **to scale**
+//! (along story time, with zoom), switched in the toolbar
+//! (`docs/design/ui/views/thread-graph.md#to-scale-milestone-10`).
+//!
 //! This module holds the view's state and selection; [`model`] says what
 //! the lanes and nodes show, [`render`] draws them over what [`paint`]
-//! paints, [`headers`] draws the axis and the lane titles, and
-//! [`navigation`] scrolls and handles the mouse and the keys.
+//! paints, [`headers`] draws the axis and the lane titles, [`ticks`] says
+//! where the axis to scale is labelled, [`toolbar`] draws the toolbar,
+//! [`zoom`] switches the spacing and zooms, and [`navigation`] scrolls and
+//! handles the mouse and the keys.
 
 mod headers;
 mod layout;
@@ -17,6 +23,9 @@ mod model;
 mod navigation;
 mod paint;
 mod render;
+mod ticks;
+mod toolbar;
+mod zoom;
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -26,7 +35,7 @@ use gpui_kit::*;
 use longhand_core::num::LossyFrom as _;
 use longhand_core::{Project, Slug};
 
-use self::layout::{Pt, Selection, Step};
+use self::layout::{Pt, Selection, Spacing, Step};
 use self::model::Model;
 use super::StoryEvent;
 use crate::binder::BinderRef;
@@ -52,6 +61,14 @@ actions!(
         OpenSelected,
         /// Open the thread of the selected node's lane.
         OpenThread,
+        /// Switch between spacing by order and to scale.
+        ToggleSpacing,
+        /// Zoom in (to scale).
+        ZoomIn,
+        /// Zoom out (to scale).
+        ZoomOut,
+        /// Fit the dated events to the view's width (to scale).
+        ZoomFit,
     ]
 );
 
@@ -59,6 +76,8 @@ actions!(
 const GUTTER_W: f32 = 188.;
 /// The height of the axis along the top.
 const HEADER_H: f32 = 28.;
+/// The height of the toolbar over the graph.
+const TOOLBAR_H: f32 = 36.;
 /// Space kept between the selection and the edge of the view when
 /// scrolling to it.
 const REVEAL_MARGIN: f32 = 24.;
@@ -91,7 +110,11 @@ pub struct ThreadGraph {
     selected: Option<Selection>,
     /// How far the content is scrolled, right and down.
     scroll: Pt,
-    /// The view's bounds when last drawn.
+    /// Spaced along story time rather than by order.
+    to_scale: bool,
+    /// The zoom to scale, in pixels per second; `None`: fitted to the view.
+    scale: Option<f64>,
+    /// The bounds of the part under the toolbar when last drawn.
     viewport: Rc<Cell<Bounds<Pixels>>>,
     /// Scroll to the selection once the view's size is known.
     reveal_pending: bool,
@@ -103,13 +126,15 @@ impl EventEmitter<StoryEvent> for ThreadGraph {}
 impl ThreadGraph {
     pub fn new(project: &Project, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let _ = window;
-        let model = Model::build(project);
+        let model = Model::build(project, Spacing::Order);
         let selected = model.graph.first_selection();
         Self {
             focus: cx.focus_handle(),
             model,
             selected,
             scroll: Pt::default(),
+            to_scale: false,
+            scale: None,
             viewport: Rc::default(),
             reveal_pending: true,
             drag: None,
@@ -121,7 +146,10 @@ impl ThreadGraph {
     /// exists.
     pub fn project_changed(&mut self, project: &Project, cx: &mut Context<Self>) {
         let before = self.selection_key();
-        self.model = Model::build(project);
+        self.model = Model::build(project, Spacing::Order);
+        if self.to_scale {
+            self.model.relayout(self.spacing());
+        }
         let selected = before.as_ref().and_then(|key| self.find(key)).or_else(|| self.model.graph.first_selection());
         self.selected = selected;
         let item = |key: Option<SelectionKey>| key.map(|key| (key.event, key.thread));
@@ -156,7 +184,7 @@ impl ThreadGraph {
     }
 
     /// Modes to remember between sessions (kept in UI state): the
-    /// selection and the scroll position.
+    /// selection, the scroll position, the spacing and the zoom.
     pub fn view_state(&self) -> toml::Table {
         let mut state = toml::Table::new();
         if let Some(key) = self.selection_key() {
@@ -167,12 +195,20 @@ impl ThreadGraph {
         }
         state.insert("scroll_x".into(), f64::from(self.scroll.x.round()).into());
         state.insert("scroll_y".into(), f64::from(self.scroll.y.round()).into());
+        state.insert("spacing".into(), if self.to_scale { "scale" } else { "order" }.into());
+        if let Some(scale) = self.scale {
+            state.insert("scale".into(), scale.into());
+        }
         state
     }
 
     /// Restore what [`Self::view_state`] saved; unknown or stale values
     /// are ignored.
     pub fn restore_view_state(&mut self, state: &toml::Table, cx: &mut Context<Self>) {
+        let number = |key: &str| state.get(key).and_then(|v| v.as_float().or(v.as_integer().map(f64::lossy_from)));
+        self.to_scale = state.get("spacing").and_then(|v| v.as_str()) == Some("scale");
+        self.scale = number("scale").filter(|s| s.is_finite() && *s > 0.);
+        self.relayout();
         let slug = |key: &str| state.get(key).and_then(|v| v.as_str()).and_then(|s| Slug::new(s).ok());
         if state.contains_key("thread") {
             let key = SelectionKey { event: slug("event"), thread: slug("thread"), column: 0 };
@@ -180,7 +216,6 @@ impl ThreadGraph {
                 self.selected = Some(selection);
             }
         }
-        let number = |key: &str| state.get(key).and_then(|v| v.as_float().or(v.as_integer().map(f64::lossy_from)));
         if let Some(x) = number("scroll_x") {
             self.scroll.x = f32::lossy_from(x.max(0.));
         }

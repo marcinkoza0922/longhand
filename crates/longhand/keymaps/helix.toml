@@ -300,7 +300,8 @@ context = "KnowledgeView"
 
 [[section]]
 # The thread graph: h j k l move between nodes, `g h` and `g l` go to the
-# lane's first and last node, Enter opens, `t` opens the node's thread.
+# lane's first and last node, Enter opens, `t` opens the node's thread;
+# `s` switches the spacing, + and - zoom to scale, = fits.
 context = "ThreadGraph"
 
 [section.bindings]
@@ -311,6 +312,10 @@ context = "ThreadGraph"
 "g h" = "thread_graph::SelectLaneStart"
 "g l" = "thread_graph::SelectLaneEnd"
 "t" = "thread_graph::OpenThread"
+"s" = "thread_graph::ToggleSpacing"
+"+" = "thread_graph::ZoomIn"
+"-" = "thread_graph::ZoomOut"
+"=" = "thread_graph::ZoomFit"
 "leader r" = "workspace::ShowReview"
 "leader d" = "workspace::ShowDiagnostics"
 "leader H" = "workspace::ShowHistory"

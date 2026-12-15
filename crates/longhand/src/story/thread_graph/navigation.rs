@@ -4,7 +4,7 @@
 
 use gpui_kit::*;
 
-use super::layout::{LANE_H, Pt, Selection, Step};
+use super::layout::{Pt, Selection, Step};
 use super::{
     DRAG_SLOP, Drag, GUTTER_W, HEADER_H, OpenSelected, OpenThread, REVEAL_MARGIN, SelectDown, SelectLaneEnd,
     SelectLaneStart, SelectLeft, SelectRight, SelectUp, ThreadGraph,
@@ -41,7 +41,7 @@ impl ThreadGraph {
             Some(Selection::Lane(l)) => (None, l),
             None => return,
         };
-        let Some(top) = graph.lanes.get(lane).map(|lane| lane.top) else { return };
+        let Some((top, bottom)) = graph.lanes.get(lane).map(|lane| (lane.top, lane.bottom())) else { return };
         let scroll_to = |scroll: &mut f32, start: f32, end: f32, size: f32| {
             if end + REVEAL_MARGIN > *scroll + size {
                 *scroll = end + REVEAL_MARGIN - size;
@@ -51,13 +51,27 @@ impl ThreadGraph {
             }
         };
         if let Some((x0, x1)) = x_range {
-            scroll_to(&mut self.scroll.x, x0, x1, w);
+            // A node wider than the view (a long fuzzy time to scale): its
+            // start.
+            scroll_to(&mut self.scroll.x, x0, x1.min(x0 + w - 2. * REVEAL_MARGIN), w);
         }
-        scroll_to(&mut self.scroll.y, top + REVEAL_MARGIN, top + LANE_H - REVEAL_MARGIN, h);
+        // The node's row, and the whole lane where it fits.
+        if let Some(Selection::Node(n)) = self.selected
+            && let Some(node) = graph.nodes.get(n)
+        {
+            scroll_to(&mut self.scroll.y, node.rect.y, node.rect.bottom(), h);
+        }
+        if bottom - top <= h {
+            scroll_to(&mut self.scroll.y, top + REVEAL_MARGIN, bottom - REVEAL_MARGIN, h);
+        }
         self.clamp_scroll();
     }
 
     pub(super) fn on_scroll(&mut self, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if event.modifiers.control {
+            self.wheel_zoom(event, cx);
+            return;
+        }
         let delta = event.delta.pixel_delta(window.line_height());
         let (mut dx, mut dy) = (f32::from(delta.x), f32::from(delta.y));
         if event.modifiers.shift && dx == 0. {

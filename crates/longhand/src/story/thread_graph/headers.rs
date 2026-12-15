@@ -5,14 +5,18 @@
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use longhand_core::num::LossyFrom as _;
 
-use super::layout::{Graph, LANE_H, Pt, Rect, Selection};
+use super::layout::axis::BREAK_W;
+use super::layout::{Graph, Pt, Rect, Selection};
+use super::ticks::Tick;
 use super::{Colors, GUTTER_W, HEADER_H, PINNED_YEAR_W, ThreadGraph};
 
 impl ThreadGraph {
-    /// The axis along the top: the year where it changes, and where the
-    /// undated events start.
-    pub(super) fn render_axis(&self, graph: &Graph, scroll: Pt, visible: Rect, c: Colors) -> AnyElement {
+    /// The axis along the top: by order, the year where it changes; to
+    /// scale, whole units of the calendar and how long each break is; and
+    /// where the undated events start.
+    pub(super) fn render_axis(&self, graph: &Graph, scroll: Pt, visible: Rect, ticks: &[Tick], c: Colors) -> AnyElement {
         let label = |x: f32, text: SharedString, italic: bool| {
             div()
                 .absolute()
@@ -31,17 +35,44 @@ impl ThreadGraph {
                 .child(text)
         };
         let in_sight = |x: f32| x + 200. > visible.x && x < visible.x + visible.w;
-        // The year scrolled past stays at the left edge until the next one
-        // pushes it out.
-        let years: Vec<(f32, SharedString)> =
-            self.model.years.iter().map(|(column, year)| (graph.column_x(*column), year.clone())).collect();
-        let current = years.iter().rposition(|(x, _)| *x < visible.x);
-        let years = years.iter().enumerate().filter_map(|(i, (x, year))| {
-            if Some(i) == current {
-                let next = years.get(i + 1).map_or(f32::MAX, |(x, _)| *x);
-                return Some(label(visible.x.min(next - PINNED_YEAR_W), year.clone(), false));
-            }
-            in_sight(*x).then(|| label(*x, year.clone(), false))
+        // The label scrolled past stays at the left edge until the next one
+        // pushes it out. To scale, it says what the left edge is in.
+        let labels: Vec<(f32, SharedString)> = match &graph.axis {
+            None => self.model.years.iter().map(|(column, year)| (graph.column_x(*column), year.clone())).collect(),
+            Some(_) => ticks.iter().map(|tick| (tick.x, tick.label.clone())).collect(),
+        };
+        let current = labels.iter().rposition(|(x, _)| *x < visible.x);
+        let next = labels.iter().find(|(x, _)| *x >= visible.x).map_or(f32::MAX, |(x, _)| *x);
+        let pinned = match &graph.axis {
+            // To scale: what the left edge is in, unless a label is there.
+            Some(axis) if next > visible.x + 1. => super::ticks::current(axis, &self.model.calendars, visible.x)
+                .map(|text| (visible.x.min(next - label_width(&text).max(PINNED_YEAR_W)), text)),
+            Some(_) => None,
+            None => current
+                .and_then(|i| labels.get(i))
+                .map(|(_, text)| (visible.x.min(next - PINNED_YEAR_W), text.clone())),
+        };
+        let years = (labels.iter().filter(|(x, _)| *x >= visible.x && in_sight(*x)))
+            .map(|(x, text)| label(*x, text.clone(), false))
+            .chain(pinned.map(|(x, text)| label(x, text, false)));
+        let breaks = graph.axis.iter().flat_map(|axis| &axis.breaks).filter(|b| in_sight(b.x)).map(|b| {
+            let gap = self.model.calendars.gap(b.from, b.to);
+            let gap = gap.strip_suffix(" later").unwrap_or(&gap).to_owned();
+            div()
+                .absolute()
+                .left(px(b.x - scroll.x))
+                .top_0()
+                .w(px(BREAK_W))
+                .h_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(c.background)
+                .text_xs()
+                .italic()
+                .text_color(c.muted)
+                .whitespace_nowrap()
+                .child(gap)
         });
         let undated = graph.undated_divider().or((graph.dated_columns == 0).then_some(graph.column_x(0)));
         div()
@@ -55,6 +86,7 @@ impl ThreadGraph {
             .border_b_1()
             .border_color(c.border)
             .children(years)
+            .children(breaks)
             .children(undated.filter(|x| in_sight(*x)).map(|x| label(x, "Undated".into(), true)))
             .into_any_element()
     }
@@ -81,7 +113,7 @@ impl ThreadGraph {
                 .left_0()
                 .top(px(HEADER_H + lane.top - scroll.y))
                 .w(px(GUTTER_W))
-                .h(px(LANE_H))
+                .h(px(lane.height))
                 .p_1()
                 .border_b_1()
                 .border_color(c.border)
@@ -94,7 +126,7 @@ impl ThreadGraph {
                         .border_1()
                         .border_color(if selected && focused { c.ring } else { transparent_black() })
                         .when(selected, |d| d.bg(if focused { c.selected_bg } else { c.selected_bg.opacity(0.6) }))
-                        .child(div().flex_none().w(px(4.)).h(px(LANE_H - 28.)).rounded(px(2.)).bg(color))
+                        .child(div().flex_none().w(px(4.)).h(px(lane.height - 28.)).rounded(px(2.)).bg(color))
                         .child(
                             v_flex()
                                 .flex_1()
@@ -157,8 +189,13 @@ impl ThreadGraph {
                     .border_color(c.border)
                     .text_xs()
                     .text_color(c.muted)
-                    .child("Threads · story order →"),
+                    .child(if graph.axis.is_some() { "Threads · story time →" } else { "Threads · story order →" }),
             )
             .into_any_element()
     }
+}
+
+/// About how wide an axis label is (small text), to keep labels apart.
+pub(super) fn label_width(text: &str) -> f32 {
+    f32::lossy_from(text.chars().count()) * 6.5 + 12.
 }

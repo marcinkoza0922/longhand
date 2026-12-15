@@ -170,7 +170,7 @@ impl Calendar {
     }
 
     /// The average length of a year in days, over the leap rule's cycle.
-    pub(super) fn average_year_days(&self) -> f64 {
+    pub fn average_year_days(&self) -> f64 {
         let mut leap_share = 0.0;
         if let Some(leap) = self.leap.as_ref().filter(|leap| leap.every > 0) {
             let every = i128::from(leap.every);

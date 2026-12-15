@@ -355,12 +355,16 @@ See [Review](agents.md#review) and [History](files.md#history).
 | **Knowledge: open the selected fact** | {knowledge_view::OpenFact} |
 | **Knowledge: open the selected character** | {knowledge_view::OpenCharacter} |
 
-**Thread graph.** The arrow keys move between nodes (`h` `j` `k` `l` in Helix and Vim); `Home` and `End` go to the ends of the lane (`g h` and `g l` in Helix, `0` and `$` in Vim). `Escape` goes to the binder.
+**Thread graph.** The arrow keys move between nodes (`h` `j` `k` `l` in Helix and Vim); `Home` and `End` go to the ends of the lane (`g h` and `g l` in Helix, `0` and `$` in Vim). `s` switches between by order and to scale; to scale, `+` and `-` zoom, `=` fits, and `Ctrl` with the wheel zooms around the pointer. `Escape` goes to the binder.
 
 | Command | Key |
 |---|---|
 | **Open the selected event or thread** | {thread_graph::OpenSelected} |
 | **Open the selected event's thread** | {thread_graph::OpenThread} |
+| **Thread graph: switch spacing (by order, to scale)** | {thread_graph::ToggleSpacing} |
+| **Thread graph: zoom in** | {thread_graph::ZoomIn} |
+| **Thread graph: zoom out** | {thread_graph::ZoomOut} |
+| **Thread graph: fit to the view** | {thread_graph::ZoomFit} |
 
 See [Story records and views](story.md).
 

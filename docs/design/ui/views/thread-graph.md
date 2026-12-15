@@ -44,3 +44,67 @@ Settled while building it:
 - **Following changes.** The selection follows its event to another
   lane if it moves; if the event is gone, the nearest node in the
   same lane. UI state keeps the selection and the scroll position.
+
+## To scale (milestone 10)
+
+A second way to space the graph out: along story time, so the distance
+between two events shows how far apart they happen. The one-column-per-event
+layout above stays the default.
+
+- **Switching.** A toolbar over the graph has a **Spacing** chip pair, **By
+  order** and **To scale**; `s` switches between them in every keymap. The
+  toolbar also has the zoom buttons (to scale only) and a summary
+  ("3 threads · 12 events · 2 undated"). The spacing and the zoom are kept
+  in UI state with the selection and the scroll position. Switching keeps
+  the selection, and scrolls to it.
+- **The x axis** is the default calendar's tick line (`Span` ticks are
+  seconds), linear within each stretch. A node's left edge is at its
+  event's start. A fuzzy time (a year, a month, a range) makes its node as
+  wide as the span when that is wider than a node, so it reads as a bar;
+  its title stays at the left edge of the view while the bar is scrolled
+  through. Undated events (and those whose time doesn't resolve) come
+  after all the dated ones, past the dashed divider, a column each as in
+  By order.
+- **Breaks.** An empty stretch wider than 640 px at the current zoom (no
+  node starts or runs through it) is cut down to a 96 px break, drawn as
+  two short slanted lines across the axis and the lanes, labelled with its
+  length on the axis ("25 years", from `Calendars::gap`). So a prologue 25
+  years before the story doesn't leave screens of empty space. Breaks are
+  worked out again at each zoom level.
+- **Crowding.** Nodes in a lane that would overlap, or come closer than the
+  usual gap between columns, are stacked in **sub-rows**, as in a Gantt
+  chart: each node goes in the first row it fits in, from the left, and the
+  lane grows by a row's height for each. Every title stays readable.
+- **Edges** still never cross a node, but they no longer have the grid's
+  gaps to run in. Between nodes in the same row with nothing in between,
+  a thread edge is a straight line. Otherwise a route leaves the node from
+  the bottom (or the top, towards a row above; a `leads_to` link in the
+  same row leaves from the top), runs along the free channel between rows,
+  goes down or up across the rows in between at a point where none of them
+  has a node (the nearest one to the two nodes), and runs along the channel
+  next to the other node into it. A shared event's nodes start at the same
+  time, so its line is straight down when no node is in the way. Runs that
+  overlap in a channel get different levels, as before.
+- **Zoom.** `+` and `-` zoom in and out by a quarter (also `Ctrl+=` and
+  `Ctrl+-` in Standard), around the selected node's start if it is dated
+  and in sight, else the middle of the view; `=` (also `Ctrl+0` in
+  Standard) fits the dated events to the view's width as if there were no
+  breaks, so all of story time is in sight, and the graph stays fitted as
+  the view is resized until it is zoomed. (Fitting with breaks would fit
+  any sparse story at the closest zoom, each event alone between breaks.) `Ctrl` with the wheel zooms around the pointer. The
+  graph opens fitted the first time. Zoom goes from fitted (or a thousand
+  years across the view, if that is less) down to an hour across 400 px,
+  and stops before the graph would be wider than 4,000,000 px (pixel
+  positions are `f32`). In By order, the zoom keys do nothing and the
+  buttons are disabled.
+- **The axis** labels whole units of the default calendar: years (every
+  1, 2, 5, 10, 20, 50, … years), months, days or hours, the finest whose
+  labels are at least 96 px apart, each with a tick line down through the
+  lanes, faintly. A label that would run into the one before it is left
+  out (the hours after a day's longer label). The left edge always says
+  what it is in (the year, month or day; the day when the axis is in
+  hours), pushed out by the next label, as the year is in By order.
+- **Keys.** As in By order, with sub-rows taken as rows: Left and Right go
+  along the lane in time order (by start, then row); Up and Down go to the
+  nearest node by x in the row above or below, which may be in the same
+  lane, else the next lane's nearest row, or its title.
