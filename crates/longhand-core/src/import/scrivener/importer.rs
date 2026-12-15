@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 use super::binder::{self, Binder, Item, Kind};
 use super::files::Files;
 use super::map_status;
-use super::names::{NOTES, Names, RESEARCH, safe_name};
+use super::names::{NOTES, Names, RESEARCH};
+use crate::filename::safe_name;
 use crate::import::rtf::Dropped;
 use crate::import::{ImportPlan, PlannedChapter, PlannedFile, PlannedNote, PlannedScene, PlannedSection};
 

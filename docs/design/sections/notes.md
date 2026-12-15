@@ -1,8 +1,9 @@
-# Notes (milestone 17)
+# Notes (milestone 17, done)
 
 Whatever the writer wants to keep, organised as they like. Notes are loose
 where the Codex is canonical: nothing links to them, and nothing depends on
-them. Until now `notes/` was only written by imports and read by search.
+them. Before this milestone `notes/` was only written by imports and read
+by search.
 
 ## Folders and files
 
@@ -19,15 +20,32 @@ them. Until now `notes/` was only written by imports and read by search.
   hidden files and links to outside the project are skipped.
 - A new novel's Notes is empty, and the row is shown even so.
 
+## In the binder
+
+- **A line sets Notes apart** from the Manuscript, the Codex and Story:
+  Notes is where things go that fit nowhere else, and is the freest. It is
+  a row of the tree that can't be selected; the arrow keys step over it
+  (GPUI Kit's tree stopped at such a row, so this is a change to the
+  vendored one). When a filter leaves nothing above Notes, there is no
+  line.
+- **Folders start collapsed**, and Notes itself expanded. What the writer
+  expands stays so while the project is open; a filter expands everything
+  it leaves and doesn't change that.
+- **Folders have a folder icon**, since an empty one would look like a
+  note.
+
 ## In the app
 
 - **Commands**: **New note** and **New folder**, in the selected folder, or
   beside the selected note; **New note from template…**; Rename…; **Move to
-  folder…**; Delete…. They are in the context menu and the palette.
+  folder…**; Delete…. They are in the context menu, the palette and the
+  menu bar. With something outside Notes selected, new notes go at the top.
+  `Ctrl+Shift+M` moves notes as it moves scenes.
 - **Deleting** asks and commits a snapshot first, as for scenes. A folder's
   dialog counts everything in it, unlisted files included. If some of it
   isn't in version control (too large, or ignored), the dialog names those
-  files and the folder can't be deleted from the app.
+  files and the folder can't be deleted from the app. The same goes for a
+  single note.
 - **A note opens in the prose editor**, with its views, spelling and
   grammar, history and find. Names of Codex entries are linked in it, to
   open them; that doesn't count as a mention, and the inspector's
@@ -60,6 +78,8 @@ Maybe Tobin's father? Decide before Part Two.
 - Frontmatter without `template` is the writer's own, from another tool
   perhaps. It is shown as text and never rewritten. A `template` that
   names no type shows the fields read-only.
+- A type's field called `template` or `codex_id` can't be edited in a note,
+  which needs those keys itself.
 
 ## To the Codex and back
 
@@ -93,3 +113,8 @@ Templates other than entity types, links to notes, pictures in notes, and
 - Core: names (case, reserved characters, numbers), folders moved and
   deleted, links leading out of the project, unlisted files; a round trip
   from the Codex to Notes and back keeps the id, fields, group and prose.
+- App (`crates/longhand/src/workspace/tests/notes.rs`): the line above
+  Notes, with a filter and without; opening a note never changes its file;
+  renames and moves follow the open note; deleting a folder with files
+  version control leaves out; changes from outside; the Codex and back.
+- Fuzzing: `files` checks that a note is written as it was read.

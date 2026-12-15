@@ -9,17 +9,12 @@
 //!   beliefs and notes).
 //! - **Everything**: both, then the notes in `notes/` (`.md` and `.txt`).
 
-use std::fs;
-use std::path::Path;
-
 use serde::{Deserialize, Serialize};
 
-use crate::entity::{EntityMeta, FieldKind};
+use crate::entity::{EntityMeta, EntityType, FieldKind};
+use crate::note::{NoteMeta, NotePath};
 use crate::story::{Event, Fact, Thread};
 use crate::{Project, Slug};
-
-/// The folder of the writer's free-form notes.
-pub const NOTES_DIR: &str = "notes";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -148,31 +143,7 @@ impl Doc {
     pub fn entity(project: &Project, meta: &EntityMeta, prose: &str) -> Self {
         let ty = project.entity_type(&meta.kind);
         let mut fields = vec![(Field::Name, meta.name.clone())];
-        fields.extend(meta.aliases.iter().enumerate().map(|(i, a)| (Field::Alias(i), a.clone())));
-        for def in ty.map(|t| t.fields.as_slice()).unwrap_or_default() {
-            match (def.kind, meta.extra.get(&def.key)) {
-                (FieldKind::Text | FieldKind::Longtext, Some(serde_json::Value::String(text))) => {
-                    fields.push((Field::Value(def.key.clone()), text.clone()));
-                }
-                (FieldKind::List, Some(serde_json::Value::Array(items))) => {
-                    for (i, item) in items.iter().enumerate() {
-                        if let serde_json::Value::String(text) = item {
-                            fields.push((Field::Item(def.key.clone(), i), text.clone()));
-                        }
-                    }
-                }
-                (
-                    FieldKind::Text
-                    | FieldKind::Longtext
-                    | FieldKind::List
-                    | FieldKind::Number
-                    | FieldKind::Enum
-                    | FieldKind::Ref
-                    | FieldKind::Date,
-                    _,
-                ) => {}
-            }
-        }
+        fields.extend(sheet_fields(ty, meta));
         fields.push((Field::Prose, prose.to_owned()));
         let group = ty.map_or_else(|| meta.kind.to_string(), |t| t.name.clone());
         Self { target: DocRef::Entity(meta.id.clone()), title: meta.name.clone(), group, fields }
@@ -203,6 +174,18 @@ impl Doc {
         Self { target: DocRef::Thread(thread.id.clone()), title: thread.title.clone(), group: "Threads".into(), fields }
     }
 
+    /// A note with this prose and, if it has a template, these fields (an
+    /// open note's, not saved yet, or the project's).
+    pub fn note(project: &Project, path: &NotePath, meta: Option<&NoteMeta>, prose: &str) -> Self {
+        let mut fields = Vec::new();
+        if let Some(meta) = meta {
+            let ty = meta.kind().and_then(|kind| project.entity_type(&kind));
+            fields.extend(sheet_fields(ty, &meta.as_entity(path.name())));
+        }
+        fields.push((Field::Prose, prose.to_owned()));
+        Self { target: DocRef::Note(path.to_project()), title: path.to_string(), group: "Notes".into(), fields }
+    }
+
     /// A field's text.
     pub fn text(&self, field: &Field) -> Option<&str> {
         self.fields.iter().find(|(f, _)| f == field).map(|(_, text)| text.as_str())
@@ -216,8 +199,7 @@ pub struct Corpus {
 }
 
 impl Corpus {
-    /// The project's documents in `scope`, as last loaded or saved (notes
-    /// read from disk).
+    /// The project's documents in `scope`, as last loaded or saved.
     pub fn build(project: &Project, scope: Scope) -> Self {
         let mut docs = Vec::new();
         if matches!(scope, Scope::Manuscript | Scope::Everything) {
@@ -227,7 +209,7 @@ impl Corpus {
             codex(project, &mut docs);
         }
         if scope == Scope::Everything {
-            notes(project.root(), &mut docs);
+            docs.extend(project.notes().map(|(path, note)| Doc::note(project, path, note.meta(), note.prose())));
         }
         Self { docs }
     }
@@ -295,32 +277,33 @@ fn codex(project: &Project, docs: &mut Vec<Doc>) {
     docs.extend(by_title(project.records::<Thread>().values().map(Doc::thread).collect()));
 }
 
-/// Notes: `.md` and `.txt` files under `notes/`, at any depth, by path.
-/// Hidden files and folders are skipped, and so is anything unreadable.
-fn notes(root: &Path, docs: &mut Vec<Doc>) {
-    let mut found = Vec::new();
-    collect_notes(&root.join(NOTES_DIR), NOTES_DIR, &mut found);
-    found.sort();
-    for path in found {
-        let Ok(text) = fs::read_to_string(root.join(&path)) else { continue };
-        let title = path.strip_prefix("notes/").unwrap_or(&path).to_owned();
-        docs.push(Doc { target: DocRef::Note(path), title, group: "Notes".into(), fields: vec![(Field::Prose, text)] });
-    }
-}
-
-fn collect_notes(dir: &Path, relative: &str, out: &mut Vec<String>) {
-    let Ok(entries) = fs::read_dir(dir) else { return };
-    for entry in entries.flatten() {
-        let Some(name) = entry.file_name().to_str().map(str::to_owned) else { continue };
-        if name.starts_with('.') {
-            continue;
+/// The text in a sheet's form: its aliases and its type's text and list
+/// fields.
+fn sheet_fields(ty: Option<&EntityType>, meta: &EntityMeta) -> Vec<(Field, String)> {
+    let mut fields: Vec<_> = meta.aliases.iter().enumerate().map(|(i, a)| (Field::Alias(i), a.clone())).collect();
+    for def in ty.map(|t| t.fields.as_slice()).unwrap_or_default() {
+        match (def.kind, meta.extra.get(&def.key)) {
+            (FieldKind::Text | FieldKind::Longtext, Some(serde_json::Value::String(text))) => {
+                fields.push((Field::Value(def.key.clone()), text.clone()));
+            }
+            (FieldKind::List, Some(serde_json::Value::Array(items))) => {
+                for (i, item) in items.iter().enumerate() {
+                    if let serde_json::Value::String(text) = item {
+                        fields.push((Field::Item(def.key.clone(), i), text.clone()));
+                    }
+                }
+            }
+            (
+                FieldKind::Text
+                | FieldKind::Longtext
+                | FieldKind::List
+                | FieldKind::Number
+                | FieldKind::Enum
+                | FieldKind::Ref
+                | FieldKind::Date,
+                _,
+            ) => {}
         }
-        let path = entry.path();
-        let rel = format!("{relative}/{name}");
-        if path.is_dir() {
-            collect_notes(&path, &rel, out);
-        } else if path.extension().is_some_and(|e| e == "md" || e == "txt") {
-            out.push(rel);
-        }
     }
+    fields
 }

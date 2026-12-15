@@ -277,7 +277,6 @@ impl SceneEditor {
         self.selection_words
     }
 
-    #[cfg(test)]
     pub fn view(&self) -> ViewMode {
         self.view
     }

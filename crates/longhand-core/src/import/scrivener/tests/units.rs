@@ -2,7 +2,8 @@
 //! table, safe and unique file names, and counting comments.
 use super::*;
 use crate::import::scrivener::importer::documents::count_comments;
-use crate::import::scrivener::names::{NOTES, Names, RESEARCH, safe_name};
+use crate::filename::safe_name;
+use crate::import::scrivener::names::{NOTES, Names, RESEARCH};
 
 #[test]
 fn status_table() {

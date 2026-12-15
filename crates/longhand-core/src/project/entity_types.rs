@@ -156,6 +156,8 @@ impl Project {
         for sheet in &sheets {
             self.check_entity_unchanged_on_disk(sheet)?;
         }
+        let notes = self.notes_of_template(id);
+        self.check_notes_on_disk(&notes)?;
 
         let old_path = self.entity_type_path(id);
         ty.id = Some(new_id.clone());
@@ -184,7 +186,7 @@ impl Project {
             }
         }
         self.sort_entity_types();
-        Ok(())
+        notes.iter().try_for_each(|note| self.set_note_template(note, Some(new_id)))
     }
 
     /// Delete an entity type. Refused while it has entities.

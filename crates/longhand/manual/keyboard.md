@@ -148,7 +148,7 @@ Pickers find something by name and take you there. They match the same way as th
 |---|---|---|
 | **Go to scene…** | {picker::Scenes} | Scenes, with their chapter |
 | **Go to entity…** | {picker::Entities} | Codex entries, by name or alias ("the Voss girl" finds Mara), with their type |
-| **Go to anything…** | {picker::Everything} | Parts, chapters, scenes and Codex entries |
+| **Go to anything…** | {picker::Everything} | Parts, chapters, scenes, Codex entries and notes |
 | **Go to recent…** | {picker::Recent} | What you opened recently, most recent first. The item that is open is left out, so pressing it twice goes back and forth between two |
 | **Go to annotation…** | {picker::Annotations} | The open scene's comments and suggestions, open ones first; see [Annotations](annotations.md#comments-and-suggestions) |
 | **Search the manual…** | {picker::Manual} | Every section of this manual, by heading and text; see [Getting help](getting-started.md#getting-help) |
@@ -267,7 +267,7 @@ Every command, with its key in your keymap.
 | **Mark reviewed** | {workspace::MarkConfirmed} |
 | **Rename…** | {workspace::RenameItem} |
 | **Change ID…** | {workspace::ChangeItemId} |
-| **Move scene or section to…** | {workspace::MoveTo} |
+| **Move scene, section or note to…** | {workspace::MoveTo} |
 | **Switch editor view** | {workspace::CycleEditorView} |
 | **Toggle binder** | {workspace::ToggleBinder} |
 | **Toggle inspector** | {workspace::ToggleInspector} |

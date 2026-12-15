@@ -36,7 +36,10 @@ The writer reviews everything an agent does.
 5. **Stay grounded in the text.** Codex entries record what the manuscript
    says. Say so when you infer something; when in doubt, ask the writer in
    a comment rather than guess.
-6. Resolve only your own annotations. Don't delete or rewrite the writer's
+6. **Notes aren't canon.** What `notes/` says may be an old idea or a
+   maybe: it is never evidence for a Codex entry or a finding, even when a
+   note has the fields of an entity. Cite the manuscript. Don't write there.
+7. Resolve only your own annotations. Don't delete or rewrite the writer's
    work or other agents' unless asked.
 
 ## Layout
@@ -55,7 +58,8 @@ The writer reviews everything an agent does.
 | `knowledge/<id>.toml` | Facts: who knows what, and from when |
 | `threads/<id>.toml` | Plot threads: main plot, subplots, arcs |
 | `findings/<id>.toml` | Findings: plot holes, loose ends and other problems in the story |
-| `notes/`, `research/` | The writer's free-form notes and reference material |
+| `notes/` | The writer's scratch space: ideas, drafts, things undecided. `search` with scope `everything` finds them |
+| `research/` | The writer's reference material |
 
 ## File formats
 

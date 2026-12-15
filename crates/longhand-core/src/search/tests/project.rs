@@ -43,6 +43,7 @@ fn project() -> (tempfile::TempDir, Project) {
     fs::create_dir_all(project.root().join("notes/old")).unwrap();
     fs::write(project.root().join("notes/old/names.md"), "Calder was Kade once.").unwrap();
     fs::write(project.root().join("notes/.hidden.md"), "Calder").unwrap();
+    project.refresh();
     (dir, project)
 }
 

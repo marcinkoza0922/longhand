@@ -122,6 +122,7 @@ impl Workspace {
             Doc::Calendar(editor) => (None, Some(editor.clone())),
             Doc::Scene(_)
             | Doc::Entity(_)
+            | Doc::Note(_)
             | Doc::Type(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
@@ -186,6 +187,7 @@ impl Workspace {
             Doc::Calendar(_) => None,
             Doc::Scene(_)
             | Doc::Entity(_)
+            | Doc::Note(_)
             | Doc::Type(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)

@@ -1,0 +1,37 @@
+//! Refreshing Notes: folders and files added, changed, moved or removed.
+
+use super::{ExternalChanges, Seen};
+use crate::Project;
+use crate::note::{NOTES_DIR, Note};
+use crate::project::notes::{self, Listing};
+
+impl Project {
+    pub(super) fn refresh_notes(&mut self, changes: &mut ExternalChanges) {
+        let Listing { notes: listed, folders } = notes::list(&self.root);
+        if self.notes.folders != folders {
+            self.notes.folders = folders;
+            changes.note_folders = true;
+        }
+        self.notes.notes.retain(|path, _| {
+            let keep = listed.contains(path);
+            if !keep {
+                changes.notes.insert(path.clone());
+            }
+            keep
+        });
+        for path in listed {
+            let file = self.note_file(&path);
+            if self.disk.check(&file) != Seen::Changed {
+                continue;
+            }
+            let Some(text) = self.read_or_report(&file) else { continue };
+            self.replace_problems(&file, []);
+            if self.note(&path).is_none_or(|note| note.to_text() != text) {
+                self.notes.notes.insert(path.clone(), Note::parse(&path, &text));
+                changes.notes.insert(path);
+            }
+        }
+        let dir = self.root.join(NOTES_DIR);
+        self.problems.retain(|p| !p.path.starts_with(&dir) || p.path.exists());
+    }
+}

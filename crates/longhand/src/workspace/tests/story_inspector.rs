@@ -402,7 +402,7 @@ fn the_binder_lists_events_in_story_order(cx: &mut TestAppContext) {
     let root = project(&dir);
     let project = Project::open(&root).unwrap();
     assert!(project.problems.is_empty(), "{:?}", project.problems);
-    let items = binder::items(&project, "");
+    let items = binder::items(&project, "", &Default::default());
     let story = items.iter().find(|i| i.id == BinderRef::Story.id()).unwrap();
     let groups: Vec<_> = story.children.iter().map(|i| i.label.to_string()).collect();
     assert_eq!(groups, ["Events", "Facts", "Threads", "Findings"]);

@@ -65,6 +65,7 @@ impl Workspace {
             Some(BinderRef::Fact(id)) => self.rename_record(RecordKind::Fact, id, window, cx),
             Some(BinderRef::Thread(id)) => self.rename_record(RecordKind::Thread, id, window, cx),
             Some(BinderRef::Calendar(id)) => self.rename_calendar(id, window, cx),
+            Some(BinderRef::Note(path) | BinderRef::NoteFolder(path)) => self.rename_note(path, window, cx),
             _ => {}
         }
     }
@@ -173,6 +174,7 @@ impl Workspace {
             BinderRef::Thread(id) => self.delete_record(RecordKind::Thread, id, window, cx),
             BinderRef::Calendar(id) => self.delete_calendar(id, window, cx),
             BinderRef::Finding(id) => self.ask_to_delete_finding(id, window, cx),
+            BinderRef::Note(path) | BinderRef::NoteFolder(path) => self.ask_to_delete_note(path, window, cx),
             // Nothing that can be deleted.
             BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {}
         }

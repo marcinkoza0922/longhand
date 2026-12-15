@@ -13,7 +13,7 @@ The manuscript is scenes in chapters, and chapters, if you like, in parts. You b
 | Rename the selected scene, chapter or part | **Rename…** ({workspace::RenameItem}) |
 | Change its ID | **Change ID…** ({workspace::ChangeItemId}) |
 | Move it earlier or later | **Move item up** ({workspace::MoveItemUp}) and **Move item down** ({workspace::MoveItemDown}) |
-| Move a scene to another chapter, or a chapter to another part | **Move scene or section to…** ({workspace::MoveTo}): pick where; it goes to the end there |
+| Move a scene to another chapter, or a chapter to another part | **Move scene, section or note to…** ({workspace::MoveTo}): pick where; it goes to the end there |
 | Delete the selected scene, chapter or part | **Delete…** ({workspace::DeleteItem}) |
 
 These act on what is selected in the binder, which follows the open scene. A new scene is called "Untitled scene" and opens at once, ready to type in; rename it when you know what it is.
@@ -24,7 +24,7 @@ These act on what is selected in the binder, which follows the open scene. A new
 
 **Deleting.** Longhand asks first. Before a scene is deleted, a snapshot is committed, so it stays in the project's history and can be restored (see [version control](files.md#version-control)). Deleting a chapter keeps its scenes: they move to **Unplaced scenes**. Deleting a part keeps its chapters, in their place in the order.
 
-**Unplaced scenes** are scene files that belong to no chapter, such as the scenes of a deleted chapter or a scene file added from outside Longhand. They are listed in their own group in the binder. Use **Move scene or section to…**, or **Move item up**, to put one back into the manuscript.
+**Unplaced scenes** are scene files that belong to no chapter, such as the scenes of a deleted chapter or a scene file added from outside Longhand. They are listed in their own group in the binder. Use **Move scene, section or note to…**, or **Move item up**, to put one back into the manuscript.
 
 The order of parts, chapters and scenes is kept in one file, `manuscript/structure.toml`, never in file names, so reordering changes only that file. See [Files and version control](files.md#the-manuscripts-structure).
 
@@ -63,15 +63,16 @@ The binder lists, from the top:
 - **Manuscript**: the parts, chapters and scenes, in reading order, each with its word count;
 - **Unplaced scenes**, if there are any;
 - **Codex**: the entity types (Characters, Locations, …), each with its [groups](codex.md#groups) and entries, then the calendars; see [The Codex](codex.md);
-- **Story**: the events in story order, the facts, the threads and the findings, in groups; see [Story records and views](story.md).
+- **Story**: the events in story order, the facts, the threads and the findings, in groups; see [Story records and views](story.md);
+- **Notes**, under a line: your own notes and folders, which the story doesn't depend on; see [Notes](notes.md).
 
 The manuscript and the Codex have an icon and a color each: their headings, parts, chapters, types and groups are in that color, while scenes and entries are in the ordinary one. A theme can [choose the colors](appearance.md#thread-colors-and-other-signals).
 
 Story records that may be out of date with the scenes they came from are marked "● stale", and a collapsed group says how many it holds. The **Findings** group says how many are open.
 
-Selecting a scene or a Codex entry opens it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on an entity type it opens the type's editor. Clicking the **Story** row's name opens [the Story document](story.md#the-story-document) (a click on its chevron shows what is in it), and clicking a group or a record under it opens [the view that shows it](story.md#the-story-document). Every other group expands wherever you click it.
+Selecting a scene, a Codex entry or a note opens it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on an entity type it opens the type's editor. Clicking the **Story** row's name opens [the Story document](story.md#the-story-document) (a click on its chevron shows what is in it), and clicking a group or a record under it opens [the view that shows it](story.md#the-story-document). Every other group expands wherever you click it.
 
-Right-click a row for the commands that apply to it: new scene, chapter or part, rename, move to, change ID, move up or down, delete; for entries and records also **Mark reviewed**, **Mark up to date** and **Edit type**, for entries, **Move to group…**, for findings, **Dismiss…**, **Resolve** and **Reopen**; on the Story row, opening each view; and on its groups, creating events, facts or threads. The menu of **Codex** has new entities, types and calendars.
+Right-click a row for the commands that apply to it: new scene, chapter or part, rename, move to, change ID, move up or down, delete; for entries and records also **Mark reviewed**, **Mark up to date** and **Edit type**, for entries, **Move to group…**, for findings, **Dismiss…**, **Resolve** and **Reopen**; on the Story row, opening each view; and on its groups, creating events, facts or threads. The menu of **Codex** has new entities, types and calendars, and the rows of **Notes** have [the commands for notes](notes.md#making-and-arranging-notes).
 
 ### Moving around the binder
 <!-- keywords: navigate, arrow keys, keyboard navigation -->
@@ -90,7 +91,7 @@ In the Helix and Vim keymaps the leader keys for [pickers](keyboard.md#pickers),
 ### Filtering
 <!-- keywords: search, find scene, narrow down -->
 
-Type in the field at the top of the binder (or press {workspace::FilterBinder} in the tree) to narrow the binder to matching scenes, chapters, parts, entries and records. Matching is fuzzy, so a few letters of a title are enough, and an entry's aliases count. The parts, chapters, types and groups the matches belong to stay in view, expanded. `Enter` moves to the results, `Down` moves into the tree, and `Escape` clears the filter.
+Type in the field at the top of the binder (or press {workspace::FilterBinder} in the tree) to narrow the binder to matching scenes, chapters, parts, entries, records and notes. Matching is fuzzy, so a few letters of a title are enough, and an entry's aliases count. The parts, chapters, types, groups and folders the matches belong to stay in view, expanded. `Enter` moves to the results, `Down` moves into the tree, and `Escape` clears the filter.
 
 ## The inspector
 <!-- keywords: properties, metadata, details panel, right panel, scene details -->

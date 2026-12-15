@@ -143,6 +143,9 @@ pub struct EntitySheet {
     /// In focus mode the header and the form are hidden, unless the writer
     /// went to the form (`FocusFields`) until they go back (`FocusProse`).
     form_open: bool,
+    /// For a note with fields, which isn't an entity: its template, as the
+    /// file has it (`workspace/notes.rs`).
+    note: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -220,6 +223,7 @@ impl EntitySheet {
             body,
             stale: Vec::new(),
             form_open: false,
+            note: None,
             _subscriptions: subscriptions,
         };
         // Show why a stored number won't parse, without changing it.
@@ -297,6 +301,18 @@ impl EntitySheet {
         (Field { def, control, error: None, date_base }, subscription)
     }
 
+    /// Show the fields of a note with this template: the header says so, and
+    /// leaves out what only an entity has.
+    pub fn show_as_note(&mut self, template: String) {
+        self.note = Some(template);
+    }
+
+    /// After the note was renamed: its name is its file's.
+    pub fn set_note_name(&mut self, name: String, cx: &mut Context<Self>) {
+        self.meta.name = name;
+        cx.notify();
+    }
+
     pub fn id(&self) -> &Slug {
         &self.meta.id
     }
@@ -370,6 +386,8 @@ impl EntitySheet {
         });
         match first {
             Some(handle) => handle.focus(window, cx),
+            // A note's name isn't edited here.
+            None if self.note.is_some() => self.focus(window, cx),
             None => self.focus_name(window, cx),
         }
     }

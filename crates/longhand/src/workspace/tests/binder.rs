@@ -70,10 +70,14 @@ fn vim_keys_move_in_the_binder(cx: &mut TestAppContext) {
         let tree = ws.binder.read(cx);
         (0..).map_while(|ix| tree.entry(ix).map(|e| e.item().id.to_string())).last()
     });
-    assert_eq!(last.as_deref(), Some("story:"), "the Story row comes last, collapsed");
+    assert_eq!(last.as_deref(), Some("group:notes"), "Notes comes last");
     assert_eq!(selected(&workspace, cx), last);
     // Typing letters in the binder doesn't leak anywhere: k moves back up.
+    // It steps over the line above Notes, and so does j on the way back.
     cx.simulate_keystrokes("k");
     cx.run_until_parked();
-    assert_ne!(selected(&workspace, cx), last);
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("story:"));
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx), last);
 }

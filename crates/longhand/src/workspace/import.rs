@@ -115,6 +115,7 @@ impl Workspace {
             Doc::Import(view) => Some(view.clone()),
             Doc::Scene(_)
             | Doc::Entity(_)
+            | Doc::Note(_)
             | Doc::Type(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)

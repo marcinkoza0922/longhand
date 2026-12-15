@@ -30,6 +30,7 @@ The tool is `crates/xtask` (`cargo xtask help`); extend it rather than
 adding scripts.
 
 - Each argument is a binder id: `scene:<id>`, `entity:<id>`, `type:<id>`,
+  `note:<path in notes/>` (`note:Ideas.md`),
   `event:<id>`, `fact:<id>`, `thread:<id>`, `finding:<id>` (the Findings
   view with it selected), `calendar:<id>` (`gregorian`
   is the built-in one), or `view:timeline`, `view:knowledge`,

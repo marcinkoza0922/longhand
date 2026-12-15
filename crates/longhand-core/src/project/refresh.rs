@@ -8,7 +8,7 @@
 //! what's in memory, so Longhand's own writes, which change the stat but
 //! not the content, count as no change.
 //!
-//! - Scenes and entity sheets compare as text with what was last read or
+//! - Scenes, entity sheets and notes compare as text with what was last read or
 //!   written ([`crate::document::Document::to_text`]), and so do
 //!   annotations and calendar files; other TOML files (`longhand.toml`,
 //!   `structure.toml`, entity types, events, facts, threads) compare by
@@ -23,6 +23,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use super::Problem;
+use crate::note::NotePath;
 use crate::story::records::{Event, Fact, Thread};
 use crate::{Error, Project, Slug};
 
@@ -48,6 +49,9 @@ pub struct ExternalChanges {
     pub threads: BTreeSet<Slug>,
     /// Findings, or the places of their passages.
     pub findings: BTreeSet<Slug>,
+    pub notes: BTreeSet<NotePath>,
+    /// The folders in `notes/`.
+    pub note_folders: bool,
 }
 
 impl ExternalChanges {
@@ -209,6 +213,7 @@ impl Project {
         changes.facts = self.refresh_records::<Fact>();
         changes.threads = self.refresh_records::<Thread>();
         self.refresh_findings(&mut changes);
+        self.refresh_notes(&mut changes);
         changes.proposals = self.disk.proposals_changed(&self.root.join(crate::proposal::PROPOSALS_DIR));
         self.disk.finish();
         changes
@@ -257,6 +262,7 @@ impl Project {
 mod codex;
 mod findings;
 mod manuscript;
+mod notes;
 mod records;
 
 #[cfg(test)]

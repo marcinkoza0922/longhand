@@ -10,6 +10,7 @@ use longhand_core::Slug;
 use longhand_core::entity::Provenance;
 use longhand_core::story::RecordKind;
 
+use super::notes::left_behind;
 use super::{
     Doc, EditEntityType, MarkConfirmed, MoveToGroup, NewEntity, NewEntityType, OpenDoc, Workspace,
 };
@@ -118,7 +119,7 @@ impl Workspace {
 
     /// The entity the Codex actions apply to: the binder's selection, or
     /// the open sheet.
-    fn target_entity(&self, cx: &App) -> Option<Slug> {
+    pub(super) fn target_entity(&self, cx: &App) -> Option<Slug> {
         match self.target(cx) {
             Some(BinderRef::Entity(id)) => Some(id),
             _ => match self.open.as_ref().map(|open| &open.target) {
@@ -386,14 +387,11 @@ impl Workspace {
 
     pub(super) fn delete_entity(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
         let Some(name) = self.project.entity(&id).map(|e| e.meta().name.clone()) else { return };
-        let references = self.project.references_to(&id).len();
         let mut description = "Its file is removed from the project folder. A snapshot is committed first, \
                                so it stays in the project's history and can be restored."
             .to_owned();
-        match references {
-            0 => {}
-            1 => description.push_str(" One scene or entity refers to it; that reference will point nowhere."),
-            n => description.push_str(&format!(" {n} references to it will point nowhere.")),
+        if let Some(left) = left_behind(self.project.entity_uses(&id)) {
+            description = format!("{description} {left}");
         }
         let this = cx.entity().downgrade();
         window.open_alert_dialog(cx, move |alert, _, _| {

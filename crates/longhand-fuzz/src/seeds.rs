@@ -94,6 +94,8 @@ pub fn files() -> Seeds {
         format!(";{}", sample!("stats/sessions.jsonl")),
         format!("<# Mine\n\n{}\nold\n{}\n", longhand_core::generated::BEGIN_MARKER, longhand_core::generated::END_MARKER),
         "<{\"mcpServers\": {\"other\": {}}}".to_owned(),
+        format!("={}", sample!("notes/The ferryman.md")),
+        "=---\ntags: [a,  b] # mine\n---\nText.\n".to_owned(),
     ])
 }
 

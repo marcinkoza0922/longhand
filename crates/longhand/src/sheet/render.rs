@@ -21,8 +21,31 @@ impl EntitySheet {
         let theme = cx.theme();
         let type_name = match &self.ty {
             Some(ty) => ty.name.clone(),
-            None => format!("{} (type not found)", self.meta.kind),
+            None => format!("{} (type not found)", self.note.as_deref().unwrap_or(self.meta.kind.as_str())),
         };
+        let group = self.group.as_ref().map(|group| {
+            div()
+                .debug_selector(|| "sheet-group".into())
+                .w(px(150.))
+                .child(Select::new(group).xsmall().menu_width(px(180.)))
+        });
+        if self.note.is_some() {
+            let what = match &self.ty {
+                Some(_) => format!("Note · {type_name} fields"),
+                None => format!("Note · {type_name}"),
+            };
+            return v_flex()
+                .gap_1()
+                .child(div().py_1().truncate().text_2xl().font_semibold().child(self.meta.name.clone()))
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(div().debug_selector(|| "sheet-note".into()).child(what))
+                        .children(group),
+                );
+        }
         let badge = provenance_badge(self.meta.provenance, cx);
         let stale = (!self.stale.is_empty()).then(|| {
             let scenes: Vec<String> = (self.stale.iter())
@@ -58,12 +81,7 @@ impl EntitySheet {
                     .text_xs()
                     .text_color(theme.muted_foreground)
                     .child(div().text_color(theme.foreground).child(type_name))
-                    .children(self.group.as_ref().map(|group| {
-                        div()
-                            .debug_selector(|| "sheet-group".into())
-                            .w(px(150.))
-                            .child(Select::new(group).xsmall().menu_width(px(180.)))
-                    }))
+                    .children(group)
                     .child(self.meta.id.to_string())
                     .child(badge),
             )
@@ -179,7 +197,7 @@ impl EntitySheet {
         let note = if self.ty.is_some() {
             "Not part of the type; kept as they are."
         } else {
-            "The type file is missing; fields are kept as they are."
+            "There is no such entity type; fields are kept as they are."
         };
         v_flex()
             .gap_1()

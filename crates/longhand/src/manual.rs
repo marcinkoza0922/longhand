@@ -24,6 +24,7 @@ const FILES: &[(&str, &str)] = &[
     ("structure.md", include_str!("../manual/structure.md")),
     ("keyboard.md", include_str!("../manual/keyboard.md")),
     ("codex.md", include_str!("../manual/codex.md")),
+    ("notes.md", include_str!("../manual/notes.md")),
     ("annotations.md", include_str!("../manual/annotations.md")),
     ("story.md", include_str!("../manual/story.md")),
     ("revision.md", include_str!("../manual/revision.md")),
@@ -56,6 +57,8 @@ pub const CONTEXT_HELP: &[(&str, &str)] = &[
     ("ThreadGraph", "story.md#the-thread-graph"),
     ("FindingsView", "story.md#findings"),
     ("TypeEditor", "codex.md#entity-types"),
+    // Around a note's sheet or editor.
+    ("Note", "notes.md"),
     ("EntitySheet", "codex.md#entity-sheets"),
     ("SceneEditor", "writing.md"),
     ("Inspector", "structure.md#the-inspector"),

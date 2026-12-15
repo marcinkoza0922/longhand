@@ -27,6 +27,7 @@ binder.
 ## The binder
 
 - **Order**: Manuscript, Unplaced scenes (if any), Codex, Story, Notes.
+  A [line](notes.md#in-the-binder) sets Notes apart from the rest.
   Story keeps its events, facts, threads and findings
   ([Where the story views live](../ui/views/story-switcher.md)); its
   calendars move to the Codex.

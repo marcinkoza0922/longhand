@@ -72,6 +72,14 @@ pub const MENUS: &[Menu] = &[
             // With the name of the novel's lowest level.
             cmd("New Chapter", crate::commands::NEW_SECTION),
             cmd("New Section…", "workspace::NewSectionOfLevel"),
+            Item::Submenu {
+                label: "New in Notes",
+                items: &[
+                    cmd("Note…", "workspace::NewNote"),
+                    cmd("Note from Template…", "workspace::NewNoteFromTemplate"),
+                    cmd("Folder…", "workspace::NewNoteFolder"),
+                ],
+            },
             SEP,
             cmd("Save", "workspace::Save"),
             cmd("Checkpoint…", "workspace::Checkpoint"),
@@ -113,6 +121,9 @@ pub const MENUS: &[Menu] = &[
             cmd("Rename…", "workspace::RenameItem"),
             cmd("Change ID…", "workspace::ChangeItemId"),
             cmd("Move to…", "workspace::MoveTo"),
+            cmd("Note Template…", "workspace::SetNoteTemplate"),
+            cmd("Move Note to Codex…", "workspace::MoveToCodex"),
+            cmd("Move Entity to Notes…", "workspace::MoveToNotes"),
             cmd("Delete…", "workspace::DeleteItem"),
         ],
     },

@@ -211,7 +211,8 @@ pub(crate) fn run(args: ShotArgs) -> Result<()> {
         if let Some(theme) = theme {
             name.push_str(&format!("-{}", theme_slug(theme)));
         }
-        let png = out.join(format!("{name}.png"));
+        // A note in a folder has a `/` in its id.
+        let png = out.join(format!("{}.png", name.replace('/', "-")));
         fs::remove_file(&png).ok();
         // Other apps (another Longhand) may have taken focus meanwhile: bring
         // this one's window to the front, and give it time to draw.

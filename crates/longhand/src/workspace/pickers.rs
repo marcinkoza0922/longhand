@@ -2,6 +2,7 @@
 
 use gpui_kit::*;
 use longhand_core::Slug;
+use longhand_core::note::NotePath;
 use longhand_core::story::{Event, Fact, Thread};
 
 use super::Workspace;
@@ -77,6 +78,7 @@ impl Workspace {
             entries.push((BinderRef::Scene(id.clone()), PickerItem::new(self.scene_title(id)).detail("Unplaced scene")));
         }
         entries.extend(self.entity_items());
+        entries.extend(self.project.notes().map(|(path, _)| (BinderRef::Note(path.clone()), note_item(path))));
         entries.extend(StoryView::ALL.map(|v| (BinderRef::View(v), PickerItem::new(v.path()).detail("Story view"))));
         let (targets, mut items): (Vec<BinderRef>, Vec<PickerItem>) = entries.into_iter().unzip();
         // Then the manual's sections, after the novel's own items.
@@ -128,6 +130,7 @@ impl Workspace {
                         PickerItem::new(self.project.entity_type(id)?.name.clone()).detail("Entity type")
                     }
                     BinderRef::View(view) => PickerItem::new(view.path()).detail("Story view"),
+                    BinderRef::Note(path) if self.exists(&target) => note_item(path),
                     BinderRef::Group(_)
                     | BinderRef::EntityGroup { .. }
                     | BinderRef::Story
@@ -138,7 +141,9 @@ impl Workspace {
                     | BinderRef::Thread(_)
                     | BinderRef::Manual
                     | BinderRef::Settings
-                    | BinderRef::Import => return None,
+                    | BinderRef::Import
+                    | BinderRef::Note(_)
+                    | BinderRef::NoteFolder(_) => return None,
                 };
                 Some((target, item))
             })
@@ -259,6 +264,8 @@ impl Workspace {
             BinderRef::Manual => Some("Manual".to_owned()),
             BinderRef::Settings => Some("Settings".to_owned()),
             BinderRef::Import => self.import.as_ref().map(|i| format!("Import: {}", i.name)),
+            BinderRef::Note(path) => self.project.note(path).map(|_| path.name().to_owned()),
+            BinderRef::NoteFolder(path) => Some(path.file_name().to_owned()),
         }
     }
 
@@ -275,6 +282,12 @@ impl Workspace {
         remember(&mut self.recent_items, &item.id());
         self.persist_ui_state(cx);
     }
+}
+
+/// A note in a picker, with the folder it is in.
+fn note_item(path: &NotePath) -> PickerItem {
+    let detail = path.parent().map_or_else(|| "Note".to_owned(), |folder| format!("Note in {folder}"));
+    PickerItem::new(path.name().to_owned()).detail(detail)
 }
 
 /// Move `item` to the front of a most-recent-first list.

@@ -150,6 +150,11 @@ Each is marked with a `// longhand:` comment.
    shrunk to its minimum.
    Longhand's tests (`crates/longhand/src/workspace/tests/panels.rs`) cover
    it. Files: `src/resizable/mod.rs`, `src/resizable/panel.rs`.
+13. **The tree's arrow keys skip disabled rows.** Up and Down went onto a
+   disabled item, which a click can't select; now they go to the next
+   enabled one (`next_enabled`). Longhand's binder has a disabled row as
+   the line above Notes (`docs/design/sections/notes.md`), and its test
+   `vim_keys_move_in_the_binder` covers it. File: `src/tree.rs`.
 
 ## Upstream
 

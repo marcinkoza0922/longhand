@@ -24,7 +24,7 @@ MyNovel/
   findings/<slug>.toml       # problems found in the story, with their passages (milestone 14)
   annotations/<scene>.jsonl  # comments, suggestions, link overrides, per scene
   proposals/<id>.toml        # agents' proposed changes to the writer's records
-  notes/                     # free-form notes (Markdown)
+  notes/                     # the writer's notes, in folders (.md, .txt)
   research/                  # arbitrary reference material
   stats/sessions.jsonl       # writing session history
 ```

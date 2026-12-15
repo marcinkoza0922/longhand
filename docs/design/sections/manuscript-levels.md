@@ -105,7 +105,8 @@ What a change does to the novel's sections:
   level's name ("New chapter"). **New section…**
   (`workspace::NewSectionOfLevel`) asks which level. The binder's context
   menu lists every level ("New part", "New chapter", "New scene"). **Move
-  scene to chapter…** becomes **Move scene or section to…**
+  scene to chapter…** becomes **Move scene or section to…** (with notes, **Move scene, section or
+  note to…**)
   (`workspace::MoveTo`; "Move to…" in the menus), for scenes and for
   sections, and lists only the places the schema allows.
 - **Moving** up or down goes among a section's neighbours and, at the edge,

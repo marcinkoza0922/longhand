@@ -102,6 +102,12 @@ impl Workspace {
                 }
                 result.map_err(SaveError::from)
             }
+            Doc::Note(note) => {
+                let (fields, prose) = note.content(cx);
+                open.note_path().map_or(Ok(()), |path| {
+                    self.project.save_note(path, fields.as_ref(), &prose).map_err(SaveError::from)
+                })
+            }
             Doc::Type(editor) => {
                 let editor = editor.read(cx);
                 let id = editor.id().clone();
@@ -161,6 +167,7 @@ impl Workspace {
             BinderRef::Event(id) => self.project.reload_record::<Event>(id),
             BinderRef::Fact(id) => self.project.reload_record::<Fact>(id),
             BinderRef::Thread(id) => self.project.reload_record::<Thread>(id),
+            BinderRef::Note(path) => self.project.reload_note(path),
             BinderRef::Group(_)
             | BinderRef::EntityGroup { .. }
             | BinderRef::Section(_)
@@ -171,7 +178,8 @@ impl Workspace {
             | BinderRef::Calendar(_)
             | BinderRef::Manual
             | BinderRef::Settings
-            | BinderRef::Import => Ok(()),
+            | BinderRef::Import
+            | BinderRef::NoteFolder(_) => Ok(()),
         };
         if let Err(e) = result.and_then(|()| self.reload_inspected_scenes()) {
             self.save_state = SaveState::Failed(e.to_string().into());
@@ -216,7 +224,7 @@ impl Workspace {
         cx.notify();
     }
 
-    /// "Keep mine" for a scene, an entity sheet or a type.
+    /// "Keep mine" for a scene, an entity sheet, a note or a type.
     fn keep_document(&mut self, cx: &mut Context<Self>) -> longhand_core::Result<()> {
         let Some(open) = &self.open else { return Ok(()) };
         match &open.doc {
@@ -233,6 +241,10 @@ impl Workspace {
                 let sheet = sheet.read(cx);
                 let (meta, prose) = (sheet.meta(cx), sheet.prose(cx));
                 self.project.overwrite_entity(meta, &prose)
+            }
+            Doc::Note(note) => {
+                let (fields, prose) = note.content(cx);
+                open.note_path().map_or(Ok(()), |path| self.project.overwrite_note(path, fields.as_ref(), &prose))
             }
             Doc::Type(editor) => {
                 let editor = editor.read(cx);

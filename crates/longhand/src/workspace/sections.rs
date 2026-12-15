@@ -6,7 +6,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 
-use super::{MoveTo, NewSection, NewSectionOfLevel, Workspace};
+use super::{MoveNote, MoveTo, NewSection, NewSectionOfLevel, Workspace};
 use crate::binder::BinderRef;
 use crate::picker::{Picker, PickerItem};
 
@@ -166,7 +166,8 @@ impl Workspace {
                 let around = structure.ancestors(&id).last().map(|s| s.id.clone());
                 (section.title.clone(), structure.section_places(&id, self.project.levels()), Some(around))
             }
-            _ => return self.report("Select a scene or a section of the manuscript to move.".into(), cx),
+            Some(BinderRef::Note(_) | BinderRef::NoteFolder(_)) => return self.on_move_note(&MoveNote, window, cx),
+            _ => return self.report("Select a scene, a section of the manuscript or a note to move.".into(), cx),
         };
         if places.iter().all(|place| Some(place) == current.as_ref()) {
             return self.report(format!("There is nowhere else to move “{title}” to.").into(), cx);

@@ -178,6 +178,7 @@ impl Workspace {
                 view.selected().filter(|_| ok).and_then(finding_id)
             }
             Doc::Entity(_)
+            | Doc::Note(_)
             | Doc::Type(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)

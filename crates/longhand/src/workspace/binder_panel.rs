@@ -7,7 +7,7 @@ use gpui_base::actions::{SelectFirst, SelectLast};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::list::ListItem;
-use gpui_kit::component::tree::{TreeState, tree};
+use gpui_kit::component::tree::{TreeEntry, TreeState, tree};
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -15,14 +15,15 @@ use gpui_kit::*;
 use longhand_core::levels::Levels;
 use longhand_core::num::LossyFrom;
 
+use super::notes::{divider, new_note_items};
 use super::sections::NewSectionOf;
 use super::status_bar::WordCounts;
 use super::{
     BINDER_CONTEXT, ChangeItemId, ClearBinderFilter, DeleteItem, DismissFinding, EditEntityType, FilterBinder,
-    FocusEditor, MarkConfirmed, MarkUpToDate, MoveItemDown, MoveItemUp, MoveTo, MoveToGroup, NewCalendar,
-    NewEntity, NewEntityType, NewEvent, NewFact, NewFinding, NewScene, NewSection, NewThread, OpenFindings, OpenItem,
+    FocusEditor, MarkConfirmed, MarkUpToDate, MoveItemDown, MoveItemUp, MoveNote, MoveTo, MoveToCodex, MoveToGroup,
+    MoveToNotes, NewCalendar, NewEntity, NewEntityType, NewEvent, NewFact, NewFinding, NewScene, NewSection, NewThread, OpenFindings, OpenItem,
     OpenKnowledge, OpenNovelSettings, OpenProgress, OpenStoryView, OpenThreads, OpenTimeline, RenameItem,
-    ReopenFinding, ResolveFinding, SetSessionGoal, ToggleBinder, Workspace, format_count,
+    ReopenFinding, ResolveFinding, SetNoteTemplate, SetSessionGoal, ToggleBinder, Workspace, format_count,
 };
 use crate::assets::type_icon;
 use crate::binder::{self, BinderRef, Section};
@@ -30,11 +31,12 @@ use crate::binder::{self, BinderRef, Section};
 impl Workspace {
     pub(super) fn on_binder_changed(&mut self, tree: Entity<TreeState>, window: &mut Window, cx: &mut Context<Self>) {
         let selected = tree.read(cx).selected_item().and_then(|item| BinderRef::parse(&item.id));
-        // Scenes and entities open as the selection moves; entity types
+        // Scenes, entities and notes open as the selection moves; entity types
         // open with Enter, since they are folders to move through.
         match selected {
             Some(BinderRef::Scene(id)) => self.open_scene(id, false, window, cx),
             Some(BinderRef::Entity(id)) => self.open_entity(id, false, window, cx),
+            Some(BinderRef::Note(path)) => self.open_note(path, false, window, cx),
             _ => {}
         }
     }
@@ -43,7 +45,8 @@ impl Workspace {
         crate::commands::LowestLevel::set(&self.project.levels().lowest().name, cx);
         let selected = self.target(cx);
         let filter = self.binder_filter.read(cx).value();
-        let items = binder::items(&self.project, &filter);
+        self.keep_expanded_notes(&filter, cx);
+        let items = binder::items(&self.project, &filter, &self.expanded_notes.rows);
         self.binder.update(cx, |tree, cx| tree.set_items(items, cx));
         if let Some(item) = selected {
             self.select_in_binder(&item, cx);
@@ -71,10 +74,11 @@ impl Workspace {
         }
     }
 
-    /// Select the first scene or entity in the binder, if the filter left any.
+    /// Select the first scene, entity or note in the binder, if the filter left any.
     fn select_first_binder_match(&mut self, cx: &mut Context<Self>) {
         self.binder.update(cx, |tree, cx| {
-            let first = (0..).map_while(|ix| tree.entry(ix).map(|e| (ix, e.is_folder()))).find(|(_, folder)| !folder);
+            let skip = |e: &TreeEntry| e.is_folder() || e.is_disabled();
+            let first = (0..).map_while(|ix| tree.entry(ix).map(|e| (ix, skip(e)))).find(|(_, skip)| !skip);
             if let Some((ix, _)) = first {
                 tree.set_selected_index(Some(ix), cx);
                 tree.scroll_to_item(ix, ScrollStrategy::Nearest);
@@ -105,7 +109,7 @@ impl Workspace {
             return self.open_story_row(row, view, window, cx);
         }
         // Other groups and sections have nothing to open; everything else opens in the editor area.
-        if let Some(item) = self.target(cx).filter(|item| !matches!(item, BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_))) {
+        if let Some(item) = self.target(cx).filter(|item| !matches!(item, BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::NoteFolder(_))) {
             self.open_item(item, true, window, cx);
             self.on_focus_editor(&FocusEditor, window, cx);
         }
@@ -203,7 +207,7 @@ impl Workspace {
         let theme = cx.theme();
         let counts = counts.by_item.clone();
         let stale = self.stale_ids.clone();
-        let (muted, warning) = (theme.muted_foreground, theme.warning);
+        let (muted, warning, border) = (theme.muted_foreground, theme.warning, theme.sidebar_border);
         let menu_target = self.focus.clone();
         let binder = self.binder.clone();
         let levels = self.project.levels().clone();
@@ -226,6 +230,11 @@ impl Workspace {
             .child(
                 tree(&self.binder, move |ix, entry, selected, _, _| {
                     let item = entry.item();
+                    // The line that sets Notes apart from the rest: what is
+                    // under it belongs nowhere else.
+                    if item.id == binder::NOTES_DIVIDER {
+                        return divider(ix, border);
+                    }
                     let chevron = if entry.is_folder() {
                         let icon = if entry.is_expanded() { IconName::ChevronDown } else { IconName::ChevronRight };
                         Icon::new(icon).xsmall().into_any_element()
@@ -326,7 +335,23 @@ impl Workspace {
                             .menu("Mark up to date", Box::new(MarkUpToDate))
                             .menu("Edit type", Box::new(EditEntityType))
                             .separator()
+                            .menu("Move to Notes…", Box::new(MoveToNotes))
                             .menu("Delete…", Box::new(DeleteItem)),
+                        Some(BinderRef::Note(_)) => new_note_items(menu)
+                            .separator()
+                            .menu("Rename…", Box::new(RenameItem))
+                            .menu("Move to folder…", Box::new(MoveNote))
+                            .menu("Template…", Box::new(SetNoteTemplate))
+                            .separator()
+                            .menu("Move to Codex…", Box::new(MoveToCodex))
+                            .menu("Delete…", Box::new(DeleteItem)),
+                        Some(BinderRef::NoteFolder(_)) => new_note_items(menu)
+                            .separator()
+                            .menu("Rename…", Box::new(RenameItem))
+                            .menu("Move to folder…", Box::new(MoveNote))
+                            .separator()
+                            .menu("Delete…", Box::new(DeleteItem)),
+                        _ if entry.item().id == binder::NOTES.id() => new_note_items(menu),
                         Some(BinderRef::EntityType(_)) => menu
                             .menu("New entity…", Box::new(NewEntity))
                             .menu("New entity type…", Box::new(NewEntityType))
@@ -396,8 +421,12 @@ impl Workspace {
             (binder::CODEX, LucideIcon::Library),
             (binder::CALENDARS, LucideIcon::CalendarDays),
             (BinderRef::Story, LucideIcon::Route),
+            (binder::NOTES, LucideIcon::Notebook),
         ];
-        types.chain(sections.map(|(row, icon)| (row.id(), icon.path()))).collect()
+        // So that an empty one doesn't look like a note.
+        let folders = (self.project.note_folders().into_iter())
+            .map(|folder| (BinderRef::NoteFolder(folder.clone()).id(), LucideIcon::Folder.path()));
+        types.chain(folders).chain(sections.map(|(row, icon)| (row.id(), icon.path()))).collect()
     }
 
     /// Why each section that the novel's levels don't allow where it is isn't
