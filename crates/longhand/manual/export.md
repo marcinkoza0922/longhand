@@ -9,7 +9,7 @@ Your novel lives in the project as plain text, one file per scene. When it's tim
 **Export…** ({workspace::Export}) opens the Export dialog. Choose the format on the left; its few options are on the right. **Export…** in the dialog (or `Enter`) then asks where to save the file, in your system's save dialog:
 
 - The first time, it opens in the project's `exports/` folder. After that, it opens in the folder you exported to last.
-- The file is named after the novel's title, such as `Harbour.docx`. If you type a name without the extension, Longhand adds it.
+- The file is named after the novel's title, such as `Harbour.docx`. If you type a name without the extension, Longhand adds it, and asks before replacing a file that already has that name.
 
 Longhand saves your work first, then exports in the background, so you can go on writing. When it's done, the status bar says so ("Exported 84,210 words to Harbour.docx"); hover over the message to see where the file is. If something goes wrong, the status bar says why, and no file is written: an export is never left half-written.
 
