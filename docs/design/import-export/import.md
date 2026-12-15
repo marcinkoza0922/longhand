@@ -38,7 +38,8 @@ scenes from Harbour.scriv").
   own forgiving reader over `word/document.xml` and `styles.xml` with
   `quick-xml` (docx-rs's reader hangs on some damaged files): paragraphs,
   heading levels from the style's outline level, italic, bold, page
-  breaks, centered paragraphs, block quotes from Quote styles, footnotes.
+  breaks, centered paragraphs, block quotes from Quote styles, footnotes,
+  and endnotes (as footnotes).
   The **split** view (in the editor area) shows the rules on the left and
   the result on the right, updated as the rules change: chapters start at
   a heading of level 1 (or 2), or at a line matching a pattern ("Chapter
@@ -63,6 +64,10 @@ scenes from Harbour.scriv").
 - *Markdown.* A `---` at the very start opens frontmatter only if the next
   line isn't blank and the block is a YAML mapping; otherwise it is a scene
   break, and nothing is left out.
+- *Emphasis (RTF and DOCX).* Markdown doesn't count a `*` between
+  punctuation and a letter on the wrong side (`*wait—*he said`), so the
+  punctuation goes outside: `*wait*—he said`. Both importers place their
+  markers with `import::emphasis`.
 - *DOCX reader and split.* A pattern with letters also matches "Chapter
   12: The Return" (the whole line is the title); a bare `#` pattern never
   does, and Roman numerals must be well formed, so "Mix" isn't one. With

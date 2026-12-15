@@ -43,6 +43,14 @@ pub struct Chapter {
     pub scenes: Vec<Scene>,
 }
 
+impl Chapter {
+    /// The scenes with something in them. An empty one is left out of an
+    /// export, with the scene break it would get.
+    pub fn written_scenes(&self) -> impl Iterator<Item = &Scene> {
+        self.scenes.iter().filter(|s| !s.blocks.is_empty())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Scene {
     pub id: Slug,

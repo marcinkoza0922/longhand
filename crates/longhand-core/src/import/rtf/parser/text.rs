@@ -33,15 +33,32 @@ impl Parser<'_> {
         }
     }
 
+    /// The code page of the current font, or else the document's.
+    fn encoding(&self) -> &'static Encoding {
+        let font = self.state.font.or(self.default_font);
+        font.and_then(|f| self.font_encodings.get(&f).copied()).unwrap_or(self.ansi)
+    }
+
+    /// Take `b`, an ASCII character of the source, as the second byte of a
+    /// double-byte character if the pending bytes end halfway through one:
+    /// テ in Shift JIS is 0x83 0x65, and may be written `\'83e`.
+    pub(super) fn trail_byte(&mut self, b: u8) -> bool {
+        let halfway = !self.bytes.is_empty() && takes_trail_byte(self.encoding(), &self.bytes, b);
+        // Not a fallback for a `\uN`, which is skipped instead.
+        if halfway && self.skip == 0 {
+            self.bytes.push(b);
+            return true;
+        }
+        false
+    }
+
     /// Decode the pending `\'hh` bytes in the current font's code page.
     pub(super) fn flush_bytes(&mut self) {
         if self.bytes.is_empty() {
             return;
         }
         let bytes = std::mem::take(&mut self.bytes);
-        let font = self.state.font.or(self.default_font);
-        let encoding = font.and_then(|f| self.font_encodings.get(&f).copied()).unwrap_or(self.ansi);
-        let (text, _) = encoding.decode_without_bom_handling(&bytes);
+        let (text, _) = self.encoding().decode_without_bom_handling(&bytes);
         for c in text.chars() {
             self.literal(c);
         }
@@ -86,6 +103,28 @@ impl Parser<'_> {
             self.atoms.push(Atom::Line);
         }
     }
+}
+
+/// Whether `bytes`, in `encoding`, end in the first byte of a double-byte
+/// character that the ASCII byte `next` can complete.
+fn takes_trail_byte(encoding: &'static Encoding, bytes: &[u8], next: u8) -> bool {
+    let is_lead = |b: u8| {
+        if encoding == encoding_rs::SHIFT_JIS {
+            matches!(b, 0x81..=0x9f | 0xe0..=0xfc)
+        } else {
+            matches!(b, 0x81..=0xfe)
+        }
+    };
+    let is_trail = if encoding == encoding_rs::EUC_KR {
+        next.is_ascii_alphabetic()
+    } else if [encoding_rs::SHIFT_JIS, encoding_rs::GBK, encoding_rs::BIG5].contains(&encoding) {
+        matches!(next, 0x40..=0x7e)
+    } else {
+        // Single-byte code pages, and UTF-8, whose other bytes are never ASCII.
+        false
+    };
+    // A lead byte takes the byte after it, whatever that is.
+    is_trail && bytes.iter().fold(false, |halfway, &b| !halfway && is_lead(b))
 }
 
 /// The encoding of a Windows code page number, for those Scrivener's

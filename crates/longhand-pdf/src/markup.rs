@@ -126,7 +126,7 @@ impl Writer<'_> {
         for chapter in &book.chapters {
             self.out.push('\n');
             self.line(&format!("#lh-chapter({})", lit(&chapter.title)));
-            for (i, scene) in chapter.scenes.iter().enumerate() {
+            for (i, scene) in chapter.written_scenes().enumerate() {
                 if i > 0 {
                     self.line(&format!("\n#lh-break({scene_break})"));
                 }
@@ -174,7 +174,7 @@ impl Writer<'_> {
         for chapter in &book.chapters {
             self.out.push('\n');
             self.line(&format!("#lh-chapter({})", lit(&chapter.title)));
-            for (i, scene) in chapter.scenes.iter().enumerate() {
+            for (i, scene) in chapter.written_scenes().enumerate() {
                 if i > 0 {
                     self.line("\n#lh-break(\"#\")");
                 }

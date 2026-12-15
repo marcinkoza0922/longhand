@@ -4,7 +4,7 @@
 //! answers, and the Large files dialog's actions.
 
 use std::cell::Cell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use gpui_kit::component::WindowExt as _;
@@ -260,10 +260,12 @@ impl Workspace {
         }
     }
 
-    /// Replace a held-back image with the converted one, then commit.
+    /// Replace a held-back image with the converted one, then commit. If it
+    /// is the cover and its extension changed, the cover setting follows.
     fn shrink(&mut self, path: &str, answer: ImageChoice, cx: &mut Context<Self>) {
         let root = self.project.root().to_path_buf();
         let rel = path.to_owned();
+        let old = root.join(path);
         let task = cx.background_spawn(async move {
             let Some((source, converted)) = answer.images.first().cloned() else { return Ok(rel) };
             match converted_for(&source, converted.as_ref(), &answer.choice, answer.quality)? {
@@ -276,6 +278,9 @@ impl Workspace {
             this.update(cx, |this, cx| match result {
                 Ok(new) => {
                     this.report_info(format!("Shrank it to {new}.").into(), None, cx);
+                    if let Err(e) = this.cover_moved(&old, &new, cx) {
+                        this.report(format!("The cover is now {new}, but the cover setting wasn't changed: {e}").into(), cx);
+                    }
                     this.commit(None, cx);
                 }
                 Err(e) => this.report_error(e, cx),
@@ -284,12 +289,23 @@ impl Workspace {
         })
         .detach();
     }
+
+    /// Point `[export] cover` in `longhand.toml` at `new` if it named the
+    /// picture that was at `old`.
+    fn cover_moved(&mut self, old: &Path, new: &str, cx: &mut Context<Self>) -> Result<(), String> {
+        let root = self.project.root();
+        let is_cover = self.project.manifest.export.cover.as_deref().is_some_and(|cover| root.join(cover.trim()) == old);
+        if !is_cover || root.join(new) == old {
+            return Ok(());
+        }
+        self.write_novel_setting("export.cover", Some(&toml::Value::String(new.to_owned())), cx)
+    }
 }
 
 /// The conversion to write for an image: `None` to copy it as it is
 /// (nothing asked to change), else the one the dialog made, or a new one.
 fn converted_for(
-    path: &std::path::Path,
+    path: &Path,
     made: Option<&Arc<Converted>>,
     choice: &Choice,
     quality: u8,

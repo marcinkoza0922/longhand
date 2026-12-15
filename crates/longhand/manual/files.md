@@ -57,7 +57,8 @@ participants, a link from the prose. So:
 - **Change ID…** ({workspace::ChangeItemId}) changes the id and the file
   name, and updates every reference to it across the project.
 - **Deleting** something leaves references to it in place, and tells you
-  how many there are.
+  how many there are. If what you delete has edits that couldn't be saved,
+  Longhand asks about those first, since the history wouldn't have them.
 
 ## Editing files outside Longhand
 <!-- keywords: external editor, text editor, sync, conflicts, broken file, errors -->
@@ -222,6 +223,7 @@ says how many there are; click it, or run **Large files…**, to see them,
 largest first, and choose for each:
 
 - **Shrink…** (images): the image questions above, for the project's copy.
+  If it's the e-book's cover, the cover setting follows its new name.
 - **Commit anyway**: adds its path to `allow_large`.
 - **Leave out**: adds it to `.gitignore`. It stays in the folder, but isn't
   versioned or included in a project archive.

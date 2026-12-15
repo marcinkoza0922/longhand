@@ -28,6 +28,8 @@ mod tests;
 
 use parser::Parser;
 
+pub(crate) use super::emphasis::Style;
+
 /// A converted document.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Converted {
@@ -140,20 +142,6 @@ pub fn decode_text(bytes: &[u8]) -> String {
 fn is_rtf(input: &[u8]) -> bool {
     let input = input.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(input);
     input.trim_ascii_start().starts_with(b"{\\rtf")
-}
-
-/// Character formatting that survives into Markdown.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct Style {
-    pub bold: bool,
-    pub italic: bool,
-}
-
-impl Style {
-    /// What two styles have in common.
-    fn and(self, other: Style) -> Style {
-        Style { bold: self.bold && other.bold, italic: self.italic && other.italic }
-    }
 }
 
 /// The reader's output: the document as a flat list.

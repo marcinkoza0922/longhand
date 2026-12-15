@@ -134,7 +134,8 @@ largest first, with their size and which limit they exceed, and three
 actions for the selected file:
 
 - **Shrink** (images only): the image dialog for that one file, which
-  converts the project's copy in place.
+  converts the project's copy in place. If that changes the name of the
+  picture in `[export] cover`, the setting is changed too.
 - **Commit anyway**: adds the path to `allow_large`.
 - **Leave out**: adds the path to `.gitignore`.
 

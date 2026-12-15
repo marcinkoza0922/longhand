@@ -17,8 +17,8 @@ pub fn from_rtf(data: &[u8]) {
     rtf::decode_text(data);
 }
 
-/// Input: `document.xml`, `styles.xml` and `footnotes.xml`, separated; or a
-/// whole DOCX file.
+/// Input: `document.xml`, `styles.xml`, `footnotes.xml` and `endnotes.xml`,
+/// separated; or a whole DOCX file.
 pub fn from_docx(data: &[u8]) {
     let doc = if data.starts_with(b"PK") {
         docx::read(data)
@@ -105,7 +105,7 @@ fn usable(plan: &ImportPlan) {
 fn package(parts: &str) -> Vec<u8> {
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
-    for (name, xml) in ["document", "styles", "footnotes"].iter().zip(parts.split(SEPARATOR)) {
+    for (name, xml) in ["document", "styles", "footnotes", "endnotes"].iter().zip(parts.split(SEPARATOR)) {
         zip.start_file(format!("word/{name}.xml"), options).expect("writing to memory");
         zip.write_all(xml.as_bytes()).expect("writing to memory");
     }

@@ -106,7 +106,7 @@ pub(super) fn chapter_page(book: &Book, index: usize, notes: &NoteMap) -> String
         writeln!(writer.out, "<h1>{}</h1>", esc(heading)).ok();
     }
     let mut first = true;
-    for scene in chapter.into_iter().flat_map(|c| &c.scenes).filter(|s| !s.blocks.is_empty()) {
+    for scene in chapter.into_iter().flat_map(|c| c.written_scenes()) {
         if !first {
             writer.scene_break();
         }

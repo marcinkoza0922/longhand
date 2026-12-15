@@ -50,6 +50,8 @@ impl Props {
             | Element::NoBreakHyphen
             | Element::FootnoteReference
             | Element::Footnote
+            | Element::EndnoteReference
+            | Element::Endnote
             | Element::Style
             | Element::StyleName
             | Element::BasedOn

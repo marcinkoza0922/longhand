@@ -253,6 +253,9 @@ impl<'a> Parser<'a> {
     }
 
     fn control_symbol(&mut self, symbol: u8) {
+        if matches!(symbol, b'\\' | b'{' | b'}') && self.trail_byte(symbol) {
+            return;
+        }
         self.flush_bytes();
         if symbol == b'*' {
             self.ignorable = true;
@@ -288,6 +291,9 @@ impl<'a> Parser<'a> {
             if self.state.dest == Dest::Text && !self.state.hidden {
                 self.bytes.push(b);
             }
+            return;
+        }
+        if self.trail_byte(b) {
             return;
         }
         self.flush_bytes();

@@ -140,6 +140,8 @@ DOCX, made by hand.
   definition is written escaped, so it can't take another scene's number.
   Straight quotes and `--` aren't escaped: Pandoc's smart typography may
   act on them.
+- *Empty scenes* are left out of every format, with the scene break they
+  would get (`Chapter::written_scenes`).
 - *All three manuscripts (DOCX, ODT, PDF) agree.* The cover is unnumbered
   and the first page of text is page 1. Every paragraph is indented, the
   first after a title or break too. The running head is "Surname / TITLE /

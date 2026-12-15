@@ -34,7 +34,7 @@ impl EventForm {
         window: &mut Window,
         cx: &mut Context<RecordSheet>,
     ) -> Self {
-        let text = record.time.as_ref().map(time_text::format).unwrap_or_default();
+        let text = record.time.as_ref().map(|time| time_text::format(time, |id| lookup.is_scene(id))).unwrap_or_default();
         let time = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("1182-03-14T18:00, 1157-05 to 1157-07, after an-event + 2d")

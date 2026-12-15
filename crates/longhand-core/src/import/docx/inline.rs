@@ -1,12 +1,9 @@
 //! A paragraph's runs as Markdown: `*italic*` and `**bold**` placed
 //! tightly around words, Markdown-significant characters escaped.
 
-/// The formatting of a piece of text.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) struct Fmt {
-    pub bold: bool,
-    pub italic: bool,
-}
+use crate::import::emphasis::{self, Unit};
+
+pub(super) use crate::import::emphasis::Style as Fmt;
 
 /// What a paragraph is made of, in order.
 #[derive(Debug, Clone, PartialEq)]
@@ -19,80 +16,76 @@ pub(super) enum Piece {
     PageBreak,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Marker {
-    Bold,
-    Italic,
-}
-
-impl Marker {
-    fn text(self) -> &'static str {
-        match self {
-            Self::Bold => "**",
-            Self::Italic => "*",
-        }
-    }
-
-    fn on(self, fmt: Fmt) -> bool {
-        match self {
-            Self::Bold => fmt.bold,
-            Self::Italic => fmt.italic,
-        }
-    }
-}
-
-#[derive(Debug)]
+/// The smallest parts a paragraph is written from.
+#[derive(Debug, Clone, Copy)]
 enum Atom<'a> {
-    /// Text without whitespace, escaped.
-    Word(String, Fmt),
+    Char(char),
+    /// White space between words.
     Space,
     Raw(&'a str),
     Break,
+}
+
+impl Atom<'_> {
+    fn unit(self) -> Unit {
+        match self {
+            Atom::Char(c) => Unit::Char(c),
+            Atom::Space => Unit::Char(' '),
+            Atom::Raw(_) => Unit::Opaque,
+            Atom::Break => Unit::Break,
+        }
+    }
 }
 
 /// Render `pieces` (with no page breaks among them) as Markdown.
 ///
 /// Whitespace always lies outside the markers, and a format that goes on
 /// across runs is written once, so the result is `*a b*`, never `*a* *b*`
-/// or `*a**b*`. A line break becomes `\` and a new line, or a space in a
-/// heading (`one_line`).
+/// or `*a**b*` (`emphasis`). A line break becomes `\` and a new line, or a
+/// space in a heading (`one_line`).
 pub(super) fn render(pieces: &[Piece], one_line: bool) -> String {
     let atoms = atoms(pieces, one_line);
+    let units: Vec<(Unit, Fmt)> = atoms.iter().map(|(atom, fmt)| (atom.unit(), *fmt)).collect();
+    let mut markers = emphasis::markers(&units).into_iter().peekable();
     let mut out = String::new();
-    let mut open: Vec<Marker> = Vec::new();
     let mut ahead = atoms.as_slice();
-    while let Some((atom, after)) = ahead.split_first() {
+    let mut at = 0;
+    while let Some(((atom, _), after)) = ahead.split_first() {
+        if let Some((_, marker)) = markers.next_if(|(i, _)| *i == at) {
+            out.push_str(&marker);
+        }
         match atom {
-            Atom::Word(word, fmt) => {
-                set_format(&mut out, &mut open, *fmt, ahead);
-                out.push_str(word);
+            Atom::Char(c) => {
+                let next = after.first().and_then(|(next, _)| match next {
+                    Atom::Char(next) => Some(*next),
+                    Atom::Space | Atom::Raw(_) | Atom::Break => None,
+                });
+                if is_syntax(*c, next) {
+                    out.push('\\');
+                }
+                out.push(*c);
             }
-            Atom::Raw(raw) => {
-                close_to(&mut out, &mut open, next_format(after).unwrap_or_default());
-                out.push_str(raw);
-            }
+            Atom::Raw(raw) => out.push_str(raw),
             Atom::Space => {
-                // Close what the next word doesn't have before the space.
-                let next = next_format(after);
-                close_to(&mut out, &mut open, next.unwrap_or_default());
                 let skip = out.is_empty() || out.ends_with(['\n', ' ']);
                 // Trailing spaces, before a line break or the end, are dropped.
-                let next = after.iter().find(|a| !matches!(a, Atom::Space));
-                let trailing = next.is_none_or(|a| matches!(a, Atom::Break));
+                let next = after.iter().find(|(a, _)| !matches!(a, Atom::Space));
+                let trailing = next.is_none_or(|(a, _)| matches!(a, Atom::Break));
                 if !skip && !trailing {
                     out.push(' ');
                 }
             }
             Atom::Break => {
-                close_to(&mut out, &mut open, Fmt::default());
                 if !out.is_empty() && !out.ends_with('\n') {
                     out.push_str("\\\n");
                 }
             }
         }
         ahead = after;
+        at += 1;
     }
-    close_to(&mut out, &mut open, Fmt::default());
+    // Those that close at the end.
+    out.extend(markers.map(|(_, marker)| marker));
     while let Some(rest) = out.strip_suffix("\\\n") {
         out.truncate(rest.len());
     }
@@ -100,32 +93,20 @@ pub(super) fn render(pieces: &[Piece], one_line: bool) -> String {
     out.split('\n').map(escape_line_start).collect::<Vec<_>>().join("\n")
 }
 
-fn atoms(pieces: &[Piece], one_line: bool) -> Vec<Atom<'_>> {
+fn atoms(pieces: &[Piece], one_line: bool) -> Vec<(Atom<'_>, Fmt)> {
     let mut out = Vec::new();
     for piece in pieces {
         match piece {
             Piece::Text(text, fmt) => {
-                // Alternate runs of whitespace and of the rest.
-                let mut rest = text.as_str();
-                while let Some(first) = rest.chars().next() {
-                    let space = is_space(first);
-                    let end = rest.find(|c| is_space(c) != space).unwrap_or(rest.len());
-                    let (run, after) = rest.split_at_checked(end).unwrap_or((rest, ""));
-                    out.push(atom(run, space, *fmt));
-                    rest = after;
-                }
+                out.extend(text.chars().map(|c| (if is_space(c) { Atom::Space } else { Atom::Char(c) }, *fmt)));
             }
-            Piece::Raw(raw) => out.push(Atom::Raw(raw)),
-            Piece::Break if one_line => out.push(Atom::Space),
-            Piece::Break => out.push(Atom::Break),
+            Piece::Raw(raw) => out.push((Atom::Raw(raw), Fmt::default())),
+            Piece::Break if one_line => out.push((Atom::Space, Fmt::default())),
+            Piece::Break => out.push((Atom::Break, Fmt::default())),
             Piece::PageBreak => {}
         }
     }
     out
-}
-
-fn atom(text: &str, space: bool, fmt: Fmt) -> Atom<'_> {
-    if space { Atom::Space } else { Atom::Word(escape(text), fmt) }
 }
 
 /// Whitespace between words: any run of it becomes one space. No-break
@@ -134,71 +115,14 @@ fn is_space(c: char) -> bool {
     c.is_whitespace() && !matches!(c, '\u{a0}' | '\u{202f}' | '\u{2007}')
 }
 
-/// The format of the next word, unless a line break comes first.
-fn next_format(ahead: &[Atom]) -> Option<Fmt> {
-    ahead
-        .iter()
-        .find_map(|a| match a {
-            Atom::Word(_, fmt) => Some(Some(*fmt)),
-            Atom::Break => Some(None),
-            Atom::Space | Atom::Raw(_) => None,
-        })
-        .flatten()
-}
-
-/// Close the open markers `target` doesn't have, and the ones opened
-/// inside them.
-fn close_to(out: &mut String, open: &mut Vec<Marker>, target: Fmt) {
-    if let Some(pos) = open.iter().position(|m| !m.on(target)) {
-        for marker in open.drain(pos..).rev() {
-            out.push_str(marker.text());
-        }
+/// Whether `c`, before `next`, is Markdown syntax anywhere in a line.
+fn is_syntax(c: char, next: Option<char>) -> bool {
+    match c {
+        '\\' | '*' | '_' | '`' | '[' | ']' => true,
+        // `<` starts an autolink or HTML only before a letter, `/`, `!` or `?`.
+        '<' => next.is_some_and(|n| n.is_ascii_alphabetic() || matches!(n, '/' | '!' | '?')),
+        _ => false,
     }
-}
-
-/// Make `fmt` the open format before the first of `ahead` (a word with
-/// that format). Of two markers opened together, the one that lasts
-/// longer goes outside, so the other can close without reopening it.
-fn set_format(out: &mut String, open: &mut Vec<Marker>, fmt: Fmt, ahead: &[Atom]) {
-    close_to(out, open, fmt);
-    let lasts = |marker: Marker| {
-        ahead
-            .iter()
-            .filter_map(|a| match a {
-                Atom::Word(_, f) => Some(marker.on(*f)),
-                Atom::Break => Some(false),
-                Atom::Space | Atom::Raw(_) => None,
-            })
-            .take_while(|on| *on)
-            .count()
-    };
-    let mut missing: Vec<Marker> =
-        [Marker::Bold, Marker::Italic].into_iter().filter(|m| m.on(fmt) && !open.contains(m)).collect();
-    missing.sort_by_key(|m| std::cmp::Reverse(lasts(*m)));
-    for marker in missing {
-        out.push_str(marker.text());
-        open.push(marker);
-    }
-}
-
-/// Escape the characters that are Markdown syntax anywhere in a line.
-pub(super) fn escape(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '\\' | '*' | '_' | '`' | '[' | ']' => {
-                out.push('\\');
-                out.push(c);
-            }
-            // `<` starts an autolink or HTML only before a letter, `/`, `!` or `?`.
-            '<' if chars.peek().is_some_and(|n| n.is_ascii_alphabetic() || matches!(n, '/' | '!' | '?')) => {
-                out.push_str("\\<");
-            }
-            c => out.push(c),
-        }
-    }
-    out
 }
 
 /// Escape what would start a block at the start of a line: `#`, `>`, a
@@ -266,6 +190,15 @@ mod tests {
         assert_eq!(md(&[both("all"), it(" then")]), "***all** then*");
         assert_eq!(md(&[bold("Loud "), both("and slanted")]), "**Loud *and slanted***");
         assert_eq!(md(&[it("x"), both("y"), it("z")]), "*x**y**z*");
+    }
+
+    #[test]
+    fn punctuation_beside_a_letter_goes_outside() {
+        assert_eq!(md(&[it("wait—"), text("he said")]), "*wait*—he said");
+        assert_eq!(md(&[it("wait"), it("—"), text("he said")]), "*wait*—he said");
+        assert_eq!(md(&[it("Wait!"), Piece::Raw("[^1]".into()), text("he said")]), "*Wait!*[^1]he said");
+        assert_eq!(md(&[it("wait—"), Piece::Break, text("he said")]), "*wait—*\\\nhe said");
+        assert_eq!(md(&[text("a"), it("\u{a0}b")]), "a\u{a0}*b*");
     }
 
     #[test]

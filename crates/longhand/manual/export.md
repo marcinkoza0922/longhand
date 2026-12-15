@@ -19,7 +19,7 @@ Longhand saves your work first, then exports in the background, so you can go on
 <!-- keywords: exclude, leave out -->
 
 - The chapters and scenes of the manuscript, in the binder's order. Unplaced scenes are never exported.
-- Chapter titles become headings. Scene titles are your own labels and are left out; the scenes of a chapter are separated by a scene break (`* * *`, or `#` in a standard manuscript).
+- Chapter titles become headings. Scene titles are your own labels and are left out; the scenes of a chapter are separated by a scene break (`* * *`, or `#` in a standard manuscript). A scene with no text is left out, without a break of its own.
 - Italics, bold, block quotes, centered blocks, small caps and footnotes come along as you wrote them (see [the Markdown dialect](writing.md)). Footnotes are numbered through the whole book.
 - Never exported: synopses and other scene details, comments and suggestions, revision marks, the story bible and the story records.
 
@@ -160,6 +160,6 @@ The manuscript opens in a view of its own, "Import: Draft.docx". On the left are
 - **A heading one level down** (a level-2 heading in chapters that start at level 1), whose text becomes the scene's title.
 - **A page break**.
 
-A scene without a heading is called after its chapter ("Arrival – 2"). The lines that start chapters and scenes aren't kept in the prose. Formatting and footnotes come along. Text before the first chapter becomes a chapter of its own, with a warning.
+A scene without a heading is called after its chapter ("Arrival – 2"). The lines that start chapters and scenes aren't kept in the prose. Formatting and footnotes come along; a Word document's endnotes become footnotes. Text before the first chapter becomes a chapter of its own, with a warning.
 
 **Import** (`Enter`, or {import_view::Import}) writes the chapters and scenes, closes the view and opens the first new scene. **Cancel** ({import_view::Cancel}) closes the view without importing. `Tab` moves between the rules and the buttons, {import_view::FocusRules} goes to the pattern, and `Escape` there leaves it. `Up`, `Down`, `Page Up` and `Page Down` scroll the result (`j`, `k`, `Ctrl+D` and `Ctrl+U` in Helix and Vim).
