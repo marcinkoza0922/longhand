@@ -1,0 +1,108 @@
+# Settings
+
+Two places to configure Longhand (milestone 11), kept apart on purpose:
+
+- **Settings** (this doc): the writer's own settings, for every novel, in
+  `~/.config/longhand/config.toml`. A page in the editor area.
+- **[Novel settings](novel-settings.md)**: this novel's settings, in its
+  `longhand.toml`, committed with the book. A dialog, opened from the gear
+  beside the novel's title in the binder.
+
+The files stay canonical and can still be edited by hand (principle 4), but
+the app never sends the writer to them: every setting has a control in one
+of the two, and that is how the app presents them.
+
+## The page
+
+- **Settings…** (`workspace::OpenSettings`, `Ctrl+,` in every preset; File
+  menu) opens it as a page in the editor area, like the manual. In the
+  binder's terms it is one item, `settings:`, and it reopens where it was
+  left (`views.settings.page` in the UI state). On the welcome screen it
+  takes the place of the welcome content, with a Back button.
+- **Layout**: the search field on top; on the left, the list of pages; on
+  the right, the selected page's settings in groups. The title is
+  "Settings".
+- **A setting** is a row: its name, a sentence saying what it does, a link
+  to the manual section that explains it, and its control (switch, select,
+  number, text, list). A setting that differs from its default is marked,
+  with a reset button that removes it from the file. A row's tooltip names
+  the file and key (`config.toml: prose.size`), for writers who keep their
+  config by hand.
+- **Overridden by the novel.** Where the open novel overrides a setting
+  (Startup, Images), the row says so ("This novel uses Corkboard"), with a
+  link to that setting in Novel settings.
+- **Changes apply at once and are written at once**, through `toml_edit`
+  (`config::save_setting`), which keeps the file's comments, order and
+  formatting. There is no Save button. Number fields write on Enter or when
+  they lose focus, and refuse values out of range, saying the range.
+- **Built in Longhand**, with GPUI Kit's controls, not with GPUI Kit's
+  `setting::Settings`: its search is a substring filter within each page,
+  and Longhand wants ranked fuzzy results across every page. Novel settings
+  reuse the same rows, search and registry.
+
+## Search
+
+- Typing in the search field replaces the page with one list of matching
+  settings from every page, best first, each with its page's name.
+  Clearing the field brings the page back.
+- Matching is fuzzy, with `fuzzy.rs` (nucleo, as in the pickers), over each
+  setting's name, its page and group, its TOML key, and **keywords**: words
+  a writer might look for that appear in none of those. Line height has
+  "leading, spacing, line spacing"; Autocorrect has "smart quotes, curly
+  quotes, em dash, ellipsis"; Prose font has "typeface, serif, text size".
+  A match on the name ranks above one on a keyword, which ranks above one
+  on the description.
+- **Novel settings are not mixed in.** When the query also matches novel
+  settings, one line under the results says so ("2 matches in Novel
+  settings: Dictionary, Grammar rules"); Enter on it opens Novel settings
+  with the same search. Novel settings do the same the other way.
+- With no match: "No setting matches. Search the manual for “…”" (Enter
+  opens Search the manual with the query).
+- **Keyboard**: the search field has the keyboard when the page opens. Down
+  moves into the results; Up and Down move between settings; Tab moves
+  through a row's controls; Enter on a switch flips it; Escape clears the
+  search, and again goes back to the editor.
+
+## The registry
+
+Every setting is one entry in a Rust table (`crates/longhand/src/settings/`,
+new): the file and key, page and group, name, description, keywords,
+control, default and range, and the manual section that explains it.
+Both places, their search and the reset buttons are built from it.
+
+- **A test checks it against the files**: every key `config.toml` and
+  `longhand.toml` accept (from their serde types) has an entry, and every
+  entry's key is accepted. A new config field without a settings entry
+  fails the build's tests.
+- **The manual's Configuration chapter** says, for each key, where it is
+  (Settings › Appearance › Line height; Novel settings › Language ›
+  Dictionary), and a test checks it names every registry entry.
+- **Live config errors.** If `config.toml` doesn't parse, the page shows
+  the problem at the top, and its settings are read-only until it's fixed,
+  so a write can't destroy what the writer typed. One button, "Start
+  over", renames the file to `config.toml.broken` and starts from the
+  defaults.
+- **Changes from outside** (the writer's editor, a sync tool) are picked
+  up: the config file is watched as the project folder is, and the page
+  and the app reload.
+
+## The pages
+
+- **Appearance**: Theme (one theme, or follow the system with a Light and a
+  Dark theme; selects list installed themes, previewing as the theme picker
+  does) · Prose font (installed families; the platform's serif by
+  default), Size, Line height, Line length (`measure`), Paragraph spacing.
+- **Editor**: Autocorrect, Typewriter scrolling · Focus mode: Fullscreen,
+  What stays bright (`dim`: paragraph, sentence, nothing).
+- **Keyboard**: Keymap (Standard, Helix, Vim), Leader key (a key field:
+  press the key) · Key bindings: every command and its keys, to change
+  ([Keymaps](keymaps.md#the-key-binding-editor-milestone-12), milestone 12;
+  until then this group is absent).
+- **Startup**: What opens with a project (`[startup] open`: last position,
+  corkboard, outline, overview, nothing). Already designed ([UI](README.md#startup))
+  but never built; this milestone builds it, with the per-novel override
+  in Novel settings.
+- **Export**: Legal name, Contact lines (a list), Page size (Letter, A4,
+  from the locale), Font (Times, Courier).
+- **Images**: what to do with images added to research (format, quality,
+  downscaling), as in the Add research dialog.

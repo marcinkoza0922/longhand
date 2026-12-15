@@ -1,9 +1,12 @@
 # UI
 
 - [Views](views/README.md): corkboard, outline and the story views; the binder, inspector and Review for story records.
-- [Keymaps](keymaps.md): the Standard, Helix and Vim presets, prose motions, pickers and the command palette.
+- [Keymaps](keymaps.md): the Standard, Helix and Vim presets, prose motions, pickers, the command palette, and the key binding editor (milestone 12).
 - [Themes](themes.md): the theme format, bundled collections, licenses, the semantic palette, prose typography.
-- [Help](help.md): the in-app manual, F1, tooltips.
+- [Help](help.md): the in-app manual, F1, tooltips, keywords for search.
+- [Menus](menus.md): the menu bar, Open Recent, Close Project, the editor's context menu, the clickable status bar.
+- [Settings](settings.md): the writer's settings page (`config.toml`), with fuzzy search over names and keywords.
+- [Novel settings](novel-settings.md): the novel's settings (`longhand.toml`), a dialog opened from the gear beside its title.
 
 ## Layout
 
@@ -69,4 +72,5 @@ is configurable:
 open = "last-position"   # last-position | corkboard | outline | overview | none
 ```
 
-It can also be overridden per project in `longhand.toml`.
+It can also be overridden per project in `longhand.toml`. (Not built yet:
+milestone 11 builds it, with its control in [Settings](settings.md).)

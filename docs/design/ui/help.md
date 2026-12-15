@@ -37,6 +37,29 @@
   keymap changes.
 - When behavior changes, the manual changes with it (`AGENTS.md`).
 
+**Finding the right page (milestone 11).** The manual is already read in
+the app; what's missing is reaching it, and finding a subject under the
+words the writer has for it.
+
+- **The Help menu** ([Menus](menus.md)) opens the manual, Search the
+  manual and the Keyboard chapter, with their keys.
+- **Keywords.** A section can list words it should be found by that its
+  heading and text may not use, in a comment under its heading:
+  `<!-- keywords: rename, change name, find and replace -->`. Comments are
+  already hidden on the page. "Typeface" finds Appearance › Prose
+  typography; "smart quotes" finds Autocorrect.
+- **Search the manual** ranks fuzzy matches on titles first, then fuzzy
+  matches on keywords, then sections whose text has every word of the
+  query. The Everything picker's manual entries use the same keywords.
+- **Commands get keywords too**, in a table beside the palette's commands
+  (`commands.rs`): "preferences, options, configure" find Settings,
+  "rename" finds Replace in Project. A test checks each names a real
+  command.
+- **The manual and Settings point at each other**: each setting names the
+  section that explains it (a link beside its description), and a search
+  in Settings with no match offers Search the manual with the same query
+  ([Settings](settings.md#search)).
+
 Settled while building it:
 
 - **The page is one Markdown view per section** (split at `##` and `###`

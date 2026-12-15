@@ -1,0 +1,112 @@
+# Menus
+
+The menu bar (milestone 11) makes every command findable without knowing its
+key first: each item shows its binding in the active keymap, so the menus
+teach the keys.
+
+## The menu bar
+
+- One definition, as GPUI menus (`cx.set_menus`). On Linux and Windows GPUI
+  Kit's `AppMenuBar` draws it in the window, under the title; on macOS the
+  same menus become the native ones.
+- **Items are commands.** An item runs a command (a GPUI action), the same
+  one the palette lists and a keymap binds. Nothing is reachable only from a
+  menu.
+- **Keys** come from `keys.rs`, the helper tooltips and the manual use, so
+  they agree everywhere and follow the active keymap: chords
+  (`Ctrl+Alt+V T`), modal keys (`Space v t` in Helix), "last binding wins".
+  GPUI Kit's `PopupMenu` asks GPUI for the highest-precedence binding
+  instead, which can disagree, so its key lookup gets a hook in a vendored
+  `gpui-component` (see `AGENTS.md`). The menus are rebuilt when the preset
+  changes or keymaps are reloaded.
+- **Disabled items.** An item is greyed out when no handler for its command
+  is on the dispatch path of whatever had the keyboard before the menu
+  opened (Bold with no scene open). The menu dispatches there, not to
+  itself.
+- **Keyboard.** `F10`, or Alt pressed and released alone, moves the keyboard
+  to the menu bar in every preset. Left and Right move between menus, Up and
+  Down through items, Enter runs one, Escape goes back. In the Standard
+  preset only, `Alt+` a menu's underlined letter opens it (`Alt+F` for
+  File), because Helix and Vim keymaps may bind Alt-letters.
+- **The welcome screen** has File (New Project, Open Project, Open Recent,
+  Open Archive, Import Scrivener Project, Settings, Quit), View (Color
+  Theme, Keymap) and Help.
+
+## The menus
+
+Keys shown are Standard's. *(new)* marks a command this milestone adds.
+
+**File.** New Project (`Ctrl+Shift+N`), Open Project… (`Ctrl+O`), Open
+Recent ▸ *(new)*, Open Archive…, Close Project *(new)* · New Scene
+(`Ctrl+N`), New Chapter (`Ctrl+Alt+N`) · Save (`Ctrl+S`), Checkpoint
+(`Ctrl+Alt+S`) · Import ▸ Manuscript…, Scrivener Project…, Theme… · Add
+Research… · Export ▸ Manuscript… (`Ctrl+Shift+X`), Project Archive… ·
+Settings… (`Ctrl+,`) *(new)*, Novel Settings… (`Ctrl+K ,`) *(new)* · Quit
+(`Ctrl+Q`).
+
+**Edit.** Undo, Redo, Cut, Copy, Paste, Select All (the text box's own
+commands) · Find (`Ctrl+F`), Find in Project (`Ctrl+Shift+F`) *(new)*,
+Replace in Project *(new)* · Rename (`F2`),
+Change ID (`Shift+F2`), Move Scene to Chapter (`Ctrl+Shift+M`), Delete.
+
+**Format.** Bold (`Ctrl+B`), Italic (`Ctrl+I`), Quote (`Ctrl+Alt+Q`), Scene
+Break (`Ctrl+Shift+Enter`) · Comment (`Ctrl+Alt+M`), Suggestion
+(`Ctrl+Alt+Shift+M`), Link to Entity… (`Ctrl+Alt+K`), Don't Link Here
+(`Ctrl+Alt+Shift+K`).
+
+**View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
+(`Ctrl+Alt+J`) · Cycle Editor View (`Ctrl+E`), Focus Mode (`Ctrl+Alt+Z`),
+Typewriter Scrolling, Revision Marks · Color Theme… (`Ctrl+K Ctrl+T`),
+Keymap ▸ Standard, Helix, Vim (checked: the active one).
+
+**Go.** Command Palette (`Ctrl+Shift+P`), Scene… (`Ctrl+P`), Entity…
+(`Ctrl+Shift+E`), Anything… (`Ctrl+T`), Recent (`Ctrl+R`), Annotations…
+(`Ctrl+Shift+O`) · Go to Entity (`F12`), Next and Previous Review Item
+(`F7`, `Shift+F7`), Next and Previous Diagnostic (`F8`, `Shift+F8`) · Focus
+Binder, Editor, Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`).
+
+**Story.** New Entity (`Ctrl+Alt+E`), New Entity Type, New Event, New Fact,
+New Thread, New Calendar · Edit Entity Type, Mark Confirmed
+(`Ctrl+Alt+Enter`), Mark Up to Date · Timeline (`Ctrl+Alt+V T`), Knowledge
+(`Ctrl+Alt+V K`), Threads (`Ctrl+Alt+V G`), Progress (`Ctrl+Alt+V P`), Set
+Session Goal….
+
+**Revise.** Start Revision Pass (`Ctrl+K P`), Stop Revision Pass, Accept
+All Marks of Pass, Rename, Recolor and Delete Revision Pass · Review
+(`Ctrl+Shift+R`), Diagnostics (`Ctrl+Shift+D`), History (`Ctrl+Shift+H`) ·
+Accept Proposal (`Ctrl+Alt+A`), Reject Proposal (`Ctrl+Alt+X`), Restore
+Version, Undo Agent Task · Push, Large Files….
+
+**Help.** Manual (`F1`), Search the Manual (`Shift+F1`), Keyboard Reference
+(the manual's Keyboard chapter) · About Longhand *(new)*.
+
+Replace in Project opens the same Search tab as Find in Project, with the
+replace field focused. It has no key of its own in Standard (`Ctrl+Shift+H`,
+the usual one, is History's): in the tab, `Tab` reaches the replace field
+([Find and replace](../editor/find-replace.md)).
+
+Settings and Novel Settings are separate items on purpose: the writer's
+own [Settings](settings.md) apply to every novel; [Novel settings](novel-settings.md)
+are this novel's, and also open from the gear beside its title in the
+binder. Version Control Settings… leaves Revise: it becomes the Version
+control page of Novel settings, and the command opens it there.
+
+## Smaller additions
+
+- **Open Recent and Close Project.** The app keeps the last ten projects
+  opened, most recent first, in its state (`~/.local/state`), dropping
+  folders that are gone. Open Recent lists them, and the welcome screen
+  shows them under its buttons. Close Project saves, then shows the
+  welcome screen in the same window.
+- **About Longhand**: a small dialog with the version, the commit, the
+  license and links to the manual and the source.
+- **The welcome screen** says, under its buttons: "F1 opens the manual ·
+  Ctrl+Shift+P lists every command" (with the active keymap's keys).
+- **The status bar is clickable.** The word count opens Progress, the
+  proposal count opens Review, the revision pass opens Start Revision Pass,
+  and a keymap or config problem opens a list of the problems (a click on
+  one opens Settings at the setting, for config problems).
+- **A context menu in the editor**, on right-click and on the Menu key:
+  the fixes for the diagnostic under the cursor, then Comment, Suggestion,
+  Link to Entity, Don't Link Here, Go to Entity, then Cut, Copy, Paste.
+  Items that don't apply where the cursor is are left out.
