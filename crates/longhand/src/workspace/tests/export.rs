@@ -130,6 +130,36 @@ fn a_failed_export_is_reported_and_writes_nothing(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn adding_the_extension_never_replaces_a_file_without_asking(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
+    let file = root.join("exports/Novel.md");
+    fs::create_dir_all(root.join("exports")).unwrap();
+    fs::write(&file, "An editor's comments.").unwrap();
+    let export = |name: &str, cx: &mut VisualTestContext| {
+        let dialog = open_dialog(&workspace, cx);
+        dialog.update(cx, |dialog, cx| dialog.set_format(Format::Markdown, cx));
+        export_as(name, cx);
+    };
+
+    export("Novel", cx);
+    assert_eq!(fs::read_to_string(&file).unwrap(), "An editor's comments.", "asks first");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(fs::read_to_string(&file).unwrap(), "An editor's comments.", "cancelled");
+    assert_eq!(info(&workspace, cx), None);
+
+    export("Novel", cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(fs::read_to_string(&file).unwrap().contains("title: \"Novel\""), "replaced");
+
+    // The save dialog already asked about a name typed in full.
+    fs::write(&file, "An editor's comments.").unwrap();
+    export("Novel.md", cx);
+    assert!(fs::read_to_string(&file).unwrap().contains("title: \"Novel\""), "replaced without asking again");
+}
+
+#[gpui::test]
 fn a_missing_cover_is_reported(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup_with_root(cx);
     workspace.update(cx, |ws, _| ws.project.manifest.export.cover = Some("research/cover.jpg".into()));

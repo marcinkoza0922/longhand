@@ -4,6 +4,7 @@
 
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -85,16 +86,18 @@ impl Workspace {
         }
         let name = export::file_name(self.project.title(), request.format.extension());
         let extension = request.format.extension();
-        self.ask_for_file(name, window, cx, move |this, path, cx| {
-            this.export_to(request, export::with_extension(path, extension), cx)
-        });
+        self.ask_for_file(name, extension, window, cx, move |this, path, cx| this.export_to(request, path, cx));
     }
 
     /// The system's save dialog in the folder exported to last (the
-    /// project's `exports/` at first), then `then` with the file chosen.
+    /// project's `exports/` at first), then `then` with the file chosen,
+    /// `.extension` added if it was left out. The system's dialog asks
+    /// before replacing a file, but only knows the name as it was typed, so
+    /// ask here if adding the extension made it the name of another file.
     fn ask_for_file(
         &mut self,
         name: String,
+        extension: &'static str,
         window: &mut Window,
         cx: &mut Context<Self>,
         then: impl FnOnce(&mut Self, PathBuf, &mut Context<Self>) + 'static,
@@ -111,9 +114,41 @@ impl Workspace {
                 }
                 _ => return,
             };
-            this.update(cx, |this, cx| then(this, path, cx)).ok();
+            let full = export::with_extension(path.clone(), extension);
+            let ask = full != path && full.exists();
+            this.update_in(cx, |this, window, cx| {
+                if ask { this.confirm_replacing(full, window, cx, then) } else { then(this, full, cx) }
+            })
+            .ok();
         })
         .detach();
+    }
+
+    /// Ask before replacing the file at `path`, then `then`.
+    fn confirm_replacing(
+        &mut self,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        then: impl FnOnce(&mut Self, PathBuf, &mut Context<Self>) + 'static,
+    ) {
+        let title = format!("Replace “{}”?", file_name(&path));
+        let folder = path.parent().map(|f| f.display().to_string()).unwrap_or_default();
+        let description = format!("There is already a file with that name in {folder}. Replacing it overwrites it.");
+        let this = cx.entity().downgrade();
+        // The dialog is built again for every frame, but answered once.
+        let then = Rc::new(Cell::new(Some((then, path))));
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let (this, then) = (this.clone(), then.clone());
+            alert.confirm().title(title.clone()).description(description.clone()).ok_text("Replace").on_ok(
+                move |_, _, cx| {
+                    if let Some((then, path)) = then.take() {
+                        this.update(cx, |this, cx| then(this, path, cx)).ok();
+                    }
+                    true
+                },
+            )
+        });
     }
 
     /// The folder exported to last if it's still there, else the project's
@@ -206,8 +241,8 @@ impl Workspace {
         self.export_state.archive_history = include_history;
         self.save_now(cx);
         let name = export::file_name(self.project.title(), archive::EXTENSION);
-        self.ask_for_file(name, window, cx, move |this, path, cx| {
-            this.archive_to(export::with_extension(path, archive::EXTENSION), include_history, cx)
+        self.ask_for_file(name, archive::EXTENSION, window, cx, move |this, path, cx| {
+            this.archive_to(path, include_history, cx)
         });
     }
 

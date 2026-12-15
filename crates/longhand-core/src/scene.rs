@@ -106,11 +106,13 @@ mod tests {
 
     #[test]
     fn missing_frontmatter_uses_fallback() {
-        let doc = SceneFile::parse(Path::new("a.md"), "Bare prose.", || {
+        let mut doc = SceneFile::parse(Path::new("a.md"), "Bare prose.", || {
             SceneMeta::new(Slug::new("a").unwrap(), "A")
         })
         .unwrap();
         assert_eq!(doc.prose(), "Bare prose.");
+        assert_eq!(doc.to_text(), "Bare prose.", "as read, until it changes");
+        doc.set_prose("Bare prose.");
         assert!(doc.to_text().starts_with("---\n"));
         assert!(doc.to_text().ends_with("---\n\nBare prose."));
     }

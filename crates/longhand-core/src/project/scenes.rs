@@ -2,7 +2,7 @@
 //! moving and deleting them, their frontmatter, and their word counts.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::{
     Problem, StoryTarget, check_file_unchanged, markdown_files, no_chapter, no_scene, remove_file_if_exists, write_toml,
@@ -78,13 +78,12 @@ impl Project {
     pub fn reload_scene(&mut self, id: &Slug) -> Result<()> {
         let path = self.scene_path(id);
         let text = read_to_string(&path)?;
-        let fallback = (id.clone(), id.to_string());
-        let scene = SceneFile::parse(&path, &text, || SceneMeta::new(fallback.0, fallback.1))?;
+        let (scene, wrong_id) = parse_scene(id, &path, &text)?;
         self.words.insert(id.clone(), crate::text::word_count(scene.prose()));
         self.scenes.insert(id.clone(), scene);
         let notes = self.annotations_path(id);
-        self.problems.retain(|p| p.path != notes);
-        let mut problems = Vec::new();
+        self.problems.retain(|p| p.path != notes && p.path != path);
+        let mut problems: Vec<Problem> = wrong_id.into_iter().collect();
         self.load_scene_annotations(id, &mut problems);
         self.problems.extend(problems);
         self.update_scene_mentions(id);
@@ -124,7 +123,7 @@ impl Project {
         if id == new_id {
             return Ok(());
         }
-        if self.scenes.contains_key(new_id) || self.scene_path(new_id).exists() {
+        if self.scene_id_taken(new_id) {
             return Err(Error::Invalid(format!("a scene with the id {new_id} already exists")));
         }
         if self.annotations_path(new_id).exists() {
@@ -171,6 +170,12 @@ impl Project {
         self.apply_retarget(plan).map(|_| ())
     }
 
+    /// Whether a scene, a scene file (one that didn't load, say), or an
+    /// entry in `structure.toml` whose file is gone already has this id.
+    fn scene_id_taken(&self, id: &Slug) -> bool {
+        self.scenes.contains_key(id) || self.scene_path(id).exists() || self.structure.position(id).is_some()
+    }
+
     /// Create an empty scene at the end of `chapter`.
     pub fn create_scene(&mut self, chapter: &Slug, title: &str) -> Result<Slug> {
         let len = self.structure.chapter(chapter).map(|c| c.scenes.len());
@@ -200,9 +205,7 @@ impl Project {
         }
         let base = Slug::from_title(title).unwrap_or_else(|| Slug::new("scene").expect("valid"));
         // A stray annotations file would otherwise be taken for the new scene's.
-        let id = Slug::unique(base, |s| {
-            self.scenes.contains_key(s) || self.scene_path(s).exists() || self.annotations_path(s).exists()
-        });
+        let id = Slug::unique(base, |s| self.scene_id_taken(s) || self.annotations_path(s).exists());
         let mut meta = SceneMeta::new(id.clone(), title);
         fill(&mut meta);
         meta.id = id.clone();
@@ -378,22 +381,9 @@ impl Project {
     pub(super) fn load_scenes(&mut self, problems: &mut Vec<Problem>) {
         let dir = self.root.join(SCENES_DIR);
         for (id, path) in markdown_files(&dir, problems) {
-            let fallback_title = id.to_string();
-            let fallback_id = id.clone();
-            let loaded = read_to_string(&path).and_then(|text| {
-                SceneFile::parse(&path, &text, || SceneMeta::new(fallback_id, fallback_title))
-            });
-            match loaded {
-                Ok(scene) => {
-                    if scene.meta().id != id {
-                        problems.push(Problem {
-                            path: path.clone(),
-                            message: format!(
-                                "frontmatter id {} doesn't match the file name; using {id}",
-                                scene.meta().id
-                            ),
-                        });
-                    }
+            match read_to_string(&path).and_then(|text| parse_scene(&id, &path, &text)) {
+                Ok((scene, wrong_id)) => {
+                    problems.extend(wrong_id);
                     self.words.insert(id.clone(), crate::text::word_count(scene.prose()));
                     self.scenes.insert(id, scene);
                 }
@@ -401,4 +391,18 @@ impl Project {
             }
         }
     }
+}
+
+/// Parse the scene file of `id`. The file name decides the id: later code
+/// finds the scene's file by the one in its metadata, so another id in the
+/// frontmatter is corrected there, and reported as the problem returned.
+/// The file keeps it until the scene's details are next written.
+pub(super) fn parse_scene(id: &Slug, path: &Path, text: &str) -> Result<(SceneFile, Option<Problem>)> {
+    let mut scene = SceneFile::parse(path, text, || SceneMeta::new(id.clone(), id.to_string()))?;
+    if &scene.meta().id == id {
+        return Ok((scene, None));
+    }
+    let message = format!("frontmatter id {} doesn't match the file name; using {id}", scene.meta().id);
+    scene.correct_meta(|meta| meta.id = id.clone());
+    Ok((scene, Some(Problem { path: path.to_path_buf(), message })))
 }

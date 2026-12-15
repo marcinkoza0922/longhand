@@ -6,8 +6,9 @@ use std::collections::{BTreeSet, HashSet};
 use super::{ExternalChanges, Seen, same_toml};
 use crate::project::{
     ANNOTATIONS_DIR, FORMAT_VERSION, MANIFEST_FILE, Manifest, Problem, SCENES_DIR, STRUCTURE_FILE, SceneAnnotations,
-    SceneFile, SceneMeta, Structure, files_with_extension, markdown_files,
+    Structure, files_with_extension, markdown_files,
 };
+use crate::project::scenes::parse_scene;
 use crate::{Error, Project, Slug};
 
 impl Project {
@@ -92,21 +93,14 @@ impl Project {
             if self.scenes.get(&id).is_some_and(|scene| scene.to_text() == text) {
                 continue;
             }
-            let fallback = (id.clone(), id.to_string());
-            let scene = match SceneFile::parse(&path, &text, || SceneMeta::new(fallback.0, fallback.1)) {
-                Ok(scene) => scene,
+            let (scene, wrong_id) = match parse_scene(&id, &path, &text) {
+                Ok(parsed) => parsed,
                 Err(e) => {
                     self.report(&path, e.to_string());
                     continue;
                 }
             };
-            if scene.meta().id != id {
-                let message =
-                    format!("frontmatter id {} doesn't match the file name; using {id}", scene.meta().id);
-                self.report(&path, message);
-            } else {
-                self.replace_problems(&path, []);
-            }
+            self.replace_problems(&path, wrong_id);
             self.words.insert(id.clone(), crate::text::word_count(scene.prose()));
             match self.scenes.insert(id.clone(), scene) {
                 None => {

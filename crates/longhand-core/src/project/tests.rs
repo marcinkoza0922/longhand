@@ -19,5 +19,6 @@ fn first_scene(project: &Project) -> Slug {
 
 mod entities;
 mod entity_types;
+mod on_disk;
 mod scenes;
 mod settings;
