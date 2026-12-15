@@ -5,7 +5,7 @@
   Apply and Reject.
 - **Revision passes**: named passes ("Pass 2 – dialogue") with a color.
   Edits made while a pass is active are marked so they can be reviewed.
-- **Snapshots**: provided by git ([Version control](version-control.md)). You can compare any scene with an
+- **Snapshots**: provided by git ([Version control](version-control/README.md)). You can compare any scene with an
   earlier version.
 
 **Revision passes in the app (milestone 7).**

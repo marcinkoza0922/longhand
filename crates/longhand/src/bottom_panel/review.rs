@@ -167,7 +167,13 @@ impl BottomPanel {
             .py_2()
             .gap_2()
             .child(header)
-            .child(diff_view::render(&p.diff, p.is_type, c, cx.theme().mono_font_family.clone()))
+            .child(diff_view::render(
+                &p.diff,
+                p.is_type,
+                "No changes: the proposal matches the record as it is now.",
+                c,
+                cx.theme().mono_font_family.clone(),
+            ))
             .into_any_element()
     }
 

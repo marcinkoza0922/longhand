@@ -1,5 +1,5 @@
 //! Version control: every project is a git repository
-//! (`docs/design/version-control.md`).
+//! (`docs/design/version-control/README.md`).
 //!
 //! Longhand commits a snapshot of the whole project folder, the way
 //! `git add --all && git commit` would, respecting `.gitignore`. All local
@@ -47,9 +47,17 @@ impl Author {
     /// (`docs/design/agents/milestone-5.md`). `name` is the agent's slug,
     /// such as `claude-code`.
     pub fn agent(name: &str) -> Self {
-        Self { name: format!("{name} (agent)"), email: format!("{name}@agents.longhand.invalid") }
+        Self { name: format!("{name} (agent)"), email: format!("{name}{AGENT_EMAIL_DOMAIN}") }
+    }
+
+    /// The agent's slug, if this is an agent ([`Self::agent`]).
+    pub fn agent_slug(&self) -> Option<&str> {
+        self.email.strip_suffix(AGENT_EMAIL_DOMAIN).filter(|slug| !slug.is_empty())
     }
 }
+
+/// What an agent's commit email ends with.
+const AGENT_EMAIL_DOMAIN: &str = "@agents.longhand.invalid";
 
 /// A file left out of a commit because it exceeds a size limit.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -307,14 +315,17 @@ fn vcs(e: impl std::fmt::Display) -> Error {
 
 mod changes;
 mod gitignore;
+pub mod history;
 mod large_files;
+pub mod remote;
 mod tree;
+pub mod undo;
 
 use changes::Changes;
 use large_files::{hold_back, is_binary, sniff_binary};
 use tree::{head_files, relative_slash_path, write_commit};
 
-pub use gitignore::ensure_ignored;
+pub use gitignore::{ensure_ignored, ignore_file};
 
 #[cfg(test)]
 mod tests;

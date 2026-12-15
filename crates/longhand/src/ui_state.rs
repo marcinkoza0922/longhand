@@ -23,8 +23,10 @@ pub struct UiState {
     pub hide_inspector: bool,
     /// The bottom panel (Review, Diagnostics) is shown; hidden by default.
     pub show_bottom_panel: bool,
-    /// Its tab: `review` or `diagnostics`.
+    /// Its tab: `review`, `diagnostics` or `history`.
     pub bottom_tab: Option<String>,
+    /// History's scope: `document` or `project`.
+    pub history_scope: Option<String>,
     /// Command names, most recently run first.
     pub recent_commands: Vec<String>,
     /// Binder ids (`scene:dockside`) of recently opened items, most recent first.

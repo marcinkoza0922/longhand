@@ -194,6 +194,11 @@ pub struct Workspace {
     commit_state: CommitState,
     held_back: Vec<HeldBack>,
     idle_commit: Option<Task<()>>,
+    /// Checks HEAD while History is shown (`history`).
+    head_watch: Option<Task<()>>,
+    /// The last push, and whether another is asked for (`remote`).
+    push_state: remote::PushState,
+    push_again: bool,
     /// The last error from a binder action, shown in the status bar.
     notice: Option<SharedString>,
     /// The last report that isn't an error (an export done), with more in
@@ -241,6 +246,7 @@ impl Workspace {
     pub fn new(project: Project, store: UiStateStore, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut this = Self::with_ui_state(project, store, window, cx);
         this.watch_folder(window, cx);
+        this.watch_head(cx);
         this
     }
 
@@ -254,7 +260,17 @@ impl Workspace {
         let inspector = cx.new(|cx| Inspector::new(cards.clone(), window, cx));
         let restored = ui_state.load();
         let tab = restored.bottom_tab.as_deref().and_then(bottom_panel::Tab::from_key).unwrap_or(bottom_panel::Tab::Review);
-        let bottom_panel = cx.new(|cx| BottomPanel::new(tab, cx));
+        let scope = restored
+            .history_scope
+            .as_deref()
+            .and_then(bottom_panel::HistoryScope::from_key)
+            .unwrap_or(bottom_panel::HistoryScope::Document);
+        let root = project.root().to_path_buf();
+        let bottom_panel = cx.new(|cx| {
+            let mut panel = BottomPanel::new(tab, scope, cx);
+            panel.set_history_root(&root);
+            panel
+        });
         let subscriptions = vec![
             cx.observe_in(&binder, window, Self::on_binder_changed),
             cx.subscribe_in(&binder_filter, window, Self::on_binder_filter_event),
@@ -294,6 +310,9 @@ impl Workspace {
             commit_state,
             held_back: Vec::new(),
             idle_commit: None,
+            head_watch: None,
+            push_state: remote::PushState::default(),
+            push_again: false,
             notice: None,
             info: None,
             export_state: restored.export.clone(),
@@ -410,6 +429,7 @@ mod diagnostics;
 mod export;
 mod external;
 mod focus;
+mod history;
 mod import;
 mod inspector;
 mod manual;
@@ -418,6 +438,8 @@ mod panes;
 mod pickers;
 mod prompt;
 mod records;
+mod remote;
+mod research;
 mod review;
 mod revision;
 mod save;
@@ -427,6 +449,8 @@ mod story_info;
 mod structure;
 mod themes;
 mod writing;
+pub use history::{RestoreVersion, ShowHistory, UndoAgentTask};
+pub use research::LargeFiles;
 pub use review::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};
 pub(crate) use status_bar::format_count;
 #[cfg(test)]

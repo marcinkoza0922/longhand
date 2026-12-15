@@ -126,14 +126,19 @@ impl Workspace {
             })
             .when(held > 0, |this| {
                 this.child(
-                    div()
+                    Button::new("held-back")
+                        .ghost()
+                        .xsmall()
                         .text_color(theme.warning)
-                        .child(format!("{held} large file{} not versioned (see terminal)", plural(held))),
+                        .label(format!("{held} large file{} not versioned", plural(held)))
+                        .tooltip(crate::keys::tooltip("Choose what to do with files over the size limits", &super::LargeFiles, cx))
+                        .on_click(|_, window, cx| window.dispatch_action(super::LargeFiles.boxed_clone(), cx)),
                 )
             })
             .children(self.render_diagnostic_count(cx))
             .children(self.render_proposal_count(cx))
             .children(commit.map(|(label, color)| div().max_w(px(320.)).truncate().text_color(color).child(label)))
+            .children(self.render_push_status(cx))
             .child(
                 Button::new("view-mode")
                     .ghost()

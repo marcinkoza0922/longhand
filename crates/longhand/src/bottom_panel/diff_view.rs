@@ -11,14 +11,10 @@ use longhand_core::diff::{self, Diff, FieldChange, Line, LineKind, Span};
 
 use super::Colors;
 
-/// The whole diff.
-pub(super) fn render(diff: &Diff, is_type: bool, c: Colors, mono: SharedString) -> AnyElement {
+/// The whole diff; `no_changes` is said when it is empty.
+pub(super) fn render(diff: &Diff, is_type: bool, no_changes: &'static str, c: Colors, mono: SharedString) -> AnyElement {
     if diff.is_empty() {
-        return div()
-            .text_sm()
-            .text_color(c.muted)
-            .child("No changes: the proposal matches the record as it is now.")
-            .into_any_element();
+        return div().text_sm().text_color(c.muted).child(no_changes).into_any_element();
     }
     let fields = (!diff.fields.is_empty()).then(|| {
         v_flex()

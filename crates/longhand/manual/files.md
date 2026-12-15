@@ -21,7 +21,7 @@ and Longhand keeps it all under version control so nothing is lost.
 | `proposals/<id>.toml` | Changes agents proposed to your records, waiting for review. |
 | `stats/sessions.jsonl` | Your writing sessions, one per line. |
 | `exports/` | Files you exported (see [Import and export](export.md#the-exports-folder)). It is in `.gitignore`, so exports aren't versioned. |
-| `notes/`, `research/` | Your own notes and reference material, in any format. Longhand creates these folders and versions what you put in them, but doesn't show them in the app yet. |
+| `notes/`, `research/` | Your own notes and reference material, in any format. Longhand creates these folders and versions what you put in them; **Add research…** copies files into `research/` (see [Adding research](#adding-research)). The app doesn't show these folders yet. |
 | `AGENTS.md`, `CLAUDE.md`, `.mcp.json` | Instructions and settings for AI agents (see [Agents](agents.md#connecting-an-agent)). |
 | `.gitignore` | Files version control leaves out. |
 | `.git/` | The project's history. |
@@ -110,6 +110,85 @@ Commits are attributed to the git name and email you have configured, or
 otherwise to the project's `author`. Agents' work is committed separately,
 under the agent's name (see [Agents' commits](agents.md#agents-commits)).
 
+### History
+
+The **History** tab of the bottom panel ({workspace::ShowHistory}) lists
+the project's commits, newest first: when, who, and what. An agent's
+commits carry an **agent** badge.
+
+- **This document** lists the commits that changed the open scene, sheet,
+  entity type, record or calendar; **Whole project** lists every commit.
+  Switch with the buttons above the list, or `s` in the panel.
+- Beside the list, This document shows what the selected commit changed
+  in the document (**Changes in this commit**), or how that version
+  differs from the document now (**Compared with now**); `d` switches.
+  Whole project lists the files the commit added, changed and deleted;
+  click one to open it.
+- **Restore this version** ({workspace::RestoreVersion}) puts the open
+  document back as it was in the selected commit. What it is now is
+  committed first, so restoring can always be undone by restoring again.
+- History follows commits made outside the app, such as an agent's, while
+  it is shown. It lists the latest 1,000 commits. A renamed document's
+  history starts at the rename.
+
+### Undoing an agent's task
+
+Each agent task is one commit. To undo one, select it in History and use
+**Undo this agent task** ({workspace::UndoAgentTask}). Longhand says what
+will happen to each file before it changes anything:
+
+- a file still as the agent left it goes back to how it was before the
+  task, and a file the agent added is deleted;
+- an annotations file is merged: the agent's comments go, and yours,
+  including replies written since, stay;
+- any other file you changed since is left as it is, and listed.
+
+Your work is committed first, and the undo is a commit of its own, so the
+agent's commit stays in the history.
+
+### Remotes and pushing
+
+To keep a copy of the project elsewhere (GitHub, a server, another
+disk), open **Version control settings…** and enter a **Remote**: an SSH
+URL such as `git@github.com:me/novel.git`, an HTTPS URL, or a folder. It
+is the repository's `origin`, so git sees it too.
+
+**Push** sends the project there. Tick **Push after each commit** to push
+whenever Longhand commits (`auto_push` in `longhand.toml`); agents' commits
+go with your next push. The status bar shows "Pushing…", then "Pushed to
+origin" or "Push failed", with git's message in its tooltip; pushing never
+interrupts your writing.
+
+Pushing runs `git` itself, so it uses your own SSH keys, agent and
+credential helpers. It never asks for a password, a key's passphrase or
+whether to trust a new host: set up a key (loaded in your SSH agent, if it
+has a passphrase) or a credential helper first, and connect once with git
+or ssh to accept a new host. Longhand doesn't fetch or merge: if the remote
+has commits the project doesn't, the push fails and says so, and you pull
+them with git. Without git installed, remotes are off, and the settings
+say so.
+
+### Adding research
+
+**Add research…** copies files into `research/`; so does dropping files
+on the window. The originals are never moved or changed. A name already
+taken gets `-2`, `-3`… added.
+
+For images (PNG, JPEG, WebP, GIF, BMP, TIFF), Longhand asks two separate
+questions, because images make the history large for good:
+
+- **Format**: keep it as is, or convert it to **WebP** (smaller than JPEG
+  at the same quality, and keeps transparency) or **JPEG** (transparency
+  becomes white; the dialog warns you).
+- **Resolution**: keep it, or scale it down to at most 2560, 1920 or 1280
+  pixels on the long edge. Images are never made larger.
+
+Each image's line shows its size before and after, such as `map.png:
+3840×2160, 24 MB → WEBP 1920×1080, 380 KB`. **Don't ask again** saves an
+answer as your default (`[images]` in `config.toml`, see
+[Configuration](configuration.md#images)). Animated images, SVG and PDF
+files are copied as they are.
+
 ### Large files
 
 Large files, such as images in `research/`, would make the history big
@@ -120,9 +199,15 @@ commits:
 - binary files beyond a total of `max_binaries_mb` (200 MB by default).
 
 Held-back files stay in the folder but aren't versioned. The status bar
-says how many there are, and the terminal lists them. To commit one anyway,
-add its path to `allow_large`; to keep it out for good, add it to
-`.gitignore`. Both settings are in `longhand.toml`:
+says how many there are; click it, or run **Large files…**, to see them,
+largest first, and choose for each:
+
+- **Shrink…** (images): the image questions above, for the project's copy.
+- **Commit anyway**: adds its path to `allow_large`.
+- **Leave out**: adds it to `.gitignore`. It stays in the folder, but isn't
+  versioned or included in a project archive.
+
+The limits are in **Version control settings…**, and in `longhand.toml`:
 
 ```toml
 [versioning]
@@ -132,9 +217,3 @@ allow_large = ["research/harbour-map.png"]
 ```
 
 A file that is already committed is never held back.
-
-### Going back
-
-Longhand doesn't have a history view yet. To see or restore an earlier
-version of a file, use git: `git log` in the project folder lists the
-commits, and any git tool can show and restore older versions.

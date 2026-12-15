@@ -29,6 +29,9 @@ pub enum Error {
     ChangedOnDisk(PathBuf),
     #[error("version control: {0}")]
     Vcs(String),
+    /// An image that can't be read, or can't be converted.
+    #[error("{}: {message}", path.display())]
+    Image { path: PathBuf, message: String },
 }
 
 impl Error {
@@ -38,6 +41,10 @@ impl Error {
 
     pub(crate) fn parse(path: impl Into<PathBuf>, message: impl ToString) -> Self {
         Self::Parse { path: path.into(), message: message.to_string() }
+    }
+
+    pub(crate) fn image(path: impl Into<PathBuf>, message: impl ToString) -> Self {
+        Self::Image { path: path.into(), message: message.to_string() }
     }
 
     pub(crate) fn serialize(what: &'static str, message: impl ToString) -> Self {

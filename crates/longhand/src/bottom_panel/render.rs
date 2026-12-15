@@ -7,7 +7,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{BottomPanel, CONTEXT, Tab};
-use crate::workspace::{ShowDiagnostics, ShowReview, ToggleBottomPanel};
+use crate::workspace::{ShowDiagnostics, ShowHistory, ShowReview, ToggleBottomPanel};
 
 /// Theme colors used while rendering, copied out so `cx` stays free.
 #[derive(Clone, Copy)]
@@ -57,6 +57,7 @@ impl BottomPanel {
             let tooltip = match tab {
                 Tab::Review => crate::keys::tooltip("Proposals, agents' notes and stale records", &ShowReview, cx),
                 Tab::Diagnostics => crate::keys::tooltip("Spelling and grammar in the open scene", &ShowDiagnostics, cx),
+                Tab::History => crate::keys::tooltip("Commits of the open document or the whole project", &ShowHistory, cx),
             };
             h_flex()
                 .id(tab.key())
@@ -88,6 +89,7 @@ impl BottomPanel {
             .border_color(c.border)
             .child(tab(Tab::Review, "REVIEW", proposals + notes, cx))
             .child(tab(Tab::Diagnostics, "DIAGNOSTICS", diagnostics, cx))
+            .child(tab(Tab::History, "HISTORY", 0, cx))
             .child(div().flex_1())
             .child(
                 Button::new("bottom-panel-close")
@@ -145,6 +147,7 @@ impl Render for BottomPanel {
         let body = match self.tab {
             Tab::Review => self.render_review(focused, c, cx),
             Tab::Diagnostics => self.render_diagnostics(diagnostics, focused, c, cx),
+            Tab::History => self.render_history(focused, c, cx),
         };
         let theme = cx.theme();
         v_flex()
@@ -158,6 +161,8 @@ impl Render for BottomPanel {
             .on_action(cx.listener(Self::on_activate))
             .on_action(cx.listener(Self::on_next_tab))
             .on_action(cx.listener(Self::on_previous_tab))
+            .on_action(cx.listener(Self::on_toggle_history_scope))
+            .on_action(cx.listener(Self::on_toggle_history_compare))
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)

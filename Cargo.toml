@@ -29,6 +29,12 @@ aho-corasick = "1"
 harper-core = "3.2"
 # Dates and time zones (writing sessions, local days); gix already uses it.
 jiff = "1"
+# Images added to `research/`: decode, resize (Lanczos3) and encode PNG, JPEG,
+# GIF, BMP and TIFF. Already in the tree through GPUI; only the formats we read.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp", "tiff"] }
+# Lossy WebP with a quality setting and alpha, which `image` can't encode
+# (libwebp, built from source with `cc`). Without `img`: we hand it raw pixels.
+webp = { version = "0.3", default-features = false }
 
 # Lints for every crate (each opts in with `[lints] workspace = true`). Clippy's
 # default groups stay on; these add robustness checks and guardrails. They are

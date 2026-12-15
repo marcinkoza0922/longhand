@@ -180,6 +180,9 @@ impl Workspace {
         if !changes.is_empty() {
             self.apply_external_changes(&changes, base, window, cx);
         }
+        // A changed file: History's Compared with now, or a commit made
+        // along with it.
+        self.history_changed(cx);
         // `stats/sessions.jsonl` isn't part of the project's model: Progress
         // reads it again (after a merge, say), whatever changed.
         self.refresh_progress(cx);
