@@ -249,7 +249,10 @@ impl Vcs {
         })
     }
 
-    /// Every file in the work tree that `.gitignore` doesn't exclude.
+    /// Every file in the work tree that `.gitignore` doesn't exclude. A
+    /// folder that is a repository of its own (a clone in `research/`) is
+    /// versioned as plain files, without its `.git`: git allows no such name
+    /// in a tree.
     fn scan(&self, repo: &gix::Repository) -> Result<Vec<FileEntry>> {
         let index = gix::index::State::new(repo.object_hash());
         let mut excludes = repo
@@ -262,7 +265,7 @@ impl Vcs {
             let entries = fs::read_dir(&abs).map_err(|e| Error::io(&abs, e))?;
             for entry in entries.flatten() {
                 let Ok(name) = entry.file_name().into_string() else { continue };
-                if dir.is_empty() && name == ".git" {
+                if name.eq_ignore_ascii_case(".git") {
                     continue;
                 }
                 let rel = if dir.is_empty() { name } else { format!("{dir}/{name}") };

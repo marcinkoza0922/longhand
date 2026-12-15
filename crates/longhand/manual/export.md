@@ -99,7 +99,7 @@ A project archive is the whole project folder in one file, ending in `.longhand`
 - Unchecked (the default), the archive holds the project's files as they are now. It is smaller, and the copy starts a history of its own.
 - Checked, it also holds every version Longhand has committed, so the copy has the whole history.
 
-Then it asks where to save the archive, like an export, named after the novel (`Harbour.longhand`). The `exports/` folder is never included.
+Then it asks where to save the archive, like an export, named after the novel (`Harbour.longhand`). The `exports/` folder is never included. If a folder in the project is a git repository of its own (reference material you cloned into `research/`, say), its files are included but its `.git` folder isn't.
 
 ### Opening an archive
 <!-- keywords: unzip, restore backup -->

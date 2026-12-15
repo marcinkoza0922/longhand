@@ -293,3 +293,29 @@ fn default_destination_adds_a_number_when_taken() {
     assert_eq!(default_destination(&archive), dir.path().join("Harbour (4)"));
     assert_eq!(default_destination(Path::new("Book.longhand")), PathBuf::from("Book"));
 }
+
+#[test]
+fn a_repository_inside_the_project_is_unpacked_without_its_git_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let archive = dir.path().join("Harbour.longhand");
+    // Crafted: Longhand's own archives leave these out when packing.
+    let entries = [
+        MANIFEST,
+        ("Harbour/.git/HEAD", Kind::File),
+        ("Harbour/research/x/", Kind::Dir),
+        ("Harbour/research/x/.git/", Kind::Dir),
+        ("Harbour/research/x/.git/HEAD", Kind::File),
+        ("Harbour/research/x/.git/config", Kind::File),
+        ("Harbour/research/x/.GIT/config", Kind::File),
+        ("Harbour/research/x/tides.md", Kind::File),
+        ("Harbour/research/y/.git", Kind::File),
+        ("Harbour/research/.gitignore", Kind::File),
+    ];
+    craft(&archive, &entries);
+    let dest = dir.path().join("Harbour");
+    unpack(&archive, &dest).unwrap();
+    assert_eq!(
+        tree(&dest),
+        [".git/HEAD", ".git/config", "longhand.toml", "research/.gitignore", "research/x/tides.md"]
+    );
+}

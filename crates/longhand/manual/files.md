@@ -113,6 +113,9 @@ changed ("Edited scene dockside; added scene first-night; updated 2 other
 files"), or is your checkpoint message, followed by the list of files. The
 status bar shows the last commit.
 
+A folder in the project that is a git repository of its own, such as a clone
+in `research/`, is versioned as plain files: its own history isn't included.
+
 Commits are attributed to the git name and email you have configured, or
 otherwise to the project's `author`. Agents' work is committed separately,
 under the agent's name (see [Agents' commits](agents.md#agents-commits)).

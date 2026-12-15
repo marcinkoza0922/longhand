@@ -75,3 +75,7 @@ original stays in git history.
   questions as above), commit anyway, or exclude it with `.gitignore`. An
   excluded file stays in the folder but isn't versioned and isn't included in
   the project archive.
+
+**Repositories inside the project** (a clone in `research/`) are versioned as
+plain files, without their `.git`: git allows no such name in a tree, and one
+would make every commit fail.

@@ -171,7 +171,10 @@ DOCX, made by hand.
   archive as untrusted: its `.git/config` is replaced by a fresh default
   (remotes aren't carried over), and `hooks/`, `info/attributes`,
   `config.worktree`, `worktrees/`, `commondir` and object alternates are
-  left out; a `.git` that is a file starts a fresh history.
+  left out; a `.git` that is a file starts a fresh history. The `.git` of a
+  repository inside the project (a clone in `research/`) is left out both
+  when packing (and listed as skipped) and when unpacking: its config could
+  run programs.
 - *In the app.* Page size defaults from the locale (Letter in the US,
   Canada and most of Latin America). `install-desktop` also registers
   `application/x-longhand-project` for `longhand.toml`. Because the Linux

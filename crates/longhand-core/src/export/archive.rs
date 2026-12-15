@@ -48,8 +48,9 @@ pub struct ArchiveSummary {
     /// The archive's size.
     pub bytes: u64,
     /// What was left out because an archive can't safely hold it: symbolic
-    /// links (never followed), other special files, and names that aren't
-    /// valid UTF-8. Paths relative to the project folder, `/`-separated.
+    /// links (never followed), other special files, names that aren't valid
+    /// UTF-8, and the `.git` of repositories inside the project. Paths
+    /// relative to the project folder, `/`-separated.
     pub skipped: Vec<String>,
 }
 
@@ -131,6 +132,12 @@ impl Walk {
             if rel.is_empty() && (file_name == EXPORTS_DIR || (file_name == GIT_DIR && !self.include_history)) {
                 continue;
             }
+            // Another repository's history (a clone in `research/`): unpacking
+            // would leave it out.
+            if !rel.is_empty() && !in_history(rel) && file_name.eq_ignore_ascii_case(GIT_DIR) {
+                self.summary.skipped.push(child_rel(&file_name));
+                continue;
+            }
             let meta = fs::symlink_metadata(&path).map_err(|e| Error::io(&path, e))?;
             let child_name = format!("{name}/{file_name}");
             if meta.is_dir() {
@@ -150,6 +157,11 @@ impl Walk {
         }
         Ok(())
     }
+}
+
+/// Whether `rel`, a folder relative to the project, is in its `.git`.
+fn in_history(rel: &str) -> bool {
+    rel.split('/').next().is_some_and(|first| first.eq_ignore_ascii_case(GIT_DIR))
 }
 
 /// An entry's options: its modification time, both ways, and on Unix its
@@ -215,9 +227,10 @@ pub fn default_destination(archive: &Path) -> PathBuf {
 /// programs, or change how it reads files or where it looks for them, is
 /// left out: hooks, `info/attributes`, `config.worktree`, linked worktrees,
 /// `commondir`, object alternates, and a `.git` file pointing elsewhere.
-/// `.git/config` is replaced by a fresh default one, as `git init` writes
-/// it, so remotes and other repository settings are not carried over; the
-/// writer can add a remote again.
+/// So is any `.git` deeper in the project, a repository of its own, whole.
+/// The project's `.git/config` is replaced by a fresh default one, as
+/// `git init` writes it, so remotes and other repository settings are not
+/// carried over; the writer can add a remote again.
 ///
 /// Every entry is checked before anything is written; if unpacking fails
 /// after that, what was unpacked is removed again.
@@ -321,7 +334,11 @@ fn plan<R: Read + Seek>(zip: &mut ZipArchive<R>, archive: &Path) -> Result<Vec<P
             continue;
         };
         let path: PathBuf = rest.iter().collect();
-        if second.eq_ignore_ascii_case(GIT_DIR) && unsafe_in_git_dir(in_second, dir) {
+        if second.eq_ignore_ascii_case(GIT_DIR) {
+            if unsafe_in_git_dir(in_second, dir) {
+                continue;
+            }
+        } else if in_second.iter().any(|part| part.eq_ignore_ascii_case(GIT_DIR)) {
             continue;
         }
         if !dir && path == Path::new(MANIFEST_FILE) {
