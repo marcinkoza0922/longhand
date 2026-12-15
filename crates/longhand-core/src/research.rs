@@ -1,0 +1,110 @@
+//! Adding files to a project's `research/` folder, converting images on the
+//! way (`docs/design/version-control/milestone-9.md#adding-images`).
+//!
+//! Files are always copied, never moved. Images can be converted to WebP or
+//! JPEG and scaled down first ([`probe`], [`convert`]); [`replace_in_place`]
+//! shrinks an image already in the project.
+
+mod convert;
+mod settings;
+#[cfg(test)]
+mod tests;
+
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+
+pub use convert::{Choice, Converted, Format, ImageInfo, convert, probe};
+pub use settings::{Convert, DEFAULT_QUALITY, Downscale, ImageOverrides, ImageSettings};
+
+use crate::fsutil::{copy_atomic, write_atomic};
+use crate::{Error, Result};
+
+/// The folder, relative to the project root, that research files go into.
+pub const RESEARCH_DIR: &str = "research";
+
+/// File extensions treated as images, lowercase. SVG and PDF aren't: they
+/// are copied as they are.
+pub const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff"];
+
+/// Whether `path` names an image Longhand can convert, by its extension.
+pub fn is_image(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|ext| IMAGE_EXTENSIONS.iter().any(|known| known.eq_ignore_ascii_case(ext)))
+}
+
+/// Copy `source` into `root/research/`, or write `converted` there under
+/// `source`'s name with the converted extension. A name already taken gets
+/// `-2`, `-3`… before its extension. `source` is never changed. Returns the
+/// new file's path relative to `root`, with `/` separators.
+pub fn add_to_research(root: &Path, source: &Path, converted: Option<&Converted>) -> Result<String> {
+    let name = source
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .ok_or_else(|| Error::Invalid(format!("{} isn't a file", source.display())))?;
+    let (stem, extension) = split_name(&name);
+    let extension = converted.map_or(extension, |c| Some(c.extension.as_str()));
+    let dir = root.join(RESEARCH_DIR);
+    fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+    let target = unique_name(&dir, stem, extension);
+    let path = dir.join(&target);
+    match converted {
+        Some(converted) => write_atomic(&path, &converted.bytes)?,
+        None => copy_atomic(source, &path)?,
+    }
+    Ok(format!("{RESEARCH_DIR}/{target}"))
+}
+
+/// Replace the image at `rel_path` (relative to `root`, `/` separators) with
+/// `converted`, for shrinking a file already in the project. If the
+/// extension changes, the new file gets a name of its own (unique as in
+/// [`add_to_research`]) and the old one is removed. Returns the new path
+/// relative to `root`.
+pub fn replace_in_place(root: &Path, rel_path: &str, converted: &Converted) -> Result<String> {
+    let rel = Path::new(rel_path);
+    let inside = rel.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir));
+    if !inside || rel_path.is_empty() {
+        return Err(Error::Invalid(format!("{rel_path} isn't a path inside the project")));
+    }
+    let path = root.join(rel);
+    let (dir_rel, name) = rel_path.rsplit_once('/').map_or(("", rel_path), |(dir, name)| (dir, name));
+    let (stem, extension) = split_name(name);
+    if extension == Some(converted.extension.as_str()) {
+        write_atomic(&path, &converted.bytes)?;
+        return Ok(rel_path.to_owned());
+    }
+    let dir = path.parent().map_or_else(|| root.to_path_buf(), Path::to_path_buf);
+    let target = unique_name(&dir, stem, Some(&converted.extension));
+    write_atomic(&dir.join(&target), &converted.bytes)?;
+    fs::remove_file(&path).map_err(|e| Error::io(&path, e))?;
+    Ok(if dir_rel.is_empty() { target } else { format!("{dir_rel}/{target}") })
+}
+
+/// `name` split into its stem and extension: `map.png` → `("map", Some("png"))`.
+/// A leading dot doesn't start an extension (`.notes` has none).
+fn split_name(name: &str) -> (&str, Option<&str>) {
+    match name.rsplit_once('.') {
+        Some((stem, extension)) if !stem.is_empty() => (stem, Some(extension)),
+        Some(_) | None => (name, None),
+    }
+}
+
+/// The first of `stem.ext`, `stem-2.ext`, `stem-3.ext`… not taken in `dir`.
+fn unique_name(dir: &Path, stem: &str, extension: Option<&str>) -> String {
+    let name = |suffix: Option<u32>| {
+        let stem = suffix.map_or_else(|| stem.to_owned(), |n| format!("{stem}-{n}"));
+        extension.map_or_else(|| stem.clone(), |ext| format!("{stem}.{ext}"))
+    };
+    let taken = |name: &str| -> bool {
+        let path: PathBuf = dir.join(name);
+        fs::symlink_metadata(path).is_ok()
+    };
+    let first = name(None);
+    if !taken(&first) {
+        return first;
+    }
+    (2..)
+        .map(|n| name(Some(n)))
+        .find(|candidate| !taken(candidate))
+        .expect("an unbounded range of names has one not taken")
+}

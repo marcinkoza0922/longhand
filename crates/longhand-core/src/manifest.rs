@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::num::LossyFrom;
+use crate::research::ImageOverrides;
 
 pub const MANIFEST_FILE: &str = "longhand.toml";
 
@@ -38,6 +39,10 @@ pub struct Manifest {
     /// Export settings (`[export]`).
     #[serde(default, skip_serializing_if = "ExportSettings::is_default")]
     pub export: ExportSettings,
+    /// The project's own answers for images added to `research/`
+    /// (`[images]`), overriding the app's.
+    #[serde(default, skip_serializing_if = "ImageOverrides::is_default")]
+    pub images: ImageOverrides,
     /// Keys this version doesn't know, kept so they survive a save.
     #[serde(flatten)]
     pub extra: toml::Table,
@@ -56,6 +61,7 @@ impl Manifest {
             goals: Goals::default(),
             revision: RevisionSettings::default(),
             export: ExportSettings::default(),
+            images: ImageOverrides::default(),
             extra: toml::Table::new(),
         }
     }

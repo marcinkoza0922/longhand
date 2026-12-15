@@ -140,3 +140,12 @@ Each action commits again, which updates the list.
 
 - *Crate choice.* `zenwebp` (pure Rust) is AGPL; the other pure-Rust lossy
   WebP encoders are young. `webp` builds libwebp from source with `cc`.
+- *What converting leaves alone* (`longhand_core::research`). An image
+  that would keep its format and size (Keep, or JPEG to JPEG, WebP to
+  WebP, with nothing to scale down) is copied byte for byte rather than
+  re-encoded. A camera's orientation (EXIF) is applied before converting,
+  since the new file has no EXIF to carry it, and the sizes shown are the
+  image as it is displayed. Keeping the format while scaling down a WebP
+  re-encodes it lossy, at `quality`.
+- *Names.* "Taken" is per file name: adding `map.png` converted to WebP
+  next to `map.png` gives `map.webp`, not `map-2.webp`.

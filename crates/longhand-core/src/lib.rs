@@ -40,6 +40,7 @@ pub mod motion;
 pub mod num;
 pub mod project;
 pub mod proposal;
+pub mod research;
 pub mod scene;
 pub mod stats;
 pub mod story;
