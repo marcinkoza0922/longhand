@@ -3,6 +3,7 @@
 A novel in Longhand is made of **scenes**. Each scene is one file, and its prose is written in a small, readable subset of Markdown. This chapter covers the scene editor; arranging scenes into chapters is in [Structure and the binder](structure.md).
 
 ## Scenes
+<!-- keywords: metadata, properties, document -->
 
 Open a scene by selecting it in the [binder](structure.md#the-binder) or with **Go to scene…** ({picker::Scenes}). Create one with {workspace::NewScene}: it goes after the selected scene, at the end of the selected chapter, or at the end of the manuscript.
 
@@ -37,6 +38,7 @@ The ship came in on the evening tide, and *nobody* was waiting.
 The editor shows only the prose; the frontmatter is edited through the inspector. Fields Longhand doesn't know, added by you or an agent, are kept when the scene is saved.
 
 ## The three views
+<!-- keywords: wysiwyg, hide markup, reading mode, markdown preview -->
 
 The editor can show a scene in three ways. All three edit the same text, with the same undo history and selection, so you can switch at any moment with {workspace::CycleEditorView} or the view button in the status bar:
 
@@ -47,6 +49,7 @@ The editor can show a scene in three ways. All three edit the same text, with th
 The view applies to every scene and entity sheet, and Longhand remembers it. In live preview and rendered, motions in the Helix and Vim keymaps skip hidden marks, so a word motion never lands on a `*`.
 
 ## Markdown in scenes
+<!-- keywords: markup, syntax, rich text, underline, emphasis -->
 
 Longhand uses a deliberately small part of Markdown, the part a novel needs:
 
@@ -67,6 +70,7 @@ Two Pandoc conventions are kept in the file and shown as you typed them: centere
 Quotes and dashes are stored as the real characters (“ ” ’ —), which [autocorrect](#typographic-autocorrect) types for you.
 
 ### Formatting commands
+<!-- keywords: shortcuts, emphasis, strong, toolbar -->
 
 | Command | Key | What it does |
 |---|---|---|
@@ -78,6 +82,7 @@ Quotes and dashes are stored as the real characters (“ ” ’ —), which [au
 Each is one step to undo.
 
 ## Typing and editing
+<!-- keywords: cut, copy, paste, clipboard, search in scene -->
 
 In the Standard keymap the editor behaves like a word processor:
 
@@ -86,16 +91,30 @@ In the Standard keymap the editor behaves like a word processor:
 - `Tab` does nothing, because indented lines would turn into a code block in Markdown.
 - Undo and redo are `Ctrl+Z` and `Ctrl+Y`.
 - `Ctrl+F` opens a find bar in the scene (`/` in normal mode in the Helix and Vim keymaps).
+- {workspace::FindInProject} searches the whole novel: see [Find and replace in the project](#find-and-replace-in-the-project).
 
 In the Helix and Vim keymaps the editor is modal: you move and act in normal mode and type in insert mode, with motions and text objects made for prose (words with apostrophes, sentences, paragraphs, dialogue). See [Keyboard](keyboard.md#modal-editing).
 
+### The context menu
+<!-- keywords: right click, popup menu, shift+f10 -->
+
+Right-click in the text, or press the `Menu` key or {scene_editor::ShowContextMenu}, for a menu of what you can do where the cursor is (a right-click moves the cursor there first, unless you click inside the selection):
+
+- the fixes for a [spelling or grammar issue](annotations.md#fixing-a-problem) under the cursor, and **Add “word” to dictionary** for a misspelling;
+- **Add comment…** and **Suggest a replacement…** on the selection or the word, **Link to entity…**, **Don't link here** and **Go to entity** on a name (see [Link overrides](annotations.md#link-overrides));
+- **Cut** and **Copy** when there is a selection, and **Paste**.
+
+Only what applies is listed: an entity sheet's prose takes no comments, and a word that isn't a name offers no **Go to entity**. Each item shows its key.
+
 ## Word counts
+<!-- keywords: statistics, stats, length, how long, character count -->
 
 The status bar counts the words in the selection (when there is one), the open scene, its chapter and the whole manuscript, and the binder shows the count beside every scene and chapter. A word is any run of characters between spaces that contains a letter or a digit, so formatting marks, scene breaks and dashes standing alone don't count, and "well—maybe" counts once.
 
 The inspector shows the scene's words against its goal. For goals across the whole book and daily writing, see [Goals and progress](goals.md).
 
 ## Names and links
+<!-- keywords: mentions, wiki links, tags, hover card -->
 
 Names of characters, places and every other story-bible entry, and their aliases, are found in your prose and underlined. Hover over one to see a summary card; {scene_editor::GoToEntity} on a name opens its sheet. A name that more than one entry uses is marked differently and isn't linked until you say which entry it is. See [The story bible](bible.md).
 
@@ -103,6 +122,7 @@ Spelling and grammar issues are underlined as you write, and comments and sugges
 
 <!-- m7: check against implementation -->
 ## Typographic autocorrect
+<!-- keywords: smart quotes, smart punctuation, straight quotes, auto replace, typographer -->
 
 As you type, Longhand turns typewriter punctuation into typographic punctuation:
 
@@ -116,6 +136,7 @@ Autocorrect is on by default. To turn it off, set `autocorrect = false` under `[
 
 <!-- m7: check against implementation -->
 ## Paragraph spacing
+<!-- keywords: space between paragraphs, gap, line spacing, block paragraphs -->
 
 In live preview and rendered, the blank line between two paragraphs is drawn shorter than a full line, so paragraphs are set apart the way a printed page sets them. It is still a real blank line: the cursor can stand on it and you can type there. In Source it shows as a full line.
 
@@ -123,7 +144,37 @@ The space is set by `paragraph_spacing` under `[prose]` in `config.toml`, in lin
 
 <!-- m7: check against implementation -->
 ## Typewriter scrolling
+<!-- keywords: center cursor, centered line, keep line in the middle -->
 
 **Toggle typewriter scrolling** ({workspace::ToggleTypewriterScrolling}) keeps the line you are writing in the middle of the editor as the cursor moves, with room after the last line so the end of a scene can reach the middle too. Longhand remembers the setting (`typewriter` under `[editor]` in `config.toml`).
 
 It works on its own or together with [focus mode](appearance.md#focus-mode), which hides everything but the page.
+
+## Find and replace in the project
+
+**Find in Project** ({workspace::FindInProject}) searches the whole novel. It opens the **Search** tab of the bottom panel with the selection, or the word at the cursor, in its field. Results appear as you type, grouped by document: scenes in reading order under their chapters, each match on its own row with the words around it. **Replace in Project** ({workspace::ReplaceInProject}) opens the same tab with the keyboard in the replacement field.
+
+Beside the field are the options:
+
+- `Aa`, *Match case* ({search::ToggleMatchCase}): `Harbour` doesn't find `harbour`.
+- `ab|`, *Whole word* ({search::ToggleWholeWord}): `Cal` doesn't find `Calder`, but `Calder` finds `Calder’s`.
+- `.*`, *Regular expression* ({search::ToggleRegex}): the pattern is a regular expression, in [Rust's syntax](https://docs.rs/regex/latest/regex/#syntax). If it isn't a valid one, the line under the fields says why.
+
+and where to search ({search::CycleScope} switches):
+
+- **Manuscript**: the scenes, chapters first in reading order, then scenes in no chapter. The default.
+- **Story bible**: entity sheets and story records (events, facts, threads), their prose and the text in their fields.
+- **Everything**: both, and the Markdown and text files in the project's `notes/` folder.
+
+What is searched is what you wrote: a scene's text without its front matter, Markdown marks included (`*very*` is found by `very` and by `*very*`). Comments and suggestions are kept beside the scene, not in it, so they aren't searched; **Go to annotation…** ({picker::Annotations}) finds those. Unsaved changes in the open document are searched as they are.
+
+In the results, `Up` and `Down` (`j` and `k` in Helix and Vim) move, and `Enter` opens the document with the match selected, leaving the keyboard in the panel so you can go on to the next one. Clicking a row does the same. `Escape` returns to the editor. From anywhere, {workspace::NextSearchResult} and {workspace::PreviousSearchResult} go to the next and previous result. A match in a sheet's field opens the sheet; notes open outside Longhand.
+
+### Replacing
+
+Type the replacement in the second field. **Replace** (`Enter` in that field, or {search::Replace}) replaces the selected match and selects the next. **Replace all** ({search::ReplaceAll}) replaces every match, after asking ("Replace 42 matches in 17 scenes?").
+
+- With `AB`, *Matching case* ({search::TogglePreserveCase}, on unless Match case is), the replacement follows the case of each match: replacing `harbour` with `port` makes `Harbour` into `Port` and `HARBOUR` into `PORT`.
+- With a regular expression, `$1` or `${name}` in the replacement is what the group matched: `(\w+) Calder` replaced with `$1 Kader`.
+- In the open document, a replacement is an edit like any other: **Undo** takes it back (Replace all in it is one step). In other documents, the file is changed directly. Either way, comments, suggestions and links stay on the text they were on, and in a [revision pass](revision.md) replacements are marked like any edit.
+- Replace all saves everything and makes one commit of it, such as "Replace “Calder” with “Kader”: 42 in 17 scenes", so [History](files.md#history) can show it and put it back as a whole.

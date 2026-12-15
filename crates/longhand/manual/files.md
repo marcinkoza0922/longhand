@@ -1,10 +1,12 @@
 # Files and version control
+<!-- keywords: git, backup, storage -->
 
 A Longhand project is an ordinary folder of text files. Everything that
 matters is in it, in formats you can read and edit with any text editor,
 and Longhand keeps it all under version control so nothing is lost.
 
 ## The project folder
+<!-- keywords: folder structure, directory layout, where is my novel saved -->
 
 | Path | What it holds |
 |---|---|
@@ -38,6 +40,7 @@ Order is kept in `manuscript/structure.toml`, never in file names, so
 moving a scene changes one file.
 
 ## Ids
+<!-- keywords: slugs, file names, identifiers -->
 
 Every scene, chapter, entity, entity type, event, fact, thread and calendar
 has an **id**: lowercase letters and digits joined by hyphens, such as
@@ -57,15 +60,16 @@ participants, a link from the prose. So:
   how many there are.
 
 ## Editing files outside Longhand
+<!-- keywords: external editor, text editor, sync, conflicts, broken file, errors -->
 
 You can edit any file in the project with another program while Longhand
 is open; it follows the change. See
 [When files change outside Longhand](agents.md#when-files-change-outside-longhand).
 
 A file Longhand can't read (a typo in a TOML file, say) is left as it is
-and reported: the status bar counts "file problems", and the details are
-printed in the terminal Longhand was started from. Fix the file and
-Longhand reads it again.
+and reported: the status bar counts "file problems"; click the count for
+the list of files and what is wrong with each (the terminal Longhand was
+started from has them too). Fix the file and Longhand reads it again.
 
 Keys Longhand doesn't know in a file are kept when Longhand saves it.
 Comments in TOML files are not: when Longhand writes `longhand.toml`, an
@@ -74,6 +78,7 @@ layout. Calendars are the exception; they are saved exactly as you typed
 them.
 
 ## Outside the project
+<!-- keywords: config folder, app data, cache -->
 
 Longhand keeps a little outside the project folder:
 
@@ -87,12 +92,14 @@ Longhand keeps a little outside the project folder:
 project folder keeps your place.
 
 ## Version control
+<!-- keywords: backup, versions, snapshots -->
 
 Every project is a git repository. You don't need to know anything about
 git to use Longhand: it commits your work for you. If you do know git, the
 project works with all the usual tools.
 
 ### When Longhand commits
+<!-- keywords: autosave, auto commit, snapshot, backup -->
 
 - after you stop writing for five minutes;
 - when you quit, or open another project;
@@ -111,6 +118,7 @@ otherwise to the project's `author`. Agents' work is committed separately,
 under the agent's name (see [Agents' commits](agents.md#agents-commits)).
 
 ### History
+<!-- keywords: versions, undo, revert, roll back, diff, older version -->
 
 The **History** tab of the bottom panel ({workspace::ShowHistory}) lists
 the project's commits, newest first: when, who, and what. An agent's
@@ -132,6 +140,7 @@ commits carry an **agent** badge.
   history starts at the rename.
 
 ### Undoing an agent's task
+<!-- keywords: revert ai, undo ai, roll back -->
 
 Each agent task is one commit. To undo one, select it in History and use
 **Undo this agent task** ({workspace::UndoAgentTask}). Longhand says what
@@ -147,13 +156,16 @@ Your work is committed first, and the undo is a commit of its own, so the
 agent's commit stays in the history.
 
 ### Remotes and pushing
+<!-- keywords: gitlab, backup, sync, cloud, upload -->
 
 To keep a copy of the project elsewhere (GitHub, a server, another
-disk), open **Version control settings…** and enter a **Remote**: an SSH
-URL such as `git@github.com:me/novel.git`, an HTTPS URL, or a folder. It
-is the repository's `origin`, so git sees it too.
+disk), open **Version control settings…** (the Version control page of
+[Novel settings](settings.md#novel-settings)) and enter a **Remote**: an
+SSH URL such as `git@github.com:me/novel.git`, an HTTPS URL, or a folder;
+it is set when you press Enter or leave the field. It is the repository's
+`origin`, so git sees it too.
 
-**Push** sends the project there. Tick **Push after each commit** to push
+**Push** sends the project there. Turn on **Push after each commit** to push
 whenever Longhand commits (`auto_push` in `longhand.toml`); agents' commits
 go with your next push. The status bar shows "Pushing…", then "Pushed to
 origin" or "Push failed", with git's message in its tooltip; pushing never
@@ -169,6 +181,7 @@ them with git. Without git installed, remotes are off, and the settings
 say so.
 
 ### Adding research
+<!-- keywords: pictures, photos, attachments, references -->
 
 **Add research…** copies files into `research/`; so does dropping files
 on the window. The originals are never moved or changed. A name already
@@ -190,6 +203,7 @@ answer as your default (`[images]` in `config.toml`, see
 files are copied as they are.
 
 ### Large files
+<!-- keywords: file size, big files, git lfs, too big, size limit -->
 
 Large files, such as images in `research/`, would make the history big
 forever once committed, so Longhand holds back files over a limit from its
@@ -207,7 +221,8 @@ largest first, and choose for each:
 - **Leave out**: adds it to `.gitignore`. It stays in the folder, but isn't
   versioned or included in a project archive.
 
-The limits are in **Version control settings…**, and in `longhand.toml`:
+The limits, and the files allowed past them, are on the Version control
+page of [Novel settings](settings.md#novel-settings), and in `longhand.toml`:
 
 ```toml
 [versioning]

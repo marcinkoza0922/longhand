@@ -5,6 +5,8 @@
 //!   and its Longhand TOML; `HELIX_SOURCES`, the Helix theme files, which
 //!   imported Helix themes may inherit from.
 //! - `$OUT_DIR/about-themes.md`: the manual's "About themes" page.
+//!
+//! It also sets `LONGHAND_COMMIT`, the commit built, for About Longhand.
 #![expect(clippy::panic, reason = "a build script reports failure by panicking")]
 
 use std::fmt::Write as _;
@@ -17,6 +19,7 @@ fn main() {
     let upstream = manifest_dir.join("../longhand-theme/upstream");
     let upstream = upstream.canonicalize().unwrap_or(upstream);
     println!("cargo::rerun-if-changed={}", upstream.display());
+    commit(&manifest_dir);
     let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").expect("set by cargo"));
 
     let sources = Sources::snapshot(&upstream);
@@ -63,6 +66,27 @@ fn main() {
     let excluded = read(&upstream.join("EXCLUDED.md"));
     let rows: Vec<AboutRow> = collected.bundled.iter().map(AboutRow::from).collect();
     write(&out_dir.join("about-themes.md"), &bundle::about_markdown(&rows, &sources_file, &excluded));
+}
+
+/// `LONGHAND_COMMIT`: the commit built, when building from a git checkout.
+fn commit(manifest_dir: &Path) {
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .args(args)
+            .current_dir(manifest_dir)
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+    };
+    if let Some(commit) = git(&["rev-parse", "--short=12", "HEAD"]) {
+        println!("cargo::rustc-env=LONGHAND_COMMIT={commit}");
+    }
+    // Moves with every commit and checkout.
+    if let Some(dir) = git(&["rev-parse", "--absolute-git-dir"]) {
+        println!("cargo::rerun-if-changed={dir}/HEAD");
+        println!("cargo::rerun-if-changed={dir}/logs/HEAD");
+    }
 }
 
 fn read(path: &Path) -> String {

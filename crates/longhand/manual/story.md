@@ -1,4 +1,5 @@
 # Story records and views
+<!-- keywords: plot, plotting, chronology, worldbuilding -->
 
 Beyond the manuscript and the story bible, Longhand keeps four kinds of
 **story record**, each a small file in the project:
@@ -18,6 +19,7 @@ threads. Records written from scenes that have changed since are marked
 "● stale".
 
 ## Calendars
+<!-- keywords: dates, fantasy calendar, custom calendar, weekdays -->
 
 Every date in a project is counted in a calendar. A novel set in our world
 needs nothing: the Gregorian calendar is built in. For an invented world,
@@ -78,8 +80,10 @@ extra_days = 1
 Comments and layout are kept as you typed them.
 
 ### The default calendar
+<!-- keywords: real dates, standard calendar -->
 
-Dates are shown in the project's **default calendar**, set in
+Dates are shown in the project's **default calendar**, set on the
+Timeline page of [Novel settings](settings.md#novel-settings), or in
 `longhand.toml`:
 
 ```toml
@@ -92,6 +96,7 @@ another calendar is shown in the default one, with its own calendar named
 in brackets.
 
 ## Times
+<!-- keywords: time of day, duration, chronology -->
 
 Scenes, events and entity dates all use the same kind of time. Wherever
 you type one (an event's **Time**, a scene's time in the inspector), it is a
@@ -122,6 +127,7 @@ Beside the field, Longhand shows the date as it resolves, or what is wrong
 with it. An empty field means no time.
 
 ## Events, facts and threads
+<!-- keywords: plot points, secrets, clues, subplots, storylines -->
 
 Make them with **New event…**, **New fact…** and **New thread…** from the
 command palette, or from the binder's context menu on **Timeline**,
@@ -181,6 +187,7 @@ Editing a record that an agent wrote makes it yours (see
   down its order, and {record_sheet::RemoveItem} removes it.
 
 ### A scene's place in the story
+<!-- keywords: scene time, when a scene happens, chronology -->
 
 The inspector shows a scene's **Time** (typed as above, with the date
 under it; a scene with no time of its own takes it from the events it
@@ -206,6 +213,7 @@ selected:
   another in `longhand.toml`.
 
 ## The timeline
+<!-- keywords: chronology, order of events, flashbacks -->
 
 Open it with **Open the timeline** ({workspace::OpenTimeline}). Time runs
 down the page, one row per event or dated scene, with the date, the gap
@@ -238,6 +246,7 @@ Escape goes back to the binder. A click selects a row; a double click
 opens it. The inspector shows the selected row.
 
 ## The knowledge matrix
+<!-- keywords: who knows what, secrets, reveals, clues -->
 
 Open it with **Open the knowledge matrix** ({workspace::OpenKnowledge}). It
 is a grid of facts (rows) and characters (columns), with the reader's
@@ -264,6 +273,7 @@ A cell whose state changes at this step is highlighted. Click the track
 under the scrubber to jump.
 
 ### Setting what a character knows
+<!-- keywords: learns, finds out, reveal -->
 
 Move between cells with the arrow keys (`h` `j` `k` `l` in Helix and Vim);
 Ctrl+Home and Ctrl+End go to the first and last fact (`g g` and `g e` in
@@ -288,6 +298,7 @@ shows, or a scene with no time) has a warning mark in its cell; the
 history says why.
 
 ## The thread graph
+<!-- keywords: plot lines, storylines, swimlanes -->
 
 Open it with **Open the thread graph** ({workspace::OpenThreads}). It is
 spaced **by order** unless you switch it to scale (see [To
@@ -313,6 +324,7 @@ A click selects, a double click opens. Scroll with the wheel (Shift for
 sideways) or by dragging.
 
 ### To scale
+<!-- keywords: time gaps, proportional -->
 
 By order, every event takes the same room, so the graph shows the order
 of events but not how far apart they are. **To scale** spaces them out
@@ -342,6 +354,7 @@ pointer. The spacing and the zoom are remembered with the project's view
 state.
 
 ## Staleness
+<!-- keywords: out of date, outdated, needs update -->
 
 When an agent writes a record from your scenes, the record remembers the
 text of those scenes. If you then change one of them, the record is
@@ -356,6 +369,7 @@ date** button on the sheet, tells Longhand it has been checked. Changing a
 scene's status or title doesn't make anything stale; only its prose counts.
 
 ## Reviewing what agents wrote
+<!-- keywords: ai, unreviewed -->
 
 Records an agent wrote are marked "Generated, not reviewed" until you
 check them. **Mark reviewed** ({workspace::MarkConfirmed}) on the selected

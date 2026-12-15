@@ -43,7 +43,9 @@ Commands:
                              event:<id>, fact:<id>, thread:<id>, calendar:<id>, or
                              view:timeline, view:knowledge, view:threads, view:progress, or
                              manual:<chapter>[#<section>] for the manual there
-                             (manual:keyboard.md#pickers; manual: alone for its start)
+                             (manual:keyboard.md#pickers; manual: alone for its start),
+                             settings: for Settings, or welcome for the welcome screen
+                             (its recent projects are the ones shot before it in the same run)
                              (default scene:untitled-scene). Prints each PNG's path.
       --out DIR              Where screenshots go (default: a new temp dir)
       --project DIR          An existing project (default: a fresh copy of the sample)
@@ -54,7 +56,8 @@ Commands:
       --keys KEYS            Press these keys a second after opening (and after
                              --annotation): keystrokes separated by spaces, text in
                              double quotes, \\n in it for Enter; e.g. to show the
-                             comment dialog: 'ctrl-alt-m \"Two\\nlines\"'
+                             comment dialog: 'ctrl-alt-m \"Two\\nlines\"'; on the
+                             welcome screen too: 'welcome --keys f1' shows its manual
                              (sets LONGHAND_KEYS for the app)
       --config FILE          Start with FILE as config.toml, in a private
                              XDG_CONFIG_HOME (default: the writer's own config)

@@ -1,5 +1,5 @@
-//! The bottom panel, under the editor (`docs/design/ui/README.md#layout`): three
-//! tabs, **Review**, **Diagnostics** and **History**.
+//! The bottom panel, under the editor (`docs/design/ui/README.md#layout`): four
+//! tabs, **Review**, **Diagnostics**, **History** and **Search**.
 //!
 //! Review lists open proposals, with the selected one's diff beside the
 //! list, then open comments and suggestions not written by the writer,
@@ -8,7 +8,8 @@
 //! ([`ReviewItem`]) and acts on them ([`BottomPanelEvent`]). Diagnostics
 //! lists the open document's spelling and grammar issues, read live from its
 //! prose editor. History lists commits, of the open document or of the
-//! whole project (`history`).
+//! whole project (`history`). Search is Find and Replace in Project, a view
+//! of its own (`crate::search_panel`) with its own key contexts.
 //!
 //! Keyboard: the panel is one focus stop with a selected row. Up and Down
 //! (`j`/`k` in the modal keymaps) move, Enter activates, Left and Right
@@ -59,16 +60,18 @@ pub enum Tab {
     Review,
     Diagnostics,
     History,
+    Search,
 }
 
 impl Tab {
-    const ALL: [Self; 3] = [Self::Review, Self::Diagnostics, Self::History];
+    const ALL: [Self; 4] = [Self::Review, Self::Diagnostics, Self::History, Self::Search];
 
     pub fn key(self) -> &'static str {
         match self {
             Self::Review => "review",
             Self::Diagnostics => "diagnostics",
             Self::History => "history",
+            Self::Search => "search",
         }
     }
 
@@ -90,10 +93,13 @@ pub struct BottomPanel {
     editor: Option<Entity<SceneEditor>>,
     diagnostics_selected: usize,
     history: history::History,
+    /// The Search tab, once the workspace has made it.
+    search: Option<Entity<crate::search_panel::SearchPanel>>,
     focus: FocusHandle,
     list_scroll: ScrollHandle,
     detail_scroll: ScrollHandle,
     _editor_subscription: Option<Subscription>,
+    _search_subscription: Option<Subscription>,
 }
 
 impl EventEmitter<BottomPanelEvent> for BottomPanel {}
@@ -115,10 +121,12 @@ impl BottomPanel {
             editor: None,
             diagnostics_selected: 0,
             history: history::History::new(history_scope),
+            search: None,
             focus: cx.focus_handle(),
             list_scroll: ScrollHandle::new(),
             detail_scroll: ScrollHandle::new(),
             _editor_subscription: None,
+            _search_subscription: None,
         }
     }
 
@@ -136,8 +144,17 @@ impl BottomPanel {
         }
     }
 
+    /// Give the panel the keyboard: in Search, its list of results.
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
-        self.focus.focus(window, cx);
+        match (&self.tab, &self.search) {
+            (Tab::Search, Some(search)) => search.update(cx, |search, cx| search.focus_results(window, cx)),
+            _ => self.focus.focus(window, cx),
+        }
+    }
+
+    pub fn set_search(&mut self, search: Entity<crate::search_panel::SearchPanel>, cx: &mut Context<Self>) {
+        self._search_subscription = Some(cx.observe(&search, |_, _, cx| cx.notify()));
+        self.search = Some(search);
     }
 
     /// Show these Review items, keeping the selected one selected if it's
@@ -256,6 +273,8 @@ impl BottomPanel {
                     self.select_history(to(self.history.selected.min(len - 1), len), cx);
                 }
             }
+            // The Search tab handles its own keys.
+            Tab::Search => {}
         }
     }
 
@@ -290,22 +309,27 @@ impl BottomPanel {
                     }
                 }
             },
+            Tab::Search => {}
         }
     }
 
-    fn on_next_tab(&mut self, _: &NextTab, _: &mut Window, cx: &mut Context<Self>) {
+    fn on_next_tab(&mut self, _: &NextTab, window: &mut Window, cx: &mut Context<Self>) {
         self.switch_tab(true, cx);
+        // Search's list has the keyboard in its tab, the panel elsewhere.
+        self.focus(window, cx);
     }
 
-    fn on_previous_tab(&mut self, _: &PreviousTab, _: &mut Window, cx: &mut Context<Self>) {
+    fn on_previous_tab(&mut self, _: &PreviousTab, window: &mut Window, cx: &mut Context<Self>) {
         self.switch_tab(false, cx);
+        self.focus(window, cx);
     }
 
     fn switch_tab(&mut self, forward: bool, cx: &mut Context<Self>) {
         let tab = match (self.tab, forward) {
             (Tab::Review, true) | (Tab::History, false) => Tab::Diagnostics,
-            (Tab::Diagnostics, true) | (Tab::Review, false) => Tab::History,
-            (Tab::History, true) | (Tab::Diagnostics, false) => Tab::Review,
+            (Tab::Diagnostics, true) | (Tab::Search, false) => Tab::History,
+            (Tab::History, true) | (Tab::Review, false) => Tab::Search,
+            (Tab::Search, true) | (Tab::Diagnostics, false) => Tab::Review,
         };
         self.set_tab(tab, cx);
     }

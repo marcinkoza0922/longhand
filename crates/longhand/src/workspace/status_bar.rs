@@ -1,16 +1,21 @@
 //! The status bar: word counts, save and commit state, and reports to the
-//! writer (errors, things done).
+//! writer (errors, things done, problems with files and configuration).
+//!
+//! Its parts open what they count (`docs/design/ui/menus.md`, "Smaller
+//! additions"): the word counts open Progress, a problem count the list of
+//! problems ([`Workspace::open_problems`]).
 
 use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex};
+use gpui_kit::component::dialog::{DialogClose, DialogFooter};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::{Error, Slug};
 
-use super::{CommitState, CycleEditorView, Doc, SaveState, Workspace};
+use super::{CommitState, CycleEditorView, Doc, OpenProgress, SaveState, Workspace};
 use crate::binder::BinderRef;
 
 impl Workspace {
@@ -85,6 +90,7 @@ impl Workspace {
             CommitState::Failed(e) => Some((format!("Not versioned: {e}"), theme.danger)),
         };
         let problems = self.project.problems.len();
+        let config_problems = config_problems(cx).len();
         let held = self.held_back.len();
         let plural = |n: usize| if n == 1 { "" } else { "s" };
 
@@ -101,10 +107,7 @@ impl Workspace {
             .text_color(theme.muted_foreground)
             .children(mode.map(|m| div().min_w(px(64.)).font_semibold().text_color(theme.foreground).child(m)))
             .children(title.map(|t| div().text_color(theme.foreground).child(t)))
-            .when(counts.selection > 0, |this| this.child(format!("Selection: {}", format_count(counts.selection))))
-            .children(counts.scene.map(|w| format!("Scene: {}", format_count(w))))
-            .children(counts.chapter.map(|w| format!("Chapter: {}", format_count(w))))
-            .child(format!("Manuscript: {} words", format_count(counts.manuscript)))
+            .child(Self::render_word_counts(counts, cx))
             .children(self.render_session_status(cx))
             .children(self.render_revision_status(cx))
             .child(div().flex_1())
@@ -118,11 +121,26 @@ impl Workspace {
                     .when_some(detail, |this, detail| this.tooltip(crate::keys::tip(detail)))
             }))
             .when(problems > 0, |this| {
-                this.child(
-                    div()
+                this.child(div().debug_selector(|| "file-problems".into()).child(
+                    Button::new("file-problems")
+                        .ghost()
+                        .xsmall()
                         .text_color(theme.warning)
-                        .child(format!("{problems} file problem{} (see terminal)", plural(problems))),
-                )
+                        .label(format!("{problems} file problem{}", plural(problems)))
+                        .tooltip("Files in the project Longhand can't read: click for the list")
+                        .on_click(cx.listener(|this, _, window, cx| this.open_problems(window, cx))),
+                ))
+            })
+            .when(config_problems > 0, |this| {
+                this.child(div().debug_selector(|| "config-problems".into()).child(
+                    Button::new("config-problems")
+                        .ghost()
+                        .xsmall()
+                        .text_color(theme.warning)
+                        .label(format!("{config_problems} config problem{}", plural(config_problems)))
+                        .tooltip("Problems in config.toml or keymap.toml: click for the list")
+                        .on_click(cx.listener(|this, _, window, cx| this.open_problems(window, cx))),
+                ))
             })
             .when(held > 0, |this| {
                 this.child(
@@ -167,6 +185,137 @@ impl Workspace {
             })
             .child(div().text_color(save_color).child(save_label))
     }
+}
+
+impl Workspace {
+    /// The selection's, scene's, chapter's and manuscript's words; a click
+    /// opens Progress.
+    fn render_word_counts(counts: &WordCounts, cx: &App) -> impl IntoElement + use<> {
+        let hover = cx.theme().accent;
+        h_flex()
+            .id("word-counts")
+            .debug_selector(|| "word-counts".into())
+            .gap_4()
+            .px_1p5()
+            .rounded_sm()
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover))
+            .when(counts.selection > 0, |this| this.child(format!("Selection: {}", format_count(counts.selection))))
+            .children(counts.scene.map(|w| format!("Scene: {}", format_count(w))))
+            .children(counts.chapter.map(|w| format!("Chapter: {}", format_count(w))))
+            .child(format!("Manuscript: {} words", format_count(counts.manuscript)))
+            .tooltip(crate::keys::tip(crate::keys::tooltip("Open progress: goals and words written", &OpenProgress, cx)))
+            .on_click(|_, window, cx| window.dispatch_action(OpenProgress.boxed_clone(), cx))
+    }
+
+    /// The list of problems the status bar counts: in `config.toml` and the
+    /// keymaps, and files in the project that can't be read. It follows
+    /// fixes while open (Reload keymaps, a file read again).
+    pub(super) fn open_problems(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let workspace = cx.entity().downgrade();
+        window.open_dialog(cx, move |dialog, _, cx| {
+            let files: Vec<(SharedString, SharedString)> = workspace
+                .upgrade()
+                .map(|ws| {
+                    let ws = ws.read(cx);
+                    let root = ws.project.root();
+                    (ws.project.problems.iter())
+                        .map(|p| {
+                            let path = p.path.strip_prefix(root).unwrap_or(&p.path);
+                            (path.display().to_string().into(), p.message.clone().into())
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            let config = config_problems(cx);
+            let config_file_broken = cx.try_global::<crate::keymap::Keymaps>().is_some_and(|k| k.config_problem.is_some());
+            let reload = crate::keys::tooltip("Read config.toml and the keymaps again", &crate::app::ReloadKeymaps, cx);
+            let settings = crate::keys::tooltip("Settings show what's wrong, and can start over", &crate::settings::OpenSettings, cx);
+            dialog
+                .title("Problems")
+                .w(px(640.))
+                .child(render_problems(&config, &files, cx))
+                .footer(
+                    DialogFooter::new()
+                        .when(config_file_broken, |this| {
+                            this.child(
+                                Button::new("problems-settings")
+                                    .label("Open Settings")
+                                    .tooltip(settings)
+                                    .on_click(|_, window, cx| {
+                                        window.close_dialog(cx);
+                                        window.dispatch_action(crate::settings::OpenSettings.boxed_clone(), cx);
+                                    }),
+                            )
+                        })
+                        .when(!config.is_empty(), |this| {
+                            this.child(
+                                Button::new("problems-reload")
+                                    .label("Reload keymaps")
+                                    .tooltip(reload)
+                                    .on_click(|_, window, cx| {
+                                        window.dispatch_action(crate::app::ReloadKeymaps.boxed_clone(), cx);
+                                    }),
+                            )
+                        })
+                        .child(DialogClose::new().trigger(|button| button.label("Close"))),
+                )
+        });
+    }
+}
+
+/// What is wrong with `config.toml` and the keymap files, as last read:
+/// where (the file) and what.
+pub(super) fn config_problems(cx: &App) -> Vec<(SharedString, SharedString)> {
+    let Some(keymaps) = cx.try_global::<crate::keymap::Keymaps>() else { return Vec::new() };
+    // Each reads "file: what".
+    (keymaps.config_problem.iter().chain(&keymaps.problems))
+        .map(|p| match p.split_once(": ") {
+            Some((file, message)) => (file.to_owned().into(), message.to_owned().into()),
+            None => (SharedString::from("config"), p.clone().into()),
+        })
+        .collect()
+}
+
+/// The problems dialog's body: a group for configuration, a group for the
+/// project's files, each problem with its file.
+fn render_problems(
+    config: &[(SharedString, SharedString)],
+    files: &[(SharedString, SharedString)],
+    cx: &App,
+) -> impl IntoElement + use<> {
+    let theme = cx.theme();
+    let muted = theme.muted_foreground;
+    let group = |title: &'static str, note: &'static str, rows: &[(SharedString, SharedString)]| {
+        v_flex()
+            .gap_1()
+            .child(div().font_semibold().child(title))
+            .child(div().text_sm().text_color(muted).child(note))
+            .children(rows.iter().map(|(file, message)| {
+                v_flex()
+                    .py_1()
+                    .child(div().text_sm().text_color(muted).child(file.clone()))
+                    .child(div().text_sm().child(message.clone()))
+            }))
+    };
+    v_flex()
+        .debug_selector(|| "problems-list".into())
+        .gap_4()
+        .when(config.is_empty() && files.is_empty(), |this| this.child("No problems."))
+        .when(!config.is_empty(), |this| {
+            this.child(group(
+                "Configuration",
+                "A problem in config.toml is shown in Settings too. A keymap line that can't be used is skipped; the rest applies.",
+                config,
+            ))
+        })
+        .when(!files.is_empty(), |this| {
+            this.child(group(
+                "Project files",
+                "Longhand leaves these files as they are. Fix one with another program and Longhand reads it again.",
+                files,
+            ))
+        })
 }
 
 pub(super) struct WordCounts {

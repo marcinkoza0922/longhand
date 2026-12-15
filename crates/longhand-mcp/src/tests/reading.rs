@@ -140,6 +140,27 @@ fn searches() {
 }
 
 #[test]
+fn searches_exactly_with_find_in_projects_options() {
+    let mut h = Harness::new();
+    let exact = h.ok("search", json!({ "query": "mara", "scope": "manuscript" }));
+    assert!(exact.starts_with("2 matches in 1 document for \"mara\" (manuscript)"), "{exact}");
+    assert!(exact.contains("- scene `dockside` ¶2 at "), "{exact}");
+    assert!(exact.contains("**Mara**’s trunk"), "{exact}");
+
+    let cased = h.ok("search", json!({ "query": "Mara", "match_case": true, "whole_word": true }));
+    assert!(cased.contains("entity `mara-voss` (character) name at 0"), "{cased}");
+    assert!(cased.contains("entity `mara-voss` (character) aliases at 0"), "{cased}");
+    // No folding of emphasis: the markers are text.
+    assert!(h.ok("search", json!({ "query": "*nobody*", "scope": "manuscript" })).starts_with("1 match"));
+    let regex = h.ok("search", json!({ "query": r"harbour\w+", "regex": true, "scope": "manuscript" }));
+    assert!(regex.contains("**harbourmaster**"), "{regex}");
+    assert!(h.ok("search", json!({ "query": "zeppelin", "regex": false })).starts_with("No matches"));
+    assert!(h.err("search", json!({ "query": "(", "regex": true })).contains("unclosed group"));
+    assert!(h.err("search", json!({ "query": "x", "scope": "notes" })).contains("`scope`"));
+    assert!(h.err("search", json!({ "query": "x", "in": "all", "match_case": true })).contains("`scope`"));
+}
+
+#[test]
 fn lists_mentions() {
     let mut h = Harness::new();
     let scene = h.ok("list_mentions", json!({ "scene": "dockside" }));

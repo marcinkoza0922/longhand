@@ -1,4 +1,5 @@
 # Annotations, spelling and grammar
+<!-- keywords: track changes, proofreading -->
 
 Annotations are notes attached to passages of a scene: **comments** in the
 margin, **suggestions** of a replacement, and **link overrides** that correct
@@ -10,8 +11,10 @@ Annotations belong to scenes. Entity sheets get spelling and grammar checks
 but no annotations.
 
 ## Comments and suggestions
+<!-- keywords: notes, margin notes, track changes, tracked changes, edits -->
 
 ### Adding a comment
+<!-- keywords: note, annotate, remark, margin note -->
 
 Select the text to comment on (or just put the cursor in a word), then
 **Add comment…** ({scene_editor::AddComment}). Type the comment and press
@@ -22,6 +25,7 @@ The commented text gets a faint background, and an icon appears in the
 gutter to the left of the line.
 
 ### Suggesting a replacement
+<!-- keywords: track changes, tracked change, propose edit, redline -->
 
 Select the text and run **Suggest a replacement…**
 ({scene_editor::AddSuggestion}). The box starts with the text as it is;
@@ -29,6 +33,7 @@ change it to what you'd write instead, and press Ctrl+Enter. The text is
 underlined until the suggestion is applied or rejected.
 
 ### Reading, replying and resolving
+<!-- keywords: done, close comment, mark resolved -->
 
 Rest the mouse on annotated text to see its card:
 
@@ -65,6 +70,7 @@ Resolving a comment, or applying or rejecting a suggestion, doesn't delete
 it: it is kept in the file and listed under **Closed** in the inspector.
 
 ### Finding annotations
+<!-- keywords: jump to comment, next comment, list comments -->
 
 - **The gutter**: each line with annotations has an icon; several on one
   line share an icon with a count, and its tooltip lists them. Click an
@@ -82,6 +88,7 @@ it: it is kept in the file and listed under **Closed** in the inspector.
   scenes, are also listed in the Review panel: see [Review](agents.md#review).
 
 ### Orphaned annotations
+<!-- keywords: lost comment, deleted text, detached -->
 
 If the text an annotation was attached to is deleted, the annotation isn't
 lost: it is **orphaned**. The inspector lists orphans under **Orphaned**,
@@ -89,6 +96,7 @@ with the text they were on. To attach one again, select the right text in
 the editor and click **Place at selection**; or delete it.
 
 ## Link overrides
+<!-- keywords: unlink, wrong link, not a name, ignore name, disambiguate -->
 
 Longhand links entity names in your prose automatically (see
 [Links in the manuscript](bible.md#links-in-the-manuscript)). When it gets one
@@ -109,6 +117,7 @@ A link to an entity that has since been deleted is shown as broken.
 Changing an entity's ID updates the links to it.
 
 ## Where annotations are kept
+<!-- keywords: file format, storage, sidecar -->
 
 Each scene's annotations are in `annotations/<scene-id>.jsonl`, one per
 line, beside the scene rather than in it, so your prose files stay clean.
@@ -126,6 +135,7 @@ Revision marks are annotations too; see
 [Revision passes](revision.md#revision-passes).
 
 ## Spelling and grammar
+<!-- keywords: spell check, spellcheck, proofreading, typos, red underline, grammar check -->
 
 Longhand checks spelling and grammar as you write, in scenes and entity
 sheets, with the Harper checker built in. Nothing is sent anywhere. The
@@ -136,6 +146,7 @@ punctuation in the warning color, style in a third color. The card names
 the kind, so color is never the only sign.
 
 ### Fixing a problem
+<!-- keywords: correct spelling, quick fix, fix typo, context menu, right click -->
 
 Rest the mouse on an underline to see what's wrong and up to four fixes;
 click one to apply it. A misspelling also has **Add to dictionary**.
@@ -160,6 +171,7 @@ issues** ({workspace::ShowDiagnostics}) opens the Diagnostics tab of the
 bottom panel, which lists them; choose one to put the cursor there.
 
 ### Reviewing them as suggestions
+<!-- keywords: fix all, batch fix -->
 
 To go through the problems at your own pace, run **Turn spelling and
 grammar issues into suggestions** in a scene. Each problem that has a fix
@@ -168,6 +180,7 @@ unless an open suggestion already proposes the same change. Then apply or
 reject them like any suggestion; they are listed in Review too.
 
 ### The dictionary
+<!-- keywords: custom dictionary, ignore word, learn spelling, british spelling, american spelling -->
 
 Names and aliases of your entities are never flagged: the story bible is
 part of the dictionary. Words you add with **Add to dictionary** go into
@@ -192,6 +205,7 @@ enabled_rules = ["OxfordComma"]
 A rule name Harper doesn't know is ignored.
 
 ### Rules that are off by default
+<!-- keywords: style rules, enable rules, lint, stricter checking -->
 
 Some of Harper's rules misfire on fiction, so Longhand turns them off. Turn
 any of them back on with `enabled_rules`.

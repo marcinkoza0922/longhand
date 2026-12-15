@@ -44,6 +44,7 @@ impl Workspace {
             Some(Doc::Record(sheet)) => sheet.update(cx, |sheet, cx| sheet.focus(window, cx)),
             Some(Doc::Calendar(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
             Some(Doc::Manual(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
+            Some(Doc::Settings(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Progress(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Import(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             None => {}
@@ -80,6 +81,7 @@ impl Workspace {
             Some(Doc::Record(sheet)) => sheet.clone().into_any_element(),
             Some(Doc::Calendar(editor)) => editor.clone().into_any_element(),
             Some(Doc::Manual(v)) => v.clone().into_any_element(),
+            Some(Doc::Settings(v)) => v.clone().into_any_element(),
             Some(Doc::Progress(v)) => v.clone().into_any_element(),
             Some(Doc::Import(v)) => v.clone().into_any_element(),
             None => div()
@@ -130,7 +132,7 @@ impl Render for Workspace {
         } else {
             self.render_center(cx)
         };
-        Self::revision_actions(v_flex().id("workspace"), cx)
+        Self::search_actions(Self::revision_actions(v_flex().id("workspace"), cx), cx)
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             // Files dropped on the window go to research/, as with Add research….
@@ -201,6 +203,9 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_help))
             .on_action(cx.listener(Self::on_open_manual))
             .on_action(cx.listener(Self::on_pick_manual))
+            .on_action(cx.listener(Self::on_keyboard_reference))
+            .on_action(cx.listener(Self::on_open_settings))
+            .on_action(cx.listener(Self::on_open_novel_settings))
             .on_action(cx.listener(Self::on_toggle_focus_mode))
             .on_action(cx.listener(Self::on_toggle_typewriter))
             .size_full()

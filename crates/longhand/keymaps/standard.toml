@@ -9,8 +9,10 @@
 # its filter field is `Binder > Input`, the tree `Binder > Tree`),
 # SceneEditor (the prose editor, in scenes and in entity sheets),
 # EntitySheet (an entity's form and prose), TypeEditor (an entity type),
-# Inspector (the right panel), BottomPanel (Review and Diagnostics, under
-# the editor), Manual (the manual: its page and chapter list are
+# Inspector (the right panel), BottomPanel (Review, Diagnostics and
+# History, under the editor), Search (the bottom panel's Search tab: its
+# results `SearchResults`, its fields `SearchQuery > Input` and
+# `SearchReplace > Input`), Manual (the manual: its page and chapter list are
 # `Manual > ManualPage`, its find field `Manual > Input`).
 
 [[section]]
@@ -24,14 +26,18 @@
 "f1" = "workspace::Help"
 # Ctrl+K, then Ctrl+T: choose a color theme.
 "ctrl-k ctrl-t" = "picker::Themes"
+# The menu bar, in every preset (so does Alt pressed and released alone).
+"f10" = "longhand::FocusMenuBar"
 
 [[section]]
 # The welcome screen: the command palette, with the commands that work
-# there (in a project, the Workspace section's key opens the full one).
+# there (in a project, the Workspace section's keys open the full one and
+# search the manual).
 context = "Welcome"
 
 [section.bindings]
 "ctrl-shift-p" = "picker::Commands"
+"shift-f1" = "picker::Manual"
 
 [[section]]
 context = "Workspace"
@@ -55,6 +61,11 @@ context = "Workspace"
 "ctrl-shift-h" = "workspace::ShowHistory"
 "f7" = "workspace::NextReviewItem"
 "shift-f7" = "workspace::PreviousReviewItem"
+# Find in Project: the bottom panel's Search tab; F4 and Shift+F4 go
+# through its results from anywhere.
+"ctrl-shift-f" = "workspace::FindInProject"
+"f4" = "workspace::NextSearchResult"
+"shift-f4" = "workspace::PreviousSearchResult"
 "ctrl-alt-e" = "workspace::NewEntity"
 "ctrl-alt-enter" = "workspace::MarkConfirmed"
 # Views: Ctrl+Alt+V, then T (timeline), K (knowledge), G (threads) or P (progress).
@@ -79,6 +90,8 @@ context = "Workspace"
 "shift-f1" = "picker::Manual"
 # Revision passes: Ctrl+K, then P starts or switches the pass.
 "ctrl-k p" = "workspace::StartRevisionPass"
+# Novel settings: this novel's settings (its title, language, goals…).
+"ctrl-k ," = "workspace::OpenNovelSettings"
 
 [[section]]
 # Reordering and deleting only from the binder's tree, so they can't happen
@@ -112,6 +125,9 @@ context = "SceneEditor"
 "f12" = "scene_editor::GoToEntity"
 "f8" = "scene_editor::NextDiagnostic"
 "shift-f8" = "scene_editor::PreviousDiagnostic"
+# The context menu, as on right-click.
+"menu" = "scene_editor::ShowContextMenu"
+"shift-f10" = "scene_editor::ShowContextMenu"
 
 # Annotations: comments, suggestions and link overrides.
 "ctrl-alt-m" = "scene_editor::AddComment"
@@ -350,6 +366,14 @@ context = "Manual > Input"
 "escape" = "manual::CloseFind"
 
 [[section]]
+# The manual on the welcome screen: Escape goes back to the welcome screen
+# (or to Settings, if the manual was opened from there).
+context = "Welcome > ManualPage"
+
+[section.bindings]
+"escape" = "longhand::CloseManual"
+
+[[section]]
 # Progress (goals, words a day, sessions): Up and Down scroll, Page Up and
 # Page Down by a screen, Home and End to the ends; Ctrl+Alt+F goes to the
 # goals, Tab moves between them. Escape goes back to the binder.
@@ -399,3 +423,94 @@ context = "ImportView > Input"
 
 [section.bindings]
 "escape" = "import_view::LeaveField"
+
+[[section]]
+# Everywhere, the welcome screen included: Settings, your own settings for
+# every novel.
+
+[section.bindings]
+"ctrl-," = "workspace::OpenSettings"
+
+[[section]]
+# Settings' search field: Down moves into the results, Escape clears the
+# search and then goes back. (Enter goes into the first result, or with
+# none, searches the manual.)
+context = "SettingsSearch > Input"
+
+[section.bindings]
+"down" = "settings::SelectNext"
+"escape" = "settings::Back"
+
+[[section]]
+# A setting's row in Settings: Up and Down move between settings, Enter
+# works its control (flips a switch, opens a choice, goes into a field),
+# Tab moves through its controls, Escape goes back.
+context = "SettingsRow"
+
+[section.bindings]
+"up" = "settings::SelectPrevious"
+"down" = "settings::SelectNext"
+"enter" = "settings::Activate"
+"escape" = "settings::Back"
+
+[[section]]
+# Escape leaves a setting's field for its row.
+context = "SettingsRow > Input"
+
+[section.bindings]
+"escape" = "settings::LeaveField"
+
+[[section]]
+# Find in Project (the bottom panel's Search tab): Alt+C, Alt+W and Alt+R
+# switch Match case, Whole word and Regular expression; Alt+P matching case
+# in replacements; Alt+S the scope (manuscript, story bible, everything).
+# Ctrl+Shift+Enter replaces the selected match, Ctrl+Alt+Enter every match
+# after asking. Escape returns to the editor.
+context = "Search"
+
+[section.bindings]
+"alt-c" = "search::ToggleMatchCase"
+"alt-w" = "search::ToggleWholeWord"
+"alt-r" = "search::ToggleRegex"
+"alt-p" = "search::TogglePreserveCase"
+"alt-s" = "search::CycleScope"
+"ctrl-shift-enter" = "search::Replace"
+"ctrl-alt-enter" = "search::ReplaceAll"
+"escape" = "workspace::FocusEditor"
+
+[[section]]
+# Its results: move through them, open the selected match (the keyboard
+# stays here), switch tabs.
+context = "SearchResults"
+
+[section.bindings]
+"up" = "bottom_panel::SelectPrevious"
+"down" = "bottom_panel::SelectNext"
+"home" = "bottom_panel::SelectFirst"
+"end" = "bottom_panel::SelectLast"
+"enter" = "bottom_panel::Activate"
+"left" = "bottom_panel::PreviousTab"
+"right" = "bottom_panel::NextTab"
+
+[[section]]
+# In its fields, Up and Down still move through the results.
+context = "Search > Input"
+
+[section.bindings]
+"up" = "bottom_panel::SelectPrevious"
+"down" = "bottom_panel::SelectNext"
+"escape" = "workspace::FocusEditor"
+
+[[section]]
+# Enter in the query opens the selected match.
+context = "SearchQuery > Input"
+
+[section.bindings]
+"enter" = "bottom_panel::Activate"
+
+[[section]]
+# Enter in the replacement replaces the selected match and selects the next.
+context = "SearchReplace > Input"
+
+[section.bindings]
+"enter" = "search::Replace"

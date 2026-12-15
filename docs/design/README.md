@@ -18,6 +18,7 @@ All interview questions are resolved. Known technical risks are listed under
 - [UI](ui/README.md): layout, startup, the views, keymaps, themes and help.
 - [Import and export](import-export/README.md): manuscripts, the project archive, Scrivener and DOCX import.
 - [Risks](risks.md): technical risks and how each turned out.
+- [Backlog](backlog.md): changes asked for that still need design.
 
 ## Principles
 
@@ -65,3 +66,5 @@ All interview questions are resolved. Known technical risks are listed under
 | 8 | Interchange | The manuscript model; export to Markdown, DOCX and ODT (Standard Manuscript Format), EPUB 3, PDF (Typst, book or manuscript); the `.longhand` project archive and desktop integration; Scrivener import; DOCX and Markdown import with an assisted split — *done* (parts in the structure, imported footnotes and comments, and History, remotes and adding images are unscheduled) |
 | 9 | Version control | History tab (per-document and whole-project history, diffs, restore, undo an agent task), remotes and push through the system `git`, adding research and images (WebP/JPEG, downscaling), the list of large files ([milestone 9](version-control/milestone-9.md)) — *done* (following a renamed file's history, fetching and merging from the remote, and showing `research/` in the binder are unscheduled) |
 | 10 | Thread graph to scale | A second spacing for the thread graph, along story time: axis breaks for long empty stretches, sub-rows for crowded lanes, zoom, a calendar axis ([Thread graph](ui/views/thread-graph.md#to-scale-milestone-10)) — *done* |
+| 11 | Menus, settings and search | The menu bar with every command and its keys, Open Recent, Close Project, About, the editor's context menu, a clickable status bar ([Menus](ui/menus.md)); the writer's settings page with fuzzy search over names and keywords, and `[startup]` ([Settings](ui/settings.md)); the novel's settings in a dialog from the binder ([Novel settings](ui/novel-settings.md)); keywords for Search the manual and the palette ([Help](ui/help.md)); find and replace across the novel ([Find and replace](editor/find-replace.md)); the manual on the welcome screen — *done* (names that follow the story bible are still to be planned, in [Find and replace](editor/find-replace.md); some commands still rewrite `longhand.toml` whole, losing its comments, in the [Backlog](backlog.md)) |
+| 12 | Key bindings | Changing single key bindings in Settings: every command and its keys, find by key, conflicts, reset, written to `keymap.toml` ([Keymaps](ui/keymaps.md#the-key-binding-editor-milestone-12)) |

@@ -25,7 +25,7 @@ enum Choice {
 impl SceneEditor {
     /// Apply a fix as one undo step, the cursor after it. Ignored if the text
     /// it was made for has changed.
-    pub(super) fn apply_fix(&mut self, fix: &Fix, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::editor) fn apply_fix(&mut self, fix: &Fix, window: &mut Window, cx: &mut Context<Self>) {
         if fix.range.end > self.text.len() || !self.text.is_char_boundary(fix.range.start) || !self.text.is_char_boundary(fix.range.end) {
             return;
         }

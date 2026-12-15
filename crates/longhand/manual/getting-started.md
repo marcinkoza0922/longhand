@@ -11,6 +11,7 @@ A few ideas run through the whole app:
 - **The keyboard comes first.** Everything you do often has a key, and you can choose Standard, Helix or Vim keys. See [Keyboard](keyboard.md).
 
 ## Creating or opening a project
+<!-- keywords: new novel, new book, start a book, open folder, recent projects -->
 
 When Longhand starts without a project, it shows a welcome screen with four buttons:
 
@@ -19,7 +20,9 @@ When Longhand starts without a project, it shows a welcome screen with four butt
 - **Open project archive…** ({longhand::OpenArchive}) asks for a `.longhand` file, a whole project in one file, and unpacks it into a folder (see [Project archives](export.md#project-archives)).
 - **Import Scrivener project…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
 
-These commands also work from inside a project; opening another project saves the current one first. The [command palette](keyboard.md#the-command-palette) works on the welcome screen too, with the commands that apply there.
+Under the buttons, the welcome screen lists the projects you opened last, most recent first; click one to open it. The same list is in **File › Open Recent**, and **Open recent project…** ({longhand::OpenRecent}) shows it in a picker. Longhand keeps the last ten, and forgets a folder that has been moved or deleted.
+
+These commands also work from inside a project; opening another project saves the current one first. **Close Project** ({longhand::CloseProject}), in the File menu, saves and goes back to the welcome screen. The [command palette](keyboard.md#the-command-palette) works on the welcome screen too, with the commands that apply there.
 
 You can also start Longhand on a project from a terminal, giving the folder, its `longhand.toml` file or a `.longhand` archive:
 
@@ -30,6 +33,7 @@ longhand path/to/MyNovel
 When a project opens, Longhand reopens the item you last had open, with the cursor where you left it. A new project opens its first scene.
 
 ## The window
+<!-- keywords: layout, panes, sidebar, interface -->
 
 The project window has five parts:
 
@@ -50,20 +54,36 @@ Each panel can be shown, hidden and focused from the keyboard:
 
 Longhand remembers which panels were shown the next time you open the project.
 
+### The menu bar
+
+Along the top of the window are the menus: **File**, **Edit**, **Format**, **View**, **Go**, **Story**, **Revise** and **Help** (on the welcome screen, only File, View and Help). Every item is a command you can also run from the [command palette](keyboard.md#the-command-palette), and each shows its key in your keymap, so the menus are a way to learn the keys too.
+
+An item is greyed out when it can't apply where you were before you opened the menu: **Bold** with no scene open, **Undo** when no text has the keyboard. The item runs there, as its key would.
+
+From the keyboard:
+
+- {longhand::FocusMenuBar}, or `Alt` pressed and released on its own, opens the File menu (and closes the open menu); this works in every keymap.
+- `Left` and `Right` move between menus, `Up` and `Down` through the items, `Enter` runs one, and `Escape` closes the menu and returns the keyboard where it was.
+- In the Standard keymap, `Alt` and a menu's underlined letter opens that menu: `Alt+F` for File, `Alt+O` for Format. The Helix and Vim keymaps leave `Alt` and a letter free for your own bindings, so the letters aren't underlined there.
+
 ### The status bar
+<!-- keywords: bottom bar, footer, word count display -->
 
 From left to right, the status bar shows:
 
 - in the Helix and Vim keymaps, the editing mode (`NORMAL`, `INSERT`, `SELECT` or `VISUAL`) and any count or command you are typing;
 - the title of what is open;
-- word counts: the selection (when there is one), the scene, its chapter and the whole manuscript;
-- messages, such as why a command couldn't run, and warnings about files Longhand couldn't read or large files it didn't commit;
+- word counts: the selection (when there is one), the scene, its chapter and the whole manuscript (click to open [Progress](goals.md#the-progress-view));
+- the words written this session, when there is one, and the revision pass your edits are marked as (click to change it);
+- messages, such as why a command couldn't run;
+- warnings: files in the project Longhand couldn't read, mistakes in `config.toml` or your keymap, and large files it didn't commit (click one for the list);
 - the number of spelling and grammar issues in the open scene (click to go to the next one) and of open proposals from agents (click to review them);
 - the latest commit;
 - the editor view (click to switch, as {workspace::CycleEditorView} does);
 - whether your work is saved.
 
 ## Saving and history
+<!-- keywords: autosave, backup, lost work, recover, crash -->
 
 You never need to save. Longhand writes a scene to disk a moment after you stop typing, and when you open something else or quit. {workspace::Save} saves at once if you want to be sure.
 
@@ -72,14 +92,19 @@ Longhand also commits your work to the project's history after a few minutes wit
 If a file you are editing changes on disk while you have unsaved edits in Longhand (an agent or another editor changed it), the status bar says **Changed on disk** and offers **Reload from disk** or **Keep mine**. Saving waits until you choose.
 
 ## Getting help
+<!-- keywords: documentation, docs, how do i, search help, f1 -->
 
 This manual is built into Longhand.
 
 - **Help for the focused panel** ({workspace::Help}) opens the manual at the section about where you are: in the binder, the binder's section; in a scene, the chapter on writing; in the timeline, the timeline's section; in a picker, the section on pickers.
-- **Search the manual…** ({picker::Manual}) lists every section of the manual as *chapter › heading*. Type to filter: it matches headings and the text under them. Enter opens the manual there.
+- **Search the manual…** ({picker::Manual}) lists every section of the manual as *chapter › heading*. Type to filter: it matches headings first, then other words a section is known by (search "typeface" or "preferences" and the right section turns up), then the text under them. Enter opens the manual there.
 - **Open the manual**, from the [command palette](keyboard.md#the-command-palette), opens it where you last left it.
+- **Keyboard reference** ({workspace::KeyboardReference}) opens the [Keyboard](keyboard.md) chapter, with every key in your keymap.
+- **About Longhand** ({longhand::About}), in the Help menu, shows the version and the commit it was built from, the license, and links to this manual and the source code.
 
-The manual opens in the editor area, like a scene, with the list of chapters beside the page. Click a chapter to read it. Links between chapters and to sections work as on a web page. Keys in the manual are shown as they are in the keymap you use, so if you change your keymap the manual changes with it; a command with no key says "not bound".
+The **Help** menu has all of these.
+
+The manual opens in the editor area, like a scene, with the list of chapters beside the page. On the welcome screen, before a project is open, it works the same and takes the place of the welcome screen; **Back to the welcome screen**, above it, or {longhand::CloseManual} returns. Opened from [Settings](settings.md) there, it returns to Settings instead. Click a chapter to read it. Links between chapters and to sections work as on a web page. Keys in the manual are shown as they are in the keymap you use, so if you change your keymap the manual changes with it; a command with no key says "not bound".
 
 While the manual has the keyboard:
 
@@ -93,6 +118,6 @@ While the manual has the keyboard:
 | Find text on the page | {manual::Find} |
 | Go to the next or previous match | {manual::FindNext} / {manual::FindPrevious} |
 
-`Escape` closes the find field; pressed again, it goes back to the binder.
+`Escape` closes the find field; pressed again, it goes back to the binder (on the welcome screen, back to the welcome screen).
 
 **Tooltips.** Hover over a button or control to see what it does. When it runs a command, the tooltip shows the command's key in your keymap.

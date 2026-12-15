@@ -10,6 +10,7 @@ use gpui_kit::component::tree::TreeState;
 use gpui_kit::*;
 use longhand_core::story::{Event, Fact, Thread};
 use longhand_core::vcs::{HeldBack, Vcs};
+use longhand_core::manifest::StartupOpen;
 use longhand_core::{Project, Slug};
 
 use crate::bible::{self as bible_data, Cards};
@@ -122,6 +123,8 @@ enum Doc {
     Calendar(Entity<CalendarEditor>),
     /// The user manual, read-only.
     Manual(Entity<ManualView>),
+    /// The writer's settings (`settings`).
+    Settings(Entity<crate::settings::SettingsView>),
     /// Goals, words a day and sessions (`progress`).
     Progress(Entity<ProgressView>),
     /// A manuscript being imported: the split view (`import`).
@@ -155,6 +158,7 @@ impl OpenDoc {
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Manual(_)
+            | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Import(_) => None,
         }
@@ -237,15 +241,21 @@ pub struct Workspace {
     /// In focus mode: what was shown before it (`focus`).
     focus_mode: Option<focus::FocusMode>,
     _dialog_subscription: Option<Subscription>,
+    /// The open Novel settings dialog (`novel_settings`).
+    novel_settings: Option<novel_settings::NovelSettings>,
+    /// Find in Project's tab and the search waiting to run (`search`).
+    search: search::SearchState,
     _subscriptions: Vec<Subscription>,
 }
 
 impl Workspace {
     /// The workspace for `project`, its UI state kept in `store`, following
-    /// changes to its folder.
+    /// changes to its folder (not in tests: [`crate::app::WatchFiles`]).
     pub fn new(project: Project, store: UiStateStore, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut this = Self::with_ui_state(project, store, window, cx);
-        this.watch_folder(window, cx);
+        if cx.has_global::<crate::app::WatchFiles>() {
+            this.watch_folder(window, cx);
+        }
         this.watch_head(cx);
         this
     }
@@ -332,9 +342,12 @@ impl Workspace {
             revision_pass: restored.revision_pass.clone(),
             show_revision_marks: !restored.hide_revision_marks,
             focus_mode: None,
+            search: search::SearchState::new(&restored.search, window, cx),
             _dialog_subscription: None,
+            novel_settings: None,
             _subscriptions: subscriptions,
         };
+        this.connect_search(window, cx);
 
         // The last item open, or the last scene (as UI state from before
         // milestone 3 recorded it), or the first scene.
@@ -353,21 +366,26 @@ impl Workspace {
             this.revision_pass = None;
         }
         this.update_stale(cx);
-        match (last, first) {
-            (Some(item), _) => {
-                this.open_item(item, true, window, cx);
-                if let Some(editor) = this.open.as_ref().and_then(|open| open.prose(cx)) {
-                    editor.update(cx, |editor, cx| editor.set_cursor(restored.cursor, window, cx));
+        match this.startup(cx) {
+            StartupOpen::LastPosition => match (last, first) {
+                (Some(item), _) => {
+                    this.open_item(item, true, window, cx);
+                    if let Some(editor) = this.open.as_ref().and_then(|open| open.prose(cx)) {
+                        editor.update(cx, |editor, cx| editor.set_cursor(restored.cursor, window, cx));
+                    }
                 }
-            }
-            (None, Some(item)) => this.open_item(item, true, window, cx),
-            (None, None) => this.focus.focus(window, cx),
+                (None, Some(item)) => this.open_item(item, true, window, cx),
+                (None, None) => this.focus.focus(window, cx),
+            },
+            StartupOpen::Progress => this.open_item(BinderRef::View(binder::StoryView::Progress), true, window, cx),
+            StartupOpen::Timeline => this.open_item(BinderRef::View(binder::StoryView::Timeline), true, window, cx),
+            StartupOpen::None => this.focus.focus(window, cx),
         }
         this.show_annotation_from_env(window, cx);
         // After the first item opened, so it shows at once; it gets the
         // checker when the build is done.
         this.language_changed(cx);
-        this.press_keys_from_env(window, cx);
+        crate::env_keys::press(window, cx);
         this.report_theme_problems(cx);
         this
     }
@@ -385,7 +403,7 @@ impl Workspace {
             BinderRef::Event(id) => self.project.record::<Event>(id).is_some(),
             BinderRef::Fact(id) => self.project.record::<Fact>(id).is_some(),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).is_some(),
-            BinderRef::Manual => true,
+            BinderRef::Manual | BinderRef::Settings => true,
             // The split view's manuscript isn't kept.
             BinderRef::Import => false,
         }
@@ -433,16 +451,20 @@ mod history;
 mod import;
 mod inspector;
 mod manual;
+mod novel_settings;
 mod open;
 mod panes;
 mod pickers;
 mod prompt;
 mod records;
 mod remote;
+mod replace;
 mod research;
 mod review;
 mod revision;
 mod save;
+mod search;
+mod settings;
 mod status_bar;
 mod story;
 mod story_info;
@@ -450,8 +472,11 @@ mod structure;
 mod themes;
 mod writing;
 pub use history::{RestoreVersion, ShowHistory, UndoAgentTask};
+pub use manual::{KeyboardReference, pick_manual_section};
+pub use novel_settings::OpenNovelSettings;
 pub use research::LargeFiles;
 pub use review::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};
+pub use search::FindInProject;
 pub(crate) use status_bar::format_count;
 #[cfg(test)]
 mod tests;

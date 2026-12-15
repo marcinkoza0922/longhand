@@ -1,4 +1,5 @@
 # Agents
+<!-- keywords: assistant, llm, chatbot, artificial intelligence -->
 
 You can ask an AI agent, such as Claude Code, to help keep your story bible
 and story records up to date: read the manuscript, write character and
@@ -16,6 +17,7 @@ you decide**:
   agent's name, so you can see it and undo it.
 
 ## Connecting an agent
+<!-- keywords: ai setup, integration, plug in -->
 
 Every project is ready for agents. Longhand writes three files into the
 project folder:
@@ -40,6 +42,7 @@ changes as they happen. To run the server for another folder, use
 `longhand mcp --project PATH`.
 
 ### Your own instructions
+<!-- keywords: prompt, system prompt, custom instructions -->
 
 Longhand refreshes its part of `AGENTS.md` each time it opens the project:
 the text between `<!-- longhand:begin -->` and `<!-- longhand:end -->`.
@@ -50,6 +53,7 @@ entry to `.mcp.json` only if there isn't one, so your changes to those
 files stay too.
 
 ## What agents can do
+<!-- keywords: permissions, tools, capabilities -->
 
 Through `longhand mcp`, an agent can:
 
@@ -74,6 +78,7 @@ exist, and times must make sense, or the write is refused with a message
 saying what's allowed.
 
 ## Provenance
+<!-- keywords: who wrote this, ai written, authorship, attribution -->
 
 Every entity, event, fact and thread records who it comes from, as its
 `provenance`:
@@ -94,6 +99,7 @@ you haven't reviewed are marked.
   that's open. It is also in the binder's context menu.
 
 ## Proposals
+<!-- keywords: ai changes, suggested edits, pending changes -->
 
 When an agent wants to change a record that is `human` or `confirmed`, or
 one of your entity types, its change is saved as a **proposal** instead,
@@ -105,6 +111,7 @@ The status bar counts open proposals ("2 proposals"); click it to review
 them.
 
 ## Review
+<!-- keywords: approve, inbox, ai changes -->
 
 The **Review** tab of the bottom panel collects everything waiting for
 you. Open it with {workspace::ShowReview}; {workspace::ToggleBottomPanel}
@@ -151,6 +158,7 @@ document's spelling and grammar issues; see
 [Spelling and grammar](annotations.md#spelling-and-grammar).
 
 ## Stale records
+<!-- keywords: out of date, outdated -->
 
 Records an agent writes remember which scenes they were based on. When one
 of those scenes changes, or is deleted, the record is **stale**: it may no
@@ -170,6 +178,7 @@ You can:
 Your own edits to a record don't change what it is based on.
 
 ## Agents' commits
+<!-- keywords: git history, undo agent, revert -->
 
 An agent should group its work into a task ("Build the bible for chapter
 1"). When it starts one, Longhand first commits your own outstanding
@@ -185,6 +194,7 @@ to find in History, and to undo (see
 [Undoing an agent's task](files.md#undoing-an-agents-task)).
 
 ## When files change outside Longhand
+<!-- keywords: external editor, sync, dropbox -->
 
 Longhand watches the project folder, so it follows changes made by agents,
 by other programs and by you in a text editor:

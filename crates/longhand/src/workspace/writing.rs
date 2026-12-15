@@ -202,10 +202,11 @@ impl Workspace {
         let words = session.map_or(0, Session::net);
         let met = goal.is_some_and(|g| words >= i64::lossy_from(g));
         let tooltip = if session.is_some() {
-            "Words written this session, against its goal. Click for Progress."
+            "Words written this session, against its goal. Click for Progress"
         } else {
-            "The next session's goal: a session starts when you change a scene. Click for Progress."
+            "The next session's goal: a session starts when you change a scene. Click for Progress"
         };
+        let tooltip = crate::keys::tooltip(tooltip, &OpenProgress, cx);
         let button = Button::new("session-words")
             .ghost()
             .xsmall()

@@ -138,6 +138,16 @@ pub struct Keymaps {
     user_file: Option<PathBuf>,
     /// Problems from the last load, for the status bar.
     pub problems: Vec<String>,
+    /// What was wrong with `config.toml` when it was last read (it is read
+    /// again with the keymaps), for the status bar.
+    pub config_problem: Option<String>,
+}
+
+/// Note what is wrong with `config.toml`, or that nothing is.
+pub fn set_config_problem(problem: Option<String>, cx: &mut App) {
+    if cx.has_global::<Keymaps>() {
+        cx.global_mut::<Keymaps>().config_problem = problem;
+    }
 }
 
 impl Global for Keymaps {}
@@ -146,7 +156,7 @@ impl Global for Keymaps {}
 /// own keys and every action is registered.
 pub fn init(user_file: Option<PathBuf>, cx: &mut App) {
     let base = cx.key_bindings().borrow().bindings().cloned().collect();
-    cx.set_global(Keymaps { base, user_file, problems: Vec::new() });
+    cx.set_global(Keymaps { base, user_file, problems: Vec::new(), config_problem: None });
     reload(cx);
 }
 
@@ -162,6 +172,11 @@ pub fn reload(cx: &mut App) {
     };
     for (name, source) in preset_files(keymap.preset) {
         add(parse(name, source, &keymap.leader, cx));
+    }
+    // Alt and a menu's letter opens it, in Standard only: Helix and Vim
+    // keymaps may bind Alt-letters. Before the writer's file, which can unbind them.
+    if keymap.preset == Preset::Standard {
+        add(Parsed { bindings: crate::menus::mnemonic_bindings(cx), problems: Vec::new() });
     }
     if let Some(path) = user_file {
         match std::fs::read_to_string(&path) {

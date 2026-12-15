@@ -1,5 +1,6 @@
 //! `search`: case-insensitive full text over scenes and entity sheets, with
-//! a fuzzy fallback. Projects are small (a novel), so it scans the text in
+//! a fuzzy fallback; or, with Find in Project's options, the app's exact
+//! search (`exact`). Projects are small (a novel), so it scans the text in
 //! memory on every call.
 
 use std::fmt::Write as _;
@@ -9,6 +10,8 @@ use longhand_core::Project;
 use longhand_core::text::paragraphs;
 
 use crate::read::{one_line, reading_order, truncate};
+
+mod exact;
 use crate::server::{Server, plural};
 use crate::tools::{Args, ToolResult};
 
@@ -17,6 +20,10 @@ const DEFAULT_LIMIT: usize = 30;
 const CONTEXT: usize = 60;
 
 pub fn search(server: &mut Server, args: &Args) -> ToolResult {
+    let limit = args.positive("limit")?.unwrap_or(DEFAULT_LIMIT);
+    if exact::KEYS.iter().any(|key| args.raw().get(*key).is_some_and(|v| !v.is_null())) {
+        return exact::search(server, args, limit);
+    }
     let query = args.required_str("query")?;
     let scope = args.str("in")?.unwrap_or("all");
     let (scenes, entities) = match scope {
@@ -25,7 +32,6 @@ pub fn search(server: &mut Server, args: &Args) -> ToolResult {
         "entities" => (false, true),
         other => return Err(format!("`in` must be `all`, `scenes` or `entities`, not `{other}`")),
     };
-    let limit = args.positive("limit")?.unwrap_or(DEFAULT_LIMIT);
     let needle = fold(query).text.trim().to_owned();
     if needle.is_empty() {
         return Err("`query` is empty".into());

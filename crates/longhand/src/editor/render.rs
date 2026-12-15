@@ -59,6 +59,8 @@ impl Render for SceneEditor {
         let root = Self::diagnostic_actions(root, cx);
         let root = Self::prose_key_actions(root, cx);
         let root = Self::revision_actions(root, cx);
+        let root = Self::context_menu_actions(root, cx);
+        let this = cx.entity().downgrade();
         Self::annotation_actions(Self::modal_actions(root, cx), cx)
             .on_action(cx.listener(Self::on_toggle_italic))
             .on_action(cx.listener(Self::on_toggle_bold))
@@ -90,7 +92,10 @@ impl Render for SceneEditor {
                             .py_4()
                             .font_family(prose_font(cx))
                             .text_size(prose_size(cx).0)
-                            .line_height(relative(prose_size(cx).1)),
+                            .line_height(relative(prose_size(cx).1))
+                            .context_menu(move |menu, _, cx| {
+                                this.upgrade().map_or(menu, |editor| editor.read(cx).context_menu(cx))
+                            }),
                     )
                     // After the editor, so it lays out from this frame's text.
                     .child(

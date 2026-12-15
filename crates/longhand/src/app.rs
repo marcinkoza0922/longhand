@@ -4,7 +4,9 @@
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::AppMenuBar;
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Project;
 use longhand_core::export::archive;
@@ -14,7 +16,11 @@ use crate::keymap;
 use crate::ui_state::UiStateStore;
 use crate::workspace::Workspace;
 
+mod menu_bar;
+mod projects;
 mod scrivener;
+mod welcome_manual;
+mod welcome_settings;
 
 actions!(
     longhand,
@@ -41,11 +47,21 @@ actions!(
 pub fn init(cx: &mut App) {
     let dir = config::config_dir();
     let (config, problem) = config::load(dir.as_deref());
-    if let Some(problem) = problem {
+    if let Some(problem) = &problem {
         eprintln!("longhand: config: {problem}");
     }
+    cx.set_global(crate::recent_projects::RecentProjects::load(crate::recent_projects::default_file()));
     init_with(config, dir, cx);
+    cx.set_global(WatchFiles);
+    crate::settings::start(problem, cx);
 }
+
+/// Files on disk are watched for changes (`config.toml`, a project's
+/// folder): set by the app, not in tests, whose deterministic executor
+/// fails when a watcher's thread wakes.
+pub struct WatchFiles;
+
+impl Global for WatchFiles {}
 
 /// Set up the app with the given configuration, read from `config_dir`.
 /// Tests pass the defaults and no directory, so the developer's own config
@@ -55,15 +71,28 @@ pub fn init_with(config: Config, config_dir: Option<PathBuf>, cx: &mut App) {
     let user_keymap = config_dir.as_ref().map(|d| d.join("keymap.toml"));
     cx.set_global(ConfigDir(config_dir.clone()));
     crate::theme::init(config_dir.as_deref(), cx);
+    // Tests keep no recent projects on disk.
+    if !cx.has_global::<crate::recent_projects::RecentProjects>() {
+        cx.set_global(crate::recent_projects::RecentProjects::default());
+    }
+    crate::menus::init(cx);
+    crate::settings::init(cx);
     cx.on_action(|_: &UseStandardKeymap, cx| use_preset(Preset::Standard, cx));
     cx.on_action(|_: &UseHelixKeymap, cx| use_preset(Preset::Helix, cx));
     cx.on_action(|_: &UseVimKeymap, cx| use_preset(Preset::Vim, cx));
     cx.on_action(|_: &ReloadKeymaps, cx| {
         if let Some(dir) = cx.global::<ConfigDir>().0.clone() {
-            match config::load(Some(&dir)) {
-                (config, None) => cx.set_global(config),
-                (_, Some(problem)) => eprintln!("longhand: config: {problem}"),
-            }
+            let problem = match config::load(Some(&dir)) {
+                (config, None) => {
+                    cx.set_global(config);
+                    None
+                }
+                (_, Some(problem)) => {
+                    eprintln!("longhand: config: {problem}");
+                    Some(problem)
+                }
+            };
+            crate::settings::set_problem(problem, cx);
         }
         keymap::reload(cx);
         crate::theme::reload(cx);
@@ -79,8 +108,19 @@ pub fn init_with(config: Config, config_dir: Option<PathBuf>, cx: &mut App) {
     keymap::init(user_keymap, cx);
 }
 
+/// Commands outside `longhand::` that work on the welcome screen too, for
+/// its palette.
+const WELCOME_COMMANDS: &[&str] = &[
+    "picker::Themes",
+    "workspace::OpenSettings",
+    "workspace::Help",
+    "workspace::OpenManual",
+    "picker::Manual",
+    "workspace::KeyboardReference",
+];
+
 /// The welcome screen's key context, for the keys that only apply there
-/// (the command palette).
+/// (the command palette, Search the manual, Escape out of the manual).
 pub const WELCOME_CONTEXT: &str = "Welcome";
 
 /// Switch keymap preset now and remember it in `config.toml`.
@@ -108,12 +148,23 @@ pub struct LonghandApp {
     info: Option<SharedString>,
     /// The Scrivener preview, while it's open.
     scrivener_preview: Option<WeakEntity<crate::import::ScrivenerPreview>>,
+    /// Settings, shown in place of the welcome content (`welcome_settings`).
+    settings: Option<(Entity<crate::settings::SettingsView>, Subscription)>,
+    /// The manual, shown in place of the welcome content, over Settings if
+    /// it was opened from there (`welcome_manual`).
+    manual: Option<Entity<crate::manual::view::ManualView>>,
     /// Where an opened project's UI state is kept: in the writer's state
     /// folder, or nowhere in tests.
     ui_state: fn(uuid::Uuid) -> UiStateStore,
     focus: FocusHandle,
+    /// The menu bar above the screen (`menu_bar`).
+    menu_bar: Entity<AppMenuBar>,
+    /// Alt is down, and nothing else has been pressed since.
+    lone_alt: bool,
     /// Follows the system's light or dark appearance (`[theme]`).
     _appearance: Subscription,
+    /// Rebuilds the menus when what they are built from changes.
+    _menus: Vec<Subscription>,
 }
 
 impl LonghandApp {
@@ -122,18 +173,30 @@ impl LonghandApp {
         crate::theme::appearance_changed(window.appearance(), cx);
         let appearance =
             cx.observe_window_appearance(window, |_, window, cx| crate::theme::appearance_changed(window.appearance(), cx));
+        let mut menus = Self::observe_menus(cx);
+        // Alt held while switching windows isn't Alt alone.
+        menus.push(cx.observe_window_activation(window, |this, _, _| this.not_lone_alt()));
         let mut this = Self {
             screen: Screen::Welcome,
             error: None,
             info: None,
             scrivener_preview: None,
+            settings: None,
+            manual: None,
             ui_state: UiStateStore::for_project,
             focus: cx.focus_handle(),
+            menu_bar: AppMenuBar::new(cx),
+            lone_alt: false,
             _appearance: appearance,
+            _menus: menus,
         };
-        match path {
+        this.rebuild_menus(cx);
+        match path.or_else(|| projects::launch_project(cx)) {
             Some(path) => this.open_path(&path, window, cx),
-            None => this.focus.focus(window, cx),
+            None => {
+                this.focus.focus(window, cx);
+                crate::env_keys::press(window, cx);
+            }
         }
         this.import_from_env(window, cx);
         this
@@ -191,11 +254,15 @@ impl LonghandApp {
             old.update(cx, |ws, cx| ws.shutdown(cx));
         }
         window.set_window_title(&format!("{} — Longhand", project.title()));
+        crate::recent_projects::add(project.root(), cx);
         let store = (self.ui_state)(project.manifest.id);
         let workspace = cx.new(|cx| Workspace::new(project, store, window, cx));
         self.screen = Screen::Workspace(workspace);
+        self.settings = None;
+        self.manual = None;
         self.error = None;
         self.info = None;
+        self.rebuild_menus(cx);
         cx.notify();
     }
 
@@ -268,7 +335,9 @@ impl LonghandApp {
     fn on_commands(&mut self, _: &crate::picker::Commands, window: &mut Window, cx: &mut Context<Self>) {
         let commands: Vec<_> = crate::commands::all(cx)
             .into_iter()
-            .filter(|c| c.name.starts_with("longhand::") || c.name == "picker::Themes")
+            .filter(|c| c.name.starts_with("longhand::") || WELCOME_COMMANDS.contains(&c.name))
+            // Not Close Project, with no project to close.
+            .filter(|c| window.is_action_available(c.action.as_ref(), cx))
             .collect();
         let focus = self.focus.clone();
         let items = commands
@@ -278,6 +347,7 @@ impl LonghandApp {
                 crate::picker::PickerItem::new(c.title.clone())
                     .keys(binding.as_ref().map(crate::picker::format_binding))
                     .aliases(c.aliases)
+                    .keywords(c.keywords.iter().copied())
             })
             .collect();
         crate::picker::Picker::open(
@@ -341,6 +411,8 @@ impl LonghandApp {
                             .on_click(|_, window, cx| window.dispatch_action(ImportScrivener.boxed_clone(), cx)),
                     ),
             )
+            .children(self.render_recent(cx))
+            .child(div().text_sm().text_color(theme.muted_foreground).child(welcome_hint(cx)))
             .children(self.info.clone().map(|i| div().max_w(px(640.)).text_color(theme.muted_foreground).child(i)))
             .children(self.error.clone().map(|e| div().max_w(px(640.)).text_color(theme.danger).child(e)))
     }
@@ -349,7 +421,11 @@ impl LonghandApp {
 impl Render for LonghandApp {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = match &self.screen {
-            Screen::Welcome => self.render_welcome(cx).into_any_element(),
+            Screen::Welcome => match (&self.manual, &self.settings) {
+                (Some(manual), settings) => welcome_manual::render(manual, settings.is_some(), cx),
+                (None, Some((settings, _))) => welcome_settings::render(settings, cx),
+                (None, None) => self.render_welcome(cx).into_any_element(),
+            },
             Screen::Workspace(ws) => ws.clone().into_any_element(),
         };
         let mut context = KeyContext::default();
@@ -357,21 +433,50 @@ impl Render for LonghandApp {
         if matches!(self.screen, Screen::Welcome) {
             context.add(WELCOME_CONTEXT);
         }
+        let project = matches!(self.screen, Screen::Workspace(_));
         div()
             .id("longhand")
             .track_focus(&self.focus)
             .key_context(context)
+            .on_action(cx.listener(Self::on_focus_menu_bar))
+            .on_action(cx.listener(Self::on_open_menu))
+            .on_action(cx.listener(Self::on_open_recent))
+            .on_action(cx.listener(Self::on_open_recent_project))
+            .on_action(cx.listener(Self::on_about))
+            .when(project, |root| root.on_action(cx.listener(Self::on_close_project)))
+            .when(!project, |root| {
+                root.on_action(cx.listener(Self::on_welcome_help))
+                    .on_action(cx.listener(Self::on_welcome_open_manual))
+                    .on_action(cx.listener(Self::on_welcome_keyboard_reference))
+                    .on_action(cx.listener(Self::on_welcome_pick_manual))
+            })
+            .when(self.manual.is_some(), |root| root.on_action(cx.listener(Self::on_close_manual)))
+            .on_modifiers_changed(cx.listener(Self::on_modifiers_changed))
+            .capture_key_down(cx.listener(|this, _: &KeyDownEvent, _, _| this.not_lone_alt()))
+            .capture_any_mouse_down(cx.listener(|this, _: &MouseDownEvent, _, _| this.not_lone_alt()))
             .on_action(cx.listener(Self::on_open_project))
             .on_action(cx.listener(Self::on_open_archive))
             .on_action(cx.listener(Self::on_import_scrivener))
             .on_action(cx.listener(Self::on_commands))
             .on_action(cx.listener(Self::on_new_project))
+            .on_action(cx.listener(Self::on_open_settings))
             .on_action(|_: &crate::theme::Themes, window, cx| crate::theme::open_picker(window, cx))
             .size_full()
+            .flex()
+            .flex_col()
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
-            .child(body)
+            .children(self.render_menu_bar(cx))
+            .child(v_flex().flex_1().min_h_0().w_full().child(body))
     }
+}
+
+/// Under the welcome screen's buttons: where to find help and every command,
+/// with the active keymap's keys.
+fn welcome_hint(cx: &App) -> String {
+    let help = crate::keys::keys(&crate::workspace::Help, cx).unwrap_or_else(|| "F1".into());
+    let commands = crate::keys::keys(&crate::picker::Commands, cx).unwrap_or_else(|| "Ctrl+Shift+P".into());
+    format!("{help} opens the manual · {commands} lists every command")
 }
 
 /// A `.longhand` project archive, to unpack rather than open.
@@ -380,58 +485,4 @@ fn is_archive(path: &Path) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use gpui::TestAppContext;
-
-    use super::{LonghandApp, Screen, is_archive};
-
-    #[test]
-    fn archives_are_longhand_files() {
-        let dir = tempfile::tempdir().unwrap();
-        let archive = dir.path().join("Harbour.longhand");
-        std::fs::write(&archive, "PK").unwrap();
-        assert!(is_archive(&archive));
-        let upper = dir.path().join("Harbour.LONGHAND");
-        std::fs::write(&upper, "PK").unwrap();
-        assert!(is_archive(&upper));
-        // A folder named so is a project folder, and other files aren't archives.
-        let folder = dir.path().join("Odd.longhand");
-        std::fs::create_dir(&folder).unwrap();
-        assert!(!is_archive(&folder));
-        assert!(!is_archive(&dir.path().join("Missing.longhand")));
-        let toml = dir.path().join("longhand.toml");
-        std::fs::write(&toml, "").unwrap();
-        assert!(!is_archive(&toml));
-    }
-
-    #[gpui::test]
-    fn opening_an_archive_asks_where_to_unpack_it(cx: &mut TestAppContext) {
-        cx.update(|cx| {
-            gpui_kit::init(cx);
-            crate::app::init_with(crate::config::Config::default(), None, cx);
-        });
-        let dir = tempfile::tempdir().unwrap();
-        // Not a real archive: unpacking it fails, before archives are built
-        // and after.
-        let archive = dir.path().join("Harbour.longhand");
-        std::fs::write(&archive, "not a zip file").unwrap();
-        let (app, cx) = cx.add_window_view({
-            let archive = archive.clone();
-            move |window, cx| LonghandApp::new(Some(archive), window, cx)
-        });
-        cx.run_until_parked();
-        assert!(cx.did_prompt_for_new_path(), "asks where to unpack it");
-        let mut folder = None;
-        cx.simulate_new_path_selection(|dir| {
-            folder = Some(dir.to_path_buf());
-            Some(dir.join("Harbour"))
-        });
-        cx.run_until_parked();
-        assert_eq!(folder.as_deref(), Some(dir.path()), "beside the archive");
-        app.read_with(cx, |app, _| {
-            assert!(matches!(app.screen, Screen::Welcome));
-            let error = app.error.as_deref().unwrap_or_default();
-            assert!(error.starts_with("Couldn't unpack Harbour.longhand: "), "{error}");
-        });
-    }
-}
+mod tests;

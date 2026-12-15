@@ -23,7 +23,7 @@ pub struct UiState {
     pub hide_inspector: bool,
     /// The bottom panel (Review, Diagnostics) is shown; hidden by default.
     pub show_bottom_panel: bool,
-    /// Its tab: `review`, `diagnostics` or `history`.
+    /// Its tab: `review`, `diagnostics`, `history` or `search`.
     pub bottom_tab: Option<String>,
     /// History's scope: `document` or `project`.
     pub history_scope: Option<String>,
@@ -44,6 +44,24 @@ pub struct UiState {
     /// What the Export dialog had chosen, and where it last exported.
     #[serde(skip_serializing_if = "ExportState::is_default")]
     pub export: ExportState,
+    /// Find in Project's options and scope.
+    #[serde(skip_serializing_if = "SearchUiState::is_default")]
+    pub search: SearchUiState,
+}
+
+/// Find in Project's options and scope, kept between sessions
+/// (`docs/design/editor/find-replace.md`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SearchUiState {
+    pub options: longhand_core::search::Options,
+    pub scope: longhand_core::search::Scope,
+}
+
+impl SearchUiState {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// The Export dialog's choices, remembered per project
@@ -73,6 +91,15 @@ impl ExportState {
     }
 }
 
+/// Longhand's state folder: `~/.local/state/longhand` (`$XDG_STATE_HOME`).
+pub fn state_dir() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|home| Path::new(&home).join(".local/state")))?;
+    Some(base.join("longhand"))
+}
+
 /// Where a project's UI state lives. `None` keeps nothing (used by tests).
 #[derive(Debug, Clone)]
 pub struct UiStateStore {
@@ -82,11 +109,7 @@ pub struct UiStateStore {
 impl UiStateStore {
     /// The default location for the project with this manifest id.
     pub fn for_project(id: uuid::Uuid) -> Self {
-        let base = std::env::var_os("XDG_STATE_HOME")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .or_else(|| std::env::var_os("HOME").map(|home| Path::new(&home).join(".local/state")));
-        Self { path: base.map(|b| b.join("longhand").join(id.to_string()).join("ui.toml")) }
+        Self { path: state_dir().map(|b| b.join(id.to_string()).join("ui.toml")) }
     }
 
     #[cfg(test)]

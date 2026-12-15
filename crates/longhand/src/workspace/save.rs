@@ -5,7 +5,7 @@ use gpui_kit::*;
 use longhand_core::Error;
 use longhand_core::story::{Event, Fact, Thread};
 
-use super::{AUTOSAVE_DELAY, Doc, Save, SaveState, Workspace, manual};
+use super::{AUTOSAVE_DELAY, Doc, Save, SaveState, Workspace, manual, settings};
 use crate::binder::{BinderRef, StoryView};
 use crate::ui_state::UiState;
 
@@ -25,6 +25,7 @@ impl Workspace {
             this.update(cx, |this, cx| this.save_now(cx)).ok();
         }));
         self.schedule_commit(cx);
+        self.search_changed(cx);
         cx.notify();
     }
 
@@ -120,6 +121,7 @@ impl Workspace {
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Manual(_)
+            | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Import(_) => Ok(()),
         };
@@ -161,6 +163,7 @@ impl Workspace {
             | BinderRef::View(_)
             | BinderRef::Calendar(_)
             | BinderRef::Manual
+            | BinderRef::Settings
             | BinderRef::Import => Ok(()),
         };
         if let Err(e) = result {
@@ -221,6 +224,7 @@ impl Workspace {
             | Doc::Record(_)
             | Doc::Calendar(_)
             | Doc::Manual(_)
+            | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Import(_) => Ok(()),
         }
@@ -255,6 +259,7 @@ impl Workspace {
             hide_revision_marks: !self.show_revision_marks,
             session: self.writing.running.clone(),
             export: self.export_state.clone(),
+            search: self.search.ui_state(cx),
         });
     }
 
@@ -272,6 +277,9 @@ impl Workspace {
         }
         if let Some(Doc::Manual(v)) = self.open.as_ref().map(|open| &open.doc) {
             states.insert(manual::VIEW_KEY.to_owned(), manual::view_state(&v.read(cx).location()));
+        }
+        if let Some(Doc::Settings(v)) = self.open.as_ref().map(|open| &open.doc) {
+            states.insert(settings::VIEW_KEY.to_owned(), settings::view_state(v.read(cx).page()));
         }
         states
     }

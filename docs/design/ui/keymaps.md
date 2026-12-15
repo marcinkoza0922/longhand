@@ -87,3 +87,39 @@ context = "SceneEditor && mode == normal > Input"
   the prose. Tab moves through the form's controls.
 - Every frequent action is keyboard-reachable. Settings screens are allowed to
   be mouse-first.
+
+## The key binding editor (milestone 12)
+
+Planned for the milestone after menus and settings: changing single key
+bindings in the app, in [Settings](settings.md) › Keyboard, instead of only
+in `keymap.toml`.
+
+- **The list**: every command the palette lists, with its name, its
+  description, and its bindings in the active preset, each with its context
+  ("in the editor", "in the binder", "everywhere") and where it comes from
+  (the preset, or yours). Filtered by the same fuzzy search as Settings,
+  over names, descriptions and command keywords
+  ([Help](help.md)).
+- **Find by key**: a "press keys" toggle in the search field records a key
+  or chord and lists the commands bound to it, in every context.
+- **Changing a binding**: Add or Edit on a row records the keys (chords and
+  modal sequences included: `Ctrl+K P`, `g f`, `leader w`), then offers the
+  context, defaulting to the command's usual one. A key already bound in
+  that context, or in one that contains it, is shown as a conflict before
+  it is saved, with the command it would take the key from.
+- **Removing** one of the preset's bindings writes `false` for it; removing
+  one of yours deletes it. **Reset** on a row restores the preset's
+  bindings for that command; "Reset all" empties the writer's keymap.
+- **Written to `keymap.toml`** with `toml_edit`, in the format the file
+  already uses (a `[[section]]` per context), keeping the writer's comments
+  and order. Keymaps reload at once; menus, tooltips and the manual follow.
+- **Each preset is edited on its own.** A selector above the list
+  chooses the preset (the active one at first). Since Helix and Vim are
+  applied on top of Standard, a change to Standard reaches them too unless
+  they bind that key themselves, as the bundled files behave; a change to
+  Helix or Vim stays in that preset.
+- **In the file**, a section can name its preset: `preset = "vim"` on a
+  `[[section]]` applies it only under Vim, after that preset's own file.
+  Sections without one apply under every preset, last, as today, so
+  existing `keymap.toml` files keep working. The editor writes each change
+  to a section for the preset being edited.

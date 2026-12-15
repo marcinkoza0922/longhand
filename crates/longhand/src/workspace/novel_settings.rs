@@ -1,0 +1,218 @@
+//! Novel settings in the workspace (`docs/design/ui/novel-settings.md`): a
+//! dialog over the window with the settings view on the novel's
+//! `longhand.toml` ([`source::NovelSource`]), opened from the binder's gear,
+//! the File menu, `workspace::OpenNovelSettings`, and at its Version control
+//! page by `workspace::VersionControlSettings`. A change is written at once
+//! and followed at once (the checker, Progress, the commit's limits); a
+//! change on disk while it is open (an agent, a text editor) shows in it.
+
+mod source;
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::dialog::{DialogClose, DialogFooter};
+use gpui_kit::*;
+use longhand_core::manifest::{MANIFEST_FILE, Manifest};
+use longhand_core::vcs::{history, remote};
+
+pub(super) use source::ProjectConfigSource;
+use source::NovelSource;
+
+use super::Workspace;
+use super::remote::VersionControlSettings;
+use crate::settings::registry::{self, Scope, VERSION_CONTROL_PAGE};
+use crate::settings::{SettingsEvent, SettingsView, file};
+
+actions!(
+    workspace,
+    [
+        /// Open Novel settings: this novel's settings, in its `longhand.toml`.
+        OpenNovelSettings,
+    ]
+);
+
+/// How many of `longhand.toml`'s commits "Restore from History" looks
+/// through for one that reads.
+const RESTORE_DEPTH: usize = 200;
+
+/// The open Novel settings dialog's view, and the workspace's subscription
+/// to it.
+pub(super) struct NovelSettings {
+    view: WeakEntity<SettingsView>,
+    _subscription: Subscription,
+}
+
+impl Workspace {
+    pub(super) fn on_open_novel_settings(&mut self, _: &OpenNovelSettings, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_novel_settings(None, None, window, cx);
+    }
+
+    pub(super) fn on_version_control_settings(&mut self, _: &VersionControlSettings, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_novel_settings(Some(VERSION_CONTROL_PAGE), None, window, cx);
+    }
+
+    /// The open Novel settings' view, if the dialog is open.
+    pub(crate) fn novel_settings_view(&self) -> Option<Entity<SettingsView>> {
+        self.novel_settings.as_ref().and_then(|n| n.view.upgrade())
+    }
+
+    /// Open Novel settings at `page` (where they were left if `None`),
+    /// searching for `query` if given. If they are open, go there in them.
+    pub(super) fn open_novel_settings(
+        &mut self,
+        page: Option<&str>,
+        query: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(view) = self.novel_settings_view() {
+            view.update(cx, |view, cx| {
+                if let Some(page) = page.and_then(|p| registry::pages(Scope::Novel).into_iter().find(|q| *q == p)) {
+                    view.show_page(page, window, cx);
+                }
+                if let Some(query) = query {
+                    view.set_query(query, window, cx);
+                }
+                view.focus(window, cx);
+            });
+            return;
+        }
+        self.save_now(cx);
+        let remote = remote::remote_url(self.project.root()).ok().flatten();
+        let source = Rc::new(NovelSource::new(cx.entity().downgrade(), remote));
+        let title = dialog_title(self.project.title());
+        let view = cx.new(|cx| {
+            let mut view = SettingsView::new(source, page, window, cx);
+            view.set_title(title, cx);
+            view.set_show_other(true, cx);
+            if let Some(query) = query {
+                view.set_query(query, window, cx);
+            }
+            view
+        });
+        let subscription = cx.subscribe_in(&view, window, Self::on_novel_settings_event);
+        self.novel_settings = Some(NovelSettings { view: view.downgrade(), _subscription: subscription });
+        let this = cx.entity().downgrade();
+        let first = Cell::new(true);
+        let shown_title = RefCell::new(self.project.title().to_owned());
+        window.open_dialog(cx, move |dialog, window, cx| {
+            if first.replace(false) {
+                view.update(cx, |view, cx| view.focus(window, cx));
+            }
+            // The title as it is now: it may have just been changed here,
+            // and the window's title follows.
+            if let Some(title) = this.upgrade().map(|ws| ws.read(cx).project.title().to_owned())
+                && *shown_title.borrow() != title
+            {
+                window.set_window_title(&format!("{title} — Longhand"));
+                view.update(cx, |view, cx| view.set_title(dialog_title(&title), cx));
+                *shown_title.borrow_mut() = title;
+            }
+            let size = window.viewport_size();
+            let this = this.clone();
+            dialog
+                .w((size.width * (2. / 3.)).max(px(760.)))
+                .p_0()
+                .pb_3()
+                .close_button(false)
+                .child(div().h((size.height * (2. / 3.)).max(px(420.))).child(view.clone()))
+                .footer(DialogFooter::new().px_4().child(DialogClose::new().trigger(|button| button.label("Close"))))
+                .on_close(move |_, _, cx| {
+                    this.update(cx, |ws, _| ws.novel_settings = None).ok();
+                })
+        });
+    }
+
+    fn on_novel_settings_event(
+        &mut self,
+        _: &Entity<SettingsView>,
+        event: &SettingsEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Everything the view asks for is outside the dialog.
+        self.close_novel_settings(window, cx);
+        match event {
+            SettingsEvent::Back => {}
+            SettingsEvent::OpenManual(location) => self.open_manual(Some(location), true, window, cx),
+            SettingsEvent::SearchManual(query) => self.search_manual(query, window, cx),
+            SettingsEvent::OpenOther(query) => self.open_settings(Some(query), true, window, cx),
+        }
+    }
+
+    pub(super) fn close_novel_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.novel_settings.take().is_some() {
+            window.close_dialog(cx);
+        }
+    }
+
+    /// Set `key` in `longhand.toml` to `value`, or remove it (`None`),
+    /// keeping the rest of the file, and follow the change.
+    pub(super) fn write_novel_setting(&mut self, key: &str, value: Option<&toml::Value>, cx: &mut Context<Self>) -> Result<(), String> {
+        let path = self.project.root().join(MANIFEST_FILE);
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let text = file::set_key(&text, key, value).map_err(|e| format!("{MANIFEST_FILE}: {e}"))?;
+        self.project.write_manifest_text(&text).map_err(|e| e.to_string())?;
+        self.novel_setting_changed(key, cx);
+        Ok(())
+    }
+
+    /// Follow a change Novel settings made: what reads the setting reads it
+    /// again.
+    fn novel_setting_changed(&mut self, key: &str, cx: &mut Context<Self>) {
+        let section = key.split_once('.').map_or("", |(section, _)| section);
+        match section {
+            "language" => self.language_changed(cx),
+            "goals" => self.refresh_progress(cx),
+            // New limits may let held-back files through, or hold others back.
+            "versioning" => self.schedule_commit(cx),
+            "timeline" => self.story_changed(cx),
+            // Read when they are used: opening the project, exporting,
+            // adding research. The title and author are drawn from the project.
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    /// `longhand.toml` changed on disk, or its problem did: Novel settings,
+    /// if open, show it.
+    pub(super) fn novel_settings_reload(&mut self, cx: &mut Context<Self>) {
+        // Not `update`: this can come from the view itself (Restore from
+        // History), which is being updated then.
+        if let Some(view) = self.novel_settings_view() {
+            App::notify(cx, view.entity_id());
+        }
+    }
+
+    /// "Restore from History" for a broken `longhand.toml`: the newest
+    /// committed version that reads, written over it.
+    pub(super) fn restore_manifest(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let root = self.project.root().to_path_buf();
+        let found = history::log(&root, Some(MANIFEST_FILE), RESTORE_DEPTH).map(|log| {
+            log.commits.into_iter().find(|commit| {
+                history::file_at(&root, &commit.id, MANIFEST_FILE)
+                    .ok()
+                    .flatten()
+                    .and_then(|bytes| String::from_utf8(bytes).ok())
+                    .is_some_and(|text| toml::from_str::<Manifest>(&text).is_ok())
+            })
+        });
+        let commit = match found {
+            Ok(Some(commit)) => commit,
+            Ok(None) => return self.report("History has no version of longhand.toml that reads.".into(), cx),
+            Err(e) => return self.report_error(e, cx),
+        };
+        if let Err(e) = history::restore_file(&root, &commit.id, MANIFEST_FILE) {
+            return self.report_error(e, cx);
+        }
+        self.refresh_from_disk(window, cx);
+        self.report_info(format!("longhand.toml is back as it was at “{}”.", commit.summary).into(), None, cx);
+    }
+}
+
+/// "Novel settings — Harbour".
+fn dialog_title(title: &str) -> String {
+    format!("Novel settings — {title}")
+}

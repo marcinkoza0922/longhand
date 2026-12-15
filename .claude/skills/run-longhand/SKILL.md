@@ -33,7 +33,8 @@ adding scripts.
   `event:<id>`, `fact:<id>`, `thread:<id>`, `calendar:<id>` (`gregorian`
   is the built-in one), or `view:timeline`, `view:knowledge`,
   `view:threads`, `view:progress`; or `manual:<chapter>[#<section>]` for the manual there
-  (`manual:keyboard.md#pickers`; `manual:` alone for its start).
+  (`manual:keyboard.md#pickers`; `manual:` alone for its start), or
+  `settings:` for Settings (with `--config FILE` for a broken file).
   One launch and one screenshot per item; the tool prints each PNG path.
   **Read the screenshots**: a blank or welcome-screen frame means the item
   didn't open (wrong id, or the project failed to load: see `app.log` in
@@ -50,7 +51,8 @@ adding scripts.
   `LONGHAND_KEYS`): keystrokes separated by spaces, text in double quotes
   with `\n` for Enter. E.g. the comment dialog with text in it:
   `--wait 12 --keys 'ctrl-alt-m "Two\nlines"'` (typing takes ~60 ms a key,
-  so give it time). Standard keymap keys.
+  so give it time). Standard keymap keys. On the welcome screen too:
+  `welcome --keys f1` shoots the manual there.
 - `--export FORMAT` opens the Export dialog (`ctrl-shift-x`, before any
   `--keys`) with that format chosen: `docx`, `odt`, `epub`, `pdf` or `md`;
   `pdf:manuscript` for a PDF in the manuscript layout. To look at the

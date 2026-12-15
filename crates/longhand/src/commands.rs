@@ -39,6 +39,9 @@ const TITLES: &[(&str, &str)] = &[
     ("longhand::UseStandardKeymap", "Use the Standard keymap"),
     ("longhand::UseHelixKeymap", "Use the Helix keymap"),
     ("longhand::UseVimKeymap", "Use the Vim keymap"),
+    ("longhand::OpenRecent", "Open recent project…"),
+    ("longhand::About", "About Longhand"),
+    ("longhand::FocusMenuBar", "Go to the menu bar"),
     ("workspace::Checkpoint", "Checkpoint…"),
     ("workspace::CycleEditorView", "Switch editor view"),
     ("workspace::RenameItem", "Rename…"),
@@ -145,6 +148,7 @@ const TITLES: &[(&str, &str)] = &[
     ("workspace::Help", "Help for the focused panel"),
     ("workspace::OpenManual", "Open the manual"),
     ("picker::Manual", "Search the manual…"),
+    ("workspace::KeyboardReference", "Open the keyboard reference"),
     ("manual::NextChapter", "Manual: next chapter"),
     ("manual::PreviousChapter", "Manual: previous chapter"),
     ("manual::Back", "Manual: back"),
@@ -226,11 +230,74 @@ const ALIASES: &[(&str, &[&str])] = &[
     ("workspace::ImportManuscript", &["import"]),
 ];
 
+/// Other words a command is known by, for the palette to find it under
+/// (`docs/design/ui/help.md`): synonyms, and other apps' names for it.
+/// Fuzzy-matched after the titles.
+const KEYWORDS: &[(&str, &[&str])] = &[
+    ("workspace::Checkpoint", &["commit", "snapshot", "save version", "backup"]),
+    ("workspace::ShowHistory", &["versions", "undo", "revert", "restore", "backup", "git log"]),
+    ("workspace::RestoreVersion", &["revert", "undo", "roll back", "backup"]),
+    ("workspace::UndoAgentTask", &["revert", "roll back"]),
+    ("workspace::Push", &["sync", "upload", "backup", "remote", "github"]),
+    ("workspace::VersionControlSettings", &["git", "remote", "sync", "backup"]),
+    (
+        "workspace::OpenNovelSettings",
+        &["project settings", "book settings", "language", "dictionary", "goals", "title", "longhand.toml"],
+    ),
+    ("workspace::RenameItem", &["change name", "retitle"]),
+    ("workspace::DeleteItem", &["remove", "trash"]),
+    ("workspace::ToggleBinder", &["sidebar", "outline", "navigator", "tree"]),
+    ("workspace::ToggleInspector", &["sidebar", "notes", "metadata", "properties"]),
+    ("workspace::ToggleFocusMode", &["distraction free", "zen", "fullscreen", "dim"]),
+    ("workspace::ToggleTypewriterScrolling", &["center cursor", "keep line centered"]),
+    ("workspace::CycleEditorView", &["source", "preview", "rendered", "markdown", "wysiwyg"]),
+    ("workspace::OpenProgress", &["word count", "statistics", "stats", "goal", "target", "streak"]),
+    ("workspace::SetSessionGoal", &["word count goal", "target", "daily goal", "writing sprint"]),
+    ("workspace::Export", &["compile", "pdf", "epub", "docx", "word", "print", "submission"]),
+    ("workspace::ExportArchive", &["zip", "backup", "share project"]),
+    ("workspace::ImportManuscript", &["docx", "word document", "open document", "text file"]),
+    ("workspace::ShowDiagnostics", &["spell check", "spellcheck", "grammar check", "proofread", "problems"]),
+    ("workspace::ShowReview", &["agent", "ai", "proposals", "track changes"]),
+    ("workspace::StartRevisionPass", &["track changes", "revision mode", "new draft", "edit pass"]),
+    ("workspace::ToggleRevisionMarks", &["track changes", "show changes", "hide changes"]),
+    ("workspace::AddResearch", &["image", "picture", "attachment", "reference", "pdf"]),
+    ("workspace::NewEntity", &["character", "place", "location", "story bible", "codex", "wiki"]),
+    ("workspace::OpenTimeline", &["chronology", "calendar", "events", "dates"]),
+    ("workspace::OpenKnowledge", &["who knows what", "secrets", "reveals"]),
+    ("workspace::OpenThreads", &["plot lines", "subplots", "storylines", "arcs"]),
+    ("workspace::Help", &["documentation", "manual", "docs"]),
+    ("workspace::OpenManual", &["documentation", "help", "docs", "guide"]),
+    ("picker::Manual", &["documentation", "help", "docs", "how do i"]),
+    ("picker::Themes", &["colors", "colour scheme", "color scheme", "dark mode", "light mode", "appearance"]),
+    ("picker::Everything", &["search", "find", "jump", "open"]),
+    ("picker::Scenes", &["find scene", "jump to scene", "open scene"]),
+    ("scene_editor::AddComment", &["note", "annotate", "remark"]),
+    ("scene_editor::AddSuggestion", &["track changes", "propose edit", "replace"]),
+    ("scene_editor::FixDiagnostic", &["spelling", "correct", "spell check", "quick fix"]),
+    ("scene_editor::AddWordToDictionary", &["learn spelling", "ignore word", "spelling"]),
+    ("scene_editor::LinkSelectionToEntity", &["mention", "character", "tag"]),
+    ("scene_editor::DontLinkHere", &["unlink", "not a name", "ignore"]),
+    ("scene_editor::InsertSceneBreak", &["section break", "separator", "asterism", "dinkus"]),
+    ("scene_editor::ToggleQuote", &["blockquote", "epigraph", "indent"]),
+    ("scene_editor::ToggleItalic", &["emphasis", "underline"]),
+    ("scene_editor::ToggleBold", &["strong"]),
+    ("scene_editor::ShowContextMenu", &["right click", "menu key"]),
+    ("longhand::UseVimKeymap", &["modal editing", "vi"]),
+    ("longhand::UseHelixKeymap", &["modal editing", "kakoune"]),
+    ("longhand::ReloadKeymaps", &["key bindings", "shortcuts", "config"]),
+    ("workspace::OpenSettings", &["preferences", "options", "configure", "config", "setup"]),
+    ("workspace::FindInProject", &["search", "grep", "look for", "everywhere", "all scenes"]),
+    ("workspace::ReplaceInProject", &["rename", "find and replace", "search and replace", "substitute"]),
+    ("longhand::ImportScrivener", &["scrivx", "migrate"]),
+];
+
 pub struct Command {
     pub name: &'static str,
     pub title: SharedString,
     pub action: Box<dyn Action>,
     pub aliases: &'static [&'static str],
+    /// Other words the palette finds it by ([`KEYWORDS`]).
+    pub keywords: &'static [&'static str],
 }
 
 /// Every listed command, sorted by title.
@@ -244,7 +311,8 @@ pub fn all(cx: &App) -> Vec<Command> {
         .filter_map(|name| {
             let action = cx.build_action(name, None).ok()?;
             let aliases = ALIASES.iter().find(|(n, _)| *n == name).map_or(&[][..], |(_, a)| *a);
-            Some(Command { name, title: title(name).into(), action, aliases })
+            let keywords = KEYWORDS.iter().find(|(n, _)| *n == name).map_or(&[][..], |(_, k)| *k);
+            Some(Command { name, title: title(name).into(), action, aliases, keywords })
         })
         .collect();
     commands.sort_by(|a, b| a.title.cmp(&b.title));
@@ -297,7 +365,9 @@ mod tests {
             gpui_kit::init(cx);
             crate::app::init_with(crate::config::Config::default(), None, cx);
             let commands = all(cx);
-            let named = TITLES.iter().map(|(n, _)| *n).chain(super::ALIASES.iter().map(|(n, _)| *n));
+            let named = (TITLES.iter().map(|(n, _)| *n))
+                .chain(super::ALIASES.iter().map(|(n, _)| *n))
+                .chain(super::KEYWORDS.iter().map(|(n, _)| *n));
             for name in named {
                 assert!(commands.iter().any(|c| c.name == name), "{name} is not a listed command");
             }

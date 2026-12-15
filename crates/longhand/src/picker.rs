@@ -49,11 +49,14 @@ pub struct PickerItem {
     /// More text to find the item by (a manual section's words), searched
     /// for each word of the query, after the label and detail.
     pub search_text: Option<SharedString>,
+    /// Other words the item is known by ("preferences" for Settings),
+    /// fuzzy-matched after the label and detail, before the search text.
+    pub keywords: Vec<SharedString>,
 }
 
 impl PickerItem {
     pub fn new(label: impl Into<SharedString>) -> Self {
-        Self { label: label.into(), detail: None, keys: None, aliases: &[], search_text: None }
+        Self { label: label.into(), detail: None, keys: None, aliases: &[], search_text: None, keywords: Vec::new() }
     }
 
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
@@ -73,6 +76,11 @@ impl PickerItem {
 
     pub fn search_text(mut self, text: impl Into<SharedString>) -> Self {
         self.search_text = Some(text.into());
+        self
+    }
+
+    pub fn keywords<S: Into<SharedString>>(mut self, keywords: impl IntoIterator<Item = S>) -> Self {
+        self.keywords = keywords.into_iter().map(Into::into).collect();
         self
     }
 
@@ -237,6 +245,14 @@ impl Picker {
         }
     }
 
+    /// Start with `query` typed in the field, as when one place hands a
+    /// search over to another ("Search the manual for …").
+    pub fn type_query(&mut self, query: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_query(query);
+        self.state.update(cx, |state, cx| state.set_query(query.to_owned(), window, cx));
+        cx.notify();
+    }
+
     /// The manual's section F1 opens from this picker.
     pub fn set_help(&mut self, section: &'static str) {
         self.help = section;
@@ -337,13 +353,16 @@ impl Render for Picker {
 }
 
 /// The items that match `query`, best first: fuzzy matches of the label
-/// and detail, then items whose search text has every word of the query.
-/// An exact alias comes first of all.
+/// and detail, then fuzzy matches of a keyword, then items whose search text
+/// has every word of the query. An exact alias comes first of all.
 fn find(items: &[PickerItem], haystacks: &[String], query: &str) -> Vec<Match> {
     let mut matches: Vec<Match> = fuzzy::rank(query, haystacks.iter().map(String::as_str))
         .into_iter()
         .map(|r| Match { item: r.index, positions: r.positions, snippet: None })
         .collect();
+    if !query.trim().is_empty() {
+        matches.extend(keyword_matches(items, &matches, query));
+    }
     let words: Vec<String> = query.split_whitespace().map(str::to_ascii_lowercase).collect();
     if !words.is_empty() {
         let matched: std::collections::HashSet<usize> = matches.iter().map(|m| m.item).collect();
@@ -363,6 +382,28 @@ fn find(items: &[PickerItem], haystacks: &[String], query: &str) -> Vec<Match> {
         matches.insert(0, Match { item, positions: Vec::new(), snippet: None });
     }
     matches
+}
+
+/// Items not in `matched` with a keyword that fuzzy-matches `query`, best
+/// match first; the keyword is shown beside the label (after the detail).
+fn keyword_matches(items: &[PickerItem], matched: &[Match], query: &str) -> Vec<Match> {
+    let matched: std::collections::HashSet<usize> = matched.iter().map(|m| m.item).collect();
+    let keywords: Vec<(usize, &SharedString)> = (items.iter().enumerate())
+        .filter(|(ix, _)| !matched.contains(ix))
+        .flat_map(|(ix, item)| item.keywords.iter().map(move |k| (ix, k)))
+        .collect();
+    let mut seen = std::collections::HashSet::new();
+    fuzzy::rank(query, keywords.iter().map(|(_, k)| k.as_ref()))
+        .into_iter()
+        .filter_map(|r| keywords.get(r.index))
+        // The best of an item's keywords, once.
+        .filter(|(ix, _)| seen.insert(*ix))
+        .filter_map(|&(ix, keyword)| {
+            let detail = items.get(ix)?.detail.as_ref();
+            let snippet = detail.map_or_else(|| keyword.clone(), |d| format!("{d} · {keyword}").into());
+            Some(Match { item: ix, positions: Vec::new(), snippet: Some(snippet) })
+        })
+        .collect()
 }
 
 /// An `on_pick` for a picker without a row that creates: only items are picked.
@@ -420,5 +461,31 @@ mod tests {
         assert_eq!(rows("pickers"), [0]);
         let found = find(&items, &haystacks, "markdown");
         assert_eq!(found[0].snippet.as_deref(), Some("…is a file with a dialect of Markdown."));
+    }
+
+    #[test]
+    fn keywords_match_after_labels_and_before_text() {
+        let items = vec![
+            PickerItem::new("Appearance › Prose typography").search_text("The font of the prose."),
+            PickerItem::new("Writing › Autocorrect").keywords(["smart quotes", "typographer"]),
+            PickerItem::new("Typewriter scrolling").search_text("Keeps the cursor still."),
+            PickerItem::new("Settings").detail("Manual").keywords(["preferences", "options"]),
+            PickerItem::new("Appearance › Themes").keywords(["typeface"]).search_text("A typeface is not a theme."),
+        ];
+        let haystacks: Vec<String> = items.iter().map(PickerItem::haystack).collect();
+        let rows = |query| find(&items, &haystacks, query).iter().map(|m| m.item).collect::<Vec<_>>();
+        assert_eq!(rows("smart quotes"), [1], "a keyword the section doesn't use");
+        let typ = rows("typ");
+        let tier = |rows: &[usize]| {
+            let mut rows = rows.to_vec();
+            rows.sort_unstable();
+            rows
+        };
+        assert_eq!((tier(&typ[..2]), tier(&typ[2..])), (vec![0, 2], vec![1, 4]), "titles first, then keywords");
+        assert_eq!(rows("prefs"), [3], "keywords match fuzzily");
+        let found = find(&items, &haystacks, "options");
+        assert_eq!(found[0].snippet.as_deref(), Some("Manual · options"), "the keyword beside the detail");
+        assert_eq!(rows("font"), [0], "then the text");
+        assert_eq!(rows(""), [0, 1, 2, 3, 4], "no query: everything once");
     }
 }

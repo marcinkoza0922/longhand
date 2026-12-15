@@ -1,10 +1,11 @@
 # Keyboard
 
-Everything you do often in Longhand has a key, and every command can be run from the command palette. You can choose between three sets of keys and change any binding.
+Everything you do often in Longhand has a key, and every command can be run from the command palette; most are in the [menus](getting-started.md#the-menu-bar) too, which show their keys. You can choose between three sets of keys and change any binding.
 
 Keys in this manual are shown as they are in the keymap you use. A command with no key says "not bound"; you can still run it from the [command palette](#the-command-palette) or [give it a key](#keymap-files).
 
 ## Presets
+<!-- keywords: key bindings, keybindings, shortcuts, vim mode, helix mode -->
 
 Longhand has three keymap presets:
 
@@ -19,10 +20,12 @@ The Helix and Vim presets are built on top of Standard: Standard's Ctrl-chords k
 Most Standard chords use `Ctrl+Alt` with a letter, because many plain `Ctrl` chords are already taken by the text fields and by desktops. Some keys are sequences: press the first chord, release, then the next key. The story views, for example, are {workspace::OpenTimeline}, {workspace::OpenKnowledge} and {workspace::OpenThreads}.
 
 ### The leader key
+<!-- keywords: space key, prefix key -->
 
 In the Helix and Vim presets many commands start with the **leader** key, `Space` unless you choose another: `Space` then `f` to go to a scene, `Space` then `c` then `c` to add a comment. Leader keys work in the editor's normal mode and in the panels (binder, bottom panel, story views), not while you type in insert mode. To use another key, set `leader` under `[keymap]` in `config.toml`, for example `leader = ","`.
 
 ## Modal editing
+<!-- keywords: vi, kakoune -->
 
 In the Helix and Vim presets, the scene editor (and an entity sheet's prose) has modes. The status bar shows the current one.
 
@@ -33,6 +36,7 @@ In the Helix and Vim presets, the scene editor (and an entity sheet's prose) has
 You can type a count before most motions and commands: `3w`, `2dd`.
 
 ### Selections and the clipboard
+<!-- keywords: copy, cut, register -->
 
 - In **Helix**, motions select: `w` selects the word and the space after it, and `d`, `c` and `y` act on the selection. `x` selects the line, `;` collapses the selection to the cursor, `%` selects the whole scene.
 - In **Vim**, motions move the cursor, and `d`, `c` and `y` wait for a motion or a text object: `dw`, `cis`, `yap`. `dd`, `cc` and `yy` act on the line. `x` deletes the character under the cursor.
@@ -42,6 +46,7 @@ You can type a count before most motions and commands: `3w`, `2dd`.
 A Markdown paragraph is a single line of the file, so "line" commands and the line text object act on a whole paragraph.
 
 ### Moving
+<!-- keywords: motions, navigation, cursor movement, jump -->
 
 | Motion | Helix | Vim |
 |---|---|---|
@@ -58,6 +63,7 @@ A Markdown paragraph is a single line of the file, so "line" commands and the li
 `j` and `k` move by rows as they wrap on screen.
 
 ### Changing text
+<!-- keywords: operators -->
 
 | Action | Helix | Vim |
 |---|---|---|
@@ -77,6 +83,7 @@ A Markdown paragraph is a single line of the file, so "line" commands and the li
 `o` and `O` open a new *paragraph*, with a blank line between, since a single line break isn't a paragraph break in Markdown. In Vim, `V` selects the current line rather than starting a line-wise visual mode.
 
 ### Text objects
+<!-- keywords: select word, select sentence, select paragraph, inner -->
 
 Text objects select a piece of prose around the cursor: in Helix after `m i` (inside) or `m a` (around), as in `m i s`; in Vim after an operator or `v`, with `i` or `a`, as in `das`, `ciq` or `vip`.
 
@@ -103,12 +110,14 @@ Motions and text objects follow prose conventions rather than a programmer's:
 - In live preview and rendered, hidden formatting marks are skipped: `w` never lands on a `*`.
 
 ## The command palette
+<!-- keywords: run command, all commands, actions -->
 
 **Command palette** ({picker::Commands}) lists every command in Longhand by name. Type a few letters of the name to narrow the list; the letters you typed are highlighted in the names that match. `Up` and `Down` move, `Enter` runs the command and `Escape` closes the palette.
 
 - Each command shows its key, as it applies where you were when you opened the palette.
 - Commands you have run recently come first.
 - A name ending in `…` asks for something before it acts, such as a title or a chapter, in the palette itself.
+- Commands are also found by other words for them, after the names: "word count" finds **Open progress**, "spell check" the spelling commands, "backup" **Checkpoint…** and **Push**. The word that matched is shown beside the name.
 
 In the Helix and Vim presets, `:` opens the palette too, like a command line. A few commands have exact short names there, which come first when typed exactly (with or without the `:`):
 
@@ -131,6 +140,7 @@ In the Helix and Vim presets, `:` opens the palette too, like a command line. A 
 Saving is automatic, so `:w` only saves sooner, and `:q` saves before quitting.
 
 ## Pickers
+<!-- keywords: jump to, quick open, fuzzy search -->
 
 Pickers find something by name and take you there. They match the same way as the palette: type a few letters, in order, of what you're looking for.
 
@@ -147,6 +157,7 @@ Pickers find something by name and take you there. They match the same way as th
 A chapter picked in **Go to anything…** is shown in the binder.
 
 ## Keymap files
+<!-- keywords: custom shortcuts, rebind keys, remap, key bindings, keybindings -->
 
 You can change any key in a file of your own, `keymap.toml` in Longhand's configuration folder (`~/.config/longhand/`). It is applied after the preset, so what you write there wins.
 
@@ -175,9 +186,10 @@ context = "Workspace"
 
 Files apply in order: Longhand's own text-field keys, then the Standard preset, then the Helix or Vim preset if you use one, then your `keymap.toml`. A later binding wins in the same context, and a more specific context wins over a broader one, whatever the order.
 
-After editing the file, run **Reload keymaps** ({longhand::ReloadKeymaps}), which also reads `config.toml` again. A line that can't be used (an unknown command, a key Longhand can't read, a broken context) is skipped and reported in the terminal Longhand was started from; the rest of the file still applies.
+After editing the file, run **Reload keymaps** ({longhand::ReloadKeymaps}), which also reads `config.toml` again. A line that can't be used (an unknown command, a key Longhand can't read, a broken context) is skipped and the rest of the file still applies. The status bar counts the skipped lines as "config problems"; click the count for the list, with each line and what is wrong with it.
 
 ### Contexts
+<!-- keywords: scope, where keys apply -->
 
 | Context | Where |
 |---|---|
@@ -189,6 +201,7 @@ After editing the file, run **Reload keymaps** ({longhand::ReloadKeymaps}), whic
 | `TypeEditor` | An entity type's editor |
 | `Inspector` | The inspector |
 | `BottomPanel` | Review, Diagnostics and History |
+| `Search` | The bottom panel's Search tab; its results are `SearchResults`, its fields `SearchQuery > Input` and `SearchReplace > Input` |
 | `TimelineView`, `KnowledgeView`, `ThreadGraph` | The story views |
 | `RecordSheet` | An event's, fact's or thread's sheet |
 | `CalendarEditor` | A calendar's text |
@@ -206,6 +219,7 @@ Contexts combine with `&&` (both), `||` (either), `!` (not) and `>` (inside): `E
 The preset files are built into Longhand. Their text is in Longhand's source, in `crates/longhand/keymaps/` (`standard.toml`, `helix.toml`, `vim.toml`), and makes a good starting point for your own sections.
 
 ## Key reference
+<!-- keywords: shortcuts, cheat sheet, hotkeys, all keys, key bindings -->
 
 Every command, with its key in your keymap.
 
@@ -214,13 +228,19 @@ Every command, with its key in your keymap.
 | Command | Key |
 |---|---|
 | **Command palette** | {picker::Commands} |
+| **Go to the menu bar** (or `Alt` alone) | {longhand::FocusMenuBar} |
 | **Help for the focused panel** | {workspace::Help} |
 | **Search the manual…** | {picker::Manual} |
+| **Open the keyboard reference** | {workspace::KeyboardReference} |
 | **New project…** | {longhand::NewProject} |
 | **Open project…** | {longhand::OpenProject} |
+| **Open recent project…** | {longhand::OpenRecent} |
+| **Close project** | {longhand::CloseProject} |
 | **Import Scrivener project…** | {longhand::ImportScrivener} |
 | **Import manuscript…** | {workspace::ImportManuscript} |
 | **Quit Longhand** | {longhand::Quit} |
+| **Open settings** | {workspace::OpenSettings} |
+| **Open novel settings** | {workspace::OpenNovelSettings} |
 | **Save** | {workspace::Save} |
 | **Checkpoint…** | {workspace::Checkpoint} |
 | **New scene** | {workspace::NewScene} |
@@ -243,6 +263,10 @@ Every command, with its key in your keymap.
 | **Show history** | {workspace::ShowHistory} |
 | **Next review item** | {workspace::NextReviewItem} |
 | **Previous review item** | {workspace::PreviousReviewItem} |
+| **Find in project** | {workspace::FindInProject} |
+| **Replace in project** | {workspace::ReplaceInProject} |
+| **Next search result** | {workspace::NextSearchResult} |
+| **Previous search result** | {workspace::PreviousSearchResult} |
 | **Open the timeline** | {workspace::OpenTimeline} |
 | **Open the knowledge matrix** | {workspace::OpenKnowledge} |
 | **Open the thread graph** | {workspace::OpenThreads} |
@@ -290,6 +314,7 @@ Every command, with its key in your keymap.
 | **Don't link here** | {scene_editor::DontLinkHere} |
 | **Remove link override** | {scene_editor::RemoveLinkOverride} |
 | **Delete comment or suggestion** | {scene_editor::DeleteAnnotation} |
+| **Show context menu** | {scene_editor::ShowContextMenu} |
 
 In an entity sheet, **Go to sheet fields** ({entity_sheet::FocusFields}) moves from the prose to the form and **Go to sheet prose** ({entity_sheet::FocusProse}) back; `Escape` in a field also goes back to the prose.
 
@@ -315,7 +340,7 @@ In an entity sheet, **Go to sheet fields** ({entity_sheet::FocusFields}) moves f
 |---|---|
 | Move through the list | `Up` and `Down` (`j` and `k` in Helix and Vim); `Home` and `End` (`g g`, and `g e` or `G`) |
 | Open the selected row | `Enter` |
-| Switch between Review, Diagnostics and History | `Left` and `Right` (`h` and `l`) |
+| Switch between Review, Diagnostics, History and Search | `Left` and `Right` (`h` and `l`) |
 | Accept the selected proposal | {workspace::AcceptProposal} |
 | Reject the selected proposal | {workspace::RejectProposal} |
 | History: the open document, or the whole project | `s` |
@@ -325,6 +350,21 @@ In an entity sheet, **Go to sheet fields** ({entity_sheet::FocusFields}) moves f
 | Back to the editor | `Escape` |
 
 See [Review](agents.md#review) and [History](files.md#history).
+
+In the Search tab:
+
+| To | Press |
+|---|---|
+| Move through the results | `Up` and `Down` (`j` and `k` in Helix and Vim), also in its fields |
+| Open the selected match | `Enter` (in the results or the search field) |
+| Replace the selected match | `Enter` in the replacement field, or {search::Replace} |
+| Replace all… | {search::ReplaceAll} |
+| Match case, whole word, regular expression | {search::ToggleMatchCase}, {search::ToggleWholeWord}, {search::ToggleRegex} |
+| Matching case in replacements | {search::TogglePreserveCase} |
+| Search the manuscript, the story bible or everything | {search::CycleScope} |
+| Back to the editor | `Escape` |
+
+See [Find and replace in the project](writing.md#find-and-replace-in-the-project).
 
 ### The story views
 
@@ -393,3 +433,8 @@ In a sheet, `Tab` and `Shift+Tab` move between controls, `Escape` leaves a field
 ### The manual
 
 See [Getting help](getting-started.md#getting-help).
+
+### Settings
+
+See [Keys in Settings](settings.md#keys-in-settings). Novel settings use the
+same keys; Escape with no search closes them.

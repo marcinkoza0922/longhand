@@ -120,3 +120,40 @@ fn every_placeholder_names_a_command(cx: &mut TestAppContext) {
         assert!(unknown.is_empty(), "not commands:\n{}", unknown.join("\n"));
     });
 }
+
+#[test]
+fn keywords_come_from_comments_under_headings() {
+    let text = "# Title\n<!-- keywords: intro -->\n\n## Fonts\n<!-- keywords: typeface, font size , -->\n\nText.\n\n## Plain\n\n<!-- m7: check -->\nNone.\n";
+    assert_eq!(keywords("a <!-- keywords: x, y z --> b <!-- keywords: w -->"), ["x", "y z", "w"]);
+    assert_eq!(keywords("<!-- m7: check -->"), Vec::<String>::new());
+    let found = section_keywords(text);
+    assert_eq!(
+        found,
+        [("".to_owned(), vec!["intro".to_owned()]), ("fonts".into(), vec!["typeface".into(), "font size".into()])]
+    );
+    assert!(!expand_with(text, |_| None).contains("keywords"), "not shown on the page");
+}
+
+/// Every `keywords` comment in the manual lists some, directly under its
+/// section's heading, and none repeats the section's title.
+#[test]
+fn manual_keywords_are_well_formed() {
+    let mut problems = Vec::new();
+    for chapter in chapters() {
+        for section in sections(chapter.source) {
+            // The heading's line, then the comment.
+            let under_heading = section.text.lines().nth(1).is_some_and(|l| l.starts_with("<!-- keywords:"));
+            let comments = section.text.matches("<!-- keywords").count();
+            if comments > 1 || (comments == 1 && (!under_heading || keywords(&section.text).is_empty())) {
+                problems.push(format!("{}#{}: one keywords comment, right under the heading", chapter.file, section.anchor));
+            }
+            let title = section.title.to_lowercase();
+            for keyword in keywords(&section.text) {
+                if keyword.to_lowercase() == title {
+                    problems.push(format!("{}#{}: “{keyword}” is the title", chapter.file, section.anchor));
+                }
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}

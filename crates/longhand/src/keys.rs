@@ -6,9 +6,11 @@
 //! can't come from the focused element's context. Instead it is looked up in
 //! a few typical places, in order: the prose editor (in normal mode, in the
 //! Helix and Vim presets), an entity sheet's prose, the workspace, then each
-//! panel and view. The first place where the command has a key gives it, and
-//! there the key bound last wins, as it would when pressed: the writer's
-//! keymap over the preset, the preset over Standard.
+//! panel and view, then the manual on the welcome screen. None needs a
+//! project open, so the welcome screen's manual shows the same keys. The
+//! first place where the command has a key gives it, and there the key bound
+//! last wins, as it would when pressed: the writer's keymap over the preset,
+//! the preset over Standard.
 
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::{Action, AnyView, App, KeyBinding, KeyContext, Modifiers, SharedString, Window};
@@ -49,6 +51,7 @@ fn places(modal: bool) -> Vec<Vec<KeyContext>> {
         &["Binder", "Input"],
         &["Inspector"],
         &["BottomPanel"],
+        &["Search", "SearchResults"],
         &["TimelineView"],
         &["KnowledgeView"],
         &["ThreadGraph"],
@@ -63,6 +66,8 @@ fn places(modal: bool) -> Vec<Vec<KeyContext>> {
     ] {
         places.push(within(names));
     }
+    // The manual on the welcome screen, for the key that leaves it.
+    places.push(vec![context("Longhand"), context("Welcome"), context("Manual"), context("ManualPage")]);
     places.push(vec![context("Longhand")]);
     places
 }
@@ -238,6 +243,7 @@ mod tests {
             assert_eq!(keys("picker::Manual").as_deref(), Some("Shift+F1"));
             assert_eq!(keys("manual::Find").as_deref(), Some("Ctrl+F"));
             assert_eq!(keys("manual::Back").as_deref(), Some("Alt+Left"));
+            assert_eq!(keys("longhand::CloseManual").as_deref(), Some("Escape"), "on the welcome screen");
         });
     }
 

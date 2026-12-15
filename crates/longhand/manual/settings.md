@@ -1,0 +1,137 @@
+# Settings
+
+**Settings** ({workspace::OpenSettings}, or **Open settings** in the
+command palette) are your own settings: how Longhand looks and behaves for
+you, in every novel. They open as a page in the editor area, like this
+manual, and reopen at the page you left them on. On the welcome screen they
+take the place of the welcome screen until you press **Back** or Escape.
+
+A novel's own settings, which travel with it (its title, dictionary,
+goals), are kept apart from yours, in the novel's `longhand.toml`: see
+[Novel settings](#novel-settings).
+
+## The page
+
+The search field is on top, the pages on the left (Appearance, Editor,
+Keyboard, Startup, Export, Images), and the selected page's settings on the
+right, in groups. Each setting is a row: its name, what it does, a link to
+the section of this manual that explains it, and its control: a switch, a
+choice, a number, a line of text, a list (one item per line), or a key.
+
+Changes apply at once and are saved at once; there is no Save button. A
+number is saved when you press Enter or leave its field, and one out of
+range is refused, with the range. A choice, a theme or a font opens a list
+to pick from, which you can type in to narrow; moving through themes or
+fonts shows each one as you go, and Escape puts back the one you had.
+
+A setting you've changed from its default is marked **Changed**, with a
+**Reset** button that puts the default back. Hovering over a setting's name
+shows where it is kept: the file and the key, such as `config.toml:
+prose.size`.
+
+## Searching settings
+
+Type in the search field and the page gives way to the matching settings
+from every page, best first, each with its page. You can search by a
+setting's name, its page or group, its key, or by words that mean the
+same: *leading* finds Line height, *smart quotes* finds Autocorrect,
+*typeface* finds Prose font. Clearing the field brings the page back.
+
+When nothing matches, Enter (or the button under the field) searches this
+manual for what you typed instead. On the welcome screen, the manual (from
+a search or a setting's link) shows in place of Settings, and its **Back to
+Settings** button or Escape brings them back.
+
+## Keys in Settings
+
+The search field has the keyboard when Settings open. Down moves into the
+results; Up and Down move from setting to setting; Tab moves through a
+setting's controls. Enter on a setting works its control: it flips a
+switch, opens a choice, or goes into a field. In a field, Escape goes back
+to the setting. Escape clears the search, and pressed again goes back to
+what you had open before.
+
+The **Leader key** records a key: Enter on it (or a click) and press the
+key you want, with any modifiers. Escape leaves it as it was.
+
+## Startup
+
+**Startup › What opens with a project** chooses what you see when a
+project opens: **Where you left off** (the item you had open, with the
+cursor where you left it; the default), **Progress**, **The timeline**, or
+**Nothing**. A novel can choose its own in Novel settings (**Novel › What
+opens with this novel**), which wins over yours; its first choice, **Use
+my setting**, names yours. Where the open novel chooses its own, the row
+in Settings says so ("This novel uses Progress"); click that to go to the
+novel's setting.
+
+**Startup › When Longhand starts** chooses what Longhand does when you
+start it without a project to open: **Show the welcome screen**, with your
+recent projects (the default), or **Open the last project**.
+
+## When the settings file has a mistake
+
+Your settings are kept in `~/.config/longhand/config.toml`, which you can
+also edit in a text editor: Longhand notices when it changes and follows
+it. If the file has a mistake (a misspelled key, a value it doesn't take),
+the top of Settings says what and where, and the settings can't be changed
+until it's fixed, so nothing you typed in the file is lost. Longhand keeps
+using what it had before.
+
+Fix the file in your text editor, or press **Start over**: the file is
+renamed `config.toml.broken`, for you to look at later, and Longhand starts
+again from the defaults.
+
+Every key and where it is in Settings is listed in
+[Configuration](configuration.md#configtoml).
+
+## Novel settings
+<!-- keywords: project settings, book settings, longhand.toml, title, author -->
+
+**Novel settings** ({workspace::OpenNovelSettings}, **File › Novel
+Settings…**, or the gear at the right of the binder's top row, beside the
+novel's title; clicking the title opens them too) are this novel's own
+settings. They are kept in its `longhand.toml`, so they travel with the
+book, are committed with it, and apply whoever opens it.
+**Version control settings…** opens them at the Version control page.
+
+They open in a dialog over the window, laid out as Settings are: the
+search field on top, the pages on the left, the rows on the right, with
+the same controls, **Reset** buttons, manual links and keys. A search that
+also matches your own settings says so under the results ("2 matches in
+Settings"); click it to search there instead, and Settings do the same the
+other way. Escape clears the search, then closes the dialog; so does
+**Close**.
+
+The pages:
+
+- **Novel**: the title and author, and what opens with this novel.
+- **Language**: the dialect, the dictionary (the words **Add word to
+  dictionary** adds), and the grammar rules: every rule the checker knows,
+  with a switch, what it looks for, and whether it is on by default (some
+  are off because they misfire on fiction). See
+  [Spelling and grammar](annotations.md#spelling-and-grammar).
+- **Goals**: the manuscript's words, the deadline, words a day and a
+  session's words, the same goals [Progress](goals.md#project-goals)
+  edits. Leave one empty for none.
+- **Export**: the byline, the scene break, the lowest status exported, and
+  the EPUB's cover. See [Export settings](export.md#export-settings).
+- **Version control**: the remote, pushing after each commit, the size
+  limits and the files allowed past them. See
+  [Remotes and pushing](files.md#remotes-and-pushing).
+- **Images**: this novel's answers to the image questions, each starting
+  with **Use my setting**. See [Adding research](files.md#adding-research).
+- **Timeline**: the default calendar. See
+  [The default calendar](story.md#the-default-calendar).
+
+Changes apply at once and are written at once, one key at a time, keeping
+the file's comments; the next commit takes them, as any change to the
+project. There is no Cancel: **Reset** and [History](files.md#history)
+undo a change. If an agent or a text editor changes `longhand.toml` while
+the dialog is open, the dialog shows the new values.
+
+If `longhand.toml` has a mistake, the top of the dialog says what, and the
+settings can't be changed until it is fixed. There is no Start over: the
+file holds the novel's id and title. Fix it in a text editor, or press
+**Restore from History**, which brings back the last committed version
+that reads.

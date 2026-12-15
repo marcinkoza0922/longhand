@@ -7,6 +7,9 @@
 //! its heading in GitHub's style (`## The command palette` →
 //! `the-command-palette`), so `[the palette](keyboard.md#the-command-palette)`
 //! links to it.
+//!
+//! A section can list other words it should be found by, in a comment under
+//! its heading: `<!-- keywords: typeface, font size -->` ([`keywords`]).
 
 use std::sync::OnceLock;
 
@@ -29,6 +32,7 @@ const FILES: &[(&str, &str)] = &[
     ("files.md", include_str!("../manual/files.md")),
     ("export.md", include_str!("../manual/export.md")),
     ("appearance.md", include_str!("../manual/appearance.md")),
+    ("settings.md", include_str!("../manual/settings.md")),
     ("configuration.md", include_str!("../manual/configuration.md")),
 ];
 
@@ -49,6 +53,7 @@ fn about_themes_markdown() -> &'static str {
 pub const CONTEXT_HELP: &[(&str, &str)] = &[
     ("Picker", "keyboard.md#pickers"),
     ("Manual", "getting-started.md#getting-help"),
+    ("Settings", "settings.md"),
     ("Progress", "goals.md#the-progress-view"),
     ("ImportView", "export.md#importing-a-manuscript"),
     ("CalendarEditor", "story.md#calendars"),
@@ -60,6 +65,7 @@ pub const CONTEXT_HELP: &[(&str, &str)] = &[
     ("EntitySheet", "bible.md#entity-sheets"),
     ("SceneEditor", "writing.md"),
     ("Inspector", "structure.md#the-inspector"),
+    ("Search", "writing.md#find-and-replace-in-the-project"),
     ("BottomPanel", "agents.md#review"),
     ("Binder", "structure.md#the-binder"),
     ("Workspace", "getting-started.md"),
@@ -381,6 +387,27 @@ pub fn sections(text: &str) -> Vec<Section> {
         sections.remove(0);
     }
     sections
+}
+
+/// The words a section's Markdown (as written, comments in) lists to be
+/// found by: `<!-- keywords: rename, change name -->`, comma-separated.
+pub fn keywords(text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut rest = text;
+    while let Some((_, after)) = rest.split_once("<!--") {
+        let Some((comment, tail)) = after.split_once("-->") else { break };
+        if let Some(list) = comment.trim().strip_prefix("keywords:") {
+            found.extend(list.split(',').map(str::trim).filter(|k| !k.is_empty()).map(str::to_owned));
+        }
+        rest = tail;
+    }
+    found
+}
+
+/// Each section's keywords, by anchor (empty for the chapter's first part),
+/// from a chapter's source.
+pub fn section_keywords(source: &str) -> Vec<(String, Vec<String>)> {
+    sections(source).into_iter().map(|s| (s.anchor, keywords(&s.text))).filter(|(_, k)| !k.is_empty()).collect()
 }
 
 /// A section's text for searching: its words, without Markdown marks.

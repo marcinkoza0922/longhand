@@ -161,7 +161,7 @@ impl SceneEditor {
 
     /// The range a link override goes on, and what's linked there now: the
     /// selection, or else the name under the cursor.
-    fn link_override_range(&self, cx: &App) -> Option<(Range<usize>, Option<Target>)> {
+    pub(in crate::editor) fn link_override_range(&self, cx: &App) -> Option<(Range<usize>, Option<Target>)> {
         let selection = self.selection(cx);
         if !selection.is_empty() {
             return Some((selection, None));

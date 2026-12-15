@@ -1,8 +1,10 @@
 # Import and export
+<!-- keywords: compile, output, publish -->
 
 Your novel lives in the project as plain text, one file per scene. When it's time to send it out (to an agent, an editor, a beta reader, an e-reader), Longhand puts it together as one file: a standard manuscript in Word or OpenDocument format, an EPUB e-book, a PDF, or a single Markdown file. To back up or move the whole project, export it as a **project archive**.
 
 ## The Export dialog
+<!-- keywords: compile, print, save as, publish, submit -->
 
 **Export…** ({workspace::Export}) opens the Export dialog. Choose the format on the left; its few options are on the right. **Export…** in the dialog (or `Enter`) then asks where to save the file, in your system's save dialog:
 
@@ -14,6 +16,7 @@ Longhand saves your work first, then exports in the background, so you can go on
 `Escape` closes the dialog without exporting. Longhand remembers the format you chose, and the PDF options, for the next time.
 
 ### What is exported
+<!-- keywords: exclude, leave out -->
 
 - The chapters and scenes of the manuscript, in the binder's order. Unplaced scenes are never exported.
 - Chapter titles become headings. Scene titles are your own labels and are left out; the scenes of a chapter are separated by a scene break (`* * *`, or `#` in a standard manuscript).
@@ -23,12 +26,15 @@ Longhand saves your work first, then exports in the background, so you can go on
 **Scenes** chooses which scenes go in by their status: **All scenes**, **Outline and up**, **Draft and up**, **Revised and up** or **Final only**. A chapter left with no scene is left out. The line under it counts what will be exported: "12 chapters, 48 scenes, 84,210 words". The choice starts at the project's `include` setting (see [Export settings](#export-settings)).
 
 ### The exports folder
+<!-- keywords: output folder, where exported files go -->
 
 Exports go in the project's `exports/` folder unless you choose another. The first time you export there, Longhand adds `exports/` to the project's `.gitignore`, so exported files are never committed to the project's history, and they are never put in a project archive. You can delete them whenever you like.
 
 ## Formats
+<!-- keywords: file types, output format -->
 
 ### Standard manuscript: Word and OpenDocument
+<!-- keywords: shunn, submission, libreoffice -->
 
 **Word (DOCX)** and **OpenDocument (ODT)** are laid out in Standard Manuscript Format, the plain layout agents, editors and publishers expect:
 
@@ -49,12 +55,14 @@ Longhand keeps the paper, the font and your contact details in `config.toml` und
 The byline is the name on the cover: `byline` in the project's settings, or else the project's `author`. The surname in the header is the last word of your name, or of the byline.
 
 ### EPUB
+<!-- keywords: ebook, kindle, e-reader -->
 
 **EPUB 3** is an e-book for reading devices and apps. Each chapter is a section of the book, listed in its table of contents. Footnotes become notes at the end of their chapter, linked both ways. The book's language comes from the project's spelling dialect.
 
 The cover is a picture in the project, named by `cover` in the project's settings, such as `cover = "research/cover.jpg"` (JPEG, PNG, WebP or GIF). The dialog shows which picture it is, or "None". Without one, the book has no cover image.
 
 ### PDF
+<!-- keywords: print, printable -->
 
 **PDF** has two layouts:
 
@@ -62,12 +70,14 @@ The cover is a picture in the project, named by `cover` in the project's setting
 - **Manuscript**: the standard manuscript layout above, as a PDF, with the same paper, font and contact options. Courier is Courier Prime in a PDF.
 
 ### Markdown
+<!-- keywords: plain text -->
 
 **Markdown** is the whole book in one plain-text file: the title, author and language at the top, each chapter as a `#` heading, scene breaks as `* * *`, and your formatting as you wrote it. [Pandoc](https://pandoc.org) can turn it into almost any other format, for example `pandoc Harbour.md -o Harbour.html`.
 
 ## Export settings
+<!-- keywords: page size, legal name, title page -->
 
-The project's own export settings are in `longhand.toml`, under `[export]`. They travel with the book. All are optional:
+The project's own export settings are on the Export page of [Novel settings](settings.md#novel-settings), and in `longhand.toml` under `[export]`. They travel with the book. All are optional:
 
 ```toml
 [export]
@@ -80,6 +90,7 @@ cover = "research/cover.jpg"    # the EPUB's cover picture
 See [longhand.toml](configuration.md#the-projects-export) for the details, and [config.toml](configuration.md#export) for your own settings: your name and contact details, the paper and the font.
 
 ## Project archives
+<!-- keywords: zip, share project, send project -->
 
 A project archive is the whole project folder in one file, ending in `.longhand`: a backup, or a way to take the novel to another computer or send it to someone who uses Longhand.
 
@@ -91,6 +102,7 @@ A project archive is the whole project folder in one file, ending in `.longhand`
 Then it asks where to save the archive, like an export, named after the novel (`Harbour.longhand`). The `exports/` folder is never included.
 
 ### Opening an archive
+<!-- keywords: unzip, restore backup -->
 
 **Open project archive…** ({longhand::OpenArchive}), on the welcome screen and in the [command palette](keyboard.md#the-command-palette), asks for a `.longhand` file. So does starting Longhand with one, `longhand Harbour.longhand`, or double-clicking one once [Longhand is set up for it](#opening-archives-with-a-double-click). On systems whose file dialog can choose files and folders at once, **Open project…** opens archives too.
 
@@ -99,6 +111,7 @@ Longhand asks where to unpack it. It suggests a folder beside the archive, named
 The unpacked project is the same book as the one exported: it keeps its id, so Longhand remembers your place in it (the open scene, the cursor) as it does in the original.
 
 ### Opening archives with a double-click
+<!-- keywords: file association, double click -->
 
 On Linux, run this once in a terminal:
 
@@ -109,10 +122,12 @@ longhand install-desktop
 It adds Longhand to your desktop's applications and teaches it the two kinds of file Longhand opens: project archives (`.longhand`) and projects' `longhand.toml` files. From then on, double-clicking either opens Longhand. It writes two files, `~/.local/share/applications/longhand.desktop` and `~/.local/share/mime/packages/longhand.xml` (under `$XDG_DATA_HOME` if you set it), then asks the desktop to read them again. Run it again if you move the `longhand` program; delete the two files to undo it.
 
 ## Importing
+<!-- keywords: bring in, migrate -->
 
 Longhand imports a Scrivener project as a new project, and a Word or Markdown manuscript into the open project. It first shows what it will make, and writes nothing until you choose **Import**. The import is one entry in the project's history ("Imported 42 scenes from Harbour.scriv").
 
 ### Importing a Scrivener project
+<!-- keywords: scrivx, migrate, switch apps -->
 
 **Import Scrivener project…** ({longhand::ImportScrivener}) is on the welcome screen and in the [command palette](keyboard.md#the-command-palette). Choose the `.scriv` folder (Scrivener 3 or 2); it is never changed.
 
@@ -127,6 +142,7 @@ How Scrivener's binder becomes chapters and scenes:
 - Italics and bold come along. Footnotes, comments and inline annotations are dropped for now, with a warning.
 
 ### Importing a manuscript
+<!-- keywords: word document, text file, split chapters -->
 
 **Import manuscript…** ({workspace::ImportManuscript}) adds the chapters of a manuscript to the open project, after its last chapter. Choose a Word (`.docx`), Markdown (`.md`) or text (`.txt`) file. To start a new novel from a manuscript, make a new project first, then import into it (and delete its empty first chapter).
 

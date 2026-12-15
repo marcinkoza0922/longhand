@@ -42,6 +42,7 @@ pub mod project;
 pub mod proposal;
 pub mod research;
 pub mod scene;
+pub mod search;
 pub mod stats;
 pub mod story;
 pub mod structure;

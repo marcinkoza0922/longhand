@@ -45,7 +45,7 @@ impl Workspace {
             BinderRef::Event(id) => (self.record_path(RecordKind::Event, id), DiffKind::Record),
             BinderRef::Fact(id) => (self.record_path(RecordKind::Fact, id), DiffKind::Record),
             BinderRef::Thread(id) => (self.record_path(RecordKind::Thread, id), DiffKind::Record),
-            BinderRef::Group(_) | BinderRef::Chapter(_) | BinderRef::View(_) | BinderRef::Manual | BinderRef::Import => {
+            BinderRef::Group(_) | BinderRef::Chapter(_) | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
                 return None;
             }
         };
@@ -58,7 +58,7 @@ impl Workspace {
             BinderRef::Event(_) => "Event",
             BinderRef::Fact(_) => "Fact",
             BinderRef::Thread(_) => "Thread",
-            BinderRef::Group(_) | BinderRef::Chapter(_) | BinderRef::View(_) | BinderRef::Manual | BinderRef::Import => "",
+            BinderRef::Group(_) | BinderRef::Chapter(_) | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => "",
         };
         let title = self.title_of(target).unwrap_or_else(|| path.clone());
         let label = if kind_label.is_empty() { title } else { format!("{kind_label} {title}") };

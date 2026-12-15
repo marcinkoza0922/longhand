@@ -43,6 +43,10 @@ pub struct Manifest {
     /// (`[images]`), overriding the app's.
     #[serde(default, skip_serializing_if = "ImageOverrides::is_default")]
     pub images: ImageOverrides,
+    /// What opens with the project (`[startup]`), overriding the writer's
+    /// own `[startup]` in `config.toml`.
+    #[serde(default, skip_serializing_if = "StartupSettings::is_default")]
+    pub startup: StartupSettings,
     /// Keys this version doesn't know, kept so they survive a save.
     #[serde(flatten)]
     pub extra: toml::Table,
@@ -62,8 +66,45 @@ impl Manifest {
             revision: RevisionSettings::default(),
             export: ExportSettings::default(),
             images: ImageOverrides::default(),
+            startup: StartupSettings::default(),
             extra: toml::Table::new(),
         }
+    }
+}
+
+/// What opens with a project (`docs/design/ui/README.md#startup`):
+/// `[startup] open` in the writer's `config.toml`, or in a project's
+/// `longhand.toml` to override it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum StartupOpen {
+    /// The item open last, with the cursor where it was.
+    #[default]
+    LastPosition,
+    /// The Progress view: the manuscript against its goals.
+    Progress,
+    /// The timeline.
+    Timeline,
+    /// Nothing: the editor area is empty.
+    None,
+}
+
+/// `[startup]` in `longhand.toml`: the project's own choice of what opens
+/// with it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StartupSettings {
+    /// `None`: the writer's own setting.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open: Option<StartupOpen>,
+    /// Keys this version doesn't know.
+    #[serde(flatten)]
+    pub extra: toml::Table,
+}
+
+impl StartupSettings {
+    pub fn is_default(&self) -> bool {
+        self == &Self::default()
     }
 }
 
@@ -241,5 +282,21 @@ pub struct LanguageSettings {
 impl LanguageSettings {
     pub fn is_default(&self) -> bool {
         self == &Self::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn startup_is_read_and_left_out_when_unset() {
+        let manifest = Manifest::new("Harbour");
+        let text = toml::to_string(&manifest).unwrap();
+        assert!(!text.contains("startup"), "{text}");
+        let text = format!("{text}\n[startup]\nopen = \"progress\"\n");
+        let manifest: Manifest = toml::from_str(&text).unwrap();
+        assert_eq!(manifest.startup.open, Some(StartupOpen::Progress));
+        assert!(manifest.extra.is_empty(), "not kept as an unknown key");
     }
 }

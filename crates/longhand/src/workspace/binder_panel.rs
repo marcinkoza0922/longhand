@@ -2,6 +2,7 @@
 //! drawing it with its context menus.
 
 use gpui_base::actions::{SelectFirst, SelectLast};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::list::ListItem;
 use gpui_kit::component::tree::{TreeState, tree};
@@ -13,8 +14,8 @@ use super::status_bar::WordCounts;
 use super::{
     BINDER_CONTEXT, ChangeItemId, ClearBinderFilter, DeleteItem, EditEntityType, FilterBinder, FocusEditor, MarkConfirmed,
     MarkUpToDate, MoveItemDown, MoveItemUp, MoveSceneToChapter, NewCalendar, NewChapter, NewEntity, NewEntityType,
-    NewEvent, NewFact, NewScene, NewThread, OpenItem, OpenKnowledge, OpenProgress, OpenThreads, OpenTimeline,
-    RenameItem, SetSessionGoal, Workspace, format_count,
+    NewEvent, NewFact, NewScene, NewThread, OpenItem, OpenKnowledge, OpenNovelSettings, OpenProgress, OpenThreads,
+    OpenTimeline, RenameItem, SetSessionGoal, Workspace, format_count,
 };
 use crate::binder::{self, BinderRef, StoryView};
 
@@ -38,6 +39,8 @@ impl Workspace {
         if let Some(item) = selected {
             self.select_in_binder(&item, cx);
         }
+        // Documents added, removed or moved: Find in Project's results.
+        self.search_changed(cx);
         cx.notify();
     }
 
@@ -133,6 +136,40 @@ impl Workspace {
         selected.or_else(|| self.open.as_ref().map(|open| open.target.clone()))
     }
 
+    /// The novel's title, and the gear that opens Novel settings (as a
+    /// click on the title does).
+    fn render_binder_title(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let tooltip = crate::keys::tooltip("Novel settings", &OpenNovelSettings, cx);
+        h_flex()
+            .pl_3()
+            .pr_1()
+            .py_1()
+            .gap_1()
+            .child(
+                div()
+                    .id("binder-title")
+                    .flex_1()
+                    .min_w_0()
+                    .py_1()
+                    .truncate()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .cursor_pointer()
+                    .hover(|this| this.text_color(cx.theme().foreground))
+                    .child(self.project.title().to_uppercase())
+                    .tooltip(crate::keys::tip(tooltip.clone()))
+                    .on_click(cx.listener(|this, _, window, cx| this.open_novel_settings(None, None, window, cx))),
+            )
+            .child(
+                Button::new("binder-novel-settings")
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Settings)
+                    .tooltip(tooltip)
+                    .on_click(cx.listener(|this, _, window, cx| this.open_novel_settings(None, None, window, cx))),
+            )
+    }
+
     pub(super) fn render_binder(&self, counts: &WordCounts, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let counts = counts.by_item.clone();
@@ -147,14 +184,7 @@ impl Workspace {
             .text_color(theme.sidebar_foreground)
             .border_r_1()
             .border_color(theme.sidebar_border)
-            .child(
-                h_flex()
-                    .px_3()
-                    .py_2()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(self.project.title().to_uppercase()),
-            )
+            .child(self.render_binder_title(cx))
             .on_action(cx.listener(Self::on_binder_first))
             .on_action(cx.listener(Self::on_binder_last))
             .child(div().px_2().pb_2().child(Input::new(&self.binder_filter).small()))

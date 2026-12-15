@@ -13,6 +13,7 @@
     )
 )]
 
+mod about;
 mod app;
 mod assets;
 mod bible;
@@ -21,6 +22,7 @@ mod binder;
 mod commands;
 mod config;
 mod desktop;
+mod env_keys;
 mod editor;
 mod export;
 mod fuzzy;
@@ -30,15 +32,18 @@ mod keymap;
 mod keys;
 mod large_files;
 mod manual;
+mod menus;
 mod picker;
 mod progress;
+mod recent_projects;
 mod research_dialog;
+mod search_panel;
+mod settings;
 mod sheet;
 mod story;
 mod theme;
 mod type_editor;
 mod ui_state;
-mod vcs_dialog;
 mod workspace;
 
 use std::path::PathBuf;
