@@ -421,11 +421,30 @@ impl TreeState {
         }
     }
 
+    // longhand: Up and Down step over disabled entries (a divider), which a
+    // click can't select either.
+    /// The entry after the selected one, or before it, going around at the
+    /// ends; the selected one if every other is disabled.
+    fn next_enabled(&self, down: bool) -> usize {
+        let from = self.selected_ix.unwrap_or(0);
+        let last = self.entries.len().saturating_sub(1);
+        let mut ix = from;
+        for _ in 0..self.entries.len() {
+            ix = match (down, ix) {
+                (true, ix) if ix < last => ix + 1,
+                (true, _) => 0,
+                (false, 0) => last,
+                (false, ix) => ix - 1,
+            };
+            if !self.entries[ix].is_disabled() {
+                return ix;
+            }
+        }
+        from
+    }
+
     fn on_action_up(&mut self, _: &SelectUp, _: &mut Window, cx: &mut Context<Self>) {
-        let mut ix = self.selected_ix.unwrap_or(0);
-        ix = ix
-            .checked_sub(1)
-            .unwrap_or_else(|| self.entries.len().saturating_sub(1));
+        let ix = self.next_enabled(false);
         self.selected_ix = Some(ix);
         self.scroll_handle
             .scroll_to_item(ix, gpui::ScrollStrategy::Top);
@@ -433,12 +452,7 @@ impl TreeState {
     }
 
     fn on_action_down(&mut self, _: &SelectDown, _: &mut Window, cx: &mut Context<Self>) {
-        let mut ix = self.selected_ix.unwrap_or(0);
-        ix = if ix + 1 < self.entries.len() {
-            ix + 1
-        } else {
-            0
-        };
+        let ix = self.next_enabled(true);
         self.selected_ix = Some(ix);
         self.scroll_handle
             .scroll_to_item(ix, gpui::ScrollStrategy::Bottom);

@@ -10,6 +10,7 @@ use longhand_core::entity::{EntityMeta, EntityType};
 use longhand_core::finding::Finding;
 use longhand_core::frontmatter;
 use longhand_core::manifest::Manifest;
+use longhand_core::note::{Note, NoteMeta, NotePath};
 use longhand_core::proposal::Proposal;
 use longhand_core::scene::SceneMeta;
 use longhand_core::story::calendar::Calendar;
@@ -24,7 +25,7 @@ use crate::input::{Input, SEPARATOR};
 /// Input: which kind of file, then its text.
 pub fn run(data: &[u8]) {
     let mut input = Input::new(data);
-    let kind = input.choice(13);
+    let kind = input.choice(14);
     let Some(text) = input.text() else { return };
     match kind {
         0 => document(text, || SceneMeta::new(slug(), "Scene")),
@@ -39,7 +40,8 @@ pub fn run(data: &[u8]) {
         9 => toml_file::<Proposal>(text),
         10 => toml_file::<Finding>(text),
         11 => sessions(text),
-        _ => agent_files(text),
+        12 => agent_files(text),
+        _ => note(text),
     }
 }
 
@@ -100,6 +102,20 @@ fn document<M: Serialize + DeserializeOwned + Clone + Debug>(text: &str, fallbac
         .unwrap_or_else(|e| unreadable(&e.to_string(), &written));
     assert_eq!(json(again.meta()), json(&meta), "metadata changed on saving:\n{written}");
     assert_eq!(again.prose(), doc.prose(), "prose changed on saving:\n{written}");
+}
+
+/// A note is never refused: what can't be read as fields is text.
+fn note(text: &str) {
+    let path = NotePath::new("Act two/Ideas.md").expect("a path in notes/");
+    let note = Note::parse(&path, text);
+    assert_eq!(note.to_text(), text, "unchanged, it is the file as read");
+    if let Some(meta) = note.meta() {
+        // Through the sheet's form, which is an entity's.
+        assert_eq!(json(&meta.with_fields(&meta.as_entity(path.name()))), json(meta), "fields changed in the form");
+        document(text, NoteMeta::default);
+    } else {
+        assert_eq!(note.prose(), text, "without fields, the editor has the whole file");
+    }
 }
 
 fn record<R: StoryRecord>(text: &str) {

@@ -17,18 +17,9 @@ use crate::binder::{self, BinderRef};
 use crate::bottom_panel::{self, BottomPanel};
 use crate::editor::{SceneEditor, ViewMode};
 use crate::inspector::Inspector;
-use crate::manual::view::ManualView;
-use crate::progress::ProgressView;
-use crate::sheet::EntitySheet;
-use crate::story::calendar_editor::CalendarEditor;
-use crate::story::findings_view::FindingsView;
-use crate::story::knowledge_view::KnowledgeView;
-use crate::story::record_sheet::RecordSheet;
-use crate::story::thread_graph::ThreadGraph;
-use crate::story::timeline_view::TimelineView;
-use crate::type_editor::TypeEditor;
 use crate::ui_state::UiStateStore;
 use crate::zoom::Zoom;
+use doc::{Doc, OpenDoc};
 use save::SaveError;
 
 /// How long typing must pause before the scene is written to disk.
@@ -117,67 +108,12 @@ enum CommitState {
     Failed(SharedString),
 }
 
-/// What the editor area shows.
-enum Doc {
-    Scene(Entity<SceneEditor>),
-    Entity(Entity<EntitySheet>),
-    Type(Entity<TypeEditor>),
-    Timeline(Entity<TimelineView>),
-    Knowledge(Entity<KnowledgeView>),
-    Threads(Entity<ThreadGraph>),
-    Findings(Entity<FindingsView>),
-    /// An event, fact or thread.
-    Record(Entity<RecordSheet>),
-    Calendar(Entity<CalendarEditor>),
-    /// The user manual, read-only.
-    Manual(Entity<ManualView>),
-    /// The writer's settings (`settings`).
-    Settings(Entity<crate::settings::SettingsView>),
-    /// Goals, words a day and sessions (`progress`).
-    Progress(Entity<ProgressView>),
-    /// A manuscript being imported: the split view (`import`).
-    Import(Entity<crate::import::view::ImportView>),
-}
-
-struct OpenDoc {
-    /// A scene, an entity or an entity type.
-    target: BinderRef,
-    doc: Doc,
-    _subscription: Subscription,
-}
-
-impl OpenDoc {
-    fn scene_id(&self) -> Option<&Slug> {
-        match (&self.target, &self.doc) {
-            (BinderRef::Scene(id), Doc::Scene(_)) => Some(id),
-            _ => None,
-        }
-    }
-
-    /// The prose editor: a scene's, or an entity sheet's body.
-    fn prose(&self, cx: &App) -> Option<Entity<SceneEditor>> {
-        match &self.doc {
-            Doc::Scene(editor) => Some(editor.clone()),
-            Doc::Entity(sheet) => Some(sheet.read(cx).body().clone()),
-            Doc::Type(_)
-            | Doc::Timeline(_)
-            | Doc::Knowledge(_)
-            | Doc::Threads(_)
-            | Doc::Findings(_)
-            | Doc::Record(_)
-            | Doc::Calendar(_)
-            | Doc::Manual(_)
-            | Doc::Settings(_)
-            | Doc::Progress(_)
-            | Doc::Import(_) => None,
-        }
-    }
-}
-
 pub struct Workspace {
     project: Project,
     binder: Entity<TreeState>,
     binder_filter: Entity<InputState>,
+    /// Which rows of Notes are expanded, to stay so (`notes`).
+    expanded_notes: notes::ExpandedNotes,
     open: Option<OpenDoc>,
     view_mode: ViewMode,
     show_binder: bool,
@@ -280,7 +216,7 @@ impl Workspace {
         for problem in &project.problems {
             eprintln!("longhand: {}: {}", problem.path.display(), problem.message);
         }
-        let binder = cx.new(|cx| TreeState::new(cx).items(binder::items(&project, "")));
+        let binder = cx.new(|cx| TreeState::new(cx).items(binder::items(&project, "", &HashMap::new())));
         let binder_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
         let cards = codex_data::cards(&project);
         let inspector = cx.new(|cx| Inspector::new(cards.clone(), window, cx));
@@ -318,6 +254,7 @@ impl Workspace {
             project,
             binder,
             binder_filter,
+            expanded_notes: Default::default(),
             open: None,
             view_mode: restored.view.as_deref().and_then(ViewMode::from_key).unwrap_or(ViewMode::Source),
             show_binder: !restored.hide_binder,
@@ -448,6 +385,7 @@ mod ask;
 mod codex;
 mod binder_panel;
 mod commit;
+mod doc;
 mod diagnostics;
 mod export;
 mod external;
@@ -459,6 +397,7 @@ mod import;
 mod inspector;
 mod leave;
 mod manual;
+mod notes;
 mod novel_settings;
 mod open;
 mod panels;
@@ -486,6 +425,7 @@ mod zoom;
 pub use findings::{AddToFinding, DeleteFinding, DismissFinding, NewFinding, ReopenFinding, ResolveFinding};
 pub use history::{RestoreVersion, ShowHistory, UndoAgentTask};
 pub use manual::{KeyboardReference, pick_manual_section};
+pub use notes::{MoveNote, MoveToCodex, MoveToNotes, SetNoteTemplate};
 pub use novel_settings::OpenNovelSettings;
 pub use research::LargeFiles;
 pub use review::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};

@@ -201,6 +201,9 @@ the binder:
   dialog says how many there are. A type can only be deleted once it has
   no entities.
 
+**Move to Notes…** takes an entry out of the Codex and keeps it as a
+[note](notes.md#to-the-codex-and-back).
+
 An entity's name can change freely: references use its ID, which stays the
 same.
 

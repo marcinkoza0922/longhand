@@ -8,6 +8,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::TYPES_DIR;
+use longhand_core::note::NotePath;
 use longhand_core::scene::SCENES_DIR;
 use longhand_core::story::calendar::CALENDARS_DIR;
 use longhand_core::story::RecordKind;
@@ -46,6 +47,9 @@ impl Workspace {
             BinderRef::Fact(id) => (self.record_path(RecordKind::Fact, id), DiffKind::Record),
             BinderRef::Thread(id) => (self.record_path(RecordKind::Thread, id), DiffKind::Record),
             BinderRef::Finding(id) => (self.project.finding_path(id), DiffKind::Record),
+            BinderRef::Note(path) if path.is_plain_text() => (self.project.note_file(path), DiffKind::Lines),
+            BinderRef::Note(path) => (self.project.note_file(path), DiffKind::Entity),
+            BinderRef::NoteFolder(_) => return None,
             BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
                 return None;
             }
@@ -60,6 +64,8 @@ impl Workspace {
             BinderRef::Fact(_) => "Fact",
             BinderRef::Thread(_) => "Thread",
             BinderRef::Finding(_) => "Finding",
+            BinderRef::Note(_) => "Note",
+            BinderRef::NoteFolder(_) => "",
             BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => "",
         };
         let title = self.title_of(target).unwrap_or_else(|| path.clone());
@@ -253,6 +259,8 @@ impl Workspace {
             self.project.record::<longhand_core::story::Thread>(&id).map(|_| BinderRef::Thread(id))
         } else if let Some(id) = in_dir(longhand_core::finding::FINDINGS_DIR, ".toml") {
             self.project.finding(&id).map(|_| BinderRef::Finding(id))
+        } else if let Some(note) = NotePath::from_project(path) {
+            self.project.note(&note).map(|_| BinderRef::Note(note))
         } else {
             let file = Path::new(path);
             let stem = file.file_stem()?.to_str()?;

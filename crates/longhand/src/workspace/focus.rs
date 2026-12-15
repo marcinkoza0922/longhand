@@ -11,6 +11,7 @@
 
 use gpui_kit::*;
 
+use super::doc::NoteDoc;
 use super::{Doc, Workspace};
 use crate::config::{self, Config, ConfigDir};
 
@@ -86,7 +87,10 @@ impl Workspace {
         let on = self.in_focus_mode();
         match self.open.as_ref().map(|open| &open.doc) {
             Some(Doc::Scene(editor)) => editor.update(cx, |editor, cx| editor.set_focus_mode(on, cx)),
-            Some(Doc::Entity(sheet)) => sheet.update(cx, |sheet, cx| sheet.set_focus_mode(on, cx)),
+            Some(Doc::Entity(sheet) | Doc::Note(NoteDoc::Fields { sheet, .. })) => {
+                sheet.update(cx, |sheet, cx| sheet.set_focus_mode(on, cx));
+            }
+            Some(Doc::Note(NoteDoc::Text(editor))) => editor.update(cx, |editor, cx| editor.set_focus_mode(on, cx)),
             _ => {}
         }
     }

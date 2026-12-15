@@ -172,6 +172,7 @@ impl Workspace {
             Doc::Progress(_) => self.refresh_progress(cx),
             Doc::Scene(_)
             | Doc::Entity(_)
+            | Doc::Note(_)
             | Doc::Type(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
@@ -200,6 +201,7 @@ impl Workspace {
             Doc::Findings(v) => v.read(cx).selected(),
             Doc::Scene(_)
             | Doc::Entity(_)
+            | Doc::Note(_)
             | Doc::Type(_)
             | Doc::Record(_)
             | Doc::Calendar(_)

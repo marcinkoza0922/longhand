@@ -43,6 +43,7 @@ impl Workspace {
             Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Threads(_) | Doc::Findings(_) => self.story_selection.clone(),
             Doc::Scene(_)
             | Doc::Entity(_)
+            | Doc::Note(_)
             | Doc::Type(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
@@ -72,7 +73,9 @@ impl Workspace {
             | BinderRef::Thread(_)
             | BinderRef::Manual
             | BinderRef::Settings
-            | BinderRef::Import => None,
+            | BinderRef::Import
+            | BinderRef::Note(_)
+            | BinderRef::NoteFolder(_) => None,
         }
     }
 
@@ -226,7 +229,9 @@ impl Workspace {
             | BinderRef::Calendar(_)
             | BinderRef::Manual
             | BinderRef::Settings
-            | BinderRef::Import => return None,
+            | BinderRef::Import
+            | BinderRef::Note(_)
+            | BinderRef::NoteFolder(_) => return None,
         };
         Some(RecordInfo {
             target: target.clone(),
@@ -438,7 +443,9 @@ pub(super) fn record_ref(item: &BinderRef) -> Option<RecordRef> {
         | BinderRef::Calendar(_)
         | BinderRef::Manual
         | BinderRef::Settings
-        | BinderRef::Import => return None,
+        | BinderRef::Import
+        | BinderRef::Note(_)
+        | BinderRef::NoteFolder(_) => return None,
     })
 }
 

@@ -13,6 +13,7 @@ use std::fs;
 use std::ops::Range;
 use std::path::{Component, Path, PathBuf};
 
+use crate::note::NOTES_DIR;
 use crate::scene::SceneStatus;
 use crate::{Error, Project, Result, Slug};
 
@@ -174,15 +175,17 @@ pub fn apply(project: &mut Project, plan: &ImportPlan, source: &str) -> Result<I
                 let label = title.replace('[', "\\[").replace(']', "\\]");
                 let link = format!("Notes for [{label}](../{}/{id}.md)\n\n", crate::scene::SCENES_DIR);
                 let text = format!("{link}{}\n", text.trim_end());
-                write_new(&project.root().join("notes"), Path::new(&format!("{id}.md")), text.as_bytes())?;
+                write_new(&project.root().join(NOTES_DIR), Path::new(&format!("{id}.md")), text.as_bytes())?;
                 summary.notes += 1;
             }
         }
     }
     for (path, text) in notes {
-        write_new(&project.root().join("notes"), &path, text.as_bytes())?;
+        write_new(&project.root().join(NOTES_DIR), &path, text.as_bytes())?;
         summary.notes += 1;
     }
+    // What can't be read was reported when the project opened; these can.
+    project.load_notes(&mut Vec::new());
     for (source, dest) in research {
         let target = unique_path(&project.root().join("research").join(&dest));
         if let Some(dir) = target.parent() {

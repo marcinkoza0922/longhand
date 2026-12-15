@@ -32,7 +32,11 @@ impl Workspace {
             BinderRef::Manual => self.open_manual(None, focus, window, cx),
             BinderRef::Settings => self.open_settings(None, focus, window, cx),
             BinderRef::Import => {}
-            other @ (BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_)) => {
+            BinderRef::Note(path) => self.open_note(path, focus, window, cx),
+            other @ (BinderRef::Group(_)
+            | BinderRef::EntityGroup { .. }
+            | BinderRef::Section(_)
+            | BinderRef::NoteFolder(_)) => {
                 self.show_binder = true;
                 self.select_in_binder(&other, cx);
                 if focus {
@@ -63,6 +67,8 @@ impl Workspace {
             BinderRef::Manual | BinderRef::Settings => true,
             // The split view's manuscript isn't kept.
             BinderRef::Import => false,
+            BinderRef::Note(path) => self.project.note(path).is_some(),
+            BinderRef::NoteFolder(path) => self.project.has_note_folder(path),
         }
     }
 
@@ -120,6 +126,9 @@ impl Workspace {
         // view's modes), for when it opens again.
         self.view_states = self.current_view_states(cx);
         if let Some(replaced) = self.open.replace(item) {
+            if let Some(path) = replaced.note_path() {
+                self.project.reparse_note(path);
+            }
             self.story_doc.keep(replaced);
         }
         self.sync_focus_mode(cx);
@@ -141,7 +150,9 @@ impl Workspace {
     pub(super) fn close_open(&mut self, cx: &mut Context<Self>) {
         self.pending_save = None;
         self.pending_meta.clear();
-        self.open = None;
+        if let Some(path) = self.open.take().as_ref().and_then(OpenDoc::note_path) {
+            self.project.reparse_note(path);
+        }
         self.import = None;
         self.story_selection = None;
         self.save_state = SaveState::Saved;
@@ -175,6 +186,7 @@ impl Workspace {
                         sheet.body().update(cx, |body, cx| body.set_links(Some(links), cx));
                     });
                 }
+                Doc::Note(note) => self.update_note_links(note, cx),
                 Doc::Type(editor) => {
                     let types = self.type_names();
                     let usage = self.type_usage(editor.read(cx).id());

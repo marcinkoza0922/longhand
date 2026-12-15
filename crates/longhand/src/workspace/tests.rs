@@ -296,6 +296,7 @@ mod history;
 mod import;
 mod leaving;
 mod manual;
+mod notes;
 mod novel_settings;
 mod panels;
 mod records;

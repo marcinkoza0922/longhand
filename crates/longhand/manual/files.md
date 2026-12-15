@@ -24,7 +24,8 @@ and Longhand keeps it all under version control so nothing is lost.
 | `proposals/<id>.toml` | Changes agents proposed to your records, waiting for review. |
 | `stats/sessions.jsonl` | Your writing sessions, one per line. |
 | `exports/` | Files you exported (see [Import and export](export.md#the-exports-folder)). It is in `.gitignore`, so exports aren't versioned. |
-| `notes/`, `research/` | Your own notes and reference material, in any format. Longhand creates these folders and versions what you put in them; **Add research…** copies files into `research/` (see [Adding research](#adding-research)). The app doesn't show these folders yet. |
+| `notes/` | Your [notes](notes.md), in Markdown or plain text, in folders as you like. |
+| `research/` | Reference material, in any format. Longhand creates this folder and versions what you put in it; **Add research…** copies files there (see [Adding research](#adding-research)). The app doesn't show it yet. |
 | `AGENTS.md`, `CLAUDE.md`, `.mcp.json` | Instructions and settings for AI agents (see [Agents](agents.md#connecting-an-agent)). |
 | `.gitignore` | Files version control leaves out. |
 | `.git/` | The project's history. |

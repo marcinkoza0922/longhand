@@ -41,8 +41,8 @@ step with the Codex, is sketched at the end and still to be planned.
   and `Alt+P` switch the options, `Alt+S` the scope; Enter in the
   replacement field replaces, `Ctrl+Alt+Enter` replaces all.
 - **Where a match opens**: a scene's or sheet's prose with the match
-  selected; a field's match opens its sheet. Notes (Everything) can't be
-  opened in the app: the status bar says so.
+  selected; a field's match opens its sheet. A note (Everything) opens
+  in the editor, or as a form if it has [fields](../sections/notes.md).
 - **Empty matches** of a regular expression (`a*`, `^`) are skipped.
 
 ## Replace

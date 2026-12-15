@@ -357,7 +357,7 @@ fn vim_g_d_and_g_f_in_sheets(cx: &mut TestAppContext) {
 /// group.
 fn rows_of(workspace: &Entity<Workspace>, kind: &str, filter: &str, cx: &mut VisualTestContext) -> Vec<String> {
     workspace.read_with(cx, |ws, _| {
-        let items = crate::binder::items(&ws.project, filter);
+        let items = crate::binder::items(&ws.project, filter, &Default::default());
         let codex = items.iter().find(|i| i.id == crate::binder::CODEX.id()).unwrap();
         let ty = codex.children.iter().find(|i| i.id == BinderRef::EntityType(slug(kind)).id()).unwrap();
         let mut rows = Vec::new();

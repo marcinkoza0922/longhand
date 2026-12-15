@@ -25,7 +25,7 @@ const SCAFFOLD_DIRS: &[&str] = &[
     ANNOTATIONS_DIR,
     crate::finding::FINDINGS_DIR,
     crate::proposal::PROPOSALS_DIR,
-    "notes",
+    crate::note::NOTES_DIR,
     "research",
     "stats",
 ];
@@ -67,6 +67,7 @@ pub struct Project {
     /// Calendars, events, facts and threads.
     story: StoryStore,
     findings: findings::FindingStore,
+    notes: notes::NoteStore,
 }
 
 impl Project {
@@ -143,12 +144,14 @@ impl Project {
             disk: Default::default(),
             story: Default::default(),
             findings: Default::default(),
+            notes: Default::default(),
         };
         project.load_scenes(&mut problems);
         project.load_codex(&mut problems);
         project.load_annotations(&mut problems);
         project.load_story(&mut problems);
         project.load_findings(&mut problems);
+        project.load_notes(&mut problems);
         for scene in project.structure.scenes() {
             if !project.scenes.contains_key(scene) {
                 problems.push(Problem {
@@ -261,6 +264,8 @@ mod entities;
 mod entity_types;
 pub(crate) mod findings;
 mod mentions;
+pub(crate) mod notes;
+pub use notes::EntityUses;
 mod refresh;
 mod replace;
 pub use refresh::ExternalChanges;

@@ -3,6 +3,7 @@
 //! unsaved text, and opening a match. Replacing is in `replace`.
 
 use gpui_kit::*;
+use longhand_core::note::NotePath;
 use longhand_core::search::{Corpus, Doc as SearchDoc, DocRef, Field, Scope};
 
 use super::{Doc, Workspace};
@@ -125,6 +126,10 @@ impl Workspace {
                 let sheet = sheet.read(cx);
                 corpus.replace_doc(SearchDoc::entity(&self.project, &sheet.meta(cx), &sheet.prose(cx)));
             }
+            (BinderRef::Note(path), Doc::Note(note)) => {
+                let (fields, prose) = note.content(cx);
+                corpus.replace_doc(SearchDoc::note(&self.project, path, fields.as_ref(), &prose));
+            }
             (_, Doc::Record(sheet)) => corpus.replace_doc(match sheet.read(cx).record(cx) {
                 AnyRecord::Event(event) => SearchDoc::event(&event),
                 AnyRecord::Fact(fact) => SearchDoc::fact(&fact),
@@ -220,9 +225,10 @@ impl Workspace {
             DocRef::Event(id) => BinderRef::Event(id.clone()),
             DocRef::Fact(id) => BinderRef::Fact(id.clone()),
             DocRef::Thread(id) => BinderRef::Thread(id.clone()),
-            DocRef::Note(path) => {
-                return self.report(format!("Notes open outside Longhand: {path}").into(), cx);
-            }
+            DocRef::Note(path) => match NotePath::from_project(path) {
+                Some(path) => BinderRef::Note(path),
+                None => return,
+            },
         };
         if !self.exists(&item) {
             self.search_changed(cx);

@@ -166,7 +166,7 @@ impl Workspace {
         let (prose, fields): (Vec<&Replacement>, Vec<&Replacement>) =
             edits.iter().partition(|e| e.field == Field::Prose);
         if !fields.is_empty() {
-            // A sheet's fields or a record: saved, changed in the project,
+            // A sheet's fields, a note's or a record: saved, changed in the project,
             // and shown again.
             self.save_now(cx);
             let fields: Vec<Replacement> = fields.into_iter().cloned().collect();
@@ -194,6 +194,7 @@ impl Workspace {
             | (DocRef::Event(a), BinderRef::Event(b), Doc::Record(_))
             | (DocRef::Fact(a), BinderRef::Fact(b), Doc::Record(_))
             | (DocRef::Thread(a), BinderRef::Thread(b), Doc::Record(_)) => a == b,
+            (DocRef::Note(a), BinderRef::Note(b), Doc::Note(_)) => *a == b.to_project(),
             _ => false,
         }
     }

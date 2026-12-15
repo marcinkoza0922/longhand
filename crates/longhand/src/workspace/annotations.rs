@@ -23,6 +23,7 @@ impl Workspace {
         match &self.open.as_ref()?.doc {
             Doc::Scene(editor) => Some(editor.clone()),
             Doc::Entity(_)
+            | Doc::Note(_)
             | Doc::Type(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)

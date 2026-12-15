@@ -5,6 +5,8 @@ use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use super::doc::NoteDoc;
+use super::notes::NOTE_CONTEXT;
 use super::{
     CONTEXT, CycleEditorView, Doc, FocusBinder, FocusEditor, FocusInspector, ToggleBinder, ToggleInspector, Workspace,
 };
@@ -15,8 +17,11 @@ impl Workspace {
     }
 
     fn on_cycle_view(&mut self, _: &CycleEditorView, _: &mut Window, cx: &mut Context<Self>) {
-        self.view_mode = self.view_mode.next();
-        if let Some(editor) = self.prose_editor(cx) {
+        // From the view shown: a plain text note opens in Source, whatever
+        // the others are in.
+        let editor = self.prose_editor(cx);
+        self.view_mode = editor.as_ref().map_or(self.view_mode, |editor| editor.read(cx).view()).next();
+        if let Some(editor) = editor {
             let mode = self.view_mode;
             editor.update(cx, |editor, cx| editor.set_view(mode, cx));
         }
@@ -34,6 +39,7 @@ impl Workspace {
         match self.open.as_ref().map(|open| &open.doc) {
             Some(Doc::Scene(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
             Some(Doc::Entity(sheet)) => sheet.update(cx, |sheet, cx| sheet.focus(window, cx)),
+            Some(Doc::Note(note)) => note.focus(window, cx),
             Some(Doc::Type(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
             Some(Doc::Timeline(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Knowledge(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
@@ -69,6 +75,13 @@ impl Workspace {
         match self.open.as_ref().map(|open| &open.doc) {
             Some(Doc::Scene(editor)) => editor.clone().into_any_element(),
             Some(Doc::Entity(sheet)) => sheet.clone().into_any_element(),
+            Some(Doc::Note(note)) => {
+                let note = match note {
+                    NoteDoc::Text(editor) => editor.clone().into_any_element(),
+                    NoteDoc::Fields { sheet, .. } => sheet.clone().into_any_element(),
+                };
+                div().size_full().key_context(NOTE_CONTEXT).child(note).into_any_element()
+            }
             Some(Doc::Type(editor)) => editor.clone().into_any_element(),
             Some(Doc::Timeline(v)) => v.clone().into_any_element(),
             Some(Doc::Knowledge(v)) => v.clone().into_any_element(),
@@ -86,7 +99,7 @@ impl Workspace {
                 .items_center()
                 .justify_center()
                 .text_color(cx.theme().muted_foreground)
-                .child("Select a scene or a Codex entry in the binder, or press Ctrl+N to create a scene.")
+                .child("Select a scene, a Codex entry or a note in the binder, or press Ctrl+N to create a scene.")
                 .into_any_element(),
         }
     }
@@ -110,7 +123,7 @@ impl Render for Workspace {
         let counts = self.word_counts(cx);
         let main = self.render_columns(&counts, window, cx);
         let root = Self::finding_actions(Self::story_doc_actions(v_flex().id("workspace"), cx), cx);
-        let root = self.zoom_actions(root, cx);
+        let root = Self::note_actions(self.zoom_actions(root, cx), cx);
         Self::search_actions(Self::revision_actions(root, cx), cx)
             .key_context(CONTEXT)
             .track_focus(&self.focus)

@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use gpui_kit::SharedString;
 use gpui_kit::component::tree::TreeItem;
 use longhand_core::entity::EntityFile;
+use longhand_core::note::NotePath;
 use longhand_core::proposal::Target;
 use longhand_core::story::time::TimeRef;
 use longhand_core::story::{Event, Fact, RecordKind, Thread};
@@ -38,6 +39,9 @@ pub enum BinderRef {
     Settings,
     /// A manuscript being imported, in the split view (not in the binder).
     Import,
+    /// A note, and a folder of notes, by where they are in `notes/`.
+    Note(NotePath),
+    NoteFolder(NotePath),
 }
 
 /// The views of the Story document, in the order its dropdown lists them.
@@ -107,6 +111,8 @@ impl BinderRef {
             Self::Manual => "manual:".into(),
             Self::Settings => "settings:".into(),
             Self::Import => "import:".into(),
+            Self::Note(path) => format!("note:{path}").into(),
+            Self::NoteFolder(path) => format!("note-folder:{path}").into(),
         }
     }
 
@@ -132,6 +138,8 @@ impl BinderRef {
             "manual" => Self::Manual,
             "settings" => Self::Settings,
             "import" => Self::Import,
+            "note" => Self::Note(NotePath::new(rest)?),
+            "note-folder" => Self::NoteFolder(NotePath::new(rest)?),
             _ => return None,
         })
     }
@@ -194,6 +202,11 @@ pub const EVENTS: BinderRef = BinderRef::Group("events");
 pub const FACTS: BinderRef = BinderRef::Group("facts");
 pub const THREADS: BinderRef = BinderRef::Group("threads");
 pub const FINDINGS: BinderRef = BinderRef::Group("findings");
+/// The last section: what fits nowhere else, as the writer likes it.
+pub const NOTES: BinderRef = BinderRef::Group("notes");
+
+/// The row of the line that sets Notes apart from the sections above it.
+pub const NOTES_DIVIDER: &str = "divider:notes";
 
 /// The sections whose rows have a color of their own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -224,8 +237,9 @@ impl Section {
 /// Build the binder tree for `project`. With a `filter`, only items whose
 /// title (or an entity's alias) fuzzy-matches it are shown, with the groups
 /// they're in, all expanded; a matching section or entity type shows all of
-/// its items.
-pub fn items(project: &Project, filter: &str) -> Vec<TreeItem> {
+/// its items. `expanded`: which rows of Notes the writer expanded or
+/// collapsed, by id.
+pub fn items(project: &Project, filter: &str, expanded: &HashMap<SharedString, bool>) -> Vec<TreeItem> {
     let filter = filter.trim();
     let filtering = !filter.is_empty();
     let hit = |text: &str| filtering && crate::fuzzy::matches(filter, text);
@@ -245,6 +259,13 @@ pub fn items(project: &Project, filter: &str) -> Vec<TreeItem> {
 
     roots.extend(codex_item(project, filtering, &hit));
     roots.extend(story_item(project, filtering, &hit));
+    if let Some(notes) = notes_item(project, filtering, &hit, expanded) {
+        if !roots.is_empty() {
+            // Nothing to select, open or right-click.
+            roots.push(TreeItem::new(NOTES_DIVIDER, "").disabled(true));
+        }
+        roots.push(notes);
+    }
     roots
 }
 
@@ -374,6 +395,41 @@ fn story_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) ->
     (whole || !groups.is_empty()).then(|| TreeItem::new(BinderRef::Story.id(), "Story").expanded(filtering).children(groups))
 }
 
+/// Notes, with its folders and what is in them. `None` when the filter
+/// leaves nothing of it; without one the row is there even when empty.
+fn notes_item(
+    project: &Project,
+    filtering: bool,
+    hit: &dyn Fn(&str) -> bool,
+    expanded: &HashMap<SharedString, bool>,
+) -> Option<TreeItem> {
+    let whole = !filtering || hit("Notes");
+    let row = |id: SharedString, label: String, open: bool| {
+        let open = filtering || expanded.get(&id).copied().unwrap_or(open);
+        TreeItem::new(id, label).expanded(open)
+    };
+    /// What is in a folder: its folders, then its notes.
+    fn inside(
+        project: &Project,
+        folder: Option<&NotePath>,
+        whole: bool,
+        hit: &dyn Fn(&str) -> bool,
+        row: &dyn Fn(SharedString, String, bool) -> TreeItem,
+    ) -> Vec<TreeItem> {
+        let (folders, notes) = project.notes_in(folder);
+        let folders = folders.into_iter().filter_map(|folder| {
+            let whole = whole || hit(folder.file_name());
+            let children = inside(project, Some(folder), whole, hit, row);
+            let item = row(BinderRef::NoteFolder(folder.clone()).id(), folder.file_name().to_owned(), false);
+            (whole || !children.is_empty()).then(|| item.children(children))
+        });
+        let notes = notes.into_iter().filter(|note| whole || hit(note.name()));
+        folders.chain(notes.map(|note| TreeItem::new(BinderRef::Note(note.clone()).id(), note.name().to_owned()))).collect()
+    }
+    let children = inside(project, None, whole, hit, &row);
+    (whole || !children.is_empty()).then(|| row(NOTES.id(), "Notes".to_owned(), true).children(children))
+}
+
 fn capitalize(s: &str) -> String {
     let mut chars = s.chars();
     chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
@@ -394,7 +450,7 @@ mod tests {
         for row in [CODEX, CALENDARS, BinderRef::EntityType(slug("character")), group] {
             assert_eq!(section(row.clone()), Some(Section::Codex), "{row:?}");
         }
-        for row in [BinderRef::Story, EVENTS, BinderRef::Scene(slug("one")), BinderRef::Entity(slug("mara"))] {
+        for row in [BinderRef::Story, EVENTS, NOTES, BinderRef::Note(NotePath::new("type:a.md").unwrap()), BinderRef::Scene(slug("one")), BinderRef::Entity(slug("mara"))] {
             assert_eq!(section(row.clone()), None, "{row:?}");
         }
     }

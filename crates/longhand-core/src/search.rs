@@ -22,7 +22,7 @@ mod query;
 #[cfg(test)]
 mod tests;
 
-pub use corpus::{Corpus, Doc, DocRef, Field, NOTES_DIR, Scope};
+pub use corpus::{Corpus, Doc, DocRef, Field, Scope};
 pub use query::{Options, Query, QueryError, matching_case};
 
 /// Most matches a search lists. Replacing all still replaces every match.

@@ -169,6 +169,8 @@ impl Project {
         for scene in &linking {
             self.check_annotations_unchanged_on_disk(scene)?;
         }
+        let notes = self.notes_naming(id);
+        self.check_notes_on_disk(&notes)?;
         let plan = self.plan_retarget(&StoryTarget::Entity(id.clone()), new_id);
         self.check_retarget(&plan)?;
         let story_refs = plan.refs.len();
@@ -188,13 +190,14 @@ impl Project {
         let result = self
             .retarget_references(&refs, id, new_id)
             .and_then(|()| self.retarget_links(&linking, id, new_id))
+            .and_then(|()| self.retarget_notes(&notes, id, new_id))
             .and_then(|()| self.apply_retarget(plan));
         self.rebuild_mentions();
         result.map(|_| refs.len() + story_refs)
     }
 
     /// Scenes with a `link` annotation to an entity.
-    fn scenes_linking_to(&self, id: &Slug) -> Vec<Slug> {
+    pub(super) fn scenes_linking_to(&self, id: &Slug) -> Vec<Slug> {
         self.annotations
             .iter()
             .filter(|(_, set)| set.iter().any(|(a, _)| a.target.as_ref() == Some(id)))
@@ -355,7 +358,7 @@ impl Project {
 }
 
 /// A `ref` field's value (one id or a list) with `old` replaced by `new`.
-fn retarget_value(value: serde_json::Value, old: &Slug, new: &Slug) -> serde_json::Value {
+pub(super) fn retarget_value(value: serde_json::Value, old: &Slug, new: &Slug) -> serde_json::Value {
     match value {
         serde_json::Value::String(s) if s == old.as_str() => serde_json::Value::String(new.to_string()),
         serde_json::Value::Array(items) => {

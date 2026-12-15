@@ -23,6 +23,7 @@
 //! Longhand's own writes raise events too; `refresh` finds nothing changed
 //! for them, so they cost a directory scan and a few stats.
 
+use std::collections::BTreeSet;
 use std::future::poll_fn;
 use std::path::{Component, Path};
 use std::sync::{Arc, Mutex};
@@ -31,7 +32,7 @@ use std::time::Duration;
 
 use gpui_kit::*;
 use longhand_core::annotation::SceneAnnotations;
-use longhand_core::ExternalChanges;
+use longhand_core::{ExternalChanges, Slug};
 use notify::event::{AccessKind, AccessMode};
 use notify::{Event, EventKind, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher as _};
 
@@ -204,7 +205,7 @@ impl Workspace {
         if !changes.entities.is_empty() || !changes.entity_types.is_empty() {
             self.codex_changed(cx);
         } else {
-            if !changes.scenes.is_empty() || changes.structure {
+            if !changes.scenes.is_empty() || changes.structure || !changes.notes.is_empty() || changes.note_folders {
                 self.refresh_binder(cx);
             }
             if changes.manifest {
@@ -242,27 +243,32 @@ impl Workspace {
     ) {
         let Some(open) = &self.open else { return };
         let target = open.target.clone();
-        // What the open document is, its id and the changes to its kind.
+        // What the open document is, its id and whether it changed.
+        let of = |what, id: &Slug, changed: &BTreeSet<Slug>| Some((what, id.to_string(), changed.contains(id)));
         let document = match &target {
-            BinderRef::Scene(id) => Some(("scene", id, &changes.scenes)),
-            BinderRef::Entity(id) => Some(("entity", id, &changes.entities)),
-            BinderRef::EntityType(id) => Some(("entity type", id, &changes.entity_types)),
-            BinderRef::Calendar(id) => Some(("calendar", id, &changes.calendars)),
-            BinderRef::Event(id) => Some(("event", id, &changes.events)),
-            BinderRef::Fact(id) => Some(("fact", id, &changes.facts)),
-            BinderRef::Thread(id) => Some(("thread", id, &changes.threads)),
+            BinderRef::Scene(id) => of("scene", id, &changes.scenes),
+            BinderRef::Entity(id) => of("entity", id, &changes.entities),
+            BinderRef::EntityType(id) => of("entity type", id, &changes.entity_types),
+            BinderRef::Calendar(id) => of("calendar", id, &changes.calendars),
+            BinderRef::Event(id) => of("event", id, &changes.events),
+            BinderRef::Fact(id) => of("fact", id, &changes.facts),
+            BinderRef::Thread(id) => of("thread", id, &changes.threads),
+            BinderRef::Note(path) => Some(("note", path.to_string(), changes.notes.contains(path))),
             // Views follow every change (`story_changed`); nothing to reload.
-            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
+            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import | BinderRef::NoteFolder(_) => {
                 None
             }
         };
-        let changed = document.is_some_and(|(_, id, changed)| changed.contains(id));
+        let changed = document.as_ref().is_some_and(|(_, _, changed)| *changed);
         // A sheet's form follows its type.
         let type_changed = match &open.doc {
             Doc::Entity(sheet) => self
                 .project
                 .entity(sheet.read(cx).id())
                 .is_some_and(|e| changes.entity_types.contains(&e.meta().kind)),
+            Doc::Note(note) => {
+                note.content(cx).0.and_then(|fields| fields.kind()).is_some_and(|kind| changes.entity_types.contains(&kind))
+            }
             Doc::Scene(_)
             | Doc::Type(_)
             | Doc::Timeline(_)
@@ -286,7 +292,9 @@ impl Workspace {
         {
             let lost = if saved { "" } else { "; its unsaved edits were dropped" };
             self.close_open(cx);
-            self.report(format!("The open {what} {id} was deleted outside Longhand{lost}.").into(), cx);
+            // A note is known by its path, so moving it looks the same.
+            let gone = if what == "note" { "moved or deleted" } else { "deleted" };
+            self.report(format!("The open {what} {id} was {gone} outside Longhand{lost}.").into(), cx);
         } else if (changed || type_changed) && saved {
             let focus = self.prose_editor(cx).is_some_and(|editor| editor.read(cx).is_focused(window, cx));
             self.reopen(focus, window, cx);

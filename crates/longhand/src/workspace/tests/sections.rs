@@ -92,7 +92,7 @@ fn a_part_is_made_and_chapters_move_into_it(cx: &mut TestAppContext) {
     assert_eq!(sections(&workspace, cx), ["part-1", "chapter-2 in part-1", "chapter-1 in part-1"]);
 
     // The binder nests them, and counts add up.
-    let tree = workspace.read_with(cx, |ws, _| binder::items(&ws.project, ""));
+    let tree = workspace.read_with(cx, |ws, _| binder::items(&ws.project, "", &Default::default()));
     let part = &tree[0].children[0];
     assert_eq!(part.id.as_ref(), "section:part-1");
     let inside: Vec<&str> = part.children.iter().map(|c| c.id.as_ref()).collect();

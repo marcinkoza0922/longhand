@@ -1,0 +1,67 @@
+# Notes
+<!-- keywords: ideas, scratch, brainstorm, outline, jot, memo, research, folders -->
+
+Notes are for whatever fits nowhere else: ideas, outlines, cut passages, questions for later. You organise them as you like, in folders to any depth. Nothing in the story depends on them: they aren't linked, counted or exported, and agents are told that they aren't canon.
+
+They are the last section of the [binder](structure.md#the-binder), under a line that sets them apart from the manuscript, the Codex and the story.
+
+## Making and arranging notes
+<!-- keywords: new note, new folder, create, move, rename, organize, delete -->
+
+| To | Do |
+|---|---|
+| Make a note | **New note…**, and type its name. It opens, ready to write in |
+| Make a folder | **New folder…** in the binder's menu, or **New folder in Notes…** from the palette |
+| Rename a note or folder | **Rename…** ({workspace::RenameItem}) |
+| Move a note or folder | **Move to folder…** ({workspace::MoveTo}) |
+| Delete a note or folder | **Delete…** ({workspace::DeleteItem}) |
+
+A new note or folder goes in the folder selected in the binder, or beside the selected note; with anything else selected, it goes at the top of Notes. Folders are listed first, then notes, both by name.
+
+The commands are in the menu you get by right-clicking a row of Notes, and in the [command palette](keyboard.md#the-command-palette).
+
+**Deleting** asks first and commits a snapshot, so you can get the note back from the [history](files.md#history). Deleting a folder deletes everything in it; the question says how much that is, files the binder doesn't list included. If the folder holds files that aren't in version control, because they are too large or ignored, Longhand names them and doesn't delete the folder: the history couldn't bring them back.
+
+## Writing in a note
+
+A note opens in the same editor as a scene, with its [views](writing.md), [spelling and grammar](annotations.md#spelling-and-grammar), find and history. Names of Codex entries are linked, so you can open them from the note. That doesn't count as a mention: an entry's "Mentioned in" lists only scenes.
+
+[Find in Project](writing.md#find-and-replace-in-the-project) searches notes when its scope is **Everything**, and **Go to anything…** ({picker::Everything}) lists them with their folder.
+
+## Notes with fields
+<!-- keywords: template, character note, form, draft character -->
+
+**New note from template…** makes a note with the fields of one of your [entity types](codex.md#entity-types), such as a character's, in a form above the text. Use it for someone who may never make it into the book.
+
+It looks like a Codex sheet but isn't an entry: the header says "Note · Character fields", its name and aliases aren't linked in the manuscript, and nothing can refer to it.
+
+**Choose note template…** (**Template…** in the binder's menu) gives a note a template, changes it, or takes it away with **No template**. The fields you filled in stay in the file either way.
+
+## To the Codex and back
+<!-- keywords: promote, demote, convert note, make character from note -->
+
+**Move to Codex…** makes a note an entry of the Codex. If the note has a template, it becomes an entry of that type; otherwise you pick one. The note's name becomes the entry's name, and its fields and text are kept.
+
+**Move to Notes…**, on an entry, does the reverse. If scenes or other entries refer to it, Longhand says how many and asks first: those references stay where they are, but point nowhere. Moving the note back to the Codex restores them, as long as no other entry has taken its ID.
+
+Each move is a commit of its own, after a snapshot of what was there.
+
+## Notes on disk
+<!-- keywords: files, markdown, txt, obsidian, file manager -->
+
+Notes are the Markdown (`.md`) and text (`.txt`) files in the project's `notes/` folder, and its folders are the folders in the binder. You can add, move and edit them with any other program: Longhand [picks up the changes](agents.md#when-files-change-outside-longhand). Other kinds of files are left alone and not listed, and so are hidden files.
+
+A note's name is its file's name, so it can't contain characters that some systems refuse in one, such as `/`, `?` or `:`. If the name is taken, the new file gets a number. `.txt` files open in Source view.
+
+A note needs nothing but its text. One with a template says so at the top:
+
+```markdown
+---
+template: character
+aliases: [the ferryman]
+---
+
+Maybe Tobin's father? Decide before Part Two.
+```
+
+Front matter without a `template`, from another program for example, is shown as part of the text, and Longhand never rewrites it. If `template` names a type that doesn't exist, the fields are shown but can't be edited.

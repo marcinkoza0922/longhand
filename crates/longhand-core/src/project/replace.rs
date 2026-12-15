@@ -4,11 +4,10 @@
 //! them (and the edits marked in an active revision pass); an entity sheet's fields and prose;
 //! a story record's text; a note.
 
-use std::path::{Component, Path};
-
 use super::{no_entity, no_scene};
-use crate::fsutil::{read_to_string, write_atomic};
-use crate::search::{self, DocRef, Field, NOTES_DIR, Replacement};
+use crate::entity::EntityMeta;
+use crate::note::NotePath;
+use crate::search::{self, DocRef, Field, Replacement};
 use crate::story::{Event, Fact, Thread};
 use crate::{Error, Project, Result, Slug};
 
@@ -119,31 +118,23 @@ impl Project {
     fn replace_in_entity(&mut self, id: &Slug, edits: &[Replacement]) -> Result<()> {
         let entity = self.entity(id).ok_or_else(|| no_entity(id))?;
         let mut sheet = (entity.meta().clone(), entity.prose().to_owned());
-        replace_fields(&mut sheet, edits, |(meta, prose), field| match field {
-            Field::Prose => Some(prose),
-            Field::Name => Some(&mut meta.name),
-            Field::Alias(i) => meta.aliases.get_mut(*i),
-            Field::Value(key) => meta.extra.get_mut(key).and_then(as_string),
-            Field::Item(key, i) => {
-                meta.extra.get_mut(key).and_then(|v| v.as_array_mut()).and_then(|a| a.get_mut(*i)).and_then(as_string)
-            }
-            Field::Title | Field::Summary | Field::Statement | Field::Belief(..) | Field::ChangeNote(..) => None,
-        })?;
+        replace_fields(&mut sheet, edits, sheet_text)?;
         let (meta, prose) = sheet;
         self.save_entity(meta, &prose)
     }
 
     fn replace_in_note(&mut self, path: &str, edits: &[Replacement]) -> Result<()> {
-        let relative = Path::new(path);
-        let inside =
-            relative.starts_with(NOTES_DIR) && relative.components().all(|c| matches!(c, Component::Normal(_)));
-        if !inside {
-            return Err(Error::Invalid(format!("{path} isn't a note")));
-        }
-        let full = self.root.join(relative);
-        let mut text = read_to_string(&full)?;
-        replace_fields(&mut text, edits, |text, field| (*field == Field::Prose).then_some(text))?;
-        write_atomic(&full, text.as_bytes())
+        let found = NotePath::from_project(path).and_then(|path| Some((self.note(&path)?.clone(), path)));
+        let (note, path) = found.ok_or_else(|| Error::Invalid(format!("{path} isn't a note")))?;
+        let mut prose = note.prose().to_owned();
+        let Some(meta) = note.meta() else {
+            replace_fields(&mut prose, edits, |text, field| (*field == Field::Prose).then_some(text))?;
+            return self.save_note(&path, None, &prose);
+        };
+        let mut sheet = (meta.as_entity(path.name()), prose);
+        replace_fields(&mut sheet, edits, sheet_text)?;
+        let (fields, prose) = sheet;
+        self.save_note(&path, Some(&meta.with_fields(&fields)), &prose)
     }
 }
 
@@ -163,6 +154,20 @@ fn replace_fields<T>(
         search::apply(text, &refs).map_err(Error::Invalid)?;
     }
     Ok(())
+}
+
+/// The text of a sheet's field: an entity's, or a note's that has fields.
+fn sheet_text<'t>((meta, prose): &'t mut (EntityMeta, String), field: &Field) -> Option<&'t mut String> {
+    match field {
+        Field::Prose => Some(prose),
+        Field::Name => Some(&mut meta.name),
+        Field::Alias(i) => meta.aliases.get_mut(*i),
+        Field::Value(key) => meta.extra.get_mut(key).and_then(as_string),
+        Field::Item(key, i) => {
+            meta.extra.get_mut(key).and_then(|v| v.as_array_mut()).and_then(|a| a.get_mut(*i)).and_then(as_string)
+        }
+        Field::Title | Field::Summary | Field::Statement | Field::Belief(..) | Field::ChangeNote(..) => None,
+    }
 }
 
 fn as_string(value: &mut serde_json::Value) -> Option<&mut String> {

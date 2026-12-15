@@ -222,6 +222,18 @@ impl Vcs {
         Ok(CommitOutcome { commit: Some(commit.to_string()), summary: Some(summary), held_back })
     }
 
+    /// Which of `paths` (relative to the root, `/` separators) a commit of
+    /// everything leaves out: too large, ignored, or nothing git versions (a
+    /// link). Once deleted, those can't be had back from the history.
+    pub fn left_out(&self, paths: &[String], limits: &Versioning) -> Result<Vec<String>> {
+        let repo = gix::open(&self.root).map_err(vcs)?;
+        let old = head_files(&repo, repo.head_id().ok().map(|id| id.detach()))?;
+        let mut files = self.scan(&repo)?;
+        hold_back(&mut files, &old, limits);
+        let versioned: BTreeSet<&str> = files.iter().map(|f| f.path.as_str()).collect();
+        Ok(paths.iter().filter(|path| !versioned.contains(path.as_str())).cloned().collect())
+    }
+
     /// The blob id of a scanned file, writing the blob if the file isn't in
     /// the hash cache. Objects referenced by a new tree must exist before it
     /// is written, which this makes sure of.

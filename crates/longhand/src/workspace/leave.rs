@@ -29,7 +29,7 @@ impl Workspace {
             return true;
         }
         let inspected = matches!(item, BinderRef::Scene(id) if self.pending_meta.contains_key(id));
-        !(self.is_open(item) || inspected)
+        !(self.is_open_in(item) || inspected)
     }
 
     /// Save the open document so that another can take its place. If it
