@@ -46,3 +46,5 @@ gpui = { package = "gpui-pre", version = "0.3.16", features = ["test-support"] }
 gpui-kit = { version = "0.13", features = ["test-support"] }
 tempfile = "3"
 gix.workspace = true
+# Test images for adding research.
+image.workspace = true

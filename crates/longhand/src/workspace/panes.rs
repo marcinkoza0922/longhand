@@ -133,6 +133,10 @@ impl Render for Workspace {
         Self::revision_actions(v_flex().id("workspace"), cx)
             .key_context(CONTEXT)
             .track_focus(&self.focus)
+            // Files dropped on the window go to research/, as with Add research….
+            .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
+                this.add_research(paths.paths().to_vec(), window, cx);
+            }))
             .on_action(cx.listener(Self::on_new_scene))
             .on_action(cx.listener(Self::on_new_chapter))
             .on_action(cx.listener(Self::on_save))
@@ -186,6 +190,10 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_show_history))
             .on_action(cx.listener(Self::on_restore_version))
             .on_action(cx.listener(Self::on_undo_agent_task))
+            .on_action(cx.listener(Self::on_push))
+            .on_action(cx.listener(Self::on_version_control_settings))
+            .on_action(cx.listener(Self::on_add_research))
+            .on_action(cx.listener(Self::on_large_files))
             .on_action(cx.listener(Self::on_accept_proposal))
             .on_action(cx.listener(Self::on_reject_proposal))
             .on_action(cx.listener(Self::on_next_review_item))

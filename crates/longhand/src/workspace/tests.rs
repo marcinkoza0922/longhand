@@ -293,6 +293,8 @@ mod history;
 mod import;
 mod manual;
 mod records;
+mod remote;
+mod research;
 mod revision;
 mod review;
 mod story_inspector;

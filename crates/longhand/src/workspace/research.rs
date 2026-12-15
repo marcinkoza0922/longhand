@@ -1,0 +1,309 @@
+//! Adding research and dealing with large files in the workspace
+//! (`docs/design/version-control/milestone-9.md#adding-images`, `#large-files`):
+//! Add research… and files dropped on the window, the image dialog's
+//! answers, and the Large files dialog's actions.
+
+use std::cell::Cell;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
+use gpui_kit::*;
+use longhand_core::manifest::Versioning;
+use longhand_core::research::{self, Choice, Convert, Converted, Downscale, Format, ImageSettings};
+use longhand_core::vcs::HeldBack;
+
+use super::Workspace;
+use crate::config::{Config, ConfigDir};
+use crate::large_files::{LargeFileAction, LargeFilesDialog};
+use crate::research_dialog::{ImageChoice, ResearchDialog};
+
+actions!(
+    workspace,
+    [
+        /// Copy files into the project's research folder, converting images if you like.
+        AddResearch,
+        /// Files held back from commits for their size, and what to do with them.
+        LargeFiles,
+    ]
+);
+
+impl Workspace {
+    pub(crate) fn held_back(&self) -> &[HeldBack] {
+        &self.held_back
+    }
+
+    pub(crate) fn versioning(&self) -> &Versioning {
+        &self.project.manifest.versioning
+    }
+
+    /// The `[images]` settings in effect: the writer's, with the project's
+    /// overrides.
+    fn image_settings(&self, cx: &App) -> ImageSettings {
+        cx.global::<Config>().images.with_overrides(&self.project.manifest.images)
+    }
+
+    pub(super) fn on_add_research(&mut self, _: &AddResearch, window: &mut Window, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: Some("Add to research".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = paths.await {
+                this.update_in(cx, |this, window, cx| this.add_research(paths, window, cx)).ok();
+            }
+        })
+        .detach();
+    }
+
+    /// Copy `paths` into `research/`: other files as they are, images as
+    /// the image dialog (or the settings, if they answer both questions)
+    /// says. Files dropped on the window come here too.
+    pub(crate) fn add_research(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+        let paths: Vec<PathBuf> = paths.into_iter().filter(|p| p.is_file()).collect();
+        if paths.is_empty() {
+            return self.report("Only files can be added to research, not folders.".into(), cx);
+        }
+        let (images, others): (Vec<PathBuf>, Vec<PathBuf>) = paths.into_iter().partition(|p| research::is_image(p));
+        let settings = self.image_settings(cx);
+        if images.is_empty() || !settings.asks() {
+            let choice = Choice {
+                format: settings.convert.answer().unwrap_or(Format::Keep),
+                max_edge: settings.downscale.answer().flatten(),
+            };
+            let images = images.into_iter().map(|p| (p, None)).collect();
+            return self.copy_research(others, ImageChoice { choice, quality: settings.quality, images, remember_format: false, remember_size: false }, cx);
+        }
+        self.open_image_dialog(images, &settings, None, window, cx, move |this, answer, cx| {
+            this.copy_research(others.clone(), answer, cx);
+        });
+    }
+
+    /// The image dialog for `images`; `shrink` is the held-back file being
+    /// shrunk, if that's what it is for.
+    fn open_image_dialog(
+        &mut self,
+        images: Vec<PathBuf>,
+        settings: &ImageSettings,
+        shrink: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        done: impl Fn(&mut Self, ImageChoice, &mut Context<Self>) + 'static,
+    ) {
+        let count = images.len();
+        let dialog = cx.new(|cx| ResearchDialog::new(images, settings, shrink.is_some(), cx));
+        let this = cx.entity().downgrade();
+        let first = Cell::new(true);
+        let done = std::rc::Rc::new(done);
+        let (title, ok) = match (&shrink, count) {
+            (Some(path), _) => (format!("Shrink {path}"), "Shrink"),
+            (None, 1) => ("Add an image to research".to_owned(), "Add"),
+            (None, n) => (format!("Add {n} images to research"), "Add"),
+        };
+        window.open_dialog(cx, move |d, window, cx| {
+            if first.replace(false) {
+                window.focus(&dialog.focus_handle(cx), cx);
+            }
+            let (this, content, done) = (this.clone(), dialog.clone(), done.clone());
+            d.title(title.clone())
+                .w(px(620.))
+                .child(dialog.clone())
+                .footer(
+                    DialogFooter::new()
+                        .child(DialogClose::new().trigger(|button| button.label("Cancel")))
+                        .child(DialogAction::new().child(Button::new("image-ok").primary().label(ok))),
+                )
+                .on_ok(move |_, _, cx| {
+                    let answer = content.read(cx).result();
+                    this.update(cx, |this, cx| {
+                        this.remember_image_answers(&answer, cx);
+                        done(this, answer, cx);
+                    })
+                    .ok();
+                    true
+                })
+        });
+    }
+
+    /// "Don't ask again": save the answers in `config.toml`'s `[images]`.
+    fn remember_image_answers(&mut self, answer: &ImageChoice, cx: &mut Context<Self>) {
+        let mut values = Vec::new();
+        let mut images = cx.global::<Config>().images;
+        if answer.remember_format {
+            images.convert = match answer.choice.format {
+                Format::Keep => Convert::Keep,
+                Format::Webp => Convert::Webp,
+                Format::Jpeg => Convert::Jpeg,
+            };
+            let word = match images.convert {
+                Convert::Ask => "ask",
+                Convert::Keep => "keep",
+                Convert::Webp => "webp",
+                Convert::Jpeg => "jpeg",
+            };
+            values.push(("convert", toml_edit::value(word)));
+        }
+        if answer.remember_size {
+            let (downscale, item) = match answer.choice.max_edge {
+                None => (Downscale::Keep, toml_edit::value("keep")),
+                Some(px) => (Downscale::Max(px), toml_edit::value(i64::from(px))),
+            };
+            images.downscale = downscale;
+            values.push(("downscale", item));
+        }
+        if values.is_empty() {
+            return;
+        }
+        cx.global_mut::<Config>().images = images;
+        if let Some(dir) = cx.global::<ConfigDir>().0.clone()
+            && let Err(e) = crate::config::save_settings(&dir, "images", values)
+        {
+            self.report(format!("Your answer couldn't be saved: {e}").into(), cx);
+        }
+    }
+
+    /// Copy files and images into `research/` in the background, then report
+    /// and commit.
+    fn copy_research(&mut self, others: Vec<PathBuf>, answer: ImageChoice, cx: &mut Context<Self>) {
+        let root = self.project.root().to_path_buf();
+        let task = cx.background_spawn(async move {
+            let mut added = Vec::new();
+            let mut failed = Vec::new();
+            for path in &others {
+                match research::add_to_research(&root, path, None) {
+                    Ok(rel) => added.push(rel),
+                    Err(e) => failed.push(e.to_string()),
+                }
+            }
+            for (path, converted) in &answer.images {
+                let result = converted_for(path, converted.as_ref(), &answer.choice, answer.quality)
+                    .and_then(|converted| research::add_to_research(&root, path, converted.as_deref()));
+                match result {
+                    Ok(rel) => added.push(rel),
+                    Err(e) => failed.push(e.to_string()),
+                }
+            }
+            (added, failed)
+        });
+        self.report_info("Adding to research…".into(), None, cx);
+        cx.spawn(async move |this, cx| {
+            let (added, failed) = task.await;
+            this.update(cx, |this, cx| {
+                if let Some(first) = failed.first() {
+                    this.report(format!("{} couldn't be added: {first}", files(failed.len())).into(), cx);
+                } else {
+                    let detail = added.join("\n");
+                    this.report_info(format!("Added {} to research/.", files(added.len())).into(), Some(detail.into()), cx);
+                }
+                if !added.is_empty() {
+                    let names: Vec<&str> = added.iter().map(|p| p.rsplit('/').next().unwrap_or(p)).collect();
+                    let message = match names.as_slice() {
+                        [one] => format!("Added {one} to research"),
+                        [a, b] => format!("Added {a} and {b} to research"),
+                        many => format!("Added {} files to research", many.len()),
+                    };
+                    this.commit(Some(message), cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub(super) fn on_large_files(&mut self, _: &LargeFiles, window: &mut Window, cx: &mut Context<Self>) {
+        let workspace = cx.entity();
+        let dialog = cx.new(|cx| LargeFilesDialog::new(workspace, cx));
+        let first = Cell::new(true);
+        window.open_dialog(cx, move |d, window, cx| {
+            if first.replace(false) {
+                window.focus(&dialog.focus_handle(cx), cx);
+            }
+            d.title("Large files")
+                .w(px(640.))
+                .child(dialog.clone())
+                .footer(DialogFooter::new().child(DialogClose::new().trigger(|button| button.label("Close"))))
+        });
+    }
+
+    /// Act on a held-back file from the Large files dialog.
+    pub(crate) fn large_file_action(&mut self, path: &str, action: LargeFileAction, window: &mut Window, cx: &mut Context<Self>) {
+        match action {
+            LargeFileAction::Shrink => {
+                window.close_dialog(cx);
+                let settings = self.image_settings(cx);
+                let source = self.project.root().join(path);
+                let rel = path.to_owned();
+                self.open_image_dialog(vec![source], &settings, Some(rel.clone()), window, cx, move |this, answer, cx| {
+                    this.shrink(&rel, answer, cx);
+                });
+            }
+            LargeFileAction::CommitAnyway => {
+                let mut versioning = self.project.manifest.versioning.clone();
+                if !versioning.allow_large.iter().any(|p| p == path) {
+                    versioning.allow_large.push(path.to_owned());
+                }
+                if let Err(e) = self.project.set_versioning(versioning) {
+                    return self.report_error(e, cx);
+                }
+                self.commit_blocking(None, cx);
+            }
+            LargeFileAction::LeaveOut => {
+                let pattern = format!("/{path}");
+                if let Err(e) = longhand_core::vcs::ensure_ignored(self.project.root(), &pattern) {
+                    return self.report_error(e, cx);
+                }
+                self.commit_blocking(None, cx);
+            }
+        }
+    }
+
+    /// Replace a held-back image with the converted one, then commit.
+    fn shrink(&mut self, path: &str, answer: ImageChoice, cx: &mut Context<Self>) {
+        let root = self.project.root().to_path_buf();
+        let rel = path.to_owned();
+        let task = cx.background_spawn(async move {
+            let Some((source, converted)) = answer.images.first().cloned() else { return Ok(rel) };
+            match converted_for(&source, converted.as_ref(), &answer.choice, answer.quality)? {
+                Some(converted) => research::replace_in_place(&root, &rel, &converted),
+                None => Ok(rel),
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |this, cx| match result {
+                Ok(new) => {
+                    this.report_info(format!("Shrank it to {new}.").into(), None, cx);
+                    this.commit(None, cx);
+                }
+                Err(e) => this.report_error(e, cx),
+            })
+            .ok();
+        })
+        .detach();
+    }
+}
+
+/// The conversion to write for an image: `None` to copy it as it is
+/// (nothing asked to change), else the one the dialog made, or a new one.
+fn converted_for(
+    path: &std::path::Path,
+    made: Option<&Arc<Converted>>,
+    choice: &Choice,
+    quality: u8,
+) -> longhand_core::Result<Option<Arc<Converted>>> {
+    if choice.format == Format::Keep && choice.max_edge.is_none() {
+        return Ok(None);
+    }
+    match made {
+        Some(converted) => Ok(Some(converted.clone())),
+        None => research::convert(path, choice, quality).map(|c| Some(Arc::new(c))),
+    }
+}
+
+fn files(n: usize) -> String {
+    if n == 1 { "1 file".to_owned() } else { format!("{n} files") }
+}

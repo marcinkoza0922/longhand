@@ -58,6 +58,7 @@ impl Workspace {
                 if let Some(summary) = outcome.summary {
                     self.commit_state = CommitState::Done(summary.into());
                     self.history_changed(cx);
+                    self.after_commit(cx);
                 } else if matches!(self.commit_state, CommitState::Running) {
                     self.commit_state = CommitState::Idle;
                 }

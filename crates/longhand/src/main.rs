@@ -28,14 +28,17 @@ mod import;
 mod inspector;
 mod keymap;
 mod keys;
+mod large_files;
 mod manual;
 mod picker;
 mod progress;
+mod research_dialog;
 mod sheet;
 mod story;
 mod theme;
 mod type_editor;
 mod ui_state;
+mod vcs_dialog;
 mod workspace;
 
 use std::path::PathBuf;

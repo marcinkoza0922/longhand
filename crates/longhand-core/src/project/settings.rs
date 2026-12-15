@@ -1,5 +1,5 @@
 //! The writer's settings in `longhand.toml` that the app changes: language
-//! (the checker and the project dictionary) and goals.
+//! (the checker and the project dictionary), goals and versioning.
 
 use super::{MANIFEST_FILE, write_toml};
 use crate::{Project, Result};
@@ -45,6 +45,17 @@ impl Project {
             return Ok(());
         }
         self.manifest.goals = goals;
+        write_toml(&self.root.join(MANIFEST_FILE), &self.manifest, "manifest")
+    }
+
+    /// Replace `[versioning]` in `longhand.toml`
+    /// (`docs/design/version-control/milestone-9.md#remotes`) and write the
+    /// manifest, if it changed.
+    pub fn set_versioning(&mut self, versioning: crate::manifest::Versioning) -> Result<()> {
+        if self.manifest.versioning == versioning {
+            return Ok(());
+        }
+        self.manifest.versioning = versioning;
         write_toml(&self.root.join(MANIFEST_FILE), &self.manifest, "manifest")
     }
 }

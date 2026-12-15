@@ -20,6 +20,9 @@ pub struct Config {
     pub editor: EditorConfig,
     pub focus: FocusConfig,
     pub export: ExportConfig,
+    /// What to do with images added to `research/`
+    /// (`docs/design/version-control/milestone-9.md#adding-images`).
+    pub images: longhand_core::research::ImageSettings,
 }
 
 impl Global for Config {}

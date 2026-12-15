@@ -196,6 +196,9 @@ pub struct Workspace {
     idle_commit: Option<Task<()>>,
     /// Checks HEAD while History is shown (`history`).
     head_watch: Option<Task<()>>,
+    /// The last push, and whether another is asked for (`remote`).
+    push_state: remote::PushState,
+    push_again: bool,
     /// The last error from a binder action, shown in the status bar.
     notice: Option<SharedString>,
     /// The last report that isn't an error (an export done), with more in
@@ -308,6 +311,8 @@ impl Workspace {
             held_back: Vec::new(),
             idle_commit: None,
             head_watch: None,
+            push_state: remote::PushState::default(),
+            push_again: false,
             notice: None,
             info: None,
             export_state: restored.export.clone(),
@@ -433,6 +438,8 @@ mod panes;
 mod pickers;
 mod prompt;
 mod records;
+mod remote;
+mod research;
 mod review;
 mod revision;
 mod save;
@@ -443,6 +450,7 @@ mod structure;
 mod themes;
 mod writing;
 pub use history::{RestoreVersion, ShowHistory, UndoAgentTask};
+pub use research::LargeFiles;
 pub use review::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};
 pub(crate) use status_bar::format_count;
 #[cfg(test)]
