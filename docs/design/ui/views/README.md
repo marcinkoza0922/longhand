@@ -16,7 +16,9 @@ first and discovery writing use the same data.
 thread graph open in the editor area, like scenes and sheets, and so do
 events, facts, threads and calendars.
 
-- **Binder.** After the bible: **Timeline** (activating it opens the
+- **Binder.** (Milestone 14 gathers these under one Story row and a
+  dropdown of views: [Where the story views live](story-switcher.md).)
+  After the bible: **Timeline** (activating it opens the
   timeline view) with a **Calendars** group and the events in story
   order; **Knowledge** (the matrix) with the facts; **Threads** (the
   graph) with the threads. Stale records are marked. Commands: open each
@@ -115,4 +117,6 @@ Settled while building it (inspector, binder, Review, staleness):
 - [Knowledge matrix](knowledge-matrix.md): facts by characters, the scrubber, dramatic irony.
 - [Thread graph](thread-graph.md): threads as lanes of events, `leads_to` links.
 - [Record sheets](record-sheets.md): the forms for events, facts and threads, the calendar editor, and the commands on records.
+- [Where the story views live](story-switcher.md): one Story document with a dropdown of views, one Story row in the binder (milestone 14).
+- [Findings](findings.md): plot holes, loose ends and contradictions an agent finds, with their passages; the record, the view, the marks and the tools (milestone 14).
 

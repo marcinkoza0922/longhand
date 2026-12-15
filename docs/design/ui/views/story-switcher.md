@@ -1,0 +1,60 @@
+# Where the story views live (milestone 14)
+
+The timeline, knowledge matrix, thread graph and Progress have been
+binder rows that expand when clicked, so a view opened only from the
+binder's context menu, the palette or `Ctrl+Alt+V` and a letter. This
+gathers them, and the new [Findings](findings.md), in one place with one
+way in and a dropdown between them. Designed 2026-12-14, from the
+[Backlog](../../backlog.md).
+
+## One Story document, a dropdown of views
+
+- **The Story document** opens in the editor area like any document (on
+  the plain [page color](../page-and-panels.md), with no sheet). It shows
+  one view at a time: **Timeline**, **Knowledge**, **Threads**,
+  **Findings** or **Progress**.
+- **The view dropdown** is at the left of its header: the view's name and
+  a chevron ("Timeline ▾"). It lists the five views, each with its key and
+  a count where one helps ("Findings · 4 open"). The view's own controls
+  (the timeline's order and lanes, the knowledge scrubber, the thread
+  graph's spacing and zoom) follow it in the same header row, so every
+  view's header has the same shape.
+- **Each view keeps its state** when the dropdown moves away from it and
+  back (order, lanes, scroll, selection), as UI state already keeps it per
+  view key; the Story document remembers the view shown last.
+- Progress stays among the story views: it is a view of the novel, if not
+  of its story, and one place for all of them is the point.
+- **The inspector** follows the item selected in the view shown, as it
+  does today ([Views](README.md)).
+
+## Ways in
+
+- **The binder** replaces its Timeline, Knowledge, Threads and Progress
+  rows with one top-level **Story** row, after the bible. Clicking the
+  row's name opens the Story document at the view shown last (Timeline the
+  first time); its chevron expands the records under it, as groups:
+  **Events** (in story order), **Facts**, **Threads**, **Findings** (open
+  first), **Calendars**. Stale marks and counts stay as they are ("● 1
+  stale" on a collapsed group).
+- **Rows that open and rows that expand.** Across the binder, a click on a
+  folder row's chevron expands it, and a click on its name opens it if it
+  has anything to open (Story; later a chapter); otherwise the name
+  expands it too. Enter opens, Right and Left expand and collapse, as now.
+- **Keys** stay: `Ctrl+Alt+V` then `T`, `K`, `G`, `P`, and `F` for
+  Findings (`leader v t`… in Helix and Vim) open the Story document at that
+  view. `Ctrl+Alt+V V` (`leader v v`) opens the dropdown itself, focused,
+  filtered as you type; Escape closes it.
+- **Menus.** The Story menu's Timeline, Knowledge, Threads and Progress
+  gain Findings; Open Story View… opens the dropdown.
+- **Startup.** `[startup] open = "timeline"` and `"progress"` open the
+  Story document at that view; `"findings"` joins them
+  ([Startup](../README.md#startup)).
+- **Recent items and the "Go to anything" picker** list each view by name
+  ("Story › Timeline"), so a view is still one step from the picker.
+
+## Settled here, built later
+
+- The corkboard and outline, when they are built, are views of the
+  manuscript rather than of the story: they get the same dropdown in a
+  Manuscript document of their own, opened from the binder's Manuscript
+  row. A future relationships graph joins the Story dropdown.

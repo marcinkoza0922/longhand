@@ -21,6 +21,7 @@ MyNovel/
     events/<slug>.toml       # timeline events
   knowledge/<slug>.toml      # one file per fact, holding each character's state over time
   threads/<slug>.toml        # plotlines and subplots
+  findings/<slug>.toml       # problems found in the story, with their passages (milestone 14)
   annotations/<scene>.jsonl  # comments, suggestions, link overrides, per scene
   proposals/<id>.toml        # agents' proposed changes to the writer's records
   notes/                     # free-form notes (Markdown)
