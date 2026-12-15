@@ -129,7 +129,11 @@ pub fn record(old: &str, new: &str) -> Diff {
 /// Diff two texts line by line, marking the changed words in lines that
 /// were edited rather than replaced.
 pub fn lines(old: &str, new: &str) -> Diff {
-    let diff = TextDiff::configure().algorithm(Algorithm::Patience).diff_lines(old, new);
+    // Split as `str::lines` does, so the line numbers are everyone else's:
+    // `diff_lines` also ends a line at a lone carriage return.
+    let split = |text| str::split_inclusive(text, '\n').collect::<Vec<_>>();
+    let (old_lines, new_lines) = (split(old), split(new));
+    let diff = TextDiff::configure().algorithm(Algorithm::Patience).diff_slices(&old_lines, &new_lines);
     let old_lines: Vec<&str> = diff.iter_old_slices().map(trim_newline).collect();
     let new_lines: Vec<&str> = diff.iter_new_slices().map(trim_newline).collect();
     let mut out = Diff::default();

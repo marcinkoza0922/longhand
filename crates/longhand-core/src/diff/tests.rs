@@ -222,3 +222,17 @@ fn values_read_as_typed() {
     assert_eq!(value_text(&v), "{at: 1158-11-02, tags: [a, b]}");
     assert_eq!(value_text(&serde_json::json!(["x", 2, true])), "x, 2, true");
 }
+
+#[test]
+fn a_lone_carriage_return_is_not_a_line_break() {
+    let diff = lines("one\rtwo\nthree\n", "one\rtwo\nfour\n");
+    let numbers: Vec<_> = diff.hunks[0].lines.iter().map(|l| (l.text(), l.old_number, l.new_number)).collect();
+    assert_eq!(
+        numbers,
+        [
+            ("one\rtwo".to_owned(), Some(1), Some(1)),
+            ("three".to_owned(), Some(2), None),
+            ("four".to_owned(), None, Some(2)),
+        ]
+    );
+}
