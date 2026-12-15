@@ -4,6 +4,14 @@
 use gpui_kit::*;
 
 use super::{Doc, Help, OpenDoc, OpenManual, Workspace};
+
+actions!(
+    workspace,
+    [
+        /// Open the manual's Keyboard chapter: presets, keymap files, pickers, the palette.
+        KeyboardReference,
+    ]
+);
 use crate::binder::BinderRef;
 use crate::bottom_panel::Tab;
 use crate::manual::{self, view::ManualView};
@@ -61,6 +69,10 @@ impl Workspace {
 
     pub(super) fn on_open_manual(&mut self, _: &OpenManual, window: &mut Window, cx: &mut Context<Self>) {
         self.open_manual(None, true, window, cx);
+    }
+
+    pub(super) fn on_keyboard_reference(&mut self, _: &KeyboardReference, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_manual(Some("keyboard.md"), true, window, cx);
     }
 
     /// Search every section of the manual, by heading and by text.

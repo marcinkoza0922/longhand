@@ -1,0 +1,189 @@
+//! The menu bar (`docs/design/ui/menus.md`): the menus in [`table`], turned
+//! into GPUI menus for the screen showing.
+//!
+//! GPUI Kit's `AppMenuBar` draws them in the window on Linux and Windows; on
+//! macOS the same menus are the native ones. The keys beside the items come
+//! from [`crate::keys`], through a hook in the vendored `gpui-component`
+//! (`vendor/gpui-component/LONGHAND.md`), so they agree with tooltips and the
+//! manual. Items whose command has no handler where the menu dispatches are
+//! greyed out when the menu opens.
+//!
+//! `F10`, or Alt pressed and released alone, moves the keyboard to the menu
+//! bar in every preset ([`FocusMenuBar`]); in the Standard preset, Alt and a
+//! menu's underlined letter opens it ([`OpenMenu`], [`mnemonic_bindings`]).
+
+use std::rc::Rc;
+
+use gpui_kit::{Action, App, KeyBinding, KeyBindingContextPredicate, Menu, MenuItem, SharedString, actions};
+
+use crate::config::{Config, Preset};
+
+mod table;
+#[cfg(test)]
+mod tests;
+
+pub use table::MENUS;
+use table::{Item, Scope};
+
+actions!(
+    longhand,
+    [
+        /// Move the keyboard to the menu bar (F10), or back.
+        FocusMenuBar,
+    ]
+);
+
+/// Open the menu named `menu` (`File`): Alt and its underlined letter.
+#[derive(Clone, PartialEq, Action)]
+#[action(namespace = longhand, no_json)]
+pub struct OpenMenu {
+    pub menu: SharedString,
+}
+
+/// The key context the mnemonics apply in: the whole window.
+const MNEMONIC_CONTEXT: &str = "Longhand";
+
+/// Label the keys beside menu items, in the menu bar and every other menu,
+/// as tooltips and the manual do.
+pub fn init(cx: &mut App) {
+    gpui_kit::component::menu::set_key_labels(cx, |action, cx| crate::keys::keys(action, cx).map(SharedString::from));
+}
+
+/// A menu's name without its `&` mnemonic marker (`&&` is a literal `&`).
+pub fn plain_name(name: &str) -> String {
+    split_mnemonic(name).0
+}
+
+/// The letter after the `&` in a menu's name, lower case.
+fn mnemonic(name: &str) -> Option<char> {
+    split_mnemonic(name).1.map(|c| c.to_ascii_lowercase())
+}
+
+fn split_mnemonic(name: &str) -> (String, Option<char>) {
+    let mut plain = String::with_capacity(name.len());
+    let mut letter = None;
+    let mut chars = name.chars();
+    while let Some(c) = chars.next() {
+        if c != '&' {
+            plain.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('&') => plain.push('&'),
+            Some(c) => {
+                letter = letter.or(Some(c));
+                plain.push(c);
+            }
+            None => {}
+        }
+    }
+    (plain, letter)
+}
+
+/// `Alt+` each menu's letter, opening it. Added to the Standard keymap only,
+/// before the writer's keymap file: Helix and Vim keymaps may bind
+/// Alt-letters.
+pub fn mnemonic_bindings(cx: &App) -> Vec<KeyBinding> {
+    let context = KeyBindingContextPredicate::parse(MNEMONIC_CONTEXT).ok().map(Rc::new);
+    MENUS
+        .iter()
+        .filter_map(|menu| {
+            let letter = mnemonic(menu.name)?;
+            let action = OpenMenu { menu: plain_name(menu.name).into() };
+            KeyBinding::load(&format!("alt-{letter}"), Box::new(action), context.clone(), false, None, cx).ok()
+        })
+        .collect()
+}
+
+/// How menus are built: for which screen, and how their names are written.
+#[derive(Debug, Clone, Copy)]
+pub struct Options {
+    /// With a project open; otherwise the welcome screen's menus.
+    pub project: bool,
+    /// Keep the `&` before each menu's mnemonic letter, for the menu bar
+    /// to underline.
+    pub mnemonics: bool,
+}
+
+/// The menus for the screen showing. Commands that don't exist are left out
+/// (a test checks there are none), and so are menus left empty.
+pub fn build(options: Options, cx: &App) -> Vec<Menu> {
+    MENUS
+        .iter()
+        .filter_map(|menu| {
+            let items = items(menu.items, options, cx);
+            if items.is_empty() {
+                return None;
+            }
+            let name = if options.mnemonics { menu.name.to_owned() } else { plain_name(menu.name) };
+            Some(Menu::new(name).items(items))
+        })
+        .collect()
+}
+
+fn items(items: &[Item], options: Options, cx: &App) -> Vec<MenuItem> {
+    let preset = cx.try_global::<Config>().map(|c| c.keymap.preset);
+    let mut out = Vec::new();
+    for item in items {
+        match item {
+            Item::Command { label, command, scope } => {
+                if options.project || *scope == Scope::App {
+                    out.extend(command_item(label, command, false, cx));
+                }
+            }
+            Item::Separator => out.push(MenuItem::Separator),
+            Item::Submenu { label, items } => {
+                let inner = self::items(items, options, cx);
+                if !inner.is_empty() {
+                    out.push(MenuItem::Submenu(Menu::new(*label).items(inner)));
+                }
+            }
+            Item::Preset { label, command, preset: p } => {
+                out.extend(command_item(label, command, preset == Some(*p), cx));
+            }
+            Item::RecentProjects => out.extend(recent_items(cx)),
+        }
+    }
+    tidy_separators(out)
+}
+
+fn command_item(label: &str, command: &str, checked: bool, cx: &App) -> Option<MenuItem> {
+    let action = cx.build_action(command, None).ok()?;
+    Some(MenuItem::Action { name: label.to_owned().into(), action, os_action: None, checked, disabled: false })
+}
+
+/// Open Recent's items: the projects opened last, or a note that there are none.
+fn recent_items(cx: &App) -> Vec<MenuItem> {
+    let projects = crate::recent_projects::list(cx);
+    if projects.is_empty() {
+        return vec![MenuItem::action("No Recent Projects", crate::recent_projects::OpenRecent).disabled(true)];
+    }
+    projects
+        .into_iter()
+        .map(|path| {
+            let label = crate::recent_projects::display_path(&path);
+            MenuItem::action(label, crate::recent_projects::OpenRecentProject { path })
+        })
+        .collect()
+}
+
+/// No separator first, last, or after another: items left out can leave them so.
+fn tidy_separators(items: Vec<MenuItem>) -> Vec<MenuItem> {
+    let mut out: Vec<MenuItem> = Vec::with_capacity(items.len());
+    for item in items {
+        let separator = matches!(item, MenuItem::Separator);
+        if separator && out.last().is_none_or(|last| matches!(last, MenuItem::Separator)) {
+            continue;
+        }
+        out.push(item);
+    }
+    if out.last().is_some_and(|last| matches!(last, MenuItem::Separator)) {
+        out.pop();
+    }
+    out
+}
+
+/// Whether the menus get mnemonics: in the Standard preset only.
+pub fn mnemonics(cx: &App) -> bool {
+    cx.try_global::<Config>().is_some_and(|c| c.keymap.preset == Preset::Standard)
+}

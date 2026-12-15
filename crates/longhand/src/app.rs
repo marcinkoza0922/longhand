@@ -4,7 +4,9 @@
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::AppMenuBar;
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Project;
 use longhand_core::export::archive;
@@ -14,6 +16,8 @@ use crate::keymap;
 use crate::ui_state::UiStateStore;
 use crate::workspace::Workspace;
 
+mod menu_bar;
+mod projects;
 mod scrivener;
 
 actions!(
@@ -44,6 +48,7 @@ pub fn init(cx: &mut App) {
     if let Some(problem) = &problem {
         eprintln!("longhand: config: {problem}");
     }
+    cx.set_global(crate::recent_projects::RecentProjects::load(crate::recent_projects::default_file()));
     init_with(config, dir, cx);
     keymap::set_config_problem(problem, cx);
 }
@@ -56,6 +61,11 @@ pub fn init_with(config: Config, config_dir: Option<PathBuf>, cx: &mut App) {
     let user_keymap = config_dir.as_ref().map(|d| d.join("keymap.toml"));
     cx.set_global(ConfigDir(config_dir.clone()));
     crate::theme::init(config_dir.as_deref(), cx);
+    // Tests keep no recent projects on disk.
+    if !cx.has_global::<crate::recent_projects::RecentProjects>() {
+        cx.set_global(crate::recent_projects::RecentProjects::default());
+    }
+    crate::menus::init(cx);
     cx.on_action(|_: &UseStandardKeymap, cx| use_preset(Preset::Standard, cx));
     cx.on_action(|_: &UseHelixKeymap, cx| use_preset(Preset::Helix, cx));
     cx.on_action(|_: &UseVimKeymap, cx| use_preset(Preset::Vim, cx));
@@ -120,8 +130,14 @@ pub struct LonghandApp {
     /// folder, or nowhere in tests.
     ui_state: fn(uuid::Uuid) -> UiStateStore,
     focus: FocusHandle,
+    /// The menu bar above the screen (`menu_bar`).
+    menu_bar: Entity<AppMenuBar>,
+    /// Alt is down, and nothing else has been pressed since.
+    lone_alt: bool,
     /// Follows the system's light or dark appearance (`[theme]`).
     _appearance: Subscription,
+    /// Rebuilds the menus when what they are built from changes.
+    _menus: Vec<Subscription>,
 }
 
 impl LonghandApp {
@@ -130,6 +146,9 @@ impl LonghandApp {
         crate::theme::appearance_changed(window.appearance(), cx);
         let appearance =
             cx.observe_window_appearance(window, |_, window, cx| crate::theme::appearance_changed(window.appearance(), cx));
+        let mut menus = Self::observe_menus(cx);
+        // Alt held while switching windows isn't Alt alone.
+        menus.push(cx.observe_window_activation(window, |this, _, _| this.not_lone_alt()));
         let mut this = Self {
             screen: Screen::Welcome,
             error: None,
@@ -137,8 +156,12 @@ impl LonghandApp {
             scrivener_preview: None,
             ui_state: UiStateStore::for_project,
             focus: cx.focus_handle(),
+            menu_bar: AppMenuBar::new(cx),
+            lone_alt: false,
             _appearance: appearance,
+            _menus: menus,
         };
+        this.rebuild_menus(cx);
         match path {
             Some(path) => this.open_path(&path, window, cx),
             None => this.focus.focus(window, cx),
@@ -199,11 +222,13 @@ impl LonghandApp {
             old.update(cx, |ws, cx| ws.shutdown(cx));
         }
         window.set_window_title(&format!("{} — Longhand", project.title()));
+        crate::recent_projects::add(project.root(), cx);
         let store = (self.ui_state)(project.manifest.id);
         let workspace = cx.new(|cx| Workspace::new(project, store, window, cx));
         self.screen = Screen::Workspace(workspace);
         self.error = None;
         self.info = None;
+        self.rebuild_menus(cx);
         cx.notify();
     }
 
@@ -277,6 +302,8 @@ impl LonghandApp {
         let commands: Vec<_> = crate::commands::all(cx)
             .into_iter()
             .filter(|c| c.name.starts_with("longhand::") || c.name == "picker::Themes")
+            // Not Close Project, with no project to close.
+            .filter(|c| window.is_action_available(c.action.as_ref(), cx))
             .collect();
         let focus = self.focus.clone();
         let items = commands
@@ -349,6 +376,8 @@ impl LonghandApp {
                             .on_click(|_, window, cx| window.dispatch_action(ImportScrivener.boxed_clone(), cx)),
                     ),
             )
+            .children(self.render_recent(cx))
+            .child(div().text_sm().text_color(theme.muted_foreground).child(welcome_hint(cx)))
             .children(self.info.clone().map(|i| div().max_w(px(640.)).text_color(theme.muted_foreground).child(i)))
             .children(self.error.clone().map(|e| div().max_w(px(640.)).text_color(theme.danger).child(e)))
     }
@@ -365,10 +394,20 @@ impl Render for LonghandApp {
         if matches!(self.screen, Screen::Welcome) {
             context.add(WELCOME_CONTEXT);
         }
+        let project = matches!(self.screen, Screen::Workspace(_));
         div()
             .id("longhand")
             .track_focus(&self.focus)
             .key_context(context)
+            .on_action(cx.listener(Self::on_focus_menu_bar))
+            .on_action(cx.listener(Self::on_open_menu))
+            .on_action(cx.listener(Self::on_open_recent))
+            .on_action(cx.listener(Self::on_open_recent_project))
+            .on_action(cx.listener(Self::on_about))
+            .when(project, |root| root.on_action(cx.listener(Self::on_close_project)))
+            .on_modifiers_changed(cx.listener(Self::on_modifiers_changed))
+            .capture_key_down(cx.listener(|this, _: &KeyDownEvent, _, _| this.not_lone_alt()))
+            .capture_any_mouse_down(cx.listener(|this, _: &MouseDownEvent, _, _| this.not_lone_alt()))
             .on_action(cx.listener(Self::on_open_project))
             .on_action(cx.listener(Self::on_open_archive))
             .on_action(cx.listener(Self::on_import_scrivener))
@@ -376,10 +415,21 @@ impl Render for LonghandApp {
             .on_action(cx.listener(Self::on_new_project))
             .on_action(|_: &crate::theme::Themes, window, cx| crate::theme::open_picker(window, cx))
             .size_full()
+            .flex()
+            .flex_col()
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
-            .child(body)
+            .children(self.render_menu_bar(cx))
+            .child(v_flex().flex_1().min_h_0().w_full().child(body))
     }
+}
+
+/// Under the welcome screen's buttons: where to find help and every command,
+/// with the active keymap's keys.
+fn welcome_hint(cx: &App) -> String {
+    let help = crate::keys::keys(&crate::workspace::Help, cx).unwrap_or_else(|| "F1".into());
+    let commands = crate::keys::keys(&crate::picker::Commands, cx).unwrap_or_else(|| "Ctrl+Shift+P".into());
+    format!("{help} opens the manual · {commands} lists every command")
 }
 
 /// A `.longhand` project archive, to unpack rather than open.

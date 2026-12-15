@@ -20,7 +20,9 @@ When Longhand starts without a project, it shows a welcome screen with four butt
 - **Open project archive…** ({longhand::OpenArchive}) asks for a `.longhand` file, a whole project in one file, and unpacks it into a folder (see [Project archives](export.md#project-archives)).
 - **Import Scrivener project…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
 
-These commands also work from inside a project; opening another project saves the current one first. The [command palette](keyboard.md#the-command-palette) works on the welcome screen too, with the commands that apply there.
+Under the buttons, the welcome screen lists the projects you opened last, most recent first; click one to open it. The same list is in **File › Open Recent**, and **Open recent project…** ({longhand::OpenRecent}) shows it in a picker. Longhand keeps the last ten, and forgets a folder that has been moved or deleted.
+
+These commands also work from inside a project; opening another project saves the current one first. **Close Project** ({longhand::CloseProject}), in the File menu, saves and goes back to the welcome screen. The [command palette](keyboard.md#the-command-palette) works on the welcome screen too, with the commands that apply there.
 
 You can also start Longhand on a project from a terminal, giving the folder, its `longhand.toml` file or a `.longhand` archive:
 
@@ -51,6 +53,18 @@ Each panel can be shown, hidden and focused from the keyboard:
 | Bottom panel | {workspace::ToggleBottomPanel} | {workspace::FocusBottomPanel} |
 
 Longhand remembers which panels were shown the next time you open the project.
+
+### The menu bar
+
+Along the top of the window are the menus: **File**, **Edit**, **Format**, **View**, **Go**, **Story**, **Revise** and **Help** (on the welcome screen, only File, View and Help). Every item is a command you can also run from the [command palette](keyboard.md#the-command-palette), and each shows its key in your keymap, so the menus are a way to learn the keys too.
+
+An item is greyed out when it can't apply where you were before you opened the menu: **Bold** with no scene open, **Undo** when no text has the keyboard. The item runs there, as its key would.
+
+From the keyboard:
+
+- {longhand::FocusMenuBar}, or `Alt` pressed and released on its own, opens the File menu (and closes the open menu); this works in every keymap.
+- `Left` and `Right` move between menus, `Up` and `Down` through the items, `Enter` runs one, and `Escape` closes the menu and returns the keyboard where it was.
+- In the Standard keymap, `Alt` and a menu's underlined letter opens that menu: `Alt+F` for File, `Alt+O` for Format. The Helix and Vim keymaps leave `Alt` and a letter free for your own bindings, so the letters aren't underlined there.
 
 ### The status bar
 <!-- keywords: bottom bar, footer, word count display -->
@@ -85,6 +99,10 @@ This manual is built into Longhand.
 - **Help for the focused panel** ({workspace::Help}) opens the manual at the section about where you are: in the binder, the binder's section; in a scene, the chapter on writing; in the timeline, the timeline's section; in a picker, the section on pickers.
 - **Search the manual…** ({picker::Manual}) lists every section of the manual as *chapter › heading*. Type to filter: it matches headings first, then other words a section is known by (search "typeface" or "preferences" and the right section turns up), then the text under them. Enter opens the manual there.
 - **Open the manual**, from the [command palette](keyboard.md#the-command-palette), opens it where you last left it.
+- **Keyboard reference** ({workspace::KeyboardReference}) opens the [Keyboard](keyboard.md) chapter, with every key in your keymap.
+- **About Longhand** ({longhand::About}), in the Help menu, shows the version and the commit it was built from, the license, and links to this manual and the source code.
+
+The **Help** menu has all of these.
 
 The manual opens in the editor area, like a scene, with the list of chapters beside the page. Click a chapter to read it. Links between chapters and to sections work as on a web page. Keys in the manual are shown as they are in the keymap you use, so if you change your keymap the manual changes with it; a command with no key says "not bound".
 

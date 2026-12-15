@@ -88,7 +88,7 @@ impl ShotArgs {
                 }
                 flag if flag.starts_with("--") => return Err(format!("unknown option {flag}").into()),
                 item => {
-                    if !ITEM_KINDS.iter().any(|p| item.starts_with(p)) {
+                    if item != "welcome" && !ITEM_KINDS.iter().any(|p| item.starts_with(p)) {
                         return Err(format!("{item:?} isn't a binder id (scene:<id>, entity:<id>, view:timeline, …)").into());
                     }
                     parsed.items.push(item.to_owned());

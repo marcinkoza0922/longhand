@@ -173,6 +173,11 @@ pub fn reload(cx: &mut App) {
     for (name, source) in preset_files(keymap.preset) {
         add(parse(name, source, &keymap.leader, cx));
     }
+    // Alt and a menu's letter opens it, in Standard only: Helix and Vim
+    // keymaps may bind Alt-letters. Before the writer's file, which can unbind them.
+    if keymap.preset == Preset::Standard {
+        add(Parsed { bindings: crate::menus::mnemonic_bindings(cx), problems: Vec::new() });
+    }
     if let Some(path) = user_file {
         match std::fs::read_to_string(&path) {
             Ok(source) => add(parse(&path.display().to_string(), &source, &keymap.leader, cx)),

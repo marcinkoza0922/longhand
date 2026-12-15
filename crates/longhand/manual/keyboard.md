@@ -1,6 +1,6 @@
 # Keyboard
 
-Everything you do often in Longhand has a key, and every command can be run from the command palette. You can choose between three sets of keys and change any binding.
+Everything you do often in Longhand has a key, and every command can be run from the command palette; most are in the [menus](getting-started.md#the-menu-bar) too, which show their keys. You can choose between three sets of keys and change any binding.
 
 Keys in this manual are shown as they are in the keymap you use. A command with no key says "not bound"; you can still run it from the [command palette](#the-command-palette) or [give it a key](#keymap-files).
 
@@ -227,10 +227,14 @@ Every command, with its key in your keymap.
 | Command | Key |
 |---|---|
 | **Command palette** | {picker::Commands} |
+| **Go to the menu bar** (or `Alt` alone) | {longhand::FocusMenuBar} |
 | **Help for the focused panel** | {workspace::Help} |
 | **Search the manual…** | {picker::Manual} |
+| **Open the keyboard reference** | {workspace::KeyboardReference} |
 | **New project…** | {longhand::NewProject} |
 | **Open project…** | {longhand::OpenProject} |
+| **Open recent project…** | {longhand::OpenRecent} |
+| **Close project** | {longhand::CloseProject} |
 | **Import Scrivener project…** | {longhand::ImportScrivener} |
 | **Import manuscript…** | {workspace::ImportManuscript} |
 | **Quit Longhand** | {longhand::Quit} |

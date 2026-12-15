@@ -91,6 +91,35 @@ are this novel's, and also open from the gear beside its title in the
 binder. Version Control Settings… leaves Revise: it becomes the Version
 control page of Novel settings, and the command opens it there.
 
+Settled while building it:
+
+- **The table** is `crates/longhand/src/menus/table.rs`: one line per item,
+  naming its command (`cmd` for one that needs a project, `app` for one the
+  welcome screen shows too). A test checks every name is a command the
+  palette lists (or one of the text box's `input::` commands).
+- **The hook** in the vendored `gpui-component` is
+  `menu::set_key_labels`, used by every `PopupMenu`, so context menus show
+  `keys.rs` keys too. The same vendoring greys out items when a menu-bar
+  menu opens (`window.is_action_available_in` on the focus it took over),
+  adds `AppMenuBar::open`/`close`, and underlines the letter after `&` in
+  a menu's name (`&File`, `F&ormat`); the names carry the `&` only in the
+  Standard preset, and never in the native macOS menus.
+- **F10 and Alt alone open File** with its first item selected; Left and
+  Right select the first item of the menu they move to. Pressed again,
+  they close it. Mnemonics are `Alt+F`, `E`, `O` (Format), `V`, `G`, `S`,
+  `R`, `H`, bound in the `Longhand` context after the Standard file, so a
+  writer's `keymap.toml` can unbind them.
+- **Help › Manual** runs `workspace::Help` (F1: the section for where the
+  keyboard was). Keyboard Reference is a command of its own,
+  `workspace::KeyboardReference`. Outside a project the manual can't open,
+  so the welcome screen's Help menu has only About Longhand.
+- **Open Recent** is also a palette command (`longhand::OpenRecent`), a
+  picker over the same list; its items run `longhand::OpenRecentProject`,
+  which takes the path and so isn't listed. The list is
+  `~/.local/state/longhand/recent.toml`.
+- **The commit** in About comes from `build.rs` (`git rev-parse`), when
+  built from a checkout.
+
 ## Smaller additions
 
 - **Open Recent and Close Project.** The app keeps the last ten projects

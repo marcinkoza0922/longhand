@@ -13,6 +13,7 @@
     )
 )]
 
+mod about;
 mod app;
 mod assets;
 mod bible;
@@ -30,8 +31,10 @@ mod keymap;
 mod keys;
 mod large_files;
 mod manual;
+mod menus;
 mod picker;
 mod progress;
+mod recent_projects;
 mod research_dialog;
 mod sheet;
 mod story;

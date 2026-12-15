@@ -73,6 +73,15 @@ impl ExportState {
     }
 }
 
+/// Longhand's state folder: `~/.local/state/longhand` (`$XDG_STATE_HOME`).
+pub fn state_dir() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|home| Path::new(&home).join(".local/state")))?;
+    Some(base.join("longhand"))
+}
+
 /// Where a project's UI state lives. `None` keeps nothing (used by tests).
 #[derive(Debug, Clone)]
 pub struct UiStateStore {
@@ -82,11 +91,7 @@ pub struct UiStateStore {
 impl UiStateStore {
     /// The default location for the project with this manifest id.
     pub fn for_project(id: uuid::Uuid) -> Self {
-        let base = std::env::var_os("XDG_STATE_HOME")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .or_else(|| std::env::var_os("HOME").map(|home| Path::new(&home).join(".local/state")));
-        Self { path: base.map(|b| b.join("longhand").join(id.to_string()).join("ui.toml")) }
+        Self { path: state_dir().map(|b| b.join(id.to_string()).join("ui.toml")) }
     }
 
     #[cfg(test)]

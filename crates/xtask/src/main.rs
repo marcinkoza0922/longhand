@@ -43,7 +43,9 @@ Commands:
                              event:<id>, fact:<id>, thread:<id>, calendar:<id>, or
                              view:timeline, view:knowledge, view:threads, view:progress, or
                              manual:<chapter>[#<section>] for the manual there
-                             (manual:keyboard.md#pickers; manual: alone for its start)
+                             (manual:keyboard.md#pickers; manual: alone for its start),
+                             or welcome for the welcome screen (its recent projects are
+                             the ones shot before it in the same run)
                              (default scene:untitled-scene). Prints each PNG's path.
       --out DIR              Where screenshots go (default: a new temp dir)
       --project DIR          An existing project (default: a fresh copy of the sample)

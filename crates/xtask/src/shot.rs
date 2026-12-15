@@ -143,7 +143,8 @@ pub(crate) fn run(args: ShotArgs) -> Result<()> {
         if let Some(path) = &import {
             command.env("LONGHAND_IMPORT", path);
         }
-        if !welcome {
+        // `welcome`: the welcome screen, listing the projects shot before it.
+        if !welcome && item != "welcome" {
             command.arg(&project);
         }
         if let Some(theme) = theme {

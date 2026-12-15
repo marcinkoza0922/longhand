@@ -24,6 +24,8 @@
 "f1" = "workspace::Help"
 # Ctrl+K, then Ctrl+T: choose a color theme.
 "ctrl-k ctrl-t" = "picker::Themes"
+# The menu bar, in every preset (so does Alt pressed and released alone).
+"f10" = "longhand::FocusMenuBar"
 
 [[section]]
 # The welcome screen: the command palette, with the commands that work
