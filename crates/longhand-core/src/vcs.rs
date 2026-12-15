@@ -102,6 +102,9 @@ struct CachedHash {
     binary: bool,
 }
 
+/// A file's modification time and size, by which a cached hash is found.
+type Stamp = (SystemTime, u64);
+
 struct FileEntry {
     path: String,
     size: u64,
@@ -198,6 +201,8 @@ impl Vcs {
                 Some(file) => {
                     new.insert(path.clone(), (file.kind, self.blob_id(&repo, file)?));
                 }
+                // On disk but not scanned: ignored, so left as it is in HEAD.
+                None if is_file(&self.root.join(path)) => {}
                 None => {
                     new.remove(path);
                 }
@@ -225,13 +230,11 @@ impl Vcs {
             return Ok(id);
         }
         let path = self.root.join(&file.path);
-        let bytes = fs::read(&path).map_err(|e| Error::io(&path, e))?;
+        let (bytes, stamp) = read_with_stamp(&path, |p| fs::read(p)).map_err(|e| Error::io(&path, e))?;
         let id = repo.write_blob(&bytes).map_err(vcs)?.detach();
-        if let Ok(meta) = fs::metadata(&path)
-            && let Ok(modified) = meta.modified()
-        {
+        if let Some((modified, size)) = stamp {
             let binary = is_binary(&bytes);
-            self.hashes.insert(file.path.clone(), CachedHash { modified, size: meta.len(), id, binary });
+            self.hashes.insert(file.path.clone(), CachedHash { modified, size, id, binary });
         }
         Ok(id)
     }
@@ -299,6 +302,25 @@ impl Vcs {
         };
         FileEntry { path, size: meta.len(), kind, id: cached.map(|c| c.id), binary }
     }
+}
+
+/// Read a file, with the modification time and size it had, if they are the
+/// same before and after: a save in between would otherwise put the new
+/// file's details on the old contents, and no later commit would see it.
+fn read_with_stamp(
+    path: &Path,
+    read: impl FnOnce(&Path) -> std::io::Result<Vec<u8>>,
+) -> std::io::Result<(Vec<u8>, Option<Stamp>)> {
+    let stamp = || fs::metadata(path).and_then(|meta| Ok((meta.modified()?, meta.len()))).ok();
+    let before = stamp();
+    let bytes = read(path)?;
+    let unchanged = before.filter(|_| before == stamp());
+    Ok((bytes, unchanged))
+}
+
+/// Whether `path` itself is a regular file, not a link to one.
+fn is_file(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file())
 }
 
 #[cfg(unix)]

@@ -254,3 +254,42 @@ fn a_repository_inside_the_project_is_versioned_without_its_git_folder() {
     fs::write(root.join(SCENES_DIR).join("dockside.md"), "The ship sailed.").unwrap();
     assert!(vcs.commit_all(None, &author(), &limits).unwrap().commit.is_some());
 }
+
+#[test]
+fn commit_paths_leaves_a_file_ignored_since_as_it_was() {
+    let (_dir, root, mut vcs) = setup();
+    let limits = Versioning::default();
+    fs::create_dir_all(root.join("notes")).unwrap();
+    for name in ["x.md", "gone.md"] {
+        fs::write(root.join("notes").join(name), "A lighthouse.").unwrap();
+    }
+    vcs.commit_all(None, &author(), &limits).unwrap();
+
+    fs::write(root.join(".gitignore"), format!("{DEFAULT_GITIGNORE}notes/\n")).unwrap();
+    fs::write(root.join("notes/x.md"), "A lighthouse, and a storm.").unwrap();
+    fs::remove_file(root.join("notes/gone.md")).unwrap();
+    let paths = ["notes/x.md", "notes/gone.md"];
+    let out = vcs.commit_paths(&paths, "Notes", &Author::agent("a"), None, &limits).unwrap();
+    assert!(out.commit.is_some());
+    assert_eq!(head_blob(&root, "notes/x.md").as_deref(), Some("A lighthouse."));
+    assert_eq!(head_blob(&root, "notes/gone.md"), None, "a file that is gone is deleted");
+}
+
+#[test]
+fn a_file_saved_while_it_is_read_is_not_cached() {
+    let (_dir, root, _vcs) = setup();
+    let path = root.join(SCENES_DIR).join("dockside.md");
+    let (bytes, stamp) = read_with_stamp(&path, |p| fs::read(p)).unwrap();
+    assert_eq!(bytes, b"The ship came in.");
+    let meta = fs::metadata(&path).unwrap();
+    assert_eq!(stamp, Some((meta.modified().unwrap(), meta.len())));
+
+    let (bytes, stamp) = read_with_stamp(&path, |p| {
+        let bytes = fs::read(p)?;
+        fs::write(p, "The ship came in on the tide.")?;
+        Ok(bytes)
+    })
+    .unwrap();
+    assert_eq!(bytes, b"The ship came in.");
+    assert_eq!(stamp, None, "what was read isn't what is there now");
+}
