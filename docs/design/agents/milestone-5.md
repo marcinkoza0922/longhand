@@ -67,7 +67,9 @@
   commit.
   - `begin_task` is refused while a task is open. Writes made before it,
     outside a task, are committed on their own first; then the writer's
-    outstanding changes (`commit_all`, "Before agent task: <title>").
+    outstanding changes (`commit_all`, "Before agent task: <title>"). If
+    the first commit fails, the second isn't tried: it would take the
+    agent's writes as the writer's.
   - An agent commit's message is the task title (outside a task: the one
     change, or "<first change>, and N more changes"), a blank line, one
     `- <change>` line per write ("Created character mara-voss", "Proposed

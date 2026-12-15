@@ -271,14 +271,24 @@ pub fn begin_task(server: &mut Server, args: &Args) -> ToolResult {
     let mut notes = Vec::new();
     // Writes made before, outside a task, get their own commit.
     match server.commit_work(None) {
-        Ok(outcome) if outcome.commit.is_some() => notes.push("Your earlier writes outside a task were committed on their own.".to_owned()),
-        Ok(_) => {}
-        Err(e) => notes.push(format!("Your earlier writes couldn't be committed ({e}); they'll go with this task.")),
-    }
-    match server.commit_writer(&format!("Before agent task: {title}")) {
-        Ok(outcome) if outcome.commit.is_some() => notes.push("The writer's outstanding changes were committed first.".to_owned()),
-        Ok(_) => {}
-        Err(e) => notes.push(format!("The writer's changes couldn't be committed first: {e}.")),
+        Ok(outcome) => {
+            if outcome.commit.is_some() {
+                notes.push("Your earlier writes outside a task were committed on their own.".to_owned());
+            }
+            match server.commit_writer(&format!("Before agent task: {title}")) {
+                Ok(outcome) if outcome.commit.is_some() => {
+                    notes.push("The writer's outstanding changes were committed first.".to_owned());
+                }
+                Ok(_) => {}
+                Err(e) => notes.push(format!("The writer's changes couldn't be committed first: {e}.")),
+            }
+        }
+        // The writer's commit takes everything outstanding, so it would take
+        // the agent's writes too, as the writer's.
+        Err(e) => notes.push(format!(
+            "Your earlier writes couldn't be committed ({e}); they'll go with this task. \
+             The writer's changes weren't committed first."
+        )),
     }
     server.agent.task = Some(title.clone());
     let mut text = format!("Started task \"{title}\". Everything you write until end_task is committed together, as you.");
