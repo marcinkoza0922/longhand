@@ -25,6 +25,27 @@ const CONTEXT: &str = "PopupMenu";
 /// measured before it gives up scrolling to the checked item.
 const SCROLL_TO_CHECKED_FRAMES: u8 = 4;
 
+// longhand: a hook for the keys shown beside menu items.
+/// The application's own labels for the keys beside menu items, set with
+/// [`set_key_labels`].
+struct MenuKeyLabels(Rc<dyn Fn(&dyn Action, &App) -> Option<SharedString>>);
+
+impl gpui::Global for MenuKeyLabels {}
+
+// longhand: a hook for the keys shown beside menu items.
+/// Label the key beside every menu item that runs an action with `labels`,
+/// in place of GPUI's highest-precedence binding for it.
+///
+/// For an application that knows better which keys run a command where the
+/// menu dispatches it: chords and modal key sequences, or a binding a deeper
+/// context hides. `None` shows no key.
+pub fn set_key_labels(
+    cx: &mut App,
+    labels: impl Fn(&dyn Action, &App) -> Option<SharedString> + 'static,
+) {
+    cx.set_global(MenuKeyLabels(Rc::new(labels)));
+}
+
 pub fn init(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("enter", Confirm { secondary: false }, Some(CONTEXT)),
@@ -922,6 +943,84 @@ impl PopupMenu {
         self.menu_items.is_empty()
     }
 
+    // longhand: greying out what can't run where the menu dispatches.
+    /// Disable the items whose action no handler on `context`'s dispatch path
+    /// (or the focused element's, without one) would take, in submenus too.
+    pub(crate) fn disable_unavailable(
+        &mut self,
+        context: Option<&FocusHandle>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        for item in &mut self.menu_items {
+            match item {
+                PopupMenuItem::Item {
+                    action: Some(action),
+                    disabled,
+                    handler: None,
+                    ..
+                }
+                | PopupMenuItem::ElementItem {
+                    action: Some(action),
+                    disabled,
+                    handler: None,
+                    ..
+                } => {
+                    let available = match context {
+                        Some(context) => window.is_action_available_in(action.as_ref(), context, cx),
+                        None => window.is_action_available(action.as_ref(), cx),
+                    };
+                    *disabled |= !available;
+                }
+                PopupMenuItem::Submenu { menu, .. } => {
+                    menu.update(cx, |menu, cx| menu.disable_unavailable(context, window, cx));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    // longhand: a menu opened from the keyboard starts on its first item.
+    /// Select the first item that can be chosen.
+    pub(crate) fn select_first_item(&mut self, cx: &mut Context<Self>) {
+        let first = self.clickable_menu_items().next().map(|(ix, _)| ix);
+        if let Some(ix) = first {
+            self.set_selected_index(ix, cx);
+        }
+    }
+
+    // longhand: for an application's tests.
+    /// Each item's label, whether it can be chosen, and whether it is
+    /// checked. Separators are left out; a submenu is its label.
+    #[doc(hidden)]
+    pub fn item_states(&self) -> Vec<(SharedString, bool, bool)> {
+        self.menu_items
+            .iter()
+            .filter_map(|item| {
+                let label = match item {
+                    PopupMenuItem::Item { label, .. }
+                    | PopupMenuItem::Label(label)
+                    | PopupMenuItem::Submenu { label, .. } => label.clone(),
+                    PopupMenuItem::ElementItem { accessibility_label, .. } => {
+                        accessibility_label.clone().unwrap_or_default()
+                    }
+                    PopupMenuItem::Separator => return None,
+                };
+                Some((label, item.is_clickable(), item.is_checked()))
+            })
+            .collect()
+    }
+
+    // longhand: for an application's tests.
+    /// The submenu of the item labelled `label`.
+    #[doc(hidden)]
+    pub fn submenu_named(&self, label: &str) -> Option<Entity<PopupMenu>> {
+        self.menu_items.iter().find_map(|item| match item {
+            PopupMenuItem::Submenu { label: l, menu, .. } if l.as_ref() == label => Some(menu.clone()),
+            _ => None,
+        })
+    }
+
     /// Whether any item can be chosen, which separators, labels and disabled
     /// items cannot.
     pub(crate) fn has_enabled_items(&self) -> bool {
@@ -1287,6 +1386,17 @@ impl PopupMenu {
         cx: &mut Context<Self>,
     ) -> Option<Kbd> {
         let action = action?;
+
+        // longhand: the application's labels, when it gives them.
+        if let Some(labels) = cx.try_global::<MenuKeyLabels>().map(|l| l.0.clone()) {
+            return labels(action.as_ref(), cx).map(|label| {
+                Kbd::label(label)
+                    .p_0()
+                    .flex_nowrap()
+                    .border_0()
+                    .bg(gpui::transparent_white())
+            });
+        }
 
         // Each handle names a dispatch path GPUI can resolve in the previously
         // rendered frame: the explicit action target, the trigger the menu

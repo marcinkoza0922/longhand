@@ -1,0 +1,59 @@
+# gpui-component (vendored)
+
+- Upstream: [gpui-kit](https://github.com/longbridge/gpui-kit), crate
+  `crates/component`, published as `gpui-component` **0.13.0** (git
+  `24bbe05a8345e463355792e6d070f2269aec2e7a`, from `.cargo_vcs_info.json`).
+- Copied unmodified from crates.io; the workspace uses it through
+  `[patch.crates-io]` in the root `Cargo.toml`.
+- License: Apache-2.0 (`LICENSE-APACHE`).
+
+## Why
+
+Milestone 11's menu bar (`docs/design/ui/menus.md`). `AppMenuBar` and
+`PopupMenu` show each item's key as GPUI's highest-precedence binding for
+its action, which disagrees with Longhand's keys (`crates/longhand/src/keys.rs`)
+for chords (`Ctrl+Alt+V T`), modal sequences (`Space v t`) and bindings a
+deeper context hides. The menu bar also had no way to open from the
+keyboard (F10, Alt and a letter), didn't grey out items that can't run, and
+had no mnemonics.
+
+## Changes
+
+Each is marked with a `// longhand:` comment.
+
+1. **A hook for the keys beside menu items.** `menu::set_key_labels(cx, f)`
+   sets a global function from an action to the label shown beside it (or
+   none). When it is set, `PopupMenu::render_key_binding` uses it instead of
+   looking up a binding, in every popup menu (the menu bar, context menus,
+   dropdowns). File: `src/menu/popup_menu.rs` (`MenuKeyLabels`,
+   `set_key_labels`), exported from `src/menu/mod.rs`.
+2. **Greying out what can't run.** When a menu-bar menu's popup is built,
+   `PopupMenu::disable_unavailable` disables each action item (in submenus
+   too) that no handler on the dispatch path of the focus the menu took over
+   would take (`Window::is_action_available_in`), as native menus validate
+   their items. Files: `src/menu/popup_menu.rs`, `src/menu/app_menu_bar.rs`
+   (`AppMenu::build_popup_menu`).
+3. **Opening from the keyboard.** `AppMenuBar::open(ix)`, `close()` and
+   `is_open()`. A menu opened by `open`, or reached with Left and Right,
+   starts with its first enabled item selected (`select_first`,
+   `PopupMenu::select_first_item`). File: `src/menu/app_menu_bar.rs`.
+4. **Mnemonics.** A `&` in a menu's name marks the letter after it, drawn
+   underlined in the menu bar (`&&` is a literal `&`); the popup's
+   accessibility label is the name without it (`split_mnemonic`). File:
+   `src/menu/app_menu_bar.rs`.
+5. **For an application's tests** (`#[doc(hidden)]`):
+   `AppMenuBar::open_popup`, `PopupMenu::item_states` (label, enabled,
+   checked) and `PopupMenu::submenu_named`. Files: `src/menu/app_menu_bar.rs`,
+   `src/menu/popup_menu.rs`.
+
+The crate's own tests were not run here (its dev-dependencies build a second
+GPUI); the test-only `AppMenuBar` literal was given the new field so it
+still compiles. Longhand's tests (`crates/longhand/src/app/menu_bar/tests.rs`)
+cover the changes.
+
+## Upstream
+
+Not yet proposed. The key-label hook, greying out unavailable items in the
+menu bar and `AppMenuBar::open` would each make a small, additive pull
+request; mnemonics would want a decision on the `&` convention (it is
+Windows'), and on showing the underline only while Alt is held.

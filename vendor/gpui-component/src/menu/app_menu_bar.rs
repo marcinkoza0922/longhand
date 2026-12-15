@@ -14,6 +14,8 @@ use gpui::{
     Render, Role, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Subscription,
     Window, anchored, deferred, div, prelude::FluentBuilder, px,
 };
+// longhand: menu names with an underlined mnemonic.
+use gpui::{HighlightStyle, StyledText, UnderlineStyle};
 
 const CONTEXT: &str = "AppMenuBar";
 pub fn init(cx: &mut App) {
@@ -30,6 +32,8 @@ pub struct AppMenuBar {
     selected_index: Option<usize>,
     action_context: Option<FocusHandle>,
     scroll_handle: ScrollHandle,
+    // longhand: a menu opened from the keyboard starts on its first item.
+    select_first: bool,
 }
 
 impl AppMenuBar {
@@ -41,6 +45,7 @@ impl AppMenuBar {
                 action_context: None,
                 menus: Vec::new(),
                 scroll_handle: ScrollHandle::new(),
+                select_first: false,
             };
             this.reload(cx);
             this
@@ -65,10 +70,45 @@ impl AppMenuBar {
         cx.notify();
     }
 
+    // longhand: opening a menu from the keyboard (F10, Alt and a letter).
+    /// Open the menu at `ix` (the first is 0) with its first item selected,
+    /// as from the keyboard. The focus it takes from is where its items
+    /// dispatch, and where it returns when the menu closes.
+    pub fn open(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if ix < self.menus.len() {
+            self.select_first = true;
+            self.set_selected_index(Some(ix), window, cx);
+        }
+    }
+
+    // longhand: closing it from the keyboard.
+    /// Close the open menu, returning the focus to where it was.
+    pub fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.selected_index.is_some() {
+            self.set_selected_index(None, window, cx);
+        }
+    }
+
+    // longhand: so F10 can close it again.
+    /// Whether a menu is open.
+    pub fn is_open(&self) -> bool {
+        self.selected_index.is_some()
+    }
+
+    // longhand: for an application's tests.
+    /// The open menu's popup, once it has been drawn.
+    #[doc(hidden)]
+    pub fn open_popup(&self, cx: &App) -> Option<Entity<PopupMenu>> {
+        let menu = self.menus.get(self.selected_index?)?;
+        menu.read(cx).popup_menu.clone()
+    }
+
     fn on_move_left(&mut self, _: &SelectLeft, window: &mut Window, cx: &mut Context<Self>) {
         let Some(selected_index) = self.selected_index else {
             return;
         };
+        // longhand: a menu opened from the keyboard starts on its first item.
+        self.select_first = true;
 
         let new_ix = if selected_index == 0 {
             self.menus.len().saturating_sub(1)
@@ -82,6 +122,8 @@ impl AppMenuBar {
         let Some(selected_index) = self.selected_index else {
             return;
         };
+        // longhand: a menu opened from the keyboard starts on its first item.
+        self.select_first = true;
 
         let new_ix = if selected_index + 1 >= self.menus.len() {
             0
@@ -184,16 +226,27 @@ impl AppMenu {
         cx: &mut Context<Self>,
     ) -> Entity<PopupMenu> {
         let action_context = self.menu_bar.read(cx).action_context.clone();
+        // longhand: a menu opened from the keyboard starts on its first item.
+        let select_first = self.menu_bar.read(cx).select_first;
+        if select_first {
+            self.menu_bar.update(cx, |bar, _| bar.select_first = false);
+        }
         let popup_menu = match self.popup_menu.as_ref() {
             None => {
                 let items = self.menu.items.clone();
-                let name = self.name.clone();
+                // longhand: the name without its mnemonic marker.
+                let name: SharedString = split_mnemonic(&self.name).0.into();
                 let popup_menu = PopupMenu::build(window, cx, |menu, window, cx| {
                     menu.accessibility_label(name)
                         .with_menu_items(items, window, cx)
                 });
                 popup_menu.update(cx, |menu, cx| {
                     menu.set_action_context(action_context.clone(), cx);
+                    // longhand: grey out what can't run where the menu dispatches.
+                    menu.disable_unavailable(action_context.as_ref(), window, cx);
+                    if select_first {
+                        menu.select_first_item(cx);
+                    }
                 });
                 self._subscription =
                     Some(cx.subscribe_in(&popup_menu, window, Self::handle_dismiss));
@@ -204,6 +257,10 @@ impl AppMenu {
             Some(menu) => {
                 menu.update(cx, |menu, cx| {
                     menu.set_action_context(action_context.clone(), cx);
+                    // longhand: a menu opened from the keyboard starts on its first item.
+                    if select_first {
+                        menu.select_first_item(cx);
+                    }
                 });
                 menu.clone()
             }
@@ -271,6 +328,8 @@ impl AppMenu {
 impl Render for AppMenu {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let is_open = self.is_open(cx);
+        // longhand: `&` marks the mnemonic letter, drawn underlined.
+        let (name, mnemonic) = split_mnemonic(&self.name);
 
         div()
             .id(self.ix)
@@ -281,7 +340,19 @@ impl Render for AppMenu {
                     .py_0p5()
                     .compact()
                     .ghost()
-                    .label(self.name.clone())
+                    .map(|button| match mnemonic {
+                        None => button.label(name),
+                        Some(range) => {
+                            let underline = HighlightStyle {
+                                underline: Some(UnderlineStyle {
+                                    thickness: px(1.),
+                                    ..Default::default()
+                                }),
+                                ..Default::default()
+                            };
+                            button.child(StyledText::new(name).with_highlights([(range, underline)]))
+                        }
+                    })
                     .open(is_open)
                     .on_mouse_down(
                         MouseButton::Left,
@@ -313,6 +384,33 @@ impl Render for AppMenu {
                 )
             })
     }
+}
+
+// longhand: menu names with a mnemonic.
+/// A menu's name without its `&` mnemonic marker, and the byte range of the
+/// letter that follows the marker: `"&File"` is `File`, with `F` underlined.
+/// `&&` is a literal `&`.
+fn split_mnemonic(name: &str) -> (String, Option<std::ops::Range<usize>>) {
+    let mut plain = String::with_capacity(name.len());
+    let mut mnemonic = None;
+    let mut chars = name.chars();
+    while let Some(c) = chars.next() {
+        if c != '&' {
+            plain.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('&') => plain.push('&'),
+            Some(letter) => {
+                if mnemonic.is_none() {
+                    mnemonic = Some(plain.len()..plain.len() + letter.len_utf8());
+                }
+                plain.push(letter);
+            }
+            None => {}
+        }
+    }
+    (plain, mnemonic)
 }
 
 #[cfg(test)]
@@ -349,6 +447,7 @@ mod tests {
                     selected_index: None,
                     action_context: None,
                     scroll_handle: ScrollHandle::new(),
+                    select_first: false,
                 }),
                 first_focus,
                 second_focus,

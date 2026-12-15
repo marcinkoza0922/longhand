@@ -89,6 +89,7 @@ mod_module_files = "warn"
 [patch.crates-io]
 gpui-base = { path = "vendor/gpui-base" }
 docx-rs = { path = "vendor/docx-rs" }
+gpui-component = { path = "vendor/gpui-component" }
 
 # Harper (spelling and grammar) is ~10x slower unoptimized: seconds to build
 # a checker and to check a long scene. Optimize it and its hot dependencies

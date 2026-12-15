@@ -11,7 +11,8 @@ pub use context_menu::{ContextMenu, ContextMenuExt, ContextMenuState, ShowContex
 pub(crate) use context_menu::{KeyboardTrigger, open_from_keyboard};
 pub use dropdown_menu::DropdownMenu;
 pub(crate) use menu_item::MenuItemElement;
-pub use popup_menu::{PopupMenu, PopupMenuItem};
+// longhand: `set_key_labels`, the hook for the keys beside menu items.
+pub use popup_menu::{PopupMenu, PopupMenuItem, set_key_labels};
 
 pub(crate) fn init(cx: &mut App) {
     app_menu_bar::init(cx);
