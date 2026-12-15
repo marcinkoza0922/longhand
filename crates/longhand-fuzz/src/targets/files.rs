@@ -1,0 +1,136 @@
+//! `files`: the project's own files. Whatever parses must survive being
+//! written and read back: these files are the writer's only copy.
+
+use std::fmt::Debug;
+use std::path::Path;
+
+use longhand_core::annotation::SceneAnnotations;
+use longhand_core::document::Document;
+use longhand_core::entity::{EntityMeta, EntityType};
+use longhand_core::frontmatter;
+use longhand_core::manifest::Manifest;
+use longhand_core::proposal::Proposal;
+use longhand_core::scene::SceneMeta;
+use longhand_core::story::calendar::Calendar;
+use longhand_core::story::records::{self, Event, Fact, StoryRecord, Thread};
+use longhand_core::structure::Structure;
+use longhand_core::{Slug, diff, generated, stats};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+use crate::input::{Input, SEPARATOR};
+
+/// Input: which kind of file, then its text.
+pub fn run(data: &[u8]) {
+    let mut input = Input::new(data);
+    let kind = input.choice(12);
+    let Some(text) = input.text() else { return };
+    match kind {
+        0 => document(text, || SceneMeta::new(slug(), "Scene")),
+        1 => document(text, || EntityMeta::new(slug(), slug(), "Entity")),
+        2 => record::<Event>(text),
+        3 => record::<Fact>(text),
+        4 => record::<Thread>(text),
+        5 => toml_file::<Manifest>(text),
+        6 => toml_file::<Structure>(text),
+        7 => toml_file::<EntityType>(text),
+        8 => toml_file::<Calendar>(text),
+        9 => toml_file::<Proposal>(text),
+        10 => sessions(text),
+        _ => agent_files(text),
+    }
+}
+
+/// Input: which kind of diff, then the old and the new text.
+pub fn diffs(data: &[u8]) {
+    let mut input = Input::new(data);
+    let kind = input.choice(3);
+    let Some((old, new)) = input.text().and_then(|t| t.split_once(SEPARATOR)) else { return };
+    let diff = match kind {
+        0 => diff::entity(old, new),
+        1 => diff::record(old, new),
+        _ => {
+            let diff = diff::lines(old, new);
+            for hunk in &diff.hunks {
+                for line in &hunk.lines {
+                    let in_old = line.old_number.is_none_or(|n| old.lines().nth(n - 1) == Some(line.text().as_str()));
+                    let in_new = line.new_number.is_none_or(|n| new.lines().nth(n - 1) == Some(line.text().as_str()));
+                    assert!(in_old && in_new, "{line:?} isn't the line it says it is");
+                }
+            }
+            diff
+        }
+    };
+    if old == new {
+        assert!(diff.is_empty(), "a text doesn't differ from itself: {diff:?}");
+    }
+    let (before, after) = diff::words(old, new);
+    let text = |spans: &[diff::Span]| spans.iter().map(|s| s.text.as_str()).collect::<String>();
+    assert_eq!((text(&before).as_str(), text(&after).as_str()), (old, new), "word marks keep the text");
+}
+
+fn slug() -> Slug {
+    Slug::new("fallback").expect("a slug")
+}
+
+fn json<T: Serialize>(value: &T) -> serde_json::Value {
+    serde_json::to_value(value).expect("what was parsed serializes")
+}
+
+fn document<M: Serialize + DeserializeOwned + Clone + Debug>(text: &str, fallback: impl Fn() -> M) {
+    let path = Path::new("file.md");
+    let split = frontmatter::split(text);
+    assert!(text.ends_with(split.body), "the body is the end of the file");
+    let Ok(mut doc) = Document::parse(path, text, &fallback) else { return };
+    if split.yaml.is_some() {
+        let written = Document::parse(path, &doc.to_text(), &fallback).expect("what was written parses");
+        assert_eq!((json(written.meta()), written.prose()), (json(doc.meta()), doc.prose()));
+    }
+    // Changing the metadata writes it anew; the prose must not move.
+    let meta = doc.meta().clone();
+    doc.set_meta(meta.clone()).expect("parsed metadata serializes");
+    let written = doc.to_text();
+    let again = Document::parse(path, &written, &fallback)
+        .unwrap_or_else(|e| unreadable(&e.to_string(), &written));
+    assert_eq!(json(again.meta()), json(&meta), "metadata changed on saving:\n{written}");
+    assert_eq!(again.prose(), doc.prose(), "prose changed on saving:\n{written}");
+}
+
+fn record<R: StoryRecord>(text: &str) {
+    let Ok(record) = records::from_toml::<R>(text) else { return };
+    let written = records::to_toml(&record).expect("a parsed record serializes");
+    let again: R = records::from_toml(&written).unwrap_or_else(|e| unreadable(&e, &written));
+    assert_eq!(json(&again), json(&record), "the record changed on saving:\n{written}");
+    assert_eq!(records::to_toml(&again).ok(), Some(written), "saving twice gives the same file");
+}
+
+fn toml_file<T: Serialize + DeserializeOwned>(text: &str) {
+    let Ok(value) = toml::from_str::<T>(text) else { return };
+    let written = toml::to_string(&value).expect("a parsed file serializes");
+    let again: T = toml::from_str(&written).unwrap_or_else(|e| unreadable(&e.to_string(), &written));
+    assert_eq!(json(&again), json(&value), "the file changed on saving:\n{written}");
+}
+
+#[expect(clippy::panic, reason = "a fuzz target reports what it finds by panicking")]
+fn unreadable(error: &str, written: &str) -> ! {
+    panic!("what was written doesn't parse: {error}\n{written}")
+}
+
+fn sessions(text: &str) {
+    let path = Path::new(stats::SESSIONS_FILE);
+    let (sessions, _) = stats::parse(text, path);
+    let written: String = sessions.iter().map(|s| s.to_line() + "\n").collect();
+    let (again, problems) = stats::parse(&written, path);
+    assert!(problems.is_empty() && again.len() == sessions.len(), "sessions are lost on saving:\n{written}");
+}
+
+fn agent_files(text: &str) {
+    if let Ok(Some(updated)) = generated::updated_agents_md(Some(text)) {
+        let again = generated::updated_agents_md(Some(&updated));
+        assert_eq!(again, Ok(None), "AGENTS.md is current after an update");
+    }
+    if let Ok(Some(updated)) = generated::updated_mcp_json(Some(text)) {
+        assert_eq!(generated::updated_mcp_json(Some(&updated)), Ok(None), ".mcp.json is current after an update");
+    }
+    SceneAnnotations::parse(text);
+}

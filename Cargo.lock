@@ -7321,6 +7321,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "longhand-fuzz"
+version = "0.1.0"
+dependencies = [
+ "jiff 1.1.1",
+ "longhand-core",
+ "longhand-mcp",
+ "longhand-pdf",
+ "longhand-theme",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml 1.2.3+spec-1.1.0",
+ "uuid",
+ "zip 8.6.0",
+]
+
+[[package]]
 name = "longhand-mcp"
 version = "0.1.0"
 dependencies = [
@@ -13953,6 +13971,7 @@ version = "0.1.0"
 dependencies = [
  "jiff 1.1.1",
  "longhand-core",
+ "longhand-fuzz",
  "longhand-pdf",
  "longhand-theme",
  "tempfile",

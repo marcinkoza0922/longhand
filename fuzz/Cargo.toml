@@ -1,0 +1,161 @@
+# The libFuzzer binaries, one for each target in `crates/longhand-fuzz` (a test
+# there checks they match). Run them with `cargo xtask fuzz`; docs/fuzzing.md.
+#
+# A workspace of its own: libFuzzer needs a nightly compiler and instruments
+# every crate it builds.
+[package]
+name = "longhand-fuzz-bins"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+longhand-fuzz = { path = "../crates/longhand-fuzz" }
+
+# As in the root Cargo.toml (the GUI's patches aren't needed here).
+[patch.crates-io]
+docx-rs = { path = "../vendor/docx-rs" }
+
+# Optimized, with the checks that make silent mistakes panic.
+[profile.release]
+opt-level = 3
+debug = 1
+debug-assertions = true
+overflow-checks = true
+
+# As in the root Cargo.toml: Harper's own overflows aren't ours to report.
+[profile.release.package.harper-core]
+debug-assertions = false
+overflow-checks = false
+
+[[bin]]
+name = "prose"
+path = "fuzz_targets/prose.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "editing"
+path = "fuzz_targets/editing.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "motions"
+path = "fuzz_targets/motions.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "annotations"
+path = "fuzz_targets/annotations.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "search"
+path = "fuzz_targets/search.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "files"
+path = "fuzz_targets/files.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "diffs"
+path = "fuzz_targets/diffs.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "story"
+path = "fuzz_targets/story.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "themes"
+path = "fuzz_targets/themes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "import_rtf"
+path = "fuzz_targets/import_rtf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "import_docx"
+path = "fuzz_targets/import_docx.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "import_markdown"
+path = "fuzz_targets/import_markdown.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "import_scrivener"
+path = "fuzz_targets/import_scrivener.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "export_markdown"
+path = "fuzz_targets/export_markdown.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "export_packages"
+path = "fuzz_targets/export_packages.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "export_pdf"
+path = "fuzz_targets/export_pdf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "language"
+path = "fuzz_targets/language.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mcp"
+path = "fuzz_targets/mcp.rs"
+test = false
+doc = false
+bench = false
