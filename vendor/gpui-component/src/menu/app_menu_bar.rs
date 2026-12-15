@@ -34,6 +34,10 @@ pub struct AppMenuBar {
     scroll_handle: ScrollHandle,
     // longhand: a menu opened from the keyboard starts on its first item.
     select_first: bool,
+    // longhand: mnemonics are underlined only while Alt is held, or while a
+    // menu opened from the keyboard is open, as on Windows.
+    alt_held: bool,
+    keyboard_open: bool,
 }
 
 impl AppMenuBar {
@@ -46,6 +50,8 @@ impl AppMenuBar {
                 menus: Vec::new(),
                 scroll_handle: ScrollHandle::new(),
                 select_first: false,
+                alt_held: false,
+                keyboard_open: false,
             };
             this.reload(cx);
             this
@@ -77,6 +83,7 @@ impl AppMenuBar {
     pub fn open(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         if ix < self.menus.len() {
             self.select_first = true;
+            self.keyboard_open = true;
             self.set_selected_index(Some(ix), window, cx);
         }
     }
@@ -87,6 +94,32 @@ impl AppMenuBar {
         if self.selected_index.is_some() {
             self.set_selected_index(None, window, cx);
         }
+    }
+
+    // longhand: mnemonics underlined only while Alt is held.
+    /// Say whether Alt is held: while it is (or a menu opened from the
+    /// keyboard is open), each menu's mnemonic letter is underlined.
+    pub fn set_alt_held(&mut self, held: bool, cx: &mut Context<Self>) {
+        if self.alt_held != held {
+            self.alt_held = held;
+            self.notify_menus(cx);
+        }
+    }
+
+    // longhand: mnemonics underlined only while Alt is held.
+    /// Whether the menus' mnemonic letters are underlined now.
+    pub fn shows_mnemonics(&self) -> bool {
+        self.alt_held || (self.keyboard_open && self.selected_index.is_some())
+    }
+
+    // longhand: mnemonics underlined only while Alt is held.
+    // Marked for redraw by id rather than updated: this runs inside a menu's
+    // own update when it is clicked.
+    fn notify_menus(&self, cx: &mut Context<Self>) {
+        for menu in &self.menus {
+            App::notify(cx, menu.entity_id());
+        }
+        cx.notify();
     }
 
     // longhand: so F10 can close it again.
@@ -150,10 +183,14 @@ impl AppMenuBar {
                 action_context.focus(window, cx);
             }
             self.action_context = None;
+            // longhand: closed, a menu opened from the keyboard no longer
+            // shows the mnemonics.
+            self.keyboard_open = false;
         }
 
         self.selected_index = ix;
-        cx.notify();
+        // longhand: the menus redraw their names with or without mnemonics.
+        self.notify_menus(cx);
     }
 
     #[inline]
@@ -328,8 +365,10 @@ impl AppMenu {
 impl Render for AppMenu {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let is_open = self.is_open(cx);
-        // longhand: `&` marks the mnemonic letter, drawn underlined.
+        // longhand: `&` marks the mnemonic letter, drawn underlined while
+        // Alt is held or a menu opened from the keyboard is open.
         let (name, mnemonic) = split_mnemonic(&self.name);
+        let mnemonic = mnemonic.filter(|_| self.menu_bar.read(cx).shows_mnemonics());
 
         div()
             .id(self.ix)

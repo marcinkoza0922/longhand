@@ -39,9 +39,19 @@ Each is marked with a `// longhand:` comment.
    `PopupMenu::select_first_item`). File: `src/menu/app_menu_bar.rs`.
 4. **Mnemonics.** A `&` in a menu's name marks the letter after it, drawn
    underlined in the menu bar (`&&` is a literal `&`); the popup's
-   accessibility label is the name without it (`split_mnemonic`). File:
-   `src/menu/app_menu_bar.rs`.
-5. **For an application's tests** (`#[doc(hidden)]`):
+   accessibility label is the name without it (`split_mnemonic`). As on
+   Windows, the underline shows only while the application says Alt is
+   held (`AppMenuBar::set_alt_held`) or while a menu opened with `open` is
+   open (`shows_mnemonics`). File: `src/menu/app_menu_bar.rs`.
+5. **Select: previews and opening from code.** While a `SelectState`'s
+   menu is open, it emits `SelectHighlight(value)` when the keyboard
+   cursor moves to an item, so an application can preview it (Longhand's
+   theme and font settings); the list adapter calls a new `on_highlight`
+   hook from `set_selected_index`, and the select emits deferred, only
+   while still open. `SelectState::open` opens the menu with the keyboard
+   in it, and `is_open` says whether it is. Files: `src/select.rs`,
+   `src/searchable_list/adapter.rs`.
+6. **For an application's tests** (`#[doc(hidden)]`):
    `AppMenuBar::open_popup`, `PopupMenu::item_states` (label, enabled,
    checked) and `PopupMenu::submenu_named`. Files: `src/menu/app_menu_bar.rs`,
    `src/menu/popup_menu.rs`.
@@ -54,6 +64,7 @@ cover the changes.
 ## Upstream
 
 Not yet proposed. The key-label hook, greying out unavailable items in the
-menu bar and `AppMenuBar::open` would each make a small, additive pull
-request; mnemonics would want a decision on the `&` convention (it is
-Windows'), and on showing the underline only while Alt is held.
+menu bar, `AppMenuBar::open` and the select's highlight event and `open`
+would each make a small, additive pull request; mnemonics would want a
+decision on the `&` convention (it is Windows'), including showing the
+underline only while Alt is held.

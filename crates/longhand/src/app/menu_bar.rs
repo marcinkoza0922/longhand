@@ -1,7 +1,9 @@
 //! The window's menu bar (`docs/design/ui/menus.md#the-menu-bar`): built
 //! from [`crate::menus`] for the screen showing, rebuilt when the preset,
 //! the keymaps or the recent projects change, and reached from the keyboard
-//! with F10, Alt alone, or (Standard) Alt and a menu's letter.
+//! with F10, Alt alone, or (Standard) Alt and a menu's letter. The letters
+//! are underlined only while Alt is held or a menu opened from the keyboard
+//! is open.
 
 use gpui_kit::component::{ActiveTheme as _, GlobalState};
 use gpui_kit::*;
@@ -62,7 +64,9 @@ impl LonghandApp {
     }
 
     /// Alt pressed and released with nothing else moves the keyboard to the
-    /// menu bar, as F10 does.
+    /// menu bar, as F10 does. While Alt is held (without Ctrl or the
+    /// platform key, which make other shortcuts), the menus' letters are
+    /// underlined.
     pub(super) fn on_modifiers_changed(
         &mut self,
         event: &ModifiersChangedEvent,
@@ -70,6 +74,8 @@ impl LonghandApp {
         cx: &mut Context<Self>,
     ) {
         let m = event.modifiers;
+        let alt_held = m.alt && !m.control && !m.platform;
+        self.menu_bar.update(cx, |bar, cx| bar.set_alt_held(alt_held, cx));
         if m.alt && !m.control && !m.shift && !m.platform && !m.function {
             self.lone_alt = true;
         } else if !m.modified() && std::mem::take(&mut self.lone_alt) {

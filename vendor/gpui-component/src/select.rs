@@ -78,6 +78,13 @@ where
     Confirm(Option<<D::Item as SearchableListItem>::Value>),
 }
 
+// longhand: where the keyboard cursor is in the open menu, for previews.
+/// Emitted by [`SelectState`] while its menu is open, when the keyboard
+/// cursor moves to an item (`None`: to none), so an application can preview
+/// it. Nothing is committed: [`SelectEvent::Confirm`] does that, and the
+/// menu closing ([`DismissEvent`]) ends the preview.
+pub struct SelectHighlight<V>(pub Option<V>);
+
 // MARK: SelectOptions (builder only — applied to SearchableListState during render)
 
 struct SelectOptions {
@@ -296,6 +303,23 @@ where
             cx,
         );
 
+        // longhand: tell the application where the cursor moved, while open.
+        // Deferred, as the cursor moves inside this state's own updates.
+        let weak_highlight = cx.entity().downgrade();
+        state.list.update(cx, |list, _| {
+            list.delegate_mut().on_highlight = Some(Box::new(move |item, _, cx| {
+                let weak = weak_highlight.clone();
+                let value = item.map(|item| item.value().clone());
+                cx.defer(move |cx| {
+                    _ = weak.update(cx, |this, cx| {
+                        if this.state.open {
+                            cx.emit(SelectHighlight(value));
+                        }
+                    });
+                });
+            }));
+        });
+
         Self {
             state,
             searchable: false,
@@ -409,6 +433,22 @@ where
     /// Focus the select trigger input.
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
         self.state.focus_handle.focus(window, cx);
+    }
+
+    // longhand: opening the menu from code (Enter on a settings row).
+    /// Open the menu, with the keyboard in it, unless it is disabled.
+    pub fn open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.state.open || self.state.disabled {
+            return;
+        }
+        self.set_open(true, cx);
+        self.state.list.focus_handle(cx).focus(window, cx);
+    }
+
+    // longhand: so an application doesn't change the items under an open menu.
+    /// Whether the menu is open.
+    pub fn is_open(&self) -> bool {
+        self.state.open
     }
 
     fn on_blur(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -833,6 +873,14 @@ where
 }
 
 impl<D> EventEmitter<SelectEvent<D>> for SelectState<D>
+where
+    D: SearchableListDelegate + 'static,
+    <D::Item as SearchableListItem>::Value: PartialEq + Clone,
+{
+}
+
+// longhand: where the keyboard cursor is in the open menu, for previews.
+impl<D> EventEmitter<SelectHighlight<<D::Item as SearchableListItem>::Value>> for SelectState<D>
 where
     D: SearchableListDelegate + 'static,
     <D::Item as SearchableListItem>::Value: PartialEq + Clone,

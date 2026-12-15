@@ -22,9 +22,10 @@ choice, a number, a line of text, a list (one item per line), or a key.
 
 Changes apply at once and are saved at once; there is no Save button. A
 number is saved when you press Enter or leave its field, and one out of
-range is refused, with the range. A choice, a theme or a font opens a list
-to pick from, which you can type in to narrow; moving through themes or
-fonts shows each one as you go, and Escape puts back the one you had.
+range is refused, with the range. A choice, a theme or a font is a
+drop-down list. The theme and font lists have a search field at the top, so
+you can type to narrow them; moving through them with the arrow keys shows
+each theme or font as you go, and Escape puts back the one you had.
 
 A setting you've changed from its default is marked **Changed**, with a
 **Reset** button that puts the default back. Hovering over a setting's name
@@ -53,8 +54,9 @@ Settings** button or Escape brings them back.
 The search field has the keyboard when Settings open. Down moves into the
 results; Up and Down move from setting to setting; Tab moves through a
 setting's controls. Enter on a setting works its control: it flips a
-switch, opens a choice, or goes into a field. In a field, Escape goes back
-to the setting. Escape clears the search, and pressed again goes back to
+switch, opens a drop-down list, or goes into a field. In a field, Escape
+goes back to the setting; in a drop-down list, Enter chooses and Escape
+closes it, and either way the keyboard goes back to the setting. Escape clears the search, and pressed again goes back to
 what you had open before.
 
 The **Leader key** records a key: Enter on it (or a click) and press the

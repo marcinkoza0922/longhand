@@ -174,8 +174,12 @@ impl LonghandApp {
         let appearance =
             cx.observe_window_appearance(window, |_, window, cx| crate::theme::appearance_changed(window.appearance(), cx));
         let mut menus = Self::observe_menus(cx);
-        // Alt held while switching windows isn't Alt alone.
-        menus.push(cx.observe_window_activation(window, |this, _, _| this.not_lone_alt()));
+        // Alt held while switching windows isn't Alt alone, and its release
+        // may never arrive: stop underlining the menus' letters.
+        menus.push(cx.observe_window_activation(window, |this, _, cx| {
+            this.not_lone_alt();
+            this.menu_bar.update(cx, |bar, cx| bar.set_alt_held(false, cx));
+        }));
         let mut this = Self {
             screen: Screen::Welcome,
             error: None,
