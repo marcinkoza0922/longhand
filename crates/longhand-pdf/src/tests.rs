@@ -421,6 +421,16 @@ fn compiles_from_worker_threads() {
 }
 
 #[test]
+fn empty_scenes_get_no_scene_break() {
+    let mut book = sample();
+    let empty = Scene { words: 0, ..scene("empty", Vec::new()) };
+    book.chapters[0].scenes.splice(0..0, [empty.clone(), empty]);
+    for layout in [book_layout(), Layout::Manuscript(manuscript_options())] {
+        assert!(typst_source(&book, &layout) == typst_source(&sample(), &layout));
+    }
+}
+
+#[test]
 fn an_empty_book_still_compiles() {
     let mut book = sample();
     book.chapters.clear();

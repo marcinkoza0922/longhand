@@ -28,8 +28,7 @@ pub(super) fn write(book: &Book) -> String {
         out.push_str("\n# ");
         out.push_str(&heading_text(&inlines(&[Inline::Text(chapter.title.clone())], &mut LineStart::Yes)));
         out.push('\n');
-        let scenes = chapter.scenes.iter().filter(|s| !s.blocks.is_empty());
-        for (i, scene) in scenes.enumerate() {
+        for (i, scene) in chapter.written_scenes().enumerate() {
             if i > 0 {
                 out.push('\n');
                 out.push_str(&scene_break);

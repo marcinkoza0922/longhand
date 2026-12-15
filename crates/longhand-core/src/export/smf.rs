@@ -205,7 +205,7 @@ pub(super) fn body(book: &Book) -> Vec<Para<'_>> {
     let mut out = Vec::new();
     for chapter in &book.chapters {
         out.push(Para { role: Role::ChapterTitle, depth: 0, content: Content::Text(chapter.title.trim()) });
-        for (i, scene) in chapter.scenes.iter().enumerate() {
+        for (i, scene) in chapter.written_scenes().enumerate() {
             if i > 0 {
                 out.push(scene_break(0));
             }
@@ -469,6 +469,17 @@ mod tests {
         assert_eq!(body[5].content, Content::Text("#"));
         assert_eq!(body[12].content, Content::Text("- a list\n- of things"));
         assert_eq!(body.last().unwrap().content, Content::Text("END"));
+    }
+
+    #[test]
+    fn empty_scenes_get_no_scene_break() {
+        let mut book = sample_book();
+        let whole = sample_book();
+        let empty = crate::manuscript::Scene { blocks: Vec::new(), ..book.chapters[0].scenes[0].clone() };
+        for at in [2, 1, 1, 0] {
+            book.chapters[0].scenes.insert(at, empty.clone());
+        }
+        assert_eq!(body(&book), body(&whole));
     }
 
     #[test]
