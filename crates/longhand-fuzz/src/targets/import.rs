@@ -1,0 +1,113 @@
+//! Imports: `import_rtf`, `import_docx`, `import_markdown` (with the split
+//! into chapters and scenes) and `import_scrivener`.
+
+use std::fs;
+use std::io::{Cursor, Write as _};
+
+use longhand_core::import::split::{self, ChapterRule, SourceDoc, SplitRules};
+use longhand_core::import::{ImportPlan, docx, rtf, scrivener};
+use longhand_core::{Slug, manuscript};
+use zip::write::SimpleFileOptions;
+
+use crate::input::{Input, SEPARATOR};
+
+pub fn from_rtf(data: &[u8]) {
+    let converted = rtf::to_markdown(data);
+    manuscript::parse(&converted.markdown);
+    rtf::decode_text(data);
+}
+
+/// Input: `document.xml`, `styles.xml` and `footnotes.xml`, separated; or a
+/// whole DOCX file.
+pub fn from_docx(data: &[u8]) {
+    let doc = if data.starts_with(b"PK") {
+        docx::read(data)
+    } else {
+        let Some(text) = Input::new(data).text() else { return };
+        docx::read(&package(text))
+    };
+    if let Ok(doc) = doc {
+        split_up(&doc, &split::guess_rules(&doc));
+    }
+}
+
+/// Input: the rules (4 bytes), a chapter pattern and the manuscript,
+/// separated.
+pub fn from_markdown(data: &[u8]) {
+    let mut input = Input::new(data);
+    let rule = input.choice(4);
+    let flags = [input.flag(), input.flag(), input.flag()];
+    let Some(text) = input.text() else { return };
+    let (pattern, text) = text.split_once(SEPARATOR).unwrap_or(("Chapter #", text));
+    let doc = split::read_markdown(text);
+    let [scene_at_breaks, scene_at_headings, scene_at_page_breaks] = flags;
+    let chapter = match rule {
+        0 => return split_up(&doc, &split::guess_rules(&doc)),
+        1 => ChapterRule::Heading(1),
+        2 => ChapterRule::Heading(2),
+        _ => ChapterRule::Pattern(pattern.to_owned()),
+    };
+    split_up(&doc, &SplitRules { chapter, scene_at_breaks, scene_at_headings, scene_at_page_breaks });
+}
+
+/// Input: a `.scrivx` file and, separated, a document of it as RTF.
+pub fn from_scrivener(data: &[u8]) {
+    let at = data.windows(SEPARATOR.len()).position(|w| w == SEPARATOR.as_bytes());
+    let (binder, document) = at.and_then(|at| data.split_at_checked(at)).unwrap_or((data, b""));
+    let document = document.strip_prefix(SEPARATOR.as_bytes()).unwrap_or(document);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let scriv = dir.path().join("Fuzz.scriv");
+    // The ids of the fixtures' first documents, in both file layouts.
+    let new = scriv.join("Files/Data/A0000000-0000-4000-8000-000000000003");
+    let old = scriv.join("Files/Docs");
+    for folder in [&new, &old] {
+        fs::create_dir_all(folder).expect("a temporary folder is writable");
+    }
+    for file in [scriv.join("Fuzz.scrivx"), new.join("content.rtf"), old.join("4.rtf"), old.join("4_notes.rtf")] {
+        let contents = if file.extension().is_some_and(|e| e == "scrivx") { binder } else { document };
+        fs::write(file, contents).expect("a temporary folder is writable");
+    }
+    if let Ok(plan) = scrivener::plan(&scriv) {
+        usable(&plan);
+        for file in &plan.research {
+            assert!(file.source.starts_with(&scriv), "{:?} is outside the project", file.source);
+        }
+    }
+}
+
+fn split_up(doc: &SourceDoc, rules: &SplitRules) {
+    let plan = split::split(doc, rules);
+    usable(&plan);
+    for chapter in &plan.chapters {
+        assert!(!chapter.scenes.is_empty(), "chapters without scenes are dropped: {:?}", chapter.title);
+    }
+}
+
+/// What `import::apply` does with a plan won't go wrong.
+fn usable(plan: &ImportPlan) {
+    plan.word_count();
+    for chapter in &plan.chapters {
+        for title in chapter.scenes.iter().map(|s| &s.title).chain([&chapter.title]) {
+            if let Some(id) = Slug::from_title(title) {
+                assert!(Slug::new(id.as_str()).is_ok(), "{title:?} gives the id {id:?}, which isn't valid");
+            }
+        }
+        for scene in &chapter.scenes {
+            manuscript::parse(&scene.prose);
+        }
+    }
+    for path in plan.notes.iter().map(|n| &n.path).chain(plan.research.iter().map(|f| &f.dest)) {
+        let inside = path.components().all(|c| matches!(c, std::path::Component::Normal(_)));
+        assert!(inside, "{path:?} leads outside its folder");
+    }
+}
+
+fn package(parts: &str) -> Vec<u8> {
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for (name, xml) in ["document", "styles", "footnotes"].iter().zip(parts.split(SEPARATOR)) {
+        zip.start_file(format!("word/{name}.xml"), options).expect("writing to memory");
+        zip.write_all(xml.as_bytes()).expect("writing to memory");
+    }
+    zip.finish().expect("writing to memory").into_inner()
+}

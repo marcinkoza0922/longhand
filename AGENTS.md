@@ -23,6 +23,7 @@ novel projects.
 | `crates/longhand-mcp` | `longhand mcp`: the MCP server for agents. No GUI dependencies. |
 | `crates/longhand` | The desktop app (GPUI Kit). Its user manual is `crates/longhand/manual/`. |
 | `crates/longhand-theme` | Theme format, Helix/kitty/Ghostty conversion, semantic palette. No GUI dependencies. |
+| `crates/longhand-fuzz` | Fuzz targets, run by `cargo xtask fuzz` through `fuzz/` (`docs/fuzzing.md`). |
 | `crates/xtask` | Development tools: `cargo xtask help` (e.g. `cargo xtask shot` screenshots the app). |
 | `vendor/` | Vendored third-party crates, if any (see below). |
 
@@ -33,6 +34,7 @@ cargo run -p longhand -- path/to/project
 cargo nextest run --profile agent    # quiet unless something fails
 cargo xtask lint                     # the size and structure rules below
 cargo lint-rs                        # clippy, every crate and target; fails on any warning
+cargo xtask fuzz [TARGET...]         # fuzz parsers, writers, text commands (docs/fuzzing.md)
 ```
 
 Use `cargo nextest`, not `cargo test`. The `agent` profile in
@@ -40,7 +42,8 @@ Use `cargo nextest`, not `cargo test`. The `agent` profile in
 
 ## Lints
 
-The last three commands above must pass before a change is done. Lint levels
+`cargo nextest`, `cargo xtask lint` and `cargo lint-rs` must pass before a
+change is done. Lint levels
 are in `[workspace.lints]` in the root `Cargo.toml`, with a comment on why
 each is there; thresholds and test exemptions are in `clippy.toml`.
 

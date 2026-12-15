@@ -305,6 +305,44 @@ fn round_trips() {
     );
 }
 
+/// `_` can't open or close inside a word, and to CommonMark an accent
+/// written as a separate character is part of one.
+#[test]
+fn bold_italic_beside_a_combining_accent_round_trips() {
+    assert_round_trip("cafe\u{301}***very***\u{301}.");
+    assert_round_trip("“***Very***,” she said—***very***…");
+}
+
+#[test]
+fn emphasis_in_its_own_kind_is_written_once() {
+    let em = |content| Inline::Emphasis(content);
+    let strong = |content| Inline::Strong(content);
+    let cases = [
+        (vec![em(vec![t("a "), em(vec![t("b")]), t(" c")])], "*a b c*"),
+        (vec![em(vec![t("a")]), em(vec![t("b")])], "*ab*"),
+        (vec![strong(vec![em(vec![strong(vec![t("a")])])]), strong(vec![t("b")])], "__*a*b__"),
+        (vec![em(vec![Inline::SmallCaps(vec![em(vec![t("a")])])])], "*[a]{.smallcaps}*"),
+    ];
+    for (content, written) in cases {
+        let scenes = vec![scene("a", vec![Block::Paragraph(content)])];
+        let markdown = write(&book(vec![chapter("one", "One", scenes)], Vec::new()));
+        assert_eq!(body(&markdown), format!("\n# One\n\n{written}\n"));
+    }
+}
+
+#[test]
+fn only_the_spaces_markdown_drops_are_dropped() {
+    assert_round_trip("\u{a0}\u{a0}An indented line.\\\n\u{2003}*And* another.");
+    assert_round_trip("*\u{2003}She* left.");
+}
+
+#[test]
+fn a_line_break_with_nothing_after_it_is_dropped() {
+    let content = vec![t("a"), Inline::LineBreak, t(" "), Inline::LineBreak];
+    let markdown = write(&book(vec![chapter("one", "One", vec![scene("a", vec![Block::Paragraph(content)])])], Vec::new()));
+    assert_eq!(body(&markdown), "\n# One\n\na\n");
+}
+
 #[test]
 fn the_sample_scenes_round_trip() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../xtask/sample/manuscript/scenes");

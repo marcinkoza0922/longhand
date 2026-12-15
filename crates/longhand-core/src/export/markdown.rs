@@ -11,6 +11,9 @@
 
 use crate::manuscript::{Block, Book, Inline};
 
+mod nesting;
+use nesting::simplified;
+
 pub(super) fn write(book: &Book) -> String {
     let mut out = String::from("---\n");
     out.push_str(&format!("title: {}\n", yaml_string(&book.title)));
@@ -107,10 +110,10 @@ fn blocks(blocks: &[Block], scene_break: &str) -> String {
 
 fn block(block: &Block, scene_break: &str) -> String {
     match block {
-        Block::Paragraph(content) => inlines(content, &mut LineStart::Yes),
+        Block::Paragraph(content) => without_last_break(inlines(&simplified(content), &mut LineStart::Yes)),
         Block::Heading { level, content } => {
             let level = usize::from((*level).clamp(2, 6));
-            let text = heading_text(&inlines(content, &mut LineStart::No));
+            let text = heading_text(&inlines(&simplified(content), &mut LineStart::No));
             if text.is_empty() { "#".repeat(level) } else { format!("{} {text}", "#".repeat(level)) }
         }
         Block::Quote(content) => prefix_lines(&blocks(content, scene_break), "> ", ">"),
@@ -121,6 +124,16 @@ fn block(block: &Block, scene_break: &str) -> String {
         }
         Block::Raw(text) => text.trim_end_matches(['\n', '\r']).to_owned(),
     }
+}
+
+/// A paragraph without line breaks at its end, where nothing visible
+/// follows them: the `\` would be read as a backslash.
+fn without_last_break(mut text: String) -> String {
+    let blank = |c: char| c.is_ascii_whitespace() || c == '\u{b}';
+    while let Some((head, _)) = text.rsplit_once("\\\n").filter(|(_, last)| last.chars().all(blank)) {
+        text.truncate(head.len());
+    }
+    text
 }
 
 /// Put `prefix` before each line, or `empty` before an empty one.
@@ -144,6 +157,10 @@ fn heading_text(text: &str) -> String {
     text
 }
 
+/// What Markdown drops at the start of a line. Other spaces (no-break, em)
+/// are the writer's own indentation, and text.
+const INDENT: [char; 2] = [' ', '\t'];
+
 /// Whether the next text starts a line, where block syntax (`#`, `>`,
 /// `1.`…) would be read.
 #[derive(Clone, Copy, PartialEq)]
@@ -155,14 +172,14 @@ enum LineStart {
 fn inlines(content: &[Inline], line_start: &mut LineStart) -> String {
     let mut out = String::new();
     for (i, inline) in content.iter().enumerate() {
-        let next_alphanumeric = match content.get(i + 1) {
-            Some(Inline::Text(t) | Inline::Raw(t)) => t.starts_with(char::is_alphanumeric),
+        let next_in_word = match content.get(i + 1) {
+            Some(Inline::Text(t) | Inline::Raw(t)) => t.starts_with(in_word),
             _ => false,
         };
         match inline {
             Inline::Text(text) => text_into(&mut out, text, line_start),
-            Inline::Emphasis(c) => delimited(&mut out, c, false, next_alphanumeric, line_start),
-            Inline::Strong(c) => delimited(&mut out, c, true, next_alphanumeric, line_start),
+            Inline::Emphasis(c) => delimited(&mut out, c, false, next_in_word, line_start),
+            Inline::Strong(c) => delimited(&mut out, c, true, next_in_word, line_start),
             Inline::SmallCaps(c) => {
                 out.push('[');
                 let mut inner = LineStart::No;
@@ -200,21 +217,22 @@ fn raw_inline(text: &str) -> String {
 /// delimiters, where they don't stop them from counting. Delimiters are
 /// `*`, or `_` where a `*` would run into another delimiter (`***`) and
 /// `_` can still open and close (not inside a word).
-fn delimited(out: &mut String, content: &[Inline], strong: bool, next_alphanumeric: bool, line_start: &mut LineStart) {
+fn delimited(out: &mut String, content: &[Inline], strong: bool, next_in_word: bool, line_start: &mut LineStart) {
     let mut inner = LineStart::No;
     let text = inlines(content, &mut inner);
     let after_leading = text.trim_start();
     let leading = text.strip_suffix(after_leading).unwrap_or_default();
     let trimmed = after_leading.trim_end();
     let trailing = after_leading.strip_prefix(trimmed).unwrap_or_default();
-    if *line_start == LineStart::No {
-        out.push_str(leading);
-    }
+    out.push_str(match *line_start {
+        LineStart::Yes => leading.trim_start_matches(INDENT),
+        LineStart::No => leading,
+    });
     let clash = (out.ends_with('*') && !out.ends_with("\\*"))
         || trimmed.starts_with('*')
         || (trimmed.ends_with('*') && !trimmed.ends_with("\\*"));
-    let underscore_fits = !out.ends_with(char::is_alphanumeric)
-        && !next_alphanumeric
+    let underscore_fits = !out.ends_with(in_word)
+        && !next_in_word
         && trailing.is_empty()
         && !trimmed.starts_with('_')
         && !trimmed.ends_with('_');
@@ -233,13 +251,21 @@ fn delimited(out: &mut String, content: &[Inline], strong: bool, next_alphanumer
     out.push_str(trailing);
 }
 
+/// Whether `_` next to `c` would be inside a word, where it is no delimiter.
+/// To CommonMark that is everything but spaces and punctuation: accents
+/// written as separate characters and control characters too. Punctuation
+/// this doesn't list only means `*` is used.
+fn in_word(c: char) -> bool {
+    !(c.is_whitespace() || c.is_ascii_punctuation() || matches!(c, '“' | '”' | '‘' | '’' | '—' | '–' | '…'))
+}
+
 /// Escape text so it reads back as the same text.
 fn text_into(out: &mut String, text: &str, line_start: &mut LineStart) {
     let text = text.replace(['\n', '\r'], " ");
     let mut text = text.as_str();
     if *line_start == LineStart::Yes {
         // Leading spaces would be dropped, or make an indented code block.
-        text = text.trim_start();
+        text = text.trim_start_matches(INDENT);
         if text.is_empty() {
             return;
         }

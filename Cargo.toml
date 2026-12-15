@@ -1,8 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["crates/longhand-core", "crates/longhand-mcp", "crates/longhand-pdf", "crates/longhand-theme", "crates/longhand", "crates/xtask"]
-# Vendored crates are patched in below, not built or tested as members.
-exclude = ["vendor"]
+members = ["crates/longhand-core", "crates/longhand-fuzz", "crates/longhand-mcp", "crates/longhand-pdf", "crates/longhand-theme", "crates/longhand", "crates/xtask"]
+# Vendored crates are patched in below, not built or tested as members. `fuzz/`
+# is its own workspace: it needs a nightly compiler.
+exclude = ["vendor", "fuzz"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,6 +14,7 @@ publish = false
 
 [workspace.dependencies]
 longhand-core = { path = "crates/longhand-core" }
+longhand-fuzz = { path = "crates/longhand-fuzz" }
 longhand-mcp = { path = "crates/longhand-mcp" }
 longhand-pdf = { path = "crates/longhand-pdf" }
 longhand-theme = { path = "crates/longhand-theme" }

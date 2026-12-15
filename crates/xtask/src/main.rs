@@ -4,6 +4,7 @@
 //!   screenshot the window ([`shot`]). See `.claude/skills/run-longhand/SKILL.md`.
 //! - `export <format>`: export the sample project headlessly ([`export`]).
 //! - `themes update`: refresh the bundled theme snapshots ([`themes`]).
+//! - `fuzz`: run the fuzz targets of `crates/longhand-fuzz` ([`fuzz`]).
 //! - `lint`: check the size and structure rules of `AGENTS.md` ([`lint`]).
 
 // Tests may slice strings, cast with `as` and match with `_`: a panic or a
@@ -20,6 +21,7 @@
 )]
 
 mod export;
+mod fuzz;
 mod import;
 mod lint;
 mod sample;
@@ -104,6 +106,15 @@ Commands:
                              from Helix, kitty-themes and the iTerm2-Color-Schemes release
                              Ghostty pins: the themes all three have. Rewrites SOURCES.toml
                              and EXCLUDED.md. Needs git and the network.
+  fuzz [OPTIONS] [TARGET...] Fuzz the parsers, writers and text commands (all targets, or
+                             those named) and report each kind of failure with a small
+                             input that shows it. Needs nightly and cargo-fuzz; see
+                             docs/fuzzing.md.
+      --list                 List the targets and what each checks
+      --seconds N            How long each target runs (default 60); 0 only looks again at
+                             the failures found before
+      --jobs N               Targets run at once (default: half the cores, at most 6)
+      --max-len N            The longest input tried, in bytes (default 2048)
   lint [--warnings-as-errors]
                              Check the size and structure rules of AGENTS.md: .rs files at
                              most 500 lines and starting with a //! doc; docs at most 3,000
@@ -124,6 +135,7 @@ fn main() -> ExitCode {
         Some("shot") => shot::ShotArgs::parse(rest).and_then(shot::run),
         Some("export") => export::ExportArgs::parse(rest).and_then(export::run),
         Some("themes") => themes::run(rest),
+        Some("fuzz") => fuzz::FuzzArgs::parse(rest).and_then(fuzz::run),
         Some("lint") => lint::run(rest),
         Some("help" | "-h" | "--help") | None => {
             print!("{USAGE}");
