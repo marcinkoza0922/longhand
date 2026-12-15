@@ -84,6 +84,7 @@ See [Prose typography](appearance.md#prose-typography).
 |---|---|---|---|
 | `fullscreen` | `true` | Make the window fullscreen in focus mode. | Settings › Editor › Fullscreen |
 | `dim` | `"paragraph"` | What stays undimmed in focus mode: `"paragraph"`, `"sentence"` (the cursor's sentence), or `"none"` (nothing is dimmed). | Settings › Editor › What stays bright |
+| `measure` | `120` | Line length in focus mode, in characters of the prose font. A longer `[prose]` `measure` is used instead. | Settings › Editor › Line length in focus mode |
 
 See [Focus mode](appearance.md#focus-mode).
 

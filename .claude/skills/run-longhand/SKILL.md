@@ -56,6 +56,15 @@ adding scripts.
   `--wait 12 --keys 'ctrl-alt-m "Two\nlines"'` (typing takes ~60 ms a key,
   so give it time). Standard keymap keys. On the welcome screen too:
   `welcome --keys f1` shoots the manual there.
+- `--hover X,Y` then puts the pointer there, to see what lights up (the app
+  reads `LONGHAND_HOVER`): pixels from the window's top left, under its
+  title bar. `--hover 115,16` is the Format menu.
+- If shots with `--keys` or `--hover` look as if nothing happened, the
+  display may be off (`cat /sys/class/drm/*/dpms`): KWin then draws only a
+  window's first frame. Run the command in a KWin of its own:
+  `dbus-run-session -- kwin_wayland --virtual --width 2560 --height 1440
+  --no-lockscreen --socket longhand-shot --exit-with-session SCRIPT`, with
+  SCRIPT an executable file that runs `cargo xtask shot`.
 - `--export FORMAT` opens the Export dialog (`ctrl-shift-x`, before any
   `--keys`) with that format chosen: `docx`, `odt`, `epub`, `pdf` or `md`;
   `pdf:manuscript` for a PDF in the manuscript layout. To look at the

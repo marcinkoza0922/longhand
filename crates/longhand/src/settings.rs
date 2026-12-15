@@ -31,7 +31,7 @@ mod keys;
 #[cfg(test)]
 mod tests;
 
-pub use source::{ConfigProblem, ConfigSource};
+pub use source::{ConfigProblem, ConfigSource, SettingsSource};
 pub use view::{SettingsEvent, SettingsView};
 
 actions!(

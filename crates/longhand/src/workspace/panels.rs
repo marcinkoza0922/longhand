@@ -227,7 +227,7 @@ impl Workspace {
         let this = cx.entity().downgrade();
         v_resizable("editor-area")
             .with_state(&self.panels.rows)
-            .child(resizable_panel().child(self.render_editor(cx)))
+            .child(resizable_panel().child(self.zoomable(self.render_editor(cx), cx)))
             .child(bottom)
             .on_resize(move |_, window, cx| {
                 this.update(cx, |this, cx| this.on_rows_dragged(window, cx)).ok(); // closing

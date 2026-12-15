@@ -125,7 +125,7 @@ fn views_are_kept_while_another_document_is_shown(cx: &mut TestAppContext) {
 fn row(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> gpui::Bounds<gpui::Pixels> {
     cx.update(|window, cx| window.draw(cx).clear(cx));
     let _ = workspace;
-    cx.debug_bounds("binder-story").expect("the Story row is drawn")
+    cx.debug_bounds("binder-story:").expect("the Story row is drawn")
 }
 
 #[gpui::test]

@@ -2,7 +2,6 @@
 //! Open Recent, Close Project, and About Longhand
 //! (`docs/design/ui/menus.md#smaller-additions`).
 
-use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 
 use super::{LonghandApp, Screen};
@@ -45,58 +44,22 @@ impl LonghandApp {
 
     /// The recent projects in a picker, for the keyboard and the palette.
     pub(super) fn on_open_recent(&mut self, _: &OpenRecent, window: &mut Window, cx: &mut Context<Self>) {
-        let projects = recent_projects::list(cx);
+        let projects = recent_projects::entries(cx);
         let items = projects
             .iter()
-            .map(|path| PickerItem::new(recent_projects::name(path)).detail(recent_projects::display_path(path)))
+            .map(|recent| PickerItem::new(recent.name()).detail(recent_projects::display_path(&recent.path)))
             .collect();
         let this = cx.entity().downgrade();
         Picker::open(
             "Open a recent project…",
             items,
             move |ix, window, cx| {
-                let Some(path) = projects.get(ix).cloned() else { return };
-                this.update(cx, |this, cx| this.open_path(&path, window, cx)).ok();
+                let Some(recent) = projects.get(ix) else { return };
+                this.update(cx, |this, cx| this.open_path(&recent.path, window, cx)).ok();
             },
             window,
             cx,
         );
-    }
-
-    /// The welcome screen's list of recent projects; a click opens one.
-    pub(super) fn render_recent(&self, cx: &App) -> Option<impl IntoElement + use<>> {
-        let projects = recent_projects::list(cx);
-        if projects.is_empty() {
-            return None;
-        }
-        let theme = cx.theme();
-        let (muted, hover) = (theme.muted_foreground, theme.list_hover);
-        let rows = projects.into_iter().enumerate().map(move |(ix, path)| {
-            let shown = recent_projects::display_path(&path);
-            let tip = crate::keys::tip(format!("Open {shown}"));
-            h_flex()
-                .id(("recent-project", ix))
-                .gap_2()
-                .px_2()
-                .py_1()
-                .rounded_md()
-                .cursor_pointer()
-                .hover(move |style| style.bg(hover))
-                .tooltip(tip)
-                .child(div().flex_none().child(recent_projects::name(&path)))
-                .child(div().min_w_0().truncate().text_sm().text_color(muted).child(shown))
-                .on_click(move |_, window, cx| {
-                    window.dispatch_action(OpenRecentProject { path: path.clone() }.boxed_clone(), cx);
-                })
-        });
-        Some(
-            v_flex()
-                .w(px(480.))
-                .max_w_full()
-                .gap_0p5()
-                .child(div().px_2().text_sm().text_color(muted).child("Recent projects"))
-                .children(rows),
-        )
     }
 
     pub(super) fn on_about(&mut self, _: &crate::about::About, window: &mut Window, cx: &mut Context<Self>) {

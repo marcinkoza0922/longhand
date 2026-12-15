@@ -166,13 +166,37 @@ paragraph_spacing = 0.5    # space between paragraphs, in lines
 
 See [The three views](writing.md#the-three-views).
 
+## Zoom
+<!-- keywords: larger text, bigger text, smaller text, magnify, font size, text size, 100% -->
+
+Zoom makes your prose larger or smaller on the screen, for tired eyes or a
+distant chair, without changing anything else: not the size in Settings,
+your files, or what you export.
+
+| To | Press |
+|---|---|
+| Zoom in | {workspace::ZoomIn} |
+| Zoom out | {workspace::ZoomOut} |
+| Go back to 100% | {workspace::ResetZoom} |
+
+They are in **View › Zoom** too, and `Ctrl` with the mouse wheel zooms over
+the page. Zoom goes from 50% to 300%, and the page widens with its text, so
+lines break where they did as long as there is room. The status bar shows
+the zoom when it isn't 100%; click it to go back.
+
+It applies to scenes and to the prose of Codex entries, in every view and in
+focus mode. Each project remembers its own. To change the size for
+good, in every project, set `size` in [Prose typography](#prose-typography).
+
 <!-- m7: check against implementation -->
 ## Focus mode
 <!-- keywords: distraction free, zen mode -->
 
 Focus mode hides everything but your prose: the binder, the inspector, the
 bottom panel, the status bar and the editor's header. The page stays
-in the middle, on its desk, and the window goes fullscreen.
+in the middle, on its desk, and the window goes fullscreen. With the room
+the panels leave, the page is wider: 120 characters to a line, or your own
+line length if that is longer.
 
 Toggle it with **Toggle focus mode** ({workspace::ToggleFocusMode}). The
 same command brings back what was shown before. You can still show a panel
@@ -180,12 +204,13 @@ with its key while in focus mode. Longhand always starts outside focus
 mode.
 
 While in focus mode, text outside the paragraph you're writing in is
-dimmed. Two settings in `config.toml` change this:
+dimmed. Three settings in `config.toml` change how it looks:
 
 ```toml
 [focus]
 fullscreen = true      # false keeps the window as it is
 dim = "paragraph"      # "sentence" dims all but the cursor's sentence; "none" dims nothing
+measure = 120          # line length, in characters; never less than [prose] measure
 ```
 
 <!-- m7: check against implementation -->

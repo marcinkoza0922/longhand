@@ -78,6 +78,7 @@ impl Render for SceneEditor {
         let root = Self::revision_actions(root, cx);
         let root = Self::context_menu_actions(root, cx);
         let this = cx.entity().downgrade();
+        let column = prose_column_width(self.focus_mode, cx);
         Self::annotation_actions(Self::modal_actions(root, cx), cx)
             .on_action(cx.listener(Self::on_toggle_italic))
             .on_action(cx.listener(Self::on_toggle_bold))
@@ -100,10 +101,10 @@ impl Render for SceneEditor {
                     .capture_any_mouse_down(cx.listener(Self::on_typewriter_mouse_down))
                     .capture_any_mouse_up(cx.listener(Self::on_typewriter_mouse_up))
                     .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_typewriter_mouse_up))
-                    .child(crate::page::backdrop(prose_column_width(cx), cx))
+                    .child(crate::page::backdrop(column, cx))
                     .child(self.desk_side("desk-left", cx))
                     .child(
-                    div().debug_selector(|| "sheet".into()).relative().h_full().w_full().max_w(prose_column_width(cx)).child(
+                    div().debug_selector(|| "sheet".into()).relative().h_full().w_full().max_w(column).child(
                         Editor::new(&self.state)
                             .appearance(false)
                             .bordered(false)

@@ -38,6 +38,13 @@ pub const CHROME_SHIFT: f32 = 0.05;
 /// when the theme doesn't say.
 pub const BORDER_MIX: f32 = 0.12;
 pub const INPUT_BORDER_MIX: f32 = 0.18;
+/// The background of a menu or a button under the pointer, from the surface
+/// nearest the text toward the foreground: more in dark themes, where GPUI
+/// Kit draws it at half strength.
+const HOVER_MIX: f32 = 0.1;
+const DARK_HOVER_MIX: f32 = 0.2;
+/// A list row under the pointer.
+const LIST_HOVER_MIX: f32 = 0.06;
 pub const MUTED_MIX: f32 = 0.55;
 pub const SELECTION_MIX: f32 = 0.30;
 
@@ -229,10 +236,13 @@ fn derived(r: &Resolved, semantic: &[Color; 8]) -> BTreeMap<&'static str, Color>
     // borders would be lost on a panel nearer the text.
     let nearer = if fg.contrast(r.panel) < fg.contrast(bg) { r.panel } else { bg };
     set("input.border", nearer.mix(fg, INPUT_BORDER_MIX));
+    // So are the things that light up under the pointer: from the page alone,
+    // a hovered menu or binder row would be the panel's own color.
+    let hovered = |t: f32| nearer.mix(fg, t);
     set("window.border", r.border);
     set("muted.background", r.tint(0.06));
     set("muted.foreground", r.muted);
-    set("accent.background", r.tint(0.08));
+    set("accent.background", hovered(if dark { DARK_HOVER_MIX } else { HOVER_MIX }));
     set("accent.foreground", fg);
     set("accordion.background", bg);
     set("group_box.background", r.tint(0.03));
@@ -274,7 +284,7 @@ fn derived(r: &Resolved, semantic: &[Color; 8]) -> BTreeMap<&'static str, Color>
     set("list.background", bg);
     set("list.even.background", bg);
     set("list.head.background", r.panel);
-    set("list.hover.background", r.tint(0.06));
+    set("list.hover.background", hovered(LIST_HOVER_MIX));
     set("list.active.background", list_active);
     set("list.active.border", r.accent);
     set("list.highlight.foreground", r.accent);

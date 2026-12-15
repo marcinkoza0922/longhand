@@ -136,6 +136,33 @@ impl BinderRef {
         })
     }
 
+    /// What a row of the tree refers to: as [`Self::parse`], and the Story
+    /// row's groups too.
+    pub fn of_row(id: &str) -> Option<Self> {
+        [EVENTS, FACTS, THREADS, FINDINGS].into_iter().find(|group| group.id() == id).or_else(|| Self::parse(id))
+    }
+
+    /// Whether this is the Story row or one under it.
+    pub fn in_story(&self) -> bool {
+        *self == Self::Story || self.story_view().is_some()
+    }
+
+    /// The view of the Story document that shows this row of the Story
+    /// section: a group, or a record in it.
+    pub fn story_view(&self) -> Option<StoryView> {
+        if *self == EVENTS || matches!(self, Self::Event(_)) {
+            Some(StoryView::Timeline)
+        } else if *self == FACTS || matches!(self, Self::Fact(_)) {
+            Some(StoryView::Knowledge)
+        } else if *self == THREADS || matches!(self, Self::Thread(_)) {
+            Some(StoryView::Threads)
+        } else if *self == FINDINGS || matches!(self, Self::Finding(_)) {
+            Some(StoryView::Findings)
+        } else {
+            None
+        }
+    }
+
     /// An event, fact or thread.
     pub fn story(kind: RecordKind, id: Slug) -> Self {
         match kind {

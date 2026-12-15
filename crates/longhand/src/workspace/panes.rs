@@ -110,6 +110,7 @@ impl Render for Workspace {
         let counts = self.word_counts(cx);
         let main = self.render_columns(&counts, window, cx);
         let root = Self::finding_actions(Self::story_doc_actions(v_flex().id("workspace"), cx), cx);
+        let root = self.zoom_actions(root, cx);
         Self::search_actions(Self::revision_actions(root, cx), cx)
             .key_context(CONTEXT)
             .track_focus(&self.focus)

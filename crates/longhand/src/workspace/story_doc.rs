@@ -222,6 +222,60 @@ impl Workspace {
         self.open_view(self.story_doc.last, focus, window, cx);
     }
 
+    /// A click on the name of the Story row or a row under it: the view that
+    /// shows it, with the record selected in it. `twice` (a double-click)
+    /// opens the record's own sheet.
+    pub(super) fn click_story_row(&mut self, row: BinderRef, twice: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if twice && matches!(row, BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_)) {
+            self.open_item(row, true, window, cx);
+        } else if let Some(view) = row.story_view() {
+            self.open_story_row(row, view, window, cx);
+        } else {
+            self.open_story(true, window, cx);
+        }
+    }
+
+    /// Open the `view` of a row under the Story row: a group, or a record,
+    /// which is selected in the view.
+    pub(super) fn open_story_row(
+        &mut self,
+        row: BinderRef,
+        view: StoryView,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let BinderRef::Finding(id) = row {
+            return self.open_finding(id, true, window, cx);
+        }
+        self.open_view(view, true, window, cx);
+        // Not if the open document couldn't be left.
+        let Some(open) = self.open.as_ref().filter(|open| open.target == BinderRef::View(view)) else { return };
+        match (&open.doc, &row) {
+            (Doc::Timeline(v), BinderRef::Event(id)) => v.update(cx, |v, cx| v.reveal(id, cx)),
+            (Doc::Knowledge(v), BinderRef::Fact(id)) => v.update(cx, |v, cx| v.reveal(id, cx)),
+            (Doc::Threads(v), BinderRef::Thread(id)) => v.update(cx, |v, cx| v.reveal_thread(id, cx)),
+            _ => {}
+        }
+        self.story_selection = self.view_selection(cx);
+        self.inspector_dirty = true;
+        self.select_in_binder(&row, cx);
+        cx.notify();
+    }
+
+    /// The selection moved in the open view: if the binder has a record
+    /// selected, it goes along, so a command there (Rename, Delete) is about
+    /// what the view shows.
+    pub(super) fn follow_in_binder(&mut self, selection: Option<&BinderRef>, cx: &mut Context<Self>) {
+        let (Some(selection), Some(target)) = (selection, self.target(cx)) else { return };
+        if target.story_view().is_none() || matches!(target, BinderRef::Group(_)) {
+            return;
+        }
+        // Another kind of record, or a scene: the Story row, rather than
+        // opening a group the writer didn't, or the scene.
+        let same_kind = std::mem::discriminant(selection) == std::mem::discriminant(&target);
+        self.select_in_binder(if same_kind { selection } else { &BinderRef::Story }, cx);
+    }
+
     /// Open the findings with one selected.
     pub(super) fn open_finding(&mut self, id: Slug, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.open_view(StoryView::Findings, focus, window, cx);

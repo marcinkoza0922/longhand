@@ -277,6 +277,13 @@ impl ThreadGraph {
         cx.notify();
     }
 
+    /// Select a thread, by its lane's title.
+    pub fn reveal_thread(&mut self, thread: &Slug, cx: &mut Context<Self>) {
+        if let Some(lane) = self.model.graph.lane_of(Some(thread)) {
+            self.select(Some(Selection::Lane(lane)), cx);
+        }
+    }
+
     fn step(&mut self, step: Step, cx: &mut Context<Self>) {
         let next = match self.selected {
             Some(from) => Some(self.model.graph.step(from, step)),

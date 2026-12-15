@@ -99,7 +99,12 @@ impl Workspace {
     }
 
     pub(super) fn on_open_item(&mut self, _: &OpenItem, window: &mut Window, cx: &mut Context<Self>) {
-        // Groups and sections have nothing to open; everything else opens in the editor area.
+        // The Story row's groups open their views.
+        let row = self.binder.read(cx).selected_item().and_then(|item| BinderRef::of_row(&item.id));
+        if let Some((row, view)) = row.filter(|row| matches!(row, BinderRef::Group(_))).and_then(|r| Some((r.clone(), r.story_view()?))) {
+            return self.open_story_row(row, view, window, cx);
+        }
+        // Other groups and sections have nothing to open; everything else opens in the editor area.
         if let Some(item) = self.target(cx).filter(|item| !matches!(item, BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_))) {
             self.open_item(item, true, window, cx);
             self.on_focus_editor(&FocusEditor, window, cx);
@@ -158,7 +163,7 @@ impl Workspace {
             .child(
                 div()
                     .id("binder-title")
-                    .flex_1()
+                    .debug_selector(|| "binder-title".into())
                     .min_w_0()
                     .py_1()
                     .truncate()
@@ -170,16 +175,20 @@ impl Workspace {
                     .tooltip(crate::keys::tip(tooltip.clone()))
                     .on_click(cx.listener(|this, _, window, cx| this.open_novel_settings(None, None, window, cx))),
             )
+            // Right after the title, which gives way to it when it's long.
             .child(
-                Button::new("binder-novel-settings")
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::Settings)
-                    .tooltip(tooltip)
-                    .on_click(cx.listener(|this, _, window, cx| this.open_novel_settings(None, None, window, cx))),
+                div().debug_selector(|| "binder-novel-settings".into()).flex_none().child(
+                    Button::new("binder-novel-settings")
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::Settings)
+                        .tooltip(tooltip)
+                        .on_click(cx.listener(|this, _, window, cx| this.open_novel_settings(None, None, window, cx))),
+                ),
             )
+            .child(div().flex_1())
             .child(
-                div().debug_selector(|| "binder-hide".into()).child(
+                div().debug_selector(|| "binder-hide".into()).flex_none().child(
                     Button::new("binder-hide")
                         .ghost()
                         .xsmall()
@@ -248,18 +257,22 @@ impl Workspace {
                             .tooltip(crate::keys::tip(message))
                     });
                     let note = notes.get(&item.id).cloned();
-                    // The Story row opens with a click on its name; one on
-                    // its chevron, or on any other group, shows or hides
-                    // what is in it (the tree's own click).
+                    // The Story row and those in it open their view with a
+                    // click on the name; one on the chevron, or on any other
+                    // group, shows or hides what is in it (the tree's own
+                    // click).
                     let name = div().id(("binder-name", ix)).flex_1().min_w_0().text_sm().truncate().child(item.label.clone());
-                    let name = if item.id == BinderRef::Story.id() {
-                        let this = this.clone();
-                        name.debug_selector(|| "binder-story".into()).on_click(move |_, window, cx| {
-                            cx.stop_propagation();
-                            this.update(cx, |this, cx| this.open_story(true, window, cx)).ok(); // gone with its window
-                        })
-                    } else {
-                        name
+                    let name = match BinderRef::of_row(&item.id).filter(BinderRef::in_story) {
+                        Some(row) => {
+                            let this = this.clone();
+                            name.debug_selector(|| format!("binder-{}", item.id)).on_click(move |event, window, cx| {
+                                cx.stop_propagation();
+                                let twice = event.click_count() > 1;
+                                // Gone with its window.
+                                this.update(cx, |this, cx| this.click_story_row(row.clone(), twice, window, cx)).ok();
+                            })
+                        }
+                        None => name,
                     };
                     let color = Section::of_row(&item.id).map(|section| match section {
                         Section::Manuscript => manuscript,

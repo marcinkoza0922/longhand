@@ -40,7 +40,9 @@ especially, the page didn't read as a page.
 - **Chrome stays on the desk side.** The rendered view's formatting
   toolbar spans the pane above the sheet, in the panel color, as today.
 - **Focus mode** keeps the sheet on the desk: there is still an edge to
-  the page when everything else is hidden. Dimming and typewriter
+  the page when everything else is hidden. With the panels gone the sheet
+  is wider: `[focus] measure`, 120 characters, or `[prose] measure` if
+  that is more (at 70 it was lost on a large screen). Dimming and typewriter
   scrolling are unchanged; typewriter scrolling's room after the last line
   is inside the sheet.
 - Each editor pane, when there are splits, has its own sheet.
@@ -99,6 +101,25 @@ with care; the chrome moves away from it:
   panel color. The mark gutter moved 8 px toward the text, clear of the
   sheet's edge.
 
+## Zoom
+
+The size of the prose on screen, apart from its size in the settings
+(added 2026-12-15):
+
+- **What it scales**: the prose of scenes and entity sheets, in every view
+  and in focus mode, with its line height, and the sheet's width, so lines
+  break where they did until the pane is full. Not the binder, the
+  inspector, forms or the manual.
+- **What it leaves alone**: `[prose] size`, the project's files and exports.
+  It is UI state, `zoom` in the project's `ui.toml`, left out at 100%.
+- **Levels**: 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250 and
+  300%, as in browsers.
+- **Ways in**: `workspace::ZoomIn` (`Ctrl+=`, `Ctrl++`), `ZoomOut`
+  (`Ctrl+-`) and `ResetZoom` (`Ctrl+0`), in View › Zoom and the palette;
+  Ctrl and the wheel over the page. In the thread graph the same keys are
+  the graph's own zoom.
+- **The status bar** shows the level when it isn't 100%; a click resets it.
+
 ## Collapsible sidebars
 
 The binder and inspector could be hidden from the keyboard (`Ctrl+Alt+B`,
@@ -106,7 +127,7 @@ The binder and inspector could be hidden from the keyboard (`Ctrl+Alt+B`,
 and no way back but those.
 
 - **A collapse button** on each panel's header: at the right of the
-  binder's title row, after the novel-settings gear; at the right of the
+  binder's title row (the novel-settings gear is at the left, beside the title); at the right of the
   inspector's "INSPECTOR" row. Icons are Lucide's `panel-left-close` and
   `panel-right-close`, added to the app's assets. The tooltip names the command and its key ("Hide binder
   Ctrl+Alt+B"), as every button's does ([Help](help.md)).

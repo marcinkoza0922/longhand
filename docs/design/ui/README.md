@@ -82,4 +82,27 @@ It can also be overridden per project in `longhand.toml` (`[startup] open`).
 Built in milestone 11, with its control in [Settings](settings.md#the-pages).
 The corkboard and the outline aren't built yet; they join the choices when
 they are. `launch` is what Longhand does when started without a project:
-the welcome screen (with the recent projects) or the project open last.
+[the welcome screen](#the-welcome-screen) or the project open last.
+
+## The welcome screen
+
+What Longhand shows until a project is open. It was four buttons over a
+list of folder names; since 2026-12-15 it follows the welcome pages of
+editors such as Kate, and says more:
+
+- **A heading**: an icon, "Welcome to Longhand", what it is, and the version.
+- **Ways to start**, on the left: New project, Open project, Open archive,
+  Import from Scrivener.
+- **Recent projects**, in a box in the middle: each one's title, words, when
+  it was open last ("today", "3 days ago", then the date) and folder. The
+  words and the date are noted when a project opens and when it closes, so
+  no project is read to show them. Clear list
+  (`longhand::ClearRecentProjects`) forgets them all. An empty list says so.
+- **Help**, on the right: the manual, its search, the keyboard reference,
+  the command palette, Settings and About, each with its key in the active
+  keymap.
+- **Show this screen when Longhand starts**, a checkbox for
+  `[startup] launch`.
+
+In a window under 960 px wide the three columns are under each other.
+Everything can be reached with Tab. It is drawn by `app/welcome.rs`.

@@ -299,6 +299,9 @@ Every command, with its key in your keymap.
 <!-- m7: check against implementation -->
 | Command | Key |
 |---|---|
+| **Zoom in** | {workspace::ZoomIn} |
+| **Zoom out** | {workspace::ZoomOut} |
+| **Reset zoom** | {workspace::ResetZoom} |
 | **Toggle focus mode** | {workspace::ToggleFocusMode} |
 | **Toggle typewriter scrolling** | {workspace::ToggleTypewriterScrolling} |
 | **Choose theme…** | {picker::Themes} |

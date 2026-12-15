@@ -31,6 +31,8 @@ pub(crate) struct ShotArgs {
     collapse: Option<String>,
     /// Keys to press once the window is up.
     keys: Option<String>,
+    /// Where in the window to put the pointer, `X,Y`.
+    hover: Option<String>,
     /// A config.toml to start with, instead of the writer's.
     config: Option<PathBuf>,
     /// Files to write into the project while the app runs: (path in the
@@ -139,6 +141,9 @@ pub(crate) fn run(args: ShotArgs) -> Result<()> {
         };
         if let Some(keys) = &keys {
             command.env("LONGHAND_KEYS", keys);
+        }
+        if let Some(at) = &args.hover {
+            command.env("LONGHAND_HOVER", at);
         }
         if let Some(path) = &import {
             command.env("LONGHAND_IMPORT", path);

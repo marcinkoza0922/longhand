@@ -59,7 +59,8 @@ Break (`Ctrl+Shift+Enter`) · Comment (`Ctrl+Alt+M`), Suggestion
 (`Ctrl+Alt+Shift+K`).
 
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
-(`Ctrl+Alt+J`) · Cycle Editor View (`Ctrl+E`), Focus Mode (`Ctrl+Alt+Z`),
+(`Ctrl+Alt+J`) · Cycle Editor View (`Ctrl+E`), Zoom ▸ Zoom In
+(`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom (`Ctrl+0`), Focus Mode (`Ctrl+Alt+Z`),
 Typewriter Scrolling, Revision Marks · Color Theme… (`Ctrl+K Ctrl+T`),
 Keymap ▸ Standard, Helix, Vim (checked: the active one).
 
@@ -123,7 +124,8 @@ Settled while building it:
 - **Open Recent** is also a palette command (`longhand::OpenRecent`), a
   picker over the same list; its items run `longhand::OpenRecentProject`,
   which takes the path and so isn't listed. The list is
-  `~/.local/state/longhand/recent.toml`.
+  `~/.local/state/longhand/recent.toml`: each project's path, title, words
+  and when it was open last.
 - **The commit** in About comes from `build.rs` (`git rev-parse`), when
   built from a checkout.
 
@@ -132,12 +134,12 @@ Settled while building it:
 - **Open Recent and Close Project.** The app keeps the last ten projects
   opened, most recent first, in its state (`~/.local/state`), dropping
   folders that are gone. Open Recent lists them, and the welcome screen
-  shows them under its buttons. Close Project saves, then shows the
+  shows them too. Close Project saves, then shows the
   welcome screen in the same window.
 - **About Longhand**: a small dialog with the version, the commit, the
   license and links to the manual and the source.
-- **The welcome screen** says, under its buttons: "F1 opens the manual ·
-  Ctrl+Shift+P lists every command" (with the active keymap's keys).
+- **The welcome screen** links to the manual, every command and Settings,
+  with the active keymap's keys ([UI](README.md#the-welcome-screen)).
 - **The status bar is clickable.** The word count opens Progress, the
   proposal count opens Review, the revision pass opens Start Revision Pass,
   and a keymap or config problem opens a list of the problems (a click on

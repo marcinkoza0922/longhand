@@ -46,6 +46,7 @@ mod theme;
 mod type_editor;
 mod ui_state;
 mod workspace;
+mod zoom;
 
 use std::path::PathBuf;
 

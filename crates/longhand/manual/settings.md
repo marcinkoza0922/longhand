@@ -97,8 +97,8 @@ Every key and where it is in Settings is listed in
 <!-- keywords: project settings, book settings, longhand.toml, title, author -->
 
 **Novel settings** ({workspace::OpenNovelSettings}, **File › Novel
-Settings…**, or the gear at the right of the binder's top row, beside the
-novel's title; clicking the title opens them too) are this novel's own
+Settings…**, or the gear beside the novel's title, at the top of the
+binder; clicking the title opens them too) are this novel's own
 settings. They are kept in its `longhand.toml`, so they travel with the
 book, are committed with it, and apply whoever opens it.
 **Version control settings…** opens them at the Version control page.

@@ -64,6 +64,8 @@ Commands:
                              comment dialog: 'ctrl-alt-m \"Two\\nlines\"'; on the
                              welcome screen too: 'welcome --keys f1' shows its manual
                              (sets LONGHAND_KEYS for the app)
+      --hover X,Y            Then put the pointer there, in pixels from the window's
+                             top left, under its title bar (sets LONGHAND_HOVER)
       --config FILE          Start with FILE as config.toml, in a private
                              XDG_CONFIG_HOME (default: the writer's own config)
       --panel TAB            Show the bottom panel at a tab: review or diagnostics

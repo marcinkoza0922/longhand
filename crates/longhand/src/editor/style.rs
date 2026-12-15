@@ -93,17 +93,25 @@ pub(crate) fn prose_font(cx: &App) -> SharedString {
     .unwrap_or_else(|| cx.theme().font_family.clone())
 }
 
-/// `[prose]` size and line height, with sane bounds.
+/// `[prose]` size, with the zoom, and line height, with sane bounds.
 pub(crate) fn prose_size(cx: &App) -> (Pixels, f32) {
     let prose = &cx.global::<crate::config::Config>().prose;
-    (px(prose.size.clamp(8., 72.)), prose.line_height.clamp(1., 3.))
+    (px(prose.size.clamp(8., 72.) * crate::zoom::Zoom::get(cx).factor()), prose.line_height.clamp(1., 3.))
 }
 
-/// The width of the prose column, padding included: `[prose] measure`
-/// characters of the prose font at the prose size. A character's width is
-/// the average advance over [`MEASURE_SAMPLE`], as the font draws it;
-/// half the size if the font can't be measured.
-pub(crate) fn prose_column_width(cx: &App) -> Pixels {
+/// Characters a line holds: `[prose] measure`, or in focus mode `[focus]
+/// measure` if that is more.
+fn measure(focus_mode: bool, cx: &App) -> f32 {
+    let config = cx.global::<crate::config::Config>();
+    let wide = if focus_mode { config.focus.measure } else { 0. };
+    config.prose.measure.max(wide).clamp(20., 200.)
+}
+
+/// The width of the prose column, padding included: [`measure`] characters
+/// of the prose font at the size it's drawn. A character's width is the
+/// average advance over [`MEASURE_SAMPLE`], as the font draws it; half the
+/// size if the font can't be measured.
+pub(crate) fn prose_column_width(focus_mode: bool, cx: &App) -> Pixels {
     type Cache = std::collections::HashMap<(SharedString, u32), f32>;
     thread_local!(static AVERAGE: std::cell::RefCell<Cache> = Default::default());
     let (size, _) = prose_size(cx);
@@ -121,6 +129,5 @@ pub(crate) fn prose_column_width(cx: &App) -> Pixels {
             if average > 0. { average } else { f32::from(size) * 0.5 }
         })
     });
-    let measure = cx.global::<crate::config::Config>().prose.measure.clamp(20., 200.);
-    px((measure * average).round() + 2. * TEXT_PADDING)
+    px((measure(focus_mode, cx) * average).round() + 2. * TEXT_PADDING)
 }

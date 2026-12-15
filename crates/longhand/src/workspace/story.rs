@@ -80,12 +80,7 @@ impl Workspace {
                     // Edits to the scene shown before are written first.
                     self.save_now(cx);
                     self.story_selection = selection.clone();
-                    // A finding selected in the binder too: the same one.
-                    if let Some(item @ BinderRef::Finding(_)) = selection
-                        && matches!(self.target(cx), Some(BinderRef::Finding(_)))
-                    {
-                        self.select_in_binder(item, cx);
-                    }
+                    self.follow_in_binder(selection.as_ref(), cx);
                     self.inspector_dirty = true;
                     cx.notify();
                 }

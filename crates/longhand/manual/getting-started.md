@@ -13,14 +13,16 @@ A few ideas run through the whole app:
 ## Creating or opening a project
 <!-- keywords: new novel, new book, start a book, open folder, recent projects -->
 
-When Longhand starts without a project, it shows a welcome screen with four buttons:
+When Longhand starts without a project, it shows a welcome screen. Its buttons, on the left, are the ways to start:
 
 - **New project…** ({longhand::NewProject}) asks for a new folder. Longhand creates it with a first chapter, an empty scene called "Untitled scene", the default entity types (character, location, item, faction and concept) and a first commit. The folder's name becomes the project's title.
 - **Open project…** ({longhand::OpenProject}) asks for an existing project folder.
-- **Open project archive…** ({longhand::OpenArchive}) asks for a `.longhand` file, a whole project in one file, and unpacks it into a folder (see [Project archives](export.md#project-archives)).
-- **Import Scrivener project…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
+- **Open archive…** ({longhand::OpenArchive}) asks for a `.longhand` file, a whole project in one file, and unpacks it into a folder (see [Project archives](export.md#project-archives)).
+- **Import from Scrivener…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
 
-Under the buttons, the welcome screen lists the projects you opened last, most recent first; click one to open it. The same list is in **File › Open Recent**, and **Open recent project…** ({longhand::OpenRecent}) shows it in a picker. Longhand keeps the last ten, and forgets a folder that has been moved or deleted.
+In the middle are the projects you opened last, most recent first, each with its title, its words, when you had it open last and where it is. Click one to open it, or reach it with `Tab` and press `Enter`. **Clear list** empties the list; the projects stay where they are. The same list is in **File › Open Recent**, and **Open recent project…** ({longhand::OpenRecent}) shows it in a picker. Longhand keeps the last ten, and forgets a folder that has been moved or deleted.
+
+On the right are links to this manual, the keyboard reference, every command and Settings, with their keys. At the bottom, untick **Show this screen when Longhand starts** to have Longhand open your last project instead (the same as [**When Longhand starts**](settings.md#startup) in Settings).
 
 These commands also work from inside a project; opening another project saves the current one first. **Close Project** ({longhand::CloseProject}), in the File menu, saves and goes back to the welcome screen. The [command palette](keyboard.md#the-command-palette) works on the welcome screen too, with the commands that apply there.
 
@@ -81,6 +83,7 @@ From left to right, the status bar shows:
 - warnings: files in the project Longhand couldn't read, mistakes in `config.toml` or your keymap, and large files it didn't commit (click one for the list);
 - the number of spelling and grammar issues in the open scene (click to go to the next one) and of open proposals from agents (click to review them);
 - the latest commit;
+- the [zoom](appearance.md#zoom), when it isn't 100% (click to go back to 100%);
 - the editor view (click to switch, as {workspace::CycleEditorView} does);
 - whether your work is saved.
 

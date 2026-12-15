@@ -93,7 +93,8 @@ Both places, their search and the reset buttons are built from it.
   picker does) · Prose font (installed families; the platform's serif by
   default), Size, Line height, Line length (`measure`), Paragraph spacing.
 - **Editor**: Autocorrect, Typewriter scrolling · Focus mode: Fullscreen,
-  What stays bright (`dim`: paragraph, sentence, nothing).
+  What stays bright (`dim`: paragraph, sentence, nothing), Line length in
+  focus mode (`measure`).
 - **Keyboard**: Keymap (Standard, Helix, Vim), Leader key (a key field:
   press the key).
 - **Key bindings** (milestone 12): every command and its keys, to change;
