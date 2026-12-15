@@ -296,6 +296,7 @@ mod import;
 mod leaving;
 mod manual;
 mod novel_settings;
+mod panels;
 mod records;
 mod remote;
 mod research;

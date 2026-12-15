@@ -2,8 +2,8 @@
 //!
 //! Both are terminal palettes: background, foreground, cursor,
 //! selection and the 16 ANSI colors. Longhand derives its UI from them
-//! (`docs/design/ui/themes.md`): panels, borders and muted text by mixing the
-//! background toward the foreground ([`crate::derive`]); the accent is the
+//! (`docs/design/ui/themes.md`): panels by darkening the background, borders
+//! and muted text by mixing it toward the foreground ([`crate::derive`]); the accent is the
 //! ANSI blue, or the cursor color if it's a distinct color; the selection
 //! is the palette's own, or the background mixed toward the accent; info,
 //! success, warning and danger are the ANSI blue, green, yellow and red.

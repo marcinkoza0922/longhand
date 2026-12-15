@@ -1,0 +1,101 @@
+//! The page (`docs/design/ui/page-and-panels.md#the-page`): what the writer
+//! writes is a sheet in the page color, centred on a desk.
+//!
+//! The documents already lay their text out in a centred column; this draws
+//! the sheet and the desk behind it. The column and the sheet have the same
+//! width, so nothing is laid out again to fit.
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::*;
+
+/// The desk that must show on each side for the sheet to have edges; in a
+/// narrower pane the sheet fills it.
+const MIN_DESK: Pixels = px(24.);
+
+/// Where the sheet is in its pane, and whether the desk shows beside it.
+fn sheet_bounds(pane: Bounds<Pixels>, width: Pixels) -> (Bounds<Pixels>, bool) {
+    if pane.size.width < width + MIN_DESK * 2. {
+        return (pane, false);
+    }
+    let left = pane.left() + ((pane.size.width - width) / 2.).floor();
+    (Bounds::new(point(left, pane.top()), size(width, pane.size.height)), true)
+}
+
+/// The desk and, on it, a sheet `width` wide, filling the (relative) parent.
+/// The parent's first child, so the document is drawn over it.
+pub(crate) fn backdrop(width: Pixels, cx: &App) -> impl IntoElement + use<> {
+    let page = cx.theme().background;
+    let crate::theme::PageColors { desk, border } = crate::theme::page_colors(cx);
+    canvas(
+        |_, _, _| {},
+        move |pane, (), window, _| {
+            let (sheet, on_desk) = sheet_bounds(pane, width);
+            if on_desk {
+                window.paint_quad(fill(pane, desk));
+            }
+            window.paint_quad(fill(sheet, page));
+            if on_desk {
+                let side = size(px(1.), sheet.size.height);
+                window.paint_quad(fill(Bounds::new(sheet.origin, side), border));
+                window.paint_quad(fill(Bounds::new(point(sheet.right() - px(1.), sheet.top()), side), border));
+            }
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
+}
+
+/// A line across the sheet, not the desk: between a sheet's form and its
+/// prose.
+pub(crate) fn rule(width: Pixels, cx: &App) -> impl IntoElement + use<> {
+    let border = cx.theme().border;
+    canvas(
+        |_, _, _| {},
+        move |pane, (), window, _| window.paint_quad(fill(sheet_bounds(pane, width).0, border)),
+    )
+    .flex_none()
+    .w_full()
+    .h(px(1.))
+}
+
+/// The space beside a centred column, to its left or right: a click there
+/// runs `on_click`, which should move the keyboard to the document. In a
+/// flex row, before and after the column.
+pub(crate) fn desk_side(
+    id: &'static str,
+    on_click: impl Fn(&mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    div().id(id).debug_selector(move || id.into()).flex_1().min_w_0().on_mouse_down(MouseButton::Left, move |_, window, cx| {
+        on_click(window, cx);
+        // Or the panes around it would take the focus.
+        window.prevent_default();
+        cx.stop_propagation();
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    // Not `use super::*`: GPUI's `test` attribute would come with it.
+    use super::{Bounds, Pixels, point, px, sheet_bounds, size};
+
+    fn pane(width: f32) -> Bounds<Pixels> {
+        Bounds::new(point(px(100.), px(10.)), size(px(width), px(500.)))
+    }
+
+    #[test]
+    fn the_sheet_is_centred_with_desk_on_both_sides() {
+        let (sheet, on_desk) = sheet_bounds(pane(1000.), px(600.));
+        assert!(on_desk);
+        assert_eq!(sheet, Bounds::new(point(px(300.), px(10.)), size(px(600.), px(500.))));
+    }
+
+    #[test]
+    fn a_narrow_pane_is_all_sheet() {
+        assert!(sheet_bounds(pane(648.), px(600.)).1, "just enough desk");
+        for width in [647., 600., 300.] {
+            assert_eq!(sheet_bounds(pane(width), px(600.)), (pane(width), false), "{width}");
+        }
+    }
+}

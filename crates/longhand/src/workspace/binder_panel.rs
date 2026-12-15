@@ -15,7 +15,7 @@ use super::{
     BINDER_CONTEXT, ChangeItemId, ClearBinderFilter, DeleteItem, EditEntityType, FilterBinder, FocusEditor, MarkConfirmed,
     MarkUpToDate, MoveItemDown, MoveItemUp, MoveSceneToChapter, NewCalendar, NewChapter, NewEntity, NewEntityType,
     NewEvent, NewFact, NewScene, NewThread, OpenItem, OpenKnowledge, OpenNovelSettings, OpenProgress, OpenThreads,
-    OpenTimeline, RenameItem, SetSessionGoal, Workspace, format_count,
+    OpenTimeline, RenameItem, SetSessionGoal, ToggleBinder, Workspace, format_count,
 };
 use crate::binder::{self, BinderRef, StoryView};
 
@@ -167,6 +167,16 @@ impl Workspace {
                     .icon(IconName::Settings)
                     .tooltip(tooltip)
                     .on_click(cx.listener(|this, _, window, cx| this.open_novel_settings(None, None, window, cx))),
+            )
+            .child(
+                div().debug_selector(|| "binder-hide".into()).child(
+                    Button::new("binder-hide")
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::PanelLeftClose)
+                        .tooltip(crate::keys::tooltip("Hide binder", &ToggleBinder, cx))
+                        .on_click(cx.listener(|this, _, window, cx| this.set_binder_shown(false, window, cx))),
+                ),
             )
     }
 

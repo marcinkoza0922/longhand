@@ -7,13 +7,13 @@
 - [Menus](menus.md): the menu bar, Open Recent, Close Project, the editor's context menu, the clickable status bar.
 - [Settings](settings.md): the writer's settings page (`config.toml`), with fuzzy search over names and keywords.
 - [Novel settings](novel-settings.md): the novel's settings (`longhand.toml`), a dialog opened from the gear beside its title.
-- [Page and panels](page-and-panels.md): the writing area as a sheet on a desk, its theme colors, and collapsible sidebars with rails (milestone 13).
+- [Page and panels](page-and-panels.md): the writing area as a sheet on a desk, its theme colors, and collapsible sidebars with rails (milestone 13, done).
 
 ## Layout
 
 An IDE-style dock layout (using GPUI Kit docks). Every panel can be toggled
-from the keyboard. Milestone 13 makes the writing area a sheet on a desk
-and gives the panels collapse buttons and rails ([Page and
+from the keyboard. The writing area is a sheet on a desk, and the panels
+have collapse buttons and rails ([Page and
 panels](page-and-panels.md)).
 
 - **Left: Binder.** The structure tree (parts, chapters, scenes), the bible

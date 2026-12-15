@@ -33,6 +33,7 @@ mod keys;
 mod large_files;
 mod manual;
 mod menus;
+mod page;
 mod picker;
 mod progress;
 mod recent_projects;

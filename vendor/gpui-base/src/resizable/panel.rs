@@ -9,7 +9,7 @@ use gpui::{
 
 use crate::{AxisExt, ElementExt, StyledExt as _, h_flex, resizable::PANEL_MIN_SIZE, v_flex};
 
-use super::{ResizableState, ResizeHandleRenderer, resizable_panel, resize_handle};
+use super::{Collapsible, ResizableState, ResizeHandleRenderer, resizable_panel, resize_handle};
 
 pub enum ResizablePanelEvent {
     Resized,
@@ -146,6 +146,10 @@ impl RenderOnce for ResizablePanelGroup {
         let panels_count = self.children.len();
         state.update(cx, |state, cx| {
             state.sync_panels_count(self.axis, panels_count, cx);
+            // longhand: before the visibility, which needs to know what is fixed.
+            state.sync_options(self.children.iter().map(|panel| {
+                (panel.fixed && panel.initial_size.is_some(), panel.collapsible)
+            }));
             state.sync_panel_visibility(self.children.iter().map(|panel| panel.visible), cx);
         });
 
@@ -254,6 +258,8 @@ pub struct ResizablePanel {
     style: StyleRefinement,
     handle_appearance: Option<ResizeHandleRenderer>,
     fixed: bool,
+    // longhand
+    collapsible: Option<Collapsible>,
 }
 
 impl ResizablePanel {
@@ -270,6 +276,7 @@ impl ResizablePanel {
             style: StyleRefinement::default(),
             handle_appearance: None,
             fixed: false,
+            collapsible: None,
         }
     }
 
@@ -304,6 +311,19 @@ impl ResizablePanel {
         self.fixed = true;
         self
     }
+
+    /// longhand: let a drag of this panel's edge collapse it.
+    ///
+    /// While the drag would make the panel narrower than `below`, which is
+    /// less than its minimum, the panel is laid out `size` wide
+    /// ([`ResizableState::collapsing_panel`] says so, for the host to draw it
+    /// as collapsed). Ending the drag there leaves every size as it was before
+    /// the drag, and [`ResizableState::take_collapsed`] tells the host to
+    /// hide the panel; dragging back first undoes it.
+    pub fn collapsible(mut self, below: Pixels, size: Pixels) -> Self {
+        self.collapsible = Some(Collapsible { below, size });
+        self
+    }
 }
 
 impl Styled for ResizablePanel {
@@ -336,6 +356,11 @@ impl RenderOnce for ResizablePanel {
         // A fixed panel needs a size to keep; without one it lays out as usual.
         let fixed = self.fixed && self.initial_size.is_some();
         let previous_panel = state.read(cx).previous_visible_panel(self.panel_ix);
+        // longhand: the size it has while a drag would collapse it.
+        let collapsed_size = self
+            .collapsible
+            .filter(|_| state.read(cx).collapsing == Some(self.panel_ix))
+            .map(|collapsible| collapsible.size);
 
         div()
             .id(("resizable-panel", self.panel_ix))
@@ -378,6 +403,16 @@ impl RenderOnce for ResizablePanel {
             // the first frame of a resize already has its size. Not
             // `flex_none`, which also resets the basis set above.
             .when(fixed, |this| this.flex_grow_0().flex_shrink_0())
+            // longhand
+            .when_some(collapsed_size, |this, size| {
+                this.flex_grow_0()
+                    .flex_shrink_0()
+                    .flex_basis(size)
+                    .map(|this| match self.axis {
+                        Axis::Horizontal => this.min_w(size).max_w(size),
+                        Axis::Vertical => this.min_h(size).max_h(size),
+                    })
+            })
             .on_prepaint({
                 let state = state.clone();
                 move |bounds, _, cx| {
@@ -414,7 +449,8 @@ impl RenderOnce for ResizablePanel {
                                     Axis::Horizontal => pointer.x - panel.bounds.left(),
                                     Axis::Vertical => pointer.y - panel.bounds.top(),
                                 };
-                                state.resize_panel_at_handle(ix, requested_size, window, cx);
+                                // longhand: was `resize_panel_at_handle`.
+                                state.drag_handle(ix, requested_size, window, cx);
                             });
                             cx.new(|_| drag_panel.clone())
                         }),
@@ -483,6 +519,8 @@ impl Element for ResizePanelGroupElement {
                     return;
                 }
                 state.update(cx, |state, cx| {
+                    // longhand
+                    state.cancel_collapsing();
                     state.done_resizing(cx);
                     cx.notify();
                 });
@@ -504,14 +542,15 @@ impl Element for ResizePanelGroupElement {
                 state.update(cx, |state, cx| {
                     let panel = state.panels.get(ix).expect("BUG: invalid panel index");
 
+                    // longhand: was `resize_panel_at_handle`.
                     match axis {
-                        Axis::Horizontal => state.resize_panel_at_handle(
+                        Axis::Horizontal => state.drag_handle(
                             ix,
                             e.position.x - panel.bounds.left(),
                             window,
                             cx,
                         ),
-                        Axis::Vertical => state.resize_panel_at_handle(
+                        Axis::Vertical => state.drag_handle(
                             ix,
                             e.position.y - panel.bounds.top(),
                             window,

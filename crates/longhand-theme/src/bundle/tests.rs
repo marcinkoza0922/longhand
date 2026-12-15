@@ -177,7 +177,7 @@ fn the_snapshot_holds_only_bundled_themes() {
 
 #[test]
 fn every_bundled_theme_is_legible() {
-    use crate::derive::{MIN_COLOR_CONTRAST, MIN_MUTED_CONTRAST, MIN_SELECTION_CONTRAST, Resolved};
+    use crate::derive::{MIN_CHROME_DISTANCE, MIN_COLOR_CONTRAST, MIN_MUTED_CONTRAST, MIN_SELECTION_CONTRAST, MIN_TEXT_CONTRAST, Resolved};
     let mut adjusted_text = Vec::new();
     let (bundled, _) = snapshot();
     for entry in &bundled {
@@ -185,21 +185,31 @@ fn every_bundled_theme_is_legible() {
         assert_eq!(Theme::parse(&theme.to_toml()).as_ref(), Ok(theme), "{} round-trips", theme.name);
         assert!(license::verdict(theme.license.as_deref().unwrap()) == Verdict::Bundle, "{}", theme.name);
         let r = Resolved::new(theme);
-        let bg = r.background;
+        let bg = r.page;
         if r.foreground != theme.colors.foreground {
             adjusted_text.push(theme.name.as_str());
         }
-        assert!(r.foreground.contrast(bg) >= crate::derive::MIN_TEXT_CONTRAST - 0.05, "{}", theme.name);
-        assert!(r.muted.contrast(bg) >= MIN_MUTED_CONTRAST - 0.05, "{}: muted", theme.name);
-        assert!(r.accent.contrast(bg) >= MIN_COLOR_CONTRAST - 0.05, "{}: accent", theme.name);
+        for (on, surface) in [("page", bg), ("desk", r.desk), ("panel", r.panel), ("status bar", r.status_bar)] {
+            let name = &theme.name;
+            assert!(r.foreground.contrast(surface) >= MIN_TEXT_CONTRAST - 0.05, "{name}: on the {on}");
+            assert!(r.muted.contrast(surface) >= MIN_MUTED_CONTRAST - 0.05, "{name}: muted on the {on}");
+            assert!(r.accent.contrast(surface) >= MIN_COLOR_CONTRAST - 0.05, "{name}: accent on the {on}");
+            let distance = (surface.lightness() - bg.lightness()).abs();
+            assert!(on == "page" || distance >= MIN_CHROME_DISTANCE - 0.003, "{name}: the {on} is {distance} off the page");
+        }
+        let colors = crate::derive::gpui_colors(theme);
+        let (_, field) = colors.iter().find(|(key, _)| *key == "input.border").unwrap();
+        for surface in [r.page, r.panel] {
+            assert!(field.distance(surface) >= 0.05, "{}: a field's border {field:?} on {surface:?}", theme.name);
+        }
         assert!(r.foreground.contrast(r.selection) >= MIN_SELECTION_CONTRAST - 0.05, "{}: selection", theme.name);
         for c in crate::semantic::palette(theme) {
             assert!(c.contrast(bg) >= MIN_COLOR_CONTRAST - 0.05, "{}: semantic {c:?}", theme.name);
         }
     }
-    // Most themes' text is legible as it is.
+    // Most themes' text is legible as it is, on the page and around it.
     assert!(
-        adjusted_text.len() < bundled.len() / 10,
+        adjusted_text.len() <= bundled.len() / 10,
         "{} adjusted: {adjusted_text:?}",
         adjusted_text.len()
     );

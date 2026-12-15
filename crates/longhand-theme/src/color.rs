@@ -139,6 +139,17 @@ impl Color {
         self.to_oklch()[1]
     }
 
+    /// OKLCH lightness, 0–1.
+    pub fn lightness(self) -> f32 {
+        self.to_oklab()[0]
+    }
+
+    /// This color with its OKLCH lightness moved by `by`, hue kept.
+    pub fn shift_lightness(self, by: f32) -> Self {
+        let [l, c, h] = self.to_oklch();
+        Self::from_oklch([(l + by).clamp(0., 1.), c, h]).with_alpha(self.a)
+    }
+
     /// Distance in OKLab, about 0.02 for a just noticeable difference.
     pub fn distance(self, other: Color) -> f32 {
         let (a, b) = (self.to_oklab(), other.to_oklab());

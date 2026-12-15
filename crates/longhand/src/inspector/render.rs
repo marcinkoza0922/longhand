@@ -2,6 +2,7 @@
 //! links, form fields, and the `Render` that picks what to show for the
 //! subject.
 
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -10,6 +11,7 @@ use longhand_core::Slug;
 
 use super::{CONTEXT, Colors, Inspector, InspectorEvent, Section, Subject};
 use crate::binder::BinderRef;
+use crate::workspace::ToggleInspector;
 
 impl Inspector {
     /// The next focus handle in drawing order.
@@ -176,11 +178,22 @@ impl Render for Inspector {
             .child(
                 h_flex()
                     .flex_none()
-                    .px_3()
-                    .py_2()
+                    .pl_3()
+                    .pr_1()
+                    .py_1()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child("INSPECTOR"),
+                    .child(div().flex_1().py_1().child("INSPECTOR"))
+                    .child(
+                        div().debug_selector(|| "inspector-hide".into()).child(
+                            Button::new("inspector-hide")
+                                .ghost()
+                                .xsmall()
+                                .icon(IconName::PanelRightClose)
+                                .tooltip(crate::keys::tooltip("Hide inspector", &ToggleInspector, cx))
+                                .on_click(|_, window, cx| window.dispatch_action(ToggleInspector.boxed_clone(), cx)),
+                        ),
+                    ),
             )
             .child(
                 div().flex_1().min_h_0().child(

@@ -2,7 +2,7 @@
 //! `Render` that puts them together.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -97,7 +97,8 @@ impl BottomPanel {
                 Button::new("bottom-panel-close")
                     .ghost()
                     .xsmall()
-                    .icon(IconName::Close)
+                    // `IconName` doesn't have it.
+                    .icon(Icon::empty().path("icons/panel-bottom-close.svg"))
                     .tooltip(crate::keys::tooltip("Hide the panel", &ToggleBottomPanel, cx))
                     .on_click(|_, window, cx| window.dispatch_action(ToggleBottomPanel.boxed_clone(), cx)),
             )
@@ -173,7 +174,7 @@ impl Render for BottomPanel {
             .on_action(cx.listener(Self::on_toggle_history_scope))
             .on_action(cx.listener(Self::on_toggle_history_compare))
             .size_full()
-            .bg(theme.background)
+            .bg(theme.sidebar)
             .text_color(theme.foreground)
             .border_t_1()
             .border_color(theme.border)
