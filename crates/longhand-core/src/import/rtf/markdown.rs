@@ -5,6 +5,7 @@
 //! only where they would: the text should stay readable.
 
 use super::{Atom, Style};
+use crate::import::emphasis::{self, Unit};
 
 /// Write `atoms` as Markdown, ending with a newline unless empty.
 pub(super) fn write(atoms: &[Atom]) -> String {
@@ -71,78 +72,22 @@ fn is_scene_break(line: &[(char, Style)]) -> bool {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Mark {
-    Bold,
-    Italic,
-}
-
-impl Mark {
-    fn text(self) -> &'static str {
-        match self {
-            Mark::Bold => "**",
-            Mark::Italic => "*",
-        }
-    }
-
-    fn of(self, style: Style) -> bool {
-        match self {
-            Mark::Bold => style.bold,
-            Mark::Italic => style.italic,
-        }
-    }
-}
-
 /// One line, trimmed and non-empty, with its emphasis and escapes.
 fn write_line(line: &[(char, Style)]) -> String {
     let chars: Vec<char> = line.iter().map(|(c, _)| *c).collect();
-    let styles = tighten(line);
+    let units: Vec<(Unit, Style)> = line.iter().map(|(c, style)| (Unit::Char(*c), *style)).collect();
+    let mut markers = emphasis::markers(&units).into_iter().peekable();
     let escapes = Escapes::new(&chars);
 
     let mut out = String::with_capacity(chars.len() + 8);
-    let mut open: Vec<Mark> = Vec::new();
-    for (i, &style) in styles.iter().enumerate() {
-        set_style(&mut out, &mut open, style);
+    // One past the end, for the markers that close there.
+    for i in 0..=chars.len() {
+        if let Some((_, marker)) = markers.next_if(|(at, _)| *at == i) {
+            out.push_str(&marker);
+        }
         escapes.write(&chars, i, &mut out);
     }
-    set_style(&mut out, &mut open, Style::default());
     out
-}
-
-/// The styles of a line's characters, with whitespace taking only what
-/// the characters on both sides of it share: emphasis never starts or ends
-/// on a space, so the markers sit tight around words.
-fn tighten(line: &[(char, Style)]) -> Vec<Style> {
-    let mut styles: Vec<Style> = Vec::with_capacity(line.len());
-    let mut runs = line.chunk_by(|a, b| a.0.is_whitespace() == b.0.is_whitespace()).peekable();
-    // The style of the character before the run.
-    let mut before = Style::default();
-    while let Some(run) = runs.next() {
-        if run.first().is_some_and(|(c, _)| c.is_whitespace()) {
-            let after = runs.peek().and_then(|next| next.first()).map_or(Style::default(), |(_, s)| *s);
-            styles.extend(std::iter::repeat_n(before.and(after), run.len()));
-        } else {
-            styles.extend(run.iter().map(|(_, s)| *s));
-        }
-        before = run.last().map_or(Style::default(), |(_, s)| *s);
-    }
-    styles
-}
-
-/// Close and open markers so that `style` applies from here on.
-fn set_style(out: &mut String, open: &mut Vec<Mark>, style: Style) {
-    // Close what ends, innermost first; reopen what continues inside it.
-    if let Some(first_ending) = open.iter().position(|m| !m.of(style)) {
-        for mark in open.drain(first_ending..).rev().collect::<Vec<_>>() {
-            out.push_str(mark.text());
-        }
-    }
-    for mark in [Mark::Bold, Mark::Italic] {
-        if mark.of(style) && !open.contains(&mark) {
-            out.push_str(mark.text());
-            open.push(mark);
-        }
-    }
 }
 
 /// What escaping a line needs, worked out once for the line.

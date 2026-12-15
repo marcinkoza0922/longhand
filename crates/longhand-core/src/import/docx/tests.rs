@@ -23,6 +23,10 @@ fn pack(docx: Docx) -> Vec<u8> {
 /// A DOCX made by hand: `body` goes inside `w:body`, `styles` inside
 /// `w:styles`, `footnotes` inside `w:footnotes`.
 fn raw(body: &str, styles: Option<&str>, footnotes: Option<&str>) -> Vec<u8> {
+    with_endnotes(body, styles, footnotes, None)
+}
+
+fn with_endnotes(body: &str, styles: Option<&str>, footnotes: Option<&str>, endnotes: Option<&str>) -> Vec<u8> {
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let options = zip::write::SimpleFileOptions::default();
     let mut add = |name: &str, text: String| {
@@ -38,6 +42,9 @@ fn raw(body: &str, styles: Option<&str>, footnotes: Option<&str>) -> Vec<u8> {
     }
     if let Some(footnotes) = footnotes {
         add("word/footnotes.xml", format!(r#"<?xml version="1.0"?><w:footnotes {NS}>{footnotes}</w:footnotes>"#));
+    }
+    if let Some(endnotes) = endnotes {
+        add("word/endnotes.xml", format!(r#"<?xml version="1.0"?><w:endnotes {NS}>{endnotes}</w:endnotes>"#));
     }
     zip.finish().unwrap().into_inner()
 }
@@ -335,6 +342,19 @@ fn footnotes_skip_separators() {
     assert_eq!(doc.footnotes.len(), 2);
     assert_eq!(doc.footnotes["1"], "A note\n\nin two paragraphs.");
     assert_eq!(doc.footnotes["2"], "Second.");
+}
+
+/// Word numbers footnotes and endnotes separately: both can have a 1.
+#[test]
+fn endnotes_become_footnotes() {
+    let body = r#"<w:p><w:r><w:t>One.</w:t><w:endnoteReference w:id="1"/><w:t>Two.</w:t><w:footnoteReference w:id="1"/></w:r></w:p>"#;
+    let footnotes = r#"<w:footnote w:id="1"><w:p><w:r><w:t>At the foot.</w:t></w:r></w:p></w:footnote>"#;
+    let endnotes = r#"<w:endnote w:type="separator" w:id="0"><w:p/></w:endnote>
+        <w:endnote w:id="1"><w:p><w:r><w:endnoteRef/><w:t>At the end.</w:t></w:r></w:p></w:endnote>"#;
+    let doc = read(&with_endnotes(body, None, Some(footnotes), Some(endnotes))).unwrap();
+    let plan = split::split(&doc, &split::guess_rules(&doc));
+    let prose = &plan.chapters[0].scenes[0].prose;
+    assert_eq!(prose.trim_end(), "One.[^1]Two.[^2]\n\n[^1]: At the end.\n\n[^2]: At the foot.");
 }
 
 #[test]

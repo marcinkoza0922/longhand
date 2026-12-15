@@ -16,6 +16,7 @@ use crate::scene::SceneStatus;
 use crate::{Error, Project, Result};
 
 pub mod docx;
+mod emphasis;
 pub mod rtf;
 pub mod scrivener;
 pub mod split;

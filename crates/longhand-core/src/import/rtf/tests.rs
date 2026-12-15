@@ -420,3 +420,28 @@ fn runs_in_linear_time_on_pathological_input() {
     }
     assert!(start.elapsed().as_secs() < 20, "took {:?}", start.elapsed());
 }
+
+#[test]
+fn double_byte_characters_may_end_in_an_ascii_character() {
+    // テスト: the second bytes are `e`, `X` and `g`.
+    assert_eq!(md(r"{\rtf1\ansi\ansicpg932 \'83e\'83X\'83g}"), "テスト\n");
+    assert_eq!(md(r"{\rtf1\ansi\ansicpg932 \'83\'65\'83\'58\'83\'67 test}"), "テスト test\n");
+    // ソ and ボ end in a backslash and a brace, which RTF escapes.
+    assert_eq!(md(r"{\rtf1\ansi\ansicpg932 \'83\\\'83\{}"), "ソボ\n");
+    // A font's code page counts, and a line end in the source is nothing.
+    assert_eq!(md("{\\rtf1\\ansi{\\fonttbl{\\f1\\fcharset128 Mincho;}}\\f1 \\'83\r\ne}"), "テ\n");
+    assert_eq!(md(r"{\rtf1\ansi\ansicpg950 \'a5\\}"), "功\n");
+    assert_eq!(md(r"{\rtf1\ansi\ansicpg936 \'81@}"), "丂\n");
+    assert_eq!(md(r"{\rtf1\ansi\ansicpg949 \'81A}"), "갂\n");
+    // A whole character, then ASCII; and code pages with one byte each.
+    assert_eq!(md(r"{\rtf1\ansi\ansicpg932 \'83\'65e}"), "テe\n");
+    assert_eq!(md(r"{\rtf1\ansi\ansicpg932 \'b1e}"), "ｱe\n");
+    assert_eq!(md(r"{\rtf1\ansi\ansicpg1252 caf\'e9e}"), "cafée\n");
+}
+
+#[test]
+fn emphasis_ending_in_punctuation_stays_emphasis() {
+    assert_eq!(md(r"{\rtf1 {\i wait\emdash }he said}"), "*wait*—he said\n");
+    assert_eq!(md(r"{\rtf1 he said{\b \emdash wait}}"), "he said—**wait**\n");
+    assert_eq!(md(r"{\rtf1 {\i 5*}x and {\i Wait!} she said}"), "*5*\\*x and *Wait!* she said\n");
+}

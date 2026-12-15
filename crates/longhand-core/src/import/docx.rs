@@ -1,6 +1,7 @@
 //! Reading a DOCX manuscript into a [`SourceDoc`]
 //! (`docs/design/import-export/import.md`): a forgiving reader over
-//! `word/document.xml`, `styles.xml` and `footnotes.xml` with `quick-xml`.
+//! `word/document.xml`, `styles.xml`, `footnotes.xml` and `endnotes.xml` with
+//! `quick-xml`.
 //!
 //! Our own reader, since docx-rs's hangs on some damaged files. It reads
 //! paragraphs and their runs; italic and bold (direct, from the run's
@@ -8,7 +9,7 @@
 //! headings from outline levels or heading style names; centered
 //! paragraphs; Quote styles; page breaks (`w:br w:type="page"`,
 //! `w:pageBreakBefore`, a section break that starts a new page); line
-//! breaks; and footnotes. Deleted text, field instructions, comments,
+//! breaks; and footnotes and endnotes, both as footnotes. Deleted text, field instructions, comments,
 //! drawings, text boxes, hidden text and tables of contents are left out;
 //! inserted text and field results are kept, and each paragraph of a table
 //! cell is a paragraph. Damaged XML gives an error, never a hang.
@@ -46,6 +47,9 @@ pub fn read(bytes: &[u8]) -> Result<SourceDoc> {
         SourceDoc { blocks: Body::read(&document, "word/document.xml", &styles)?.blocks, ..Default::default() };
     if let Some(xml) = part(&mut zip, "word/footnotes.xml")? {
         doc.footnotes = Body::read(&xml, "word/footnotes.xml", &styles)?.footnotes;
+    }
+    if let Some(xml) = part(&mut zip, "word/endnotes.xml")? {
+        doc.footnotes.extend(Body::read(&xml, "word/endnotes.xml", &styles)?.footnotes);
     }
     Ok(doc)
 }
@@ -110,6 +114,8 @@ enum Element {
     NoBreakHyphen,
     FootnoteReference,
     Footnote,
+    EndnoteReference,
+    Endnote,
     Style,
     StyleName,
     BasedOn,
@@ -147,6 +153,8 @@ fn element_of(e: &BytesStart) -> Element {
         b"noBreakHyphen" => Element::NoBreakHyphen,
         b"footnoteReference" => Element::FootnoteReference,
         b"footnote" => Element::Footnote,
+        b"endnoteReference" => Element::EndnoteReference,
+        b"endnote" => Element::Endnote,
         b"style" => Element::Style,
         b"name" => Element::StyleName,
         b"basedOn" => Element::BasedOn,

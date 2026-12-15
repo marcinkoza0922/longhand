@@ -1,4 +1,5 @@
-//! The DOCX body reader: walks `document.xml`, or `footnotes.xml`, and
+//! The DOCX body reader: walks `document.xml`, `footnotes.xml` or
+//! `endnotes.xml`, and
 //! turns its paragraphs and runs into source blocks and footnotes. Separate
 //! from the package and the element vocabulary in `docx.rs`.
 
@@ -46,8 +47,8 @@ struct Run {
     props: Props,
 }
 
-/// Reads the paragraphs of `document.xml`, or of each footnote in
-/// `footnotes.xml`.
+/// Reads the paragraphs of `document.xml`, or of each note in
+/// `footnotes.xml` or `endnotes.xml`.
 pub(super) struct Body<'s> {
     styles: &'s Styles,
     pub(super) blocks: Vec<SourceBlock>,
@@ -56,7 +57,8 @@ pub(super) struct Body<'s> {
     run: Option<Run>,
     /// Inside a `w:t`: the text so far and whether to keep its spaces.
     text: Option<(String, bool)>,
-    /// Inside a `w:footnote`: its id, or `None` for a separator.
+    /// Inside a `w:footnote` or `w:endnote`: its label, or `None` for a
+    /// separator.
     footnote: Option<Option<String>>,
 }
 
@@ -202,14 +204,14 @@ impl<'s> Body<'s> {
                 };
                 self.push(piece);
             }
-            (Element::FootnoteReference, Some(Element::R)) => {
-                if let Some(id) = attr(e, b"id").filter(|id| !id.is_empty() && !id.contains(char::is_whitespace)) {
-                    self.push(Piece::Raw(format!("[^{id}]")));
+            (Element::FootnoteReference | Element::EndnoteReference, Some(Element::R)) => {
+                if let Some(label) = note_label(element, e).filter(|label| !label.contains(char::is_whitespace)) {
+                    self.push(Piece::Raw(format!("[^{label}]")));
                 }
             }
-            (Element::Footnote, _) => {
+            (Element::Footnote | Element::Endnote, _) => {
                 let separator = attr(e, b"type").is_some_and(|t| t != "normal");
-                self.footnote = Some(attr(e, b"id").filter(|_| !separator));
+                self.footnote = Some(note_label(element, e).filter(|_| !separator));
                 self.blocks.clear();
             }
             _ => {}
@@ -235,15 +237,15 @@ impl<'s> Body<'s> {
                     self.finish(para);
                 }
             }
-            Element::Footnote => {
-                if let Some(Some(id)) = self.footnote.take() {
+            Element::Footnote | Element::Endnote => {
+                if let Some(Some(label)) = self.footnote.take() {
                     let texts: Vec<&str> = self
                         .blocks
                         .iter()
                         .filter(|b| b.kind != SourceKind::PageBreak)
                         .map(|b| b.text.as_str())
                         .collect();
-                    self.footnotes.insert(id, texts.join("\n\n"));
+                    self.footnotes.insert(label, texts.join("\n\n"));
                 }
                 self.blocks.clear();
             }
@@ -266,6 +268,7 @@ impl<'s> Body<'s> {
             | Element::Cr
             | Element::NoBreakHyphen
             | Element::FootnoteReference
+            | Element::EndnoteReference
             | Element::Style
             | Element::StyleName
             | Element::BasedOn
@@ -341,6 +344,14 @@ impl<'s> Body<'s> {
             self.blocks.push(SourceBlock::new(SourceKind::PageBreak, ""));
         }
     }
+}
+
+/// A note's label, from its definition or a reference to it. Word numbers
+/// footnotes and endnotes separately, so an endnote's says which it is.
+fn note_label(element: Element, e: &BytesStart) -> Option<String> {
+    let id = attr(e, b"id").filter(|id| !id.is_empty())?;
+    let endnote = matches!(element, Element::Endnote | Element::EndnoteReference);
+    Some(if endnote { format!("endnote-{id}") } else { id })
 }
 
 /// Work out what a paragraph is from its properties and style.

@@ -134,10 +134,11 @@ pub fn rtf() -> Seeds {
 }
 
 pub fn docx() -> Seeds {
-    let document = r#"<w:document xmlns:w="w"><w:body><w:p><w:pPr><w:pStyle w:val="H"/><w:jc w:val="center"/></w:pPr><w:r><w:t>Chapter One</w:t></w:r></w:p><w:p><w:r><w:rPr><w:i/><w:b w:val="0"/></w:rPr><w:t xml:space="preserve">She </w:t></w:r><w:r><w:t>left.</w:t><w:footnoteReference w:id="2"/><w:br w:type="page"/></w:r></w:p></w:body></w:document>"#;
+    let document = r#"<w:document xmlns:w="w"><w:body><w:p><w:pPr><w:pStyle w:val="H"/><w:jc w:val="center"/></w:pPr><w:r><w:t>Chapter One</w:t></w:r></w:p><w:p><w:r><w:rPr><w:i/><w:b w:val="0"/></w:rPr><w:t xml:space="preserve">She </w:t></w:r><w:r><w:t>left.</w:t><w:footnoteReference w:id="2"/><w:endnoteReference w:id="2"/><w:br w:type="page"/></w:r></w:p></w:body></w:document>"#;
     let styles = r#"<w:styles xmlns:w="w"><w:style w:type="paragraph" w:styleId="H"><w:name w:val="heading 1"/><w:basedOn w:val="N"/><w:rPr><w:b/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="N"><w:name w:val="Quote"/></w:style></w:styles>"#;
     let footnotes = r#"<w:footnotes xmlns:w="w"><w:footnote w:id="2"><w:p><w:r><w:t>Note.</w:t></w:r></w:p></w:footnote></w:footnotes>"#;
-    let mut seeds = bytes([joined(&[document, styles, footnotes])]);
+    let endnotes = r#"<w:endnotes xmlns:w="w"><w:endnote w:id="2"><w:p><w:r><w:t>Another.</w:t></w:r></w:p></w:endnote></w:endnotes>"#;
+    let mut seeds = bytes([joined(&[document, styles, footnotes, endnotes])]);
     let empty = Book {
         id: uuid::Uuid::nil(),
         title: "T".into(),
@@ -242,7 +243,7 @@ pub const RTF: &[&str] = &[
 
 pub const DOCX: &[&str] = &[
     "<w:p>", "</w:p>", "<w:r>", "</w:r>", "<w:t>", "</w:t>", "<w:pPr>", "<w:rPr>", "<w:i/>", "<w:b/>", "<w:br w:type=\"page\"/>", "<w:br/>", "<w:tab/>",
-    "<w:del>", "<w:ins>", "<w:sectPr>", "<w:jc w:val=\"center\"/>", "<w:footnoteReference w:id=\"2\"/>", "<w:basedOn w:val=\"H\"/>", "<![CDATA[", "]]>",
+    "<w:del>", "<w:ins>", "<w:sectPr>", "<w:jc w:val=\"center\"/>", "<w:footnoteReference w:id=\"2\"/>", "<w:endnoteReference w:id=\"2\"/>", "<w:basedOn w:val=\"H\"/>", "<![CDATA[", "]]>",
     "<!--", "-->", "&amp;", "&#x0;", "&#x1F600;", "xml:space=\"preserve\"", "\n=====\n", "<BinderItem UUID=\"", "\" Type=\"Folder\">", "<Children>",
     "</Children>", "<Title>", "</Title>", "</BinderItem>", "<MetaData>", "<FileExtension>", "../", "<LabelID>", "<StatusID>", "ID=\"4\"",
 ];
