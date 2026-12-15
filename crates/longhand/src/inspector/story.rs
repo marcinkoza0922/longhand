@@ -84,7 +84,7 @@ impl Inspector {
         let (focused, text) = (input.focus_handle(cx).is_focused(window), input.value());
         let same = parse_time(&text, info).is_ok_and(|spec| same_time(spec.as_ref(), info.meta.time.as_ref()));
         if reset || !(focused || same) {
-            let text = info.meta.time.as_ref().map(time_text::format).unwrap_or_default();
+            let text = info.meta.time.as_ref().map(|time| time_text::format(time, |id| is_scene(id, info))).unwrap_or_default();
             self.time.update(cx, |input, cx| input.set_value(text, window, cx));
             self.time_error = None;
         }
@@ -452,7 +452,12 @@ fn parse_time(text: &str, info: &SceneInfo) -> Result<Option<TimeSpec>, String> 
     if text.trim().is_empty() {
         return Ok(None);
     }
-    time_text::parse(text, |id| Slug::new(id).is_ok_and(|id| info.scenes.contains(&id))).map(Some)
+    time_text::parse(text, |id| is_scene(id, info)).map(Some)
+}
+
+/// Whether a bare id in a relative time is a scene: a scene has it.
+fn is_scene(id: &str, info: &SceneInfo) -> bool {
+    Slug::new(id).is_ok_and(|id| info.scenes.contains(&id))
 }
 
 /// Whether two times say the same, ignoring keys Longhand doesn't know.

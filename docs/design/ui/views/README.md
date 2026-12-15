@@ -42,14 +42,15 @@ events, facts, threads and calendars.
 
 **Times as text.** Wherever a time is typed (a scene's in the inspector,
 an event's sheet), it is one line, read and written by
-`crate::story::time_text` (`parse(text, is_scene)`, `format(spec)`):
+`crate::story::time_text` (`parse(text, is_scene)`, `format(spec, is_scene)`):
 
 - `1182-01-14T18:00`, `1182-01`, `1182`: `at`.
 - `1157-05 to 1157-07`: `from` and `to`.
 - `after the-wedding + 2d`, `before the-letter - 1d 6h`: relative; the
   offset is optional, and its sign decides (`after x - 2d` is `before x
   2d`). A bare id is a scene's if a scene has it, else an event's;
-  `event:<id>` or `scene:<id>` says which.
+  `event:<id>` or `scene:<id>` says which, and is how `format` writes an
+  id that would otherwise be read as the other.
 - Then optionally `in <calendar id>`, and a label in double quotes:
   `1182-03 to 1182-05 in calder "spring of 1182"`.
 - Empty means no time. What doesn't parse is shown under the field and

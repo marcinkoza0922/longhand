@@ -10,7 +10,8 @@
 //! - then optionally `in <calendar id>`, and a label in double quotes:
 //!   `1182-03 to 1182-05 in calder "spring of 1182"`
 //!
-//! [`format`] writes what [`parse`] reads back.
+//! [`format`] writes what [`parse`] reads back, so it says `event:` or
+//! `scene:` where a bare id would be taken for the other.
 
 use longhand_core::Slug;
 use longhand_core::story::time::{Date, DateText, Relative, TimeSpec, parse_offset};
@@ -55,9 +56,9 @@ pub fn parse(text: &str, is_scene: impl Fn(&str) -> bool) -> Result<TimeSpec, St
     Ok(spec)
 }
 
-/// The text [`parse`] reads back as `spec` (unknown keys aside). An empty
-/// spec gives an empty string.
-pub fn format(spec: &TimeSpec) -> String {
+/// The text [`parse`] reads back as `spec` (unknown keys aside), with the
+/// same `is_scene`. An empty spec gives an empty string.
+pub fn format(spec: &TimeSpec, is_scene: impl Fn(&str) -> bool) -> String {
     let mut out = String::new();
     if let Some(at) = &spec.at {
         out.push_str(at.as_str());
@@ -67,6 +68,8 @@ pub fn format(spec: &TimeSpec) -> String {
         (spec.after.as_ref().map(|r| ("after", '+', r))).or_else(|| spec.before.as_ref().map(|r| ("before", '-', r)))
     {
         let target = match (&relative.event, &relative.scene) {
+            (Some(id), _) if is_scene(id.as_str()) => format!("event:{id}"),
+            (None, Some(id)) if !is_scene(id.as_str()) => format!("scene:{id}"),
             (Some(id), _) | (None, Some(id)) => id.to_string(),
             (None, None) => String::new(),
         };
@@ -156,7 +159,8 @@ mod tests {
     }
 
     fn round_trip(text: &str) -> String {
-        format(&parse(text, |id| id.starts_with("scene")).unwrap())
+        let is_scene = |id: &str| id.starts_with("scene");
+        format(&parse(text, is_scene).unwrap(), is_scene)
     }
 
     #[test]
@@ -189,6 +193,11 @@ mod tests {
         assert_eq!(round_trip("after the-wedding"), "after the-wedding");
         assert_eq!(round_trip("before the-wedding 3h"), "before the-wedding - 3h");
         assert_eq!(round_trip("before the-wedding + 3h"), "after the-wedding + 3h");
+        // The kind is written only where a bare id would be the other one.
+        assert_eq!(round_trip("after event:scene-one + 2d"), "after event:scene-one + 2d");
+        assert_eq!(round_trip("before scene:scene-one"), "before scene-one");
+        assert_eq!(round_trip("before scene:gone - 1d"), "before scene:gone - 1d");
+        assert_eq!(round_trip("after event:the-wedding"), "after the-wedding");
         assert!(parse("after", no_scenes).is_err());
         assert!(parse("after the-wedding + 2 days", no_scenes).is_err());
         assert!(parse("after place:x", no_scenes).is_err());
@@ -200,7 +209,7 @@ mod tests {
         let spec = parse("1182-03 to 1182-05 in calder \"spring of 1182\"", no_scenes).unwrap();
         assert_eq!(spec.calendar.as_ref().unwrap().as_str(), "calder");
         assert_eq!(spec.label.as_deref(), Some("spring of 1182"));
-        assert_eq!(format(&spec), "1182-03 to 1182-05 in calder \"spring of 1182\"");
+        assert_eq!(format(&spec, no_scenes), "1182-03 to 1182-05 in calder \"spring of 1182\"");
         assert_eq!(round_trip("\"the summer\" 1157"), "1157 \"the summer\"");
         assert_eq!(round_trip("after scene-two + 1w in calder"), "after scene-two + 1w in calder");
         assert!(parse("1182 \"open", no_scenes).is_err());
