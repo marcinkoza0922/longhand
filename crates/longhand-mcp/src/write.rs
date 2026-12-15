@@ -334,7 +334,8 @@ pub(crate) fn refused(error: Error) -> String {
         | Error::InvalidSlug(_)
         | Error::NotAProject(_)
         | Error::AlreadyExists(_)
-        | Error::Vcs(_)) => format!("{other}. Nothing was written."),
+        | Error::Vcs(_)
+        | Error::Image { .. }) => format!("{other}. Nothing was written."),
     }
 }
 
