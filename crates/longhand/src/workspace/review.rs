@@ -6,7 +6,6 @@
 use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::resizable::{resizable_panel, v_resizable};
 use gpui_kit::component::{Sizable as _, WindowExt as _};
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -344,7 +343,12 @@ impl Workspace {
     }
 
     pub(super) fn on_toggle_bottom_panel(&mut self, _: &ToggleBottomPanel, window: &mut Window, cx: &mut Context<Self>) {
-        self.show_bottom_panel = !self.show_bottom_panel;
+        self.set_bottom_panel_shown(!self.show_bottom_panel, window, cx);
+    }
+
+    /// Show or hide the bottom panel. The keyboard doesn't stay in a hidden one.
+    pub(super) fn set_bottom_panel_shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_bottom_panel = shown;
         if self.show_bottom_panel {
             self.history_changed(cx);
         }
@@ -410,18 +414,6 @@ impl Workspace {
     }
 
     // ---- Rendering ----------------------------------------------------------
-
-    /// The editor, with the bottom panel under it when it's shown.
-    pub(super) fn render_center(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let editor = self.render_editor(cx);
-        if !self.show_bottom_panel {
-            return editor;
-        }
-        v_resizable("editor-area")
-            .child(resizable_panel().child(editor))
-            .child(resizable_panel().size(px(300.)).size_range(px(120.)..px(900.)).child(self.bottom_panel.clone()))
-            .into_any_element()
-    }
 
     /// "2 proposals" in the status bar, if there are any; clicking it opens
     /// Review.

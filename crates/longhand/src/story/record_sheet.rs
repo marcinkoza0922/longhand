@@ -280,7 +280,7 @@ impl Render for RecordSheet {
         };
         let column =
             v_flex().w_full().max_w(px(WIDTH)).px_6().pt_4().pb_6().gap_3().child(self.render_header(cx)).child(body);
-        tab_moves_focus(
+        let form = tab_moves_focus(
             div()
                 .id("record-sheet")
                 .key_context(CONTEXT)
@@ -295,6 +295,7 @@ impl Render for RecordSheet {
                 .on_action(cx.listener(Self::on_remove))
                 .child(column),
         )
-        .overflow_y_scrollbar()
+        .overflow_y_scrollbar();
+        div().relative().size_full().child(crate::page::backdrop(px(WIDTH), cx)).child(form)
     }
 }

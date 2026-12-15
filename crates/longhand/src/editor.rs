@@ -27,8 +27,8 @@ use longhand_core::markdown::Concealed;
 /// The editor's padding on each side of the text (`px_6`).
 const TEXT_PADDING: f32 = 24.;
 /// Where the mark gutter ends, from the left of the text column: just short
-/// of the text, which starts after the editor's 24 px padding.
-const GUTTER_RIGHT: f32 = 20.;
+/// of the text, and clear of the sheet's edge.
+const GUTTER_RIGHT: f32 = 28.;
 
 pub mod annotations;
 mod autocorrect;

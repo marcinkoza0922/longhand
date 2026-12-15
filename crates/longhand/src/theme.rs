@@ -68,6 +68,22 @@ pub struct ThemeState {
     active: Theme,
     /// Its semantic palette.
     semantic: [Hsla; 8],
+    page: PageColors,
+}
+
+/// What GPUI Kit's theme has no key for: the desk around the sheet, and the
+/// sheet's sides ([`crate::page`]). The page itself is its background.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PageColors {
+    pub desk: Hsla,
+    pub border: Hsla,
+}
+
+impl PageColors {
+    fn new(theme: &Theme) -> Self {
+        let resolved = longhand_theme::derive::Resolved::new(theme);
+        Self { desk: hsla(resolved.desk), border: hsla(resolved.page_border) }
+    }
 }
 
 impl Global for ThemeState {}
@@ -105,6 +121,7 @@ pub fn init(config_dir: Option<&Path>, cx: &mut App) {
         dir,
         active: light.clone(),
         semantic: palette(&light),
+        page: PageColors::new(&light),
     });
     reload(cx);
 }
@@ -275,6 +292,7 @@ pub fn apply(theme: &Theme, cx: &mut App) {
     KitTheme::update(cx, |kit| kit.apply_config(&Rc::new(config)));
     let themes = cx.global_mut::<ThemeState>();
     themes.semantic = palette(theme);
+    themes.page = PageColors::new(theme);
     themes.active = theme.clone();
     cx.refresh_windows();
 }
@@ -293,6 +311,11 @@ pub fn kit_config(theme: &Theme) -> KitThemeConfig {
 /// The theme in use.
 pub fn active(cx: &App) -> &Theme {
     &cx.global::<ThemeState>().active
+}
+
+/// The theme's desk and the sides of its sheet.
+pub fn page_colors(cx: &App) -> PageColors {
+    cx.global::<ThemeState>().page
 }
 
 fn palette(theme: &Theme) -> [Hsla; 8] {

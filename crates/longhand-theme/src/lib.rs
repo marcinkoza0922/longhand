@@ -143,9 +143,18 @@ pub struct Colors {
     pub muted: Option<Color>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub border: Option<Color>,
-    /// The side panels' background.
+    /// The side panels' background, and the bars'.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub panel: Option<Color>,
+    /// The sheet the writer writes on, and views that fill their pane.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<Color>,
+    /// Around the sheet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub desk: Option<Color>,
+    /// The sheet's sides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_border: Option<Color>,
     /// Primary buttons, the focus ring, the current item, links.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accent: Option<Color>,
@@ -198,6 +207,9 @@ impl Colors {
             muted: None,
             border: None,
             panel: None,
+            page: None,
+            desk: None,
+            page_border: None,
             accent: None,
             selection: None,
             cursor: None,

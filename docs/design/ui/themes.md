@@ -87,15 +87,15 @@
   different names (Helix's `gruvbox` is Ghostty's "Gruvbox Dark") are
   listed in `RENAMED` in `crates/longhand-theme/src/bundle/shared.rs`; the
   update fails if a collection no longer has one.
-- **Terminal palettes** (kitty, Ghostty): panels and borders mix the
-  background toward the foreground (about 4% and 12%), muted text about
-  55%; the accent is the ANSI blue, or the cursor color if it's distinct;
+- **Terminal palettes** (kitty, Ghostty): panels are a little darker than
+  the background ([Page and panels](page-and-panels.md#colors)), borders
+  mix it about 12% toward the foreground and muted text about 55%; the accent is the ANSI blue, or the cursor color if it's distinct;
   the selection is the palette's own or the background mixed 30% toward
   the accent; info, success, warning and danger are the ANSI blue, green,
   yellow and red.
 - **The semantic palette** starts from Okabe–Ito (colorblind-safe), eight
   slots `thread-1` … `thread-8`. Each theme shifts their lightness (in
-  OKLCH) until each has at least 3:1 contrast with the background. Thread
+  OKLCH) until each has at least 3:1 contrast with the page. Thread
   colors, revision passes and knowledge states use it; knowledge states
   keep their icons.
 - **Theme picker** ("Choose theme…": `Ctrl+K Ctrl+T`; `leader T`): every
@@ -158,8 +158,8 @@
     `[theme] name = "Gruvbox Dark"` is Helix's "Gruvbox". A configured
     theme that is no longer bundled is reported like any unknown name.
   - **Legibility is enforced, not trusted.** Derivation keeps text at
-    4.5:1 against the background, muted text at 4:1, the
-    accent at 3:1, and selected text at 2.5:1 against the selection
+    4.5:1, muted text at 4:1 and the accent at 3:1 against the page, the
+    desk, the panels and the status bar, and selected text at 2.5:1 against the selection
     (trying smaller mixes toward the accent when a theme's own selection
     is too strong). A test checks every bundled theme.
   - **What derivation leaves to GPUI Kit.** Button variants
@@ -189,8 +189,8 @@
   - **Measure.** Characters are measured as the average advance of a
     sample of English prose (letters, spaces, punctuation) in the prose
     font at the prose size, as GPUI's text system shapes it; the column
-    is `measure` of those plus the editor's padding. Entity and record
-    sheets use the same width. `[prose] font` wins over the
+    is `measure` of those plus the editor's padding. Entity sheets use
+    the same width; record sheets are 820 px, for a fact's rows. `[prose] font` wins over the
     `LONGHAND_PROSE_FONT` variable, which wins over the built-in list of
     serifs. Size is clamped to 8–72 px, line height to 1–3, measure to
     20–200.

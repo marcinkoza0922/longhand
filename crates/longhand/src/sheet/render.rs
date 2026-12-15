@@ -193,22 +193,32 @@ impl EntitySheet {
 
 impl Render for EntitySheet {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let border = cx.theme().border;
+        let width = crate::editor::prose_column_width(cx);
+        let this = cx.entity().downgrade();
+        let desk_side = |id| {
+            let this = this.clone();
+            crate::page::desk_side(id, move |window, cx| {
+                this.update(cx, |this, cx| this.focus(window, cx)).ok(); // gone with its window
+            })
+        };
         let rows: Vec<_> =
             self.fields.iter().enumerate().map(|(ix, field)| self.render_field(ix, field, cx).into_any_element()).collect();
         let column = v_flex()
             .w_full()
-            .max_w(crate::editor::prose_column_width(cx))
+            .max_w(width)
             .px_6()
             .gap_2()
             .children(rows)
             .when(!self.others.is_empty(), |this| this.child(self.render_others(cx)));
-        let header = h_flex()
+        let header = div()
+            .flex()
             .debug_selector(|| "entity-sheet-header".into())
             .flex_none()
             .justify_center()
             .key_context(FIELDS_CONTEXT)
-            .child(div().w_full().max_w(crate::editor::prose_column_width(cx)).px_6().pt_4().pb_2().child(self.render_header(cx)));
+            .child(desk_side("header-desk-left"))
+            .child(div().w_full().max_w(width).px_6().pt_4().pb_2().child(self.render_header(cx)))
+            .child(desk_side("header-desk-right"));
         // As tall as the fields, at most 40% of the sheet, so the prose
         // always has room; the fields scroll inside it. (The scrollbar
         // wrapper takes this element's height, which would otherwise be
@@ -222,17 +232,21 @@ impl Render for EntitySheet {
             .pb_3()
             .flex()
             .justify_center()
-            .child(column);
+            .child(desk_side("fields-desk-left"))
+            .child(column)
+            .child(desk_side("fields-desk-right"));
         let show_form = !self.body.read(cx).focus_mode() || self.form_open;
         v_flex()
             .size_full()
+            .relative()
             .key_context(CONTEXT)
             .on_action(cx.listener(Self::on_focus_fields))
             .on_action(cx.listener(Self::on_focus_prose))
+            .child(crate::page::backdrop(width, cx))
             .when(show_form, |this| {
                 this.child(tab_moves_focus(header))
                     .child(tab_moves_focus(fields).overflow_y_scrollbar())
-                    .child(div().flex_none().h(px(1.)).bg(border))
+                    .child(crate::page::rule(width, cx))
             })
             .child(div().flex_1().min_h_0().child(self.body.clone()))
     }

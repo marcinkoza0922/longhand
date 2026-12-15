@@ -133,6 +133,23 @@ Each is marked with a `// longhand:` comment.
    reaches the `InputEditsEvent` (annotations follow exactly, unlike the
    built-in replace-all, which replaces the whole text). File:
    `src/input/base/state.rs`.
+12. **Collapsing a panel by dragging.** `ResizablePanel::collapsible(below,
+   size)`: a drag that would make the panel narrower than `below` (less than
+   its minimum, where the drag used to stop) lays it out at `size` while it
+   lasts (`ResizableState::collapsing_panel`), and, if released there, puts
+   every panel's size back to what it was before the drag and tells the host
+   to hide the panel (`ResizableState::take_collapsed`). Dragging back first
+   undoes it. The two places that resized on a drag call a new
+   `drag_handle`, which does as before for panels that aren't collapsible.
+   Also, dragging a `fixed` panel while another is hidden records its size
+   as its preference, not its last preference plus what it moved: a fixed
+   panel never stretches over the hidden one's space. Longhand's binder,
+   inspector and bottom panel use it (`docs/design/ui/page-and-panels.md`).
+   And a `fixed` panel that is hidden in its group's first frame keeps its
+   size when it is first shown; it wasn't known to be fixed yet, so it was
+   shrunk to its minimum.
+   Longhand's tests (`crates/longhand/src/workspace/tests/panels.rs`) cover
+   it. Files: `src/resizable/mod.rs`, `src/resizable/panel.rs`.
 
 ## Upstream
 
@@ -140,8 +157,8 @@ Not yet proposed upstream. A cursor-shape option would help any modal
 editor built on GPUI Kit; worth an issue once the API has settled here.
 The same goes for tokens in the code editor (with a `token()` builder on the
 styled `Editor`, which would make change 3 unnecessary), an active-line
-switch, clickable overview-ruler marks, undo-step ids, a typed-text event
-and a public cursor reveal.
+switch, clickable overview-ruler marks, undo-step ids, a typed-text event,
+a public cursor reveal and collapsible resizable panels.
 
 Rows of different heights (change 8) would suit an upstream pull request:
 it is general (any editor can make lines shorter or taller, e.g. for

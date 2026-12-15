@@ -38,7 +38,7 @@ When a project opens, Longhand reopens the item you last had open, with the curs
 The project window has five parts:
 
 - **The binder**, on the left: the manuscript's chapters and scenes, the story bible grouped by type, and the timeline, knowledge and threads. See [the binder](structure.md#the-binder).
-- **The editor area**, in the middle: the open scene, entity sheet, story view or record. See [Writing](writing.md).
+- **The editor area**, in the middle: the open scene, entity sheet, story view or record. What you write is on [a page](appearance.md#the-page), with the desk around it. See [Writing](writing.md).
 - **The inspector**, on the right: details of what is open, such as a scene's title, status and point of view, the characters it mentions and its comments. See [the inspector](structure.md#the-inspector).
 - **The bottom panel**, under the editor, hidden at first: **Review** (agents' proposals and notes) and **Diagnostics** (spelling and grammar). See [Review](agents.md#review) and [spelling and grammar](annotations.md#spelling-and-grammar).
 - **The status bar**, along the bottom.
@@ -52,7 +52,9 @@ Each panel can be shown, hidden and focused from the keyboard:
 | Inspector | {workspace::ToggleInspector} | {workspace::FocusInspector} |
 | Bottom panel | {workspace::ToggleBottomPanel} | {workspace::FocusBottomPanel} |
 
-Longhand remembers which panels were shown the next time you open the project.
+You can also hide a panel with the button at the right of its heading, or by dragging its edge until it closes. A hidden binder or inspector leaves a narrow strip at the edge of the window: click it to bring the panel back. See [Panels](appearance.md#panels).
+
+Longhand remembers which panels were shown, and their sizes, the next time you open the project.
 
 ### The menu bar
 

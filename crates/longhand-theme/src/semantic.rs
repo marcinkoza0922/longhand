@@ -4,10 +4,10 @@
 //!
 //! It starts from Okabe and Ito's colorblind-safe palette. Each theme shifts
 //! the colors' lightness (in OKLCH, keeping hue and chroma) until each has at
-//! least 3:1 contrast with its background. Color is never the only signal:
+//! least 3:1 contrast with its page. Color is never the only signal:
 //! the views that use these also label or mark what they color.
 
-use crate::derive::MIN_COLOR_CONTRAST;
+use crate::derive::{MIN_COLOR_CONTRAST, Surfaces};
 use crate::{Color, Theme};
 
 /// The slot names, as in a thread's `color` key and a theme's `[semantic]`.
@@ -40,9 +40,9 @@ pub fn adjusted(background: Color) -> [Color; 8] {
 }
 
 /// A theme's palette: its `[semantic]` colors as given, the rest adjusted
-/// to its background.
+/// to its page.
 pub fn palette(theme: &Theme) -> [Color; 8] {
-    let mut colors = adjusted(theme.colors.background.with_alpha(1.));
+    let mut colors = adjusted(Surfaces::new(theme).page);
     for (slot, color) in &theme.semantic {
         if let Some(entry) = slot_index(slot).and_then(|i| colors.get_mut(i)) {
             *entry = *color;

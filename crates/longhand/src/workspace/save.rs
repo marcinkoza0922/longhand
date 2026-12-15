@@ -258,7 +258,7 @@ impl Workspace {
         let cursor = self.prose_editor(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
         // Not focus mode's hidden panels: it isn't remembered.
         let (show_binder, show_inspector, show_bottom_panel) = self.chosen_panels();
-        self.ui_state.save(&UiState {
+        let mut state = UiState {
             scene: self.open_scene_id().map(|id| id.to_string()),
             item,
             cursor,
@@ -276,7 +276,10 @@ impl Workspace {
             session: self.writing.running.clone(),
             export: self.export_state.clone(),
             search: self.search.ui_state(cx),
-        });
+            ..UiState::default()
+        };
+        self.panels.save_to(&mut state);
+        self.ui_state.save(&state);
     }
 
     /// The story views' remembered modes, the open view's as it is now.

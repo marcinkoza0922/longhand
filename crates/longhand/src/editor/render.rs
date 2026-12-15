@@ -29,6 +29,22 @@ fn toolbar_button(
         .on_click(move |_, window, cx| window.dispatch_action(dispatch.boxed_clone(), cx))
 }
 
+impl SceneEditor {
+    /// The desk beside the sheet: a click there puts the keyboard in the
+    /// text without moving the cursor, and the wheel scrolls the sheet.
+    fn desk_side(&self, id: &'static str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let this = cx.entity().downgrade();
+        crate::page::desk_side(id, move |window, cx| {
+            this.update(cx, |this, cx| this.focus(window, cx)).ok(); // gone with its window
+        })
+        .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
+            let (size, line_height) = prose_size(cx);
+            let delta = event.delta.pixel_delta(size * line_height).y;
+            this.state.update(cx, |state, cx| state.scroll_by_y_f64(f64::from(delta), cx));
+        }))
+    }
+}
+
 impl Render for SceneEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_modal(cx);
@@ -47,6 +63,7 @@ impl Render for SceneEditor {
             .py_1()
             .border_b_1()
             .border_color(theme.border)
+            .bg(theme.sidebar)
             .child(toolbar_button("fmt-italic", "Italic", "Italic", ToggleItalic, cx))
             .child(toolbar_button("fmt-bold", "Bold", "Bold", ToggleBold, cx))
             .child(toolbar_button("fmt-break", "Scene break", "Insert a scene break", InsertSceneBreak, cx))
@@ -74,6 +91,7 @@ impl Render for SceneEditor {
                     .id("scene-text")
                     .flex_1()
                     .min_h_0()
+                    .relative()
                     .flex()
                     .justify_center()
                     .on_mouse_move(cx.listener(Self::on_pointer_move))
@@ -82,8 +100,10 @@ impl Render for SceneEditor {
                     .capture_any_mouse_down(cx.listener(Self::on_typewriter_mouse_down))
                     .capture_any_mouse_up(cx.listener(Self::on_typewriter_mouse_up))
                     .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_typewriter_mouse_up))
+                    .child(crate::page::backdrop(prose_column_width(cx), cx))
+                    .child(self.desk_side("desk-left", cx))
                     .child(
-                    div().relative().h_full().w_full().max_w(prose_column_width(cx)).child(
+                    div().debug_selector(|| "sheet".into()).relative().h_full().w_full().max_w(prose_column_width(cx)).child(
                         Editor::new(&self.state)
                             .appearance(false)
                             .bordered(false)
@@ -109,7 +129,8 @@ impl Render for SceneEditor {
                     )
                     // Empty revision marks, over the text.
                     .child(div().absolute().top_0().bottom_0().left_0().right_0().child(self.render_caret_marks(cx))),
-                ),
+                )
+                .child(self.desk_side("desk-right", cx)),
             )
             .children(self.render_card(window, cx))
     }

@@ -5,7 +5,13 @@ use std::borrow::Cow;
 
 use gpui_kit::*;
 
-gpui_kit::assets::icon_assets!(ExtraIcons, [Highlighter, MessageSquareText, Pencil, PencilLine, RotateCcw, SpellCheck2, WholeWord, X]);
+gpui_kit::assets::icon_assets!(
+    ExtraIcons,
+    [
+        Highlighter, MessageSquareText, PanelBottomClose, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen,
+        Pencil, PencilLine, RotateCcw, SpellCheck2, WholeWord, X
+    ]
+);
 
 pub struct Assets;
 

@@ -1,4 +1,4 @@
-# Page and panels (milestone 13)
+# Page and panels (milestone 13, done)
 
 Two changes to the window's layout: the writing area becomes a **page**
 that stands apart from the window around it, and the binder and inspector
@@ -7,10 +7,10 @@ from the [Backlog](../backlog.md).
 
 ## The page
 
-Today the prose sits in a centred column on the theme's background, and
-the binder and inspector are on `panel`, which for a derived theme is the
+Before, the prose sat in a centred column on the theme's background, and
+the binder and inspector were on `panel`, which for a derived theme was the
 background mixed only 4% toward the foreground: in most themes, dark ones
-especially, the page doesn't read as a page.
+especially, the page didn't read as a page.
 
 ### A centred sheet on a desk
 
@@ -28,12 +28,14 @@ especially, the page doesn't read as a page.
   dropped.
 - **What gets a sheet**: the documents the writer writes, in every one of
   the three views (Source too): scenes, entity sheets and record sheets
-  (event, fact, thread), which already share the prose width
-  ([Themes](themes.md), *Measure*). An entity sheet's header and fields
+  (event, fact, thread). Scenes and entity sheets have the prose width
+  ([Themes](themes.md), *Measure*), record sheets their own 820 px. An
+  entity sheet's header and fields
   are on the sheet, above its prose.
 - **What doesn't**: the story views, Progress, Settings and the manual are
   views and pages rather than documents. They fill the pane in the page
-  color, as today, with no desk. They are content too; only the chrome is
+  color, with no desk. So do the entity type and calendar editors and
+  Import manuscript's split view. They are content too; only the chrome is
   on the desk color.
 - **Chrome stays on the desk side.** The rendered view's formatting
   toolbar spans the pane above the sheet, in the panel color, as today.
@@ -78,21 +80,35 @@ with care; the chrome moves away from it:
   always derived. Helix has no page color either: `ui.background` is the
   page. The `[overrides]` keys of GPUI Kit's own colors still win over
   everything derived.
-- The numbers (0.04, 0.05, 24 px) are starting values, to be tuned with
-  `cargo xtask shot --theme` across light, dark and high-contrast themes
-  while building it.
+- The numbers (0.04, 0.05, 24 px) were checked with `cargo xtask shot
+  --theme` across light, dark and high-contrast themes, and kept.
+
+**Settled while building it.**
+
+- **The same rule for every token.** A `desk` or `status_bar` a theme sets
+  is kept only if it is 0.04 from the page, like `panel`; otherwise it is
+  the panel's color. A theme that sets a `page` too dark to go darker keeps
+  it, and the chrome is lifted instead.
+- **Field borders** (`input.border`) are mixed 18% toward the foreground
+  from the page or the panel, whichever is nearer the text: fields are on
+  both, and on a panel lighter than a dark page, borders mixed from the
+  page disappeared.
+- **Drawing.** `page::backdrop` paints the desk and the sheet behind a
+  document (`crates/longhand/src/page.rs`); the document's column, of the
+  same width, is laid out over it. The menu bar is chrome too, in the
+  panel color. The mark gutter moved 8 px toward the text, clear of the
+  sheet's edge.
 
 ## Collapsible sidebars
 
-The binder and inspector can be hidden from the keyboard (`Ctrl+Alt+B`,
-`Ctrl+Alt+I`) and from the View menu, but there is no visible way to do it,
+The binder and inspector could be hidden from the keyboard (`Ctrl+Alt+B`,
+`Ctrl+Alt+I`) and from the View menu, but there was no visible way to do it,
 and no way back but those.
 
 - **A collapse button** on each panel's header: at the right of the
   binder's title row, after the novel-settings gear; at the right of the
   inspector's "INSPECTOR" row. Icons are Lucide's `panel-left-close` and
-  `panel-right-close`, added to the app's assets (GPUI Kit's `IconName`
-  has none). The tooltip names the command and its key ("Hide binder
+  `panel-right-close`, added to the app's assets. The tooltip names the command and its key ("Hide binder
   Ctrl+Alt+B"), as every button's does ([Help](help.md)).
 - **A rail** is left on that edge when a panel is collapsed: a strip about
   28 px wide in the panel color, with a border on its inner side and a
@@ -105,13 +121,15 @@ and no way back but those.
   narrower than half its minimum width (binder 80 px, inspector 110 px)
   shows the rail while dragging, and collapses the panel on release.
   Dragging back above the threshold before releasing cancels it. This
-  needs a change to the vendored resizable group (`vendor/gpui-base`),
-  which today clamps the drag at the minimum; marked `// longhand:`.
+  is a change to the vendored resizable group (`vendor/gpui-base`,
+  `ResizablePanel::collapsible`), which clamped the drag at the minimum.
 - **Reopening restores the width** the panel had before it was collapsed.
-- **Widths are kept.** Today panel sizes reset to the defaults on every
-  run. The UI state (`ui.toml`) records `binder_width`, `inspector_width`
+- **Widths are kept.** The UI state (`ui.toml`) records `binder_width`, `inspector_width`
   and `bottom_height` when a drag ends, and they are restored, clamped to
-  each panel's range and to the window, on the next run. Whether a panel is
+  each panel's range and to the window, on the next run. In a window too
+  narrow for them, the binder and inspector give up width in proportion, so
+  the editor keeps 320 px; the widths chosen come back with the room. They
+  no longer grow and shrink with the window. Whether a panel is
   collapsed is kept as it already is (`hide_binder`, `hide_inspector`).
 - **Focus binder and Focus inspector** (`Ctrl+1`, `Ctrl+3`) on a collapsed
   panel open it, as they already do.
@@ -122,6 +140,8 @@ and no way back but those.
   right of its tab bar, and collapses by dragging the same way (below
   60 px). It has no rail: the status bar already reopens it (the proposal
   count, and the keys).
+- **The keyboard** doesn't stay in a panel that is hidden: it goes back to
+  the document.
 - The View menu's Binder, Inspector and Bottom panel entries are unchanged.
 
 ## The manual

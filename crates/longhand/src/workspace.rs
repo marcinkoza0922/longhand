@@ -179,6 +179,8 @@ pub struct Workspace {
     /// Under the editor: Review and Diagnostics (`review`).
     bottom_panel: Entity<BottomPanel>,
     show_bottom_panel: bool,
+    /// The sizes of the three panels around the editor.
+    panels: panels::Panels,
     /// Review's items are stale; rebuilt on the next render.
     review_dirty: bool,
     /// Entity names for links, and short descriptions of entities.
@@ -309,6 +311,7 @@ impl Workspace {
             inspector_dirty: true,
             bottom_panel,
             show_bottom_panel: restored.show_bottom_panel,
+            panels: panels::Panels::new(&restored, cx),
             review_dirty: true,
             linker,
             cards,
@@ -455,6 +458,7 @@ mod leave;
 mod manual;
 mod novel_settings;
 mod open;
+mod panels;
 mod panes;
 mod pickers;
 mod prompt;

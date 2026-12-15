@@ -16,9 +16,39 @@ each be shown or hidden:
 | Inspector | {workspace::ToggleInspector} | {workspace::FocusInspector} |
 | Bottom panel | {workspace::ToggleBottomPanel} | {workspace::FocusBottomPanel} |
 
-{workspace::FocusEditor} returns to the editor. Drag the edge between two
-panels to resize them. Longhand remembers which panels were shown for each
+{workspace::FocusEditor} returns to the editor.
+
+Each panel also has a button that hides it: at the right of the novel's
+title in the binder, of the inspector's heading, and of the bottom panel's
+tabs. Where the binder or the inspector was, a narrow strip stays at the
+edge of the window; click anywhere on it to bring the panel back. The bottom
+panel leaves no strip: use its key, or click the number of proposals in the
+status bar.
+
+Drag the edge between two panels to resize them. If you drag a panel's edge
+until the panel is much narrower than it can be, it closes when you let go;
+drag back before letting go to keep it. When you open it again, it has the
+size it had before.
+
+Longhand remembers which panels were shown, and their sizes, for each
 project.
+
+## The page
+<!-- keywords: sheet, paper, desk, margins, background -->
+
+What you write is on a page: a sheet in the middle of the editor area, in
+the theme's background color, with the darker desk around it. (In some
+themes the desk is lighter than the page.) Scenes, story-bible entries,
+events, facts and threads are all on a page, in each of the
+[three views](writing.md#the-three-views). The timeline and the other story
+views fill the whole area.
+
+The page is as wide as your lines of prose, which `measure` sets (see
+[Prose typography](#prose-typography)). When there's no room for the desk,
+the page fills the editor area.
+
+Clicking on the desk puts the keyboard back in the text, with the cursor
+where it was. The mouse wheel scrolls the page from there too.
 
 <!-- m7: check against implementation -->
 ## Themes
@@ -72,6 +102,24 @@ You can also put Longhand theme files in `~/.config/longhand/themes/`
 yourself. A theme of yours with the same name as a built-in one replaces
 it. A file that can't be read is reported and skipped.
 
+### The page's colors in a theme file
+<!-- keywords: page color, desk color, theme file, write a theme -->
+
+A Longhand theme file can set the colors of the page and what is around it,
+in its `[colors]`:
+
+```toml
+[colors]
+page = "#fcfbf9"         # the page, and views that fill the editor area
+desk = "#edeae4"         # around the page
+page_border = "#e1ded8"  # the page's left and right edges
+panel = "#edeae4"        # the binder, the inspector and the bars
+```
+
+All of them are optional. Without them, the page has the theme's
+`background`, the panels are a little darker, and the desk is the panels'
+color. A `panel` or `desk` too close to the page to tell apart isn't used.
+
 <!-- m7: check against implementation -->
 ### Thread colors and other signals
 <!-- keywords: palette, accessibility, color blind -->
@@ -99,8 +147,8 @@ paragraph_spacing = 0.5    # space between paragraphs, in lines
 ```
 
 - `measure` sets how wide the prose column is: about that many characters
-  of the prose font fit on a line. The column stays centered as the window
-  grows.
+  of the prose font fit on a line. [The page](#the-page) is as wide as the
+  column, and stays in the middle as the window grows.
 - `paragraph_spacing` is the height of the blank line between paragraphs in
   live preview and rendered views, as a fraction of a line. In the source
   view a blank line is always a full line. The blank line is still there:
@@ -113,8 +161,8 @@ See [The three views](writing.md#the-three-views).
 <!-- keywords: distraction free, zen mode -->
 
 Focus mode hides everything but your prose: the binder, the inspector, the
-bottom panel, the status bar and the editor's header. The prose stays
-centered, and the window goes fullscreen.
+bottom panel, the status bar and the editor's header. The page stays
+in the middle, on its desk, and the window goes fullscreen.
 
 Toggle it with **Toggle focus mode** ({workspace::ToggleFocusMode}). The
 same command brings back what was shown before. You can still show a panel

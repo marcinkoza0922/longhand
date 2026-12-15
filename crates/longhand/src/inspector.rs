@@ -327,6 +327,11 @@ impl Inspector {
         cx.notify();
     }
 
+    /// Whether the keyboard is in the inspector.
+    pub fn contains_focus(&self, window: &Window, cx: &App) -> bool {
+        self.focus.contains_focused(window, cx)
+    }
+
     /// Focus the first control: the scene's title, or the first section of
     /// an entity.
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {

@@ -23,7 +23,15 @@ pub struct UiState {
     pub hide_inspector: bool,
     /// The bottom panel (Review, Diagnostics) is shown; hidden by default.
     pub show_bottom_panel: bool,
-    /// Its tab: `review`, `diagnostics`, `history` or `search`.
+    /// How wide the binder and the inspector and how tall the bottom panel
+    /// are, in pixels, once the writer has dragged them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub binder_width: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inspector_width: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bottom_height: Option<f32>,
+    /// The bottom panel's tab: `review`, `diagnostics`, `history` or `search`.
     pub bottom_tab: Option<String>,
     /// History's scope: `document` or `project`.
     pub history_scope: Option<String>,

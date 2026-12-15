@@ -28,10 +28,16 @@ pub const MIN_MUTED_CONTRAST: f32 = 4.;
 /// Minimum contrast between the foreground and the selection under it.
 pub const MIN_SELECTION_CONTRAST: f32 = 2.5;
 
-/// How far panels, borders and muted text are from the background toward the
-/// foreground, when the theme doesn't say.
-pub const PANEL_MIX: f32 = 0.04;
+/// How far the panels and the desk must be from the page in OKLCH lightness
+/// for it to read as a page; a theme's own color that is closer isn't used.
+pub const MIN_CHROME_DISTANCE: f32 = 0.04;
+/// How much darker than the page derived panels are, in OKLCH lightness.
+pub const CHROME_SHIFT: f32 = 0.05;
+
+/// How far borders and muted text are from the page toward the foreground,
+/// when the theme doesn't say.
 pub const BORDER_MIX: f32 = 0.12;
+pub const INPUT_BORDER_MIX: f32 = 0.18;
 pub const MUTED_MIX: f32 = 0.55;
 pub const SELECTION_MIX: f32 = 0.30;
 
@@ -46,11 +52,47 @@ const DEFAULT_ANSI: [Color; 6] = [
     Color::rgb(0x23, 0x9b, 0xa8), // cyan
 ];
 
+/// What things are drawn on: the page, and the chrome that stands apart
+/// from it (`docs/design/ui/page-and-panels.md#colors`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Surfaces {
+    pub page: Color,
+    pub panel: Color,
+    pub desk: Color,
+    pub status_bar: Color,
+}
+
+impl Surfaces {
+    pub fn new(theme: &Theme) -> Self {
+        let c = &theme.colors;
+        let background = c.background.with_alpha(1.);
+        let page = c.page.map_or(background, |p| p.over(background));
+        // A theme's own color, if it stands apart from the page.
+        let apart = |color: Option<Color>, page: Color| {
+            color.map(|c| c.over(page)).filter(|c| (c.lightness() - page.lightness()).abs() >= MIN_CHROME_DISTANCE)
+        };
+        let (page, panel) = match apart(c.panel, page) {
+            Some(panel) => (page, panel),
+            None if page.lightness() >= CHROME_SHIFT => (page, page.shift_lightness(-CHROME_SHIFT)),
+            // Too dark to go darker: the page is lifted off the theme's
+            // background instead, unless the theme chose the page itself.
+            None if c.page.is_none() => (page.shift_lightness(CHROME_SHIFT), page),
+            None => (page, page.shift_lightness(CHROME_SHIFT)),
+        };
+        let or_panel = |color| apart(color, page).unwrap_or(panel);
+        Self { page, panel, desk: or_panel(c.desk), status_bar: or_panel(c.status_bar) }
+    }
+}
+
 /// A theme's base tokens, all set.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Resolved {
     pub mode: Mode,
-    pub background: Color,
+    /// The sheet, and views that fill their pane: GPUI Kit's background.
+    pub page: Color,
+    /// Around the sheet.
+    pub desk: Color,
+    pub page_border: Color,
     pub foreground: Color,
     pub muted: Color,
     pub border: Color,
@@ -71,9 +113,13 @@ pub struct Resolved {
 impl Resolved {
     pub fn new(theme: &Theme) -> Self {
         let c = &theme.colors;
-        let bg = c.background.with_alpha(1.);
-        let fg = c.foreground.over(bg).ensure_contrast(bg, MIN_TEXT_CONTRAST);
-        let legible = |color: Color| color.ensure_contrast(bg, MIN_COLOR_CONTRAST);
+        let Surfaces { page, panel, desk, status_bar } = Surfaces::new(theme);
+        // The page last, so it wins should a theme's surfaces disagree.
+        let readable = |color: Color, min: f32| {
+            [status_bar, panel, desk, page].into_iter().fold(color, |color, surface| color.ensure_contrast(surface, min))
+        };
+        let fg = readable(c.foreground.over(page), MIN_TEXT_CONTRAST);
+        let legible = |color: Color| readable(color, MIN_COLOR_CONTRAST);
         let given = [c.red, c.green, c.yellow, c.blue, c.magenta, c.cyan];
         let mut ansi = DEFAULT_ANSI;
         for (slot, given) in ansi.iter_mut().zip(given) {
@@ -90,29 +136,30 @@ impl Resolved {
         let [red, green, yellow, blue, _, _] = ansi;
         let accent = legible(c.accent.unwrap_or(blue));
         let selection =
-            c.selection.map(|s| s.over(bg)).filter(|s| fg.contrast(*s) >= MIN_SELECTION_CONTRAST).unwrap_or_else(
+            c.selection.map(|s| s.over(page)).filter(|s| fg.contrast(*s) >= MIN_SELECTION_CONTRAST).unwrap_or_else(
                 || {
                     // Toward the accent, less if the text wouldn't read on it.
                     let mixes = [SELECTION_MIX, 0.25, 0.2, 0.15, 0.1];
                     mixes
-                        .map(|t| bg.mix(accent, t))
+                        .map(|t| page.mix(accent, t))
                         .into_iter()
                         .find(|s| fg.contrast(*s) >= MIN_SELECTION_CONTRAST)
-                        .unwrap_or(bg.mix(accent, 0.1))
+                        .unwrap_or(page.mix(accent, 0.1))
                 },
             );
-        let panel = c.panel.unwrap_or_else(|| bg.mix(fg, PANEL_MIX));
         Self {
             mode: theme.mode(),
-            background: bg,
+            page,
+            desk,
+            page_border: c.page_border.unwrap_or_else(|| page.mix(fg, BORDER_MIX)),
             foreground: fg,
-            muted: c.muted.unwrap_or_else(|| bg.mix(fg, MUTED_MIX)).ensure_contrast(bg, MIN_MUTED_CONTRAST),
-            border: c.border.unwrap_or_else(|| bg.mix(fg, BORDER_MIX)),
+            muted: readable(c.muted.unwrap_or_else(|| page.mix(fg, MUTED_MIX)), MIN_MUTED_CONTRAST),
+            border: c.border.unwrap_or_else(|| page.mix(fg, BORDER_MIX)),
             panel,
             accent,
             selection,
-            cursor: c.cursor.unwrap_or(fg).ensure_contrast(bg, MIN_COLOR_CONTRAST),
-            status_bar: c.status_bar.unwrap_or(panel),
+            cursor: c.cursor.unwrap_or(fg).ensure_contrast(page, MIN_COLOR_CONTRAST),
+            status_bar,
             info: legible(c.info.unwrap_or(blue)),
             success: legible(c.success.unwrap_or(green)),
             warning: legible(c.warning.unwrap_or(yellow)),
@@ -122,15 +169,15 @@ impl Resolved {
         }
     }
 
-    /// `t` of the way from the background to the foreground.
+    /// `t` of the way from the page to the foreground.
     fn tint(&self, t: f32) -> Color {
-        self.background.mix(self.foreground, t)
+        self.page.mix(self.foreground, t)
     }
 
-    /// Text on a button of this color: the background or the foreground,
+    /// Text on a button of this color: the page or the foreground,
     /// whichever reads better.
     fn on(&self, color: Color) -> Color {
-        color.best_text(&[self.background, self.foreground])
+        color.best_text(&[self.page, self.foreground])
     }
 }
 
@@ -162,7 +209,7 @@ pub fn gpui_color_map(theme: &Theme) -> BTreeMap<&'static str, String> {
 
 fn derived(r: &Resolved, semantic: &[Color; 8]) -> BTreeMap<&'static str, Color> {
     let dark = r.mode.is_dark();
-    let (bg, fg) = (r.background, r.foreground);
+    let (bg, fg) = (r.page, r.foreground);
     let hover = |c: Color| c.mix(bg, 0.12);
     let active = |c: Color| c.mix(if dark { Color::BLACK } else { fg }, 0.15);
     let [red, green, yellow, blue, magenta, cyan] = r.ansi;
@@ -178,7 +225,10 @@ fn derived(r: &Resolved, semantic: &[Color; 8]) -> BTreeMap<&'static str, Color>
     set("background", bg);
     set("foreground", fg);
     set("border", r.border);
-    set("input.border", r.tint(0.18));
+    // Fields are on the page and on the panels; from the page alone, their
+    // borders would be lost on a panel nearer the text.
+    let nearer = if fg.contrast(r.panel) < fg.contrast(bg) { r.panel } else { bg };
+    set("input.border", nearer.mix(fg, INPUT_BORDER_MIX));
     set("window.border", r.border);
     set("muted.background", r.tint(0.06));
     set("muted.foreground", r.muted);

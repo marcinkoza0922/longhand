@@ -1,7 +1,6 @@
-//! The panes: laying out the binder, the editor area, the inspector and the
-//! status bar (`Render`), and showing, hiding and focusing them.
+//! The panes: the window's content (`Render`), what is in the editor area,
+//! and showing, hiding and focusing the panels (`panels` lays them out).
 
-use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -11,10 +10,8 @@ use super::{
 };
 
 impl Workspace {
-    fn on_toggle_binder(&mut self, _: &ToggleBinder, _: &mut Window, cx: &mut Context<Self>) {
-        self.show_binder = !self.show_binder;
-        self.persist_ui_state(cx);
-        cx.notify();
+    fn on_toggle_binder(&mut self, _: &ToggleBinder, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_binder_shown(!self.show_binder, window, cx);
     }
 
     fn on_cycle_view(&mut self, _: &CycleEditorView, _: &mut Window, cx: &mut Context<Self>) {
@@ -56,11 +53,8 @@ impl Workspace {
         self.on_focus_editor(&FocusEditor, window, cx);
     }
 
-    fn on_toggle_inspector(&mut self, _: &ToggleInspector, _: &mut Window, cx: &mut Context<Self>) {
-        self.show_inspector = !self.show_inspector;
-        self.inspector_dirty = true;
-        self.persist_ui_state(cx);
-        cx.notify();
+    fn on_toggle_inspector(&mut self, _: &ToggleInspector, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_inspector_shown(!self.show_inspector, window, cx);
     }
 
     fn on_focus_inspector(&mut self, _: &FocusInspector, window: &mut Window, cx: &mut Context<Self>) {
@@ -112,26 +106,7 @@ impl Render for Workspace {
         }
         self.sync_bottom_panel(cx);
         let counts = self.word_counts(cx);
-        let main = if self.show_binder || self.show_inspector {
-            let mut panels = h_resizable("workspace");
-            if self.show_binder {
-                panels = panels.child(
-                    resizable_panel()
-                        .size(px(260.))
-                        .size_range(px(160.)..px(520.))
-                        .child(self.render_binder(&counts, cx)),
-                );
-            }
-            panels = panels.child(resizable_panel().child(self.render_center(cx)));
-            if self.show_inspector {
-                panels = panels.child(
-                    resizable_panel().size(px(300.)).size_range(px(220.)..px(560.)).child(self.inspector.clone()),
-                );
-            }
-            panels.into_any_element()
-        } else {
-            self.render_center(cx)
-        };
+        let main = self.render_columns(&counts, window, cx);
         Self::search_actions(Self::revision_actions(v_flex().id("workspace"), cx), cx)
             .key_context(CONTEXT)
             .track_focus(&self.focus)

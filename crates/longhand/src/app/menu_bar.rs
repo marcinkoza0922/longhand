@@ -100,7 +100,7 @@ impl LonghandApp {
                 .px_1()
                 .border_b_1()
                 .border_color(theme.border)
-                .bg(theme.background)
+                .bg(theme.title_bar)
                 .child(self.menu_bar.clone())
         })
     }

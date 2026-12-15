@@ -37,6 +37,13 @@ pub struct ResizableState {
     sizes: Vec<Pixels>,
     resizing_panel_ix: Option<usize>,
     bounds: Bounds<Pixels>,
+    // longhand: dragging to collapse (`ResizablePanel::collapsible`).
+    /// The panel the drag in progress would collapse if it ended now.
+    collapsing: Option<usize>,
+    /// The panel the last drag collapsed, until the host takes it.
+    collapsed: Option<usize>,
+    /// Each panel's preferred and measured size when the drag began.
+    drag_start: Option<Vec<(Option<Pixels>, Pixels)>>,
 }
 
 impl Default for ResizableState {
@@ -47,6 +54,9 @@ impl Default for ResizableState {
             sizes: vec![],
             resizing_panel_ix: None,
             bounds: Bounds::default(),
+            collapsing: None,
+            collapsed: None,
+            drag_start: None,
         }
     }
 }
@@ -82,6 +92,109 @@ impl ResizableState {
     /// the drag rather than relying on a notification when it starts.
     pub fn is_resizing(&self) -> bool {
         self.resizing_panel_ix.is_some()
+    }
+
+    /// longhand: the panel the drag in progress would collapse if it ended
+    /// now: its edge is past its [`ResizablePanel::collapsible`] threshold. It
+    /// is laid out at its collapsed size meanwhile.
+    pub fn collapsing_panel(&self) -> Option<usize> {
+        self.collapsing
+    }
+
+    /// longhand: the panel the drag that just ended collapsed, for the host
+    /// to hide, usually from `on_resize`. Returned once. Every panel has the
+    /// preferred size it had before that drag.
+    pub fn take_collapsed(&mut self) -> Option<usize> {
+        self.collapsed.take()
+    }
+
+    /// longhand: end collapsing without a collapse.
+    fn cancel_collapsing(&mut self) {
+        if self.collapsing.take().is_some() {
+            self.restore_drag_start();
+        }
+        self.drag_start = None;
+    }
+
+    fn restore_drag_start(&mut self) {
+        let Some(start) = self.drag_start.take() else {
+            return;
+        };
+        for ((panel, size), (preferred, measured)) in
+            self.panels.iter_mut().zip(&mut self.sizes).zip(start)
+        {
+            panel.size = preferred;
+            panel.dragged = None;
+            *size = measured;
+        }
+    }
+
+    /// longhand: take each panel's `fixed` and `collapsible` from the group's
+    /// children. `fixed` was known only once a panel had been measured, so one
+    /// that began hidden was shrunk like a flexible one when first shown.
+    fn sync_options(&mut self, options: impl Iterator<Item = (bool, Option<Collapsible>)>) {
+        for (panel, (fixed, collapsible)) in self.panels.iter_mut().zip(options) {
+            panel.fixed = fixed;
+            panel.collapsible = collapsible;
+        }
+    }
+
+    /// longhand: what a drag of the handle after the panel at `ix` does, with
+    /// the pointer asking for that panel to be `size`: collapses a panel beside
+    /// the handle that would be under its threshold, or resizes.
+    fn drag_handle(
+        &mut self,
+        ix: usize,
+        size: Pixels,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(next) = self.next_visible_panel(ix) else {
+            return;
+        };
+        if self.drag_start.is_none() {
+            self.drag_start = Some(
+                self.panels
+                    .iter()
+                    .zip(&self.sizes)
+                    .map(|(panel, size)| (panel.size, *size))
+                    .collect(),
+            );
+        }
+        // Collapsing one of the two gives its space to the other, so what
+        // they share stays the same.
+        let shared = self.panels[ix].bounds.size.along(self.axis)
+            + self.panels[next].bounds.size.along(self.axis);
+        let under = |panel: usize, size: Pixels| {
+            self.panels[panel]
+                .collapsible
+                .is_some_and(|collapsible| size < collapsible.below)
+        };
+        let collapsing = if under(ix, size) {
+            Some(ix)
+        } else if under(next, shared - size) {
+            Some(next)
+        } else {
+            None
+        };
+        if self.collapsing != collapsing {
+            self.collapsing = collapsing;
+            cx.notify();
+        }
+        if collapsing.is_some() {
+            return;
+        }
+        // Between its threshold and its minimum a collapsible panel stays at
+        // the minimum. Said here because the last layout may be the collapsed
+        // one, which a resize would otherwise start from.
+        let mut size = size;
+        if self.panels[next].collapsible.is_some() {
+            size = size.min(shared - self.panels[next].size_range.start);
+        }
+        if self.panels[ix].collapsible.is_some() {
+            size = size.max(self.panels[ix].size_range.start);
+        }
+        self.resize_panel_at_handle(ix, size, window, cx);
     }
 
     /// Programmatically resize the panel at `ix` to `size`, redistributing
@@ -266,6 +379,9 @@ impl ResizableState {
         }
         if changed {
             self.resizing_panel_ix = None;
+            // longhand: nor is it collapsing anything any more.
+            self.collapsing = None;
+            self.drag_start = None;
             // A drag's layout was for the panels that were hidden then.
             for panel in &mut self.panels {
                 panel.dragged = None;
@@ -400,6 +516,9 @@ impl ResizableState {
         self.panels.clear();
         self.sizes.clear();
         self.resizing_panel_ix = None;
+        // longhand: as above.
+        self.collapsing = None;
+        self.drag_start = None;
     }
 
     #[inline]
@@ -410,6 +529,12 @@ impl ResizableState {
 
     pub(crate) fn done_resizing(&mut self, cx: &mut Context<Self>) {
         self.resizing_panel_ix = None;
+        // longhand: a drag that collapses a panel resizes nothing.
+        self.collapsed = self.collapsing.take();
+        if self.collapsed.is_some() {
+            self.restore_drag_start();
+        }
+        self.drag_start = None;
         cx.emit(ResizablePanelEvent::Resized);
     }
 
@@ -465,7 +590,9 @@ impl ResizableState {
                 if panel.hidden {
                     continue;
                 }
-                match (stand_in, panel.measured_preference) {
+                // longhand: a fixed panel never stands in for a hidden one,
+                // so its size is its preference (`&& !panel.fixed`).
+                match (stand_in && !panel.fixed, panel.measured_preference) {
                     (true, Some(measured)) => {
                         let moved = size - panel.bounds.size.along(self.axis);
                         let preferred = (measured + moved).max(panel.size_range.start);
@@ -593,6 +720,16 @@ pub(crate) struct ResizablePanelState {
     /// See [`ResizablePanel::fixed`].
     pub(crate) fixed: bool,
     hidden: bool,
+    /// longhand: see [`ResizablePanel::collapsible`].
+    collapsible: Option<Collapsible>,
+}
+
+/// longhand: when a drag collapses a panel, and the size it has while the
+/// drag would.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Collapsible {
+    below: Pixels,
+    size: Pixels,
 }
 
 impl ResizablePanelState {
