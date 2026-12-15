@@ -11,7 +11,7 @@
 //! Keyboard: the search field has the keyboard when the view opens. Down
 //! moves into the results; Up and Down move between settings (a row is
 //! focusable, so Tab goes on to its controls); Enter on a row works its
-//! control (flips a switch, opens a choice, goes into a field); Escape
+//! control (flips a switch, opens a dropdown, goes into a field); Escape
 //! clears the search, and again asks the host to go back.
 
 use std::collections::HashMap;
@@ -25,6 +25,7 @@ use super::search::{self, Hit};
 use super::source::SettingsSource;
 
 mod bindings_page;
+mod choices;
 mod controls;
 mod render;
 mod rules;
@@ -94,6 +95,8 @@ pub struct SettingsView {
     other_hits: Vec<Hit>,
     show_other: bool,
     fields: HashMap<&'static str, Field>,
+    /// Choices, options, themes and fonts: each one's dropdown.
+    dropdowns: HashMap<&'static str, choices::Dropdown>,
     /// Each row's focus handle, made when it is first drawn.
     rows: HashMap<&'static str, FocusHandle>,
     /// Key fields' focus handles: focused, they record the next key.
@@ -136,6 +139,7 @@ impl SettingsView {
             other_hits: Vec::new(),
             show_other: false,
             fields: HashMap::new(),
+            dropdowns: HashMap::new(),
             rows: HashMap::new(),
             key_fields: HashMap::new(),
             errors: HashMap::new(),
@@ -168,6 +172,15 @@ impl SettingsView {
     /// Give the search field the keyboard.
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
         self.search.focus_handle(cx).focus(window, cx);
+    }
+
+    /// After a page is chosen with the mouse: the search field keeps the
+    /// keyboard if it has it; a row of the old page gives it to the view,
+    /// where Down moves into the new page.
+    fn keep_focus_in_view(&self, window: &mut Window, cx: &mut App) {
+        if !self.search.focus_handle(cx).contains_focused(window, cx) {
+            self.focus.focus(window, cx);
+        }
     }
 
     /// The page shown while there is no search.
@@ -301,6 +314,11 @@ impl SettingsView {
     }
 
     fn on_leave_field(&mut self, _: &LeaveField, window: &mut Window, cx: &mut Context<Self>) {
+        // Escape in a dropdown's search field is the dropdown's: it closes.
+        if self.dropdown_open(cx) {
+            cx.propagate();
+            return;
+        }
         if let Some(ix) = self.selected(window, cx) {
             self.select(ix, window, cx);
         }
@@ -316,9 +334,9 @@ impl SettingsView {
                 let on = self.value(setting, cx).and_then(|v| v.as_bool()).unwrap_or(false);
                 self.write(setting, Some(toml::Value::Boolean(!on)), cx);
             }
-            Control::Choice(_) => self.open_choice(setting, window, cx),
-            Control::Options { .. } => self.open_options(setting, window, cx),
-            Control::Theme { .. } | Control::Font { .. } => self.open_list(setting, window, cx),
+            Control::Choice(_) | Control::Options { .. } | Control::Theme { .. } | Control::Font { .. } => {
+                self.open_dropdown(setting, window, cx);
+            }
             // Its switches are reached with Tab.
             Control::Rules { .. } => {}
             Control::Number(_) | Control::Text { .. } | Control::Line { .. } | Control::Lines { .. } | Control::Date => {
@@ -392,6 +410,18 @@ impl SettingsView {
         }
         self.errors.remove(setting.key);
         cx.notify();
+    }
+
+    /// The search field's focus handle.
+    #[cfg(test)]
+    pub fn search_focus(&self, cx: &App) -> FocusHandle {
+        self.search.focus_handle(cx)
+    }
+
+    /// `key`'s row's focus handle, once the row has been drawn.
+    #[cfg(test)]
+    pub fn row_focus(&self, key: &str) -> Option<FocusHandle> {
+        self.rows.get(key).cloned()
     }
 
     /// Why `key`'s last change wasn't made.

@@ -19,6 +19,7 @@ use gpui_kit::component::{Theme as KitTheme, ThemeConfig as KitThemeConfig};
 use gpui_kit::*;
 use longhand_theme::{
     Bundled, Collection, LONGHAND_DARK, LONGHAND_DARK_NAME, LONGHAND_LIGHT, LONGHAND_LIGHT_NAME, Mode, Theme,
+    bundle::shared,
 };
 
 use crate::config::{self, Config, ConfigDir};
@@ -46,7 +47,6 @@ actions!(
 
 /// The manual's "About themes" page: every bundled theme with its
 /// collection, author, license and upstream, and the ones left out.
-#[expect(dead_code, reason = "the manual shows it")]
 pub fn about_themes_markdown() -> &'static str {
     include_str!(concat!(env!("OUT_DIR"), "/about-themes.md"))
 }
@@ -179,7 +179,9 @@ pub fn list(cx: &App) -> Vec<Listed> {
 }
 
 /// The theme called `name`: the writer's first, then Longhand's and the
-/// bundled ones; by exact name, else by name ignoring case and punctuation.
+/// bundled ones; by exact name, else by name ignoring case and punctuation,
+/// else by the name kitty or Ghostty has for it (`Gruvbox Dark`, which is
+/// Helix's `Gruvbox`).
 pub fn find(name: &str, cx: &App) -> Option<Theme> {
     let user = &cx.global::<ThemeState>().user;
     let builtin = || {
@@ -211,7 +213,8 @@ pub fn find(name: &str, cx: &App) -> Option<Theme> {
     if let Some((theme, _)) = user.iter().find(|(t, _)| longhand_theme::normalize_name(&t.name) == key) {
         return Some(theme.clone());
     }
-    builtin().find(|(n, _)| longhand_theme::normalize_name(n) == key).map(|(_, b)| b.theme())
+    let by_key = |key: &str| builtin().find(|(n, _)| longhand_theme::normalize_name(n) == key).map(|(_, b)| b.theme());
+    by_key(&key).or_else(|| by_key(&longhand_theme::normalize_name(shared::helix_name(name)?)))
 }
 
 /// The theme `[theme]` asks for under this appearance.
@@ -357,7 +360,7 @@ fn save_choice(name: &str, cx: &mut App) {
 pub fn import(path: &Path, cx: &mut App) -> Result<String, String> {
     let dir = cx.global::<ThemeState>().dir.clone().ok_or("there is no configuration directory to keep themes in")?;
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    // A Helix theme may inherit from one beside it, or from Helix's own.
+    // A Helix theme may inherit from one beside it, or from a bundled one.
     let beside = path.parent().map(Path::to_path_buf);
     let load = move |name: &str| {
         beside

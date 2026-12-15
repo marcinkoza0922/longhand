@@ -1,12 +1,14 @@
-//! The bundled theme set: every Helix, kitty and Ghostty theme that may be
-//! redistributed and can be converted, each listed once.
+//! The bundled theme set: the themes that Helix, kitty and Ghostty all ship,
+//! each taken once, from the first of the three whose version may be
+//! redistributed and can be converted.
 //!
-//! [`collect`] runs on an upstream checkout (from `cargo xtask themes
-//! update`, which then copies the bundled themes' files into `upstream/`
-//! and writes `upstream/EXCLUDED.md`) and on that snapshot (from the app's
-//! `build.rs`, which embeds the result).
+//! [`select`] picks them from an upstream checkout (`cargo xtask themes
+//! update`, which then copies their files into `upstream/`, lists them in
+//! `upstream/SOURCES.toml` and writes `upstream/EXCLUDED.md`). [`load`]
+//! reads them back from that snapshot (the app's `build.rs`, which embeds
+//! the result).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -16,6 +18,7 @@ use crate::{Collection, Theme, normalize_name};
 
 mod candidates;
 mod markdown;
+pub mod shared;
 #[cfg(test)]
 mod tests;
 
@@ -72,6 +75,10 @@ pub struct Source {
     pub tag: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// The files of the themes bundled from here. The snapshot may hold
+    /// others, which these inherit from.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bundled: Vec<String>,
 }
 
 impl SourcesFile {
@@ -97,40 +104,24 @@ pub struct Entry {
     pub license: License,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Category {
-    /// Unknown, or not redistributable.
-    License,
-    Copyleft,
-    Conversion,
-    Duplicate,
-}
-
-/// A theme that is left out, and why.
+/// A theme all three collections have that is left out, and why.
 #[derive(Debug, Clone)]
 pub struct Excluded {
-    pub collection: Collection,
     pub name: String,
-    pub file: String,
-    pub license: Option<String>,
-    pub category: Category,
-    pub reason: String,
+    /// What's wrong with each collection's version.
+    pub reasons: Vec<(Collection, String)>,
 }
 
 #[derive(Debug, Default)]
-pub struct Collected {
+pub struct Selection {
+    /// By name.
     pub bundled: Vec<Entry>,
     pub excluded: Vec<Excluded>,
+    /// How many themes each collection has.
+    pub found: Vec<(Collection, usize)>,
 }
 
-impl Collected {
-    pub fn count(&self, collection: Collection) -> usize {
-        self.bundled.iter().filter(|e| e.collection == collection).count()
-    }
-}
-
-/// A theme found in a collection, before licenses and duplicates are
-/// settled.
+/// A theme found in a collection, before it's known to be bundled.
 struct Candidate {
     collection: Collection,
     file: String,
@@ -142,117 +133,130 @@ struct Candidate {
     parents: Vec<String>,
 }
 
-/// Find, convert and license-check every theme in `sources`.
-pub fn collect(sources: &Sources) -> Result<Collected, String> {
-    let mut candidates = Vec::new();
-    candidates.extend(helix_candidates(&sources.helix_themes)?);
-    candidates.extend(kitty_candidates(&sources.kitty_themes)?);
-    candidates.extend(ghostty_candidates(sources)?);
-    let ghostty_entries = license::parse_iterm_licenses(&read(&sources.ghostty_licenses)?)?;
-    Ok(settle(candidates, &ghostty_entries))
+impl Candidate {
+    /// The file name without its extension. Ghostty's files have none.
+    fn stem(&self) -> &str {
+        let extension = match self.collection {
+            Collection::Helix => ".toml",
+            Collection::Kitty => ".conf",
+            Collection::Ghostty | Collection::Longhand | Collection::User => "",
+        };
+        self.file.strip_suffix(extension).unwrap_or(&self.file)
+    }
+
+    /// The theme to bundle, or why it can't be.
+    fn into_entry(self, rules: &Rules) -> Result<Entry, String> {
+        rules.check(&self)?;
+        let mut theme = self.converted?;
+        theme.license = Some(self.license.spdx.clone());
+        Ok(Entry { theme, collection: self.collection, file: self.file, files: self.files, license: self.license })
+    }
 }
 
-fn settle(candidates: Vec<Candidate>, iterm: &BTreeMap<String, license::ItermEntry>) -> Collected {
-    let mut collected = Collected::default();
-    // Themes that iTerm2-Color-Schemes' research found not redistributable
-    // (Monokai Pro is commercial) are left out of every collection.
-    let nonfree: HashMap<String, &str> = iterm
-        .iter()
-        .filter(|(_, e)| e.license == "nonfree")
-        .map(|(name, _)| (normalize_name(name), name.as_str()))
-        .collect();
-    let helix_verdicts: HashMap<String, (Verdict, String)> = candidates
-        .iter()
-        .filter(|c| c.collection == Collection::Helix)
-        .map(|c| {
-            (c.file.trim_end_matches(".toml").to_owned(), (license::verdict(&c.license.spdx), c.license.spdx.clone()))
-        })
-        .collect();
-    let mut kept: Vec<(Candidate, Theme)> = Vec::new();
-    for mut c in candidates {
-        let exclude = |category, reason: String| Excluded {
-            collection: c.collection,
-            name: c.name.clone(),
-            file: c.file.clone(),
-            license: Some(c.license.spdx.clone()),
-            category,
-            reason,
-        };
-        let excluded = match license::verdict(&c.license.spdx) {
-            Verdict::Bundle => None,
-            Verdict::Copyleft => Some(exclude(
-                Category::Copyleft,
-                format!(
-                    "{} ({}): copyleft; bundled, it would put Longhand's binary under its terms",
-                    c.license.spdx, c.license.basis
-                ),
-            )),
-            Verdict::NotRedistributable => {
-                Some(exclude(Category::License, format!("not redistributable ({})", c.license.basis)))
-            }
-            Verdict::Unknown if c.license.spdx == "unknown" => {
-                Some(exclude(Category::License, format!("license unknown ({})", c.license.basis)))
-            }
-            Verdict::Unknown => Some(exclude(
-                Category::License,
-                format!("license “{}” ({}) not known to allow redistribution", c.license.spdx, c.license.basis),
-            )),
-        };
-        let excluded = excluded.or_else(|| {
-            let (parent, (_, spdx)) = c
-                .parents
-                .iter()
-                .find_map(|p| helix_verdicts.get(p).filter(|(v, _)| *v != Verdict::Bundle).map(|v| (p, v)))?;
-            Some(exclude(Category::Copyleft, format!("inherits from {parent}, which is left out ({spdx})")))
-        });
-        let excluded = excluded.or_else(|| {
-            let upstream_name = nonfree.get(&normalize_name(&c.name))?;
-            (c.collection != Collection::Ghostty).then(|| {
-                exclude(
-                    Category::License,
-                    format!("not redistributable: iTerm2-Color-Schemes' licenses.yml marks “{upstream_name}” nonfree"),
-                )
-            })
-        });
-        if let Some(excluded) = excluded {
-            collected.excluded.push(excluded);
-            continue;
-        }
-        match std::mem::replace(&mut c.converted, Err(String::new())) {
-            Ok(theme) => kept.push((c, theme)),
-            Err(e) => collected.excluded.push(exclude(Category::Conversion, e)),
-        }
+/// What a theme's license is judged by, besides itself.
+#[derive(Default)]
+struct Rules {
+    /// Themes that iTerm2-Color-Schemes' research found not redistributable
+    /// (Monokai Pro is commercial), by normalized name: they are left out
+    /// whichever collection they're in.
+    nonfree: HashMap<String, String>,
+    /// The Helix themes that may not be bundled, by file stem, with their
+    /// license: a theme that inherits from one may not be either.
+    helix_unbundled: HashMap<String, String>,
+}
+
+impl Rules {
+    fn new(helix: &[Candidate]) -> Self {
+        let helix_unbundled = helix
+            .iter()
+            .filter(|c| license::verdict(&c.license.spdx) != Verdict::Bundle)
+            .map(|c| (c.stem().to_owned(), c.license.spdx.clone()))
+            .collect();
+        Self { nonfree: HashMap::new(), helix_unbundled }
     }
 
-    // Duplicates: Helix, then kitty, then Ghostty; the first wins.
-    kept.sort_by(|(a, _), (b, _)| (a.collection, &a.file).cmp(&(b.collection, &b.file)));
-    let mut seen: HashMap<String, (Collection, String)> = HashMap::new();
-    for (c, mut theme) in kept {
-        let key = normalize_name(&c.name);
-        if let Some((collection, name)) = seen.get(&key) {
-            collected.excluded.push(Excluded {
-                collection: c.collection,
-                name: c.name.clone(),
-                file: c.file.clone(),
-                license: Some(c.license.spdx.clone()),
-                category: Category::Duplicate,
-                reason: format!("the same theme as “{name}” from {}, which is bundled", collection.label()),
-            });
-            continue;
+    fn check(&self, c: &Candidate) -> Result<(), String> {
+        let License { spdx, basis } = &c.license;
+        match license::verdict(spdx) {
+            Verdict::Bundle => {}
+            Verdict::Copyleft => return Err(format!("copyleft: {spdx} ({basis})")),
+            Verdict::NotRedistributable => return Err(format!("not redistributable ({basis})")),
+            Verdict::Unknown if spdx == "unknown" => return Err(format!("license unknown ({basis})")),
+            Verdict::Unknown => return Err(format!("license “{spdx}” ({basis}) not known to allow redistribution")),
         }
-        seen.insert(key, (c.collection, c.name.clone()));
-        theme.license = Some(c.license.spdx.clone());
-        collected.bundled.push(Entry {
-            theme,
-            collection: c.collection,
-            file: c.file,
-            files: c.files,
-            license: c.license,
-        });
+        if let Some((parent, spdx)) = c.parents.iter().find_map(|p| Some((p, self.helix_unbundled.get(p)?))) {
+            return Err(format!("inherits from {parent}, which can't be bundled ({spdx})"));
+        }
+        if let Some(name) = self.nonfree.get(&normalize_name(&c.name)) {
+            return Err(format!("not redistributable: iTerm2-Color-Schemes' licenses.yml marks “{name}” nonfree"));
+        }
+        Ok(())
     }
-    collected.bundled.sort_by_key(|e| e.theme.name.to_lowercase());
-    collected.excluded.sort_by(|a, b| {
-        (a.category, a.collection, a.name.to_lowercase()).cmp(&(b.category, b.collection, b.name.to_lowercase()))
-    });
-    collected
+}
+
+/// Pick the themes to bundle from a checkout of the collections.
+pub fn select(checkout: &Sources) -> Result<Selection, String> {
+    select_with(checkout, shared::RENAMED)
+}
+
+fn select_with(checkout: &Sources, renamed: &[shared::Renamed]) -> Result<Selection, String> {
+    let helix = helix_candidates(&checkout.helix_themes)?;
+    let kitty = kitty_candidates(&checkout.kitty_themes)?;
+    let ghostty = ghostty_candidates(checkout)?;
+    let nonfree = license::parse_iterm_licenses(&read(&checkout.ghostty_licenses)?)?
+        .into_iter()
+        .filter(|(_, e)| e.license == "nonfree")
+        .map(|(name, _)| (normalize_name(&name), name))
+        .collect();
+    let rules = Rules { nonfree, ..Rules::new(&helix) };
+
+    let mut selection = Selection {
+        found: vec![
+            (Collection::Helix, helix.len()),
+            (Collection::Kitty, kitty.len()),
+            (Collection::Ghostty, ghostty.len()),
+        ],
+        ..Selection::default()
+    };
+    for theme in shared::shared(helix, kitty, ghostty, renamed)? {
+        let name = theme.helix.name.clone();
+        let mut reasons = Vec::new();
+        // Helix first: its themes say the most about a user interface.
+        for candidate in [theme.helix, theme.kitty, theme.ghostty] {
+            let collection = candidate.collection;
+            match candidate.into_entry(&rules) {
+                Ok(entry) => {
+                    selection.bundled.push(entry);
+                    reasons.clear();
+                    break;
+                }
+                Err(reason) => reasons.push((collection, reason)),
+            }
+        }
+        if !reasons.is_empty() {
+            selection.excluded.push(Excluded { name, reasons });
+        }
+    }
+    selection.bundled.sort_by_key(|e| e.theme.name.to_lowercase());
+    selection.excluded.sort_by_key(|e| e.name.to_lowercase());
+    Ok(selection)
+}
+
+/// The bundled themes, by name, from the snapshot that `sources` describes.
+pub fn load(snapshot: &Sources, sources: &SourcesFile) -> Result<Vec<Entry>, String> {
+    // A collection that nothing is bundled from isn't in the snapshot.
+    let helix = if sources.helix.bundled.is_empty() { Vec::new() } else { helix_candidates(&snapshot.helix_themes)? };
+    let kitty = if sources.kitty.bundled.is_empty() { Vec::new() } else { kitty_candidates(&snapshot.kitty_themes)? };
+    let ghostty = if sources.ghostty.bundled.is_empty() { Vec::new() } else { ghostty_candidates(snapshot)? };
+    let rules = Rules::new(&helix);
+    let mut bundled = Vec::new();
+    for (source, mut candidates) in [(&sources.helix, helix), (&sources.kitty, kitty), (&sources.ghostty, ghostty)] {
+        for file in &source.bundled {
+            let at = candidates.iter().position(|c| c.file == *file);
+            let candidate = at.map(|i| candidates.swap_remove(i)).ok_or_else(|| format!("{file} is missing"))?;
+            bundled.push(candidate.into_entry(&rules).map_err(|e| format!("{file}: {e}"))?);
+        }
+    }
+    bundled.sort_by_key(|e| e.theme.name.to_lowercase());
+    Ok(bundled)
 }

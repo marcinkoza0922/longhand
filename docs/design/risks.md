@@ -32,7 +32,9 @@ These need to be checked early, mostly as part of the milestone 0 spike.
    (headers, Helix's license files, iTerm2-Color-Schemes' `licenses.yml`),
    plus by hand for a few Helix themes ported from GPL sources; what can't
    be established, and copyleft themes, are left out and listed
-   ([Themes](ui/themes.md)). Residual risk: the per-theme records are the collections'
+   ([Themes](ui/themes.md)). Since then only the themes all three
+   collections have are bundled, which leaves 48 to answer for, not 888.
+   Residual risk: the per-theme records are the collections'
    own, not legal review, and a theme's header can be wrong; a theme's
    name and author are kept in "About themes", and `cargo xtask themes
    update` redoes the check on every refresh.

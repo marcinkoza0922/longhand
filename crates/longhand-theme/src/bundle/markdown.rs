@@ -3,7 +3,7 @@
 
 use std::fmt::Write as _;
 
-use super::{Category, Collected, Entry, Excluded, SourcesFile};
+use super::{Entry, Selection, SourcesFile};
 use crate::Collection;
 
 /// A Markdown table cell: no pipes or line breaks.
@@ -16,69 +16,35 @@ fn short_commit(commit: &str) -> &str {
     commit.get(..12).unwrap_or(commit)
 }
 
-const CATEGORIES: [(Category, &str, &str); 4] = [
-    (
-        Category::License,
-        "License unknown or not redistributable",
-        "No license could be established for these, or their collection's research says they may not be redistributed.",
-    ),
-    (
-        Category::Copyleft,
-        "Copyleft",
-        "These are under GPL, LGPL or CC-BY-SA terms, or inherit from such a theme. Compiled into Longhand they \
-         would put its binary under those terms, so they are not bundled. They can still be imported.",
-    ),
-    (Category::Conversion, "Can't be converted", "These don't have the colors a Longhand theme needs."),
-    (
-        Category::Duplicate,
-        "Duplicates",
-        "The same theme in more than one collection is bundled once: from Helix, else kitty, else Ghostty.",
-    ),
-];
-
-/// `upstream/EXCLUDED.md`: every theme left out, by reason.
-pub fn excluded_markdown(collected: &Collected, sources: &SourcesFile) -> String {
+/// `upstream/EXCLUDED.md`: how the bundled themes were picked, and the ones
+/// all three collections have that are left out.
+pub fn excluded_markdown(selection: &Selection, sources: &SourcesFile) -> String {
     let mut md = String::new();
-    md.push_str("# Themes left out\n\n");
-    md.push_str(
-        "<!-- Written by `cargo xtask themes update`; don't edit. -->\n\n\
-         These themes from the upstream collections are not bundled with Longhand. The snapshots in this \
-         directory hold only the bundled ones.\n\n",
-    );
-    for collection in [Collection::Helix, Collection::Kitty, Collection::Ghostty] {
-        let source = sources.get(collection).expect("a collection");
-        let left_out = collected.excluded.iter().filter(|e| e.collection == collection).count();
-        // Writing to a `String` can't fail.
-        writeln!(
-            md,
-            "- {}: {} bundled, {left_out} left out ({} at `{}`).",
-            collection.label(),
-            collected.count(collection),
-            source.repository,
-            short_commit(&source.commit),
-        )
-        .ok();
+    md.push_str("# Themes left out\n\n<!-- Written by `cargo xtask themes update`; don't edit. -->\n\n");
+    // Writing to a `String` can't fail.
+    writeln!(
+        md,
+        "Longhand bundles the color themes that Helix, kitty and Ghostty all ship: {} themes are in all three, and \
+         {} of them are bundled. The collections have many more:\n",
+        selection.bundled.len() + selection.excluded.len(),
+        selection.bundled.len(),
+    )
+    .ok();
+    for (collection, found) in &selection.found {
+        let source = sources.get(*collection).expect("a collection");
+        let commit = short_commit(&source.commit);
+        writeln!(md, "- {}: {found} themes ({} at `{commit}`).", collection.label(), source.repository).ok();
     }
-    md.push('\n');
-    for (category, title, about) in CATEGORIES {
-        let rows: Vec<&Excluded> = collected.excluded.iter().filter(|e| e.category == category).collect();
-        if rows.is_empty() {
-            continue;
-        }
-        writeln!(md, "## {title} ({})\n\n{about}\n", rows.len()).ok();
-        md.push_str("| Theme | Collection | File | Why |\n|---|---|---|---|\n");
-        for e in rows {
-            writeln!(
-                md,
-                "| {} | {} | `{}` | {} |",
-                cell(&e.name),
-                e.collection.label(),
-                cell(&e.file),
-                cell(&e.reason)
-            )
-            .ok();
-        }
-        md.push('\n');
+    if selection.excluded.is_empty() {
+        return md;
+    }
+    md.push_str(
+        "\nThese are in all three, but no version of them can be bundled. A copyleft theme compiled into Longhand \
+         would put its binary under the theme's terms.\n\n| Theme | Why |\n|---|---|\n",
+    );
+    for e in &selection.excluded {
+        let why: Vec<String> = e.reasons.iter().map(|(c, reason)| format!("{}: {reason}", c.label())).collect();
+        writeln!(md, "| {} | {} |", cell(&e.name), cell(&why.join("; "))).ok();
     }
     md
 }
@@ -111,25 +77,20 @@ impl<'a> From<&'a Entry> for AboutRow<'a> {
 /// The manual's "About themes" page: every bundled theme with its
 /// collection, author, license and upstream, then `EXCLUDED.md`.
 pub fn about_markdown(bundled: &[AboutRow], sources: &SourcesFile, excluded_md: &str) -> String {
-    let count = |c: Collection| bundled.iter().filter(|b| b.collection == c).count();
     let mut md = String::new();
     md.push_str("# About themes\n\n");
     // Writing to a `String` can't fail.
     writeln!(
         md,
-        "Longhand comes with {} color themes: Longhand Light and Longhand Dark, and {} from Helix, {} from kitty \
-         and {} from Ghostty, converted to Longhand themes when Longhand was built. Each keeps its upstream name, \
-         author and license. Choose one with {{picker::Themes}}.\n",
+        "Besides its own Longhand Light and Longhand Dark, Longhand comes with {} color themes: the ones that \
+         Helix, kitty and Ghostty all have, converted to Longhand themes when Longhand was built. Each keeps its \
+         upstream name, author and license. Choose one with {{picker::Themes}}.\n",
         bundled.len(),
-        count(Collection::Helix),
-        count(Collection::Kitty),
-        count(Collection::Ghostty),
     )
     .ok();
     md.push_str(
-        "Themes whose license couldn't be established as allowing redistribution, copyleft themes, and \
-         duplicates are left out; they are listed at the end of this page. Any of them can still be imported \
-         with {workspace::ImportTheme}.\n\n## Collections\n\n",
+        "Any other theme from these collections can be imported with {workspace::ImportTheme}.\n\n\
+         ## Collections\n\n",
     );
     for (collection, what) in [
         (Collection::Helix, "the themes in Helix's `runtime/themes`"),

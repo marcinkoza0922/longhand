@@ -2,8 +2,8 @@
 //! `crates/longhand-theme/upstream/` (`docs/design/ui/themes.md`).
 //!
 //! Clones each upstream collection (shallow, sparse) into a temp dir,
-//! decides which themes may be bundled (`longhand_theme::bundle::collect`),
-//! copies only those themes' files and the license files into the snapshot,
+//! picks the themes to bundle, those all three have
+//! (`longhand_theme::bundle::select`), copies only those themes' files and the license files into the snapshot,
 //! and rewrites `SOURCES.toml` and `EXCLUDED.md`.
 //!
 //! Ghostty's themes come from iTerm2-Color-Schemes, at the release Ghostty
@@ -13,8 +13,8 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use longhand_theme::bundle::{self, Collected, Source, Sources, SourcesFile};
-use longhand_theme::license;
+use longhand_theme::bundle::{self, Entry, Selection, Source, Sources, SourcesFile};
+use longhand_theme::{Collection, license};
 
 use crate::{Result, copy_dir, workspace_root};
 
@@ -60,7 +60,7 @@ fn update_in(work: &Path) -> Result<()> {
         ghostty_licenses: work.join("iterm/licenses.yml"),
         ghostty_credits: work.join("iterm/CREDITS.md"),
     };
-    let collected = bundle::collect(&checkout)?;
+    let selection = bundle::select(&checkout)?;
 
     let upstream = workspace_root().join("crates/longhand-theme/upstream");
     for dir in ["helix", "kitty", "ghostty"] {
@@ -70,19 +70,36 @@ fn update_in(work: &Path) -> Result<()> {
         }
     }
     let snapshot = Sources::snapshot(&upstream);
-    copy_bundled(&collected, &checkout, &snapshot)?;
-    // The collections' own licenses, and the per-theme license records.
-    copy_file(&work.join("helix/LICENSE"), &upstream.join("helix/LICENSE"))?;
-    fs::create_dir_all(snapshot.helix_themes.join("licenses"))?;
-    copy_dir(&checkout.helix_themes.join("licenses"), &snapshot.helix_themes.join("licenses"))?;
-    copy_file(&work.join("kitty/LICENSE"), &upstream.join("kitty/LICENSE"))?;
-    copy_file(&work.join("iterm/LICENSE"), &upstream.join("ghostty/LICENSE"))?;
-    copy_file(&checkout.ghostty_licenses, &snapshot.ghostty_licenses)?;
-    copy_file(&checkout.ghostty_credits, &snapshot.ghostty_credits)?;
+    copy_bundled(&selection, &checkout, &snapshot)?;
+    // For each collection bundled from: its own license, and its per-theme
+    // license records.
+    let files = |collection| -> Vec<String> {
+        selection.bundled.iter().filter(|e| e.collection == collection).map(|e| e.file.clone()).collect()
+    };
+    let (from_helix, from_kitty, from_ghostty) =
+        (files(Collection::Helix), files(Collection::Kitty), files(Collection::Ghostty));
+    if !from_helix.is_empty() {
+        copy_file(&work.join("helix/LICENSE"), &upstream.join("helix/LICENSE"))?;
+        fs::create_dir_all(snapshot.helix_themes.join("licenses"))?;
+        copy_dir(&checkout.helix_themes.join("licenses"), &snapshot.helix_themes.join("licenses"))?;
+    }
+    if !from_kitty.is_empty() {
+        copy_file(&work.join("kitty/LICENSE"), &upstream.join("kitty/LICENSE"))?;
+    }
+    if !from_ghostty.is_empty() {
+        copy_file(&work.join("iterm/LICENSE"), &upstream.join("ghostty/LICENSE"))?;
+        copy_file(&checkout.ghostty_licenses, &snapshot.ghostty_licenses)?;
+        copy_file(&checkout.ghostty_credits, &snapshot.ghostty_credits)?;
+    }
 
     let sources = SourcesFile {
-        helix: Source { path: "runtime/themes".into(), license: license::HELIX_LICENSE.into(), ..helix },
-        kitty: Source { path: "themes".into(), license: license::KITTY_LICENSE.into(), ..kitty },
+        helix: Source {
+            path: "runtime/themes".into(),
+            license: license::HELIX_LICENSE.into(),
+            bundled: from_helix,
+            ..helix
+        },
+        kitty: Source { path: "themes".into(), license: license::KITTY_LICENSE.into(), bundled: from_kitty, ..kitty },
         ghostty: Source {
             path: "ghostty".into(),
             license: "MIT (the collection; each theme's own license is in licenses.yml)".into(),
@@ -91,38 +108,40 @@ fn update_in(work: &Path) -> Result<()> {
                 "the release Ghostty's build.zig.zon pins (iterm2_themes), as of {GHOSTTY} commit {}",
                 ghostty.commit
             )),
+            bundled: from_ghostty,
             ..iterm
         },
     };
-    let header = "# Where the theme snapshots come from. Written by `cargo xtask themes update`.\n\n";
-    fs::write(upstream.join("SOURCES.toml"), format!("{header}{}", toml::to_string(&sources)?))?;
-    fs::write(upstream.join("EXCLUDED.md"), bundle::excluded_markdown(&collected, &sources))?;
+    let header = "# Where the bundled themes come from: the ones all three collections have, from the first\n\
+                  # that allows it. Written by `cargo xtask themes update`.\n\n";
+    fs::write(upstream.join("SOURCES.toml"), format!("{header}{}", toml::to_string_pretty(&sources)?))?;
+    fs::write(upstream.join("EXCLUDED.md"), bundle::excluded_markdown(&selection, &sources))?;
 
     // The snapshot must give the build exactly the same set.
-    let again = bundle::collect(&snapshot)?;
-    let names = |c: &Collected| c.bundled.iter().map(|e| (e.collection, e.theme.name.clone())).collect::<Vec<_>>();
-    if names(&again) != names(&collected) || !again.excluded.is_empty() {
-        let stray: Vec<_> = again.excluded.iter().map(|e| format!("{} ({})", e.name, e.reason)).collect();
-        return Err(format!("the snapshot doesn't reproduce the bundled set; left out: {stray:?}").into());
+    let names = |entries: &[Entry]| entries.iter().map(|e| (e.collection, e.theme.name.clone())).collect::<Vec<_>>();
+    let again = bundle::load(&snapshot, &sources).map_err(|e| format!("the snapshot doesn't load: {e}"))?;
+    if names(&again) != names(&selection.bundled) {
+        return Err("the snapshot doesn't reproduce the bundled set".into());
     }
-    for collection in
-        [longhand_theme::Collection::Helix, longhand_theme::Collection::Kitty, longhand_theme::Collection::Ghostty]
-    {
-        let left_out = collected.excluded.iter().filter(|e| e.collection == collection).count();
-        eprintln!("{}: {} bundled, {left_out} left out", collection.label(), collected.count(collection));
+    for (collection, found) in &selection.found {
+        let bundled = selection.bundled.iter().filter(|e| e.collection == *collection).count();
+        eprintln!("{}: {found} themes, {bundled} bundled from here", collection.label());
+    }
+    for e in &selection.excluded {
+        eprintln!("left out, though in all three: {}", e.name);
     }
     eprintln!("wrote {}", upstream.display());
     Ok(())
 }
 
-/// Copy each bundled theme's files to the same place in the snapshot.
-fn copy_bundled(collected: &Collected, checkout: &Sources, snapshot: &Sources) -> Result<()> {
+/// Copy each bundled theme's files, and those it inherits from, to the same place in the snapshot.
+fn copy_bundled(selection: &Selection, checkout: &Sources, snapshot: &Sources) -> Result<()> {
     let dirs = [
         (&checkout.helix_themes, &snapshot.helix_themes),
         (&checkout.kitty_themes, &snapshot.kitty_themes),
         (&checkout.ghostty_themes, &snapshot.ghostty_themes),
     ];
-    for entry in &collected.bundled {
+    for entry in &selection.bundled {
         for file in &entry.files {
             let (from, to) = dirs
                 .iter()
@@ -165,6 +184,7 @@ fn clone(repo: &str, tag: Option<&str>, dirs: &[&str], into: &Path) -> Result<So
         license: String::new(),
         tag: None,
         note: None,
+        bundled: Vec::new(),
     })
 }
 

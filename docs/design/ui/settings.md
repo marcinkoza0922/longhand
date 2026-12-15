@@ -89,8 +89,8 @@ Both places, their search and the reset buttons are built from it.
 ## The pages
 
 - **Appearance**: Theme (one theme, or follow the system with a Light and a
-  Dark theme; selects list installed themes, previewing as the theme picker
-  does) · Prose font (installed families; the platform's serif by
+  Dark theme; drop-downs list installed themes, previewing as the theme
+  picker does) · Prose font (installed families; the platform's serif by
   default), Size, Line height, Line length (`measure`), Paragraph spacing.
 - **Editor**: Autocorrect, Typewriter scrolling · Focus mode: Fullscreen,
   What stays bright (`dim`: paragraph, sentence, nothing).
@@ -114,15 +114,22 @@ Both places, their search and the reset buttons are built from it.
 
 ## Settled while building it
 
-- **Choices open as pickers.** A choice, a theme or a font is a button
-  showing the current value; it (or Enter on its row) opens a picker with
-  the values, filtered as you type, rather than a drop-down: one keyboard
-  model for every list, and themes and fonts preview as the selection
-  moves (Escape puts the old one back), as the theme picker does.
+- **Choices are drop-downs.** A choice, a source's options, a theme or a
+  font is a drop-down (GPUI Kit's `Select`) showing the current value; a
+  click or Enter on its row opens it in place. (They first opened the
+  fuzzy picker, a modal for what is usually three values; that read as
+  out of proportion.) Theme and font lists, and any list over a dozen
+  values, have a search field. Themes and fonts preview as the keyboard
+  moves through them (Escape puts the old one back), through a highlight
+  event added to the vendored `Select`. A value not among the installed
+  ones (a theme since removed) is listed at the end, so it still shows.
+  Closed, the dropdown gives the keyboard back to its row.
 - **Rows are focusable.** Up and Down move the keyboard from row to row,
   so Tab goes on to the row's controls in order; Enter on a row works its
-  control (flips a switch, opens the picker, goes into a field, starts
-  recording a key); Escape in a field goes back to its row. Escape with no
+  control (flips a switch, opens the drop-down, goes into a field, starts
+  recording a key); Escape in a field goes back to its row. Clicking a
+  page in the list doesn't take the keyboard: the search field keeps it,
+  rather than losing it to the view and getting it back (a flash). Escape with no
   search goes back to the item open before Settings (the binder if none).
 - **Ranking.** Name, then page, group or key, then keywords (each fuzzy,
   with nucleo), then the description, where every word of the query must

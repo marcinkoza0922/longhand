@@ -102,8 +102,8 @@ Commands:
                              or final (default: the project's [export] include, else all)
   themes update              Refresh the theme snapshots in crates/longhand-theme/upstream/
                              from Helix, kitty-themes and the iTerm2-Color-Schemes release
-                             Ghostty pins; rewrite SOURCES.toml and EXCLUDED.md. Needs git
-                             and the network.
+                             Ghostty pins: the themes all three have. Rewrites SOURCES.toml
+                             and EXCLUDED.md. Needs git and the network.
   lint [--warnings-as-errors]
                              Check the size and structure rules of AGENTS.md: .rs files at
                              most 500 lines and starting with a //! doc; docs at most 3,000

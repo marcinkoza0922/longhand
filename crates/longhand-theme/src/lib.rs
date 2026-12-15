@@ -283,7 +283,7 @@ impl Bundled {
     }
 }
 
-/// The name duplicates are matched on: lowercased, letters and digits only,
+/// The name themes are matched on: lowercased, letters and digits only,
 /// without a trailing "theme". `Gruvbox Dark`, `gruvbox_dark` and
 /// `GruvboxDark Theme` are the same theme.
 pub fn normalize_name(name: &str) -> String {

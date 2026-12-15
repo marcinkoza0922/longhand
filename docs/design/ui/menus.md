@@ -27,7 +27,10 @@ teach the keys.
   to the menu bar in every preset. Left and Right move between menus, Up and
   Down through items, Enter runs one, Escape goes back. In the Standard
   preset only, `Alt+` a menu's underlined letter opens it (`Alt+F` for
-  File), because Helix and Vim keymaps may bind Alt-letters.
+  File), because Helix and Vim keymaps may bind Alt-letters. As on
+  Windows, the letters are underlined only while Alt is held (without
+  Ctrl or the platform key) or while a menu opened from the keyboard is
+  open; at rest the menu bar is plain.
 - **The welcome screen** has File (New Project, Open Project, Open Recent,
   Open Archive, Import Scrivener Project, Settings, Quit), View (Color
   Theme, Keymap) and Help.
@@ -102,8 +105,9 @@ Settled while building it:
   `keys.rs` keys too. The same vendoring greys out items when a menu-bar
   menu opens (`window.is_action_available_in` on the focus it took over),
   adds `AppMenuBar::open`/`close`, and underlines the letter after `&` in
-  a menu's name (`&File`, `F&ormat`); the names carry the `&` only in the
-  Standard preset, and never in the native macOS menus.
+  a menu's name (`&File`, `F&ormat`) while `AppMenuBar::set_alt_held` says
+  Alt is held or a menu opened with `open` is open; the names carry the
+  `&` only in the Standard preset, and never in the native macOS menus.
 - **F10 and Alt alone open File** with its first item selected; Left and
   Right select the first item of the menu they move to. Pressed again,
   they close it. Mnemonics are `Alt+F`, `E`, `O` (Format), `V`, `G`, `S`,

@@ -268,15 +268,53 @@ fn a_broken_file_makes_settings_read_only_until_start_over(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn a_choice_opens_a_picker(cx: &mut TestAppContext) {
+fn a_choice_opens_a_dropdown(cx: &mut TestAppContext) {
     let (dir, view, _, cx) = setup(cx);
+    view.update_in(cx, |view, window, cx| view.show_page("Keyboard", window, cx));
+    cx.run_until_parked();
     view.update_in(cx, |view, window, cx| view.activate(setting("keymap.preset"), window, cx));
     cx.run_until_parked();
-    cx.simulate_input("vim");
-    cx.simulate_keystrokes("enter");
+    // Standard, Helix, Vim: from Standard, two down.
+    cx.simulate_keystrokes("down down enter");
     cx.run_until_parked();
     assert_eq!(config(cx).keymap.preset, crate::config::Preset::Vim);
     assert_eq!(file_text(dir.path()), "[keymap]\npreset = \"vim\"\n");
+    let row = view.read_with(cx, |view, _| view.row_focus("keymap.preset"));
+    cx.update(|window, _| assert!(row.is_some_and(|row| row.is_focused(window)), "the keyboard is back on the row"));
+}
+
+#[gpui::test]
+fn clicking_a_page_leaves_the_keyboard_in_the_search_field(cx: &mut TestAppContext) {
+    let (_dir, view, _, cx) = setup(cx);
+    let search = view.read_with(cx, |view, cx| view.search_focus(cx));
+    cx.update(|window, _| assert!(search.is_focused(window)));
+    let page = cx.debug_bounds("settings-page-Keyboard").expect("the Keyboard page is listed");
+    cx.simulate_click(page.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |view, _| view.page()), "Keyboard");
+    cx.update(|window, _| assert!(search.is_focused(window), "the search field kept the keyboard throughout"));
+}
+
+#[gpui::test]
+fn a_font_not_installed_is_still_shown_and_can_be_put_back(cx: &mut TestAppContext) {
+    let (dir, view, _, cx) = setup(cx);
+    let (font, absent) = registry::settings(Scope::Config)
+        .iter()
+        .find_map(|s| if let Control::Font { absent } = s.control { Some((s, absent)) } else { None })
+        .expect("a font setting");
+    view.update_in(cx, |view, window, cx| {
+        view.show_page(font.page, window, cx);
+        view.write(font, Some(toml::Value::String("Nonesuch Serif".into())), cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |view, cx| view.dropdown_title(font.key, cx)).as_deref(), Some("Nonesuch Serif"));
+    view.update_in(cx, |view, window, cx| view.activate(font, window, cx));
+    cx.run_until_parked();
+    cx.simulate_input(absent);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |view, cx| view.value(font, cx)), None, "{}", file_text(dir.path()));
+    assert_eq!(view.read_with(cx, |view, cx| view.dropdown_title(font.key, cx)).as_deref(), Some(absent));
 }
 
 #[gpui::test]

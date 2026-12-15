@@ -28,6 +28,7 @@ impl SettingsView {
             list = list.child(
                 div()
                     .id(("settings-page", ix))
+                    .debug_selector(move || format!("settings-page-{page}"))
                     .px_3()
                     .py_1()
                     .mx_1()
@@ -37,9 +38,12 @@ impl SettingsView {
                     .when(current, |this| this.bg(theme.list_active).font_semibold())
                     .hover(|this| this.bg(theme.list_hover))
                     .child(page)
+                    // The click doesn't take the keyboard from the search
+                    // field (which would flash it out of focus and back).
+                    .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.show_page(page, window, cx);
-                        this.focus(window, cx);
+                        this.keep_focus_in_view(window, cx);
                     })),
             );
         }
@@ -210,14 +214,9 @@ impl SettingsView {
                     }))
                     .into_any_element()
             }
-            Control::Choice(_) | Control::Theme { .. } | Control::Font { .. } | Control::Options { .. } => Button::new(("settings-choice", ix))
-                .outline()
-                .small()
-                .label(self.label(setting, value, cx))
-                .dropdown_caret(true)
-                .disabled(read_only)
-                .on_click(cx.listener(move |this, _, window, cx| this.activate(setting, window, cx)))
-                .into_any_element(),
+            Control::Choice(_) | Control::Theme { .. } | Control::Font { .. } | Control::Options { .. } => {
+                self.render_dropdown(setting, read_only)
+            }
             Control::Rules { .. } => div().into_any_element(),
             Control::Date => {
                 let input = match self.fields.get(setting.key).map(|f| &f.input) {
@@ -334,11 +333,14 @@ impl Render for SettingsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let visible = self.visible();
         for setting in &visible {
-            if matches!(
-                setting.control,
-                Control::Number(_) | Control::Text { .. } | Control::Line { .. } | Control::Lines { .. } | Control::Date
-            ) {
-                self.sync_field(setting, window, cx);
+            match setting.control {
+                Control::Number(_) | Control::Text { .. } | Control::Line { .. } | Control::Lines { .. } | Control::Date => {
+                    self.sync_field(setting, window, cx);
+                }
+                Control::Choice(_) | Control::Options { .. } | Control::Theme { .. } | Control::Font { .. } => {
+                    self.sync_dropdown(setting, window, cx);
+                }
+                Control::Switch | Control::Key | Control::Rules { .. } => {}
             }
         }
         let searching = !self.query.trim().is_empty();

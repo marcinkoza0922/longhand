@@ -64,7 +64,7 @@ From the keyboard:
 
 - {longhand::FocusMenuBar}, or `Alt` pressed and released on its own, opens the File menu (and closes the open menu); this works in every keymap.
 - `Left` and `Right` move between menus, `Up` and `Down` through the items, `Enter` runs one, and `Escape` closes the menu and returns the keyboard where it was.
-- In the Standard keymap, `Alt` and a menu's underlined letter opens that menu: `Alt+F` for File, `Alt+O` for Format. The Helix and Vim keymaps leave `Alt` and a letter free for your own bindings, so the letters aren't underlined there.
+- In the Standard keymap, `Alt` and a menu's letter opens that menu: `Alt+F` for File, `Alt+O` for Format. The letters are underlined while you hold `Alt`, and while a menu you opened from the keyboard is open. The Helix and Vim keymaps leave `Alt` and a letter free for your own bindings, so the letters aren't underlined there.
 
 ### The status bar
 <!-- keywords: bottom bar, footer, word count display -->

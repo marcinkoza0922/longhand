@@ -1,17 +1,14 @@
 //! The controls' workings: text fields (made when a row is first drawn,
 //! showing the setting's value while they don't have the keyboard),
-//! numbers checked against their range, the choice and list pickers (themes
-//! and fonts previewed as the selection moves), and key fields that record
+//! numbers checked against their range, what a dropdown's values say (the
+//! dropdowns themselves are in `choices.rs`), and key fields that record
 //! the next key pressed.
-
-use std::rc::Rc;
 
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::*;
 use longhand_core::num::LossyFrom as _;
 
 use super::{Field, FieldInput, SettingsView};
-use crate::picker::{Picker, PickerItem};
 use crate::settings::registry::{self, Control, Lit, NumberRange, Setting, number, same};
 
 impl SettingsView {
@@ -166,60 +163,8 @@ impl SettingsView {
         }
     }
 
-    /// A choice's values in a picker.
-    pub(super) fn open_choice(&mut self, setting: &'static Setting, window: &mut Window, cx: &mut Context<Self>) {
-        let Control::Choice(choices) = &setting.control else { return };
-        let current = self.value(setting, cx);
-        let items = choices
-            .iter()
-            .map(|c| {
-                let item = PickerItem::new(self.choice_label(setting, c.label, c.value, cx));
-                if c.value.is(current.as_ref()) { item.detail("Current") } else { item }
-            })
-            .collect();
-        let this = cx.entity().downgrade();
-        Picker::open(
-            format!("{}…", setting.name),
-            items,
-            move |ix, _, cx| {
-                let Some(choice) = choices.get(ix) else { return };
-                this.update(cx, |view, cx| view.write(setting, choice.value.to_value(), cx)).ok();
-            },
-            window,
-            cx,
-        );
-    }
-
-    /// One of the values the source lists, in a picker; what no value means
-    /// first.
-    pub(super) fn open_options(&mut self, setting: &'static Setting, window: &mut Window, cx: &mut Context<Self>) {
-        let Control::Options { absent } = &setting.control else { return };
-        let current = self.value(setting, cx);
-        let mut values: Vec<(SharedString, Option<toml::Value>)> = vec![((*absent).into(), None)];
-        values.extend(self.source.options(setting.key, cx).into_iter().map(|(label, value)| (label, Some(value))));
-        let items = values
-            .iter()
-            .map(|(label, value)| {
-                let item = PickerItem::new(label.clone());
-                if same(value.as_ref(), current.as_ref()) { item.detail("Current") } else { item }
-            })
-            .collect();
-        let this = cx.entity().downgrade();
-        Picker::open(
-            format!("{}…", setting.name),
-            items,
-            move |ix, _, cx| {
-                let Some((_, value)) = values.get(ix) else { return };
-                let value = value.clone();
-                this.update(cx, |view, cx| view.write(setting, value, cx)).ok();
-            },
-            window,
-            cx,
-        );
-    }
-
-    /// What a choice's button says: its value's label, the writer's own
-    /// value beside "Use my setting", an option's label.
+    /// What a dropdown says for `value`: its value's label, the writer's
+    /// own value beside "Use my setting", an option's label.
     pub fn label(&self, setting: &Setting, value: Option<&toml::Value>, cx: &App) -> String {
         match (&setting.control, value) {
             (Control::Choice(choices), value) => match choices.iter().find(|c| c.value.is(value)) {
@@ -236,85 +181,11 @@ impl SettingsView {
 
     /// A choice's label; "Use my setting (Where you left off)" for no value
     /// where that is the writer's own setting.
-    fn choice_label(&self, setting: &Setting, label: &str, value: Lit, cx: &App) -> String {
+    pub(super) fn choice_label(&self, setting: &Setting, label: &str, value: Lit, cx: &App) -> String {
         match (value, self.source.inherited(setting.key, cx)) {
             (Lit::Absent, Some(inherited)) => format!("{label} ({inherited})"),
             _ => label.to_owned(),
         }
-    }
-
-    /// A theme or font from the installed ones, in a picker that previews
-    /// each as the selection moves.
-    pub(super) fn open_list(&mut self, setting: &'static Setting, window: &mut Window, cx: &mut Context<Self>) {
-        let current = self.value(setting, cx).and_then(|v| v.as_str().map(str::to_owned));
-        let mut entries: Vec<(SharedString, Option<String>, Option<String>)> = Vec::new();
-        match &setting.control {
-            Control::Theme { absent, offer_absent } => {
-                if *offer_absent {
-                    entries.push(((*absent).into(), None, Some("Light and dark themes".into())));
-                }
-                for theme in crate::theme::list(cx) {
-                    let detail = format!("{} · {}", theme.mode.label(), theme.collection.label());
-                    entries.push((theme.name.clone(), Some(theme.name.to_string()), Some(detail)));
-                }
-            }
-            Control::Font { absent } => {
-                entries.push(((*absent).into(), None, None));
-                let mut fonts = cx.text_system().all_font_names();
-                fonts.sort();
-                fonts.dedup();
-                entries.extend(fonts.into_iter().map(|f| (f.clone().into(), Some(f), None)));
-            }
-            Control::Switch
-            | Control::Choice(_)
-            | Control::Number(_)
-            | Control::Text { .. }
-            | Control::Line { .. }
-            | Control::Lines { .. }
-            | Control::Date
-            | Control::Key
-            | Control::Options { .. }
-            | Control::Rules { .. } => {
-                return;
-            }
-        }
-        // What is chosen now, first.
-        if let Some(ix) = entries.iter().position(|(_, value, _)| *value == current) {
-            let entry = entries.remove(ix);
-            entries.insert(0, entry);
-        }
-        let items = entries
-            .iter()
-            .map(|(label, _, detail)| {
-                let item = PickerItem::new(label.clone());
-                match detail {
-                    Some(detail) => item.detail(detail.clone()),
-                    None => item,
-                }
-            })
-            .collect();
-        let values: Rc<Vec<Option<toml::Value>>> =
-            Rc::new(entries.into_iter().map(|(_, value, _)| value.map(toml::Value::String)).collect());
-        let source = self.source.clone();
-        let preview = {
-            let (values, source) = (values.clone(), source.clone());
-            move |ix: usize, _: &mut Window, cx: &mut App| {
-                if let Some(value) = values.get(ix) {
-                    source.preview(setting.key, Some(value.clone()), cx);
-                }
-            }
-        };
-        let this = cx.entity().downgrade();
-        let pick = {
-            let source = source.clone();
-            move |ix: usize, _: &mut Window, cx: &mut App| {
-                source.preview(setting.key, None, cx);
-                let Some(value) = values.get(ix).cloned() else { return };
-                this.update(cx, |view, cx| view.write(setting, value, cx)).ok();
-            }
-        };
-        let dismiss = move |cx: &mut App| source.preview(setting.key, None, cx);
-        Picker::open_with_preview(format!("{}…", setting.name), items, preview, pick, dismiss, window, cx);
     }
 
     /// While a key field has the keyboard, the next key pressed (with its

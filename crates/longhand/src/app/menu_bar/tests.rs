@@ -1,4 +1,5 @@
-//! The menu bar in the window: F10, Alt alone and Alt-letters, keys from the
+//! The menu bar in the window: F10, Alt alone and Alt-letters, the letters
+//! underlined only while Alt is held, keys from the
 //! active keymap, items greyed out where they can't run, Close Project and
 //! Open Recent, and the welcome screen's Help menu.
 
@@ -102,6 +103,23 @@ fn alt_alone_opens_the_menu_bar_in_every_preset(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("alt-x");
     cx.simulate_modifiers_change(Modifiers::none());
     assert!(open_menu(&app, cx).is_none());
+}
+
+#[gpui::test]
+fn the_menus_letters_are_underlined_only_while_alt_is_held(cx: &mut TestAppContext) {
+    let (app, cx) = open(Preset::Standard, None, cx);
+    let shown = |cx: &mut VisualTestContext| app.read_with(cx, |app, cx| app.menu_bar.read(cx).shows_mnemonics());
+    assert!(!shown(cx), "not underlined at rest");
+    cx.simulate_modifiers_change(Modifiers::alt());
+    assert!(shown(cx), "underlined while Alt is held");
+    cx.simulate_modifiers_change(Modifiers::control_shift());
+    assert!(!shown(cx), "not for Ctrl and Shift");
+    cx.simulate_modifiers_change(Modifiers::none());
+    // Opened from the keyboard, the menu keeps them until it closes.
+    cx.simulate_keystrokes("f10");
+    assert!(shown(cx), "underlined while a menu opened from the keyboard is open");
+    cx.simulate_keystrokes("escape");
+    assert!(!shown(cx), "and not once it has closed");
 }
 
 #[gpui::test]

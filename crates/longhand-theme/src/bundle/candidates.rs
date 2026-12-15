@@ -1,5 +1,5 @@
 //! Finding a collection's themes: reading Helix, kitty and Ghostty theme
-//! files into candidates, before licenses and duplicates are settled.
+//! files into candidates, before licenses are checked and the shared ones picked.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

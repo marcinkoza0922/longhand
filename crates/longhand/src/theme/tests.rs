@@ -112,6 +112,8 @@ fn names_match_loosely(cx: &mut TestAppContext) {
         assert_eq!(find("Gruvbox Dark Hard", cx).unwrap().name, "Gruvbox Dark Hard");
         assert_eq!(find("gruvbox_dark_hard", cx).unwrap().name, "Gruvbox Dark Hard");
         assert_eq!(find("longhand dark", cx).unwrap().name, LONGHAND_DARK_NAME);
+        assert_eq!(find("Gruvbox Dark", cx).unwrap().name, "Gruvbox", "Ghostty's name for it");
+        assert_eq!(find("Kanagawa Wave", cx).unwrap().name, "Kanagawa");
         assert!(find("No Such Theme", cx).is_none());
     });
 }
@@ -121,9 +123,7 @@ fn names_match_loosely(cx: &mut TestAppContext) {
 #[gpui::test]
 fn every_bundled_theme_applies(cx: &mut TestAppContext) {
     init(cx);
-    let counts = [Collection::Helix, Collection::Kitty, Collection::Ghostty]
-        .map(|c| bundled().iter().filter(|b| b.collection == c).count());
-    assert!(counts.iter().all(|n| *n > 100), "{counts:?}");
+    assert!(bundled().len() > 40, "{}", bundled().len());
     for b in bundled() {
         let theme = b.theme();
         assert_eq!(theme.name, b.name);

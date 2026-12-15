@@ -37,6 +37,10 @@ pub(crate) struct SearchableListAdapter<D: SearchableListDelegate + 'static> {
     on_cancel: Box<dyn Fn(Option<IndexPath>, &mut Window, &mut Context<ListState<Self>>) + 'static>,
     /// Renders the empty-state placeholder.
     on_render_empty: Box<dyn Fn(&mut Window, &mut App) -> AnyElement + 'static>,
+    // longhand: telling the parent where the keyboard cursor moved, so a
+    // select can preview the item under it (themes, fonts).
+    /// Called with the item under the cursor whenever the cursor is set.
+    pub(crate) on_highlight: Option<Box<dyn Fn(Option<D::Item>, &mut Window, &mut Context<ListState<Self>>) + 'static>>,
     pub(crate) size: Size,
     /// Override the trailing check icon; defaults to `IconName::Check`.
     pub(crate) check_icon: Option<Icon>,
@@ -59,6 +63,7 @@ impl<D: SearchableListDelegate + 'static> SearchableListAdapter<D> {
             on_confirm: Box::new(on_confirm),
             on_cancel: Box::new(on_cancel),
             on_render_empty: Box::new(on_render_empty),
+            on_highlight: None,
             size: Size::default(),
             check_icon: None,
         }
@@ -186,10 +191,15 @@ impl<D: SearchableListDelegate + 'static> ListDelegate for SearchableListAdapter
     fn set_selected_index(
         &mut self,
         ix: Option<IndexPath>,
-        _: &mut Window,
-        _: &mut Context<ListState<Self>>,
+        window: &mut Window,
+        cx: &mut Context<ListState<Self>>,
     ) {
         self.selected_index = ix;
+        // longhand: tell the parent where the cursor moved.
+        if let Some(on_highlight) = self.on_highlight.as_ref() {
+            let item = ix.and_then(|ix| self.delegate.item(ix)).cloned();
+            on_highlight(item, window, cx);
+        }
     }
 
     fn render_empty(
