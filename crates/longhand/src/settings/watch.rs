@@ -1,8 +1,10 @@
-//! Following changes to `config.toml` made outside the app (the writer's
-//! editor, a sync tool): the configuration directory is watched, as the
-//! project folder is, and the file read again once it has been quiet for a
-//! moment. A file that no longer parses keeps the settings as they were and
-//! makes the Settings page read-only, saying why.
+//! Following changes to `config.toml` and `keymap.toml` made outside the
+//! app (the writer's editor, a sync tool): the configuration directory is
+//! watched, as the project folder is, and the files read again once they
+//! have been quiet for a moment. A `config.toml` that no longer parses keeps
+//! the settings as they were and makes the Settings page read-only, saying
+//! why; the keymaps report a broken `keymap.toml` as they do on Reload
+//! keymaps.
 
 use std::future::poll_fn;
 use std::path::{Path, PathBuf};
@@ -103,9 +105,9 @@ pub fn ensure_watching(cx: &mut App) {
 }
 
 fn watch(dir: &Path, signal: Arc<Signal>) -> notify::Result<RecommendedWatcher> {
-    let file = dir.join("config.toml");
+    let files = [dir.join("config.toml"), dir.join("keymap.toml")];
     let handler = move |event: notify::Result<Event>| match event {
-        Ok(event) if event.paths.contains(&file) && !event.kind.is_access() => signal.raise(),
+        Ok(event) if event.paths.iter().any(|p| files.contains(p)) && !event.kind.is_access() => signal.raise(),
         Ok(_) => {}
         Err(_) => signal.raise(),
     };
@@ -114,9 +116,18 @@ fn watch(dir: &Path, signal: Arc<Signal>) -> notify::Result<RecommendedWatcher> 
     Ok(watcher)
 }
 
-/// Read `config.toml` again and follow it: apply what changed, or record
-/// why it can't be used (keeping the settings as they were).
+/// Read `config.toml` and `keymap.toml` again and follow them: apply what
+/// changed, or record why `config.toml` can't be used (keeping the settings
+/// as they were).
 pub fn reload(cx: &mut App) {
+    reload_config(cx);
+    if cx.has_global::<crate::keymap::Keymaps>() && cx.has_global::<config::Config>() {
+        crate::keymap::reload(cx);
+        cx.refresh_windows();
+    }
+}
+
+fn reload_config(cx: &mut App) {
     let dir: Option<PathBuf> = cx.try_global::<ConfigDir>().and_then(|d| d.0.clone());
     let Some(dir) = dir else { return };
     match config::load(Some(&dir)) {

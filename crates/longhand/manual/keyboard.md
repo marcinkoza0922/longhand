@@ -156,10 +156,25 @@ Pickers find something by name and take you there. They match the same way as th
 
 A chapter picked in **Go to anything…** is shown in the binder.
 
+## Changing keys
+<!-- keywords: custom shortcuts, rebind keys, remap, key bindings, keybindings, change shortcut -->
+
+**Settings › Key bindings** ({workspace::OpenSettings}, then the Key bindings page) lists every command the command palette has, with its keys: what they are, where they work ("in a project", "in the editor, normal mode", "everywhere"), and whether they are the keymap's or yours (yours have a coloured border; hover over keys to see). The filter on top finds commands by name, by what they do, or by other words for them, as the palette does.
+
+- **Find by key**: click **Press keys** and press a key or a sequence. The list narrows to the commands bound to it, or to sequences it starts (`Ctrl+Alt+V` finds the views it opens), in any context. Escape lists everything again.
+- **Add keys** on a command records new ones. Press them, chords and sequences included: `Ctrl+K P`, `g f`, or your leader key and a letter (saved as `leader w`, so it follows the leader key if you change it). Enter, or a pause, ends the recording; Escape cancels it.
+- Then choose **where the keys work**: the command's usual place is chosen for you, and the button beside the keys offers the others. Before you save, Longhand says what the keys would take: "Takes Ctrl+N from “New scene” in a project", or that a binding in a more specific place keeps them there. **Save** (or Enter) writes them; Escape doesn't.
+- The pencil on a binding records other keys for it; the × removes it. Removing one of the keymap's bindings unbinds it (it stays listed, struck through, as *removed*); removing one of yours deletes it. A binding whose keys you gave to another command says so.
+- A command whose keys you changed is marked **Changed**; **Reset** puts its keys back as the keymap has them, taking back keys you gave to other commands. **Reset all** does that for every command, after asking.
+
+**Each keymap is edited on its own.** The button on the left chooses which (the one in use, at first). Helix and Vim are built on Standard, so a change to Standard reaches them too, unless they bind those keys themselves; a change to Helix or Vim stays in that keymap. Changes apply at once: menus, tooltips and this manual show the new keys.
+
+Your changes are saved to `keymap.toml` (below), in a section for the keymap you edited, keeping what you wrote there yourself. If the file has a mistake, the page says so and can't change it until the file is fixed. Changes made to the file in a text editor are picked up as soon as it is saved.
+
 ## Keymap files
 <!-- keywords: custom shortcuts, rebind keys, remap, key bindings, keybindings -->
 
-You can change any key in a file of your own, `keymap.toml` in Longhand's configuration folder (`~/.config/longhand/`). It is applied after the preset, so what you write there wins.
+Settings › Key bindings writes this file for you; you can also edit it by hand. You can change any key in a file of your own, `keymap.toml` in Longhand's configuration folder (`~/.config/longhand/`). It is applied after the preset, so what you write there wins.
 
 ```toml
 # ~/.config/longhand/keymap.toml
@@ -174,19 +189,21 @@ context = "SceneEditor && mode == normal > Input"
 
 [[section]]
 context = "Workspace"
+preset = "vim"
 
 [section.bindings]
 "ctrl-alt-h" = "workspace::ToggleInspector"
 ```
 
 - A file is a list of `[[section]]`s. Each has a `context`, saying where its keys apply, and a table of `bindings`. A section without a context applies everywhere.
+- A section can name a keymap, `preset = "standard"`, `"helix"` or `"vim"`, and then applies only in that one. Settings › Key bindings writes every change to such a section. A section without one applies in every keymap.
 - A key is written like `ctrl-shift-p` (modifiers `ctrl`, `alt`, `shift`, joined with `-`). A sequence is keys separated by spaces: `"g w"`, `"ctrl-alt-v t"`. `leader` stands for your [leader key](#the-leader-key).
 - A binding's value is a command's name, such as `workspace::Save`, or `false` to remove what an earlier file bound to that key in that context. A command that takes an argument is written as `["command", argument]`.
 - The command names are the ones Longhand uses everywhere. To find one, look at the names in this manual's key tables, or at the preset files below.
 
-Files apply in order: Longhand's own text-field keys, then the Standard preset, then the Helix or Vim preset if you use one, then your `keymap.toml`. A later binding wins in the same context, and a more specific context wins over a broader one, whatever the order.
+Files apply in order: Longhand's own text-field keys, then the Standard preset and your sections for it, then the Helix or Vim preset if you use one and your sections for it, then your sections for every keymap. A later binding wins in the same context, and a more specific context wins over a broader one, whatever the order. A binding with no context counts as the most specific of all, so it wins everywhere.
 
-After editing the file, run **Reload keymaps** ({longhand::ReloadKeymaps}), which also reads `config.toml` again. A line that can't be used (an unknown command, a key Longhand can't read, a broken context) is skipped and the rest of the file still applies. The status bar counts the skipped lines as "config problems"; click the count for the list, with each line and what is wrong with it.
+Longhand reads the file again when you save it. **Reload keymaps** ({longhand::ReloadKeymaps}) does so too, and reads `config.toml` again. A line that can't be used (an unknown command, a key Longhand can't read, a broken context) is skipped and the rest of the file still applies. The status bar counts the skipped lines as "config problems"; click the count for the list, with each line and what is wrong with it.
 
 ### Contexts
 <!-- keywords: scope, where keys apply -->
@@ -437,4 +454,7 @@ See [Getting help](getting-started.md#getting-help).
 ### Settings
 
 See [Keys in Settings](settings.md#keys-in-settings). Novel settings use the
-same keys; Escape with no search closes them.
+same keys; Escape with no search closes them. On the Key bindings page,
+Down goes from the filter to the commands, Up and Down move between them,
+Enter records keys for the selected one, and Escape clears the filter, then
+goes back; while recorded keys wait, Enter saves them and Escape doesn't.

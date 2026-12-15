@@ -13,7 +13,7 @@ use super::controls::{default_label, value_label};
 use super::{CONTEXT, FieldInput, ROW_CONTEXT, SEARCH_CONTEXT, SettingsEvent, SettingsView};
 use crate::fuzzy;
 use crate::keys;
-use crate::settings::registry::{self, Control, Setting};
+use crate::settings::registry::{Control, Setting};
 
 /// The width of the rows' column.
 const MEASURE: f32 = 760.;
@@ -23,7 +23,7 @@ impl SettingsView {
         let theme = cx.theme();
         let searching = !self.query.trim().is_empty();
         let mut list = v_flex().id("settings-pages").py_2().gap_0p5().overflow_y_scroll();
-        for (ix, page) in registry::pages(self.scope).into_iter().enumerate() {
+        for (ix, page) in super::bindings_page::pages(self.scope).into_iter().enumerate() {
             let current = !searching && page == self.page;
             list = list.child(
                 div()
@@ -294,6 +294,9 @@ impl SettingsView {
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(SettingsEvent::SearchManual(q.clone())))),
             );
         }
+        if let Some(matches) = self.render_bindings_matches(cx) {
+            footer = footer.child(matches);
+        }
         if !self.other_hits.is_empty() {
             let names: Vec<&str> = self.other_hits.iter().take(3).map(|h| h.setting.name).collect();
             let count = self.other_hits.len();
@@ -376,7 +379,10 @@ impl Render for SettingsView {
             items.push(footer);
         }
         // The rows are the list's own children, so it can scroll to one.
-        let list = v_flex()
+        let pane = if self.showing_bindings() {
+            self.bindings_view(window, cx).into_any_element()
+        } else {
+            v_flex()
             .id("settings-list")
             .size_full()
             .overflow_y_scroll()
@@ -384,7 +390,9 @@ impl Render for SettingsView {
             .px_4()
             .py_3()
             .gap_1()
-            .children(items.into_iter().map(|item| div().w_full().max_w(px(MEASURE)).child(item)));
+            .children(items.into_iter().map(|item| div().w_full().max_w(px(MEASURE)).child(item)))
+            .into_any_element()
+        };
         let theme = cx.theme();
         v_flex()
             .id("settings")
@@ -398,6 +406,6 @@ impl Render for SettingsView {
             .size_full()
             .bg(theme.background)
             .child(self.render_header(cx))
-            .child(h_flex().flex_1().min_h_0().items_start().child(self.render_pages(cx)).child(div().flex_1().h_full().min_w_0().child(list)))
+            .child(h_flex().flex_1().min_h_0().items_start().child(self.render_pages(cx)).child(div().flex_1().h_full().min_w_0().child(pane)))
     }
 }

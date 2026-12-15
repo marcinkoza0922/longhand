@@ -1,7 +1,7 @@
 # UI
 
 - [Views](views/README.md): corkboard, outline and the story views; the binder, inspector and Review for story records; findings.
-- [Keymaps](keymaps.md): the Standard, Helix and Vim presets, prose motions, pickers, the command palette, and the key binding editor (milestone 12).
+- [Keymaps](keymaps.md): the Standard, Helix and Vim presets, prose motions, pickers, the command palette, and the key binding editor (milestone 12, done).
 - [Themes](themes.md): the theme format, bundled collections, licenses, the semantic palette, prose typography.
 - [Help](help.md): the in-app manual, F1, tooltips, keywords for search.
 - [Menus](menus.md): the menu bar, Open Recent, Close Project, the editor's context menu, the clickable status bar.

@@ -461,6 +461,33 @@ context = "SettingsRow > Input"
 "escape" = "settings::LeaveField"
 
 [[section]]
+# Settings › Key bindings: Down from the filter goes to the commands; Up
+# and Down move between them; Enter records keys for the selected one;
+# Escape clears the filter (or the keys found by), then goes back.
+context = "KeyBindingFilter > Input"
+
+[section.bindings]
+"down" = "key_bindings::SelectNext"
+"escape" = "key_bindings::Back"
+
+[[section]]
+context = "KeyBindingRow"
+
+[section.bindings]
+"up" = "key_bindings::SelectPrevious"
+"down" = "key_bindings::SelectNext"
+"enter" = "key_bindings::AddBinding"
+"escape" = "key_bindings::Back"
+
+[[section]]
+# Recorded keys waiting to be saved: Enter saves them, Escape doesn't.
+context = "KeyBindingReview"
+
+[section.bindings]
+"enter" = "key_bindings::Confirm"
+"escape" = "key_bindings::Cancel"
+
+[[section]]
 # Find in Project (the bottom panel's Search tab): Alt+C, Alt+W and Alt+R
 # switch Match case, Whole word and Regular expression; Alt+P matching case
 # in replacements; Alt+S the scope (manuscript, story bible, everything).

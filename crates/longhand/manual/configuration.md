@@ -167,8 +167,12 @@ launch = "welcome"
 <!-- keywords: custom shortcuts, rebind keys -->
 
 Your own key bindings go in `~/.config/longhand/keymap.toml`, next to
-`config.toml`. They are applied after the keymap preset, so they win. A
-binding that's wrong is reported and skipped; the rest still apply. See
+`config.toml`. **Settings › Key bindings** writes it for you (see
+[Changing keys](keyboard.md#changing-keys)), one section per keymap and
+context, keeping your comments. Its bindings are applied after the keymap
+preset, so they win; a section with `preset = "vim"` (or `"standard"`,
+`"helix"`) applies only in that keymap. A binding that's wrong is reported
+and skipped; the rest still apply. See
 [Keymap files](keyboard.md#keymap-files) for the format.
 
 ## longhand.toml

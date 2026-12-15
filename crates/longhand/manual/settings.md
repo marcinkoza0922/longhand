@@ -13,8 +13,10 @@ goals), are kept apart from yours, in the novel's `longhand.toml`: see
 ## The page
 
 The search field is on top, the pages on the left (Appearance, Editor,
-Keyboard, Startup, Export, Images), and the selected page's settings on the
-right, in groups. Each setting is a row: its name, what it does, a link to
+Keyboard, Key bindings, Startup, Export, Images), and the selected page's
+settings on the right, in groups. **Key bindings** is a page of its own:
+every command and its keys, to change; see
+[Changing keys](keyboard.md#changing-keys). Each setting is a row: its name, what it does, a link to
 the section of this manual that explains it, and its control: a switch, a
 choice, a number, a line of text, a list (one item per line), or a key.
 
@@ -36,6 +38,10 @@ from every page, best first, each with its page. You can search by a
 setting's name, its page or group, its key, or by words that mean the
 same: *leading* finds Line height, *smart quotes* finds Autocorrect,
 *typeface* finds Prose font. Clearing the field brings the page back.
+
+A search also says how many commands it matches on the Key bindings page
+("2 commands in Key bindings: Checkpoint…, …"); click that line to see them
+there, with their keys.
 
 When nothing matches, Enter (or the button under the field) searches this
 manual for what you typed instead. On the welcome screen, the manual (from

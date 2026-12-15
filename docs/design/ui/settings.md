@@ -95,9 +95,10 @@ Both places, their search and the reset buttons are built from it.
 - **Editor**: Autocorrect, Typewriter scrolling · Focus mode: Fullscreen,
   What stays bright (`dim`: paragraph, sentence, nothing).
 - **Keyboard**: Keymap (Standard, Helix, Vim), Leader key (a key field:
-  press the key) · Key bindings: every command and its keys, to change
-  ([Keymaps](keymaps.md#the-key-binding-editor-milestone-12), milestone 12;
-  until then this group is absent).
+  press the key).
+- **Key bindings** (milestone 12): every command and its keys, to change;
+  a page of its own, not built from the registry
+  ([Keymaps](keymaps.md#the-key-binding-editor-milestone-12)).
 - **Startup**: What opens with a project (`[startup] open`: last position,
   Progress, the timeline, nothing; the corkboard and outline join when they
   are built). Already designed ([UI](README.md#startup)) but never built;
