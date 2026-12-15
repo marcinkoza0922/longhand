@@ -55,7 +55,7 @@ impl SettingsView {
             .py_2()
             .border_b_1()
             .border_color(theme.border)
-            .child(div().text_lg().font_semibold().child(self.scope.title()))
+            .child(div().text_lg().font_semibold().child(self.title.clone().unwrap_or_else(|| self.scope.title().into())))
             .child(div().key_context(SEARCH_CONTEXT).w(px(360.)).child(Input::new(&self.search).small().cleanable(true)))
     }
 
@@ -71,6 +71,12 @@ impl SettingsView {
                 .tooltip(format!("Rename {file} to {file}.broken and start from the defaults"))
                 .on_click(cx.listener(|this, _, _, cx| this.start_over(cx)))
         });
+        let restore = self.source.restore_label().map(|label| {
+            Button::new("settings-restore")
+                .small()
+                .label(label)
+                .on_click(cx.listener(|this, _, window, cx| this.source.clone().restore(window, cx)))
+        });
         Some(
             v_flex()
                 .gap_1()
@@ -84,13 +90,9 @@ impl SettingsView {
                         .child(format!("{file} has a mistake, so these settings can't be changed until it's fixed.")),
                 )
                 .child(div().text_sm().text_color(theme.danger).child(problem))
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(theme.muted_foreground)
-                        .child("Longhand uses what it had before. Fix the file in a text editor, or start over."),
-                )
+                .child(div().text_sm().text_color(theme.muted_foreground).child(self.source.problem_help()))
                 .children(start_over.map(|b| div().pt_1().child(b)))
+                .children(restore.map(|b| div().pt_1().child(b)))
                 .into_any_element(),
         )
     }
@@ -106,7 +108,7 @@ impl SettingsView {
     ) -> AnyElement {
         let focus = self.rows.entry(setting.key).or_insert_with(|| cx.focus_handle()).clone();
         let value = self.value(setting, cx);
-        let modified = !setting.default.is(value.as_ref());
+        let modified = self.is_changed(setting, cx);
         let read_only = self.read_only(cx);
         let control = self.render_control(ix, setting, value.as_ref(), read_only, window, cx);
         let theme = cx.theme();
@@ -135,7 +137,18 @@ impl SettingsView {
                 .child(format!("Manual: {title}"))
                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(SettingsEvent::OpenManual(setting.manual))))
         });
-        let overridden = self.source.overridden(setting.key, cx);
+        let overridden = self.source.overridden(setting.key, cx).map(|note| {
+            div()
+                .id(("settings-overridden", ix))
+                .text_sm()
+                .text_color(theme.warning)
+                .cursor_pointer()
+                .hover(|this| this.underline())
+                .child(note)
+                .tooltip(keys::tip(format!("Open it in {}", self.scope.other().title())))
+                .on_click(cx.listener(move |_, _, _, cx| cx.emit(SettingsEvent::OpenOther(setting.key.to_owned()))))
+        });
+        let rules = matches!(setting.control, Control::Rules { .. }).then(|| self.render_rules(setting, read_only, cx));
         let error = self.errors.get(setting.key).cloned();
         let reset = (modified && !read_only).then(|| {
             Button::new(("settings-reset", ix))
@@ -143,7 +156,7 @@ impl SettingsView {
                 .xsmall()
                 .label("Reset")
                 .tooltip(format!("Back to the default: {}", default_label(setting)))
-                .on_click(cx.listener(move |this, _, _, cx| this.write(setting, None, cx)))
+                .on_click(cx.listener(move |this, _, _, cx| this.reset(setting, cx)))
         });
         let theme = cx.theme();
         div()
@@ -166,12 +179,13 @@ impl SettingsView {
                             .gap_0p5()
                             .child(title)
                             .child(div().text_sm().text_color(muted).child(setting.description))
-                            .children(overridden.map(|note| div().text_sm().text_color(theme.warning).child(note)))
+                            .children(overridden)
                             .children(error.map(|e| div().text_sm().text_color(theme.danger).child(e)))
                             .children(manual),
                     )
                     .child(h_flex().flex_none().gap_1().items_start().child(control).children(reset)),
             )
+            .children(rules)
             .into_any_element()
     }
 
@@ -196,14 +210,22 @@ impl SettingsView {
                     }))
                     .into_any_element()
             }
-            Control::Choice(_) | Control::Theme { .. } | Control::Font { .. } => Button::new(("settings-choice", ix))
+            Control::Choice(_) | Control::Theme { .. } | Control::Font { .. } | Control::Options { .. } => Button::new(("settings-choice", ix))
                 .outline()
                 .small()
-                .label(value_label(setting, value))
+                .label(self.label(setting, value, cx))
                 .dropdown_caret(true)
                 .disabled(read_only)
                 .on_click(cx.listener(move |this, _, window, cx| this.activate(setting, window, cx)))
                 .into_any_element(),
+            Control::Rules { .. } => div().into_any_element(),
+            Control::Date => {
+                let input = match self.fields.get(setting.key).map(|f| &f.input) {
+                    Some(FieldInput::Line(input)) => Input::new(input).small().disabled(read_only).into_any_element(),
+                    _ => div().into_any_element(),
+                };
+                div().w(px(140.)).child(input).into_any_element()
+            }
             Control::Number(range) => {
                 let unit = range.unit;
                 let input = match self.fields.get(setting.key).map(|f| &f.input) {
@@ -218,7 +240,7 @@ impl SettingsView {
                     })
                     .into_any_element()
             }
-            Control::Text { .. } | Control::Lines { .. } => {
+            Control::Text { .. } | Control::Line { .. } | Control::Lines { .. } => {
                 let input = match self.fields.get(setting.key).map(|f| &f.input) {
                     Some(FieldInput::Line(input)) => Input::new(input).small().disabled(read_only).into_any_element(),
                     Some(FieldInput::Lines(input)) => Textarea::new(input).small().disabled(read_only).into_any_element(),
@@ -309,7 +331,10 @@ impl Render for SettingsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let visible = self.visible();
         for setting in &visible {
-            if matches!(setting.control, Control::Number(_) | Control::Text { .. } | Control::Lines { .. }) {
+            if matches!(
+                setting.control,
+                Control::Number(_) | Control::Text { .. } | Control::Line { .. } | Control::Lines { .. } | Control::Date
+            ) {
                 self.sync_field(setting, window, cx);
             }
         }

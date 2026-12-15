@@ -102,6 +102,8 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
             ["New Project…", "Open Project…", "Open Recent >", "Open Archive…", "Close Project", "-"]
         );
         assert_eq!(file.last().map(String::as_str), Some("Quit"));
+        let settings = file.iter().position(|l| l == "Settings…").expect("File has Settings…");
+        assert_eq!(file.get(settings + 1).map(String::as_str), Some("Novel Settings…"), "{file:?}");
         assert!(!labels(find(&menus, "Revise")).iter().any(|l| l.contains("Version Control")));
         let help = labels(find(&menus, "Help"));
         assert_eq!(help, ["Manual", "Search the Manual…", "Keyboard Reference", "-", "About Longhand"]);

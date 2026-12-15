@@ -104,7 +104,7 @@ See [Standard manuscript](export.md#standard-manuscript-word-and-opendocument).
 ### [images]
 <!-- keywords: image quality -->
 
-What to do with an image you add to `research/` (see [Adding research](files.md#adding-research)). Each question asks until you answer it with **Don't ask again**, which saves the answer here. A project's `longhand.toml` can override any of these in its own `[images]`.
+What to do with an image you add to `research/` (see [Adding research](files.md#adding-research)). Each question asks until you answer it with **Don't ask again**, which saves the answer here. A novel can override any of these in its own `[images]` (Novel settings › Images).
 
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
@@ -116,7 +116,7 @@ What to do with an image you add to `research/` (see [Adding research](files.md#
 
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
-| `open` | `"last-position"` | What opens with a project: `"last-position"` (the item open last, with the cursor where it was), `"progress"`, `"timeline"` or `"none"`. A project's `longhand.toml` can choose its own. | Settings › Startup › What opens with a project |
+| `open` | `"last-position"` | What opens with a project: `"last-position"` (the item open last, with the cursor where it was), `"progress"`, `"timeline"` or `"none"`. A novel can choose its own (Novel settings › Novel). | Settings › Startup › What opens with a project |
 | `launch` | `"welcome"` | What Longhand does when started without a project to open: `"welcome"` (the welcome screen, with your recent projects) or `"last-project"` (open the project you had open last). | Settings › Startup › When Longhand starts |
 
 See [Startup](settings.md#startup).
@@ -175,9 +175,17 @@ binding that's wrong is reported and skipped; the rest still apply. See
 <!-- keywords: project settings, novel settings, per project -->
 
 Each project's settings are in `longhand.toml` at the top of its folder.
-This file is what makes a folder a Longhand project. Longhand rewrites it
-when it changes a setting (adding a word to the dictionary, say), so
-comments in it aren't kept; settings it doesn't know are.
+This file is what makes a folder a Longhand project. Every setting in it
+has a control in [Novel settings](settings.md#novel-settings), the gear
+beside the novel's title in the binder; the last column says where.
+
+Novel settings change one key at a time and keep the rest of the file as
+you wrote it, comments included. A few commands still rewrite the whole
+file, losing its comments (though not settings Longhand doesn't know):
+**Add word to dictionary**, saving goals in Progress, revision passes and
+large files. If the file has a mistake, Novel settings say so and can't
+change it until it is fixed; **Restore from History** there brings back
+the last committed version that reads.
 
 ```toml
 format = 1
@@ -186,12 +194,18 @@ title = "Harbour"
 author = "Mara Voss"
 ```
 
-| Key | Meaning |
-|---|---|
-| `title` | The novel's title, shown in the window title and the binder. |
-| `author` | Your name. Commits use it if git has no name configured. |
-| `id` | The project's identity. Your place in the project (open item, cursor) is remembered by it. Don't change it. |
-| `format` | The file format version. Don't change it. |
+| Key | Meaning | In Novel settings |
+|---|---|---|
+| `title` | The novel's title, shown in the window title and the binder. | Novel settings › Novel › Title |
+| `author` | Your name. Commits use it if git has no name configured. | Novel settings › Novel › Author |
+| `id` | The project's identity. Your place in the project (open item, cursor) is remembered by it. Don't change it. | |
+| `format` | The file format version. Don't change it. | |
+
+### The project's [startup]
+
+| Key | Default | Meaning | In Novel settings |
+|---|---|---|---|
+| `open` | yours | What opens with this novel, whatever your own [`[startup] open`](#startup) says: `"last-position"`, `"progress"`, `"timeline"` or `"none"`. Left out, your setting applies. | Novel settings › Novel › What opens with this novel |
 
 ### [language]
 <!-- keywords: locale -->
@@ -199,12 +213,12 @@ author = "Mara Voss"
 Spelling and grammar settings (see
 [Spelling and grammar](annotations.md#spelling-and-grammar)).
 
-| Key | Default | Meaning |
-|---|---|---|
-| `dialect` | `"american"` | The English spelling to check against: `"american"`, `"british"`, `"canadian"`, `"australian"` or `"indian"`. |
-| `dictionary` | empty | Words accepted as spelled right. **Add word to dictionary** adds to it. Entity names and aliases are accepted without being listed. |
-| `disabled_rules` | empty | Grammar rules to turn off, by name, in addition to those off by default. |
-| `enabled_rules` | empty | Rules to turn on: ones off by default, or rules the checker leaves off. `disabled_rules` wins over this. |
+| Key | Default | Meaning | In Novel settings |
+|---|---|---|---|
+| `dialect` | `"american"` | The English spelling to check against: `"american"`, `"british"`, `"canadian"`, `"australian"` or `"indian"`. | Novel settings › Language › Dialect |
+| `dictionary` | empty | Words accepted as spelled right. **Add word to dictionary** adds to it. Entity names and aliases are accepted without being listed. | Novel settings › Language › Dictionary |
+| `disabled_rules` | empty | Grammar rules to turn off, by name, in addition to those off by default. | Novel settings › Language › Grammar rules |
+| `enabled_rules` | empty | Rules to turn on: ones off by default, or rules the checker leaves off. `disabled_rules` wins over this. | Novel settings › Language › Grammar rules |
 
 ```toml
 [language]
@@ -216,34 +230,34 @@ enabled_rules = ["OxfordComma"]
 
 ### [timeline]
 
-| Key | Default | Meaning |
-|---|---|---|
-| `calendar` | `"gregorian"` | The id of the default calendar: the one dates are shown in, and typed in when no calendar is named. |
+| Key | Default | Meaning | In Novel settings |
+|---|---|---|---|
+| `calendar` | `"gregorian"` | The id of the default calendar: the one dates are shown in, and typed in when no calendar is named. | Novel settings › Timeline › Default calendar |
 
 See [Calendars](story.md#calendars).
 
 ### [versioning]
 <!-- keywords: backup, size limit -->
 
-| Key | Default | Meaning |
-|---|---|---|
-| `max_file_mb` | `10` | Files larger than this, in MB, are held back from commits. |
-| `max_binaries_mb` | `200` | Binary files beyond this total, in MB, are held back from commits. |
-| `allow_large` | empty | Paths, relative to the project folder, committed even though they exceed a limit. **Commit anyway** in Large files adds to it. |
-| `auto_push` | `false` | Push to the remote after each commit Longhand makes. **Version control settings…** sets it, with the limits. |
+| Key | Default | Meaning | In Novel settings |
+|---|---|---|---|
+| `max_file_mb` | `10` | Files larger than this, in MB, are held back from commits. | Novel settings › Version control › Largest file |
+| `max_binaries_mb` | `200` | Binary files beyond this total, in MB, are held back from commits. | Novel settings › Version control › All binary files |
+| `allow_large` | empty | Paths, relative to the project folder, committed even though they exceed a limit. **Commit anyway** in Large files adds to it. | Novel settings › Version control › Files allowed past the limits |
+| `auto_push` | `false` | Push to the remote after each commit Longhand makes. | Novel settings › Version control › Push after each commit |
 
-The remote itself isn't here: it is the repository's `origin`, in its git config. See [Large files](files.md#large-files) and [Remotes and pushing](files.md#remotes-and-pushing).
+The remote itself isn't here: it is the repository's `origin`, in its git config (Novel settings › Version control › Remote sets it). See [Large files](files.md#large-files) and [Remotes and pushing](files.md#remotes-and-pushing).
 
 <!-- m7: check against implementation -->
 ### [goals]
 <!-- keywords: word count goal -->
 
-| Key | Default | Meaning |
-|---|---|---|
-| `words` | none | The manuscript's word target. |
-| `deadline` | none | The date you want to finish, as `"2027-06-30"`. |
-| `daily` | none | Words a day. |
-| `session` | none | The goal each new writing session starts with. |
+| Key | Default | Meaning | In Novel settings |
+|---|---|---|---|
+| `words` | none | The manuscript's word target. | Novel settings › Goals › Manuscript words |
+| `deadline` | none | The date you want to finish, as `"2027-06-30"`. | Novel settings › Goals › Deadline |
+| `daily` | none | Words a day. | Novel settings › Goals › Words a day |
+| `session` | none | The goal each new writing session starts with. | Novel settings › Goals › Session words |
 
 See [Goals and progress](goals.md#project-goals).
 
@@ -251,7 +265,8 @@ See [Goals and progress](goals.md#project-goals).
 ### [revision]
 <!-- keywords: track changes -->
 
-Revision passes, one `[[revision.passes]]` table each:
+Revision passes, one `[[revision.passes]]` table each. They aren't in
+Novel settings: the Revise menu's commands start, rename and delete them.
 
 | Key | Meaning |
 |---|---|
@@ -273,12 +288,12 @@ See [Revision passes](revision.md#revision-passes).
 
 How the novel is exported (see [Import and export](export.md#export-settings)).
 
-| Key | Default | Meaning |
-|---|---|---|
-| `byline` | the `author` | The name on the cover of a manuscript or e-book. |
-| `scene_break` | `"* * *"` | What separates scenes in an EPUB, a book PDF and Markdown. A standard manuscript always uses `#`. |
-| `include` | all scenes | The lowest status exported: `"idea"`, `"outline"`, `"draft"`, `"revised"` or `"final"`. The Export dialog starts with it and can change it for one export. |
-| `cover` | none | The EPUB's cover picture, a path in the project such as `"research/cover.jpg"`. |
+| Key | Default | Meaning | In Novel settings |
+|---|---|---|---|
+| `byline` | the `author` | The name on the cover of a manuscript or e-book. | Novel settings › Export › Byline |
+| `scene_break` | `"* * *"` | What separates scenes in an EPUB, a book PDF and Markdown. A standard manuscript always uses `#`. | Novel settings › Export › Scene break |
+| `include` | all scenes | The lowest status exported: `"idea"`, `"outline"`, `"draft"`, `"revised"` or `"final"`. The Export dialog starts with it and can change it for one export. | Novel settings › Export › Include scenes from status |
+| `cover` | none | The EPUB's cover picture, a path in the project such as `"research/cover.jpg"`. | Novel settings › Export › Cover |
 
 ```toml
 [export]
@@ -286,6 +301,17 @@ byline = "M. K. Hale"
 include = "revised"
 cover = "research/cover.jpg"
 ```
+
+### The project's [images]
+
+The novel's own answers to the image questions, each overriding yours
+([`[images]`](#images)) when set; left out, yours apply.
+
+| Key | Default | Meaning | In Novel settings |
+|---|---|---|---|
+| `convert` | yours | `"ask"`, `"keep"`, `"webp"` or `"jpeg"`. | Novel settings › Images › Format |
+| `downscale` | yours | `"ask"`, `"keep"`, or the most pixels on the long edge. | Novel settings › Images › Downscaling |
+| `quality` | yours | WebP and JPEG quality, from 1 to 100. | Novel settings › Images › Quality |
 
 ## Outside the project
 <!-- keywords: cache, data folder -->

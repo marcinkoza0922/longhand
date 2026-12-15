@@ -1,8 +1,9 @@
 //! The writer's settings in `longhand.toml` that the app changes: language
-//! (the checker and the project dictionary), goals and versioning.
+//! (the checker and the project dictionary), goals and versioning; and the
+//! whole file as Novel settings write it, one key at a time.
 
-use super::{MANIFEST_FILE, write_toml};
-use crate::{Project, Result};
+use super::{FORMAT_VERSION, MANIFEST_FILE, Manifest, write_atomic, write_toml};
+use crate::{Error, Project, Result};
 
 impl Project {
     /// A spelling and grammar checker for this project: its `[language]`
@@ -57,5 +58,24 @@ impl Project {
         }
         self.manifest.versioning = versioning;
         write_toml(&self.root.join(MANIFEST_FILE), &self.manifest, "manifest")
+    }
+
+    /// Replace `longhand.toml` with `text` (Novel settings change one key
+    /// with `toml_edit`, keeping the rest of the file), if it reads as a
+    /// manifest of this project: the same id, a format this version knows.
+    /// Nothing is written otherwise.
+    pub fn write_manifest_text(&mut self, text: &str) -> Result<()> {
+        let path = self.root.join(MANIFEST_FILE);
+        let manifest: Manifest = toml::from_str(text).map_err(|e| Error::parse(&path, e))?;
+        if manifest.id != self.manifest.id || manifest.format > FORMAT_VERSION {
+            return Err(Error::Invalid(format!("{}: the project's id and format can't change", path.display())));
+        }
+        write_atomic(&path, text.as_bytes())?;
+        let calendar = manifest.timeline.calendar != self.manifest.timeline.calendar;
+        self.manifest = manifest;
+        if calendar {
+            self.rebuild_calendars();
+        }
+        Ok(())
     }
 }

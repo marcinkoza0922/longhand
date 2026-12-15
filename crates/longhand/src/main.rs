@@ -44,7 +44,6 @@ mod story;
 mod theme;
 mod type_editor;
 mod ui_state;
-mod vcs_dialog;
 mod workspace;
 
 use std::path::PathBuf;

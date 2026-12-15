@@ -90,6 +90,8 @@ context = "Workspace"
 "shift-f1" = "picker::Manual"
 # Revision passes: Ctrl+K, then P starts or switches the pass.
 "ctrl-k p" = "workspace::StartRevisionPass"
+# Novel settings: this novel's settings (its title, language, goals…).
+"ctrl-k ," = "workspace::OpenNovelSettings"
 
 [[section]]
 # Reordering and deleting only from the binder's tree, so they can't happen

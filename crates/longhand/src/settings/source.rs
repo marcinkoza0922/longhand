@@ -1,5 +1,6 @@
 //! Where a settings view reads and writes its settings: [`SettingsSource`],
-//! and [`ConfigSource`] for the writer's `config.toml`.
+//! and [`ConfigSource`] for the writer's `config.toml`. (The novel's
+//! `longhand.toml` is the workspace's: `workspace::novel_settings`.)
 //!
 //! A write applies the change at once (the `Config` global, then the theme
 //! and keymap if they changed) and writes the one key into the file with
@@ -8,7 +9,7 @@
 
 use std::path::PathBuf;
 
-use gpui_kit::{App, Global, SharedString};
+use gpui_kit::{App, Global, SharedString, Window};
 use longhand_theme::{LONGHAND_DARK_NAME, LONGHAND_LIGHT_NAME};
 
 use super::file;
@@ -49,11 +50,40 @@ pub trait SettingsSource {
         Err("this file can't be started over".into())
     }
 
+    /// Under a broken file's problem: what the writer can do about it.
+    fn problem_help(&self) -> &'static str {
+        "Longhand uses what it had before. Fix the file in a text editor, or start over."
+    }
+
+    /// A button under a broken file's problem that gets a working file back
+    /// another way than Start over (from History): its label.
+    fn restore_label(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// What that button does.
+    fn restore(&self, window: &mut Window, cx: &mut App) {
+        let _ = (window, cx);
+    }
+
     /// Where the other scope overrides `key`, what it uses instead ("This
     /// novel uses Progress"), for the row to say.
     fn overridden(&self, key: &str, cx: &App) -> Option<SharedString> {
         let _ = (key, cx);
         None
+    }
+
+    /// Where no value for `key` means the writer's own setting, what that
+    /// is ("Where you left off"), to say beside "Use my setting".
+    fn inherited(&self, key: &str, cx: &App) -> Option<String> {
+        let _ = (key, cx);
+        None
+    }
+
+    /// The values a `Control::Options` setting can take, with their labels.
+    fn options(&self, key: &str, cx: &App) -> Vec<(SharedString, toml::Value)> {
+        let _ = (key, cx);
+        Vec::new()
     }
 }
 

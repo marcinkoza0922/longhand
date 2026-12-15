@@ -343,7 +343,9 @@ const _: fn() = || {
 
 mod diagnostics;
 mod dictionary;
+mod rules;
 mod tokens;
+pub use rules::{Rule, rules, with_rule};
 
 use diagnostics::{adjust, diagnostic};
 use dictionary::{add_word, proper_noun, strip_possessive, words};

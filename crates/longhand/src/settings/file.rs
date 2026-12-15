@@ -48,11 +48,19 @@ pub fn set_key(text: &str, key: &str, value: Option<&toml::Value>) -> Result<Str
             }
             let mut item: toml_edit::Value =
                 value.to_string().parse().map_err(|e: toml_edit::TomlError| format!("`{key}`: {e}"))?;
-            // A comment after the old value stays after the new one.
-            if let Some(old) = table.get(last).and_then(toml_edit::Item::as_value) {
-                *item.decor_mut() = old.decor().clone();
+            // A comment after the old value stays after the new one; one
+            // above the key stays with the key, which is kept.
+            match table.get_mut(last) {
+                Some(old) => {
+                    if let Some(value) = old.as_value() {
+                        *item.decor_mut() = value.decor().clone();
+                    }
+                    *old = toml_edit::Item::Value(item);
+                }
+                None => {
+                    table.insert(last, toml_edit::Item::Value(item));
+                }
             }
-            table.insert(last, toml_edit::Item::Value(item));
         }
         None => {
             for parent in parents {
@@ -80,11 +88,13 @@ mod tests {
 
     #[test]
     fn setting_a_key_keeps_the_rest() {
-        let text = "# Mine\n[prose]\nsize = 17 # big\nfont = \"Literata\"\n\n[keymap]\npreset = \"vim\"\n";
+        let text = "# Mine\n[prose]\n# Bigger.\nsize = 17 # big\nfont = \"Literata\"\n\n[keymap]\npreset = \"vim\"\n";
         let out = set_key(text, "prose.size", Some(&toml::Value::Integer(19))).unwrap();
         assert_eq!(out, text.replace("17", "19"));
+        let out = set_key("# The title.\ntitle = \"A\"\n", "title", Some(&"B".into())).unwrap();
+        assert_eq!(out, "# The title.\ntitle = \"B\"\n");
         let out = set_key(text, "prose.font", None).unwrap();
-        assert_eq!(out, "# Mine\n[prose]\nsize = 17 # big\n\n[keymap]\npreset = \"vim\"\n");
+        assert_eq!(out, "# Mine\n[prose]\n# Bigger.\nsize = 17 # big\n\n[keymap]\npreset = \"vim\"\n");
         let out = set_key("", "export.contact", Some(&toml::Value::Array(vec!["a".into(), "b \"c\"".into()]))).unwrap();
         assert_eq!(out, "[export]\ncontact = [\"a\", 'b \"c\"']\n");
         assert_eq!(set_key("", "theme.name", None).unwrap(), "", "removing what isn't there");

@@ -187,6 +187,8 @@ impl Workspace {
         // `stats/sessions.jsonl` isn't part of the project's model: Progress
         // reads it again (after a merge, say), whatever changed.
         self.refresh_progress(cx);
+        // `longhand.toml` may have changed, or broken, or been fixed.
+        self.novel_settings_reload(cx);
     }
 
     /// Follow changes [`Project::refresh`] found. `base`: the open scene's

@@ -77,7 +77,7 @@ The cover is a picture in the project, named by `cover` in the project's setting
 ## Export settings
 <!-- keywords: page size, legal name, title page -->
 
-The project's own export settings are in `longhand.toml`, under `[export]`. They travel with the book. All are optional:
+The project's own export settings are on the Export page of [Novel settings](settings.md#novel-settings), and in `longhand.toml` under `[export]`. They travel with the book. All are optional:
 
 ```toml
 [export]

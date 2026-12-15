@@ -240,6 +240,7 @@ Every command, with its key in your keymap.
 | **Import manuscript…** | {workspace::ImportManuscript} |
 | **Quit Longhand** | {longhand::Quit} |
 | **Open settings** | {workspace::OpenSettings} |
+| **Open novel settings** | {workspace::OpenNovelSettings} |
 | **Save** | {workspace::Save} |
 | **Checkpoint…** | {workspace::Checkpoint} |
 | **New scene** | {workspace::NewScene} |
@@ -435,4 +436,5 @@ See [Getting help](getting-started.md#getting-help).
 
 ### Settings
 
-See [Keys in Settings](settings.md#keys-in-settings).
+See [Keys in Settings](settings.md#keys-in-settings). Novel settings use the
+same keys; Escape with no search closes them.

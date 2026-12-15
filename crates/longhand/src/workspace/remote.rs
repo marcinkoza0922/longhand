@@ -1,25 +1,21 @@
 //! Remotes in the workspace (`docs/design/version-control/milestone-9.md#remotes`):
-//! the Version control settings dialog, pushing in the background, and the
-//! push's state in the status bar.
+//! pushing in the background, and the push's state in the status bar. The
+//! remote itself is set on Novel settings' Version control page
+//! (`novel_settings`), which `VersionControlSettings` opens.
 
-use std::cell::Cell;
-
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::vcs::remote::{self, PushError};
 
 use super::Workspace;
-use crate::vcs_dialog::{VcsDialog, VcsInit};
 
 actions!(
     workspace,
     [
         /// Push the project to its remote.
         Push,
-        /// The remote, pushing after each commit, and the size limits.
+        /// Novel settings at the Version control page: the remote, pushing
+        /// after each commit, and the size limits.
         VersionControlSettings,
     ]
 );
@@ -84,68 +80,6 @@ impl Workspace {
         if has_remote {
             self.push(cx);
         }
-    }
-
-    pub(super) fn on_version_control_settings(
-        &mut self,
-        _: &VersionControlSettings,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.vcs.is_none() {
-            return self.report("This project isn't under version control.".into(), cx);
-        }
-        let git = remote::git_available();
-        let init = VcsInit {
-            git,
-            remote: remote::remote_url(self.project.root()).ok().flatten(),
-            versioning: self.project.manifest.versioning.clone(),
-        };
-        let dialog = cx.new(|cx| VcsDialog::new(init, window, cx));
-        let this = cx.entity().downgrade();
-        let first = Cell::new(true);
-        window.open_dialog(cx, move |d, window, cx| {
-            if first.replace(false) {
-                let focus = dialog.read(cx).first_field(cx);
-                window.focus(&focus, cx);
-            }
-            let (this, content) = (this.clone(), dialog.clone());
-            d.title("Version control settings")
-                .w(px(520.))
-                .child(dialog.clone())
-                .footer(
-                    DialogFooter::new()
-                        .child(DialogClose::new().trigger(|button| button.label("Cancel")))
-                        .child(DialogAction::new().child(Button::new("vcs-ok").primary().label("Save"))),
-                )
-                .on_ok(move |_, _, cx| {
-                    let choice = content.read(cx).choice(cx);
-                    match choice {
-                        Ok(choice) => {
-                            this.update(cx, |this, cx| this.apply_vcs_choice(choice, cx)).ok();
-                            true
-                        }
-                        Err(message) => {
-                            this.update(cx, |this, cx| this.report(message.into(), cx)).ok();
-                            false
-                        }
-                    }
-                })
-        });
-    }
-
-    pub(super) fn apply_vcs_choice(&mut self, choice: crate::vcs_dialog::VcsChoice, cx: &mut Context<Self>) {
-        if let Some(url) = &choice.remote
-            && let Err(e) = remote::set_remote_url(self.project.root(), url.as_deref())
-        {
-            return self.report(format!("The remote couldn't be set: {e}").into(), cx);
-        }
-        if let Err(e) = self.project.set_versioning(choice.versioning) {
-            return self.report_error(e, cx);
-        }
-        self.report_info("Version control settings saved.".into(), None, cx);
-        // New limits may let held-back files through, or hold others back.
-        self.schedule_commit(cx);
     }
 
     /// The push's state for the status bar: its text, color and tooltip.

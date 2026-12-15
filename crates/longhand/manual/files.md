@@ -159,11 +159,13 @@ agent's commit stays in the history.
 <!-- keywords: gitlab, backup, sync, cloud, upload -->
 
 To keep a copy of the project elsewhere (GitHub, a server, another
-disk), open **Version control settings…** and enter a **Remote**: an SSH
-URL such as `git@github.com:me/novel.git`, an HTTPS URL, or a folder. It
-is the repository's `origin`, so git sees it too.
+disk), open **Version control settings…** (the Version control page of
+[Novel settings](settings.md#novel-settings)) and enter a **Remote**: an
+SSH URL such as `git@github.com:me/novel.git`, an HTTPS URL, or a folder;
+it is set when you press Enter or leave the field. It is the repository's
+`origin`, so git sees it too.
 
-**Push** sends the project there. Tick **Push after each commit** to push
+**Push** sends the project there. Turn on **Push after each commit** to push
 whenever Longhand commits (`auto_push` in `longhand.toml`); agents' commits
 go with your next push. The status bar shows "Pushing…", then "Pushed to
 origin" or "Push failed", with git's message in its tooltip; pushing never
@@ -219,7 +221,8 @@ largest first, and choose for each:
 - **Leave out**: adds it to `.gitignore`. It stays in the folder, but isn't
   versioned or included in a project archive.
 
-The limits are in **Version control settings…**, and in `longhand.toml`:
+The limits, and the files allowed past them, are on the Version control
+page of [Novel settings](settings.md#novel-settings), and in `longhand.toml`:
 
 ```toml
 [versioning]

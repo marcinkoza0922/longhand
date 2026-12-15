@@ -241,6 +241,8 @@ pub struct Workspace {
     /// In focus mode: what was shown before it (`focus`).
     focus_mode: Option<focus::FocusMode>,
     _dialog_subscription: Option<Subscription>,
+    /// The open Novel settings dialog (`novel_settings`).
+    novel_settings: Option<novel_settings::NovelSettings>,
     /// Find in Project's tab and the search waiting to run (`search`).
     search: search::SearchState,
     _subscriptions: Vec<Subscription>,
@@ -342,6 +344,7 @@ impl Workspace {
             focus_mode: None,
             search: search::SearchState::new(&restored.search, window, cx),
             _dialog_subscription: None,
+            novel_settings: None,
             _subscriptions: subscriptions,
         };
         this.connect_search(window, cx);
@@ -448,6 +451,7 @@ mod history;
 mod import;
 mod inspector;
 mod manual;
+mod novel_settings;
 mod open;
 mod panes;
 mod pickers;
@@ -469,6 +473,7 @@ mod themes;
 mod writing;
 pub use history::{RestoreVersion, ShowHistory, UndoAgentTask};
 pub use manual::{KeyboardReference, pick_manual_section};
+pub use novel_settings::OpenNovelSettings;
 pub use research::LargeFiles;
 pub use review::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};
 pub use search::FindInProject;

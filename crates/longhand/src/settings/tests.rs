@@ -13,6 +13,8 @@ use super::source::{ConfigSource, SettingsSource as _, to_table, with_value};
 use super::{ConfigProblem, SettingsEvent, SettingsView, file};
 use crate::config::Config;
 
+mod novel;
+
 fn setting(key: &str) -> &'static Setting {
     registry::find(Scope::Config, key).unwrap()
 }
@@ -37,7 +39,7 @@ fn the_registry_names_every_key_config_toml_accepts() {
 
 #[test]
 fn keys_are_read_from_nested_types() {
-    // As Novel settings will read `longhand.toml`'s sections.
+    // As Novel settings read `longhand.toml`'s sections (`tests/novel.rs`).
     let keys = keys_under::<longhand_core::manifest::Versioning>("versioning");
     assert_eq!(keys, ["versioning.max_file_mb", "versioning.max_binaries_mb", "versioning.allow_large", "versioning.auto_push"]);
 }
@@ -66,14 +68,23 @@ fn defaults_and_choices_are_what_config_toml_takes() {
                     }
                 }
             }
-            Control::Switch | Control::Text { .. } | Control::Lines { .. } | Control::Key | Control::Theme { .. } | Control::Font { .. } => {}
+            Control::Switch
+            | Control::Text { .. }
+            | Control::Line { .. }
+            | Control::Lines { .. }
+            | Control::Date
+            | Control::Key
+            | Control::Theme { .. }
+            | Control::Font { .. }
+            | Control::Options { .. }
+            | Control::Rules { .. } => {}
         }
     }
 }
 
 #[test]
 fn every_setting_links_to_a_section_of_the_manual() {
-    for s in registry::settings(Scope::Config) {
+    for s in registry::settings(Scope::Config).iter().chain(registry::settings(Scope::Novel)) {
         let (file, anchor) = s.manual.split_once('#').unwrap_or((s.manual, ""));
         let chapter = crate::manual::chapter_index(file).unwrap_or_else(|| panic!("{}: no chapter {file}", s.key));
         if !anchor.is_empty() {
@@ -91,7 +102,7 @@ fn every_setting_links_to_a_section_of_the_manual() {
 fn the_configuration_chapter_says_where_each_setting_is() {
     let chapter = crate::manual::chapter_index("configuration.md").unwrap();
     let source = crate::manual::chapters()[chapter].source;
-    for s in registry::settings(Scope::Config) {
+    for s in registry::settings(Scope::Config).iter().chain(registry::settings(Scope::Novel)) {
         assert!(source.contains(&s.place()), "configuration.md doesn't say “{}” for `{}`", s.place(), s.key);
     }
 }

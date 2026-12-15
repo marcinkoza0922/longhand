@@ -36,7 +36,8 @@ A chapter's goal is the sum of its scenes' goals. It is shown, not stored.
 <!-- keywords: target word count, book length, nanowrimo, word count goal -->
 
 Goals for the whole book are set in the [Progress view](#the-progress-view),
-or by hand in `longhand.toml`. Every one is optional:
+on the Goals page of [Novel settings](settings.md#novel-settings) (the
+same goals), or by hand in `longhand.toml`. Every one is optional:
 
 ```toml
 [goals]

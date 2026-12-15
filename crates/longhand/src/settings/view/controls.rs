@@ -48,8 +48,15 @@ impl SettingsView {
             this.on_field_event(setting, event, window, cx);
         };
         let field = match &setting.control {
-            Control::Number(_) | Control::Text { .. } => {
-                let placeholder = if let Control::Text { placeholder } = &setting.control { *placeholder } else { "" };
+            Control::Number(_) | Control::Text { .. } | Control::Line { .. } | Control::Date => {
+                let placeholder: SharedString = if let Control::Text { placeholder } | Control::Line { placeholder } = &setting.control {
+                    (*placeholder).into()
+                } else if matches!(setting.control, Control::Date) {
+                    "YYYY-MM-DD".into()
+                } else {
+                    // A number left empty: the writer's own value, if it overrides one.
+                    self.source.inherited(setting.key, cx).map(|v| format!("Yours: {v}").into()).unwrap_or_default()
+                };
                 let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder).default_value(text.to_owned()));
                 let subscription = cx.subscribe_in(&input, window, move |this, _, event, window, cx| on_event(this, event, window, cx));
                 Field { input: FieldInput::Line(input), _subscription: subscription }
@@ -61,13 +68,20 @@ impl SettingsView {
                 let subscription = cx.subscribe_in(&input, window, move |this, _, event, window, cx| on_event(this, event, window, cx));
                 Field { input: FieldInput::Lines(input), _subscription: subscription }
             }
-            Control::Switch | Control::Choice(_) | Control::Key | Control::Theme { .. } | Control::Font { .. } => return None,
+            Control::Switch
+            | Control::Choice(_)
+            | Control::Key
+            | Control::Theme { .. }
+            | Control::Font { .. }
+            | Control::Options { .. }
+            | Control::Rules { .. } => return None,
         };
         Some(field)
     }
 
-    /// Text and lines are written as they change; a number on Enter or
-    /// when its field loses the keyboard.
+    /// Text and lines are written as they change; a number, a date or a
+    /// line on Enter or when its field loses the keyboard. Emptied, a
+    /// setting with no default is removed.
     fn on_field_event(&mut self, setting: &'static Setting, event: &InputEvent, window: &mut Window, cx: &mut Context<Self>) {
         if self.read_only(cx) {
             return;
@@ -81,11 +95,14 @@ impl SettingsView {
                 }
             }
             (Control::Number(range), InputEvent::Blur) => self.commit_number(setting, range, &text, cx),
-            (Control::Text { .. }, InputEvent::Change) => {
-                let value = toml::Value::String(text);
-                if !same(self.value(setting, cx).as_ref(), Some(&value)) {
-                    self.write(setting, Some(value), cx);
+            (Control::Date | Control::Line { .. }, InputEvent::PressEnter { .. }) => {
+                self.commit_text(setting, &text, cx);
+                if !self.errors.contains_key(setting.key) {
+                    self.on_leave_field(&super::LeaveField, window, cx);
                 }
+            }
+            (Control::Date | Control::Line { .. }, InputEvent::Blur) | (Control::Text { .. }, InputEvent::Change) => {
+                self.commit_text(setting, &text, cx);
             }
             (Control::Lines { .. }, InputEvent::Change) => {
                 let lines = text.lines().map(str::trim).filter(|l| !l.is_empty()).map(toml::Value::from).collect();
@@ -98,8 +115,38 @@ impl SettingsView {
         }
     }
 
+    /// Write the text typed (a date only if it reads as one); empty, remove
+    /// a setting that has no default.
+    fn commit_text(&mut self, setting: &'static Setting, text: &str, cx: &mut Context<Self>) {
+        let trimmed = text.trim();
+        if matches!(setting.control, Control::Date)
+            && !trimmed.is_empty()
+            && let Err(e) = longhand_core::stats::parse_deadline(trimmed)
+        {
+            self.errors.insert(setting.key, e.into());
+            cx.notify();
+            return;
+        }
+        // Text is kept as typed; a date or a URL without stray spaces.
+        let value = if matches!(setting.control, Control::Text { .. }) { text.to_owned() } else { trimmed.to_owned() };
+        let value = (!value.is_empty() || setting.default != Lit::Absent).then_some(toml::Value::String(value));
+        if same(self.value(setting, cx).as_ref(), value.as_ref()) {
+            self.errors.remove(setting.key);
+            cx.notify();
+        } else {
+            self.write(setting, value, cx);
+        }
+    }
+
     /// Write the number typed, if it is in range; say the range if not.
+    /// Empty, remove a setting that has no default.
     fn commit_number(&mut self, setting: &'static Setting, range: &NumberRange, text: &str, cx: &mut Context<Self>) {
+        if text.trim().is_empty() && setting.default == Lit::Absent {
+            if self.value(setting, cx).is_some() {
+                self.write(setting, None, cx);
+            }
+            return;
+        }
         let parsed = text.trim().parse::<f64>().ok().filter(|n| n.is_finite());
         let fits = |n: f64| n >= range.min && n <= range.max && (!range.integer || n.fract() == 0.);
         match parsed.filter(|n| fits(*n)) {
@@ -126,7 +173,7 @@ impl SettingsView {
         let items = choices
             .iter()
             .map(|c| {
-                let item = PickerItem::new(c.label);
+                let item = PickerItem::new(self.choice_label(setting, c.label, c.value, cx));
                 if c.value.is(current.as_ref()) { item.detail("Current") } else { item }
             })
             .collect();
@@ -141,6 +188,59 @@ impl SettingsView {
             window,
             cx,
         );
+    }
+
+    /// One of the values the source lists, in a picker; what no value means
+    /// first.
+    pub(super) fn open_options(&mut self, setting: &'static Setting, window: &mut Window, cx: &mut Context<Self>) {
+        let Control::Options { absent } = &setting.control else { return };
+        let current = self.value(setting, cx);
+        let mut values: Vec<(SharedString, Option<toml::Value>)> = vec![((*absent).into(), None)];
+        values.extend(self.source.options(setting.key, cx).into_iter().map(|(label, value)| (label, Some(value))));
+        let items = values
+            .iter()
+            .map(|(label, value)| {
+                let item = PickerItem::new(label.clone());
+                if same(value.as_ref(), current.as_ref()) { item.detail("Current") } else { item }
+            })
+            .collect();
+        let this = cx.entity().downgrade();
+        Picker::open(
+            format!("{}…", setting.name),
+            items,
+            move |ix, _, cx| {
+                let Some((_, value)) = values.get(ix) else { return };
+                let value = value.clone();
+                this.update(cx, |view, cx| view.write(setting, value, cx)).ok();
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// What a choice's button says: its value's label, the writer's own
+    /// value beside "Use my setting", an option's label.
+    pub fn label(&self, setting: &Setting, value: Option<&toml::Value>, cx: &App) -> String {
+        match (&setting.control, value) {
+            (Control::Choice(choices), value) => match choices.iter().find(|c| c.value.is(value)) {
+                Some(choice) => self.choice_label(setting, choice.label, choice.value, cx),
+                None => value_label(setting, value),
+            },
+            (Control::Options { .. }, Some(value)) => match self.source.options(setting.key, cx).into_iter().find(|(_, v)| v == value) {
+                Some((label, _)) => label.to_string(),
+                None => plain(value),
+            },
+            _ => value_label(setting, value),
+        }
+    }
+
+    /// A choice's label; "Use my setting (Where you left off)" for no value
+    /// where that is the writer's own setting.
+    fn choice_label(&self, setting: &Setting, label: &str, value: Lit, cx: &App) -> String {
+        match (value, self.source.inherited(setting.key, cx)) {
+            (Lit::Absent, Some(inherited)) => format!("{label} ({inherited})"),
+            _ => label.to_owned(),
+        }
     }
 
     /// A theme or font from the installed ones, in a picker that previews
@@ -165,7 +265,16 @@ impl SettingsView {
                 fonts.dedup();
                 entries.extend(fonts.into_iter().map(|f| (f.clone().into(), Some(f), None)));
             }
-            Control::Switch | Control::Choice(_) | Control::Number(_) | Control::Text { .. } | Control::Lines { .. } | Control::Key => {
+            Control::Switch
+            | Control::Choice(_)
+            | Control::Number(_)
+            | Control::Text { .. }
+            | Control::Line { .. }
+            | Control::Lines { .. }
+            | Control::Date
+            | Control::Key
+            | Control::Options { .. }
+            | Control::Rules { .. } => {
                 return;
             }
         }
@@ -265,13 +374,15 @@ pub(super) fn range_message(range: &NumberRange) -> String {
 }
 
 /// What a choice, theme or font control's button says for `value`.
-pub(super) fn value_label(setting: &Setting, value: Option<&toml::Value>) -> String {
+pub(crate) fn value_label(setting: &Setting, value: Option<&toml::Value>) -> String {
     match (&setting.control, value) {
         (Control::Choice(choices), value) => match choices.iter().find(|c| c.value.is(value)) {
             Some(choice) => choice.label.to_owned(),
             None => value.map(plain).unwrap_or_default(),
         },
-        (Control::Theme { absent, .. } | Control::Font { absent }, None) => (*absent).to_owned(),
+        (Control::Theme { absent, .. } | Control::Font { absent } | Control::Options { absent }, None) => {
+            (*absent).to_owned()
+        }
         (Control::Key, Some(toml::Value::String(key))) => key_label(key),
         (Control::Number(_), Some(value)) => number(value).map_or_else(|| plain(value), format_number),
         (_, Some(value)) => plain(value),

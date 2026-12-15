@@ -240,6 +240,10 @@ const KEYWORDS: &[(&str, &[&str])] = &[
     ("workspace::UndoAgentTask", &["revert", "roll back"]),
     ("workspace::Push", &["sync", "upload", "backup", "remote", "github"]),
     ("workspace::VersionControlSettings", &["git", "remote", "sync", "backup"]),
+    (
+        "workspace::OpenNovelSettings",
+        &["project settings", "book settings", "language", "dictionary", "goals", "title", "longhand.toml"],
+    ),
     ("workspace::RenameItem", &["change name", "retitle"]),
     ("workspace::DeleteItem", &["remove", "trash"]),
     ("workspace::ToggleBinder", &["sidebar", "outline", "navigator", "tree"]),

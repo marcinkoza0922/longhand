@@ -205,6 +205,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_pick_manual))
             .on_action(cx.listener(Self::on_keyboard_reference))
             .on_action(cx.listener(Self::on_open_settings))
+            .on_action(cx.listener(Self::on_open_novel_settings))
             .on_action(cx.listener(Self::on_toggle_focus_mode))
             .on_action(cx.listener(Self::on_toggle_typewriter))
             .size_full()

@@ -292,6 +292,7 @@ mod focus;
 mod history;
 mod import;
 mod manual;
+mod novel_settings;
 mod records;
 mod remote;
 mod research;

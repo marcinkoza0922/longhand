@@ -26,6 +26,9 @@ use super::source::SettingsSource;
 
 mod controls;
 mod render;
+mod rules;
+
+pub(crate) use controls::value_label;
 
 actions!(
     settings,
@@ -78,6 +81,8 @@ enum FieldInput {
 pub struct SettingsView {
     source: Rc<dyn SettingsSource>,
     scope: Scope,
+    /// The header's title, if not the scope's ("Novel settings — Harbour").
+    title: Option<SharedString>,
     /// The page shown while there is no search.
     page: &'static str,
     search: Entity<InputState>,
@@ -120,6 +125,7 @@ impl SettingsView {
         Self {
             source,
             scope,
+            title: None,
             page,
             search,
             query: String::new(),
@@ -144,6 +150,15 @@ impl SettingsView {
         self.show_other = on;
         self.update_hits();
         cx.notify();
+    }
+
+    /// Title the header `title` rather than the scope's name.
+    pub fn set_title(&mut self, title: impl Into<SharedString>, cx: &mut Context<Self>) {
+        let title = title.into();
+        if self.title.as_ref() != Some(&title) {
+            self.title = Some(title);
+            cx.notify();
+        }
     }
 
     /// Give the search field the keyboard.
@@ -292,8 +307,11 @@ impl SettingsView {
                 self.write(setting, Some(toml::Value::Boolean(!on)), cx);
             }
             Control::Choice(_) => self.open_choice(setting, window, cx),
+            Control::Options { .. } => self.open_options(setting, window, cx),
             Control::Theme { .. } | Control::Font { .. } => self.open_list(setting, window, cx),
-            Control::Number(_) | Control::Text { .. } | Control::Lines { .. } => {
+            // Its switches are reached with Tab.
+            Control::Rules { .. } => {}
+            Control::Number(_) | Control::Text { .. } | Control::Line { .. } | Control::Lines { .. } | Control::Date => {
                 if let Some(focus) = self.fields.get(setting.key).map(|f| f.focus_handle(cx)) {
                     focus.focus(window, cx);
                 }
@@ -327,6 +345,42 @@ impl SettingsView {
                 self.errors.insert(setting.key, e.into());
             }
         }
+        cx.notify();
+    }
+
+    /// Whether `setting` differs from its default, so it is marked and can
+    /// be reset.
+    pub fn is_changed(&self, setting: &Setting, cx: &App) -> bool {
+        let table = self.source.table(cx);
+        match &setting.control {
+            Control::Rules { enabled } => {
+                let named = |key: &str| super::file::get(&table, key).and_then(toml::Value::as_array).is_some_and(|l| !l.is_empty());
+                named(setting.key) || named(enabled)
+            }
+            Control::Switch
+            | Control::Choice(_)
+            | Control::Number(_)
+            | Control::Text { .. }
+            | Control::Line { .. }
+            | Control::Lines { .. }
+            | Control::Date
+            | Control::Key
+            | Control::Theme { .. }
+            | Control::Font { .. }
+            | Control::Options { .. } => setting.is_changed(super::file::get(&table, setting.key)),
+        }
+    }
+
+    /// Put `setting` back to its default: remove its keys from the file.
+    pub fn reset(&mut self, setting: &'static Setting, cx: &mut Context<Self>) {
+        for key in setting.keys() {
+            if let Err(e) = self.source.write(key, None, cx) {
+                self.errors.insert(setting.key, e.into());
+                cx.notify();
+                return;
+            }
+        }
+        self.errors.remove(setting.key);
         cx.notify();
     }
 

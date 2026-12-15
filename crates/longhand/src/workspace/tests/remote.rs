@@ -1,13 +1,13 @@
-//! The Version control settings and pushing, against a bare repository.
-//! Skipped where `git` isn't installed.
+//! Novel settings' Version control page and pushing, against a bare
+//! repository. Skipped where `git` isn't installed.
 
 use std::process::Command;
 
 use gpui::TestAppContext;
 use longhand_core::vcs::remote;
 
-use super::setup;
-use crate::vcs_dialog::VcsChoice;
+use super::setup_with_root as setup;
+use crate::settings::registry::{self, GIT_REMOTE, Scope};
 use crate::workspace::remote::PushState;
 
 #[gpui::test]
@@ -18,11 +18,23 @@ fn settings_set_the_remote_and_pushing_follows_commits(cx: &mut TestAppContext) 
     let (dir, root, workspace, cx) = setup(cx);
     let bare = dir.path().join("remote.git");
     assert!(Command::new("git").args(["init", "--bare", "-q"]).arg(&bare).status().unwrap().success());
-    let versioning = longhand_core::manifest::Versioning { auto_push: true, ..Default::default() };
-    let choice = VcsChoice { remote: Some(Some(bare.to_string_lossy().into_owned())), versioning };
-    workspace.update(cx, |ws, cx| ws.apply_vcs_choice(choice, cx));
+    cx.dispatch_action(crate::workspace::remote::VersionControlSettings);
+    cx.run_until_parked();
+    let view = workspace.read_with(cx, |ws, _| ws.novel_settings_view()).expect("Novel settings are open");
+    let url = bare.to_string_lossy().into_owned();
+    view.update(cx, |view, cx| {
+        view.write(registry::find(Scope::Novel, GIT_REMOTE).unwrap(), Some(url.into()), cx);
+        view.write(registry::find(Scope::Novel, "versioning.auto_push").unwrap(), Some(true.into()), cx);
+    });
     assert_eq!(remote::remote_url(&root).unwrap().as_deref(), bare.to_str());
     assert!(fs_text(&root.join("longhand.toml")).contains("auto_push = true"));
+    view.read_with(cx, |view, cx| {
+        let shown = view.value(registry::find(Scope::Novel, GIT_REMOTE).unwrap(), cx);
+        assert_eq!(shown.as_ref().and_then(toml::Value::as_str), bare.to_str());
+    });
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    workspace.update_in(cx, |ws, window, cx| ws.on_focus_editor(&crate::workspace::FocusEditor, window, cx));
 
     cx.simulate_input("The ship came in.");
     cx.run_until_parked();

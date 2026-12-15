@@ -89,7 +89,7 @@ pub const MENUS: &[Menu] = &[
             },
             SEP,
             app("Settings…", "workspace::OpenSettings"),
-            // Novel Settings… after it: cmd("Novel Settings…", "workspace::OpenNovelSettings") (Ctrl+K ,).
+            cmd("Novel Settings…", "workspace::OpenNovelSettings"),
             app("Quit", "longhand::Quit"),
         ],
     },

@@ -5,9 +5,12 @@
 //! built from it.
 //!
 //! The writer's settings (`config.toml`) are in [`config_table`]; a novel's
-//! (`longhand.toml`) go in a table of their own, listed in [`settings`].
+//! (`longhand.toml`) in [`novel_table`].
 
 mod config_table;
+mod novel_table;
+
+pub use novel_table::VERSION_CONTROL_PAGE;
 
 use longhand_core::num::LossyFrom as _;
 
@@ -69,10 +72,47 @@ pub struct Setting {
     pub manual: &'static str,
 }
 
+/// The one setting a settings file doesn't keep: the novel's remote, which
+/// is git's (`remote.origin.url` in `.git/config`), so git sees it too.
+pub const GIT_REMOTE: &str = "remote.origin.url";
+
 impl Setting {
     /// `config.toml: prose.size`, for the row's tooltip.
     pub fn file_key(&self) -> String {
+        if self.key == GIT_REMOTE {
+            return format!("git config: {GIT_REMOTE}");
+        }
         format!("{}: {}", self.scope.file(), self.key)
+    }
+
+    /// Whether `value` makes it differ from its default, so it is marked
+    /// and can be reset. One the file must have is never "changed".
+    pub fn is_changed(&self, value: Option<&toml::Value>) -> bool {
+        match self.default {
+            Lit::Required => false,
+            Lit::Absent | Lit::Bool(_) | Lit::Int(_) | Lit::Float(_) | Lit::Str(_) | Lit::List(_) => {
+                !self.default.is(value)
+            }
+        }
+    }
+
+    /// The keys it writes: its own, and for Grammar rules the list of rules
+    /// turned on as well.
+    pub fn keys(&self) -> Vec<&'static str> {
+        match &self.control {
+            Control::Rules { enabled } => vec![self.key, enabled],
+            Control::Switch
+            | Control::Choice(_)
+            | Control::Number(_)
+            | Control::Text { .. }
+            | Control::Line { .. }
+            | Control::Lines { .. }
+            | Control::Date
+            | Control::Key
+            | Control::Theme { .. }
+            | Control::Font { .. }
+            | Control::Options { .. } => vec![self.key],
+        }
     }
 
     /// Where it is, as the manual's Configuration chapter says:
@@ -92,8 +132,11 @@ pub enum Control {
     Choice(&'static [Choice]),
     /// A number in a range; written on Enter or when the field loses focus.
     Number(NumberRange),
-    /// A line of text.
+    /// A line of text, written as it changes.
     Text { placeholder: &'static str },
+    /// A line of text written on Enter or when its field loses focus, for a
+    /// setting that costs something to apply (git's remote).
+    Line { placeholder: &'static str },
     /// A list of lines, one item each.
     Lines { placeholder: &'static str },
     /// A key, recorded by pressing it.
@@ -105,6 +148,15 @@ pub enum Control {
     /// A font family, from the installed ones. `absent` names what no value
     /// means.
     Font { absent: &'static str },
+    /// A date, `YYYY-MM-DD`; written on Enter or when the field loses focus.
+    Date,
+    /// One of values the source lists (`SettingsSource::options`), such as
+    /// the novel's calendars. `absent` names what no value means.
+    Options { absent: &'static str },
+    /// Harper's rules, each with a switch: the setting's key lists the rules
+    /// turned off, `enabled` those turned on, each only where that differs
+    /// from the rule's default.
+    Rules { enabled: &'static str },
 }
 
 /// A choice: what it's called and the value written.
@@ -130,6 +182,9 @@ pub struct NumberRange {
 pub enum Lit {
     /// No value: the key is left out of the file.
     Absent,
+    /// The file must have a value (a novel's title): there is no default to
+    /// go back to, so the setting is never marked changed or reset.
+    Required,
     Bool(bool),
     Int(i64),
     Float(f64),
@@ -140,7 +195,7 @@ pub enum Lit {
 impl Lit {
     pub fn to_value(self) -> Option<toml::Value> {
         Some(match self {
-            Self::Absent => return None,
+            Self::Absent | Self::Required => return None,
             Self::Bool(b) => toml::Value::Boolean(b),
             Self::Int(i) => toml::Value::Integer(i),
             Self::Float(f) => toml::Value::Float(f),
@@ -149,9 +204,15 @@ impl Lit {
         })
     }
 
-    /// Whether `value` is this literal.
+    /// Whether `value` is this literal. No value is ever the one a
+    /// required setting doesn't have.
     pub fn is(self, value: Option<&toml::Value>) -> bool {
-        same(self.to_value().as_ref(), value)
+        match self {
+            Self::Required => false,
+            Self::Absent | Self::Bool(_) | Self::Int(_) | Self::Float(_) | Self::Str(_) | Self::List(_) => {
+                same(self.to_value().as_ref(), value)
+            }
+        }
     }
 }
 
@@ -183,8 +244,7 @@ pub fn number(value: &toml::Value) -> Option<f64> {
 pub fn settings(scope: Scope) -> &'static [Setting] {
     match scope {
         Scope::Config => config_table::SETTINGS,
-        // Novel settings (`docs/design/ui/novel-settings.md`) add their table here.
-        Scope::Novel => &[],
+        Scope::Novel => novel_table::SETTINGS,
     }
 }
 

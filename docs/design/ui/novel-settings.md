@@ -58,3 +58,49 @@ every novel, so it is always clear which one a change affects.
 - **Timeline**: the default calendar.
 
 Revision passes are not settings: their commands (Revise menu) manage them.
+
+## Settled while building it
+
+- **Opening it.** `Ctrl+K ,` is bound in the Standard keymap's Workspace
+  section, which the Helix and Vim presets build on (neither rebinds
+  `Ctrl+K`). The dialog is two thirds of the window (at least 760 × 420),
+  with a **Close** button under it; Escape clears the search, then closes
+  it. Its header says "Novel settings — *The Title*" and follows the
+  title as it is typed, as the window's title does.
+- **The remote is git's**, not `longhand.toml`'s: its row (key
+  `remote.origin.url`, tooltip "git config: remote.origin.url") sets the
+  repository's `origin`, as the old dialog did. Setting it runs git, so it
+  is written on Enter or leaving the field, not as it is typed; without git
+  or version control, the row says why it can't be set.
+- **Grammar rules** are one row (key `language.disabled_rules`) with every
+  Harper rule under it: its name as words ("Avoid curses", the name itself
+  in the tooltip), what it checks, "On by default" or "Off by default"
+  (Longhand's `DEFAULT_DISABLED_RULES` count as off), and a switch. A rule
+  is named in `disabled_rules` or `enabled_rules` only while it differs
+  from its default; Reset empties both.
+- **Empty means none.** A number, date or text with no default (goals,
+  the scene break, the cover, the image quality override) is removed from
+  the file when its field is emptied. A deadline that isn't a date is
+  refused, as Progress refuses it. The title has no default: it is never
+  marked Changed or reset.
+- **Overrides** name the writer's value in their first choice ("Use my
+  setting (Where you left off)"), and an image quality left empty shows
+  it ("Yours: 85"). On the Settings page, the "This novel uses …" note is
+  a link that opens Novel settings searching for that key.
+- **The default calendar** offers the novel's calendars, with Gregorian
+  first for no value. The cover is a path typed in the project, not a file
+  dialog.
+- **A broken `longhand.toml`**: **Restore from History** writes back the
+  newest committed version that reads (History alone can only restore the
+  open document). Other commands that change the file (Add word to
+  dictionary, Progress's goals, revision passes, Large files' Commit
+  anyway) still rewrite it whole, so its comments survive only Novel
+  settings' changes.
+- **Where it is in code.** The table is `settings/registry/novel_table.rs`;
+  the source for `longhand.toml` (and Settings' source with a novel open,
+  for the "This novel uses …" note) is `workspace/novel_settings/source.rs`,
+  since it reads and writes through the workspace's project
+  (`Project::write_manifest_text`); the dialog and its follow-ups (the
+  checker, Progress, the commit's limits, the story) are
+  `workspace/novel_settings.rs`. The old Version Control Settings dialog is
+  gone; its command opens this at the Version control page.

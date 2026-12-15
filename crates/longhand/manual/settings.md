@@ -7,7 +7,8 @@ manual, and reopen at the page you left them on. On the welcome screen they
 take the place of the welcome screen until you press **Back** or Escape.
 
 A novel's own settings, which travel with it (its title, dictionary,
-goals), are kept apart from yours, in the novel's `longhand.toml`.
+goals), are kept apart from yours, in the novel's `longhand.toml`: see
+[Novel settings](#novel-settings).
 
 ## The page
 
@@ -58,9 +59,11 @@ key you want, with any modifiers. Escape leaves it as it was.
 **Startup › What opens with a project** chooses what you see when a
 project opens: **Where you left off** (the item you had open, with the
 cursor where you left it; the default), **Progress**, **The timeline**, or
-**Nothing**. A novel can choose its own in its `longhand.toml`
-(`[startup] open`, see [Configuration](configuration.md#startup)), which
-wins over yours.
+**Nothing**. A novel can choose its own in Novel settings (**Novel › What
+opens with this novel**), which wins over yours; its first choice, **Use
+my setting**, names yours. Where the open novel chooses its own, the row
+in Settings says so ("This novel uses Progress"); click that to go to the
+novel's setting.
 
 **Startup › When Longhand starts** chooses what Longhand does when you
 start it without a project to open: **Show the welcome screen**, with your
@@ -81,3 +84,54 @@ again from the defaults.
 
 Every key and where it is in Settings is listed in
 [Configuration](configuration.md#configtoml).
+
+## Novel settings
+<!-- keywords: project settings, book settings, longhand.toml, title, author -->
+
+**Novel settings** ({workspace::OpenNovelSettings}, **File › Novel
+Settings…**, or the gear at the right of the binder's top row, beside the
+novel's title; clicking the title opens them too) are this novel's own
+settings. They are kept in its `longhand.toml`, so they travel with the
+book, are committed with it, and apply whoever opens it.
+**Version control settings…** opens them at the Version control page.
+
+They open in a dialog over the window, laid out as Settings are: the
+search field on top, the pages on the left, the rows on the right, with
+the same controls, **Reset** buttons, manual links and keys. A search that
+also matches your own settings says so under the results ("2 matches in
+Settings"); click it to search there instead, and Settings do the same the
+other way. Escape clears the search, then closes the dialog; so does
+**Close**.
+
+The pages:
+
+- **Novel**: the title and author, and what opens with this novel.
+- **Language**: the dialect, the dictionary (the words **Add word to
+  dictionary** adds), and the grammar rules: every rule the checker knows,
+  with a switch, what it looks for, and whether it is on by default (some
+  are off because they misfire on fiction). See
+  [Spelling and grammar](annotations.md#spelling-and-grammar).
+- **Goals**: the manuscript's words, the deadline, words a day and a
+  session's words, the same goals [Progress](goals.md#project-goals)
+  edits. Leave one empty for none.
+- **Export**: the byline, the scene break, the lowest status exported, and
+  the EPUB's cover. See [Export settings](export.md#export-settings).
+- **Version control**: the remote, pushing after each commit, the size
+  limits and the files allowed past them. See
+  [Remotes and pushing](files.md#remotes-and-pushing).
+- **Images**: this novel's answers to the image questions, each starting
+  with **Use my setting**. See [Adding research](files.md#adding-research).
+- **Timeline**: the default calendar. See
+  [The default calendar](story.md#the-default-calendar).
+
+Changes apply at once and are written at once, one key at a time, keeping
+the file's comments; the next commit takes them, as any change to the
+project. There is no Cancel: **Reset** and [History](files.md#history)
+undo a change. If an agent or a text editor changes `longhand.toml` while
+the dialog is open, the dialog shows the new values.
+
+If `longhand.toml` has a mistake, the top of the dialog says what, and the
+settings can't be changed until it is fixed. There is no Start over: the
+file holds the novel's id and title. Fix it in a text editor, or press
+**Restore from History**, which brings back the last committed version
+that reads.

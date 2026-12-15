@@ -2,17 +2,19 @@
 //! page in the editor area, binder item `settings:`, reopened at the page
 //! it was left at (`views.settings.page` in the UI state); and what the
 //! view asks of the workspace: going back to the editor, opening the
-//! manual, searching it. And `[startup] open`, the Startup page's setting.
+//! manual, searching it, opening Novel settings. And `[startup] open`, the
+//! Startup page's setting.
 
 use std::rc::Rc;
 
 use gpui_kit::*;
 use longhand_core::manifest::StartupOpen;
 
+use super::novel_settings::ProjectConfigSource;
 use super::{Doc, FocusBinder, OpenDoc, Workspace};
 use crate::binder::BinderRef;
 use crate::picker::Picker;
-use crate::settings::{ConfigSource, OpenSettings, SettingsEvent, SettingsView};
+use crate::settings::{OpenSettings, SettingsEvent, SettingsView};
 
 /// Settings' entry in the UI state's `views`: the page it was at.
 pub(super) const VIEW_KEY: &str = "settings";
@@ -32,8 +34,9 @@ impl Workspace {
         } else {
             self.save_now(cx);
             let page = self.view_states.get(VIEW_KEY).and_then(|state| state.get("page")?.as_str()).map(str::to_owned);
+            let source = Rc::new(ProjectConfigSource { workspace: cx.entity().downgrade() });
             let view = cx.new(|cx| {
-                let mut view = SettingsView::new(Rc::new(ConfigSource), page.as_deref(), window, cx);
+                let mut view = SettingsView::new(source, page.as_deref(), window, cx);
                 view.set_show_other(true, cx);
                 if let Some(query) = query {
                     view.set_query(query, window, cx);
@@ -68,8 +71,7 @@ impl Workspace {
             SettingsEvent::Back => self.leave_settings(window, cx),
             SettingsEvent::OpenManual(location) => self.open_manual(Some(location), true, window, cx),
             SettingsEvent::SearchManual(query) => self.search_manual(query, window, cx),
-            // Novel settings open from here once they exist.
-            SettingsEvent::OpenOther(_) => {}
+            SettingsEvent::OpenOther(query) => self.open_novel_settings(None, Some(query), window, cx),
         }
     }
 
@@ -90,7 +92,7 @@ impl Workspace {
     }
 
     /// Search the manual, with `query` typed.
-    fn search_manual(&mut self, query: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn search_manual(&mut self, query: &str, window: &mut Window, cx: &mut Context<Self>) {
         let (locations, items): (Vec<String>, Vec<_>) = super::manual::manual_items(true, cx).into_iter().unzip();
         let this = cx.entity().downgrade();
         let picker = Picker::open(
