@@ -228,7 +228,11 @@ impl Workspace {
             self.search_changed(cx);
             return self.report("That document is gone.".into(), cx);
         }
-        self.open_item(item, !keep_panel, window, cx);
+        self.open_item(item.clone(), !keep_panel, window, cx);
+        if !self.is_open(&item) {
+            // The open document has edits that can't be saved: it asks.
+            return;
+        }
         if field == Field::Prose
             && let Some(editor) = self.prose_editor(cx)
         {

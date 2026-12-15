@@ -274,6 +274,8 @@ impl Workspace {
             | Doc::Progress(_)
             | Doc::Import(_) => false,
         };
+        // A scene edited in the inspector from a story view counts as open.
+        let inspected = self.pending_meta.keys().any(|id| changes.scenes.contains(id));
         let saved = matches!(self.save_state, SaveState::Saved);
 
         if changed
@@ -287,7 +289,7 @@ impl Workspace {
             let focus = self.prose_editor(cx).is_some_and(|editor| editor.read(cx).is_focused(window, cx));
             self.reopen(focus, window, cx);
         } else {
-            if changed {
+            if changed || inspected {
                 // Unsaved edits: stop autosave and ask (the status bar).
                 self.pending_save = None;
                 self.save_state = SaveState::Conflict;

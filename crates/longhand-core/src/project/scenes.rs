@@ -56,12 +56,16 @@ impl Project {
     pub fn overwrite_scene_prose(&mut self, id: &Slug, prose: &str) -> Result<()> {
         let path = self.scene_path(id);
         let scene = self.scenes.get_mut(id).ok_or_else(|| no_scene(id))?;
+        // Memory changes only once the file has: after a failed write, the
+        // next save must see that the prose still isn't on disk.
+        let mut updated = scene.clone();
+        updated.set_prose(prose);
+        write_atomic(&path, updated.to_text().as_bytes())?;
         if let Some(annotations) = self.annotations.get_mut(id) {
             annotations.reanchor(scene.prose());
             annotations.attach(prose);
         }
-        scene.set_prose(prose);
-        write_atomic(&path, scene.to_text().as_bytes())?;
+        *scene = updated;
         self.words.insert(id.clone(), crate::text::word_count(prose));
         self.update_scene_mentions(id);
         Ok(())
@@ -103,10 +107,13 @@ impl Project {
         self.check_unchanged_on_disk(id)?;
         let path = self.scene_path(id);
         let scene = self.scenes.get_mut(id).ok_or_else(|| no_scene(id))?;
-        let mut meta = scene.meta().clone();
+        let mut updated = scene.clone();
+        let mut meta = updated.meta().clone();
         meta.title = title.to_owned();
-        scene.set_meta(meta)?;
-        write_atomic(&path, scene.to_text().as_bytes())
+        updated.set_meta(meta)?;
+        write_atomic(&path, updated.to_text().as_bytes())?;
+        *scene = updated;
+        Ok(())
     }
 
     /// Change a scene's id: its file name, its frontmatter `id`, and every

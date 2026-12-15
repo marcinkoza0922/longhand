@@ -1,6 +1,6 @@
 //! The project workspace: binder, editor and status bar.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -191,8 +191,9 @@ pub struct Workspace {
     building_checker: Option<Task<()>>,
     save_state: SaveState,
     pending_save: Option<Task<()>>,
-    /// Scene metadata edited in the inspector, written with the next save.
-    pending_meta: Option<longhand_core::scene::SceneMeta>,
+    /// Scene metadata edited in the inspector, by scene, written with the
+    /// next save and kept until that succeeds.
+    pending_meta: BTreeMap<Slug, longhand_core::scene::SceneMeta>,
     /// Version control, if the project's repository could be opened.
     vcs: Option<Arc<Mutex<Vcs>>>,
     commit_state: CommitState,
@@ -225,7 +226,7 @@ pub struct Workspace {
     folder_watcher: Option<external::FolderWatcher>,
     /// What each story view remembers (order, lanes…), by view key; kept
     /// in UI state.
-    view_states: std::collections::BTreeMap<String, toml::Table>,
+    view_states: BTreeMap<String, toml::Table>,
     /// What is selected in the open story view; the inspector shows it.
     story_selection: Option<BinderRef>,
     /// The stale records (`story_info`), and for the binder's marks, their
@@ -315,7 +316,7 @@ impl Workspace {
             building_checker: None,
             save_state: SaveState::Saved,
             pending_save: None,
-            pending_meta: None,
+            pending_meta: BTreeMap::new(),
             vcs,
             commit_state,
             held_back: Vec::new(),
@@ -450,6 +451,7 @@ mod focus;
 mod history;
 mod import;
 mod inspector;
+mod leave;
 mod manual;
 mod novel_settings;
 mod open;

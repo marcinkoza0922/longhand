@@ -32,7 +32,13 @@ impl Workspace {
                 view.update(cx, |view, cx| view.set_query(query, window, cx));
             }
         } else {
-            self.save_now(cx);
+            let again = query.map(str::to_owned);
+            let open = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                this.open_settings(again.as_deref(), focus, window, cx)
+            };
+            if !self.may_open(open, window, cx) {
+                return;
+            }
             let page = self.view_states.get(VIEW_KEY).and_then(|state| state.get("page")?.as_str()).map(str::to_owned);
             let source = Rc::new(ProjectConfigSource { workspace: cx.entity().downgrade() });
             let view = cx.new(|cx| {

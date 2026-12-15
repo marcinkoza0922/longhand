@@ -2,7 +2,7 @@
 //! passes, kept in `[revision]` of `longhand.toml`, and their marks across
 //! the manuscript.
 
-use super::{MANIFEST_FILE, Project, write_toml};
+use super::Project;
 use crate::manifest::RevisionPass;
 use crate::story::records::THREAD_COLORS;
 use crate::{Error, Result, Slug};
@@ -19,8 +19,7 @@ impl Project {
 
     /// Replace the revision passes and write `longhand.toml`.
     pub fn set_revision_passes(&mut self, passes: Vec<RevisionPass>) -> Result<()> {
-        self.manifest.revision.passes = passes;
-        write_toml(&self.root.join(MANIFEST_FILE), &self.manifest, "manifest")
+        self.change_manifest(|manifest| manifest.revision.passes = passes)
     }
 
     /// Add a pass named `name` with the next free color (the first palette
@@ -128,7 +127,7 @@ mod tests {
 
         let reopened = Project::open(project.root()).unwrap();
         assert_eq!(reopened.revision_passes(), project.revision_passes());
-        let toml = std::fs::read_to_string(project.root().join(MANIFEST_FILE)).unwrap();
+        let toml = std::fs::read_to_string(project.root().join(crate::project::MANIFEST_FILE)).unwrap();
         assert!(toml.contains("[[revision.passes]]"), "{toml}");
         assert!(toml.contains("name = \"Pass 2 – dialogue\""), "{toml}");
     }

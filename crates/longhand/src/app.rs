@@ -16,6 +16,7 @@ use crate::keymap;
 use crate::ui_state::UiStateStore;
 use crate::workspace::Workspace;
 
+mod leave;
 mod menu_bar;
 mod projects;
 mod scrivener;
@@ -173,6 +174,7 @@ impl LonghandApp {
         crate::theme::appearance_changed(window.appearance(), cx);
         let appearance =
             cx.observe_window_appearance(window, |_, window, cx| crate::theme::appearance_changed(window.appearance(), cx));
+        Self::ask_before_closing(window, cx);
         let mut menus = Self::observe_menus(cx);
         // Alt held while switching windows isn't Alt alone, and its release
         // may never arrive: stop underlining the menus' letters.
@@ -254,6 +256,10 @@ impl LonghandApp {
 
     fn show_project(&mut self, project: Project, window: &mut Window, cx: &mut Context<Self>) {
         // Opening a second project replaces the first; save what's pending.
+        if !self.save_to_leave(cx) {
+            let show = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| this.show_project(project, window, cx);
+            return self.ask_to_leave(show, window, cx);
+        }
         if let Screen::Workspace(old) = &self.screen {
             old.update(cx, |ws, cx| ws.shutdown(cx));
         }
@@ -447,6 +453,7 @@ impl Render for LonghandApp {
             .on_action(cx.listener(Self::on_open_recent))
             .on_action(cx.listener(Self::on_open_recent_project))
             .on_action(cx.listener(Self::on_about))
+            .on_action(cx.listener(Self::on_quit))
             .when(project, |root| root.on_action(cx.listener(Self::on_close_project)))
             .when(!project, |root| {
                 root.on_action(cx.listener(Self::on_welcome_help))

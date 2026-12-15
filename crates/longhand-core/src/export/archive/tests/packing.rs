@@ -171,3 +171,27 @@ fn dos_times_are_read_as_local_time_without_the_extended_field() {
     let local = jiff::tz::TimeZone::system().to_datetime(modified);
     assert_eq!(local.to_string(), "2021-03-04T05:06:08");
 }
+
+#[test]
+fn a_repository_inside_the_project_is_packed_without_its_git_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(dir.path());
+    let clone = root.join("research/harbours");
+    fs::create_dir_all(clone.join(".git")).unwrap();
+    fs::write(clone.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    fs::write(clone.join("tides.md"), "High at noon.").unwrap();
+    commit(&root, "Drew a map");
+
+    for include_history in [false, true] {
+        let archive = dir.path().join("Harbour.longhand");
+        let summary = write(&root, &archive, ArchiveOptions { include_history }).unwrap();
+        assert_eq!(summary.skipped, ["research/harbours/.git"]);
+        let names = names(&archive);
+        assert!(names.contains(&"Harbour/research/harbours/tides.md".to_owned()), "{names:?}");
+        assert!(!names.iter().any(|n| n.starts_with("Harbour/research/harbours/.git")), "{names:?}");
+        assert_eq!(names.contains(&"Harbour/.git/HEAD".to_owned()), include_history);
+        let dest = dir.path().join(format!("Copy {include_history}"));
+        unpack(&archive, &dest).unwrap();
+        assert!(dest.join("research/harbours/tides.md").is_file());
+    }
+}

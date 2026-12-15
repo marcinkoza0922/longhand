@@ -166,16 +166,27 @@ impl Workspace {
             | BinderRef::Settings
             | BinderRef::Import => Ok(()),
         };
-        if let Err(e) = result {
+        if let Err(e) = result.and_then(|()| self.reload_inspected_scenes()) {
             self.save_state = SaveState::Failed(e.to_string().into());
             return cx.notify();
         }
+        // This drops the inspector's unsaved edits too.
         self.reopen(true, window, cx);
         if matches!(target, BinderRef::Entity(_)) {
             self.bible_changed(cx);
         } else {
             self.refresh_binder(cx);
         }
+    }
+
+    /// Read again the scenes with unsaved edits made in the inspector from
+    /// a story view, where the scene itself isn't open.
+    fn reload_inspected_scenes(&mut self) -> longhand_core::Result<()> {
+        let open = self.open_scene_id().cloned();
+        for id in self.pending_meta.keys().filter(|id| open.as_ref() != Some(*id)) {
+            self.project.reload_scene(id)?;
+        }
+        Ok(())
     }
 
     /// Resolve a conflict by writing Longhand's version over the file.
@@ -186,10 +197,15 @@ impl Workspace {
             Some(result) => result,
             None => self.keep_document(cx),
         };
+        // So that the inspector's edits are written over what's there now.
+        let result = result.and_then(|()| self.reload_inspected_scenes());
         self.save_state = match result {
             Ok(()) => SaveState::Saved,
             Err(e) => SaveState::Failed(e.to_string().into()),
         };
+        if matches!(self.save_state, SaveState::Saved) {
+            self.save_pending_meta(cx);
+        }
         cx.notify();
     }
 
@@ -288,7 +304,7 @@ impl Workspace {
 /// Why the open document couldn't be saved.
 pub(super) enum SaveError {
     Core(Error),
-    /// The type editor's definition isn't valid yet.
+    /// The type editor's definition, or the calendar's text, isn't valid yet.
     Invalid(String),
 }
 

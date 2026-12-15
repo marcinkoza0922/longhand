@@ -172,3 +172,38 @@ fn set_scene_meta_keeps_prose() {
     meta.synopsis = "Changed.".into();
     assert!(matches!(project.set_scene_meta(meta), Err(Error::ChangedOnDisk(_))));
 }
+
+/// Run `change` while nothing can be written in `dir`.
+#[cfg(unix)]
+fn while_read_only<T>(dir: &Path, change: impl FnOnce() -> T) -> T {
+    use std::os::unix::fs::PermissionsExt as _;
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o555)).unwrap();
+    let result = change();
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o755)).unwrap();
+    result
+}
+
+#[cfg(unix)]
+#[test]
+fn saving_again_after_a_failed_write_writes() {
+    let (_dir, mut project) = temp_project();
+    let root = project.root().to_path_buf();
+    let id = first_scene(&project);
+    let scenes = root.join(SCENES_DIR);
+    let on_disk = || Project::open(&root).unwrap();
+
+    while_read_only(&scenes, || project.save_scene_prose(&id, "The ship came in.").unwrap_err());
+    assert_eq!(project.scene(&id).unwrap().prose(), "", "memory is still what's on disk");
+    project.save_scene_prose(&id, "The ship came in.").unwrap();
+    assert_eq!(on_disk().scene(&id).unwrap().prose(), "The ship came in.");
+
+    while_read_only(&scenes, || project.rename_scene(&id, "Dockside").unwrap_err());
+    // Not taken for a change made by someone else.
+    project.rename_scene(&id, "Dockside").unwrap();
+    assert_eq!(on_disk().scene(&id).unwrap().meta().title, "Dockside");
+
+    let goals = crate::manifest::Goals { words: Some(90_000), ..project.manifest.goals.clone() };
+    while_read_only(&root, || project.set_goals(goals.clone()).unwrap_err());
+    project.set_goals(goals.clone()).unwrap();
+    assert_eq!(on_disk().manifest.goals, goals);
+}

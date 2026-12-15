@@ -208,7 +208,10 @@ impl Workspace {
                     return self.review_changed(cx);
                 }
                 self.open_scene(note.scene.clone(), true, window, cx);
-                self.jump_to_annotation(&note.id, window, cx);
+                // Not if the open document's unsaved edits kept it open.
+                if self.is_open(&BinderRef::Scene(note.scene.clone())) {
+                    self.jump_to_annotation(&note.id, window, cx);
+                }
             }
             ReviewItem::Proposal(proposal) => match &proposal.target {
                 Some(target) => self.open_item(target.clone(), false, window, cx),

@@ -38,10 +38,7 @@ impl Workspace {
             _ => self.project.scene_word_count(id),
         };
         // Edits not written yet are what the writer sees.
-        let meta = match &self.pending_meta {
-            Some(meta) if &meta.id == id => meta.clone(),
-            _ => scene.meta().clone(),
-        };
+        let meta = self.pending_meta.get(id).unwrap_or(scene.meta()).clone();
         let story = self.scene_story(id, &meta);
         // Ambiguous names, grouped by name, in the order they first occur.
         let linker = self.project.linker();
@@ -97,16 +94,27 @@ impl Workspace {
     }
 
     /// Write scene metadata edited in the inspector. Part of saving. Times
-    /// and threads change the story, so the views follow.
+    /// and threads change the story, so the views follow. What can't be
+    /// written stays pending, for the next save or Keep mine.
     pub(super) fn save_pending_meta(&mut self, cx: &mut Context<Self>) {
-        let Some(meta) = self.pending_meta.take() else { return };
-        if self.inspected_scene().as_ref() != Some(&meta.id) {
-            return;
+        let mut saved = false;
+        for (id, meta) in std::mem::take(&mut self.pending_meta) {
+            // Deleted since, or under another id.
+            if self.project.scene(&id).is_none() {
+                continue;
+            }
+            match self.project.set_scene_meta(meta.clone()) {
+                Ok(()) => {
+                    saved = true;
+                    continue;
+                }
+                Err(longhand_core::Error::ChangedOnDisk(_)) => self.save_state = SaveState::Conflict,
+                Err(e) => self.save_state = SaveState::Failed(e.to_string().into()),
+            }
+            self.pending_meta.insert(id, meta);
         }
-        match self.project.set_scene_meta(meta) {
-            Ok(()) => self.story_changed(cx),
-            Err(longhand_core::Error::ChangedOnDisk(_)) => self.save_state = SaveState::Conflict,
-            Err(e) => self.save_state = SaveState::Failed(e.to_string().into()),
+        if saved {
+            self.story_changed(cx);
         }
     }
 
@@ -121,15 +129,15 @@ impl Workspace {
             InspectorEvent::SceneMetaChanged(meta) => {
                 if self.inspected_scene().as_ref() == Some(&meta.id) {
                     // A new time is resolved at once, beside the field.
-                    let before = match &self.pending_meta {
-                        Some(pending) if pending.id == meta.id => pending.time.clone(),
-                        _ => self.project.scene(&meta.id).and_then(|s| s.meta().time.clone()),
+                    let before = match self.pending_meta.get(&meta.id) {
+                        Some(pending) => pending.time.clone(),
+                        None => self.project.scene(&meta.id).and_then(|s| s.meta().time.clone()),
                     };
                     if before != meta.time {
                         self.inspector_dirty = true;
                     }
                     // Every keystroke sends one; write after a pause, like prose.
-                    self.pending_meta = Some(meta.clone());
+                    self.pending_meta.insert(meta.id.clone(), meta.clone());
                     self.schedule_save(window, cx);
                 }
             }

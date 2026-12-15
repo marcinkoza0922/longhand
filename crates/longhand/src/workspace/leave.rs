@@ -1,0 +1,89 @@
+//! Leaving the open document: it is saved first, and if it can't be (the
+//! file changed on disk, the disk is full, a calendar has a mistake in it),
+//! the writer is asked before the edits are dropped. Opening another
+//! document, closing the project and quitting all go through here.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::*;
+
+use super::{SaveState, Workspace};
+
+impl Workspace {
+    /// Save the open document before it is left. `false` if it has edits
+    /// that couldn't be saved; [`Self::ask_to_leave`] then asks about them.
+    pub(crate) fn save_to_leave(&mut self, cx: &mut Context<Self>) -> bool {
+        self.save_now(cx);
+        self.open.is_none() || matches!(self.save_state, SaveState::Saved)
+    }
+
+    /// Save the open document so that another can take its place. If it
+    /// can't be saved, `false`: the writer is asked, and `open` runs if
+    /// they give up the edits.
+    pub(super) fn may_open(
+        &mut self,
+        open: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.save_to_leave(cx) {
+            return true;
+        }
+        // The binder's selection may already have moved on.
+        if let Some(target) = self.open.as_ref().map(|open| open.target.clone()) {
+            self.select_in_binder(&target, cx);
+        }
+        let this = cx.entity().downgrade();
+        let then = move |window: &mut Window, cx: &mut App| {
+            this.update(cx, |this, cx| open(this, window, cx)).ok();
+        };
+        self.ask_to_leave(then, window, cx);
+        false
+    }
+
+    /// Ask whether to give up the open document's unsaved edits; if so,
+    /// drop them, then run `then`.
+    pub(crate) fn ask_to_leave(
+        &mut self,
+        then: impl FnOnce(&mut Window, &mut App) + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let name = self.open.as_ref().and_then(|open| self.title_of(&open.target)).unwrap_or_default();
+        let description: SharedString = match &self.save_state {
+            SaveState::Conflict => "Its file changed on disk, so Longhand stopped saving it. To keep your edits, \
+                                    cancel and choose Keep mine in the status bar."
+                .into(),
+            SaveState::Failed(e) => format!("They couldn't be saved ({e}). To keep them, cancel and fix that first.").into(),
+            SaveState::Saved | SaveState::Pending => "To keep them, cancel and save first.".into(),
+        };
+        let this = cx.entity().downgrade();
+        let then = Rc::new(Cell::new(Some(then)));
+        // Once a prompt or picker that led here has closed: closing one
+        // closes whichever dialog is on top.
+        window.defer(cx, move |window, cx| {
+            window.open_alert_dialog(cx, move |alert, _, _| {
+                let (this, then) = (this.clone(), then.clone());
+                alert
+                    .confirm()
+                    .title(format!("Discard your unsaved edits to “{name}”?"))
+                    .description(description.clone())
+                    .ok_text("Discard edits")
+                    .on_ok(move |_, window, cx| {
+                        let Some(then) = then.take() else { return true };
+                        this.update(cx, |this, cx| this.discard_edits(window, cx)).ok();
+                        then(window, cx);
+                        true
+                    })
+            });
+        });
+    }
+
+    /// Show the open document as the project has it, without the edits that
+    /// weren't saved.
+    fn discard_edits(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.reopen(false, window, cx);
+    }
+}

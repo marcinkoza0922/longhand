@@ -34,8 +34,7 @@ impl Project {
         if word.is_empty() || self.manifest.language.dictionary.iter().any(|w| w == word) {
             return Ok(());
         }
-        self.manifest.language.dictionary.push(word.to_owned());
-        write_toml(&self.root.join(MANIFEST_FILE), &self.manifest, "manifest")
+        self.change_manifest(|manifest| manifest.language.dictionary.push(word.to_owned()))
     }
 
     /// Replace `[goals]` in `longhand.toml`
@@ -45,8 +44,7 @@ impl Project {
         if self.manifest.goals == goals {
             return Ok(());
         }
-        self.manifest.goals = goals;
-        write_toml(&self.root.join(MANIFEST_FILE), &self.manifest, "manifest")
+        self.change_manifest(|manifest| manifest.goals = goals)
     }
 
     /// Replace `[versioning]` in `longhand.toml`
@@ -56,8 +54,17 @@ impl Project {
         if self.manifest.versioning == versioning {
             return Ok(());
         }
-        self.manifest.versioning = versioning;
-        write_toml(&self.root.join(MANIFEST_FILE), &self.manifest, "manifest")
+        self.change_manifest(|manifest| manifest.versioning = versioning)
+    }
+
+    /// Change the manifest and write it. After a failed write the one in
+    /// memory is as it was, so trying again writes it.
+    pub(super) fn change_manifest(&mut self, change: impl FnOnce(&mut Manifest)) -> Result<()> {
+        let mut manifest = self.manifest.clone();
+        change(&mut manifest);
+        write_toml(&self.root.join(MANIFEST_FILE), &manifest, "manifest")?;
+        self.manifest = manifest;
+        Ok(())
     }
 
     /// Replace `longhand.toml` with `text` (Novel settings change one key

@@ -229,3 +229,28 @@ fn commit_paths_respects_limits_and_ignores() {
 
 mod history;
 mod remote;
+
+#[test]
+fn a_repository_inside_the_project_is_versioned_without_its_git_folder() {
+    let (_dir, root, mut vcs) = setup();
+    let limits = Versioning::default();
+    vcs.commit_all(None, &author(), &limits).unwrap();
+
+    let clone = root.join("research/harbours");
+    fs::create_dir_all(clone.join(".git/objects")).unwrap();
+    fs::write(clone.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    fs::write(clone.join("tides.md"), "High at noon.").unwrap();
+    // A submodule's or a linked worktree's `.git` is a file.
+    fs::create_dir_all(root.join("research/linked")).unwrap();
+    fs::write(root.join("research/linked/.git"), "gitdir: ../harbours/.git\n").unwrap();
+
+    assert!(vcs.commit_all(None, &author(), &limits).unwrap().commit.is_some());
+    assert_eq!(
+        head_files(&root),
+        vec![".gitignore", "manuscript/scenes/dockside.md", "research/harbours/tides.md"]
+    );
+
+    // And what is written afterwards still gets a history.
+    fs::write(root.join(SCENES_DIR).join("dockside.md"), "The ship sailed.").unwrap();
+    assert!(vcs.commit_all(None, &author(), &limits).unwrap().commit.is_some());
+}

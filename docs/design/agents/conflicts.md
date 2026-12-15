@@ -53,4 +53,12 @@ happen with bible, timeline, knowledge and thread files.
     type changed reopens if it has no unsaved edits.
   - **Keep mine** writes without the on-disk check (the project already
     holds the disk version); for a scene it saves the editor's annotations
-    too (merging), for an entity type it saves the type.
+    too (merging), for an entity type it saves the type. The inspector's
+    unsaved edits are written as well; **Reload** drops them.
+  - A scene edited in the inspector from a story view isn't the open
+    document, but conflicts the same way if its file changes.
+  - Edits that can't be saved (a conflict, a failed write, an invalid type
+    or calendar) are never dropped silently: opening something else,
+    closing or replacing the project, closing the window and Quit ask first
+    (`workspace/leave.rs`). The system ending the session can't be held up
+    to ask.
