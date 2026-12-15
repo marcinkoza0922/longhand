@@ -40,16 +40,20 @@ impl Workspace {
     }
 
     /// Save and commit now, on this thread: before deleting, and on exit.
-    pub(super) fn commit_blocking(&mut self, message: Option<String>, cx: &mut Context<Self>) {
+    /// `false` if the commit failed (the status bar says so); without
+    /// version control there is nothing to fail.
+    pub(super) fn commit_blocking(&mut self, message: Option<String>, cx: &mut Context<Self>) -> bool {
         self.save_now(cx);
         self.idle_commit = None;
-        let Some(vcs) = self.vcs.clone() else { return };
+        let Some(vcs) = self.vcs.clone() else { return true };
         let result = {
             let mut vcs = vcs.lock().unwrap_or_else(|e| e.into_inner());
             let author = vcs.author(&self.project.manifest.author);
             vcs.commit_all(message.as_deref(), &author, &self.project.manifest.versioning)
         };
+        let committed = result.is_ok();
         self.commit_finished(result, cx);
+        committed
     }
 
     fn commit_finished(&mut self, result: longhand_core::Result<CommitOutcome>, cx: &mut Context<Self>) {

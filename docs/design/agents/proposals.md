@@ -30,7 +30,8 @@ same panel.
   save from the app: the id and type can't change) and deletes the
   proposal; **Reject** deletes it. The record keeps its provenance. If the
   file no longer matches `base`, Review says so, diffs against the current
-  file, and Accept asks first. A proposal whose record is gone can only be
-  rejected.
+  file, and Accept asks first. Either way the app commits before it
+  writes, so what is replaced is in the history, and accepts nothing if
+  the commit fails. A proposal whose record is gone can only be rejected.
 - The diff shows changed fields one per row and the prose line by line,
   with word-level highlights inside changed lines.

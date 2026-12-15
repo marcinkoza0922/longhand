@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use longhand_core::proposal::{Proposal, Target};
+use longhand_core::vcs::history;
 use longhand_core::{Project, Slug};
 
 use super::{init, open, open_with_root, select};
@@ -247,6 +248,34 @@ fn accepting_over_a_changed_record_asks_first(cx: &mut TestAppContext) {
     cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
     cx.run_until_parked();
     assert_eq!(fs::read_to_string(root.join(MARA)).unwrap(), text);
+}
+
+#[gpui::test]
+fn accepting_commits_what_it_replaces_first(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    let edited = MARA_TEXT.replace("daughter.", "daughter. Edited.");
+    fs::write(root.join(MARA), &edited).unwrap();
+    workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    run(cx, "ctrl-shift-r ctrl-alt-a");
+
+    // Nothing is replaced while the edits can't be committed.
+    let (git, away) = (root.join(".git"), root.join("../git-away"));
+    fs::rename(&git, &away).unwrap();
+    run(cx, "enter");
+    assert_eq!(fs::read_to_string(root.join(MARA)).unwrap(), edited);
+    assert!(root.join(Proposal::file_path("p-1a2b")).exists());
+    let message = notice(&workspace, cx).expect("says why");
+    assert!(message.contains("couldn't be committed"), "{message}");
+
+    fs::rename(&away, &git).unwrap();
+    workspace.update_in(cx, |ws, window, cx| ws.bottom_panel.update(cx, |p, cx| p.focus(window, cx)));
+    run(cx, "ctrl-alt-a");
+    run(cx, "enter");
+    assert!(fs::read_to_string(root.join(MARA)).unwrap().ends_with("Grey eyes.\n"), "accepted");
+    let log = history::log(&root, Some(MARA), 10).unwrap();
+    let last = log.commits.first().expect("the edited sheet was committed");
+    let text = history::file_at(&root, &last.id, MARA).unwrap();
+    assert_eq!(text.as_deref(), Some(edited.as_bytes()));
 }
 
 #[gpui::test]

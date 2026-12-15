@@ -144,8 +144,9 @@ To accept the selected proposal, press {workspace::AcceptProposal} or click
   first.
 - If the record changed since the agent proposed, Review says so and the
   changes are shown against the record as it is now. Accepting then asks
-  first, since your later changes would be replaced (they stay in the
-  project's history).
+  first, since your later changes would be replaced.
+- Before anything is replaced, the record as it is now is committed, so it
+  stays in the project's history. If that fails, nothing is accepted.
 - If the record no longer exists, the proposal can only be rejected.
 - **Reject** discards the proposal; the record stays as it is.
 

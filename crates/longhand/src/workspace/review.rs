@@ -227,7 +227,7 @@ impl Workspace {
 
     /// Accept a proposal. Unsaved edits to its record are saved first (and
     /// if they can't be, nothing happens); if the record changed since the
-    /// proposal was made, ask first.
+    /// proposal was made, ask first. What it replaces is committed first.
     fn accept_proposal(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
         let Ok(proposal) = self.project.proposal(&id) else {
             self.report("That proposal is gone.".into(), cx);
@@ -244,16 +244,22 @@ impl Workspace {
             ProposalState::Current => self.finish_accept(&id, &target, window, cx),
             ProposalState::TargetChanged => {
                 let name = self.title_of(&target).unwrap_or_else(|| target.id().to_string());
+                let history = if self.vcs.is_some() {
+                    "The record as it is now is committed first, so it stays in the project's history."
+                } else {
+                    "This project isn't under version control, so they can't be restored."
+                };
+                let description = format!(
+                    "Accepting replaces the record with the proposed version, so changes made to it since the \
+                     proposal are lost. {history}"
+                );
                 let this = cx.entity().downgrade();
                 window.open_alert_dialog(cx, move |alert, _, _| {
                     let (this, id, target) = (this.clone(), id.clone(), target.clone());
                     alert
                         .confirm()
                         .title(format!("“{name}” changed since this was proposed"))
-                        .description(
-                            "Accepting replaces the record with the proposed version, so changes made to it \
-                             since the proposal are lost. The record is in the project's history either way.",
-                        )
+                        .description(description.clone())
                         .ok_text("Accept anyway")
                         .on_ok(move |_, window, cx| {
                             this.update(cx, |this, cx| this.finish_accept(&id, &target, window, cx)).ok();
@@ -281,6 +287,14 @@ impl Workspace {
         let open = self.is_open(target);
         if open && !self.save_open_record(cx) {
             return;
+        }
+        if !self.commit_blocking(None, cx) {
+            let name = self.title_of(target).unwrap_or_else(|| target.id().to_string());
+            return self.report(
+                format!("The change to “{name}” wasn't accepted: the record as it is now couldn't be committed first.")
+                    .into(),
+                cx,
+            );
         }
         match self.project.accept_proposal(id) {
             Ok(()) => {
