@@ -1,6 +1,8 @@
-//! The story bible in the workspace: entity sheets and entity types
+//! The Codex in the workspace: entity sheets and entity types
 //! (`docs/design/file-formats/entity-sheets.md`). The inspector, which shows
 //! entities beside the prose, is `inspector`.
+
+use std::collections::HashMap;
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
@@ -9,12 +11,12 @@ use longhand_core::entity::Provenance;
 use longhand_core::story::RecordKind;
 
 use super::{
-    Doc, EditEntityType, MarkConfirmed, NewEntity, NewEntityType, OpenDoc, Workspace,
+    Doc, EditEntityType, MarkConfirmed, MoveToGroup, NewEntity, NewEntityType, OpenDoc, Workspace,
 };
 use crate::binder::BinderRef;
 use crate::picker::{Picker, PickerItem};
 use crate::sheet::{EntitySheet, EntitySheetEvent};
-use crate::type_editor::{TypeEditor, TypeEditorEvent};
+use crate::type_editor::{TypeEditor, TypeEditorEvent, TypeUsage};
 
 impl Workspace {
     // ---- Opening --------------------------------------------------------
@@ -69,10 +71,10 @@ impl Workspace {
             return;
         }
         let Some(ty) = self.project.entity_type(&id).cloned() else { return };
-        let count = self.project.entities_of(&id).len();
+        let usage = self.type_usage(&id);
         let types = self.type_names();
         let editor = cx.new(|cx| {
-            let mut editor = TypeEditor::new(id, ty, count, window, cx);
+            let mut editor = TypeEditor::new(id, ty, usage, window, cx);
             editor.set_types(types, cx);
             editor
         });
@@ -83,6 +85,16 @@ impl Workspace {
             editor.update(cx, |editor, cx| editor.focus(window, cx));
         }
         self.set_open(OpenDoc { target, doc: Doc::Type(editor), _subscription: subscription }, cx);
+    }
+
+    /// How many sheets use a type, and each group they name.
+    pub(super) fn type_usage(&self, id: &Slug) -> TypeUsage {
+        let entities = self.project.entities_of(id);
+        let mut groups = HashMap::new();
+        for group in entities.iter().filter_map(|e| e.meta().group.clone()) {
+            *groups.entry(group).or_default() += 1;
+        }
+        TypeUsage { entities: entities.len(), groups }
     }
 
     /// Entity types as `(id, name)`, for reference targets.
@@ -104,7 +116,7 @@ impl Workspace {
         }
     }
 
-    /// The entity the bible actions apply to: the binder's selection, or
+    /// The entity the Codex actions apply to: the binder's selection, or
     /// the open sheet.
     fn target_entity(&self, cx: &App) -> Option<Slug> {
         match self.target(cx) {
@@ -116,11 +128,11 @@ impl Workspace {
         }
     }
 
-    /// The entity type the bible actions apply to.
+    /// The entity type the Codex actions apply to.
     fn target_type(&self, cx: &App) -> Option<Slug> {
         let of_entity = |id: &Slug| self.project.entity(id).map(|e| e.meta().kind.clone());
         match self.target(cx) {
-            Some(BinderRef::EntityType(id)) => Some(id),
+            Some(BinderRef::EntityType(id) | BinderRef::EntityGroup { kind: id, .. }) => Some(id),
             Some(BinderRef::Entity(id)) => of_entity(&id),
             _ => match self.open.as_ref().map(|open| &open.target) {
                 Some(BinderRef::Entity(id)) => of_entity(id),
@@ -130,11 +142,23 @@ impl Workspace {
         }
     }
 
+    /// The group a new entity goes in: the binder's selected one, or the
+    /// selected entity's.
+    fn target_group(&self, cx: &App) -> Option<Slug> {
+        let target = self.target(cx)?;
+        if let BinderRef::EntityGroup { group, .. } = target {
+            return Some(group);
+        }
+        let BinderRef::Entity(id) = target else { return None };
+        let meta = self.project.entity(&id)?.meta();
+        Some(self.project.entity_type(&meta.kind)?.group_of(meta)?.id.clone())
+    }
+
     // ---- Creating -------------------------------------------------------
 
     pub(super) fn on_new_entity(&mut self, _: &NewEntity, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(kind) = self.target_type(cx) {
-            return self.ask_entity_name(kind, window, cx);
+            return self.ask_entity_name(kind, self.target_group(cx), window, cx);
         }
         // Nothing says which type: ask.
         let (types, items): (Vec<Slug>, Vec<PickerItem>) = self
@@ -151,19 +175,19 @@ impl Workspace {
             items,
             move |ix, window, cx| {
                 let Some(kind) = types.get(ix).cloned() else { return };
-                this.update(cx, |ws, cx| ws.ask_entity_name(kind, window, cx)).ok();
+                this.update(cx, |ws, cx| ws.ask_entity_name(kind, None, window, cx)).ok();
             },
             window,
             cx,
         );
     }
 
-    fn ask_entity_name(&mut self, kind: Slug, window: &mut Window, cx: &mut Context<Self>) {
+    fn ask_entity_name(&mut self, kind: Slug, group: Option<Slug>, window: &mut Window, cx: &mut Context<Self>) {
         let type_name = self.project.entity_type(&kind).map_or(kind.to_string(), |t| t.name.to_lowercase());
         let title = format!("New {type_name}");
         self.prompt(title, "Name", String::new(), "Create", move |this, name, window, cx| {
-            let id = this.project.create_entity(&kind, name.trim()).map_err(|e| e.to_string())?;
-            this.bible_changed(cx);
+            let id = this.project.create_entity_in(&kind, group.as_ref(), name.trim()).map_err(|e| e.to_string())?;
+            this.codex_changed(cx);
             this.schedule_commit(cx);
             this.open_entity(id, false, window, cx);
             // After the dialog has closed and put focus back.
@@ -184,7 +208,7 @@ impl Workspace {
         let detail = "Name, singular (for example “Ship” or “Spell”)";
         self.prompt("New entity type", detail, String::new(), "Create", |this, name, window, cx| {
             let id = this.project.create_entity_type(name.trim()).map_err(|e| e.to_string())?;
-            this.bible_changed(cx);
+            this.codex_changed(cx);
             this.schedule_commit(cx);
             this.open_entity_type(id, false, window, cx);
             cx.spawn_in(window, async move |this, cx| {
@@ -235,6 +259,61 @@ impl Workspace {
         }
     }
 
+    /// "Move to group…": pick one of the type's groups, or none.
+    pub(super) fn on_move_to_group(&mut self, _: &MoveToGroup, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.target_entity(cx) else {
+            return self.report("Select an entity to move to a group.".into(), cx);
+        };
+        let Some(meta) = self.project.entity(&id).map(|e| e.meta().clone()) else { return };
+        let Some(ty) = self.project.entity_type(&meta.kind) else { return };
+        if ty.groups.is_empty() {
+            let message = format!("The type {} has no groups. Add some in its editor (Edit type).", ty.name);
+            return self.report(message.into(), cx);
+        }
+        let current = ty.group_of(&meta).map(|g| g.id.clone());
+        let (mut groups, mut items): (Vec<Option<Slug>>, Vec<PickerItem>) = (ty.groups.iter())
+            .filter(|g| Some(&g.id) != current.as_ref())
+            .map(|g| (Some(g.id.clone()), PickerItem::new(g.name.clone())))
+            .unzip();
+        if meta.group.is_some() {
+            groups.push(None);
+            items.push(PickerItem::new("No group"));
+        }
+        let this = cx.entity().downgrade();
+        Picker::open(
+            format!("Move “{}” to group…", meta.name),
+            items,
+            move |ix, _, cx| {
+                let Some(group) = groups.get(ix).cloned() else { return };
+                this.update(cx, |ws, cx| ws.move_to_group(&id, group, cx)).ok(); // gone with its window
+            },
+            window,
+            cx,
+        );
+    }
+
+    fn move_to_group(&mut self, id: &Slug, group: Option<Slug>, cx: &mut Context<Self>) {
+        self.save_now(cx);
+        let Some(entity) = self.project.entity(id) else { return };
+        let (mut meta, prose) = (entity.meta().clone(), entity.prose().to_owned());
+        meta.group = group.map(|g| g.to_string());
+        if let Err(e) = self.project.save_entity(meta, &prose) {
+            return self.report_error(e, cx);
+        }
+        if let Some(Doc::Entity(sheet)) = self.open.as_ref().map(|open| &open.doc)
+            && sheet.read(cx).id() == id
+            && let Some(meta) = self.project.entity(id).map(|e| e.meta().clone())
+        {
+            sheet.update(cx, |sheet, cx| {
+                sheet.set_group(meta.group, cx);
+                sheet.set_provenance(meta.provenance, cx);
+            });
+        }
+        self.codex_changed(cx);
+        self.select_in_binder(&BinderRef::Entity(id.clone()), cx);
+        self.schedule_commit(cx);
+    }
+
     pub(super) fn rename_entity(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
         // An open sheet has the name field; editing it there keeps one
         // source of truth.
@@ -253,7 +332,7 @@ impl Workspace {
             let (mut meta, prose) = (entity.meta().clone(), entity.prose().to_owned());
             meta.name = name.to_owned();
             this.project.save_entity(meta, &prose).map_err(|e| e.to_string())?;
-            this.bible_changed(cx);
+            this.codex_changed(cx);
             this.schedule_commit(cx);
             Ok(())
         }, window, cx);
@@ -273,7 +352,7 @@ impl Workspace {
             }
             // References in the open sheet's form changed on disk.
             this.reopen_sheet(window, cx);
-            this.bible_changed(cx);
+            this.codex_changed(cx);
             this.select_in_binder(&BinderRef::Entity(new), cx);
             this.schedule_commit(cx);
             Ok(())
@@ -296,7 +375,7 @@ impl Workspace {
                 }
             }
             this.reopen_sheet(window, cx);
-            this.bible_changed(cx);
+            this.codex_changed(cx);
             this.select_in_binder(&BinderRef::EntityType(new), cx);
             this.schedule_commit(cx);
             Ok(())
@@ -336,7 +415,7 @@ impl Workspace {
                         match this.project.delete_entity(&id) {
                             Ok(()) => {
                                 this.reopen_sheet(window, cx);
-                                this.bible_changed(cx);
+                                this.codex_changed(cx);
                                 this.schedule_commit(cx);
                             }
                             Err(e) => this.report_error(e, cx),
@@ -374,7 +453,7 @@ impl Workspace {
                         }
                         match this.project.delete_entity_type(&id) {
                             Ok(()) => {
-                                this.bible_changed(cx);
+                                this.codex_changed(cx);
                                 this.schedule_commit(cx);
                             }
                             Err(e) => this.report_error(e, cx),

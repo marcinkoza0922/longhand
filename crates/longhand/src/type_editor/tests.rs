@@ -10,7 +10,7 @@ use longhand_core::entity::{EntityType, FieldKind};
 
 // Not `use super::*`: that would import GPUI's `test` attribute through
 // `gpui_kit::*`, and `#[gpui::test]` expands to a plain `#[test]`.
-use super::{TypeEditor, TypeEditorEvent};
+use super::{TypeEditor, TypeEditorEvent, TypeUsage};
 
 const ITEM: &str = r#"
 name = "Item"
@@ -52,7 +52,8 @@ fn open(cx: &mut TestAppContext) -> (Entity<TypeEditor>, Rc<RefCell<usize>>, &mu
         move |window, cx| {
             let mut ty: EntityType = toml::from_str(ITEM).unwrap();
             ty.id = Some(slug("item"));
-            let editor = cx.new(|cx| TypeEditor::new(slug("item"), ty, 3, window, cx));
+            let usage = TypeUsage { entities: 3, ..Default::default() };
+            let editor = cx.new(|cx| TypeEditor::new(slug("item"), ty, usage, window, cx));
             cx.subscribe(&editor, move |_, _, _: &TypeEditorEvent, _| *changes.borrow_mut() += 1).detach();
             *slot.borrow_mut() = Some(editor.clone());
             gpui_kit::base::Root::new(editor, window, cx)
@@ -204,4 +205,42 @@ fn typing_emits_changed(cx: &mut TestAppContext) {
     cx.simulate_input("things");
     cx.run_until_parked();
     assert_eq!(result(&editor, cx).unwrap().plural, slug("things"));
+}
+
+#[gpui::test]
+fn groups_can_be_added_renamed_reordered_and_removed(cx: &mut TestAppContext) {
+    let (editor, changes, cx) = open(cx);
+    let groups = |editor: &Entity<TypeEditor>, cx: &mut VisualTestContext| -> Vec<(String, String)> {
+        result(editor, cx).unwrap().groups.iter().map(|g| (g.id.to_string(), g.name.clone())).collect()
+    };
+    let name = |ix: usize| move |e: &TypeEditor| e.group_rows()[ix].1.clone();
+    let pair = |id: &str, name: &str| (id.to_owned(), name.to_owned());
+    assert!(groups(&editor, cx).is_empty());
+
+    editor.update_in(cx, |e, window, cx| e.add_group(window, cx));
+    assert_eq!(result(&editor, cx).unwrap_err(), "Group 1 needs a name.");
+    set(name(0), "Heir", &editor, cx);
+    assert_eq!(groups(&editor, cx), [pair("heir", "Heir")]);
+    // Its id follows the name while nothing uses it, and then stays.
+    set(name(0), "Heirlooms", &editor, cx);
+    assert_eq!(groups(&editor, cx), [pair("heirlooms", "Heirlooms")]);
+    let usage = TypeUsage { entities: 3, groups: [("heirlooms".to_owned(), 2)].into() };
+    editor.update(cx, |e, cx| e.set_usage(usage, cx));
+    set(name(0), "Keepsakes", &editor, cx);
+    assert_eq!(groups(&editor, cx), [pair("heirlooms", "Keepsakes")]);
+
+    editor.update_in(cx, |e, window, cx| e.add_group(window, cx));
+    set(name(1), "keepsakes", &editor, cx);
+    assert!(result(&editor, cx).unwrap_err().contains("Two groups"));
+    set(name(1), "Heirlooms", &editor, cx);
+    assert_eq!(groups(&editor, cx)[1], pair("heirlooms-2", "Heirlooms"), "ids are unique");
+
+    let second = editor.read_with(cx, |e, _| e.group_rows()[1].0);
+    *changes.borrow_mut() = 0;
+    editor.update(cx, |e, cx| e.move_group(second, -1, cx));
+    assert_eq!(groups(&editor, cx)[0], pair("heirlooms-2", "Heirlooms"));
+    editor.update(cx, |e, cx| e.remove_group(second, cx));
+    assert_eq!(groups(&editor, cx), [pair("heirlooms", "Keepsakes")]);
+    cx.run_until_parked();
+    assert_eq!(*changes.borrow(), 2);
 }

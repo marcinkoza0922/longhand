@@ -1,4 +1,4 @@
-//! The story bible: list_entity_types, list_entities, read_entity, and
+//! The Codex: list_entity_types, list_entities, read_entity, and
 //! list_mentions (where an entity is mentioned in the manuscript).
 
 use std::fmt::Write as _;
@@ -23,7 +23,7 @@ pub fn list_entity_types(server: &mut Server) -> ToolResult {
         // Writing to a `String` can't fail, here and throughout this file.
         writeln!(
             out,
-            "\n## {} (`{id}`): {count} sheet{} in bible/{}/\n\n{}",
+            "\n## {} (`{id}`): {count} sheet{} in codex/{}/\n\n{}",
             ty.name,
             plural(count),
             ty.plural,
@@ -44,13 +44,23 @@ pub fn list_entities(server: &mut Server, args: &Args) -> ToolResult {
     {
         return Err(format!("there's no entity type `{kind}`; the types are: {}", type_ids(project)));
     }
+    let group = args.str("group")?.map(str::trim).filter(|g| !g.is_empty());
+    if let Some(group) = group {
+        let ty = only.as_ref().and_then(|kind| project.entity_type(kind)).ok_or("to list a `group`, give its `type`")?;
+        if ty.group(group).is_none() {
+            let groups: Vec<String> = ty.groups.iter().map(|g| format!("`{}`", g.id)).collect();
+            let groups = if groups.is_empty() { "it has none".to_owned() } else { groups.join(", ") };
+            return Err(format!("{} has no group `{group}`; its groups: {groups}", ty.name));
+        }
+    }
     let mut out = String::new();
     let mut total = 0;
     for (kind, ty) in project.entity_types() {
         if only.as_ref().is_some_and(|o| o != kind) {
             continue;
         }
-        let entities = project.entities_of(kind);
+        let mut entities = project.entities_of(kind);
+        entities.retain(|e| group.is_none() || e.meta().group.as_deref() == group);
         total += entities.len();
         if entities.is_empty() && only.is_none() {
             continue;
@@ -64,6 +74,9 @@ pub fn list_entities(server: &mut Server, args: &Args) -> ToolResult {
             write!(out, "- `{}`: {}", meta.id, meta.name).ok();
             if !meta.aliases.is_empty() {
                 write!(out, " (aliases: {})", meta.aliases.join(", ")).ok();
+            }
+            if let Some(group) = ty.group_of(meta) {
+                write!(out, "; group `{}`", group.id).ok();
             }
             write!(out, "; provenance `{}`", provenance_key(meta.provenance)).ok();
             if let Some(stale) = project.staleness(&RecordRef::Entity(meta.id.clone())) {
@@ -125,6 +138,10 @@ pub fn read_entity(server: &mut Server, args: &Args) -> ToolResult {
 
     match ty {
         Some(ty) => {
+            if !ty.groups.is_empty() {
+                let groups: Vec<String> = ty.groups.iter().map(|g| format!("`{}` ({})", g.id, g.name)).collect();
+                writeln!(out, "\nGroups of type `{}`: {}.", meta.kind, groups.join(", ")).ok();
+            }
             writeln!(out, "\n## Fields of type `{}`\n", meta.kind).ok();
             if ty.fields.is_empty() {
                 out.push_str("None: only `name`, `aliases` and the prose.\n");

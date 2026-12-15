@@ -127,6 +127,7 @@ impl Workspace {
                     }
                     BinderRef::View(view) => PickerItem::new(view.path()).detail("Story view"),
                     BinderRef::Group(_)
+                    | BinderRef::EntityGroup { .. }
                     | BinderRef::Story
                     | BinderRef::Finding(_)
                     | BinderRef::Calendar(_)
@@ -282,7 +283,7 @@ impl Workspace {
             BinderRef::Chapter(id) => self.project.structure.chapter(id).map(|c| c.title.clone()),
             BinderRef::Entity(id) => self.project.entity(id).map(|e| e.meta().name.clone()),
             BinderRef::EntityType(id) => self.project.entity_type(id).map(|t| format!("{} (type)", t.name)),
-            BinderRef::Group(_) => None,
+            BinderRef::Group(_) | BinderRef::EntityGroup { .. } => None,
             BinderRef::Story => Some("Story".to_owned()),
             BinderRef::View(view) => Some(view.path()),
             BinderRef::Calendar(id) => self.project.calendars().get(id).map(|c| format!("{} (calendar)", c.name)),

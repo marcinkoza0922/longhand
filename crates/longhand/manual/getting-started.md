@@ -1,6 +1,6 @@
 # Getting started
 
-Longhand is a desktop application for writing a novel. You write scenes, arrange them into chapters, and keep a story bible of characters, places and everything else your book needs. AI agents can help maintain the bible, but they never change your prose: they leave notes and suggestions that you accept or reject.
+Longhand is a desktop application for writing a novel. You write scenes, arrange them into chapters, and keep a Codex of characters, places and everything else your book needs. AI agents can help maintain the Codex, but they never change your prose: they leave notes and suggestions that you accept or reject.
 
 A few ideas run through the whole app:
 
@@ -37,7 +37,7 @@ When a project opens, Longhand reopens the item you last had open, with the curs
 
 The project window has five parts:
 
-- **The binder**, on the left: the manuscript's chapters and scenes, the story bible grouped by type, and the story's events, facts, threads and findings. See [the binder](structure.md#the-binder).
+- **The binder**, on the left: the manuscript's chapters and scenes, the Codex grouped by type, and the story's events, facts, threads and findings. See [the binder](structure.md#the-binder).
 - **The editor area**, in the middle: the open scene, entity sheet, story view or record. What you write is on [a page](appearance.md#the-page), with the desk around it. See [Writing](writing.md).
 - **The inspector**, on the right: details of what is open, such as a scene's title, status and point of view, the characters it mentions and its comments. See [the inspector](structure.md#the-inspector).
 - **The bottom panel**, under the editor, hidden at first: **Review** (agents' proposals and notes) and **Diagnostics** (spelling and grammar). See [Review](agents.md#review) and [spelling and grammar](annotations.md#spelling-and-grammar).

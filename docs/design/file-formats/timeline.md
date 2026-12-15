@@ -11,7 +11,7 @@ A date can be:
   when the timeline loads
 
 ```toml
-# timeline/calendars/calder.toml
+# codex/calendars/calder.toml
 name = "Calder Reckoning"
 epoch_label = "AC"
 hours_per_day = 24

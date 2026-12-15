@@ -19,7 +19,7 @@ use super::{
     ApplySuggestion, DeleteAnnotation, DontLinkHere, NextAnnotation, PreviousAnnotation, RejectSuggestion,
     RemoveLinkOverride, ResolveComment,
 };
-use crate::bible::EntityCard;
+use crate::codex::EntityCard;
 use crate::config::{Config, KeymapConfig, Preset};
 
 fn slug(s: &str) -> Slug {

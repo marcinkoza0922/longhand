@@ -53,9 +53,9 @@ fn entity_sheets_are_checked_too(cx: &mut TestAppContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
-    fs::create_dir_all(root.join("bible/characters")).unwrap();
+    fs::create_dir_all(root.join("codex/characters")).unwrap();
     fs::write(
-        root.join("bible/characters/tobin.md"),
+        root.join("codex/characters/tobin.md"),
         "---\nid: tobin\ntype: character\nname: Tobin\n---\n\nA harbourmaster.\n",
     )
     .unwrap();

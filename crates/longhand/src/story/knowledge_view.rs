@@ -135,7 +135,7 @@ impl KnowledgeView {
         self.switcher = Some(switcher);
     }
 
-    /// The project changed (a record, a scene, the bible, an external
+    /// The project changed (a record, a scene, the Codex, an external
     /// change): show it as it is now, keeping the selection if it still
     /// exists.
     pub fn project_changed(&mut self, project: &Project, cx: &mut Context<Self>) {

@@ -282,7 +282,7 @@ fn checkpoint_commits_with_the_writers_message(cx: &mut TestAppContext) {
 }
 
 mod annotations;
-mod bible;
+mod codex;
 mod binder;
 mod commands;
 mod commit_first;

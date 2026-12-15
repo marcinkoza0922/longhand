@@ -12,7 +12,7 @@ use longhand_core::vcs::{HeldBack, Vcs};
 use longhand_core::manifest::StartupOpen;
 use longhand_core::{Project, Slug};
 
-use crate::bible::{self as bible_data, Cards};
+use crate::codex::{self as codex_data, Cards};
 use crate::binder::{self, BinderRef};
 use crate::bottom_panel::{self, BottomPanel};
 use crate::editor::{SceneEditor, ViewMode};
@@ -57,11 +57,13 @@ actions!(
         ClearBinderFilter,
         /// Open the item selected in the binder.
         OpenItem,
-        /// Create a story-bible entry: a character, a place, …
+        /// Create a Codex entry: a character, a place, …
         NewEntity,
         NewEntityType,
         /// Edit the fields of the selected entity's type.
         EditEntityType,
+        /// Move the selected entity to another of its type's groups, such as Main or Minor characters.
+        MoveToGroup,
         /// Mark a generated entity as reviewed, so agents only propose changes to it.
         MarkConfirmed,
         ToggleInspector,
@@ -189,7 +191,7 @@ pub struct Workspace {
     linker: Rc<longhand_core::mentions::Linker>,
     cards: Cards,
     /// Spelling and grammar, built on a background thread; rebuilt when the
-    /// bible or the dictionary changes. `None` until the first build is done.
+    /// Codex or the dictionary changes. `None` until the first build is done.
     checker: Option<Arc<longhand_core::language::Checker>>,
     /// The checker being built; replacing it drops an out-of-date build.
     building_checker: Option<Task<()>>,
@@ -273,7 +275,7 @@ impl Workspace {
         }
         let binder = cx.new(|cx| TreeState::new(cx).items(binder::items(&project, "")));
         let binder_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
-        let cards = bible_data::cards(&project);
+        let cards = codex_data::cards(&project);
         let inspector = cx.new(|cx| Inspector::new(cards.clone(), window, cx));
         let restored = ui_state.load();
         let tab = restored.bottom_tab.as_deref().and_then(bottom_panel::Tab::from_key).unwrap_or(bottom_panel::Tab::Review);
@@ -433,7 +435,7 @@ impl Workspace {
 
 mod annotations;
 mod ask;
-mod bible;
+mod codex;
 mod binder_panel;
 mod commit;
 mod diagnostics;

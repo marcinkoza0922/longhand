@@ -3,7 +3,7 @@
 
 Annotations are notes attached to passages of a scene: **comments** in the
 margin, **suggestions** of a replacement, and **link overrides** that correct
-the automatic links to the story bible. You write them, agents write them,
+the automatic links to the Codex. You write them, agents write them,
 and the spelling and grammar checker can write suggestions too. None of them
 changes your prose until you say so.
 
@@ -99,7 +99,7 @@ the editor and click **Place at selection**; or delete it.
 <!-- keywords: unlink, wrong link, not a name, ignore name, disambiguate -->
 
 Longhand links entity names in your prose automatically (see
-[Links in the manuscript](bible.md#links-in-the-manuscript)). When it gets one
+[Links in the manuscript](codex.md#links-in-the-manuscript)). When it gets one
 wrong, override it at that place:
 
 - **Link selection to entity…** ({scene_editor::LinkSelectionToEntity})
@@ -182,7 +182,7 @@ reject them like any suggestion; they are listed in Review too.
 ### The dictionary
 <!-- keywords: custom dictionary, ignore word, learn spelling, british spelling, american spelling -->
 
-Names and aliases of your entities are never flagged: the story bible is
+Names and aliases of your entities are never flagged: the Codex is
 part of the dictionary. Words you add with **Add to dictionary** go into
 the project's `longhand.toml`:
 

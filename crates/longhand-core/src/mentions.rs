@@ -70,7 +70,7 @@ pub struct AmbiguousMention {
     pub name: usize,
 }
 
-/// Finds entity names in prose. Built once from the bible and reused for
+/// Finds entity names in prose. Built once from the Codex and reused for
 /// every scene; rebuild it when an entity's name or aliases change.
 #[derive(Debug, Clone, Default)]
 pub struct Linker {

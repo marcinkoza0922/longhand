@@ -22,7 +22,7 @@ use crate::search_panel::short_count;
 #[derive(Default)]
 struct Changed {
     scenes: bool,
-    bible: bool,
+    codex: bool,
     story: bool,
 }
 
@@ -30,7 +30,7 @@ impl Changed {
     fn add(&mut self, doc: &DocRef) {
         match doc {
             DocRef::Scene(_) => self.scenes = true,
-            DocRef::Entity(_) => self.bible = true,
+            DocRef::Entity(_) => self.codex = true,
             DocRef::Event(_) | DocRef::Fact(_) | DocRef::Thread(_) => self.story = true,
             DocRef::Note(_) => {}
         }
@@ -200,8 +200,8 @@ impl Workspace {
 
     /// Bring everything that shows the documents up to date.
     fn after_replacing(&mut self, changed: &Changed, cx: &mut Context<Self>) {
-        if changed.bible {
-            self.bible_changed(cx);
+        if changed.codex {
+            self.codex_changed(cx);
         }
         if changed.story {
             self.story_changed(cx);

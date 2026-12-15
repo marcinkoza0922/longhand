@@ -12,7 +12,7 @@ use longhand_core::scene::{SceneMeta, SceneStatus};
 // Not `use super::*`: that would import GPUI's `test` attribute through
 // `gpui_kit::*`, and `#[gpui::test]` expands to a plain `#[test]`.
 use super::{EntityInfo, Inspector, InspectorEvent, SceneInfo, Subject, TimeShown, parse_goal, thousands};
-use crate::bible::{Cards, EntityCard};
+use crate::codex::{Cards, EntityCard};
 use crate::binder::BinderRef;
 
 type Events = Rc<RefCell<Vec<InspectorEvent>>>;

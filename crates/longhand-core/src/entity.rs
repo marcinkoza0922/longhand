@@ -1,5 +1,5 @@
-//! The story bible: entity types (`bible/types/<id>.toml`) and entity sheets
-//! (`bible/<plural>/<id>.md`).
+//! The Codex: entity types (`codex/types/<id>.toml`) and entity sheets
+//! (`codex/<plural>/<id>.md`).
 
 use std::collections::BTreeMap;
 
@@ -8,8 +8,11 @@ use serde::{Deserialize, Serialize};
 use crate::Slug;
 use crate::document::Document;
 
-pub const BIBLE_DIR: &str = "bible";
-pub const TYPES_DIR: &str = "bible/types";
+pub const CODEX_DIR: &str = "codex";
+pub const TYPES_DIR: &str = "codex/types";
+/// Folders under `codex/` that aren't a type's: the type definitions and
+/// the calendars. No type may use one for its sheets.
+pub const RESERVED_FOLDERS: &[&str] = &["types", "calendars"];
 
 /// The entity types a new project starts with, as `(id, toml)`.
 pub const DEFAULT_TYPES: &[(&str, &str)] = &[
@@ -20,6 +23,12 @@ pub const DEFAULT_TYPES: &[(&str, &str)] = &[
     ("concept", include_str!("defaults/types/concept.toml")),
 ];
 
+/// The groups a new project's type `id` starts with.
+pub fn default_groups(id: &Slug) -> Vec<GroupDef> {
+    let text = DEFAULT_TYPES.iter().find(|(default, _)| *default == id.as_str()).map(|(_, text)| *text);
+    text.and_then(|text| toml::from_str::<EntityType>(text).ok()).map(|ty| ty.groups).unwrap_or_default()
+}
+
 /// A user-defined kind of entity, with the fields its sheets carry.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EntityType {
@@ -27,14 +36,46 @@ pub struct EntityType {
     #[serde(skip)]
     pub id: Option<Slug>,
     pub name: String,
-    /// Folder name under `bible/` for sheets of this type.
+    /// Folder name under `codex/` for sheets of this type.
     pub plural: Slug,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
+    /// The writer's groups for entities of this type, in their order
+    /// (`docs/design/sections/codex.md`, "Groups").
+    #[serde(default, rename = "group", skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<GroupDef>,
     #[serde(default, rename = "field", skip_serializing_if = "Vec::is_empty")]
     pub fields: Vec<FieldDef>,
     #[serde(flatten)]
     pub extra: toml::Table,
+}
+
+impl EntityType {
+    pub fn group(&self, id: &str) -> Option<&GroupDef> {
+        self.groups.iter().find(|g| g.id.as_str() == id)
+    }
+
+    /// The group an entity is in: `None` if it names none, or one the type
+    /// doesn't have.
+    pub fn group_of(&self, meta: &EntityMeta) -> Option<&GroupDef> {
+        self.group(meta.group.as_deref()?)
+    }
+}
+
+/// A group of a type's entities ("Main" characters). A sheet names the one
+/// it is in by id, so a group can be renamed without touching sheets.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GroupDef {
+    pub id: Slug,
+    pub name: String,
+    #[serde(flatten)]
+    pub extra: toml::Table,
+}
+
+impl GroupDef {
+    pub fn new(id: Slug, name: impl Into<String>) -> Self {
+        Self { id, name: name.into(), extra: toml::Table::new() }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -142,6 +183,10 @@ pub struct EntityMeta {
     pub name: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub aliases: Vec<String>,
+    /// The id of the group it is in ([`EntityType::groups`]). Any text is
+    /// kept, so a mistyped group doesn't cost the writer the sheet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
     #[serde(default)]
     pub provenance: Provenance,
     /// Scenes this sheet was derived from, with their hashes then
@@ -154,7 +199,7 @@ pub struct EntityMeta {
 }
 
 /// Keys of [`EntityMeta`] that aren't type fields.
-pub const RESERVED_KEYS: &[&str] = &["id", "type", "name", "provenance", "source_hashes"];
+pub const RESERVED_KEYS: &[&str] = &["id", "type", "name", "group", "provenance", "source_hashes"];
 
 impl EntityMeta {
     pub fn new(id: Slug, kind: Slug, name: impl Into<String>) -> Self {
@@ -163,6 +208,7 @@ impl EntityMeta {
             kind,
             name: name.into(),
             aliases: Vec::new(),
+            group: None,
             provenance: Provenance::Human,
             source_hashes: BTreeMap::new(),
             extra: BTreeMap::new(),
@@ -289,6 +335,11 @@ mod tests {
             let ty: EntityType = toml::from_str(text).unwrap_or_else(|e| panic!("{id}: {e}"));
             assert!(!ty.fields.is_empty());
         }
+        let character: EntityType = toml::from_str(DEFAULT_TYPES[0].1).unwrap();
+        let groups: Vec<&str> = character.groups.iter().map(|g| g.id.as_str()).collect();
+        assert_eq!(groups, ["main", "supporting", "minor"]);
+        let role = character.fields.iter().find(|f| f.key == "role").unwrap();
+        assert!(role.options.iter().all(|o| character.group(o).is_none()), "a role doesn't repeat a group");
         let faction: EntityType = toml::from_str(DEFAULT_TYPES[3].1).unwrap();
         let members = faction.fields.iter().find(|f| f.key == "members").unwrap();
         assert_eq!(members.kind, FieldKind::Ref);

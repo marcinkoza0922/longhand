@@ -88,7 +88,7 @@ fn finds_the_project_above() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("novel");
     sample_project(&root);
-    let deep = root.join("bible/characters");
+    let deep = root.join("codex/characters");
     assert_eq!(crate::find_project(&deep), Some(root.clone()));
     assert_eq!(crate::find_project(dir.path()), None);
 }

@@ -1,4 +1,4 @@
-//! Story-bible data the views share: short descriptions of entities for
+//! Codex data the views share: short descriptions of entities for
 //! hover cards, pickers and the inspector.
 
 use std::collections::BTreeMap;

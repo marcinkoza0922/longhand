@@ -191,6 +191,7 @@ pub const MENUS: &[Menu] = &[
             cmd("New Calendar…", "workspace::NewCalendar"),
             SEP,
             cmd("Edit Entity Type", "workspace::EditEntityType"),
+            cmd("Move Entity to Group…", "workspace::MoveToGroup"),
             cmd("Mark Confirmed", "workspace::MarkConfirmed"),
             cmd("Mark Up to Date", "workspace::MarkUpToDate"),
             SEP,

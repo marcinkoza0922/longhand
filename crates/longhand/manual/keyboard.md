@@ -147,8 +147,8 @@ Pickers find something by name and take you there. They match the same way as th
 | Picker | Key | Finds |
 |---|---|---|
 | **Go to scene…** | {picker::Scenes} | Scenes, with their chapter |
-| **Go to entity…** | {picker::Entities} | Story-bible entries, by name or alias ("the Voss girl" finds Mara), with their type |
-| **Go to anything…** | {picker::Everything} | Chapters, scenes and story-bible entries |
+| **Go to entity…** | {picker::Entities} | Codex entries, by name or alias ("the Voss girl" finds Mara), with their type |
+| **Go to anything…** | {picker::Everything} | Chapters, scenes and Codex entries |
 | **Go to recent…** | {picker::Recent} | What you opened recently, most recent first. The item that is open is left out, so pressing it twice goes back and forth between two |
 | **Go to annotation…** | {picker::Annotations} | The open scene's comments and suggestions, open ones first; see [Annotations](annotations.md#comments-and-suggestions) |
 | **Search the manual…** | {picker::Manual} | Every section of this manual, by heading and text; see [Getting help](getting-started.md#getting-help) |
@@ -380,7 +380,7 @@ In the Search tab:
 | Replace all… | {search::ReplaceAll} |
 | Match case, whole word, regular expression | {search::ToggleMatchCase}, {search::ToggleWholeWord}, {search::ToggleRegex} |
 | Matching case in replacements | {search::TogglePreserveCase} |
-| Search the manuscript, the story bible or everything | {search::CycleScope} |
+| Search the manuscript, the Codex or everything | {search::CycleScope} |
 | Back to the editor | `Escape` |
 
 See [Find and replace in the project](writing.md#find-and-replace-in-the-project).

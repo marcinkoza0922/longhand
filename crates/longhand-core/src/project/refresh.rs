@@ -254,7 +254,7 @@ impl Project {
     }
 }
 
-mod bible;
+mod codex;
 mod findings;
 mod manuscript;
 mod records;

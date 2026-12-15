@@ -1,5 +1,5 @@
 //! Opening documents in the editor area (a scene, a sheet, a view), closing
-//! them, and keeping the open one in step when the bible or the dictionary
+//! them, and keeping the open one in step when the Codex or the dictionary
 //! changes.
 
 use std::rc::Rc;
@@ -11,7 +11,7 @@ use longhand_core::story::{Event, Fact, RecordKind, Thread};
 
 use super::{Doc, OpenDoc, SaveState, Workspace};
 use crate::binder::BinderRef;
-use crate::bible as bible_data;
+use crate::codex as codex_data;
 use crate::editor::{Links, SceneEditor, SceneEditorEvent};
 
 impl Workspace {
@@ -32,7 +32,7 @@ impl Workspace {
             BinderRef::Manual => self.open_manual(None, focus, window, cx),
             BinderRef::Settings => self.open_settings(None, focus, window, cx),
             BinderRef::Import => {}
-            other @ (BinderRef::Group(_) | BinderRef::Chapter(_)) => {
+            other @ (BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Chapter(_)) => {
                 self.show_binder = true;
                 self.select_in_binder(&other, cx);
                 if focus {
@@ -51,6 +51,9 @@ impl Workspace {
             BinderRef::EntityType(id) => self.project.entity_type(id).is_some(),
             BinderRef::Chapter(id) => self.project.structure.chapter(id).is_some(),
             BinderRef::Group(_) => false,
+            BinderRef::EntityGroup { kind, group } => {
+                self.project.entity_type(kind).is_some_and(|ty| ty.group(group.as_str()).is_some())
+            }
             BinderRef::Story | BinderRef::View(_) => true,
             BinderRef::Calendar(id) => self.project.calendars().get(id).is_some(),
             BinderRef::Event(id) => self.project.record::<Event>(id).is_some(),
@@ -154,10 +157,10 @@ impl Workspace {
 
     /// After entities were added, removed or renamed: refresh links, cards,
     /// the binder and the inspector.
-    pub(super) fn bible_changed(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn codex_changed(&mut self, cx: &mut Context<Self>) {
         self.linker = Rc::new(self.project.linker().clone());
         self.language_changed(cx);
-        self.cards = bible_data::cards(&self.project);
+        self.cards = codex_data::cards(&self.project);
         if let Some(open) = &self.open {
             match &open.doc {
                 Doc::Scene(editor) => {
@@ -174,10 +177,10 @@ impl Workspace {
                 }
                 Doc::Type(editor) => {
                     let types = self.type_names();
-                    let count = self.project.entities_of(editor.read(cx).id()).len();
+                    let usage = self.type_usage(editor.read(cx).id());
                     editor.update(cx, |editor, cx| {
                         editor.set_types(types, cx);
-                        editor.set_entities(count, cx);
+                        editor.set_usage(usage, cx);
                     });
                 }
                 // Entity names show in the story views and sheets.
@@ -199,7 +202,7 @@ impl Workspace {
         self.refresh_binder(cx);
     }
 
-    /// After the dictionary or the bible's names changed (and when the
+    /// After the dictionary or the Codex's names changed (and when the
     /// project opens): build a new checker on a background thread, then give
     /// it to the open editor (a scene's, or an entity sheet's body). The old
     /// checker stays in use until then.

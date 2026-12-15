@@ -68,6 +68,8 @@ pub struct ThemeState {
     active: Theme,
     /// Its semantic palette.
     semantic: [Hsla; 8],
+    /// The binder's Manuscript and Codex.
+    sections: [Hsla; 2],
     page: PageColors,
 }
 
@@ -121,6 +123,7 @@ pub fn init(config_dir: Option<&Path>, cx: &mut App) {
         dir,
         active: light.clone(),
         semantic: palette(&light),
+        sections: longhand_theme::semantic::sections(&light).map(hsla),
         page: PageColors::new(&light),
     });
     reload(cx);
@@ -292,6 +295,7 @@ pub fn apply(theme: &Theme, cx: &mut App) {
     KitTheme::update(cx, |kit| kit.apply_config(&Rc::new(config)));
     let themes = cx.global_mut::<ThemeState>();
     themes.semantic = palette(theme);
+    themes.sections = longhand_theme::semantic::sections(theme).map(hsla);
     themes.page = PageColors::new(theme);
     themes.active = theme.clone();
     cx.refresh_windows();
@@ -336,6 +340,11 @@ pub fn semantic_color(slot: &str, cx: &App) -> Hsla {
 pub fn semantic_color_at(index: usize, cx: &App) -> Hsla {
     let semantic = &cx.global::<ThemeState>().semantic;
     semantic.get(index % semantic.len()).copied().unwrap_or_default()
+}
+
+/// The colors of the binder's Manuscript and Codex rows.
+pub fn section_colors(cx: &App) -> [Hsla; 2] {
+    cx.global::<ThemeState>().sections
 }
 
 /// "Choose theme…": every theme, the one in use first. Moving through the

@@ -19,7 +19,7 @@ use longhand_core::Slug;
 use longhand_core::entity::{EntityMeta, EntityType, FieldDef, FieldKind, Provenance, RESERVED_KEYS};
 use serde_json::{Map, Value};
 
-use crate::bible::Cards;
+use crate::codex::Cards;
 use crate::editor::{SceneEditor, SceneEditorEvent, ViewMode};
 use crate::inspector::StaleScene;
 
@@ -129,6 +129,11 @@ pub struct EntitySheet {
     ty: Option<EntityType>,
     cards: Cards,
     name: Entity<InputState>,
+    /// The group it is in, if its type has any (or it names one).
+    group: Option<Entity<ChoiceState>>,
+    /// [`Self::set_group`] was called: the select needs the new value (set
+    /// in render, which has a window).
+    group_changed: bool,
     fields: Vec<Field>,
     /// Fields the type doesn't define, as `(label, text)`.
     others: Vec<(String, String)>,
@@ -190,6 +195,14 @@ impl EntitySheet {
             fields.push(field);
             subscriptions.extend(subscription);
         }
+        let group = Self::group_choices(&meta, ty.as_ref()).map(|choices| {
+            let select = choice_state(choices, meta.group.clone(), window, cx);
+            subscriptions.push(cx.subscribe(&select, |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
+                let SelectEvent::Confirm(value) = event;
+                this.pick_group(value.clone().flatten(), cx);
+            }));
+            select
+        });
         let others = fields::other_fields(&meta, ty.as_ref())
             .into_iter()
             .map(|(key, text)| (fields::humanize(&key), text))
@@ -200,6 +213,8 @@ impl EntitySheet {
             ty,
             cards,
             name,
+            group,
+            group_changed: false,
             fields,
             others,
             body,

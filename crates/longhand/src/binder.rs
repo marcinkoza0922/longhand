@@ -2,6 +2,7 @@
 
 use gpui_kit::SharedString;
 use gpui_kit::component::tree::TreeItem;
+use longhand_core::entity::EntityFile;
 use longhand_core::proposal::Target;
 use longhand_core::story::time::TimeRef;
 use longhand_core::story::{Event, Fact, RecordKind, Thread};
@@ -14,6 +15,8 @@ pub enum BinderRef {
     Chapter(Slug),
     Scene(Slug),
     EntityType(Slug),
+    /// A group of an entity type's entities (`docs/design/sections/codex.md`).
+    EntityGroup { kind: Slug, group: Slug },
     Entity(Slug),
     /// The Story row: the Story document, at the view shown last
     /// (`docs/design/ui/views/story-switcher.md`).
@@ -89,6 +92,7 @@ impl BinderRef {
             Self::Chapter(id) => format!("chapter:{id}").into(),
             Self::Scene(id) => format!("scene:{id}").into(),
             Self::EntityType(id) => format!("type:{id}").into(),
+            Self::EntityGroup { kind, group } => format!("entity-group:{kind}/{group}").into(),
             Self::Entity(id) => format!("entity:{id}").into(),
             Self::Story => "story:".into(),
             Self::View(view) => format!("view:{}", view.key()).into(),
@@ -110,6 +114,10 @@ impl BinderRef {
             "chapter" => Self::Chapter(slug()?),
             "scene" => Self::Scene(slug()?),
             "type" => Self::EntityType(slug()?),
+            "entity-group" => {
+                let (kind, group) = rest.split_once('/')?;
+                Self::EntityGroup { kind: Slug::new(kind).ok()?, group: Slug::new(group).ok()? }
+            }
             "entity" => Self::Entity(slug()?),
             "story" => Self::Story,
             "view" => Self::View(StoryView::from_key(rest)?),
@@ -148,13 +156,40 @@ impl BinderRef {
 
 pub const MANUSCRIPT: BinderRef = BinderRef::Group("manuscript");
 pub const UNPLACED: BinderRef = BinderRef::Group("unplaced");
-pub const BIBLE: BinderRef = BinderRef::Group("bible");
+pub const CODEX: BinderRef = BinderRef::Group("codex");
+/// The Codex's last row.
+pub const CALENDARS: BinderRef = BinderRef::Group("calendars");
 /// The Story row's groups.
 pub const EVENTS: BinderRef = BinderRef::Group("events");
 pub const FACTS: BinderRef = BinderRef::Group("facts");
 pub const THREADS: BinderRef = BinderRef::Group("threads");
 pub const FINDINGS: BinderRef = BinderRef::Group("findings");
-pub const CALENDARS: BinderRef = BinderRef::Group("calendars");
+
+/// The sections whose rows have a color of their own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Section {
+    Manuscript,
+    Codex,
+}
+
+impl Section {
+    /// The section that the row with this id is part of the structure of,
+    /// which colors it. Scenes and entries keep the ordinary color, so lists
+    /// stay easy to read (`docs/design/sections/README.md`, "The binder").
+    pub fn of_row(id: &SharedString) -> Option<Self> {
+        if [MANUSCRIPT, UNPLACED].iter().any(|row| row.id() == *id) {
+            return Some(Self::Manuscript);
+        }
+        if [CODEX, CALENDARS].iter().any(|row| row.id() == *id) {
+            return Some(Self::Codex);
+        }
+        match id.split_once(':')?.0 {
+            "chapter" => Some(Self::Manuscript),
+            "type" | "entity-group" => Some(Self::Codex),
+            _ => None,
+        }
+    }
+}
 
 /// Build the binder tree for `project`. With a `filter`, only items whose
 /// title (or an entity's alias) fuzzy-matches it are shown, with the groups
@@ -193,33 +228,63 @@ pub fn items(project: &Project, filter: &str) -> Vec<TreeItem> {
         roots.push(TreeItem::new(UNPLACED.id(), "Unplaced scenes").expanded(true).children(unplaced));
     }
 
-    let types: Vec<TreeItem> = project
-        .entity_types()
-        .filter_map(|(type_id, ty)| {
-            let all_entities = project.entities_of(type_id);
-            let label = format!("{} ({})", capitalize(ty.plural.as_str()), all_entities.len());
-            let all = !filtering || hit(&ty.name) || hit(ty.plural.as_str());
-            let entities: Vec<_> = all_entities
-                .into_iter()
-                .filter(|e| all || hit(&e.meta().name) || e.meta().aliases.iter().any(|a| hit(a)))
-                .map(|e| TreeItem::new(BinderRef::Entity(e.meta().id.clone()).id(), e.meta().name.clone()))
-                .collect();
-            if filtering && !all && entities.is_empty() {
-                return None;
-            }
-            Some(TreeItem::new(BinderRef::EntityType(type_id.clone()).id(), label).expanded(filtering).children(entities))
-        })
-        .collect();
-    if !filtering || !types.is_empty() {
-        roots.push(TreeItem::new(BIBLE.id(), "Story bible").expanded(true).children(types));
-    }
+    roots.extend(codex_item(project, filtering, &hit));
     roots.extend(story_item(project, filtering, &hit));
     roots
 }
 
+/// The Codex: the entity types with their entities, in the types' groups
+/// (those without one after them), then the calendars. `None` when the
+/// filter leaves nothing of it.
+fn codex_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) -> Option<TreeItem> {
+    let entity_item = |e: &EntityFile| TreeItem::new(BinderRef::Entity(e.meta().id.clone()).id(), e.meta().name.clone());
+    let mut rows: Vec<TreeItem> = project
+        .entity_types()
+        .filter_map(|(kind, ty)| {
+            let entities = project.entities_of(kind);
+            let label = format!("{} ({})", capitalize(ty.plural.as_str()), entities.len());
+            let all = !filtering || hit(&ty.name) || hit(ty.plural.as_str());
+            let shown = |e: &EntityFile| hit(&e.meta().name) || e.meta().aliases.iter().any(|a| hit(a));
+            let mut children = Vec::new();
+            for group in &ty.groups {
+                let members: Vec<_> =
+                    entities.iter().filter(|e| ty.group_of(e.meta()).is_some_and(|g| g.id == group.id)).collect();
+                let label = format!("{} ({})", group.name, members.len());
+                let all = all || hit(&group.name);
+                let members: Vec<_> = members.into_iter().filter(|e| all || shown(e)).map(|e| entity_item(e)).collect();
+                // Without a filter an empty group is a plain row, whose menu
+                // makes the first entity in it.
+                if all || !members.is_empty() {
+                    let row = BinderRef::EntityGroup { kind: kind.clone(), group: group.id.clone() };
+                    children.push(TreeItem::new(row.id(), label).expanded(true).children(members));
+                }
+            }
+            let ungrouped = entities.iter().filter(|e| ty.group_of(e.meta()).is_none());
+            children.extend(ungrouped.filter(|e| all || shown(e)).map(|e| entity_item(e)));
+            (all || !children.is_empty())
+                .then(|| TreeItem::new(BinderRef::EntityType(kind.clone()).id(), label).expanded(filtering).children(children))
+        })
+        .collect();
+
+    // The project's calendars, and the built-in Gregorian when it's the
+    // default (the default first).
+    let all = !filtering || hit("Calendars");
+    let calendars: Vec<TreeItem> = project
+        .calendars()
+        .iter()
+        .filter(|(id, _)| project.calendar_text(id).is_some() || *id == project.calendars().default_id())
+        .filter(|(_, c)| all || hit(&c.name))
+        .map(|(id, c)| TreeItem::new(BinderRef::Calendar(id.clone()).id(), c.name.clone()))
+        .collect();
+    if all || !calendars.is_empty() {
+        rows.push(TreeItem::new(CALENDARS.id(), "Calendars").expanded(filtering).children(calendars));
+    }
+    (!filtering || !rows.is_empty()).then(|| TreeItem::new(CODEX.id(), "Codex").expanded(true).children(rows))
+}
+
 /// The Story row and the records under it, in groups: events in story
-/// order, facts, threads, findings (open first) and calendars. `None` when
-/// the filter leaves nothing of it.
+/// order, facts, threads and findings (open first). `None` when the filter
+/// leaves nothing of it.
 fn story_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) -> Option<TreeItem> {
     let whole = !filtering || hit("Story");
     // A group with the items the filter leaves: every item if it matches
@@ -247,21 +312,11 @@ fn story_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) ->
     let findings = (project.findings().into_iter())
         .map(|f| (BinderRef::Finding(f.finding().id.clone()), f.finding().summary.clone()))
         .collect();
-    // The project's calendars, and the built-in Gregorian when it's the
-    // default (the default first).
-    let calendars = project
-        .calendars()
-        .iter()
-        .filter(|(id, _)| project.calendar_text(id).is_some() || *id == project.calendars().default_id())
-        .map(|(id, c)| (BinderRef::Calendar(id.clone()), c.name.clone()))
-        .collect();
-
     let groups: Vec<TreeItem> = [
         group(EVENTS, "Events", events),
         group(FACTS, "Facts", facts),
         group(THREADS, "Threads", threads),
         group(FINDINGS, "Findings", findings),
-        group(CALENDARS, "Calendars", calendars),
     ]
     .into_iter()
     .flatten()
@@ -272,4 +327,25 @@ fn story_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) ->
 fn capitalize(s: &str) -> String {
     let mut chars = s.chars();
     chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_structure_of_a_section_has_its_color() {
+        let slug = |s: &str| Slug::new(s).unwrap();
+        let section = |row: BinderRef| Section::of_row(&row.id());
+        for row in [MANUSCRIPT, UNPLACED, BinderRef::Chapter(slug("one"))] {
+            assert_eq!(section(row.clone()), Some(Section::Manuscript), "{row:?}");
+        }
+        let group = BinderRef::EntityGroup { kind: slug("character"), group: slug("main") };
+        for row in [CODEX, CALENDARS, BinderRef::EntityType(slug("character")), group] {
+            assert_eq!(section(row.clone()), Some(Section::Codex), "{row:?}");
+        }
+        for row in [BinderRef::Story, EVENTS, BinderRef::Scene(slug("one")), BinderRef::Entity(slug("mara"))] {
+            assert_eq!(section(row.clone()), None, "{row:?}");
+        }
+    }
 }

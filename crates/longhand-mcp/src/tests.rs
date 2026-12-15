@@ -67,7 +67,7 @@ fn sample_project(root: &Path) -> Project {
         task: None,
         note: "Her eyes are green in scene 3.".into(),
         target: Target::Entity(mara),
-        path: "bible/characters/mara-voss.md".into(),
+        path: "codex/characters/mara-voss.md".into(),
         base: base.clone(),
         proposed: base.replace("Grey eyes", "Green eyes"),
         extra: toml::Table::new(),

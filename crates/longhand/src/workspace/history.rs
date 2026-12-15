@@ -46,7 +46,7 @@ impl Workspace {
             BinderRef::Fact(id) => (self.record_path(RecordKind::Fact, id), DiffKind::Record),
             BinderRef::Thread(id) => (self.record_path(RecordKind::Thread, id), DiffKind::Record),
             BinderRef::Finding(id) => (self.project.finding_path(id), DiffKind::Record),
-            BinderRef::Group(_) | BinderRef::Chapter(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
+            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Chapter(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
                 return None;
             }
         };
@@ -60,7 +60,7 @@ impl Workspace {
             BinderRef::Fact(_) => "Fact",
             BinderRef::Thread(_) => "Thread",
             BinderRef::Finding(_) => "Finding",
-            BinderRef::Group(_) | BinderRef::Chapter(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => "",
+            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Chapter(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => "",
         };
         let title = self.title_of(target).unwrap_or_else(|| path.clone());
         let label = if kind_label.is_empty() { title } else { format!("{kind_label} {title}") };
@@ -257,7 +257,7 @@ impl Workspace {
             let file = Path::new(path);
             let stem = file.file_stem()?.to_str()?;
             let id = Slug::new(stem).ok()?;
-            let entity = path.starts_with("bible/") && path.ends_with(".md");
+            let entity = path.starts_with("codex/") && path.ends_with(".md");
             entity.then(|| self.project.entity(&id).map(|_| BinderRef::Entity(id))).flatten()
         }
     }

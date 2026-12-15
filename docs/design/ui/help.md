@@ -15,7 +15,7 @@
   defaults (Harper's rules that are off, for instance). Chapters: Getting
   started; Writing (scenes, the three views, the Markdown dialect,
   autocorrect); Structure and the binder; Keyboard (presets, keymap files,
-  pickers, the palette); The story bible; Annotations, spelling and
+  pickers, the palette); The Codex; Annotations, spelling and
   grammar; Story records and views; Revision; Goals and progress; Agents
   (MCP, provenance, proposals, Review); Files and version control;
   Import and export (milestone 8); Appearance (themes, typography, focus mode); Configuration reference;
@@ -98,7 +98,7 @@ Settled while building it:
   Progress → goals.md#the-progress-view; CalendarEditor, RecordSheet,
   TimelineView, KnowledgeView, ThreadGraph, FindingsView → their sections of
   story.md;
-  TypeEditor → bible.md#entity-types; EntitySheet → bible.md#entity-sheets;
+  TypeEditor → codex.md#entity-types; EntitySheet → codex.md#entity-sheets;
   SceneEditor → writing.md; Inspector → structure.md#the-inspector;
   BottomPanel → agents.md#review (annotations.md#spelling-and-grammar on
   the Diagnostics tab); Binder → structure.md#the-binder; anything else →

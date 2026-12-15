@@ -219,7 +219,7 @@ impl SearchPanel {
         }
         if rows.is_empty() {
             let message = match (self.query_text(cx).is_empty(), self.error.is_some()) {
-                (true, _) => "Type to search the manuscript, the story bible, or everything.",
+                (true, _) => "Type to search the manuscript, the Codex, or everything.",
                 (false, true) => "",
                 (false, false) if self.searching => "",
                 (false, false) => "No matches.",

@@ -22,9 +22,9 @@ fn parses_shot_arguments() {
     assert_eq!(parsed.keys.as_deref(), Some("ctrl-alt-m"));
     let parsed = ShotArgs::parse(&args(&["--config", "/tmp/focus.toml"])).unwrap();
     assert_eq!(parsed.config, Some(PathBuf::from("/tmp/focus.toml")));
-    let parsed = ShotArgs::parse(&args(&["--external", "bible/x.md=/tmp/x.md"])).unwrap();
-    assert_eq!(parsed.external, vec![(PathBuf::from("bible/x.md"), PathBuf::from("/tmp/x.md"))]);
-    assert!(ShotArgs::parse(&args(&["--external", "bible/x.md"])).is_err());
+    let parsed = ShotArgs::parse(&args(&["--external", "codex/x.md=/tmp/x.md"])).unwrap();
+    assert_eq!(parsed.external, vec![(PathBuf::from("codex/x.md"), PathBuf::from("/tmp/x.md"))]);
+    assert!(ShotArgs::parse(&args(&["--external", "codex/x.md"])).is_err());
     assert_eq!(ShotArgs::parse(&args(&["--panel", "review"])).unwrap().panel.as_deref(), Some("review"));
     assert!(ShotArgs::parse(&args(&["--panel", "history"])).is_err());
     let parsed = ShotArgs::parse(&args(&["--theme", "Nord", "--theme", "Longhand Dark"])).unwrap();

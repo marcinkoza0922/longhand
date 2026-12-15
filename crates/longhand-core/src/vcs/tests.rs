@@ -169,29 +169,29 @@ fn head_blob(root: &Path, path: &str) -> Option<String> {
 fn commits_only_the_given_paths() {
     let (_dir, root, mut vcs) = setup();
     let limits = Versioning::default();
-    fs::create_dir_all(root.join("bible/characters")).unwrap();
-    fs::write(root.join("bible/characters/tobin.md"), "Tobin").unwrap();
+    fs::create_dir_all(root.join("codex/characters")).unwrap();
+    fs::write(root.join("codex/characters/tobin.md"), "Tobin").unwrap();
     vcs.commit_all(None, &author(), &limits).unwrap();
 
     // The writer edits a scene while the agent writes two sheets and
     // deletes one.
     fs::write(root.join(SCENES_DIR).join("dockside.md"), "The writer's edit.").unwrap();
-    fs::write(root.join("bible/characters/mara.md"), "Mara").unwrap();
+    fs::write(root.join("codex/characters/mara.md"), "Mara").unwrap();
     fs::create_dir_all(root.join("proposals")).unwrap();
     fs::write(root.join("proposals/p-1.toml"), "id = 'p-1'").unwrap();
-    fs::remove_file(root.join("bible/characters/tobin.md")).unwrap();
+    fs::remove_file(root.join("codex/characters/tobin.md")).unwrap();
 
     let agent = Author::agent("claude-code");
-    let paths = ["bible/characters/mara.md", "./proposals/p-1.toml", "bible/characters/tobin.md", "notes/never-written.md"];
+    let paths = ["codex/characters/mara.md", "./proposals/p-1.toml", "codex/characters/tobin.md", "notes/never-written.md"];
     let out = vcs
-        .commit_paths(&paths, "Bible pass\n\n- Created mara", &agent, Some(&author()), &limits)
+        .commit_paths(&paths, "Codex pass\n\n- Created mara", &agent, Some(&author()), &limits)
         .unwrap();
     assert!(out.commit.is_some());
-    assert_eq!(out.summary.as_deref(), Some("Bible pass"));
+    assert_eq!(out.summary.as_deref(), Some("Codex pass"));
     assert_eq!(head_blob(&root, "manuscript/scenes/dockside.md").as_deref(), Some("The ship came in."));
-    assert_eq!(head_blob(&root, "bible/characters/mara.md").as_deref(), Some("Mara"));
+    assert_eq!(head_blob(&root, "codex/characters/mara.md").as_deref(), Some("Mara"));
     assert!(head_blob(&root, "proposals/p-1.toml").is_some());
-    assert_eq!(head_blob(&root, "bible/characters/tobin.md"), None);
+    assert_eq!(head_blob(&root, "codex/characters/tobin.md"), None);
 
     // Nothing new among the paths: no commit, though the scene changed.
     let again = vcs.commit_paths(&paths, "Again", &agent, None, &limits).unwrap();
@@ -204,10 +204,10 @@ fn commits_only_the_given_paths() {
     let Some(log) = git(&root, &["log", "--format=%an <%ae>|%cn|%s"]) else { return };
     assert_eq!(
         log.lines().nth(1),
-        Some("claude-code (agent) <claude-code@agents.longhand.invalid>|Test Writer|Bible pass")
+        Some("claude-code (agent) <claude-code@agents.longhand.invalid>|Test Writer|Codex pass")
     );
     let body = git(&root, &["log", "-1", "--skip=1", "--format=%B"]).unwrap();
-    assert!(body.contains("- Created mara") && body.contains("bible/characters/mara.md"), "{body}");
+    assert!(body.contains("- Created mara") && body.contains("codex/characters/mara.md"), "{body}");
     assert_eq!(git(&root, &["status", "--porcelain"]).as_deref(), Some(""));
 }
 

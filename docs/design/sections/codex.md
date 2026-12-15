@@ -14,10 +14,10 @@ Links, the inspector and agents' tools work on it as they did.
   in the palette. What the Codex holds are *entries* to the writer and
   *entities* in code and tools, as today.
 - **For agents**: no tool has "bible" in its name, so none is renamed.
-  `search` takes the scope `codex`, and still takes `bible`. The generated
+  `search` takes the scope `codex` instead of `bible`. The generated
   `AGENTS.md` is rewritten on opening, as always.
 - **In code**: names follow (`CODEX_DIR`, `Scope::Codex`), so the old word
-  is left only in the keywords and the alias.
+  is left only in the keywords.
 
 ## Calendars
 
@@ -61,8 +61,9 @@ group: main
   matches group names too.
 - **On the sheet**, the group is a drop-down beside the type, shown when
   the type has groups. **In the type editor**, Groups is a list above
-  Fields: add, rename, reorder, remove. Removing a group asks, with its
-  number of entries, and leaves them without one.
+  Fields: add, rename, reorder, remove. Removing a group doesn't touch
+  the sheets, as removing a field doesn't: its entries are listed without
+  one, and are back in it if it returns.
 - **Agents**: `upsert_entity` takes `group` (an id the type has),
   `list_entities` filters by it, and `list_entity_types` lists each type's
   groups. Provenance applies as for a field.

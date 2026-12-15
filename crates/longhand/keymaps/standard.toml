@@ -514,7 +514,7 @@ context = "KeyBindingReview"
 [[section]]
 # Find in Project (the bottom panel's Search tab): Alt+C, Alt+W and Alt+R
 # switch Match case, Whole word and Regular expression; Alt+P matching case
-# in replacements; Alt+S the scope (manuscript, story bible, everything).
+# in replacements; Alt+S the scope (manuscript, Codex, everything).
 # Ctrl+Shift+Enter replaces the selected match, Ctrl+Alt+Enter every match
 # after asking. Escape returns to the editor.
 context = "Search"

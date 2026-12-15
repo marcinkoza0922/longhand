@@ -58,6 +58,12 @@ impl EntitySheet {
                     .text_xs()
                     .text_color(theme.muted_foreground)
                     .child(div().text_color(theme.foreground).child(type_name))
+                    .children(self.group.as_ref().map(|group| {
+                        div()
+                            .debug_selector(|| "sheet-group".into())
+                            .w(px(150.))
+                            .child(Select::new(group).xsmall().menu_width(px(180.)))
+                    }))
                     .child(self.meta.id.to_string())
                     .child(badge),
             )
@@ -192,7 +198,13 @@ impl EntitySheet {
 }
 
 impl Render for EntitySheet {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if std::mem::take(&mut self.group_changed)
+            && let Some(select) = &self.group
+        {
+            let value = self.meta.group.clone();
+            select.update(cx, |select, cx| select.set_selected_value(&value, window, cx));
+        }
         let width = crate::editor::prose_column_width(cx);
         let this = cx.entity().downgrade();
         let desk_side = |id| {

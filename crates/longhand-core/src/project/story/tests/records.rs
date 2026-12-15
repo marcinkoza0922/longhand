@@ -9,7 +9,7 @@ fn records_load_with_the_project() {
     write(&project, "timeline/events/the-wedding.toml", "id = \"the-wedding\"\ntitle = \"The wedding\"\nparticipants = [\"tobin\"]\n");
     write(&project, "knowledge/a-secret.toml", "id = \"a-secret\"\nstatement = \"A secret.\"\n\n[[state]]\nwho = \"mara-voss\"\nchanges = [ { state = \"knows\", from = \"start\" } ]\n");
     write(&project, "threads/the-inheritance.toml", "id = \"the-inheritance\"\ntitle = \"The Inheritance\"\nkind = \"main\"\n");
-    write(&project, "timeline/calendars/calder.toml", CALDER);
+    write(&project, "codex/calendars/calder.toml", CALDER);
 
     let project = Project::open(project.root()).unwrap();
     assert!(project.problems.is_empty(), "{:?}", project.problems);
@@ -33,7 +33,7 @@ fn broken_record_files_are_problems_and_left_alone() {
     write(&project, "timeline/events/renamed.toml", "id = \"other\"\ntitle = \"Other\"\n");
     write(&project, "threads/epic.toml", "id = \"epic\"\ntitle = \"Epic\"\nkind = \"epic\"\n");
     write(&project, "knowledge/no-statement.toml", "id = \"no-statement\"\n");
-    write(&project, "timeline/calendars/bad.toml", "name = \"No months\"\n");
+    write(&project, "codex/calendars/bad.toml", "name = \"No months\"\n");
     write(&project, "timeline/events/Not An Id.toml", "id = \"x\"\ntitle = \"X\"\n");
 
     let project = Project::open(project.root()).unwrap();
@@ -46,7 +46,7 @@ fn broken_record_files_are_problems_and_left_alone() {
     assert!(renamed[0].contains("doesn't match the file name"), "{renamed:?}");
     assert!(problems_for(&project, "threads/epic.toml")[0].contains("epic"));
     assert_eq!(problems_for(&project, "knowledge/no-statement.toml").len(), 1);
-    assert!(problems_for(&project, "timeline/calendars/bad.toml")[0].contains("month"));
+    assert!(problems_for(&project, "codex/calendars/bad.toml")[0].contains("month"));
     assert_eq!(problems_for(&project, "timeline/events/Not An Id.toml").len(), 1);
     assert_eq!(file(&project, "timeline/events/broken.toml"), broken, "never rewritten");
 }

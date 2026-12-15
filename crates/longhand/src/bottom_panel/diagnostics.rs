@@ -41,7 +41,7 @@ impl BottomPanel {
 
     pub(super) fn render_diagnostics(&mut self, rows: Vec<DiagnosticRow>, focused: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         if self.editor.is_none() {
-            return empty("Open a scene or a story-bible entry to see its spelling and grammar issues.", c);
+            return empty("Open a scene or a Codex entry to see its spelling and grammar issues.", c);
         }
         if rows.is_empty() {
             return empty("No spelling or grammar issues in this document.", c);

@@ -49,7 +49,7 @@ fn the_watcher_signals_changes_and_ignores_noise() {
     assert!(!raised_within(&signal, Duration::from_millis(500)), "noise raised the signal");
 
     // An agent's write (atomic, like Longhand's own), in a nested folder.
-    let sheet = root.join("bible/characters/reyes.md");
+    let sheet = root.join("codex/characters/reyes.md");
     write_atomic(&sheet, "---\nid: reyes\ntype: character\nname: Reyes\n---\n");
     assert!(raised_within(&signal, Duration::from_secs(5)), "no event for {}", sheet.display());
     settle(&signal);
@@ -57,9 +57,9 @@ fn the_watcher_signals_changes_and_ignores_noise() {
     assert_eq!(changes.entities, [Slug::new("reyes").unwrap()].into());
 
     // A folder created after the watch started is watched too.
-    fs::create_dir_all(root.join("bible/ships")).unwrap();
+    fs::create_dir_all(root.join("codex/ships")).unwrap();
     settle(&signal);
-    fs::write(root.join("bible/ships/gull.md"), "x").unwrap();
+    fs::write(root.join("codex/ships/gull.md"), "x").unwrap();
     assert!(raised_within(&signal, Duration::from_secs(5)));
 }
 

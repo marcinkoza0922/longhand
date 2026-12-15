@@ -16,7 +16,7 @@
 mod about;
 mod app;
 mod assets;
-mod bible;
+mod codex;
 mod bottom_panel;
 mod binder;
 mod commands;

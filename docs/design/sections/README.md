@@ -31,11 +31,12 @@ binder.
   ([Where the story views live](../ui/views/story-switcher.md)); its
   calendars move to the Codex.
 - **Icons**: each section's row has its own icon: an open book for the
-  Manuscript, a library for the Codex, a notebook for Notes. Entity types
-  show the `icon` their file names.
+  Manuscript, a library for the Codex, a notebook for Notes; Story has a
+  route. Entity types show the `icon` their file names: any Lucide icon, or
+  a plain set of shapes when it isn't one.
 - **Colors**: the Manuscript's and the Codex's rows have a text color each,
   so they stand apart from Notes, which has the binder's ordinary one. The
-  color is on the section's row and its structure (levels, types, groups)
+  color is on the section's row and its structure (levels, types, groups, Calendars)
   and on the icons; scene and entry titles keep the ordinary color, so a
   long list stays easy to read.
 - **Theme keys**: `[semantic] manuscript` and `codex`. A theme that doesn't

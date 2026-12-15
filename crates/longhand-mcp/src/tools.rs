@@ -32,7 +32,7 @@ struct Tool {
 }
 
 /// Every tool, in the order `tools/list` gives them.
-const GROUPS: &[&[Tool]] = &[reading::TOOLS, story::READ, writing::BIBLE, story::WRITE, findings::TOOLS, writing::REVIEW];
+const GROUPS: &[&[Tool]] = &[reading::TOOLS, story::READ, writing::CODEX, story::WRITE, findings::TOOLS, writing::REVIEW];
 
 fn all() -> impl Iterator<Item = &'static Tool> {
     GROUPS.iter().flat_map(|group| group.iter())

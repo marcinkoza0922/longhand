@@ -28,16 +28,16 @@ fn tasks_commit_the_writers_changes_then_the_agents() {
 
     // The writer has a saved but uncommitted edit.
     fs::write(h.root.join("notes/ideas.md"), "A lighthouse.").unwrap();
-    let begun = h.ok("begin_task", json!({ "title": "Build the bible for chapter 1" }));
+    let begun = h.ok("begin_task", json!({ "title": "Build the Codex for chapter 1" }));
     assert!(begun.contains("The writer's outstanding changes were committed first."), "{begun}");
     let log = git_log(&h.root);
     assert_eq!(log.len(), commits + 1);
     assert_eq!((log[0].0.as_str(), log[0].2.as_str()), (writer.name.as_str(), writer.name.as_str()));
-    assert!(log[0].3.starts_with("Before agent task: Build the bible for chapter 1\n"), "{}", log[0].3);
-    assert!(h.ok("project_info", json!({})).contains("Current task: \"Build the bible for chapter 1\""));
+    assert!(log[0].3.starts_with("Before agent task: Build the Codex for chapter 1\n"), "{}", log[0].3);
+    assert!(h.ok("project_info", json!({})).contains("Current task: \"Build the Codex for chapter 1\""));
     assert!(h.err("begin_task", json!({ "title": "Another" })).contains("still in progress"));
 
-    simulate_write(&mut h, "bible/characters/tobin.md", "---\nid: tobin\ntype: character\nname: Tobin\nprovenance: agent\n---\n\nA boatman.\n", "Updated character tobin");
+    simulate_write(&mut h, "codex/characters/tobin.md", "---\nid: tobin\ntype: character\nname: Tobin\nprovenance: agent\n---\n\nA boatman.\n", "Updated character tobin");
     simulate_write(&mut h, "proposals/p-0002.toml", "id = 'p-0002'\n", "Proposed a change to character mara-voss (p-0002)");
     // Meanwhile the writer edits a scene: not the agent's to commit.
     fs::write(h.root.join("notes/ideas.md"), "A lighthouse, and a storm.").unwrap();
@@ -52,8 +52,8 @@ fn tasks_commit_the_writers_changes_then_the_agents() {
     assert_eq!(author, "test-client (agent)");
     assert_eq!(email, "test-client@agents.longhand.invalid");
     assert_eq!(committer, &writer.name);
-    assert!(message.starts_with("Build the bible for chapter 1\n\n- Updated character tobin\n- Proposed a change"), "{message}");
-    assert!(head_file(&h.root, "bible/characters/tobin.md").unwrap().contains("A boatman."));
+    assert!(message.starts_with("Build the Codex for chapter 1\n\n- Updated character tobin\n- Proposed a change"), "{message}");
+    assert!(head_file(&h.root, "codex/characters/tobin.md").unwrap().contains("A boatman."));
     assert!(head_file(&h.root, "proposals/p-0002.toml").is_some());
     assert_eq!(head_file(&h.root, "notes/ideas.md").as_deref(), Some("A lighthouse."), "the writer's edit isn't the agent's");
 
@@ -66,7 +66,7 @@ fn tasks_commit_the_writers_changes_then_the_agents() {
 fn writes_that_couldnt_be_committed_are_not_committed_as_the_writers() {
     let mut h = Harness::new();
     let commits = git_log(&h.root).len();
-    simulate_write(&mut h, "bible/characters/tobin.md", "changed", "Updated character tobin");
+    simulate_write(&mut h, "codex/characters/tobin.md", "changed", "Updated character tobin");
     // The agent's commit fails; the writer's would have been tried next.
     let (git, away) = (h.root.join(".git"), h.root.join("../git-away"));
     fs::rename(&git, &away).unwrap();
@@ -86,7 +86,7 @@ fn writes_that_couldnt_be_committed_are_not_committed_as_the_writers() {
 fn writes_outside_a_task_are_committed_when_idle() {
     let mut h = Harness::with_options(Options { idle_commit: Duration::from_secs(120) });
     let commits = git_log(&h.root).len();
-    simulate_write(&mut h, "bible/characters/tobin.md", "changed", "Updated character tobin");
+    simulate_write(&mut h, "codex/characters/tobin.md", "changed", "Updated character tobin");
     h.server.tick(Instant::now() + Duration::from_secs(60));
     assert_eq!(git_log(&h.root).len(), commits, "not idle long enough");
     h.server.tick(Instant::now() + Duration::from_secs(121));
@@ -96,14 +96,14 @@ fn writes_outside_a_task_are_committed_when_idle() {
     assert!(log[0].3.starts_with("Updated character tobin\n"), "{}", log[0].3);
 
     // Writes before a task are committed on their own when it begins.
-    simulate_write(&mut h, "bible/locations/port-calder.md", "changed", "Updated location port-calder");
-    simulate_write(&mut h, "bible/characters/tobin.md", "again", "Updated character tobin");
+    simulate_write(&mut h, "codex/locations/port-calder.md", "changed", "Updated location port-calder");
+    simulate_write(&mut h, "codex/characters/tobin.md", "again", "Updated character tobin");
     let begun = h.ok("begin_task", json!({ "title": "Next" }));
     assert!(begun.contains("earlier writes outside a task were committed"), "{begun}");
     assert!(git_log(&h.root)[0].3.starts_with("Updated location port-calder, and 1 more change\n"));
 
     // At the end of the session, what's left goes in with the task's title.
-    simulate_write(&mut h, "bible/characters/tobin.md", "last", "Updated character tobin");
+    simulate_write(&mut h, "codex/characters/tobin.md", "last", "Updated character tobin");
     h.server.finish();
     let log = git_log(&h.root);
     assert_eq!((log[0].0.as_str(), log[0].3.lines().next()), ("test-client (agent)", Some("Next")));
@@ -116,8 +116,8 @@ fn serve_commits_on_idle_and_at_the_end() {
     let project = sample_project(&root);
     let mut server = Server::new(project, Options { idle_commit: Duration::from_millis(40) }).unwrap();
     let commits = git_log(&root).len();
-    fs::write(root.join("bible/characters/tobin.md"), "idle").unwrap();
-    server.record_write([PathBuf::from("bible/characters/tobin.md")], "Updated character tobin".into());
+    fs::write(root.join("codex/characters/tobin.md"), "idle").unwrap();
+    server.record_write([PathBuf::from("codex/characters/tobin.md")], "Updated character tobin".into());
 
     let (reader, mut writer) = std::io::pipe().unwrap();
     let thread_root = root.clone();

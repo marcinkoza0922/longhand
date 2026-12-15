@@ -1,4 +1,4 @@
-//! Entity types: the bible's `bible/types/*.toml` definitions, and
+//! Entity types: the Codex's `codex/types/*.toml` definitions, and
 //! creating, checking, renaming and deleting them.
 
 use std::fs;
@@ -19,7 +19,7 @@ impl Project {
         self.entity_types.iter().find(|(t, _)| t == id).map(|(_, ty)| ty)
     }
 
-    /// `bible/types/<id>.toml`.
+    /// `codex/types/<id>.toml`.
     pub fn entity_type_path(&self, id: &Slug) -> PathBuf {
         self.root.join(entity::TYPES_DIR).join(format!("{id}.toml"))
     }
@@ -37,7 +37,7 @@ impl Project {
         let plural = Slug::new(english_plural(base.as_str())).expect("plural of a slug is a slug");
         let id = Slug::unique(base, |s| self.entity_type(s).is_some() || self.entity_type_path(s).exists());
         let plural = Slug::unique(plural, |s| {
-            s.as_str() == TYPES_FOLDER || self.entity_types.iter().any(|(_, ty)| &ty.plural == s)
+            entity::RESERVED_FOLDERS.contains(&s.as_str()) || self.entity_types.iter().any(|(_, ty)| &ty.plural == s)
         });
         let mut aliases = FieldDef::new("aliases", FieldKind::List);
         aliases.help = format!("Other names for this {}. Used for automatic links.", name.to_lowercase());
@@ -46,11 +46,12 @@ impl Project {
             name: name.to_owned(),
             plural: plural.clone(),
             icon: None,
+            groups: Vec::new(),
             fields: vec![aliases, FieldDef::new("summary", FieldKind::Longtext)],
             extra: toml::Table::new(),
         };
         write_toml(&self.entity_type_path(&id), &ty, "entity type")?;
-        let dir = self.root.join(entity::BIBLE_DIR).join(plural.as_str());
+        let dir = self.root.join(entity::CODEX_DIR).join(plural.as_str());
         fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
         self.entity_types.push((id.clone(), ty));
         self.sort_entity_types();
@@ -65,15 +66,15 @@ impl Project {
         self.validate_entity_type(id, &ty)?;
         ty.id = Some(id.clone());
 
-        let bible = self.root.join(entity::BIBLE_DIR);
-        let (old_dir, new_dir) = (bible.join(old_plural.as_str()), bible.join(ty.plural.as_str()));
+        let codex = self.root.join(entity::CODEX_DIR);
+        let (old_dir, new_dir) = (codex.join(old_plural.as_str()), codex.join(ty.plural.as_str()));
         let moved = old_plural != ty.plural && old_dir.exists();
         if moved {
             if new_dir.exists() {
                 let empty = fs::read_dir(&new_dir).map_err(|e| Error::io(&new_dir, e))?.next().is_none();
                 if !empty {
                     return Err(Error::Invalid(format!(
-                        "can't rename the folder to bible/{}: it already exists and isn't empty",
+                        "can't rename the folder to codex/{}: it already exists and isn't empty",
                         ty.plural
                     )));
                 }
@@ -98,14 +99,23 @@ impl Project {
         if ty.name.is_empty() {
             return invalid("a type needs a name".into());
         }
-        if ty.plural.as_str() == TYPES_FOLDER {
-            return invalid(format!("the folder name \"{TYPES_FOLDER}\" is reserved for type definitions"));
+        if entity::RESERVED_FOLDERS.contains(&ty.plural.as_str()) {
+            return invalid(format!("the folder name \"{}\" is reserved for the Codex's own files", ty.plural));
         }
         if let Some((other, other_ty)) = self.entity_types.iter().find(|(t, o)| t != id && o.plural == ty.plural) {
             return invalid(format!(
                 "the folder name \"{}\" is already used by the type {} ({other})",
                 ty.plural, other_ty.name
             ));
+        }
+        let mut groups = std::collections::HashSet::new();
+        for group in &ty.groups {
+            if group.name.trim().is_empty() {
+                return invalid(format!("the group {} needs a name", group.id));
+            }
+            if !groups.insert(&group.id) {
+                return invalid(format!("the group id \"{}\" is used more than once", group.id));
+            }
         }
         let mut seen = std::collections::HashSet::new();
         for (n, field) in ty.fields.iter().enumerate() {
@@ -190,7 +200,7 @@ impl Project {
         }
         remove_file_if_exists(&self.entity_type_path(id))?;
         let (_, ty) = self.entity_types.remove(ix);
-        let dir = self.root.join(entity::BIBLE_DIR).join(ty.plural.as_str());
+        let dir = self.root.join(entity::CODEX_DIR).join(ty.plural.as_str());
         if fs::read_dir(&dir).is_ok_and(|mut entries| entries.next().is_none()) {
             fs::remove_dir(&dir).map_err(|e| Error::io(&dir, e))?;
         }
@@ -206,10 +216,6 @@ impl Project {
         self.entity_types.sort_by(|(a, x), (b, y)| x.name.to_lowercase().cmp(&y.name.to_lowercase()).then(a.cmp(b)));
     }
 }
-
-/// The folder under `bible/` that holds type definitions, so no type may use
-/// it for its sheets.
-const TYPES_FOLDER: &str = "types";
 
 /// A naive English plural: `city` → `cities`, `class` → `classes`,
 /// `faction` → `factions`.

@@ -1,21 +1,21 @@
 # Story records and views
 <!-- keywords: plot, plotting, chronology, worldbuilding -->
 
-Beyond the manuscript and the story bible, Longhand keeps four kinds of
+Beyond the manuscript and the Codex, Longhand keeps three kinds of
 **story record**, each a small file in the project:
 
 - **Events**: things that happen in the story's world, with a time, the
   people involved, a place, and the scenes that show them.
 - **Facts**: things that are true (or believed), and who knows them when.
 - **Threads**: plotlines and subplots, as an ordered list of events.
-- **Calendars**: how dates are counted in the story's world.
 
 It also keeps **findings**: problems someone noticed in the story, such as
-a contradiction or a loose end (see [Findings](#findings)).
+a contradiction or a loose end (see [Findings](#findings)). Dates are
+counted in a [calendar](#calendars), which is part of the Codex.
 
-In the binder, after the story bible, the **Story** row holds all of them,
-in groups: **Events** (in story order), **Facts**, **Threads**,
-**Findings** (open ones first) and **Calendars**. Click its chevron to show
+In the binder, after the Codex, the **Story** row holds all of them,
+in groups: **Events** (in story order), **Facts**, **Threads** and
+**Findings** (open ones first). Click its chevron to show
 them. Records written from scenes that have changed since are marked
 "● stale".
 
@@ -46,7 +46,8 @@ view you used last. The inspector shows what is selected in the view.
 
 Every date in a project is counted in a calendar. A novel set in our world
 needs nothing: the Gregorian calendar is built in. For an invented world,
-make your own with **New calendar…**: give it a name, and it starts as
+make your own with **New calendar…** (in the command palette, or the binder's
+context menu on **Codex** or **Calendars**): give it a name, and it starts as
 twelve months of 30 days, ready to edit.
 
 ### The calendar editor
@@ -66,7 +67,7 @@ replaces the built-in one.
 
 ### Writing a calendar
 
-A calendar is a file in `timeline/calendars/`:
+A calendar is a file in `codex/calendars/`:
 
 ```toml
 name = "Calder Reckoning"

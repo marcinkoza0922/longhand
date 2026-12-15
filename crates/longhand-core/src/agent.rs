@@ -47,6 +47,9 @@ pub struct EntityInput {
     pub id: Option<Slug>,
     /// Required when creating.
     pub name: Option<String>,
+    /// The id of one of the type's groups; empty takes the entity out of
+    /// the one it is in, `None` leaves it there.
+    pub group: Option<String>,
     /// Merged into the entity's fields: a key replaces that field, `null`
     /// removes it, keys not given stay. `aliases` is a field here.
     pub fields: BTreeMap<String, serde_json::Value>,

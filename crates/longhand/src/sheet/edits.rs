@@ -3,10 +3,10 @@
 
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::entity::FieldKind;
+use longhand_core::entity::{EntityMeta, EntityType, FieldKind};
 use serde_json::Value;
 
-use super::{Control, EntitySheet, EntitySheetEvent, FocusFields, FocusProse, fields};
+use super::{Choice, Control, EntitySheet, EntitySheetEvent, FocusFields, FocusProse, fields};
 use crate::picker::{Picker, PickerItem};
 
 impl EntitySheet {
@@ -18,6 +18,37 @@ impl EntitySheet {
         }
         self.meta.name = name;
         cx.emit(EntitySheetEvent::Changed);
+        cx.notify();
+    }
+
+    /// The groups to choose from; `None` if the type has none and the
+    /// sheet names none. A group the type doesn't have stays selectable, so
+    /// it isn't lost.
+    pub(super) fn group_choices(meta: &EntityMeta, ty: Option<&EntityType>) -> Option<Vec<Choice>> {
+        let groups = ty.map(|ty| ty.groups.as_slice()).unwrap_or_default();
+        if groups.is_empty() && meta.group.is_none() {
+            return None;
+        }
+        let mut choices = vec![Choice::new("No group", None)];
+        choices.extend(groups.iter().map(|g| Choice::new(g.name.clone(), Some(g.id.to_string()))));
+        if let Some(unknown) = meta.group.as_ref().filter(|id| !groups.iter().any(|g| g.id.as_str() == id.as_str())) {
+            choices.push(Choice::new(format!("{unknown} (not a group)"), Some(unknown.clone())));
+        }
+        Some(choices)
+    }
+
+    pub(super) fn pick_group(&mut self, group: Option<String>, cx: &mut Context<Self>) {
+        if self.meta.group != group {
+            self.meta.group = group;
+            cx.emit(EntitySheetEvent::Changed);
+            cx.notify();
+        }
+    }
+
+    /// After the entity was moved to another group outside the sheet.
+    pub fn set_group(&mut self, group: Option<String>, cx: &mut Context<Self>) {
+        self.meta.group = group;
+        self.group_changed = true;
         cx.notify();
     }
 

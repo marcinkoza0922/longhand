@@ -113,9 +113,9 @@ fn entity_sheets_dont_count(cx: &mut TestAppContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let root = project(&dir, "");
-    fs::create_dir_all(root.join("bible/characters")).unwrap();
+    fs::create_dir_all(root.join("codex/characters")).unwrap();
     fs::write(
-        root.join("bible/characters/mara-voss.md"),
+        root.join("codex/characters/mara-voss.md"),
         "---\nid: mara-voss\ntype: character\nname: Mara Voss\n---\n\n",
     )
     .unwrap();
@@ -125,7 +125,7 @@ fn entity_sheets_dont_count(cx: &mut TestAppContext) {
     });
     cx.simulate_keystrokes("ctrl-alt-p");
     type_and_save("A smuggler's daughter.", cx);
-    let prose = fs::read_to_string(root.join("bible/characters/mara-voss.md")).unwrap();
+    let prose = fs::read_to_string(root.join("codex/characters/mara-voss.md")).unwrap();
     assert!(prose.contains("smuggler"), "typed into the sheet: {prose}");
     assert_eq!(running(&workspace, cx), None);
 }

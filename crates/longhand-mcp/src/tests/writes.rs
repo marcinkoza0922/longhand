@@ -40,16 +40,16 @@ fn upserts_entities_and_proposes_changes_to_the_writers() {
     let mut h = Harness::new();
     let created = h.ok("upsert_entity", json!({
         "type": "character", "name": "Captain Reyes",
-        "fields": { "aliases": ["Reyes", "the captain"], "role": "supporting" },
+        "fields": { "aliases": ["Reyes", "the captain"], "role": "ally" },
         "prose": "Commands the *Gull*.",
     }));
     assert!(created.contains("Created character `captain-reyes`"), "{created}");
     let reyes = h.ok("read_entity", json!({ "id": "captain-reyes" }));
     assert!(reyes.contains("Provenance: `agent`") && reyes.contains("\"Reyes\",") && reyes.contains("\"the captain\","), "{reyes}");
 
-    let updated = h.ok("upsert_entity", json!({ "type": "character", "id": "tobin", "fields": { "role": "minor" } }));
+    let updated = h.ok("upsert_entity", json!({ "type": "character", "id": "tobin", "fields": { "role": "rival" } }));
     assert!(updated.contains("Updated character `tobin`"), "{updated}");
-    let same = h.ok("upsert_entity", json!({ "type": "character", "id": "tobin", "fields": { "role": "minor" } }));
+    let same = h.ok("upsert_entity", json!({ "type": "character", "id": "tobin", "fields": { "role": "rival" } }));
     assert!(same.contains("No change"), "{same}");
 
     let proposed = h.ok("upsert_entity", json!({
@@ -69,7 +69,7 @@ fn upserts_entities_and_proposes_changes_to_the_writers() {
     };
     assert!(ended.contains("Created location the-quay"), "{ended}");
     assert_eq!(git_log(&h.root)[0].0, "test-client (agent)");
-    assert!(head_file(&h.root, "bible/locations/the-quay.md").is_some());
+    assert!(head_file(&h.root, "codex/locations/the-quay.md").is_some());
 }
 
 #[test]
@@ -80,7 +80,7 @@ fn creates_types_and_proposes_type_changes() {
         "fields": [{ "key": "home_port", "kind": "ref", "to": "location" }, { "key": "rig", "kind": "enum", "options": ["brig", "sloop"] }],
     }));
     assert!(created.contains("Created entity type `ship`"), "{created}");
-    assert!(h.ok("list_entity_types", json!({})).contains("bible/ships/"));
+    assert!(h.ok("list_entity_types", json!({})).contains("codex/ships/"));
     h.ok("upsert_entity", json!({ "type": "ship", "name": "The Gull", "fields": { "home_port": "port-calder", "rig": "sloop" } }));
 
     let proposed = h.ok("upsert_entity_type", json!({ "id": "character", "fields": [{ "key": "aliases", "kind": "list" }], "note": "Simpler." }));

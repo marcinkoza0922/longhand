@@ -86,7 +86,7 @@ impl Workspace {
                 .items_center()
                 .justify_center()
                 .text_color(cx.theme().muted_foreground)
-                .child("Select a scene or a story-bible entry in the binder, or press Ctrl+N to create a scene.")
+                .child("Select a scene or a Codex entry in the binder, or press Ctrl+N to create a scene.")
                 .into_any_element(),
         }
     }
@@ -149,6 +149,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_reply_to_comment))
             .on_action(cx.listener(Self::on_new_entity))
             .on_action(cx.listener(Self::on_new_entity_type))
+            .on_action(cx.listener(Self::on_move_to_group))
             .on_action(cx.listener(Self::on_edit_entity_type))
             .on_action(cx.listener(Self::on_mark_confirmed))
             .on_action(cx.listener(Self::on_new_event))

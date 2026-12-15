@@ -2,7 +2,7 @@
 
 If an agent changes a file that is open in the GUI with unsaved edits, the GUI
 shows a merge prompt. Because agents can't write to scenes, this can only
-happen with bible, timeline, knowledge and thread files.
+happen with Codex, timeline, knowledge and thread files.
 
 **In the app** (milestone 5):
 

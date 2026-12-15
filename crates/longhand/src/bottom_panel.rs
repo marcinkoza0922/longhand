@@ -286,7 +286,7 @@ impl BottomPanel {
         match self.tab {
             Tab::Review => {
                 if let Some(item) = self.selected_review().cloned() {
-                    cx.emit(BottomPanelEvent::Activate(item));
+                    cx.emit(BottomPanelEvent::Activate(Box::new(item)));
                 }
             }
             Tab::Diagnostics => {

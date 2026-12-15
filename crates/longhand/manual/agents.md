@@ -1,7 +1,7 @@
 # Agents
 <!-- keywords: assistant, llm, chatbot, artificial intelligence -->
 
-You can ask an AI agent, such as Claude Code, to help keep your story bible
+You can ask an AI agent, such as Claude Code, to help keep your Codex
 and story records up to date: read the manuscript, write character and
 place sheets, build the timeline, track who knows what, and leave you
 comments and suggestions. Longhand is built so that **the agent assists and
@@ -33,7 +33,7 @@ project folder:
 
 To work with an agent, start it in the project folder (for Claude Code:
 open a terminal there and run `claude`) and ask it for what you want:
-"Build the story bible for chapter 1", "Check the timeline against the
+"Build the Codex for chapter 1", "Check the timeline against the
 scenes I changed today".
 
 The agent works through `longhand mcp`, which runs without the app, so it
@@ -58,12 +58,12 @@ files stay too.
 Through `longhand mcp`, an agent can:
 
 - **Read** the project: an overview (title, word count, how much of the
-  bible exists, what's stale, open notes and proposals), the chapters and
+  Codex exists, what's stale, open notes and proposals), the chapters and
   scenes in order, a scene with its paragraphs numbered, the entity types
   and sheets, which entities each scene mentions, comments and
   suggestions, the timeline, the knowledge tracker, the threads, the
   findings, and full-text search.
-- **Write the story bible**: create and change entity sheets and entity
+- **Write the Codex**: create and change entity sheets and entity
   types.
 - **Write story records**: events, facts (who knows what) and threads.
 - **Annotate scenes**: add comments, suggestions, links to entities and
@@ -199,7 +199,7 @@ Your own edits to a record don't change what it is based on.
 ## Agents' commits
 <!-- keywords: git history, undo agent, revert -->
 
-An agent should group its work into a task ("Build the bible for chapter
+An agent should group its work into a task ("Build the Codex for chapter
 1"). When it starts one, Longhand first commits your own outstanding
 changes ("Before agent task: …"); when it ends, the files the agent wrote
 are committed as one commit, with the task's title and a list of what

@@ -13,9 +13,9 @@ and Longhand keeps it all under version control so nothing is lost.
 | `longhand.toml` | The project's title, author and settings (see [Configuration](configuration.md#longhandtoml)). Opening this file opens the project. |
 | `manuscript/structure.toml` | The order of chapters and scenes. |
 | `manuscript/scenes/<id>.md` | One scene per file: its details (title, POV, status, …) at the top, then the prose. |
-| `bible/types/<type>.toml` | Entity types: the fields each kind of entity has. |
-| `bible/<plural>/<id>.md` | Entity sheets, such as `bible/characters/mara-voss.md`. |
-| `timeline/calendars/<id>.toml` | Your calendars. |
+| `codex/types/<type>.toml` | Entity types: the fields and [groups](codex.md#groups) each kind of entity has. |
+| `codex/<plural>/<id>.md` | Entity sheets, such as `codex/characters/mara-voss.md`. |
+| `codex/calendars/<id>.toml` | Your calendars. |
 | `timeline/events/<id>.toml` | Events. |
 | `knowledge/<id>.toml` | Facts: who knows what, and from when. |
 | `threads/<id>.toml` | Plot threads. |

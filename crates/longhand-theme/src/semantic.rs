@@ -6,8 +6,11 @@
 //! the colors' lightness (in OKLCH, keeping hue and chroma) until each has at
 //! least 3:1 contrast with its page. Color is never the only signal:
 //! the views that use these also label or mark what they color.
+//!
+//! Two more slots color the binder's structured sections, the Manuscript
+//! and the Codex ([`sections`]).
 
-use crate::derive::{MIN_COLOR_CONTRAST, Surfaces};
+use crate::derive::{MIN_COLOR_CONTRAST, MIN_TEXT_CONTRAST, Surfaces};
 use crate::{Color, Theme};
 
 /// The slot names, as in a thread's `color` key and a theme's `[semantic]`.
@@ -28,6 +31,13 @@ pub const OKABE_ITO: [Color; 8] = [
     Color::rgb(0x00, 0x00, 0x00),
 ];
 
+/// The slots of the binder's sections, in the order [`sections`] has them.
+pub const SECTION_SLOTS: [&str; 2] = ["manuscript", "codex"];
+
+/// Blue and reddish purple. Not orange or yellow, which would read as the
+/// warning color of a stale record beside them.
+const SECTION_COLORS: [Color; 2] = [Color::rgb(0x00, 0x72, 0xb2), Color::rgb(0xcc, 0x79, 0xa7)];
+
 /// The index of a slot name: `thread-3` → 2.
 pub fn slot_index(slot: &str) -> Option<usize> {
     SLOTS.iter().position(|s| *s == slot)
@@ -46,6 +56,20 @@ pub fn palette(theme: &Theme) -> [Color; 8] {
     for (slot, color) in &theme.semantic {
         if let Some(entry) = slot_index(slot).and_then(|i| colors.get_mut(i)) {
             *entry = *color;
+        }
+    }
+    colors
+}
+
+/// The colors of the binder's Manuscript and Codex rows: the theme's own as
+/// given, or the defaults with their lightness shifted until they read as
+/// text on its panels.
+pub fn sections(theme: &Theme) -> [Color; 2] {
+    let panel = Surfaces::new(theme).panel;
+    let mut colors = SECTION_COLORS.map(|c| c.ensure_contrast(panel, MIN_TEXT_CONTRAST));
+    for (color, slot) in colors.iter_mut().zip(SECTION_SLOTS) {
+        if let Some(given) = theme.semantic.get(slot) {
+            *color = *given;
         }
     }
     colors
@@ -92,6 +116,9 @@ mod tests {
         let p = palette(&theme);
         assert_eq!(p[1].to_hex(), "#ff0000");
         assert_eq!(p[0], adjusted(theme.colors.background)[0]);
+        theme.semantic.insert("codex".into(), Color::parse("#00ff00").unwrap());
+        assert_eq!(sections(&theme)[1].to_hex(), "#00ff00");
+        assert!(theme.problems().is_empty(), "{:?}", theme.problems());
         assert_eq!(slot_index("thread-8"), Some(7));
         assert_eq!(slot_index("thread-9"), None);
     }

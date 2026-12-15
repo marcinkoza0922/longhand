@@ -1,5 +1,5 @@
 //! The sample project that `shot` and `export` start from: a fresh project
-//! with the sample bible, scenes and story records of `crates/xtask/sample`,
+//! with the sample Codex, scenes and story records of `crates/xtask/sample`,
 //! its writing sessions moved up to today.
 
 use std::path::{Path, PathBuf};
@@ -9,7 +9,7 @@ use longhand_core::Project;
 
 use crate::{Result, copy_dir};
 
-/// A fresh project with the current default types, plus the sample bible,
+/// A fresh project with the current default types, plus the sample Codex,
 /// scenes and story records from `crates/xtask/sample`.
 pub(crate) fn sample_project(dir: &Path) -> Result<PathBuf> {
     if dir.exists() {
@@ -21,7 +21,7 @@ pub(crate) fn sample_project(dir: &Path) -> Result<PathBuf> {
     let manifest = project.root().join(longhand_core::manifest::MANIFEST_FILE);
     let mut table: toml::Table = fs::read_to_string(&manifest)?.parse()?;
     table.insert("language".into(), toml::Table::from_iter([("dialect".to_owned(), "british".into())]).into());
-    // Dates are in the sample's own calendar (timeline/calendars/calder.toml).
+    // Dates are in the sample's own calendar (codex/calendars/calder.toml).
     table.insert("timeline".into(), toml::Table::from_iter([("calendar".to_owned(), "calder".into())]).into());
     // Goals, with the deadline half a year from today.
     let today = jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::system()).date();
@@ -83,7 +83,7 @@ mod tests {
         let mara = longhand_core::Slug::new("mara-voss").unwrap();
         assert!(project.entity(&mara).is_some());
         let scene = longhand_core::Slug::new("untitled-scene").unwrap();
-        assert!(!project.mentions().entities_in(&scene).is_empty(), "the scene mentions the bible");
+        assert!(!project.mentions().entities_in(&scene).is_empty(), "the scene mentions the Codex");
         assert_eq!(project.linker().ambiguous().len(), 1, "“Hale” is ambiguous");
         // Annotations: all placed but one orphan; the no-link is on the
         // second “Hale”, not Tobin's.

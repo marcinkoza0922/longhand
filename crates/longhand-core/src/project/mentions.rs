@@ -6,7 +6,7 @@ use crate::mentions::{Linker, MentionIndex};
 use crate::{Project, Slug};
 
 impl Project {
-    /// Finds entity names in prose; current with the bible.
+    /// Finds entity names in prose; current with the Codex.
     pub fn linker(&self) -> &Linker {
         &self.linker
     }
@@ -16,7 +16,7 @@ impl Project {
         &self.mentions
     }
 
-    /// Rebuild the linker from the bible and the index from every scene.
+    /// Rebuild the linker from the Codex and the index from every scene.
     pub(super) fn rebuild_mentions(&mut self) {
         self.linker = Linker::new(
             self.entities.iter().map(|(id, e)| (id, e.meta().name.as_str(), e.meta().aliases.as_slice())),

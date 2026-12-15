@@ -18,7 +18,7 @@ use crate::workspace::Workspace;
 
 const SCENE: &str = "manuscript/scenes/untitled-scene.md";
 const NOTES: &str = "annotations/untitled-scene.jsonl";
-const MARA: &str = "bible/characters/mara-voss.md";
+const MARA: &str = "codex/characters/mara-voss.md";
 const PROSE: &str = "Mara walked to Dockside. Mara's hands were cold.";
 
 fn slug(s: &str) -> Slug {
@@ -30,7 +30,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
-    fs::create_dir_all(root.join("bible/characters")).unwrap();
+    fs::create_dir_all(root.join("codex/characters")).unwrap();
     fs::write(
         root.join(MARA),
         "---\nid: mara-voss\ntype: character\nname: Mara Voss\naliases: [Mara]\n---\n\nA smuggler's daughter.\n",
@@ -266,7 +266,7 @@ fn an_annotation_written_between_refreshes_merges_on_save(cx: &mut TestAppContex
 #[gpui::test]
 fn a_new_entity_appears_in_the_binder(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    fs::write(root.join("bible/characters/reyes.md"), "---\nid: reyes\ntype: character\nname: Captain Reyes\n---\n").unwrap();
+    fs::write(root.join("codex/characters/reyes.md"), "---\nid: reyes\ntype: character\nname: Captain Reyes\n---\n").unwrap();
     refresh(&workspace, cx);
     workspace.update(cx, |ws, cx| ws.select_in_binder(&BinderRef::Entity(slug("reyes")), cx));
     workspace.read_with(cx, |ws, cx| {

@@ -34,14 +34,16 @@ The binder lists, from the top:
 
 - **Manuscript**: the chapters and their scenes, in reading order, each with its word count;
 - **Unplaced scenes**, if there are any;
-- **Story bible**: one group per entity type (Characters, Locations, …) with its entries; see [The story bible](bible.md);
-- **Story**: the events in story order, the facts, the threads, the findings and the calendars, in groups; see [Story records and views](story.md).
+- **Codex**: the entity types (Characters, Locations, …), each with its [groups](codex.md#groups) and entries, then the calendars; see [The Codex](codex.md);
+- **Story**: the events in story order, the facts, the threads and the findings, in groups; see [Story records and views](story.md).
+
+The manuscript and the Codex have an icon and a color each: their headings, chapters, types and groups are in that color, while scenes and entries are in the ordinary one. A theme can [choose the colors](appearance.md#thread-colors-and-other-signals).
 
 Story records that may be out of date with the scenes they came from are marked "● stale", and a collapsed group says how many it holds. The **Findings** group says how many are open.
 
-Selecting a scene or a story-bible entry opens it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on an entity type it opens the type's editor. Clicking the **Story** row's name opens [the Story document](story.md#the-story-document) (a click on its chevron shows what is in it); every other group expands wherever you click it.
+Selecting a scene or a Codex entry opens it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on an entity type it opens the type's editor. Clicking the **Story** row's name opens [the Story document](story.md#the-story-document) (a click on its chevron shows what is in it); every other group expands wherever you click it.
 
-Right-click a row for the commands that apply to it: new scene or chapter, rename, change ID, move, delete; for entries and records also **Mark reviewed**, **Mark up to date** and **Edit type**, for findings, **Dismiss…**, **Resolve** and **Reopen**; on the Story row, opening each view; and on its groups, creating events, facts, threads or calendars.
+Right-click a row for the commands that apply to it: new scene or chapter, rename, change ID, move, delete; for entries and records also **Mark reviewed**, **Mark up to date** and **Edit type**, for entries, **Move to group…**, for findings, **Dismiss…**, **Resolve** and **Reopen**; on the Story row, opening each view; and on its groups, creating events, facts or threads. The menu of **Codex** has new entities, types and calendars.
 
 ### Moving around the binder
 <!-- keywords: navigate, arrow keys, keyboard navigation -->
@@ -69,15 +71,15 @@ The inspector shows the details of what is open. With a story view open, it show
 
 **For a scene:**
 
-- **Scene**: a form for the scene's **Title**, **Status**, **POV** (choose from the story bible, or open the character's sheet), **Synopsis**, word **Goal** (a whole number, or empty for none), **Time** and **Threads**. Changes apply as you make them and are saved with the scene. Time is written as text, such as `1182-03-14T18:00` or `after the-wedding + 2d`, and the date it means is shown under the field; see [Story records and views](story.md). Threads are chips: click one to open the thread, × to take the scene out of it, **Add…** to pick another.
+- **Scene**: a form for the scene's **Title**, **Status**, **POV** (choose from the Codex, or open the character's sheet), **Synopsis**, word **Goal** (a whole number, or empty for none), **Time** and **Threads**. Changes apply as you make them and are saved with the scene. Time is written as text, such as `1182-03-14T18:00` or `after the-wedding + 2d`, and the date it means is shown under the field; see [Story records and views](story.md). Threads are chips: click one to open the thread, × to take the scene out of it, **Add…** to pick another.
 - **Findings**: the open [findings](story.md#findings) with a passage in the scene, when there are any. Click one to go to its text; one whose text is gone has **Place at selection**.
 - **Facts**: the chapter it is in and its words against its goal.
-- **Mentioned in this scene**: the story-bible entries the prose names, grouped by type, with how often. Click one to open its sheet.
-- **Ambiguous names**: names that more than one entry uses, which aren't linked automatically. See [The story bible](bible.md).
+- **Mentioned in this scene**: the Codex entries the prose names, grouped by type, with how often. Click one to open its sheet.
+- **Ambiguous names**: names that more than one entry uses, which aren't linked automatically. See [The Codex](codex.md).
 - **Comments & suggestions**, **Orphaned** and **Closed**: the scene's annotations. See [comments and suggestions](annotations.md#comments-and-suggestions).
 - **Events shown** and **Based on this scene**: the events the scene depicts and the story records made from it, with stale ones marked.
 
-**For a story-bible entry:** whether it is stale, the scenes that mention it, in reading order (**Mentioned in**), and what refers to it (**Referenced by**).
+**For a Codex entry:** whether it is stale, the scenes that mention it, in reading order (**Mentioned in**), and what refers to it (**Referenced by**).
 
 **For an event, fact or thread:** whether it is stale, its **Details** (an event's time, participants, place and threads; a fact's truth and who knows it; a thread's members) and what refers to it.
 

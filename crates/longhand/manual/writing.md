@@ -13,7 +13,7 @@ A scene has prose and a few details about it, which you edit in the [inspector](
 |---|---|
 | Title | Shown in the binder and the pickers. Renaming a scene doesn't change its ID. |
 | Status | Idea, Outline, Draft (the default), Revised or Final. |
-| POV | The point-of-view character, an entry in the [story bible](bible.md). |
+| POV | The point-of-view character, an entry in the [Codex](codex.md). |
 | Synopsis | A line or two on what happens. |
 | Goal | A word goal for the scene. |
 | Time | When the scene happens in the story. See [Story records and views](story.md). |
@@ -116,7 +116,7 @@ The inspector shows the scene's words against its goal. For goals across the who
 ## Names and links
 <!-- keywords: mentions, wiki links, tags, hover card -->
 
-Names of characters, places and every other story-bible entry, and their aliases, are found in your prose and underlined. Hover over one to see a summary card; {scene_editor::GoToEntity} on a name opens its sheet. A name that more than one entry uses is marked differently and isn't linked until you say which entry it is. See [The story bible](bible.md).
+Names of characters, places and every other Codex entry, and their aliases, are found in your prose and underlined. Hover over one to see a summary card; {scene_editor::GoToEntity} on a name opens its sheet. A name that more than one entry uses is marked differently and isn't linked until you say which entry it is. See [The Codex](codex.md).
 
 Spelling and grammar issues are underlined as you write, and comments and suggestions appear beside the text. See [Annotations, spelling and grammar](annotations.md).
 
@@ -163,7 +163,7 @@ Beside the field are the options:
 and where to search ({search::CycleScope} switches):
 
 - **Manuscript**: the scenes, chapters first in reading order, then scenes in no chapter. The default.
-- **Story bible**: entity sheets and story records (events, facts, threads), their prose and the text in their fields.
+- **Codex**: entity sheets and story records (events, facts, threads), their prose and the text in their fields.
 - **Everything**: both, and the Markdown and text files in the project's `notes/` folder.
 
 What is searched is what you wrote: a scene's text without its front matter, Markdown marks included (`*very*` is found by `very` and by `*very*`). Comments and suggestions are kept beside the scene, not in it, so they aren't searched; **Go to annotation…** ({picker::Annotations}) finds those. Unsaved changes in the open document are searched as they are.

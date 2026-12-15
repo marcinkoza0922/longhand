@@ -3,7 +3,7 @@
 //!
 //! - **Manuscript**: scenes in reading order (unplaced ones last), their
 //!   Markdown body only (no frontmatter).
-//! - **Story bible**: entity sheets by type and name (name, aliases, the
+//! - **Codex**: entity sheets by type and name (name, aliases, the
 //!   type's text and list fields, prose), then events, facts and threads
 //!   by title (titles, summaries, a fact's statement and its changes'
 //!   beliefs and notes).
@@ -28,18 +28,18 @@ pub enum Scope {
     #[default]
     Manuscript,
     /// Entity sheets and story records.
-    Bible,
+    Codex,
     /// Both, plus notes.
     Everything,
 }
 
 impl Scope {
-    pub const ALL: [Scope; 3] = [Self::Manuscript, Self::Bible, Self::Everything];
+    pub const ALL: [Scope; 3] = [Self::Manuscript, Self::Codex, Self::Everything];
 
     pub fn key(self) -> &'static str {
         match self {
             Self::Manuscript => "manuscript",
-            Self::Bible => "bible",
+            Self::Codex => "codex",
             Self::Everything => "everything",
         }
     }
@@ -47,7 +47,7 @@ impl Scope {
     pub fn label(self) -> &'static str {
         match self {
             Self::Manuscript => "Manuscript",
-            Self::Bible => "Story bible",
+            Self::Codex => "Codex",
             Self::Everything => "Everything",
         }
     }
@@ -223,8 +223,8 @@ impl Corpus {
         if matches!(scope, Scope::Manuscript | Scope::Everything) {
             manuscript(project, &mut docs);
         }
-        if matches!(scope, Scope::Bible | Scope::Everything) {
-            bible(project, &mut docs);
+        if matches!(scope, Scope::Codex | Scope::Everything) {
+            codex(project, &mut docs);
         }
         if scope == Scope::Everything {
             notes(project.root(), &mut docs);
@@ -280,7 +280,7 @@ fn manuscript(project: &Project, docs: &mut Vec<Doc>) {
     }
 }
 
-fn bible(project: &Project, docs: &mut Vec<Doc>) {
+fn codex(project: &Project, docs: &mut Vec<Doc>) {
     for (kind, _) in project.entity_types() {
         for entity in project.entities_of(kind) {
             docs.push(Doc::entity(project, entity.meta(), entity.prose()));

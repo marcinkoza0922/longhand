@@ -100,8 +100,8 @@ fn an_entity_sheet_shows_only_its_prose_until_the_form_is_asked_for(cx: &mut Tes
     super::init(cx);
     let dir = tempfile::tempdir().unwrap();
     let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
-    std::fs::create_dir_all(root.join("bible/characters")).unwrap();
-    std::fs::write(root.join("bible/characters/mara.md"), "---\nid: mara\ntype: character\nname: Mara\n---\n\nA sailor.\n")
+    std::fs::create_dir_all(root.join("codex/characters")).unwrap();
+    std::fs::write(root.join("codex/characters/mara.md"), "---\nid: mara\ntype: character\nname: Mara\n---\n\nA sailor.\n")
         .unwrap();
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     let mara = BinderRef::Entity(longhand_core::Slug::new("mara").unwrap());

@@ -1,12 +1,14 @@
-# The story bible
-<!-- keywords: codex, wiki, worldbuilding, encyclopedia, series bible -->
+# The Codex
+<!-- keywords: story bible, series bible, wiki, worldbuilding, encyclopedia -->
 
-The story bible holds what you know about your story's world: its characters,
+The Codex holds what you know about your story's world: its characters,
 places, objects, groups and ideas. Each entry is an **entity**, kept on a
 **sheet**: a form of fields at the top, and free notes below it in the same
 editor you write scenes in.
 
-Entities are listed in the binder under **Story bible**, grouped by type.
+Entities are listed in the binder under **Codex**, by type, and in the
+[groups](#groups) you make in a type. Your
+[calendars](story.md#calendars) are there too, after the types.
 Longhand finds their names in your prose and links them, so a character's
 sheet is never more than a key away from a scene that mentions them.
 
@@ -18,7 +20,7 @@ new project comes with five:
 
 | Type | Fields |
 |---|---|
-| Character | aliases, role (protagonist, antagonist, supporting, minor), born, summary |
+| Character | aliases, role (protagonist, antagonist, ally, rival, mentor, other), born, summary |
 | Location | aliases, within (the larger location it is part of), summary |
 | Item | aliases, owner, summary |
 | Faction | aliases, members (characters), summary |
@@ -30,7 +32,7 @@ You can change these and add your own: a ship, a spell, a family.
 <!-- keywords: new category -->
 
 Run **New entity type…** from the command palette, or from the binder's
-context menu on **Story bible** or on a type. Give the type a singular name
+context menu on **Codex** or on a type. Give the type a singular name
 ("Ship"). The new type starts with an **aliases** list and a **summary**
 field, and opens in the type editor.
 
@@ -41,10 +43,14 @@ To change a type, select it in the binder and press Enter, or run **Edit
 entity type** with one of its entities selected or open. The editor shows:
 
 - **Name**: what the type is called ("Character").
-- **Plural**: the folder under `bible/` that holds its sheets
+- **Plural**: the folder under `codex/` that holds its sheets
   (`characters`). Lowercase letters, digits and dashes. Changing it renames
-  the folder.
-- **Icon**: an optional icon name.
+  the folder. `types` and `calendars` are folders of the Codex's own and
+  can't be used.
+- **Icon**: shown beside the type in the binder. Type the name of any icon
+  in the Lucide set (listed on lucide.dev), such as `user`, `map` or
+  `sailboat`. A name that isn't one shows a plain set of shapes.
+- **Groups**: see [Groups](#groups).
 - **Fields**, one row each: the field's **key** (lowercase letters, digits
   and underscores; shown on the sheet as a label, so `first_appearance`
   reads "First appearance"), its **kind**, the kind's settings, and help
@@ -67,7 +73,7 @@ A **Reference** with **Multiple** holds several entities, as a faction's
 members do. The key `aliases` is special: its values are other names the
 manuscript uses for the entity, and they are linked like the name.
 
-The keys `id`, `type`, `name`, `provenance` and `source_hashes` belong to
+The keys `id`, `type`, `name`, `group`, `provenance` and `source_hashes` belong to
 every sheet and can't be used for fields. Changes save after a pause, once
 the type is valid; until then the editor says what is wrong (a field with
 no key, two fields with the same key, a choice with no options). The header
@@ -76,18 +82,46 @@ says how many sheets use the type.
 Removing a field from a type doesn't remove its values from sheets: they
 show under **Other fields** until you put the field back.
 
+### Groups
+<!-- keywords: main characters, supporting characters, minor characters, subfolders, organise, organize, sort -->
+
+A type's entries can be in groups, which the binder lists under the type.
+In a new novel, characters have three: **Main**, **Supporting** and
+**Minor**. Rename or remove them, or give any type groups of its own, in
+the type editor's **Groups** list: **Add group** adds one, and the buttons
+beside each move it up or down or remove it. The binder shows groups in
+that order. For characters with no groups, **Add the default groups** puts
+the three back.
+
+To put an entry in a group:
+
+- choose the group beside the type at the top of its sheet;
+- or run **Move to group…** from the binder's context menu, or **Move entity
+  to group…** from the command palette;
+- or make it there: **New entity…** with a group, or an entry in one,
+  selected in the binder.
+
+An entry doesn't need a group: those without one are listed after the
+groups. Renaming a group keeps its entries. Removing one doesn't change
+their sheets: they are listed without a group, and their sheets say "(not a
+group)".
+
+Folders you make yourself inside `codex/` aren't groups, and Longhand
+doesn't show what is in them.
+
 ## Entity sheets
 <!-- keywords: character sheet, character profile, location -->
 
 To create an entity, run **New entity…** ({workspace::NewEntity}). With a
-type or one of its entities selected in the binder, the new entity is of
-that type; otherwise Longhand asks which. Type its name, and the sheet
+type, a group or an entity selected in the binder, the new entity is of
+that type and in that group; otherwise Longhand asks which. Type its name, and the sheet
 opens.
 
 A sheet has:
 
 - **The name**, large at the top. Edit it in place.
-- **Its type, its ID and who wrote it**: "Written by you", "Generated,
+- **Its type, its group, its ID and who wrote it** (the group is a
+  drop-down, there if the type has [groups](#groups)): "Written by you", "Generated,
   reviewed", or "Generated, not reviewed", which stands out (see
   [Provenance](agents.md#provenance)).
 - If the entity was written from scenes that have changed since, a line
@@ -124,7 +158,7 @@ The form and the prose are two stops:
 ### What a sheet looks like on disk
 <!-- keywords: file format, toml -->
 
-A sheet is a Markdown file in `bible/<plural>/<id>.md`: its fields as YAML
+A sheet is a Markdown file in `codex/<plural>/<id>.md`: its fields as YAML
 frontmatter, then the prose.
 
 ```markdown
@@ -132,6 +166,7 @@ frontmatter, then the prose.
 id: mara-voss
 type: character
 name: Mara Voss
+group: main
 aliases: [Mara, Miss Voss, the Voss girl]
 role: protagonist
 born: { at: "1158-11-02", calendar: calder }
@@ -201,7 +236,7 @@ by hand, or stop a name from linking in one place: see
 ## Reviewing what agents wrote
 <!-- keywords: ai, unreviewed -->
 
-Agents can fill in the bible for you. What they write is marked "Generated,
+Agents can fill in the Codex for you. What they write is marked "Generated,
 not reviewed" until you check it: **Mark reviewed**
 ({workspace::MarkConfirmed}) marks the selected or open entity as reviewed,
 and editing it yourself marks it as yours. Either way, agents can then only

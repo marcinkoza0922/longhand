@@ -72,7 +72,7 @@ fn desktop_entry(exe: &Path) -> String {
          Type=Application\n\
          Name=Longhand\n\
          GenericName=Novel Writing\n\
-         Comment=Write a novel: scenes, chapters and a story bible\n\
+         Comment=Write a novel: scenes, chapters and a Codex\n\
          Exec={} %f\n\
          Terminal=false\n\
          Categories=Office;WordProcessor;\n\

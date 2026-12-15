@@ -3,6 +3,7 @@
 //! file name, and scenes whose file is gone.
 
 use super::*;
+use crate::manifest::FORMAT_VERSION;
 
 /// The same scene as files Longhand wouldn't write that way.
 const ODD_SCENES: &[(&str, &str)] = &[
@@ -47,7 +48,7 @@ fn scenes_written_another_way_can_be_saved() {
 fn sheets_written_another_way_can_be_saved() {
     let (_dir, project) = temp_project();
     let id = slug("mara");
-    let path = project.root().join("bible/characters/mara.md");
+    let path = project.root().join("codex/characters/mara.md");
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     for text in ["A smuggler.\n", "---\r\nid: mara\r\ntype: character\r\nname: Mara\r\n---\r\n\r\nA smuggler.\r\n"] {
         fs::write(&path, text).unwrap();
@@ -124,4 +125,16 @@ fn a_new_scene_doesnt_take_the_id_of_a_missing_one() {
     assert!(project.change_scene_id(&new, &gone).is_err(), "its id can't be taken either");
     project.create_chapter("Chapter 2").unwrap();
     assert_eq!(Project::open(project.root()).unwrap().structure.chapters[0].scenes, [gone, new]);
+}
+
+#[test]
+fn other_formats_are_refused() {
+    let (_dir, project) = temp_project();
+    let path = project.root().join(MANIFEST_FILE);
+    let text = fs::read_to_string(&path).unwrap();
+    let with_format = |n: u32| text.replace(&format!("format = {FORMAT_VERSION}"), &format!("format = {n}"));
+    fs::write(&path, with_format(FORMAT_VERSION - 1)).unwrap();
+    assert!(Project::open(project.root()).unwrap_err().to_string().contains("older version of Longhand"));
+    fs::write(&path, with_format(FORMAT_VERSION + 1)).unwrap();
+    assert!(Project::open(project.root()).unwrap_err().to_string().contains("please update Longhand"));
 }

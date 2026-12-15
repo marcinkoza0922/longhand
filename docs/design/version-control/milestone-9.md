@@ -50,7 +50,7 @@ On an agent's commit (either scope; `Ctrl+Alt+U`, `u` in the modal
 keymaps; a button in the detail). An agent task is one commit
 ([milestone 5](../agents/milestone-5.md)), so undoing it reverses that
 commit's changes, file by file, in a new commit by the writer ("Undid
-agent task: Build the bible for chapter 1"):
+agent task: Build the Codex for chapter 1"):
 
 - A file **as the agent left it** gets its version from before the task;
   a file the agent added is deleted.

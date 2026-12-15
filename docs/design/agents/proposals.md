@@ -14,10 +14,10 @@ same panel.
   id = "p-3fa2"
   author = "agent:claude"
   created = "2026-12-14T10:02:00Z"
-  task = "Bible pass over chapter 3"          # optional: the task it was made in
+  task = "Codex pass over chapter 3"          # optional: the task it was made in
   note = "Her eyes are grey in scene 12."     # the agent's reason, shown in Review
   target = { kind = "entity", id = "mara-voss" }   # kind: entity | entity-type
-  path = "bible/characters/mara-voss.md"
+  path = "codex/characters/mara-voss.md"
   base = '''…the file as it was when proposed…'''
   proposed = '''…the whole file as the agent wants it…'''
   ```

@@ -7,7 +7,7 @@ use super::*;
 fn creates_types_and_proposes_changes_to_existing_ones() {
     let (_dir, mut project) = project();
     let id = ship_type(&mut project);
-    assert!(project.root().join("bible/ships").is_dir());
+    assert!(project.root().join("codex/ships").is_dir());
     project.agent_upsert_entity(&claude(), input("ship", None, Some("Gull"), json!({ "tons": 3 }))).unwrap();
 
     let unchanged = project.entity_type(&id).unwrap().clone();
@@ -25,7 +25,7 @@ fn creates_types_and_proposes_changes_to_existing_ones() {
     assert_eq!(fs::read_to_string(project.entity_type_path(&id)).unwrap(), before, "the type is untouched");
     let p = project.proposal(&proposal).unwrap();
     assert_eq!(p.target, Target::EntityType(id.clone()));
-    assert_eq!((p.path.as_str(), p.base.as_str()), ("bible/types/ship.toml", before.as_str()));
+    assert_eq!((p.path.as_str(), p.base.as_str()), ("codex/types/ship.toml", before.as_str()));
     assert_eq!(p.note, "Flags come up.");
 
     // The same proposal again is a no-op; a different one replaces it.

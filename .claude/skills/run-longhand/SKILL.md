@@ -78,7 +78,7 @@ adding scripts.
 - `--external PATH=FILE` (repeatable) writes FILE's contents to PATH in the
   project two seconds after opening, as an agent would (temp file, then
   rename), so the shot shows the app following a change from outside (the
-  folder watcher): e.g. an edited `bible/characters/mara-voss.md` with
+  folder watcher): e.g. an edited `codex/characters/mara-voss.md` with
   `entity:mara-voss` open, or an extra line in
   `annotations/untitled-scene.jsonl` with the scene open.
 - `--hide-panels` starts with the binder and the inspector hidden (more

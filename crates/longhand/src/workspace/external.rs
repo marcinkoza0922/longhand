@@ -16,7 +16,7 @@
 //! - The open scene's annotations file changed: merged into the editor's
 //!   annotations (`SceneEditor::merge_annotations`), no prompt.
 //! - The open document deleted: closed, with a note in the status bar.
-//! - Entities or types: the `bible_changed` path (binder, links, cards,
+//! - Entities or types: the `codex_changed` path (binder, links, cards,
 //!   checker); scenes or structure: the binder; `longhand.toml`: the
 //!   checker (dictionary); proposals or annotations: the Review panel.
 //!
@@ -202,7 +202,7 @@ impl Workspace {
     ) {
         self.follow_open_document(changes, base, window, cx);
         if !changes.entities.is_empty() || !changes.entity_types.is_empty() {
-            self.bible_changed(cx);
+            self.codex_changed(cx);
         } else {
             if !changes.scenes.is_empty() || changes.structure {
                 self.refresh_binder(cx);
@@ -252,7 +252,7 @@ impl Workspace {
             BinderRef::Fact(id) => Some(("fact", id, &changes.facts)),
             BinderRef::Thread(id) => Some(("thread", id, &changes.threads)),
             // Views follow every change (`story_changed`); nothing to reload.
-            BinderRef::Group(_) | BinderRef::Chapter(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
+            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Chapter(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
                 None
             }
         };

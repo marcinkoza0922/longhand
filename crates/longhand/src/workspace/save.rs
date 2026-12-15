@@ -35,7 +35,7 @@ impl Workspace {
         if self.open.is_none() || matches!(self.save_state, SaveState::Conflict) {
             return;
         }
-        let mut bible_changed = false;
+        let mut codex_changed = false;
         if let Some(result) = self.save_story_doc(cx) {
             let changed = matches!(result, Ok(true));
             self.finish_save(result.map(|_| ()), false, cx);
@@ -93,7 +93,7 @@ impl Workspace {
                 let changed = before.as_ref().is_none_or(|(m, p)| m != &meta || p != &prose);
                 let result = self.project.save_entity(meta.clone(), &prose);
                 if result.is_ok() && changed {
-                    bible_changed = true;
+                    codex_changed = true;
                     let provenance = self.project.entity(&meta.id).map(|e| e.meta().provenance);
                     if let (Some(provenance), Doc::Entity(sheet)) = (provenance, &open.doc) {
                         sheet.update(cx, |sheet, cx| sheet.set_provenance(provenance, cx));
@@ -110,7 +110,7 @@ impl Workspace {
                         if unchanged {
                             Ok(())
                         } else {
-                            bible_changed = true;
+                            codex_changed = true;
                             self.project.save_entity_type(&id, ty).map_err(SaveError::from)
                         }
                     }
@@ -128,11 +128,11 @@ impl Workspace {
             | Doc::Progress(_)
             | Doc::Import(_) => Ok(()),
         };
-        self.finish_save(result, bible_changed, cx);
+        self.finish_save(result, codex_changed, cx);
     }
 
     /// Record how a save went, then what follows from it.
-    fn finish_save(&mut self, result: Result<(), SaveError>, bible_changed: bool, cx: &mut Context<Self>) {
+    fn finish_save(&mut self, result: Result<(), SaveError>, codex_changed: bool, cx: &mut Context<Self>) {
         self.save_state = match result {
             Ok(()) => SaveState::Saved,
             Err(SaveError::Core(Error::ChangedOnDisk(_))) => SaveState::Conflict,
@@ -142,8 +142,8 @@ impl Workspace {
         if matches!(self.save_state, SaveState::Saved) {
             self.save_pending_meta(cx);
         }
-        if bible_changed {
-            self.bible_changed(cx);
+        if codex_changed {
+            self.codex_changed(cx);
         }
         self.persist_ui_state(cx);
         cx.notify();
@@ -161,6 +161,7 @@ impl Workspace {
             BinderRef::Fact(id) => self.project.reload_record::<Fact>(id),
             BinderRef::Thread(id) => self.project.reload_record::<Thread>(id),
             BinderRef::Group(_)
+            | BinderRef::EntityGroup { .. }
             | BinderRef::Chapter(_)
             | BinderRef::EntityType(_)
             | BinderRef::Story
@@ -178,7 +179,7 @@ impl Workspace {
         // This drops the inspector's unsaved edits too.
         self.reopen(true, window, cx);
         if matches!(target, BinderRef::Entity(_)) {
-            self.bible_changed(cx);
+            self.codex_changed(cx);
         } else {
             self.refresh_binder(cx);
         }

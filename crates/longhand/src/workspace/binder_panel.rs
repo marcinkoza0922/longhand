@@ -8,19 +8,22 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::list::ListItem;
 use gpui_kit::component::tree::{TreeState, tree};
+use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::num::LossyFrom;
 
 use super::status_bar::WordCounts;
 use super::{
     BINDER_CONTEXT, ChangeItemId, ClearBinderFilter, DeleteItem, DismissFinding, EditEntityType, FilterBinder,
-    FocusEditor, MarkConfirmed, MarkUpToDate, MoveItemDown, MoveItemUp, MoveSceneToChapter, NewCalendar, NewChapter,
+    FocusEditor, MarkConfirmed, MarkUpToDate, MoveItemDown, MoveItemUp, MoveSceneToChapter, MoveToGroup, NewCalendar, NewChapter,
     NewEntity, NewEntityType, NewEvent, NewFact, NewFinding, NewScene, NewThread, OpenFindings, OpenItem,
     OpenKnowledge, OpenNovelSettings, OpenProgress, OpenStoryView, OpenThreads, OpenTimeline, RenameItem,
     ReopenFinding, ResolveFinding, SetSessionGoal, ToggleBinder, Workspace, format_count,
 };
-use crate::binder::{self, BinderRef};
+use crate::assets::type_icon;
+use crate::binder::{self, BinderRef, Section};
 
 impl Workspace {
     pub(super) fn on_binder_changed(&mut self, tree: Entity<TreeState>, window: &mut Window, cx: &mut Context<Self>) {
@@ -94,7 +97,7 @@ impl Workspace {
 
     pub(super) fn on_open_item(&mut self, _: &OpenItem, window: &mut Window, cx: &mut Context<Self>) {
         // Groups and chapters have nothing to open; everything else opens in the editor area.
-        if let Some(item) = self.target(cx).filter(|item| !matches!(item, BinderRef::Group(_) | BinderRef::Chapter(_))) {
+        if let Some(item) = self.target(cx).filter(|item| !matches!(item, BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Chapter(_))) {
             self.open_item(item, true, window, cx);
             self.on_focus_editor(&FocusEditor, window, cx);
         }
@@ -192,6 +195,8 @@ impl Workspace {
         let menu_target = self.focus.clone();
         let binder = self.binder.clone();
         let notes = self.finding_notes();
+        let icons = self.binder_icons();
+        let [manuscript, codex] = crate::theme::section_colors(cx);
         let this = cx.entity().downgrade();
         v_flex()
             .size_full()
@@ -238,13 +243,26 @@ impl Workspace {
                     } else {
                         name
                     };
+                    let color = Section::of_row(&item.id).map(|section| match section {
+                        Section::Manuscript => manuscript,
+                        Section::Codex => codex,
+                    });
+                    let icon = icons.get(&item.id).map(|path| Icon::empty().path(path.clone()).small());
                     ListItem::new(ix).selected(selected).py_0p5().child(
                         h_flex()
                             .w_full()
                             .gap_1()
                             .pl(px(f32::lossy_from(entry.depth()) * 14.))
                             .child(chevron)
-                            .child(name)
+                            .child(
+                                h_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .gap_1p5()
+                                    .when_some(color, |this, color| this.text_color(color))
+                                    .children(icon)
+                                    .child(name),
+                            )
                             .children(stale)
                             .children(note.map(|note| div().flex_none().pr_2().text_xs().text_color(muted).child(note)))
                             .children(words.map(|w| div().flex_none().pr_2().text_xs().text_color(muted).child(w))),
@@ -274,6 +292,7 @@ impl Workspace {
                             .menu("Rename…", Box::new(RenameItem))
                             .menu("Change ID…", Box::new(ChangeItemId))
                             .menu("Mark reviewed", Box::new(MarkConfirmed))
+                            .menu("Move to group…", Box::new(MoveToGroup))
                             .menu("Mark up to date", Box::new(MarkUpToDate))
                             .menu("Edit type", Box::new(EditEntityType))
                             .separator()
@@ -286,6 +305,10 @@ impl Workspace {
                             .menu("Change ID…", Box::new(ChangeItemId))
                             .separator()
                             .menu("Delete…", Box::new(DeleteItem)),
+                        Some(BinderRef::EntityGroup { .. }) => menu
+                            .menu("New entity…", Box::new(NewEntity))
+                            .separator()
+                            .menu("Edit type", Box::new(EditEntityType)),
                         Some(BinderRef::Event(_)) => story_record_menu(menu, "New event…", Box::new(NewEvent)),
                         Some(BinderRef::Fact(_)) => story_record_menu(menu, "New fact…", Box::new(NewFact)),
                         Some(BinderRef::Thread(_)) => story_record_menu(menu, "New thread…", Box::new(NewThread)),
@@ -321,9 +344,10 @@ impl Workspace {
                         _ if entry.item().id == binder::CALENDARS.id() => {
                             menu.menu("New calendar…", Box::new(NewCalendar))
                         }
-                        _ if entry.item().id == binder::BIBLE.id() => menu
+                        _ if entry.item().id == binder::CODEX.id() => menu
                             .menu("New entity…", Box::new(NewEntity))
-                            .menu("New entity type…", Box::new(NewEntityType)),
+                            .menu("New entity type…", Box::new(NewEntityType))
+                            .menu("New calendar…", Box::new(NewCalendar)),
                         _ => menu.menu("New scene", Box::new(NewScene)).menu("New chapter", Box::new(NewChapter)),
                     }
                 })
@@ -333,6 +357,19 @@ impl Workspace {
 }
 
 impl Workspace {
+    /// The icons of the sections' rows and the entity types', by row id.
+    fn binder_icons(&self) -> HashMap<SharedString, SharedString> {
+        let types = (self.project.entity_types())
+            .map(|(id, ty)| (BinderRef::EntityType(id.clone()).id(), type_icon(ty.icon.as_deref())));
+        let sections = [
+            (binder::MANUSCRIPT, LucideIcon::BookOpen),
+            (binder::CODEX, LucideIcon::Library),
+            (binder::CALENDARS, LucideIcon::CalendarDays),
+            (BinderRef::Story, LucideIcon::Route),
+        ];
+        types.chain(sections.map(|(row, icon)| (row.id(), icon.path()))).collect()
+    }
+
     /// What the binder says beside the Findings group (how many are open)
     /// and beside the closed findings, by row id.
     fn finding_notes(&self) -> HashMap<SharedString, SharedString> {

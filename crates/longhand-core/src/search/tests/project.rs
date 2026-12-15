@@ -69,9 +69,9 @@ fn scopes_cover_their_documents_in_order() {
     // Frontmatter isn't searched: every scene has `id:` and `title:`.
     assert!(search(&Corpus::build(&project, Scope::Manuscript), &query("title:")).docs.is_empty());
 
-    let bible = search(&Corpus::build(&project, Scope::Bible), &calder);
+    let codex = search(&Corpus::build(&project, Scope::Codex), &calder);
     assert_eq!(
-        titles(&bible),
+        titles(&codex),
         [
             ("Mara Calder".into(), 4),
             ("Calder arrives".into(), 2),
@@ -79,7 +79,7 @@ fn scopes_cover_their_documents_in_order() {
             ("Calder’s debt".into(), 1),
         ]
     );
-    let fields: Vec<String> = bible.docs[0].hits.iter().map(|h| h.field.label()).collect();
+    let fields: Vec<String> = codex.docs[0].hits.iter().map(|h| h.field.label()).collect();
     assert_eq!(fields, ["Name", "Aliases", "Summary", ""], "the enum field isn't text; prose last");
 
     let everything = search(&Corpus::build(&project, Scope::Everything), &calder);
@@ -156,7 +156,7 @@ fn replacing_a_stale_match_changes_nothing() {
 }
 
 #[test]
-fn replacing_in_the_bible_and_notes() {
+fn replacing_in_the_codex_and_notes() {
     let (_dir, mut project) = project();
     let corpus = Corpus::build(&project, Scope::Everything);
     let calder = query("calder");

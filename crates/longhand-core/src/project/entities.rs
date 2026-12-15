@@ -1,4 +1,4 @@
-//! The bible's entities: their sheets, creating, saving, renaming and
+//! The Codex's entities: their sheets, creating, saving, renaming and
 //! deleting them, and the references and links that follow an id change.
 
 use std::path::PathBuf;
@@ -28,7 +28,7 @@ impl Project {
         self.entities.iter()
     }
 
-    /// `bible/<plural>/<id>.md`, if the entity and its type exist.
+    /// `codex/<plural>/<id>.md`, if the entity and its type exist.
     pub fn entity_path(&self, id: &Slug) -> Option<PathBuf> {
         let entity = self.entities.get(id)?;
         let ty = self.entity_type(&entity.meta().kind)?;
@@ -38,6 +38,11 @@ impl Project {
     /// Create an entity of type `kind` named `name`, with an id derived from
     /// the name (unique across all entities). Written as `human`.
     pub fn create_entity(&mut self, kind: &Slug, name: &str) -> Result<Slug> {
+        self.create_entity_in(kind, None, name)
+    }
+
+    /// [`Self::create_entity`], in a group of its type.
+    pub fn create_entity_in(&mut self, kind: &Slug, group: Option<&Slug>, name: &str) -> Result<Slug> {
         let name = name.trim();
         if name.is_empty() {
             return Err(Error::Invalid("an entity needs a name".into()));
@@ -45,7 +50,9 @@ impl Project {
         let plural = self.entity_type(kind).ok_or_else(|| no_type(kind))?.plural.clone();
         let base = Slug::from_title(name).unwrap_or_else(|| Slug::new("entity").expect("valid"));
         let id = Slug::unique(base, |s| self.entity_id_taken(s));
-        let entity = EntityFile::new(EntityMeta::new(id.clone(), kind.clone(), name), "")?;
+        let mut meta = EntityMeta::new(id.clone(), kind.clone(), name);
+        meta.group = group.map(Slug::to_string);
+        let entity = EntityFile::new(meta, "")?;
         write_atomic(&self.sheet_path(&plural, &id), entity.to_text().as_bytes())?;
         self.entities.insert(id.clone(), entity);
         self.rebuild_mentions();
@@ -263,9 +270,9 @@ impl Project {
         self.rebuild_mentions();
         Ok(())
     }
-    /// `bible/<plural>/<id>.md`.
+    /// `codex/<plural>/<id>.md`.
     pub(super) fn sheet_path(&self, plural: &Slug, id: &Slug) -> PathBuf {
-        self.root.join(entity::BIBLE_DIR).join(plural.as_str()).join(format!("{id}.md"))
+        self.root.join(entity::CODEX_DIR).join(plural.as_str()).join(format!("{id}.md"))
     }
 
     /// Whether an entity, or a sheet file of any type, already has this id.
@@ -280,7 +287,7 @@ impl Project {
         check_file_unchanged(&path, &entity.to_text())
     }
 
-    pub(super) fn load_bible(&mut self, problems: &mut Vec<Problem>) {
+    pub(super) fn load_codex(&mut self, problems: &mut Vec<Problem>) {
         let types_dir = self.root.join(entity::TYPES_DIR);
         for (id, path) in files_with_extension(&types_dir, "toml", problems) {
             match read_toml::<EntityType>(&path) {
@@ -295,7 +302,7 @@ impl Project {
 
         let types: Vec<_> = self.entity_types.iter().map(|(id, ty)| (id.clone(), ty.plural.clone())).collect();
         for (kind, plural) in types {
-            let dir = self.root.join(entity::BIBLE_DIR).join(plural.as_str());
+            let dir = self.root.join(entity::CODEX_DIR).join(plural.as_str());
             if !dir.is_dir() {
                 continue;
             }
@@ -307,6 +314,7 @@ impl Project {
                         id,
                         kind,
                         aliases: Vec::new(),
+                        group: None,
                         provenance: Default::default(),
                         source_hashes: Default::default(),
                         extra: Default::default(),
@@ -325,7 +333,7 @@ impl Project {
                     Ok(entity) if entity.meta().kind != kind => problems.push(Problem {
                         path,
                         message: format!(
-                            "frontmatter type {} doesn't match the folder (bible/{plural} holds {kind} sheets); \
+                            "frontmatter type {} doesn't match the folder (codex/{plural} holds {kind} sheets); \
                              file skipped",
                             entity.meta().kind
                         ),

@@ -24,7 +24,7 @@ fn set_field(project: &mut Project, id: &Slug, key: &str, value: serde_json::Val
 fn loads_entities() {
     let (_dir, project) = temp_project();
     let root = project.root().to_path_buf();
-    let chars = root.join("bible/characters");
+    let chars = root.join("codex/characters");
     fs::create_dir_all(&chars).unwrap();
     fs::write(
         chars.join("mara-voss.md"),
@@ -46,7 +46,7 @@ fn create_entity_writes_a_sheet() {
     let id = project.create_entity(&slug("character"), "  Mara Voss ").unwrap();
     assert_eq!(id.as_str(), "mara-voss");
     let path = project.entity_path(&id).unwrap();
-    assert_eq!(path, project.root().join("bible/characters/mara-voss.md"));
+    assert_eq!(path, project.root().join("codex/characters/mara-voss.md"));
     let reopened = Project::open(project.root()).unwrap();
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
     let meta = reopened.entity(&id).unwrap().meta();
@@ -56,8 +56,8 @@ fn create_entity_writes_a_sheet() {
     // Ids are unique across types, and across files Longhand didn't load.
     let place = project.create_entity(&slug("location"), "Mara Voss").unwrap();
     assert_eq!(place.as_str(), "mara-voss-2");
-    fs::create_dir_all(project.root().join("bible/items")).unwrap();
-    fs::write(project.root().join("bible/items/gull.md"), "not loaded yet").unwrap();
+    fs::create_dir_all(project.root().join("codex/items")).unwrap();
+    fs::write(project.root().join("codex/items/gull.md"), "not loaded yet").unwrap();
     assert_eq!(project.create_entity(&slug("character"), "Gull").unwrap().as_str(), "gull-2");
     assert_eq!(project.create_entity(&slug("concept"), "?!").unwrap().as_str(), "entity");
 
@@ -163,7 +163,7 @@ fn change_entity_id_updates_references() {
     let voss = slug("mara-voss");
     assert_eq!(project.change_entity_id(&mara, &voss).unwrap(), 3);
     assert!(project.entity(&mara).is_none());
-    assert!(!project.root().join("bible/characters/mara.md").exists());
+    assert!(!project.root().join("codex/characters/mara.md").exists());
     let reopened = Project::open(project.root()).unwrap();
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
     assert_eq!(reopened.entity(&voss).unwrap().meta().id, voss);
@@ -217,7 +217,7 @@ fn delete_entity_removes_file_and_links() {
 }
 
 #[test]
-fn mention_index_follows_scenes_and_bible() {
+fn mention_index_follows_scenes_and_codex() {
     let (_dir, mut project) = temp_project();
     let chapter = project.structure.chapters[0].id.clone();
     let scene = first_scene(&project);
@@ -268,7 +268,7 @@ fn mention_index_follows_scenes_and_bible() {
 fn mismatched_sheets_are_skipped() {
     let (_dir, project) = temp_project();
     let root = project.root().to_path_buf();
-    let chars = root.join("bible/characters");
+    let chars = root.join("codex/characters");
     fs::create_dir_all(&chars).unwrap();
     fs::write(chars.join("a.md"), "---\nid: b\ntype: character\nname: B\n---\n").unwrap();
     fs::write(chars.join("c.md"), "---\nid: c\ntype: location\nname: C\n---\n").unwrap();
@@ -277,4 +277,51 @@ fn mismatched_sheets_are_skipped() {
     assert_eq!(reopened.problems.len(), 2, "{:?}", reopened.problems);
     let ids: Vec<_> = reopened.entities().map(|(id, _)| id.as_str()).collect();
     assert_eq!(ids, vec!["d"]);
+}
+
+#[test]
+fn entities_are_in_groups_of_their_type() {
+    let (_dir, mut project) = temp_project();
+    let character = slug("character");
+    let mara = project.create_entity_in(&character, Some(&slug("main")), "Mara").unwrap();
+    let tobin = project.create_entity(&character, "Tobin").unwrap();
+    let text = fs::read_to_string(project.entity_path(&mara).unwrap()).unwrap();
+    assert!(text.contains("\ngroup: main\n"), "{text}");
+    assert!(!fs::read_to_string(project.entity_path(&tobin).unwrap()).unwrap().contains("group"));
+
+    let group = |project: &Project, id: &Slug| {
+        let meta = project.entity(id).unwrap().meta();
+        project.entity_type(&meta.kind).unwrap().group_of(meta).map(|g| g.name.clone())
+    };
+    assert_eq!(group(&project, &mara).as_deref(), Some("Main"));
+    assert_eq!(group(&project, &tobin), None);
+
+    // Removing the group leaves the sheet alone; putting it back, the
+    // entity is in it again. Renaming it doesn't touch sheets either.
+    let whole = project.entity_type(&character).unwrap().clone();
+    let mut without = whole.clone();
+    without.groups.retain(|g| g.id != slug("main"));
+    project.save_entity_type(&character, without).unwrap();
+    assert_eq!(group(&project, &mara), None);
+    let mut renamed = whole;
+    renamed.groups[0].name = "Leads".into();
+    project.save_entity_type(&character, renamed).unwrap();
+    let reopened = Project::open(project.root()).unwrap();
+    assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
+    assert_eq!(group(&reopened, &mara).as_deref(), Some("Leads"));
+}
+
+#[test]
+fn a_mistyped_group_is_kept() {
+    let (_dir, mut project) = temp_project();
+    let mara = project.create_entity(&slug("character"), "Mara").unwrap();
+    let path = project.entity_path(&mara).unwrap();
+    fs::write(&path, "---\nid: mara\ntype: character\nname: Mara\ngroup: Main Cast!\n---\n").unwrap();
+    let mut reopened = Project::open(project.root()).unwrap();
+    assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
+    let mut meta = reopened.entity(&mara).unwrap().meta().clone();
+    assert!(reopened.entity_type(&slug("character")).unwrap().group_of(&meta).is_none());
+    meta.name = "Mara Voss".into();
+    reopened.save_entity(meta, "").unwrap();
+    assert!(fs::read_to_string(&path).unwrap().contains("group: Main Cast!"));
 }

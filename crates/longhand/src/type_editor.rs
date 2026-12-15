@@ -1,11 +1,13 @@
-//! The entity type editor: a type's name and its fields
-//! (`bible/types/<id>.toml`, `docs/design/file-formats/entity-sheets.md`).
+//! The entity type editor: a type's name, its groups ([`groups`]) and its fields
+//! (`codex/types/<id>.toml`, `docs/design/file-formats/entity-sheets.md`).
 //!
 //! Each field is a row: key, kind, the kind's settings (options for a
 //! choice; target type and "multiple" for a reference) and help text, with
 //! buttons to reorder or remove it. Anything else in the type file, at the
 //! top level or in a field, is kept as it is. Tab and Shift-Tab move between
 //! the controls.
+
+use std::collections::HashMap;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
@@ -16,16 +18,26 @@ use gpui_kit::component::{ActiveTheme as _, Disableable as _, IconName, Sizable 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::entity::{EntityType, FieldDef, FieldKind, RESERVED_KEYS};
+use longhand_core::entity::{EntityType, FieldDef, FieldKind, RESERVED_FOLDERS, RESERVED_KEYS};
 
 use crate::sheet::{Choice, ChoiceState, choice_state, form_row, tab_moves_focus};
+
+mod groups;
+
+use groups::GroupRow;
 
 pub const CONTEXT: &str = "TypeEditor";
 
 /// Width of the editor's column: rows are wider than a sheet's.
 const WIDTH: f32 = 880.;
-/// The folder under `bible/` that holds type definitions.
-const TYPES_FOLDER: &str = "types";
+
+/// The sheets that use a type.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TypeUsage {
+    pub entities: usize,
+    /// How many sheets name each group, by id.
+    pub groups: HashMap<String, usize>,
+}
 
 pub enum TypeEditorEvent {
     /// The definition changed; the workspace saves after a pause.
@@ -50,10 +62,11 @@ struct Row {
 pub struct TypeEditor {
     id: Slug,
     ty: EntityType,
-    entities: usize,
+    usage: TypeUsage,
     name: Entity<InputState>,
     plural: Entity<InputState>,
     icon: Entity<InputState>,
+    groups: Vec<GroupRow>,
     rows: Vec<Row>,
     next_uid: usize,
     /// Every type, as `(id, name)`, for reference targets.
@@ -67,8 +80,8 @@ pub struct TypeEditor {
 impl EventEmitter<TypeEditorEvent> for TypeEditor {}
 
 impl TypeEditor {
-    /// `entities` is how many sheets use the type, shown for context.
-    pub fn new(id: Slug, ty: EntityType, entities: usize, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// `usage` is how many sheets use the type, shown for context.
+    pub fn new(id: Slug, ty: EntityType, usage: TypeUsage, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = |value: String, placeholder: &'static str, window: &mut Window, cx: &mut Context<Self>| {
             let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder).default_value(value));
             let subscription = cx.subscribe(&input, |_, _, event: &InputEvent, cx| {
@@ -84,16 +97,21 @@ impl TypeEditor {
         let mut this = Self {
             id,
             ty: ty.clone(),
-            entities,
+            usage,
             name,
             plural,
             icon,
+            groups: Vec::new(),
             rows: Vec::new(),
             next_uid: 0,
             types: Vec::new(),
             types_changed: false,
             _subscriptions: vec![s1, s2, s3],
         };
+        for def in ty.groups {
+            let row = this.build_group(Some(def), window, cx);
+            this.groups.push(row);
+        }
         for def in ty.fields {
             let row = this.build_row(def, window, cx);
             this.rows.push(row);
@@ -187,9 +205,10 @@ impl TypeEditor {
         }
     }
 
-    /// After sheets of this type were added or removed.
-    pub fn set_entities(&mut self, entities: usize, cx: &mut Context<Self>) {
-        self.entities = entities;
+    /// After sheets of this type were added, removed or moved to a group.
+    pub fn set_usage(&mut self, usage: TypeUsage, cx: &mut Context<Self>) {
+        self.usage = usage;
+        self.keep_used_group_ids(cx);
         cx.notify();
     }
 
@@ -208,11 +227,12 @@ impl TypeEditor {
         let plural = Slug::new(plural.clone()).map_err(|_| {
             format!("“{plural}” can't be a folder name: use lowercase letters, digits and single dashes.")
         })?;
-        if plural.as_str() == TYPES_FOLDER {
-            return Err("“types” is where type definitions live; choose another folder name.".into());
+        if RESERVED_FOLDERS.contains(&plural.as_str()) {
+            return Err(format!("“{plural}” is a folder of the Codex's own; choose another folder name."));
         }
         let icon = Some(text(&self.icon)).filter(|i| !i.is_empty());
 
+        let groups = self.group_defs(cx)?;
         let mut fields: Vec<FieldDef> = Vec::with_capacity(self.rows.len());
         for (n, row) in self.rows.iter().enumerate() {
             let key = text(&row.key);
@@ -244,7 +264,7 @@ impl TypeEditor {
             }
             fields.push(def);
         }
-        Ok(EntityType { id: self.ty.id.clone(), name, plural, icon, fields, extra: self.ty.extra.clone() })
+        Ok(EntityType { id: self.ty.id.clone(), name, plural, icon, groups, fields, extra: self.ty.extra.clone() })
     }
 
     /// Focus the name field.
@@ -373,7 +393,7 @@ impl Render for TypeEditor {
         let error = self.entity_type(cx).err();
         let theme = cx.theme();
         let (muted, danger) = (theme.muted_foreground, theme.danger);
-        let usage = match self.entities {
+        let usage = match self.usage.entities {
             0 => "No sheets use this type yet.".to_owned(),
             1 => "1 sheet uses this type.".to_owned(),
             n => format!("{n} sheets use this type."),
@@ -385,7 +405,7 @@ impl Render for TypeEditor {
                     .gap_2()
                     .items_baseline()
                     .child(div().text_xl().font_semibold().child("Entity type"))
-                    .child(div().text_xs().text_color(muted).child(format!("bible/types/{}.toml", self.id)))
+                    .child(div().text_xs().text_color(muted).child(format!("codex/types/{}.toml", self.id)))
                     .child(div().text_xs().text_color(muted).child(usage)),
             )
             .child(form_row("Name", cx).child(div().w(px(320.)).child(Input::new(&self.name).small())))
@@ -395,11 +415,20 @@ impl Render for TypeEditor {
                         .gap_0p5()
                         .child(div().w(px(320.)).child(Input::new(&self.plural).small()))
                         .child(div().text_xs().text_color(muted).child(
-                            "The folder under bible/ that holds sheets of this type: lowercase letters, digits and dashes.",
+                            "The folder under codex/ that holds sheets of this type: lowercase letters, digits and dashes.",
                         )),
                 ),
             )
-            .child(form_row("Icon", cx).child(div().w(px(320.)).child(Input::new(&self.icon).small())));
+            .child(
+                form_row("Icon", cx).child(
+                    v_flex()
+                        .gap_0p5()
+                        .child(div().w(px(320.)).child(Input::new(&self.icon).small()))
+                        .child(div().text_xs().text_color(muted).child(
+                            "Shown in the binder: the name of a Lucide icon (lucide.dev), such as user, map or sailboat.",
+                        )),
+                ),
+            );
         let rows: Vec<_> =
             self.rows.iter().enumerate().map(|(n, row)| self.render_row(n, row, cx).into_any_element()).collect();
         let fields = v_flex()
@@ -442,6 +471,7 @@ impl Render for TypeEditor {
             .gap_2()
             .child(header)
             .children(error.map(|e| div().text_sm().text_color(danger).child(e)))
+            .child(self.render_groups(cx))
             .child(fields);
         tab_moves_focus(
             div().id("type-editor").size_full().key_context(CONTEXT).flex().justify_center().child(column),

@@ -1,4 +1,4 @@
-//! The checker's dictionary: the bible's names as proper nouns, and the
+//! The checker's dictionary: the Codex's names as proper nouns, and the
 //! project's own words, added beside Harper's curated dictionary.
 
 use harper_core::spell::{Dictionary, MutableDictionary};

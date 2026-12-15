@@ -21,7 +21,7 @@ const WEDDING: &str = "timeline/events/the-wedding.toml";
 const LETTER: &str = "timeline/events/the-letter.toml";
 const THREAD: &str = "threads/the-inheritance.toml";
 const FACT: &str = "knowledge/a-secret.toml";
-const CALDER: &str = "timeline/calendars/calder.toml";
+const CALDER: &str = "codex/calendars/calder.toml";
 
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
@@ -43,7 +43,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
-    write(&root, "bible/characters/mara-voss.md", "---\nid: mara-voss\ntype: character\nname: Mara Voss\n---\n");
+    write(&root, "codex/characters/mara-voss.md", "---\nid: mara-voss\ntype: character\nname: Mara Voss\n---\n");
     write(&root, CALDER, "# Port Calder's reckoning.\nname = \"Calder\"\n\n[[month]]\nname = \"Thaw\"\ndays = 365\n");
     write(
         &root,
@@ -417,7 +417,7 @@ fn the_built_in_gregorian_is_read_only(cx: &mut TestAppContext) {
     cx.simulate_input("x");
     pause(cx);
     assert_eq!(editor.read_with(cx, |e, cx| e.text(cx)), before);
-    assert!(!root.join("timeline/calendars/gregorian.toml").exists());
+    assert!(!root.join("codex/calendars/gregorian.toml").exists());
 
     // It can't be renamed, renumbered or deleted.
     select(&workspace, BinderRef::Calendar(slug("gregorian")), cx);
@@ -434,7 +434,7 @@ fn calendar_commands(cx: &mut TestAppContext) {
     cx.simulate_input("Sea Reckoning");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(read(&root, "timeline/calendars/sea-reckoning.toml").contains("name = \"Sea Reckoning\""));
+    assert!(read(&root, "codex/calendars/sea-reckoning.toml").contains("name = \"Sea Reckoning\""));
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::Calendar(slug("sea-reckoning"))));
 
     // Rename keeps the rest of the text as typed.
@@ -455,14 +455,14 @@ fn calendar_commands(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(notice(&workspace, cx), None);
     assert!(read(&root, WEDDING).contains("calendar = \"port\""));
-    assert!(root.join("timeline/calendars/port.toml").is_file());
+    assert!(root.join("codex/calendars/port.toml").is_file());
 
     select(&workspace, BinderRef::Calendar(slug("port")), cx);
     cx.simulate_keystrokes("delete");
     cx.run_until_parked();
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(!root.join("timeline/calendars/port.toml").exists());
+    assert!(!root.join("codex/calendars/port.toml").exists());
     workspace.read_with(cx, |ws, _| assert!(ws.project.calendars().get(&slug("port")).is_none()));
 }
 

@@ -1,4 +1,4 @@
-//! list_stale: the bible and story records whose source scenes changed
+//! list_stale: the Codex and story records whose source scenes changed
 //! since they were last written, and the tool that updates each.
 
 use std::collections::BTreeMap;

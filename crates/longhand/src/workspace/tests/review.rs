@@ -15,7 +15,7 @@ use crate::bottom_panel::{ReviewItem, Tab};
 use crate::ui_state::UiStateStore;
 use crate::workspace::{AUTOSAVE_DELAY, Workspace};
 
-const MARA: &str = "bible/characters/mara-voss.md";
+const MARA: &str = "codex/characters/mara-voss.md";
 const MARA_TEXT: &str = "---\nid: mara-voss\ntype: character\nname: Mara Voss\neyes: brown\n---\n\nA smuggler's daughter.\n";
 const PROPOSED: &str =
     "---\nid: mara-voss\ntype: character\nname: Mara Voss\neyes: grey\nprovenance: agent\n---\n\nA smuggler's daughter. Grey eyes.\n";
@@ -39,7 +39,7 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
     let chapter = project.structure.chapters[0].id.clone();
     project.create_scene(&chapter, "Harbour").unwrap();
     let root = project.root().to_path_buf();
-    fs::create_dir_all(root.join("bible/characters")).unwrap();
+    fs::create_dir_all(root.join("codex/characters")).unwrap();
     fs::write(root.join(MARA), MARA_TEXT).unwrap();
     let scene = |id: &str, title: &str, prose: &str| format!("---\nid: {id}\ntitle: {title}\n---\n\n{prose}\n");
     fs::write(root.join("manuscript/scenes/untitled-scene.md"), scene("untitled-scene", "Arrival", FIRST)).unwrap();
@@ -283,7 +283,7 @@ fn a_proposal_for_a_deleted_record_can_only_be_rejected(cx: &mut TestAppContext)
     let (_dir, root, workspace, cx) = setup(cx);
     workspace.update(cx, |ws, cx| {
         ws.project.delete_entity(&slug("mara-voss")).unwrap();
-        ws.bible_changed(cx);
+        ws.codex_changed(cx);
     });
     run(cx, "ctrl-shift-r");
     let Some(ReviewItem::Proposal(p)) = selected(&workspace, cx) else { panic!() };

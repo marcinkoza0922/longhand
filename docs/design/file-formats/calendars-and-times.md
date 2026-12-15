@@ -5,7 +5,7 @@ Part of [Story records in the app](story-records.md).
 **Calendars.**
 
 ```toml
-# timeline/calendars/calder.toml
+# codex/calendars/calder.toml
 name = "Calder Reckoning"
 epoch_label = "AC"         # written after the year: "14 Thaw 1182 AC"
 hours_per_day = 24         # default 24; an hour is always 60 minutes of 60 seconds

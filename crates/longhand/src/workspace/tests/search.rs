@@ -118,7 +118,7 @@ fn searching_as_you_type_finds_unsaved_text(cx: &mut TestAppContext) {
     run(cx, "alt-c");
 
     // Scopes and an invalid regular expression.
-    workspace.update(cx, |ws, cx| ws.search.panel.update(cx, |p, cx| p.set_scope(Scope::Bible, cx)));
+    workspace.update(cx, |ws, cx| ws.search.panel.update(cx, |p, cx| p.set_scope(Scope::Codex, cx)));
     settle(cx);
     assert_eq!(summary(&workspace, cx), "No matches");
     workspace.update(cx, |ws, cx| ws.search.panel.update(cx, |p, cx| p.set_scope(Scope::Manuscript, cx)));
@@ -227,7 +227,7 @@ fn replacing_in_the_open_entity_sheet(cx: &mut TestAppContext) {
     cx.run_until_parked();
 
     find(&workspace, "", "calder", cx);
-    workspace.update(cx, |ws, cx| ws.search.panel.update(cx, |p, cx| p.set_scope(Scope::Bible, cx)));
+    workspace.update(cx, |ws, cx| ws.search.panel.update(cx, |p, cx| p.set_scope(Scope::Codex, cx)));
     settle(cx);
     assert_eq!(summary(&workspace, cx), "3 matches in 1 document", "name, alias and prose");
     let panel = panel(&workspace, cx);

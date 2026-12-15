@@ -7,13 +7,13 @@ fn calendars_are_saved_as_typed_and_checked_first() {
     let (_dir, mut project) = project();
     let id = slug("calder");
     project.save_calendar_text(&id, CALDER).unwrap();
-    assert_eq!(file(&project, "timeline/calendars/calder.toml"), CALDER);
+    assert_eq!(file(&project, "codex/calendars/calder.toml"), CALDER);
     assert_eq!(project.calendar_text(&id), Some(CALDER));
     assert!(project.calendars().get(&id).is_some());
 
     let error = project.save_calendar_text(&id, "name = \"Calder\"\n").unwrap_err();
     assert!(matches!(&error, Error::Invalid(m) if m.contains("month")), "{error}");
-    assert_eq!(file(&project, "timeline/calendars/calder.toml"), CALDER, "nothing written");
+    assert_eq!(file(&project, "codex/calendars/calder.toml"), CALDER, "nothing written");
     assert!(project.save_calendar_text(&slug("other"), "not toml = = 1").is_err());
     assert!(!project.calendar_path(&slug("other")).exists());
 

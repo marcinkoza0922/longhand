@@ -23,9 +23,9 @@ actions!(
         Commands,
         /// Open a scene by title.
         Scenes,
-        /// Find a story-bible entry by name or alias.
+        /// Find a Codex entry by name or alias.
         Entities,
-        /// Find any scene, chapter or story-bible entry.
+        /// Find any scene, chapter or Codex entry.
         Everything,
         /// Return to a recently opened item.
         Recent,

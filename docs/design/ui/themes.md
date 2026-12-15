@@ -58,7 +58,7 @@
   # "tab_bar.background" = "#1d2021"
 
   [semantic]                     # optional; derived when absent
-  # thread-1 … thread-8
+  # thread-1 … thread-8, manuscript, codex
   ```
 
 - **Defaults.** Longhand Light and Longhand Dark are hand-written. With no
@@ -97,7 +97,9 @@
   slots `thread-1` … `thread-8`. Each theme shifts their lightness (in
   OKLCH) until each has at least 3:1 contrast with the page. Thread
   colors, revision passes and knowledge states use it; knowledge states
-  keep their icons.
+  keep their icons. Two more slots, `manuscript` and `codex`, color those
+  sections in the binder: the palette's blue and reddish purple, shifted to
+  4.5:1 with the panel, as they are text ([Sections](../sections/README.md#the-binder)).
 - **Theme picker** ("Choose theme…": `Ctrl+K Ctrl+T`; `leader T`): every
   theme, bundled and user, with its mode and author, and "Your themes" on the
   writer's own, filtered as you type. The collection isn't shown: these

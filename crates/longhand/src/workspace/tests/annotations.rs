@@ -25,9 +25,9 @@ fn slug(s: &str) -> Slug {
 /// A project with Mara and a scene that names her twice.
 fn project(dir: &tempfile::TempDir) -> PathBuf {
     let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
-    fs::create_dir_all(root.join("bible/characters")).unwrap();
+    fs::create_dir_all(root.join("codex/characters")).unwrap();
     fs::write(
-        root.join("bible/characters/mara-voss.md"),
+        root.join("codex/characters/mara-voss.md"),
         "---\nid: mara-voss\ntype: character\nname: Mara Voss\naliases: [Mara]\n---\n\nA smuggler's daughter.\n",
     )
     .unwrap();

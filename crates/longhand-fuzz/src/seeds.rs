@@ -23,11 +23,11 @@ type Seeds = Vec<Vec<u8>>;
 
 const SCENE: &str = sample!("manuscript/scenes/the-letter.md");
 const LONG_SCENE: &str = sample!("manuscript/scenes/untitled-scene.md");
-const ENTITY: &str = sample!("bible/characters/mara-voss.md");
+const ENTITY: &str = sample!("codex/characters/mara-voss.md");
 const EVENT: &str = sample!("timeline/events/mara-arrives.toml");
 const FACT: &str = sample!("knowledge/tobin-owes-the-guild.toml");
 const THREAD: &str = sample!("threads/smuggling-ring.toml");
-const CALENDAR: &str = sample!("timeline/calendars/calder.toml");
+const CALENDAR: &str = sample!("codex/calendars/calder.toml");
 const ANNOTATIONS: &str = sample!("annotations/untitled-scene.jsonl");
 
 /// Every construct of the dialect, small.
@@ -74,7 +74,7 @@ pub fn search() -> Seeds {
 }
 
 pub fn files() -> Seeds {
-    let manifest = "format = 1\nid = \"6f0c8a52-6f0b-4c56-9b1c-0d9d1a3f7a11\"\ntitle = \"T\"\nauthor = \"A\"\n\n\
+    let manifest = "format = 2\nid = \"6f0c8a52-6f0b-4c56-9b1c-0d9d1a3f7a11\"\ntitle = \"T\"\nauthor = \"A\"\n\n\
                     [export]\nbyline = \"B\"\ninclude = \"draft\"\n\n[goals]\nwords = 10\ndeadline = \"2027-01-01\"\n";
     let kind = "name = \"Ship\"\nplural = \"ships\"\n\n[[field]]\nkey = \"captain\"\nkind = \"reference\"\nto = \"character\"\n";
     bytes([

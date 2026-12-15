@@ -53,7 +53,7 @@ pub fn project_info(server: &mut Server) -> ToolResult {
     let unreviewed = project.entities().filter(|(_, e)| e.meta().provenance == Provenance::Agent).count();
     writeln!(
         out,
-        "- Story bible: {entities} entit{} ({}); {unreviewed} not reviewed yet (provenance `agent`)",
+        "- Codex: {entities} entit{} ({}); {unreviewed} not reviewed yet (provenance `agent`)",
         if entities == 1 { "y" } else { "ies" },
         if types.is_empty() { "none yet".to_owned() } else { types.join(", ") }
     ).ok();
