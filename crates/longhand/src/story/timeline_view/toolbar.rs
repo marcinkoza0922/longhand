@@ -8,6 +8,7 @@ use gpui_kit::*;
 
 use super::model::{Lanes, Order};
 use super::{CONTEXT, Colors, CycleLanes, CycleOrder, TimelineView};
+use crate::story::toolbar::{ChipColors, chip, segmented};
 
 impl TimelineView {
     pub(super) fn render_toolbar(&self, c: Colors, window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -23,9 +24,10 @@ impl TimelineView {
         }
         let order = self.order;
         let lanes = self.lanes;
+        let chips = ChipColors::of(cx);
         let order_chips: Vec<AnyElement> = (Order::ALL.into_iter().enumerate())
             .map(|(i, o)| {
-                chip(("timeline-order", i), o.label(), o == order, true, c)
+                chip(("timeline-order", i), o.label(), o == order, true, chips)
                     .debug_selector(move || format!("timeline-order-{}", o.key()))
                     .tooltip(crate::keys::tip(crate::keys::tooltip(o.tooltip(), &CycleOrder, cx)))
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -37,7 +39,7 @@ impl TimelineView {
             .collect();
         let lane_chips: Vec<AnyElement> = (Lanes::ALL.into_iter().enumerate())
             .map(|(i, l)| {
-                chip(("timeline-lanes", i), l.label(), l == lanes, order != Order::Both, c)
+                chip(("timeline-lanes", i), l.label(), l == lanes, order != Order::Both, chips)
                     .debug_selector(move || format!("timeline-lanes-{}", l.key()))
                     .tooltip(crate::keys::tip(crate::keys::tooltip(l.tooltip(), &CycleLanes, cx)))
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -55,8 +57,8 @@ impl TimelineView {
             .border_b_1()
             .border_color(c.border)
             .child(div().flex_none().text_sm().font_semibold().child("Timeline"))
-            .child(segmented("Order", Kbd::binding_for_action(&CycleOrder, Some(CONTEXT), window), order_chips, c))
-            .child(segmented("Lanes", Kbd::binding_for_action(&CycleLanes, Some(CONTEXT), window), lane_chips, c))
+            .child(segmented("Order", Kbd::binding_for_action(&CycleOrder, Some(CONTEXT), window), order_chips, chips))
+            .child(segmented("Lanes", Kbd::binding_for_action(&CycleLanes, Some(CONTEXT), window), lane_chips, chips))
             .child(div().flex_1().min_w_4())
             .when(unresolved > 0, |this| {
                 this.child(
@@ -71,37 +73,4 @@ impl TimelineView {
             .child(div().min_w_0().truncate().text_xs().text_color(c.muted).child(summary.join(" · ")))
             .into_any_element()
     }
-}
-
-/// A labelled group of chips, with the key that cycles through them.
-fn segmented(
-    label: &'static str,
-    key: Option<Kbd>,
-    chips: impl IntoIterator<Item = AnyElement>,
-    c: Colors,
-) -> AnyElement {
-    h_flex()
-        .flex_none()
-        .gap_1()
-        .child(div().text_xs().text_color(c.muted).child(label))
-        .child(h_flex().p(px(2.)).gap(px(2.)).rounded_md().border_1().border_color(c.border).children(chips))
-        .children(key.map(|key| key.outline()))
-        .into_any_element()
-}
-
-fn chip(id: impl Into<ElementId>, label: &'static str, active: bool, enabled: bool, c: Colors) -> Stateful<Div> {
-    div()
-        .id(id)
-        .px_2()
-        .h(px(20.))
-        .flex()
-        .items_center()
-        .rounded_sm()
-        .text_xs()
-        .cursor_pointer()
-        .text_color(if active && enabled { c.fg } else { c.muted })
-        .when(active, |this| this.bg(c.selected).font_medium())
-        .when(!active, |this| this.hover(|s| s.bg(c.hover)))
-        .when(!enabled, |this| this.opacity(0.6))
-        .child(label)
 }

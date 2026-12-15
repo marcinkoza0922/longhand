@@ -1,7 +1,9 @@
 //! Moving the thread graph's selection with the keyboard: what is selected
 //! first, and where each step goes from a node or a lane's title.
 
-use super::Graph;
+use longhand_core::num::LossyFrom as _;
+
+use super::{Graph, Node, Spacing};
 
 /// What is selected: a node, or a lane's title.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,8 +39,10 @@ impl Graph {
     }
 
     /// The selection after a move. Left from a lane's first node selects
-    /// the lane's title; up and down go to the nearest node (by column) in
-    /// the lane above or below, or its title if it has none. A selection
+    /// the lane's title; up and down go to the nearest node (by column, or
+    /// by x to scale) in the row above or below (a sub-row of the same
+    /// lane, or the next lane's nearest row), or the lane's title if it has
+    /// no nodes. A selection
     /// not in this graph stays as it is.
     pub fn step(&self, from: Selection, step: Step) -> Selection {
         match from {
@@ -54,12 +58,20 @@ impl Graph {
                     Step::LaneStart => in_lane(Some(0)),
                     Step::LaneEnd => in_lane(lane.nodes.len().checked_sub(1)),
                     Step::Up | Step::Down => {
-                        let Some(next) = self.next_lane(node.lane, step) else { return from };
+                        let Some((next, row)) = self.next_row(node.lane, node.row, step) else { return from };
                         let Some(next_lane) = self.lanes.get(next) else { return from };
-                        let column = |m: usize| self.nodes.get(m).map_or(usize::MAX, |other| other.column);
-                        let nearest =
-                            next_lane.nodes.iter().min_by_key(|&&m| (column(m).abs_diff(node.column), column(m)));
-                        nearest.map_or(Selection::Lane(next), |&m| Selection::Node(m))
+                        let at = self.nav_x(node);
+                        let key = |m: usize| self.nodes.get(m).map_or((f32::MAX, f32::MAX), |other| {
+                            let x = self.nav_x(other);
+                            ((x - at).abs(), x)
+                        });
+                        let nearest = (next_lane.nodes.iter().copied())
+                            .filter(|&m| self.nodes.get(m).is_some_and(|other| other.row == row))
+                            .min_by(|&a, &b| {
+                                let (ka, kb) = (key(a), key(b));
+                                ka.0.total_cmp(&kb.0).then(ka.1.total_cmp(&kb.1))
+                            });
+                        nearest.map_or(Selection::Lane(next), Selection::Node)
                     }
                 }
             }
@@ -82,6 +94,28 @@ impl Graph {
             Step::Up => lane.checked_sub(1),
             Step::Down => lane.checked_add(1).filter(|&l| l < self.lanes.len()),
             Step::Left | Step::Right | Step::LaneStart | Step::LaneEnd => None,
+        }
+    }
+
+    /// The row above or below a lane's `row`: in the same lane if it has
+    /// one, else the nearest row of the lane above or below.
+    fn next_row(&self, lane: usize, row: usize, step: Step) -> Option<(usize, usize)> {
+        let rows = self.lanes.get(lane)?.rows;
+        match step {
+            Step::Up if row > 0 => Some((lane, row - 1)),
+            Step::Down if row + 1 < rows => Some((lane, row + 1)),
+            Step::Up => self.next_lane(lane, step).map(|l| (l, self.lanes.get(l).map_or(0, |l| l.rows.saturating_sub(1)))),
+            Step::Down => self.next_lane(lane, step).map(|l| (l, 0)),
+            Step::Left | Step::Right | Step::LaneStart | Step::LaneEnd => None,
+        }
+    }
+
+    /// Where a node is along x for moving up and down: its column by
+    /// order, its left edge to scale.
+    fn nav_x(&self, node: &Node) -> f32 {
+        match self.spacing {
+            Spacing::Order => f32::lossy_from(node.column),
+            Spacing::Scale(_) => node.rect.x,
         }
     }
 }

@@ -289,7 +289,9 @@ history says why.
 
 ## The thread graph
 
-Open it with **Open the thread graph** ({workspace::OpenThreads}). Each
+Open it with **Open the thread graph** ({workspace::OpenThreads}). It is
+spaced **by order** unless you switch it to scale (see [To
+scale](#to-scale)). Each
 thread is a lane in its color: main plots first, then subplots, then arcs.
 Its events are nodes, left to right in story order (undated ones after a
 dashed line), joined in the thread's order. An event in two threads has a
@@ -309,6 +311,35 @@ first and last node (`g h` and `g l` in Helix, `0` and `$` in Vim).
 
 A click selects, a double click opens. Scroll with the wheel (Shift for
 sideways) or by dragging.
+
+### To scale
+
+By order, every event takes the same room, so the graph shows the order
+of events but not how far apart they are. **To scale** spaces them out
+along story time instead: the gap between two nodes shows how much time
+passes. Switch with the **Spacing** chips in the toolbar, or
+{thread_graph::ToggleSpacing}.
+
+- A node starts at its event's time. An event known only to a year, a
+  month, a day or a range is a bar as long as that time, when it's longer
+  than a node; its title stays in view while you scroll through it.
+- When events in a thread are too close for their nodes to fit side by
+  side, the lane grows extra rows, so every title stays readable. The
+  arrow keys go through the rows: Up and Down go to the nearest event in
+  the row above or below, Left and Right in time order.
+- A long stretch with nothing in it (a prologue twenty years before the
+  story) is cut short: a break, marked with two slanted lines, with its
+  length on the axis ("25 years").
+- The axis along the top is labelled in your default calendar's years,
+  months, days or hours, depending on the zoom.
+- Undated events come after the dated ones, past the dashed line, as by
+  order.
+
+{thread_graph::ZoomIn} and {thread_graph::ZoomOut} zoom in and out around
+the selected event, and {thread_graph::ZoomFit} fits all of story time in
+the view (the graph opens fitted). `Ctrl` with the wheel zooms around the
+pointer. The spacing and the zoom are remembered with the project's view
+state.
 
 ## Staleness
 

@@ -15,7 +15,7 @@ use longhand_core::{Project, Slug};
 // Not `use super::*`: that would import GPUI's `test` attribute through
 // `gpui_kit::*`, and `#[gpui::test]` expands to a plain `#[test]`.
 use super::layout::{Pt, Selection};
-use super::{GUTTER_W, HEADER_H, ThreadGraph};
+use super::{GUTTER_W, HEADER_H, TOOLBAR_H, ThreadGraph};
 use crate::binder::BinderRef;
 use crate::story::StoryEvent;
 
@@ -143,7 +143,7 @@ fn node_center(graph: &Entity<ThreadGraph>, event: &str, cx: &mut VisualTestCont
     graph.read_with(cx, |g, _| {
         let n = g.model.graph.find(&slug(event), None).unwrap();
         let rect = g.model.graph.nodes[n].rect;
-        point(px(GUTTER_W + rect.center_x() - g.scroll.x), px(HEADER_H + rect.center_y() - g.scroll.y))
+        point(px(GUTTER_W + rect.center_x() - g.scroll.x), px(TOOLBAR_H + HEADER_H + rect.center_y() - g.scroll.y))
     })
 }
 
@@ -298,7 +298,7 @@ fn a_click_selects_and_a_double_click_opens(cx: &mut TestAppContext) {
     assert_eq!(opened(&events), [BinderRef::Event(slug("born"))]);
 
     // A lane's title.
-    cx.simulate_click(point(px(40.), px(HEADER_H + 88. + 40.)), Modifiers::none());
+    cx.simulate_click(point(px(40.), px(TOOLBAR_H + HEADER_H + 88. + 40.)), Modifiers::none());
     assert_eq!(selected(&graph, cx), thread("smuggling"));
 }
 
@@ -409,3 +409,5 @@ fn the_sample_project_lays_out(cx: &mut TestAppContext) {
         assert_eq!(g.model.events[&slug("the-run-to-the-teeth")].date, None);
     });
 }
+
+mod scale;

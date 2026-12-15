@@ -295,3 +295,5 @@ fn moves_go_along_lanes_and_to_the_nearest_node_in_the_next() {
     assert_eq!(g.step(Selection::Node(0), Step::Down), Selection::Lane(1));
     assert_eq!(g.step(Selection::Lane(1), Step::Right), Selection::Lane(1));
 }
+
+mod scaled;

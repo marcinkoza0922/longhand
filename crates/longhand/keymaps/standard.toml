@@ -260,7 +260,9 @@ context = "KnowledgeView"
 # The thread graph: arrows move between nodes (along a lane, and to the
 # nearest node in the lane above or below; left from a lane's first node
 # selects its title), Enter opens the event or thread, Shift+Enter the
-# selected node's thread. Escape goes back to the binder.
+# selected node's thread. `s` switches the spacing (by order, to scale);
+# to scale, + and - zoom and = fits the dated events to the view. Escape
+# goes back to the binder.
 context = "ThreadGraph"
 
 [section.bindings]
@@ -272,6 +274,13 @@ context = "ThreadGraph"
 "end" = "thread_graph::SelectLaneEnd"
 "enter" = "thread_graph::OpenSelected"
 "shift-enter" = "thread_graph::OpenThread"
+"s" = "thread_graph::ToggleSpacing"
+"+" = "thread_graph::ZoomIn"
+"-" = "thread_graph::ZoomOut"
+"=" = "thread_graph::ZoomFit"
+"ctrl-=" = "thread_graph::ZoomIn"
+"ctrl--" = "thread_graph::ZoomOut"
+"ctrl-0" = "thread_graph::ZoomFit"
 "escape" = "workspace::FocusBinder"
 
 [[section]]

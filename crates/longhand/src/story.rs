@@ -15,6 +15,7 @@ pub mod record_sheet;
 pub mod thread_graph;
 pub mod time_text;
 pub mod timeline_view;
+pub mod toolbar;
 
 use longhand_core::Slug;
 use longhand_core::story::{Event, Fact, RecordKind, RecordRef, Thread};

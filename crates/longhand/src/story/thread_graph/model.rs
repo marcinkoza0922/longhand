@@ -7,10 +7,10 @@ use std::rc::Rc;
 
 use gpui_kit::*;
 use longhand_core::story::time::TimeRef;
-use longhand_core::story::{Event, RecordRef, Thread};
+use longhand_core::story::{Calendars, Event, RecordRef, Thread};
 use longhand_core::{Project, Slug};
 
-use super::layout::{self, Graph};
+use super::layout::{Graph, Inputs, Spacing};
 
 /// What a lane shows in its title.
 pub(super) struct LaneInfo {
@@ -35,19 +35,25 @@ pub(super) struct EventInfo {
 #[derive(Default)]
 pub(super) struct Model {
     pub(super) graph: Rc<Graph>,
+    /// What the graph is laid out from, to lay it out again at another
+    /// spacing or zoom.
+    pub(super) inputs: Inputs,
+    /// The project's calendars, for the axis to scale.
+    pub(super) calendars: Calendars,
     pub(super) lanes: Vec<LaneInfo>,
     pub(super) events: HashMap<Slug, EventInfo>,
-    /// A label on the axis where the year changes: (column, year).
+    /// A label on the axis by order where the year changes: (column, year).
     pub(super) years: Vec<(usize, SharedString)>,
 }
 
 impl Model {
-    pub(super) fn build(project: &Project) -> Self {
+    pub(super) fn build(project: &Project, spacing: Spacing) -> Self {
         let threads = project.records::<Thread>();
         let events = project.records::<Event>();
         let timeline = project.timeline();
         let calendars = project.calendars();
-        let graph = layout::build(threads, events, &timeline);
+        let inputs = Inputs::new(threads, events, &timeline);
+        let graph = inputs.layout(spacing);
 
         let lanes = (graph.lanes.iter())
             .map(|lane| {
@@ -115,7 +121,12 @@ impl Model {
                 last = Some(year);
             }
         }
-        Self { graph: Rc::new(graph), lanes, events: infos, years }
+        Self { graph: Rc::new(graph), inputs, calendars: calendars.clone(), lanes, events: infos, years }
+    }
+
+    /// Lay the graph out again at another spacing or zoom.
+    pub(super) fn relayout(&mut self, spacing: Spacing) {
+        self.graph = Rc::new(self.inputs.layout(spacing));
     }
 }
 
