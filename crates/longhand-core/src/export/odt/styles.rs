@@ -106,6 +106,7 @@ pub(super) fn styles(book: &Book, options: &ManuscriptOptions) -> String {
         );
     }
     paragraph(&mut xml, style::CENTERED, "Centered", "Standard", "", &centered);
+    paragraph(&mut xml, style::END, "Longhand End", "Standard", "", &centered);
     paragraph(
         &mut xml,
         style::SCENE_BREAK,

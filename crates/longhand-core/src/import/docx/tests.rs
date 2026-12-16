@@ -317,6 +317,12 @@ fn left_out_and_kept_content() {
         <w:p><w:pPr><w:pStyle w:val="TOC1"/></w:pPr><w:r><w:t>Chapter One ...... 1</w:t></w:r></w:p>
         <w:p><w:r><w:t>  trimmed  </w:t></w:r><w:r><w:t xml:space="preserve">  kept  </w:t></w:r><w:r><w:t>&amp; &lt;i&gt; &#8212; &#x2014;</w:t></w:r><w:r><w:noBreakHyphen/><w:t>x</w:t></w:r></w:p>
     "#;
+    let doc = read(&raw(body, None, None)).unwrap();
+    assert_eq!(doc.warnings.len(), 4);
+    for kind in ["Tracked changes", "Comments", "Pictures", "Hidden text"] {
+        assert!(doc.warnings.iter().any(|message| message.starts_with(kind)));
+    }
+    assert!(split::split(&doc, &split::guess_rules(&doc)).warnings.starts_with(&doc.warnings));
     assert_eq!(
         blocks(&raw(body, None, None)),
         vec![

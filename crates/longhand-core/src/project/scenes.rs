@@ -1,12 +1,12 @@
 //! Scenes: creating, saving, renaming, moving and deleting them, their
-//! frontmatter, and their word counts. The chapters that order them are in
+//! metadata, and their word counts. The chapters that order them are in
 //! [`super::sections`].
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{
-    Problem, StoryTarget, check_file_unchanged, markdown_files, no_scene, remove_file_if_exists,
+    Problem, StoryTarget, check_file_unchanged, files_with_extension, no_scene, remove_file_if_exists,
 };
 use crate::fsutil::{read_to_string, write_atomic};
 use crate::scene::{SCENES_DIR, SceneFile, SceneMeta};
@@ -18,7 +18,7 @@ impl Project {
     // ---- Scenes ---------------------------------------------------------
 
     pub fn scene_path(&self, id: &Slug) -> PathBuf {
-        self.root.join(SCENES_DIR).join(format!("{id}.md"))
+        self.root.join(SCENES_DIR).join(format!("{id}.html"))
     }
 
     pub fn scene(&self, id: &Slug) -> Option<&SceneFile> {
@@ -62,7 +62,7 @@ impl Project {
         self.write_scene(id, updated)
     }
 
-    /// Write a scene's file with other prose, its frontmatter changed or not,
+    /// Write a scene's file with other prose, its metadata changed or not,
     /// and re-attach what is anchored to the prose
     /// ([`Self::overwrite_scene_prose`]).
     pub(super) fn write_scene(&mut self, id: &Slug, updated: SceneFile) -> Result<()> {
@@ -128,7 +128,7 @@ impl Project {
         Ok(())
     }
 
-    /// Change a scene's id: its file name, its frontmatter `id`, and every
+    /// Change a scene's id: its file name, its metadata `id`, and every
     /// reference to it: the place in `structure.toml`, the scene's
     /// annotations file, findings' passages, and story records, scenes'
     /// times and sheets' `source_hashes` (`docs/design/file-formats/story-records.md`, "Ids").
@@ -212,7 +212,7 @@ impl Project {
     }
 
     /// Create a scene at `index` in `chapter` with `prose`, and its
-    /// frontmatter (synopsis, status…) filled in by `fill`, in one write;
+    /// metadata (synopsis, status…) filled in by `fill`, in one write;
     /// for imports. The id comes from the title, as for
     /// [`Self::create_scene_at`]; `fill` can't change it.
     pub fn create_scene_with(
@@ -267,18 +267,25 @@ impl Project {
     /// Place a scene at `index` in `chapter`, or take it out of the
     /// manuscript (keeping its file) with `None`.
     pub fn place_scene(&mut self, id: &Slug, target: Option<(&Slug, usize)>) -> Result<()> {
+        let structure = self.plan_scene_placement(id, target)?;
+        self.set_structure(structure)
+    }
+
+    /// Preview a placement using the same checks and indices as a move.
+    pub fn plan_scene_placement(&self, id: &Slug, target: Option<(&Slug, usize)>) -> Result<crate::structure::Structure> {
         if !self.scenes.contains_key(id) {
             return Err(no_scene(id));
         }
         if let Some((chapter, _)) = target {
             self.scene_holder(chapter)?;
         }
-        self.structure.unplace(id);
+        let mut structure = self.structure.clone();
+        structure.unplace(id);
         if let Some((chapter, index)) = target {
-            let scenes = &mut self.structure.section_mut(chapter).expect("checked").scenes;
+            let scenes = &mut structure.section_mut(chapter).expect("checked").scenes;
             scenes.insert(index.min(scenes.len()), id.clone());
         }
-        self.save_structure()
+        Ok(structure)
     }
 
     /// Delete a scene's file and its annotations file, and remove it from
@@ -303,7 +310,7 @@ impl Project {
 
     // ---- Scene metadata -------------------------------------------------
 
-    /// Replace a scene's frontmatter (title, pov, status, synopsis, goal…)
+    /// Replace a scene's metadata (title, pov, status, synopsis, goal…)
     /// and write it, keeping the prose as last saved. `meta.id` must not
     /// change. Fails with [`Error::ChangedOnDisk`] like
     /// [`Self::save_scene_prose`].
@@ -342,7 +349,7 @@ impl Project {
 
     pub(super) fn load_scenes(&mut self, problems: &mut Vec<Problem>) {
         let dir = self.root.join(SCENES_DIR);
-        for (id, path) in markdown_files(&dir, problems) {
+        for (id, path) in files_with_extension(&dir, "html", problems) {
             match read_to_string(&path).and_then(|text| parse_scene(&id, &path, &text)) {
                 Ok((scene, wrong_id)) => {
                     problems.extend(wrong_id);
@@ -357,14 +364,14 @@ impl Project {
 
 /// Parse the scene file of `id`. The file name decides the id: later code
 /// finds the scene's file by the one in its metadata, so another id in the
-/// frontmatter is corrected there, and reported as the problem returned.
+/// metadata is corrected there, and reported as the problem returned.
 /// The file keeps it until the scene's details are next written.
 pub(super) fn parse_scene(id: &Slug, path: &Path, text: &str) -> Result<(SceneFile, Option<Problem>)> {
     let mut scene = SceneFile::parse(path, text, || SceneMeta::new(id.clone(), id.to_string()))?;
     if &scene.meta().id == id {
         return Ok((scene, None));
     }
-    let message = format!("frontmatter id {} doesn't match the file name; using {id}", scene.meta().id);
+    let message = format!("metadata id {} doesn't match the file name; using {id}", scene.meta().id);
     scene.correct_meta(|meta| meta.id = id.clone());
     Ok((scene, Some(Problem { path: path.to_path_buf(), message })))
 }

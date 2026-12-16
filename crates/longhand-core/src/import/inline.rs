@@ -69,8 +69,7 @@ pub(super) fn render(pieces: &[Piece], one_line: bool) -> String {
             Atom::Space => {
                 let skip = out.is_empty() || out.ends_with(['\n', ' ']);
                 // Trailing spaces, before a line break or the end, are dropped.
-                let next = after.iter().find(|(a, _)| !matches!(a, Atom::Space));
-                let trailing = next.is_none_or(|(a, _)| matches!(a, Atom::Break));
+                let trailing = after.first().is_none_or(|(a, _)| matches!(a, Atom::Break));
                 if !skip && !trailing {
                     out.push(' ');
                 }
@@ -106,6 +105,9 @@ fn atoms(pieces: &[Piece], one_line: bool) -> Vec<(Atom<'_>, Fmt)> {
             Piece::PageBreak => {}
         }
     }
+    // Collapse runs once, including whitespace between HTML tags. Looking
+    // ahead for the next word at every space is quadratic on large pastes.
+    out.dedup_by(|(a, _), (b, _)| matches!((a, b), (Atom::Space, Atom::Space)));
     out
 }
 

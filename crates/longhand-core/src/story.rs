@@ -8,9 +8,11 @@
 //! - [`records`]: events, facts and threads as files.
 //! - [`timeline`]: story order and reading order of events and scenes.
 //! - [`knowledge`]: each character's state of each fact at a position.
+//! - [`continuity`]: the POV and the reader in a scene and across a move.
 //! - [`stale`]: source hashes and which records are stale.
 
 pub mod calendar;
+pub mod continuity;
 pub mod knowledge;
 pub mod records;
 pub mod stale;

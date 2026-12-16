@@ -99,7 +99,7 @@ fn nothing_is_deleted_if_the_commit_before_fails(cx: &mut TestAppContext) {
     assert!(!root.join(SCENE).exists());
     let head = longhand_core::vcs::history::head_id(&root).unwrap();
     let kept = longhand_core::vcs::history::file_at(&root, &head, SCENE).unwrap().unwrap();
-    assert!(String::from_utf8(kept).unwrap().ends_with("Calder waited."));
+    assert!(String::from_utf8(kept).unwrap().contains("Calder waited.</p>"));
 }
 
 #[gpui::test]
@@ -115,7 +115,7 @@ fn nothing_is_replaced_if_the_commit_before_fails(cx: &mut TestAppContext) {
     let notice = while_locked(&root, &workspace, cx, |ws, window, cx| ws.replace_all(window, cx));
     assert!(notice.contains("Nothing was replaced"), "{notice:?}");
     workspace.update(cx, |ws, cx| ws.save_now(cx));
-    assert!(fs::read_to_string(root.join(SCENE)).unwrap().ends_with("Calder waited."));
+    assert!(fs::read_to_string(root.join(SCENE)).unwrap().contains("Calder waited.</p>"));
 }
 
 #[gpui::test]
@@ -129,7 +129,7 @@ fn nothing_is_restored_if_the_commit_before_fails(cx: &mut TestAppContext) {
         ws.restore_version(&commit.id, &doc, "then", window, cx);
     });
     assert!(notice.contains("wasn't restored"), "{notice:?}");
-    assert!(fs::read_to_string(root.join(SCENE)).unwrap().ends_with("Calder waited."));
+    assert!(fs::read_to_string(root.join(SCENE)).unwrap().contains("Calder waited.</p>"));
 }
 
 #[gpui::test]

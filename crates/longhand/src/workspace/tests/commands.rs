@@ -94,5 +94,5 @@ fn command_line_aliases_win(cx: &mut TestAppContext) {
     cx.simulate_input(":w");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(fs::read_to_string(root.join(SCENE)).unwrap().ends_with("\nUnsaved."), ":w saved");
+    assert!(fs::read_to_string(root.join(SCENE)).unwrap().contains("Unsaved.</p>"), ":w saved");
 }

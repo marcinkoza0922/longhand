@@ -1,11 +1,8 @@
 //! `cargo xtask shot --import SOURCE`: what the app imports, without its
 //! file dialog (the app reads `LONGHAND_IMPORT`). SOURCE is a `.scriv`
 //! folder (the Scrivener preview, on the welcome screen), a manuscript file
-//! (the split view, in the sample project), or `sample-md` / `sample-docx`:
-//! a generated manuscript of eight chapters, written as Markdown or, through
-//! the app's own exporter, as a Standard Manuscript Format DOCX (cover page
-//! and all, so the split view has text before the first chapter to warn
-//! about).
+//! (the split view, in the sample project), or an eight-chapter generated
+//! manuscript as Markdown, DOCX or ODT via the app's own exporters.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,8 +17,9 @@ use crate::Result;
 /// if it names one.
 pub fn source(spec: &str, out: &Path) -> Result<PathBuf> {
     match spec {
-        "sample-md" => sample(out, false),
-        "sample-docx" => sample(out, true),
+        "sample-md" => sample(out, Sample::Markdown),
+        "sample-docx" => sample(out, Sample::Docx),
+        "sample-odt" => sample(out, Sample::Odt),
         path => Ok(Path::new(path).canonicalize().map_err(|e| format!("--import {path}: {e}"))?),
     }
 }
@@ -60,9 +58,14 @@ fn sentence(n: usize) -> &'static str {
     SENTENCES.iter().cycle().nth(n).copied().unwrap_or_default()
 }
 
-/// A manuscript of [`CHAPTERS`], from a throwaway project, as Markdown
-/// or DOCX.
-fn sample(out: &Path, docx: bool) -> Result<PathBuf> {
+enum Sample {
+    Markdown,
+    Docx,
+    Odt,
+}
+
+/// A manuscript of [`CHAPTERS`] from a throwaway project.
+fn sample(out: &Path, format: Sample) -> Result<PathBuf> {
     let dir = out.join("import-sample");
     if dir.exists() {
         fs::remove_dir_all(&dir)?;
@@ -95,12 +98,12 @@ fn sample(out: &Path, docx: bool) -> Result<PathBuf> {
         }
     }
     let book = Book::from_project(&project, &BookOptions::default());
-    let (name, bytes) = if docx {
-        let contact = Contact { legal_name: "Margaret Hale".into(), lines: vec!["1 Quay Street, Calder".into()] };
-        let options = ManuscriptOptions { contact, ..Default::default() };
-        ("Draft.docx", export::docx(&book, &options)?)
-    } else {
-        ("Draft.md", export::markdown(&book).into_bytes())
+    let contact = Contact { legal_name: "Margaret Hale".into(), lines: vec!["1 Quay Street, Calder".into()] };
+    let options = ManuscriptOptions { contact, ..Default::default() };
+    let (name, bytes) = match format {
+        Sample::Docx => ("Draft.docx", export::docx(&book, &options)?),
+        Sample::Odt => ("Draft.odt", export::odt(&book, &options)?),
+        Sample::Markdown => ("Draft.md", export::markdown(&book).into_bytes()),
     };
     let path = dir.join(name);
     fs::write(&path, bytes)?;
@@ -124,10 +127,14 @@ mod tests {
         assert_eq!(plan.scene_count(), scenes);
 
         let docx = source("sample-docx", dir.path()).unwrap();
-        let doc = longhand_core::import::docx::read(&fs::read(&docx).unwrap()).unwrap();
-        let plan = split::split(&doc, &split::guess_rules(&doc));
-        // The cover page before the first chapter is a chapter of its own.
-        assert_eq!(plan.chapters.len(), CHAPTERS.len() + 1);
-        assert!(is_scrivener(Path::new("Harbour.scriv")) && !is_scrivener(&docx));
+        let word = longhand_core::import::docx::read(&fs::read(&docx).unwrap()).unwrap();
+        let odt = source("sample-odt", dir.path()).unwrap();
+        let writer = longhand_core::import::odt::read(&fs::read(&odt).unwrap()).unwrap();
+        for doc in [word, writer] {
+            let plan = split::split(&doc, &split::guess_rules(&doc));
+            assert_eq!(plan.chapters.len(), CHAPTERS.len(), "generated cover omitted");
+            assert_eq!(plan.scene_count(), scenes);
+        }
+        assert!(is_scrivener(Path::new("Harbour.scriv")) && !is_scrivener(&docx) && !is_scrivener(&odt));
     }
 }

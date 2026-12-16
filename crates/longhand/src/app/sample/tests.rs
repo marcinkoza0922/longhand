@@ -10,7 +10,7 @@ use crate::app::{LonghandApp, Screen};
 use crate::config::Config;
 use crate::workspace::Workspace;
 
-const SCENE: &str = "manuscript/scenes/untitled-scene.md";
+const SCENE: &str = "manuscript/scenes/untitled-scene.html";
 
 /// The welcome screen, with the sample's copy to be kept in `dir`.
 fn welcome<'a>(dir: &Path, cx: &'a mut TestAppContext) -> (Entity<LonghandApp>, &'a mut VisualTestContext) {

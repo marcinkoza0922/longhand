@@ -21,6 +21,10 @@ use crate::config::{Config, FocusDim};
 const DIM_FADE: f32 = 0.7;
 
 impl SceneEditor {
+    pub fn keep_place_on_reflow(&self, cx: &mut Context<Self>) {
+        self.state.update(cx, |state, _| state.keep_place_on_reflow());
+    }
+
     /// Enter or leave focus mode.
     pub fn set_focus_mode(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.focus_mode == on {

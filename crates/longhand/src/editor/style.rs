@@ -1,6 +1,6 @@
 //! How prose looks: the hidden markers' inline tokens and highlight styles,
 //! and the prose font, size, paragraph spacing and column width from
-//! `[prose]`.
+//! `[prose]` and the current layout.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::InlineTokenContext;
@@ -10,6 +10,7 @@ use longhand_core::markdown::SpanKind;
 use longhand_core::num::LossyFrom;
 
 use super::TEXT_PADDING;
+use crate::ui_state::Spacing;
 
 /// Prose of typical letter frequencies, to measure a font's average
 /// character width by: the measure counts characters, spaces included.
@@ -64,10 +65,11 @@ pub(crate) fn style_for(kind: SpanKind, theme: &Theme) -> Option<HighlightStyle>
     })
 }
 
-/// Rows between paragraphs in live preview and rendered: `[prose]
-/// paragraph_spacing`, kept from a tenth of a row to three rows.
+/// Rows between paragraphs in live preview and rendered, kept from a
+/// tenth of a row to three rows.
 pub(crate) fn paragraph_spacing(cx: &App) -> f32 {
-    let spacing = cx.try_global::<crate::config::Config>().map_or(0.5, |c| c.prose.paragraph_spacing);
+    let spacing = Spacing::get(cx).paragraph_spacing
+        .unwrap_or_else(|| cx.try_global::<crate::config::Config>().map_or(0.5, |c| c.prose.paragraph_spacing));
     if spacing.is_finite() { spacing.clamp(0.1, 3.) } else { 0.5 }
 }
 
@@ -100,15 +102,16 @@ pub(crate) fn prose_font(cx: &App) -> SharedString {
 /// `[prose]` size, with the zoom, and line height, with sane bounds.
 pub(crate) fn prose_size(cx: &App) -> (Pixels, f32) {
     let prose = &cx.global::<crate::config::Config>().prose;
-    (px(prose.size.clamp(8., 72.) * crate::zoom::Zoom::get(cx).factor()), prose.line_height.clamp(1., 3.))
+    let line_height = Spacing::get(cx).line_height.unwrap_or(prose.line_height);
+    (px(prose.size.clamp(8., 72.) * crate::zoom::Zoom::get(cx).factor()), line_height.clamp(1., 3.))
 }
 
-/// Characters a line holds: `[prose] measure`, or in focus mode `[focus]
+/// Characters a line holds in this layout, or in focus mode `[focus]
 /// measure` if that is more.
 fn measure(focus_mode: bool, cx: &App) -> f32 {
     let config = cx.global::<crate::config::Config>();
     let wide = if focus_mode { config.focus.measure } else { 0. };
-    config.prose.measure.max(wide).clamp(20., 200.)
+    Spacing::get(cx).measure.unwrap_or(config.prose.measure).max(wide).clamp(20., 200.)
 }
 
 /// The width of the prose column, padding included: [`measure`] characters

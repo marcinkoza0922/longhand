@@ -1,6 +1,9 @@
 //! The Manuscript document: the corkboard and the outline, what is edited
 //! and moved in them, and the binder's selection going along.
 
+mod planning;
+mod continuity;
+
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px, size};
 use longhand_core::manifest::StartupOpen;
 use longhand_core::scene::{SceneMeta, SceneStatus};
@@ -26,6 +29,10 @@ pub(super) struct Novel<'a> {
 }
 
 impl Novel<'_> {
+    fn drawn(&mut self, selector: &'static str) -> bool {
+        self.cx.debug_bounds(selector).is_some()
+    }
+
     pub(super) fn keys(&mut self, keys: &str) {
         self.cx.simulate_keystrokes(keys);
         self.cx.run_until_parked();
@@ -184,6 +191,23 @@ fn a_new_scene_is_described_where_it_was_made(cx: &mut TestAppContext) {
     novel.type_text("The letter");
     novel.keys("enter");
     assert_eq!(novel.meta("untitled-scene-3").title, "The letter");
+}
+
+#[gpui::test]
+fn clearing_the_title_in_the_outline_or_rename_dialog_restores_the_opening(cx: &mut TestAppContext) {
+    init(cx);
+    let mut novel = start(cx, &[("harbour", "High tide.")]);
+    novel.keys("ctrl-alt-v o down space backspace enter");
+    assert_eq!(novel.meta("harbour").title, "Untitled scene");
+    novel.keys("f2");
+    novel.type_text("Docks");
+    novel.keys("enter");
+    assert_eq!(novel.meta("harbour").title, "Docks");
+    novel.keys("f2 backspace enter");
+    assert_eq!(novel.meta("harbour").title, "Untitled scene");
+    novel.workspace.read_with(novel.cx, |ws, cx| {
+        assert_eq!(ws.binder.read(cx).selected_item().unwrap().label.as_ref(), "High tide.");
+    });
 }
 
 #[gpui::test]

@@ -4,6 +4,35 @@
 You can change Longhand's colors, the typeface and layout of your prose,
 and how much of the window is on screen while you write.
 
+## Writing and Reviewing layouts
+<!-- keywords: switch layout, draft, revision, workspace, panels, quiet page, marks, line length, spacing -->
+
+Press {workspace::SwitchLayout} or click **Writing** or **Reviewing** in
+the status bar to switch layouts. **View › Layout** lets you choose either
+one by name. The check shows which one you're using.
+
+- **Writing** starts with the binder open, the inspector and bottom panel
+  closed, and [Clean page](writing.md#clean-page) on.
+- **Reviewing** starts with the binder, inspector and marks visible. If
+  you already had the novel open in an earlier version of Longhand,
+  Reviewing keeps the arrangement you left it in.
+
+Try switching to Reviewing, opening **Spelling and grammar** with
+{workspace::ShowDiagnostics}, then switching back. The list stays out of
+your way while you draft and returns when you review. You can still
+open the list or show marks in Writing. Each layout remembers its own
+panel sizes, visible panels, bottom tab and **View › Marks** choices.
+Hidden comments keep following your edits.
+
+To give one layout shorter lines or more space between them, choose
+**View › Layout › Line Length and Spacing…**. Enter the values you want and
+choose **Apply**. A blank field follows **Settings › Appearance** and shows
+that value as a hint. **Use settings** clears all three fields.
+
+Both panes switch together. You keep your selection, undo history, zoom
+and editor view. Longhand remembers both layouts and which one you last
+used for each novel on this device. Layout changes stay out of exports.
+
 ## Panels
 <!-- keywords: sidebar, layout, hide panels, show panels -->
 
@@ -30,8 +59,8 @@ until the panel is much narrower than it can be, it closes when you let go;
 drag back before letting go to keep it. When you open it again, it has the
 size it had before.
 
-Longhand remembers which panels were shown, and their sizes, for each
-project.
+Each [layout](#writing-and-reviewing-layouts) remembers which panels were
+shown and their sizes.
 
 ## The page
 <!-- keywords: sheet, paper, desk, margins, background -->
@@ -167,7 +196,8 @@ paragraph_spacing = 0.5    # space between paragraphs, in lines
   view a blank line is always a full line. The blank line is still there:
   the cursor can stand on it.
 
-See [The three views](writing.md#the-three-views).
+You can override line length, line height and paragraph spacing in either
+[layout](#writing-and-reviewing-layouts). See also [The three views](writing.md#the-three-views).
 
 ## Zoom
 <!-- keywords: larger text, bigger text, smaller text, magnify, font size, text size, 100% -->
@@ -209,7 +239,8 @@ mode.
 Focus mode hides the scene heading and turns on [Clean page](writing.md#clean-page).
 Turn off **Settings › Editor › Clean page in focus mode** to keep marks
 visible. You can still toggle Clean page while writing. Leaving focus mode
-restores your previous Clean page choice.
+restores the current layout's Clean page choice. If you switch layouts
+while in focus mode, the new layout's panels appear when you leave it.
 
 Text outside the paragraph you're writing in is dimmed. You can adjust
 focus mode in `config.toml`.
@@ -219,7 +250,7 @@ focus mode in `config.toml`.
 fullscreen = true      # false keeps the window as it is
 clean_page = true      # hide marks on entering focus mode
 dim = "paragraph"      # "sentence" dims all but the cursor's sentence; "none" dims nothing
-measure = 120          # line length, in characters; never less than [prose] measure
+measure = 120          # line length in characters, at least as wide as the current layout
 ```
 
 <!-- m7: check against implementation -->

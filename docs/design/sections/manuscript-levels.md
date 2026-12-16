@@ -136,7 +136,7 @@ What a change does to the novel's sections:
 - **Scrivener**: folders that hold only folders become sections of the
   upper levels, from the bottom up, instead of being flattened. Those
   deeper than the schema are still flattened, with a warning.
-- **DOCX and Markdown import**: headings above the chapter's become the
+- **DOCX, ODT and Markdown import**: headings above the chapter's become the
   level above, where they were left out with a warning.
 
 ## Testing

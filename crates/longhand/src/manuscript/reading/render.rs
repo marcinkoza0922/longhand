@@ -64,7 +64,7 @@ impl ReadingView {
                     .debug_selector(move || format!("reading-scene-{id}"))
                     .cursor_pointer()
                     .hover(|s| s.underline())
-                    .tooltip(crate::keys::tip("Open the scene"))
+                    .tooltip(crate::keys::tip("Edit this scene in Read"))
                     .child(scene.title.clone())
                     .on_click(cx.listener(move |this, _, _, cx| this.open(ix, 0, cx))),
             )
@@ -79,9 +79,7 @@ impl ReadingView {
             let ornament = div().text_center().text_color(theme.muted_foreground).child("⁂");
             return ornament.py(size * line_height).into_any_element();
         }
-        let highlights: Vec<_> =
-            block.styles.iter().filter_map(|(range, kind)| Some((range.clone(), style_for(*kind, theme)?))).collect();
-        let text = StyledText::new(block.text.clone()).with_highlights(combine(highlights));
+        let text = block.styled(cx);
         let layout = text.layout().clone();
         let shown = block.clone();
         div()
@@ -102,6 +100,15 @@ impl ReadingView {
     }
 }
 
+impl Block {
+    pub(crate) fn styled(&self, cx: &App) -> StyledText {
+        let highlights = self.styles.iter()
+            .filter_map(|(range, kind)| Some((range.clone(), style_for(*kind, cx.theme())?)))
+            .collect();
+        StyledText::new(self.text.clone()).with_highlights(combine(highlights))
+    }
+}
+
 /// Styles that overlap, as bold in italics does, as ones that don't.
 fn combine(styles: Vec<(std::ops::Range<usize>, HighlightStyle)>) -> Vec<(std::ops::Range<usize>, HighlightStyle)> {
     let mut edges: Vec<usize> = styles.iter().flat_map(|(range, _)| [range.start, range.end]).collect();
@@ -119,6 +126,11 @@ fn combine(styles: Vec<(std::ops::Range<usize>, HighlightStyle)>) -> Vec<(std::o
 
 impl Render for ReadingView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let spacing = crate::ui_state::Spacing::get(cx);
+        if self.spacing != spacing {
+            self.spacing = spacing;
+            self.list.remeasure();
+        }
         let (size, line_height) = prose_size(cx);
         let column = prose_column_width(false, cx);
         let (empty, muted) = (self.scenes.is_empty(), cx.theme().muted_foreground);

@@ -1,0 +1,108 @@
+//! Small changes to settings files. Keep the writer's spelling, comments
+//! and unknown keys, including on individual revision passes.
+
+use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, TableLike, Value};
+
+/// Update one dotted key in a settings file, removing it if the value is absent.
+pub fn set_key(text: &str, key: &str, value: Option<&toml::Value>) -> Result<String, String> {
+    let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
+    let mut table: &mut dyn TableLike = doc.as_table_mut();
+    let mut parts = key.split('.').peekable();
+    while let Some(part) = parts.next() {
+        if parts.peek().is_none() {
+            set(table, part, value)?;
+            break;
+        }
+        if value.is_none() && !table.contains_key(part) {
+            return Ok(text.to_owned());
+        }
+        let entry = table.entry(part).or_insert(toml_edit::table());
+        table = entry.as_table_like_mut().ok_or_else(|| format!("`{part}` isn't a table"))?;
+    }
+    Ok(doc.to_string())
+}
+
+fn set(table: &mut dyn TableLike, key: &str, value: Option<&toml::Value>) -> Result<(), String> {
+    let Some(value) = value else {
+        table.remove(key);
+        return Ok(());
+    };
+    let mut new: Value = value.to_string().parse().map_err(|e: toml_edit::TomlError| format!("`{key}`: {e}"))?;
+    if let Some(old) = table.get_mut(key) {
+        // Appending a word or a large file keeps comments within the list.
+        if let (Some(array), Some(items)) = (old.as_array_mut(), new.as_array())
+            && array.len() < items.len()
+            && array.iter().zip(items.iter()).all(|(a, b)| a.is_str() && a.as_str() == b.as_str())
+        {
+            array.extend(items.iter().skip(array.len()).cloned());
+            return Ok(());
+        }
+        if let Some(value) = old.as_value() {
+            *new.decor_mut() = value.decor().clone();
+        }
+        *old = Item::Value(new);
+    } else {
+        table.insert(key, Item::Value(new));
+    }
+    Ok(())
+}
+
+/// Apply just the differences between two typed settings tables. A field
+/// with the default value might be absent on disk or spelled out by hand.
+pub(crate) fn section(
+    text: &str,
+    name: &str,
+    before: &toml::Table,
+    after: &toml::Table,
+) -> Result<String, String> {
+    let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
+    let item = doc.entry(name).or_insert(toml_edit::table());
+    let inline = item.is_inline_table();
+    let table = item.as_table_like_mut().ok_or_else(|| format!("`{name}` isn't a table"))?;
+    for key in before.keys().filter(|key| !after.contains_key(*key)) {
+        table.remove(key);
+    }
+    for (key, value) in after {
+        if before.get(key) == Some(value) {
+            continue;
+        }
+        if name == "revision" && key == "passes" && !inline && !table.get(key).is_some_and(Item::is_array) {
+            let passes = revision_passes(table.get(key), before.get(key), value)?;
+            table.insert(key, Item::ArrayOfTables(passes));
+        } else {
+            set(table, key, Some(value))?;
+        }
+    }
+    if table.is_empty() && !item.to_string().contains('#') {
+        doc.remove(name);
+    }
+    Ok(doc.to_string())
+}
+
+fn revision_passes(old: Option<&Item>, before: Option<&toml::Value>, value: &toml::Value) -> Result<ArrayOfTables, String> {
+    let previous = old.and_then(Item::as_array_of_tables);
+    let earlier = before.and_then(toml::Value::as_array);
+    let mut passes = ArrayOfTables::new();
+    for pass in value.as_array().ok_or("expected a list of revision passes")? {
+        let fields = pass.as_table().ok_or("expected a revision pass")?;
+        let id = fields.get("id").and_then(toml::Value::as_str);
+        let mut table = previous
+            .and_then(|old| old.iter().find(|t| t.get("id").and_then(Item::as_str) == id))
+            .cloned()
+            .unwrap_or_else(Table::new);
+        let original = earlier.into_iter().flatten().filter_map(toml::Value::as_table)
+            .find(|p| p.get("id").and_then(toml::Value::as_str) == id);
+        if let Some(original) = original {
+            for key in original.keys().filter(|key| !fields.contains_key(*key)) {
+                table.remove(key);
+            }
+        }
+        for (key, field) in fields {
+            if original.and_then(|p| p.get(key)) != Some(field) {
+                set(&mut table, key, Some(field))?;
+            }
+        }
+        passes.push(table);
+    }
+    Ok(passes)
+}

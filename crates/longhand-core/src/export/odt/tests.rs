@@ -223,14 +223,14 @@ fn named_styles_set_indents_centering_and_chapter_openings() {
     assert_eq!(para("Quote", "margin-left").as_deref(), Some("0.5in"));
     assert_eq!(para("Quote", "margin-right").as_deref(), Some("0.5in"));
     for name in
-        ["Heading_20_1", "Centered", "Scene_20_Break", "Scene_20_Heading", "Scene_20_Subheading", "Cover_20_Title"]
+        ["Heading_20_1", "Centered", "Scene_20_Break", "Scene_20_Heading", "Scene_20_Subheading", "LonghandCoverTitle"]
     {
         assert_eq!(para(name, "text-align").as_deref(), Some("center"), "{name}");
     }
     assert_eq!(para("Heading_20_1", "break-before").as_deref(), Some("page"));
     assert_eq!(para("Heading_20_1", "margin-top").as_deref(), Some("2.6667in"));
     assert_eq!(para("Footnote", "line-height").as_deref(), Some("100%"));
-    let tab = named(properties(&styles, "Cover", "paragraph-properties"), "tab-stop")[0];
+    let tab = named(properties(&styles, "LonghandCover", "paragraph-properties"), "tab-stop")[0];
     assert_eq!((attr(tab, "position"), attr(tab, "type")), (Some("6.5in"), Some("right")));
     let notes = named(styles.root(), "notes-configuration")[0];
     assert_eq!(attr(notes, "note-class"), Some("footnote"));
@@ -247,12 +247,12 @@ fn content_has_the_cover_and_every_paragraph_in_its_style() {
     assert_eq!(
         paras,
         [
-            ("Cover", "Mara Kestrel Hale\tabout 84,000 words"),
-            ("Cover", "12 Quay Street"),
-            ("Cover", "Portwen, PW1 2AB"),
-            ("Cover", "mara@example.com"),
-            ("Cover_20_Title", "The Harbour & the Sea"),
-            ("Cover_20_Title", "by M. K. Hale"),
+            ("LonghandCover", "Mara Kestrel Hale\tabout 84,000 words"),
+            ("LonghandCover", "12 Quay Street"),
+            ("LonghandCover", "Portwen, PW1 2AB"),
+            ("LonghandCover", "mara@example.com"),
+            ("LonghandCoverTitle", "The Harbour & the Sea"),
+            ("LonghandCoverTitle", "by M. K. Hale"),
             ("Heading_20_1", "Chapter One"),
             ("Quote", "The sea remembers everything."),
             ("Quote", "Nested, as a letter in a letter."),
@@ -269,7 +269,7 @@ fn content_has_the_cover_and_every_paragraph_in_its_style() {
             ("Body", "Second scene[^2]."),
             ("Heading_20_1", "Chapter <Two>"),
             ("Body", "Chapter two begins."),
-            ("Centered", "END"),
+            ("LonghandEnd", "END"),
         ]
     );
     let content = parse(&parts["content.xml"]);
@@ -289,7 +289,7 @@ fn content_has_the_cover_and_every_paragraph_in_its_style() {
     assert_eq!(font("Scene_20_Subheading", "font-style").as_deref(), Some("italic"));
     let title = automatic(&content)
         .into_values()
-        .find(|s| attr(*s, "parent-style-name") == Some("Cover_20_Title"))
+        .find(|s| attr(*s, "parent-style-name") == Some("LonghandCoverTitle"))
         .map(|s| attr(named(s, "paragraph-properties")[0], "margin-top").unwrap().to_owned());
     assert_eq!(title.as_deref(), Some("3.7333in"), "the title sits about halfway down");
 }
@@ -365,7 +365,7 @@ fn text_is_escaped_and_white_space_kept() {
         vec![Block::Paragraph(vec![Inline::Text("  two leading,\ttab,   three ".into()), Inline::Raw("a\nb".into())])];
     let parts = export(&book, &sample_options());
     let paras = paragraphs(&parts["content.xml"]);
-    assert!(paras.iter().any(|(s, t)| s == "Cover_20_Title" && t == "Tom & Jerry's \"<Story>\""));
+    assert!(paras.iter().any(|(s, t)| s == "LonghandCoverTitle" && t == "Tom & Jerry's \"<Story>\""));
     assert!(paras.iter().any(|(s, t)| s == "Heading_20_1" && t == "AB & <C>"));
     // A soft line break in an inline is a space.
     assert!(paras.iter().any(|(_, t)| t == "  two leading,\ttab,   three a b"), "{paras:?}");
@@ -392,7 +392,7 @@ fn an_empty_book_is_a_cover_and_end() {
     let content = parse(&parts["content.xml"]);
     let paras = paragraphs(&parts["content.xml"]);
     assert_eq!(paras[0].1, "\tabout 100 words");
-    assert_eq!(paras.last().unwrap(), &("Centered".to_owned(), "END".to_owned()));
+    assert_eq!(paras.last().unwrap(), &("LonghandEnd".to_owned(), "END".to_owned()));
     // "END" is the manuscript's first page, so it starts the Standard master.
     let end = named(content.root(), "p").into_iter().last().unwrap();
     assert_eq!(attr(automatic(&content)[attr(end, "style-name").unwrap()], "master-page-name"), Some("Standard"));

@@ -1,7 +1,8 @@
 //! Import in the app (`docs/design/import-export/import.md`): what both
 //! imports share, the Scrivener preview ([`ScrivenerPreview`]) and the split
 //! view for a manuscript ([`view::ImportView`]). The app runs the Scrivener
-//! import (`app.rs`), the workspace the manuscript's (`workspace/import.rs`).
+//! import and manuscripts for new novels. The workspace adds manuscripts
+//! to open projects (`workspace/import.rs`).
 //!
 //! Both read their source off the UI thread into a plan
 //! (`longhand_core::import`), show it, and only write it when the writer
@@ -10,14 +11,14 @@
 
 pub mod view;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::import::split::{self, SourceDoc};
-use longhand_core::import::{ImportPlan, PlannedChapter, docx};
+use longhand_core::import::{ImportPlan, PlannedChapter, docx, odt};
 use longhand_core::levels::Levels;
 
 use crate::workspace::format_count;
@@ -25,7 +26,7 @@ use crate::workspace::format_count;
 actions!(
     workspace,
     [
-        /// Add the chapters of a Word or Markdown manuscript to the project, split as you choose.
+        /// Split a Word, OpenDocument or Markdown manuscript into a new or open project.
         ImportManuscript,
     ]
 );
@@ -39,18 +40,37 @@ pub const SCRIVENER_HELP: &str = "export.md#importing-a-scrivener-project";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ManuscriptKind {
     Docx,
+    Odt,
     /// Markdown, or plain text read as Markdown.
     Text,
 }
 
 impl ManuscriptKind {
-    /// By the file's extension: `.docx`, or `.md`, `.markdown`, `.txt`.
+    /// By the file's extension: `.docx`, `.odt`, or `.md`, `.markdown`, `.txt`.
     pub fn of(path: &Path) -> Option<Self> {
         let extension = path.extension()?.to_str()?.to_ascii_lowercase();
         match extension.as_str() {
             "docx" => Some(Self::Docx),
+            "odt" => Some(Self::Odt),
             "md" | "markdown" | "txt" => Some(Self::Text),
             _ => None,
+        }
+    }
+}
+
+/// The same file prompt on the welcome screen and inside a project.
+pub fn choose_manuscript(cx: &mut App) -> impl Future<Output = Result<Option<PathBuf>, String>> + use<> {
+    let paths = cx.prompt_for_paths(PathPromptOptions {
+        files: true,
+        directories: false,
+        multiple: false,
+        prompt: Some("Import manuscript".into()),
+    });
+    async move {
+        match paths.await {
+            Ok(Ok(Some(paths))) => Ok(paths.into_iter().next()),
+            Ok(Err(e)) => Err(format!("Couldn't ask for the manuscript: {e}")),
+            Ok(Ok(None)) | Err(_) => Ok(None),
         }
     }
 }
@@ -59,10 +79,11 @@ impl ManuscriptKind {
 /// DOCX is a few megabytes of XML.
 pub fn read_manuscript(path: &Path) -> Result<SourceDoc, String> {
     let kind = ManuscriptKind::of(path)
-        .ok_or_else(|| format!("{} isn't a Word (.docx), Markdown (.md) or text (.txt) file", file_name(path)))?;
+        .ok_or_else(|| format!("{} isn't a Word (.docx), OpenDocument (.odt), Markdown (.md) or text (.txt) file", file_name(path)))?;
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     match kind {
         ManuscriptKind::Docx => docx::read(&bytes).map_err(|e| e.to_string()),
+        ManuscriptKind::Odt => odt::read(&bytes).map_err(|e| e.to_string()),
         ManuscriptKind::Text => Ok(split::read_markdown(&longhand_core::import::rtf::decode_text(&bytes))),
     }
 }
@@ -107,35 +128,6 @@ pub fn note_count(plan: &ImportPlan) -> usize {
 /// A chapter's words.
 pub fn chapter_words(chapter: &PlannedChapter) -> usize {
     chapter.scenes.iter().map(|s| longhand_core::text::word_count(&s.prose)).sum()
-}
-
-/// The first `n` words of a scene's prose, without Markdown's marks, and
-/// "…" if there are more.
-pub fn first_words(prose: &str, n: usize) -> String {
-    let mut words = prose
-        .split_whitespace()
-        .map(|w| without_footnotes(w).trim_start_matches(['>', '#']).replace(['*', '_', '\\'], ""))
-        .filter(|w| !w.is_empty());
-    let mut out: Vec<String> = words.by_ref().take(n).collect();
-    if words.next().is_some()
-        && let Some(last) = out.last_mut()
-    {
-        last.push('…');
-    }
-    out.join(" ")
-}
-
-/// `word` without footnote references (`in[^1]` → `in`).
-fn without_footnotes(word: &str) -> String {
-    let mut out = String::with_capacity(word.len());
-    let mut rest = word;
-    while let Some((before, reference)) = rest.split_once("[^") {
-        let Some((_, after)) = reference.split_once(']') else { break };
-        out.push_str(before);
-        rest = after;
-    }
-    out.push_str(rest);
-    out
 }
 
 // ---- The Scrivener preview -------------------------------------------------
@@ -317,7 +309,7 @@ mod tests {
     use longhand_core::import::{ImportPlan, PlannedChapter, PlannedScene, PlannedSection};
     use longhand_core::levels::Levels;
 
-    use super::{ManuscriptKind, first_words, totals};
+    use super::{ManuscriptKind, totals};
 
     #[test]
     fn manuscripts_are_known_by_extension() {
@@ -326,15 +318,8 @@ mod tests {
         assert_eq!(ManuscriptKind::of(Path::new("draft.md")), Some(ManuscriptKind::Text));
         assert_eq!(ManuscriptKind::of(Path::new("draft.markdown")), Some(ManuscriptKind::Text));
         assert_eq!(ManuscriptKind::of(Path::new("draft.txt")), Some(ManuscriptKind::Text));
-        assert_eq!(ManuscriptKind::of(Path::new("draft.odt")), None);
+        assert_eq!(ManuscriptKind::of(Path::new("draft.ODT")), Some(ManuscriptKind::Odt));
         assert_eq!(ManuscriptKind::of(Path::new("draft")), None);
-    }
-
-    #[test]
-    fn first_words_drop_marks() {
-        assert_eq!(first_words("The *ship* came in[^1] on the tide.", 4), "The ship came in…");
-        assert_eq!(first_words("> **Dear** Mara,", 5), "Dear Mara,");
-        assert_eq!(first_words("", 5), "");
     }
 
     #[test]

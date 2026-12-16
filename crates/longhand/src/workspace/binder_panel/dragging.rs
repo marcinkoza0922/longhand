@@ -173,11 +173,11 @@ impl Workspace {
                 }
             }))
             // Wherever in the list: at the mark, which is what shows.
-            .on_drop(cx.listener(|this, dragged: &Dragged, _, cx| {
+            .on_drop(cx.listener(|this, dragged: &Dragged, window, cx| {
                 let landing = this.dragging.landing.take();
                 this.end_drag(cx);
                 if let Some((landing, ..)) = landing {
-                    this.land(&dragged.item, landing, cx);
+                    this.land(&dragged.item, landing, window, cx);
                 }
             }))
             .child(rows)

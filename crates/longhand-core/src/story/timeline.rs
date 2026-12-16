@@ -15,7 +15,7 @@ pub struct SceneTime<'a> {
     pub id: &'a Slug,
     pub title: &'a str,
     pub time: Option<&'a TimeSpec>,
-    /// The scene's frontmatter `threads`.
+    /// The scene's `threads` field.
     pub threads: &'a [Slug],
     pub pov: Option<&'a Slug>,
 }

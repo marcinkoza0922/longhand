@@ -6,10 +6,12 @@ use gpui_kit::component::input::Input;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use longhand_core::story::RecordRef;
 use longhand_core::story::stale::StaleReason;
 
 use super::{RecordSheet, Target};
 use crate::sheet::provenance_badge;
+use crate::story::StoryEvent;
 
 impl RecordSheet {
     pub(super) fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -72,6 +74,15 @@ impl RecordSheet {
             .child(div().font_semibold().text_color(warning).child("Stale: based on scenes that changed"))
             .children(scenes)
             .child(div().flex_1())
+            .when(matches!(self.record_ref(), RecordRef::Fact(_)), |bar| {
+                bar.child(
+                    Button::new("review-fact")
+                        .small()
+                        .outline()
+                        .label("Review changes")
+                        .on_click(cx.listener(|this, _, _, cx| cx.emit(StoryEvent::ReviewFact(this.id().clone())))),
+                )
+            })
             .child(
                 Button::new("mark-up-to-date")
                     .small()

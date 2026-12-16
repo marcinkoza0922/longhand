@@ -14,16 +14,15 @@
 //! inserted text and field results are kept, and each paragraph of a table
 //! cell is a paragraph. Damaged XML gives an error, never a hang.
 
-use std::io::{Cursor, Read};
+use std::io::Cursor;
 
 use quick_xml::events::BytesStart;
 
 use super::split::SourceDoc;
-use crate::num::LossyFrom;
+use super::package::part;
 use crate::{Error, Result};
 
 mod body;
-mod inline;
 mod styles;
 #[cfg(test)]
 mod tests;
@@ -31,58 +30,24 @@ mod tests;
 use body::Body;
 use styles::Styles;
 
-/// The largest XML part read (a novel's `document.xml` is a few MB).
-const MAX_PART: u64 = 256 << 20;
-
 pub fn read(bytes: &[u8]) -> Result<SourceDoc> {
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes))
         .map_err(|e| Error::Invalid(format!("this isn't a DOCX file (not a valid zip archive: {e})")))?;
-    let document = part(&mut zip, "word/document.xml")?
+    let document = part("DOCX", &mut zip, "word/document.xml")?
         .ok_or_else(|| Error::Invalid("this isn't a DOCX file (it has no word/document.xml)".into()))?;
-    let styles = match part(&mut zip, "word/styles.xml")? {
+    let styles = match part("DOCX", &mut zip, "word/styles.xml")? {
         Some(xml) => Styles::parse(&xml)?,
         None => Styles::default(),
     };
-    let mut doc =
-        SourceDoc { blocks: Body::read(&document, "word/document.xml", &styles)?.blocks, ..Default::default() };
-    if let Some(xml) = part(&mut zip, "word/footnotes.xml")? {
-        doc.footnotes = Body::read(&xml, "word/footnotes.xml", &styles)?.footnotes;
+    let mut warnings = super::warnings::Warnings::default();
+    let blocks = Body::read(&document, "word/document.xml", &styles, &mut warnings)?.blocks;
+    let mut footnotes = std::collections::BTreeMap::new();
+    for name in ["word/footnotes.xml", "word/endnotes.xml"] {
+        if let Some(xml) = part("DOCX", &mut zip, name)? {
+            footnotes.extend(Body::read(&xml, name, &styles, &mut warnings)?.footnotes);
+        }
     }
-    if let Some(xml) = part(&mut zip, "word/endnotes.xml")? {
-        doc.footnotes.extend(Body::read(&xml, "word/endnotes.xml", &styles)?.footnotes);
-    }
-    Ok(doc)
-}
-
-/// A part of the package as text, or `None` if it has none by that name.
-fn part(zip: &mut zip::ZipArchive<Cursor<&[u8]>>, name: &str) -> Result<Option<String>> {
-    let file = match zip.by_name(name) {
-        Ok(file) => file,
-        Err(zip::result::ZipError::FileNotFound) => return Ok(None),
-        Err(e) => return Err(Error::Invalid(format!("the DOCX file is damaged: can't read {name} ({e})"))),
-    };
-    let mut bytes = Vec::new();
-    file.take(MAX_PART + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|e| Error::Invalid(format!("the DOCX file is damaged: can't read {name} ({e})")))?;
-    if u64::lossy_from(bytes.len()) > MAX_PART {
-        return Err(Error::Invalid(format!("{name} in the DOCX file is too large")));
-    }
-    Ok(Some(decode(bytes)))
-}
-
-/// XML bytes as text: UTF-8, or UTF-16 with a byte-order mark.
-fn decode(bytes: Vec<u8>) -> String {
-    if let Some((encoding, _)) = encoding_rs::Encoding::for_bom(&bytes)
-        && encoding != encoding_rs::UTF_8
-    {
-        return encoding.decode_with_bom_removal(&bytes).0.into_owned();
-    }
-    let text = String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned());
-    match text.strip_prefix('\u{feff}') {
-        Some(rest) => rest.to_owned(),
-        None => text,
-    }
+    Ok(SourceDoc { blocks, footnotes, warnings: warnings.messages() })
 }
 
 fn invalid_xml(part: &str, e: &quick_xml::Error) -> Error {
@@ -167,7 +132,7 @@ fn element_of(e: &BytesStart) -> Element {
         // boxes, embedded objects, the properties of content controls and
         // tracked property changes.
         b"del" | b"moveFrom" | b"delText" | b"instrText" | b"delInstrText" | b"drawing" | b"pict" | b"object"
-        | b"AlternateContent" | b"txbxContent" | b"fldData" | b"sdtPr" | b"sectPrChange" | b"tblPrChange"
+        | b"AlternateContent" | b"txbxContent" | b"altChunk" | b"fldData" | b"sdtPr" | b"sectPrChange" | b"tblPrChange"
         | b"trPrChange" | b"tcPrChange" | b"numberingChange" => Element::Skipped,
         _ => Element::Other,
     }

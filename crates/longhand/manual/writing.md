@@ -1,6 +1,6 @@
 # Writing
 
-A novel in Longhand is made of **scenes**. Each scene is one file, and its prose is written in a small, readable subset of Markdown. This chapter covers the scene editor; arranging scenes into chapters is in [Structure and the binder](structure.md), and planning them as cards in [Planning and reading](planning.md).
+A novel in Longhand is made of **scenes**. Each scene is an HTML file. You can write directly on the formatted page. This chapter covers the scene editor; arranging scenes into chapters is in [Structure and the binder](structure.md), and planning them as cards in [Planning and reading](planning.md).
 
 ## Scenes
 <!-- keywords: metadata, properties, document -->
@@ -8,8 +8,9 @@ A novel in Longhand is made of **scenes**. Each scene is one file, and its prose
 Open a scene by selecting it in the [binder](structure.md#the-binder) or with **Go to scene…** ({picker::Scenes}). Create one with {workspace::NewScene}: it goes after the selected scene, at the end of the selected chapter, or at the end of the manuscript. When a scene turns out to be two, put the cursor where the second begins and choose [**Split scene here**](planning.md#splitting-and-merging-scenes) from the **Edit** menu.
 
 The chapter and scene title scroll with the page. Click the title to edit
-it and press Enter to return to the prose. A new scene shows **Title** and
-**Start writing…** until you fill them in. The heading stays out of the
+it and press Enter to return to the prose. The title is optional. If you leave
+it blank or clear it, the binder, scene pickers, corkboard and outline show
+up to six opening words after a save. The heading stays out of the
 prose, word count and exports.
 
 You can also edit the title and other details in the [inspector](structure.md#the-inspector).
@@ -24,23 +25,17 @@ You can also edit the title and other details in the [inspector](structure.md#th
 | Time | When the scene happens in the story. See [The story](story.md). |
 | Threads | The plotlines it belongs to. |
 
-In the file, these details are a block of YAML at the top (the *frontmatter*), and the prose follows:
+Longhand keeps the details and the prose together in `manuscript/scenes/<id>.html`.
+The inspector edits the details in a YAML template in the file’s header.
+The body holds the prose. For example, a paragraph with one italic word looks like this in the file.
 
-```markdown
----
-id: dockside
-title: Dockside
-pov: mara-voss
-status: draft
-synopsis: Mara arrives in Port Calder and is met by no one.
-threads: [the-inheritance]
-goal_words: 2500
----
-
-The ship came in on the evening tide, and *nobody* was waiting.
+```html
+<p>The ship came in on the evening tide, and <em>nobody</em> was waiting.</p>
 ```
 
-The editor shows only the prose; the frontmatter is edited through the inspector. Fields Longhand doesn't know, added by you or an agent, are kept when the scene is saved.
+Longhand understands a small set of HTML elements. When editing a file
+outside the app, keep tags balanced and write `&amp;` for an ampersand.
+The app reports unsupported elements when it reads the scene.
 
 ### Going back to a scene
 <!-- keywords: undo history, cursor position, switch scenes, return -->
@@ -52,11 +47,11 @@ Go to another scene and come back, and everything is as you left it: the cursor,
 
 The editor can show a scene in three ways. All three edit the same text, with the same undo history and selection, so you can switch at any moment with {workspace::CycleEditorView} or the view button in the status bar:
 
-- **Source** shows the Markdown as it is in the file, with the formatting marks (`*`, `**`, `>`) visible and styled.
+- **Source** shows Markdown editing marks (`*`, `**`, `>`) for the formatting in the HTML. You never need to type HTML tags.
 - **Live preview** hides the formatting marks except in the paragraph you are editing, so the page reads cleanly while the marks stay easy to edit.
 - **Rendered** hides Markdown formatting marks. Hover over the **Italic**, **Bold**, **Scene break** and **Quote** icons above the page to see their commands and keys.
 
-A new novel starts in live preview; **Settings › Editor › View for new novels** changes that. The view applies to every scene, Codex entry and note, except `.txt` notes, which always open in Source. Each novel remembers the view you chose for it. In live preview and rendered, motions in the Helix and Vim keymaps skip hidden marks, so a word motion never lands on a `*`.
+A new novel starts in **Rendered**. **Settings › Editor › View for new novels** changes that. The view applies to every scene, Codex entry and note, except `.txt` notes, which always open in Source. Each novel remembers the view you chose for it. In live preview and rendered, motions in the Helix and Vim keymaps skip hidden marks, so a word motion never lands on a `*`.
 
 ## Clean page
 <!-- keywords: marks hidden, hide annotations, underlines, gutter, ruler -->
@@ -69,13 +64,16 @@ an active revision pass keeps marking them.
 
 Click **Marks hidden** in the status bar or press the key again to restore
 the marks you had visible. **View › Marks** also has a switch for each kind.
-Choosing a kind on a clean page shows it and leaves Clean page. Each novel
-remembers your choices.
+Choosing a kind on a clean page shows it and leaves Clean page. The
+[Writing and Reviewing layouts](appearance.md#writing-and-reviewing-layouts)
+remember your choices separately. Writing starts with Clean page on.
 
 ## Markdown in scenes
 <!-- keywords: markup, syntax, rich text, underline, emphasis -->
 
-Longhand uses a deliberately small part of Markdown, the part a novel needs:
+In **Rendered** and **Live preview**, press **Enter** to start a new paragraph or **Shift+Enter** to start a new line in the same paragraph. These keys also work in Vim and Helix insert mode.
+
+You can type these Markdown shortcuts in any view.
 
 | You write | You get |
 |---|---|
@@ -87,9 +85,9 @@ Longhand uses a deliberately small part of Markdown, the part a novel needs:
 | `## Heading` (or `###` and lower) | A heading inside a scene |
 | `text[^1]` and, below, `[^1]: The note.` | A footnote |
 
-A single line break inside a paragraph doesn't start a new paragraph; leave a blank line. Keep `#` headings for chapter titles.
+In **Source**, leave a blank line between paragraphs. For a line break within a paragraph, type a backslash at the end of the line before pressing Enter. Keep `#` headings for chapter titles.
 
-Two Pandoc conventions are kept in the file and shown as you typed them: centered blocks (`::: centered` … `:::`) and small caps (`[The End]{.smallcaps}`). Any other Markdown is kept exactly as written too.
+For export, use Pandoc conventions for centered blocks (`::: centered` … `:::`) and small caps (`[The End]{.smallcaps}`). Any other Markdown is kept exactly as written too.
 
 Quotes and dashes are stored as the real characters (“ ” ’ —), which [autocorrect](#typographic-autocorrect) types for you.
 
@@ -108,10 +106,20 @@ Each is one step to undo.
 ## Typing and editing
 <!-- keywords: cut, copy, paste, clipboard, search in scene -->
 
+In **Rendered** and **Live preview**, pressing Enter inside an italic or
+bold phrase keeps the formatting on both sides of the paragraph break.
+In Rendered you can cut across a style boundary and undo the cut in one
+step. The remaining words keep their formatting.
+
+When you paste into a formatted scene, Longhand takes paragraphs, line
+breaks, italics and bold from the clipboard's HTML when available. With
+plain text it treats separate lines of dialogue as separate paragraphs.
+Use **Source** to paste Markdown with its original line breaks.
+
 In the Standard keymap the editor behaves like a word processor:
 
 - `Home` and `End` go to the start and end of the paragraph.
-- `Enter` starts a new line without indenting it; press it twice for a new paragraph.
+- In formatted scenes, `Enter` starts a paragraph and `Shift+Enter` starts a line. In Source, notes and Codex entries, `Enter` starts a line.
 - `Tab` does nothing, because indented lines would turn into a code block in Markdown.
 - Undo and redo are `Ctrl+Z` and `Ctrl+Y`.
 - `Ctrl+F` opens a find bar in the scene (`/` in normal mode in the Helix and Vim keymaps).
@@ -165,7 +173,7 @@ Autocorrect is on by default. To turn it off, set `autocorrect = false` under `[
 
 In live preview and rendered, the blank line between two paragraphs is drawn shorter than a full line, so paragraphs are set apart the way a printed page sets them. It is still a real blank line: the cursor can stand on it and you can type there. In Source it shows as a full line.
 
-The space is set by `paragraph_spacing` under `[prose]` in `config.toml`, in lines (default `0.5`). See [prose typography](appearance.md#prose-typography).
+The default is half a line. Change it in **Settings › Appearance** for all novels or **View › Layout › Line Length and Spacing…** for [one layout](appearance.md#writing-and-reviewing-layouts). See [prose typography](appearance.md#prose-typography).
 
 <!-- m7: check against implementation -->
 ## Typewriter scrolling
@@ -191,7 +199,7 @@ and where to search ({search::CycleScope} switches):
 - **Codex**: entries, and the story's events, facts and threads: their prose and the text in their fields.
 - **Everything**: both, and your [notes](notes.md).
 
-What is searched is what you wrote: a scene's text without its front matter, Markdown marks included (`*very*` is found by `very` and by `*very*`). Comments and suggestions are kept beside the scene, not in it, so they aren't searched; **Go to annotation…** ({picker::Annotations}) finds those. Unsaved changes in the open document are searched as they are.
+What is searched is what you wrote: a scene's text without its details, Markdown marks included (`*very*` is found by `very` and by `*very*`). Comments and suggestions are kept beside the scene, not in it, so they aren't searched; **Go to annotation…** ({picker::Annotations}) finds those. Unsaved changes in the open document are searched as they are.
 
 In the results, `Up` and `Down` (`j` and `k` in Helix and Vim) move, and `Enter` opens the document with the match selected, leaving the keyboard in the panel so you can go on to the next one. Clicking a row does the same. `Escape` returns to the editor. From anywhere, {workspace::NextSearchResult} and {workspace::PreviousSearchResult} go to the next and previous result. A match in a field opens the entry, event, fact or thread it is in.
 

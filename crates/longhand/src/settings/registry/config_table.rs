@@ -147,7 +147,7 @@ pub(super) const SETTINGS: &[Setting] = &[
             Choice { label: "Rendered", value: Lit::Str("rendered") },
             Choice { label: "Source", value: Lit::Str("source") },
         ]),
-        default: Lit::Str("preview"),
+        default: Lit::Str("rendered"),
         manual: "writing.md#the-three-views",
     },
     Setting {

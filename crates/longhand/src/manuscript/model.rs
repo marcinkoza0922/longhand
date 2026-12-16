@@ -10,12 +10,16 @@ use longhand_core::story::timeline::Timeline;
 use longhand_core::story::{Calendars, Event, Span, Thread};
 use longhand_core::{Project, Slug};
 
+mod filtering;
+pub use filtering::{Filters, Gap, Planning};
+
 /// Scene metadata typed but not written yet, by scene.
 pub type Pending = BTreeMap<Slug, SceneMeta>;
 
 /// A thread a scene belongs to, itself or through an event shown in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ThreadMark {
+    pub id: Slug,
     pub title: String,
     /// The thread's `color` key, and its index among the threads, which says
     /// its color when it has none.
@@ -47,6 +51,8 @@ impl When {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneRow {
     pub meta: SceneMeta,
+    /// The title or its opening words, never copied into editable metadata.
+    pub label: String,
     pub words: usize,
     /// The section it is in; none if it is unplaced.
     pub section: Option<Slug>,
@@ -89,6 +95,7 @@ pub struct Heading {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Line {
     Heading(Heading),
+    Gap(Gap),
     /// An index in [`Manuscript::scenes`].
     Scene(usize),
 }
@@ -100,6 +107,7 @@ pub struct Manuscript {
     pub scenes: Vec<SceneRow>,
     /// The novel's calendars, to read a date as it's typed.
     pub calendars: Calendars,
+    pub planning: Planning,
 }
 
 impl Manuscript {
@@ -175,7 +183,8 @@ impl<'a> Reader<'a> {
     }
 
     fn scene(&self, id: &Slug, section: Option<&longhand_core::structure::Section>) -> Option<SceneRow> {
-        let saved = self.project.scene(id)?.meta();
+        let scene = self.project.scene(id)?;
+        let saved = scene.meta();
         let meta = self.pending.get(id).unwrap_or(saved).clone();
         let events = self.shown.get(id).map(Vec::as_slice).unwrap_or_default();
         let pov = meta
@@ -183,6 +192,7 @@ impl<'a> Reader<'a> {
             .as_ref()
             .map(|id| self.project.entity(id).map_or_else(|| id.to_string(), |entity| entity.meta().name.clone()));
         Some(SceneRow {
+            label: crate::scene_title::display(&meta.title, scene.prose()),
             words: self.project.scene_word_count(id),
             section: section.map(|s| s.id.clone()),
             chapter: section.map_or_else(|| "Unplaced".to_owned(), |s| s.title.clone()),
@@ -228,7 +238,7 @@ impl<'a> Reader<'a> {
             .filter_map(|id| {
                 let thread = threads.get(id)?;
                 let index = threads.keys().position(|key| key == id)?;
-                Some(ThreadMark { title: thread.title.clone(), color: thread.color.clone(), index })
+                Some(ThreadMark { id: id.clone(), title: thread.title.clone(), color: thread.color.clone(), index })
             })
             .collect()
     }
@@ -261,6 +271,7 @@ mod tests {
         let lines: Vec<String> = (manuscript.lines.iter())
             .map(|line| match line {
                 Line::Heading(heading) => format!("# {} ({})", heading.title, heading.words),
+                Line::Gap(_) => panic!("unfiltered"),
                 Line::Scene(ix) => manuscript.scenes[*ix].meta.title.clone(),
             })
             .collect();

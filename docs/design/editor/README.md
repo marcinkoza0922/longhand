@@ -8,8 +8,8 @@
 
 ## Three views of one buffer
 
-The buffer is always the Markdown source. The view can be switched per pane
-with a single key:
+A scene opens from [HTML](../file-formats/scenes.md) into a text buffer
+with reversible Markdown formatting. Switch per pane with a single key.
 
 1. **Source**: raw Markdown with syntax styling.
 2. **Live preview**: formatting markers hidden except on the line with the cursor.
@@ -24,12 +24,32 @@ view. In live preview and rendered views, motions count visible characters.
 > prose, hidden markers and inline decorations, and whether a custom prose
 > editor component is needed.
 
-A novel opens in live preview until the writer chooses a view for it, which
-it then keeps (milestone 18; it was Source). Live preview rather than
-Rendered, because the marks appear where the writer is typing, so nothing is
-hidden for good. `[editor] view` in `config.toml` is the view for novels
-with none chosen (Settings › Editor › **View for new novels**). `.txt` notes
-always open in Source.
+A novel starts in Rendered. Longhand keeps the chosen view for each novel.
+`[editor] view` in `config.toml` sets the default (Settings › Editor ›
+**View for new novels**). Plain text notes always open in Source.
+
+In a scene, Enter in Rendered and Live preview inserts a paragraph boundary
+and Shift+Enter inserts an explicit line break. In Source, notes and Codex
+sheets, Enter inserts a single newline. The same keys work in insert mode
+with Vim and Helix.
+
+### Editing across formatting
+
+In Rendered, replacing or cutting a selection balances the bold and
+italic delimiters of the surviving words. A copy carries its own
+delimiters. In both formatted scene views Enter closes and reopens
+emphasis across a paragraph. The adjustments belong to the edit's own
+undo step. The interactive edit hook in `vendor/gpui-base` runs before
+history and annotations see the edit. Live preview still lets the writer
+edit exposed delimiters directly.
+
+Pasting at a single cursor in a formatted scene uses clipboard HTML
+when its words agree with the plain text. The Office inline renderer
+handles bold, italics, escaped punctuation and line breaks. A plain text
+paste separates consecutive lines into paragraphs and keeps explicit
+hard breaks. Source, notes, Codex entries and multiple cursors keep their
+usual text behavior. A delayed clipboard response requires the same text,
+focus, selection and mode.
 
 ### Going back to a document
 
@@ -84,8 +104,9 @@ closed annotation, spelling, grammar).
   rows, and spacers add the row where the Markdown has no blank line.
   Blank lines between paragraphs are shorter (below).
 - **Paragraph spacing** (milestone 7): in live preview and rendered, a
-  blank line between paragraphs is drawn `[prose] paragraph_spacing` rows
-  tall (`config.toml`; default 0.5), and in Source as a full row. It stays
+  blank line between paragraphs uses the [layout's](../improvements/layouts.md)
+  paragraph spacing or `[prose] paragraph_spacing` (default 0.5 rows).
+  Source draws a full row. It stays
   a real row of the buffer that the cursor can stand on and type in. The
   vendored engine gets rows of different heights: a height per display row
   (the line height unless the editor's spacing hook says otherwise) and a
@@ -103,10 +124,17 @@ closed annotation, spelling, grammar).
 
 In all three views the scene's immediate section appears in small type
 above its title. Unplaced scenes have just the title. A separate input
-edits the same metadata as the inspector, including keeping the last
-nonempty title. Enter returns to the prose. The placeholder for “Untitled
-scene” is **Title** and an empty body shows **Start writing…**. Neither
+edits the same metadata as the inspector. Enter returns to the prose.
+The placeholder for “Untitled scene” is **Title** and an empty body
+shows **Start writing…**. Neither
 the heading nor the placeholders enter the buffer, word counts or exports.
+
+Clearing the title here, in the inspector, in the outline or with Rename
+returns the scene to “Untitled scene” on disk. The field is empty again.
+The binder, Go to scene, Go to anything, Go to recent, the corkboard and
+the outline show up to six opening words (60 characters), falling back to
+“Untitled scene” until there is text. The binder label follows saves.
+The excerpt stays out of the title field and the scene ID never changes.
 
 The spacer provider reserves whole rows above line zero, allowing for the
 current size, zoom and line height. The input follows the first row's
@@ -126,5 +154,5 @@ underlying ranges, checking and marking new revisions continue.
 
 Each kind has a separate switch in the same menu. Checking a kind on a
 clean page leaves Clean page and shows that kind. Both panes use the
-novel's choices, kept in UI state, including the existing
+current [layout's](../improvements/layouts.md) choices, kept in UI state, including the existing
 `hide_findings` and `hide_revision_marks` keys.

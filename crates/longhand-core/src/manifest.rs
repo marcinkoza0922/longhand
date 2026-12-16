@@ -7,10 +7,13 @@ use crate::levels::ManuscriptSettings;
 use crate::num::LossyFrom;
 use crate::research::ImageOverrides;
 
+pub(crate) mod edit;
+pub use edit::set_key;
+
 pub const MANIFEST_FILE: &str = "longhand.toml";
 
 /// Version of the on-disk format this build writes.
-pub const FORMAT_VERSION: u32 = 3;
+pub const FORMAT_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Manifest {

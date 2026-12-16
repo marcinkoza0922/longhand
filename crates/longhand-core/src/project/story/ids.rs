@@ -12,8 +12,8 @@ use std::collections::BTreeSet;
 use super::{StoryReference, StoryTarget, Stored};
 use crate::entity::{EntityMeta, EntityType, FieldKind};
 use crate::finding::{Finding, PlacedFinding};
-use crate::manifest::{MANIFEST_FILE, Manifest};
-use crate::project::{no_entity, no_scene, write_toml};
+use crate::manifest::{MANIFEST_FILE, TimelineSettings};
+use crate::project::{no_entity, no_scene};
 use crate::scene::SceneMeta;
 use crate::story::records::{
     Change, CharacterStates, Event, Fact, RecordKind, RecordRef, SourceHashes, Thread,
@@ -34,7 +34,7 @@ pub(crate) struct Retarget {
     pub entities: Vec<EntityMeta>,
     /// Calendars' new text.
     pub calendars: Vec<(Slug, String)>,
-    pub manifest: Option<Manifest>,
+    pub timeline: Option<TimelineSettings>,
     pub findings: Vec<PlacedFinding>,
     /// The references found, one per field of each thing.
     pub refs: BTreeSet<StoryReference>,
@@ -127,10 +127,10 @@ impl Project {
                 }
             }
             if self.manifest.timeline.calendar.as_ref() == Some(old) {
-                let mut manifest = self.manifest.clone();
-                manifest.timeline.calendar = Some(new.clone());
+                let mut timeline = self.manifest.timeline.clone();
+                timeline.calendar = Some(new.clone());
                 plan.refs.insert(StoryReference::Manifest);
-                plan.manifest = Some(manifest);
+                plan.timeline = Some(timeline);
             }
         }
         plan
@@ -139,6 +139,9 @@ impl Project {
     /// Fail with [`crate::Error::ChangedOnDisk`] if any file the plan
     /// changes changed on disk since it was read.
     pub(crate) fn check_retarget(&self, plan: &Retarget) -> Result<()> {
+        if plan.timeline.is_some() && self.read_current_manifest()?.1.timeline.calendar != self.manifest.timeline.calendar {
+            return Err(crate::Error::ChangedOnDisk(self.root.join(MANIFEST_FILE)));
+        }
         for event in &plan.events {
             self.check_record_on_disk::<Event>(&event.id)?;
         }
@@ -198,18 +201,16 @@ impl Project {
             self.write_finding(placed)?;
             written += 1;
         }
-        let calendars_changed = !plan.calendars.is_empty() || plan.manifest.is_some();
+        let calendars_changed = !plan.calendars.is_empty();
         for (id, text) in plan.calendars {
             write_atomic(&self.calendar_path(&id), text.as_bytes())?;
             self.story.calendar_texts.insert(id, text);
             written += 1;
         }
-        if let Some(manifest) = plan.manifest {
-            write_toml(&self.root.join(MANIFEST_FILE), &manifest, "manifest")?;
-            self.manifest = manifest;
+        if let Some(timeline) = plan.timeline {
+            self.change_section("timeline", |m| &m.timeline, &timeline)?;
             written += 1;
-        }
-        if calendars_changed {
+        } else if calendars_changed {
             self.rebuild_calendars();
         }
         Ok(written)

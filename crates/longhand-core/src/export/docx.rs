@@ -45,8 +45,7 @@ mod style {
     pub const SCENE_SUBHEADING: &str = "SceneSubheading";
     pub const QUOTE: &str = "Quote";
     pub const RAW: &str = "RawText";
-    pub const COVER: &str = "Cover";
-    pub const COVER_TITLE: &str = "CoverTitle";
+    pub use crate::export::manuscript_style::{COVER, COVER_TITLE, END};
     pub const HEADER: &str = "Header";
     pub const FOOTNOTE_TEXT: &str = "FootnoteText";
     pub const FOOTNOTE_REFERENCE: &str = "FootnoteReference";
@@ -192,6 +191,7 @@ fn styles(book: &Book, options: &ManuscriptOptions) -> Vec<Style> {
         paragraph(style::BODY, "Body").indent(Some(0), first_line(INDENT), Some(0), None),
         chapter,
         centered(style::CENTERED, "Centered"),
+        centered(style::END, "Longhand End"),
         centered(style::SCENE_BREAK, "Scene Break").next(style::BODY),
         paragraph(style::QUOTE, "Quote").indent(Some(INDENT), first_line(INDENT), Some(INDENT), None),
         paragraph(style::RAW, "Raw Text").indent(Some(0), first_line(0), Some(0), None),
@@ -271,6 +271,7 @@ impl Writer<'_> {
                 heading.as_str()
             }
             Role::Centered => style::CENTERED,
+            Role::End => style::END,
             Role::SceneBreak => style::SCENE_BREAK,
             Role::Heading(..=2) => style::SCENE_HEADING,
             Role::Heading(_) => style::SCENE_SUBHEADING,

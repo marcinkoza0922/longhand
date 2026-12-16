@@ -16,7 +16,7 @@ use crate::binder::BinderRef;
 use crate::ui_state::UiStateStore;
 use crate::workspace::Workspace;
 
-const SCENE: &str = "manuscript/scenes/untitled-scene.md";
+const SCENE: &str = "manuscript/scenes/untitled-scene.html";
 const NOTES: &str = "annotations/untitled-scene.jsonl";
 const MARA: &str = "codex/characters/mara-voss.md";
 const PROSE: &str = "Mara walked to Dockside. Mara's hands were cold.";
@@ -36,7 +36,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
         "---\nid: mara-voss\ntype: character\nname: Mara Voss\naliases: [Mara]\n---\n\nA smuggler's daughter.\n",
     )
     .unwrap();
-    fs::write(root.join(SCENE), format!("---\nid: untitled-scene\ntitle: Untitled scene\n---\n\n{PROSE}\n")).unwrap();
+    fs::write(root.join(SCENE), format!("<html><head><template id='longhand'>id: untitled-scene\ntitle: Untitled scene\n</template></head><body><p>{PROSE}\n</p></body></html>")).unwrap();
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     (dir, root, workspace, cx)
 }
@@ -169,7 +169,7 @@ fn an_entity_edited_outside_with_unsaved_edits_is_a_conflict(cx: &mut TestAppCon
 fn the_open_scene_edited_outside(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     set_cursor(&workspace, 10, cx);
-    fs::write(root.join(SCENE), format!("---\nid: untitled-scene\ntitle: Untitled scene\n---\n\n{PROSE} Then rain.\n")).unwrap();
+    fs::write(root.join(SCENE), format!("<html><head><template id='longhand'>id: untitled-scene\ntitle: Untitled scene\n</template></head><body><p>{PROSE} Then rain.\n</p></body></html>")).unwrap();
     refresh(&workspace, cx);
     let text = workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).text(cx));
     assert_eq!(text, format!("{PROSE} Then rain.\n"));

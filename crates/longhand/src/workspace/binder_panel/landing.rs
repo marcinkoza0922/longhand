@@ -192,7 +192,13 @@ impl Workspace {
     }
 
     /// Put `item` where it was dropped.
-    pub(in crate::workspace) fn land(&mut self, item: &BinderRef, landing: Landing, cx: &mut Context<Self>) {
+    pub(in crate::workspace) fn land(
+        &mut self,
+        item: &BinderRef,
+        landing: Landing,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match (item, &landing) {
             (BinderRef::Entity(entity), Landing::Group(group)) => return self.move_to_group(entity, group.clone(), cx),
             (BinderRef::Note(path) | BinderRef::NoteFolder(path), Landing::Folder(folder)) => {
@@ -200,24 +206,19 @@ impl Workspace {
             }
             _ => {}
         }
-        let Some(change) = self.before_move(item, cx) else { return };
-        let moved = match (item, landing) {
+        let proposed = match (item, landing) {
             (BinderRef::Scene(scene), Landing::Scene { section, at }) => {
-                self.project.place_scene(scene, Some((&section, at)))
+                self.project.plan_scene_placement(scene, Some((&section, at)))
             }
             (BinderRef::Section(moving), Landing::Beside { section, after }) => {
-                self.project.move_section_beside(moving, &section, after)
+                let mut order = self.project.structure.clone();
+                order.move_section_beside(moving, &section, after, self.project.levels()).map(|()| order)
             }
-            (BinderRef::Section(moving), Landing::Into(section)) => self.project.move_section(moving, Some(&section)),
+            (BinderRef::Section(_), Landing::Into(section)) => {
+                return self.move_into(item, Some(&section), window, cx);
+            }
             _ => return,
         };
-        match moved {
-            Ok(()) => {
-                self.structure_changed(cx);
-                self.select_in_binder(item, cx);
-                self.record_change(change, cx);
-            }
-            Err(e) => self.report_error(e, cx),
-        }
+        self.preview_move(item, proposed, window, cx);
     }
 }

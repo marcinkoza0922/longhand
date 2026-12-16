@@ -98,7 +98,7 @@ pub fn items(
 }
 
 fn scene_title(project: &Project, id: &Slug) -> String {
-    project.scene(id).map(|s| s.meta().title.clone()).unwrap_or_else(|| format!("{id} (missing)"))
+    project.scene(id).map(crate::scene_title::label).unwrap_or_else(|| format!("{id} (missing)"))
 }
 
 fn scene_item(project: &Project, id: &Slug) -> TreeItem {

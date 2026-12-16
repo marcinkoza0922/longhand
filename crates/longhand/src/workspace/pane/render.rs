@@ -44,6 +44,7 @@ impl Workspace {
         let leads = std::ptr::eq(pane, &self.pane);
         let handle = pane.focus.clone();
         let content = self.render_doc(pane.open.as_ref(), cx);
+        let content = self.reading_context(pane, content, cx);
         v_flex()
             .id(side.map_or("pane", |side| if side == "left" { "pane-left" } else { "pane-right" }))
             .size_full()

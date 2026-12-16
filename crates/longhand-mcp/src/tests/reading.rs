@@ -4,7 +4,7 @@
 use std::fs;
 
 use longhand_core::Project;
-use longhand_core::annotation::Annotation;
+use longhand_core::annotation::{Annotation, Kind};
 use serde_json::json;
 
 use super::{Harness, PROSE, sample_project, slug};
@@ -255,7 +255,7 @@ fn lists_annotations_and_proposals() {
 }
 
 #[test]
-fn revision_marks_are_not_listed_and_survive_agent_writes() {
+fn revision_marks_and_writing_aids_are_not_listed_and_survive_agent_writes() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("novel");
     let mut project = sample_project(&root);
@@ -266,17 +266,25 @@ fn revision_marks_are_not_listed_and_survive_agent_writes() {
     // An empty mark: text the writer deleted.
     let at = PROSE.find(" The harbourmaster").unwrap();
     annotations.add(Annotation::revision("dialogue", " Nobody else."), Some(at..at), PROSE);
+    for kind in [Kind::NextTime, Kind::Cut, Kind::SceneVersion] {
+        let mut note = Annotation::new(kind, "human");
+        note.body = "Alternate ending".into();
+        annotations.add(note, Some(at..at), PROSE);
+    }
     project.set_annotations(&dockside, annotations).unwrap();
     let mut h = Harness::serve(dir, root.clone(), Project::open(&root).unwrap(), Options::default());
 
     let listed = h.ok("list_annotations", json!({ "scene": "dockside", "include_closed": true }));
     assert!(!listed.contains("revision") && !listed.contains("morning"), "{listed}");
+    assert!(!listed.contains("Alternate ending"), "{listed}");
     assert!(listed.contains("Too bleak?"), "{listed}");
     let all = h.ok("list_annotations", json!({}));
     assert!(!all.contains("revision"), "{all}");
+    assert!(!all.contains("Alternate ending"), "{all}");
 
     h.ok("add_annotation", json!({ "scene": "dockside", "kind": "comment", "quote": "quay", "body": "Which quay?" }));
     let file = fs::read_to_string(root.join("annotations/dockside.jsonl")).unwrap();
+    assert_eq!(file.matches("Alternate ending").count(), 3);
     assert_eq!(file.matches(r#""kind":"revision""#).count(), 2, "{file}");
     assert!(file.contains(r#""original":"morning""#) && file.contains(r#""original":" Nobody else.""#), "{file}");
     let id = file.lines().find(|l| l.contains("morning")).and_then(|l| l.split('"').nth(3)).unwrap().to_owned();

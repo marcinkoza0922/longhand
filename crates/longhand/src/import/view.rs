@@ -1,11 +1,11 @@
-//! The split view (`docs/design/import-export/import.md`, "DOCX or Markdown"): a
+//! The split view (`docs/design/import-export/import.md`, "DOCX, ODT or Markdown"): a
 //! manuscript read into blocks, the rules that split it on the left, and
 //! the chapters and scenes they make on the right, split again whenever a
 //! rule changes (`split::split` is fast, so there's no debounce).
 //!
-//! It opens in the editor area like Progress. The rules start from
-//! `split::guess_rules`. **Import** and **Cancel** are events for the
-//! workspace, which writes the plan (`workspace/import.rs`).
+//! It opens on the welcome screen or in the editor area. The rules start
+//! from `split::guess_rules`. **Import** and **Cancel** are events for the
+//! app (a new novel) or the workspace (more chapters).
 //!
 //! Keyboard: Tab moves through the rules and the buttons; Enter imports
 //! (a focused control gets it first), Ctrl+Enter imports from anywhere,
@@ -104,9 +104,10 @@ pub struct ImportView {
     scene_at_page_breaks: bool,
     /// What the rules make of the manuscript now.
     plan: ImportPlan,
-    /// The project's.
+    new_project: bool,
     levels: Levels,
     focus: FocusHandle,
+    rules_scroll: ScrollHandle,
     scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -114,7 +115,8 @@ pub struct ImportView {
 impl EventEmitter<ImportViewEvent> for ImportView {}
 
 impl ImportView {
-    pub fn new(name: String, doc: SourceDoc, levels: Levels, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// Without an open project's levels, preview a new novel with the defaults.
+    pub fn new(name: String, doc: SourceDoc, levels: Option<Levels>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let rules = split::guess_rules(&doc);
         let pattern_text = match &rules.chapter {
             ChapterRule::Pattern(p) => p.clone(),
@@ -139,8 +141,10 @@ impl ImportView {
             scene_at_headings: rules.scene_at_headings,
             scene_at_page_breaks: rules.scene_at_page_breaks,
             plan: ImportPlan::default(),
-            levels,
+            new_project: levels.is_none(),
+            levels: levels.unwrap_or_default(),
             focus: cx.focus_handle(),
+            rules_scroll: ScrollHandle::new(),
             scroll: ScrollHandle::new(),
             _subscriptions: vec![subscription],
         };
@@ -210,7 +214,9 @@ impl ImportView {
     // ---- Actions --------------------------------------------------------
 
     fn on_import(&mut self, _: &Import, _: &mut Window, cx: &mut Context<Self>) {
-        cx.emit(ImportViewEvent::Import);
+        if self.plan.scene_count() > 0 {
+            cx.emit(ImportViewEvent::Import);
+        }
     }
 
     /// Whether the view itself has the keyboard, not one of its controls:
@@ -226,7 +232,7 @@ impl ImportView {
 
     fn on_confirm(&mut self, _: &Confirm, window: &mut Window, cx: &mut Context<Self>) {
         if self.has_keys(window, cx) {
-            cx.emit(ImportViewEvent::Import);
+            self.on_import(&Import, window, cx);
         }
     }
 
@@ -340,6 +346,7 @@ impl ImportView {
             }));
         let scenes_count = self.plan.scene_count();
         let import_label = match scenes_count {
+            _ if self.new_project => "Create project…".to_owned(),
             0 => "Import".to_owned(),
             1 => "Import 1 scene".to_owned(),
             n => format!("Import {} scenes", format_count(n)),
@@ -360,10 +367,20 @@ impl ImportView {
                     .disabled(scenes_count == 0)
                     .tooltip(match scenes_count {
                         0 => "There are no scenes to import yet".into(),
+                        _ if self.new_project => crate::keys::tooltip("Choose a folder for the new project", &Import, cx),
                         _ => crate::keys::tooltip("Add these after the project's last chapter", &Import, cx),
                     })
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(ImportViewEvent::Import))),
             );
+        let rules = v_flex()
+            .gap_4()
+            .child(v_flex().gap_2().child(heading("Chapters start at", cx)).child(chapters).child(pattern))
+            .child(v_flex().gap_2().child(heading("Scenes start at", cx)).child(scenes))
+            .child(note(if self.new_project {
+                "Choose where to save the new project once the chapters look right. Your original file stays as it is."
+            } else {
+                "Chapter titles come from the line that starts them. A scene without a heading is called after its chapter."
+            }));
         v_flex()
             .w(px(RULES_WIDTH))
             .flex_none()
@@ -372,14 +389,17 @@ impl ImportView {
             .gap_4()
             .border_r_1()
             .border_color(border)
-            .child(v_flex().gap_2().child(heading("Chapters start at", cx)).child(chapters).child(pattern))
-            .child(v_flex().gap_2().child(heading("Scenes start at", cx)).child(scenes))
-            .child(note(
-                "Chapter titles come from the line that starts them. A scene without a heading is called after \
-                 its chapter.",
-            ))
-            .child(div().flex_1())
-            .child(buttons)
+            .child(
+                div()
+                    .id("import-rules")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.rules_scroll)
+                    .child(rules)
+                    .vertical_scrollbar(&self.rules_scroll),
+            )
+            .child(buttons.flex_none().debug_selector(|| "import-buttons".into()))
     }
 
     fn render_result(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -390,7 +410,7 @@ impl ImportView {
             .h_full()
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
-            .child(h_flex().w_full().justify_center().child(result::column(&self.name, &self.plan, &self.levels, cx)))
+            .child(h_flex().w_full().justify_center().child(result::column(self, cx)))
             .vertical_scrollbar(&self.scroll)
     }
 }

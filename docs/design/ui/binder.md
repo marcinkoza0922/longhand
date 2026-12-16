@@ -52,7 +52,9 @@ in [its sections](../sections/README.md).
   threshold), and a press that does isn't a click, so clicking never moves
   anything and dragging never opens anything.
 - A move is the same one that Move to… or `Alt+Up` makes, in one step, and
-  what moved is selected. See [Undo](#undo).
+  what moved is selected. If the move changes what the reader or a POV
+  knows, [a preview](../improvements/story-continuity.md#before-moving)
+  asks first. See [Undo](#undo).
 
 One row at a time. Selecting several was left out: the binder's selection
 is what every command acts on, and each would need to say what it does with

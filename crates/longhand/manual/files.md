@@ -5,6 +5,8 @@ A Longhand project is an ordinary folder of text files. Everything that
 matters is in it, in formats you can read and edit with any text editor,
 and Longhand keeps it all under version control so nothing is lost.
 
+This version opens **format 4** projects with HTML scenes. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
+
 ## The project folder
 <!-- keywords: folder structure, directory layout, where is my novel saved -->
 
@@ -12,7 +14,7 @@ and Longhand keeps it all under version control so nothing is lost.
 |---|---|
 | `longhand.toml` | The project's title, author and settings (see [Configuration](configuration.md#longhandtoml)). Opening this file opens the project. |
 | `manuscript/structure.toml` | The order of [parts, chapters and scenes](#the-manuscripts-structure). |
-| `manuscript/scenes/<id>.md` | One scene per file: its details (title, POV, status, …) at the top, then the prose. |
+| `manuscript/scenes/<id>.html` | One scene per file: its details (title, POV, status, …) at the top, then the prose. |
 | `codex/types/<type>.toml` | The Codex's types: the fields and [groups](codex.md#groups) each kind of entry has. |
 | `codex/<plural>/<id>.md` | Codex entries, such as `codex/characters/mara-voss.md`. |
 | `codex/calendars/<id>.toml` | Your calendars. |
@@ -20,7 +22,7 @@ and Longhand keeps it all under version control so nothing is lost.
 | `knowledge/<id>.toml` | Facts: who knows what, and from when. |
 | `threads/<id>.toml` | Plot threads. |
 | `findings/<id>.toml` | Problems found in the story: contradictions, plot holes, loose ends (see [Findings](story.md#findings)). |
-| `annotations/<scene>.jsonl` | Comments, suggestions and link overrides for a scene, one per line. |
+| `annotations/<scene>.jsonl` | Comments, suggestions, link overrides, revision marks, reminders, cuts and scene versions, one per line. |
 | `proposals/<id>.toml` | Changes agents proposed to your Codex and story, waiting for review. |
 | `stats/sessions.jsonl` | Your writing sessions, one per line. |
 | `exports/` | Files you exported (see [Import and export](export.md#the-exports-folder)). It is in `.gitignore`, so exports aren't versioned. |

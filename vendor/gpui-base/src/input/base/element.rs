@@ -1355,6 +1355,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                 .as_ref()
                 .is_some_and(|old| old.line_height != line_height);
         let reveal_on_resize = resized
+            && state.reflow_anchor.is_none() // longhand: already keeping a row in place
             && state.deferred_scroll_offset.is_none()
             && state.deferred_scroll_y_f64.is_none()
             && state.focus_handle.is_focused(window)
@@ -1414,6 +1415,23 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
             );
         }
 
+        // longhand: only now do we know the new wraps and row heights.
+        // Leave an intervening edit or selection change to normal reveal.
+        if let Some((offset, affinity, y)) = state.reflow_anchor
+            && state.last_selected_range == Some(*state.active_selection())
+            && offset <= state.text.len()
+        {
+            let map = &state.display_map;
+            let row = map.offset_to_display_row(offset, affinity);
+            let height = f64::from(map.display_row_height(row)) * line_height_f64;
+            let top = y.clamp(0.0, (input_height_f64 - height).max(0.0));
+            let target = top - map.display_row_top(row) * line_height_f64;
+            return (
+                clamp_vertical_scroll_offset_f64(target, scroll_height_f64, input_height_f64),
+                false,
+                false,
+            );
+        }
         let mut scroll_y = initial_y_f64;
         let mut resize_reveal_owned = false;
 
@@ -4712,6 +4730,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
             state.update_scroll_offset_parts(cursor_scroll_offset.x, final_scroll_y_f64, cx);
             state.deferred_scroll_offset = None;
             state.deferred_scroll_y_f64 = None;
+            state.reflow_anchor = None; // longhand: one layout only
 
             // Layout consumers need changed geometry, not another notification
             // for every paint of an unchanged input.

@@ -12,12 +12,10 @@ use super::{CONTEXT, Column, OutlineView};
 use crate::binder::{BinderRef, ManuscriptView};
 use crate::manuscript::FIELD_CONTEXT;
 use crate::manuscript::cards::{thousands_of, thread_dots, words};
+use crate::manuscript::controls;
 use crate::story::StoryEvent;
-use crate::story::toolbar::header;
 use crate::view_switcher::view_title;
 
-/// Narrower than this, the table scrolls sideways.
-const MIN_WIDTH: f32 = 860.;
 const ROW_H: f32 = 30.;
 
 /// How wide a column is: so many pixels, or a share of what is left.
@@ -53,6 +51,19 @@ fn cell(column: Column) -> Div {
 }
 
 impl OutlineView {
+    /// Shrink the scrolling area along with the visible columns. Leave room
+    /// for the title and synopsis in the same proportions as their cells.
+    fn min_width(&self) -> Pixels {
+        let columns: f32 = self
+            .columns()
+            .map(|c| match width(c) {
+                Width::Fixed(w) => w,
+                Width::Share(share) => share * 36.,
+            })
+            .sum();
+        px(columns + 16.)
+    }
+
     fn render_titles(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let (muted, hover, fg) = (theme.muted_foreground, theme.list_hover, theme.foreground);
@@ -65,7 +76,7 @@ impl OutlineView {
             .border_color(theme.border)
             .text_xs()
             .text_color(muted)
-            .children(Column::ALL.map(|column| {
+            .children(self.columns().map(|column| {
                 let sort = self.sort.filter(|sort| sort.column == column);
                 cell(column)
                     .id(column.key())
@@ -94,6 +105,7 @@ impl OutlineView {
     fn render_row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.rows.get(ix).cloned() {
             Some(Line::Heading(heading)) => render_heading(ix, &heading, cx),
+            Some(Line::Gap(gap)) => controls::gap(gap, cx).into_any_element(),
             Some(Line::Scene(scene)) => match self.manuscript.scenes.get(scene).cloned() {
                 Some(scene) => self.render_scene(&scene, self.focus.is_focused(window), cx),
                 None => div().into_any_element(),
@@ -118,7 +130,7 @@ impl OutlineView {
             .text_sm()
             .when(selected, |this| this.bg(active))
             .when(!selected, |this| this.hover(|s| s.bg(hover)))
-            .children(Column::ALL.map(|column| {
+            .children(self.columns().map(|column| {
                 let id = scene.id().clone();
                 let here = selected && self.column == column;
                 let editing = self.editing.as_ref().filter(|e| here && e.scene == id && e.column == column);
@@ -176,7 +188,7 @@ impl OutlineView {
                 .min_w_0()
                 .gap_2()
                 .items_baseline()
-                .child(text(scene.meta.title.clone()).font_medium())
+                .child(text(scene.label.clone()).font_medium())
                 // Sorted, it isn't under its chapter.
                 .when(self.sort.is_some(), |this| this.child(text(scene.chapter.clone()).text_xs().text_color(muted)))
                 .into_any_element(),
@@ -245,7 +257,7 @@ impl Render for OutlineView {
             .w_full()
             .overflow_x_scroll()
             .child(
-                v_flex().size_full().min_w(px(MIN_WIDTH)).child(self.render_titles(cx)).child(
+                v_flex().size_full().min_w(self.min_width()).child(self.render_titles(cx)).child(
                     div()
                         .relative()
                         .flex_1()
@@ -260,14 +272,15 @@ impl Render for OutlineView {
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
-            .child(
-                header(cx)
-                    .child(view_title(self.switcher.as_ref(), ManuscriptView::Outline))
-                    .child(crate::manuscript::cards::new_scene_button(&self.focus, cx))
-                    .children(
-                        error.map(|why| div().min_w_0().truncate().text_xs().text_color(cx.theme().danger).child(why)),
-                    ),
-            )
+            .child(controls::header(
+                view_title(self.switcher.as_ref(), ManuscriptView::Outline),
+                &self.manuscript,
+                None,
+                self.legend,
+                &self.focus,
+                cx,
+            ))
+            .children(error.map(|why| div().px_3().truncate().text_xs().text_color(cx.theme().danger).child(why)))
             .child(Self::actions(table, cx))
     }
 }

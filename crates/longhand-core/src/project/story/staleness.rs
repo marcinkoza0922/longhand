@@ -7,7 +7,7 @@ use super::{Stored, no_record, no_ref};
 use crate::fsutil::write_atomic;
 use crate::story::records::{Event, Fact, RecordRef, SourceHashes, StoryRecord, Thread};
 use crate::story::stale::{StaleRecord, prose_hash, stale_sources};
-use crate::{Project, Result, Slug};
+use crate::{Error, Project, Result, Slug};
 
 impl Project {
     /// The hash of a scene's prose as it is now ([`crate::story::stale::prose_hash`]).
@@ -32,11 +32,43 @@ impl Project {
         self.all_source_hashes().filter(|(_, hashes)| hashes.contains_key(scene)).map(|(r, _)| r).collect()
     }
 
+    /// Explicitly link a fact to the current prose, or stop tracking that
+    /// source. Never silently refresh a link that is already stale.
+    pub fn track_fact_source(&mut self, fact: &Slug, scene: &Slug, track: bool) -> Result<()> {
+        let record = RecordRef::Fact(fact.clone());
+        let mut hashes = self.source_hashes_of(&record).ok_or_else(|| no_ref(&record))?.clone();
+        if hashes.contains_key(scene) == track {
+            return Ok(());
+        }
+        if track {
+            self.check_source(scene)?;
+            let hash = self.scene_hash(scene).ok_or_else(|| super::super::no_scene(scene))?;
+            hashes.insert(scene.clone(), hash);
+        } else {
+            hashes.remove(scene);
+        }
+        self.set_source_hashes(&record, hashes)
+    }
+
+    /// A review must not certify a newer file or mistake a parse failure
+    /// for a deletion while waiting for the folder watcher.
+    fn check_source(&self, scene: &Slug) -> Result<()> {
+        let path = self.scene_path(scene);
+        let disk = super::super::read_if_exists(&path)?;
+        if disk != self.scene(scene).map(crate::scene::SceneFile::to_text) {
+            return Err(Error::ChangedOnDisk(path));
+        }
+        Ok(())
+    }
+
     /// Restamp a record's changed sources with their current hashes and
     /// drop the missing ones; provenance stays. Fails with
     /// [`Error::ChangedOnDisk`] if its file changed since it was read.
     pub fn mark_up_to_date(&mut self, record: &RecordRef) -> Result<()> {
         let hashes = self.source_hashes_of(record).ok_or_else(|| no_ref(record))?;
+        for scene in hashes.keys() {
+            self.check_source(scene)?;
+        }
         let fresh: SourceHashes =
             hashes.keys().filter_map(|scene| Some((scene.clone(), self.scene_hash(scene)?))).collect();
         if &fresh == hashes {
@@ -70,6 +102,11 @@ impl Project {
 
     fn restamp<R: Stored>(&mut self, id: &Slug, hashes: SourceHashes) -> Result<()> {
         self.check_record_on_disk::<R>(id)?;
+        // Restamping must never recreate a file deleted during review.
+        let path = self.record_path::<R>(id);
+        if !path.is_file() {
+            return Err(Error::ChangedOnDisk(path));
+        }
         let mut record = self.record::<R>(id).cloned().ok_or_else(|| no_record(R::KIND, id))?;
         *record.source_hashes_mut() = hashes;
         self.put_record(record).map(|_| ())

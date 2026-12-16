@@ -60,7 +60,7 @@ fn load() -> Sample {
     let structure: Structure =
         toml::from_str(&fs::read_to_string(sample("manuscript/structure.toml")).unwrap()).unwrap();
     let reading: Vec<Slug> = structure.scenes().cloned().collect();
-    let scenes: Vec<SceneFile> = files("manuscript/scenes", "md")
+    let scenes: Vec<SceneFile> = files("manuscript/scenes", "html")
         .into_values()
         .map(|(path, text)| SceneFile::parse(&path, &text, || unreachable!()).unwrap())
         .collect();

@@ -165,9 +165,9 @@ impl Workspace {
         }
         self.refresh_from_disk(window, cx);
         if let BinderRef::Scene(scene) = &change.item
-            && let Some(doc) = self.manuscript().filter(|doc| doc.has_scenes())
+            && self.manuscript().is_some_and(|doc| doc.has_scenes())
         {
-            doc.reveal(scene, cx);
+            self.reveal_created_scene(scene, cx);
             self.pane.story_selection = self.view_selection(cx);
         }
         self.select_in_binder(&change.item, cx);

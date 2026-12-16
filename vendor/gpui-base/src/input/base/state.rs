@@ -469,6 +469,10 @@ impl PrepaintCaretGeometry {
     }
 }
 
+// longhand: adjust a direct edit before it reaches history and annotations.
+// The optional direction describes a collapsed Backspace (true) or Delete.
+type InteractiveEdit = fn(&str, Range<usize>, &str, Option<bool>) -> (Range<usize>, String, usize);
+
 /// The shared text-editing engine behind [`crate::input::InputState`],
 /// [`crate::input::TextareaState`] and [`crate::input::EditorState`].
 ///
@@ -600,6 +604,8 @@ pub struct InputBaseState<M: InputModeKind> {
     /// Authoritative `f64` vertical scroll offset (`<= 0.0`) to preserve precision past `2^24` px.
     pub(crate) scroll_y_f64: f64,
     pub(crate) deferred_scroll_y_f64: Option<f64>,
+    // longhand: byte, wrap affinity and viewport y to keep through one reflow.
+    pub(super) reflow_anchor: Option<(usize, bool, f64)>,
     pub(crate) last_synced_handle_y: Cell<Pixels>,
     /// Authoritative `f64` scrollable height in pixels.
     pub(crate) scroll_height_f64: f64,
@@ -675,6 +681,8 @@ pub struct InputBaseState<M: InputModeKind> {
     _pending_update: bool,
     /// A flag to indicate if we should ignore the next completion event.
     pub(super) silent_replace_text: bool,
+    // longhand: a host may need to balance invisible markup at the selection.
+    interactive_edit: Option<InteractiveEdit>,
     /// A flag to indicate if we should emit InputEvents.
     pub(super) emit_events: bool,
 
@@ -1154,6 +1162,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             scroll_size: gpui::size(px(0.), px(0.)),
             scroll_y_f64: 0.0,
             deferred_scroll_y_f64: None,
+            reflow_anchor: None,
             last_synced_handle_y: Cell::new(px(0.)),
             scroll_height_f64: 0.0,
             editor_scrollbar_snapshot: Cell::new(None),
@@ -1183,6 +1192,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             completion_inserting: false,
             overlay_action_handler: None,
             silent_replace_text: false,
+            interactive_edit: None,
             emit_events: true,
             _subscriptions,
             _pending_update: false,
@@ -1512,6 +1522,12 @@ impl<M: InputModeKind> InputBaseState<M> {
             let end = this.active_selection().end;
             this.set_cursor_to(end);
         });
+    }
+
+    // longhand: this hook sees single-selection user edits only. Programmatic
+    // replacements, composition and undo/redo already have their exact edits.
+    pub fn set_interactive_edit(&mut self, edit: Option<InteractiveEdit>) {
+        self.interactive_edit = edit;
     }
 
     /// Replace text at the current cursor position.
@@ -2351,7 +2367,15 @@ impl<M: InputModeKind> InputBaseState<M> {
 
         let was_silent = self.silent_replace_text;
         self.silent_replace_text = silent;
-        self.replace_text_in_range(None, "", window, cx);
+        // longhand: include word and line deletes, even when silent.
+        let direction = match intent {
+            EditIntent::Backspace => Some(true),
+            EditIntent::DeleteForward => Some(false),
+            EditIntent::Typing | EditIntent::Atomic => None,
+        };
+        if !self.adjust_interactive_edit(self.selected_range(), "", direction, window, cx) {
+            self.replace_text_in_range(None, "", window, cx);
+        }
         self.silent_replace_text = was_silent;
         self.undo_manager
             .record_selections(cursors, self.selections.iter().copied().collect());
@@ -3954,6 +3978,32 @@ impl<M: InputModeKind> InputBaseState<M> {
         self.effective_scroll_y_f64()
     }
 
+    /// longhand: keep the cursor's row at the same height when the host
+    /// changes wrapping or spacing. If scrolled away, follow the text in
+    /// the middle of the viewport instead. An explicit scroll wins.
+    pub fn keep_place_on_reflow(&mut self) {
+        let (Some(bounds), Some(height)) = (self.last_bounds, self.line_height()) else {
+            return;
+        };
+        let line = f64::from(f32::from(height));
+        let viewport = f64::from(f32::from(bounds.size.height));
+        if line <= 0.0 || viewport <= 0.0 {
+            return;
+        }
+        let scroll = self.scroll_y_f64();
+        let map = &self.display_map;
+        let cursor = self.cursor();
+        let row = map.offset_to_display_row(cursor, self.cursor_line_end_affinity);
+        let y = map.display_row_top(row) * line + scroll;
+        self.reflow_anchor = if y >= 0.0 && y + f64::from(map.display_row_height(row)) * line <= viewport {
+            Some((cursor, self.cursor_line_end_affinity, y))
+        } else {
+            let (offset, affinity) = self.index_for_mouse_position(bounds.center());
+            let row = map.offset_to_display_row(offset, affinity);
+            Some((offset, affinity, map.display_row_top(row) * line + scroll))
+        };
+    }
+
     /// Set vertical scroll offset in `f64` pixels without `f32` quantization.
     pub fn set_scroll_y_f64(&mut self, y: f64, cx: &mut Context<Self>) {
         let x = self
@@ -4911,6 +4961,39 @@ impl<M: InputModeKind> InputBaseState<M> {
         })
     }
 
+    // longhand: only a changed replacement needs special handling. Record
+    // the original selection and the caret between the new style markers.
+    fn adjust_interactive_edit(
+        &mut self,
+        range: Range<usize>,
+        text: &str,
+        backward: Option<bool>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(adjust) = self.interactive_edit else { return false };
+        if self.replaying_history || self.ime_marked_range.is_some() || !self.selections.is_single() {
+            return false;
+        }
+        let (target, replacement, caret) = adjust(&self.text.to_string(), range.clone(), text, backward);
+        if target == range && replacement == text {
+            return false;
+        }
+        if target.is_empty() && replacement.is_empty() {
+            return true;
+        }
+        let before = *self.active_selection();
+        self.undo_manager.set_pending_intent(EditIntent::Atomic);
+        self.replace_text_in_ranges(&[(target, replacement)], window, cx);
+        self.set_cursor_to(caret);
+        self.update_preferred_column();
+        self.undo_manager.record_selections(
+            vec![before],
+            self.selections.iter().copied().collect(),
+        );
+        true
+    }
+
     /// Replace text in range in silent.
     ///
     /// This will not trigger any UI interaction, such as auto-completion.
@@ -5365,6 +5448,17 @@ impl<M: InputModeKind> EntityInputHandler for InputBaseState<M> {
             }))
             .unwrap_or(self.selected_range());
         let range = self.normalize_token_range(range);
+
+        // longhand: give the host replacements, paragraph breaks and
+        // whitespace typed beside a token. Ordinary typing stays native.
+        if !self.silent_replace_text && range_utf16.is_none() && !new_text.is_empty()
+            && (!range.is_empty() || new_text.contains('\n') || new_text.trim().is_empty()
+                && (self.token_spans().binary_search_by_key(&range.start, |s| s.range().start).is_ok()
+                    || self.token_spans().binary_search_by_key(&range.start, |s| s.range().end).is_ok()))
+            && self.adjust_interactive_edit(range.clone(), new_text, None, window, cx)
+        {
+            return;
+        }
 
         // Skip-over as a pure cursor move: a typed closer that already follows
         // the cursor moves past it without touching text or history, so Undo

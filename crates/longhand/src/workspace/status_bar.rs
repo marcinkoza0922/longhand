@@ -188,6 +188,7 @@ impl Workspace {
                 .map(|(label, color)| div().max_w(px(320.)).truncate().text_color(color).child(label)))
             .children(self.render_push_status(cx))
             .children(self.render_zoom(cx))
+            .child(self.render_layout(cx))
             .child(
                 Button::new("view-mode")
                     .ghost()

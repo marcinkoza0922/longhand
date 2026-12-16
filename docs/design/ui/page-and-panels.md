@@ -41,8 +41,8 @@ especially, the page didn't read as a page.
   toolbar spans the pane above the sheet, in the panel color, as today.
 - **Focus mode** keeps the sheet on the desk: there is still an edge to
   the page when everything else is hidden. With the panels gone the sheet
-  is wider: `[focus] measure`, 120 characters, or `[prose] measure` if
-  that is more (at 70 it was lost on a large screen). Dimming and typewriter
+  uses `[focus] measure`, 120 characters, or the current
+  [layout's](../improvements/layouts.md) line length if that is more. Dimming and typewriter
   scrolling are unchanged; typewriter scrolling's room after the last line
   is inside the sheet.
 - Each editor pane, when there are splits, has its own sheet.

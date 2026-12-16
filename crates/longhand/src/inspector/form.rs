@@ -72,15 +72,15 @@ impl Inspector {
     }
 
     pub(super) fn render_form(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let title_note = self.title_empty.then(|| ("A scene needs a title; the last one is kept.".into(), c.danger));
         let shown = if self.more { MoreFields::ALL } else { self.needed };
         v_flex()
             .gap_2()
             .px_1()
-            .child(field("Title", Input::new(&self.title).small().aria_label("Title"), title_note, c))
+            .child(field("Title", Input::new(&self.title).small().aria_label("Title"), None, c))
             .child(field("Status", Select::new(&self.status).small().accessibility_label("Status"), None, c))
             .child(field("POV", self.render_pov(&info.meta, cx), None, c))
-            .child(field("Synopsis", Textarea::new(&self.synopsis).small().aria_label("Synopsis"), None, c))
+            .child(field("Synopsis", Textarea::new(&self.synopsis).small().aria_label("Synopsis"), None, c)
+                .debug_selector(|| "inspector-synopsis".into()))
             .when(shown.goal, |this| {
                 this.child(self.render_goal_field(info, c).debug_selector(|| "inspector-goal".into()))
             })

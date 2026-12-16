@@ -103,7 +103,8 @@ impl Project {
                 }
                 annotation.target = Some(target.clone());
             }
-            Kind::Comment | Kind::NoLink | Kind::Revision | Kind::Other(_) => {}
+            Kind::Comment | Kind::NoLink | Kind::Revision | Kind::NextTime | Kind::Cut
+            | Kind::SceneVersion | Kind::Other(_) => {}
         }
 
         let id = set.add(annotation, range, &prose);
@@ -144,7 +145,8 @@ impl Project {
             Kind::Suggestion => {
                 set.update(id, |a| a.status = Status::Rejected);
             }
-            other @ (Kind::Link | Kind::NoLink | Kind::Revision | Kind::Other(_)) => {
+            other @ (Kind::Link | Kind::NoLink | Kind::Revision | Kind::NextTime | Kind::Cut
+            | Kind::SceneVersion | Kind::Other(_)) => {
                 return Err(invalid(format!(
                     "{id} is a {}; only comments and suggestions can be resolved",
                     kind_name(&other)
@@ -163,6 +165,9 @@ fn kind_name(kind: &Kind) -> &str {
         Kind::Link => "link",
         Kind::NoLink => "no-link",
         Kind::Revision => "revision mark",
+        Kind::NextTime => "reminder",
+        Kind::Cut => "cut",
+        Kind::SceneVersion => "scene version",
         Kind::Other(other) => other,
     }
 }

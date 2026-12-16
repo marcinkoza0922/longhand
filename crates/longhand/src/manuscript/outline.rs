@@ -12,7 +12,7 @@ use longhand_core::{Project, Slug};
 
 pub use self::columns::Column;
 use self::editing::Editing;
-use super::model::{Line, Manuscript, Pending};
+use super::model::{Filters, Line, Manuscript, Pending};
 use super::{
     EditSelected, MoveDown, MoveFirst, MoveLast, MoveLeft, MovePageDown, MovePageUp, MoveRight, MoveUp, OpenSelected,
     SortByColumn, StopEditing,
@@ -40,6 +40,8 @@ pub struct OutlineView {
     /// What is listed: the manuscript's lines, or its scenes sorted.
     rows: Vec<Line>,
     sort: Option<Sort>,
+    hidden: Vec<Column>,
+    legend: bool,
     selected: Option<Slug>,
     column: Column,
     list: ListState,
@@ -58,6 +60,8 @@ impl OutlineView {
             manuscript,
             rows: Vec::new(),
             sort: None,
+            hidden: Vec::new(),
+            legend: false,
             column: Column::Title,
             list: ListState::new(0, ListAlignment::Top, px(400.)),
             editing: None,
@@ -74,31 +78,36 @@ impl OutlineView {
         self.selected.as_ref()
     }
 
-    pub fn project_changed(&mut self, project: &Project, pending: &Pending, cx: &mut Context<Self>) {
+    pub fn project_changed(&mut self, manuscript: Manuscript, cx: &mut Context<Self>) {
         let place = self.selected_row();
-        self.manuscript = Manuscript::of(project, pending);
-        // A row stays where it is while the writer types in it, even if what
-        // they type sorts it elsewhere.
-        if self.editing.is_none() || self.rows.len() != self.row_count() {
-            self.relist();
-        }
+        let filtered = self.manuscript.planning.filters != manuscript.planning.filters;
+        self.manuscript = manuscript;
         if self.editing.as_ref().is_some_and(|editing| self.manuscript.scene(&editing.scene).is_none()) {
             self.editing = None;
         }
-        if self.selected.as_ref().is_none_or(|id| self.manuscript.scene(id).is_none()) {
-            let row = place.unwrap_or(0).min(self.rows.len().saturating_sub(1));
+        self.rebuild(place, filtered, cx);
+    }
+
+    pub(super) fn rebuild(&mut self, place: Option<usize>, filtered: bool, cx: &mut Context<Self>) {
+        self.relist();
+        if self.selected_row().is_none() {
+            let row = if filtered { 0 } else { place.unwrap_or(0).min(self.rows.len().saturating_sub(1)) };
             let near = self.rows.iter().skip(row).chain(self.rows.iter().take(row).rev());
             let scene = near.clone().find_map(|line| self.scene_on(line));
             self.select(scene, cx);
-        } else if self.selected_row() != place {
+        } else if filtered || self.selected_row() != place {
             self.scroll_to_selection();
         }
         cx.notify();
     }
 
+    pub fn shows(&self, scene: &Slug) -> bool {
+        self.manuscript.position(scene).is_some_and(|ix| self.rows.contains(&Line::Scene(ix)))
+    }
+
     /// Select a scene and bring its row into view.
     pub fn reveal(&mut self, scene: &Slug, cx: &mut Context<Self>) {
-        if self.manuscript.scene(scene).is_some() {
+        if self.shows(scene) {
             self.select(Some(scene.clone()), cx);
         }
     }
@@ -108,6 +117,9 @@ impl OutlineView {
     pub fn view_state(&self) -> toml::Table {
         let mut state = toml::Table::new();
         state.insert("column".into(), self.column.key().into());
+        state.insert("legend".into(), self.legend.into());
+        let hidden = self.hidden.iter().map(|c| c.key().into()).collect();
+        state.insert("hidden".into(), toml::Value::Array(hidden));
         if let Some(sort) = self.sort {
             state.insert("sort".into(), sort.column.key().into());
             state.insert("descending".into(), sort.descending.into());
@@ -120,26 +132,45 @@ impl OutlineView {
         self.column = column("column").unwrap_or(Column::Title);
         let descending = state.get("descending").and_then(toml::Value::as_bool).unwrap_or(false);
         self.sort = column("sort").map(|column| Sort { column, descending });
+        self.legend = state.get("legend").and_then(toml::Value::as_bool).unwrap_or_default();
+        self.hidden = state
+            .get("hidden")
+            .and_then(toml::Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|key| Column::from_key(key.as_str()?))
+            .filter(|c| *c != Column::Title)
+            .collect();
+        self.check_columns();
         self.relist();
         cx.notify();
     }
 
     // ---- The rows -------------------------------------------------------------------
 
-    fn row_count(&self) -> usize {
-        if self.sort.is_some() { self.manuscript.scenes.len() } else { self.manuscript.lines.len() }
-    }
-
     fn relist(&mut self) {
+        let editing = self.editing.as_ref().map(|edit| &edit.scene);
         self.rows = match self.sort {
-            None => self.manuscript.lines.clone(),
+            None => self.manuscript.visible_lines(editing),
             Some(sort) => {
-                let order = columns::sorted(&self.manuscript.scenes, sort.column, sort.descending);
+                let mut order = columns::sorted(&self.manuscript.scenes, sort.column, sort.descending);
+                order.retain(|ix| self.manuscript.scenes.get(*ix).is_some_and(|s| self.manuscript.visible(s, editing)));
+                // Keep the edited row in place until the field is left, even
+                // when its sort key changes.
+                if let Some(id) = editing
+                    && let Some(index) = self.manuscript.position(id)
+                    && let Some(old) = self.rows.iter().position(|row| row == &Line::Scene(index))
+                    && let Some(new) = order.iter().position(|ix| *ix == index)
+                {
+                    order.remove(new);
+                    order.insert(old.min(order.len()), index);
+                }
                 order.into_iter().map(Line::Scene).collect()
             }
         };
         if self.list.item_count() != self.rows.len() {
-            let top = self.list.logical_scroll_top();
+            let mut top = self.list.logical_scroll_top();
+            top.item_ix = top.item_ix.min(self.rows.len().saturating_sub(1));
             self.list.reset(self.rows.len());
             self.list.scroll_to(top);
         } else {
@@ -168,7 +199,7 @@ impl OutlineView {
     fn scene_on(&self, line: &Line) -> Option<Slug> {
         match line {
             Line::Scene(ix) => self.manuscript.scenes.get(*ix).map(|scene| scene.id().clone()),
-            Line::Heading(_) => None,
+            Line::Heading(_) | Line::Gap(_) => None,
         }
     }
 
@@ -189,10 +220,8 @@ impl OutlineView {
 
     fn scroll_to_selection(&self) {
         let Some(row) = self.selected_row() else { return };
-        if row.checked_sub(1).is_some_and(|above| matches!(self.rows.get(above), Some(Line::Heading(_)))) {
-            self.list.scroll_to_reveal_item(row - 1);
-        }
-        self.list.scroll_to_reveal_item(row);
+        let heading = row.checked_sub(1).is_some_and(|above| matches!(self.rows.get(above), Some(Line::Heading(_))));
+        super::show_row(&self.list, row, heading);
     }
 
     /// Move the selection `by` scenes, past the headings.
@@ -206,9 +235,10 @@ impl OutlineView {
     }
 
     fn step_column(&mut self, right: bool, cx: &mut Context<Self>) {
-        let at = Column::ALL.iter().position(|column| *column == self.column).unwrap_or(0);
+        let columns: Vec<_> = self.columns().collect();
+        let at = columns.iter().position(|column| *column == self.column).unwrap_or(0);
         let at = if right { at + 1 } else { at.saturating_sub(1) };
-        if let Some(column) = Column::ALL.get(at) {
+        if let Some(column) = columns.get(at) {
             self.column = *column;
             self.editing = None;
             cx.notify();
@@ -238,6 +268,16 @@ impl OutlineView {
             .on_action(cx.listener(|this, _: &EditSelected, window, cx| this.edit_cell(window, cx)))
             .on_action(cx.listener(|this, _: &StopEditing, window, cx| this.stop_editing(window, cx)))
             .on_action(cx.listener(|this, _: &SortByColumn, _, cx| this.sort_by(this.column, cx)))
+            .on_action(cx.listener(|this, _: &super::FilterScenes, window, cx| this.manuscript.pick_filter(window, cx)))
+            .on_action(
+                cx.listener(|_, _: &super::ClearFilters, _, cx| cx.emit(StoryEvent::FilterScenes(Filters::default()))),
+            )
+            .on_action(cx.listener(|this, _: &super::ChooseColumns, window, cx| this.pick_column(window, cx)))
+            .on_action(cx.listener(|this, _: &super::ToggleThreadLegend, _, cx| {
+                this.legend = !this.legend;
+                cx.emit(StoryEvent::StateChanged);
+                cx.notify();
+            }))
     }
 }
 

@@ -98,8 +98,8 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         assert_eq!(names, ["File", "Edit", "Format", "View", "Go", "Story", "Revise", "Help"]);
         let file = labels(find(&menus, "File"));
         assert_eq!(
-            &file[..6],
-            ["New Project…", "Open Project…", "Open Recent >", "Open Archive…", "Close Project", "-"]
+            &file[..7],
+            ["New Project…", "New Project on Cards…", "Open Project…", "Open Recent >", "Open Archive…", "Close Project", "-"]
         );
         assert_eq!(file.last().map(String::as_str), Some("Quit"));
         let settings = file.iter().position(|l| l == "Settings…").expect("File has Settings…");
@@ -110,8 +110,16 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         );
         let revise = find(&menus, "Revise");
         assert_eq!(
+            labels(submenu(find(&menus, "Edit"), "Next Time")),
+            ["Leave a Reminder…", "Jump to Reminder", "Dismiss Reminder"]
+        );
+        assert_eq!(
             labels(revise),
             [
+                "Move Selection to Cuts",
+                "Save Scene Version…",
+                "Scene Cuts…",
+                "-",
                 "Start Revision Pass…",
                 "Stop Revision Pass",
                 "Manage Passes >",
@@ -147,8 +155,9 @@ fn the_welcome_screen_has_file_view_and_help(cx: &mut TestAppContext) {
         assert_eq!(names, ["File", "View", "Help"]);
         assert_eq!(
             labels(find(&menus, "File")),
-            ["New Project…", "Open Project…", "Open Recent >", "Open Archive…", "-", "Import >", "-", "Settings…", "Quit"]
+            ["New Project…", "New Project on Cards…", "Open Project…", "Open Recent >", "Open Archive…", "-", "Import >", "-", "Settings…", "Quit"]
         );
+        assert_eq!(labels(submenu(find(&menus, "File"), "Import")), ["Manuscript…", "Scrivener Project…"]);
         assert_eq!(labels(find(&menus, "View")), ["Color Theme…", "Keymap >"]);
         let help = labels(find(&menus, "Help"));
         assert_eq!(help, ["Manual", "Search the Manual…", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand"]);
@@ -223,6 +232,21 @@ fn separators_only_between_items() {
         })
         .collect();
     assert_eq!(shown, ["a", "-", "b"]);
+}
+
+#[gpui::test]
+fn layout_menu_checks_only_the_active_layout(cx: &mut TestAppContext) {
+    use crate::ui_state::Layout;
+    init(Preset::Standard, cx);
+    cx.update(|cx| {
+        for layout in [Layout::Writing, Layout::Reviewing] {
+            cx.set_global(layout);
+            let menus = build(Options { project: true, mnemonics: false }, cx);
+            let items = labels(submenu(find(&menus, "View"), "Layout"));
+            let checked = items.into_iter().filter(|s| s.ends_with(" *")).collect::<Vec<_>>();
+            assert_eq!(checked, [format!("{} *", layout.label())]);
+        }
+    });
 }
 
 #[gpui::test]

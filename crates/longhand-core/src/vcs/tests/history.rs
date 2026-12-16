@@ -14,7 +14,7 @@ fn log_of_the_project_and_of_a_file() {
     let first = commit(&mut vcs, &author());
     fs::write(root.join("notes.md"), "a note").unwrap();
     let second = commit(&mut vcs, &author());
-    fs::write(root.join(SCENES_DIR).join("dockside.md"), "The ship came in late.").unwrap();
+    fs::write(root.join(SCENES_DIR).join("dockside.html"), "The ship came in late.").unwrap();
     let third = commit(&mut vcs, &Author::agent("claude-code"));
 
     let all = history::log(&root, None, 100).unwrap();
@@ -25,7 +25,7 @@ fn log_of_the_project_and_of_a_file() {
     assert_eq!(all.commits[1].agent, None);
     assert_eq!(all.commits[2].summary, "Created project");
 
-    let scene = history::log(&root, Some("manuscript/scenes/dockside.md"), 100).unwrap();
+    let scene = history::log(&root, Some("manuscript/scenes/dockside.html"), 100).unwrap();
     let ids: Vec<&str> = scene.commits.iter().map(|c| c.id.as_str()).collect();
     assert_eq!(ids, [third.as_str(), first.as_str()], "the commit adding notes.md didn't touch the scene");
 
@@ -43,7 +43,7 @@ fn an_empty_repository_has_no_history() {
 #[test]
 fn files_at_a_commit_and_its_changes() {
     let (_dir, root, mut vcs) = setup();
-    let scene = "manuscript/scenes/dockside.md";
+    let scene = "manuscript/scenes/dockside.html";
     let first = commit(&mut vcs, &author());
     fs::write(root.join(scene), "Changed.").unwrap();
     fs::write(root.join("notes.md"), "new").unwrap();
@@ -68,8 +68,8 @@ fn files_at_a_commit_and_its_changes() {
 #[test]
 fn undoing_an_agent_task() {
     let (_dir, root, mut vcs) = setup();
-    let scene_path = root.join(SCENES_DIR).join("dockside.md");
-    fs::write(&scene_path, "---\ntitle: Dockside\n---\n\nThe ship came in on the evening tide.\n").unwrap();
+    let scene_path = root.join(SCENES_DIR).join("dockside.html");
+    fs::write(&scene_path, "<body><p>The ship came in on the evening tide.</p></body>").unwrap();
     fs::create_dir_all(root.join("codex/characters")).unwrap();
     fs::write(root.join("codex/characters/mara.md"), "Mara, as the writer wrote her.").unwrap();
     fs::write(root.join("codex/characters/tom.md"), "Tom.").unwrap();
@@ -113,7 +113,7 @@ fn undoing_an_agent_task() {
 #[test]
 fn undo_removes_an_annotations_file_left_empty() {
     let (_dir, root, mut vcs) = setup();
-    fs::write(root.join(SCENES_DIR).join("dockside.md"), "The ship came in on the evening tide.").unwrap();
+    fs::write(root.join(SCENES_DIR).join("dockside.html"), "<body><p>The ship came in on the evening tide.</p></body>").unwrap();
     commit(&mut vcs, &author());
     fs::create_dir_all(root.join("annotations")).unwrap();
     let note = r#"{"id":"a1","kind":"comment","anchor":{"quote":"evening tide","type":"TextQuoteSelector"},"body":"Which tide?"}"#;
@@ -136,11 +136,11 @@ fn undo_removes_an_annotations_file_left_empty() {
 #[test]
 fn undo_anchors_annotations_to_the_restored_scene() {
     let (_dir, root, mut vcs) = setup();
-    let scene = root.join(SCENES_DIR).join("dockside.md");
-    fs::write(&scene, "The ship came in on the evening tide.").unwrap();
+    let scene = root.join(SCENES_DIR).join("dockside.html");
+    fs::write(&scene, "<body><p>The ship came in on the evening tide.</p></body>").unwrap();
     commit(&mut vcs, &author());
     // The agent rewrites the scene and comments on its new words.
-    fs::write(&scene, "The ship came in on the morning fog.").unwrap();
+    fs::write(&scene, "<body><p>The ship came in on the morning fog.</p></body>").unwrap();
     fs::create_dir_all(root.join("annotations")).unwrap();
     let agent_note = r#"{"id":"a1","kind":"comment","anchor":{"quote":"morning fog","type":"TextQuoteSelector"},"body":"Why fog?"}"#;
     fs::write(root.join("annotations/dockside.jsonl"), format!("{agent_note}\n")).unwrap();
@@ -151,8 +151,8 @@ fn undo_anchors_annotations_to_the_restored_scene() {
 
     let plan = undo::plan(&root, &task).unwrap();
     let action = |path: &str| plan.steps.iter().find(|s| s.path == path).map(|s| s.action.clone()).unwrap();
-    let restored = b"The ship came in on the evening tide.".to_vec();
-    assert_eq!(action("manuscript/scenes/dockside.md"), UndoAction::Restore(restored));
+    let restored = b"<body><p>The ship came in on the evening tide.</p></body>".to_vec();
+    assert_eq!(action("manuscript/scenes/dockside.html"), UndoAction::Restore(restored));
     let UndoAction::Merge(Some(merged)) = action("annotations/dockside.jsonl") else { panic!("merged: {plan:?}") };
     let merged = String::from_utf8(merged).unwrap();
     assert!(!merged.contains("\"a1\""), "{merged}");

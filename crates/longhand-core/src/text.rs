@@ -35,9 +35,106 @@ pub fn paragraphs(prose: &str) -> Vec<std::ops::Range<usize>> {
     out
 }
 
+/// Markdown text as plain text, for titles and matching: no escapes,
+/// emphasis markers, footnote references or span attributes, and
+/// whitespace collapsed.
+pub(crate) fn plain(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let chars: Vec<char> = text.chars().collect();
+    let mut rest = chars.as_slice();
+    while let Some((&c, after)) = rest.split_first() {
+        let next = after.first().copied();
+        rest = after;
+        match c {
+            '\\' if next.is_some_and(|n| n.is_ascii_punctuation()) => {
+                out.extend(next);
+                rest = after.get(1..).unwrap_or_default();
+            }
+            '*' | '_' => {}
+            // A footnote reference, `[^id]`: dropped with its brackets.
+            '[' if next == Some('^') => match after.iter().position(|&c| c == ']') {
+                Some(end) => rest = after.get(end + 1..).unwrap_or_default(),
+                None => out.push(c),
+            },
+            '[' => {}
+            // Span attributes, `]{.smallcaps}`.
+            ']' if next == Some('{') => {
+                if let Some(end) = after.iter().position(|&c| c == '}') {
+                    rest = after.get(end + 1..).unwrap_or_default();
+                }
+            }
+            ']' => {}
+            c => out.push(c),
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn excerpt_line(line: &str) -> bool {
+    let line = line.trim();
+    !(matches!(line, "" | ":::" | "::: centered" | "---") || line.starts_with("[^") && line.contains("]:"))
+}
+
+/// First or last line of the story, skipping fences and footnote definitions.
+/// Return its source range so the editor opens where the excerpt came from.
+pub fn scene_edge(prose: &str, opening: bool) -> Option<std::ops::Range<usize>> {
+    let mut offset = 0;
+    let mut lines = prose.split_inclusive('\n').filter_map(|line| {
+        let start = offset;
+        offset += line.len();
+        if !excerpt_line(line) {
+            return None;
+        }
+        let line = line.trim_end();
+        let end = start + line.len();
+        let range = if line.starts_with('[') && line.ends_with("]{.smallcaps}") {
+            start + 1..end - "]{.smallcaps}".len()
+        } else {
+            start..end
+        };
+        Some(range)
+    });
+    if opening { lines.next() } else { lines.last() }
+}
+
+/// The first `n` words of a scene's prose, without Markdown's marks, and
+/// "…" if there are more.
+pub fn first_words(prose: &str, n: usize) -> String {
+    let mut words = prose
+        .lines()
+        .filter(|line| excerpt_line(line))
+        .flat_map(str::split_whitespace)
+        .map(|word| plain(word.trim_start_matches(['>', '#']).trim_end_matches('\\')))
+        .filter(|w| !w.is_empty());
+    let mut out: Vec<String> = words.by_ref().take(n).collect();
+    if words.next().is_some()
+        && let Some(last) = out.last_mut()
+    {
+        last.push('…');
+    }
+    out.join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scene_edges_skip_the_fences_and_notes_at_a_transition() {
+        let prose = "::: centered\n[Calder, 1157]{.smallcaps}\n:::\n\n“Été.”\n\n[^1]: A footnote.\n";
+        assert_eq!(&prose[scene_edge(prose, true).unwrap()], "Calder, 1157");
+        assert_eq!(&prose[scene_edge(prose, false).unwrap()], "“Été.”");
+        assert_eq!(scene_edge("\n\n", false), None);
+    }
+
+    #[test]
+    fn first_words_drop_marks() {
+        assert_eq!(first_words("The *ship* came in[^1] on the tide.", 4), "The ship came in…");
+        assert_eq!(first_words("> **Dear** Mara,", 5), "Dear Mara,");
+        assert_eq!(first_words("", 5), "");
+        assert_eq!(first_words("::: centered\n[At Dusk]{.smallcaps}\n:::\n\n***\n\nA bell.", 4), "At Dusk A bell.");
+        assert_eq!(first_words("[^n]: note\n\n#\n\nSnow[^n] fell.", 6), "Snow fell.");
+    }
 
     #[test]
     #[expect(clippy::single_range_in_vec_init, reason = "a list of one paragraph range")]

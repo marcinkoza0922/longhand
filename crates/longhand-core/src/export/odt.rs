@@ -59,8 +59,7 @@ mod style {
     pub const SCENE_SUBHEADING: &str = "Scene_20_Subheading";
     pub const QUOTE: &str = "Quote";
     pub const RAW: &str = "Raw_20_Text";
-    pub const COVER: &str = "Cover";
-    pub const COVER_TITLE: &str = "Cover_20_Title";
+    pub use crate::export::manuscript_style::{COVER, COVER_TITLE, END};
     pub const HEADER: &str = "Header";
     pub const FOOTNOTE: &str = "Footnote";
     pub const FIRST_PAGE: &str = "First_20_Page";

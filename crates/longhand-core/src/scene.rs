@@ -1,11 +1,12 @@
-//! Scenes: `manuscript/scenes/<id>.md`.
+//! Scenes: `manuscript/scenes/<id>.html`.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
 use crate::Slug;
-use crate::document::Document;
+mod html;
+pub use html::SceneFile;
 
 pub(crate) mod compose;
 
@@ -17,7 +18,8 @@ pub fn can_split(prose: &str, at: usize) -> bool {
 
 pub const SCENES_DIR: &str = "manuscript/scenes";
 
-pub type SceneFile = Document<SceneMeta>;
+/// The format 4 placeholder for a scene the writer hasn't named.
+pub const UNTITLED: &str = "Untitled scene";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SceneMeta {
@@ -79,49 +81,5 @@ impl SceneStatus {
             Self::Revised => "Revised",
             Self::Final => "Final",
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::path::Path;
-
-    use super::*;
-
-    #[test]
-    fn round_trips_exactly() {
-        let text = "---\nid: dockside\ntitle: Dockside\n# a comment the writer left\ntime:\n  at: \"1182-03-14\"\n---\n\nThe ship came in.\n";
-        let doc = SceneFile::parse(Path::new("x.md"), text, || unreachable!()).unwrap();
-        assert_eq!(doc.meta().id.as_str(), "dockside");
-        assert_eq!(doc.meta().status, SceneStatus::Draft);
-        assert_eq!(doc.meta().time, Some(crate::story::TimeSpec::at("1182-03-14")));
-        assert_eq!(doc.prose(), "The ship came in.\n");
-        assert_eq!(doc.to_text(), text);
-    }
-
-    #[test]
-    fn unknown_fields_survive_meta_changes() {
-        let text = "---\nid: a\ntitle: A\nmood: grim\n---\n\nText";
-        let mut doc = SceneFile::parse(Path::new("a.md"), text, || unreachable!()).unwrap();
-        let mut meta = doc.meta().clone();
-        meta.status = SceneStatus::Revised;
-        doc.set_meta(meta).unwrap();
-        let again = SceneFile::parse(Path::new("a.md"), &doc.to_text(), || unreachable!()).unwrap();
-        assert_eq!(again.meta().status, SceneStatus::Revised);
-        assert_eq!(again.meta().extra["mood"], serde_json::json!("grim"));
-        assert_eq!(again.prose(), "Text");
-    }
-
-    #[test]
-    fn missing_frontmatter_uses_fallback() {
-        let mut doc = SceneFile::parse(Path::new("a.md"), "Bare prose.", || {
-            SceneMeta::new(Slug::new("a").unwrap(), "A")
-        })
-        .unwrap();
-        assert_eq!(doc.prose(), "Bare prose.");
-        assert_eq!(doc.to_text(), "Bare prose.", "as read, until it changes");
-        doc.set_prose("Bare prose.");
-        assert!(doc.to_text().starts_with("---\n"));
-        assert!(doc.to_text().ends_with("---\n\nBare prose."));
     }
 }

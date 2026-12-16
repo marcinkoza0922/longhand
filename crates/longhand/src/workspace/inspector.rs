@@ -65,6 +65,7 @@ impl Workspace {
             event_threads: story.event_threads,
             depicted: story.depicted,
             based_on: story.based_on,
+            continuity: story.continuity,
             findings: self.scene_findings(id),
             scenes: story.scenes,
             calendars: Rc::new(self.project.calendars().clone()),
@@ -140,11 +141,16 @@ impl Workspace {
         match event {
             InspectorEvent::SceneMetaChanged(meta) => {
                 if self.inspected_scene().as_ref() == Some(&meta.id) {
+                    if self.planning.filters.missing_synopsis && self.inspector.read(cx).editing_synopsis(window, cx) {
+                        self.planning.editing_synopsis = Some(meta.id.clone());
+                    }
                     self.scene_meta_edited(meta, window, cx);
                 }
             }
             InspectorEvent::MoreToggled => self.persist_ui_state(cx),
             InspectorEvent::ChooseTime => self.choose_scene_time(window, cx),
+            InspectorEvent::ReviewFact(id) => self.review_fact(id, window, cx),
+            InspectorEvent::TrackFact { fact, scene, track } => self.track_fact(fact, scene, *track, cx),
             InspectorEvent::MarkUpToDate(target) => {
                 if let Some(record) = super::story_info::record_ref(target) {
                     self.mark_up_to_date(record, cx);

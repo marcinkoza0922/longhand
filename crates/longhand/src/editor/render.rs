@@ -75,6 +75,7 @@ impl Render for SceneEditor {
             .capture_key_down(cx.listener(Self::on_modal_key_down));
         let root = Self::diagnostic_actions(root, cx);
         let root = Self::prose_key_actions(root, cx);
+        let root = Self::clipboard_actions(root, cx);
         let root = Self::revision_actions(root, cx);
         let root = Self::context_menu_actions(root, cx);
         let root = Self::to_codex_actions(root, cx);

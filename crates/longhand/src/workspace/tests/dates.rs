@@ -78,7 +78,7 @@ fn a_scenes_time(cx: &mut TestAppContext) {
     press(&workspace, "scene-time-choose", cx);
     // The year has the keyboard.
     keys(cx, "ctrl-a 1 1 9 0 enter");
-    let text = saved(&root, "manuscript/scenes/untitled-scene.md", cx);
+    let text = saved(&root, "manuscript/scenes/untitled-scene.html", cx);
     assert!(text.contains("1190-01-14"), "{text}");
 }
 

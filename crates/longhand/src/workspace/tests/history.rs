@@ -65,7 +65,7 @@ fn restoring_an_earlier_version(cx: &mut TestAppContext) {
 
     let text = editor_text(&workspace, cx);
     assert!(text.ends_with("The ship came in."), "the editor shows the restored version: {text}");
-    assert!(fs::read_to_string(root.join(SCENE)).unwrap().ends_with("The ship came in."));
+    assert!(fs::read_to_string(root.join(SCENE)).unwrap().contains("The ship came in.</p>"));
     assert_eq!(head_summary(&root), "Restored scene Untitled scene to then");
     // The version restored over is kept: it's the commit before.
     assert_eq!(summaries(&workspace, cx).len(), 4, "{:?}", summaries(&workspace, cx));

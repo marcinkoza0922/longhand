@@ -113,6 +113,42 @@ fn markdown_exports_to_the_projects_exports_folder(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn conflict_stops_manuscript_and_archive_before_the_dialog(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_input("My edit.");
+    fs::write(root.join(super::SCENE), "<body><p>Another edit.</p></body>").unwrap();
+    cx.simulate_keystrokes("ctrl-shift-x");
+    cx.run_until_parked();
+    assert!(notice(&workspace, cx).unwrap().starts_with("Export stopped"));
+    workspace.read_with(cx, |ws, _| assert!(ws.export_dialog.is_none()));
+    cx.dispatch_action(crate::export::ExportArchive);
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| assert!(ws.archive_dialog.is_none()));
+    assert_eq!(super::editor_text(&workspace, cx), "My edit.");
+}
+
+#[gpui::test]
+fn rechecks_edits_before_overwriting_a_file(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
+    let file = root.join("Sent.docx");
+    fs::write(&file, "Previous draft").unwrap();
+    open_dialog(&workspace, cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(cx.did_prompt_for_new_path());
+    cx.simulate_input("New text.");
+    fs::write(root.join(super::SCENE), "<body><p>External edit.</p></body>").unwrap();
+    cx.simulate_new_path_selection(|_| Some(file.clone()));
+    cx.run_until_parked();
+    assert!(notice(&workspace, cx).unwrap().starts_with("Export stopped"));
+    assert_eq!(fs::read_to_string(&file).unwrap(), "Previous draft");
+    let archive = root.join("Draft.longhand");
+    workspace.update(cx, |ws, cx| ws.archive_to(archive.clone(), false, cx));
+    cx.run_until_parked();
+    assert!(!archive.exists());
+}
+
+#[gpui::test]
 fn a_failed_export_is_reported_and_writes_nothing(cx: &mut TestAppContext) {
     let (dir, _root, workspace, cx) = setup_with_root(cx);
     // A folder that can't be made: its parent is a file.

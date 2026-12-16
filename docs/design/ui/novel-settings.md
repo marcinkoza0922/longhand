@@ -94,10 +94,12 @@ Revision passes are not settings: their commands (Revise menu) manage them.
   thumbnail and file chooser. **Remove** clears the key and keeps the file.
 - **A broken `longhand.toml`**: **Restore from History** writes back the
   newest committed version that reads (History alone can only restore the
-  open document). Other commands that change the file (Add word to
-  dictionary, Progress's goals, revision passes, Large files' Commit
-  anyway) still rewrite it whole, so its comments survive only Novel
-  settings' changes.
+  open document).
+- **Changes from other commands** (milestone 24). The dictionary, goals,
+  revision passes, large files and default calendar use the same
+  `toml_edit` approach. They compare changed keys against the latest file,
+  keep unrelated edits and stop on a conflict. A pass keeps its table by
+  ID, including its comments, when renamed or recolored.
 - **Where it is in code.** The table is `settings/registry/novel_table.rs`;
   the source for `longhand.toml` (and Settings' source with a novel open,
   for the "This novel uses …" note) is `workspace/novel_settings/source.rs`,

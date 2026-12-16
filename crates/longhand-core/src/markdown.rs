@@ -71,6 +71,9 @@ pub fn spans(text: &str) -> Vec<Span> {
             }
             Event::Start(Tag::FootnoteDefinition(_)) => push(range, SpanKind::FootnoteDef),
             Event::FootnoteReference(_) => push(range, SpanKind::FootnoteRef),
+            Event::HardBreak if text.get(range.clone()).is_some_and(|s| s.starts_with('\\')) => {
+                push(range.start..range.start + 1, SpanKind::Marker);
+            }
             Event::Rule => push(trim_newline(text, range), SpanKind::SceneBreak),
             Event::Start(_)
             | Event::End(_)
@@ -135,6 +138,14 @@ pub fn concealed(text: &str) -> Vec<Concealed> {
         })
         .filter(|c| text.get(c.range.clone()).is_some_and(|s| !s.contains('\n')))
         .collect();
+    // Office imports escape punctuation such as the asterisks in a
+    // formula. Keep it literal on the page, with escapes visible in Source.
+    let mut chars = text.char_indices().peekable();
+    while let Some((at, c)) = chars.next() {
+        if c == '\\' && chars.next_if(|(_, next)| next.is_ascii_punctuation()).is_some() {
+            out.push(Concealed { range: at..at + 1, kind: ConcealKind::Marker });
+        }
+    }
     out.sort_by_key(|c| c.range.start);
     let mut end = 0;
     out.retain(|c| {
@@ -210,6 +221,16 @@ mod tests {
         assert!(got.contains(&("***", SceneBreak)));
         assert!(got.contains(&("[^1]", FootnoteRef)));
         assert!(got.iter().any(|(_, k)| *k == FootnoteDef));
+    }
+
+    #[test]
+    fn escaped_punctuation_and_breaks_in_rendered_prose() {
+        let text = "C:\\Folder\\name 2\\*3 \\\\ \\[six\\]\\\nNext.";
+        let mut visible = text.to_string();
+        for c in concealed(text).into_iter().rev() {
+            visible.replace_range(c.range, "");
+        }
+        assert_eq!(visible, "C:\\Folder\\name 2*3 \\ [six]\nNext.");
     }
 
     #[test]

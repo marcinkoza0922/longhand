@@ -13,7 +13,7 @@ fn new_scene_shortcut_creates_and_opens_a_scene(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     cx.simulate_keystrokes("ctrl-n");
     cx.run_until_parked();
-    assert!(root.join("manuscript/scenes/untitled-scene-2.md").is_file());
+    assert!(root.join("manuscript/scenes/untitled-scene-2.html").is_file());
     workspace.read_with(cx, |ws, cx| {
         assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene-2");
         assert_eq!(ws.project.structure.sections[0].scenes.len(), 2);
@@ -25,8 +25,8 @@ fn new_scene_shortcut_creates_and_opens_a_scene(cx: &mut TestAppContext) {
     cx.simulate_input("Second.");
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
-    let text = fs::read_to_string(root.join("manuscript/scenes/untitled-scene-2.md")).unwrap();
-    assert!(text.ends_with("\nSecond."), "{text}");
+    let text = fs::read_to_string(root.join("manuscript/scenes/untitled-scene-2.html")).unwrap();
+    assert!(text.contains("Second.</p>"), "{text}");
 }
 
 #[gpui::test]
@@ -63,15 +63,15 @@ fn renaming_and_changing_ids(cx: &mut TestAppContext) {
         let selected = ws.binder.read(cx).selected_item().map(|i| i.id.clone());
         assert_eq!(selected.as_deref(), Some("scene:dockside"));
     });
-    let text = fs::read_to_string(root.join("manuscript/scenes/dockside.md")).unwrap();
-    assert!(text.contains("title: Dockside") && text.ends_with("\nProse."), "{text}");
+    let text = fs::read_to_string(root.join("manuscript/scenes/dockside.html")).unwrap();
+    assert!(text.contains("title: Dockside") && text.contains("Prose.</p>"), "{text}");
 
     // Typing keeps saving to the renamed file.
     cx.simulate_input(" More.");
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
-    let text = fs::read_to_string(root.join("manuscript/scenes/dockside.md")).unwrap();
-    assert!(text.ends_with("\nProse. More."), "{text}");
+    let text = fs::read_to_string(root.join("manuscript/scenes/dockside.html")).unwrap();
+    assert!(text.contains("Prose. More.</p>"), "{text}");
 }
 
 #[gpui::test]
@@ -112,7 +112,7 @@ fn change_id_dialog_rejects_invalid_ids(cx: &mut TestAppContext) {
     cx.simulate_input("dockside");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(root.join("manuscript/scenes/dockside.md").is_file());
+    assert!(root.join("manuscript/scenes/dockside.html").is_file());
     workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id().unwrap().as_str(), "dockside"));
 }
 
@@ -125,7 +125,7 @@ fn deleting_a_scene_commits_first_and_needs_no_confirmation(cx: &mut TestAppCont
     cx.run_until_parked();
     cx.simulate_keystrokes("delete");
     cx.run_until_parked();
-    assert!(!root.join("manuscript/scenes/untitled-scene-2.md").exists());
+    assert!(!root.join("manuscript/scenes/untitled-scene-2.html").exists());
     workspace.read_with(cx, |ws, _| {
         assert!(ws.pane.open.is_none());
         assert_eq!(ws.project.structure.sections[0].scenes.len(), 1);
@@ -134,9 +134,9 @@ fn deleting_a_scene_commits_first_and_needs_no_confirmation(cx: &mut TestAppCont
     let repo = gix::open(&root).unwrap();
     let commit = repo.head_commit().unwrap();
     let tree = commit.tree().unwrap();
-    let entry = tree.lookup_entry_by_path("manuscript/scenes/untitled-scene-2.md").unwrap().unwrap();
+    let entry = tree.lookup_entry_by_path("manuscript/scenes/untitled-scene-2.html").unwrap().unwrap();
     let blob = entry.object().unwrap();
-    assert!(String::from_utf8_lossy(&blob.data).ends_with("Doomed prose."));
+    assert!(String::from_utf8_lossy(&blob.data).contains("Doomed prose.</p>"));
 }
 
 #[gpui::test]

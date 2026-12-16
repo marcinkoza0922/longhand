@@ -64,7 +64,7 @@ fn a_scene_in_conflict_asks_about_its_edits_first(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     let scene = BinderRef::Scene(slug("untitled-scene"));
     cx.simulate_input("Mine.");
-    fs::write(root.join(SCENE), "---\nid: untitled-scene\ntitle: Theirs\n---\n\nTheirs.\n").unwrap();
+    fs::write(root.join(SCENE), "<html><head><template id='longhand'>id: untitled-scene\ntitle: Theirs\n</template></head><body><p>Theirs.\n</p></body></html>").unwrap();
 
     ask_to_delete(&workspace, &scene, cx);
     press("escape", cx);
@@ -80,7 +80,7 @@ fn a_scene_in_conflict_asks_about_its_edits_first(cx: &mut TestAppContext) {
     press("enter", cx);
     assert!(!asking(cx));
     assert!(!root.join(SCENE).exists());
-    assert!(committed(&root, SCENE).ends_with("\nTheirs.\n"));
+    assert!(committed(&root, SCENE).contains("Theirs.\n</p>"));
 }
 
 #[gpui::test]
@@ -91,7 +91,7 @@ fn saved_edits_are_in_the_history(cx: &mut TestAppContext) {
     press("enter", cx);
     assert!(!asking(cx), "only asked once");
     assert!(!root.join(SCENE).exists());
-    assert!(committed(&root, SCENE).ends_with("\nMine."));
+    assert!(committed(&root, SCENE).contains("Mine.</p>"));
 }
 
 /// The file changes while the dialog is open.
@@ -165,7 +165,7 @@ fn a_scene_edited_from_a_story_view_asks(cx: &mut TestAppContext) {
         ws.inspector.update(cx, |_, cx| cx.emit(InspectorEvent::SceneMetaChanged(meta)));
     });
     cx.run_until_parked();
-    fs::write(root.join(SCENE), "---\nid: untitled-scene\ntitle: Theirs\n---\n\nTheirs.\n").unwrap();
+    fs::write(root.join(SCENE), "<html><head><template id='longhand'>id: untitled-scene\ntitle: Theirs\n</template></head><body><p>Theirs.\n</p></body></html>").unwrap();
 
     ask_to_delete(&workspace, &scene, cx);
     press("enter", cx);

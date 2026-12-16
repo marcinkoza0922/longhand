@@ -57,7 +57,7 @@ fn write_annotations(out: &mut String, all: &SceneAnnotations, prose: &str, incl
     let paras = paragraphs(prose);
     let mut listed = 0;
     for (a, range) in all.iter() {
-        if a.is_reply() || a.is_revision() || (!include_closed && !a.status.is_open()) {
+        if a.is_reply() || a.is_revision() || a.is_writing_aid() || (!include_closed && !a.status.is_open()) {
             continue;
         }
         listed += 1;

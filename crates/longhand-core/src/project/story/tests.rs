@@ -81,6 +81,7 @@ fn set_scene_time(project: &mut Project, scene: &str, time: TimeSpec) {
 const CALDER: &str = "# The reckoning of Port Calder.\nname = \"Calder Reckoning\"\nepoch_label = \"AC\"\n\n[[month]]\nname = \"Thaw\"\ndays = 30\n";
 
 mod calendars;
+mod continuity;
 mod ids;
 mod records;
 mod staleness;

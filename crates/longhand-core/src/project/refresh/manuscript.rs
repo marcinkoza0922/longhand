@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashSet};
 use super::{ExternalChanges, Seen, same_toml};
 use crate::project::{
     ANNOTATIONS_DIR, MANIFEST_FILE, Manifest, Problem, SCENES_DIR, STRUCTURE_FILE, SceneAnnotations,
-    Structure, files_with_extension, markdown_files,
+    Structure, files_with_extension,
 };
 use crate::project::scenes::parse_scene;
 use crate::{Error, Project, Slug};
@@ -58,7 +58,7 @@ impl Project {
     /// another look.
     pub(super) fn refresh_scenes(&mut self, changes: &mut ExternalChanges) -> BTreeSet<Slug> {
         let mut listing = Vec::new();
-        let listed = markdown_files(&self.root.join(SCENES_DIR), &mut listing);
+        let listed = files_with_extension(&self.root.join(SCENES_DIR), "html", &mut listing);
         self.report_listing(listing);
         let mut touched = BTreeSet::new();
 

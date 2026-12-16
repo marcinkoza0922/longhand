@@ -46,15 +46,15 @@ fn unique_scene_ids() {
 fn broken_files_are_reported_not_fatal() {
     let (_dir, project) = temp_project();
     let root = project.root().to_path_buf();
-    fs::write(root.join(SCENES_DIR).join("broken.md"), "---\nid: [unclosed\n---\nText").unwrap();
-    fs::write(root.join(SCENES_DIR).join("Bad Name.md"), "x").unwrap();
-    fs::write(root.join(SCENES_DIR).join("loose.md"), "No frontmatter here.").unwrap();
+    fs::write(root.join(SCENES_DIR).join("broken.html"), "---\nid: [unclosed\n---\nText").unwrap();
+    fs::write(root.join(SCENES_DIR).join("Bad Name.html"), "x").unwrap();
+    fs::write(root.join(SCENES_DIR).join("loose.html"), "<article><p>No details here.</p></article>").unwrap();
     let reopened = Project::open(&root).unwrap();
     assert_eq!(reopened.problems.len(), 2, "{:?}", reopened.problems);
     let loose = Slug::new("loose").unwrap();
     assert_eq!(reopened.unplaced_scenes(), vec![&loose]);
     // Nothing was rewritten.
-    let broken = fs::read_to_string(root.join(SCENES_DIR).join("broken.md")).unwrap();
+    let broken = fs::read_to_string(root.join(SCENES_DIR).join("broken.html")).unwrap();
     assert_eq!(broken, "---\nid: [unclosed\n---\nText");
 }
 
@@ -71,7 +71,7 @@ fn refuses_to_overwrite_changes_made_on_disk() {
     let (_dir, mut project) = temp_project();
     let id = project.structure.sections[0].scenes[0].clone();
     let path = project.scene_path(&id);
-    fs::write(&path, "---\nid: untitled-scene\ntitle: Untitled scene\n---\n\nWritten elsewhere.\n").unwrap();
+    fs::write(&path, "<html><head><template id='longhand'>id: untitled-scene\ntitle: Untitled scene\n</template></head><body><p>Written elsewhere.\n</p></body></html>").unwrap();
 
     let err = project.save_scene_prose(&id, "Mine.").unwrap_err();
     assert!(matches!(err, Error::ChangedOnDisk(_)), "{err}");
@@ -81,7 +81,7 @@ fn refuses_to_overwrite_changes_made_on_disk() {
     assert_eq!(project.scene(&id).unwrap().prose(), "Written elsewhere.\n");
     assert_eq!(project.scene_word_count(&id), 2);
     project.save_scene_prose(&id, "Mine now.").unwrap();
-    assert!(fs::read_to_string(&path).unwrap().ends_with("\nMine now."));
+    assert!(fs::read_to_string(&path).unwrap().contains("Mine now.</p>"));
 }
 
 #[test]

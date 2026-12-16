@@ -100,16 +100,18 @@ impl Workspace {
             | StoryEvent::OpenScene { .. }
             | StoryEvent::SaveFact(_)
             | StoryEvent::MarkUpToDate(_)
+            | StoryEvent::ReviewFact(_)
             | StoryEvent::SceneMeta(_)
             | StoryEvent::PlaceScene { .. }
             | StoryEvent::PickForScene(_)
+            | StoryEvent::FilterScenes(_)
             | StoryEvent::ChooseTime
             | StoryEvent::Create(_) => self.lead_from(from, window, cx),
         }
         match event {
             StoryEvent::Open(item) => self.open_item(item.clone(), true, window, cx),
             StoryEvent::OpenPassage(id) => self.open_passage(id, None, window, cx),
-            StoryEvent::OpenScene { scene, at } => self.open_scene_at(scene, *at, window, cx),
+            StoryEvent::OpenScene { scene, at } => self.edit_while_reading(scene, *at, window, cx),
             StoryEvent::Selected(selection) => {
                 if self.pane.story_selection != *selection {
                     // Edits to the scene shown before are written first.
@@ -129,6 +131,7 @@ impl Workspace {
                 Err(e) => self.report_error(e, cx),
             },
             StoryEvent::MarkUpToDate(record) => self.mark_up_to_date(record.clone(), cx),
+            StoryEvent::ReviewFact(id) => self.review_fact(id, window, cx),
             StoryEvent::Create(create) => self.create_for(create, window, cx),
             StoryEvent::SceneMeta(meta) => {
                 self.inspector_dirty = true;
@@ -136,10 +139,11 @@ impl Workspace {
             }
             StoryEvent::PlaceScene { scene, section, at } => {
                 let landing = Landing::Scene { section: section.clone(), at: *at };
-                self.land(&BinderRef::Scene(scene.clone()), landing, cx);
+                self.land(&BinderRef::Scene(scene.clone()), landing, window, cx);
             }
             StoryEvent::ChooseTime => self.choose_event_time(window, cx),
             StoryEvent::PickForScene(what) => self.pick_for_scene(*what, window, cx),
+            StoryEvent::FilterScenes(filters) => self.filter_scenes(filters.clone(), cx),
             StoryEvent::StateChanged => self.persist_ui_state(cx),
         }
     }

@@ -33,7 +33,9 @@ pub struct HistoryDoc {
 /// How a document's versions are compared.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DiffKind {
-    /// Frontmatter fields, then prose: scenes and entity sheets.
+    /// Scene details, then prose.
+    Scene,
+    /// Frontmatter fields, then prose: entity sheets and Markdown notes.
     Entity,
     /// A story record's keys: events, facts, threads.
     Record,
@@ -318,6 +320,7 @@ fn read_detail(root: &Path, commit: &str, doc: Option<&HistoryDoc>, compare: Com
     };
     let (old, new) = (old.unwrap_or_default(), new.unwrap_or_default());
     let diff = match doc.kind {
+        DiffKind::Scene => diff::scene(&old, &new),
         DiffKind::Entity => diff::entity(&old, &new),
         DiffKind::Record => diff::record(&old, &new),
         DiffKind::Lines => diff::lines(&old, &new),

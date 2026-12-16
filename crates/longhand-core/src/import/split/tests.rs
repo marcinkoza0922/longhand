@@ -10,7 +10,7 @@ fn block(kind: SourceKind, text: &str) -> SourceBlock {
 }
 
 fn doc(blocks: Vec<SourceBlock>) -> SourceDoc {
-    SourceDoc { blocks, footnotes: BTreeMap::new() }
+    SourceDoc { blocks, ..SourceDoc::default() }
 }
 
 fn rules(chapter: ChapterRule) -> SplitRules {

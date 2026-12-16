@@ -96,9 +96,15 @@ impl SceneEditor {
             edit.push(("Cut".into(), Box::new(text_input::Cut)));
             edit.push(("Copy".into(), Box::new(text_input::Copy)));
             edit.push(("Send selection to notes".into(), Box::new(crate::workspace::SendSelectionToNotes)));
+            if annotations {
+                edit.push(("Move selection to cuts".into(), Box::new(crate::workspace::MoveToCuts)));
+            }
         }
         edit.push(("Paste".into(), Box::new(text_input::Paste)));
         let mut scene: Group = Vec::new();
+        if annotations {
+            scene.push(("Next time…".into(), Box::new(crate::workspace::NextTime)));
+        }
         // Only scenes have annotations.
         if annotations && selection.is_empty() && can_split(&self.text, at) {
             scene.push(("Split scene here".into(), Box::new(SplitScene)));

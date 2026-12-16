@@ -27,7 +27,7 @@ pub(crate) struct Colors {
 }
 
 impl Colors {
-    fn new(cx: &App) -> Self {
+    pub(super) fn new(cx: &App) -> Self {
         let theme = cx.theme();
         Self {
             fg: theme.foreground,

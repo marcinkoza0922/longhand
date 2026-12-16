@@ -181,8 +181,10 @@ pub(super) enum Role {
     /// Prose, with a first-line indent: every paragraph has one, the first
     /// after a chapter title or scene break too, like the PDF manuscript.
     Body,
-    /// Centered text: a centered block, and "END".
+    /// Centered prose.
     Centered,
+    /// The generated end mark.
+    End,
     /// The centered `#` between scenes.
     SceneBreak,
     /// A heading inside a scene (levels 2 to 6): a centered paragraph,
@@ -237,7 +239,7 @@ pub(super) fn body(book: &Book) -> Vec<Para<'_>> {
             flow(&mut out, &scene.blocks, 0, false);
         }
     }
-    out.push(Para { role: Role::Centered, depth: 0, content: Content::Text(END) });
+    out.push(Para { role: Role::End, depth: 0, content: Content::Text(END) });
     out
 }
 

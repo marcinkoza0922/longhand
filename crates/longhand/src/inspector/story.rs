@@ -313,6 +313,9 @@ impl Inspector {
                     this.link_row(format!("stale-{}", scene.id), target, scene.title.clone(), trailing, c, cx)
                 });
             }
+            if let BinderRef::Fact(id) = &target {
+                body = body.child(Self::review_fact_button(id, cx));
+            }
             body.child(
                 div().px_1().pt_1().debug_selector(|| "inspector-mark-up-to-date".into()).child(
                     Button::new("inspector-mark-up-to-date")

@@ -7,15 +7,12 @@ use gpui_kit::*;
 use longhand_core::num::LossyFrom;
 
 use super::{SceneEditor, SceneEditorEvent, prose_font, prose_size};
+use crate::scene_title::{field_text, stored};
 
 pub(super) struct Title {
     input: Entity<InputState>,
     value: String,
     chapter: Option<String>,
-}
-
-fn field_text(title: &str) -> &str {
-    if title == "Untitled scene" { "" } else { title }
 }
 
 impl SceneEditor {
@@ -36,6 +33,7 @@ impl SceneEditor {
                 cx.new(|cx| InputState::new(window, cx).placeholder("Title").default_value(field_text(value).to_owned()));
             self._subscriptions.push(cx.subscribe_in(&input, window, Self::on_title));
             self.title = Some(Title { input, value: value.to_owned(), chapter: chapter.map(str::to_owned) });
+            self.sync_prose_edits(cx);
             self.state.update(cx, |state, cx| state.set_placeholder("Start writing…", window, cx));
         }
         self.sync_spacing(cx);
@@ -48,14 +46,14 @@ impl SceneEditor {
             InputEvent::PressEnter { .. } => self.focus(window, cx),
             InputEvent::Change => {
                 let text = input.read(cx).value();
-                let text = text.trim();
-                if !text.is_empty() && text != title.value {
+                let text = stored(&text);
+                if text != title.value {
                     title.value = text.to_owned();
                     cx.emit(SceneEditorEvent::TitleChanged(title.value.clone()));
                 }
             }
             InputEvent::Blur => {
-                // Like the inspector, keep the last nonempty title.
+                // Trim the field and show the placeholder for an unnamed scene.
                 let kept = field_text(&title.value);
                 if input.read(cx).value().as_ref() != kept {
                     input.update(cx, |input, cx| input.set_value(kept.to_owned(), window, cx));

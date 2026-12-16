@@ -5,7 +5,7 @@ use longhand_core::annotation::Kind;
 
 use super::SceneEditor;
 
-/// Per-novel switches. The master switch leaves the individual choices intact.
+/// Per-layout switches. The master switch leaves the individual choices intact.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(default)]
 pub struct MarkSettings {
@@ -44,7 +44,7 @@ impl MarkSettings {
                 Kind::Suggestion => !self.hide_suggestions,
                 Kind::NoLink | Kind::Link => !self.hide_links,
                 Kind::Revision => !self.hide_revision_marks,
-                Kind::Other(_) => false,
+                Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::Other(_) => false,
             }
     }
 

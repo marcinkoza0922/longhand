@@ -128,3 +128,6 @@ the original heading, until saved or the project closes. An open Inbox
 in either pane follows the change. **Send selection to notes**, also on
 the prose context menu, copies the selection there in one step. The
 writer decides whether to delete the original.
+
+[Next time](../improvements/coming-back-tomorrow.md#next-time) also writes to the
+Inbox. Each save leaves a copy there and a live reminder in the scene.

@@ -4,7 +4,7 @@
 //!
 //! - [`scrivener`]: a `.scriv` project, into a new project ([`rtf`]
 //!   converts its documents).
-//! - [`docx`] and [`split::read_markdown`] read a manuscript into a
+//! - [`docx`], [`odt`] and [`split::read_markdown`] read a manuscript into a
 //!   [`split::SourceDoc`]; [`split::split`] turns it into chapters and
 //!   scenes by the writer's [`split::SplitRules`].
 
@@ -17,11 +17,16 @@ use crate::note::NOTES_DIR;
 use crate::scene::SceneStatus;
 use crate::{Error, Project, Result, Slug};
 
+pub mod clipboard;
 pub mod docx;
 mod emphasis;
+mod inline;
+pub mod odt;
+mod package;
 pub mod rtf;
 pub mod scrivener;
 pub mod split;
+mod warnings;
 
 /// What an import would write.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -162,7 +167,7 @@ pub fn apply(project: &mut Project, plan: &ImportPlan, source: &str) -> Result<I
         let chapter_id = project.append_section(&levels.lowest().id, title, inside.as_ref())?;
         summary.chapters += 1;
         for (index, scene) in chapter.scenes.iter().enumerate() {
-            let title = non_empty(&scene.title, "Untitled scene");
+            let title = non_empty(&scene.title, crate::scene::UNTITLED);
             let id = project.create_scene_with(&chapter_id, index, title, &scene.prose, |meta| {
                 meta.synopsis = scene.synopsis.clone();
                 if let Some(status) = scene.status {
@@ -173,7 +178,7 @@ pub fn apply(project: &mut Project, plan: &ImportPlan, source: &str) -> Result<I
             summary.scenes += 1;
             if let Some(text) = scene.notes.as_deref().filter(|t| !t.trim().is_empty()) {
                 let label = title.replace('[', "\\[").replace(']', "\\]");
-                let link = format!("Notes for [{label}](../{}/{id}.md)\n\n", crate::scene::SCENES_DIR);
+                let link = format!("Notes for [{label}](../{}/{id}.html)\n\n", crate::scene::SCENES_DIR);
                 let text = format!("{link}{}\n", text.trim_end());
                 write_new(&project.root().join(NOTES_DIR), Path::new(&format!("{id}.md")), text.as_bytes())?;
                 summary.notes += 1;

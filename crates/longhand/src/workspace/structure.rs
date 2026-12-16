@@ -35,7 +35,7 @@ impl Workspace {
         let place = place
             .or_else(|| structure.sections.iter().rfind(|s| lowest(&s.id)).map(|s| (s.id.clone(), s.scenes.len())));
         let Some((chapter, index)) = place else { return self.on_new_section(&NewSection, window, cx) };
-        match self.project.create_scene_at(&chapter, index, "Untitled scene") {
+        match self.project.create_scene_at(&chapter, index, longhand_core::scene::UNTITLED) {
             Ok(id) => {
                 self.structure_changed(cx);
                 if !self.show_new_scene(&id, window, cx) {
@@ -49,10 +49,12 @@ impl Workspace {
     pub(super) fn on_rename(&mut self, _: &RenameItem, window: &mut Window, cx: &mut Context<Self>) {
         match self.target(cx) {
             Some(BinderRef::Scene(id)) => {
-                let Some(title) = self.project.scene(&id).map(|s| s.meta().title.clone()) else { return };
-                self.prompt("Rename scene", "Title", title, "Rename", move |this, title, _, cx| {
+                let Some(scene) = self.project.scene(&id) else { return };
+                let meta = self.pending_meta.get(&id).unwrap_or(scene.meta());
+                let title = crate::scene_title::field_text(&meta.title).to_owned();
+                self.prompt("Rename scene", "Title (optional)", title, "Rename", move |this, title, _, cx| {
                     this.save_now(cx);
-                    this.project.rename_scene(&id, &title).map_err(|e| e.to_string())?;
+                    this.project.rename_scene(&id, crate::scene_title::stored(&title)).map_err(|e| e.to_string())?;
                     this.structure_changed(cx);
                     Ok(())
                 }, window, cx);
@@ -109,31 +111,26 @@ impl Workspace {
         Ok(())
     }
 
-    pub(super) fn on_move_up(&mut self, _: &MoveItemUp, _: &mut Window, cx: &mut Context<Self>) {
-        self.step(true, cx);
+    pub(super) fn on_move_up(&mut self, _: &MoveItemUp, window: &mut Window, cx: &mut Context<Self>) {
+        self.step(true, window, cx);
     }
 
-    pub(super) fn on_move_down(&mut self, _: &MoveItemDown, _: &mut Window, cx: &mut Context<Self>) {
-        self.step(false, cx);
+    pub(super) fn on_move_down(&mut self, _: &MoveItemDown, window: &mut Window, cx: &mut Context<Self>) {
+        self.step(false, window, cx);
     }
 
-    pub(super) fn step(&mut self, up: bool, cx: &mut Context<Self>) {
+    fn step(&mut self, up: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(item) = self.target(cx) else { return };
-        let Some(change) = self.before_move(&item, cx) else { return };
-        let moved = if let BinderRef::Scene(id) = item {
-            self.project.step_scene(&id, up)
-        } else if let BinderRef::Section(id) = item {
-            self.project.step_section(&id, up)
+        let mut order = self.project.structure.clone();
+        let moved = if let BinderRef::Scene(id) = &item {
+            order.step_scene(id, up, self.project.levels())
+        } else if let BinderRef::Section(id) = &item {
+            order.step_section(id, up, self.project.levels())
         } else {
             return;
         };
-        match moved {
-            Ok(true) => {
-                self.structure_changed(cx);
-                self.record_change(change, cx);
-            }
-            Ok(false) => {}
-            Err(e) => self.report_error(e, cx),
+        if moved {
+            self.preview_move(&item, Ok(order), window, cx);
         }
     }
 

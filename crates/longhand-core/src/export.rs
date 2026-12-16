@@ -20,6 +20,14 @@ mod markdown;
 mod odt;
 mod smf;
 
+/// Distinguish the generated cover and end mark from the writer's prose
+/// when a manuscript comes back through either Office reader.
+pub(crate) mod manuscript_style {
+    pub const COVER: &str = "LonghandCover";
+    pub const COVER_TITLE: &str = "LonghandCoverTitle";
+    pub const END: &str = "LonghandEnd";
+}
+
 /// The export formats. [`Format::Pdf`] is written by `longhand-pdf`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Format {

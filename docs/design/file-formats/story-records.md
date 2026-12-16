@@ -34,7 +34,7 @@ by default the next unused one), `summary`, `events`, `provenance`,
   thread and the events in its `events` list; `events` gives the order
   (listed ones first, as listed, then the other members in story order).
   So an event joins a thread by naming it, without writing the thread's
-  file. A scene belongs to the threads in its frontmatter `threads` and
+  file. A scene belongs to the threads in its `threads` field and
   those of the events it depicts.
 - The thread graph's edges are consecutive members of a thread, plus
   `leads_to`, which may cross threads.
@@ -70,7 +70,9 @@ by default the next unused one), `summary`, `events`, `provenance`,
   `human` or `confirmed` record that changes only its hashes is written
   directly (it changes nothing the writer wrote); any other change is a
   proposal, which carries the new hashes.
-- The writer's edits in the app don't touch `source_hashes`. **Mark up to
+- Ordinary edits leave `source_hashes` alone. For a fact the writer can
+  explicitly [track or stop tracking a scene](../improvements/story-continuity.md#reviewing-sources).
+  **Mark up to
   date** (on a stale record) restamps the changed scenes and drops the
   missing ones, without changing provenance.
 

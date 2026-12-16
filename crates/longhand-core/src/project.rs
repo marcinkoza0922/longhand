@@ -33,7 +33,7 @@ const SCAFFOLD_DIRS: &[&str] = &[
 /// Something wrong with a file that didn't stop the project from opening.
 ///
 /// A broken file is skipped and reported, never rewritten, so a typo in one
-/// scene's frontmatter can't cost the writer anything.
+/// scene's metadata can't cost the writer anything.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
     pub path: PathBuf,
@@ -96,7 +96,7 @@ impl Project {
         let mut project = Self::open(&root)?;
         let title = format!("{} 1", project.levels().lowest().name);
         let chapter = project.create_chapter(&title)?;
-        project.create_scene(&chapter, "Untitled scene")?;
+        project.create_scene(&chapter, crate::scene::UNTITLED)?;
 
         let mut vcs = Vcs::open_or_init(&root)?;
         let author = vcs.author(&project.manifest.author);

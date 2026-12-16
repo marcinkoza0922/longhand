@@ -63,6 +63,7 @@ pub const MENUS: &[Menu] = &[
         name: "&File",
         items: &[
             app("New Project…", "longhand::NewProject"),
+            app("New Project on Cards…", "longhand::NewProjectOnCards"),
             app("Open Project…", "longhand::OpenProject"),
             Item::Submenu { label: "Open Recent", items: &[Item::RecentProjects] },
             app("Open Archive…", "longhand::OpenArchive"),
@@ -99,7 +100,7 @@ pub const MENUS: &[Menu] = &[
             Item::Submenu {
                 label: "Import",
                 items: &[
-                    cmd("Manuscript…", "workspace::ImportManuscript"),
+                    app("Manuscript…", "workspace::ImportManuscript"),
                     app("Scrivener Project…", "longhand::ImportScrivener"),
                     cmd("Theme…", "workspace::ImportTheme"),
                 ],
@@ -127,6 +128,14 @@ pub const MENUS: &[Menu] = &[
             cmd("Paste", "input::Paste"),
             cmd("Select All", "input::SelectAll"),
             cmd("Quick Note…", "workspace::QuickNote"),
+            Item::Submenu {
+                label: "Next Time",
+                items: &[
+                    cmd("Leave a Reminder…", "workspace::NextTime"),
+                    cmd("Jump to Reminder", "workspace::JumpToReminder"),
+                    cmd("Dismiss Reminder", "workspace::DismissReminder"),
+                ],
+            },
             cmd("Send Selection to Notes", "workspace::SendSelectionToNotes"),
             SEP,
             cmd("Find", "input::Search"),
@@ -164,13 +173,36 @@ pub const MENUS: &[Menu] = &[
             cmd("Binder", "workspace::ToggleBinder"),
             cmd("Inspector", "workspace::ToggleInspector"),
             cmd("Bottom Panel", "workspace::ToggleBottomPanel"),
+            Item::Submenu {
+                label: "Layout",
+                items: &[
+                    cmd("Writing", "workspace::WritingLayout"),
+                    cmd("Reviewing", "workspace::ReviewingLayout"),
+                    SEP,
+                    cmd("Switch Layout", "workspace::SwitchLayout"),
+                    cmd("Line Length and Spacing…", "workspace::LayoutSpacing"),
+                ],
+            },
             SEP,
             cmd("Open to the Side", "workspace::OpenToSide"),
             cmd("Close Pane", "workspace::ClosePane"),
             SEP,
             cmd("Corkboard", "workspace::OpenCorkboard"),
             cmd("Outline", "workspace::OpenOutline"),
+            Item::Submenu {
+                label: "Planning",
+                items: &[
+                    cmd("Filter Scenes…", "manuscript_view::FilterScenes"),
+                    cmd("Clear Scene Filters", "manuscript_view::ClearFilters"),
+                    cmd("Thread Legend", "manuscript_view::ToggleThreadLegend"),
+                    cmd("Compact Cards", "manuscript_view::ToggleCompactCards"),
+                    cmd("Choose Outline Columns…", "manuscript_view::ChooseColumns"),
+                ],
+            },
             cmd("Read the Manuscript", "workspace::OpenReading"),
+            cmd("Continue Reading", "workspace::ContinueReading"),
+            cmd("Edit Previous Scene in Read", "workspace::EditPreviousScene"),
+            cmd("Edit Next Scene in Read", "workspace::EditNextScene"),
             SEP,
             cmd("Cycle Editor View", "workspace::CycleEditorView"),
             Item::Submenu {
@@ -281,6 +313,10 @@ pub const MENUS: &[Menu] = &[
     Menu {
         name: "&Revise",
         items: &[
+            cmd("Move Selection to Cuts", "workspace::MoveToCuts"),
+            cmd("Save Scene Version…", "workspace::SaveSceneVersion"),
+            cmd("Scene Cuts…", "workspace::ShowCuts"),
+            SEP,
             cmd("Start Revision Pass…", "workspace::StartRevisionPass"),
             cmd("Stop Revision Pass", "workspace::StopRevisionPass"),
             Item::Submenu {

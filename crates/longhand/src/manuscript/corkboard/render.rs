@@ -11,23 +11,28 @@ use super::dragging::{DraggedCard, Mark};
 use super::{CONTEXT, Corkboard, GAP, PADDING, Row};
 use crate::binder::{BinderRef, ManuscriptView};
 use crate::manuscript::FIELD_CONTEXT;
-use crate::manuscript::cards::{new_scene_button, thousands_of, thread_dots, words};
-use crate::manuscript::model::{Heading, Line, SceneRow};
+use crate::manuscript::cards::{thousands_of, thread_dots, words};
+use crate::manuscript::controls;
+use crate::manuscript::model::{Heading, SceneRow};
 use crate::story::StoryEvent;
-use crate::story::toolbar::header;
 use crate::view_switcher::view_title;
 
 const CARD_H: f32 = 164.;
-/// How many lines of a synopsis a card has room for.
-const SYNOPSIS_LINES: usize = 4;
+const COMPACT_H: f32 = 118.;
 
 impl Corkboard {
     fn render_row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.rows.get(ix).cloned() {
-            Some(Row::Heading(line)) => match self.manuscript.lines.get(line).cloned() {
-                Some(Line::Heading(heading)) => self.render_heading(ix, &heading, cx),
-                Some(Line::Scene(_)) | None => div().into_any_element(),
-            },
+            Some(Row::Heading(heading)) => self.render_heading(ix, &heading, cx),
+            // A gap may span chapters. Never land on the last card crossed
+            // when the pointer is over the gap itself.
+            Some(Row::Gap(gap)) => controls::gap(gap, cx)
+                .on_drag_move(cx.listener(|this, event: &DragMoveEvent<DraggedCard>, _, cx| {
+                    if event.bounds.contains(&event.event.position) && this.dragging.drop.take().is_some() {
+                        cx.notify();
+                    }
+                }))
+                .into_any_element(),
             Some(Row::Cards(cards)) => {
                 let focused = self.focus.is_focused(window);
                 let row = h_flex().w_full().px(px(PADDING)).pb(px(GAP)).gap(px(GAP)).items_start();
@@ -145,7 +150,7 @@ impl Corkboard {
             (true, false) => theme.muted_foreground,
             (false, _) => theme.border,
         };
-        let dragged = DraggedCard { scene: id.clone(), title: scene.meta.title.clone().into() };
+        let dragged = DraggedCard { scene: id.clone(), title: scene.label.clone().into() };
         let this = cx.entity().downgrade();
         let (clicked, over) = (id.clone(), id.clone());
         div()
@@ -158,9 +163,13 @@ impl Corkboard {
                 v_flex()
                     .id(SharedString::from(format!("card-{id}")))
                     .debug_selector(|| format!("card-{id}"))
-                    .h(px(CARD_H))
-                    .p_3()
-                    .gap_1p5()
+                    .map(|card| {
+                        if self.compact && editing.is_none() {
+                            card.h(px(COMPACT_H)).p_2().gap_1()
+                        } else {
+                            card.h(px(CARD_H)).p_3().gap_1p5()
+                        }
+                    })
                     .rounded(radius)
                     .border_1()
                     .border_color(border)
@@ -171,9 +180,7 @@ impl Corkboard {
                     })
                     .shadow_sm()
                     .cursor_pointer()
-                    .child(
-                        div().flex_none().w_full().truncate().text_sm().font_semibold().child(scene.meta.title.clone()),
-                    )
+                    .child(div().flex_none().w_full().truncate().text_sm().font_semibold().child(scene.label.clone()))
                     .child(match editing {
                         Some(editing) => div()
                             .flex_1()
@@ -225,7 +232,11 @@ impl Corkboard {
             .line_height(relative(1.35))
             .cursor_text()
             .when(empty, |this| this.text_color(muted))
-            .child(div().line_clamp(SYNOPSIS_LINES).text_ellipsis().child(text))
+            .child(if self.compact {
+                div().w_full().truncate().child(text.replace('\n', " "))
+            } else {
+                div().line_clamp(if scene.pov.is_some() { 3 } else { 4 }).text_ellipsis().child(text)
+            })
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 let selected = this.selected.as_ref() == Some(&id);
                 if event.click_count() == 1 && (selected || empty) {
@@ -250,6 +261,18 @@ fn render_foot(scene: &SceneRow, muted: Hsla, cx: &App) -> AnyElement {
         .flex_none()
         .w_full()
         .gap_1()
+        .when_some(scene.pov.clone(), |foot, pov| {
+            foot.child(
+                div()
+                    .id(SharedString::from(format!("card-pov-{}", scene.id())))
+                    .w_full()
+                    .truncate()
+                    .text_xs()
+                    .text_color(muted)
+                    .tooltip(crate::keys::tip(pov.clone()))
+                    .child(pov),
+            )
+        })
         .child(
             h_flex()
                 .w_full()
@@ -257,9 +280,7 @@ fn render_foot(scene: &SceneRow, muted: Hsla, cx: &App) -> AnyElement {
                 .text_xs()
                 .text_color(muted)
                 .child(div().flex_none().child(scene.meta.status.label()))
-                .children(scene.pov.clone().map(|pov| div().min_w_0().truncate().child(pov)))
-                .child(div().flex_1())
-                .child(thread_dots(scene.id(), &scene.threads, cx))
+                .child(h_flex().flex_1().min_w_0().overflow_hidden().child(thread_dots(scene.id(), &scene.threads, cx)))
                 .child(div().flex_none().child(count)),
         )
         .child(div().w_full().h(px(3.)).rounded_full().when_some(scene.progress(), |bar, done| {
@@ -303,11 +324,14 @@ impl Render for Corkboard {
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
-            .child(
-                header(cx)
-                    .child(view_title(self.switcher.as_ref(), ManuscriptView::Corkboard))
-                    .child(new_scene_button(&self.focus, cx)),
-            )
+            .child(controls::header(
+                view_title(self.switcher.as_ref(), ManuscriptView::Corkboard),
+                &self.manuscript,
+                Some(self.compact),
+                self.legend,
+                &self.focus,
+                cx,
+            ))
             .child(Self::actions(board, cx))
     }
 }

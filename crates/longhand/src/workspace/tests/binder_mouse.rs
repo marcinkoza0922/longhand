@@ -41,11 +41,11 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
             "[[section]]\nlevel = \"{level}\"\nid = \"{id}\"\n{parent}title = \"{id}\"\nscenes = {scenes:?}\n\n"
         );
         for scene in scenes {
-            let text = format!("---\nid: {scene}\ntitle: {scene}\n---\n\nText of {scene}.\n");
-            std::fs::write(root.join(format!("manuscript/scenes/{scene}.md")), text).unwrap();
+            let text = format!("<html><head><template id='longhand'>id: {scene}\ntitle: {scene}\n</template></head><body><p>Text of {scene}.\n</p></body></html>");
+            std::fs::write(root.join(format!("manuscript/scenes/{scene}.html")), text).unwrap();
         }
     }
-    std::fs::remove_file(root.join("manuscript/scenes/untitled-scene.md")).unwrap();
+    std::fs::remove_file(root.join("manuscript/scenes/untitled-scene.html")).unwrap();
     std::fs::write(root.join("manuscript/structure.toml"), structure).unwrap();
     let mut project = Project::open(&root).unwrap();
     assert!(project.problems.is_empty(), "{:?}", project.problems);

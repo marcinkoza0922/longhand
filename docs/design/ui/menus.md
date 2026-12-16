@@ -31,15 +31,16 @@ teach the keys.
   Windows, the letters are underlined only while Alt is held (without
   Ctrl or the platform key) or while a menu opened from the keyboard is
   open; at rest the menu bar is plain.
-- **The welcome screen** has File (New Project, Open Project, Open Recent,
-  Open Archive, Import Scrivener Project, Settings, Quit), View (Color
+- **The welcome screen** has File (New Project, New Project on Cards,
+  Open Project, Open Recent, Open Archive, Import Manuscript or Scrivener
+  Project, Settings, Quit), View (Color
   Theme, Keymap) and Help.
 
 ## The menus
 
 Keys shown are Standard's. *(new)* marks a command this milestone adds.
 
-**File.** New Project (`Ctrl+Shift+N`), Open Project… (`Ctrl+O`), Open
+**File.** New Project (`Ctrl+Shift+N`), New Project on Cards…, Open Project… (`Ctrl+O`), Open
 Recent ▸ *(new)*, Open Archive…, Close Project *(new)* · New Scene
 (`Ctrl+N`), New Chapter (`Ctrl+Alt+N`; named after the
 novel's lowest level), New Section…, New in Notes ▸ Note…, Note from
@@ -51,7 +52,8 @@ Settings… (`Ctrl+,`) *(new)*, Novel Settings… (`Ctrl+K ,`) *(new)* · Quit
 (`Ctrl+Q`).
 
 **Edit.** Undo, Redo, Undo Binder Change (`Ctrl+Z` in the tree), Cut, Copy,
-Paste, Select All, Quick Note… (`Ctrl+Shift+J`), Send Selection to Notes ·
+Paste, Select All, Quick Note… (`Ctrl+Shift+J`), Next Time ▸ Leave a
+Reminder… (`Ctrl+K J`), Jump to Reminder, Dismiss Reminder · Send Selection to Notes ·
 Find (`Ctrl+F`), Find in Project (`Ctrl+Shift+F`) *(new)*,
 Replace in Project *(new)* · Rename (`F2`),
 Change ID (`Shift+F2`), Move to… (`Ctrl+Shift+M`), Split Scene Here, Merge
@@ -64,8 +66,14 @@ Break (`Ctrl+Shift+Enter`) · Comment (`Ctrl+Alt+M`), Suggestion
 (`Ctrl+Alt+Shift+K`).
 
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
-(`Ctrl+Alt+J`) · Open to the Side, Close Pane (`Ctrl+W`) · Corkboard
-(`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Read the Manuscript (`Ctrl+Alt+V R`) · Cycle Editor View (`Ctrl+E`), Zoom ▸ Zoom In
+(`Ctrl+Alt+J`), [Layout](../improvements/layouts.md) ▸ Writing, Reviewing,
+Switch Layout (`Ctrl+K L`), Line Length and Spacing… · Open to the Side,
+Close Pane (`Ctrl+W`) · Corkboard
+(`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`),
+[Planning](views/manuscript.md#filtering-scenes) ▸ Filter Scenes, Clear Scene Filters,
+Thread Legend, Compact Cards, Choose Outline Columns · Read the Manuscript (`Ctrl+Alt+V R`),
+Continue Reading (`Ctrl+K R`), Edit Previous and Next Scene in Read
+(`Ctrl+K [`, `Ctrl+K ]`) · Cycle Editor View (`Ctrl+E`), Zoom ▸ Zoom In
 (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom (`Ctrl+0`), Focus Mode (`Ctrl+Alt+Z`),
 Typewriter Scrolling, Marks ▸ Clean Page (`Ctrl+Alt+H`), Entry Links,
 Comments, Suggestions, Findings, Revision Marks, Spelling and Grammar
@@ -88,7 +96,8 @@ Thread, New Calendar · Edit Type, Move Entry to Group…, Mark Reviewed
 Selection…, Add Selection to Finding…, Dismiss…, Resolve, Reopen, Delete… ·
 Set Session Goal….
 
-**Revise.** Start Revision Pass (`Ctrl+K P`), Stop Revision Pass, Manage
+**Revise.** Move Selection to Cuts, Save Scene Version…, Scene Cuts…
+(`Ctrl+K C`) · Start Revision Pass (`Ctrl+K P`), Stop Revision Pass, Manage
 Passes ▸ Accept All Marks of Pass…, Rename Pass…, Recolor Pass…, Delete
 Pass… · Review (`Ctrl+Shift+R`), Spelling and Grammar (`Ctrl+Shift+D`),
 Proposals ▸ Accept (`Ctrl+Alt+A`), Reject (`Ctrl+Alt+X`), Undo Agent Task….

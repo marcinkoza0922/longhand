@@ -2,7 +2,12 @@
 
 use std::cmp::Ordering;
 
+use gpui_kit::{App, Context, Window};
+
 use super::super::model::SceneRow;
+use super::OutlineView;
+use crate::picker::{Picker, PickerItem};
+use crate::story::StoryEvent;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Column {
@@ -14,6 +19,67 @@ pub enum Column {
     Words,
     Time,
     Threads,
+}
+
+#[derive(Clone, Copy)]
+enum Choice {
+    Toggle(Column),
+    Compact,
+    All,
+}
+
+impl OutlineView {
+    pub(super) fn columns(&self) -> impl Iterator<Item = Column> + '_ {
+        Column::ALL.into_iter().filter(|c| !self.hidden.contains(c))
+    }
+
+    /// The current cell and the sorted column must both be visible.
+    pub(super) fn check_columns(&mut self) {
+        if self.hidden.contains(&self.column) {
+            self.column = Column::Title;
+        }
+        if self.sort.is_some_and(|sort| self.hidden.contains(&sort.column)) {
+            self.sort = None;
+        }
+    }
+
+    pub(super) fn pick_column(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let choices: Vec<_> = [Choice::Compact, Choice::All]
+            .into_iter()
+            .chain(Column::ALL.into_iter().filter(|c| *c != Column::Title).map(Choice::Toggle))
+            .collect();
+        let items = choices
+            .iter()
+            .map(|choice| match choice {
+                Choice::Toggle(column) => {
+                    let action = if self.hidden.contains(column) { "Show" } else { "Hide" };
+                    PickerItem::new(column.label()).detail(action)
+                }
+                Choice::Compact => PickerItem::new("Compact outline").detail("Scene, status, POV, words and threads"),
+                Choice::All => PickerItem::new("Show all columns"),
+            })
+            .collect();
+        let view = cx.entity().downgrade();
+        let pick = move |ix: usize, _: &mut Window, cx: &mut App| {
+            let Some(choice) = choices.get(ix) else { return };
+            view.update(cx, |this, cx| {
+                match choice {
+                    Choice::Toggle(column) if this.hidden.contains(column) => this.hidden.retain(|c| c != column),
+                    Choice::Toggle(column) => this.hidden.push(*column),
+                    Choice::Compact => this.hidden = vec![Column::Synopsis, Column::Goal, Column::Time],
+                    Choice::All => this.hidden.clear(),
+                }
+                this.check_columns();
+                this.relist();
+                this.scroll_to_selection();
+                cx.emit(StoryEvent::StateChanged);
+                cx.notify();
+            })
+            .ok(); // The window may have closed.
+        };
+        Picker::open("Show or hide an outline column…", items, pick, window, cx)
+            .update(cx, |picker, _| picker.set_help("planning.md#the-outline"));
+    }
 }
 
 impl Column {
@@ -59,7 +125,7 @@ pub(super) fn sorted(scenes: &[SceneRow], column: Column, descending: bool) -> V
     let way = |order: Ordering| if descending { order.reverse() } else { order };
     let text = |text: &str| Some(text.trim().to_lowercase()).filter(|text| !text.is_empty());
     match column {
-        Column::Title => by(&mut rows, |scene| text(&scene.meta.title), way),
+        Column::Title => by(&mut rows, |scene| text(&scene.label), way),
         Column::Status => by(&mut rows, |scene| Some(scene.meta.status), way),
         Column::Pov => by(&mut rows, |scene| text(scene.pov.as_deref().unwrap_or_default()), way),
         Column::Synopsis => by(&mut rows, |scene| text(&scene.meta.synopsis), way),

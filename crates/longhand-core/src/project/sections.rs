@@ -154,8 +154,17 @@ impl Project {
         self.set_structure(self.structure.clone())
     }
 
+    /// Commit a previewed move only against the order the writer saw.
+    pub fn apply_move(&mut self, before: &Structure, after: Structure) -> Result<()> {
+        let path = self.root.join(STRUCTURE_FILE);
+        if &self.structure != before || super::read_toml::<Structure>(&path)? != *before {
+            return Err(Error::ChangedOnDisk(path));
+        }
+        self.set_structure(after)
+    }
+
     /// Write `structure`, and have it in memory once it is written.
-    fn set_structure(&mut self, structure: Structure) -> Result<()> {
+    pub(super) fn set_structure(&mut self, structure: Structure) -> Result<()> {
         structure.validate()?;
         let path = self.root.join(STRUCTURE_FILE);
         write_toml(&path, &structure, "structure")?;

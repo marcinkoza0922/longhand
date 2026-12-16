@@ -91,7 +91,7 @@ fn applies_chapters_scenes_and_metadata() {
     let notes = read(&project.root().join("notes/dockside.md"));
     assert_eq!(
         notes,
-        "Notes for [Dockside](../manuscript/scenes/dockside.md)\n\nCheck the tide tables.\n\nAnd the moon.\n"
+        "Notes for [Dockside](../manuscript/scenes/dockside.html)\n\nCheck the tide tables.\n\nAnd the moon.\n"
     );
 }
 

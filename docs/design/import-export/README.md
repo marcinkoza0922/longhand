@@ -1,7 +1,7 @@
 # Import and export
 
 - [Export](export.md): the manuscript model, the Export dialog, Markdown, DOCX, ODT, EPUB and PDF, the project archive.
-- [Import](import.md): Scrivener projects, and DOCX or Markdown manuscripts with an assisted split.
+- [Import](import.md) covers Scrivener projects and the assisted split for DOCX, ODT and Markdown manuscripts.
 
 **Export**
 - **Project archive**: the project folder zipped, without `.git` by default.
@@ -19,7 +19,7 @@
 
 **Import**
 - **Scrivener `.scriv`**: parse `.scrivx` for structure, convert the RTF
-  documents into scenes, and map synopses and labels into frontmatter.
-- **DOCX / Markdown**: an assisted split. The user chooses split rules
+  documents into scenes, and map synopses and labels into scene details.
+- **DOCX / ODT / Markdown**: an assisted split. The user chooses split rules
   (headings, scene-break markers) and previews the resulting chapters and
   scenes before importing.

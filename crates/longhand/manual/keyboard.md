@@ -264,6 +264,7 @@ Every command, with its key in your keymap.
 | **Open the sample novel** | {longhand::OpenSampleNovel} |
 | **Put the sample novel back as it was…** | {longhand::ResetSampleNovel} |
 | **New project…** | {longhand::NewProject} |
+| **New project on cards…** | {longhand::NewProjectOnCards} |
 | **Open project…** | {longhand::OpenProject} |
 | **Open recent project…** | {longhand::OpenRecent} |
 | **Close project** | {longhand::CloseProject} |
@@ -276,6 +277,8 @@ Every command, with its key in your keymap.
 | **Checkpoint…** | {workspace::Checkpoint} |
 | **New scene** | {workspace::NewScene} |
 | **Quick note…** | {workspace::QuickNote} |
+| **Next time** | {workspace::NextTime} |
+| **Scene cuts…** | {workspace::ShowCuts} |
 | **New chapter** (or whatever your novel's [lowest level](structure.md#levels) is called) | {workspace::NewSection} |
 | **New section…** | {workspace::NewSectionOfLevel} |
 | **New entry…** | {workspace::NewEntity} |
@@ -327,6 +330,7 @@ Every command, with its key in your keymap.
 | **Zoom in** | {workspace::ZoomIn} |
 | **Zoom out** | {workspace::ZoomOut} |
 | **Reset zoom** | {workspace::ResetZoom} |
+| **Switch between Writing and Reviewing layouts** | {workspace::SwitchLayout} |
 | **Toggle focus mode** | {workspace::ToggleFocusMode} |
 | **Clean page** | {workspace::ToggleCleanPage} |
 | **Toggle typewriter scrolling** | {workspace::ToggleTypewriterScrolling} |
@@ -394,9 +398,17 @@ In a Codex entry, **Go to the fields** ({entity_sheet::FocusFields}) moves from 
 |---|---|
 | **Corkboard, outline, reading: open the scene** | {manuscript_view::OpenSelected} |
 | **Corkboard, outline: edit the synopsis or the cell** | {manuscript_view::EditSelected} |
+| **Filter scenes on the corkboard and outline** | {manuscript_view::FilterScenes} |
+| **Clear scene filters** | {manuscript_view::ClearFilters} |
+| **Show or hide the thread legend** | {manuscript_view::ToggleThreadLegend} |
+| **Toggle compact cards on the corkboard** | {manuscript_view::ToggleCompactCards} |
+| **Choose outline columns** | {manuscript_view::ChooseColumns} |
 | **Outline: sort by the selected column** | {manuscript_view::SortByColumn} |
 | **Reading: next scene** | {manuscript_view::NextScene} |
 | **Reading: previous scene** | {manuscript_view::PreviousScene} |
+| **Edit the previous scene in Read** | {workspace::EditPreviousScene} |
+| **Edit the next scene in Read** | {workspace::EditNextScene} |
+| **Continue reading** | {workspace::ContinueReading} |
 
 See [Planning and reading](planning.md).
 

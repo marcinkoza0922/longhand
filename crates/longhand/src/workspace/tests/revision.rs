@@ -13,7 +13,7 @@ use super::{init, open_with_root as open};
 use crate::ui_state::UiStateStore;
 use crate::workspace::Workspace;
 
-const SCENE: &str = "manuscript/scenes/untitled-scene.md";
+const SCENE: &str = "manuscript/scenes/untitled-scene.html";
 const NOTES: &str = "annotations/untitled-scene.jsonl";
 const HARBOUR_NOTES: &str = "annotations/harbour.jsonl";
 const PROSE: &str = "Nobody was waiting. The tide was out.";
@@ -24,10 +24,10 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
     let chapter = project.structure.sections[0].id.clone();
     project.create_scene(&chapter, "Harbour").unwrap();
     let root = project.root().to_path_buf();
-    fs::write(root.join(SCENE), format!("---\nid: untitled-scene\ntitle: Untitled scene\n---\n\n{PROSE}\n")).unwrap();
+    fs::write(root.join(SCENE), format!("<html><head><template id='longhand'>id: untitled-scene\ntitle: Untitled scene\n</template></head><body><p>{PROSE}\n</p></body></html>")).unwrap();
     fs::write(
-        root.join("manuscript/scenes/harbour.md"),
-        "---\nid: harbour\ntitle: Harbour\n---\n\nThe sea was grey.\n",
+        root.join("manuscript/scenes/harbour.html"),
+        "<html><head><template id='longhand'>id: harbour\ntitle: Harbour\n</template></head><body><p>The sea was grey.\n</p></body></html>",
     )
     .unwrap();
     root

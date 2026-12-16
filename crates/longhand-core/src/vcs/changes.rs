@@ -43,7 +43,7 @@ impl Changes {
             let scene = path
                 .strip_prefix(SCENES_DIR)
                 .and_then(|p| p.strip_prefix('/'))
-                .and_then(|p| p.strip_suffix(".md"))
+                .and_then(|p| p.strip_suffix(".html"))
                 .filter(|p| !p.contains('/'));
             match (scene, before, after) {
                 (Some(id), None, Some(_)) => changes.scenes_added.push(id.to_owned()),
@@ -112,7 +112,7 @@ impl Changes {
 
     /// Every changed file, one per line.
     pub(super) fn details(&self) -> String {
-        let scene = |id: &String| format!("{SCENES_DIR}/{id}.md");
+        let scene = |id: &String| format!("{SCENES_DIR}/{id}.html");
         let mut lines = Vec::new();
         lines.extend(self.scenes_edited.iter().map(|id| format!("M {}", scene(id))));
         lines.extend(self.scenes_added.iter().map(|id| format!("A {}", scene(id))));

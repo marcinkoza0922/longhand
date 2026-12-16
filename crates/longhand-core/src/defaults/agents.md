@@ -12,7 +12,7 @@ The writer reviews everything an agent does.
 
 ## Rules
 
-1. **Never edit the manuscript.** Scenes (`manuscript/scenes/*.md`) and
+1. **Never edit the manuscript.** Scenes (`manuscript/scenes/*.html`) and
    `manuscript/structure.toml` are the writer's alone. To point something
    out or propose different wording, add an annotation: a `comment`, or a
    `suggestion` with replacement text. The writer applies or rejects it.
@@ -48,7 +48,7 @@ The writer reviews everything an agent does.
 |---|---|
 | `longhand.toml` | Manifest: title, author, settings |
 | `manuscript/structure.toml` | Order of parts, chapters and scenes (read-only for agents) |
-| `manuscript/scenes/<id>.md` | One scene per file (read-only for agents) |
+| `manuscript/scenes/<id>.html` | One scene per file (read-only for agents) |
 | `codex/types/<type>.toml` | Entity types: the fields and groups each kind of entity has |
 | `codex/<plural>/<id>.md` | Entity sheets, e.g. `codex/characters/mara-voss.md` |
 | `annotations/<scene>.jsonl` | Comments, suggestions and link overrides, per scene |
@@ -65,9 +65,11 @@ The writer reviews everything an agent does.
 
 - **Ids** are lowercase slugs (`mara-voss`), the same as the file name,
   unique across all entities. References always use ids, never paths.
-- **Scenes**: Markdown with YAML frontmatter (`id`, `title`, `pov`,
-  `status`, `synopsis`, …). A paragraph is a run of non-blank lines; tools
-  number paragraphs from 1.
+- **Scenes** store prose as XML-well-formed HTML with the scene details
+  (`id`, `title`, `pov`, `status`, `synopsis`, …) in a YAML template.
+  Use the text returned by the tools for suggestions, passages and offsets.
+  It uses Markdown conventions such as `*italic*` for formatting. Tools
+  count paragraphs from 1, separated by blank lines.
 - **Entity sheets**: YAML frontmatter (`id`, `type`, `name`, `aliases`,
   `group`, `provenance`, then the type's fields) and free Markdown prose
   below. Together they are the **Codex**: the story bible.

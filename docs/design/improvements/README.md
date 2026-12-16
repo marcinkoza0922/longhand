@@ -1,4 +1,14 @@
-# Improvements (milestones 18 to 23)
+# Improvements
+
+- [A novelist’s first week with Longhand](novelist-review.md) collects criticisms, suggested improvements and ways to test them.
+- [Reliability](reliability.md) (milestone 24, done) covers formatted edits, Office handoffs, export checks and project settings.
+- [The first page](first-page.md) (milestone 25, done) covers three ways to start a novel and finding scenes before naming them.
+- [Coming back tomorrow](coming-back-tomorrow.md) (milestone 26, done) covers reminders, editing transitions in Read and setting prose aside.
+- [Planning a long novel](planning-a-long-novel.md) (milestone 27, done) covers filtering scenes, measuring gaps and fitting more of the manuscript on screen.
+- [Story continuity](story-continuity.md) (milestone 28, done) compares POV and reader knowledge, previews moves and reviews changed sources.
+- [Writing and Reviewing layouts](layouts.md) (milestone 29, done) remembers two arrangements of the panels, marks and prose for each novel.
+
+## Milestones 18 to 23
 
 Thirty improvements in six milestones, from a review of the app on
 2026-12-15: the sample novel and a nearly empty one, looked at in the

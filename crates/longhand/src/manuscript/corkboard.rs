@@ -16,7 +16,7 @@ use longhand_core::num::LossyFrom;
 use longhand_core::{Project, Slug};
 
 use self::dragging::Dragging;
-use super::model::{Line, Manuscript, Pending};
+use super::model::{Filters, Gap, Heading, Line, Manuscript, Pending};
 use super::{
     EditSelected, MoveDown, MoveFirst, MoveLast, MoveLeft, MovePageDown, MovePageUp, MoveRight, MoveUp, OpenSelected,
     StopEditing, edited,
@@ -29,6 +29,7 @@ pub const CONTEXT: &str = "Corkboard";
 
 /// The narrowest a card gets: the cards share the width of their row.
 const MIN_CARD_W: f32 = 210.;
+const COMPACT_W: f32 = 170.;
 const GAP: f32 = 12.;
 const PADDING: f32 = 16.;
 /// How many rows Page Up and Page Down move by.
@@ -37,8 +38,8 @@ const PAGE: isize = 3;
 /// A row of the board.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Row {
-    /// An index in the manuscript's lines.
-    Heading(usize),
+    Heading(Heading),
+    Gap(Gap),
     /// Indices in its scenes.
     Cards(Vec<usize>),
     /// A chapter with no scenes yet, where one can be dropped.
@@ -60,6 +61,10 @@ pub struct Corkboard {
     /// How wide it was last drawn, and how many cards that has in a row.
     width: Rc<Cell<Pixels>>,
     columns: usize,
+    compact: bool,
+    legend: bool,
+    /// Scene indices in card order, skipping filtered scenes.
+    visible: Vec<usize>,
     rows: Vec<Row>,
     list: ListState,
     editing: Option<Editing>,
@@ -69,7 +74,7 @@ pub struct Corkboard {
 impl EventEmitter<StoryEvent> for Corkboard {}
 
 impl Corkboard {
-    pub fn new(project: &Project, pending: &Pending, cx: &mut Context<Self>) -> Self {
+    pub fn new(project: &Project, pending: &Pending, state: &toml::Table, cx: &mut Context<Self>) -> Self {
         let manuscript = Manuscript::of(project, pending);
         let mut this = Self {
             focus: cx.focus_handle(),
@@ -78,6 +83,9 @@ impl Corkboard {
             manuscript,
             width: Rc::default(),
             columns: 3,
+            compact: state.get("compact").and_then(toml::Value::as_bool).unwrap_or_default(),
+            legend: state.get("legend").and_then(toml::Value::as_bool).unwrap_or_default(),
+            visible: Vec::new(),
             rows: Vec::new(),
             list: ListState::new(0, ListAlignment::Top, px(400.)),
             editing: None,
@@ -95,26 +103,43 @@ impl Corkboard {
         self.selected.as_ref()
     }
 
-    pub fn project_changed(&mut self, project: &Project, pending: &Pending, cx: &mut Context<Self>) {
+    pub fn view_state(&self) -> toml::Table {
+        let mut state = toml::Table::new();
+        state.insert("compact".into(), self.compact.into());
+        state.insert("legend".into(), self.legend.into());
+        state
+    }
+
+    pub fn project_changed(&mut self, manuscript: Manuscript, cx: &mut Context<Self>) {
         let place = self.selected_index();
-        self.manuscript = Manuscript::of(project, pending);
-        self.lay_out();
+        let filtered = self.manuscript.planning.filters != manuscript.planning.filters;
+        self.manuscript = manuscript;
         if self.editing.as_ref().is_some_and(|editing| self.manuscript.scene(&editing.scene).is_none()) {
             self.editing = None;
         }
-        // The card that took the place of a deleted one.
-        if self.selected_index().is_none() {
-            let ix = place.unwrap_or(0).min(self.manuscript.scenes.len().saturating_sub(1));
-            self.select(self.manuscript.scenes.get(ix).map(|scene| scene.id().clone()), cx);
-        } else if self.selected_index() != place {
+        self.rebuild(place, filtered, cx);
+    }
+
+    fn rebuild(&mut self, place: Option<usize>, filtered: bool, cx: &mut Context<Self>) {
+        self.lay_out();
+        if self.selected_place().is_none() {
+            // After deletion or finishing a synopsis, prefer the next card.
+            let next = self.visible.iter().find(|ix| filtered || **ix >= place.unwrap_or_default());
+            let scene = next.or(self.visible.last()).and_then(|ix| self.manuscript.scenes.get(*ix));
+            self.select(scene.map(|s| s.id().clone()), cx);
+        } else if filtered || self.selected_index() != place {
             self.scroll_to_selection();
         }
         cx.notify();
     }
 
+    pub fn shows(&self, scene: &Slug) -> bool {
+        self.manuscript.position(scene).is_some_and(|ix| self.visible.contains(&ix))
+    }
+
     /// Select a scene and bring its card into view.
     pub fn reveal(&mut self, scene: &Slug, cx: &mut Context<Self>) {
-        if self.manuscript.position(scene).is_some() {
+        if self.shows(scene) {
             self.select(Some(scene.clone()), cx);
         }
     }
@@ -124,26 +149,36 @@ impl Corkboard {
     /// Put the cards in rows of as many as fit.
     fn lay_out(&mut self) {
         let mut rows: Vec<Row> = Vec::new();
-        for (ix, line) in self.manuscript.lines.iter().enumerate() {
+        self.visible.clear();
+        for line in self.manuscript.visible_lines(self.editing.as_ref().map(|edit| &edit.scene)) {
             match line {
                 Line::Heading(heading) => {
-                    rows.push(Row::Heading(ix));
-                    if let Some(section) =
-                        heading.section.clone().filter(|_| heading.holds_scenes && heading.scenes == 0)
-                    {
+                    let empty = heading.section.clone().filter(|_| heading.holds_scenes && heading.scenes == 0);
+                    rows.push(Row::Heading(heading));
+                    if let Some(section) = empty {
                         rows.push(Row::Empty(section));
                     }
                 }
-                Line::Scene(scene) => match rows.last_mut() {
-                    Some(Row::Cards(cards)) if cards.len() < self.columns => cards.push(*scene),
-                    _ => rows.push(Row::Cards(vec![*scene])),
-                },
+                Line::Gap(gap) => rows.push(Row::Gap(gap)),
+                Line::Scene(scene) => {
+                    self.visible.push(scene);
+                    if let Some(Row::Cards(cards)) = rows.last_mut()
+                        && cards.len() < self.columns
+                    {
+                        cards.push(scene);
+                    } else {
+                        rows.push(Row::Cards(vec![scene]));
+                    }
+                }
             }
         }
         if rows.len() != self.rows.len() {
-            let top = self.list.logical_scroll_top();
+            let mut top = self.list.logical_scroll_top();
+            top.item_ix = top.item_ix.min(rows.len().saturating_sub(1));
             self.list.reset(rows.len());
             self.list.scroll_to(top);
+        } else if rows != self.rows {
+            self.list.remeasure();
         }
         self.rows = rows;
     }
@@ -151,7 +186,8 @@ impl Corkboard {
     /// The board was drawn this wide.
     fn set_width(&mut self, width: Pixels, cx: &mut Context<Self>) {
         let room = width.as_f32() - 2. * PADDING + GAP;
-        let columns = usize::lossy_from((room / (MIN_CARD_W + GAP)).floor()).max(1);
+        let min_width = if self.compact { COMPACT_W } else { MIN_CARD_W };
+        let columns = usize::lossy_from((room / (min_width + GAP)).floor()).max(1);
         if columns != self.columns {
             self.columns = columns;
             self.lay_out();
@@ -171,7 +207,7 @@ impl Corkboard {
         let selected = self.selected_index()?;
         self.rows.iter().enumerate().find_map(|(row, cards)| match cards {
             Row::Cards(cards) => Some((row, cards.iter().position(|card| *card == selected)?)),
-            Row::Heading(_) | Row::Empty(_) => None,
+            Row::Heading(_) | Row::Gap(_) | Row::Empty(_) => None,
         })
     }
 
@@ -193,18 +229,18 @@ impl Corkboard {
 
     fn scroll_to_selection(&self) {
         let Some((row, _)) = self.selected_place() else { return };
-        // With its heading, under which it is.
-        if row.checked_sub(1).is_some_and(|above| matches!(self.rows.get(above), Some(Row::Heading(_)))) {
-            self.list.scroll_to_reveal_item(row - 1);
-        }
-        self.list.scroll_to_reveal_item(row);
+        let heading = row.checked_sub(1).is_some_and(|above| matches!(self.rows.get(above), Some(Row::Heading(_))));
+        super::show_row(&self.list, row, heading);
     }
 
     /// Left and Right: the scene before or after, in reading order.
     fn step(&mut self, by: isize, cx: &mut Context<Self>) {
-        let Some(last) = self.manuscript.scenes.len().checked_sub(1) else { return };
-        let ix = self.selected_index().map_or(0, |ix| ix.saturating_add_signed(by).min(last));
-        self.select_index(ix, cx);
+        let at = self.selected_index().and_then(|ix| self.visible.iter().position(|item| *item == ix));
+        let last = self.visible.len().saturating_sub(1);
+        let ix = at.map_or(0, |ix| ix.saturating_add_signed(by).min(last));
+        if let Some(index) = self.visible.get(ix) {
+            self.select_index(*index, cx);
+        }
     }
 
     /// Up and Down: the card in the same column, `by` rows of cards away.
@@ -238,10 +274,7 @@ impl Corkboard {
         let input = cx.new(|cx| TextareaState::new(window, cx).placeholder("What happens").default_value(synopsis));
         let subscription = cx.subscribe_in(&input, window, |this, _, event: &InputEvent, _, cx| match event {
             InputEvent::Change => this.synopsis_typed(cx),
-            InputEvent::Blur => {
-                this.editing = None;
-                cx.notify();
-            }
+            InputEvent::Blur => this.finish(cx),
             InputEvent::PressEnter { .. } | InputEvent::Focus => {}
         });
         input.update(cx, |input, cx| {
@@ -251,6 +284,12 @@ impl Corkboard {
         });
         self.editing = Some(Editing { scene: id, input, _subscription: subscription });
         cx.notify();
+    }
+
+    fn finish(&mut self, cx: &mut Context<Self>) {
+        if self.editing.take().is_some() {
+            self.rebuild(self.selected_index(), false, cx);
+        }
     }
 
     fn synopsis_typed(&mut self, cx: &mut Context<Self>) {
@@ -272,15 +311,29 @@ impl Corkboard {
             .on_action(cx.listener(|this, _: &MoveDown, _, cx| this.step_row(1, cx)))
             .on_action(cx.listener(|this, _: &MovePageUp, _, cx| this.step_row(-PAGE, cx)))
             .on_action(cx.listener(|this, _: &MovePageDown, _, cx| this.step_row(PAGE, cx)))
-            .on_action(cx.listener(|this, _: &MoveFirst, _, cx| this.select_index(0, cx)))
-            .on_action(cx.listener(|this, _: &MoveLast, _, cx| {
-                this.select_index(this.manuscript.scenes.len().saturating_sub(1), cx);
-            }))
+            .on_action(cx.listener(|this, _: &MoveFirst, _, cx| this.step(isize::MIN, cx)))
+            .on_action(cx.listener(|this, _: &MoveLast, _, cx| this.step(isize::MAX, cx)))
             .on_action(cx.listener(|this, _: &OpenSelected, _, cx| this.open(cx)))
             .on_action(cx.listener(|this, _: &EditSelected, window, cx| this.edit_synopsis(window, cx)))
             .on_action(cx.listener(|this, _: &StopEditing, window, cx| {
-                this.editing = None;
+                this.finish(cx);
                 this.focus.focus(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &super::FilterScenes, window, cx| this.manuscript.pick_filter(window, cx)))
+            .on_action(
+                cx.listener(|_, _: &super::ClearFilters, _, cx| cx.emit(StoryEvent::FilterScenes(Filters::default()))),
+            )
+            .on_action(cx.listener(|this, _: &super::ToggleThreadLegend, _, cx| {
+                this.legend = !this.legend;
+                cx.emit(StoryEvent::StateChanged);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &super::ToggleCompactCards, _, cx| {
+                this.compact = !this.compact;
+                this.set_width(this.width.get(), cx);
+                this.list.remeasure();
+                this.scroll_to_selection();
+                cx.emit(StoryEvent::StateChanged);
                 cx.notify();
             }))
     }

@@ -58,6 +58,7 @@ fn scene(id: &str, title: &str) -> SceneInfo {
         event_threads: Vec::new(),
         depicted: Vec::new(),
         based_on: Vec::new(),
+        continuity: Rc::default(),
         findings: Vec::new(),
         scenes: Rc::new([slug(id), slug("night-market")].into_iter().collect()),
         calendars: Rc::default(),
@@ -169,25 +170,19 @@ fn editing_fields_emits_the_whole_meta(cx: &mut TestAppContext) {
     assert_eq!(meta.pov, Some(slug("mara-voss")));
     assert_eq!(meta.threads, vec![slug("the-inheritance")]);
 
-    // An empty title isn't applied.
-    let before = events.borrow().len();
+    // Clearing the title restores the unnamed scene.
     cx.simulate_keystrokes("ctrl-a backspace");
-    assert_eq!(events.borrow().len(), before);
-    inspector.read_with(cx, |i, _| {
-        assert!(i.title_empty);
-        assert_eq!(i.scene_meta().unwrap().title, "Dockside at dusk");
-    });
+    assert_eq!(last_meta(&events).title, "Untitled scene");
     cx.simulate_input("Dusk");
     assert_eq!(last_meta(&events).title, "Dusk");
-    inspector.read_with(cx, |i, _| assert!(!i.title_empty));
 
-    // Leaving the field empty puts the kept title back.
+    // Leaving the field empty keeps it empty.
     cx.simulate_keystrokes("ctrl-a backspace");
     cx.simulate_keystrokes("tab");
     redraw(cx);
-    assert_eq!(texts(&inspector, cx).0, "Dusk");
-    inspector.read_with(cx, |i, _| assert!(!i.title_empty));
+    assert_eq!(texts(&inspector, cx).0, "");
     focus_inspector(&inspector, cx);
+    cx.simulate_input("Dusk");
 
     // Status, from the keyboard: Tab to the select, open it, pick the next.
     cx.simulate_keystrokes("tab");

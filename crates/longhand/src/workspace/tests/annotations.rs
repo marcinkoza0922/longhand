@@ -14,7 +14,7 @@ use crate::inspector::{AnnotationRequest, InspectorEvent};
 use crate::ui_state::UiStateStore;
 use crate::workspace::Workspace;
 
-const SCENE: &str = "manuscript/scenes/untitled-scene.md";
+const SCENE: &str = "manuscript/scenes/untitled-scene.html";
 const NOTES: &str = "annotations/untitled-scene.jsonl";
 const PROSE: &str = "Mara walked to Dockside. Mara's hands were cold.";
 
@@ -31,7 +31,7 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
         "---\nid: mara-voss\ntype: character\nname: Mara Voss\naliases: [Mara]\n---\n\nA smuggler's daughter.\n",
     )
     .unwrap();
-    fs::write(root.join(SCENE), format!("---\nid: untitled-scene\ntitle: Untitled scene\n---\n\n{PROSE}\n")).unwrap();
+    fs::write(root.join(SCENE), format!("<html><head><template id='longhand'>id: untitled-scene\ntitle: Untitled scene\n</template></head><body><p>{PROSE}\n</p></body></html>")).unwrap();
     root
 }
 

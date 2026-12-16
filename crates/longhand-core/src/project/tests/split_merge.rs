@@ -99,7 +99,7 @@ fn a_split_needs_text_on_both_sides_and_changes_nothing_without() {
     for at in [0, PROSE.len()] {
         assert!(project.split_scene(&slug("arrival"), at, "Two").is_err());
     }
-    fs::write(project.scene_path(&slug("arrival")), "---\nid: arrival\ntitle: Arrival\n---\n\nTheirs.").unwrap();
+    fs::write(project.scene_path(&slug("arrival")), "<html><head><template id='longhand'>id: arrival\ntitle: Arrival\n</template></head><body><p>Theirs.</p></body></html>").unwrap();
     assert!(matches!(project.split_scene(&slug("arrival"), 30, "Two"), Err(Error::ChangedOnDisk(_))));
     assert_eq!(order(&project), ["arrival", "lantern"]);
 }

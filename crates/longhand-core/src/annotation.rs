@@ -26,6 +26,8 @@ use crate::Slug;
 use crate::mentions::LinkOverride;
 
 mod attach;
+mod cuts;
+pub use cuts::Places;
 mod merge;
 mod record;
 mod revision;
@@ -325,7 +327,8 @@ impl SceneAnnotations {
                 match a.kind {
                     Kind::Link => Some(LinkOverride { range, target: Some(a.target.clone()?) }),
                     Kind::NoLink => Some(LinkOverride { range, target: None }),
-                    Kind::Comment | Kind::Suggestion | Kind::Revision | Kind::Other(_) => None,
+                    Kind::Comment | Kind::Suggestion | Kind::Revision | Kind::NextTime | Kind::Cut
+                    | Kind::SceneVersion | Kind::Other(_) => None,
                 }
             })
             .collect();

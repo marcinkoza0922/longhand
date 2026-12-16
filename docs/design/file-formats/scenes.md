@@ -1,28 +1,47 @@
 # Scenes
 
-Markdown body with a YAML frontmatter block. YAML is the convention most
-Markdown tools (Obsidian, Pandoc, static site generators) understand. All other
-Longhand files are TOML.
+Each scene is a UTF-8 HTML file in `manuscript/scenes/<id>.html`. Format 4
+uses a small XML-well-formed subset of HTML so a text editor, browser and
+XML parser can all read it. The body is the sole copy of the prose. The
+inert template holds XML-escaped YAML for the inspector. Editing prose
+keeps the YAML including comments. Editing the details retains unknown
+fields.
 
-```markdown
----
-id: dockside
+```html
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head><meta charset="utf-8"/><title>Longhand</title>
+<template id="longhand">id: dockside
 title: Dockside
 pov: mara-voss
-status: draft            # idea | outline | draft | revised | final
+status: draft
 synopsis: Mara arrives in Port Calder and is met by no one.
 threads: [the-inheritance, smuggling-ring]
 time: { at: "1182-03-14T18:00", calendar: calder }
 goal_words: 2500
----
-
-The ship came in on the evening tide, and *nobody* was waiting.
+</template></head>
+<body>
+<p>The ship came in on the evening tide, and <em>nobody</em> was waiting.</p>
+</body>
+</html>
 ```
+
+Blocks are paragraphs (`p`, optionally `class="centered"`), headings,
+`blockquote`, groups of centered paragraphs (`div class="centered"`),
+`hr` and footnote definitions (`aside data-note`). Inline
+elements are `em`, `strong`, `br`, `span class="smallcaps"` and footnote
+references (`sup data-note`). The writer uses data attributes to retain
+alternate delimiters, escaped punctuation, a final newline and characters
+XML cannot express. A bare `body` or
+`article` uses details from the file name. The reader rejects malformed XML
+and unsupported body elements. It never runs scripts or loads resources.
 
 ## Markdown dialect
 
-Longhand uses a deliberately **small subset** of CommonMark. This keeps the
-rendered editor view practical to build and keeps export predictable.
+The editor decodes the HTML into a common text buffer with a small set of
+Markdown conventions. Source shows this buffer. All views, commands, MCP
+tools, searches, annotations and export readers use its text and offsets.
+Saving turns it back into HTML. Each blank line separating paragraphs is a
+block boundary. A backslash and newline represent a hard line break.
 
 - Paragraphs
 - *Emphasis* and **strong**
@@ -33,8 +52,8 @@ rendered editor view practical to build and keeps export predictable.
 - Centered blocks: Pandoc fenced divs, `::: centered` … `:::`
 - Small caps: Pandoc bracketed spans, `[The End]{.smallcaps}`
 
-The syntax for centered blocks and small caps follows Pandoc, so the files
-also convert correctly with Pandoc outside Longhand.
+The syntax for centered blocks and small caps follows Pandoc in Source
+and in Markdown export.
 
 Other syntax is preserved verbatim, shown as raw text and passed through on
 export.

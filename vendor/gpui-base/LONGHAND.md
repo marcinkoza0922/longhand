@@ -160,6 +160,20 @@ Each is marked with a `// longhand:` comment.
    binder opens a collapsed row that a drag rests on
    (`docs/design/ui/binder.md`). File: `src/tree.rs`.
 
+15. **Adjust a direct edit before recording it.** A scene can set
+   `set_interactive_edit` to balance invisible delimiters on a deletion,
+   a typed replacement or a paragraph break. The adjusted text and caret
+   reach history and annotations together. Other inputs, programmatic
+   edits, IME composition and replay keep their normal behavior.
+   File `src/input/base/state.rs`.
+
+16. **Keep a passage in view across layout changes.** Longhand calls
+   `keep_place_on_reflow` before changing panel sizes or prose spacing.
+   The next layout places the visible cursor or a line of text near the
+   middle at its former height, after wrapping and measuring spacers and
+   before painting. An explicit scroll takes precedence. Files
+   `src/input/base/state.rs` and `src/input/base/element.rs`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal

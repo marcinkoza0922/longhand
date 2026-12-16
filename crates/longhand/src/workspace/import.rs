@@ -1,5 +1,5 @@
 //! Import manuscript… in the workspace
-//! (`docs/design/import-export/import.md`, "DOCX or Markdown"): ask for the
+//! (`docs/design/import-export/import.md`, "DOCX, ODT or Markdown"): ask for the
 //! file, read it off the UI thread, open the split view (`crate::import::view`)
 //! in the editor area, and on Import write its plan into the project as
 //! one commit.
@@ -26,24 +26,15 @@ pub(super) struct ImportSession {
 
 impl Workspace {
     pub(super) fn on_import_manuscript(&mut self, _: &ImportManuscript, window: &mut Window, cx: &mut Context<Self>) {
-        let paths = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some("Import manuscript".into()),
-        });
+        let file = crate::import::choose_manuscript(cx);
         cx.spawn_in(window, async move |this, cx| {
-            let path = match paths.await {
-                Ok(Ok(Some(paths))) => paths.into_iter().next(),
-                Ok(Err(e)) => {
-                    let message = format!("Couldn't ask for the manuscript: {e}");
-                    this.update(cx, |this, cx| this.report(message.into(), cx)).ok();
-                    return;
-                }
-                _ => None,
-            };
-            let Some(path) = path else { return };
-            this.update_in(cx, |this, window, cx| this.import_manuscript_from(path, window, cx)).ok();
+            let result = file.await;
+            this.update_in(cx, |this, window, cx| match result {
+                Ok(Some(path)) => this.import_manuscript_from(path, window, cx),
+                Ok(None) => {}
+                Err(message) => this.report(message.into(), cx),
+            })
+            .ok();
         })
         .detach();
     }
@@ -54,7 +45,7 @@ impl Workspace {
         let name = file_name(&path);
         if ManuscriptKind::of(&path).is_none() {
             let message =
-                format!("Longhand can't import {name}: choose a Word (.docx), Markdown (.md) or text (.txt) file.");
+                format!("Longhand can't import {name}: choose a Word (.docx), OpenDocument (.odt), Markdown (.md) or text (.txt) file.");
             return self.report(message.into(), cx);
         }
         self.report_info(format!("Reading {name}…").into(), None, cx);
@@ -89,7 +80,7 @@ impl Workspace {
             (open, _) => open.as_ref().map(|open| open.target.clone()),
         };
         let levels = self.project.levels().clone();
-        let view = cx.new(|cx| ImportView::new(name.clone(), doc, levels, window, cx));
+        let view = cx.new(|cx| ImportView::new(name.clone(), doc, Some(levels), window, cx));
         let subscription = cx.subscribe_in(&view, window, |this, _, event, window, cx| match event {
             ImportViewEvent::Import => this.import_from_view(window, cx),
             ImportViewEvent::Cancel => this.cancel_import(window, cx),

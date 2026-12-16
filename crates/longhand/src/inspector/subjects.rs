@@ -16,6 +16,9 @@ impl Inspector {
     pub(super) fn render_scene(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let mut body = v_flex().gap_3();
         body = body.child(self.section(Section::Scene, None, c, cx, |this, cx| this.render_form(info, c, cx)));
+        if !info.continuity.facts.is_empty() {
+            body = body.child(self.render_continuity(info, c, cx));
+        }
         let detail = (!info.mentions.is_empty()).then(|| info.mentions.len().to_string());
         body = body.child(self.section(Section::Mentions, detail, c, cx, |this, cx| this.render_mentions(info, c, cx)));
         if !info.ambiguous.is_empty() {

@@ -15,10 +15,23 @@ Click the name of the **Manuscript** row in the binder to open it as you left it
 
 They are in the **View** menu too. If you plan before you write, Longhand can open your novels [at the corkboard or the outline](settings.md#startup).
 
+## Filtering scenes
+<!-- keywords: POV, point of view, thread, subplot, gaps, distance, status, missing synopsis, legend, colors, planning -->
+
+To see how long a subplot disappears for, choose **Filter…** ({manuscript_view::FilterScenes}) on the corkboard or outline. Type a thread name and press `Enter`. Scenes count if they belong to the thread themselves or show an event in it. **Legend** ({manuscript_view::ToggleThreadLegend}) pairs the colored dots with thread names. Clicking a name filters by that thread too.
+
+Between matches you’ll see how many scenes and words you skipped. The counts cross chapter boundaries. The words beside a chapter title still count the whole chapter. Unplaced scenes have no distance from the rest of the book. If the outline is sorted by a column, return to manuscript order to see gaps.
+
+You can combine a thread, a POV, a status and **Missing synopsis**. The number next to each choice shows how many scenes you’d see. For example, choose Mara and then Draft to see only her scenes still in draft. Choose Mara again to remove that filter, or choose another POV to replace her. **Clear** ({manuscript_view::ClearFilters}) removes all the filters. If you fill in a missing synopsis, the scene stays until you leave the field.
+
+Both planning views use the same filters, even side by side. The binder, Read and exports still include the full manuscript. The filters clear when you close the project or when they would hide a scene you just created or brought back with Undo.
+
 ## The corkboard
 <!-- keywords: index cards, storyboard, plan, synopsis, rearrange scenes, scrivener, plotter, beat sheet -->
 
 A card for each scene, under its chapter's title. A card has the scene's title, its synopsis, its status and point of view, a dot for each of its [threads](story.md#events-facts-and-threads), and its words, against the [goal](goals.md#scene-goals) if it has one. Point at the dots for the threads' names. Scenes in no chapter are at the end, under **Unplaced**.
+
+Choose **Compact** ({manuscript_view::ToggleCompactCards}) to fit more cards on screen. The synopsis takes one line and expands while you edit it. Longhand remembers this choice for the project. When you move a filtered card, it lands directly before or after the card you drop it beside. Keyboard moves still step through the full manuscript.
 
 - **Select** a card with a click or the arrow keys. The [inspector](structure.md#the-inspector) shows its details, and the binder selects it too.
 - **Write its synopsis** on the card: click the synopsis of the selected card, or press {manuscript_view::EditSelected}. `Escape` goes back to the cards.
@@ -29,10 +42,28 @@ A card for each scene, under its chapter's title. A card has the scene's title, 
 
 Everything else you can do to a scene works on the selected card: rename it, delete it, [merge it with the next](#splitting-and-merging-scenes).
 
+## Checking a move
+<!-- keywords: continuity, preview move, spoilers, reveal, reorder, move anyway -->
+
+If you move a reveal earlier, the reader may already know the secret
+by the time a character asks about it. **Check continuity** shows which
+scenes would change, whose knowledge would change, and the old and new
+answers. It includes scenes hidden by your filters.
+
+The check uses [facts you’ve recorded](story.md#continuity-in-a-scene).
+It runs when you drop a card, move a scene or section in the binder, use
+the move keys, or choose a destination with **Move to**. If nothing
+changes about the answers, the move goes ahead straight away.
+
+Press `Escape` to keep the old order or choose **Move anyway** to go
+ahead. You can undo the move in one step. The prose and facts stay intact.
+
 ## The outline
 <!-- keywords: table, outliner, spreadsheet, columns, sort scenes, scene list, metadata -->
 
 A table with a row for each scene: its title, status, point of view, synopsis, goal, words, time and threads.
+
+Choose **Columns…** ({manuscript_view::ChooseColumns}) and pick **Compact outline** to keep just Scene, Status, POV, Words and Threads. You can also hide or show individual columns. **Scene** always stays visible. Hiding the column you sorted by puts the outline back in manuscript order. Longhand remembers your columns for this project. Choose **Show all columns** to restore the full table.
 
 - **Move** from cell to cell with the arrow keys, or click one.
 - **Change a cell** by clicking it once more, or with {manuscript_view::EditSelected}, which is also the way to change a title: type in it, or pick from a list for the status, the point of view and the threads. `Enter` or `Escape` goes back to the rows. The words are counted, so they can't be changed. A [time](story.md#times) is typed as anywhere else.
@@ -54,7 +85,9 @@ Click the name of a chapter or a part in the binder to read it as one page: its 
 | Go to the next or the previous scene | {manuscript_view::NextScene} and {manuscript_view::PreviousScene} |
 | Change something | `Enter`, which opens the scene at the top of the page |
 
-The page is for reading. When you find something to change, double-click it: its scene opens with the cursor there, and [Back](getting-started.md#back-and-forward) ({workspace::Back}) returns to where you were reading.
+Double-click a word to edit its scene in Read. You can also click a scene title. The end of the previous scene and the start of the next stay visible where available. Click either excerpt to edit that scene, or use **Edit previous scene in Read** ({workspace::EditPreviousScene}) and **Edit next scene in Read** ({workspace::EditNextScene}). Reading a chapter keeps you inside that chapter.
+
+Each scene keeps its own undo history and comments. Choose **Continue reading** ({workspace::ContinueReading}) to return to the page at the paragraph you edited. If the scene is already open in another pane, Longhand takes you there and leaves Read open alongside it.
 
 ## Splitting and merging scenes
 <!-- keywords: divide a scene, cut in two, join scenes, combine scenes, break up a long scene -->

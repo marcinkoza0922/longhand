@@ -93,6 +93,11 @@ impl Workspace {
     pub(super) fn documents_moved(&mut self, moved: impl Fn(&BinderRef) -> Option<BinderRef>) {
         self.kept.follow(&moved);
         self.pane.places.follow(&moved);
+        for pane in std::iter::once(&mut self.pane).chain(self.beside.as_deref_mut()) {
+            if let Some(page) = pane.reading.as_ref().and_then(&moved) {
+                pane.reading = Some(page);
+            }
+        }
         if let Some(beside) = self.beside.as_deref_mut() {
             beside.places.follow(&moved);
             if let Some(open) = &mut beside.open

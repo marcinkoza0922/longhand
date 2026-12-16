@@ -3,20 +3,20 @@
 A desktop application for writing novels, built in Rust on
 [GPUI Kit](https://github.com/longbridge/gpui-kit).
 
-Longhand keeps a novel as a folder of plain files: scenes in Markdown with
-YAML frontmatter, and the Codex (the story bible), timeline and outline in TOML and
-Markdown. You can read, edit, diff and version the files with any tool.
+Longhand stores each scene as HTML in a folder of plain files. The Codex
+(the story bible), timeline, notes and outline use Markdown, plain text and
+TOML. You can read, edit, diff and version the files with any tool.
 It is meant to work with AI agents: an agent can build and maintain the story
 bible (characters, timelines, who knows what and when), and can suggest
 changes to the prose, but never edits it directly.
 
-**Status:** early development. Milestones 0 and 1 are done: you can create and
-open a project, write scenes in three editor views (source, live preview,
-rendered), organize chapters and scenes in the binder, and follow live word
-counts. Scenes autosave, and the project is committed to git automatically.
+Longhand opens format 4 projects. Earlier project formats are unsupported.
+Write in Rendered, Live preview or Source, with Standard, Helix or Vim
+bindings. Scenes autosave and the project is committed to Git automatically.
+Import and export manuscripts in DOCX and ODT.
 See [`docs/design/`](docs/design/README.md) for the design and roadmap.
 
-### Keys (Standard keymap; Helix and Vim come in milestone 2)
+### Keys (Standard keymap)
 
 | Key | Action |
 |---|---|

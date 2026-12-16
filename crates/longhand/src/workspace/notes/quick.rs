@@ -20,7 +20,7 @@ pub(in crate::workspace) struct Draft {
 }
 
 impl Workspace {
-    fn note_heading(&self, cx: &App) -> String {
+    pub(in crate::workspace) fn note_heading(&self, cx: &App) -> String {
         let day = stats::local_date(self.writing.clock.now(cx), &self.writing.tz);
         match self.open_scene_id() {
             Some(id) => format!("{day} — {}", self.scene_title(id)),
@@ -67,7 +67,7 @@ impl Workspace {
         }
     }
 
-    fn append_inbox(
+    pub(in crate::workspace) fn append_inbox(
         &mut self,
         heading: &str,
         text: &str,

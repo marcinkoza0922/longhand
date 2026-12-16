@@ -95,6 +95,27 @@ pub struct Span {
     pub changed: bool,
 }
 
+/// Compare the scene details and the text seen in Source. A newly created
+/// or deleted scene has an empty side. Show malformed files as written.
+pub fn scene(old: &str, new: &str) -> Diff {
+    let parts = |text: &str| {
+        if text.is_empty() {
+            Some((None, String::new()))
+        } else {
+            crate::scene::SceneFile::parts(text)
+        }
+    };
+    let (Some((first, before)), Some((last, after))) = (parts(old), parts(new)) else {
+        return lines(old, new);
+    };
+    let (Some(a), Some(b)) = (fields_of(first.as_deref()), fields_of(last.as_deref())) else {
+        return lines(old, new);
+    };
+    let mut diff = lines(&before, &after);
+    diff.fields = field_changes(&a, &b);
+    diff
+}
+
 /// Diff two versions of an entity sheet: fields, then prose. If either
 /// side's frontmatter doesn't parse, the whole files are diffed by line.
 pub fn entity(old: &str, new: &str) -> Diff {

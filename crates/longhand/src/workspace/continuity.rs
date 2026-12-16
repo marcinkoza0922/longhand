@@ -1,0 +1,188 @@
+//! Fill the inspector from the same two orders used in the knowledge matrix.
+
+use gpui_kit::*;
+use longhand_core::Slug;
+use longhand_core::scene::SceneMeta;
+use longhand_core::story::continuity::{Answer, Continuity, Position};
+use longhand_core::story::knowledge::Order;
+use longhand_core::story::records::{Anchor, Event, Fact, READER, RecordRef};
+use longhand_core::story::timeline::Timeline;
+
+use super::Workspace;
+use crate::binder::BinderRef;
+use crate::inspector::Link;
+use crate::inspector::continuity::{FactRow, SceneContinuity, StateRow};
+
+impl Workspace {
+    pub(super) fn scene_continuity(&self, meta: &SceneMeta, timeline: &Timeline) -> SceneContinuity {
+        let facts = self.project.records::<Fact>();
+        if facts.is_empty() {
+            return SceneContinuity::default();
+        }
+        let orders = Continuity::new(&self.project, timeline);
+        let pov = meta.pov.as_ref().map(Slug::as_str);
+        let character = pov.and_then(|who| Some((who, orders.position(&meta.id, who)?)));
+        let reader = orders.position(&meta.id, READER);
+        let summary = match (character.map(|(_, position)| position.order()), reader.is_some()) {
+            (Some(Order::Story), true) => "POV follows story time. Reader follows manuscript order.",
+            (Some(Order::Reading), true) => "Undated. Both follow manuscript order.",
+            (None, true) => "Choose a POV to compare with the reader.",
+            (Some(_), false) => "Unplaced. Only the POV has a position in story time.",
+            (None, false) => "Place this scene in the manuscript to see what the reader knows.",
+        };
+        let mut rows = Vec::new();
+        for fact in facts.values() {
+            let mut states = Vec::new();
+            if let Some((who, position)) = character {
+                states.push(self.state_row(position, fact, who));
+            }
+            if let Some(position) = reader {
+                states.push(self.state_row(position, fact, READER));
+            }
+            let stale = self
+                .stale_scenes(&RecordRef::Fact(fact.id.clone()))
+                .into_iter()
+                .map(|s| {
+                    let action = if s.missing { "deleted" } else { "changed" };
+                    format!("“{}” {action}", self.scene_label(&s.id))
+                })
+                .collect();
+            let statement = Self::fact_statement(fact);
+            // Each state links its evidence. List any other sources once.
+            let sources = fact
+                .source_hashes
+                .keys()
+                .map(|id| self.evidence_scene(id))
+                .filter(|link| !states.iter().any(|state| state.anchors.contains(link)))
+                .collect();
+            rows.push(FactRow {
+                id: fact.id.clone(),
+                statement,
+                states,
+                stale,
+                sources,
+                tracked: fact.source_hashes.contains_key(&meta.id),
+            });
+        }
+        // Surface a reveal or a problem before background facts. Keep ID
+        // order within each group so the list doesn't jump while typing.
+        rows.sort_by_key(|row| {
+            let changes = row.states.iter().any(|s| s.here || s.answer == Answer::Conflict);
+            let unknown = row.states.iter().all(|s| s.answer == Answer::Unknown);
+            (!changes, row.stale.is_empty(), !row.tracked, unknown)
+        });
+        SceneContinuity { summary: summary.into(), facts: rows }
+    }
+
+    pub(super) fn fact_statement(fact: &Fact) -> String {
+        if fact.truth { fact.statement.clone() } else { format!("False · {}", fact.statement) }
+    }
+
+    pub(super) fn continuity_name(&self, who: &str) -> String {
+        if who == READER {
+            return "Reader".into();
+        }
+        Slug::new(who)
+            .ok()
+            .and_then(|id| self.project.entity(&id))
+            .map_or_else(|| format!("{who} (missing)"), |e| e.meta().name.clone())
+    }
+
+    fn evidence_scene(&self, id: &Slug) -> Link {
+        if self.project.scene(id).is_some() {
+            Link::to(BinderRef::Scene(id.clone()), self.scene_label(id))
+        } else {
+            Link::text(format!("{id} (missing)"))
+        }
+    }
+
+    fn state_row(&self, position: Position<'_>, fact: &Fact, who: &str) -> StateRow {
+        let e = position.evidence(fact, who);
+        let mut detail = Vec::new();
+        let mut anchors = Vec::new();
+        if let Some(change) = e.change {
+            if e.here {
+                detail.push("Changes here".into());
+            }
+            if let Some(belief) = &change.belief {
+                detail.push(belief.clone());
+            }
+            if let Some(source) = &change.source {
+                let name = Slug::new(source)
+                    .ok()
+                    .and_then(|id| self.project.entity(&id))
+                    .map_or(source, |entry| &entry.meta().name);
+                detail.push(format!("From {name}"));
+            }
+            match change.anchor() {
+                Some(Anchor::Start) => detail.push("From the start".into()),
+                Some(Anchor::Scene(id)) => anchors.push(self.evidence_scene(&id)),
+                Some(Anchor::Event(id)) => {
+                    if let Some(event) = self.project.record::<Event>(&id) {
+                        anchors.push(Link::to(BinderRef::Event(id), event.title.clone()));
+                        if let Some(scene) = e.scene {
+                            anchors.push(self.evidence_scene(scene));
+                        } else {
+                            anchors.extend(event.depicted_in.iter().map(|s| self.evidence_scene(s)));
+                        }
+                    }
+                }
+                None => {}
+            }
+        }
+        StateRow {
+            who: self.continuity_name(who),
+            answer: e.answer,
+            here: e.here,
+            detail: detail.join(" · "),
+            anchors,
+            unplaced: e.unplaced,
+        }
+    }
+
+    /// Only outstanding scene or story edits affect the comparison. An
+    /// unfinished note or type in another pane needn't stop a move.
+    pub(super) fn save_for_continuity(&mut self, cx: &mut Context<Self>) -> bool {
+        let save = |ws: &mut Self, cx: &mut Context<Self>| {
+            let affects_story = matches!(
+                ws.pane.target(),
+                Some(
+                    BinderRef::Scene(_)
+                        | BinderRef::Fact(_)
+                        | BinderRef::Event(_)
+                        | BinderRef::Calendar(_)
+                        | BinderRef::Thread(_)
+                        | BinderRef::Entity(_)
+                )
+            );
+            if ws.pending_meta.is_empty() && (!affects_story || matches!(ws.pane.save_state, super::SaveState::Saved)) {
+                return true;
+            }
+            ws.save_to_leave(cx)
+        };
+        if !save(self, cx) || (self.beside_unsaved() && self.in_other_pane(cx, save) != Some(true)) {
+            self.report("Resolve the unsaved edits before checking continuity.".into(), cx);
+            return false;
+        }
+        true
+    }
+
+    pub(super) fn track_fact(&mut self, fact: &Slug, scene: &Slug, track: bool, cx: &mut Context<Self>) {
+        if self.inspected_scene().as_ref() != Some(scene) || !self.save_for_continuity(cx) {
+            return;
+        }
+        match self.project.track_fact_source(fact, scene, track) {
+            Ok(()) => {
+                self.story_changed(cx);
+                if track {
+                    // Keep this version available for Review even if the
+                    // next keystroke comes before the normal idle commit.
+                    self.commit(None, cx);
+                } else {
+                    self.schedule_commit(cx);
+                }
+            }
+            Err(e) => self.report_error(e, cx),
+        }
+    }
+}

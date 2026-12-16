@@ -220,7 +220,7 @@ fn following_a_project_change_keeps_the_selection(cx: &mut TestAppContext) {
     assert_eq!(first, "Dawn");
 
     // The selected scene's time goes: it moves to Undated, still selected.
-    write(&s.root, "manuscript/scenes/opening.md", &scene("opening", "Opening", "pov: alice\n"));
+    write(&s.root, "manuscript/scenes/opening.html", &scene("opening", "Opening", "pov: alice\n"));
     let project = Project::open(&s.root).unwrap();
     s.view.update(s.cx, |view, cx| view.project_changed(&project, cx));
     assert_eq!(s.selected(), scene_ref("opening"));
