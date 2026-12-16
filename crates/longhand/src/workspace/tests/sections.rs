@@ -1,6 +1,6 @@
 //! The manuscript's levels in the workspace: sections inside sections in
 //! the binder, making, moving and deleting them, and changing the levels in
-//! Novel settings.
+//! Project settings.
 
 use std::fs;
 use std::path::Path;
@@ -47,12 +47,12 @@ fn new_section(level: &str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-/// Novel settings at the Manuscript page.
+/// Project settings at the Manuscript page.
 fn manuscript_page(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Entity<SettingsView> {
     cx.simulate_keystrokes("ctrl-k ,");
     cx.run_until_parked();
-    let view = workspace.read_with(cx, |ws, _| ws.novel_settings_view()).expect("Novel settings are open");
-    view.update_in(cx, |view, window, cx| view.show_page("Manuscript", window, cx));
+    let view = workspace.read_with(cx, |ws, _| ws.novel_settings_view()).expect("Project settings are open");
+    view.update_in(cx, |view, window, cx| view.show_page("Structure", window, cx));
     cx.run_until_parked();
     view
 }
@@ -225,8 +225,8 @@ fn the_page_works_from_the_keyboard(cx: &mut TestAppContext) {
     assert!(workspace.read_with(cx, |ws, _| ws.novel_settings_view()).is_some(), "Enter doesn't close the dialog");
     assert_eq!(level_names(&workspace, cx), ["Act", "Chapter"]);
 
-    // Required, In the book, add, remove: which asks, as it has a section.
-    for _ in 0..4 {
+    // Required, In the book, manuscript role, add, remove.
+    for _ in 0..5 {
         cx.simulate_keystrokes("tab");
         cx.run_until_parked();
     }

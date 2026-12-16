@@ -6,7 +6,7 @@ Chapter. Before this, chapters were the only level: parts were in the design
 but never built. **Built in milestone 16**; what was settled on the way is at
 the end.
 
-[Milestone 32](../improvements/multiple-manuscripts.md) proposes a role
+[Milestone 32](../improvements/multiple-manuscripts.md) adds a role
 for the outer level to let a project contain several manuscripts.
 Existing levels named Book continue to work as described here.
 
@@ -80,7 +80,7 @@ scenes = ["dockside", "customs-house"]
 
 ## Changing the schema
 
-Novel settings gets a **Manuscript** page: the levels in order, each with its
+Project settings has a **Structure** page: the levels in order, each with its
 name, **Required** and **In the book**, buttons to add and remove a level,
 and presets (Chapter; Part › Chapter; Act › Chapter; Book › Part › Chapter).
 What a change does to the novel's sections:

@@ -39,10 +39,11 @@ impl Workspace {
         if !self.project.records::<Fact>().is_empty() && !self.save_for_continuity(cx) {
             return;
         }
+        let route = self.manuscript_route(item, &after);
         let changes = self.project.continuity_changes(&after);
         let rows = self.move_rows(&changes);
         let plan = Plan { item: item.clone(), before: self.project.structure.clone(), after, changes, rows };
-        if plan.changes.is_empty() {
+        if plan.changes.is_empty() && route.is_none() {
             return self.apply_plan(&plan, cx);
         }
         let name = self.title_of(item).unwrap_or_else(|| item.id().to_string());
@@ -62,7 +63,7 @@ impl Workspace {
                     },
                 ))
             });
-            let (this, plan) = (this.clone(), plan.clone());
+            let (this, plan, route) = (this.clone(), plan.clone(), route.clone());
             dialog
                 .title("Check continuity")
                 .w(px(560.))
@@ -71,7 +72,8 @@ impl Workspace {
                         .debug_selector(|| "continuity-preview".into())
                         .gap_3()
                         .text_sm()
-                        .child(format!("Moving “{name}” would change what’s known in these scenes."))
+                        .children(route.as_ref().map(|route| format!("Move “{name}” {route}? This changes which book includes it.")))
+                        .children((!plan.changes.is_empty()).then(|| format!("Moving “{name}” would change what’s known in these scenes.")))
                         .child(
                             v_flex()
                                 .id("continuity-effects")
@@ -96,6 +98,7 @@ impl Workspace {
                     // The workspace may have closed with the dialog.
                     this.update(cx, |ws, cx| {
                         if ws.project.structure != plan.before
+                            || ws.manuscript_route(&plan.item, &plan.after) != route
                             || ws.project.continuity_changes(&plan.after) != plan.changes
                             || ws.move_rows(&plan.changes) != plan.rows
                         {
@@ -108,6 +111,29 @@ impl Workspace {
                     true
                 })
         });
+    }
+
+    fn manuscript_route(&self, item: &BinderRef, after: &Structure) -> Option<String> {
+        let levels = self.project.levels();
+        levels.manuscript()?;
+        let book = |order: &Structure| {
+            let section = if let BinderRef::Scene(id) = item {
+                &order.section_of(id)?.id
+            } else if let BinderRef::Section(id) = item {
+                id
+            } else {
+                return None;
+            };
+            let s = order.manuscript_of(section, levels)?;
+            Some(format!("“{}” ({})", s.title, s.id))
+        };
+        let from = book(&self.project.structure);
+        let to = book(after);
+        if from == to {
+            return None;
+        }
+        let unplaced = || "outside all manuscripts".to_owned();
+        Some(format!("from {} to {}", from.unwrap_or_else(unplaced), to.unwrap_or_else(unplaced)))
     }
 
     fn move_rows(&self, changes: &[Impact]) -> Vec<(String, Vec<(String, String)>)> {

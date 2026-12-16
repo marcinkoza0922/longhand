@@ -95,7 +95,7 @@ pub const MENUS: &[Menu] = &[
                     cmd("Push", "workspace::Push"),
                     cmd("Large Files…", "workspace::LargeFiles"),
                     // Version Control Settings… isn't here: it opens the
-                    // Version control page of Novel Settings….
+                    // Version control page of Project Settings….
                 ],
             },
             SEP,
@@ -114,7 +114,7 @@ pub const MENUS: &[Menu] = &[
             },
             SEP,
             app("Settings…", "workspace::OpenSettings"),
-            cmd("Novel Settings…", "workspace::OpenNovelSettings"),
+            cmd("Project Settings…", "workspace::OpenNovelSettings"),
             app("Quit", "longhand::Quit"),
         ],
     },

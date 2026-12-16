@@ -8,7 +8,7 @@ take the place of the welcome screen until you press **Back** or Escape.
 
 A novel's own settings, which travel with it (its title, dictionary,
 goals), are kept apart from yours, in the novel's `longhand.toml`: see
-[Novel settings](#novel-settings).
+[Project settings](#project-settings).
 
 ## The page
 
@@ -68,7 +68,7 @@ key you want, with any modifiers. Escape leaves it as it was.
 project opens: **Where you left off** (the item you had open, with the
 cursor where you left it; the default), **Progress**, **The timeline**,
 **Findings**, the [**Corkboard**](planning.md#the-corkboard), the
-[**Outline**](planning.md#the-outline), or **Nothing**. A novel can choose its own in Novel settings (**Novel › What
+[**Outline**](planning.md#the-outline), or **Nothing**. A novel can choose its own in Project settings (**Novel › What
 opens with this novel**), which wins over yours; its first choice, **Use
 my setting**, names yours. Where the open novel chooses its own, the row
 in Settings says so ("This novel uses Progress"); click that to go to the
@@ -98,11 +98,10 @@ again from the defaults.
 Every key and where it is in Settings is listed in
 [Configuration](configuration.md#configtoml).
 
-## Novel settings
-<!-- keywords: project settings, book settings, longhand.toml, title, author -->
+## Project settings
+<!-- keywords: novel settings, book settings, longhand.toml, title, author -->
 
-**Novel settings** ({workspace::OpenNovelSettings}, **File › Novel
-Settings…**, or the gear beside the novel's title, at the top of the
+**Project settings** ({workspace::OpenNovelSettings}, **File › Project Settings…**, or the gear beside the novel's title, at the top of the
 binder; clicking the title opens them too) are this novel's own
 settings. They are kept in its `longhand.toml`, so they travel with the
 book, are committed with it, and apply whoever opens it.
@@ -116,10 +115,12 @@ Settings"); click it to search there instead, and Settings do the same the
 other way. Escape clears the search, then closes the dialog; so does
 **Close**.
 
+In a [series](structure.md#writing-a-series), use the selector beside **Byline, cover and goals** to edit project defaults or just one book. When a book is selected, blank fields inherit project values. Reset a value to restore that default. The other settings still apply to the whole project.
+
 The pages:
 
 - **Novel**: the title and author, and what opens with this novel.
-- **Manuscript**: the levels above the scene, such as parts and chapters:
+- **Structure** covers the levels above the scene, such as parts and chapters:
   their names, which are required, which are in the book, and presets. A
   change that moves or removes something asks first. See
   [Levels](structure.md#levels).

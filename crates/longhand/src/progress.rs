@@ -67,6 +67,7 @@ actions!(
 #[derive(Debug, Clone)]
 pub struct Data {
     pub progress: stats::Progress,
+    pub books: Vec<(String, usize, Goals)>,
     pub chapters: Vec<ChapterRow>,
     /// What the chapters are called: the novel's lowest level.
     pub level: Level,
@@ -103,6 +104,9 @@ impl Data {
             sessions.push(running.clone());
         }
         let progress = stats::progress(&sessions, &project.manifest.goals, project.manuscript_word_count(), now, &tz);
+        let books = project.manuscripts().map(|s| {
+            (s.title.clone(), project.section_word_count(&s.id), project.book_goals(Some(&s.id)))
+        }).collect();
         let chapters = project
             .chapters()
             .map(|chapter| {
@@ -111,7 +115,7 @@ impl Data {
                     .collect();
                 ChapterRow {
                     id: chapter.id.clone(),
-                    title: chapter.title.clone(),
+                    title: project.manuscript_of(&chapter.id).map_or_else(|| chapter.title.clone(), |s| format!("{} › {}", s.title, chapter.title)),
                     words: project.section_word_count(&chapter.id),
                     goal: (!goals.is_empty()).then(|| goals.iter().sum()),
                 }
@@ -127,7 +131,7 @@ impl Data {
         recent.truncate(RECENT_SESSIONS);
         let scene_titles = project.scenes().map(|(id, s)| (id.to_string(), s.meta().title.clone())).collect();
         let level = project.levels().lowest().clone();
-        Self { progress, chapters, level, sessions: recent, scene_titles, problems, tz }
+        Self { progress, books, chapters, level, sessions: recent, scene_titles, problems, tz }
     }
 }
 

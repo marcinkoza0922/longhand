@@ -272,6 +272,7 @@ pub use refresh::ExternalChanges;
 mod revision;
 pub use revision::next_pass_color;
 mod scenes;
+mod series;
 pub(crate) mod sections;
 pub use sections::ChapterPlace;
 mod settings;

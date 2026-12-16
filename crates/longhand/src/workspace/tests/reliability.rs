@@ -52,7 +52,7 @@ fn office_round_trip(cx: &mut TestAppContext, preset: Preset) {
     let reopened = Project::open(&root).unwrap();
     let scene = reopened.structure.scenes().next().unwrap();
     assert_eq!(reopened.scene(scene).unwrap().prose(), split);
-    let book = Book::from_project(&reopened, &BookOptions::default());
+    let book = Book::from_project(&reopened, None, &BookOptions::default()).unwrap();
     let options = ManuscriptOptions::default();
     for doc in [
         docx::read(&export::docx(&book, &options).unwrap()).unwrap(),

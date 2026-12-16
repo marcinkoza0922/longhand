@@ -103,6 +103,7 @@ pub enum Line {
 /// The manuscript in reading order, then the scenes in no section.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Manuscript {
+    pub scope: Option<String>,
     pub lines: Vec<Line>,
     pub scenes: Vec<SceneRow>,
     /// The novel's calendars, to read a date as it's typed.
@@ -112,10 +113,20 @@ pub struct Manuscript {
 
 impl Manuscript {
     pub fn of(project: &Project, pending: &Pending) -> Self {
+        Self::in_section(project, pending, None)
+    }
+
+    pub fn in_section(project: &Project, pending: &Pending, section: Option<&Slug>) -> Self {
         let structure = &project.structure;
-        let mut this = Self { calendars: project.calendars().clone(), ..Self::default() };
+        let range = section.map_or(0..structure.sections.len(), |id| structure.subtree(id).unwrap_or_default());
+        let scope = match section {
+            Some(id) => structure.section(id).map(|s| s.title.clone()),
+            None if project.levels().manuscript().is_some() => Some("Project".to_owned()),
+            None => None,
+        };
+        let mut this = Self { scope, calendars: project.calendars().clone(), ..Self::default() };
         let reader = Reader::new(project, pending);
-        for (section, depth) in structure.sections.iter().zip(structure.depths()) {
+        for (section, depth) in structure.sections.iter().zip(structure.depths()).skip(range.start).take(range.len()) {
             this.lines.push(Line::Heading(Heading {
                 section: Some(section.id.clone()),
                 title: section.title.clone(),
@@ -127,6 +138,9 @@ impl Manuscript {
             for id in &section.scenes {
                 this.push(reader.scene(id, Some(section)));
             }
+        }
+        if section.is_some() {
+            return this;
         }
         let unplaced = project.unplaced_scenes();
         if !unplaced.is_empty() {

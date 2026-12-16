@@ -2,7 +2,7 @@
 //! page in the editor area, binder item `settings:`, reopened at the page
 //! it was left at (`views.settings.page` in the UI state); and what the
 //! view asks of the workspace: going back to the editor, opening the
-//! manual, searching it, opening Novel settings. And `[startup] open`, the
+//! manual, searching it, opening Project settings. And `[startup] open`, the
 //! Startup page's setting.
 
 use std::rc::Rc;

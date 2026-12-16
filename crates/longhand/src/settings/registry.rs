@@ -1,7 +1,7 @@
 //! The settings registry (`docs/design/ui/settings.md#the-registry`): every
 //! setting is one [`Setting`], with its file and key, page and group, name,
 //! description, search keywords, control, default and manual section. The
-//! Settings page, Novel settings, their search and the reset buttons are all
+//! Settings page, Project settings, their search and the reset buttons are all
 //! built from it.
 //!
 //! The writer's settings (`config.toml`) are in [`config_table`]; a novel's
@@ -20,7 +20,7 @@ pub enum Scope {
     /// The writer's own settings, `~/.config/longhand/config.toml`: the
     /// Settings page.
     Config,
-    /// The novel's settings, its `longhand.toml`: Novel settings.
+    /// The novel's settings, its `longhand.toml`: Project settings.
     Novel,
 }
 
@@ -37,7 +37,7 @@ impl Scope {
     pub fn title(self) -> &'static str {
         match self {
             Self::Config => "Settings",
-            Self::Novel => "Novel settings",
+            Self::Novel => "Project settings",
         }
     }
 

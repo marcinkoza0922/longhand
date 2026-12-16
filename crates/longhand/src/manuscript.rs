@@ -165,8 +165,9 @@ impl ManuscriptDoc {
     }
 
     /// Show the project as it is now, with the edits not written yet.
-    pub fn project_changed(&self, project: &Project, pending: &Pending, planning: &Planning, cx: &mut App) {
-        let book = || Manuscript { planning: planning.clone(), ..Manuscript::of(project, pending) };
+    pub fn project_changed(&self, project: &Project, pending: &Pending, planning: &Planning, target: &BinderRef, cx: &mut App) {
+        let scope = if let BinderRef::Section(id) = target { Some(id) } else { None };
+        let book = || Manuscript { planning: planning.clone(), ..Manuscript::in_section(project, pending, scope) };
         match self {
             Self::Corkboard(v) => v.update(cx, |v, cx| v.project_changed(book(), cx)),
             Self::Outline(v) => v.update(cx, |v, cx| v.project_changed(book(), cx)),

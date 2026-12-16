@@ -294,11 +294,23 @@ impl Workspace {
     /// picture that was at `old`.
     fn cover_moved(&mut self, old: &Path, new: &str, cx: &mut Context<Self>) -> Result<(), String> {
         let root = self.project.root();
-        let is_cover = self.project.manifest.export.cover.as_deref().is_some_and(|cover| root.join(cover.trim()) == old);
-        if !is_cover || root.join(new) == old {
+        if root.join(new) == old {
             return Ok(());
         }
-        self.write_novel_setting("export.cover", Some(&toml::Value::String(new.to_owned())), cx)
+        let matches = |cover: Option<&str>| cover.is_some_and(|path| root.join(path.trim()) == old);
+        let mut keys = Vec::new();
+        if matches(self.project.manifest.export.cover.as_deref()) {
+            keys.push("export.cover".to_owned());
+        }
+        for (id, book) in &self.project.manifest.manuscript.books {
+            if matches(book.cover.as_deref()) {
+                keys.push(format!("manuscript.books.{id}.cover"));
+            }
+        }
+        for key in keys {
+            self.write_novel_setting(&key, Some(&toml::Value::String(new.to_owned())), cx)?;
+        }
+        Ok(())
     }
 }
 

@@ -212,7 +212,7 @@ pub struct Workspace {
     /// A smooth scroll with `Ctrl`, short of a zoom level yet (`zoom`).
     zoom_scrolled: Rc<std::cell::Cell<f32>>,
     _dialog_subscription: Option<Subscription>,
-    /// The open Novel settings dialog (`novel_settings`).
+    /// The open Project settings dialog (`novel_settings`).
     novel_settings: Option<novel_settings::NovelSettings>,
     /// Find in Project's tab and the search waiting to run (`search`).
     search: search::SearchState,
@@ -461,6 +461,7 @@ mod revision;
 mod save;
 mod search;
 mod sections;
+mod series;
 mod settings;
 mod split_merge;
 mod snapshots;

@@ -266,6 +266,7 @@ pub(super) fn header<V: EventEmitter<StoryEvent> + Focusable>(
         .child(
             crate::story::toolbar::header(cx)
                 .child(title)
+                .children(book.scope.clone().map(|scope| div().min_w_0().max_w(px(185.)).truncate().text_sm().child(scope)))
                 .child(new_scene_button(focus, cx))
                 .child(button(
                     "filter-scenes",

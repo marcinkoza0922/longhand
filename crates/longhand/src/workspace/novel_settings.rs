@@ -1,4 +1,4 @@
-//! Novel settings in the workspace (`docs/design/ui/novel-settings.md`): a
+//! Project settings in the workspace (`docs/design/ui/novel-settings.md`): a
 //! dialog over the window with the settings view on the novel's
 //! `longhand.toml` ([`source::NovelSource`]), opened from the binder's gear,
 //! the File menu, `workspace::OpenNovelSettings`, and at its Version control
@@ -12,7 +12,9 @@ mod source;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex};
+use gpui_kit::component::select::{Select, SelectState};
+use crate::export::BookChoice;
 use gpui_kit::component::dialog::{DialogClose, DialogFooter};
 use gpui_kit::*;
 use longhand_core::manifest::{MANIFEST_FILE, Manifest};
@@ -29,7 +31,7 @@ use crate::settings::{SettingsEvent, SettingsView, file};
 actions!(
     workspace,
     [
-        /// Open Novel settings: this novel's settings, in its `longhand.toml`.
+        /// Open Project settings: this novel's settings, in its `longhand.toml`.
         OpenNovelSettings,
     ]
 );
@@ -38,7 +40,7 @@ actions!(
 /// through for one that reads.
 const RESTORE_DEPTH: usize = 200;
 
-/// The open Novel settings dialog's view, and the workspace's subscription
+/// The open Project settings dialog's view, and the workspace's subscription
 /// to it.
 pub(super) struct NovelSettings {
     view: WeakEntity<SettingsView>,
@@ -54,12 +56,12 @@ impl Workspace {
         self.open_novel_settings(Some(VERSION_CONTROL_PAGE), None, window, cx);
     }
 
-    /// The open Novel settings' view, if the dialog is open.
+    /// The open Project settings' view, if the dialog is open.
     pub(crate) fn novel_settings_view(&self) -> Option<Entity<SettingsView>> {
         self.novel_settings.as_ref().and_then(|n| n.view.upgrade())
     }
 
-    /// Open Novel settings at `page` (where they were left if `None`),
+    /// Open Project settings at `page` (where they were left if `None`),
     /// searching for `query` if given. If they are open, go there in them.
     pub(super) fn open_novel_settings(
         &mut self,
@@ -82,9 +84,11 @@ impl Workspace {
         }
         self.save_now(cx);
         let remote = remote::remote_url(self.project.root()).ok().flatten();
-        let source = Rc::new(NovelSource::new(cx.entity().downgrade(), remote));
+        let books = cx.new(|cx| SelectState::new(Vec::<BookChoice>::new(), None, window, cx));
+        let source = Rc::new(NovelSource::new(cx.entity().downgrade(), remote, books.clone()));
         let title = dialog_title(self.project.title());
         let view = cx.new(|cx| {
+            cx.observe(&books, |_, _, cx| cx.notify()).detach();
             let mut view = SettingsView::new(source, page, window, cx);
             view.set_title(title, cx);
             view.set_show_other(true, cx);
@@ -97,6 +101,7 @@ impl Workspace {
         self.novel_settings = Some(NovelSettings { view: view.downgrade(), _subscription: subscription });
         let this = cx.entity().downgrade();
         let first = Cell::new(true);
+        let options = RefCell::new(Vec::<BookChoice>::new());
         let shown_title = RefCell::new(self.project.title().to_owned());
         window.open_dialog(cx, move |dialog, window, cx| {
             if first.replace(false) {
@@ -111,6 +116,28 @@ impl Workspace {
                 view.update(cx, |view, cx| view.set_title(dialog_title(&title), cx));
                 *shown_title.borrow_mut() = title;
             }
+            let mut choices = vec![BookChoice { id: None, title: "Project defaults".into() }];
+            if let Some(ws) = this.upgrade() {
+                choices.extend(ws.read(cx).project.manuscripts().map(|s| BookChoice {
+                    id: Some(s.id.clone()), title: s.title.clone(),
+                }));
+            }
+            let series = choices.len() > 1;
+            if choices != *options.borrow() {
+                books.update(cx, |list, cx| {
+                    list.set_items(choices.clone(), window, cx);
+                    if list.selected_value().is_none() {
+                        list.set_selected_value(&None, window, cx);
+                    }
+                });
+                *options.borrow_mut() = choices;
+            }
+            let scope = series.then(|| {
+                h_flex().gap_2().flex_1().text_xs()
+                    .child("Byline, cover and goals")
+                    .child(div().w(px(220.)).debug_selector(|| "settings-manuscript".into()).child(Select::new(&books).small().menu_width(px(300.))))
+                    .child("Reset a book’s value to use the project default.")
+            });
             let size = window.viewport_size();
             let this = this.clone();
             dialog
@@ -119,7 +146,7 @@ impl Workspace {
                 .pb_3()
                 .close_button(false)
                 .child(div().h((size.height * (2. / 3.)).max(px(420.))).child(view.clone()))
-                .footer(DialogFooter::new().px_4().child(DialogClose::new().trigger(|button| button.label("Close"))))
+                .footer(DialogFooter::new().px_4().children(scope).child(DialogClose::new().trigger(|button| button.label("Close"))))
                 // Enter doesn't close the dialog: it is the fields' and the
                 // rows', or the focused button's, which needs it passed on.
                 .on_ok(|_, _, cx| {
@@ -167,13 +194,13 @@ impl Workspace {
         Ok(())
     }
 
-    /// Follow a change Novel settings made: what reads the setting reads it
+    /// Follow a change Project settings made: what reads the setting reads it
     /// again.
     fn novel_setting_changed(&mut self, key: &str, cx: &mut Context<Self>) {
         let section = key.split_once('.').map_or("", |(section, _)| section);
         match section {
             "language" => self.language_changed(cx),
-            "goals" => self.refresh_progress(cx),
+            "goals" | "manuscript" => self.refresh_progress(cx),
             "timeline" => self.story_changed(cx),
             // Read when they are used: opening the project, exporting,
             // adding research. The title and author are drawn from the project.
@@ -182,7 +209,7 @@ impl Workspace {
         cx.notify();
     }
 
-    /// `longhand.toml` changed on disk, or its problem did: Novel settings,
+    /// `longhand.toml` changed on disk, or its problem did: Project settings,
     /// if open, show it.
     pub(super) fn novel_settings_reload(&mut self, cx: &mut Context<Self>) {
         // Not `update`: this can come from the view itself (Restore from
@@ -218,7 +245,7 @@ impl Workspace {
     }
 }
 
-/// "Novel settings — Harbour".
+/// "Project settings — Harbour".
 fn dialog_title(title: &str) -> String {
-    format!("Novel settings — {title}")
+    format!("Project settings — {title}")
 }

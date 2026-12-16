@@ -44,7 +44,11 @@ impl Workspace {
         let mut rewriting = None;
         let mut removed = None;
         if matches!(item, BinderRef::Section(_) | BinderRef::Scene(_)) {
-            rewriting = Some(Edit::rewriting(root, STRUCTURE_FILE.to_owned())?);
+            let mut order = Edit::rewriting(root, STRUCTURE_FILE.to_owned())?;
+            if remove && let BinderRef::Section(id) = item && self.project.book_settings(Some(id)).is_some() {
+                order.include(Edit::rewriting(root, longhand_core::manifest::MANIFEST_FILE.to_owned())?);
+            }
+            rewriting = Some(order);
         } else if !remove {
             rewriting = Some(Edit::rewriting(root, self.file_of(item)?)?);
         }

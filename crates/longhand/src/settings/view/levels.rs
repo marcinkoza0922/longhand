@@ -111,12 +111,13 @@ impl SettingsView {
                 this.change_levels(setting, change, window, cx);
             }));
         let names: Vec<&str> = levels.iter().map(|level| level.name.as_str()).collect();
+        let series = levels.manuscript().is_some();
         let presets = PRESETS.iter().enumerate().map(|(ix, preset)| {
             Button::new(("settings-levels-preset", ix))
                 .outline()
                 .xsmall()
                 .label(preset.join(" › "))
-                .selected(names == *preset)
+                .selected(!series && names == *preset)
                 .disabled(read_only)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     let names = preset.iter().map(|name| (*name).to_owned()).collect();
@@ -128,8 +129,19 @@ impl SettingsView {
             .gap_2()
             .pt_2()
             .child(div().text_xs().text_color(cx.theme().muted_foreground).child("Or choose"))
-            .children(presets);
-        list.child(h_flex().child(add_below)).child(presets).into_any_element()
+            .children(presets)
+            .child(Button::new("settings-levels-series").outline().xsmall().label("Series")
+                .selected(series).disabled(read_only || series || full)
+                .tooltip("Add Manuscript above the current levels and keep the existing book together")
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    let table = this.source.table(cx);
+                    let title = table.get("title").and_then(toml::Value::as_str).unwrap_or("Manuscript 1").to_owned();
+                    this.change_levels(setting, LevelChange::Series { title }, window, cx);
+                })));
+        list.child(h_flex().child(add_below)).child(presets)
+            .when(full && !series, |list| list.child(div().text_xs().text_color(cx.theme().muted_foreground)
+                .child("Four levels is the limit. To make a series, use the top level as your manuscripts or leave the structure as it is.")))
+            .into_any_element()
     }
 
     fn render_level(
@@ -157,6 +169,8 @@ impl SettingsView {
         };
         let options = if lowest {
             div().text_xs().text_color(muted).child("Holds the scenes; always in the book").into_any_element()
+        } else if level.role.is_some() {
+            div().text_xs().text_color(muted).child("Required · Supplies the book title").into_any_element()
         } else {
             let below = longhand_core::levels::plural(&levels.lowest().lower());
             h_flex()
@@ -177,6 +191,13 @@ impl SettingsView {
                 ))
                 .into_any_element()
         };
+        let options = v_flex().gap_1().child(options).when(ix == 0 && !lowest, |row| {
+            row.child(check(
+                "settings-level-manuscripts", "Each section at this level is a manuscript", level.role.is_some(),
+                "Use this level for a series. Every chapter must belong to a manuscript.".into(),
+                |_, on| LevelChange::Manuscripts(on),
+            ))
+        });
         let above = new_name(levels, NEW_NAMES);
         let removed = level.id.clone();
         let full = levels.count() >= MAX_LEVELS;
@@ -191,7 +212,7 @@ impl SettingsView {
                     .xsmall()
                     .icon(IconName::Plus)
                     .tooltip(if full { FULL.to_owned() } else { format!("Add a level above {}", level.name) })
-                    .disabled(read_only || full)
+                    .disabled(read_only || full || level.role.is_some())
                     .on_click(cx.listener(move |this, _, window, cx| {
                         let change = LevelChange::Add { at: ix, name: above.clone(), required: false };
                         this.change_levels(setting, change, window, cx);
@@ -203,7 +224,7 @@ impl SettingsView {
                     .xsmall()
                     .icon(IconName::Close)
                     .tooltip(if levels.count() == 1 { ONLY.to_owned() } else { format!("Remove {}", level.name) })
-                    .disabled(read_only || levels.count() == 1)
+                    .disabled(read_only || levels.count() == 1 || (lowest && levels.count() == 2 && levels.manuscript().is_some()))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.change_levels(setting, LevelChange::Remove(removed.clone()), window, cx);
                     })),

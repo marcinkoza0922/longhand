@@ -18,6 +18,7 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("longhand::OpenSampleNovel", "Open the sample novel"),
     ("longhand::ResetSampleNovel", "Put the sample novel back as it was…"),
     ("longhand::FocusMenuBar", "Go to the menu bar"),
+    ("workspace::OpenNovelSettings", "Open project settings"),
     ("workspace::Checkpoint", "Checkpoint…"),
     ("workspace::SaveSnapshot", "Save snapshot…"),
     ("workspace::ShowSnapshots", "Snapshots and backups…"),
@@ -312,7 +313,7 @@ pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
     ("workspace::VersionControlSettings", &["git", "remote", "sync", "backup"]),
     (
         "workspace::OpenNovelSettings",
-        &["project settings", "book settings", "language", "dictionary", "goals", "title", "longhand.toml"],
+        &["novel settings", "project settings", "book settings", "series", "structure", "language", "dictionary", "goals", "title", "longhand.toml"],
     ),
     ("workspace::RenameItem", &["change name", "retitle"]),
     ("workspace::DeleteItem", &["remove", "trash"]),

@@ -38,7 +38,7 @@ The order of parts, chapters and scenes is kept in one file, `manuscript/structu
 ## Levels
 <!-- keywords: parts, acts, books, volumes, prologue, sequence, hierarchy, manuscript structure, schema -->
 
-What the novel is divided into above its scenes is up to you. A new novel has two levels, **Part** and **Chapter**; one with no parts is simply a list of chapters. Change the levels on the Manuscript page of [Novel settings](settings.md#novel-settings):
+What the novel is divided into above its scenes is up to you. A new novel has two levels, **Part** and **Chapter**; one with no parts is simply a list of chapters. Change the levels on the Structure page of [Project settings](settings.md#project-settings):
 
 - **Choose a preset**: Chapter; Part › Chapter; Act › Chapter; or Book › Part › Chapter. Or build your own, up to four levels.
 - **Rename** a level by typing in its name. The app uses the name everywhere: rename Chapter to "Sequence" and the binder's menu says **New sequence**.
@@ -62,27 +62,40 @@ Scenes are never lost, and their order never changes. Such a change is one entry
 
 **Misplaced sections.** If `structure.toml` is changed outside Longhand so that something is where the levels don't allow it, such as a part inside a chapter, it stays where the file has it and the binder marks it "● misplaced". Point at the mark to see what is wrong, then move it or change the levels.
 
+## Writing a series
+<!-- keywords: multiple manuscripts, series, volumes, shared codex, sequel, book -->
+
+Open **Project settings › Structure** and choose **Series**. Longhand offers to wrap your current levels in one manuscript named for your project. Choose **Change** to save a checkpoint and convert the project, or cancel to leave the files alone. Older versions cannot open a series.
+
+If you already have a level for each book, check **Each section at this level is a manuscript** on the top row instead. Longhand shows how many extra sections it needs to put every chapter in a manuscript. At the four-level limit you can reuse the top level this way. The regular **Book › Part › Chapter** preset still describes a single work.
+
+Use **+** on **Project** to add a manuscript. Give it a title with **Rename…**, then add chapters and scenes from its row. You can rename the level itself to Book or Volume. Each book has its own Chapter 1. Select a book or a scene in it before creating or importing material. If there’s no clear destination Longhand asks you to choose one. Unplaced scenes stay outside all books.
+
+The Codex, Notes, Story Tools and history are shared. Reader knowledge carries over in binder order. Character knowledge follows story time. Check the preview before moving a chapter or scene between books. **Undo Binder Change** restores the previous order.
+
+To return to one manuscript, clear the checkbox to keep the book titles as section titles, or remove the level to drop its titles. Both choices remove the individual books’ overrides. The combined work uses the project title, byline, cover and goals. You can recover the earlier version from History.
+
 ## The binder
 <!-- keywords: sidebar, outline, navigator, tree, project panel -->
 
 The binder lists, from the top:
 
-- **Manuscript**: the parts, chapters and scenes, in reading order, each with its word count;
+- **Project** contains the parts, chapters and scenes, in reading order, each with its word count;
 - **Unplaced scenes**, if there are any;
 - **Codex**: the types (Characters, Locations, …), each with its [groups](codex.md#groups) and entries, then the calendars. A type that came with the novel is listed once it [has an entry](codex.md#types-with-no-entries); see [The Codex](codex.md);
 - [**Story Tools**](story.md) opens Timeline, Knowledge, Threads, Findings and Progress. Expand it to see events, facts, threads and findings in groups.
 - **Notes**, under a line: your own notes and folders, which the story doesn't depend on; see [Notes](notes.md).
 
-The Manuscript and Codex headings and their icons have a [color each](appearance.md#thread-colors-and-other-signals). Parts, chapters, types and groups use the ordinary text color, with heavier type for higher levels.
+The Project and Codex headings and their icons have a [color each](appearance.md#thread-colors-and-other-signals). Parts, chapters, types and groups use the ordinary text color, with heavier type for higher levels.
 
 What an agent wrote from scenes that have changed since is marked "● stale", and a collapsed group says how many it holds. The **Findings** group says how many are open.
 
-Selecting a scene, a Codex entry or a note opens it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens the type's editor. Clicking the name of a chapter or a part opens it [to read as one page](planning.md#reading-a-chapter-or-the-whole-novel), and **Manuscript** opens [the corkboard, the outline or the whole novel](planning.md#the-manuscript-document), whichever you used last. Click [**Story Tools**](story.md#switching-views) to return to the last view you used. A click on the chevron beside any of them shows what is in it instead, and clicking a group or anything in one opens [the view that shows it](story.md#switching-views). Every other group expands wherever you click it.
+Selecting a scene, a Codex entry or a note opens it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens the type's editor. Clicking the name of a chapter or a part opens it [to read as one page](planning.md#reading-a-chapter-or-the-whole-novel), and **Project** opens [the corkboard, the outline or the whole novel](planning.md#the-project-document), whichever you used last. Click [**Story Tools**](story.md#switching-views) to return to the last view you used. A click on the chevron beside any of them shows what is in it instead, and clicking a group or anything in one opens [the view that shows it](story.md#switching-views). Every other group expands wherever you click it.
 
 ### Adding from the binder
 <!-- keywords: plus button, new, create, insert -->
 
-Point at a row that can hold something to see its **+**. A selected row that can hold something always shows it. Click **+** to add to that row, even if a different one is selected. A chapter gets a scene, a part gets a chapter and a character group gets a character. On Manuscript, Story Tools, Notes and note folders you can choose what to add from a short menu.
+Point at a row that can hold something to see its **+**. A selected row that can hold something always shows it. Click **+** to add to that row, even if a different one is selected. A chapter gets a scene, a part gets a chapter and a character group gets a character. On Project, Story Tools, Notes and note folders you can choose what to add from a short menu.
 
 On **Codex**, **+** opens [New entry…](codex.md#entries) directly. Pick a type, make one or choose **Calendar**.
 

@@ -3,7 +3,7 @@
 //! them, their word counts, and changing the levels themselves.
 
 use super::{MANIFEST_FILE, Problem, check_file_unchanged, write_toml};
-use crate::fsutil::read_to_string;
+use crate::manifest::{FORMAT_VERSION, SINGLE_FORMAT};
 use crate::levels::{Level, Levels};
 use crate::structure::moves::no_section;
 use crate::structure::schema::{LevelChange, Reshaped};
@@ -109,6 +109,9 @@ impl Project {
                 section.parent = Some(new_id.clone());
             }
         }
+        if self.manuscript(id).is_some() {
+            return self.move_book_settings(id, Some(new_id), &structure);
+        }
         self.set_structure(structure)
     }
 
@@ -146,7 +149,11 @@ impl Project {
     pub fn delete_section(&mut self, id: &Slug) -> Result<Vec<Slug>> {
         let mut structure = self.structure.clone();
         let scenes = structure.delete_section(id, self.levels())?;
-        self.set_structure(structure)?;
+        if self.manuscript(id).is_some() && self.book_settings(Some(id)).is_some() {
+            self.move_book_settings(id, None, &structure)?;
+        } else {
+            self.set_structure(structure)?;
+        }
         Ok(scenes)
     }
 
@@ -194,7 +201,22 @@ impl Project {
 
     /// What `change` to the levels would come to, changing nothing.
     pub fn plan_levels(&self, change: &LevelChange) -> Result<Reshaped> {
-        self.structure.reshaped(self.levels(), change)
+        let mut plan = self.structure.reshaped(self.levels(), change)?;
+        match (self.levels().manuscript(), plan.levels.manuscript()) {
+            (None, Some(_)) => plan.effects.push("Older versions of Longhand cannot open a series (format 5).".into()),
+            (Some(level), None) => {
+                if plan.levels.get(&level.id).is_some() {
+                    plan.effects.push("The manuscript titles stay as section titles.".into());
+                }
+                let count = self.manifest.manuscript.books.len();
+                plan.effects.push(format!(
+                    "One book uses the project title “{}”, byline, cover and goals. All per-manuscript settings ({count}) are removed.",
+                    self.title()
+                ));
+            }
+            _ => {}
+        }
+        Ok(plan)
     }
 
     /// Change the levels, and the novel's sections with them. The structure
@@ -204,30 +226,36 @@ impl Project {
     pub fn change_levels(&mut self, change: &LevelChange) -> Result<Reshaped> {
         let planned = self.plan_levels(change)?;
         let path = self.root.join(MANIFEST_FILE);
-        let text = read_to_string(&path)?;
+        let (text, disk) = self.read_current_manifest()?;
+        if disk.manuscript != self.manifest.manuscript {
+            return Err(Error::ChangedOnDisk(path));
+        }
         let edited = with_levels(&text, &planned.levels).map_err(|e| Error::parse(&path, e))?;
         // A longhand.toml that can't be written back must not cost the
         // sections their levels.
-        toml::from_str::<super::Manifest>(&edited).map_err(|e| Error::parse(&path, e))?.check_format()?;
+        self.write_structure_and_manifest(&planned.structure, &text, &edited)?;
+        Ok(planned)
+    }
+
+    pub(super) fn write_structure_and_manifest(&mut self, next: &Structure, text: &str, edited: &str) -> Result<()> {
+        let path = self.root.join(MANIFEST_FILE);
+        toml::from_str::<super::Manifest>(edited).map_err(|e| Error::parse(&path, e))?.check_format()?;
         let old = self.structure.clone();
-        if planned.structure != old {
-            let structure = self.root.join(STRUCTURE_FILE);
-            if structure.is_file() {
-                let on_disk: Structure = super::read_toml(&structure)?;
-                if on_disk != old {
-                    return Err(Error::ChangedOnDisk(structure));
-                }
-            }
-            self.set_structure(planned.structure.clone())?;
+        let path_on_disk = self.root.join(STRUCTURE_FILE);
+        if (path_on_disk.is_file() || !old.sections.is_empty()) && super::read_toml::<Structure>(&path_on_disk)? != old {
+            return Err(Error::ChangedOnDisk(path_on_disk));
         }
-        let written = check_file_unchanged(&path, &text).and_then(|()| self.write_manifest_text(&edited));
+        if next != &old {
+            self.set_structure(next.clone())?;
+        }
+        let written = check_file_unchanged(&path, text).and_then(|()| self.write_manifest_text(edited));
         if let Err(e) = written {
-            if planned.structure != old {
+            if next != &old {
                 self.set_structure(old)?;
             }
             return Err(e);
         }
-        Ok(planned)
+        Ok(())
     }
 }
 
@@ -254,15 +282,32 @@ fn with_levels(text: &str, levels: &Levels) -> std::result::Result<String, toml_
             table.remove("in_book");
         } else {
             set("required", level.required.into());
-            set("in_book", level.in_book.into());
+            if level.role.is_some() {
+                set("role", "manuscript".into());
+                table.remove("in_book");
+            } else {
+                set("in_book", level.in_book.into());
+                table.remove("role");
+            }
         }
         table
     };
     let tables: ArrayOfTables = levels.iter().map(table).collect();
     let mut implicit = Table::new();
     implicit.set_implicit(true);
+    let version = if levels.manuscript().is_some() { FORMAT_VERSION } else { SINGLE_FORMAT };
+    if let Some(old) = doc.get_mut("format").and_then(Item::as_value_mut)
+        && old.as_integer() != Some(i64::from(version))
+    {
+        let mut value = toml_edit::Value::from(i64::from(version));
+        *value.decor_mut() = old.decor().clone();
+        *old = value;
+    }
     let manuscript = doc.entry("manuscript").or_insert(Item::Table(implicit));
     if let Some(manuscript) = manuscript.as_table_like_mut() {
+        if levels.manuscript().is_none() && old.iter().any(|level| level.contains_key("role")) {
+            manuscript.remove("books");
+        }
         manuscript.insert("level", Item::ArrayOfTables(tables));
     }
     Ok(doc.to_string())

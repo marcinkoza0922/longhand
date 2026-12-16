@@ -45,7 +45,13 @@ impl ExportDialog {
                 .child(div().w(px(200.)).child(Select::new(&self.filter).small().menu_width(px(200.))))
                 .child(div().debug_selector(|| "export-summary".into()).text_sm().child(summary)),
         );
-        let mut column = v_flex().flex_1().min_w_0().gap_3().child(heading("Options", cx)).child(scenes);
+        let mut column = v_flex().flex_1().min_w_0().gap_3().child(heading("Options", cx));
+        if self.preview(cx).id.is_some() {
+            column = column.child(form_row("Manuscript", cx).child(
+                div().flex_1().min_w_0().child(Select::new(&self.selector).small().menu_width(px(320.)))
+            ));
+        }
+        column = column.child(scenes);
         if self.format == Format::Pdf {
             column = column.child(self.render_pdf_layout(cx));
         }
@@ -164,7 +170,7 @@ impl ExportDialog {
 
     fn render_cover(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let picker = crate::export::cover::control(
-            self.cover.as_ref().map(|(name, path)| (name.as_str(), path.as_path())), false,
+            self.preview(cx).cover.as_ref().map(|(name, path)| (name.as_str(), path.as_path())), false,
             cx.listener(|this, _, _, cx| {
                 crate::export::cover::choose(this.root.clone(), cx, |this, result, cx| match result {
                     Ok(path) => cx.emit(ExportEvent::Cover(Some(path))),
@@ -175,7 +181,7 @@ impl ExportDialog {
             cx,
         );
         form_row("Cover", cx).child(v_flex().gap_1().child(picker)
-            .child(div().text_xs().text_color(cx.theme().muted_foreground).child("Saved to this novel immediately."))
+            .child(div().text_xs().text_color(cx.theme().muted_foreground).child("Saved for this manuscript immediately."))
             .children(self.cover_error.clone().map(|e| div().text_xs().text_color(cx.theme().danger).child(e))))
     }
 }

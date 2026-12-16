@@ -12,8 +12,10 @@ pub use edit::set_key;
 
 pub const MANIFEST_FILE: &str = "longhand.toml";
 
-/// Version of the on-disk format this build writes.
-pub const FORMAT_VERSION: u32 = 4;
+/// Existing single novels retain format 4. Readers of 4 ignore a role
+/// and would silently combine a series into one book.
+pub const SINGLE_FORMAT: u32 = 4;
+pub const FORMAT_VERSION: u32 = 5;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Manifest {
@@ -60,30 +62,24 @@ pub struct Manifest {
 }
 
 impl Manifest {
-    /// Whether this version reads the manifest's `format`. Older ones aren't
-    /// updated while Longhand is in development
-    /// (`docs/design/sections/codex.md`, "Existing novels").
     pub fn check_format(&self) -> crate::Result<()> {
-        use std::cmp::Ordering;
-        let message = match self.format.cmp(&FORMAT_VERSION) {
-            Ordering::Equal => return Ok(()),
-            Ordering::Greater => format!(
-                "this project uses format {}, but this version of Longhand only understands format {FORMAT_VERSION}; \
-                 please update Longhand",
-                self.format
+        let series = self.manuscript.levels.manuscript().is_some();
+        let message = match self.format {
+            SINGLE_FORMAT if !series => return Ok(()),
+            FORMAT_VERSION if series => return Ok(()),
+            SINGLE_FORMAT => "a manuscript role requires project format 5".to_owned(),
+            FORMAT_VERSION => "format 5 needs a manuscript role on the outermost level".to_owned(),
+            n if n > FORMAT_VERSION => format!(
+                "this project uses format {n}, but this version of Longhand only understands formats 4 and 5, please update Longhand"
             ),
-            Ordering::Less => format!(
-                "this project was made by an older version of Longhand (format {}), and this version can only open \
-                 format {FORMAT_VERSION}",
-                self.format
-            ),
+            n => format!("this project was made by an older version of Longhand (format {n}). Longhand opens formats 4 and 5"),
         };
         Err(crate::Error::Invalid(message))
     }
 
     pub fn new(title: impl Into<String>) -> Self {
         Self {
-            format: FORMAT_VERSION,
+            format: SINGLE_FORMAT,
             id: Uuid::new_v4(),
             title: title.into(),
             author: String::new(),

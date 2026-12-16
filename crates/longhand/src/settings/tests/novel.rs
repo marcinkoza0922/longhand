@@ -11,7 +11,7 @@
 use longhand_core::Slug;
 use longhand_core::levels::{Level, Levels, ManuscriptSettings};
 use longhand_core::manifest::{
-    ExportSettings, FORMAT_VERSION, Goals, LanguageSettings, Manifest, RevisionPass, RevisionSettings, StartupOpen,
+    ExportSettings, SINGLE_FORMAT, Goals, LanguageSettings, Manifest, RevisionPass, RevisionSettings, StartupOpen,
     StartupSettings, TimelineSettings, Versioning,
 };
 use longhand_core::research::{Convert, Downscale, ImageOverrides};
@@ -35,12 +35,12 @@ fn levels() -> Levels {
 fn full_manifest() -> Manifest {
     let slug = |s: &str| Slug::new(s).unwrap();
     Manifest {
-        format: FORMAT_VERSION,
+        format: SINGLE_FORMAT,
         id: uuid::Uuid::nil(),
         title: "Harbour".into(),
         author: "Mara Voss".into(),
         versioning: Versioning { max_file_mb: 5., max_binaries_mb: 50., allow_large: vec!["a.png".into()], auto_push: true },
-        manuscript: ManuscriptSettings { levels: levels(), extra: toml::Table::new() },
+        manuscript: ManuscriptSettings { levels: levels(), ..ManuscriptSettings::default() },
         language: LanguageSettings {
             dialect: Some("british".into()),
             dictionary: vec!["Calder".into()],

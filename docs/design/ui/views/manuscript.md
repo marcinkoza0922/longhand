@@ -8,7 +8,7 @@ first use the same data.
 
 ## Ways in
 
-- **The binder.** A click on the name of the Manuscript row opens the view
+- **The binder.** A click on the name of the Project row opens the view
   shown last (the corkboard at first). A click on a part's or a chapter's
   name opens that section to read. The chevron shows or hides what is in
   them, as on every row.
@@ -17,6 +17,9 @@ first use the same data.
 - **Startup**: `corkboard` and `outline` are among [what opens with a
   project](../README.md#startup).
 - Each opens at the scene the writer comes from.
+- In a [series](../../improvements/multiple-manuscripts.md), a manuscript
+  section opens Read and keeps its scope when switching to the corkboard
+  or outline. The header names the scope in each pane.
 
 ## What the three have in common
 
@@ -48,7 +51,7 @@ two matching scenes, a line gives the number of scenes skipped and their
 total words. Unplaced scenes have no distances. Sorting hides the gaps.
 
 Selection and keyboard navigation follow the visible scenes. When no
-scene matches, the binder selects Manuscript. A field being typed in
+scene matches, the binder selects the scope’s root. A field being typed in
 stays until editing ends, including a missing synopsis being filled in
 on the card, in the outline or in the inspector. New scene and binder
 undo clear the filters if needed to show the result. Moves use positions

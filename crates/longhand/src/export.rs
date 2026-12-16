@@ -18,7 +18,7 @@ pub(crate) use dialog::ExportEvent;
 mod dialog;
 
 pub use archive::ArchiveDialog;
-pub use dialog::{DialogInit, ExportDialog};
+pub use dialog::{BookChoice, DialogInit, ExportDialog, Preview};
 
 actions!(
     workspace,
@@ -106,6 +106,7 @@ impl Trim {
 /// What to export: everything chosen in the dialog.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Request {
+    pub book_id: Option<longhand_core::Slug>,
     /// A fresh, optional name for the full project at export time.
     pub snapshot: Option<String>,
     pub format: Format,

@@ -1,4 +1,4 @@
-# The Manuscript, the Codex and Notes
+# Project, the Codex and Notes
 
 The novel's own material is in three top-level sections of the binder, with
 different rules. Designed 2026-12-15, from the [Backlog](../backlog.md);
@@ -10,7 +10,7 @@ built in milestones 15 to 17.
 
 ## The three sections
 
-| | Manuscript | Codex | Notes |
+| | Project | Codex | Notes |
 |---|---|---|---|
 | Holds | the prose | what is canonical: entities and calendars | anything |
 | Organised by | levels from the novel's schema | entity types, and the writer's groups in each | folders, to any depth |
@@ -18,7 +18,7 @@ built in milestones 15 to 17.
 | Order | the writer's | by type, then group | alphabetical |
 | Linked in the prose, in the inspector | — | yes | no |
 
-**Structured sections ignore folders.** In the Manuscript and the Codex,
+**Structured sections ignore folders.** In Project and the Codex,
 only what the schema or a type defines is a level. An "Act 1" folder made in
 the file manager means nothing to the app: it isn't shown, and nothing in it
 is loaded. In Notes it is the opposite: a folder on disk is a folder in the
@@ -26,15 +26,15 @@ binder.
 
 ## The binder
 
-- **Order**: Manuscript, Unplaced scenes (if any), Codex, Story Tools, Notes.
+- **Order**: Project, Unplaced scenes (if any), Codex, Story Tools, Notes.
   A [line](notes.md#in-the-binder) sets Notes apart from the rest.
   [Story Tools](../ui/views/story-switcher.md) groups events, facts,
   threads and findings. Calendars live in the Codex.
-- **Icons**: each section's row has its own icon: an open book for the
-  Manuscript, a library for the Codex, a notebook for Notes; Story Tools has a
+- **Icons**: each section's row has its own icon: an open book for
+  Project, a library for the Codex, a notebook for Notes; Story Tools has a
   route. Entity types show the `icon` their file names: any Lucide icon, or
   a plain set of shapes when it isn't one.
-- **Colors**: the Manuscript's and the Codex's rows have a text color each,
+- **Colors**: the Project and Codex rows have a text color each,
   so they stand apart from Notes, which has the binder's ordinary one. The
   color is on the two section headings and their icons, including icons
   further down the tree. Since [milestone 22](../improvements/aesthetics.md#a-calmer-binder),

@@ -1,5 +1,5 @@
 //! The settings sources of a project window: [`NovelSource`], the novel's
-//! `longhand.toml` for Novel settings, and [`ProjectConfigSource`], the
+//! `longhand.toml` for Project settings, and [`ProjectConfigSource`], the
 //! writer's `config.toml` as Settings show it with a novel open, which says
 //! where the novel overrides a setting.
 //!
@@ -10,7 +10,9 @@
 
 use std::cell::RefCell;
 
+use gpui_kit::component::select::SelectState;
 use gpui_kit::*;
+use crate::export::BookChoice;
 use longhand_core::manifest::MANIFEST_FILE;
 use longhand_core::structure::schema::LevelChange;
 use longhand_core::vcs::remote;
@@ -27,11 +29,23 @@ pub(in crate::workspace) struct NovelSource {
     workspace: WeakEntity<Workspace>,
     /// The remote as last read or set: reading it runs git.
     remote: RefCell<Option<String>>,
+    books: Entity<SelectState<Vec<BookChoice>>>,
 }
 
 impl NovelSource {
-    pub(in crate::workspace) fn new(workspace: WeakEntity<Workspace>, remote: Option<String>) -> Self {
-        Self { workspace, remote: RefCell::new(remote) }
+    pub(in crate::workspace) fn new(workspace: WeakEntity<Workspace>, remote: Option<String>, books: Entity<SelectState<Vec<BookChoice>>>) -> Self {
+        Self { workspace, remote: RefCell::new(remote), books }
+    }
+
+    fn override_key(&self, key: &str, cx: &App) -> Option<String> {
+        let id = self.books.read(cx).selected_value()?.as_ref()?;
+        let field = match key {
+            "export.byline" => "byline",
+            "export.cover" => "cover",
+            "goals.words" | "goals.deadline" | "goals.daily" | "goals.session" => key,
+            _ => return None,
+        };
+        Some(format!("manuscript.books.{id}.{field}"))
     }
 
     fn set_remote(&self, value: Option<&toml::Value>, cx: &mut App) -> Result<(), String> {
@@ -70,6 +84,10 @@ impl SettingsSource for NovelSource {
         }
         // What the file leaves out is its default, as `config.toml`'s are.
         for setting in registry::settings(Scope::Novel) {
+            if let Some(key) = self.override_key(setting.key, cx) {
+                let value = file::get(&table, &key).cloned();
+                file::set(&mut table, setting.key, value);
+            }
             if file::get(&table, setting.key).is_none()
                 && let Some(value) = setting.default.to_value()
             {
@@ -94,6 +112,8 @@ impl SettingsSource for NovelSource {
             return self.set_remote(value.as_ref(), cx);
         }
         let ws = self.workspace.upgrade().ok_or("The project is closed.")?;
+        let scoped = self.override_key(key, cx);
+        let key = scoped.as_deref().unwrap_or(key);
         ws.update(cx, |ws, cx| ws.write_novel_setting(key, value.as_ref(), cx))
     }
 

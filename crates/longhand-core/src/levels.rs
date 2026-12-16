@@ -13,12 +13,21 @@ pub const MAX_LEVELS: usize = 4;
 /// the top down.
 pub const PRESETS: &[&[&str]] = &[&["Chapter"], &["Part", "Chapter"], &["Act", "Chapter"], &["Book", "Part", "Chapter"]];
 
+/// Only an explicit role makes sections independent works.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    Manuscript,
+}
+
 /// One level, such as Part.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Level {
     /// What sections name it by in `structure.toml`; stays when it is renamed.
     pub id: Slug,
     pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<Role>,
     /// Whether everything below it must be in one. Means nothing on the
     /// lowest level, which every scene is in.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -44,7 +53,7 @@ fn is_true(value: &bool) -> bool {
 
 impl Level {
     pub fn new(id: Slug, name: impl Into<String>) -> Self {
-        Self { id, name: name.into(), required: false, in_book: true, extra: toml::Table::new() }
+        Self { id, name: name.into(), role: None, required: false, in_book: true, extra: toml::Table::new() }
     }
 
     /// The name inside a sentence: "chapter".
@@ -96,6 +105,9 @@ impl TryFrom<Vec<Level>> for Levels {
             return Err(Error::Invalid(format!("a manuscript has at most {MAX_LEVELS} levels, not {}", levels.len())));
         }
         for (ix, level) in levels.iter().enumerate() {
+            if level.role.is_some() && (ix != 0 || levels.len() < 2 || !level.required) {
+                return Err(Error::Invalid("only a required outermost level above chapters can be a manuscript".into()));
+            }
             if level.name.trim().is_empty() {
                 return Err(Error::Invalid(format!("the level {} needs a name", level.id)));
             }
@@ -121,6 +133,20 @@ impl Levels {
     /// How many there are: at least one.
     pub fn count(&self) -> usize {
         self.0.len()
+    }
+
+    /// The outer level, only when it supplies separate manuscripts.
+    pub fn manuscript(&self) -> Option<&Level> {
+        self.upper().first().filter(|l| l.role == Some(Role::Manuscript))
+    }
+
+    /// Where an imported part or a printed division can go.
+    pub fn divisions(&self) -> &[Level] {
+        if self.manuscript().is_some() {
+            self.upper().split_first().map_or(&[], |(_, rest)| rest)
+        } else {
+            self.upper()
+        }
     }
 
     /// The level that holds the scenes.
@@ -189,7 +215,27 @@ impl Levels {
 pub struct ManuscriptSettings {
     #[serde(rename = "level", skip_serializing_if = "is_default_levels")]
     pub levels: Levels,
+    /// Overrides keyed by manuscript section id.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub books: std::collections::BTreeMap<Slug, BookSettings>,
     /// Keys this version doesn't know.
+    #[serde(flatten)]
+    pub extra: toml::Table,
+}
+
+/// Missing fields inherit the project defaults independently.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BookSettings {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub byline: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
+    #[serde(skip_serializing_if = "crate::manifest::Goals::is_default")]
+    pub goals: crate::manifest::Goals,
+    /// Retain the original EPUB identifier across a section id refactor.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub epub_id: Option<uuid::Uuid>,
     #[serde(flatten)]
     pub extra: toml::Table,
 }

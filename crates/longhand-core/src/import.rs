@@ -131,6 +131,13 @@ pub struct ImportSummary {
 /// A scene's own notes go to `notes/<scene id>.md`, under a line that
 /// links back to the scene.
 pub fn apply(project: &mut Project, plan: &ImportPlan, source: &str) -> Result<ImportSummary> {
+    apply_into(project, plan, source, None)
+}
+
+/// Append to the selected book. A missing or stale destination fails before
+/// writing the first chapter.
+pub fn apply_into(project: &mut Project, plan: &ImportPlan, source: &str, manuscript: Option<&Slug>) -> Result<ImportSummary> {
+    project.book_section(manuscript)?;
     // Check every path before writing anything, so a bad plan writes nothing.
     let notes: Vec<(PathBuf, &str)> =
         plan.notes.iter().map(|n| Ok((safe_relative(&n.path)?, n.text.as_str()))).collect::<Result<_>>()?;
@@ -150,13 +157,13 @@ pub fn apply(project: &mut Project, plan: &ImportPlan, source: &str) -> Result<I
     // The sections made so far, by their index in the plan.
     let mut made: BTreeMap<usize, Slug> = BTreeMap::new();
     for (index, chapter) in plan.chapters.iter().enumerate() {
-        let mut inside: Option<Slug> = None;
+        let mut inside = manuscript.cloned();
         for (ix, section) in plan.sections.iter().enumerate().filter(|(_, s)| s.chapters.contains(&index)) {
             if let Some(id) = made.get(&ix) {
                 inside = Some(id.clone());
                 continue;
             }
-            let Some(level) = levels.upper().iter().nth_back(section.up.saturating_sub(1)) else { continue };
+            let Some(level) = levels.divisions().iter().nth_back(section.up.saturating_sub(1)) else { continue };
             let title = non_empty(&section.title, "Untitled");
             let id = project.append_section(&level.id, title, inside.as_ref())?;
             made.insert(ix, id.clone());

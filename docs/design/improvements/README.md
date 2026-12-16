@@ -1,12 +1,11 @@
 # Improvements
 
-## Planned milestones 32 to 41
+## Planned milestones 33 to 41
 
 These are proposals. Each describes a writer’s task, the changes it needs
 and a way to check the result. The manual describes the released behavior
 and changes with the implementation.
 
-- [32 · One project, several manuscripts](multiple-manuscripts.md) gives a level in the existing schema a special role when writing a series.
 - [33 · Draft formatting](draft-formatting.md) covers text and paragraph formatting, named styles and what travels with the draft.
 - [34 · Chapter and scene templates](chapter-and-scene-templates.md) lets a writer choose headings and markers without editing the prose.
 - [35 · Revision progress](revision-progress.md) counts a day spent cutting and reviewing.
@@ -35,7 +34,7 @@ Try the [novelist’s review](novelist-review.md#how-to-decide-what-to-build)
 again with a new writer, a full draft and a two-book project. Watch where
 the writer hesitates over what will change or which book will go out.
 
-## Completed milestones 24 to 31
+## Completed milestones 24 to 32
 
 - [A novelist’s first week with Longhand](novelist-review.md) collects criticisms, suggested improvements and ways to test them.
 - [Reliability](reliability.md) (milestone 24, done) covers formatted edits, Office handoffs, export checks and project settings.
@@ -46,6 +45,7 @@ the writer hesitates over what will change or which book will go out.
 - [Writing and Reviewing layouts](layouts.md) (milestone 29, done) remembers two arrangements of the panels, marks and prose for each novel.
 - [Binder and menus](binder-and-menus.md) (milestone 30, done) fixes panel focus, checks highlighted prose, simplifies adding Codex items and names Story Tools.
 - [Snapshots and backups](snapshots-and-backups.md) (milestone 31, done) covers finding, comparing and recovering a draft and checking backup status.
+- [One project, several manuscripts](multiple-manuscripts.md) (milestone 32, done) gives the outer level a manuscript role for books that share a Codex.
 
 ## Milestones 18 to 23
 

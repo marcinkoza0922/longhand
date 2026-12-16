@@ -96,6 +96,7 @@ pub enum ImportViewEvent {
 pub struct ImportView {
     /// The manuscript's file name, "Draft.docx".
     name: String,
+    pub(crate) destination: Option<String>,
     doc: SourceDoc,
     chapter: ChapterKind,
     pattern: Entity<InputState>,
@@ -134,6 +135,7 @@ impl ImportView {
         });
         let mut this = Self {
             name,
+            destination: None,
             doc,
             chapter: ChapterKind::Heading1,
             pattern,
@@ -174,7 +176,7 @@ impl ImportView {
             scene_at_breaks: self.scene_at_breaks,
             scene_at_headings: self.scene_at_headings,
             scene_at_page_breaks: self.scene_at_page_breaks,
-            parts: self.levels.count() > 1,
+            parts: !self.levels.divisions().is_empty(),
         }
     }
 

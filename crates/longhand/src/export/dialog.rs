@@ -11,6 +11,7 @@ use longhand_core::export::{Format, ManuscriptFont, ManuscriptOptions, PageSize}
 use longhand_core::levels::Level;
 use longhand_core::manuscript::Book;
 use longhand_core::scene::SceneStatus;
+use longhand_core::Slug;
 
 use super::{HELP, PdfLayout, Request, Summary, Trim, format_from_key, formats, help};
 use crate::config::{ExportConfig, FontConfig, PageConfig};
@@ -49,6 +50,34 @@ impl SelectItem for Filter {
     }
 }
 
+/// Shared with the selector for project defaults and book overrides.
+#[derive(Clone, PartialEq)]
+pub struct BookChoice {
+    pub id: Option<Slug>,
+    pub title: String,
+}
+
+impl SelectItem for BookChoice {
+    type Value = Option<Slug>;
+
+    fn title(&self) -> SharedString {
+        match &self.id {
+            Some(id) => format!("{} ({id})", self.title).into(),
+            None => self.title.clone().into(),
+        }
+    }
+
+    fn value(&self) -> &Self::Value {
+        &self.id
+    }
+}
+
+pub struct Preview {
+    pub id: Option<Slug>,
+    pub cover: Option<(String, PathBuf)>,
+    pub book: Book,
+}
+
 /// What the dialog starts from.
 pub struct DialogInit {
     pub root: PathBuf,
@@ -56,10 +85,8 @@ pub struct DialogInit {
     pub state: ExportState,
     /// The project's `[export] include`.
     pub include: Option<SceneStatus>,
-    /// The project's `[export] cover`, as written, and the file it names.
-    pub cover: Option<(String, PathBuf)>,
-    /// Every scene of the structure, for the summary.
-    pub book: Book,
+    pub previews: Vec<Preview>,
+    pub active: Option<Slug>,
     /// What its chapters are called.
     pub level: Level,
 }
@@ -78,8 +105,8 @@ pub struct ExportDialog {
     legal_name: Entity<InputState>,
     contact: Entity<TextareaState>,
     config: ExportConfig,
-    cover: Option<(String, PathBuf)>,
-    book: Book,
+    previews: Vec<Preview>,
+    pub(crate) selector: Entity<SelectState<Vec<BookChoice>>>,
     level: Level,
     focus: FocusHandle,
 }
@@ -93,7 +120,15 @@ impl EventEmitter<ExportEvent> for ExportDialog {}
 
 impl ExportDialog {
     pub fn new(init: DialogInit, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let DialogInit { root, config, state, include, cover, book, level } = init;
+        let DialogInit { root, config, state, include, previews, active, level } = init;
+        let choices: Vec<_> = previews.iter().map(|p| BookChoice { id: p.id.clone(), title: p.book.title.clone() }).collect();
+        let selector = cx.new(|cx| {
+            let selected = choices.iter().find(|c| c.id == active).or_else(|| choices.first()).and_then(|c| c.id.clone());
+            let mut select = SelectState::new(choices, None, window, cx);
+            select.set_selected_value(&selected, window, cx);
+            select
+        });
+        cx.observe(&selector, |_, _, cx| cx.notify()).detach();
         let formats = formats();
         let format = state.format.as_deref().and_then(format_from_key).or(formats.first().copied()).unwrap_or(Format::Markdown);
         let filter = cx.new(|cx| {
@@ -127,8 +162,8 @@ impl ExportDialog {
             legal_name,
             contact,
             config,
-            cover,
-            book,
+            previews,
+            selector,
             level,
             focus: cx.focus_handle(),
         }
@@ -138,10 +173,23 @@ impl ExportDialog {
         &self.focus
     }
 
+    fn preview(&self, cx: &App) -> &Preview {
+        let id = self.selector.read(cx).selected_value();
+        self.previews.iter().find(|p| Some(&p.id) == id)
+            .or_else(|| self.previews.first()).expect("Export requires at least one manuscript")
+    }
+
+    pub fn book_id(&self, cx: &App) -> Option<Slug> {
+        self.preview(cx).id.clone()
+    }
+
     pub(crate) fn cover_changed(&mut self, result: Result<Option<String>, String>, cx: &mut Context<Self>) {
         match result {
             Ok(value) => {
-                self.cover = value.map(|name| (name.clone(), self.root.join(name)));
+                let id = self.book_id(cx);
+                if let Some(preview) = self.previews.iter_mut().find(|p| p.id == id) {
+                    preview.cover = value.map(|name| (name.clone(), self.root.join(name)));
+                }
                 self.cover_error = None;
             }
             Err(e) => self.cover_error = Some(e),
@@ -213,13 +261,14 @@ impl ExportDialog {
         let config = self.config(cx);
         let name = self.snapshot.read(cx).value();
         Request {
+            book_id: self.book_id(cx),
             snapshot: (!name.trim().is_empty()).then(|| name.trim().to_owned()),
             format: self.format,
             min_status: self.min_status(cx),
             manuscript: ManuscriptOptions { contact: config.contact(), page: self.page, font: self.font },
             pdf_layout: self.pdf_layout,
             trim: self.trim,
-            cover: self.cover.as_ref().map(|(_, path)| path.clone()),
+            cover: self.preview(cx).cover.as_ref().map(|(_, path)| path.clone()),
         }
     }
 
@@ -231,7 +280,7 @@ impl ExportDialog {
     }
 
     pub fn summary(&self, cx: &App) -> String {
-        Summary::of(&self.book, self.min_status(cx)).text(&self.level)
+        Summary::of(&self.preview(cx).book, self.min_status(cx)).text(&self.level)
     }
 
     /// F1: close the dialog and open the manual at its section.

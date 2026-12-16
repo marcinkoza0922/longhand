@@ -27,7 +27,7 @@ fn binder_filter_narrows_the_tree(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-1 ctrl-f");
     cx.simulate_input("dock");
     cx.run_until_parked();
-    assert_eq!(visible(&workspace, cx), ["Manuscript", "Chapter 1", "Dockside"]);
+    assert_eq!(visible(&workspace, cx), ["Project", "Chapter 1", "Dockside"]);
 
     // Enter goes to the results, and Enter again opens the scene.
     cx.simulate_keystrokes("enter enter");

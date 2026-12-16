@@ -228,7 +228,7 @@ Longhand reads the file again when you save it. **Reload keymaps** ({longhand::R
 | `BottomPanel` | Review, Spelling and grammar, and History |
 | `Picker` | A picker's list; its field is `Picker > Input` |
 | `Search` | The bottom panel's Search tab; its results are `SearchResults`, its fields `SearchQuery > Input` and `SearchReplace > Input` |
-| `Corkboard`, `Outline`, `ReadingPage` | The [Manuscript document's](planning.md) views |
+| `Corkboard`, `Outline`, `ReadingPage` | The [Project document's](planning.md) views |
 | `SceneField` | A synopsis on its card, or a cell of the outline, while you type in it |
 | `TimelineView`, `KnowledgeView`, `ThreadGraph`, `FindingsView` | The story views |
 | `RecordSheet` | An event, a fact or a thread |
@@ -272,7 +272,7 @@ Every command, with its key in your keymap.
 | **Import manuscript…** | {workspace::ImportManuscript} |
 | **Quit Longhand** | {longhand::Quit} |
 | **Open settings** | {workspace::OpenSettings} |
-| **Open novel settings** | {workspace::OpenNovelSettings} |
+| **Open project settings** | {workspace::OpenNovelSettings} |
 | **Save** | {workspace::Save} |
 | **Checkpoint…** | {workspace::Checkpoint} |
 | **New scene** | {workspace::NewScene} |
@@ -529,7 +529,7 @@ See [Getting help](getting-started.md#getting-help).
 
 ### Settings
 
-See [Keys in Settings](settings.md#keys-in-settings). Novel settings use the
+See [Keys in Settings](settings.md#keys-in-settings). Project settings use the
 same keys; Escape with no search closes them. On the Key bindings page,
 Down goes from the filter to the commands, Up and Down move between them,
 Enter asks for new keys for the selected one, and Escape clears the filter, then

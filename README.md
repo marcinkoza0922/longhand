@@ -10,7 +10,9 @@ It is meant to work with AI agents: an agent can build and maintain the story
 bible (characters, timelines, who knows what and when), and can suggest
 changes to the prose, but never edits it directly.
 
-Longhand opens format 4 projects. Earlier project formats are unsupported.
+Longhand opens single novels in format 4 and [series](docs/design/improvements/multiple-manuscripts.md)
+in format 5. Books in a series share a Codex, story timeline and history.
+Use **Project settings › Structure** to start a series.
 Write in Rendered, Live preview or Source, with Standard, Helix or Vim
 bindings. Scenes autosave and the project is committed to Git automatically.
 Import and export manuscripts in DOCX and ODT.

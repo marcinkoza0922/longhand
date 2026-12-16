@@ -17,10 +17,12 @@
 //! Time comes from a [`Clock`], which tests replace with one that follows
 //! GPUI's test executor.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use gpui_kit::*;
-use jiff::Timestamp;
+use jiff::{Timestamp, civil::Date};
+use longhand_core::Slug;
 use jiff::tz::TimeZone;
 use longhand_core::num::LossyFrom;
 use longhand_core::stats::{self, Session};
@@ -66,8 +68,10 @@ pub(super) struct Writing {
     /// the next session starts with it instead of `[goals] session`.
     pub(super) next_goal: Option<Option<u64>>,
     manual_goal: bool,
-    finished: std::collections::BTreeMap<jiff::civil::Date, stats::DayTotal>,
-    announced: Option<jiff::civil::Date>,
+    finished: BTreeMap<Date, stats::DayTotal>,
+    // Resolve ownership against today's structure, even after a chapter moves.
+    by_scene: BTreeMap<Date, BTreeMap<String, i64>>,
+    announced: BTreeSet<(Date, Option<Slug>)>,
     /// Ends the session once writing has paused for [`stats::IDLE`].
     idle: Option<Task<()>>,
     /// When the idle check runs after a change: [`stats::IDLE`]. Tests
@@ -81,7 +85,7 @@ impl Writing {
         let idle_after = Duration::try_from(stats::IDLE).unwrap_or_default();
         Self {
             clock: Clock::System, tz: TimeZone::system(), running: None, next_goal: None, idle: None, idle_after,
-            manual_goal: false, finished: Default::default(), announced: None,
+            manual_goal: false, finished: BTreeMap::new(), by_scene: BTreeMap::new(), announced: BTreeSet::new(),
         }
     }
 }
@@ -109,7 +113,18 @@ impl Workspace {
     /// Read once on open and after appending, never during layout.
     pub(super) fn read_session_totals(&mut self) {
         match stats::read(self.project.root()) {
-            Ok((sessions, _)) => self.writing.finished = stats::by_day(&sessions, &self.writing.tz),
+            Ok((sessions, _)) => {
+                let writing = &mut self.writing;
+                writing.finished = stats::by_day(&sessions, &writing.tz);
+                writing.by_scene.clear();
+                for session in sessions {
+                    let day = stats::local_date(session.start, &writing.tz);
+                    let counts = writing.by_scene.entry(day).or_default();
+                    for (scene, words) in session.scenes {
+                        *counts.entry(scene).or_default() += words;
+                    }
+                }
+            }
             Err(e) => eprintln!("longhand: {e}"),
         }
     }
@@ -118,6 +133,13 @@ impl Workspace {
         let writing = &self.writing;
         let today = stats::local_date(writing.clock.now(cx), &writing.tz);
         let running = writing.running.as_ref().filter(|s| stats::local_date(s.start, &writing.tz) == today);
+        if let Some(book) = self.open_book() {
+            let saved = writing.by_scene.get(&today);
+            return self.project.structure.scenes_in(book).map(|id| {
+                saved.and_then(|day| day.get(id.as_str())).copied().unwrap_or_default()
+                    + running.and_then(|s| s.scenes.get(id.as_str())).copied().unwrap_or_default()
+            }).sum();
+        }
         writing.finished.get(&today).map_or(0, stats::DayTotal::net) + running.map_or(0, Session::net)
     }
 
@@ -133,11 +155,10 @@ impl Workspace {
             session.record(scene, before, after);
         }
         let today = stats::local_date(self.writing.clock.now(cx), &self.writing.tz);
-        if let Some(goal) = self.project.manifest.goals.daily.filter(|g| *g > 0).and_then(|g| i64::try_from(g).ok())
-            && self.writing.announced != Some(today)
+        if let Some(goal) = self.active_goals().daily.filter(|g| *g > 0).and_then(|g| i64::try_from(g).ok())
             && previous < goal && self.today_words(cx) >= goal
+            && self.writing.announced.insert((today, self.open_book().cloned()))
         {
-            self.writing.announced = Some(today);
             self.report_info("Daily goal met".into(), None, cx);
         }
     }
@@ -154,7 +175,7 @@ impl Workspace {
 
     /// The goal a session starting now would have.
     pub(super) fn next_session_goal(&self) -> Option<u64> {
-        self.writing.next_goal.unwrap_or(self.project.manifest.goals.session).filter(|g| *g > 0)
+        self.writing.next_goal.unwrap_or(self.active_goals().session).filter(|g| *g > 0)
     }
 
     /// The open scene's prose changed: start a session, or go on with the
@@ -245,7 +266,7 @@ impl Workspace {
         let goal = session.map_or_else(|| self.next_session_goal(), |s| s.goal.filter(|g| *g > 0));
         let words = session.map_or(0, Session::net);
         let label = session_label(words, goal);
-        if !self.writing.manual_goal && let Some(daily) = self.project.manifest.goals.daily.filter(|g| *g > 0) {
+        if !self.writing.manual_goal && let Some(daily) = self.active_goals().daily.filter(|g| *g > 0) {
             let today = self.today_words(cx);
             let count = goal_label("Today", today, Some(daily));
             return Some((count, format!("{label}. Click for Progress"), today >= i64::lossy_from(daily)));

@@ -1,4 +1,4 @@
-# One project, several manuscripts (milestone 32, planned)
+# One project, several manuscripts (milestone 32, done)
 
 Two books can share Mara’s Codex entry and the date of the shipwreck.
 Each has its own title, Chapter 1 and export. A writer starting a single
@@ -30,7 +30,7 @@ There is one folder, window, history, set of settings and agent server.
 
 Extend [manuscript levels](../sections/manuscript-levels.md) with an
 explicit choice **Each section at this level is a manuscript**. The
-proposed addition to the top of the default schema in `longhand.toml` is
+addition to the top of the default schema in `longhand.toml` is
 
 ```toml
 [[manuscript.level]]
@@ -54,10 +54,10 @@ required = true
   parents needed. Show what happens to titles and overrides before
   flattening back to one book. Checkpoint first and preserve reading order.
   At the level limit offer to reuse a level or cancel.
-- Keep existing projects readable with no rewrite on open. Before writing
-  a role, test older readers. An older build could silently export all
-  books together if it ignores the key. Use a version check for projects
-  opting in and support opening existing format 4 projects in the new app.
+- Existing single novels retain format 4. A format 4 reader tested
+  against a file with a role exported both manuscripts together. Choosing
+  the role writes format 5, which that reader refuses. Returning to one
+  book writes format 4 again. Opening a project never converts it.
 
 ## Where book boundaries matter
 
@@ -74,6 +74,29 @@ Keep project defaults for byline, cover and goals. Allow per-manuscript
 overrides keyed by section ID. A change of ID moves these references too.
 If the structure leaves a chapter outside a required manuscript, show it
 and explain the problem before export. Never silently lose a chapter.
+
+## Implementation choices
+
+- Series wraps the current levels, preserving custom names. The checkbox
+  reuses the top level and makes it required, with a preview of new parents.
+  Clearing it keeps the section titles. Removing the level drops them.
+  Both ways back remove the overrides after a checkpoint.
+- The selector in Project settings changes where Byline, Cover and the four
+  Goals fields write. Each `[manuscript.books.<section-id>]` can have
+  `byline`, `cover` and a `goals` table. Missing fields inherit separately.
+  An empty cover suppresses a shared image. Reset restores inheritance.
+- A book’s EPUB UUID derives from the project UUID and section ID. Changing
+  the ID carries the overrides and stores the original UUID as `epub_id`.
+  A title change never affects identity. Command-line exports use
+  `cargo xtask export FORMAT --project DIR --manuscript ID`.
+- All exports check book boundaries, including after the save dialog.
+  The first book is selected when no book is active. Creation and import
+  ask for an ambiguous destination. The shared planning views include
+  unplaced scenes. A manuscript’s views never include them.
+- Progress keeps project-wide sessions and totals and lists the books
+  with their word targets and deadlines. The active book supplies the
+  daily target and the initial goal for a new session. Today sums the
+  changes to scenes that currently belong to the active book.
 
 **Question to test with writers.** Does the reader know everything from
 the previous book? Binder order suits a continuing series. For standalone

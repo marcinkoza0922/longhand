@@ -1,4 +1,4 @@
-//! Novel settings in the workspace: opening the dialog, writing
+//! Project settings in the workspace: opening the dialog, writing
 //! `longhand.toml` with its comments kept, following what changed (Progress,
 //! the checker), overrides of the writer's settings, a broken file, changes
 //! on disk, and the way to and from Settings.
@@ -25,11 +25,11 @@ fn manifest_text(root: &Path) -> String {
     fs::read_to_string(root.join("longhand.toml")).unwrap()
 }
 
-/// Open Novel settings with their key, and return the view.
+/// Open Project settings with their key, and return the view.
 fn open(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Entity<SettingsView> {
     cx.simulate_keystrokes("ctrl-k ,");
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| ws.novel_settings_view()).expect("Novel settings are open")
+    workspace.read_with(cx, |ws, _| ws.novel_settings_view()).expect("Project settings are open")
 }
 
 fn write(view: &Entity<SettingsView>, key: &str, value: Option<toml::Value>, cx: &mut VisualTestContext) {
@@ -107,7 +107,7 @@ fn goals_are_the_ones_progress_shows(cx: &mut TestAppContext) {
     let progress = workspace.read_with(cx, |ws, _| ws.progress_view()).expect("Progress is open");
     progress.read_with(cx, |progress, cx| assert_eq!(progress.goals(cx).and_then(|g| g.words), Some(80_000)));
 
-    // And the other way: what Progress saves, Novel settings show.
+    // And the other way: what Progress saves, Project settings show.
     workspace.update(cx, |ws, cx| {
         let goals = longhand_core::manifest::Goals { daily: Some(1_000), ..ws.project.manifest.goals.clone() };
         ws.project.set_goals(goals).unwrap();
@@ -210,7 +210,7 @@ fn settings_and_novel_settings_point_at_each_other(cx: &mut TestAppContext) {
     });
     settings.update(cx, |_, cx| cx.emit(SettingsEvent::OpenOther("dictionary".into())));
     cx.run_until_parked();
-    let novel = workspace.read_with(cx, |ws, _| ws.novel_settings_view()).expect("Novel settings opened");
+    let novel = workspace.read_with(cx, |ws, _| ws.novel_settings_view()).expect("Project settings opened");
     novel.read_with(cx, |view, _| {
         assert_eq!(view.query(), "dictionary");
         assert_eq!(view.visible().first().map(|s| s.key), Some("language.dictionary"));

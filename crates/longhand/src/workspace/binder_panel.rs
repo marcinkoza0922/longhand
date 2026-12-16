@@ -180,10 +180,10 @@ impl Workspace {
         selected.or_else(|| self.pane.open.as_ref().map(|open| open.target.clone()))
     }
 
-    /// The novel's title, and the gear that opens Novel settings (as a
+    /// The novel's title, and the gear that opens Project settings (as a
     /// click on the title does).
     fn render_binder_title(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let tooltip = crate::keys::tooltip("Novel settings", &OpenNovelSettings, cx);
+        let tooltip = crate::keys::tooltip("Project settings", &OpenNovelSettings, cx);
         h_flex()
             .pl_3()
             .pr_1()
@@ -232,6 +232,8 @@ impl Workspace {
         let drag = self.drag_marks(cx);
         let theme = cx.theme();
         let counts = counts.by_item.clone();
+        let books: std::collections::HashSet<_> = self.project.manuscripts()
+            .map(|s| BinderRef::Section(s.id.clone()).id()).chain([binder::MANUSCRIPT.id()]).collect();
         let stale = self.stale_ids.clone();
         let (muted, warning, border) = (theme.muted_foreground, theme.warning, theme.sidebar_border);
         let menu_target = self.focus.clone();
@@ -270,7 +272,7 @@ impl Workspace {
                     } else {
                         div().w_3().into_any_element()
                     };
-                    let words = counts.get(&item.id).filter(|w| **w > 0).map(|w| format_count(*w));
+                    let words = counts.get(&item.id).filter(|w| **w > 0 || books.contains(&item.id)).map(|w| format_count(*w));
                     // A stale record: a dot, and the word, so color isn't the
                     // only sign; a collapsed group, how many it holds.
                     let stale = match stale.get(&item.id) {
