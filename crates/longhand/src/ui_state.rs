@@ -68,12 +68,11 @@ pub struct UiState {
     pub story_view: Option<String>,
     /// The view of the Manuscript document shown last, by key.
     pub manuscript_view: Option<String>,
-    /// Findings aren't marked in the prose.
-    pub hide_findings: bool,
+    /// Includes the original hide_findings and hide_revision_marks keys.
+    #[serde(flatten)]
+    pub marks: crate::editor::MarkSettings,
     /// The active revision pass's id (`docs/design/revision-tools.md`).
     pub revision_pass: Option<String>,
-    /// Revision marks are hidden.
-    pub hide_revision_marks: bool,
     /// The writing session in progress, a `stats/sessions.jsonl` line not
     /// written yet (`docs/design/editor/writing-aids.md`).
     pub session: Option<longhand_core::stats::Session>,

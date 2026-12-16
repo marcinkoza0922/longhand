@@ -98,3 +98,33 @@ closed annotation, spelling, grammar).
   rows. The caret on a short row is as short as the row. The setting is
   read on each change and when it differs at render, and kept from 0.1 to
   3 rows. See `docs/spikes/prose-editor/milestone-7.md`.
+
+## Scene heading
+
+In all three views the scene's immediate section appears in small type
+above its title. Unplaced scenes have just the title. A separate input
+edits the same metadata as the inspector, including keeping the last
+nonempty title. Enter returns to the prose. The placeholder for “Untitled
+scene” is **Title** and an empty body shows **Start writing…**. Neither
+the heading nor the placeholders enter the buffer, word counts or exports.
+
+The spacer provider reserves whole rows above line zero, allowing for the
+current size, zoom and line height. The input follows the first row's
+position in the frame being drawn, like the gutter. It sits outside the
+prose key context so Helix and Vim keys type normally there. Focus mode
+omits both heading and spacer. In Rendered the toolbar uses icons with
+each command's name and shortcut in the tooltip.
+
+## Clean page
+
+**View › Marks › Clean Page** (`Ctrl+Alt+H`) temporarily hides entry links,
+comments, suggestions, findings, revision marks and spelling and grammar.
+This covers the text decorations, hover targets, empty revision carets,
+gutter icons and ruler ticks. The status bar says **Marks hidden**. A click
+or the same key restores the previous choices. Markdown styling, the
+underlying ranges, checking and marking new revisions continue.
+
+Each kind has a separate switch in the same menu. Checking a kind on a
+clean page leaves Clean page and shows that kind. Both panes use the
+novel's choices, kept in UI state, including the existing
+`hide_findings` and `hide_revision_marks` keys.

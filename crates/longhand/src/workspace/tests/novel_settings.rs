@@ -221,3 +221,35 @@ fn settings_and_novel_settings_point_at_each_other(cx: &mut TestAppContext) {
     assert!(workspace.read_with(cx, |ws, _| ws.novel_settings_view()).is_none(), "the dialog closed");
     settings.read_with(cx, |view, _| assert_eq!(view.query(), "leading"));
 }
+
+#[gpui::test]
+fn choosing_a_cover_copies_only_external_files_and_keeps_comments(cx: &mut TestAppContext) {
+    let (dir, root, workspace, cx) = setup_with_root(cx);
+    let external = dir.path().join("art.png");
+    image::RgbImage::new(12, 18).save(&external).unwrap();
+    fs::create_dir_all(root.join("research")).unwrap();
+    fs::write(root.join("research/art.png"), "Already here").unwrap();
+    let manifest = format!("{}\n# keep this\n[export]\nbyline = \"A\" # pen name\n", manifest_text(&root));
+    fs::write(root.join("longhand.toml"), &manifest).unwrap();
+    workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    let view = open(&workspace, cx);
+    let cover = setting("export.cover");
+    let choose = |file: &Path, cx: &mut VisualTestContext| {
+        view.update_in(cx, |v, w, cx| v.activate(cover, w, cx));
+        assert!(cx.did_prompt_for_paths());
+        cx.simulate_path_prompt_response(|_| Some(vec![file.to_owned()]));
+        cx.run_until_parked();
+        view.read_with(cx, |v, _| assert_eq!(v.error(cover.key), None));
+    };
+    choose(&external, cx);
+    let copy = root.join("research/art-2.png");
+    assert_eq!(fs::read(&copy).unwrap(), fs::read(external).unwrap());
+    assert_eq!(fs::read_to_string(root.join("research/art.png")).unwrap(), "Already here");
+    choose(&copy, cx);
+    assert!(!root.join("research/art-2-2.png").exists());
+    let text = manifest_text(&root);
+    assert!(text.contains("# keep this") && text.contains("# pen name") && text.contains("research/art-2.png"), "{text}");
+    write(&view, cover.key, None, cx);
+    assert!(copy.is_file());
+    assert_eq!(manifest_text(&root), manifest);
+}

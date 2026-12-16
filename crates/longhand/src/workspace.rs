@@ -116,6 +116,8 @@ pub struct Workspace {
     binder_filter: Entity<InputState>,
     /// Which rows of Notes are expanded, to stay so (`notes`).
     expanded_notes: notes::ExpandedNotes,
+    quick_draft: Option<notes::Draft>,
+    binder_undo: Vec<binder_undo::Change>,
     /// The Codex's empty types are listed too; kept in UI state.
     show_empty_types: bool,
     /// The pane with the keyboard, or that had it last: what it has open is
@@ -207,8 +209,8 @@ pub struct Workspace {
     writing: writing::Writing,
     /// The active revision pass's id (`revision`); kept in UI state.
     revision_pass: Option<String>,
-    /// Revision marks are drawn in the editor; kept in UI state.
-    show_revision_marks: bool,
+    /// Which marks to draw in both panes.
+    marks: crate::editor::MarkSettings,
     /// In focus mode: what was shown before it (`focus`).
     focus_mode: Option<focus::FocusMode>,
     /// A smooth scroll with `Ctrl`, short of a zoom level yet (`zoom`).
@@ -272,12 +274,15 @@ impl Workspace {
         let linker = Rc::new(project.linker().clone());
         cx.set_global(restored.zoom.map(Zoom::from_percent).unwrap_or_default());
         let default_view = cx.try_global::<crate::config::Config>().map_or(ViewMode::Preview, |c| c.editor.view);
-        let story_doc = story_doc::StoryDoc::new(restored.story_view.as_deref(), restored.hide_findings);
+        let story_doc = story_doc::StoryDoc::new(restored.story_view.as_deref());
+        cx.set_global(restored.marks);
         let mut this = Self {
             project,
             binder,
             binder_filter,
             expanded_notes: Default::default(),
+            quick_draft: None,
+            binder_undo: Vec::new(),
             show_empty_types: restored.show_empty_types,
             pane: pane::Pane::new(window, cx),
             beside: None,
@@ -328,7 +333,7 @@ impl Workspace {
             stale_ids: Rc::default(),
             writing: writing::Writing::new(),
             revision_pass: restored.revision_pass.clone(),
-            show_revision_marks: !restored.hide_revision_marks,
+            marks: restored.marks,
             focus_mode: None,
             zoom_scrolled: Rc::default(),
             search: search::SearchState::new(&restored.search, window, cx),
@@ -351,6 +356,7 @@ impl Workspace {
         if let Some(session) = restored.session.clone() {
             this.recover_session(session, cx);
         }
+        this.read_session_totals();
         if this.revision_pass.as_deref().is_some_and(|p| this.project.revision_pass(p).is_none()) {
             this.revision_pass = None;
         }
@@ -423,6 +429,7 @@ mod annotations;
 mod ask;
 mod codex;
 mod binder_panel;
+mod binder_undo;
 mod commit;
 mod doc;
 mod create;
@@ -440,6 +447,7 @@ mod inspector;
 mod kept;
 mod leave;
 mod manual;
+mod marks;
 mod manuscript_doc;
 mod notes;
 mod novel_settings;
@@ -476,6 +484,7 @@ pub use history::{RestoreVersion, ShowHistory, UndoAgentTask};
 pub use manual::{KeyboardReference, pick_manual_section};
 pub use manuscript_doc::{OpenCorkboard, OpenOutline, OpenReading};
 pub use notes::{MoveNote, MoveToCodex, MoveToNotes, SetNoteTemplate};
+pub use notes::SendSelectionToNotes;
 pub use novel_settings::OpenNovelSettings;
 pub use pane::{ClosePane, OpenToSide};
 pub use places::{Back, Forward};

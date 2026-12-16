@@ -37,6 +37,7 @@ impl Workspace {
         if !self.commit_before_moving(&item, cx) {
             return;
         }
+        let Some(change) = self.before_removal(&item, true, cx) else { return };
         let id = match self.project.note_to_codex(path, kind) {
             Ok(id) => id,
             Err(e) => return self.report_error(e, cx),
@@ -46,7 +47,8 @@ impl Workspace {
         }
         self.notice = None;
         self.codex_changed(cx);
-        self.open_entity(id, true, window, cx);
+        self.open_entity(id.clone(), true, window, cx);
+        self.finish_change(change, Some(&BinderRef::Entity(id)), cx);
         self.commit_blocking(Some(format!("Moved the note “{}” to the Codex", path.name())), cx);
     }
 
@@ -115,6 +117,7 @@ impl Workspace {
             return;
         }
         let name = self.title_of(&item).unwrap_or_else(|| id.to_string());
+        let Some(change) = self.before_removal(&item, true, cx) else { return };
         let path = match self.project.entity_to_note(id, folder) {
             Ok(path) => path,
             Err(e) => return self.report_error(e, cx),
@@ -124,7 +127,8 @@ impl Workspace {
         }
         self.notice = None;
         self.codex_changed(cx);
-        self.open_note(path, true, window, cx);
+        self.open_note(path.clone(), true, window, cx);
+        self.finish_change(change, Some(&BinderRef::Note(path)), cx);
         self.commit_blocking(Some(format!("Moved “{name}” from the Codex to Notes")), cx);
     }
 

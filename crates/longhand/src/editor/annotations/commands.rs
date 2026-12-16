@@ -103,7 +103,7 @@ impl SceneEditor {
     /// The suggestion or revision mark Apply and Reject (Accept and Revert
     /// on a mark) act on.
     pub(in crate::editor) fn suggestion_or_mark(&self, cx: &App) -> Option<(String, bool)> {
-        let marks = self.revision.shown();
+        let marks = self.visibility.revisions();
         let id = self.annotation_for_command(|a| is_open_suggestion(a) || marks && is_mark(a), cx)?;
         let mark = self.annotations.annotations.get(&id).is_some_and(is_mark);
         Some((id, mark))

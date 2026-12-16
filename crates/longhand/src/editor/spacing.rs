@@ -1,8 +1,10 @@
-//! Vertical space in live preview and rendered
+//! Vertical space in the prose editor
 //! (`docs/design/editor/README.md#gutter-overview-ruler-and-spacing`).
 //!
-//! Two kinds, both given to the editor through its spacer provider:
+//! The spacer provider handles three kinds of space:
 //!
+//! - **Scene title.** In all three views, whole rows above the first
+//!   line make room for the heading (`title`). Focus mode leaves them out.
 //! - **Paragraph spacing.** A blank line between two paragraphs is drawn
 //!   `[prose] paragraph_spacing` rows tall (a [`LineHeight`]; rows of
 //!   different heights are a vendored change, `vendor/gpui-base/LONGHAND.md`).
@@ -13,7 +15,7 @@
 //!   and where the Markdown has none (`para\n***\npara`) a spacer adds the
 //!   row, which the cursor never stands on.
 //!
-//! Source shows neither. See `docs/spikes/prose-editor/milestone-4.md` and
+//! Source skips the last two. See `docs/spikes/prose-editor/milestone-4.md` and
 //! `docs/spikes/prose-editor/milestone-7.md`.
 
 use std::cell::RefCell;

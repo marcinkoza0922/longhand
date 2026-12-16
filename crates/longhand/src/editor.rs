@@ -51,6 +51,10 @@ pub mod to_codex;
 #[cfg(test)]
 mod tests;
 mod typewriter;
+mod title;
+mod visibility;
+
+pub use visibility::MarkSettings;
 
 pub const CONTEXT: &str = "SceneEditor";
 
@@ -114,6 +118,8 @@ impl ViewMode {
 }
 
 pub enum SceneEditorEvent {
+    /// A change in the separate title field at the top of a scene.
+    TitleChanged(String),
     /// The text changed.
     Changed,
     /// The selection moved; word counts for the selection may differ.
@@ -140,7 +146,7 @@ impl SceneEditorEvent {
     pub fn is_request(&self) -> bool {
         match self {
             Self::Changed | Self::SelectionChanged | Self::AnnotationsChanged => false,
-            Self::OpenEntity { .. }
+            Self::TitleChanged(_) | Self::OpenEntity { .. }
             | Self::Create(_)
             | Self::AddAlias(..)
             | Self::Finding(_)
@@ -181,8 +187,11 @@ pub struct SceneEditor {
     hover: links::Hover,
     /// Gutter and overview-ruler marks, by layer.
     marks: marks::Marks,
+    visibility: MarkSettings,
     /// The editor's spacers and line heights (`spacing`).
     spacing: std::rc::Rc<spacing::Spacing>,
+    title: Option<title::Title>,
+    title_rows: usize,
     /// `[prose] paragraph_spacing` as last applied.
     paragraph_spacing: f32,
     annotations: annotations::AnnotationLayer,
@@ -269,7 +278,10 @@ impl SceneEditor {
             links: None,
             hover: links::Hover::default(),
             marks: marks::Marks::default(),
+            visibility: MarkSettings::default(),
             spacing,
+            title: None,
+            title_rows: 0,
             paragraph_spacing: paragraph_spacing(cx),
             annotations: annotations::AnnotationLayer::default(),
             findings: findings::FindingLayer::default(),

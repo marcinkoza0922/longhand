@@ -15,7 +15,7 @@ use super::{
 
 fn toolbar_button(
     id: &'static str,
-    label: &'static str,
+    icon: assets::IconName,
     tooltip: &'static str,
     action: impl Action + Clone,
     cx: &App,
@@ -23,8 +23,8 @@ fn toolbar_button(
     let dispatch = action.boxed_clone();
     Button::new(id)
         .ghost()
-        .xsmall()
-        .label(label)
+        .small()
+        .icon(icon)
         .tooltip(crate::keys::tooltip(tooltip, &action, cx))
         .on_click(move |_, window, cx| window.dispatch_action(dispatch.boxed_clone(), cx))
 }
@@ -49,7 +49,7 @@ impl Render for SceneEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_modal(cx);
         #[expect(clippy::float_cmp, reason = "detects a changed setting: any difference counts")]
-        if self.paragraph_spacing != paragraph_spacing(cx) {
+        if self.paragraph_spacing != paragraph_spacing(cx) || self.title_rows != self.title_rows(cx) {
             self.sync_spacing(cx);
         }
         self.sync_typewriter(window, cx);
@@ -64,10 +64,10 @@ impl Render for SceneEditor {
             .border_b_1()
             .border_color(theme.border)
             .bg(theme.sidebar)
-            .child(toolbar_button("fmt-italic", "Italic", "Italic", ToggleItalic, cx))
-            .child(toolbar_button("fmt-bold", "Bold", "Bold", ToggleBold, cx))
-            .child(toolbar_button("fmt-break", "Scene break", "Insert a scene break", InsertSceneBreak, cx))
-            .child(toolbar_button("fmt-quote", "Quote", "Block quote", ToggleQuote, cx));
+            .child(toolbar_button("fmt-italic", assets::IconName::Italic, "Italic", ToggleItalic, cx))
+            .child(toolbar_button("fmt-bold", assets::IconName::Bold, "Bold", ToggleBold, cx))
+            .child(toolbar_button("fmt-break", assets::IconName::SeparatorHorizontal, "Insert a scene break", InsertSceneBreak, cx))
+            .child(toolbar_button("fmt-quote", assets::IconName::TextQuote, "Block quote", ToggleQuote, cx));
 
         let root = v_flex()
             .size_full()
@@ -80,14 +80,16 @@ impl Render for SceneEditor {
         let root = Self::to_codex_actions(root, cx);
         let this = cx.entity().downgrade();
         let column = prose_column_width(self.focus_mode, cx);
-        Self::annotation_actions(Self::modal_actions(root, cx), cx)
+        // The title is an ordinary input, outside the prose and modal keys.
+        let prose = Self::annotation_actions(Self::modal_actions(root, cx), cx)
             .on_action(cx.listener(Self::on_toggle_italic))
             .on_action(cx.listener(Self::on_toggle_bold))
             .on_action(cx.listener(Self::on_scene_break))
             .on_action(cx.listener(Self::on_toggle_quote))
             .on_action(cx.listener(Self::on_go_to_entity))
             .on_action(cx.listener(Self::on_go_to_entity_to_side))
-            .capture_action(cx.listener(Self::on_backspace))
+            .capture_action(cx.listener(Self::on_backspace));
+        v_flex().size_full()
             .when(self.view == ViewMode::Rendered && !self.focus_mode, |this| this.child(toolbar))
             .child(
                 div()
@@ -107,7 +109,7 @@ impl Render for SceneEditor {
                     .child(self.desk_side("desk-left", cx))
                     .child(
                     div().debug_selector(|| "sheet".into()).relative().h_full().w_full().max_w(column).child(
-                        Editor::new(&self.state)
+                        prose.child(Editor::new(&self.state)
                             .appearance(false)
                             .bordered(false)
                             .h_full()
@@ -118,9 +120,10 @@ impl Render for SceneEditor {
                             .line_height(relative(prose_size(cx).1))
                             .context_menu(move |menu, _, cx| {
                                 this.upgrade().map_or(menu, |editor| editor.read(cx).context_menu(cx))
-                            }),
+                            })),
                     )
                     // After the editor, so it lays out from this frame's text.
+                    .children(self.render_title(cx))
                     .child(
                         div()
                             .absolute()

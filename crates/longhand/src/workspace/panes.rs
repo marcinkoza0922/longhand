@@ -113,6 +113,16 @@ impl Workspace {
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_panes(window, cx);
+        for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
+            if let Doc::Scene(editor) = &open.doc
+                && let Some(id) = open.scene_id()
+                && let Some(scene) = self.project.scene(id)
+            {
+                let meta = self.pending_meta.get(id).unwrap_or(scene.meta());
+                let chapter = self.project.structure.section_of(id).map(|s| s.title.as_str());
+                editor.update(cx, |editor, cx| editor.sync_title(&meta.title, chapter, window, cx));
+            }
+        }
         if self.inspector_shown() {
             if self.inspector_dirty {
                 self.refresh_inspector(window, cx);
@@ -135,6 +145,7 @@ impl Render for Workspace {
         let root = Self::finding_actions(Self::story_doc_actions(v_flex().id("workspace"), cx), cx);
         let root = Self::note_actions(self.zoom_actions(root, cx), cx);
         let root = Self::split_merge_actions(Self::manuscript_doc_actions(Self::pane_actions(root, cx), cx), cx);
+        let root = Self::mark_actions(root, cx);
         Self::search_actions(Self::revision_actions(root, cx), cx)
             .key_context(CONTEXT)
             .track_focus(&self.focus)
@@ -163,6 +174,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_move_up))
             .on_action(cx.listener(Self::on_move_down))
             .on_action(cx.listener(Self::on_delete))
+            .on_action(cx.listener(Self::on_undo_binder))
             .on_action(cx.listener(Self::on_move_to))
             .on_action(cx.listener(Self::on_filter_binder))
             .on_action(cx.listener(Self::on_toggle_empty_types))

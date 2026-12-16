@@ -107,3 +107,11 @@ opened with its Codex seemingly empty.
   and key names; a format 1 novel refused.
 - The sample project in `crates/longhand-core/sample/` moves to the new layout,
   with groups.
+
+## Type icons
+
+The type editor's icon button shows the current binder icon and its name.
+It opens a grid of bundled Lucide icons with a name search. The first row
+offers people, places, ships, swords and books. Enter selects the highlighted
+icon. **Use general icon** removes the choice. An unknown name stays in the
+type file until a new choice is made and draws the general icon.

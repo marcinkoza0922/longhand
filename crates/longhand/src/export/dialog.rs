@@ -51,6 +51,7 @@ impl SelectItem for Filter {
 
 /// What the dialog starts from.
 pub struct DialogInit {
+    pub root: PathBuf,
     pub config: ExportConfig,
     pub state: ExportState,
     /// The project's `[export] include`.
@@ -64,6 +65,8 @@ pub struct DialogInit {
 }
 
 pub struct ExportDialog {
+    root: PathBuf,
+    cover_error: Option<String>,
     formats: Vec<Format>,
     format: Format,
     page: PageSize,
@@ -80,9 +83,16 @@ pub struct ExportDialog {
     focus: FocusHandle,
 }
 
+pub(crate) enum ExportEvent {
+    Cover(Option<String>),
+    ContactSettings,
+}
+
+impl EventEmitter<ExportEvent> for ExportDialog {}
+
 impl ExportDialog {
     pub fn new(init: DialogInit, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let DialogInit { config, state, include, cover, book, level } = init;
+        let DialogInit { root, config, state, include, cover, book, level } = init;
         let formats = formats();
         let format = state.format.as_deref().and_then(format_from_key).or(formats.first().copied()).unwrap_or(Format::Markdown);
         let filter = cx.new(|cx| {
@@ -103,6 +113,8 @@ impl ExportDialog {
                 .default_value(config.contact.join("\n"))
         });
         Self {
+            root,
+            cover_error: None,
             formats,
             format,
             page: config.page(),
@@ -122,6 +134,17 @@ impl ExportDialog {
 
     pub fn focus_handle(&self) -> &FocusHandle {
         &self.focus
+    }
+
+    pub(crate) fn cover_changed(&mut self, result: Result<Option<String>, String>, cx: &mut Context<Self>) {
+        match result {
+            Ok(value) => {
+                self.cover = value.map(|name| (name.clone(), self.root.join(name)));
+                self.cover_error = None;
+            }
+            Err(e) => self.cover_error = Some(e),
+        }
+        cx.notify();
     }
 
     pub fn set_format(&mut self, format: Format, cx: &mut Context<Self>) {

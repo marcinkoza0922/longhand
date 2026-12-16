@@ -17,6 +17,9 @@ use crate::sheet::{EntitySheet, EntitySheetEvent};
 
 mod codex_moves;
 mod deleting;
+mod quick;
+pub(super) use quick::Draft;
+pub use quick::SendSelectionToNotes;
 mod rows;
 pub(super) use codex_moves::left_behind;
 pub(super) use rows::{ExpandedNotes, divider};
@@ -50,6 +53,8 @@ impl Workspace {
     /// The notes' commands, on the workspace's root element.
     pub(super) fn note_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root.on_action(cx.listener(Self::on_new_note))
+            .on_action(cx.listener(Self::on_quick_note))
+            .on_action(cx.listener(Self::on_send_selection))
             .on_action(cx.listener(Self::on_new_note_folder))
             .on_action(cx.listener(Self::on_new_note_from_template))
             .on_action(cx.listener(Self::on_set_note_template))
@@ -143,7 +148,7 @@ impl Workspace {
             SceneEditorEvent::AddAlias(id, name) => self.add_alias(id, name, window, cx),
             SceneEditorEvent::AddToDictionary(word) => self.add_to_dictionary(word, cx),
             // Comments and findings are about scenes.
-            SceneEditorEvent::AnnotationsChanged | SceneEditorEvent::Finding(_) => {}
+            SceneEditorEvent::TitleChanged(_) | SceneEditorEvent::AnnotationsChanged | SceneEditorEvent::Finding(_) => {}
         }
     }
 
@@ -342,7 +347,10 @@ impl Workspace {
     pub(super) fn move_note_into(&mut self, moving: &NotePath, folder: Option<&NotePath>, cx: &mut Context<Self>) {
         self.save_now(cx);
         match self.project.move_note(moving, folder) {
-            Ok(new) => self.note_moved(moving, &new, cx),
+            Ok(new) => {
+                self.note_moved(moving, &new, cx);
+                self.record_note_move(moving, &new, cx);
+            }
             Err(e) => self.report_error(e, cx),
         }
     }
@@ -393,7 +401,7 @@ impl Workspace {
 
     /// A note or a folder is now at `to`: what is open, what was open
     /// lately and the binder follow.
-    fn note_moved(&mut self, from: &NotePath, to: &NotePath, cx: &mut Context<Self>) {
+    pub(super) fn note_moved(&mut self, from: &NotePath, to: &NotePath, cx: &mut Context<Self>) {
         let moved = |item: &BinderRef| {
             if let BinderRef::Note(path) = item {
                 path.moved(from, to).map(BinderRef::Note)

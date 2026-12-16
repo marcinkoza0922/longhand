@@ -278,11 +278,12 @@ impl Workspace {
     }
 
     fn delete_finding(&mut self, id: &Slug, cx: &mut Context<Self>) {
-        if !self.commit_before_deleting(&BinderRef::Finding(id.clone()), cx) {
-            return;
-        }
+        let Some(change) = self.commit_before_deleting(&BinderRef::Finding(id.clone()), cx) else { return };
         match self.project.delete_finding(id) {
-            Ok(()) => self.findings_changed(cx),
+            Ok(()) => {
+                self.findings_changed(cx);
+                self.record_change(change, cx);
+            }
             Err(e) => self.report_error(e, cx),
         }
     }
@@ -429,11 +430,8 @@ impl Workspace {
     }
 
     fn on_toggle_finding_marks(&mut self, _: &ToggleFindingMarks, _: &mut Window, cx: &mut Context<Self>) {
-        self.story_doc.findings_hidden = !self.story_doc.findings_hidden;
-        self.sync_findings(cx);
-        self.beside_dirty = true;
-        self.persist_ui_state(cx);
-        let message = match self.story_doc.findings_hidden {
+        self.toggle_marks(|m| &mut m.hide_findings, cx);
+        let message = match self.marks.hide_findings {
             true => "Findings are hidden in the prose.",
             false => "Findings are shown in the prose.",
         };

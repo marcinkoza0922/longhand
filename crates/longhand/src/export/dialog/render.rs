@@ -9,7 +9,7 @@ use gpui_kit::*;
 use longhand_core::export::{Format, ManuscriptFont, PageSize};
 
 use super::super::{CONTEXT, PdfLayout, Trim, format_note, is_manuscript};
-use super::ExportDialog;
+use super::{ExportDialog, ExportEvent};
 use crate::sheet::form_row;
 
 impl ExportDialog {
@@ -153,28 +153,30 @@ impl ExportDialog {
                 div()
                     .text_xs()
                     .text_color(muted)
-                    .child("Top left of the cover page. Kept in config.toml under [export], for every project."),
+                    .child("Top left of the cover page. Shared across projects. ")
+                    .child(div().id("contact-settings").text_color(cx.theme().link).cursor_pointer()
+                        .hover(|link| link.underline()).child("Close Export and open Settings")
+                        .on_click(cx.listener(|_, _, _, cx| cx.emit(ExportEvent::ContactSettings)))),
             ),
         );
         v_flex().gap_3().child(page).child(font).child(name).child(contact)
     }
 
     fn render_cover(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let (muted, warning) = (theme.muted_foreground, theme.warning);
-        let value = match &self.cover {
-            None => div().text_sm().text_color(muted).child("None"),
-            Some((name, path)) if path.is_file() => div().text_sm().child(name.clone()),
-            Some((name, _)) => div().text_sm().text_color(warning).child(format!("{name} (not found)")),
-        };
-        form_row("Cover", cx).child(
-            v_flex().flex_1().min_w_0().gap_1().pt(px(5.)).child(value).child(
-                div()
-                    .text_xs()
-                    .text_color(muted)
-                    .child("Set cover under [export] in longhand.toml to a picture in the project (JPEG or PNG)."),
-            ),
-        )
+        let picker = crate::export::cover::control(
+            self.cover.as_ref().map(|(name, path)| (name.as_str(), path.as_path())), false,
+            cx.listener(|this, _, _, cx| {
+                crate::export::cover::choose(this.root.clone(), cx, |this, result, cx| match result {
+                    Ok(path) => cx.emit(ExportEvent::Cover(Some(path))),
+                    Err(e) => this.cover_changed(Err(e), cx),
+                });
+            }),
+            cx.listener(|_, _, _, cx| cx.emit(ExportEvent::Cover(None))),
+            cx,
+        );
+        form_row("Cover", cx).child(v_flex().gap_1().child(picker)
+            .child(div().text_xs().text_color(cx.theme().muted_foreground).child("Saved to this novel immediately."))
+            .children(self.cover_error.clone().map(|e| div().text_xs().text_color(cx.theme().danger).child(e))))
     }
 }
 

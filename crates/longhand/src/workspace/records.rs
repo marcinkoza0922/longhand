@@ -243,9 +243,7 @@ impl Workspace {
                 .ok_text("Delete")
                 .on_ok(move |_, _, cx| {
                     this.update(cx, |this, cx| {
-                        if !this.commit_before_deleting(&item, cx) {
-                            return;
-                        }
+                        let Some(change) = this.commit_before_deleting(&item, cx) else { return };
                         if this.is_open(&item) {
                             this.close_open(cx);
                         }
@@ -258,6 +256,7 @@ impl Workspace {
                             Ok(()) => {
                                 this.story_changed(cx);
                                 this.schedule_commit(cx);
+                                this.record_change(change, cx);
                             }
                             Err(e) => this.report_error(e, cx),
                         }
@@ -367,9 +366,7 @@ impl Workspace {
                 .on_ok(move |_, _, cx| {
                     this.update(cx, |this, cx| {
                         let item = BinderRef::Calendar(id.clone());
-                        if !this.commit_before_deleting(&item, cx) {
-                            return;
-                        }
+                        let Some(change) = this.commit_before_deleting(&item, cx) else { return };
                         if this.is_open(&item) {
                             this.close_open(cx);
                         }
@@ -377,6 +374,7 @@ impl Workspace {
                             Ok(()) => {
                                 this.story_changed(cx);
                                 this.schedule_commit(cx);
+                                this.record_change(change, cx);
                             }
                             Err(e) => this.report_error(e, cx),
                         }

@@ -276,3 +276,18 @@ fn the_pointer_past_a_line_end_is_not_on_a_name(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(card_shown(&editor, cx), None);
 }
+
+#[gpui::test]
+fn hiding_links_preserves_mentions_and_emphasis(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(cx, "*Mara* left.");
+    editor.update(cx, |editor, cx| {
+        editor.set_mark_settings(crate::editor::MarkSettings { hide_links: true, ..Default::default() }, cx);
+    });
+    editor.read_with(cx, |e, cx| {
+        assert!(e.target_at(3).is_none());
+        assert_eq!(e.mention_at(3), Some(slug("mara")));
+        let spans = e.decorations(cx);
+        assert!(spans.iter().any(|d| d.style.font_style.is_some()));
+        assert!(spans.iter().all(|d| d.style.underline.is_none()));
+    });
+}

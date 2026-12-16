@@ -3,7 +3,6 @@
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu};
 use gpui_kit::component::{Sizable as _, StyledExt as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -35,21 +34,8 @@ impl ChipColors {
     }
 }
 
-/// A labelled group of chips, with the key that cycles through them.
-pub fn segmented(
-    label: &'static str,
-    key: Option<Kbd>,
-    chips: impl IntoIterator<Item = AnyElement>,
-    c: ChipColors,
-) -> AnyElement {
-    h_flex()
-        .flex_none()
-        .gap_1()
-        .child(div().text_xs().text_color(c.muted).child(label))
-        .child(h_flex().p(px(2.)).gap(px(2.)).rounded_md().border_1().border_color(c.border).children(chips))
-        .children(key.map(|key| key.outline()))
-        .into_any_element()
-}
+mod controls;
+pub use controls::Controls;
 
 /// A chip: `active` is the mode in use; a chip that isn't `enabled` is
 /// dimmed.
@@ -81,13 +67,15 @@ pub const HEADER_H: f32 = 36.;
 
 /// The header row every view starts with: the view dropdown
 /// (`crate::view_switcher::view_title`), then the view's own controls.
-pub fn header(cx: &App) -> Div {
+pub fn header(cx: &App) -> Stateful<Div> {
     h_flex()
+        .id("story-header")
+        .overflow_x_scroll()
         .flex_none()
         .h(px(HEADER_H))
         .w_full()
         .px_3()
-        .gap_3()
+        .gap_2()
         .border_b_1()
         .border_color(cx.theme().border)
 }

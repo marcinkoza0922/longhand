@@ -38,6 +38,10 @@ impl Workspace {
     /// The open document's file, as History lists it.
     pub(super) fn history_doc(&self) -> Option<HistoryDoc> {
         let target = &self.pane.open.as_ref()?.target;
+        self.history_item(target)
+    }
+
+    pub(super) fn history_item(&self, target: &BinderRef) -> Option<HistoryDoc> {
         let (path, kind) = match target {
             BinderRef::Scene(id) => (self.project.scene_path(id), DiffKind::Entity),
             BinderRef::Entity(id) => (self.project.entity_path(id)?, DiffKind::Entity),

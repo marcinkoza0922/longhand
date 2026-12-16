@@ -346,6 +346,7 @@ impl SettingsView {
             // Its switches are reached with Tab.
             Control::Rules { .. } => {}
             Control::Levels => self.focus_levels(setting, window, cx),
+            Control::Cover => self.choose_cover(setting, cx),
             Control::Number(_) | Control::Text { .. } | Control::Line { .. } | Control::Lines { .. } | Control::Date => {
                 if let Some(focus) = self.fields.get(setting.key).map(|f| f.focus_handle(cx)) {
                     focus.focus(window, cx);
@@ -357,6 +358,14 @@ impl SettingsView {
                 cx.notify();
             }
         }
+    }
+
+    fn choose_cover(&mut self, setting: &'static Setting, cx: &mut Context<Self>) {
+        let Some(root) = self.source.project_root(cx) else { return };
+        crate::export::cover::choose(root, cx, move |this, result, cx| match result {
+            Ok(path) => this.write(setting, Some(toml::Value::String(path)), cx),
+            Err(e) => this.set_error(setting.key, Some(e), cx),
+        });
     }
 
     /// While the file can't be used, nothing changes.
@@ -396,7 +405,8 @@ impl SettingsView {
             }
             // Its presets are the way back.
             Control::Levels => false,
-            Control::Switch
+            Control::Cover
+            | Control::Switch
             | Control::Choice(_)
             | Control::Number(_)
             | Control::Text { .. }

@@ -59,7 +59,7 @@ See [Themes](appearance.md#themes).
 
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
-| `font` | your system's serif | The prose font family, such as `"Literata"`. | Settings › Appearance › Prose font |
+| `font` | `"Source Serif 4"` | A font family or `"system-serif"` for the system's serif. | Settings › Appearance › Prose font |
 | `size` | `17` | Font size, in pixels. | Settings › Appearance › Size |
 | `line_height` | `1.6` | Line height, as a multiple of the size. | Settings › Appearance › Line height |
 | `measure` | `70` | Line length, in characters of the prose font. | Settings › Appearance › Line length |
@@ -84,6 +84,7 @@ See [Prose typography](appearance.md#prose-typography).
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
 | `fullscreen` | `true` | Make the window fullscreen in focus mode. | Settings › Editor › Fullscreen |
+| `clean_page` | `true` | Hide marks on entering focus mode. | Settings › Editor › Clean page in focus mode |
 | `dim` | `"paragraph"` | What stays undimmed in focus mode: `"paragraph"`, `"sentence"` (the cursor's sentence), or `"none"` (nothing is dimmed). | Settings › Editor › What stays bright |
 | `measure` | `120` | Line length in focus mode, in characters of the prose font. A longer `[prose]` `measure` is used instead. | Settings › Editor › Line length in focus mode |
 
@@ -148,6 +149,7 @@ view = "preview"
 
 [focus]
 fullscreen = true
+clean_page = true
 dim = "sentence"
 
 [export]

@@ -65,11 +65,16 @@ doesn't count.
 Each time a scene is saved, the words it gained count as added and the
 words it lost as removed, for the session and for that scene.
 
-The status bar shows the session's words, against its goal if it has one
-("412 / 500 today"). Click it to open the Progress view. To give this
-session a different goal, run **Set session goal…**
-({workspace::SetSessionGoal}) and type a number. New sessions start with
-the `session` goal from `longhand.toml`.
+With a daily goal, the status bar shows today's net words across sessions
+and your target ("Today: 318 / 600"). Hover over it to see this session's
+count. When you reach the target, the count changes color and the status
+bar says "Daily goal met" once. Click the count to open Progress.
+
+Without a daily goal the bar shows the session's words and any session
+goal. **Set session goal…** ({workspace::SetSessionGoal}) gives this
+session, or the next if none is running, its own target. The bar shows
+that target until the session ends. Future sessions use the novel's
+default again.
 
 When a session ends it is added to `stats/sessions.jsonl` in the project,
 one line per session, so your history is versioned with the book. A
@@ -82,7 +87,7 @@ when a session started.
 <!-- keywords: statistics, stats, dashboard, word count history -->
 
 Open it with **Open progress** ({workspace::OpenProgress}) or by clicking
-the session count in the status bar. It is one of the views of [the
+the daily or session count in the status bar. It is one of the views of [the
 Story document](story.md#the-story-document), and shows:
 
 - the manuscript against your word target, as a bar, with the words left;

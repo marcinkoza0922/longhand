@@ -12,6 +12,7 @@ use gpui_kit::*;
 use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, SceneAnnotations, Status};
 
 use super::super::marks::{Mark, MarkKind};
+use super::super::MarkSettings;
 
 #[derive(Default)]
 pub(in crate::editor) struct AnnotationLayer {
@@ -52,11 +53,12 @@ impl AnnotationLayer {
     }
 
     /// Backgrounds for comment ranges, underlines for suggestions.
-    pub(in crate::editor) fn decorations(&self, theme: &Theme) -> Vec<TextDecoration> {
+    pub(in crate::editor) fn decorations(&self, theme: &Theme, visible: MarkSettings) -> Vec<TextDecoration> {
         let comment = comment_style(theme);
         let suggestion = suggestion_style(theme);
         self.annotations
             .iter()
+            .filter(|(a, _)| visible.annotation(&a.kind))
             .filter_map(|(a, range)| {
                 let range = range.filter(|r| !r.is_empty() && a.status.is_open() && !a.is_reply())?;
                 match a.kind {
@@ -69,11 +71,11 @@ impl AnnotationLayer {
     }
 
     /// Gutter and ruler marks: open comments and suggestions, and closed ones.
-    pub(super) fn marks(&self) -> Vec<Mark> {
+    pub(super) fn marks(&self, visible: MarkSettings) -> Vec<Mark> {
         let mut marks: Vec<Mark> = self
             .annotations
             .iter()
-            .filter(|(a, _)| !a.is_reply())
+            .filter(|(a, _)| !a.is_reply() && visible.annotation(&a.kind))
             .filter_map(|(a, range)| {
                 let kind = match (&a.kind, a.status.is_open()) {
                     (Kind::Comment, true) => MarkKind::Comment,

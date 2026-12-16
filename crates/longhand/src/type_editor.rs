@@ -23,6 +23,7 @@ use longhand_core::entity::{EntityType, FieldDef, FieldKind, RESERVED_FOLDERS, R
 use crate::sheet::{Choice, ChoiceState, choice_state, form_row, tab_moves_focus};
 
 mod groups;
+mod icons;
 
 use groups::GroupRow;
 
@@ -65,7 +66,6 @@ pub struct TypeEditor {
     usage: TypeUsage,
     name: Entity<InputState>,
     plural: Entity<InputState>,
-    icon: Entity<InputState>,
     groups: Vec<GroupRow>,
     rows: Vec<Row>,
     next_uid: usize,
@@ -93,20 +93,18 @@ impl TypeEditor {
         };
         let (name, s1) = input(ty.name.clone(), "Name", window, cx);
         let (plural, s2) = input(ty.plural.to_string(), "characters", window, cx);
-        let (icon, s3) = input(ty.icon.clone().unwrap_or_default(), "Optional", window, cx);
         let mut this = Self {
             id,
             ty: ty.clone(),
             usage,
             name,
             plural,
-            icon,
             groups: Vec::new(),
             rows: Vec::new(),
             next_uid: 0,
             types: Vec::new(),
             types_changed: false,
-            _subscriptions: vec![s1, s2, s3],
+            _subscriptions: vec![s1, s2],
         };
         for def in ty.groups {
             let row = this.build_group(Some(def), window, cx);
@@ -230,7 +228,7 @@ impl TypeEditor {
         if RESERVED_FOLDERS.contains(&plural.as_str()) {
             return Err(format!("“{plural}” is a folder of the Codex's own; choose another folder name."));
         }
-        let icon = Some(text(&self.icon)).filter(|i| !i.is_empty());
+        let icon = self.ty.icon.clone();
 
         let groups = self.group_defs(cx)?;
         let mut fields: Vec<FieldDef> = Vec::with_capacity(self.rows.len());
@@ -419,16 +417,7 @@ impl Render for TypeEditor {
                         )),
                 ),
             )
-            .child(
-                form_row("Icon", cx).child(
-                    v_flex()
-                        .gap_0p5()
-                        .child(div().w(px(320.)).child(Input::new(&self.icon).small()))
-                        .child(div().text_xs().text_color(muted).child(
-                            "Shown in the binder: the name of a Lucide icon (lucide.dev), such as user, map or sailboat.",
-                        )),
-                ),
-            );
+            .child(form_row("Icon", cx).child(self.icon_button(cx)));
         let rows: Vec<_> =
             self.rows.iter().enumerate().map(|(n, row)| self.render_row(n, row, cx).into_any_element()).collect();
         let fields = v_flex()

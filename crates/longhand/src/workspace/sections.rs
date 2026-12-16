@@ -149,9 +149,15 @@ impl Workspace {
             let (this, id) = (this.clone(), id.clone());
             alert.confirm().title(heading.clone()).description(description.clone()).ok_text("Delete").on_ok(
                 move |_, _, cx| {
-                    this.update(cx, |this, cx| match this.project.delete_section(&id) {
-                        Ok(_) => this.structure_changed(cx),
-                        Err(e) => this.report_error(e, cx),
+                    this.update(cx, |this, cx| {
+                        let Some(change) = this.commit_before_deleting(&BinderRef::Section(id.clone()), cx) else { return };
+                        match this.project.delete_section(&id) {
+                            Ok(_) => {
+                                this.structure_changed(cx);
+                                this.record_change(change, cx);
+                            }
+                            Err(e) => this.report_error(e, cx),
+                        }
                     })
                     .ok(); // gone with its window
                     true
@@ -209,6 +215,7 @@ impl Workspace {
 
     /// Move a scene or a section to the end of section `into`.
     fn move_into(&mut self, moving: &BinderRef, into: Option<&Slug>, cx: &mut Context<Self>) {
+        let Some(change) = self.before_move(moving, cx) else { return };
         let moved = match (moving, into) {
             (BinderRef::Scene(scene), Some(into)) => {
                 let end = self.project.structure.section(into).map_or(0, |s| s.scenes.len());
@@ -218,7 +225,10 @@ impl Workspace {
             _ => return,
         };
         match moved {
-            Ok(()) => self.structure_changed(cx),
+            Ok(()) => {
+                self.structure_changed(cx);
+                self.record_change(change, cx);
+            }
             Err(e) => self.report_error(e, cx),
         }
     }

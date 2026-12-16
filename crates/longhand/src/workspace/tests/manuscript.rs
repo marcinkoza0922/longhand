@@ -233,9 +233,12 @@ fn the_inspector_and_the_views_show_the_same(cx: &mut TestAppContext) {
 #[gpui::test]
 fn deleting_a_card_selects_the_next(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
-    novel.keys("ctrl-alt-v c right delete enter");
+    novel.keys("ctrl-alt-v c right delete");
     assert_eq!(novel.order(), ["untitled-scene", "storm"]);
     assert_eq!(novel.selected(), Some(scene("storm")));
+    novel.click("undo-binder");
+    assert_eq!(novel.order(), ["untitled-scene", "harbour", "storm"]);
+    assert_eq!(novel.selected(), Some(scene("harbour")));
 }
 
 #[gpui::test]

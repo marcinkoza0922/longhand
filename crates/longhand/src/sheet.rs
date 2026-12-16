@@ -194,7 +194,7 @@ impl EntitySheet {
             cx.subscribe(&body, |_, _, event: &SceneEditorEvent, cx| {
                 cx.emit(match event {
                     // Findings are about scenes; a sheet's text has none.
-                    SceneEditorEvent::Finding(_) => return,
+                    SceneEditorEvent::TitleChanged(_) | SceneEditorEvent::Finding(_) => return,
                     // Sheets have no annotations; nothing else to save.
                     SceneEditorEvent::Changed | SceneEditorEvent::AnnotationsChanged => EntitySheetEvent::Changed,
                     SceneEditorEvent::AddToDictionary(word) => EntitySheetEvent::AddToDictionary(word.clone()),

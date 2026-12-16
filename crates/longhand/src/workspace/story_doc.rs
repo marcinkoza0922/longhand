@@ -31,13 +31,11 @@ actions!(
 
 pub(super) struct StoryDoc {
     pub(super) views: Views<StoryView>,
-    /// Findings aren't marked in the prose; kept in UI state.
-    pub(super) findings_hidden: bool,
 }
 
 impl StoryDoc {
-    pub(super) fn new(last: Option<&str>, findings_hidden: bool) -> Self {
-        Self { views: Views::new(last), findings_hidden }
+    pub(super) fn new(last: Option<&str>) -> Self {
+        Self { views: Views::new(last) }
     }
 
     /// Tell the dropdowns how many findings are open.

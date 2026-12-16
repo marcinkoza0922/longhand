@@ -118,7 +118,7 @@
 
   ```toml
   [prose]
-  font = "Literata"          # default: the platform's serif
+  font = "Source Serif 4"    # bundled default
   size = 17                  # px
   line_height = 1.6
   measure = 70               # characters per line, of the prose font
@@ -195,8 +195,13 @@
     font at the prose size, as GPUI's text system shapes it; the column
     is `measure` of those plus the editor's padding. Entity sheets use
     the same width; record sheets are 820 px, for a fact's rows. `[prose] font` wins over the
-    `LONGHAND_PROSE_FONT` variable, which wins over the built-in list of
-    serifs. Size is clamped to 8–72 px, line height to 1–3, measure to
+    `LONGHAND_PROSE_FONT` variable, which wins over the bundled default.
+    `system-serif` tries installed serif families in order, falling back
+    to the bundled face. Size is clamped to 8–72 px, line height to 1–3, measure to
     20–200.
+  - **Bundled font** (milestone 22). The four static faces of
+    [Adobe Source Serif 4](https://github.com/adobe-fonts/source-serif/tree/release/TTF)
+    are loaded at startup. The SIL Open Font License 1.1 is named in
+    About and kept beside the files in `crates/longhand/fonts/`.
   - `cargo xtask shot --theme NAME` (repeatable) screenshots in a theme,
     through a private `XDG_CONFIG_HOME`.

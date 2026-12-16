@@ -25,7 +25,9 @@ These act on what is selected in the binder, which follows the open scene. A new
 
 **IDs.** Every scene, chapter and part has an ID, such as `dockside`, made from its first title. The ID is the scene's file name and is how everything else refers to it, so renaming a scene keeps its ID. **Change ID…** renames the file and updates every reference to the scene in the project. IDs are lowercase letters, digits and hyphens.
 
-**Deleting.** Longhand asks first. Before a scene is deleted, a snapshot is committed, so it stays in the project's history and can be restored (see [version control](files.md#version-control)). Deleting a chapter keeps its scenes: they move to **Unplaced scenes**. Deleting a part keeps its chapters, in their place in the order.
+**Deleting.** Longhand commits a snapshot before deleting a scene, then deletes it immediately. If edits can't be saved, Longhand asks about them first. Other deletions still ask for confirmation. Deleting a chapter moves its scenes to **Unplaced scenes**. Deleting a part keeps its chapters in their place in the order.
+
+**Undoing a binder change.** After a deletion, a move or a change of group, click **Undo** in the status bar. With the binder tree focused, press {workspace::UndoBinder} repeatedly to go further back. **Edit → Undo Binder Change** works from the page too. Each undo makes its own [commit](files.md#version-control). If a file it would restore has changed or its name is taken, Longhand leaves the change in place and tells you why. Closing the project clears the list of undo steps.
 
 **Unplaced scenes** are scene files that belong to no chapter, such as the scenes of a deleted chapter or a scene file added from outside Longhand. They are listed in their own group in the binder. Use **Move scene, section or note to…**, or **Move item up**, to put one back into the manuscript.
 
@@ -69,7 +71,7 @@ The binder lists, from the top:
 - **Story**: the events in story order, the facts, the threads and the findings, in groups; see [The story](story.md);
 - **Notes**, under a line: your own notes and folders, which the story doesn't depend on; see [Notes](notes.md).
 
-The manuscript and the Codex have an icon and a color each: their headings, parts, chapters, types and groups are in that color, while scenes and entries are in the ordinary one. A theme can [choose the colors](appearance.md#thread-colors-and-other-signals).
+The Manuscript and Codex headings and their icons have a [color each](appearance.md#thread-colors-and-other-signals). Parts, chapters, types and groups use the ordinary text color, with heavier type for higher levels.
 
 What an agent wrote from scenes that have changed since is marked "● stale", and a collapsed group says how many it holds. The **Findings** group says how many are open.
 

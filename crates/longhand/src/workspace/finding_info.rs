@@ -40,10 +40,8 @@ impl Workspace {
             }
         }
         let cards = self.finding_cards(&passages);
-        let shown = !self.story_doc.findings_hidden;
         editor.update(cx, |editor, cx| {
             editor.set_findings(passages, Rc::new(cards), cx);
-            editor.set_findings_shown(shown, cx);
         });
     }
 

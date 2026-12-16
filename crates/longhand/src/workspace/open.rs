@@ -120,6 +120,16 @@ impl Workspace {
                 this.lead_from(editor.entity_id(), window, cx);
             }
             match event {
+                SceneEditorEvent::TitleChanged(title) => {
+                    if let Some(id) = this.open_scene_id()
+                        && let Some(scene) = this.project.scene(id)
+                    {
+                        let mut meta = this.pending_meta.get(id).unwrap_or(scene.meta()).clone();
+                        meta.title.clone_from(title);
+                        this.scene_meta_edited(&meta, window, cx);
+                        this.inspector_dirty = true;
+                    }
+                }
                 SceneEditorEvent::Changed => {
                     this.scene_prose_changed(cx);
                     this.schedule_save(window, cx);
@@ -172,6 +182,7 @@ impl Workspace {
         self.pane.inspector_anyway = false;
         self.push_sheet_staleness(cx);
         if self.aside {
+            self.sync_marks(cx);
             // Nothing follows the pane that doesn't lead.
             return cx.notify();
         }

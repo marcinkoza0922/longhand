@@ -62,7 +62,8 @@ pub fn open(window: &mut Window, cx: &mut App) {
                     .gap_2()
                     .child(div().text_sm().child(env!("CARGO_PKG_DESCRIPTION")))
                     .child(div().text_sm().text_color(muted).child(format!("Version {}", version())))
-                    .child(div().text_sm().text_color(muted).child(format!("License: {}", env!("CARGO_PKG_LICENSE")))),
+                    .child(div().text_sm().text_color(muted).child(format!("License: {}", env!("CARGO_PKG_LICENSE"))))
+                    .child(div().text_sm().text_color(muted).child("Source Serif 4 by Adobe · SIL Open Font License 1.1")),
             )
             .footer(footer)
     });

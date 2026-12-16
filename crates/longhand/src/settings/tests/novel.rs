@@ -177,7 +177,7 @@ fn defaults_choices_and_bounds_are_what_longhand_toml_takes() {
             Control::Rules { .. } | Control::Lines { .. } => {
                 assert!(with_value(s.key, Some(toml::Value::Array(vec!["x".into()]))).is_ok(), "{}", s.key);
             }
-            Control::Text { .. } | Control::Line { .. } | Control::Date | Control::Options { .. } => {
+            Control::Cover | Control::Text { .. } | Control::Line { .. } | Control::Date | Control::Options { .. } => {
                 assert!(with_value(s.key, Some("x".into())).is_ok(), "{}", s.key);
             }
             Control::Switch => assert!(with_value(s.key, Some(true.into())).is_ok(), "{}", s.key),

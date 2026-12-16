@@ -118,13 +118,20 @@ impl Workspace {
     }
 
     pub(super) fn step(&mut self, up: bool, cx: &mut Context<Self>) {
-        let moved = match self.target(cx) {
-            Some(BinderRef::Scene(id)) => self.project.step_scene(&id, up),
-            Some(BinderRef::Section(id)) => self.project.step_section(&id, up),
-            _ => return,
+        let Some(item) = self.target(cx) else { return };
+        let Some(change) = self.before_move(&item, cx) else { return };
+        let moved = if let BinderRef::Scene(id) = item {
+            self.project.step_scene(&id, up)
+        } else if let BinderRef::Section(id) = item {
+            self.project.step_section(&id, up)
+        } else {
+            return;
         };
         match moved {
-            Ok(true) => self.structure_changed(cx),
+            Ok(true) => {
+                self.structure_changed(cx);
+                self.record_change(change, cx);
+            }
             Ok(false) => {}
             Err(e) => self.report_error(e, cx),
         }
@@ -132,6 +139,11 @@ impl Workspace {
 
     pub(super) fn on_delete(&mut self, _: &DeleteItem, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(item) = self.target(cx) {
+            // A single scene has an immediate Undo. If edits would have to
+            // be discarded, keep the full confirmation path.
+            if let BinderRef::Scene(id) = &item && self.save_to_delete(&item, cx) {
+                return self.delete_scene(id, cx);
+            }
             self.ask_to_delete(item, window, cx);
         }
     }
@@ -185,14 +197,15 @@ impl Workspace {
 
     pub(super) fn delete_scene(&mut self, id: &Slug, cx: &mut Context<Self>) {
         // Commit first, so the scene can be restored from history.
-        if !self.commit_before_deleting(&BinderRef::Scene(id.clone()), cx) {
-            return;
-        }
+        let Some(change) = self.commit_before_deleting(&BinderRef::Scene(id.clone()), cx) else { return };
         if self.open_scene_id() == Some(id) {
             self.close_open(cx);
         }
         match self.project.delete_scene(id) {
-            Ok(()) => self.structure_changed(cx),
+            Ok(()) => {
+                self.structure_changed(cx);
+                self.record_change(change, cx);
+            }
             Err(e) => self.report_error(e, cx),
         }
     }

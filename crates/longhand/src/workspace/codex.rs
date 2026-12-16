@@ -348,9 +348,7 @@ impl Workspace {
                 .on_ok(move |_, window, cx| {
                     this.update(cx, |this, cx| {
                         let item = BinderRef::Entity(id.clone());
-                        if !this.commit_before_deleting(&item, cx) {
-                            return;
-                        }
+                        let Some(change) = this.commit_before_deleting(&item, cx) else { return };
                         if this.is_open(&item) {
                             this.close_open(cx);
                         }
@@ -359,6 +357,7 @@ impl Workspace {
                                 this.reopen_sheet(window, cx);
                                 this.codex_changed(cx);
                                 this.schedule_commit(cx);
+                                this.record_change(change, cx);
                             }
                             Err(e) => this.report_error(e, cx),
                         }
@@ -387,9 +386,7 @@ impl Workspace {
                 .on_ok(move |_, _, cx| {
                     this.update(cx, |this, cx| {
                         let item = BinderRef::EntityType(id.clone());
-                        if !this.commit_before_deleting(&item, cx) {
-                            return;
-                        }
+                        let Some(change) = this.commit_before_deleting(&item, cx) else { return };
                         if this.is_open(&item) {
                             this.close_open(cx);
                         }
@@ -397,6 +394,7 @@ impl Workspace {
                             Ok(()) => {
                                 this.codex_changed(cx);
                                 this.schedule_commit(cx);
+                                this.record_change(change, cx);
                             }
                             Err(e) => this.report_error(e, cx),
                         }

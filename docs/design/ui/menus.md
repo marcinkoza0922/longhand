@@ -50,8 +50,9 @@ Research… · Export ▸ Manuscript… (`Ctrl+Shift+X`), Project Archive… ·
 Settings… (`Ctrl+,`) *(new)*, Novel Settings… (`Ctrl+K ,`) *(new)* · Quit
 (`Ctrl+Q`).
 
-**Edit.** Undo, Redo, Cut, Copy, Paste, Select All (the text box's own
-commands) · Find (`Ctrl+F`), Find in Project (`Ctrl+Shift+F`) *(new)*,
+**Edit.** Undo, Redo, Undo Binder Change (`Ctrl+Z` in the tree), Cut, Copy,
+Paste, Select All, Quick Note… (`Ctrl+Shift+J`), Send Selection to Notes ·
+Find (`Ctrl+F`), Find in Project (`Ctrl+Shift+F`) *(new)*,
 Replace in Project *(new)* · Rename (`F2`),
 Change ID (`Shift+F2`), Move to… (`Ctrl+Shift+M`), Split Scene Here, Merge
 with Next Scene…, Note
@@ -66,7 +67,9 @@ Break (`Ctrl+Shift+Enter`) · Comment (`Ctrl+Alt+M`), Suggestion
 (`Ctrl+Alt+J`) · Open to the Side, Close Pane (`Ctrl+W`) · Corkboard
 (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Read the Manuscript (`Ctrl+Alt+V R`) · Cycle Editor View (`Ctrl+E`), Zoom ▸ Zoom In
 (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom (`Ctrl+0`), Focus Mode (`Ctrl+Alt+Z`),
-Typewriter Scrolling, Revision Marks · Color Theme… (`Ctrl+K Ctrl+T`),
+Typewriter Scrolling, Marks ▸ Clean Page (`Ctrl+Alt+H`), Entry Links,
+Comments, Suggestions, Findings, Revision Marks, Spelling and Grammar
+· Color Theme… (`Ctrl+K Ctrl+T`),
 Keymap ▸ Standard, Helix, Vim (checked: the active one).
 
 **Go.** Back (`Alt+Left`), Forward (`Alt+Right`) · Command Palette (`Ctrl+Shift+P`), Scene… (`Ctrl+P`), Entry…

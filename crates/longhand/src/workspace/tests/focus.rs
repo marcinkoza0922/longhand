@@ -128,3 +128,26 @@ fn an_entity_sheet_shows_only_its_prose_until_the_form_is_asked_for(cx: &mut Tes
     assert!(form(cx));
     sheet.read_with(cx, |sheet, cx| assert!(!sheet.body().read(cx).focus_mode()));
 }
+
+#[gpui::test]
+fn clean_page_is_temporary_in_focus_mode_and_can_be_reopened_from_status(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    let clean = |cx: &mut VisualTestContext| workspace.read_with(cx, |ws, _| ws.marks.clean_page);
+    keys(cx, "ctrl-alt-z");
+    assert!(clean(cx));
+    workspace.read_with(cx, |ws, _| assert!(!ws.chosen_marks().clean_page));
+    keys(cx, "ctrl-alt-z");
+    assert!(!clean(cx));
+    cx.update(|_, cx| cx.global_mut::<crate::config::Config>().focus.clean_page = false);
+    keys(cx, "ctrl-alt-z");
+    assert!(!clean(cx));
+    keys(cx, "ctrl-alt-z ctrl-alt-h");
+    assert!(clean(cx));
+    keys(cx, "ctrl-alt-z ctrl-alt-z");
+    assert!(clean(cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let status = cx.debug_bounds("marks-hidden").unwrap();
+    cx.simulate_click(status.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert!(!clean(cx));
+}

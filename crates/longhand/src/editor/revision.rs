@@ -4,7 +4,7 @@
 //!
 //! - The workspace tells the editor the project's passes, the active one and
 //!   whether marks are shown ([`SceneEditor::set_revision_passes`],
-//!   [`SceneEditor::set_revision_pass`], [`SceneEditor::set_revision_marks_shown`]).
+//!   [`SceneEditor::set_revision_pass`], [`SceneEditor::set_mark_settings`]).
 //! - Every edit of the scene's prose goes through [`SceneEditor::revision_edited`]:
 //!   with a pass active it is marked (`SceneAnnotations::mark_edit`), else
 //!   the annotations just follow it. Undo and redo replay edits without
@@ -81,7 +81,6 @@ pub(super) struct RevisionLayer {
     passes: Vec<PassInfo>,
     /// The pass edits are marked with.
     active: Option<String>,
-    hidden: bool,
     /// The undo step the latest edits went to, the marks as they were when
     /// it started, and the marks its edits touched.
     step: Option<u64>,
@@ -112,10 +111,6 @@ impl RevisionLayer {
             None => cx.theme().muted_foreground,
         }
     }
-
-    pub(super) fn shown(&self) -> bool {
-        !self.hidden
-    }
 }
 
 /// Whether an annotation is a revision mark (the hover card, the commands).
@@ -140,15 +135,6 @@ impl SceneEditor {
         cx.notify();
     }
 
-    /// Show or hide revision marks (they are still made and kept).
-    pub fn set_revision_marks_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
-        if self.revision.hidden == shown {
-            self.revision.hidden = !shown;
-            self.hide_card(cx);
-            self.refresh_revision(cx);
-        }
-    }
-
     fn refresh_revision(&mut self, cx: &mut Context<Self>) {
         self.sync_annotation_marks(cx);
         self.restyle(cx);
@@ -159,7 +145,7 @@ impl SceneEditor {
 
     /// Underlines for the marks with text, in their passes' colors.
     pub(super) fn revision_decorations(&self, cx: &App) -> Vec<TextDecoration> {
-        if self.revision.hidden {
+        if !self.visibility.revisions() {
             return Vec::new();
         }
         (self.annotations.annotations.iter())
@@ -176,7 +162,7 @@ impl SceneEditor {
 
     /// Gutter and ruler marks for the revision marks, empty ones included.
     pub(super) fn revision_marks(&self, cx: &App) -> Vec<Mark> {
-        if self.revision.hidden {
+        if !self.visibility.revisions() {
             return Vec::new();
         }
         (self.annotations.annotations.iter())

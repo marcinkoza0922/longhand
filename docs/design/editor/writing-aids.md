@@ -40,9 +40,9 @@
   Days are local days, by a session's start. Lines that don't parse are
   reported and skipped. `longhand_core::stats` reads, appends and
   aggregates (words per day, streaks, pace, projections), with no GUI.
-- **Status bar:** the session's words, against its goal if there is one
-  ("Session: 412 / 500"); clicking opens Progress. "Set session goal…" asks
-  for a number in the palette.
+- **Status bar** shows today's words against the daily goal or the
+  session's count. Clicking opens Progress. "Set session goal…" asks for
+  a number in the palette.
 - **Progress view** (`Ctrl+Alt+V` then `P`; `leader v p`), in the editor
   area like the story views: the manuscript against `words` (bar, words
   left); with a `deadline`, the words a day needed; at the pace of the last
@@ -71,9 +71,14 @@
   of zero or less, and at most a century out. Words a day needed: words
   left over the days to the deadline, today and the deadline included; none
   once it has passed.
-- Status bar: "Session: 412 / 500" with a goal (in the success color once
-  met), "Session: 412 words" without; hidden while no session runs and no
-  session goal is set (`[goals] session`).
+- With a daily goal the status bar shows "Today: 318 / 600", including
+  finished sessions and any running session started today. The tooltip
+  shows the session count. Crossing the target shows "Daily goal met"
+  once that day. A manually set session goal takes the session count back
+  to the bar until that session ends.
+- Otherwise it shows "Session: 412 / 500" or "Session: 412 words",
+  hidden while no session runs and no goal is set. Both daily and
+  session counts take the success color once the target is met.
 - "Set session goal…" (`workspace::SetSessionGoal`, palette and the
   Progress row's context menu) sets the running session's goal, or the
   next one's if none runs; it doesn't change `[goals] session`. Empty is no
@@ -125,8 +130,10 @@ Settled while building focus mode, typewriter scrolling and autocorrect:
   only if focus mode turned it on; a window that was already fullscreen
   stays so. UI state saved meanwhile (a panel toggle, quitting) records
   the panels as leaving would restore them, so the next run opens without
-  focus mode and with the writer's panels. The editor's header here means
-  the rendered view's formatting toolbar; an entity sheet in focus mode
+  focus mode and with the writer's panels. The editor hides its formatting
+  toolbar and scene heading. By default `[focus] clean_page = true` also
+  turns on [Clean page](README.md#clean-page). Leaving restores the
+  previous Clean page choice. An entity sheet in focus mode
   shows only its prose, until "Focus the fields" (`Ctrl+Alt+F`; `g f`)
   brings the header and fields back, and "Focus the prose" hides them
   again. The dimming fades the text color by 70% outside the lit

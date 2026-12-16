@@ -11,7 +11,7 @@ use super::model::StatusFilter;
 use super::{CONTEXT, CycleStatus, FilterKind, FindingsView, ToggleInScene};
 use crate::binder::StoryView;
 use crate::view_switcher::view_title;
-use crate::story::toolbar::{ChipColors, chip, header, new_button, segmented};
+use crate::story::toolbar::{ChipColors, chip, header, new_button, Controls};
 
 impl FindingsView {
     pub(super) fn render_toolbar(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -64,9 +64,10 @@ impl FindingsView {
         header(cx)
             .child(view_title(self.switcher.as_ref(), StoryView::Findings))
             .child(new_button(StoryView::Findings, &self.focus, cx))
-            .child(segmented("Show", Kbd::binding_for_action(&CycleStatus, Some(CONTEXT), window), status, chips))
-            .child(kind)
-            .child(in_scene)
+            .child(Controls::default()
+                .segmented("Show", Kbd::binding_for_action(&CycleStatus, Some(CONTEXT), window), status, chips)
+                .control(kind)
+                .control(in_scene))
             .into_any_element()
     }
 }

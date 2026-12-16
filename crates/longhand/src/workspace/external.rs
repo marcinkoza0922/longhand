@@ -187,6 +187,7 @@ impl Workspace {
         self.history_changed(cx);
         // `stats/sessions.jsonl` isn't part of the project's model: Progress
         // reads it again (after a merge, say), whatever changed.
+        self.read_session_totals();
         self.refresh_progress(cx);
         // `longhand.toml` may have changed, or broken, or been fixed.
         self.novel_settings_reload(cx);

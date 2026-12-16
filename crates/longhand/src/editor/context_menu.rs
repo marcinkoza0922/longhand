@@ -95,6 +95,7 @@ impl SceneEditor {
         if !selection.is_empty() {
             edit.push(("Cut".into(), Box::new(text_input::Cut)));
             edit.push(("Copy".into(), Box::new(text_input::Copy)));
+            edit.push(("Send selection to notes".into(), Box::new(crate::workspace::SendSelectionToNotes)));
         }
         edit.push(("Paste".into(), Box::new(text_input::Paste)));
         let mut scene: Group = Vec::new();

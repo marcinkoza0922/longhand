@@ -128,7 +128,8 @@ fn items(items: &[Item], options: Options, cx: &App) -> Vec<MenuItem> {
         match item {
             Item::Command { label, command, scope } => {
                 if options.project || *scope == Scope::App {
-                    out.extend(command_item(label, command, false, cx));
+                    let checked = cx.try_global::<crate::editor::MarkSettings>().is_some_and(|m| m.checked(command));
+                    out.extend(command_item(label, command, checked, cx));
                 }
             }
             Item::Separator => out.push(MenuItem::Separator),

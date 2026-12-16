@@ -39,7 +39,7 @@ pub enum Section {
 
 impl Section {
     /// The section that the row with this id is part of the structure of,
-    /// which colors it. Scenes and entries keep the ordinary color, so lists
+    /// which colors its icon. Scenes and entries keep the ordinary color, so lists
     /// stay easy to read (`docs/design/sections/README.md`, "The binder").
     pub fn of_row(id: &SharedString) -> Option<Self> {
         if [MANUSCRIPT, UNPLACED].iter().any(|row| row.id() == *id) {

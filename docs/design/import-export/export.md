@@ -52,6 +52,14 @@ words to Harbour.docx", with the path in its tooltip. Exporting runs off
 the UI thread; errors are reported, never half-written files (write to a
 temporary file, then rename).
 
+For EPUB, **Cover** shows a thumbnail and **Choose…** and **Remove**,
+shared with Novel settings. JPEG, PNG, WebP and GIF are accepted.
+Choosing a picture already in the project uses its relative path.
+An outside picture is copied unchanged into `research/` under a free name.
+The choice writes just `export.cover` immediately, keeping the manifest's
+comments. Removing the cover keeps the image file. The contact block in
+manuscript formats links to the writer's Settings.
+
 *Formats.*
 
 - **Markdown**: one file, Pandoc-compatible. YAML metadata (`title`,

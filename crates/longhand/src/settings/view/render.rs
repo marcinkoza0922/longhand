@@ -155,7 +155,7 @@ impl SettingsView {
         let under = match setting.control {
             Control::Rules { .. } => Some(self.render_rules(setting, read_only, cx)),
             Control::Levels => Some(self.render_levels(setting, read_only, cx)),
-            Control::Switch
+            Control::Cover | Control::Switch
             | Control::Choice(_)
             | Control::Number(_)
             | Control::Text { .. }
@@ -232,6 +232,16 @@ impl SettingsView {
                 self.render_dropdown(setting, read_only)
             }
             Control::Rules { .. } | Control::Levels => div().into_any_element(),
+            Control::Cover => {
+                let name = value.and_then(toml::Value::as_str);
+                let file = self.source.project_root(cx).and_then(|root| Some(root.join(name?)));
+                crate::export::cover::control(
+                    name.zip(file.as_deref()), read_only,
+                    cx.listener(move |this, _, _, cx| this.choose_cover(setting, cx)),
+                    cx.listener(move |this, _, _, cx| this.write(setting, None, cx)),
+                    cx,
+                )
+            }
             Control::Date => {
                 let input = match self.fields.get(setting.key).map(|f| &f.input) {
                     Some(FieldInput::Line(input)) => Input::new(input).small().disabled(read_only).into_any_element(),
@@ -355,7 +365,7 @@ impl Render for SettingsView {
                     self.sync_dropdown(setting, window, cx);
                 }
                 Control::Levels => self.sync_levels(setting, window, cx),
-                Control::Switch | Control::Key | Control::Rules { .. } => {}
+                Control::Cover | Control::Switch | Control::Key | Control::Rules { .. } => {}
             }
         }
         let searching = !self.query.trim().is_empty();

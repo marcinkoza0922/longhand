@@ -58,8 +58,8 @@ impl SceneEditor {
     /// override or a revision mark (while they are shown), whose range
     /// holds it.
     pub(in crate::editor) fn annotation_target_at(&self, offset: usize) -> Option<Target> {
-        let marks = self.revision.shown();
-        let want = |a: &Annotation| is_open_note(a) || a.kind == Kind::NoLink || marks && is_mark(a);
+        let want = |a: &Annotation| self.visibility.annotation(&a.kind)
+            && (is_open_note(a) || a.kind == Kind::NoLink || is_mark(a));
         let (a, range) = self.annotations.at(offset, want)?;
         Some(Target::Annotation { range, id: a.id.clone() })
     }

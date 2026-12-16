@@ -3,13 +3,13 @@
 //! threads and events there are.
 
 use gpui_kit::component::kbd::Kbd;
-use gpui_kit::component::h_flex;
+use gpui_kit::component::{IconName, h_flex};
 use gpui_kit::*;
 
 use super::{CONTEXT, Colors, ThreadGraph, ToggleSpacing, ZoomFit, ZoomIn, ZoomOut};
 use crate::binder::StoryView;
 use crate::view_switcher::view_title;
-use crate::story::toolbar::{ChipColors, chip, header, new_button, segmented};
+use crate::story::toolbar::{ChipColors, chip, header, new_button, Controls};
 
 impl ThreadGraph {
     pub(super) fn render_toolbar(&self, c: Colors, window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -36,8 +36,7 @@ impl ThreadGraph {
                 .debug_selector(move || id.to_owned())
                 .tooltip(crate::keys::tip(crate::keys::tooltip(tip, action, cx)))
         };
-        let zoom = h_flex().flex_none().gap_1().child(div().text_xs().text_color(c.muted).child("Zoom")).child(
-            h_flex()
+        let zoom = h_flex()
                 .p(px(2.))
                 .gap(px(2.))
                 .rounded_md()
@@ -54,15 +53,16 @@ impl ThreadGraph {
                 .child(
                     zoom_button("thread-graph-zoom-fit", "Fit", "Fit the dated events to the view", &ZoomFit)
                         .on_click(cx.listener(|this, _, _, cx| this.zoom_fit(cx))),
-                ),
-        );
+                );
+
         header(cx)
             .child(view_title(self.switcher.as_ref(), StoryView::Threads))
             .child(new_button(StoryView::Threads, &self.focus, cx))
-            .child(segmented("Spacing", Kbd::binding_for_action(&ToggleSpacing, Some(CONTEXT), window), spacing, chips))
-            .child(zoom)
-            .child(div().flex_1().min_w_4())
-            .child(div().min_w_0().truncate().text_xs().text_color(c.muted).child(self.summary()))
+            .child(Controls::default()
+                .segmented("Spacing", Kbd::binding_for_action(&ToggleSpacing, Some(CONTEXT), window), spacing, chips)
+                .label(div().text_xs().text_color(c.muted).child("Zoom"))
+                .control(zoom)
+                .summary(self.summary(), c.muted, IconName::Info))
             .into_any_element()
     }
 
