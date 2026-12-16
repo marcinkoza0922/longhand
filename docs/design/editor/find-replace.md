@@ -1,8 +1,8 @@
 # Find and replace
 
 Searching and replacing across the novel (milestone 11), beyond the open
-document's own find (`Ctrl+F`). A later step, keeping names in the prose in
-step with the Codex, is sketched at the end and still to be planned.
+document's own find (`Ctrl+F`). [Milestone 38](../improvements/codex-renaming.md)
+plans how to review mentions when a name in the Codex changes.
 
 ## Find in project
 
@@ -77,24 +77,8 @@ step with the Codex, is sketched at the end and still to be planned.
   field, paragraph and byte offset into the field's text.
 - In an active revision pass, replacements are marked like any other edit.
 
-## Later: names that follow the Codex (to be planned)
+## Names that follow the Codex
 
-When the writer renames a character or place on its sheet (or changes an
-alias), Longhand could offer to update the prose to match. Not part of
-milestone 11. What planning has to settle:
-
-- **What counts as the name.** Automatic links already find an entity's
-  name and aliases in the prose ([Automatic entity links](entity-links.md)),
-  including possessives. The update would start from those matches, plus
-  the link overrides that point at the entity, not from plain text search,
-  so a different "Mara" with a `no-link` is left alone.
-- **Partial names.** Renaming "Mara Calder" to "Mara Kader": should "Calder"
-  alone change? Probably per alias, shown before anything is done.
-- **How the writer approves it.** Likely as a batch of suggestions, one per
-  match, listed in Review, so each can be applied or rejected with the tools
-  that exist, and "Apply all" is one step. The alternative is a preview like
-  Replace all, applied in one commit.
-- **Other files.** Story records, other sheets' prose, notes; agents' open
-  proposals that mention the old name.
-- **When to ask.** On saving the sheet with a changed name, a one-line
-  offer ("Update 63 mentions of Mara Calder?"), never automatically.
+The [plan for renaming](../improvements/codex-renaming.md) starts from
+[entity links](entity-links.md) and lets the writer approve individual
+mentions. Find in Project remains available for other uses of the old name.

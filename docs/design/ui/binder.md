@@ -5,6 +5,10 @@ palette. Milestone 18 added two ways that need none of these to be known:
 a **+** on what can hold something, and dragging. What the binder lists is
 in [its sections](../sections/README.md).
 
+[Milestone 30](../improvements/binder-and-menus.md) plans to remove the
+header’s **+**, simplify creation on the Codex row and rename Story.
+The following describes the current behavior.
+
 ## "+"
 
 - **On a row** that can hold something: Manuscript, its sections, the

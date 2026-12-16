@@ -4,6 +4,10 @@ The menu bar (milestone 11) makes every command findable without knowing its
 key first: each item shows its binding in the active keymap, so the menus
 teach the keys.
 
+[Milestone 30](../improvements/binder-and-menus.md) covers the regression
+when reopening a hidden panel and the proposed selection checks for
+Comment and Suggestion.
+
 ## The menu bar
 
 - One definition, as GPUI menus (`cx.set_menus`). On Linux and Windows GPUI

@@ -3,6 +3,12 @@
 - [Export](export.md): the manuscript model, the Export dialog, Markdown, DOCX, ODT, EPUB and PDF, the project archive.
 - [Import](import.md) covers Scrivener projects and the assisted split for DOCX, ODT and Markdown manuscripts.
 
+The [planned milestones](../README.md#planned-milestones) add export
+by manuscript, [draft styles](../improvements/draft-formatting.md),
+[chapter and scene templates](../improvements/chapter-and-scene-templates.md),
+[submissions](../improvements/submissions.md), [returned drafts](../improvements/returned-drafts.md)
+and [book layout](../improvements/book-layout.md).
+
 **Export**
 - **Project archive**: the project folder zipped, without `.git` by default.
   It uses the `.longhand` extension and its own MIME type
