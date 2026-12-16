@@ -397,3 +397,16 @@ fn manuscript_cover_has_no_header_and_the_text_is_double_spaced() {
         assert!((pair[1] - pair[0] - 24.0).abs() < 0.1, "{ys:?}");
     }
 }
+
+#[test]
+fn preview_pages_come_from_the_saved_layout() {
+    let book = sample();
+    let layout = Layout::Book { trim: Trim::A5 };
+    let proof = preview(&book, &layout).unwrap();
+    assert_eq!(proof.bytes, pdf(&book, &layout).unwrap());
+    assert!(proof.count() > 3);
+    let first = proof.page(0).unwrap();
+    assert!(first.contains("<svg") && first.contains("<path"));
+    assert_ne!(first, proof.page(proof.count() - 1).unwrap());
+    assert!(proof.page(proof.count()).is_none());
+}

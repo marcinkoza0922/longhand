@@ -1,5 +1,8 @@
 # Export
 
+[Submissions](../improvements/submissions.md) adds presets, paragraph
+limits, a preview and optional export records to this dialog.
+
 ## Chapter and scene templates
 
 [Templates](../improvements/chapter-and-scene-templates.md) resolve a visible opening separately from the binder title and a marker on each incoming scene. Read and the export preview use the same resolver. Each writer emits a break only between written scenes, keeping breaks within the prose independent. Standard manuscripts use the binder title and centered `#`. Draft DOCX, ODT and manuscript PDF join EPUB, Markdown and book PDF in using the template choices.
@@ -107,7 +110,7 @@ manuscript formats links to the writer's Settings.
   cover, the header with `<text:page-number>`), `content.xml`.
 - **EPUB 3**, written by hand (`epub-builder` would pull in another `zip`
   major and defaults to EPUB 2): `mimetype` first and stored,
-  `container.xml`, the OPF (`dc:identifier` is `urn:uuid:` + the project
+  `container.xml`, the OPF (`dc:identifier` is `urn:uuid:` + the publication
   id, `dc:language` from `[language] dialect`, `dcterms:modified`),
   `nav.xhtml`, one XHTML file per chapter, a small stylesheet (first-line
   indents, no indent after a heading or scene break, the scene break

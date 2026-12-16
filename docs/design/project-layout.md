@@ -29,6 +29,7 @@ MyNovel/
   stats/sessions.jsonl       # writing session history
   stats/reviews/<scene>.jsonl # dated scene reviews by pass
   snapshots.jsonl            # named drafts, their commits and omissions
+  submissions/<uuid>.json    # recorded exports, snapshots and paragraph maps
 ```
 
 Format 4 stores [scenes as HTML](file-formats/scenes.md) and keeps the

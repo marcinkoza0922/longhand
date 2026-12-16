@@ -198,7 +198,9 @@ fn adding_the_extension_never_replaces_a_file_without_asking(cx: &mut TestAppCon
 #[gpui::test]
 fn a_missing_cover_is_reported(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup_with_root(cx);
-    workspace.update(cx, |ws, _| ws.project.manifest.export.cover = Some("research/cover.jpg".into()));
+    workspace.update(cx, |ws, cx| {
+        ws.write_novel_setting("export.cover", Some(&"research/cover.jpg".into()), cx).unwrap();
+    });
     let dialog = open_dialog(&workspace, cx);
     dialog.update(cx, |dialog, cx| dialog.set_format(Format::Epub, cx));
     export_as("Novel.epub", cx);
@@ -276,3 +278,5 @@ fn epub_follows_cover_changes_even_before_exporting(cx: &mut TestAppContext) {
     assert!(dialog.read_with(cx, |d, cx| d.request(cx).cover).is_none());
     assert!(path.is_file());
 }
+
+mod submissions;

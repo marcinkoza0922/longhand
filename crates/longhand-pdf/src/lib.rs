@@ -57,12 +57,38 @@ pub fn typst_source(book: &Book, layout: &Layout) -> String {
 /// Compile `book` to PDF. Errors are Typst's diagnostics, as text.
 pub fn pdf(book: &Book, layout: &Layout) -> Result<Vec<u8>, String> {
     let document = compile(book, layout)?;
+    encode(book, &document)
+}
+
+/// The preview and saved PDF share a single Typst layout.
+pub struct Preview {
+    pub bytes: Vec<u8>,
+    document: PagedDocument,
+}
+
+impl Preview {
+    pub fn count(&self) -> usize {
+        self.document.pages().len()
+    }
+
+    pub fn page(&self, index: usize) -> Option<String> {
+        self.document.pages().get(index).map(|page| typst_svg::svg(page, &Default::default()))
+    }
+}
+
+pub fn preview(book: &Book, layout: &Layout) -> Result<Preview, String> {
+    let document = compile(book, layout)?;
+    let bytes = encode(book, &document)?;
+    Ok(Preview { bytes, document })
+}
+
+fn encode(book: &Book, document: &PagedDocument) -> Result<Vec<u8>, String> {
     let options = typst_pdf::PdfOptions {
         // A stable document id: the same book keeps its PDF identity.
         ident: Smart::Custom(book.id.to_string()),
         ..Default::default()
     };
-    typst_pdf::pdf(&document, &options)
+    typst_pdf::pdf(document, &options)
         .map_err(|errors| errors.iter().map(|e| e.message.to_string()).collect::<Vec<_>>().join("\n"))
 }
 

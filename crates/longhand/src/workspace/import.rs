@@ -105,8 +105,7 @@ impl Workspace {
         self.focus_open(window, cx);
     }
 
-    /// The project, for tests outside the workspace (the Scrivener import's).
-    #[cfg(test)]
+    /// The saved project, for previews outside the workspace.
     pub(crate) fn project(&self) -> &longhand_core::Project {
         &self.project
     }

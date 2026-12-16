@@ -16,6 +16,7 @@ use crate::{Error, Result};
 
 mod compare;
 mod copy;
+pub mod submission;
 pub use compare::{Comparison, SceneChange, compare, uncommitted};
 pub use copy::open_copy;
 
@@ -30,6 +31,8 @@ pub struct Snapshot {
     pub name: String,
     pub time: i64,
     pub commit: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub submission: Option<submission::Summary>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub held_back: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -39,7 +42,9 @@ pub struct Snapshot {
 /// Newest first, including snapshots whose commits didn't travel with
 /// the folder (for example, in a history-free archive).
 pub fn list(root: &Path) -> Result<Vec<(Snapshot, bool)>> {
-    let (_, drafts) = catalogue(root)?;
+    let (_, mut drafts) = catalogue(root)?;
+    drafts.extend(submission::list(root)?);
+    drafts.sort_by_key(|draft| draft.time);
     if drafts.is_empty() {
         return Ok(Vec::new());
     }
@@ -121,6 +126,7 @@ impl Vcs {
             name: name.to_owned(),
             time: jiff::Timestamp::now().as_second(),
             commit: commit.to_string(),
+            submission: None,
             held_back: outcome.held_back.iter().map(|f| f.path.clone()).collect(),
             ignored,
         };
@@ -132,7 +138,6 @@ impl Vcs {
     pub fn record_snapshot(&mut self, draft: &Snapshot, author: &Author, limits: &Versioning) -> Result<CommitOutcome> {
         let repo = gix::open(&self.root).map_err(vcs)?;
         history::resolve(&repo, &draft.commit)?;
-        let path = self.root.join(CATALOGUE);
         let (before, drafts) = catalogue(&self.root)?;
         if drafts.iter().any(|d| d.id == draft.id) {
             return Err(Error::Invalid("That snapshot is already recorded.".into()));
@@ -143,12 +148,20 @@ impl Vcs {
         }
         text.push_str(&serde_json::to_string(draft).map_err(|e| Error::serialize("snapshot", e))?);
         text.push('\n');
-        write_atomic(&path, text.as_bytes())?;
         let message = format!("Saved snapshot “{}”", draft.name);
-        let result = self.commit_paths(&[CATALOGUE], &message, author, None, limits).and_then(|out| {
+        self.publish(CATALOGUE, before, text, &message, author, limits)
+    }
+
+    fn publish(
+        &mut self, file: &str, before: Option<String>, text: String, message: &str, author: &Author, limits: &Versioning,
+    ) -> Result<CommitOutcome> {
+        let repo = gix::open(&self.root).map_err(vcs)?;
+        let path = self.root.join(file);
+        write_atomic(&path, text.as_bytes())?;
+        let result = self.commit_paths(&[file], message, author, None, limits).and_then(|out| {
             out.commit.as_ref().ok_or_else(|| {
                 Error::Invalid(format!(
-                    "{CATALOGUE} was ignored or held back. Check the project's version control settings."
+                    "{file} was ignored or held back. Check the project's version control settings."
                 ))
             })?;
             Ok(out)
@@ -158,7 +171,7 @@ impl Vcs {
         if result.is_err()
             && fs::read_to_string(&path).as_ref().ok() == Some(&text)
             && let Ok(head) = repo.head_id()
-            && let Ok(contents) = history::blob_at(&repo, head.detach(), CATALOGUE)
+            && let Ok(contents) = history::blob_at(&repo, head.detach(), file)
             && contents.as_deref() != Some(text.as_bytes())
         {
             if let Some(before) = before {

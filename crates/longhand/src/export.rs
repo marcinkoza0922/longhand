@@ -1,21 +1,23 @@
 //! Export in the app (`docs/design/import-export/export.md`): the
 //! Export dialog ([`ExportDialog`]), what it asks for ([`Request`]), and the
-//! work done off the UI thread ([`export`]). The workspace opens the dialog
+//! work done off the UI thread ([`Proof`]). The workspace opens the dialog
 //! and runs the export (`workspace/export.rs`).
 
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
-use longhand_core::export::{self as core_export, EpubOptions, Format, ManuscriptOptions};
+use longhand_core::export::{Format, ManuscriptOptions};
 use longhand_core::levels::Level;
-use longhand_core::manuscript::{Book, BookOptions};
+use longhand_core::manuscript::Book;
 use longhand_core::scene::SceneStatus;
 
 mod archive;
 pub(crate) mod cover;
 pub(crate) use dialog::ExportEvent;
 mod dialog;
+mod proof;
+pub(crate) use proof::Proof;
 
 pub use archive::ArchiveDialog;
 pub use dialog::{BookChoice, DialogInit, ExportDialog, Preview};
@@ -106,6 +108,10 @@ impl Trim {
 /// What to export: everything chosen in the dialog.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Request {
+    pub preset: &'static str,
+    pub chapters: String,
+    pub limit: String,
+    pub record: bool,
     pub highlights: bool,
     pub book_id: Option<longhand_core::Slug>,
     /// A fresh, optional name for the full project at export time.
@@ -122,10 +128,6 @@ pub struct Request {
 }
 
 impl Request {
-    pub fn book_options(&self) -> BookOptions {
-        book_options(self.min_status)
-    }
-
     #[cfg(feature = "pdf")]
     fn pdf_layout(&self) -> longhand_pdf::Layout {
         match self.pdf_layout {
@@ -147,36 +149,6 @@ fn is_manuscript(format: Format, layout: PdfLayout) -> bool {
         Format::Pdf => layout == PdfLayout::Manuscript,
         Format::Epub | Format::Markdown => false,
     }
-}
-
-/// The scenes a book holds for a status filter; `None` is every scene.
-pub fn book_options(min_status: Option<SceneStatus>) -> BookOptions {
-    BookOptions { min_status }
-}
-
-/// The file's bytes. Runs off the UI thread: a PDF takes a while.
-pub fn render(request: &Request, book: &Book) -> Result<Vec<u8>, String> {
-    let core = |e: longhand_core::Error| e.to_string();
-    match request.format {
-        Format::Markdown => Ok(core_export::markdown(book).into_bytes()),
-        Format::Docx => core_export::docx(book, &request.manuscript).map_err(core),
-        Format::Odt => core_export::odt(book, &request.manuscript).map_err(core),
-        Format::Epub => {
-            let cover = request.cover.as_deref().map(read_cover).transpose()?;
-            core_export::epub(book, &EpubOptions { cover, modified: None }).map_err(core)
-        }
-        #[cfg(feature = "pdf")]
-        Format::Pdf => longhand_pdf::pdf(book, &request.pdf_layout()),
-        #[cfg(not(feature = "pdf"))]
-        Format::Pdf => Err("this Longhand was built without PDF export".into()),
-    }
-}
-
-/// Export `book` to `dest`: the bytes, then an atomic write, so a failed
-/// export never leaves half a file. Off the UI thread.
-pub fn export(request: &Request, book: &Book, dest: &Path) -> Result<(), String> {
-    let bytes = render(request, book)?;
-    core_export::write_file(dest, &bytes).map_err(|e| e.to_string())
 }
 
 /// An EPUB cover's bytes and media type.
@@ -284,9 +256,7 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use longhand_core::export::Format;
-    use longhand_core::scene::SceneStatus;
-
-    use super::{Summary, book_options, file_name, formats, media_type, with_extension};
+    use super::{Summary, file_name, formats, media_type, with_extension};
 
     #[test]
     fn file_names_come_from_the_title() {
@@ -310,12 +280,6 @@ mod tests {
         assert_eq!(media_type(Path::new("cover.webp")), Some("image/webp"));
         assert_eq!(media_type(Path::new("cover.tiff")), None);
         assert_eq!(media_type(Path::new("cover")), None);
-    }
-
-    #[test]
-    fn every_scene_is_asked_for_as_the_lowest_status() {
-        assert_eq!(book_options(None).min_status, None);
-        assert_eq!(book_options(Some(SceneStatus::Revised)).min_status, Some(SceneStatus::Revised));
     }
 
     #[test]

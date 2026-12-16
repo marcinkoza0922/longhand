@@ -2,6 +2,7 @@
 //! chosen (PDF layout, manuscript format, cover).
 
 use gpui_kit::component::input::{Input, Textarea};
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::select::Select;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -22,7 +23,7 @@ impl ExportDialog {
             )
         });
         let formats = self.formats.clone();
-        v_flex().w(px(320.)).flex_none().gap_2().child(heading("Format", cx)).child(
+        v_flex().flex_none().gap_2().child(heading("Format", cx)).child(
             RadioGroup::vertical("export-format").selected_index(selected).children(radios).on_click(cx.listener(
                 move |this, ix: &usize, _, cx| {
                     if let Some(format) = formats.get(*ix) {
@@ -36,14 +37,12 @@ impl ExportDialog {
     fn render_options(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
         let note = |text: SharedString| div().text_xs().text_color(muted).child(text);
-        let summary = self.summary(cx);
         let scenes = form_row("Scenes", cx).child(
             v_flex()
                 .flex_1()
                 .min_w_0()
                 .gap_1()
-                .child(div().w(px(200.)).child(Select::new(&self.filter).small().menu_width(px(200.))))
-                .child(div().debug_selector(|| "export-summary".into()).text_sm().child(summary)),
+                .child(div().w(px(200.)).child(Select::new(&self.filter).small().menu_width(px(200.)))),
         );
         let mut column = v_flex().flex_1().min_w_0().gap_3().child(heading("Options", cx));
         if self.preview(cx).id.is_some() {
@@ -51,7 +50,9 @@ impl ExportDialog {
                 div().flex_1().min_w_0().child(Select::new(&self.selector).small().menu_width(px(320.)))
             ));
         }
-        column = column.child(scenes);
+        column = column.child(scenes)
+            .child(form_row("Chapters", cx).child(div().flex_1().child(Input::new(&self.chapters).small())))
+            .child(form_row("Word limit", cx).child(div().flex_1().child(Input::new(&self.limit).small())));
         if self.format == Format::Pdf {
             column = column.child(self.render_pdf_layout(cx));
         }
@@ -83,7 +84,6 @@ impl ExportDialog {
                     "Uses draft styles on manuscript pages. The reader needs the requested fonts."
                 }
             };
-            column = column.child(note(self.preview(cx).example(self.min_status(cx)).into()));
             column = column.child(note(info.into())).child(
                 RadioGroup::horizontal("private")
                     .selected_index(Some(usize::from(self.highlights)))
@@ -202,7 +202,10 @@ impl ExportDialog {
                         .on_click(cx.listener(|_, _, _, cx| cx.emit(ExportEvent::ContactSettings)))),
             ),
         );
-        v_flex().gap_3().child(page).child(font).child(name).child(contact)
+        let toggle = Checkbox::new("include-contact").label("Include contact block").checked(self.include_contact)
+            .on_click(cx.listener(|this, value: &bool, _, cx| { this.include_contact = *value; cx.notify(); }));
+        let rows = v_flex().gap_3().child(page).child(font).child(toggle);
+        if self.include_contact { rows.child(name).child(contact) } else { rows }
     }
 
     fn render_cover(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -223,30 +226,54 @@ impl ExportDialog {
     }
 }
 
-fn heading(text: &'static str, cx: &App) -> Div {
+pub(super) fn heading(text: &'static str, cx: &App) -> Div {
     div().text_xs().font_semibold().text_color(cx.theme().muted_foreground).child(text.to_uppercase())
 }
 
 impl Render for ExportDialog {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.refresh_preview(cx);
         let border = cx.theme().border;
-        h_flex()
+        let height = (window.viewport_size().height * 0.62).min(px(620.));
+        let left = v_flex().w(px(232.)).flex_none().gap_3()
+            .child(self.render_formats(cx))
+            .child(heading("Save snapshot", cx))
+            .child(Input::new(&self.snapshot).small())
+            .child(Checkbox::new("record-export").label("Keep a record of this export").checked(self.record)
+                .on_click(cx.listener(|this, value: &bool, _, cx| { this.record = *value; cx.notify(); })))
+            .child(div().text_xs().text_color(cx.theme().muted_foreground).child(if self.record {
+                "Saves the sample and a snapshot in History. Mark it sent there after you send the file."
+            } else {
+                "A name saves the whole project in History if this export succeeds."
+            }));
+        let wide = window.viewport_size().width >= px(1050.);
+        let settings = if wide {
+            h_flex().items_start().gap_4().flex_none()
+                .child(left)
+                .child(div().w(px(1.)).flex_none().self_stretch().bg(border))
+                .child(self.render_options(cx))
+        } else {
+            v_flex().gap_4().flex_none().child(left).child(self.render_options(cx))
+        };
+        let controls = v_flex().id("export-options").overflow_y_scroll().pr_2().child(settings);
+        let preview = v_flex().id("export-preview").min_w_0().flex_1().gap_2()
+            .overflow_y_scroll().pr_2().child(heading("Preview", cx)).child(self.render_preview(cx));
+        let body = if window.viewport_size().width >= px(800.) {
+            h_flex().h(height).items_start().gap_3()
+                .child(controls.h_full().w(px(if wide { 700. } else { 446. })).flex_none())
+                .child(div().w(px(1.)).self_stretch().bg(border))
+                .child(preview.h_full())
+        } else {
+            v_flex().h(height).gap_2().child(controls.h(height * 0.55)).child(preview)
+        };
+        v_flex()
             .id("export-dialog")
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::on_help))
-            .items_start()
-            // As tall as the tallest options, so the dialog doesn't jump.
-            .min_h(px(320.))
-            .gap_4()
-            .child(v_flex().w(px(320.)).flex_none().gap_3()
-                .child(self.render_formats(cx))
-                .child(v_flex().gap_1()
-                    .child(heading("Save snapshot", cx))
-                    .child(Input::new(&self.snapshot).small())
-                    .child(div().text_xs().text_color(cx.theme().muted_foreground)
-                        .child("Name the whole project in History if this export succeeds. Includes scenes outside the filter."))))
-            .child(div().w(px(1.)).flex_none().self_stretch().bg(border))
-            .child(self.render_options(cx))
+            .gap_3()
+            .child(self.render_presets(cx))
+            .children(self.message.clone().map(|m| div().text_sm().text_color(cx.theme().warning).child(m)))
+            .child(body)
     }
 }

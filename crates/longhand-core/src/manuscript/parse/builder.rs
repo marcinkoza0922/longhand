@@ -35,6 +35,8 @@ pub(super) struct Builder<'s, 'e> {
     /// [`Inline::Note`] holds these ids.
     pub(super) label_ids: HashMap<String, usize>,
     pub(super) definitions: HashMap<usize, Vec<Block>>,
+    pub(super) ranges: Option<Vec<Range<usize>>>,
+    pub(super) note_ranges: HashMap<usize, Vec<Range<usize>>>,
 }
 
 impl<'e> Builder<'_, 'e> {
@@ -119,11 +121,17 @@ impl<'e> Builder<'_, 'e> {
                     Block::Quote(blocks)
                 }
                 Event::Start(Tag::FootnoteDefinition(label)) => {
+                    let body = self.ranges.take();
+                    self.ranges = body.as_ref().map(|_| Vec::new());
                     containers.push(Container::Note);
                     let blocks = self.blocks(containers, r.clone(), depth);
                     containers.pop();
                     self.pos += 1;
                     let id = self.label_id(label);
+                    if let Some(ranges) = self.ranges.take() {
+                        self.note_ranges.entry(id).or_insert(ranges);
+                    }
+                    self.ranges = body;
                     self.definitions.entry(id).or_insert(blocks);
                     continue;
                 }
@@ -144,6 +152,9 @@ impl<'e> Builder<'_, 'e> {
                 | Event::HardBreak
                 | Event::TaskListMarker(_) => Block::Raw(self.raw_block(r.clone(), containers)),
             };
+            if !matches!(block, Block::Quote(_)) && let Some(ranges) = &mut self.ranges {
+                ranges.push(r.clone());
+            }
             items.push((r.start, block));
         }
         self.group_divs(items, range, depth)
@@ -344,7 +355,7 @@ impl<'e> Builder<'_, 'e> {
     /// Number the footnotes in order of first reference (main text first,
     /// then references inside notes), drop the unreferenced ones, and
     /// leave references with no definition as raw.
-    pub(super) fn number_notes(mut self, mut blocks: Vec<Block>) -> SceneContent {
+    pub(super) fn number_notes(mut self, mut blocks: Vec<Block>, cut: Option<&mut crate::manuscript::sample::Cut>) -> SceneContent {
         let mut order: Vec<usize> = Vec::new();
         let mut number: HashMap<usize, usize> = HashMap::new();
         let mut visit = |id: usize, order: &mut Vec<usize>| {
@@ -373,6 +384,9 @@ impl<'e> Builder<'_, 'e> {
             })
         };
         renumber(&mut blocks);
+        if let Some(cut) = cut {
+            cut.notes = order.iter().map(|id| self.note_ranges.remove(id).unwrap_or_default()).collect();
+        }
         let notes = order
             .iter()
             .map(|id| {

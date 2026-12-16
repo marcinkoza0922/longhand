@@ -67,6 +67,12 @@ fn options() -> Options {
 }
 
 pub(super) fn parse(source: &str) -> SceneContent {
+    mapped(source, None)
+}
+
+/// Collect the original byte ranges in the very same pass that produces
+/// the book. A sample cuts the body before resolving reachable footnotes.
+pub(super) fn mapped(source: &str, mut cut: Option<&mut super::sample::Cut>) -> SceneContent {
     let mut text = source.as_bytes().to_vec();
     let divs = find_divs(source, &mut text);
     // Raw syntax is cut from here, so a fence never ends up inside it.
@@ -88,6 +94,8 @@ pub(super) fn parse(source: &str) -> SceneContent {
         labels: Vec::new(),
         label_ids: HashMap::new(),
         definitions: HashMap::new(),
+        ranges: cut.as_ref().map(|_| Vec::new()),
+        note_ranges: HashMap::new(),
     };
     let mut containers = Vec::new();
     let mut blocks = Vec::new();
@@ -96,5 +104,9 @@ pub(super) fn parse(source: &str) -> SceneContent {
         // A stray end tag at the top level: skip it.
         builder.pos += 1;
     }
-    builder.number_notes(blocks)
+    if let Some(cut) = cut.as_mut() {
+        cut.trim(&mut blocks);
+        cut.body = builder.ranges.take().unwrap_or_default();
+    }
+    builder.number_notes(blocks, cut)
 }

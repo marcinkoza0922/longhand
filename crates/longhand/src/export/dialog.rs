@@ -9,7 +9,6 @@ use gpui_kit::component::select::{SelectItem, SelectState};
 use gpui_kit::*;
 use longhand_core::export::{Format, ManuscriptFont, ManuscriptOptions, PageSize};
 use longhand_core::levels::Level;
-use longhand_core::manuscript::Book;
 use longhand_core::scene::SceneStatus;
 use longhand_core::Slug;
 
@@ -18,6 +17,10 @@ use crate::config::{ExportConfig, FontConfig, PageConfig};
 use crate::ui_state::ExportState;
 
 mod render;
+mod presets;
+mod preview;
+use presets::Preset;
+use preview::PreviewState;
 
 /// The status filter's choices.
 const FILTERS: [Option<SceneStatus>; 5] =
@@ -73,14 +76,14 @@ impl SelectItem for BookChoice {
 }
 
 pub struct Preview {
-    examples: Vec<(Option<SceneStatus>, String)>,
+    pub title: String,
     pub id: Option<Slug>,
     pub cover: Option<(String, PathBuf)>,
-    pub book: Book,
 }
 
 /// What the dialog starts from.
 pub struct DialogInit {
+    pub workspace: WeakEntity<crate::workspace::Workspace>,
     pub root: PathBuf,
     pub config: ExportConfig,
     pub state: ExportState,
@@ -93,6 +96,16 @@ pub struct DialogInit {
 }
 
 pub struct ExportDialog {
+    workspace: WeakEntity<crate::workspace::Workspace>,
+    state: ExportState,
+    include: Option<SceneStatus>,
+    preset: Preset,
+    include_contact: bool,
+    pub(crate) chapters: Entity<InputState>,
+    pub(crate) limit: Entity<InputState>,
+    pub(crate) record: bool,
+    preview_state: PreviewState,
+    pub(crate) message: Option<String>,
     highlights: bool,
     draft: bool,
     root: PathBuf,
@@ -117,14 +130,15 @@ pub struct ExportDialog {
 pub(crate) enum ExportEvent {
     Cover(Option<String>),
     ContactSettings,
+    SavePreset,
 }
 
 impl EventEmitter<ExportEvent> for ExportDialog {}
 
 impl ExportDialog {
     pub fn new(init: DialogInit, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let DialogInit { root, config, state, include, previews, active, level } = init;
-        let choices: Vec<_> = previews.iter().map(|p| BookChoice { id: p.id.clone(), title: p.book.title.clone() }).collect();
+        let DialogInit { workspace, root, config, state, include, previews, active, level } = init;
+        let choices: Vec<_> = previews.iter().map(|p| BookChoice { id: p.id.clone(), title: p.title.clone() }).collect();
         let selector = cx.new(|cx| {
             let selected = choices.iter().find(|c| c.id == active).or_else(|| choices.first()).and_then(|c| c.id.clone());
             let mut select = SelectState::new(choices, None, window, cx);
@@ -151,7 +165,22 @@ impl ExportDialog {
                 .placeholder("Address, email, phone: one per line")
                 .default_value(config.contact.join("\n"))
         });
+        let chapters = cx.new(|cx| InputState::new(window, cx).placeholder("All, or 1-3, 5"));
+        let limit = cx.new(|cx| InputState::new(window, cx).placeholder("No limit"));
+        for field in [&chapters, &limit, &legal_name] {
+            cx.observe(field, |_, _, cx| cx.notify()).detach();
+        }
+        cx.observe(&contact, |_, _, cx| cx.notify()).detach();
         Self {
+            workspace,
+            include,
+            preset: Preset::General,
+            include_contact: true,
+            chapters,
+            limit,
+            record: false,
+            preview_state: PreviewState::default(),
+            message: None,
             root,
             draft: false,
             highlights: false,
@@ -162,6 +191,7 @@ impl ExportDialog {
             font: config.font(),
             pdf_layout: state.pdf_layout.as_deref().and_then(PdfLayout::from_key).unwrap_or_default(),
             trim: state.trim.as_deref().and_then(Trim::from_key).unwrap_or_default(),
+            state,
             filter,
             snapshot: cx.new(|cx| InputState::new(window, cx).placeholder("Optional draft name")),
             legal_name,
@@ -176,6 +206,37 @@ impl ExportDialog {
 
     pub fn focus_handle(&self) -> &FocusHandle {
         &self.focus
+    }
+
+    pub(crate) fn reload(&mut self, init: DialogInit, window: &mut Window, cx: &mut Context<Self>) {
+        let selected = self.book_id(cx);
+        self.previews = init.previews;
+        self.level = init.level;
+        if self.min_status(cx) == self.include {
+            self.filter.update(cx, |s, cx| s.set_selected_value(&init.include, window, cx));
+        }
+        self.include = init.include;
+        let choices = self.previews.iter().map(|p| BookChoice { id: p.id.clone(), title: p.title.clone() }).collect();
+        let selected = self.previews.iter().find(|p| p.id == selected).or_else(|| self.previews.first())
+            .and_then(|p| p.id.clone());
+        self.selector.update(cx, |s, cx| {
+            s.set_items(choices, window, cx);
+            s.set_selected_value(&selected, window, cx);
+        });
+        self.config = init.config;
+        self.legal_name.update(cx, |s, cx| s.set_value(self.config.legal_name.clone(), window, cx));
+        self.contact.update(cx, |s, cx| s.set_value(self.config.contact.join("\n"), window, cx));
+        self.preview_state = PreviewState::default();
+        self.message = Some("The draft or settings changed. Check the refreshed preview and choose Export again.".into());
+        cx.notify();
+    }
+
+    pub(crate) fn settings_changed(&self, config: &ExportConfig, include: Option<SceneStatus>) -> bool {
+        &self.config != config || self.include != include
+    }
+
+    pub(crate) fn saved_config(&mut self, config: ExportConfig) {
+        self.config = config;
     }
 
     fn preview(&self, cx: &App) -> &Preview {
@@ -225,7 +286,7 @@ impl ExportDialog {
             legal_name: self.legal_name.read(cx).value().trim().to_owned(),
             contact: contact.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_owned).collect(),
             // Only written when chosen here, so the locale keeps deciding.
-            page: if self.page == self.config.page() {
+            page: if self.preset != Preset::General || self.page == self.config.page() {
                 self.config.page
             } else {
                 Some(match self.page {
@@ -233,9 +294,13 @@ impl ExportDialog {
                     PageSize::A4 => PageConfig::A4,
                 })
             },
-            font: match self.font {
-                ManuscriptFont::Times => FontConfig::Times,
-                ManuscriptFont::Courier => FontConfig::Courier,
+            font: if self.preset != Preset::General {
+                self.config.font
+            } else {
+                match self.font {
+                    ManuscriptFont::Times => FontConfig::Times,
+                    ManuscriptFont::Courier => FontConfig::Courier,
+                }
             },
         }
     }
@@ -266,28 +331,31 @@ impl ExportDialog {
         let config = self.config(cx);
         let name = self.snapshot.read(cx).value();
         Request {
+            preset: self.preset.label(),
+            chapters: self.chapters.read(cx).value().trim().to_owned(),
+            limit: self.limit.read(cx).value().trim().to_owned(),
+            record: self.record,
             book_id: self.book_id(cx),
             snapshot: (!name.trim().is_empty()).then(|| name.trim().to_owned()),
             format: self.format,
             min_status: self.min_status(cx),
             highlights: self.highlights && (self.draft
                 || !super::is_manuscript(self.format, self.pdf_layout)),
-            manuscript: ManuscriptOptions { draft: self.draft, contact: config.contact(), page: self.page, font: self.font },
+            manuscript: ManuscriptOptions {
+                draft: self.draft,
+                contact: if self.include_contact && super::is_manuscript(self.format, self.pdf_layout) {
+                    config.contact()
+                } else { Default::default() },
+                page: self.page, font: self.font,
+            },
             pdf_layout: self.pdf_layout,
             trim: self.trim,
             cover: self.preview(cx).cover.as_ref().map(|(_, path)| path.clone()),
         }
     }
 
-    /// The choices kept in UI state, onto `state`.
-    pub fn remember(&self, state: &mut ExportState) {
-        state.format = Some(self.format.extension().to_owned());
-        state.pdf_layout = Some(self.pdf_layout.key().to_owned());
-        state.trim = Some(self.trim.key().to_owned());
-    }
-
     pub fn summary(&self, cx: &App) -> String {
-        Summary::of(&self.preview(cx).book, self.min_status(cx)).text(&self.level)
+        self.sample(cx).map_or_else(|e| e, |sample| Summary::of(&sample.book, None).text(&self.level))
     }
 
     /// F1: close the dialog and open the manual at its section.
@@ -299,39 +367,5 @@ impl ExportDialog {
 impl Focusable for ExportDialog {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
-    }
-}
-
-impl Preview {
-    pub fn new(project: &longhand_core::Project, id: Option<Slug>, book: Book, cover: Option<(String, PathBuf)>) -> Self {
-        // Only the opening POV and the set of visible breaks can change
-        // with the filter. No need for five copies of the manuscript.
-        let examples = FILTERS.into_iter().map(|min| {
-            let mut heading = None;
-            let mut breaks = Vec::new();
-            for chapter in &book.chapters {
-                let mut included = chapter.written_scenes().filter(|s| Some(s.status) >= min);
-                let Some(first) = included.next() else { continue };
-                if heading.is_none() && let Some(section) = project.structure.section(&chapter.id) {
-                    let text = project.chapter_opening(section, Some(&first.id), false)
-                        .map_or_else(|| chapter.title.clone(), |o| o.text);
-                    heading = Some(if text.trim().is_empty() { "No visible heading".into() }
-                        else { format!("“{}”", text.replace('\n', " / ")) });
-                }
-                for scene in included {
-                    let mark = scene.marker.as_deref().unwrap_or(&book.scene_break);
-                    let label = if mark.is_empty() { "blank space" } else { mark };
-                    if !breaks.contains(&label) { breaks.push(label); }
-                }
-            }
-            let title = heading.unwrap_or_else(|| "No written scenes".into());
-            let marks = if breaks.is_empty() { "no breaks".into() } else { breaks.join(", ") };
-            (min, format!("Templates · {title} · Between scenes · {marks}"))
-        }).collect();
-        Self { examples, id, book, cover }
-    }
-
-    pub(super) fn example(&self, min: Option<SceneStatus>) -> String {
-        self.examples.iter().find(|(status, _)| *status == min).map(|(_, s)| s.clone()).unwrap_or_default()
     }
 }

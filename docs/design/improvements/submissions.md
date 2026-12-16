@@ -1,4 +1,4 @@
-# Submissions (milestone 36, planned)
+# Submissions (milestone 36, done)
 
 Prepare “the first three chapters, up to 10,000 words” for an agent
 and a different copy for a beta reader. Both start in the existing
@@ -45,3 +45,34 @@ an exported file from a copy the writer confirms they sent.
 inside an italicized paragraph and a footnote at the boundary. Compare
 the preview, file and saved record. Test changing the other pane while
 the preview is open, cancelling and retrying a failed write.
+
+## Implementation decisions
+
+- **Manuscript** opens with no limits. Save **Submission** and **Beta
+  reader** independently in the project's device-local UI state. The
+  preset includes the chapter numbers and limit. The choice to keep a
+  record and the optional snapshot name are fresh for every export.
+  Contact text stays in the writer's configuration.
+- Numbers refer to binder order within the book, including chapters that
+  have no written scenes. A list of numbers and inclusive ranges selects a
+  set. Resolve the opening POV, division titles, breaks and notes after
+  filtering. Word counts in the dialog and on the cover use visible
+  scene text including scene-internal headings, excluding footnotes,
+  formatting, generated headings and markers. The project progress count
+  can differ. A raw block is indivisible. A quote or centered group can
+  end between paragraphs. Resolve referenced notes after cutting.
+- Preview and output use the same sample. Render PDF pages as SVG on
+  demand from the Typst document that produced the saved bytes. Recheck
+  both panes, the saved source, the selected settings and the cover
+  after the chooser. A change returns to Export for another confirmation.
+- Each `submissions/<uuid>.json` is a self-contained snapshot entry.
+  It holds the source revision, public settings, selected chapters and
+  scenes in order, headings, markers, rendered text, footnote references
+  and note paragraphs. Ranges are half-open UTF-8 byte offsets in the
+  original scene prose at that revision. BLAKE3 identifies the output
+  and any cover. The writer's confirmation adds `sent_at`. The destination
+  and contact block stay out of the entry.
+- List these alongside `snapshots.jsonl` in History. Independent copies
+  omit both catalogues. Archives retain the records and their text even
+  when the source revision is unavailable. A failed post-write commit
+  can be retried against the original revision without touching the file.

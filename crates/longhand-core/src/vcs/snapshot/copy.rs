@@ -44,7 +44,7 @@ fn extract(repo: &gix::Repository, commit: gix::ObjectId, dest: &Path) -> Result
     }
     for (path, (kind, id)) in files {
         // Earlier names point into the source project's history.
-        if path == CATALOGUE {
+        if path == CATALOGUE || super::submission::is_record(&path) {
             continue;
         }
         if !matches!(kind, EntryKind::Blob | EntryKind::BlobExecutable)

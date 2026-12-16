@@ -5,6 +5,8 @@ use std::sync::{Arc, Mutex};
 use gpui_kit::*;
 use longhand_core::manifest::Versioning;
 use longhand_core::vcs::snapshot::{self, Snapshot};
+use longhand_core::vcs::snapshot::submission::{Record, Summary};
+use longhand_core::manuscript::sample::Sample;
 use longhand_core::vcs::{Author, CommitOutcome, Vcs};
 
 use super::Workspace;
@@ -29,17 +31,41 @@ actions!(
 /// Keep the exact revision even if the writer carries on editing during
 /// export. Publishing the name doesn't require the workspace to stay open.
 pub(super) struct Prepared {
-    draft: Snapshot,
+    record: Record,
     vcs: Arc<Mutex<Vcs>>,
     author: Author,
     limits: Versioning,
 }
 
 impl Prepared {
-    pub(super) fn record(self) -> longhand_core::Result<(Snapshot, CommitOutcome)> {
+    pub(super) fn check_source(&self, sample: &Sample) -> Result<(), String> {
+        let draft = &self.record.draft;
+        for scene in sample.scenes() {
+            let path = format!("manuscript/scenes/{}.html", scene.id);
+            if draft.ignored.contains(&path) || draft.held_back.contains(&path) {
+                return Err(format!("The snapshot cannot recover {path}. Check ignored and held-back files."));
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn attach(&mut self, summary: Summary, sample: &Sample) {
+        // Exports are local. Earlier destination names can themselves
+        // disclose the recipient of a reader copy.
+        self.record.draft.ignored.retain(|path| !path.starts_with("exports/"));
+        self.record.draft.submission = Some(summary);
+        self.record.paragraphs.clone_from(&sample.chapters);
+    }
+
+    pub(super) fn record(&self) -> longhand_core::Result<(Snapshot, CommitOutcome)> {
         let mut vcs = self.vcs.lock().unwrap_or_else(|e| e.into_inner());
-        let outcome = vcs.record_snapshot(&self.draft, &self.author, &self.limits)?;
-        Ok((self.draft, outcome))
+        let draft = &self.record.draft;
+        let outcome = if draft.submission.is_some() {
+            vcs.record_submission(&self.record, &self.author, &self.limits)?
+        } else {
+            vcs.record_snapshot(draft, &self.author, &self.limits)?
+        };
+        Ok((draft.clone(), outcome))
     }
 }
 
@@ -97,7 +123,7 @@ impl Workspace {
         };
         self.idle_commit = None;
         self.commit_finished(Ok(outcome), cx);
-        Ok(Prepared { draft, vcs, author, limits })
+        Ok(Prepared { record: Record { draft, paragraphs: Vec::new() }, vcs, author, limits })
     }
 
     pub(super) fn snapshot_saved(

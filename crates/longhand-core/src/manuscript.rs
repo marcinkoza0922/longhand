@@ -17,6 +17,7 @@ use crate::{Project, Slug};
 
 mod parse;
 mod opening;
+pub mod sample;
 pub use opening::Opening;
 
 /// The book to export.
@@ -183,6 +184,16 @@ impl Book {
         options: &BookOptions,
         highlights: bool,
     ) -> crate::Result<Book> {
+        Self::build(project, manuscript, options, highlights, None)
+    }
+
+    fn build(
+        project: &Project,
+        manuscript: Option<&Slug>,
+        options: &BookOptions,
+        highlights: bool,
+        mut sample: Option<&mut sample::Builder>,
+    ) -> crate::Result<Book> {
         project.check_book_boundaries()?;
         let scope = project.book_section(manuscript)?;
         let sections = match scope {
@@ -194,7 +205,7 @@ impl Book {
         let settings = &manifest.export;
         let min_status = options.min_status;
         let mut book = Book {
-            id: scope.map_or(manifest.id, |s| project.book_uuid(&s.id)),
+            id: scope.map_or_else(|| Uuid::new_v5(&manifest.id, b"longhand:publication"), |s| project.book_uuid(&s.id)),
             title: scope.map_or(&manifest.title, |s| &s.title).clone(),
             author: manifest.author.clone(),
             byline: project.book_settings(manuscript).and_then(|b| b.byline.clone())
@@ -208,16 +219,30 @@ impl Book {
         // The level of each division, as its place in the schema.
         let mut depths: Vec<usize> = Vec::new();
         for chapter in sections {
+            if let Some(sample) = &mut sample && !sample.includes(&chapter.id) {
+                continue;
+            }
             let template = project.template(crate::templates::Kind::Chapter, manuscript, chapter.template.as_ref());
             let mut scenes = Vec::new();
             for id in &chapter.scenes {
-                let Some(file) = project.scene(id) else { continue };
+                let Some(file) = project.scene(id) else {
+                    if sample.is_some() {
+                        return Err(crate::Error::Invalid(format!("Check the missing scene “{id}” before exporting.")));
+                    }
+                    continue;
+                };
                 let meta = file.meta();
                 if min_status.is_some_and(|min| meta.status < min) {
+                    if let Some(sample) = &mut sample { sample.filtered += 1; }
                     continue;
                 }
-                let prose = crate::draft::output::reader_text(file.prose(), highlights);
-                let mut content = parse(&prose);
+                let (mut content, words) = if let Some(sample) = &mut sample {
+                    let Some(scene) = sample.scene(&chapter.id, id, file.prose(), highlights) else { continue };
+                    scene
+                } else {
+                    let prose = crate::draft::output::reader_text(file.prose(), highlights);
+                    (parse(&prose), project.scene_word_count(id))
+                };
                 crate::draft::output::prepare(&mut content.blocks, &manifest.styles, highlights);
                 for note in &mut content.notes { crate::draft::output::prepare(note, &manifest.styles, highlights); }
                 let offset = book.notes.len();
@@ -235,7 +260,7 @@ impl Book {
                     title: meta.title.clone(),
                     status: meta.status,
                     blocks,
-                    words: project.scene_word_count(id),
+                    words,
                 });
             }
             if !scenes.is_empty() {

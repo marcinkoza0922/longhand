@@ -14,7 +14,7 @@ const OLD_WORDS: [&str; 9] =
     ["entity", "entities", "sheet", "sheets", "record", "records", "confirmed", "diagnostic", "diagnostics"];
 
 /// Where the manual means another thing by one of them.
-const OTHER_SENSES: [&str; 1] = ["a sheet in the middle of the editor area"];
+const OTHER_SENSES: [&str; 2] = ["a sheet in the middle of the editor area", "Keep a record of this export"];
 
 /// The old words in `text`.
 fn old_words(text: &str) -> Vec<&'static str> {

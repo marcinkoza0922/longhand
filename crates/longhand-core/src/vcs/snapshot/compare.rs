@@ -90,6 +90,7 @@ pub fn compare(root: &Path, draft: &Snapshot) -> Result<Comparison> {
     let old = history::files_of(&repo, commit)?;
     let mut files = changes(&repo, root, old, None)?;
     files.remove(CATALOGUE);
+    files.retain(|path, _| !super::submission::is_record(path));
     let before = history::blob_at(&repo, commit, STRUCTURE_FILE)?
         .ok_or_else(|| Error::Invalid("The draft has no manuscript structure.".into()))?;
     let before = structure(std::str::from_utf8(&before).map_err(vcs)?)?;
