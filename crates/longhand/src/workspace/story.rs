@@ -3,6 +3,8 @@
 //! (the views are in `story_doc`), saving them, and the commands that make,
 //! change and review story records.
 
+use std::rc::Rc;
+
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::story::calendar::GREGORIAN_TOML;
@@ -11,6 +13,7 @@ use longhand_core::story::{Event, Fact, RecordKind, Thread};
 use super::{
     Doc, MarkUpToDate, NewCalendar, NewEvent, NewFact, NewThread, OpenDoc, Workspace,
 };
+use super::binder_panel::Landing;
 use crate::binder::BinderRef;
 use crate::story::calendar_editor::CalendarEditor;
 use crate::story::record_sheet::RecordSheet;
@@ -27,7 +30,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let target = BinderRef::story(kind, id.clone());
-        if !self.is_open(&target) {
+        if !self.show_open(&target, window, cx) {
             let again = id.clone();
             if !self.may_open(move |this, window, cx| this.open_record(kind, again, focus, window, cx), window, cx) {
                 return;
@@ -40,7 +43,9 @@ impl Workspace {
             let Some(record) = record else { return };
             let sheet = cx.new(|cx| RecordSheet::new(record, &self.project, window, cx));
             let subscription =
-                cx.subscribe_in(&sheet, window, |this, _, event, window, cx| this.on_story_event(event, window, cx));
+                cx.subscribe_in(&sheet, window, |this, sheet, event, window, cx| {
+                    this.on_story_event(sheet.entity_id(), event, window, cx);
+                });
             self.set_open(OpenDoc { target, doc: Doc::Record(sheet), _subscription: subscription }, cx);
         }
         if focus {
@@ -51,7 +56,7 @@ impl Workspace {
     /// Open a calendar's text; the built-in Gregorian read-only.
     pub(super) fn open_calendar(&mut self, id: Slug, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         let target = BinderRef::Calendar(id.clone());
-        if !self.is_open(&target) {
+        if !self.show_open(&target, window, cx) {
             let again = id.clone();
             if !self.may_open(move |this, window, cx| this.open_calendar(again, focus, window, cx), window, cx) {
                 return;
@@ -63,7 +68,9 @@ impl Workspace {
             };
             let editor = cx.new(|cx| CalendarEditor::new(id, text, &self.project, window, cx));
             let subscription =
-                cx.subscribe_in(&editor, window, |this, _, event, window, cx| this.on_story_event(event, window, cx));
+                cx.subscribe_in(&editor, window, |this, editor, event, window, cx| {
+                    this.on_story_event(editor.entity_id(), event, window, cx);
+                });
             self.set_open(OpenDoc { target, doc: Doc::Calendar(editor), _subscription: subscription }, cx);
         }
         if focus {
@@ -71,15 +78,43 @@ impl Workspace {
         }
     }
 
-    pub(super) fn on_story_event(&mut self, event: &StoryEvent, window: &mut Window, cx: &mut Context<Self>) {
+    /// What the story view or sheet `from` says.
+    pub(super) fn on_story_event(
+        &mut self,
+        from: EntityId,
+        event: &StoryEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            // The document beside was brought up to date, not used.
+            StoryEvent::Selected(selection) if self.is_doc_beside(from) => {
+                if let Some(beside) = self.beside.as_deref_mut() {
+                    beside.story_selection = selection.clone();
+                }
+                return;
+            }
+            StoryEvent::Selected(_) | StoryEvent::Changed | StoryEvent::StateChanged => {}
+            StoryEvent::Open(_)
+            | StoryEvent::OpenPassage(_)
+            | StoryEvent::OpenScene { .. }
+            | StoryEvent::SaveFact(_)
+            | StoryEvent::MarkUpToDate(_)
+            | StoryEvent::SceneMeta(_)
+            | StoryEvent::PlaceScene { .. }
+            | StoryEvent::PickForScene(_)
+            | StoryEvent::ChooseTime
+            | StoryEvent::Create(_) => self.lead_from(from, window, cx),
+        }
         match event {
             StoryEvent::Open(item) => self.open_item(item.clone(), true, window, cx),
             StoryEvent::OpenPassage(id) => self.open_passage(id, None, window, cx),
+            StoryEvent::OpenScene { scene, at } => self.open_scene_at(scene, *at, window, cx),
             StoryEvent::Selected(selection) => {
-                if self.story_selection != *selection {
+                if self.pane.story_selection != *selection {
                     // Edits to the scene shown before are written first.
                     self.save_now(cx);
-                    self.story_selection = selection.clone();
+                    self.pane.story_selection = selection.clone();
                     self.follow_in_binder(selection.as_ref(), cx);
                     self.inspector_dirty = true;
                     cx.notify();
@@ -95,6 +130,16 @@ impl Workspace {
             },
             StoryEvent::MarkUpToDate(record) => self.mark_up_to_date(record.clone(), cx),
             StoryEvent::Create(create) => self.create_for(create, window, cx),
+            StoryEvent::SceneMeta(meta) => {
+                self.inspector_dirty = true;
+                self.scene_meta_edited(meta, window, cx);
+            }
+            StoryEvent::PlaceScene { scene, section, at } => {
+                let landing = Landing::Scene { section: section.clone(), at: *at };
+                self.land(&BinderRef::Scene(scene.clone()), landing, cx);
+            }
+            StoryEvent::ChooseTime => self.choose_event_time(window, cx),
+            StoryEvent::PickForScene(what) => self.pick_for_scene(*what, window, cx),
             StoryEvent::StateChanged => self.persist_ui_state(cx),
         }
     }
@@ -103,7 +148,11 @@ impl Workspace {
     /// refresh the binder, the inspector, Review and the open view or
     /// sheet.
     pub(super) fn story_changed(&mut self, cx: &mut Context<Self>) {
-        match self.open.as_ref().map(|open| &open.doc) {
+        if *self.cards.calendars != *self.project.calendars() {
+            self.cards.calendars = Rc::new(self.project.calendars().clone());
+            self.refresh_open_doc(cx);
+        }
+        match self.pane.open.as_ref().map(|open| &open.doc) {
             Some(Doc::Record(sheet)) => sheet.update(cx, |sheet, cx| sheet.project_changed(&self.project, cx)),
             Some(Doc::Calendar(editor)) => editor.update(cx, |editor, cx| editor.project_changed(&self.project, cx)),
             _ => self.refresh_open_view(cx),
@@ -118,7 +167,7 @@ impl Workspace {
     /// Save the open record sheet or calendar, if it's one. `None` if the
     /// open document is something else.
     pub(super) fn save_story_doc(&mut self, cx: &mut Context<Self>) -> Option<Result<bool, super::SaveError>> {
-        let (record_sheet, calendar) = match &self.open.as_ref()?.doc {
+        let (record_sheet, calendar) = match &self.pane.open.as_ref()?.doc {
             Doc::Record(sheet) => (Some(sheet.clone()), None),
             Doc::Calendar(editor) => (None, Some(editor.clone())),
             Doc::Scene(_)
@@ -132,6 +181,7 @@ impl Workspace {
             | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
+            | Doc::Manuscript(_)
             | Doc::Import(_) => return None,
         };
         Some(match (record_sheet, calendar) {
@@ -172,7 +222,7 @@ impl Workspace {
         self.project.save_record(record).map(|()| true).map_err(super::SaveError::from)
     }
 
-    fn record_provenance(&self, record: &AnyRecord) -> Option<longhand_core::entity::Provenance> {
+    pub(super) fn record_provenance(&self, record: &AnyRecord) -> Option<longhand_core::entity::Provenance> {
         use longhand_core::story::StoryRecord as _;
         match record {
             AnyRecord::Event(r) => self.project.record::<Event>(&r.id).map(|r| r.provenance()),
@@ -183,7 +233,7 @@ impl Workspace {
 
     /// "Keep mine" for a record sheet or calendar.
     pub(super) fn keep_story_doc(&mut self, cx: &mut Context<Self>) -> Option<longhand_core::Result<()>> {
-        let record = match &self.open.as_ref()?.doc {
+        let record = match &self.pane.open.as_ref()?.doc {
             Doc::Record(sheet) => Some(sheet.read(cx).record(cx)),
             Doc::Calendar(_) => None,
             Doc::Scene(_)
@@ -197,6 +247,7 @@ impl Workspace {
             | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
+            | Doc::Manuscript(_)
             | Doc::Import(_) => return None,
         };
         Some(match record {
@@ -206,7 +257,7 @@ impl Workspace {
                 AnyRecord::Thread(r) => self.project.overwrite_record(r),
             },
             None => {
-                let Some(Doc::Calendar(editor)) = self.open.as_ref().map(|open| &open.doc) else { return None };
+                let Some(Doc::Calendar(editor)) = self.pane.open.as_ref().map(|open| &open.doc) else { return None };
                 let editor = editor.read(cx);
                 let (id, text) = (editor.id().clone(), editor.text(cx));
                 self.project.save_calendar_text(&id, &text)

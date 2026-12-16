@@ -14,13 +14,13 @@ pub mod colors;
 pub mod findings_view;
 pub mod knowledge_view;
 pub mod record_sheet;
-pub mod switcher;
 pub mod thread_graph;
 pub mod time_text;
 pub mod timeline_view;
 pub mod toolbar;
 
 use longhand_core::Slug;
+use longhand_core::scene::SceneMeta;
 use longhand_core::story::{Event, Fact, RecordKind, RecordRef, Thread};
 
 use crate::binder::BinderRef;
@@ -34,6 +34,8 @@ pub enum StoryEvent {
     Open(BinderRef),
     /// Open the scene of a finding's first passage, with the passage selected.
     OpenPassage(Slug),
+    /// Open a scene with the cursor at this place in it.
+    OpenScene { scene: Slug, at: usize },
     /// The selection changed; the inspector shows the selected item.
     Selected(Option<BinderRef>),
     /// A sheet's or the calendar editor's contents changed: save after a
@@ -47,9 +49,26 @@ pub enum StoryEvent {
     MarkUpToDate(RecordRef),
     /// The writer typed the name of something new in a sheet's picker.
     Create(Create),
+    /// A scene's details were edited on its card or in its row: shown there
+    /// already, and to write after a pause.
+    SceneMeta(Box<SceneMeta>),
+    /// A card was dropped at this place in a section, once it is out of
+    /// where it was.
+    PlaceScene { scene: Slug, section: Slug, at: usize },
+    /// Choose the open event's time in a panel.
+    ChooseTime,
+    /// Choose the selected scene's POV or threads from a list.
+    PickForScene(ScenePicker),
     /// The view changed a mode worth remembering (order, lanes, scrubber
     /// position): persist the UI state.
     StateChanged,
+}
+
+/// What [`StoryEvent::PickForScene`] chooses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScenePicker {
+    Pov,
+    Threads,
 }
 
 /// An event, fact or thread, as a record sheet edits it.

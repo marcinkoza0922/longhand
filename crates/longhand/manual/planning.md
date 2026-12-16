@@ -1,0 +1,73 @@
+# Planning and reading
+
+The binder shows your novel as a list of titles. The **Manuscript** document shows it whole, in three ways: as cards to plan with, as a table to fill in, and as a page to read. All three are the same scenes, in the same order as the binder, so whatever you change in one is changed everywhere.
+
+## The Manuscript document
+<!-- keywords: overview, views, whole novel, plan, bird's-eye view -->
+
+Click the name of the **Manuscript** row in the binder to open it as you left it. The first time it opens as the corkboard. The dropdown at the top left changes the view, and each view has its key:
+
+| View | Key |
+|---|---|
+| **Corkboard** | {workspace::OpenCorkboard} |
+| **Outline** | {workspace::OpenOutline} |
+| **Read** | {workspace::OpenReading} |
+
+They are in the **View** menu too. If you plan before you write, Longhand can open your novels [at the corkboard or the outline](settings.md#startup).
+
+## The corkboard
+<!-- keywords: index cards, storyboard, plan, synopsis, rearrange scenes, scrivener, plotter, beat sheet -->
+
+A card for each scene, under its chapter's title. A card has the scene's title, its synopsis, its status and point of view, a dot for each of its [threads](story.md#events-facts-and-threads), and its words, against the [goal](goals.md#scene-goals) if it has one. Point at the dots for the threads' names. Scenes in no chapter are at the end, under **Unplaced**.
+
+- **Select** a card with a click or the arrow keys. The [inspector](structure.md#the-inspector) shows its details, and the binder selects it too.
+- **Write its synopsis** on the card: click the synopsis of the selected card, or press {manuscript_view::EditSelected}. `Escape` goes back to the cards.
+- **Open the scene** with a double-click or `Enter`, or beside the corkboard with {workspace::OpenToSide}.
+- **Move it** by dragging it: a line shows where it will go, and a chapter's title lights up when it would go to that chapter's end. Or use {workspace::MoveItemUp} and {workspace::MoveItemDown}, which move it earlier and later, as in [the binder](structure.md#chapters-and-scenes).
+- **Add one** with **New scene** at the top: it goes after the selected card, and you stay on the board, ready to type its synopsis.
+- **Click a chapter's title** to [read the chapter](#reading-a-chapter-or-the-whole-novel).
+
+Everything else you can do to a scene works on the selected card: rename it, delete it, [merge it with the next](#splitting-and-merging-scenes).
+
+## The outline
+<!-- keywords: table, outliner, spreadsheet, columns, sort scenes, scene list, metadata -->
+
+A table with a row for each scene: its title, status, point of view, synopsis, goal, words, time and threads.
+
+- **Move** from cell to cell with the arrow keys, or click one.
+- **Change a cell** by clicking it once more, or with {manuscript_view::EditSelected}, which is also the way to change a title: type in it, or pick from a list for the status, the point of view and the threads. `Enter` or `Escape` goes back to the rows. The words are counted, so they can't be changed. A [time](story.md#times) is typed as anywhere else.
+- **Open the scene** with `Enter`, or a double-click on its title.
+- **Add a scene** with **New scene** at the top: it goes after the selected one, ready for its title.
+- **Sort** by a column with a click on its heading, or {manuscript_view::SortByColumn} for the selected cell's column: once for ascending, again for descending, and a third time for the order of the novel. Sorting only changes what you see, never your manuscript. While the table is sorted, the chapters' titles are hidden.
+
+Sort by **Status** to see what is still an idea, by **Words** for the longest scenes, or by **Time** for the order things happen in.
+
+## Reading a chapter or the whole novel
+<!-- keywords: read through, proofread, continuous, scrivenings, reading mode, preview, full manuscript -->
+
+Click the name of a chapter or a part in the binder to read it as one page: its scenes one after another, without any marks, each under its title in small letters. **Read the manuscript** ({workspace::OpenReading}) does the same for the whole novel. To only show or hide a chapter's scenes in the binder, click the arrow beside its name.
+
+| To | Press |
+|---|---|
+| Scroll | `Up` and `Down` (`j` and `k` in Helix and Vim) |
+| Go on by a page, or back | `Page Down` and `Page Up`, or `Space` and `Shift+Space` in the Standard keymap |
+| Go to the next or the previous scene | {manuscript_view::NextScene} and {manuscript_view::PreviousScene} |
+| Change something | `Enter`, which opens the scene at the top of the page |
+
+The page is for reading. When you find something to change, double-click it: its scene opens with the cursor there, and [Back](getting-started.md#back-and-forward) ({workspace::Back}) returns to where you were reading.
+
+## Splitting and merging scenes
+<!-- keywords: divide a scene, cut in two, join scenes, combine scenes, break up a long scene -->
+
+**Split scene here** ({workspace::SplitScene}) makes two scenes of one: the text after the cursor becomes a new scene, right after this one in the chapter. It is in the **Edit** menu and the editor's right-click menu. The new scene has the same status and point of view, and the same title with a number, such as "Arrival 2", so rename it when you know what it is. If there is a scene break at the cursor, it goes.
+
+**Merge with next scene…** ({workspace::MergeWithNextScene}) does the opposite: it adds the next scene of the chapter to the end of this one, and asks whether to put a scene break between them. It is in the **Edit** menu and the right-click menu of a scene in the binder. The scene keeps its own title and details, and takes from the other what it lacks: the synopses are joined, their goals added up, and it is in the threads of both.
+
+Nothing that belongs to the text is lost:
+
+- comments, suggestions, revision marks and findings stay with their words, in whichever scene those are;
+- what named a scene that was merged (an event shown in it, a character's change of mind, a time after it) names the scene it is part of now;
+- after a split, what named the scene still names its first half. If an event is now shown in the second, change it on [the event's form](story.md#event-fact-and-thread-forms);
+- footnotes go with the text that refers to them.
+
+Moving text between scenes doesn't count as [words written](goals.md#writing-sessions). `Undo` doesn't reach back past a split or a merge, but Longhand commits the novel as it was first, so you can get it back from the [history](files.md#history).

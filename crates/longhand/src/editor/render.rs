@@ -86,6 +86,7 @@ impl Render for SceneEditor {
             .on_action(cx.listener(Self::on_scene_break))
             .on_action(cx.listener(Self::on_toggle_quote))
             .on_action(cx.listener(Self::on_go_to_entity))
+            .on_action(cx.listener(Self::on_go_to_entity_to_side))
             .capture_action(cx.listener(Self::on_backspace))
             .when(self.view == ViewMode::Rendered && !self.focus_mode, |this| this.child(toolbar))
             .child(

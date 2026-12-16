@@ -66,6 +66,28 @@ You can also hide a panel with the button at the right of its heading, or by dra
 
 Longhand remembers which panels were shown, and their sizes, the next time you open the project.
 
+### Two documents side by side
+<!-- keywords: split view, splits, two panes, second pane, beside, tabs, look up a character while writing -->
+
+The editor area can show two documents beside each other: a scene and the character you are writing about, two scenes, the timeline and a scene. There are several ways to open something in the second pane:
+
+- right-click it in the binder and choose **Open to the side**, or press {workspace::OpenToSide} on it;
+- press {picker::PickToSide} instead of `Enter` in a [picker](keyboard.md#pickers), such as **Go to anything…**;
+- with the cursor on a name in your prose, press {scene_editor::GoToEntityToSide}, or hold `Ctrl` as you click its card.
+
+**Open to the side** on the document that is open moves it to the other pane, and this one goes back to what you had open before.
+
+The pane you are in leads: the binder, the inspector and the status bar are about its document, and whatever you open next opens there. The title of the other one is muted. Go to the other pane with a click or {workspace::FocusOtherPane}, and drag the line between them to give one more room. {workspace::ClosePane}, or the **×** beside a title, closes a pane; its document stays as you left it.
+
+A document is open in one pane at a time, so opening it again takes you to the pane it is in. A window too narrow for two panes, and [focus mode](appearance.md#focus-mode), show the one you are in. Longhand remembers both the next time you open the project.
+
+### Back and forward
+<!-- keywords: go back, return, previous, history, navigation, mouse buttons, where was I -->
+
+After following a name, a search result or a finding, {workspace::Back} takes you back to where you were, with the cursor at the same place, and {workspace::Forward} returns. So do the side buttons of a mouse, and **Back** and **Forward** in the **Go** menu. Each pane has its own.
+
+Only places you have been in count: those where you typed, clicked or moved the cursor. Scenes you only looked at while moving through the binder are skipped.
+
 ### The menu bar
 
 Along the top of the window are the menus: **File**, **Edit**, **Format**, **View**, **Go**, **Story**, **Revise** and **Help** (on the welcome screen, only File, View and Help). Every item is a command you can also run from the [command palette](keyboard.md#the-command-palette), and each shows its key in your keymap, so the menus are a way to learn the keys too.

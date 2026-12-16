@@ -29,6 +29,7 @@ mod attach;
 mod merge;
 mod record;
 mod revision;
+mod scenes;
 pub use record::{Anchor, Annotation, Kind, Status, now_rfc3339};
 pub use revision::MarkSnapshot;
 #[cfg(test)]
@@ -355,6 +356,21 @@ impl SceneAnnotations {
                 return id;
             }
         }
+    }
+
+    /// The annotation that starts the thread of the one at `ix`: itself,
+    /// unless it is a reply.
+    fn root(&self, ix: usize) -> usize {
+        let mut root = ix;
+        // At most one hop per annotation, as in `range`.
+        for _ in 0..self.items.len() {
+            let parent = self.items.get(root).and_then(|item| self.index(item.reply_to.as_deref()?));
+            match parent {
+                Some(parent) if parent != root => root = parent,
+                Some(_) | None => break,
+            }
+        }
+        root
     }
 
     fn index(&self, id: &str) -> Option<usize> {

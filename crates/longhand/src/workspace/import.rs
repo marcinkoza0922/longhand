@@ -74,6 +74,8 @@ impl Workspace {
     }
 
     fn open_import_view(&mut self, name: String, doc: SourceDoc, window: &mut Window, cx: &mut Context<Self>) {
+        // One manuscript at a time.
+        self.show_open(&BinderRef::Import, window, cx);
         if !self.save_to_leave(cx) {
             let this = cx.entity().downgrade();
             let then = move |window: &mut Window, cx: &mut App| {
@@ -81,7 +83,7 @@ impl Workspace {
             };
             return self.ask_to_leave(then, window, cx);
         }
-        let previous = match (&self.open, self.import.take()) {
+        let previous = match (&self.pane.open, self.import.take()) {
             // Another manuscript replaces the one in the view.
             (Some(open), Some(import)) if open.target == BinderRef::Import => import.previous,
             (open, _) => open.as_ref().map(|open| open.target.clone()),
@@ -111,7 +113,7 @@ impl Workspace {
 
     /// The split view, if it's open.
     pub(crate) fn import_view(&self) -> Option<Entity<ImportView>> {
-        match &self.open.as_ref()?.doc {
+        match &self.pane.open.as_ref()?.doc {
             Doc::Import(view) => Some(view.clone()),
             Doc::Scene(_)
             | Doc::Entity(_)
@@ -125,7 +127,8 @@ impl Workspace {
             | Doc::Calendar(_)
             | Doc::Manual(_)
             | Doc::Settings(_)
-            | Doc::Progress(_) => None,
+            | Doc::Progress(_)
+            | Doc::Manuscript(_) => None,
         }
     }
 

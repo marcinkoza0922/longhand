@@ -213,7 +213,7 @@ impl Project {
     }
 
     /// The findings with a passage in `scene`.
-    fn findings_in(&self, scene: &Slug) -> Vec<Slug> {
+    pub(super) fn findings_in(&self, scene: &Slug) -> Vec<Slug> {
         (self.findings.placed.iter())
             .filter(|(_, f)| f.finding().passages.iter().any(|p| &p.scene == scene))
             .map(|(id, _)| id.clone())

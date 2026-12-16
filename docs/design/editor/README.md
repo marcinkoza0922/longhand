@@ -3,6 +3,7 @@
 - [Automatic entity links](entity-links.md): matching entity names in the prose, hover cards, overrides.
 - [Language tools](language-tools.md): spelling and grammar with Harper, and the project dictionary.
 - [Writing aids](writing-aids.md): word counts, goals, sessions and Progress, focus mode, typewriter scrolling, autocorrect.
+- [Splitting and merging scenes](split-and-merge.md): two scenes of one and one of two, with their annotations and what refers to them (milestone 21, done).
 - [Find and replace](find-replace.md): searching and replacing across the novel; later, names that follow the Codex.
 
 ## Three views of one buffer

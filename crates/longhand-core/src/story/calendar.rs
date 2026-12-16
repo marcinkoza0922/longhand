@@ -194,8 +194,10 @@ fn counted(n: i64, unit: &str) -> String {
 mod calendars;
 mod days;
 mod format;
+mod reading;
 
 pub use calendars::Calendars;
+pub use reading::WrittenDate;
 
 #[cfg(test)]
 mod tests;

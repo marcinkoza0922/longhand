@@ -2,6 +2,8 @@
 
 - [Views](views/README.md): corkboard, outline and the story views; the binder, inspector and Review for story records; findings.
 - [The binder with the pointer](binder.md): "+" on what can hold something, and drag and drop (milestone 18, done).
+- [Two panes side by side](side-by-side.md): what each has, the one that leads, ways in and out (milestone 21, done).
+- [Back and Forward](back-and-forward.md): the places the writer was in (milestone 21, done).
 - [Keymaps](keymaps.md): the Standard, Helix and Vim presets, prose motions, pickers, the command palette, and the key binding editor (milestone 12, done).
 - [Themes](themes.md): the theme format, bundled collections, licenses, the semantic palette, prose typography.
 - [Help](help.md): the in-app manual, F1, tooltips, keywords for search.
@@ -20,9 +22,10 @@ panels](page-and-panels.md)).
 - **Left: Binder.** The structure tree (parts, chapters, scenes), the Codex
   grouped by type, notes and research. Filter-as-you-type. Rows have a
   "+" and can be [dragged](binder.md).
-- **Center: The editor area.** Scenes, entity sheets, and the timeline,
-  knowledge and thread views, one at a time. Two side by side are planned
-  for [milestone 21](../improvements/usability.md#1-side-by-side-panes).
+- **Center: The editor area.** Scenes, entity sheets, the
+  [manuscript](views/manuscript.md) as a whole, and the timeline, knowledge
+  and thread views, one at a time or [two side by
+  side](side-by-side.md).
 - **Right: Inspector.** Context for the current item: scene metadata, entities
   mentioned in it, annotations, threads. For a scene: [its
   form](#the-scenes-form); the entities mentioned, grouped by type, with
@@ -133,15 +136,14 @@ is configurable:
 ```toml
 # ~/.config/longhand/config.toml
 [startup]
-open = "last-position"   # last-position | progress | timeline | none
+open = "last-position"   # last-position | progress | timeline | findings | corkboard | outline | none
 launch = "welcome"       # welcome | last-project
 ```
 
 It can also be overridden per project in `longhand.toml` (`[startup] open`).
 Built in milestone 11, with its control in [Settings](settings.md#the-pages).
-The corkboard and the outline aren't built yet ([milestone
-21](../improvements/usability.md#3-the-corkboard-and-the-outline)); they join
-the choices when they are. `launch` is what Longhand does when started without a project:
+`corkboard` and `outline` open [the Manuscript
+document](views/manuscript.md) at that view (milestone 21). `launch` is what Longhand does when started without a project:
 [the welcome screen](#the-welcome-screen) or the project open last.
 
 ## The welcome screen

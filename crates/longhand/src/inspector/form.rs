@@ -85,7 +85,7 @@ impl Inspector {
                 this.child(self.render_goal_field(info, c).debug_selector(|| "inspector-goal".into()))
             })
             .when(shown.time, |this| {
-                this.child(self.render_time_field(info, c).debug_selector(|| "inspector-time".into()))
+                this.child(self.render_time_field(info, c, cx).debug_selector(|| "inspector-time".into()))
             })
             .when(shown.threads, |this| {
                 this.child(self.render_threads_field(info, c, cx).debug_selector(|| "inspector-threads".into()))

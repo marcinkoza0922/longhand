@@ -33,7 +33,7 @@ use longhand_core::stats::{self, Session};
 use longhand_core::{Project, Slug};
 
 use crate::story::StoryEvent;
-use crate::story::switcher::StorySwitcher;
+use crate::view_switcher::StorySwitcher;
 
 pub const CONTEXT: &str = "Progress";
 

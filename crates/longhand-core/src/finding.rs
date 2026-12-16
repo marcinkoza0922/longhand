@@ -410,6 +410,18 @@ impl PlacedFinding {
         }
     }
 
+    /// Move passage `ix` to `scene`, whose prose is `prose`, to `range` of it
+    /// or, as an orphan, nowhere.
+    pub(crate) fn move_to_scene(&mut self, ix: usize, scene: &Slug, prose: &str, range: Option<Range<usize>>) {
+        if let Some((passage, slot)) = self.finding.passages.get_mut(ix).zip(self.ranges.get_mut(ix)) {
+            passage.scene = scene.clone();
+            *slot = range.filter(|range| prose.get(range.clone()).is_some());
+            if let Some(range) = slot {
+                passage.set_anchor(prose, range);
+            }
+        }
+    }
+
     /// The passages in `scene`, for its editor.
     pub fn in_scene(&self, scene: &Slug) -> impl Iterator<Item = ScenePassage> {
         self.passages().enumerate().filter(move |(_, (p, _))| &p.scene == scene).map(|(ix, (p, range))| ScenePassage {

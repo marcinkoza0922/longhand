@@ -14,17 +14,34 @@ use super::{SaveState, Workspace};
 use crate::binder::BinderRef;
 
 impl Workspace {
+    /// Save everything before the project is left. `false` if a document has
+    /// edits that couldn't be saved: it is the open one now, and
+    /// [`Self::ask_to_leave`] asks about them.
+    pub(crate) fn save_all_to_leave(&mut self, cx: &mut Context<Self>) -> bool {
+        if !self.save_to_leave(cx) {
+            return false;
+        }
+        if self.beside_unsaved() {
+            self.lead_other(cx);
+            return self.save_to_leave(cx);
+        }
+        true
+    }
+
     /// Save the open document before it is left. `false` if it has edits
     /// that couldn't be saved; [`Self::ask_to_leave`] then asks about them.
-    pub(crate) fn save_to_leave(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(super) fn save_to_leave(&mut self, cx: &mut Context<Self>) -> bool {
         self.save_now(cx);
-        self.open.is_none() || matches!(self.save_state, SaveState::Saved)
+        self.pane.open.is_none() || matches!(self.pane.save_state, SaveState::Saved)
     }
 
     /// Save what the writer changed in `item`, which is about to be deleted.
     /// `false` if it has edits that couldn't be saved, in the open document
     /// or made to it in the inspector from a story view.
     pub(super) fn save_to_delete(&mut self, item: &BinderRef, cx: &mut Context<Self>) -> bool {
+        if self.beside_unsaved() && self.in_other_pane(cx, |this, _| this.is_open_in(item)) == Some(true) {
+            self.lead_other(cx);
+        }
         if self.save_to_leave(cx) {
             return true;
         }
@@ -45,7 +62,7 @@ impl Workspace {
             return true;
         }
         // The binder's selection may already have moved on.
-        if let Some(target) = self.open.as_ref().map(|open| open.target.clone()) {
+        if let Some(target) = self.pane.open.as_ref().map(|open| open.target.clone()) {
             self.select_in_binder(&target, cx);
         }
         let this = cx.entity().downgrade();
@@ -64,8 +81,8 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let name = self.open.as_ref().and_then(|open| self.title_of(&open.target)).unwrap_or_default();
-        let description: SharedString = match &self.save_state {
+        let name = self.pane.open.as_ref().and_then(|open| self.title_of(&open.target)).unwrap_or_default();
+        let description: SharedString = match &self.pane.save_state {
             SaveState::Conflict => "Its file changed on disk, so Longhand stopped saving it. To keep your edits, \
                                     cancel and choose Keep mine in the status bar."
                 .into(),

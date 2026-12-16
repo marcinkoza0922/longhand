@@ -38,7 +38,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
 }
 
 fn open_target(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<BinderRef> {
-    workspace.read_with(cx, |ws, _| ws.open.as_ref().map(|open| open.target.clone()))
+    workspace.read_with(cx, |ws, _| ws.pane.open.as_ref().map(|open| open.target.clone()))
 }
 
 fn run(cx: &mut VisualTestContext, keys: &str) {
@@ -47,7 +47,10 @@ fn run(cx: &mut VisualTestContext, keys: &str) {
 }
 
 fn dropdown_open(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> bool {
-    workspace.read_with(cx, |ws, cx| ws.story_doc.switcher.read(cx).is_open(cx))
+    workspace.read_with(cx, |ws, cx| {
+        let Some(BinderRef::View(view)) = ws.pane.target() else { return false };
+        ws.story_doc.views.switcher(*view).is_some_and(|switcher| switcher.read(cx).is_open(cx))
+    })
 }
 
 #[gpui::test]
@@ -101,7 +104,7 @@ fn the_dropdown_switches_by_typing(cx: &mut TestAppContext) {
 fn views_are_kept_while_another_document_is_shown(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     let selected = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
-        workspace.read_with(cx, |ws, _| ws.story_selection.clone())
+        workspace.read_with(cx, |ws, _| ws.pane.story_selection.clone())
     };
     run(cx, "ctrl-alt-v f");
     run(cx, "down");

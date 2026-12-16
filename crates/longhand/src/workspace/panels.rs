@@ -14,9 +14,9 @@ use crate::ui_state::UiState;
 
 /// The width of the strip left where a panel is hidden.
 const RAIL: Pixels = px(28.);
-/// What the panels leave the editor, in a window with room for their
+/// What the panels leave the editor, or each of two panes, in a window with room for their
 /// minimums.
-const MIN_EDITOR_WIDTH: Pixels = px(320.);
+pub(super) const MIN_EDITOR_WIDTH: Pixels = px(320.);
 const MIN_EDITOR_HEIGHT: Pixels = px(160.);
 
 /// The panels' places in their resizable groups.
@@ -53,6 +53,12 @@ pub(super) struct Panels {
     columns: Entity<ResizableState>,
     /// The editor and the bottom panel.
     rows: Entity<ResizableState>,
+    /// The two panes of the editor area.
+    panes: Entity<ResizableState>,
+    /// How much of their width the left one has, if the writer dragged it.
+    pane_split: Option<f32>,
+    /// There was room for both when the window was last drawn.
+    both_fit: bool,
     /// The sizes the writer dragged the panels to, if they did.
     binder_width: Option<f32>,
     inspector_width: Option<f32>,
@@ -63,12 +69,16 @@ impl Panels {
     pub(super) fn new(restored: &UiState, cx: &mut Context<Workspace>) -> Self {
         let columns = cx.new(|_| ResizableState::default());
         let rows = cx.new(|_| ResizableState::default());
+        let panes = cx.new(|_| ResizableState::default());
         // Drawn again as a drag starts or stops collapsing a panel.
         cx.observe(&columns, |_, _, cx| cx.notify()).detach();
         cx.observe(&rows, |_, _, cx| cx.notify()).detach();
         Self {
             columns,
             rows,
+            panes,
+            pane_split: restored.pane_split.filter(|split| split.is_finite()),
+            both_fit: true,
             binder_width: restored.binder_width,
             inspector_width: restored.inspector_width,
             bottom_height: restored.bottom_height,
@@ -80,6 +90,16 @@ impl Panels {
         state.binder_width = self.binder_width;
         state.inspector_width = self.inspector_width;
         state.bottom_height = self.bottom_height;
+        state.pane_split = self.pane_split;
+    }
+
+    pub(super) fn pane_columns(&self) -> &Entity<ResizableState> {
+        &self.panes
+    }
+
+    /// How much of the two panes' width the left one has.
+    pub(super) fn pane_split(&self) -> f32 {
+        self.pane_split.unwrap_or(0.5)
     }
 }
 
@@ -124,7 +144,8 @@ impl Workspace {
     /// Whether the inspector could have something to say about the open
     /// document. The story views' selection comes and goes, so theirs stays.
     fn has_details(&self) -> bool {
-        match self.open.as_ref().map(|open| &open.doc) {
+        match self.pane.open.as_ref().map(|open| &open.doc) {
+            Some(Doc::Manuscript(doc)) => doc.has_scenes(),
             Some(
                 Doc::Scene(_)
                 | Doc::Entity(_)
@@ -150,7 +171,7 @@ impl Workspace {
     /// Whether the inspector is shown: as the writer chose, but where there
     /// is nothing to inspect only if they opened it there.
     pub(super) fn inspector_shown(&self) -> bool {
-        if self.has_details() { self.show_inspector } else { self.inspector_anyway }
+        if self.has_details() { self.show_inspector } else { self.pane.inspector_anyway }
     }
 
     /// Show or hide the inspector, as [`Self::set_binder_shown`]. Where there
@@ -159,7 +180,7 @@ impl Workspace {
         if self.has_details() {
             self.show_inspector = shown;
         } else {
-            self.inspector_anyway = shown;
+            self.pane.inspector_anyway = shown;
         }
         self.inspector_dirty = true;
         if !shown && self.inspector.read(cx).contains_focus(window, cx) {
@@ -188,9 +209,29 @@ impl Workspace {
         };
         let (binder, min_binder) = column(self.show_binder, &BINDER, self.panels.binder_width);
         let (inspector, min_inspector) = column(self.inspector_shown(), &INSPECTOR, self.panels.inspector_width);
-        let room = window.viewport_size().width - rails - MIN_EDITOR_WIDTH;
+        // Two panes make the panels give up more, unless the window has no
+        // room for both however much they do: then there is one.
+        let width = window.viewport_size().width - rails;
+        let both = MIN_EDITOR_WIDTH * 2.;
+        let two = self.beside.is_some() && !self.in_focus_mode() && width - min_binder - min_inspector >= both;
+        let room = width - if two { both } else { MIN_EDITOR_WIDTH };
         let [binder, inspector] = fit([binder, inspector], [min_binder, min_inspector], room);
         ([binder, inspector], (room - binder - inspector).max(px(0.)))
+    }
+
+    /// Both panes are shown: not in focus mode, nor in a window too narrow.
+    pub(super) fn shows_both(&self) -> bool {
+        self.beside.is_some() && !self.in_focus_mode() && self.panels.both_fit
+    }
+
+    /// A drag of the line between the panes ended: keep their share.
+    pub(super) fn on_panes_dragged(&mut self, cx: &mut Context<Self>) {
+        if let [left, right] = self.panels.panes.read(cx).sizes().as_slice()
+            && *left + *right > px(0.)
+        {
+            self.panels.pane_split = Some(*left / (*left + *right));
+            self.persist_ui_state(cx);
+        }
     }
 
     /// The bottom panel's height in this window, and the most it can be.
@@ -209,6 +250,9 @@ impl Workspace {
     ) -> AnyElement {
         let ([binder_width, inspector_width], spare) = self.column_widths(window);
         let rail = self.rail_width();
+        let rails = [self.show_binder, self.inspector_shown()].map(|shown| if shown { px(0.) } else { rail });
+        let editor_width = window.viewport_size().width - binder_width - inspector_width - rails[0] - rails[1];
+        self.panels.both_fit = editor_width >= MIN_EDITOR_WIDTH * 2.;
         let has_rails = !self.in_focus_mode();
         let show_inspector = self.inspector_shown();
         // Dragged past its threshold, a panel already looks collapsed.
@@ -237,7 +281,7 @@ impl Workspace {
         let columns = h_resizable("workspace")
             .with_state(&self.panels.columns)
             .child(binder)
-            .child(resizable_panel().child(self.render_center(window, cx)))
+            .child(resizable_panel().child(self.render_center(editor_width, window, cx)))
             .child(inspector)
             .on_resize(move |_, window, cx| {
                 this.update(cx, |this, cx| this.on_columns_dragged(window, cx)).ok(); // closing
@@ -252,7 +296,7 @@ impl Workspace {
     }
 
     /// The editor, with the bottom panel under it when it's shown.
-    fn render_center(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn render_center(&mut self, width: Pixels, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (height, max) = self.bottom_height(window);
         let collapsing = self.panels.rows.read(cx).collapsing_panel() == Some(BOTTOM_IX);
         let bottom = resizable_panel()
@@ -265,7 +309,7 @@ impl Workspace {
         let this = cx.entity().downgrade();
         v_resizable("editor-area")
             .with_state(&self.panels.rows)
-            .child(resizable_panel().child(self.zoomable(self.render_editor(cx), cx)))
+            .child(resizable_panel().child(self.zoomable(self.render_panes(width, cx), cx)))
             .child(bottom)
             .on_resize(move |_, window, cx| {
                 this.update(cx, |this, cx| this.on_rows_dragged(window, cx)).ok(); // closing

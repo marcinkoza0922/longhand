@@ -1,7 +1,7 @@
 //! Documents the writer went away from, kept as they left them
 //! (`docs/design/editor/README.md#going-back-to-a-document`): going back to a
 //! scene, an entity sheet or a note finds its undo history, selection and
-//! scroll. The story views are kept by `story_doc`.
+//! scroll. The views of Story and the Manuscript are kept by `views`.
 //!
 //! A document is saved before another replaces it, so a kept editor holds
 //! what the project does. Whatever changes the project meanwhile (Replace
@@ -14,12 +14,14 @@
 use std::collections::BTreeMap;
 
 use gpui_kit::*;
+use longhand_core::story::{Event, Fact, Thread};
 
 use super::doc::NoteDoc;
 use super::save::same_type;
 use super::{Doc, OpenDoc, Workspace};
 use crate::binder::BinderRef;
 use crate::editor::SceneEditor;
+use crate::story::AnyRecord;
 
 /// How many editors are kept; the ones left longest ago go first.
 pub(super) const MAX_KEPT: usize = 20;
@@ -52,9 +54,22 @@ impl Kept {
         }
     }
 
+    fn keep(&mut self, open: OpenDoc) {
+        self.docs.push(open);
+        if self.docs.len() > MAX_KEPT {
+            self.docs.remove(0);
+        }
+    }
+
+    /// The document as the writer left it, if it was open before.
+    pub(super) fn take(&mut self, item: &BinderRef) -> Option<OpenDoc> {
+        let ix = self.docs.iter().position(|open| &open.target == item)?;
+        Some(self.docs.remove(ix))
+    }
+
     /// Documents that were moved or got another id are elsewhere now: `moved`
     /// says where. Their editors are dropped, since a sheet knows its id.
-    pub(super) fn follow(&mut self, moved: impl Fn(&BinderRef) -> Option<BinderRef>) {
+    fn follow(&mut self, moved: impl Fn(&BinderRef) -> Option<BinderRef>) {
         self.docs.retain(|open| moved(&open.target).is_none());
         let cursors = std::mem::take(&mut self.cursors);
         self.cursors = (cursors.into_iter())
@@ -72,25 +87,42 @@ impl Kept {
 }
 
 impl Workspace {
+    /// Documents were moved or got another id, and `moved` says what they are
+    /// now: what was open before, the places to go back to and the document
+    /// beside follow. The open one is its command's to see to.
+    pub(super) fn documents_moved(&mut self, moved: impl Fn(&BinderRef) -> Option<BinderRef>) {
+        self.kept.follow(&moved);
+        self.pane.places.follow(&moved);
+        if let Some(beside) = self.beside.as_deref_mut() {
+            beside.places.follow(&moved);
+            if let Some(open) = &mut beside.open
+                && let Some(target) = moved(&open.target)
+            {
+                open.target = target;
+            }
+        }
+        self.beside_dirty = true;
+    }
+
     /// Keep a document that another replaced.
     pub(super) fn keep_left(&mut self, open: OpenDoc, cx: &App) {
         if let Some(editor) = open.prose(cx) {
             self.kept.set_cursor(&open.target, editor.read(cx).cursor(cx));
-            self.kept.docs.push(open);
-            if self.kept.docs.len() > MAX_KEPT {
-                self.kept.docs.remove(0);
-            }
-        } else {
-            self.story_doc.keep(open);
+            self.kept.keep(open);
+        } else if matches!(open.target, BinderRef::Section(_)) {
+            self.kept.keep(open);
+        } else if let BinderRef::View(view) = open.target {
+            self.story_doc.views.keep(view, open);
+        } else if let BinderRef::Manuscript(view) = open.target {
+            self.manuscript_doc.keep(view, open);
         }
     }
 
     /// The cursors to write in the UI state: the open document's as it is now.
     pub(super) fn kept_cursors(&self, cx: &App) -> BTreeMap<String, usize> {
         let mut cursors = self.kept.cursors.clone();
-        if let Some(open) = &self.open
-            && let Some(editor) = open.prose(cx)
-        {
+        for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
+            let Some(editor) = open.prose(cx) else { continue };
             let cursor = editor.read(cx).cursor(cx);
             let id = open.target.id().to_string();
             if cursor == 0 {
@@ -134,17 +166,27 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(ix) = self.kept.docs.iter().position(|open| &open.target == item) else { return false };
-        let open = self.kept.docs.remove(ix);
+        let Some(open) = self.kept.take(item) else { return false };
         if !self.is_current(&open, cx) {
             return false;
         }
         let Some(body) = open.prose(cx) else { return false };
         let view = self.view_for(item);
         body.update(cx, |body, cx| body.resume(view, cx));
-        // What may have changed around the text since.
+        self.set_open(open, cx);
+        self.refresh_open_doc(cx);
+        if focus {
+            self.focus_open(window, cx);
+        }
+        true
+    }
+
+    /// Give the open document what may have changed around its own text and
+    /// fields while it was out of sight, or in the pane that doesn't lead.
+    pub(super) fn refresh_open_doc(&mut self, cx: &mut Context<Self>) {
+        let Some(open) = &self.pane.open else { return };
         match &open.doc {
-            Doc::Scene(editor) => self.refresh_scene_editor(item, editor, cx),
+            Doc::Scene(editor) => self.refresh_scene_editor(&open.target, editor, cx),
             Doc::Entity(sheet) => {
                 let links = self.links(Some(sheet.read(cx).id().clone()));
                 let provenance = self.project.entity(sheet.read(cx).id()).map(|e| e.meta().provenance);
@@ -155,30 +197,45 @@ impl Workspace {
                         sheet.set_provenance(provenance, cx);
                     }
                 });
+                let body = sheet.read(cx).body().clone();
                 body.update(cx, |body, cx| body.set_links(Some(links), cx));
             }
-            Doc::Note(note) => self.update_note_links(note, cx),
-            Doc::Type(_)
-            | Doc::Timeline(_)
-            | Doc::Knowledge(_)
-            | Doc::Threads(_)
-            | Doc::Findings(_)
-            | Doc::Record(_)
-            | Doc::Calendar(_)
-            | Doc::Manual(_)
-            | Doc::Settings(_)
-            | Doc::Progress(_)
-            | Doc::Import(_) => {}
-        }
-        let checker = self.checker.clone();
-        body.update(cx, |body, cx| {
-            body.set_checker(checker, cx);
-            if focus {
-                body.focus(window, cx);
+            Doc::Note(note) => {
+                self.update_note_links(note, cx);
+                if let (Some(path), NoteDoc::Fields { sheet, .. }) = (open.note_path(), note) {
+                    let name = path.name().to_owned();
+                    sheet.update(cx, |sheet, cx| sheet.set_note_name(name, cx));
+                }
             }
-        });
-        self.set_open(open, cx);
-        true
+            Doc::Type(editor) => {
+                let types = self.type_names();
+                let usage = self.type_usage(editor.read(cx).id());
+                editor.update(cx, |editor, cx| {
+                    editor.set_types(types, cx);
+                    editor.set_usage(usage, cx);
+                });
+            }
+            Doc::Record(sheet) => {
+                let provenance = self.record_provenance(&sheet.read(cx).record(cx));
+                sheet.update(cx, |sheet, cx| {
+                    sheet.project_changed(&self.project, cx);
+                    if let Some(provenance) = provenance {
+                        sheet.set_provenance(provenance, cx);
+                    }
+                });
+            }
+            Doc::Calendar(editor) => editor.update(cx, |editor, cx| editor.project_changed(&self.project, cx)),
+            Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Threads(_) | Doc::Findings(_) | Doc::Progress(_) | Doc::Manuscript(_) => {
+                self.refresh_open_view(cx);
+            }
+            Doc::Manual(_) | Doc::Settings(_) | Doc::Import(_) => {}
+        }
+        if let Some(body) = self.prose_editor(cx) {
+            let checker = self.checker.clone();
+            body.update(cx, |body, cx| body.set_checker(checker, cx));
+        }
+        self.push_sheet_staleness(cx);
+        self.sync_findings(cx);
     }
 
     /// Links, annotations and revision passes, as the project has them now.
@@ -197,9 +254,10 @@ impl Workspace {
         self.configure_revision(editor, cx);
     }
 
-    /// Whether a kept document is still what the project has: its text, and
-    /// a sheet's fields and the type its form is made from.
-    fn is_current(&self, open: &OpenDoc, cx: &App) -> bool {
+    /// Whether a document that is out of sight, or in the pane that doesn't
+    /// lead, is still what the project has: its text, and a sheet's fields and
+    /// the type its form is made from. Views and pages have none of their own.
+    pub(super) fn is_current(&self, open: &OpenDoc, cx: &App) -> bool {
         match (&open.target, &open.doc) {
             (BinderRef::Scene(id), Doc::Scene(editor)) => {
                 self.project.scene(id).is_some_and(|scene| scene.prose() == editor.read(cx).text(cx))
@@ -231,6 +289,21 @@ impl Workspace {
                 };
                 same_form && note.meta() == fields.as_ref() && note.prose() == prose
             }
+            (BinderRef::EntityType(id), Doc::Type(editor)) => {
+                let editor = editor.read(cx);
+                let (Some(ty), Ok(shown)) = (self.project.entity_type(id), editor.entity_type(cx)) else { return false };
+                editor.id() == id && same_type(ty, &shown)
+            }
+            (_, Doc::Record(sheet)) => match sheet.read(cx).record(cx) {
+                AnyRecord::Event(r) => self.project.record::<Event>(&r.id) == Some(&r),
+                AnyRecord::Fact(r) => self.project.record::<Fact>(&r.id) == Some(&r),
+                AnyRecord::Thread(r) => self.project.record::<Thread>(&r.id) == Some(&r),
+            },
+            (BinderRef::Calendar(id), Doc::Calendar(editor)) => {
+                let editor = editor.read(cx);
+                editor.is_read_only() || (editor.id() == id && self.project.calendar_text(id) == Some(&editor.text(cx)))
+            }
+            (BinderRef::View(_) | BinderRef::Manuscript(_), _) | (BinderRef::Section(_), Doc::Manuscript(_)) | (BinderRef::Manual | BinderRef::Settings | BinderRef::Import, _) => true,
             _ => false,
         }
     }

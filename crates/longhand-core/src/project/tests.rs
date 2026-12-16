@@ -22,3 +22,4 @@ mod entity_types;
 mod on_disk;
 mod scenes;
 mod settings;
+mod split_merge;

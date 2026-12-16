@@ -57,20 +57,28 @@ impl Project {
     /// passages. The app, which knows the exact ranges, calls
     /// [`Self::set_annotations`] and [`Self::save_passages`] right after.
     pub fn overwrite_scene_prose(&mut self, id: &Slug, prose: &str) -> Result<()> {
+        let mut updated = self.scene(id).ok_or_else(|| no_scene(id))?.clone();
+        updated.set_prose(prose);
+        self.write_scene(id, updated)
+    }
+
+    /// Write a scene's file with other prose, its frontmatter changed or not,
+    /// and re-attach what is anchored to the prose
+    /// ([`Self::overwrite_scene_prose`]).
+    pub(super) fn write_scene(&mut self, id: &Slug, updated: SceneFile) -> Result<()> {
         let path = self.scene_path(id);
         let scene = self.scenes.get_mut(id).ok_or_else(|| no_scene(id))?;
         // Memory changes only once the file has: after a failed write, the
         // next save must see that the prose still isn't on disk.
-        let mut updated = scene.clone();
-        updated.set_prose(prose);
         write_atomic(&path, updated.to_text().as_bytes())?;
+        let prose = updated.prose();
         if let Some(annotations) = self.annotations.get_mut(id) {
             annotations.reanchor(scene.prose());
             annotations.attach(prose);
         }
+        self.words.insert(id.clone(), crate::text::word_count(prose));
         *scene = updated;
         self.replace_scene_passages(id);
-        self.words.insert(id.clone(), crate::text::word_count(prose));
         self.update_scene_mentions(id);
         Ok(())
     }
@@ -216,6 +224,20 @@ impl Project {
         fill: impl FnOnce(&mut SceneMeta),
     ) -> Result<Slug> {
         self.scene_holder(chapter)?;
+        let id = self.create_unplaced_scene(title, prose, fill)?;
+        let scenes = &mut self.structure.section_mut(chapter).expect("checked").scenes;
+        scenes.insert(index.min(scenes.len()), id.clone());
+        self.save_structure()?;
+        Ok(id)
+    }
+
+    /// Create a scene that is in no section, as [`Self::create_scene_with`].
+    pub(super) fn create_unplaced_scene(
+        &mut self,
+        title: &str,
+        prose: &str,
+        fill: impl FnOnce(&mut SceneMeta),
+    ) -> Result<Slug> {
         let base = Slug::from_title(title).unwrap_or_else(|| Slug::new("scene").expect("valid"));
         // A stray annotations file would otherwise be taken for the new scene's.
         let id = Slug::unique(base, |s| self.scene_id_taken(s) || self.annotations_path(s).exists());
@@ -227,9 +249,6 @@ impl Project {
         self.scenes.insert(id.clone(), scene);
         self.words.insert(id.clone(), crate::text::word_count(prose));
         self.update_scene_mentions(&id);
-        let scenes = &mut self.structure.section_mut(chapter).expect("checked").scenes;
-        scenes.insert(index.min(scenes.len()), id.clone());
-        self.save_structure()?;
         Ok(id)
     }
 

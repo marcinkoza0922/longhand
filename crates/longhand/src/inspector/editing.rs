@@ -108,7 +108,7 @@ impl Inspector {
 
     /// Ask for the point-of-view character: characters first, then every
     /// other entry, then "None".
-    pub(super) fn pick_pov(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn pick_pov(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Subject::Scene(info) = &self.subject else { return };
         let current = info.meta.pov.clone();
         let mut cards: Vec<_> = self.cards.values().collect();
@@ -152,7 +152,7 @@ impl Inspector {
 
 /// A word goal as typed: empty for none, else a positive whole number
 /// (thousands separators allowed).
-pub(super) fn parse_goal(text: &str) -> Result<Option<u32>, &'static str> {
+pub(crate) fn parse_goal(text: &str) -> Result<Option<u32>, &'static str> {
     let digits: String = text.chars().filter(|c| !matches!(c, ',' | '_' | ' ' | '\u{a0}' | '\u{202f}')).collect();
     if digits.is_empty() {
         return Ok(None);

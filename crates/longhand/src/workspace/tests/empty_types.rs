@@ -92,7 +92,7 @@ fn new_entry_on_the_codex_offers_every_type(cx: &mut TestAppContext) {
     workspace.update_in(cx, |ws, window, cx| {
         let id = ws.project.create_entity(&slug("character"), "Mara").unwrap();
         ws.refresh_binder(cx);
-        ws.go_to(BinderRef::Entity(id), window, cx);
+        ws.go_to(BinderRef::Entity(id), false, window, cx);
         let codex = CODEX.id();
         ws.binder.update(cx, |tree, cx| {
             let ix = tree.index_of(&codex);

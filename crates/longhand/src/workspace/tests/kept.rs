@@ -47,7 +47,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
 fn go(workspace: &Entity<Workspace>, item: BinderRef, cx: &mut VisualTestContext) {
     workspace.update_in(cx, |ws, window, cx| ws.open_item(item.clone(), true, window, cx));
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open.as_ref().map(|open| &open.target), Some(&item)));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.pane.open.as_ref().map(|open| &open.target), Some(&item)));
 }
 
 /// The open document's prose, and what is selected in it.

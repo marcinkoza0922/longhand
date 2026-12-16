@@ -262,17 +262,27 @@ impl ManualView {
         }
     }
 
-    fn on_back(&mut self, _: &Back, _: &mut Window, cx: &mut Context<Self>) {
-        if let Some(place) = self.back.pop() {
-            self.forward.push(self.place());
-            self.show_place(place, cx);
+    /// Go `back` to the page before, or forward again; `false` if there is none.
+    pub fn travel(&mut self, back: bool, cx: &mut Context<Self>) -> bool {
+        let here = self.place();
+        let (from, to) = if back { (&mut self.back, &mut self.forward) } else { (&mut self.forward, &mut self.back) };
+        let Some(place) = from.pop() else { return false };
+        to.push(here);
+        self.show_place(place, cx);
+        true
+    }
+
+    // Past the manual's own pages, Back and Forward go on to the documents
+    // open before it and after it.
+    fn on_back(&mut self, _: &Back, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.travel(true, cx) {
+            window.dispatch_action(Box::new(crate::workspace::Back), cx);
         }
     }
 
-    fn on_forward(&mut self, _: &Forward, _: &mut Window, cx: &mut Context<Self>) {
-        if let Some(place) = self.forward.pop() {
-            self.back.push(self.place());
-            self.show_place(place, cx);
+    fn on_forward(&mut self, _: &Forward, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.travel(false, cx) {
+            window.dispatch_action(Box::new(crate::workspace::Forward), cx);
         }
     }
 

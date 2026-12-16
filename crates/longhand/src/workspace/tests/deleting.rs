@@ -99,7 +99,7 @@ fn saved_edits_are_in_the_history(cx: &mut TestAppContext) {
 fn a_conflict_found_at_the_last_moment_stops_it(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     ask_to_delete(&workspace, &BinderRef::Scene(slug("untitled-scene")), cx);
-    workspace.update(cx, |ws, _| ws.save_state = SaveState::Conflict);
+    workspace.update(cx, |ws, _| ws.pane.save_state = SaveState::Conflict);
     press("enter", cx);
     assert!(root.join(SCENE).exists());
     let notice = workspace.read_with(cx, |ws, _| ws.notice.as_ref().map(|n| n.to_string())).unwrap_or_default();
@@ -119,7 +119,7 @@ fn every_kind_of_document_asks(cx: &mut TestAppContext) {
             workspace.update_in(cx, |ws, window, cx| ws.open_item(item.clone(), true, window, cx));
             cx.run_until_parked();
             let failed = matches!(state, SaveState::Failed(_));
-            workspace.update(cx, |ws, _| ws.save_state = state);
+            workspace.update(cx, |ws, _| ws.pane.save_state = state);
             ask_to_delete(&workspace, &item, cx);
             assert!(asking(cx));
             press("enter", cx);
@@ -140,12 +140,12 @@ fn every_kind_of_document_asks(cx: &mut TestAppContext) {
 #[gpui::test]
 fn another_documents_edits_dont_matter(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    workspace.update(cx, |ws, _| ws.save_state = SaveState::Conflict);
+    workspace.update(cx, |ws, _| ws.pane.save_state = SaveState::Conflict);
     ask_to_delete(&workspace, &BinderRef::Entity(slug("tobin")), cx);
     press("enter", cx);
     assert!(!asking(cx), "only asked once");
     assert!(!root.join(TOBIN).exists());
-    workspace.read_with(cx, |ws, _| assert!(matches!(ws.save_state, SaveState::Conflict), "still in conflict"));
+    workspace.read_with(cx, |ws, _| assert!(matches!(ws.pane.save_state, SaveState::Conflict), "still in conflict"));
 }
 
 /// In a story view the inspector edits a scene that isn't the open document.
@@ -155,7 +155,8 @@ fn a_scene_edited_from_a_story_view_asks(cx: &mut TestAppContext) {
     let scene = BinderRef::Scene(slug("untitled-scene"));
     workspace.update_in(cx, |ws, window, cx| {
         ws.open_item(BinderRef::View(StoryView::Timeline), true, window, cx);
-        ws.on_story_event(&StoryEvent::Selected(Some(scene.clone())), window, cx);
+        let view = ws.pane.open.as_ref().unwrap().doc.entity_id();
+        ws.on_story_event(view, &StoryEvent::Selected(Some(scene.clone())), window, cx);
     });
     cx.run_until_parked();
     workspace.update(cx, |ws, cx| {

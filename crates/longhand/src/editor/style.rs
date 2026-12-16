@@ -51,7 +51,7 @@ pub(super) fn render_token(token: &InlineTokenContext, _: &mut Window, cx: &mut 
     }
 }
 
-pub(super) fn style_for(kind: SpanKind, theme: &Theme) -> Option<HighlightStyle> {
+pub(crate) fn style_for(kind: SpanKind, theme: &Theme) -> Option<HighlightStyle> {
     let muted = HighlightStyle { color: Some(theme.muted_foreground), ..Default::default() };
     Some(match kind {
         SpanKind::Emphasis => HighlightStyle { font_style: Some(FontStyle::Italic), ..Default::default() },
@@ -66,7 +66,7 @@ pub(super) fn style_for(kind: SpanKind, theme: &Theme) -> Option<HighlightStyle>
 
 /// Rows between paragraphs in live preview and rendered: `[prose]
 /// paragraph_spacing`, kept from a tenth of a row to three rows.
-pub(super) fn paragraph_spacing(cx: &App) -> f32 {
+pub(crate) fn paragraph_spacing(cx: &App) -> f32 {
     let spacing = cx.try_global::<crate::config::Config>().map_or(0.5, |c| c.prose.paragraph_spacing);
     if spacing.is_finite() { spacing.clamp(0.1, 3.) } else { 0.5 }
 }

@@ -11,7 +11,7 @@ use super::model::StepKind;
 use super::view_state::order_key;
 use super::{Colors, KnowledgeView, StepForward, StepBack, SwitchOrder};
 use crate::binder::StoryView;
-use crate::story::switcher::view_title;
+use crate::view_switcher::view_title;
 use crate::story::toolbar::{header, new_button};
 
 impl KnowledgeView {

@@ -25,6 +25,7 @@ use jiff::tz::TimeZone;
 use longhand_core::num::LossyFrom;
 use longhand_core::stats::{self, Session};
 
+use crate::binder::{BinderRef, StoryView};
 use super::{Doc, OpenProgress, SetSessionGoal, Workspace, format_count};
 use crate::progress::{self, ProgressView};
 
@@ -235,7 +236,10 @@ impl Workspace {
 
     /// Show the Progress view what changed, if it's open.
     pub(super) fn refresh_progress(&mut self, cx: &mut Context<Self>) {
-        let Some(Doc::Progress(view)) = self.open.as_ref().map(|open| &open.doc) else { return };
+        if self.is_beside(&BinderRef::View(StoryView::Progress)) {
+            self.beside_dirty = true;
+        }
+        let Some(Doc::Progress(view)) = self.pane.open.as_ref().map(|open| &open.doc) else { return };
         let view = view.clone();
         let data = self.progress_data(cx);
         let goals = self.project.manifest.goals.clone();
@@ -246,7 +250,7 @@ impl Workspace {
     /// the open document is something else. Goals that don't read yet
     /// aren't saved (the view says why).
     pub(super) fn save_progress_doc(&mut self, cx: &mut Context<Self>) -> Option<Result<(), super::SaveError>> {
-        let Some(Doc::Progress(view)) = self.open.as_ref().map(|open| &open.doc) else { return None };
+        let Some(Doc::Progress(view)) = self.pane.open.as_ref().map(|open| &open.doc) else { return None };
         let Some(goals) = view.read(cx).goals(cx) else { return Some(Ok(())) };
         if goals == self.project.manifest.goals {
             return Some(Ok(()));
@@ -261,7 +265,7 @@ impl Workspace {
     /// Whether the open document is the Progress view.
     #[cfg(test)]
     pub(crate) fn progress_view(&self) -> Option<Entity<ProgressView>> {
-        match &self.open.as_ref()?.doc {
+        match &self.pane.open.as_ref()?.doc {
             Doc::Progress(view) => Some(view.clone()),
             _ => None,
         }

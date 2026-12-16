@@ -24,6 +24,7 @@ impl Workspace {
             BinderRef::EntityType(id) => self.open_entity_type(id, focus, window, cx),
             BinderRef::Story => self.open_story(focus, window, cx),
             BinderRef::View(view) => self.open_view(view, focus, window, cx),
+            BinderRef::Manuscript(view) => self.open_manuscript(view, focus, window, cx),
             BinderRef::Finding(id) => self.open_finding(id, focus, window, cx),
             BinderRef::Event(id) => self.open_record(RecordKind::Event, id, focus, window, cx),
             BinderRef::Fact(id) => self.open_record(RecordKind::Fact, id, focus, window, cx),
@@ -33,9 +34,9 @@ impl Workspace {
             BinderRef::Settings => self.open_settings(None, focus, window, cx),
             BinderRef::Import => {}
             BinderRef::Note(path) => self.open_note(path, focus, window, cx),
+            BinderRef::Section(id) => self.open_section(id, focus, window, cx),
             other @ (BinderRef::Group(_)
             | BinderRef::EntityGroup { .. }
-            | BinderRef::Section(_)
             | BinderRef::NoteFolder(_)) => {
                 self.show_binder = true;
                 self.select_in_binder(&other, cx);
@@ -58,7 +59,7 @@ impl Workspace {
             BinderRef::EntityGroup { kind, group } => {
                 self.project.entity_type(kind).is_some_and(|ty| ty.group(group.as_str()).is_some())
             }
-            BinderRef::Story | BinderRef::View(_) => true,
+            BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) => true,
             BinderRef::Calendar(id) => self.project.calendars().get(id).is_some(),
             BinderRef::Event(id) => self.project.record::<Event>(id).is_some(),
             BinderRef::Fact(id) => self.project.record::<Fact>(id).is_some(),
@@ -84,12 +85,15 @@ impl Workspace {
     }
 
     pub(super) fn is_open(&self, item: &BinderRef) -> bool {
-        self.open.as_ref().is_some_and(|open| &open.target == item)
+        self.pane.target() == Some(item)
     }
 
     pub(super) fn open_scene(&mut self, id: Slug, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         let target = BinderRef::Scene(id.clone());
-        if self.is_open(&target) {
+        if self.show_open(&target, window, cx) {
+            if focus {
+                self.focus_open(window, cx);
+            }
             return;
         }
         let again = id.clone();
@@ -97,7 +101,7 @@ impl Workspace {
             return;
         }
         if self.resume(&target, focus, window, cx) {
-            return self.sync_findings(cx);
+            return;
         }
         let Some(scene) = self.project.scene(&id) else { return };
         let view_mode = self.view_mode;
@@ -111,53 +115,77 @@ impl Workspace {
             editor.set_checker(checker, cx);
             editor
         });
-        let subscription = cx.subscribe_in(&editor, window, |this, _, event, window, cx| match event {
-            SceneEditorEvent::Changed => {
-                this.scene_prose_changed(cx);
-                this.schedule_save(window, cx);
+        let subscription = cx.subscribe_in(&editor, window, |this, editor, event, window, cx| {
+            if event.is_request() {
+                this.lead_from(editor.entity_id(), window, cx);
             }
-            SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
-            SceneEditorEvent::SelectionChanged => cx.notify(),
-            SceneEditorEvent::OpenEntity(id) => this.open_entity(id.clone(), true, window, cx),
-            SceneEditorEvent::Finding(request) => this.on_finding_request(request, window, cx),
-            SceneEditorEvent::Create(create) => this.create_for(create, window, cx),
-            SceneEditorEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
-            SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
+            match event {
+                SceneEditorEvent::Changed => {
+                    this.scene_prose_changed(cx);
+                    this.schedule_save(window, cx);
+                }
+                SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
+                SceneEditorEvent::SelectionChanged => cx.notify(),
+                SceneEditorEvent::OpenEntity { id, to_side } => this.open_linked(id, *to_side, window, cx),
+                SceneEditorEvent::Finding(request) => this.on_finding_request(request, window, cx),
+                SceneEditorEvent::Create(create) => this.create_for(create, window, cx),
+                SceneEditorEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
+                SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
+            }
         });
         self.configure_revision(&editor, cx);
         self.restore_cursor(&target, &editor, window, cx);
-        if focus {
-            editor.update(cx, |editor, cx| editor.focus(window, cx));
-        }
         self.set_open(OpenDoc { target, doc: Doc::Scene(editor), _subscription: subscription }, cx);
         self.sync_findings(cx);
+        if focus {
+            self.focus_open(window, cx);
+        }
+    }
+
+    /// Follow a link to an entry, here or in the other pane.
+    pub(super) fn open_linked(&mut self, id: &Slug, to_side: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if to_side {
+            self.open_to_side(BinderRef::Entity(id.clone()), window, cx);
+        } else {
+            self.open_entity(id.clone(), true, window, cx);
+        }
     }
 
     /// Make `item` the open document; the previous one must be saved
     /// ([`Self::may_open`]).
     pub(super) fn set_open(&mut self, item: OpenDoc, cx: &mut Context<Self>) {
         let target = item.target.clone();
-        self.pending_save = None;
-        self.save_state = SaveState::Saved;
+        self.leave_place(cx);
+        self.pane.pending_save = None;
+        self.pane.save_state = SaveState::Saved;
         // What the view being closed remembers (the manual's place, a story
         // view's modes), for when it opens again.
         self.view_states = self.current_view_states(cx);
-        if let Some(replaced) = self.open.replace(item) {
+        if let Some(replaced) = self.pane.open.replace(item) {
             if let Some(path) = replaced.note_path() {
                 self.project.reparse_note(path);
             }
             self.keep_left(replaced, cx);
         }
-        self.sync_focus_mode(cx);
-        self.story_selection = None;
-        self.leave_inspector();
+        self.arrive();
+        self.pane.story_selection = None;
+        self.pane.inspector_anyway = false;
         self.push_sheet_staleness(cx);
+        if self.aside {
+            // Nothing follows the pane that doesn't lead.
+            return cx.notify();
+        }
+        self.sync_focus_mode(cx);
+        self.leave_inspector();
         self.select_in_binder(&target, cx);
         if target == BinderRef::Import {
             self.persist_ui_state(cx);
         } else {
-            // Opening something else closes the split view: its import is dropped.
-            self.import = None;
+            // Opening something else closes the split view: its import is
+            // dropped, unless it is in the other pane.
+            if !self.is_beside(&BinderRef::Import) {
+                self.import = None;
+            }
             self.remember_item(&target, cx);
         }
         cx.notify();
@@ -165,14 +193,14 @@ impl Workspace {
 
     /// Close the open document, dropping edits that weren't saved.
     pub(super) fn close_open(&mut self, cx: &mut Context<Self>) {
-        self.pending_save = None;
+        self.pane.pending_save = None;
         self.pending_meta.clear();
-        if let Some(path) = self.open.take().as_ref().and_then(OpenDoc::note_path) {
+        if let Some(path) = self.pane.open.take().as_ref().and_then(OpenDoc::note_path) {
             self.project.reparse_note(path);
         }
         self.import = None;
-        self.story_selection = None;
-        self.save_state = SaveState::Saved;
+        self.pane.story_selection = None;
+        self.pane.save_state = SaveState::Saved;
         self.leave_inspector();
         cx.notify();
     }
@@ -181,7 +209,7 @@ impl Workspace {
     /// opened with nothing to inspect isn't kept.
     fn leave_inspector(&mut self) {
         self.inspector_dirty = true;
-        self.inspector_anyway = false;
+        self.pane.inspector_anyway = false;
         if let Some(before) = &mut self.focus_mode {
             before.inspector_anyway = false;
         }
@@ -199,7 +227,7 @@ impl Workspace {
         self.linker = Rc::new(self.project.linker().clone());
         self.language_changed(cx);
         self.cards = codex_data::cards(&self.project);
-        if let Some(open) = &self.open {
+        if let Some(open) = &self.pane.open {
             match &open.doc {
                 Doc::Scene(editor) => {
                     let links = self.links(None);
@@ -232,6 +260,7 @@ impl Workspace {
                 | Doc::Manual(_)
                 | Doc::Settings(_)
                 | Doc::Progress(_)
+                | Doc::Manuscript(_)
                 | Doc::Import(_) => self.story_changed(cx),
             }
         }
@@ -253,8 +282,8 @@ impl Workspace {
             this.update(cx, |this, cx| {
                 this.building_checker = None;
                 this.checker = Some(checker.clone());
-                if let Some(editor) = this.prose_editor(cx) {
-                    editor.update(cx, |editor, cx| editor.set_checker(Some(checker), cx));
+                for editor in this.prose_editors(cx) {
+                    editor.update(cx, |editor, cx| editor.set_checker(Some(checker.clone()), cx));
                 }
             }).ok();
         }));

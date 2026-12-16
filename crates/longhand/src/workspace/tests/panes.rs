@@ -1,0 +1,332 @@
+//! Two panes side by side: what opens where, the pane with the keyboard
+//! leading, and the document beside following the project.
+
+use std::fs;
+use std::path::PathBuf;
+
+use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, px, size};
+use longhand_core::{Project, Slug};
+
+use super::{init, open_with_root as open, select};
+use crate::binder::{BinderRef, StoryView};
+use crate::ui_state::UiStateStore;
+use crate::workspace::{SaveState, Workspace};
+
+fn slug(s: &str) -> Slug {
+    Slug::new(s).unwrap()
+}
+
+fn scene(id: &str) -> BinderRef {
+    BinderRef::Scene(slug(id))
+}
+
+fn entity(id: &str) -> BinderRef {
+    BinderRef::Entity(slug(id))
+}
+
+/// A project with two scenes ("untitled-scene", empty and open, and
+/// "harbour") and two characters.
+fn project(dir: &tempfile::TempDir) -> PathBuf {
+    let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let chapter = project.structure.sections[0].id.clone();
+    project.create_scene(&chapter, "Harbour").unwrap();
+    project.create_entity(&slug("character"), "Mara").unwrap();
+    project.create_entity(&slug("character"), "Tobin").unwrap();
+    project.root().to_path_buf()
+}
+
+struct Novel<'a> {
+    dir: tempfile::TempDir,
+    root: PathBuf,
+    workspace: Entity<Workspace>,
+    cx: &'a mut VisualTestContext,
+}
+
+impl Novel<'_> {
+    fn go(&mut self, item: BinderRef) {
+        self.workspace.update_in(self.cx, |ws, window, cx| ws.open_item(item, true, window, cx));
+        self.cx.run_until_parked();
+    }
+
+    fn beside(&mut self, item: BinderRef) {
+        self.workspace.update_in(self.cx, |ws, window, cx| ws.open_to_side(item, window, cx));
+        self.cx.run_until_parked();
+    }
+
+    fn keys(&mut self, keys: &str) {
+        self.cx.simulate_keystrokes(keys);
+        self.cx.run_until_parked();
+    }
+
+    fn type_text(&mut self, text: &str) {
+        self.cx.simulate_input(text);
+        self.cx.run_until_parked();
+    }
+
+    /// What the left pane and the right one show, and whether the right leads.
+    fn panes(&mut self) -> (Option<BinderRef>, Option<BinderRef>, bool) {
+        self.workspace.read_with(self.cx, |ws, _| {
+            let lead = ws.pane.target().cloned();
+            let beside = ws.beside.as_ref().and_then(|pane| pane.target().cloned());
+            if ws.lead_right && ws.beside.is_some() { (beside, lead, true) } else { (lead, beside, false) }
+        })
+    }
+
+    /// The text of the pane that doesn't lead.
+    fn text_beside(&mut self) -> String {
+        self.workspace.read_with(self.cx, |ws, cx| {
+            let open = ws.beside.as_ref().unwrap().open.as_ref().unwrap();
+            open.prose(cx).unwrap().read(cx).text(cx)
+        })
+    }
+
+    fn click(&mut self, selector: &'static str) {
+        let at = self.cx.debug_bounds(selector).unwrap_or_else(|| panic!("{selector} is drawn")).center();
+        self.cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+        self.cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+        self.cx.run_until_parked();
+    }
+
+    fn save(&mut self) {
+        self.workspace.update(self.cx, |ws, cx| ws.save_now(cx));
+        self.cx.run_until_parked();
+    }
+}
+
+fn setup(cx: &mut TestAppContext) -> Novel<'_> {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(&dir);
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    cx.simulate_resize(size(px(1600.), px(900.)));
+    cx.run_until_parked();
+    Novel { dir, root, workspace, cx }
+}
+
+#[gpui::test]
+fn opens_to_the_side_and_the_keyboard_goes_there(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.type_text("Mara came in.");
+    novel.beside(entity("mara"));
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(entity("mara")), true));
+    assert!(novel.cx.debug_bounds("pane-left").is_some() && novel.cx.debug_bounds("pane-right").is_some());
+
+    novel.type_text("A pilot.");
+    novel.save();
+    assert_eq!(novel.text_beside(), "Mara came in.");
+    let sheet = fs::read_to_string(novel.root.join("codex/characters/mara.md")).unwrap();
+    assert!(sheet.contains("A pilot."), "{sheet}");
+
+    // Opening something else opens it in the pane with the keyboard.
+    novel.go(entity("tobin"));
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(entity("tobin")), true));
+    novel.beside(entity("mara"));
+    assert_eq!(novel.panes(), (Some(entity("mara")), Some(entity("tobin")), false));
+}
+
+#[gpui::test]
+fn the_pane_with_the_keyboard_leads(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.beside(scene("harbour"));
+    let shown =
+        |novel: &mut Novel| novel.workspace.read_with(novel.cx, |ws, cx| (ws.open_scene_id().cloned(), ws.target(cx)));
+    assert_eq!(shown(&mut novel), (Some(slug("harbour")), Some(scene("harbour"))));
+
+    novel.keys("f6");
+    assert_eq!(shown(&mut novel), (Some(slug("untitled-scene")), Some(scene("untitled-scene"))));
+    novel.type_text("Left.");
+    novel.click("pane-right");
+    assert_eq!(shown(&mut novel), (Some(slug("harbour")), Some(scene("harbour"))));
+    assert_eq!(novel.text_beside(), "Left.");
+    let left = fs::read_to_string(novel.root.join(super::SCENE)).unwrap();
+    assert!(left.ends_with("Left."), "what was typed is saved as the keyboard leaves: {left}");
+}
+
+#[gpui::test]
+fn a_document_is_in_one_pane_at_a_time(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.beside(entity("mara"));
+    novel.go(scene("untitled-scene"));
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(entity("mara")), false), "it goes to its pane");
+
+    // The open document, to the side: this pane goes back.
+    novel.go(scene("harbour"));
+    novel.beside(scene("harbour"));
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(scene("harbour")), true));
+}
+
+#[gpui::test]
+fn the_open_document_alone_has_nothing_to_go_beside(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.beside(scene("untitled-scene"));
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), None, false));
+}
+
+#[gpui::test]
+fn a_pane_closes(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.type_text("First.");
+    novel.beside(scene("harbour"));
+    novel.type_text("Second.");
+    novel.keys("ctrl-w");
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), None, false));
+    novel.type_text(" More.");
+    novel.save();
+    let text = |path: &str| fs::read_to_string(novel.root.join(path)).unwrap();
+    assert!(text(super::SCENE).ends_with("First. More."));
+    assert!(text("manuscript/scenes/harbour.md").ends_with("Second."));
+
+    // The button closes its own pane, whichever leads.
+    novel.beside(scene("harbour"));
+    novel.click("close-pane-left");
+    assert_eq!(novel.panes(), (Some(scene("harbour")), None, false));
+    assert!(novel.cx.debug_bounds("pane-header-left").is_none(), "one pane has no header");
+}
+
+#[gpui::test]
+fn the_binder_opens_to_the_side(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.keys("ctrl-1 down ctrl-enter");
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(scene("harbour")), true));
+    // Looking through the binder leaves a document in the other pane there.
+    novel.keys("ctrl-1 up");
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(scene("harbour")), true));
+    novel.keys("enter");
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(scene("harbour")), false));
+}
+
+#[gpui::test]
+fn a_picker_opens_to_the_side(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.keys("ctrl-shift-e");
+    assert!(novel.cx.debug_bounds("picker-side-hint").is_some());
+    novel.type_text("tobin");
+    novel.keys("ctrl-enter");
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(entity("tobin")), true));
+}
+
+#[gpui::test]
+fn a_name_opens_to_the_side(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.type_text("Mara came in.");
+    select(&novel.workspace, 1..1, novel.cx);
+    novel.keys("shift-f12");
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(entity("mara")), true));
+}
+
+#[gpui::test]
+fn the_document_beside_follows_the_project(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.type_text("Mara came in.");
+    novel.save();
+    novel.beside(entity("mara"));
+
+    // Another program writes to the scene that is beside.
+    let path = novel.root.join(super::SCENE);
+    let text = fs::read_to_string(&path).unwrap().replace("came in", "went out");
+    fs::write(&path, text).unwrap();
+    novel.workspace.update_in(novel.cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    novel.cx.run_until_parked();
+    assert_eq!(novel.text_beside(), "Mara went out.");
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(entity("mara")), true), "and nothing else moved");
+
+    // Deleting it closes its pane.
+    fs::remove_file(&path).unwrap();
+    novel.workspace.update_in(novel.cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    novel.cx.run_until_parked();
+    assert_eq!(novel.panes(), (Some(entity("mara")), None, false));
+}
+
+#[gpui::test]
+fn another_id_is_followed_in_both_panes(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.beside(entity("mara"));
+    novel
+        .workspace
+        .update(novel.cx, |ws, cx| ws.change_scene_id(&slug("untitled-scene"), &slug("arrival"), cx).unwrap());
+    novel.cx.run_until_parked();
+    assert_eq!(novel.panes(), (Some(scene("arrival")), Some(entity("mara")), true));
+    novel.keys("f6");
+    novel.type_text("Here.");
+    novel.save();
+    let text = fs::read_to_string(novel.root.join("manuscript/scenes/arrival.md")).unwrap();
+    assert!(text.ends_with("Here."), "{text}");
+}
+
+#[gpui::test]
+fn two_story_views_side_by_side(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    let view = |view| BinderRef::View(view);
+    novel.go(view(StoryView::Timeline));
+    novel.beside(view(StoryView::Threads));
+    assert_eq!(novel.panes(), (Some(view(StoryView::Timeline)), Some(view(StoryView::Threads)), true));
+    let switchers = novel.workspace.read_with(novel.cx, |ws, _| {
+        [StoryView::Timeline, StoryView::Threads].map(|view| ws.story_doc.views.switcher(view).unwrap().entity_id())
+    });
+    assert_ne!(switchers[0], switchers[1], "each has its own");
+}
+
+#[gpui::test]
+fn focus_mode_and_narrow_windows_show_one(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.beside(scene("harbour"));
+    novel.keys("ctrl-alt-z");
+    assert!(novel.cx.debug_bounds("pane-left").is_none(), "only the pane that leads");
+    novel.keys("ctrl-alt-z");
+    assert!(novel.cx.debug_bounds("pane-left").is_some());
+
+    novel.cx.simulate_resize(size(px(700.), px(700.)));
+    novel.cx.run_until_parked();
+    assert!(novel.cx.debug_bounds("pane-left").is_none(), "no room for both");
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(scene("harbour")), true), "but both are open");
+    novel.keys("f6");
+    let open = novel.workspace.read_with(novel.cx, |ws, _| ws.open_scene_id().cloned());
+    assert_eq!(open, Some(slug("untitled-scene")), "and it shows the one with the keyboard");
+}
+
+#[gpui::test]
+fn both_panes_are_back_the_next_time(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(&dir);
+    let store = dir.path().join("state.toml");
+    {
+        let (workspace, cx) = open(cx, &root, UiStateStore::at(store.clone()));
+        workspace.update_in(cx, |ws, window, cx| ws.open_to_side(entity("mara"), window, cx));
+        cx.run_until_parked();
+        cx.simulate_keystrokes("f6");
+        cx.run_until_parked();
+    }
+    let (workspace, cx) = open(cx, &root, UiStateStore::at(store));
+    let mut novel = Novel { dir, root, workspace, cx };
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(entity("mara")), false));
+    novel.type_text("Here.");
+    assert!(novel.dir.path().exists());
+    let text = novel.workspace.read_with(novel.cx, |ws, cx| ws.scene_editor().unwrap().read(cx).text(cx));
+    assert_eq!(text, "Here.", "the keyboard is where it was");
+}
+
+/// A document that can't be saved stays in its pane, which says so, and
+/// leaving the project asks about it.
+#[gpui::test]
+fn the_document_beside_can_be_in_conflict(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.type_text("Mine.");
+    let path = novel.root.join(super::SCENE);
+    let text = fs::read_to_string(&path).unwrap();
+    fs::write(&path, format!("{text}\nTheirs.")).unwrap();
+    novel.workspace.update_in(novel.cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    novel.cx.run_until_parked();
+    novel.beside(entity("mara"));
+    let state = |novel: &mut Novel| {
+        novel.workspace.read_with(novel.cx, |ws, _| {
+            let beside = ws.beside.as_ref().unwrap();
+            (matches!(beside.save_state, SaveState::Conflict), matches!(ws.pane.save_state, SaveState::Saved))
+        })
+    };
+    assert_eq!(state(&mut novel), (true, true));
+    assert_eq!(novel.text_beside(), "Mine.", "the writer's text is kept");
+    let may_leave = novel.workspace.update(novel.cx, |ws, cx| ws.save_all_to_leave(cx));
+    assert!(!may_leave);
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(entity("mara")), false), "it is the open one now");
+}

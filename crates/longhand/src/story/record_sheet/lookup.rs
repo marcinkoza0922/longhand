@@ -1,4 +1,5 @@
-//! What a record sheet needs of the project, taken when it opens and each
+//! What a record sheet (and the panel that chooses a date,
+//! `crate::date_panel`) needs of the project, taken when it opens and each
 //! time the project changes: names for references, choices for pickers,
 //! enough of the timeline to resolve a time as it's typed, staleness.
 
@@ -61,8 +62,8 @@ pub struct Lookup {
 }
 
 impl Lookup {
-    /// For the record `record` (which may not exist yet).
-    pub fn new(project: &Project, record: &RecordRef) -> Self {
+    /// For the record `record` (which may not exist yet), if it's for one.
+    pub fn new(project: &Project, record: Option<&RecordRef>) -> Self {
         let timeline = project.timeline();
         let calendars = project.calendars().clone();
 
@@ -113,8 +114,8 @@ impl Lookup {
             .collect();
         threads.sort_by_key(|t| t.name.to_lowercase());
 
-        let stale = project
-            .staleness(record)
+        let stale = record
+            .and_then(|record| project.staleness(record))
             .map(|stale| stale.scenes)
             .unwrap_or_default()
             .into_iter()
@@ -125,12 +126,12 @@ impl Lookup {
             .collect();
 
         let naming = match record {
-            RecordRef::Thread(thread) => events
+            Some(RecordRef::Thread(thread)) => events
                 .iter()
                 .filter(|e| records.get(&e.id).is_some_and(|event| event.threads.contains(thread)))
                 .map(|e| e.id.clone())
                 .collect(),
-            RecordRef::Entity(_) | RecordRef::Event(_) | RecordRef::Fact(_) => Vec::new(),
+            Some(RecordRef::Entity(_) | RecordRef::Event(_) | RecordRef::Fact(_)) | None => Vec::new(),
         };
 
         let types = Types::of(project);
@@ -169,9 +170,14 @@ impl Lookup {
         self.get(Target::Scene, id).is_some()
     }
 
-    /// Resolve an event's time as the project would (`Project::resolve_time`),
-    /// with the other records as they were when the snapshot was taken.
-    pub fn resolve(&self, spec: &TimeSpec, own: &Slug) -> Result<Span, String> {
+    pub fn calendars(&self) -> &Calendars {
+        &self.calendars
+    }
+
+    /// Resolve the time of `own` as the project would
+    /// (`Project::resolve_time`), with the other records as they were when
+    /// the snapshot was taken.
+    pub fn resolve(&self, spec: &TimeSpec, own: Option<&TimeRef>) -> Result<Span, String> {
         spec.check()?;
         if let Some(calendar) = &spec.calendar
             && self.calendars.get(calendar).is_none()
@@ -186,8 +192,9 @@ impl Lookup {
                     TimeRef::Event(id) => ("event", id, Target::Event),
                     TimeRef::Scene(id) => ("scene", id, Target::Scene),
                 };
-                if reference == TimeRef::Event(own.clone()) {
-                    return Err("An event can't be placed relative to itself.".into());
+                if Some(&reference) == own {
+                    let article = if target == Target::Event { "An" } else { "A" };
+                    return Err(format!("{article} {what} can't be placed relative to itself."));
                 }
                 if self.get(target, id.as_str()).is_none() {
                     return Err(format!("There's no {what} {id}."));
@@ -202,7 +209,7 @@ impl Lookup {
     /// A time as the writer reads it: resolved and in the default
     /// calendar, with its own calendar in brackets when that's another;
     /// or what's wrong.
-    pub fn describe(&self, spec: &TimeSpec, own: &Slug) -> Result<String, String> {
+    pub fn describe(&self, spec: &TimeSpec, own: Option<&TimeRef>) -> Result<String, String> {
         let span = self.resolve(spec, own).map_err(|e| capitalized(&e))?;
         let mut shown = self.calendars.format(&span, None);
         if let Some(calendar) = spec.calendar.as_ref().filter(|c| *c != self.calendars.default_id()) {

@@ -39,7 +39,7 @@ way in and a dropdown between them. Designed 2026-12-14, from the
   as they are ("● 1 stale" on a collapsed group).
 - **Rows that open and rows that expand.** Across the binder, a click on a
   folder row's chevron expands it, and a click on its name opens it if it
-  has anything to open (Story; later a chapter); otherwise the name
+  has anything to open (Story, the manuscript, a part or a chapter); otherwise the name
   expands it too. Enter opens, Right and Left expand and collapse, as now.
 - **The rows under Story** open the view that shows them (2026-12-15;
   before, a click on a group only expanded it, and one on an event, fact
@@ -80,14 +80,15 @@ chapter and date are cut short instead.
   shown again. Between runs, each view's UI state is kept as before.
 - **The dropdown** is the component library's searchable select, with a
   fix in the vendored copy so that it takes typing when opened by key
-  before it was ever drawn (`vendor/gpui-component/LONGHAND.md`).
+  before it was ever drawn (`vendor/gpui-component/LONGHAND.md`). Each view
+  has its own, since two views can be [side by side](../side-by-side.md).
 - The Story row and the view share a selection: whichever view is open,
   the binder marks the record selected in it, or **Story** when that is
   something else (a scene in the timeline) or nothing.
 
-## Settled here, built later
+## What isn't in it
 
-- The corkboard and outline, when they are built, are views of the
-  manuscript rather than of the story: they get the same dropdown in a
-  Manuscript document of their own, opened from the binder's Manuscript
-  row. A future relationships graph joins the Story dropdown.
+The corkboard and the outline are views of the manuscript rather than of the
+story: they have the same dropdown in [a document of their
+own](manuscript.md), opened from the binder's Manuscript row. A future
+relationships graph joins the Story dropdown.

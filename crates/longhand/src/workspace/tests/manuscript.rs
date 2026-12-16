@@ -1,0 +1,319 @@
+//! The Manuscript document: the corkboard and the outline, what is edited
+//! and moved in them, and the binder's selection going along.
+
+use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px, size};
+use longhand_core::manifest::StartupOpen;
+use longhand_core::scene::{SceneMeta, SceneStatus};
+use longhand_core::{Project, Slug};
+
+use super::{init, open_with_root as open};
+use crate::binder::{BinderRef, ManuscriptView};
+use crate::ui_state::UiStateStore;
+use crate::workspace::Workspace;
+
+fn slug(s: &str) -> Slug {
+    Slug::new(s).unwrap()
+}
+
+fn scene(id: &str) -> BinderRef {
+    BinderRef::Scene(slug(id))
+}
+
+pub(super) struct Novel<'a> {
+    _dir: tempfile::TempDir,
+    pub(super) workspace: Entity<Workspace>,
+    pub(super) cx: &'a mut VisualTestContext,
+}
+
+impl Novel<'_> {
+    pub(super) fn keys(&mut self, keys: &str) {
+        self.cx.simulate_keystrokes(keys);
+        self.cx.run_until_parked();
+    }
+
+    pub(super) fn type_text(&mut self, text: &str) {
+        self.cx.simulate_input(text);
+        self.cx.run_until_parked();
+    }
+
+    pub(super) fn click(&mut self, selector: &'static str) {
+        let at = self.cx.debug_bounds(selector).unwrap_or_else(|| panic!("{selector} is drawn")).center();
+        self.cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+        self.cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+        self.cx.run_until_parked();
+    }
+
+    /// What is open, what is selected in it and what the binder has selected.
+    pub(super) fn at(&mut self) -> (Option<BinderRef>, Option<BinderRef>, Option<BinderRef>) {
+        self.workspace.read_with(self.cx, |ws, cx| (ws.pane.target().cloned(), ws.view_selection(cx), ws.target(cx)))
+    }
+
+    pub(super) fn selected(&mut self) -> Option<BinderRef> {
+        let (_, view, binder) = self.at();
+        assert_eq!(view, binder, "the binder goes along");
+        view
+    }
+
+    pub(super) fn order(&mut self) -> Vec<String> {
+        self.workspace.read_with(self.cx, |ws, _| ws.project.structure.scenes().map(ToString::to_string).collect())
+    }
+
+    pub(super) fn meta(&mut self, id: &str) -> SceneMeta {
+        self.workspace.update(self.cx, |ws, cx| ws.save_now(cx));
+        self.cx.run_until_parked();
+        self.workspace.read_with(self.cx, |ws, _| ws.project.scene(&slug(id)).unwrap().meta().clone())
+    }
+}
+
+/// Two chapters: "untitled-scene" and "harbour" in the first, "storm" in the
+/// second.
+fn setup(cx: &mut TestAppContext) -> Novel<'_> {
+    init(cx);
+    start(cx, &[])
+}
+
+/// Open the novel, with this in its scenes.
+pub(super) fn start<'a>(cx: &'a mut TestAppContext, prose: &[(&str, &str)]) -> Novel<'a> {
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let first = project.structure.sections[0].id.clone();
+    project.create_scene(&first, "Harbour").unwrap();
+    let second = project.create_section(&slug("chapter"), "Chapter 2", None).unwrap();
+    project.create_scene(&second, "Storm").unwrap();
+    for (id, text) in prose {
+        project.save_scene_prose(&slug(id), text).unwrap();
+    }
+    let root = project.root().to_path_buf();
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    cx.simulate_resize(size(px(1400.), px(900.)));
+    cx.run_until_parked();
+    Novel { _dir: dir, workspace, cx }
+}
+
+#[gpui::test]
+fn the_manuscript_row_opens_the_view_shown_last(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.click("binder-group:manuscript");
+    let corkboard = BinderRef::Manuscript(ManuscriptView::Corkboard);
+    assert_eq!(novel.at(), (Some(corkboard), Some(scene("untitled-scene")), Some(scene("untitled-scene"))));
+    novel.keys("ctrl-alt-v o");
+    let outline = Some(BinderRef::Manuscript(ManuscriptView::Outline));
+    assert_eq!(novel.at().0, outline);
+    novel.workspace.update_in(novel.cx, |ws, window, cx| ws.open_item(scene("storm"), true, window, cx));
+    novel.click("binder-group:manuscript");
+    assert_eq!(novel.at().0, outline);
+    assert_eq!(novel.selected(), Some(scene("storm")), "at the scene the writer comes from");
+}
+
+#[gpui::test]
+fn moves_between_cards_and_opens_one(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.keys("ctrl-alt-v c right");
+    assert_eq!(novel.selected(), Some(scene("harbour")));
+    novel.keys("down");
+    assert_eq!(novel.selected(), Some(scene("storm")), "a shorter row: its last card");
+    novel.keys("up home");
+    assert_eq!(novel.selected(), Some(scene("untitled-scene")));
+    novel.keys("right");
+    novel.keys("enter");
+    assert_eq!(novel.at().0, Some(scene("harbour")));
+    novel.keys("alt-left");
+    assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Corkboard)), "Back to the board");
+    assert_eq!(novel.selected(), Some(scene("harbour")));
+}
+
+#[gpui::test]
+fn a_scene_selected_on_the_board_opens_from_the_binder(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.keys("ctrl-alt-v c right");
+    novel.click("binder-scene:harbour");
+    assert_eq!(novel.at().0, Some(scene("harbour")));
+}
+
+#[gpui::test]
+fn writes_a_synopsis_on_its_card(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.keys("ctrl-alt-v c right space");
+    // Letters, spaces and the like are text there, not the board's keys.
+    novel.type_text("The ship is late.");
+    novel.keys("escape");
+    assert_eq!(novel.meta("harbour").synopsis, "The ship is late.");
+    novel.keys("left");
+    assert_eq!(novel.selected(), Some(scene("untitled-scene")), "the keyboard is back on the board");
+    novel.click("card-synopsis-storm");
+    novel.type_text("Rain.");
+    // One that has a synopsis is selected first, then edited.
+    novel.click("card-synopsis-harbour");
+    novel.keys("right left");
+    novel.click("card-synopsis-harbour");
+    novel.type_text(" And early.");
+    assert_eq!(novel.meta("harbour").synopsis, "The ship is late. And early.");
+    assert_eq!(novel.meta("storm").synopsis, "Rain.");
+    assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Corkboard)), "saving doesn't leave the board");
+}
+
+#[gpui::test]
+fn moves_a_card_with_the_keyboard_and_the_mouse(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.keys("ctrl-alt-v c right alt-up");
+    assert_eq!(novel.order(), ["harbour", "untitled-scene", "storm"]);
+    assert_eq!(novel.selected(), Some(scene("harbour")));
+    // Onto the right half of the last card: after it, in its chapter.
+    let from = novel.cx.debug_bounds("card-harbour").unwrap().center();
+    let over = novel.cx.debug_bounds("card-storm").unwrap();
+    let to = point(over.right() - px(20.), over.center().y);
+    novel.cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    novel.cx.simulate_mouse_move(from + point(px(6.), px(0.)), MouseButton::Left, Modifiers::none());
+    novel.cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+    novel.cx.run_until_parked();
+    assert!(novel.cx.debug_bounds("board-drop-line").is_some(), "a mark shows where it goes");
+    novel.cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+    novel.cx.run_until_parked();
+    assert_eq!(novel.order(), ["untitled-scene", "storm", "harbour"]);
+    assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Corkboard)));
+}
+
+#[gpui::test]
+fn a_new_scene_is_described_where_it_was_made(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.keys("ctrl-alt-v c ctrl-n");
+    novel.type_text("A letter comes.");
+    assert_eq!(novel.order(), ["untitled-scene", "untitled-scene-2", "harbour", "storm"]);
+    assert_eq!(novel.meta("untitled-scene-2").synopsis, "A letter comes.");
+    novel.keys("ctrl-alt-v o ctrl-n");
+    novel.type_text("The letter");
+    novel.keys("enter");
+    assert_eq!(novel.meta("untitled-scene-3").title, "The letter");
+}
+
+#[gpui::test]
+fn edits_the_outlines_cells(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.keys("ctrl-alt-v o down space");
+    novel.type_text("The quay");
+    novel.keys("enter right space down enter");
+    assert_eq!(novel.meta("harbour").title, "The quay");
+    assert_ne!(novel.meta("harbour").status, SceneStatus::default(), "picked from the list");
+    novel.keys("right right right space");
+    novel.type_text("x12");
+    assert!(novel.meta("harbour").goal_words.is_none(), "not a number");
+    novel.keys("backspace backspace backspace");
+    novel.type_text("1,200");
+    novel.keys("escape");
+    assert_eq!(novel.meta("harbour").goal_words, Some(1200));
+    assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Outline)));
+}
+
+#[gpui::test]
+fn sorting_the_outline_leaves_the_manuscript_alone(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    let before = novel.order();
+    novel.keys("ctrl-alt-v o s home");
+    assert_eq!(novel.selected(), Some(scene("harbour")));
+    novel.click("outline-sort-title");
+    novel.keys("home");
+    assert_eq!(novel.selected(), Some(scene("untitled-scene")), "the other way");
+    novel.keys("s home down down");
+    assert_eq!(novel.selected(), Some(scene("storm")), "the manuscript's order again");
+    assert_eq!(novel.order(), before);
+}
+
+#[gpui::test]
+fn the_inspector_and_the_views_show_the_same(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.keys("ctrl-alt-v c right f2");
+    novel.type_text("Quay");
+    novel.keys("enter");
+    assert_eq!(novel.meta("harbour").title, "Quay");
+    novel.keys("ctrl-3");
+    let inspected = novel.workspace.read_with(novel.cx, |ws, _| ws.inspected_scene());
+    assert_eq!(inspected, Some(slug("harbour")));
+}
+
+#[gpui::test]
+fn deleting_a_card_selects_the_next(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.keys("ctrl-alt-v c right delete enter");
+    assert_eq!(novel.order(), ["untitled-scene", "storm"]);
+    assert_eq!(novel.selected(), Some(scene("storm")));
+}
+
+#[gpui::test]
+fn opens_with_the_project(cx: &mut TestAppContext) {
+    init(cx);
+    cx.update(|cx| cx.global_mut::<crate::config::Config>().startup.open = StartupOpen::Corkboard);
+    let mut novel = start(cx, &[]);
+    assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Corkboard)));
+}
+
+#[gpui::test]
+fn reads_a_chapter_and_opens_a_scene_where_it_was_clicked(cx: &mut TestAppContext) {
+    init(cx);
+    let prose = [("untitled-scene", "The *ship* came in."), ("harbour", "She ran.\n\nNobody saw her go.")];
+    let mut novel = start(cx, &prose);
+    let chapter = novel.workspace.read_with(novel.cx, |ws, _| ws.project.structure.sections[0].id.clone());
+    novel.click(format!("binder-section:{chapter}").leak());
+    assert_eq!(
+        novel.at(),
+        (Some(BinderRef::Section(chapter.clone())), None, Some(BinderRef::Section(chapter.clone())))
+    );
+    assert!(novel.cx.debug_bounds("reading-scene-harbour").is_some(), "both scenes, one after the other");
+    assert!(novel.cx.debug_bounds("reading-scene-storm").is_none(), "and no other chapter's");
+
+    // The chapter's title, then each scene's title and paragraphs.
+    let at = novel.cx.debug_bounds("reading-text-5").unwrap();
+    let place = point(at.left() + px(2.), at.bottom() - px(8.));
+    for count in [1, 2] {
+        novel.cx.simulate_event(gpui::MouseDownEvent { position: place, click_count: count, ..Default::default() });
+        novel.cx.simulate_event(gpui::MouseUpEvent { position: place, click_count: count, ..Default::default() });
+    }
+    novel.cx.run_until_parked();
+    assert_eq!(novel.at().0, Some(scene("harbour")));
+    let cursor = novel.workspace.read_with(novel.cx, |ws, cx| ws.prose_editor(cx).unwrap().read(cx).cursor(cx));
+    assert_eq!(cursor, "She ran.\n\n".len(), "at the paragraph clicked");
+    novel.keys("alt-left");
+    assert_eq!(novel.at().0, Some(BinderRef::Section(chapter)), "Back to the page");
+}
+
+#[gpui::test]
+fn reads_the_whole_novel(cx: &mut TestAppContext) {
+    init(cx);
+    let long = "A line of the story.\n\n".repeat(60);
+    let mut novel = start(cx, &["untitled-scene", "harbour", "storm"].map(|id| (id, long.as_str())));
+    let top = |novel: &mut Novel<'_>| {
+        novel.workspace.read_with(novel.cx, |ws, cx| ws.manuscript().unwrap().place(cx).map(|id| id.to_string()))
+    };
+    novel.keys("ctrl-alt-v r");
+    assert_eq!(top(&mut novel).as_deref(), Some("untitled-scene"));
+    novel.keys("] ]");
+    assert_eq!(top(&mut novel).as_deref(), Some("harbour"));
+    novel.keys("pagedown [");
+    assert_eq!(top(&mut novel).as_deref(), Some("harbour"), "first to the start of this one");
+    novel.keys("pagedown enter");
+    assert_eq!(novel.at().0, Some(scene("harbour")));
+    let cursor = novel.workspace.read_with(novel.cx, |ws, cx| ws.prose_editor(cx).unwrap().read(cx).cursor(cx));
+    assert!(cursor > 0, "at the paragraph at the top of the page");
+    // The other views show the scene read, and reading starts at the one selected.
+    novel.keys("ctrl-alt-v c end ctrl-alt-v r");
+    assert_eq!(top(&mut novel).as_deref(), Some("storm"));
+}
+
+#[gpui::test]
+fn a_chapter_read_follows_its_id_and_goes_when_deleted(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    let chapter = novel.workspace.read_with(novel.cx, |ws, _| ws.project.structure.sections[1].id.clone());
+    novel.workspace.update_in(novel.cx, |ws, window, cx| {
+        ws.open_item(BinderRef::Section(chapter.clone()), true, window, cx);
+    });
+    novel.keys("shift-f2 ctrl-a");
+    novel.type_text("two");
+    novel.keys("enter");
+    assert_eq!(novel.at().0, Some(BinderRef::Section(slug("two"))));
+    assert!(novel.cx.debug_bounds("reading-scene-storm").is_some());
+    novel.workspace.update(novel.cx, |ws, cx| {
+        ws.project.delete_section(&slug("two")).unwrap();
+        ws.structure_changed(cx);
+    });
+    novel.cx.run_until_parked();
+    assert_eq!(novel.workspace.read_with(novel.cx, |ws, _| ws.pane.target().cloned()), None);
+}

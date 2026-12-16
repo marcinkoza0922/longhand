@@ -84,7 +84,7 @@ fn rules_change_the_result_and_import_is_one_commit(cx: &mut TestAppContext) {
 
     let view = view(&workspace, cx);
     workspace.read_with(cx, |ws, cx| {
-        let open = ws.open.as_ref().unwrap();
+        let open = ws.pane.open.as_ref().unwrap();
         assert_eq!(open.target, BinderRef::Import);
         assert_eq!(ws.title_of(&open.target).as_deref(), Some("Import: Draft.md"), "the view's title");
         let rules = view.read(cx).rules(cx);
@@ -278,7 +278,7 @@ fn f1_in_the_view_opens_its_section(cx: &mut TestAppContext) {
     import_file(&write_draft(dir.path(), "Draft.md", DRAFT), cx);
     cx.simulate_keystrokes("f1");
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, cx| match &ws.open.as_ref().unwrap().doc {
+    workspace.read_with(cx, |ws, cx| match &ws.pane.open.as_ref().unwrap().doc {
         crate::workspace::Doc::Manual(view) => assert_eq!(view.read(cx).location(), "export.md#importing-a-manuscript"),
         _ => panic!("the manual isn't open"),
     });

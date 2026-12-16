@@ -105,9 +105,9 @@ fn an_entity_sheet_shows_only_its_prose_until_the_form_is_asked_for(cx: &mut Tes
         .unwrap();
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     let mara = BinderRef::Entity(longhand_core::Slug::new("mara").unwrap());
-    workspace.update_in(cx, |ws, window, cx| ws.go_to(mara, window, cx));
+    workspace.update_in(cx, |ws, window, cx| ws.go_to(mara, false, window, cx));
     cx.run_until_parked();
-    let sheet = workspace.read_with(cx, |ws, _| match ws.open.as_ref().map(|o| &o.doc) {
+    let sheet = workspace.read_with(cx, |ws, _| match ws.pane.open.as_ref().map(|o| &o.doc) {
         Some(Doc::Entity(sheet)) => sheet.clone(),
         _ => panic!("not a sheet"),
     });

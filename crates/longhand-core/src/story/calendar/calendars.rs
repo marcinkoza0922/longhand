@@ -8,7 +8,7 @@ use crate::Slug;
 use crate::story::time::{Date, Span};
 
 /// Every calendar of a project, placed on the tick line.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Calendars {
     default: Slug,
     calendars: BTreeMap<Slug, Calendar>,

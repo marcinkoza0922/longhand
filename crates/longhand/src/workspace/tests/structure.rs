@@ -130,7 +130,7 @@ fn deleting_a_scene_asks_and_commits_first(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(!root.join("manuscript/scenes/untitled-scene-2.md").exists());
     workspace.read_with(cx, |ws, _| {
-        assert!(ws.open.is_none());
+        assert!(ws.pane.open.is_none());
         assert_eq!(ws.project.structure.sections[0].scenes.len(), 1);
     });
     // The snapshot taken before deleting has the prose.

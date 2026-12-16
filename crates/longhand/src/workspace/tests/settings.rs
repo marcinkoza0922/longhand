@@ -11,12 +11,12 @@ use crate::ui_state::UiStateStore;
 use crate::workspace::{Doc, Workspace};
 
 fn open_target(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<BinderRef> {
-    workspace.read_with(cx, |ws, _| ws.open.as_ref().map(|o| o.target.clone()))
+    workspace.read_with(cx, |ws, _| ws.pane.open.as_ref().map(|o| o.target.clone()))
 }
 
 /// The open Settings' page, if Settings are open.
 fn settings_page(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<&'static str> {
-    workspace.read_with(cx, |ws, cx| match &ws.open.as_ref()?.doc {
+    workspace.read_with(cx, |ws, cx| match &ws.pane.open.as_ref()?.doc {
         Doc::Settings(view) => Some(view.read(cx).page()),
         _ => None,
     })
@@ -36,7 +36,7 @@ fn ctrl_comma_opens_settings_and_escape_goes_back(cx: &mut TestAppContext) {
     cx.simulate_input("autoc");
     cx.run_until_parked();
     workspace.read_with(cx, |ws, cx| {
-        let Some(Doc::Settings(view)) = ws.open.as_ref().map(|o| &o.doc) else { panic!("settings") };
+        let Some(Doc::Settings(view)) = ws.pane.open.as_ref().map(|o| &o.doc) else { panic!("settings") };
         assert_eq!(view.read(cx).visible().first().map(|s| s.key), Some("editor.autocorrect"));
     });
     cx.simulate_keystrokes("escape escape");
@@ -54,7 +54,7 @@ fn settings_reopen_at_their_page_and_at_startup(cx: &mut TestAppContext) {
         let (workspace, cx) = open_with_root(cx, &root, UiStateStore::at(state.clone()));
         workspace.update_in(cx, |ws, window, cx| ws.open_settings(None, true, window, cx));
         workspace.update_in(cx, |ws, window, cx| {
-            let Some(Doc::Settings(view)) = ws.open.as_ref().map(|o| &o.doc) else { panic!("settings") };
+            let Some(Doc::Settings(view)) = ws.pane.open.as_ref().map(|o| &o.doc) else { panic!("settings") };
             view.update(cx, |view, cx| view.show_page("Keyboard", window, cx));
         });
         workspace.update(cx, |ws, cx| ws.shutdown(cx));

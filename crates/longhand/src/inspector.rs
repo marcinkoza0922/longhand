@@ -23,6 +23,7 @@ use gpui_kit::component::select::{SelectItem, SelectState};
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::scene::{SceneMeta, SceneStatus};
+use longhand_core::story::Calendars;
 
 use crate::codex::Cards;
 use crate::create::Create;
@@ -35,8 +36,9 @@ mod form;
 mod render;
 mod story;
 mod subjects;
+mod time;
 pub use annotations::{AnnotationList, AnnotationRequest, AnnotationRow};
-use editing::parse_goal;
+pub(crate) use editing::parse_goal;
 pub use finding::{FindingAction, FindingInfo, PassagePlace, PassageRow, ScenePassageRow};
 pub use form::MoreFields;
 use render::{empty_note, field};
@@ -83,6 +85,8 @@ pub struct SceneInfo {
     pub findings: Vec<ScenePassageRow>,
     /// Every scene id, to read a relative time's bare id as a scene's.
     pub scenes: Rc<HashSet<Slug>>,
+    /// The novel's calendars, to read a date as it's typed.
+    pub calendars: Rc<Calendars>,
 }
 
 #[derive(Clone)]
@@ -105,6 +109,8 @@ pub enum InspectorEvent {
     SceneMetaChanged(SceneMeta),
     /// The writer opened or closed More in the scene's form.
     MoreToggled,
+    /// Choose the scene's time in a panel.
+    ChooseTime,
     /// The writer picked something to open.
     Open(BinderRef),
     /// The writer typed the name of something new in a picker.
@@ -118,7 +124,7 @@ pub enum InspectorEvent {
     MarkUpToDate(BinderRef),
 }
 
-const STATUSES: [SceneStatus; 5] =
+pub(crate) const STATUSES: [SceneStatus; 5] =
     [SceneStatus::Idea, SceneStatus::Outline, SceneStatus::Draft, SceneStatus::Revised, SceneStatus::Final];
 
 /// A row in the status select.
@@ -441,7 +447,7 @@ fn textarea_state(input: &Entity<TextareaState>, window: &Window, cx: &App) -> (
 }
 
 /// `1234567` → `1,234,567`.
-fn thousands(n: usize) -> String {
+pub(crate) fn thousands(n: usize) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (i, ch) in digits.chars().enumerate() {

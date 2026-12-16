@@ -204,7 +204,7 @@ fn settings_and_novel_settings_point_at_each_other(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     workspace.update_in(cx, |ws, window, cx| ws.open_settings(Some("dictionary"), true, window, cx));
     cx.run_until_parked();
-    let settings = workspace.read_with(cx, |ws, _| match ws.open.as_ref().map(|o| &o.doc) {
+    let settings = workspace.read_with(cx, |ws, _| match ws.pane.open.as_ref().map(|o| &o.doc) {
         Some(Doc::Settings(view)) => view.clone(),
         _ => panic!("Settings are open"),
     });

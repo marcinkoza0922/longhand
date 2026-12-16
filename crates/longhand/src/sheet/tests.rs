@@ -15,6 +15,8 @@ use super::{Control, EntitySheet, EntitySheetEvent, FocusFields, FocusProse};
 use crate::codex::{Cards, EntityCard};
 use crate::editor::ViewMode;
 
+mod dates;
+
 const CHARACTER: &str = r#"
 name = "Character"
 plural = "characters"
@@ -125,10 +127,11 @@ fn open(
                 log.borrow_mut().push(match event {
                     EntitySheetEvent::Changed => "changed".into(),
                     EntitySheetEvent::SelectionChanged => "selection".into(),
-                    EntitySheetEvent::OpenEntity(id) => format!("open {id}"),
+                    EntitySheetEvent::OpenEntity { id, .. } => format!("open {id}"),
                     EntitySheetEvent::AddToDictionary(word) => format!("learn {word}"),
                     EntitySheetEvent::MarkUpToDate(id) => format!("up to date {id}"),
                     EntitySheetEvent::Create(create) => format!("create {create:?}"),
+                    EntitySheetEvent::ChooseDate(ix) => format!("choose {ix}"),
                     EntitySheetEvent::AddAlias(id, name) => format!("alias of {id} {name}"),
                 });
             })
@@ -235,27 +238,6 @@ fn a_stored_non_number_is_flagged_but_kept(cx: &mut TestAppContext) {
     let (sheet, _log, cx) = open(cx, m, character());
     assert!(field_error(&sheet, AGE, cx).is_some());
     assert_eq!(meta(&sheet, cx).extra.get("age"), Some(&json!("about 30")));
-}
-
-#[gpui::test]
-fn dates_keep_their_calendar(cx: &mut TestAppContext) {
-    let (sheet, log, cx) = open(cx, mara(), character());
-    sheet.read_with(cx, |s, cx| match &s.fields[BORN].control {
-        Control::Line(input) => assert_eq!(input.read(cx).value(), "1158-11-02"),
-        _ => panic!(),
-    });
-    retype(&sheet, BORN, "1160", cx);
-    assert_eq!(meta(&sheet, cx).extra.get("born"), Some(&json!({ "at": "1160", "calendar": "calder" })));
-    assert!(changes(&log) > 0);
-}
-
-#[gpui::test]
-fn plain_dates_stay_plain(cx: &mut TestAppContext) {
-    let mut m = mara();
-    m.extra.insert("born".into(), json!("1158"));
-    let (sheet, _log, cx) = open(cx, m, character());
-    retype(&sheet, BORN, "1159", cx);
-    assert_eq!(meta(&sheet, cx).extra.get("born"), Some(&json!("1159")));
 }
 
 #[gpui::test]

@@ -44,7 +44,9 @@ adding scripts.
   `event:<id>`, `fact:<id>`, `thread:<id>`, `finding:<id>` (the Findings
   view with it selected), `calendar:<id>` (`gregorian`
   is the built-in one), or `view:timeline`, `view:knowledge`,
-  `view:threads`, `view:findings`, `view:progress`; or `manual:<chapter>[#<section>]` for the manual there
+  `view:threads`, `view:findings`, `view:progress`, or
+  `manuscript:corkboard`, `manuscript:outline`, `manuscript:reading`, or
+  `section:<id>` (a part or chapter to read); or `manual:<chapter>[#<section>]` for the manual there
   (`manual:keyboard.md#pickers`; `manual:` alone for its start), or
   `settings:` for Settings (`settings:"Key bindings"` at that page; with
   `--config FILE` for a broken file).

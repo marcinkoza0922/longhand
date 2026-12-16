@@ -7,7 +7,7 @@ use longhand_core::note::NotePath;
 use longhand_core::story::{Event, Fact, Thread};
 
 use super::Workspace;
-use crate::binder::{BinderRef, StoryView};
+use crate::binder::{BinderRef, ManuscriptView, StoryView};
 use crate::picker::{self, Picker, PickerItem};
 
 /// How many recent commands and items are remembered.
@@ -52,32 +52,38 @@ impl Workspace {
         }
         entries.extend(self.entity_items());
         entries.extend(self.project.notes().map(|(path, _)| (BinderRef::Note(path.clone()), note_item(path))));
+        let views = ManuscriptView::ALL.map(|v| (v, PickerItem::new(v.path()).detail("Manuscript view")));
+        entries.extend(views.map(|(v, item)| (BinderRef::Manuscript(v), item)));
         entries.extend(StoryView::ALL.map(|v| (BinderRef::View(v), PickerItem::new(v.path()).detail("Story view"))));
         let (targets, mut items): (Vec<BinderRef>, Vec<PickerItem>) = entries.into_iter().unzip();
         // Then the manual's sections, after the novel's own items.
         let (sections, manual): (Vec<String>, Vec<PickerItem>) = super::manual::manual_items(false, cx).into_iter().unzip();
         items.extend(manual);
+        // The novel's items, then the manual's sections.
         let this = cx.entity().downgrade();
-        Picker::open(
-            "Go to anything…",
-            items,
-            move |ix, window, cx| {
-                // The novel's items, then the manual's sections.
+        let pick = move |to_side: bool| {
+            let (this, targets, sections) = (this.clone(), targets.clone(), sections.clone());
+            move |ix: usize, window: &mut Window, cx: &mut App| {
                 let section = ix.checked_sub(targets.len()).and_then(|ix| sections.get(ix));
                 this.update(cx, |ws, cx| match (targets.get(ix), section) {
-                    (Some(target), _) => ws.go_to(target.clone(), window, cx),
-                    (None, Some(section)) => ws.open_manual(Some(section), true, window, cx),
+                    (Some(target), _) => ws.go_to(target.clone(), to_side, window, cx),
+                    (None, Some(section)) => {
+                        if to_side {
+                            ws.open_to_side(BinderRef::Manual, window, cx);
+                        }
+                        ws.open_manual(Some(section), true, window, cx);
+                    }
                     (None, None) => {}
                 })
-                .ok();
-            },
-            window,
-            cx,
-        );
+                .ok(); // closing
+            }
+        };
+        let picker = Picker::open("Go to anything…", items, pick(false), window, cx);
+        picker.update(cx, |picker, _| picker.set_side(pick(true)));
     }
 
     pub(super) fn on_pick_recent(&mut self, _: &picker::Recent, window: &mut Window, cx: &mut Context<Self>) {
-        let open = self.open.as_ref().map(|o| o.target.id());
+        let open = self.pane.open.as_ref().map(|o| o.target.id());
         let (targets, items) = self
             .recent_items
             .iter()
@@ -103,6 +109,7 @@ impl Workspace {
                         PickerItem::new(self.project.entity_type(id)?.name.clone()).detail("Type")
                     }
                     BinderRef::View(view) => PickerItem::new(view.path()).detail("Story view"),
+                    BinderRef::Manuscript(view) => PickerItem::new(view.path()).detail("Manuscript view"),
                     BinderRef::Note(path) if self.exists(&target) => note_item(path),
                     BinderRef::Group(_)
                     | BinderRef::EntityGroup { .. }
@@ -182,24 +189,27 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let this = cx.entity().downgrade();
-        Picker::open(
-            placeholder,
-            items,
-            move |ix, window, cx| {
+        let pick = move |to_side: bool| {
+            let (this, targets) = (this.clone(), targets.clone());
+            move |ix: usize, window: &mut Window, cx: &mut App| {
                 let Some(target) = targets.get(ix).cloned() else { return };
-                this.update(cx, |ws, cx| ws.go_to(target, window, cx)).ok();
-            },
-            window,
-            cx,
-        );
+                this.update(cx, |ws, cx| ws.go_to(target, to_side, window, cx)).ok(); // closing
+            }
+        };
+        let picker = Picker::open(placeholder, items, pick(false), window, cx);
+        picker.update(cx, |picker, _| picker.set_side(pick(true)));
     }
 
-    /// Open a scene, an entity or a type; show a section in the binder.
-    pub(super) fn go_to(&mut self, target: BinderRef, window: &mut Window, cx: &mut Context<Self>) {
+    /// Open what was picked, here or in the other pane.
+    pub(super) fn go_to(&mut self, target: BinderRef, to_side: bool, window: &mut Window, cx: &mut Context<Self>) {
         if let BinderRef::Section(_) = &target {
             self.remember_item(&target, cx);
         }
-        self.open_item(target, true, window, cx);
+        if to_side && target.opens() {
+            self.open_to_side(target, window, cx);
+        } else {
+            self.open_item(target, true, window, cx);
+        }
     }
 
     fn entity_items(&self) -> Vec<(BinderRef, PickerItem)> {
@@ -229,6 +239,7 @@ impl Workspace {
             BinderRef::Group(_) | BinderRef::EntityGroup { .. } => None,
             BinderRef::Story => Some("Story".to_owned()),
             BinderRef::View(view) => Some(view.path()),
+            BinderRef::Manuscript(view) => Some(view.path()),
             BinderRef::Calendar(id) => self.project.calendars().get(id).map(|c| format!("{} (calendar)", c.name)),
             BinderRef::Event(id) => self.project.record::<Event>(id).map(|r| r.title.clone()),
             BinderRef::Fact(id) => self.project.record::<Fact>(id).map(|r| r.statement.clone()),

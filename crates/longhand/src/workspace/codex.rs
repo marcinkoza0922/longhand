@@ -23,7 +23,10 @@ impl Workspace {
 
     pub(super) fn open_entity(&mut self, id: Slug, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         let target = BinderRef::Entity(id.clone());
-        if self.is_open(&target) {
+        if self.show_open(&target, window, cx) {
+            if focus {
+                self.focus_open(window, cx);
+            }
             return;
         }
         let again = id.clone();
@@ -46,29 +49,35 @@ impl Workspace {
             });
             sheet
         });
-        let subscription = cx.subscribe_in(&sheet, window, |this, _, event, window, cx| match event {
-            EntitySheetEvent::Changed => this.schedule_save(window, cx),
-            EntitySheetEvent::SelectionChanged => cx.notify(),
-            EntitySheetEvent::OpenEntity(id) => this.open_entity(id.clone(), true, window, cx),
-            EntitySheetEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
-            EntitySheetEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
-            EntitySheetEvent::Create(create) => this.create_for(create, window, cx),
-            EntitySheetEvent::MarkUpToDate(id) => {
-                this.mark_up_to_date(longhand_core::story::RecordRef::Entity(id.clone()), cx)
+        let subscription = cx.subscribe_in(&sheet, window, |this, sheet, event, window, cx| {
+            if event.is_request() {
+                this.lead_from(sheet.entity_id(), window, cx);
+            }
+            match event {
+                EntitySheetEvent::Changed => this.schedule_save(window, cx),
+                EntitySheetEvent::SelectionChanged => cx.notify(),
+                EntitySheetEvent::OpenEntity { id, to_side } => this.open_linked(id, *to_side, window, cx),
+                EntitySheetEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
+                EntitySheetEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
+                EntitySheetEvent::Create(create) => this.create_for(create, window, cx),
+                EntitySheetEvent::ChooseDate(ix) => this.choose_field_date(sheet, *ix, window, cx),
+                EntitySheetEvent::MarkUpToDate(id) => {
+                    this.mark_up_to_date(longhand_core::story::RecordRef::Entity(id.clone()), cx)
+                }
             }
         });
         self.restore_cursor(&target, &sheet.read(cx).body().clone(), window, cx);
-        if focus {
-            sheet.update(cx, |sheet, cx| sheet.focus(window, cx));
-        }
         self.set_open(OpenDoc { target, doc: Doc::Entity(sheet), _subscription: subscription }, cx);
+        if focus {
+            self.focus_open(window, cx);
+        }
     }
 
     pub(super) fn open_entity_type(&mut self, id: Slug, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         let target = BinderRef::EntityType(id.clone());
-        if self.is_open(&target) {
+        if self.show_open(&target, window, cx) {
             if focus {
-                self.on_focus_editor(&super::FocusEditor, window, cx);
+                self.focus_open(window, cx);
             }
             return;
         }
@@ -87,10 +96,10 @@ impl Workspace {
         let subscription = cx.subscribe_in(&editor, window, |this, _, event, window, cx| match event {
             TypeEditorEvent::Changed => this.schedule_save(window, cx),
         });
-        if focus {
-            editor.update(cx, |editor, cx| editor.focus(window, cx));
-        }
         self.set_open(OpenDoc { target, doc: Doc::Type(editor), _subscription: subscription }, cx);
+        if focus {
+            self.focus_open(window, cx);
+        }
     }
 
     /// How many sheets use a type, and each group they name.
@@ -111,7 +120,7 @@ impl Workspace {
     /// Open the entity sheet again from the project, after a change made
     /// outside it (an id refactor) left its form out of date.
     fn reopen_sheet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(BinderRef::Entity(id)) = self.open.as_ref().map(|open| open.target.clone()) else { return };
+        let Some(BinderRef::Entity(id)) = self.pane.open.as_ref().map(|open| open.target.clone()) else { return };
         let cursor = self.prose_editor(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
         self.close_open(cx);
         if self.project.entity(&id).is_some() {
@@ -127,7 +136,7 @@ impl Workspace {
     pub(super) fn target_entity(&self, cx: &App) -> Option<Slug> {
         match self.target(cx) {
             Some(BinderRef::Entity(id)) => Some(id),
-            _ => match self.open.as_ref().map(|open| &open.target) {
+            _ => match self.pane.open.as_ref().map(|open| &open.target) {
                 Some(BinderRef::Entity(id)) => Some(id.clone()),
                 _ => None,
             },
@@ -140,7 +149,7 @@ impl Workspace {
         match self.target(cx) {
             Some(BinderRef::EntityType(id) | BinderRef::EntityGroup { kind: id, .. }) => Some(id),
             Some(BinderRef::Entity(id)) => of_entity(&id),
-            _ => match self.open.as_ref().map(|open| &open.target) {
+            _ => match self.pane.open.as_ref().map(|open| &open.target) {
                 Some(BinderRef::Entity(id)) => of_entity(id),
                 Some(BinderRef::EntityType(id)) => Some(id.clone()),
                 _ => None,
@@ -186,12 +195,7 @@ impl Workspace {
             this.open_entity(id, false, window, cx);
             // After the dialog has closed and put focus back.
             cx.spawn_in(window, async move |this, cx| {
-                this.update_in(cx, |this, window, cx| {
-                    if let Some(Doc::Entity(sheet)) = this.open.as_ref().map(|open| &open.doc) {
-                        sheet.update(cx, |sheet, cx| sheet.focus(window, cx));
-                    }
-                })
-                .ok();
+                this.update_in(cx, |this, window, cx| this.focus_open(window, cx)).ok();
             })
             .detach();
             Ok(())
@@ -239,7 +243,7 @@ impl Workspace {
         self.save_now(cx);
         match self.project.set_entity_provenance(&id, Provenance::Confirmed) {
             Ok(()) => {
-                if let Some(Doc::Entity(sheet)) = self.open.as_ref().map(|open| &open.doc)
+                if let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|open| &open.doc)
                     && sheet.read(cx).id() == &id
                 {
                     sheet.update(cx, |sheet, cx| sheet.set_provenance(Provenance::Confirmed, cx));
@@ -256,7 +260,7 @@ impl Workspace {
     pub(super) fn rename_entity(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
         // An open sheet has the name field; editing it there keeps one
         // source of truth.
-        if let Some(Doc::Entity(sheet)) = self.open.as_ref().map(|open| &open.doc)
+        if let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|open| &open.doc)
             && sheet.read(cx).id() == &id
         {
             return sheet.update(cx, |sheet, cx| sheet.focus_name(window, cx));
@@ -284,12 +288,12 @@ impl Workspace {
             let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
             this.save_now(cx);
             this.project.change_entity_id(&id, &new).map_err(|e| e.to_string())?;
-            if let Some(open) = &mut this.open
+            if let Some(open) = &mut this.pane.open
                 && open.target == BinderRef::Entity(id.clone())
             {
                 open.target = BinderRef::Entity(new.clone());
             }
-            this.kept.follow(|item| (item == &BinderRef::Entity(id.clone())).then(|| BinderRef::Entity(new.clone())));
+            this.documents_moved(|item| (item == &BinderRef::Entity(id.clone())).then(|| BinderRef::Entity(new.clone())));
             // References in the open sheet's form changed on disk.
             this.reopen_sheet(window, cx);
             this.codex_changed(cx);
@@ -306,7 +310,7 @@ impl Workspace {
             let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
             this.save_now(cx);
             this.project.change_entity_type_id(&id, &new).map_err(|e| e.to_string())?;
-            if let Some(open) = &mut this.open
+            if let Some(open) = &mut this.pane.open
                 && open.target == BinderRef::EntityType(id.clone())
             {
                 open.target = BinderRef::EntityType(new.clone());
@@ -314,6 +318,7 @@ impl Workspace {
                     editor.update(cx, |editor, cx| editor.set_id(new.clone(), cx));
                 }
             }
+            this.documents_moved(|item| (item == &BinderRef::EntityType(id.clone())).then(|| BinderRef::EntityType(new.clone())));
             this.reopen_sheet(window, cx);
             this.codex_changed(cx);
             this.select_in_binder(&BinderRef::EntityType(new), cx);

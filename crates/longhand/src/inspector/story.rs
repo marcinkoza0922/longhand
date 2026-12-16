@@ -1,22 +1,19 @@
 //! The inspector's story parts (`docs/design/ui/views/README.md`,
-//! "Inspector"): a scene's time and threads in its form, the events it
-//! shows and the records based on it; an event's, fact's or thread's
+//! "Inspector"): a scene's threads in its form (its time is in [`super::time`]), the
+//! events it shows and the records based on it; an event's, fact's or thread's
 //! summary and what refers to it; and staleness, for records and entities.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::Provenance;
-use longhand_core::story::TimeSpec;
 
 use super::{Colors, Inspector, InspectorEvent, SceneInfo, Section, Subject, empty_note, field};
 use crate::binder::BinderRef;
 use crate::create::What;
 use crate::picker::{Picked, Picker, PickerItem};
-use crate::story::time_text;
 
 /// A scene a stale record was derived from, which changed since or is gone.
 #[derive(Debug, Clone, PartialEq)]
@@ -76,49 +73,7 @@ pub struct RecordInfo {
 }
 
 impl Inspector {
-    // ---- A scene's time and threads ---------------------------------------
-
-    /// Put the scene's time in its field, unless the writer is typing one
-    /// that means the same (or, with `keep_focused`, typing at all).
-    pub(super) fn load_time(&mut self, info: &SceneInfo, reset: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let input = self.time.read(cx);
-        let (focused, text) = (input.focus_handle(cx).is_focused(window), input.value());
-        let same = parse_time(&text, info).is_ok_and(|spec| same_time(spec.as_ref(), info.meta.time.as_ref()));
-        if reset || !(focused || same) {
-            let text = info.meta.time.as_ref().map(|time| time_text::format(time, |id| is_scene(id, info))).unwrap_or_default();
-            self.time.update(cx, |input, cx| input.set_value(text, window, cx));
-            self.time_error = None;
-        }
-    }
-
-    pub(super) fn on_time_event(
-        &mut self,
-        _: &Entity<InputState>,
-        event: &InputEvent,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if !matches!(event, InputEvent::Change) {
-            return;
-        }
-        let Subject::Scene(info) = &self.subject else { return };
-        let text = self.time.read(cx).value();
-        match parse_time(&text, info) {
-            Ok(spec) => {
-                self.time_error = None;
-                // Keys Longhand doesn't know survive the edit.
-                let extra = info.meta.time.as_ref().map(|t| t.extra.clone()).unwrap_or_default();
-                let spec = spec.map(|spec| TimeSpec { extra, ..spec });
-                if !same_time(spec.as_ref(), info.meta.time.as_ref()) {
-                    self.apply(|meta| meta.time = spec, cx);
-                }
-            }
-            Err(message) => {
-                self.time_error = Some(message.into());
-                cx.notify();
-            }
-        }
-    }
+    // ---- A scene's threads ------------------------------------------------
 
     fn set_threads(&mut self, threads: Vec<Slug>, cx: &mut Context<Self>) {
         self.apply(|meta| meta.threads = threads, cx);
@@ -136,16 +91,42 @@ impl Inspector {
         let available: Vec<(Slug, String)> =
             info.threads.iter().filter(|(id, _)| !info.meta.threads.contains(id)).cloned().collect();
         let items = available.iter().map(|(id, title)| PickerItem::new(title.clone()).detail(id.to_string())).collect();
+        self.ask_for_thread("Add the scene to a thread…", available, items, window, cx);
+    }
+
+    /// Ask for a thread to add the scene to or take it out of, for the
+    /// outline, which has no list to take one off.
+    pub(crate) fn pick_threads(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Subject::Scene(info) = &self.subject else { return };
+        let detail = |id: &Slug| if info.meta.threads.contains(id) { "in it: take it out" } else { "add it" };
+        let items = info.threads.iter().map(|(id, title)| PickerItem::new(title.clone()).detail(detail(id))).collect();
+        self.ask_for_thread("The scene's threads…", info.threads.clone(), items, window, cx);
+    }
+
+    fn ask_for_thread(
+        &mut self,
+        ask: &'static str,
+        available: Vec<(Slug, String)>,
+        items: Vec<PickerItem>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let this = cx.entity().downgrade();
         Picker::open_or_create(
-            "Add the scene to a thread…",
+            ask,
             items,
             "New thread",
             move |picked, _, cx| {
                 let asked = this.update(cx, |this, cx| match picked {
                     Picked::Item(ix) => {
                         let Some((id, _)) = available.get(ix).cloned() else { return };
-                        this.add_thread(id, cx);
+                        match this.scene_meta().map(|meta| meta.threads.clone()) {
+                            Some(mut threads) if threads.contains(&id) => {
+                                threads.retain(|thread| *thread != id);
+                                this.set_threads(threads, cx);
+                            }
+                            Some(_) | None => this.add_thread(id, cx),
+                        }
                     }
                     Picked::New(title) => this.create(What::Thread, title, Self::add_thread, cx),
                 });
@@ -154,37 +135,6 @@ impl Inspector {
             window,
             cx,
         );
-    }
-
-    /// The form's Time field: the text, and under it the resolved date or
-    /// what's wrong.
-    pub(super) fn render_time_field(&mut self, info: &SceneInfo, c: Colors) -> Div {
-        let note = self.time_error.clone().map(|e| (e, c.danger));
-        let shown = match (&self.time_error, &info.time) {
-            (Some(_), _) => None,
-            (None, TimeShown::Undated) => Some(h_flex().text_color(c.muted).child("Undated: not on the timeline")),
-            (None, TimeShown::Own(date)) => Some(h_flex().child(date.clone())),
-            (None, TimeShown::FromEvents(date)) => Some(
-                h_flex()
-                    .flex_wrap()
-                    .gap_x_1()
-                    .child(date.clone())
-                    .child(div().text_color(c.muted).child("(from the events it shows)")),
-            ),
-            (None, TimeShown::Wrong(why)) => Some(
-                h_flex()
-                    .items_start()
-                    .gap_1()
-                    .text_color(c.danger)
-                    .child(Icon::new(IconName::CircleAlert).xsmall().mt(px(1.)))
-                    .child(div().flex_1().min_w_0().child(why.clone())),
-            ),
-        };
-        let control = v_flex()
-            .gap_0p5()
-            .child(Input::new(&self.time).small().aria_label("Story time"))
-            .children(shown.map(|s| div().debug_selector(|| "scene-time-shown".into()).text_xs().child(s)));
-        field("Time", control, note, c)
     }
 
     /// The form's Threads field: a chip per thread (opens it, or removes
@@ -449,23 +399,4 @@ impl Inspector {
             v_flex().children(rows).into_any_element()
         })
     }
-}
-
-/// The time typed in the field: `None` when empty.
-fn parse_time(text: &str, info: &SceneInfo) -> Result<Option<TimeSpec>, String> {
-    if text.trim().is_empty() {
-        return Ok(None);
-    }
-    time_text::parse(text, |id| is_scene(id, info)).map(Some)
-}
-
-/// Whether a bare id in a relative time is a scene: a scene has it.
-fn is_scene(id: &str, info: &SceneInfo) -> bool {
-    Slug::new(id).is_ok_and(|id| info.scenes.contains(&id))
-}
-
-/// Whether two times say the same, ignoring keys Longhand doesn't know.
-fn same_time(a: Option<&TimeSpec>, b: Option<&TimeSpec>) -> bool {
-    let known = |t: &TimeSpec| TimeSpec { extra: Default::default(), ..t.clone() };
-    a.map(known) == b.map(known)
 }

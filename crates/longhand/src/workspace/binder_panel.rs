@@ -29,11 +29,16 @@ mod landing;
 mod menu;
 
 pub(super) use dragging::Dragging;
+pub(super) use landing::Landing;
 use menu::row_menu;
 
 impl Workspace {
     pub(super) fn on_binder_changed(&mut self, tree: Entity<TreeState>, window: &mut Window, cx: &mut Context<Self>) {
         let selected = tree.read(cx).selected_item().and_then(|item| BinderRef::parse(&item.id));
+        // In sight already: in the other pane, or on the corkboard.
+        if selected.as_ref().is_some_and(|item| self.is_beside(item) || self.is_manuscript_selection(item)) {
+            return;
+        }
         // Scenes, entities and notes open as the selection moves; entity types
         // open with Enter, since they are folders to move through.
         match selected {
@@ -47,6 +52,7 @@ impl Workspace {
     pub(super) fn refresh_binder(&mut self, cx: &mut Context<Self>) {
         crate::commands::LowestLevel::set(&self.project.levels().lowest().name, cx);
         self.prune_kept();
+        self.beside_dirty = true;
         let selected = self.target(cx);
         let filter = self.binder_filter.read(cx).value();
         self.keep_expanded_notes(&filter, cx);
@@ -113,13 +119,16 @@ impl Workspace {
     }
 
     pub(super) fn on_open_item(&mut self, _: &OpenItem, window: &mut Window, cx: &mut Context<Self>) {
-        // The Story row's groups open their views.
         let row = self.binder.read(cx).selected_item().and_then(|item| BinderRef::of_row(&item.id));
+        if row == Some(binder::MANUSCRIPT) {
+            return self.click_manuscript_row(window, cx);
+        }
+        // The Story row's groups open their views.
         if let Some((row, view)) = row.filter(|row| matches!(row, BinderRef::Group(_))).and_then(|r| Some((r.clone(), r.story_view()?))) {
             return self.open_story_row(row, view, window, cx);
         }
-        // Other groups and sections have nothing to open; everything else opens in the editor area.
-        if let Some(item) = self.target(cx).filter(|item| !matches!(item, BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::NoteFolder(_))) {
+        // Other groups have nothing to open; everything else opens in the editor area.
+        if let Some(item) = self.target(cx).filter(BinderRef::opens) {
             self.open_item(item, true, window, cx);
             self.on_focus_editor(&FocusEditor, window, cx);
         }
@@ -143,8 +152,14 @@ impl Workspace {
     }
 
     pub(super) fn select_in_binder(&self, item: &BinderRef, cx: &mut Context<Self>) {
-        // The Story document's views are one row.
-        let id = if matches!(item, BinderRef::View(_)) { BinderRef::Story.id() } else { item.id() };
+        // A document's views are one row.
+        let id = if matches!(item, BinderRef::View(_)) {
+            BinderRef::Story.id()
+        } else if matches!(item, BinderRef::Manuscript(_)) {
+            binder::MANUSCRIPT.id()
+        } else {
+            item.id()
+        };
         self.binder.update(cx, |tree, cx| {
             // Expands collapsed groups on the way, for items picked by name.
             tree.reveal_item(&id, ScrollStrategy::Nearest, cx);
@@ -162,7 +177,7 @@ impl Workspace {
     /// follows the open scene.
     pub(super) fn target(&self, cx: &App) -> Option<BinderRef> {
         let selected = self.binder.read(cx).selected_item().and_then(|item| BinderRef::parse(&item.id));
-        selected.or_else(|| self.open.as_ref().map(|open| open.target.clone()))
+        selected.or_else(|| self.pane.open.as_ref().map(|open| open.target.clone()))
     }
 
     /// The novel's title, and the gear that opens Novel settings (as a
@@ -229,6 +244,7 @@ impl Workspace {
         let [manuscript, codex] = crate::theme::section_colors(cx);
         let adding = self.adding();
         let empty_types = self.show_empty_types;
+        let selected_in_view = self.manuscript().and_then(|_| self.pane.story_selection.clone());
         let this = cx.entity().downgrade();
         v_flex()
             .size_full()
@@ -280,19 +296,20 @@ impl Workspace {
                             .tooltip(crate::keys::tip(message))
                     });
                     let note = notes.get(&item.id).cloned();
-                    // The Story row and those in it open their view with a
-                    // click on the name; one on the chevron, or on any other
+                    // The Manuscript and Story rows, parts and chapters, and
+                    // the rows in Story open to their view with a click on the name; one on the chevron, or on any other
                     // group, shows or hides what is in it (the tree's own
                     // click).
                     let name = div().id(("binder-name", ix)).flex_1().min_w_0().text_sm().truncate().child(item.label.clone());
-                    let name = match BinderRef::of_row(&item.id).filter(BinderRef::in_story) {
+                    let opens = BinderRef::of_row(&item.id).filter(|row| row.in_story() || opens_by_name(row, &selected_in_view));
+                    let name = match opens {
                         Some(row) => {
                             let this = this.clone();
                             name.debug_selector(|| format!("binder-{}", item.id)).on_click(move |event, window, cx| {
                                 cx.stop_propagation();
                                 let twice = event.click_count() > 1;
                                 // Gone with its window.
-                                this.update(cx, |this, cx| this.click_story_row(row.clone(), twice, window, cx)).ok();
+                                this.update(cx, |this, cx| this.click_row_name(row.clone(), twice, window, cx)).ok();
                             })
                         }
                         None => name,
@@ -337,6 +354,14 @@ impl Workspace {
                 cx,
             ))
     }
+}
+
+/// Whether a click on the name of a row outside Story is the workspace's to
+/// follow: the Manuscript row and the parts and chapters open to read, and the
+/// scene selected on the corkboard is selected in the binder already, so
+/// nothing would open it.
+fn opens_by_name(row: &BinderRef, selected_in_view: &Option<BinderRef>) -> bool {
+    *row == binder::MANUSCRIPT || matches!(row, BinderRef::Section(_)) || selected_in_view.as_ref() == Some(row)
 }
 
 /// How far in a row at this depth of the tree is.

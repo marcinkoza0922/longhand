@@ -101,7 +101,7 @@ impl Workspace {
     /// title field; editing it there keeps one source of truth.
     pub(super) fn rename_record(&mut self, kind: RecordKind, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_open(&BinderRef::story(kind, id.clone()))
-            && let Some(Doc::Record(sheet)) = self.open.as_ref().map(|open| &open.doc)
+            && let Some(Doc::Record(sheet)) = self.pane.open.as_ref().map(|open| &open.doc)
         {
             return sheet.update(cx, |sheet, cx| sheet.focus_title(window, cx));
         }
@@ -184,12 +184,13 @@ impl Workspace {
     /// so do the binder and the views.
     fn after_story_id_change(&mut self, old: &BinderRef, new: &BinderRef, window: &mut Window, cx: &mut Context<Self>) {
         let mut reopen = false;
-        if let Some(open) = &mut self.open {
+        if let Some(open) = &mut self.pane.open {
             if &open.target == old {
                 open.target = new.clone();
             }
             reopen = matches!(open.doc, Doc::Record(_) | Doc::Calendar(_) | Doc::Entity(_));
         }
+        self.documents_moved(|item| (item == old).then(|| new.clone()));
         if reopen {
             self.reopen(false, window, cx);
         }

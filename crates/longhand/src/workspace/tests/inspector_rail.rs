@@ -10,7 +10,7 @@ use crate::ui_state::UiStateStore;
 use crate::workspace::Workspace;
 
 fn go(workspace: &Entity<Workspace>, item: BinderRef, cx: &mut VisualTestContext) {
-    workspace.update_in(cx, |ws, window, cx| ws.go_to(item, window, cx));
+    workspace.update_in(cx, |ws, window, cx| ws.go_to(item, false, window, cx));
     draw(cx);
 }
 

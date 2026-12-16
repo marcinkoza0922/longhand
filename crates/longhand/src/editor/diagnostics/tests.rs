@@ -396,7 +396,7 @@ fn menu_labels(s: &mut Setup) -> Vec<Vec<String>> {
 fn the_context_menu_offers_the_fixes_under_the_cursor(cx: &mut TestAppContext) {
     let mut s = setup(cx, Preset::Standard, "A cat sat on teh mat.");
     s.set_cursor(2);
-    let paste_only: Vec<Vec<String>> = vec![vec![], vec![], vec!["Paste".into()]];
+    let paste_only: Vec<Vec<String>> = vec![vec![], vec![], vec!["Paste".into()], vec![]];
     assert_eq!(menu_labels(&mut s), paste_only, "no issue, no selection, no annotations here");
     s.set_cursor(14);
     assert_eq!(menu_labels(&mut s)[0], ["Replace with “the”", "Replace with “ten”", "Add “teh” to dictionary"]);

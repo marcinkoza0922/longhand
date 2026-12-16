@@ -68,13 +68,13 @@ fn click(row: &BinderRef, count: usize, cx: &mut VisualTestContext) {
 }
 
 fn open_target(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<BinderRef> {
-    workspace.read_with(cx, |ws, _| ws.open.as_ref().map(|open| open.target.clone()))
+    workspace.read_with(cx, |ws, _| ws.pane.open.as_ref().map(|open| open.target.clone()))
 }
 
 /// What the binder has selected, and the inspector shows.
 fn selected(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> (Option<String>, Option<BinderRef>) {
     workspace.read_with(cx, |ws, cx| {
-        (ws.binder.read(cx).selected_item().map(|item| item.id.to_string()), ws.story_selection.clone())
+        (ws.binder.read(cx).selected_item().map(|item| item.id.to_string()), ws.pane.story_selection.clone())
     })
 }
 

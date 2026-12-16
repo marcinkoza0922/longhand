@@ -39,7 +39,7 @@ fn open_item(workspace: &Entity<Workspace>, item: BinderRef, cx: &mut VisualTest
 }
 
 fn open_id(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
-    workspace.read_with(cx, |ws, _| ws.open.as_ref().map(|open| open.target.id().to_string()).unwrap_or_default())
+    workspace.read_with(cx, |ws, _| ws.pane.open.as_ref().map(|open| open.target.id().to_string()).unwrap_or_default())
 }
 
 /// The scene's details, as saved.
@@ -96,7 +96,7 @@ fn a_record_form_makes_what_it_refers_to(cx: &mut TestAppContext) {
         (ListField::LeadsTo, "Departure"),
     ] {
         workspace.update_in(cx, |ws, window, cx| {
-            let Some(Doc::Record(sheet)) = ws.open.as_ref().map(|open| &open.doc) else { panic!("no event open") };
+            let Some(Doc::Record(sheet)) = ws.pane.open.as_ref().map(|open| &open.doc) else { panic!("no event open") };
             sheet.update(cx, |sheet, cx| sheet.pick(field, window, cx));
         });
         cx.run_until_parked();

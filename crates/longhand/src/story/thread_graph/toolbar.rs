@@ -8,7 +8,7 @@ use gpui_kit::*;
 
 use super::{CONTEXT, Colors, ThreadGraph, ToggleSpacing, ZoomFit, ZoomIn, ZoomOut};
 use crate::binder::StoryView;
-use crate::story::switcher::view_title;
+use crate::view_switcher::view_title;
 use crate::story::toolbar::{ChipColors, chip, header, new_button, segmented};
 
 impl ThreadGraph {

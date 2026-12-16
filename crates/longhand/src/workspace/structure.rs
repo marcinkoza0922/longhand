@@ -38,7 +38,9 @@ impl Workspace {
         match self.project.create_scene_at(&chapter, index, "Untitled scene") {
             Ok(id) => {
                 self.structure_changed(cx);
-                self.open_scene(id, true, window, cx);
+                if !self.show_new_scene(&id, window, cx) {
+                    self.open_scene(id, true, window, cx);
+                }
             }
             Err(e) => self.report_error(e, cx),
         }
@@ -94,12 +96,12 @@ impl Workspace {
     pub(super) fn change_scene_id(&mut self, id: &Slug, new: &Slug, cx: &mut Context<Self>) -> longhand_core::Result<()> {
         self.save_now(cx);
         self.project.change_scene_id(id, new)?;
-        if let Some(open) = &mut self.open
+        if let Some(open) = &mut self.pane.open
             && open.target == BinderRef::Scene(id.clone())
         {
             open.target = BinderRef::Scene(new.clone());
         }
-        self.kept.follow(|item| (item == &BinderRef::Scene(id.clone())).then(|| BinderRef::Scene(new.clone())));
+        self.documents_moved(|item| (item == &BinderRef::Scene(id.clone())).then(|| BinderRef::Scene(new.clone())));
         self.inspector_dirty = true;
         self.persist_ui_state(cx);
         self.structure_changed(cx);
@@ -177,7 +179,7 @@ impl Workspace {
             BinderRef::Finding(id) => self.ask_to_delete_finding(id, window, cx),
             BinderRef::Note(path) | BinderRef::NoteFolder(path) => self.ask_to_delete_note(path, window, cx),
             // Nothing that can be deleted.
-            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {}
+            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {}
         }
     }
 
@@ -198,10 +200,17 @@ impl Workspace {
     /// After any change to the manuscript's structure or titles.
     pub(super) fn structure_changed(&mut self, cx: &mut Context<Self>) {
         self.notice = None;
+        // The chapter being read is gone.
+        if let Some(section @ BinderRef::Section(_)) = self.pane.target()
+            && !self.exists(section)
+        {
+            self.close_open(cx);
+        }
         self.inspector_dirty = true;
         self.review_dirty = true;
         self.update_stale(cx);
         self.refresh_binder(cx);
+        self.refresh_open_view(cx);
         self.refresh_progress(cx);
         self.schedule_commit(cx);
     }

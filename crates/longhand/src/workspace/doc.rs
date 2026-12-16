@@ -7,6 +7,7 @@ use longhand_core::note::{NoteMeta, NotePath};
 use crate::binder::BinderRef;
 use crate::editor::SceneEditor;
 use crate::manual::view::ManualView;
+use crate::manuscript::ManuscriptDoc;
 use crate::progress::ProgressView;
 use crate::sheet::EntitySheet;
 use crate::story::calendar_editor::CalendarEditor;
@@ -36,8 +37,32 @@ pub(super) enum Doc {
     Settings(Entity<crate::settings::SettingsView>),
     /// Goals, words a day and sessions (`progress`).
     Progress(Entity<ProgressView>),
+    /// The corkboard, the outline or the pages to read (`manuscript`).
+    Manuscript(ManuscriptDoc),
     /// A manuscript being imported: the split view (`import`).
     Import(Entity<crate::import::view::ImportView>),
+}
+
+impl Doc {
+    /// The entity that draws it.
+    pub(super) fn entity_id(&self) -> EntityId {
+        match self {
+            Self::Scene(v) | Self::Note(NoteDoc::Text(v)) => v.entity_id(),
+            Self::Entity(v) | Self::Note(NoteDoc::Fields { sheet: v, .. }) => v.entity_id(),
+            Self::Type(v) => v.entity_id(),
+            Self::Timeline(v) => v.entity_id(),
+            Self::Knowledge(v) => v.entity_id(),
+            Self::Threads(v) => v.entity_id(),
+            Self::Findings(v) => v.entity_id(),
+            Self::Record(v) => v.entity_id(),
+            Self::Calendar(v) => v.entity_id(),
+            Self::Manual(v) => v.entity_id(),
+            Self::Settings(v) => v.entity_id(),
+            Self::Progress(v) => v.entity_id(),
+            Self::Manuscript(doc) => doc.entity_id(),
+            Self::Import(v) => v.entity_id(),
+        }
+    }
 }
 
 pub(super) struct OpenDoc {
@@ -74,6 +99,7 @@ impl OpenDoc {
             | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
+            | Doc::Manuscript(_)
             | Doc::Import(_) => None,
         }
     }

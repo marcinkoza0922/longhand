@@ -70,6 +70,7 @@ impl Workspace {
         if let Some(editor) = self.annotated_editor() {
             self.configure_revision(&editor, cx);
         }
+        self.beside_dirty = true;
         self.inspector_dirty = true;
         self.persist_ui_state(cx);
         cx.notify();

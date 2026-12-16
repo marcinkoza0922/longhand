@@ -1,109 +1,91 @@
-# Usability (milestone 21, planned)
+# Usability (milestone 21, done)
 
-The largest of the six: the editor area stops being one document at a time,
-and the manuscript gets views of its own. In this order, and each step can
-ship alone.
+The largest of the six: the editor area stopped being one document at a
+time, and the manuscript got views of its own. What was decided is in the
+part of the design each belongs to; this is why, and what was settled on the
+way.
 
-## 1. Side-by-side panes
+## Side-by-side panes
 
-**Today.** The [layout](../ui/README.md#layout) promises tabs and splits, but
-the workspace has one open document, with one pending save and one save
-state. Looking up a character means leaving the scene.
+**Before.** The layout promised tabs and splits, but the workspace had one
+open document, one pending save and one save state. Looking up a character
+meant leaving the scene.
 
-**Plan.**
+**Now.** [Two panes at most](../ui/side-by-side.md), each with its own
+document, and the one with the keyboard leads.
 
-- **Two panes at most**, side by side, with a divider that can be dragged.
-  Each has its own document and [sheet](../ui/page-and-panels.md). What the
-  workspace keeps for the open document moves into the pane.
-- **Ways in**: **Open to the side** in the binder's menu and the editor's
-  context menu on a name, and a modifier with Enter in the binder and the
-  pickers. **Close pane** and **Focus other pane** are commands with keys.
-- **The pane with the keyboard leads**: the binder's selection, the
-  inspector, the status bar and the bottom panel follow it. What opens,
-  opens there.
-- Focus mode shows only that pane. Both panes are kept in UI state. A window
-  too narrow for two shows the one with the keyboard.
+**Settled.**
 
-**To settle.** Tabs (proposed: none; Go to recent… and Back do their work);
-the same document in both panes (proposed: not at first, opening it goes to
-the pane it is in).
+- No tabs: Go to recent… and Back do their work.
+- A document is in one pane at a time. Opening it again goes to the pane it
+  is in.
 
-## 2. Back and Forward
+## Back and Forward
 
-**Today.** Following a name, a search result or a finding has no way back
-but Go to recent…. Only the manual has Back and Forward.
+**Before.** Following a name, a search result or a finding had no way back
+but Go to recent…. Only the manual had Back and Forward.
 
-**Plan.** Each pane remembers the places visited, as document and cursor,
-and **Back** and **Forward** go through them: `Alt+Left` and `Alt+Right` in
-Standard, as in the manual, `Ctrl+O` and `Ctrl+I` in normal mode in Helix
-and Vim, the mouse's side buttons, and the Go menu. Inside the manual they
-stay the manual's. Looking through the binder with the arrow keys doesn't
-count: a place is kept once the writer types, clicks or moves the cursor in
-it.
+**Now.** [Each pane remembers the places the writer was
+in](../ui/back-and-forward.md), and looking through the binder with the
+arrows doesn't count.
 
-## 3. The corkboard and the outline
+## The corkboard and the outline
 
-**Today.** Designed in [Views](../ui/views/README.md), not built. Planning is
-done in the binder, which shows titles and word counts only.
+**Before.** Designed and not built. Planning was done in the binder, which
+shows titles and word counts only.
 
-**Plan.**
+**Now.** [The Manuscript document](../ui/views/manuscript.md), with a card or
+a row per scene, changed in place.
 
-- **The Manuscript document**, opened by clicking the name of the binder's
-  Manuscript row, with a dropdown of views, as
-  [settled for Story](../ui/views/story-switcher.md#settled-here-built-later).
-- **Corkboard**: a card per scene, under its chapter's heading: title,
-  synopsis (edited on the card), POV, status, thread colors, words against
-  the goal. Cards are dragged, or moved with `Alt` and the arrows, through
-  the same code as the [binder's](first-fixes.md#drag-and-drop-in-the-binder).
-- **Outline**: a table of scenes with status, POV, synopsis, goal, words,
-  time and threads, edited in place. Sorting by a column changes the view,
-  never the manuscript.
-- The inspector follows the selected scene. Both views join the choices of
-  [what opens with a project](../ui/README.md#startup).
+**Settled.**
 
-**To settle.** Whether chapters and parts get a synopsis, which
-`structure.toml` has no place for today.
+- Chapters and parts get no synopsis, so `structure.toml` is as it was.
+- `Alt+Up` and `Alt+Down` move a card. `Alt+Left` and `Alt+Right` went to
+  Back and Forward, which are wanted everywhere.
+- New scene on the board or in the outline stays there.
 
-## 4. Splitting and merging scenes
+## Splitting and merging scenes
 
-**Today.** Splitting is cutting, making a scene and pasting. Comments and
-revision marks on the moved text are orphaned.
+**Before.** Splitting was cutting, making a scene and pasting. Comments and
+revision marks on the moved text were orphaned.
 
-**Plan.**
+**Now.** [Two commands](../editor/split-and-merge.md) that take everything
+along, each one commit.
 
-- **Split scene here**: the text after the cursor becomes a new scene right
-  after this one, with its annotations, the status and the POV.
-- **Merge with next scene…**: joins the two, with a scene break between them
-  or not, and their annotations.
-- What refers to a merged scene follows it: events shown in it, facts and
-  findings anchored to it, times relative to it, threads.
-- Each is one commit, after a snapshot. Words that only moved between scenes
-  don't count as written or removed in the [session](../editor/writing-aids.md).
+**Settled.**
 
-**To settle.** Which scene a finding's passage or an event belongs to after
-a split, when its text doesn't say (proposed: the first).
+- After a split, what refers to the scene without saying which half stays
+  with the first.
+- Merging is within a chapter only.
+- Undo doesn't reach back past either; History does.
 
-## 5. Reading a chapter whole
+## Reading a chapter whole
 
-**Today.** A chapter can only be read scene by scene, or exported.
+**Before.** A chapter could only be read scene by scene, or exported.
 
-**Plan.** Clicking a chapter's or a part's name in the binder opens it as one
-page: its scenes one after the other, as in Rendered, with a quiet heading
-for each. It is for reading: Enter or a double-click opens the scene at that
-place, and Back returns. It is a third view of the Manuscript document, so
-the whole novel can be read the same way.
+**Now.** A click on its name in the binder opens it [as one
+page](../ui/views/manuscript.md#reading), and the whole novel can be read the
+same way.
 
-**To settle.** Editing there (proposed: later; one page over several files,
-each with its own undo and annotations, is a project of its own).
+**Settled.** No editing there. A double-click opens the scene at that word,
+and Back returns.
 
-## 6. Help with dates
+## Help with dates
 
-**Today.** Time is typed as `1182-01-14T18:00` or `after the-wedding + 2d`.
-Under it is "14 Thaw 1182 AC, 18:00", a form that can't be typed.
+**Before.** Time was typed as `1182-01-14T18:00` or `after the-wedding +
+2d`. Under it was "14 Thaw 1182 AC, 18:00", a form that couldn't be typed.
 
-**Plan.** The field also reads dates as the app writes them, with the
-calendar's month names. A button beside it opens a small panel: **On a
-date** (the calendar's own years, months and days, and an hour), **Between**,
-or **After or before** an event or scene, picked by name. The panel writes
-the same text, so files and typing don't change. It is in the scene form,
-the event sheet and the Codex's date fields.
+**Now.** [It can be](../ui/views/README.md#times-as-text), and [a
+panel](../ui/views/README.md#choosing-a-date) beside the field chooses a date
+from the calendar's own months, or an event or a scene by name.
+
+**Settled.**
+
+- What is typed is stored as it always was, so a file never depends on what
+  a month is called.
+- The panel asks for the year first, and for nothing else.
+
+## Along the way
+
+`cargo xtask shot` takes `manuscript:corkboard`, `manuscript:outline`,
+`manuscript:reading` and `section:<id>` like any other document.

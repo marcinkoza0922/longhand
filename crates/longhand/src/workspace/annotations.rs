@@ -20,7 +20,7 @@ const QUOTE_CHARS: usize = 60;
 impl Workspace {
     /// The open scene's editor: the only one that takes annotations.
     pub(super) fn annotated_editor(&self) -> Option<Entity<SceneEditor>> {
-        match &self.open.as_ref()?.doc {
+        match &self.pane.open.as_ref()?.doc {
             Doc::Scene(editor) => Some(editor.clone()),
             Doc::Entity(_)
             | Doc::Note(_)
@@ -34,6 +34,7 @@ impl Workspace {
             | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
+            | Doc::Manuscript(_)
             | Doc::Import(_) => None,
         }
     }
@@ -120,6 +121,7 @@ impl Workspace {
     /// Show an annotation in the editor, with its card.
     pub(super) fn jump_to_annotation(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let Some(editor) = self.editor_for_annotations(cx) else { return };
+        self.leave_place(cx);
         let placed = editor.update(cx, |editor, cx| {
             editor.focus(window, cx);
             editor.reveal_annotation(id, window, cx)

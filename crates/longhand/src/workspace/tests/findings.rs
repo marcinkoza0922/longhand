@@ -313,7 +313,7 @@ fn the_view_follows_decisions_and_the_binder_the_view(cx: &mut TestAppContext) {
     open(&workspace, BinderRef::Finding(id.clone()), cx);
     let shown = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
         workspace.read_with(cx, |ws, cx| {
-            let Some(Doc::Findings(view)) = ws.open.as_ref().map(|open| &open.doc) else { panic!("the findings are open") };
+            let Some(Doc::Findings(view)) = ws.pane.open.as_ref().map(|open| &open.doc) else { panic!("the findings are open") };
             let in_binder = ws.binder.read(cx).selected_item().and_then(|item| BinderRef::parse(&item.id));
             (view.read(cx).selected(), in_binder)
         })

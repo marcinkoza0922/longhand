@@ -60,6 +60,7 @@ fn scene(id: &str, title: &str) -> SceneInfo {
         based_on: Vec::new(),
         findings: Vec::new(),
         scenes: Rc::new([slug(id), slug("night-market")].into_iter().collect()),
+        calendars: Rc::default(),
     }
 }
 

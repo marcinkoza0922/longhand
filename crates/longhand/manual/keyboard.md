@@ -155,7 +155,7 @@ Pickers find something by name and take you there. They match the same way as th
 | **Search the manual…** | {picker::Manual} | Every section of this manual, by heading and text; see [Getting help](getting-started.md#getting-help) |
 | **Command palette** | {picker::Commands} | Every command; see [above](#the-command-palette) |
 
-A chapter or part picked in **Go to anything…** is shown in the binder.
+A chapter or part picked in **Go to anything…** opens as [one page to read](planning.md#reading-a-chapter-or-the-whole-novel). {picker::PickToSide} opens what is selected [in the other pane](getting-started.md#two-documents-side-by-side).
 
 ### Making what isn't listed
 <!-- keywords: create from picker, new thread, new character, add missing -->
@@ -226,11 +226,15 @@ Longhand reads the file again when you save it. **Reload keymaps** ({longhand::R
 | `TypeEditor` | A type's editor |
 | `Inspector` | The inspector |
 | `BottomPanel` | Review, Spelling and grammar, and History |
+| `Picker` | A picker's list; its field is `Picker > Input` |
 | `Search` | The bottom panel's Search tab; its results are `SearchResults`, its fields `SearchQuery > Input` and `SearchReplace > Input` |
+| `Corkboard`, `Outline`, `ReadingPage` | The [Manuscript document's](planning.md) views |
+| `SceneField` | A synopsis on its card, or a cell of the outline, while you type in it |
 | `TimelineView`, `KnowledgeView`, `ThreadGraph`, `FindingsView` | The story views |
 | `RecordSheet` | An event, a fact or a thread |
 | `CalendarEditor` | A calendar's text |
 | `Manual` | This manual |
+| `DatePanel` | The panel that [chooses a date](story.md#choosing-a-date) |
 | `ExportDialog` | The Export and project archive dialogs |
 | `ImportView` | Import manuscript's view; its pattern field is `ImportView > Input` |
 | `ScrivenerPreview` | The Scrivener import's preview |
@@ -278,6 +282,13 @@ Every command, with its key in your keymap.
 | **Rename…** | {workspace::RenameItem} |
 | **Change ID…** | {workspace::ChangeItemId} |
 | **Move scene, section or note to…** | {workspace::MoveTo} |
+| **Split scene here** | {workspace::SplitScene} |
+| **Merge with next scene…** | {workspace::MergeWithNextScene} |
+| **Open to the side** | {workspace::OpenToSide} |
+| **Go to the other pane** | {workspace::FocusOtherPane} |
+| **Close pane** | {workspace::ClosePane} |
+| **Back** | {workspace::Back} |
+| **Forward** | {workspace::Forward} |
 | **Switch editor view** | {workspace::CycleEditorView} |
 | **Toggle binder** | {workspace::ToggleBinder} |
 | **Toggle inspector** | {workspace::ToggleInspector} |
@@ -295,6 +306,9 @@ Every command, with its key in your keymap.
 | **Replace in project** | {workspace::ReplaceInProject} |
 | **Next search result** | {workspace::NextSearchResult} |
 | **Previous search result** | {workspace::PreviousSearchResult} |
+| **Open the corkboard** | {workspace::OpenCorkboard} |
+| **Open the outline** | {workspace::OpenOutline} |
+| **Read the manuscript** | {workspace::OpenReading} |
 | **Open the timeline** | {workspace::OpenTimeline} |
 | **Open the knowledge matrix** | {workspace::OpenKnowledge} |
 | **Open the thread graph** | {workspace::OpenThreads} |
@@ -331,6 +345,7 @@ Every command, with its key in your keymap.
 | **Block quote** | {scene_editor::ToggleQuote} |
 | **Insert scene break** | {scene_editor::InsertSceneBreak} |
 | **Go to entry under cursor** | {scene_editor::GoToEntity} |
+| **Open entry under cursor to the side** | {scene_editor::GoToEntityToSide} |
 | **Next spelling or grammar issue** | {scene_editor::NextDiagnostic} |
 | **Previous spelling or grammar issue** | {scene_editor::PreviousDiagnostic} |
 | **Fix spelling or grammar issue…** | {scene_editor::FixDiagnostic} |
@@ -358,12 +373,29 @@ In a Codex entry, **Go to the fields** ({entity_sheet::FocusFields}) moves from 
 | Command | Key |
 |---|---|
 | **Open item** | {workspace::OpenItem} |
+| **Open to the side** | {workspace::OpenToSide} |
 | **Filter binder** | {workspace::FilterBinder} |
 | **Move item up** | {workspace::MoveItemUp} |
 | **Move item down** | {workspace::MoveItemDown} |
 | **Delete…** | {workspace::DeleteItem} |
 
 `Up` and `Down` move (`j` and `k` in Helix and Vim), `Left` and `Right` collapse and expand (`h` and `l`). In the filter field, `Escape` clears it and `Down` moves into the tree. See [the binder](structure.md#the-binder).
+
+### The corkboard, the outline and the reading page
+
+**Corkboard and outline.** The arrow keys move between the cards or the cells (`h` `j` `k` `l` in Helix and Vim), `Home` and `End` go to the ends (`g g`, and `g e` or `G`), and `Page Up` and `Page Down` move by a page (also `Ctrl+U` and `Ctrl+D`). {workspace::MoveItemUp} and {workspace::MoveItemDown} move the selected scene, and `Delete` deletes it, after asking. `Escape` leaves a field, and from the cards or the rows goes to the binder.
+
+**Reading.** The same keys scroll, and in the Standard keymap so does `Space`.
+
+| Command | Key |
+|---|---|
+| **Corkboard, outline, reading: open the scene** | {manuscript_view::OpenSelected} |
+| **Corkboard, outline: edit the synopsis or the cell** | {manuscript_view::EditSelected} |
+| **Outline: sort by the selected column** | {manuscript_view::SortByColumn} |
+| **Reading: next scene** | {manuscript_view::NextScene} |
+| **Reading: previous scene** | {manuscript_view::PreviousScene} |
+
+See [Planning and reading](planning.md).
 
 ### The inspector
 

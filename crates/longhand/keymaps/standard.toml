@@ -70,12 +70,16 @@ context = "Workspace"
 "ctrl-alt-enter" = "workspace::MarkConfirmed"
 # The Story document: Ctrl+Alt+V, then T (timeline), K (knowledge), G
 # (threads), F (findings) or P (progress); V drops down the list of views.
+# The Manuscript document, likewise: C (corkboard), O (outline), R (reading).
 "ctrl-alt-v t" = "workspace::OpenTimeline"
 "ctrl-alt-v k" = "workspace::OpenKnowledge"
 "ctrl-alt-v g" = "workspace::OpenThreads"
 "ctrl-alt-v f" = "workspace::OpenFindings"
 "ctrl-alt-v p" = "workspace::OpenProgress"
 "ctrl-alt-v v" = "workspace::OpenStoryView"
+"ctrl-alt-v c" = "workspace::OpenCorkboard"
+"ctrl-alt-v o" = "workspace::OpenOutline"
+"ctrl-alt-v r" = "workspace::OpenReading"
 # Focus mode: only the text, dimmed away from the cursor.
 "ctrl-alt-z" = "workspace::ToggleFocusMode"
 # Zoom: the text's size on screen, leaving its size in Settings as it is.
@@ -84,6 +88,15 @@ context = "Workspace"
 "ctrl-=" = "workspace::ZoomIn"
 "ctrl--" = "workspace::ZoomOut"
 "ctrl-0" = "workspace::ResetZoom"
+# Back and Forward through the places the writer was in (the mouse's side
+# buttons do the same).
+"alt-left" = "workspace::Back"
+"alt-right" = "workspace::Forward"
+# Two panes side by side: F6 goes to the other, Ctrl+W closes this one.
+# Ctrl+Enter in the binder and the pickers, and Shift+F12 on a name, open to
+# the side.
+"f6" = "workspace::FocusOtherPane"
+"ctrl-w" = "workspace::ClosePane"
 "f2" = "workspace::RenameItem"
 "shift-f2" = "workspace::ChangeItemId"
 "ctrl-shift-m" = "workspace::MoveTo"
@@ -112,6 +125,7 @@ context = "Binder > Tree"
 "alt-down" = "workspace::MoveItemDown"
 "delete" = "workspace::DeleteItem"
 "enter" = "workspace::OpenItem"
+"ctrl-enter" = "workspace::OpenToSide"
 "ctrl-f" = "workspace::FilterBinder"
 "home" = "ui::SelectFirst"
 "end" = "ui::SelectLast"
@@ -124,6 +138,13 @@ context = "Binder > Input"
 "down" = "workspace::FocusBinder"
 
 [[section]]
+# The pickers of places to go: open the selected one in the other pane.
+context = "Picker > Input"
+
+[section.bindings]
+"ctrl-enter" = "picker::PickToSide"
+
+[[section]]
 context = "SceneEditor"
 
 [section.bindings]
@@ -132,6 +153,7 @@ context = "SceneEditor"
 "ctrl-shift-enter" = "scene_editor::InsertSceneBreak"
 "ctrl-alt-q" = "scene_editor::ToggleQuote"
 "f12" = "scene_editor::GoToEntity"
+"shift-f12" = "scene_editor::GoToEntityToSide"
 "f8" = "scene_editor::NextDiagnostic"
 "shift-f8" = "scene_editor::PreviousDiagnostic"
 # The context menu, as on right-click.
@@ -268,6 +290,81 @@ context = "FindingsView"
 "t" = "findings_view::FilterKind"
 "i" = "findings_view::ToggleInScene"
 "delete" = "workspace::DeleteFinding"
+"escape" = "workspace::FocusBinder"
+
+[[section]]
+# The corkboard: arrows move between the cards, Enter opens the scene and
+# Ctrl+Enter opens it to the side, Space writes the synopsis on the card.
+# Alt+Up and Alt+Down move the scene, as in the binder. Escape returns to
+# the binder.
+context = "Corkboard"
+
+[section.bindings]
+"up" = "manuscript_view::MoveUp"
+"down" = "manuscript_view::MoveDown"
+"left" = "manuscript_view::MoveLeft"
+"right" = "manuscript_view::MoveRight"
+"home" = "manuscript_view::MoveFirst"
+"end" = "manuscript_view::MoveLast"
+"pageup" = "manuscript_view::MovePageUp"
+"pagedown" = "manuscript_view::MovePageDown"
+"enter" = "manuscript_view::OpenSelected"
+"ctrl-enter" = "workspace::OpenToSide"
+"space" = "manuscript_view::EditSelected"
+"alt-up" = "workspace::MoveItemUp"
+"alt-down" = "workspace::MoveItemDown"
+"delete" = "workspace::DeleteItem"
+"escape" = "workspace::FocusBinder"
+
+[[section]]
+# The outline: the same keys, from cell to cell; Space edits the cell, and
+# `s` sorts by its column.
+context = "Outline"
+
+[section.bindings]
+"up" = "manuscript_view::MoveUp"
+"down" = "manuscript_view::MoveDown"
+"left" = "manuscript_view::MoveLeft"
+"right" = "manuscript_view::MoveRight"
+"home" = "manuscript_view::MoveFirst"
+"end" = "manuscript_view::MoveLast"
+"pageup" = "manuscript_view::MovePageUp"
+"pagedown" = "manuscript_view::MovePageDown"
+"enter" = "manuscript_view::OpenSelected"
+"ctrl-enter" = "workspace::OpenToSide"
+"space" = "manuscript_view::EditSelected"
+"alt-up" = "workspace::MoveItemUp"
+"alt-down" = "workspace::MoveItemDown"
+"delete" = "workspace::DeleteItem"
+"s" = "manuscript_view::SortByColumn"
+"escape" = "workspace::FocusBinder"
+
+[[section]]
+# A synopsis on a card, or a cell of the outline: Escape goes back to the
+# cards or the rows.
+context = "SceneField > Input"
+
+[section.bindings]
+"escape" = "manuscript_view::StopEditing"
+
+[[section]]
+# Reading the manuscript or a chapter: arrows scroll, Space, Page Up and Page
+# Down by a page, [ and ] go to the previous and next scene. Enter opens the
+# scene at the top of the page. Escape returns to the binder.
+context = "ReadingPage"
+
+[section.bindings]
+"up" = "manuscript_view::MoveUp"
+"down" = "manuscript_view::MoveDown"
+"space" = "manuscript_view::MovePageDown"
+"shift-space" = "manuscript_view::MovePageUp"
+"pageup" = "manuscript_view::MovePageUp"
+"pagedown" = "manuscript_view::MovePageDown"
+"home" = "manuscript_view::MoveFirst"
+"end" = "manuscript_view::MoveLast"
+"[" = "manuscript_view::PreviousScene"
+"]" = "manuscript_view::NextScene"
+"enter" = "manuscript_view::OpenSelected"
 "escape" = "workspace::FocusBinder"
 
 [[section]]

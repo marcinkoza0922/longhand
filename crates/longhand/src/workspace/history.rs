@@ -37,7 +37,7 @@ const HEAD_POLL: std::time::Duration = std::time::Duration::from_secs(3);
 impl Workspace {
     /// The open document's file, as History lists it.
     pub(super) fn history_doc(&self) -> Option<HistoryDoc> {
-        let target = &self.open.as_ref()?.target;
+        let target = &self.pane.open.as_ref()?.target;
         let (path, kind) = match target {
             BinderRef::Scene(id) => (self.project.scene_path(id), DiffKind::Entity),
             BinderRef::Entity(id) => (self.project.entity_path(id)?, DiffKind::Entity),
@@ -50,7 +50,7 @@ impl Workspace {
             BinderRef::Note(path) if path.is_plain_text() => (self.project.note_file(path), DiffKind::Lines),
             BinderRef::Note(path) => (self.project.note_file(path), DiffKind::Entity),
             BinderRef::NoteFolder(_) => return None,
-            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
+            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
                 return None;
             }
         };
@@ -66,7 +66,7 @@ impl Workspace {
             BinderRef::Finding(_) => "Finding",
             BinderRef::Note(_) => "Note",
             BinderRef::NoteFolder(_) => "",
-            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => "",
+            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => "",
         };
         let title = self.title_of(target).unwrap_or_else(|| path.clone());
         let label = if kind_label.is_empty() { title } else { format!("{kind_label} {title}") };

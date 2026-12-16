@@ -8,7 +8,8 @@ use gpui_kit::*;
 use super::doc::NoteDoc;
 use super::notes::NOTE_CONTEXT;
 use super::{
-    CONTEXT, CycleEditorView, Doc, FocusBinder, FocusEditor, FocusInspector, ToggleBinder, ToggleInspector, Workspace,
+    CONTEXT, CycleEditorView, Doc, FocusBinder, FocusEditor, FocusInspector, OpenDoc, ToggleBinder, ToggleInspector,
+    Workspace,
 };
 use crate::empty_state::{Empty, Room};
 
@@ -37,7 +38,8 @@ impl Workspace {
     }
 
     pub(super) fn on_focus_editor(&mut self, _: &FocusEditor, window: &mut Window, cx: &mut Context<Self>) {
-        match self.open.as_ref().map(|open| &open.doc) {
+        self.pane.places.visited();
+        match self.pane.open.as_ref().map(|open| &open.doc) {
             Some(Doc::Scene(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
             Some(Doc::Entity(sheet)) => sheet.update(cx, |sheet, cx| sheet.focus(window, cx)),
             Some(Doc::Note(note)) => note.focus(window, cx),
@@ -52,6 +54,7 @@ impl Workspace {
             Some(Doc::Settings(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Progress(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Import(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
+            Some(Doc::Manuscript(doc)) => doc.focus(window, cx),
             None => {}
         }
     }
@@ -72,8 +75,9 @@ impl Workspace {
         cx.notify();
     }
 
-    pub(super) fn render_editor(&self, cx: &mut Context<Self>) -> AnyElement {
-        match self.open.as_ref().map(|open| &open.doc) {
+    /// What a pane shows.
+    pub(super) fn render_doc(&self, open: Option<&OpenDoc>, cx: &mut Context<Self>) -> AnyElement {
+        match open.map(|open| &open.doc) {
             Some(Doc::Scene(editor)) => editor.clone().into_any_element(),
             Some(Doc::Entity(sheet)) => sheet.clone().into_any_element(),
             Some(Doc::Note(note)) => {
@@ -94,6 +98,7 @@ impl Workspace {
             Some(Doc::Settings(v)) => v.clone().into_any_element(),
             Some(Doc::Progress(v)) => v.clone().into_any_element(),
             Some(Doc::Import(v)) => v.clone().into_any_element(),
+            Some(Doc::Manuscript(doc)) => doc.element(),
             None => div()
                 .size_full()
                 .flex()
@@ -107,6 +112,7 @@ impl Workspace {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_panes(window, cx);
         if self.inspector_shown() {
             if self.inspector_dirty {
                 self.refresh_inspector(window, cx);
@@ -118,7 +124,7 @@ impl Render for Workspace {
         // The focused view can go away (the binder opened another item while
         // focus was in the old one); keys would then reach nothing.
         if window.focused(cx).is_none() {
-            match &self.open {
+            match &self.pane.open {
                 Some(_) => self.on_focus_editor(&FocusEditor, window, cx),
                 None => self.focus.focus(window, cx),
             }
@@ -128,9 +134,16 @@ impl Render for Workspace {
         let main = self.render_columns(&counts, window, cx);
         let root = Self::finding_actions(Self::story_doc_actions(v_flex().id("workspace"), cx), cx);
         let root = Self::note_actions(self.zoom_actions(root, cx), cx);
+        let root = Self::split_merge_actions(Self::manuscript_doc_actions(Self::pane_actions(root, cx), cx), cx);
         Self::search_actions(Self::revision_actions(root, cx), cx)
             .key_context(CONTEXT)
             .track_focus(&self.focus)
+            .on_mouse_down(MouseButton::Navigate(NavigationDirection::Back), cx.listener(|this, _, window, cx| {
+                this.on_side_button(true, window, cx);
+            }))
+            .on_mouse_down(MouseButton::Navigate(NavigationDirection::Forward), cx.listener(|this, _, window, cx| {
+                this.on_side_button(false, window, cx);
+            }))
             // Files dropped on the window go to research/, as with Add research….
             .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
                 this.add_research(paths.paths().to_vec(), window, cx);

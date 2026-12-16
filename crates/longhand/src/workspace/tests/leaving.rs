@@ -55,11 +55,11 @@ fn pause(cx: &mut VisualTestContext) {
 }
 
 fn saved(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> bool {
-    workspace.read_with(cx, |ws, _| matches!(ws.save_state, SaveState::Saved))
+    workspace.read_with(cx, |ws, _| matches!(ws.pane.save_state, SaveState::Saved))
 }
 
 fn in_conflict(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> bool {
-    workspace.read_with(cx, |ws, _| matches!(ws.save_state, SaveState::Conflict))
+    workspace.read_with(cx, |ws, _| matches!(ws.pane.save_state, SaveState::Conflict))
 }
 
 fn read(root: &Path) -> String {
@@ -127,7 +127,7 @@ fn a_failed_write_is_tried_again(cx: &mut TestAppContext) {
     cx.simulate_input("Mine.");
     fs::set_permissions(&scenes, fs::Permissions::from_mode(0o555)).unwrap();
     press("ctrl-s", cx);
-    workspace.read_with(cx, |ws, _| assert!(matches!(ws.save_state, SaveState::Failed(_))));
+    workspace.read_with(cx, |ws, _| assert!(matches!(ws.pane.save_state, SaveState::Failed(_))));
     go_to(&workspace, BinderRef::View(StoryView::Timeline), cx);
     assert!(asking(cx), "still not written");
     press("escape", cx);
@@ -176,7 +176,9 @@ fn scenes_edited_from_a_story_view_conflict_too(cx: &mut TestAppContext) {
         let (_dir, root, workspace, cx) = setup(cx);
         go_to(&workspace, BinderRef::View(StoryView::Timeline), cx);
         workspace.update_in(cx, |ws, window, cx| {
-            ws.on_story_event(&StoryEvent::Selected(Some(BinderRef::Scene(slug("untitled-scene")))), window, cx);
+            let view = ws.pane.open.as_ref().unwrap().doc.entity_id();
+            let scene = BinderRef::Scene(slug("untitled-scene"));
+            ws.on_story_event(view, &StoryEvent::Selected(Some(scene)), window, cx);
         });
         edit_synopsis(&workspace, "untitled-scene", "Mara arrives.", cx);
         change_outside(&root);

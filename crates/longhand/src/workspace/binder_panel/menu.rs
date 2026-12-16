@@ -6,10 +6,10 @@ use gpui_kit::*;
 use longhand_core::levels::Levels;
 
 use super::super::{
-    ChangeItemId, DeleteItem, DismissFinding, EditEntityType, MarkConfirmed, MarkUpToDate, MoveItemDown, MoveItemUp,
+    ChangeItemId, DeleteItem, DismissFinding, EditEntityType, MarkConfirmed, MarkUpToDate, MergeWithNextScene, MoveItemDown, MoveItemUp,
     MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEntity, NewEntityType, NewEvent, NewFact,
-    NewFinding, NewThread, OpenFindings, OpenKnowledge, OpenProgress, OpenStoryView, OpenThreads, OpenTimeline,
-    RenameItem, ReopenFinding, ResolveFinding, SetNoteTemplate, SetSessionGoal, ToggleEmptyTypes,
+    NewFinding, NewThread, OpenCorkboard, OpenFindings, OpenKnowledge, OpenOutline, OpenProgress, OpenReading, OpenStoryView, OpenThreads, OpenTimeline,
+    OpenToSide, RenameItem, ReopenFinding, ResolveFinding, SetNoteTemplate, SetSessionGoal, ToggleEmptyTypes,
 };
 use super::adding::{add_items, in_codex, in_manuscript, in_notes};
 use crate::binder::{self, BinderRef};
@@ -17,17 +17,19 @@ use crate::binder::{self, BinderRef};
 /// The menu of the row with this id. `empty_types`: the Codex's empty types
 /// are listed.
 pub(super) fn row_menu(menu: PopupMenu, row: &SharedString, levels: &Levels, empty_types: bool) -> PopupMenu {
-    match BinderRef::parse(row) {
-        Some(BinderRef::Scene(_)) | Some(BinderRef::Section(_)) => add_items(menu, &in_manuscript(levels))
-            .separator()
-            .menu("Rename…", Box::new(RenameItem))
-            .menu("Change ID…", Box::new(ChangeItemId))
-            .separator()
-            .menu("Move up", Box::new(MoveItemUp))
-            .menu("Move down", Box::new(MoveItemDown))
-            .menu("Move to…", Box::new(MoveTo))
+    let item = BinderRef::parse(row);
+    let menu = match item.as_ref().is_some_and(BinderRef::opens) {
+        true => menu.menu("Open to the side", Box::new(OpenToSide)).separator(),
+        false => menu,
+    };
+    match item {
+        Some(BinderRef::Scene(_)) => manuscript_menu(menu, levels)
+            .menu("Merge with next scene…", Box::new(MergeWithNextScene))
             .separator()
             .menu("Delete…", Box::new(DeleteItem)),
+        Some(BinderRef::Section(_)) => {
+            manuscript_menu(menu, levels).separator().menu("Delete…", Box::new(DeleteItem))
+        }
         Some(BinderRef::Entity(_)) => menu
             .menu("New entry…", Box::new(NewEntity))
             .separator()
@@ -102,8 +104,25 @@ pub(super) fn row_menu(menu: PopupMenu, row: &SharedString, levels: &Levels, emp
         _ if *row == binder::CODEX.id() => add_items(menu, &in_codex())
             .separator()
             .menu_with_check("Show empty types", empty_types, Box::new(ToggleEmptyTypes)),
+        _ if *row == binder::MANUSCRIPT.id() => add_items(menu, &in_manuscript(levels))
+            .separator()
+            .menu("Corkboard", Box::new(OpenCorkboard))
+            .menu("Outline", Box::new(OpenOutline))
+            .menu("Read", Box::new(OpenReading)),
         _ => add_items(menu, &in_manuscript(levels)),
     }
+}
+
+/// The start of the menu of a scene or a section.
+fn manuscript_menu(menu: PopupMenu, levels: &Levels) -> PopupMenu {
+    add_items(menu, &in_manuscript(levels))
+        .separator()
+        .menu("Rename…", Box::new(RenameItem))
+        .menu("Change ID…", Box::new(ChangeItemId))
+        .separator()
+        .menu("Move up", Box::new(MoveItemUp))
+        .menu("Move down", Box::new(MoveItemDown))
+        .menu("Move to…", Box::new(MoveTo))
 }
 
 /// The binder's menu for an event, fact or thread.

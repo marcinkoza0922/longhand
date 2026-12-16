@@ -37,7 +37,7 @@ fn an_empty_view_makes_its_first_record(cx: &mut TestAppContext) {
         open_view(&workspace, view, cx);
         press(button, cx);
         answer(name, cx);
-        let open = workspace.read_with(cx, |ws, _| ws.open.as_ref().unwrap().target.id().to_string());
+        let open = workspace.read_with(cx, |ws, _| ws.pane.open.as_ref().unwrap().target.id().to_string());
         assert_eq!(open, made);
     }
 }
@@ -48,7 +48,7 @@ fn an_empty_place_leads_to_its_part_of_the_manual(cx: &mut TestAppContext) {
     open_view(&workspace, StoryView::Threads, cx);
     press("empty-manual-story.md#the-thread-graph", cx);
     workspace.read_with(cx, |ws, _| {
-        assert!(matches!(ws.open.as_ref().map(|open| &open.doc), Some(Doc::Manual(_))));
+        assert!(matches!(ws.pane.open.as_ref().map(|open| &open.doc), Some(Doc::Manual(_))));
     });
 }
 

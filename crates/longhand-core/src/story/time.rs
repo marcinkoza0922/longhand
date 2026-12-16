@@ -104,7 +104,7 @@ fn field(text: &str) -> Option<u32> {
 
 /// `HH:MM` or `HH:MM:SS`. Hours are up to the calendar; minutes and
 /// seconds are always 00 to 59.
-fn parse_clock(text: &str) -> Result<(u32, u32, Option<u32>), String> {
+pub(super) fn parse_clock(text: &str) -> Result<(u32, u32, Option<u32>), String> {
     let shape = || "the time of day should be HH:MM or HH:MM:SS".to_owned();
     let fields: Vec<u32> = text.split(':').map(field).collect::<Option<_>>().ok_or_else(shape)?;
     let (hour, minute, second) = match *fields.as_slice() {

@@ -62,7 +62,10 @@ impl Workspace {
 
     pub(super) fn open_note(&mut self, path: NotePath, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         let target = BinderRef::Note(path.clone());
-        if self.is_open(&target) {
+        if self.show_open(&target, window, cx) {
+            if focus {
+                self.focus_open(window, cx);
+            }
             return;
         }
         let again = path.clone();
@@ -100,10 +103,10 @@ impl Workspace {
             body.set_checker(checker, cx);
         });
         self.restore_cursor(&target, &doc.body(cx), window, cx);
-        if focus {
-            doc.focus(window, cx);
-        }
         self.set_open(OpenDoc { target, doc: Doc::Note(doc), _subscription: subscription }, cx);
+        if focus {
+            self.focus_open(window, cx);
+        }
     }
 
     /// The type whose fields a note with a template shows.
@@ -124,15 +127,18 @@ impl Workspace {
 
     fn on_note_event(
         &mut self,
-        _: &Entity<SceneEditor>,
+        editor: &Entity<SceneEditor>,
         event: &SceneEditorEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if event.is_request() {
+            self.lead_from(editor.entity_id(), window, cx);
+        }
         match event {
             SceneEditorEvent::Changed => self.schedule_save(window, cx),
             SceneEditorEvent::SelectionChanged => cx.notify(),
-            SceneEditorEvent::OpenEntity(id) => self.open_entity(id.clone(), true, window, cx),
+            SceneEditorEvent::OpenEntity { id, to_side } => self.open_linked(id, *to_side, window, cx),
             SceneEditorEvent::Create(create) => self.create_for(create, window, cx),
             SceneEditorEvent::AddAlias(id, name) => self.add_alias(id, name, window, cx),
             SceneEditorEvent::AddToDictionary(word) => self.add_to_dictionary(word, cx),
@@ -143,18 +149,22 @@ impl Workspace {
 
     fn on_note_sheet_event(
         &mut self,
-        _: &Entity<EntitySheet>,
+        sheet: &Entity<EntitySheet>,
         event: &EntitySheetEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if event.is_request() {
+            self.lead_from(sheet.entity_id(), window, cx);
+        }
         match event {
             EntitySheetEvent::Changed => self.schedule_save(window, cx),
             EntitySheetEvent::SelectionChanged => cx.notify(),
-            EntitySheetEvent::OpenEntity(id) => self.open_entity(id.clone(), true, window, cx),
+            EntitySheetEvent::OpenEntity { id, to_side } => self.open_linked(id, *to_side, window, cx),
             EntitySheetEvent::Create(create) => self.create_for(create, window, cx),
             EntitySheetEvent::AddAlias(id, name) => self.add_alias(id, name, window, cx),
             EntitySheetEvent::AddToDictionary(word) => self.add_to_dictionary(word, cx),
+            EntitySheetEvent::ChooseDate(ix) => self.choose_field_date(sheet, *ix, window, cx),
             // A note is based on no scene, so it is never stale.
             EntitySheetEvent::MarkUpToDate(_) => {}
         }
@@ -176,7 +186,7 @@ impl Workspace {
     pub(super) fn selected_in_notes(&self, cx: &App) -> Option<BinderRef> {
         let item = match self.binder.read(cx).selected_item() {
             Some(row) => BinderRef::parse(&row.id),
-            None => self.open.as_ref().map(|open| open.target.clone()),
+            None => self.pane.open.as_ref().map(|open| open.target.clone()),
         };
         item.filter(|item| matches!(item, BinderRef::Note(_) | BinderRef::NoteFolder(_)))
     }
@@ -186,7 +196,7 @@ impl Workspace {
     pub(super) fn target_note(&self, cx: &App) -> Option<NotePath> {
         match self.selected_in_notes(cx) {
             Some(BinderRef::Note(path)) => Some(path),
-            _ => self.open.as_ref().and_then(|open| open.note_path().cloned()),
+            _ => self.pane.open.as_ref().and_then(|open| open.note_path().cloned()),
         }
     }
 
@@ -393,7 +403,7 @@ impl Workspace {
                 None
             }
         };
-        if let Some(open) = &mut self.open
+        if let Some(open) = &mut self.pane.open
             && let Some(target) = moved(&open.target)
         {
             open.target = target;
@@ -402,7 +412,7 @@ impl Workspace {
                 sheet.update(cx, |sheet, cx| sheet.set_note_name(name, cx));
             }
         }
-        self.kept.follow(moved);
+        self.documents_moved(moved);
         let follow = |id: &str| BinderRef::parse(id).as_ref().and_then(moved).map(|item| item.id());
         for id in &mut self.recent_items {
             if let Some(new) = follow(id) {

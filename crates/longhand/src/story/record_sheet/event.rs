@@ -3,14 +3,16 @@
 
 use std::collections::BTreeMap;
 
-use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::input::{InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, v_flex};
 use gpui_kit::*;
+use longhand_core::story::time::{TimeRef, TimeSpec};
 use longhand_core::story::Event;
 
 use super::{Form, ListField, Lookup, RecordSheet};
+use crate::date_panel;
 use crate::sheet::form_row;
-use crate::story::time_text;
+use crate::story::{StoryEvent, time_text};
 
 pub struct EventForm {
     pub record: Event,
@@ -64,7 +66,8 @@ impl EventForm {
 
     /// Resolve the record's time again (after the project changed).
     pub fn refresh_time(&mut self, lookup: &Lookup) {
-        self.resolved = self.record.time.as_ref().map(|time| lookup.describe(time, &self.record.id));
+        let own = TimeRef::Event(self.record.id.clone());
+        self.resolved = self.record.time.as_ref().map(|time| lookup.describe(time, Some(&own)));
     }
 }
 
@@ -81,7 +84,7 @@ impl RecordSheet {
         let text = form.time.read(cx).value().to_string();
         let parsed = match text.trim() {
             "" => Ok(None),
-            text => time_text::parse(text, |id| self.lookup.is_scene(id)).map(Some),
+            text => time_text::parse(text, self.lookup.calendars(), |id| self.lookup.is_scene(id)).map(Some),
         };
         let Form::Event(form) = &mut self.form else { return };
         match parsed {
@@ -103,6 +106,21 @@ impl RecordSheet {
             Err(message) => form.time_error = Some(message),
         }
         cx.notify();
+    }
+
+    /// The event's time as it stands, for the panel that chooses one.
+    pub fn time(&self) -> Option<(TimeRef, Option<TimeSpec>)> {
+        match &self.form {
+            Form::Event(form) => Some((TimeRef::Event(form.record.id.clone()), form.record.time.clone())),
+            Form::Fact(_) | Form::Thread(_) => None,
+        }
+    }
+
+    /// Put a time in the event's field, as if it was typed there.
+    pub fn set_time(&mut self, time: &TimeSpec, window: &mut Window, cx: &mut Context<Self>) {
+        let text = time_text::format(time, |id| self.lookup.is_scene(id));
+        let Some(input) = self.event_form().map(|form| form.time.clone()) else { return };
+        input.update(cx, |input, cx| input.replace_all(text, window, cx));
     }
 
     fn event_summary_edited(&mut self, cx: &mut Context<Self>) {
@@ -127,12 +145,17 @@ pub(super) fn render(sheet: &mut RecordSheet, cx: &mut Context<RecordSheet>) -> 
         (None, None) => div().text_color(muted).child("Undated: it comes after the dated events."),
     };
     let time = form_row("Time", cx).child(
-        v_flex().flex_1().min_w_0().gap_0p5().child(Input::new(&form.time).small()).child(status.text_xs()).child(
-            div().text_xs().text_color(muted).child(
-                "A date (1182-03-14T18:00, 1182-03, 1182), a range (1157-05 to 1157-07) or after/before an event \
+        v_flex()
+            .flex_1()
+            .min_w_0()
+            .gap_0p5()
+            .child(date_panel::field(&form.time, "Time", "event-time-choose", cx.listener(|_, _, _, cx| cx.emit(StoryEvent::ChooseTime))))
+            .child(status.text_xs())
+            .child(div().text_xs().text_color(muted).child(format!(
+                "A date ({}, 1182-03-14T18:00, 1182), a range (1157-05 to 1157-07) or after/before an event \
                  (after the-wedding + 2d; scene:<id> for a scene); then optionally in <calendar> and a \"label\".",
-            ),
-        ),
+                time_text::example(sheet.lookup.calendars()),
+            ))),
     );
     let summary = form_row("Summary", cx).child(div().flex_1().min_w_0().child(Textarea::new(&form.summary).small()));
     v_flex()

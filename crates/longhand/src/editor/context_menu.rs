@@ -14,12 +14,13 @@ use gpui_base::input as text_input;
 use gpui_kit::component::native_menu::NativeMenu;
 use gpui_kit::*;
 use longhand_core::language::{DiagnosticKind, Fix};
+use longhand_core::scene::can_split;
 
 use super::annotations::{AddComment, AddSuggestion, DontLinkHere, LinkSelectionToEntity};
 use super::diagnostics::AddWordToDictionary;
-use super::{GoToEntity, SceneEditor};
+use super::{GoToEntity, GoToEntityToSide, SceneEditor};
 use super::to_codex::{AddAlias, AddToCodex};
-use crate::workspace::{AddToFinding, NewEntity, NewFinding};
+use crate::workspace::{AddToFinding, NewEntity, NewFinding, SplitScene};
 
 actions!(
     scene_editor,
@@ -87,6 +88,7 @@ impl SceneEditor {
         }
         if name {
             notes.push(("Go to entry".into(), Box::new(GoToEntity)));
+            notes.push(("Open entry to the side".into(), Box::new(GoToEntityToSide)));
         }
 
         let mut edit: Group = Vec::new();
@@ -95,7 +97,12 @@ impl SceneEditor {
             edit.push(("Copy".into(), Box::new(text_input::Copy)));
         }
         edit.push(("Paste".into(), Box::new(text_input::Paste)));
-        vec![fixes, notes, edit]
+        let mut scene: Group = Vec::new();
+        // Only scenes have annotations.
+        if annotations && selection.is_empty() && can_split(&self.text, at) {
+            scene.push(("Split scene here".into(), Box::new(SplitScene)));
+        }
+        vec![fixes, notes, edit, scene]
     }
 
     /// The menu for where the cursor is.

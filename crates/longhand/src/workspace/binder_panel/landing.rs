@@ -22,7 +22,7 @@ pub(super) struct Over {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Landing {
+pub(in crate::workspace) enum Landing {
     /// A scene, at this place in a section once it is out of where it was.
     Scene { section: Slug, at: usize },
     /// A section, before or after another and what is in it.
@@ -192,7 +192,7 @@ impl Workspace {
     }
 
     /// Put `item` where it was dropped.
-    pub(super) fn land(&mut self, item: &BinderRef, landing: Landing, cx: &mut Context<Self>) {
+    pub(in crate::workspace) fn land(&mut self, item: &BinderRef, landing: Landing, cx: &mut Context<Self>) {
         let moved = match (item, landing) {
             (BinderRef::Scene(scene), Landing::Scene { section, at }) => {
                 self.project.place_scene(scene, Some((&section, at)))

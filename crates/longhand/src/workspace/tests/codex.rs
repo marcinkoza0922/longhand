@@ -59,7 +59,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
 }
 
 fn open_target(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<BinderRef> {
-    workspace.read_with(cx, |ws, _| ws.open.as_ref().map(|open| open.target.clone()))
+    workspace.read_with(cx, |ws, _| ws.pane.open.as_ref().map(|open| open.target.clone()))
 }
 
 /// Select an item in the binder, with focus in the binder as when the
@@ -76,7 +76,7 @@ fn selecting_an_entity_in_the_binder_opens_its_sheet(cx: &mut TestAppContext) {
     select(&workspace, BinderRef::Entity(slug("mara-voss")), cx);
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("mara-voss"))));
     workspace.read_with(cx, |ws, cx| {
-        let Some(Doc::Entity(sheet)) = ws.open.as_ref().map(|o| &o.doc) else { panic!("not a sheet") };
+        let Some(Doc::Entity(sheet)) = ws.pane.open.as_ref().map(|o| &o.doc) else { panic!("not a sheet") };
         assert_eq!(sheet.read(cx).prose(cx), "A smuggler's daughter.\n");
     });
 
@@ -126,7 +126,7 @@ fn the_open_entity_is_restored(cx: &mut TestAppContext) {
     let state = dir.path().join("state/ui.toml");
     {
         let (workspace, cx) = open(cx, &root, UiStateStore::at(state.clone()));
-        workspace.update_in(cx, |ws, window, cx| ws.go_to(BinderRef::Entity(slug("tobin")), window, cx));
+        workspace.update_in(cx, |ws, window, cx| ws.go_to(BinderRef::Entity(slug("tobin")), false, window, cx));
         workspace.update(cx, |ws, cx| ws.shutdown(cx));
     }
     let (workspace, cx) = open(cx, &root, UiStateStore::at(state));
@@ -223,7 +223,7 @@ fn deleting_an_entity_asks_and_commits_first(cx: &mut TestAppContext) {
     assert!(!root.join("codex/characters/tobin.md").exists());
     assert_ne!(head_summary(&root), "Created project", "a snapshot was committed first");
     workspace.read_with(cx, |ws, _| {
-        assert!(ws.open.is_none());
+        assert!(ws.pane.open.is_none());
         assert!(ws.project.entity(&slug("tobin")).is_none());
     });
 }
@@ -277,7 +277,7 @@ fn go_to_entity_follows_a_name_in_the_prose(cx: &mut TestAppContext) {
 
     // A sheet doesn't link its own name; other names are linked.
     workspace.read_with(cx, |ws, cx| {
-        let Some(Doc::Entity(sheet)) = ws.open.as_ref().map(|o| &o.doc) else { panic!("not a sheet") };
+        let Some(Doc::Entity(sheet)) = ws.pane.open.as_ref().map(|o| &o.doc) else { panic!("not a sheet") };
         let body = sheet.read(cx).body().read(cx);
         assert_eq!(body.mention_at(0), None, "its own name");
         assert_eq!(body.mention_at(17), Some(slug("mara-voss")));
@@ -389,7 +389,7 @@ fn entities_are_listed_and_moved_in_groups(cx: &mut TestAppContext) {
     let text = fs::read_to_string(root.join(MARA)).unwrap();
     assert!(text.contains("group: main") && text.contains("provenance: human"), "{text}");
     workspace.read_with(cx, |ws, cx| {
-        let Some(Doc::Entity(sheet)) = ws.open.as_ref().map(|o| &o.doc) else { panic!("not a sheet") };
+        let Some(Doc::Entity(sheet)) = ws.pane.open.as_ref().map(|o| &o.doc) else { panic!("not a sheet") };
         assert_eq!(sheet.read(cx).meta(cx).group.as_deref(), Some("main"));
     });
 

@@ -117,7 +117,7 @@ impl Workspace {
     /// The documents in `scope`, with the open one as it is in the editor.
     pub(super) fn search_corpus(&self, scope: Scope, cx: &App) -> Corpus {
         let mut corpus = Corpus::build(&self.project, scope);
-        let Some(open) = &self.open else { return corpus };
+        let Some(open) = &self.pane.open else { return corpus };
         match (&open.target, &open.doc) {
             (BinderRef::Scene(id), Doc::Scene(editor)) => {
                 corpus.set_text(&DocRef::Scene(id.clone()), &Field::Prose, editor.read(cx).text(cx));
@@ -239,6 +239,7 @@ impl Workspace {
             self.search_changed(cx);
             return self.report("That document is gone.".into(), cx);
         }
+        self.leave_place(cx);
         self.open_item(item.clone(), !keep_panel, window, cx);
         if !self.is_open(&item) {
             // The open document has edits that can't be saved: it asks.
