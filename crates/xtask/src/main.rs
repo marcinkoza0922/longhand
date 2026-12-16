@@ -58,6 +58,7 @@ Commands:
       --wait SECONDS         How long the app gets before the shot (default 4; without a
                              window that is the app's own clock, which runs fast)
       --scale N              Device pixels per pixel (default 1), to see details
+      --size WxH             The window's size (default 1280x820)
       --window               Open a real window and shoot that with Spectacle (KDE), for
                              the title bar, the desktop's scaling or animations
       --annotation ID        In a scene, show this annotation with its hover card

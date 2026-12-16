@@ -32,12 +32,15 @@ const WAIT: &str = "LONGHAND_SHOT_WAIT";
 const WATCH: &str = "LONGHAND_SHOT_WATCH";
 /// Device pixels per pixel.
 const SCALE: &str = "LONGHAND_SHOT_SCALE";
+/// The window's size, in pixels.
+const WIDTH: &str = "LONGHAND_SHOT_WIDTH";
+const HEIGHT: &str = "LONGHAND_SHOT_HEIGHT";
 
 /// The app's clock moves this much at a time, then whatever is due runs.
 const TICK: Duration = Duration::from_millis(20);
 
 fn number(name: &str, default: f32) -> f32 {
-    env::var(name).map_or(default, |v| v.parse().unwrap_or_else(|_| panic!("{name}: {v:?} isn't a number")))
+    env::var(name).map_or(default, |v| v.parse().expect("`cargo xtask shot` sets numbers"))
 }
 
 #[test]
@@ -62,7 +65,7 @@ fn shoot() {
         }
     });
     let window = cx
-        .open_window(size(px(1280.), px(820.)), move |window, cx| {
+        .open_window(size(px(number(WIDTH, 1280.)), px(number(HEIGHT, 820.))), move |window, cx| {
             let app = cx.new(|cx| LonghandApp::new(project, window, cx));
             cx.new(|cx| gpui_kit::base::Root::new(app, window, cx))
         })

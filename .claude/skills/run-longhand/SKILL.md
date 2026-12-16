@@ -56,6 +56,7 @@ adding scripts.
 - `--wait` (seconds, default 4) is how long the app gets before the shot, on
   its own clock, which runs fast.
 - `--scale 2` draws two pixels for each, to see details.
+- `--size 900x500` shoots a smaller (or larger) window than 1280x820.
 - `--annotation <id>` shows that annotation of the open scene with its hover
   card (the app reads `LONGHAND_SHOW_ANNOTATION`), wherever it is in the text;
   `--annotation finding:<id>` goes to a finding's first passage.

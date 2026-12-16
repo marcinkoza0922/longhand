@@ -33,6 +33,8 @@ pub(super) fn shoot(mut command: Command, args: &ShotArgs, external: &External, 
         .env("LONGHAND_SHOT", png)
         .env("LONGHAND_SHOT_WAIT", args.wait.as_secs_f64().to_string())
         .env("LONGHAND_SHOT_SCALE", args.scale.to_string())
+        .env("LONGHAND_SHOT_WIDTH", args.size.0.to_string())
+        .env("LONGHAND_SHOT_HEIGHT", args.size.1.to_string())
         .stdout(fs::File::create(log)?)
         .stderr(Stdio::from(fs::File::options().append(true).open(log)?));
     if !external.is_empty() {

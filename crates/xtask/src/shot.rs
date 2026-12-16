@@ -31,6 +31,8 @@ pub(crate) struct ShotArgs {
     window: bool,
     /// Device pixels per pixel, without a window.
     scale: f32,
+    /// How large the app's window would be, without one.
+    size: (u16, u16),
     /// An annotation to show, with its card.
     annotation: Option<String>,
     /// Inspector sections to collapse (or, with `+`, expand).

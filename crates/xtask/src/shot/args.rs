@@ -22,6 +22,7 @@ impl ShotArgs {
             wait: Duration::from_secs(4),
             window: false,
             scale: 1.,
+            size: (1280, 820),
             annotation: None,
             collapse: None,
             keys: None,
@@ -94,6 +95,11 @@ impl ShotArgs {
                     parsed.wait = Duration::from_secs_f64(seconds.max(0.));
                 }
                 "--window" => parsed.window = true,
+                "--size" => {
+                    let size = value("--size")?;
+                    let size = size.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)));
+                    parsed.size = size.filter(|(w, h)| *w >= 200 && *h >= 200).ok_or("--size takes WIDTHxHEIGHT")?;
+                }
                 "--scale" => {
                     let scale: f32 = value("--scale")?.parse().map_err(|_| "--scale takes a number")?;
                     if !(0.5..=4.).contains(&scale) {

@@ -17,6 +17,10 @@ fn parses_shot_arguments() {
     assert!(ShotArgs::parse(&args(&["mara-voss"])).is_err());
     assert!(ShotArgs::parse(&args(&["--view", "fancy"])).is_err());
     assert!(ShotArgs::parse(&args(&["--out"])).is_err());
+    assert_eq!(ShotArgs::parse(&args(&["--size", "900x420"])).unwrap().size, (900, 420));
+    for size in ["900", "900x", "90x420"] {
+        assert!(ShotArgs::parse(&args(&["--size", size])).is_err(), "{size}");
+    }
     let parsed = ShotArgs::parse(&args(&["--annotation", "c1a7f3", "--keys", "ctrl-alt-m"])).unwrap();
     assert_eq!(parsed.annotation.as_deref(), Some("c1a7f3"));
     assert_eq!(parsed.keys.as_deref(), Some("ctrl-alt-m"));
