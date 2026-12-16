@@ -145,7 +145,7 @@ impl Corkboard {
             (true, false) => theme.muted_foreground,
             (false, _) => theme.border,
         };
-        let dragged = DraggedCard { scene: id.clone(), title: scene.meta.title.clone().into() };
+        let dragged = DraggedCard { scene: id.clone(), title: scene.label.clone().into() };
         let this = cx.entity().downgrade();
         let (clicked, over) = (id.clone(), id.clone());
         div()
@@ -172,7 +172,7 @@ impl Corkboard {
                     .shadow_sm()
                     .cursor_pointer()
                     .child(
-                        div().flex_none().w_full().truncate().text_sm().font_semibold().child(scene.meta.title.clone()),
+                        div().flex_none().w_full().truncate().text_sm().font_semibold().child(scene.label.clone()),
                     )
                     .child(match editing {
                         Some(editing) => div()

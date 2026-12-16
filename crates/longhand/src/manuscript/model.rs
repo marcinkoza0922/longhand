@@ -47,6 +47,8 @@ impl When {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneRow {
     pub meta: SceneMeta,
+    /// The title or its opening words, never copied into editable metadata.
+    pub label: String,
     pub words: usize,
     /// The section it is in; none if it is unplaced.
     pub section: Option<Slug>,
@@ -175,7 +177,8 @@ impl<'a> Reader<'a> {
     }
 
     fn scene(&self, id: &Slug, section: Option<&longhand_core::structure::Section>) -> Option<SceneRow> {
-        let saved = self.project.scene(id)?.meta();
+        let scene = self.project.scene(id)?;
+        let saved = scene.meta();
         let meta = self.pending.get(id).unwrap_or(saved).clone();
         let events = self.shown.get(id).map(Vec::as_slice).unwrap_or_default();
         let pov = meta
@@ -183,6 +186,7 @@ impl<'a> Reader<'a> {
             .as_ref()
             .map(|id| self.project.entity(id).map_or_else(|| id.to_string(), |entity| entity.meta().name.clone()));
         Some(SceneRow {
+            label: crate::scene_title::display(&meta.title, scene.prose()),
             words: self.project.scene_word_count(id),
             section: section.map(|s| s.id.clone()),
             chapter: section.map_or_else(|| "Unplaced".to_owned(), |s| s.title.clone()),

@@ -4,6 +4,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::text::plain;
+
 mod markdown;
 mod pattern;
 mod plan;
@@ -97,41 +99,6 @@ fn unescape(text: &str) -> String {
         }
     }
     out
-}
-
-/// Markdown text as plain text, for titles and matching: no escapes,
-/// emphasis markers, footnote references or span attributes, and
-/// whitespace collapsed.
-fn plain(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let chars: Vec<char> = text.chars().collect();
-    let mut rest = chars.as_slice();
-    while let Some((&c, after)) = rest.split_first() {
-        let next = after.first().copied();
-        rest = after;
-        match c {
-            '\\' if next.is_some_and(|n| n.is_ascii_punctuation()) => {
-                out.extend(next);
-                rest = after.get(1..).unwrap_or_default();
-            }
-            '*' | '_' => {}
-            // A footnote reference, `[^id]`: dropped with its brackets.
-            '[' if next == Some('^') => match after.iter().position(|&c| c == ']') {
-                Some(end) => rest = after.get(end + 1..).unwrap_or_default(),
-                None => out.push(c),
-            },
-            '[' => {}
-            // Span attributes, `]{.smallcaps}`.
-            ']' if next == Some('{') => {
-                if let Some(end) = after.iter().position(|&c| c == '}') {
-                    rest = after.get(end + 1..).unwrap_or_default();
-                }
-            }
-            ']' => {}
-            c => out.push(c),
-        }
-    }
-    out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Symbols a scene-break line is made of: `***`, `* * *`, `---`, `#`,

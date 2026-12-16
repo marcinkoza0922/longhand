@@ -3,15 +3,21 @@
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::import::ImportPlan;
-use longhand_core::levels::{Levels, plural};
+use longhand_core::levels::plural;
+use longhand_core::text::first_words;
 
 use super::{FIRST_WORDS, RESULT_WIDTH};
-use crate::import::{chapter_words, first_words, heading, part_rows, totals, warning_list};
+use crate::import::{chapter_words, heading, part_rows, totals, warning_list};
 use crate::workspace::format_count;
 
 /// The result, as a column to center in the view's scrolling area.
-pub(super) fn column(name: &str, plan: &ImportPlan, levels: &Levels, cx: &App) -> Div {
+pub(super) fn column(view: &super::ImportView, cx: &App) -> Div {
+    let (name, plan, levels) = (&view.name, &view.plan, &view.levels);
+    let destination = if view.new_project {
+        "These chapters will start a new project.".to_owned()
+    } else {
+        format!("Added after the project's last {}.", levels.lowest().lower())
+    };
     let theme = cx.theme();
     let (fg, muted, border) = (theme.foreground, theme.muted_foreground, theme.border);
     let words = |n: usize| if n == 1 { "1 word".to_owned() } else { format!("{} words", format_count(n)) };
@@ -86,7 +92,7 @@ pub(super) fn column(name: &str, plan: &ImportPlan, levels: &Levels, cx: &App) -
                 .child(div().text_xs().text_color(muted).child("IMPORT"))
                 .child(div().text_xl().font_semibold().text_color(fg).child(name.to_owned()))
                 .child(div().debug_selector(|| "import-totals".into()).text_color(fg).child(totals(plan, levels)))
-                .child(div().text_xs().text_color(muted).child(format!("Added after the project's last {}.", levels.lowest().lower()))),
+                .child(div().text_xs().text_color(muted).child(destination)),
         )
         .when(!plan.warnings.is_empty(), |this| {
             this.child(

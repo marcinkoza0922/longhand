@@ -35,7 +35,7 @@ impl OutlineView {
         let Some(scene) = self.selected.as_ref().and_then(|id| self.manuscript.scene(id)) else { return };
         let meta = scene.meta.clone();
         let (text, placeholder) = match self.column {
-            Column::Title => (meta.title.clone(), "Title"),
+            Column::Title => (crate::scene_title::field_text(&meta.title).to_owned(), "Title"),
             Column::Synopsis => (meta.synopsis.clone(), "What happens"),
             Column::Goal => (meta.goal_words.map(|goal| goal.to_string()).unwrap_or_default(), "None"),
             Column::Time => {
@@ -101,9 +101,8 @@ impl OutlineView {
         let typed = editing.input.read(cx).value().trim().to_owned();
         let Some(mut meta) = self.manuscript.scene(&scene).map(|scene| scene.meta.clone()) else { return };
         let applied = match column {
-            Column::Title if typed.is_empty() => Err("A scene needs a title; the last one is kept.".to_owned()),
             Column::Title => {
-                meta.title = typed;
+                meta.title = crate::scene_title::stored(&typed).to_owned();
                 Ok(())
             }
             Column::Synopsis => {

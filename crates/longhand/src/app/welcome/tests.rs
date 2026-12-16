@@ -3,7 +3,7 @@
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
 use longhand_core::Project;
 
-use crate::app::{LonghandApp, Screen};
+use crate::app::{LonghandApp, NewProjectOnCards, Screen};
 use crate::config::{Config, Launch};
 use crate::recent_projects;
 
@@ -88,4 +88,148 @@ fn the_projects_stay_inside_a_narrow_window(cx: &mut TestAppContext) {
         assert!(row.left() >= gpui::px(0.) && row.right() <= gpui::px(width), "at {width}: {row:?}");
         assert!(row.size.width > gpui::px(300.), "at {width}: {row:?}");
     }
+}
+
+#[gpui::test]
+fn start_writing_has_the_keyboard_and_a_rail_for_details(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("Quiet");
+    let (app, cx) = welcome(&[], cx);
+    cx.update(|_, cx| cx.global_mut::<Config>().startup.open = longhand_core::manifest::StartupOpen::Timeline);
+    cx.simulate_keystrokes("ctrl-shift-n");
+    cx.run_until_parked();
+    assert!(cx.did_prompt_for_new_path());
+    cx.simulate_new_path_selection(|_| Some(root.clone()));
+    cx.run_until_parked();
+    cx.simulate_input("Mara waited.");
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    let project = Project::open(&root).unwrap();
+    let first = project.structure.scenes().next().unwrap();
+    assert_eq!(project.scene(first).unwrap().prose(), "Mara waited.");
+    assert_eq!(project.title(), "Quiet");
+    click("inspector-rail", cx);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("inspector-rail").is_none());
+    // The explicit choice applied just once. The writer's setting still works.
+    app.update_in(cx, |app, window, cx| app.open_path(&root, window, cx));
+    cx.run_until_parked();
+    app.read_with(cx, |app, cx| {
+        let Screen::Workspace(ws) = &app.screen else { panic!("the project is open") };
+        assert!(ws.read(cx).open_scene_id().is_none());
+    });
+}
+
+#[gpui::test]
+fn plan_on_cards_starts_in_the_synopsis_of_the_first_scene(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("Plans");
+    let (_app, cx) = welcome(&[], cx);
+    cx.dispatch_action(NewProjectOnCards);
+    cx.run_until_parked();
+    assert!(cx.did_prompt_for_new_path());
+    cx.simulate_new_path_selection(|_| Some(root.clone()));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("card-untitled-scene").is_some());
+    cx.simulate_input("A letter comes.");
+    cx.simulate_keystrokes("escape ctrl-s");
+    cx.run_until_parked();
+    let project = Project::open(&root).unwrap();
+    assert_eq!(project.structure.scenes().count(), 1);
+    let first = project.scene(project.structure.scenes().next().unwrap()).unwrap();
+    assert_eq!(first.meta().synopsis, "A letter comes.");
+    assert_eq!(first.prose(), "");
+}
+
+fn choose_file(path: &std::path::Path, cx: &mut VisualTestContext) {
+    cx.dispatch_action(crate::import::ImportManuscript);
+    cx.run_until_parked();
+    assert!(cx.did_prompt_for_paths());
+    let file = path.to_owned();
+    cx.simulate_path_prompt_response(move |options| {
+        assert!(options.files && !options.directories);
+        Some(vec![file])
+    });
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn split_before_creating_and_keep_the_rules_through_help_and_a_refused_folder(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let draft = dir.path().join("Letters.md");
+    let text = "# Arrival\n\nThe ship came in.\n\n***\n\nMara waited.\n\n# Departure\n\nShe left.";
+    std::fs::write(&draft, text).unwrap();
+    let (app, cx) = welcome(&[], cx);
+    choose_file(&draft, cx);
+    let preview = app.read_with(cx, |app, _| app.manuscript.as_ref().unwrap().0.clone());
+    preview.update_in(cx, |view, window, cx| {
+        assert_eq!(view.plan().scene_count(), 3);
+        let mut rules = view.rules(cx);
+        rules.scene_at_breaks = false;
+        view.set_rules(&rules, window, cx);
+        assert_eq!(view.plan().scene_count(), 2);
+    });
+    assert!(!cx.did_prompt_for_new_path());
+    cx.simulate_keystrokes("f1");
+    cx.run_until_parked();
+    app.read_with(cx, |app, cx| {
+        assert_eq!(app.manual.as_ref().unwrap().read(cx).location(), "export.md#importing-a-manuscript");
+    });
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    for dest in [None, Some(dir.path().to_owned())] {
+        cx.simulate_keystrokes("ctrl-enter");
+        cx.run_until_parked();
+        assert!(cx.did_prompt_for_new_path());
+        cx.simulate_new_path_selection(|suggested| {
+            assert_eq!(suggested, dir.path());
+            dest
+        });
+        cx.run_until_parked();
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+    app.read_with(cx, |app, _| assert!(app.error.as_deref().unwrap().contains("already has files")));
+
+    let root = dir.path().join("Book");
+    std::fs::create_dir(&root).unwrap();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_new_path_selection(|_| Some(root.clone()));
+    cx.run_until_parked();
+    app.read_with(cx, |app, cx| {
+        assert!(app.manuscript.is_none());
+        let Screen::Workspace(ws) = &app.screen else { panic!("the project is open") };
+        let ws = ws.read(cx);
+        assert_eq!(ws.open_scene_id(), ws.project().structure.scenes().next());
+        assert_eq!(ws.info_message().as_deref(), Some("Imported 2 scenes from Letters.md"));
+    });
+    let project = Project::open(&root).unwrap();
+    assert_eq!(project.title(), "Letters");
+    assert_eq!(project.scenes().count(), 2);
+    assert_eq!(project.chapters().map(|c| c.title.as_str()).collect::<Vec<_>>(), ["Arrival", "Departure"]);
+    assert_eq!(std::fs::read_to_string(draft).unwrap(), text);
+    let repo = gix::open(root).unwrap();
+    assert_eq!(repo.head_commit().unwrap().message().unwrap().summary().to_string(), "Imported 2 scenes from Letters.md");
+}
+
+#[gpui::test]
+fn cancelling_or_failing_to_read_a_manuscript_leaves_no_project(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let draft = dir.path().join("Opening.txt");
+    let (app, cx) = welcome(&[], cx);
+    choose_file(&draft, cx);
+    app.read_with(cx, |app, _| assert!(app.error.as_deref().unwrap().contains("Opening.txt")));
+    std::fs::write(&draft, "A winter morning.").unwrap();
+    choose_file(&draft, cx);
+    cx.simulate_resize(gpui::size(gpui::px(640.), gpui::px(400.)));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let buttons = cx.debug_bounds("import-buttons").expect("the actions are visible in the smallest window");
+    assert!(buttons.bottom() <= gpui::px(400.));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!cx.did_prompt_for_new_path());
+    app.read_with(cx, |app, _| assert!(app.error.is_none() && app.manuscript.is_none()));
+    assert!(cx.update(|_, cx| recent_projects::list(cx)).is_empty());
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
 }

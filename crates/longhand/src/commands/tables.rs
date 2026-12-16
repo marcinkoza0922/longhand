@@ -5,6 +5,7 @@
 /// when the command asks for something before it acts.
 pub(super) const TITLES: &[(&str, &str)] = &[
     ("longhand::NewProject", "New project…"),
+    ("longhand::NewProjectOnCards", "New project on cards…"),
     ("longhand::OpenProject", "Open project…"),
     ("longhand::OpenArchive", "Open project archive…"),
     ("longhand::ImportScrivener", "Import Scrivener project…"),
@@ -135,7 +136,7 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("workspace::Export", "Export…"),
     ("workspace::ExportArchive", "Export project archive…"),
     ("workspace::ImportManuscript", "Import manuscript…"),
-    ("import_view::Import", "Import: add the chapters to the project"),
+    ("import_view::Import", "Import: use these chapters"),
     ("import_view::Cancel", "Import: cancel"),
     ("import_view::FocusRules", "Import: go to the rules"),
     ("timeline_view::OpenSelected", "Timeline: open the selected row"),
@@ -383,4 +384,6 @@ pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
     ("workspace::FindInProject", &["search", "grep", "look for", "everywhere", "all scenes"]),
     ("workspace::ReplaceInProject", &["rename", "find and replace", "search and replace", "substitute"]),
     ("longhand::ImportScrivener", &["scrivx", "migrate"]),
+    ("longhand::NewProject", &["start writing", "blank novel"]),
+    ("longhand::NewProjectOnCards", &["plan on cards", "corkboard"]),
 ];

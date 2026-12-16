@@ -59,7 +59,7 @@ pub(super) fn sorted(scenes: &[SceneRow], column: Column, descending: bool) -> V
     let way = |order: Ordering| if descending { order.reverse() } else { order };
     let text = |text: &str| Some(text.trim().to_lowercase()).filter(|text| !text.is_empty());
     match column {
-        Column::Title => by(&mut rows, |scene| text(&scene.meta.title), way),
+        Column::Title => by(&mut rows, |scene| text(&scene.label), way),
         Column::Status => by(&mut rows, |scene| Some(scene.meta.status), way),
         Column::Pov => by(&mut rows, |scene| text(scene.pov.as_deref().unwrap_or_default()), way),
         Column::Synopsis => by(&mut rows, |scene| text(&scene.meta.synopsis), way),

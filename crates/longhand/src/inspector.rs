@@ -295,8 +295,6 @@ pub struct Inspector {
     time: Entity<InputState>,
     /// Why the time field's text isn't applied.
     time_error: Option<SharedString>,
-    /// The title field is empty, so the last title is kept.
-    title_empty: bool,
     /// Why the goal field's text isn't applied.
     goal_error: Option<SharedString>,
     /// More is open: the form shows every field.
@@ -342,7 +340,6 @@ impl Inspector {
             goal,
             time,
             time_error: None,
-            title_empty: false,
             goal_error: None,
             more,
             needed: MoreFields::default(),
@@ -411,9 +408,9 @@ impl Inspector {
         let keeps = |focused: bool, same: bool| !reset && (focused || same);
 
         let (focused, text) = input_state(&self.title, window, cx);
-        if !keeps(focused, text.trim() == meta.title) {
-            self.title.update(cx, |input, cx| input.set_value(meta.title.clone(), window, cx));
-            self.title_empty = false;
+        let title = crate::scene_title::field_text(&meta.title);
+        if !keeps(focused, text.trim() == title) {
+            self.title.update(cx, |input, cx| input.set_value(title.to_owned(), window, cx));
         }
 
         if self.status.read(cx).selected_value() != Some(&meta.status) {

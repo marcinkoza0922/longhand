@@ -26,7 +26,7 @@ impl Workspace {
         let unplaced = self.project.unplaced_scenes().into_iter().map(|s| (s, None));
         (placed.chain(unplaced))
             .map(|(id, chapter)| {
-                let item = PickerItem::new(self.scene_title(id)).detail(chapter.unwrap_or("Unplaced").to_owned());
+                let item = PickerItem::new(self.scene_label(id)).detail(chapter.unwrap_or("Unplaced").to_owned());
                 (id.clone(), item)
             })
             .unzip()
@@ -44,11 +44,11 @@ impl Workspace {
             entries.push((BinderRef::Section(chapter.id.clone()), item));
             for id in &chapter.scenes {
                 let detail = format!("Scene in {}", chapter.title);
-                entries.push((BinderRef::Scene(id.clone()), PickerItem::new(self.scene_title(id)).detail(detail)));
+                entries.push((BinderRef::Scene(id.clone()), PickerItem::new(self.scene_label(id)).detail(detail)));
             }
         }
         for id in self.project.unplaced_scenes() {
-            entries.push((BinderRef::Scene(id.clone()), PickerItem::new(self.scene_title(id)).detail("Unplaced scene")));
+            entries.push((BinderRef::Scene(id.clone()), PickerItem::new(self.scene_label(id)).detail("Unplaced scene")));
         }
         entries.extend(self.entity_items());
         entries.extend(self.project.notes().map(|(path, _)| (BinderRef::Note(path.clone()), note_item(path))));
@@ -94,7 +94,7 @@ impl Workspace {
             .filter_map(|target| {
                 let item = match &target {
                     BinderRef::Scene(id) => {
-                        PickerItem::new(self.project.scene(id)?.meta().title.clone()).detail("Scene")
+                        PickerItem::new(crate::scene_title::label(self.project.scene(id)?)).detail("Scene")
                     }
                     BinderRef::Section(id) => {
                         let section = self.project.structure.section(id)?;
@@ -229,7 +229,8 @@ impl Workspace {
             .collect()
     }
 
-    /// What the status bar and pickers call an item.
+    /// The stored title, also used in history and commit messages. A
+    /// navigation excerpt must never end up in one of those.
     pub(super) fn title_of(&self, item: &BinderRef) -> Option<String> {
         match item {
             BinderRef::Scene(id) => self.project.scene(id).map(|s| s.meta().title.clone()),
@@ -253,6 +254,11 @@ impl Workspace {
         }
     }
 
+    fn scene_label(&self, id: &Slug) -> String {
+        self.project.scene(id).map(crate::scene_title::label).unwrap_or_else(|| id.to_string())
+    }
+
+    /// The stored title for notes, history and deriving a title on split.
     pub(super) fn scene_title(&self, id: &Slug) -> String {
         self.project.scene(id).map(|s| s.meta().title.clone()).unwrap_or_else(|| id.to_string())
     }

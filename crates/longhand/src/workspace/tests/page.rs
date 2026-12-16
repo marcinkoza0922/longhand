@@ -55,3 +55,63 @@ fn the_heading_moves_with_the_first_line_and_focus_mode_takes_it_away(cx: &mut T
     draw(cx);
     assert!(cx.debug_bounds("scene-title").is_none());
 }
+
+#[gpui::test]
+fn unnamed_scenes_follow_their_openings_without_renaming_files(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = super::setup_with_root(cx);
+    let labels = |cx: &mut VisualTestContext| {
+        ws.read_with(cx, |ws, cx| {
+            let tree = ws.binder.read(cx);
+            (0..)
+                .map_while(|i| tree.entry(i))
+                .map(|entry| entry.item())
+                .filter(|item| item.id.starts_with("scene:"))
+                .map(|item| item.label.to_string())
+                .collect::<Vec<_>>()
+        })
+    };
+    cx.simulate_input("Mara waited.");
+    cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
+    draw(cx);
+    assert_eq!(labels(cx), ["Mara waited."]);
+    for text in ["The ship left.", "Wind rose."] {
+        cx.simulate_keystrokes("ctrl-n");
+        draw(cx);
+        cx.simulate_input(text);
+        cx.simulate_keystrokes("ctrl-s");
+        draw(cx);
+    }
+    assert_eq!(labels(cx), ["Mara waited.", "The ship left.", "Wind rose."]);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("Rain fell.");
+    cx.simulate_keystrokes("ctrl-s");
+    draw(cx);
+    assert_eq!(labels(cx)[2], "Rain fell.");
+
+    // A title wins until cleared. Opening words are never put in the field.
+    let title = cx.debug_bounds("scene-title").unwrap();
+    cx.simulate_click(title.center(), Modifiers::none());
+    cx.simulate_input("Departure");
+    cx.simulate_keystrokes("enter ctrl-s");
+    draw(cx);
+    assert_eq!(labels(cx)[2], "Departure");
+    cx.simulate_click(title.center(), Modifiers::none());
+    cx.simulate_keystrokes("ctrl-a backspace enter ctrl-s");
+    draw(cx);
+    assert_eq!(labels(cx)[2], "Rain fell.");
+
+    let saved = longhand_core::Project::open(root).unwrap();
+    assert_eq!(saved.manuscript_word_count(), 7);
+    let last = saved.structure.scenes().last().unwrap();
+    assert_eq!(last.as_str(), "untitled-scene-3");
+    assert_eq!(saved.scene(last).unwrap().meta().title, "Untitled scene");
+    assert_eq!(saved.scene(last).unwrap().prose(), "Rain fell.");
+    let hits = crate::binder::items(&saved, "rain", &Default::default(), false);
+    assert_eq!(hits[0].children[0].children[0].label.as_ref(), "Rain fell.");
+    cx.simulate_keystrokes("ctrl-p");
+    draw(cx);
+    cx.simulate_input("waited");
+    cx.simulate_keystrokes("enter");
+    draw(cx);
+    assert_eq!(editor_text(&ws, cx), "Mara waited.");
+}

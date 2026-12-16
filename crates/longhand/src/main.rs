@@ -44,6 +44,7 @@ mod picker;
 mod progress;
 mod recent_projects;
 mod research_dialog;
+mod scene_title;
 mod search_panel;
 mod settings;
 mod sheet;

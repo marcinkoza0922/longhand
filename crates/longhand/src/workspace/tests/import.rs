@@ -278,7 +278,7 @@ fn import_commands_are_in_the_palette(cx: &mut TestAppContext) {
         let title = |name: &str| commands.iter().find(|c| c.name == name).map(|c| c.title.to_string());
         assert_eq!(title("workspace::ImportManuscript").as_deref(), Some("Import manuscript…"));
         assert_eq!(title("longhand::ImportScrivener").as_deref(), Some("Import Scrivener project…"));
-        assert_eq!(title("import_view::Import").as_deref(), Some("Import: add the chapters to the project"));
+        assert_eq!(title("import_view::Import").as_deref(), Some("Import: use these chapters"));
         assert_eq!(title("import_view::ScrollDown"), None, "keys only");
     });
 }

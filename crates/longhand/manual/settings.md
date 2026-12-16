@@ -74,6 +74,10 @@ my setting**, names yours. Where the open novel chooses its own, the row
 in Settings says so ("This novel uses Progress"); click that to go to the
 novel's setting.
 
+When you create a novel with **Start writing…** or **Plan on cards…**, your
+choice sets the first page for that visit. Your Startup setting applies
+when you open the novel again.
+
 **Startup › When Longhand starts** chooses what Longhand does when you
 start it without a project to open: **Show the welcome screen**, with your
 recent projects (the default), or **Open the last project**.

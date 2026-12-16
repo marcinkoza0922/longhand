@@ -91,23 +91,31 @@ impl LonghandApp {
         self.close_manual(window, cx);
     }
 
-    /// Back to what the manual was opened over: Settings, or the welcome
-    /// content.
+    pub(super) fn back_label(&self) -> &'static str {
+        if self.settings.is_some() {
+            "Back to Settings"
+        } else if self.manuscript.is_some() {
+            "Back to Import"
+        } else {
+            "Back to the welcome screen"
+        }
+    }
+
+    /// Back to Settings, the split preview or the welcome content.
     pub(super) fn close_manual(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.manual = None;
         match &self.settings {
             Some((settings, _)) => settings.update(cx, |view, cx| view.focus(window, cx)),
-            None => self.focus.focus(window, cx),
+            None => self.focus_welcome(window, cx),
         }
         cx.notify();
     }
 }
 
 /// The manual under a bar with a button back to what it was opened over.
-pub(super) fn render(view: &Entity<ManualView>, back_to_settings: bool, cx: &mut Context<LonghandApp>) -> AnyElement {
+pub(super) fn render(view: &Entity<ManualView>, label: &'static str, cx: &mut Context<LonghandApp>) -> AnyElement {
     let theme = cx.theme();
     // Not just "Back": the manual's own toolbar has Back, over followed links.
-    let label = if back_to_settings { "Back to Settings" } else { "Back to the welcome screen" };
     v_flex()
         .size_full()
         .child(

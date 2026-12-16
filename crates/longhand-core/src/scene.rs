@@ -18,6 +18,9 @@ pub fn can_split(prose: &str, at: usize) -> bool {
 
 pub const SCENES_DIR: &str = "manuscript/scenes";
 
+/// The format 4 placeholder for a scene the writer hasn't named.
+pub const UNTITLED: &str = "Untitled scene";
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SceneMeta {
     pub id: Slug,

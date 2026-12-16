@@ -167,7 +167,7 @@ pub fn apply(project: &mut Project, plan: &ImportPlan, source: &str) -> Result<I
         let chapter_id = project.append_section(&levels.lowest().id, title, inside.as_ref())?;
         summary.chapters += 1;
         for (index, scene) in chapter.scenes.iter().enumerate() {
-            let title = non_empty(&scene.title, "Untitled scene");
+            let title = non_empty(&scene.title, crate::scene::UNTITLED);
             let id = project.create_scene_with(&chapter_id, index, title, &scene.prose, |meta| {
                 meta.synopsis = scene.synopsis.clone();
                 if let Some(status) = scene.status {

@@ -1,0 +1,68 @@
+//! The first document of a new novel and what opens on later visits.
+
+use gpui_kit::*;
+use longhand_core::Slug;
+use longhand_core::manifest::StartupOpen;
+
+use super::Workspace;
+use crate::binder::{self, BinderRef};
+use crate::ui_state::UiState;
+
+/// An explicit choice when creating a novel applies only to that first visit.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Start {
+    Open,
+    Writing,
+    Cards,
+}
+
+impl Workspace {
+    pub(super) fn start(&mut self, start: Start, restored: &UiState, window: &mut Window, cx: &mut Context<Self>) {
+        match start {
+            Start::Writing => {
+                let first = self.project.structure.scenes().next().cloned();
+                if let Some(id) = first {
+                    self.open_scene(id, true, window, cx);
+                }
+            }
+            Start::Cards => {
+                self.open_manuscript(binder::ManuscriptView::Corkboard, true, window, cx);
+                if let Some(doc) = self.manuscript() {
+                    doc.edit_new(window, cx);
+                }
+            }
+            Start::Open => self.restore_documents(restored, window, cx),
+        }
+    }
+
+    fn restore_documents(&mut self, restored: &UiState, window: &mut Window, cx: &mut Context<Self>) {
+        // The last item open, or the last scene (as UI state from before
+        // milestone 3 recorded it), or the first scene.
+        let last = restored
+            .item
+            .as_deref()
+            .and_then(BinderRef::parse)
+            .or_else(|| restored.scene.as_deref().and_then(|s| Slug::new(s).ok()).map(BinderRef::Scene))
+            .filter(|item| self.exists(item));
+        let first = self.project.structure.scenes().next().cloned().map(BinderRef::Scene);
+        match self.startup(cx) {
+            StartupOpen::LastPosition => match (last, first) {
+                (Some(item), _) => {
+                    self.open_item(item, true, window, cx);
+                    if let Some(editor) = self.pane.open.as_ref().and_then(|open| open.prose(cx)) {
+                        editor.update(cx, |editor, cx| editor.set_cursor(restored.cursor, window, cx));
+                    }
+                }
+                (None, Some(item)) => self.open_item(item, true, window, cx),
+                (None, None) => self.focus.focus(window, cx),
+            },
+            StartupOpen::Progress => self.open_item(BinderRef::View(binder::StoryView::Progress), true, window, cx),
+            StartupOpen::Timeline => self.open_item(BinderRef::View(binder::StoryView::Timeline), true, window, cx),
+            StartupOpen::Findings => self.open_item(BinderRef::View(binder::StoryView::Findings), true, window, cx),
+            StartupOpen::Corkboard => self.open_manuscript(binder::ManuscriptView::Corkboard, true, window, cx),
+            StartupOpen::Outline => self.open_manuscript(binder::ManuscriptView::Outline, true, window, cx),
+            StartupOpen::None => self.focus.focus(window, cx),
+        }
+        self.restore_panes(restored, window, cx);
+    }
+}

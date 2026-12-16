@@ -54,6 +54,7 @@ impl Workspace {
                 let id = open.scene_id().expect("a scene").clone();
                 let text = editor.read(cx).text(cx);
                 let words_before = self.project.scene_word_count(&id);
+                let label = self.project.scene(&id).map(crate::scene_title::label);
                 // The annotations' ranges refer to the editor's text, so they
                 // are written after the prose.
                 let annotations = editor.read(cx).annotations().clone();
@@ -77,6 +78,11 @@ impl Workspace {
                     // The prose changed: records derived from it may be stale now.
                     self.update_stale(cx);
                     self.sync_findings(cx);
+                    // A change to the opening words can rename an unnamed
+                    // scene in the tree, including under an active filter.
+                    if self.project.scene(&id).map(crate::scene_title::label) != label {
+                        self.refresh_binder(cx);
+                    }
                 }
                 result.map_err(SaveError::from)
             }
@@ -235,7 +241,9 @@ impl Workspace {
                 self.project
                     .overwrite_scene_prose(&id, &text)
                     .and_then(|()| self.project.set_annotations(&id, annotations))
-                    .and_then(|()| self.project.save_passages(&id, editor.read(cx).finding_passages()))
+                    .and_then(|()| self.project.save_passages(&id, editor.read(cx).finding_passages()))?;
+                self.refresh_binder(cx);
+                Ok(())
             }
             Doc::Entity(sheet) => {
                 let sheet = sheet.read(cx);

@@ -27,6 +27,8 @@ uuid.workspace = true
 jiff.workspace = true
 nucleo-matcher = "0.3.1"
 toml_edit = "0.25.21"
+# Build imports in a private folder beside their destination.
+tempfile = "3"
 notify = "9.0.0"
 # GPUI exposes plain text, while Writer also offers an HTML clipboard flavor.
 arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
@@ -46,7 +48,6 @@ toml.workspace = true
 # because the `#[gpui::test]` macro refers to it by that name.
 gpui = { package = "gpui-pre", version = "0.3.16", features = ["test-support"] }
 gpui-kit = { version = "0.13", features = ["test-support"] }
-tempfile = "3"
 gix.workspace = true
 # Test images for adding research.
 image.workspace = true

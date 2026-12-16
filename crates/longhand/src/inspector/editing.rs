@@ -26,27 +26,11 @@ impl Inspector {
         cx.notify();
     }
 
-    pub(super) fn on_title_event(&mut self, _: &Entity<InputState>, event: &InputEvent, window: &mut Window, cx: &mut Context<Self>) {
-        match event {
-            InputEvent::Change => {}
-            // Leaving the field empty puts the kept title back.
-            InputEvent::Blur if self.title_empty => {
-                if let Some(title) = self.scene_meta().map(|m| m.title.clone()) {
-                    self.title.update(cx, |input, cx| input.set_value(title, window, cx));
-                }
-                self.title_empty = false;
-                cx.notify();
-                return;
-            }
-            InputEvent::PressEnter { .. } | InputEvent::Focus | InputEvent::Blur => return,
+    pub(super) fn on_title_event(&mut self, _: &Entity<InputState>, event: &InputEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if matches!(event, InputEvent::Change) {
+            let title = crate::scene_title::stored(&self.title.read(cx).value()).to_owned();
+            self.apply(|meta| meta.title = title, cx);
         }
-        let title = self.title.read(cx).value().trim().to_owned();
-        self.title_empty = title.is_empty();
-        if self.title_empty {
-            cx.notify();
-            return;
-        }
-        self.apply(|meta| meta.title = title, cx);
     }
 
     pub(super) fn on_status_event(

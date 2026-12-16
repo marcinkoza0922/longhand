@@ -191,6 +191,30 @@ fn the_bottom_panel_collapses_by_dragging_too(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_first_pages_rail_remembers_the_writers_choice(cx: &mut TestAppContext) {
+    super::init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("novel");
+    let project = Project::create(&root, "Novel").unwrap();
+    let store = UiStateStore::at(dir.path().join("ui.toml"));
+    {
+        let (ws, cx) = cx.add_window_view(|window, cx| {
+            Workspace::initialize(project, store.clone(), crate::workspace::Start::Writing, window, cx)
+        });
+        draw(cx);
+        ws.update(cx, |ws, cx| ws.shutdown(cx));
+        assert!(store.load().hide_inspector);
+    }
+    {
+        let (_ws, cx) = open(cx, &root, store.clone());
+        click(cx, "inspector-rail");
+        assert!(!store.load().hide_inspector);
+    }
+    let (_ws, cx) = open(cx, &root, store);
+    assert!(is_drawn(cx, "inspector-hide"));
+}
+
+#[gpui::test]
 fn sizes_are_kept_between_runs(cx: &mut TestAppContext) {
     super::init(cx);
     let dir = tempfile::tempdir().unwrap();

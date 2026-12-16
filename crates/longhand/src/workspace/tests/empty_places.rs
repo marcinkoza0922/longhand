@@ -60,7 +60,7 @@ fn a_first_finding_starts_with_its_scene(cx: &mut TestAppContext) {
     cx.simulate_input("The gun was in the drawer.");
     open_view(&workspace, StoryView::Findings, cx);
     press("empty-workspace::NewFinding", cx);
-    assert_eq!(testing::rows(cx), ["Untitled scene"]);
+    assert_eq!(testing::rows(cx), ["The gun was in the drawer."]);
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     workspace.read_with(cx, |ws, _| {

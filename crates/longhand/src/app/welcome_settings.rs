@@ -43,7 +43,7 @@ impl LonghandApp {
     /// Back to the welcome content.
     pub(super) fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settings = None;
-        self.focus.focus(window, cx);
+        self.focus_welcome(window, cx);
         cx.notify();
     }
 }
@@ -59,7 +59,7 @@ pub(super) fn render(view: &Entity<SettingsView>, cx: &mut Context<LonghandApp>)
                     .ghost()
                     .small()
                     .label("Back")
-                    .tooltip("Back to the welcome screen (Escape)")
+                    .tooltip("Back (Escape)")
                     .on_click(cx.listener(|this, _, window, cx| this.close_settings(window, cx))),
             ),
         )

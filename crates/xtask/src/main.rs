@@ -92,7 +92,8 @@ Commands:
                              a .scriv folder shows the Scrivener preview on the welcome
                              screen (crates/longhand-core/tests/fixtures/scrivener/
                              Harbour.scriv); a .docx, .odt, .md or .txt file opens the split
-                             view in the project; sample-md, sample-docx or sample-odt, a generated
+                             view in the project or, with the welcome item, for a new novel.
+                             sample-md, sample-docx or sample-odt, a generated
                              eight-chapter manuscript
       --pass ID              Start with this revision pass active (the sample has
                              `trim` and `dialogue`)

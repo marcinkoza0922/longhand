@@ -13,14 +13,16 @@ use longhand_core::export::archive;
 use crate::config::{self, Config, ConfigDir, Preset};
 use crate::keymap;
 use crate::ui_state::UiStateStore;
-use crate::workspace::Workspace;
+use crate::workspace::{Start, Workspace};
 
+mod import_project;
 mod leave;
 mod menu_bar;
 mod projects;
 mod sample;
 mod scrivener;
 mod welcome;
+mod welcome_import;
 mod welcome_manual;
 mod welcome_settings;
 
@@ -28,6 +30,8 @@ actions!(
     longhand,
     [
         NewProject,
+        /// Start a new novel on the corkboard, editing the first synopsis.
+        NewProjectOnCards,
         OpenProject,
         /// Unpack a `.longhand` project archive into a folder and open it.
         OpenArchive,
@@ -114,6 +118,7 @@ pub fn init_with(config: Config, config_dir: Option<PathBuf>, cx: &mut App) {
 /// Commands outside `longhand::` that work on the welcome screen too, for
 /// its palette.
 const WELCOME_COMMANDS: &[&str] = &[
+    "workspace::ImportManuscript",
     "picker::Themes",
     "workspace::OpenSettings",
     "workspace::Help",
@@ -151,6 +156,8 @@ pub struct LonghandApp {
     info: Option<SharedString>,
     /// The Scrivener preview, while it's open.
     scrivener_preview: Option<WeakEntity<crate::import::ScrivenerPreview>>,
+    /// A manuscript split preview before a project exists.
+    manuscript: Option<(Entity<crate::import::view::ImportView>, Subscription)>,
     /// Settings, shown in place of the welcome content (`welcome_settings`).
     settings: Option<(Entity<crate::settings::SettingsView>, Subscription)>,
     /// The manual, shown in place of the welcome content, over Settings if
@@ -191,6 +198,7 @@ impl LonghandApp {
             error: None,
             info: None,
             scrivener_preview: None,
+            manuscript: None,
             settings: None,
             manual: None,
             ui_state: UiStateStore::for_project,
@@ -218,7 +226,7 @@ impl LonghandApp {
             return self.unpack(path.to_path_buf(), window, cx);
         }
         match Project::open(path) {
-            Ok(project) => self.show_project(project, window, cx),
+            Ok(project) => self.show_project(project, Start::Open, window, cx),
             Err(e) => self.show_error(e.to_string(), cx),
         }
     }
@@ -251,18 +259,20 @@ impl LonghandApp {
         .detach();
     }
 
-    fn create_project(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+    fn create_project(&mut self, path: &Path, start: Start, window: &mut Window, cx: &mut Context<Self>) {
         let title = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Untitled".into());
         match Project::create(path, title) {
-            Ok(project) => self.show_project(project, window, cx),
+            Ok(project) => self.show_project(project, start, window, cx),
             Err(e) => self.show_error(e.to_string(), cx),
         }
     }
 
-    fn show_project(&mut self, project: Project, window: &mut Window, cx: &mut Context<Self>) {
+    fn show_project(&mut self, project: Project, start: Start, window: &mut Window, cx: &mut Context<Self>) {
         // Opening a second project replaces the first; save what's pending.
         if !self.save_to_leave(cx) {
-            let show = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| this.show_project(project, window, cx);
+            let show = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                this.show_project(project, start, window, cx);
+            };
             return self.ask_to_leave(show, window, cx);
         }
         if let Screen::Workspace(old) = &self.screen {
@@ -272,9 +282,10 @@ impl LonghandApp {
         crate::recent_projects::add(project.root(), cx);
         crate::recent_projects::note(&project, cx);
         let store = (self.ui_state)(project.manifest.id);
-        let workspace = cx.new(|cx| Workspace::new(project, store, window, cx));
+        let workspace = cx.new(|cx| Workspace::new(project, store, start, window, cx));
         self.screen = Screen::Workspace(workspace);
         self.settings = None;
+        self.manuscript = None;
         self.manual = None;
         self.error = None;
         self.info = None;
@@ -335,11 +346,19 @@ impl LonghandApp {
     }
 
     fn on_new_project(&mut self, _: &NewProject, window: &mut Window, cx: &mut Context<Self>) {
+        self.ask_for_folder(Start::Writing, window, cx);
+    }
+
+    fn on_plan(&mut self, _: &NewProjectOnCards, window: &mut Window, cx: &mut Context<Self>) {
+        self.ask_for_folder(Start::Cards, window, cx);
+    }
+
+    fn ask_for_folder(&mut self, start: Start, window: &mut Window, cx: &mut Context<Self>) {
         let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
         let path = cx.prompt_for_new_path(&home, Some("My Novel"));
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(path))) = path.await else { return };
-            this.update_in(cx, |this, window, cx| this.create_project(&path, window, cx)).ok();
+            this.update_in(cx, |this, window, cx| this.create_project(&path, start, window, cx)).ok();
         })
         .detach();
     }
@@ -351,7 +370,9 @@ impl LonghandApp {
     fn on_commands(&mut self, _: &crate::picker::Commands, window: &mut Window, cx: &mut Context<Self>) {
         let commands: Vec<_> = crate::commands::all(cx)
             .into_iter()
-            .filter(|c| c.name.starts_with("longhand::") || WELCOME_COMMANDS.contains(&c.name))
+            .filter(|c| {
+                c.name.starts_with("longhand::") || c.name.starts_with("import_view::") || WELCOME_COMMANDS.contains(&c.name)
+            })
             // Not Close Project, with no project to close.
             .filter(|c| window.is_action_available(c.action.as_ref(), cx))
             .collect();
@@ -383,10 +404,11 @@ impl LonghandApp {
 impl Render for LonghandApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = match &self.screen {
-            Screen::Welcome => match (&self.manual, &self.settings) {
-                (Some(manual), settings) => welcome_manual::render(manual, settings.is_some(), cx),
-                (None, Some((settings, _))) => welcome_settings::render(settings, cx),
-                (None, None) => self.render_welcome(window, cx).into_any_element(),
+            Screen::Welcome => match (&self.manual, &self.settings, &self.manuscript) {
+                (Some(manual), _, _) => welcome_manual::render(manual, self.back_label(), cx),
+                (None, Some((settings, _)), _) => welcome_settings::render(settings, cx),
+                (None, None, Some((view, _))) => self.render_preview(view, cx),
+                (None, None, None) => self.render_welcome(window, cx).into_any_element(),
             },
             Screen::Workspace(ws) => ws.clone().into_any_element(),
         };
@@ -412,6 +434,7 @@ impl Render for LonghandApp {
             .when(project, |root| root.on_action(cx.listener(Self::on_close_project)))
             .when(!project, |root| {
                 root.on_action(cx.listener(Self::on_welcome_help))
+                    .on_action(cx.listener(Self::on_welcome_import))
                     .on_action(cx.listener(Self::on_welcome_open_manual))
                     .on_action(cx.listener(Self::on_welcome_keyboard_reference))
                     .on_action(cx.listener(Self::on_welcome_pick_manual))
@@ -425,6 +448,7 @@ impl Render for LonghandApp {
             .on_action(cx.listener(Self::on_import_scrivener))
             .on_action(cx.listener(Self::on_commands))
             .on_action(cx.listener(Self::on_new_project))
+            .on_action(cx.listener(Self::on_plan))
             .on_action(cx.listener(Self::on_open_settings))
             .on_action(|_: &crate::theme::Themes, window, cx| crate::theme::open_picker(window, cx))
             .size_full()

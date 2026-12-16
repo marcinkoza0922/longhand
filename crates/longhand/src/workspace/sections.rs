@@ -72,7 +72,7 @@ impl Workspace {
         let near = self.target_section(cx);
         let lowest = self.project.levels().is_lowest(level);
         let created = self.project.create_section(level, &format!("{name} {number}"), near.as_ref()).and_then(|id| {
-            let scene = if lowest { Some(self.project.create_scene(&id, "Untitled scene")?) } else { None };
+            let scene = if lowest { Some(self.project.create_scene(&id, longhand_core::scene::UNTITLED)?) } else { None };
             Ok((id, scene))
         });
         match created {

@@ -9,11 +9,10 @@ use gpui_kit::component::input::InputState;
 use gpui_kit::component::tree::TreeState;
 use gpui_kit::*;
 use longhand_core::vcs::{HeldBack, Vcs};
-use longhand_core::manifest::StartupOpen;
 use longhand_core::{Project, Slug};
 
 use crate::codex::{self as codex_data, Cards};
-use crate::binder::{self, BinderRef};
+use crate::binder;
 use crate::bottom_panel::{self, BottomPanel};
 use crate::editor::{SceneEditor, ViewMode};
 use crate::inspector::Inspector;
@@ -226,8 +225,8 @@ pub struct Workspace {
 impl Workspace {
     /// The workspace for `project`, its UI state kept in `store`, following
     /// changes to its folder (not in tests: [`crate::app::WatchFiles`]).
-    pub fn new(project: Project, store: UiStateStore, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut this = Self::with_ui_state(project, store, window, cx);
+    pub fn new(project: Project, store: UiStateStore, start: Start, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut this = Self::initialize(project, store, start, window, cx);
         if cx.has_global::<crate::app::WatchFiles>() {
             this.watch_folder(window, cx);
         }
@@ -235,7 +234,12 @@ impl Workspace {
         this
     }
 
-    pub fn with_ui_state(project: Project, ui_state: UiStateStore, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    #[cfg(test)]
+    pub fn with_ui_state(project: Project, store: UiStateStore, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::initialize(project, store, Start::Open, window, cx)
+    }
+
+    fn initialize(project: Project, ui_state: UiStateStore, start: Start, window: &mut Window, cx: &mut Context<Self>) -> Self {
         for problem in &project.problems {
             eprintln!("longhand: {}: {}", problem.path.display(), problem.message);
         }
@@ -291,7 +295,7 @@ impl Workspace {
             aside: false,
             view_mode: restored.view.as_deref().and_then(ViewMode::from_key).unwrap_or(default_view),
             show_binder: !restored.hide_binder,
-            show_inspector: !restored.hide_inspector,
+            show_inspector: start != Start::Writing && !restored.hide_inspector,
             inspector,
             inspector_dirty: true,
             bottom_panel,
@@ -343,15 +347,6 @@ impl Workspace {
         };
         this.connect_search(window, cx);
 
-        // The last item open, or the last scene (as UI state from before
-        // milestone 3 recorded it), or the first scene.
-        let last = restored
-            .item
-            .as_deref()
-            .and_then(BinderRef::parse)
-            .or_else(|| restored.scene.as_deref().and_then(|s| Slug::new(s).ok()).map(BinderRef::Scene))
-            .filter(|item| this.exists(item));
-        let first = this.project.structure.scenes().next().cloned().map(BinderRef::Scene);
         // A session the last run didn't get to write down (a crash).
         if let Some(session) = restored.session.clone() {
             this.recover_session(session, cx);
@@ -362,25 +357,7 @@ impl Workspace {
         }
         this.update_stale(cx);
         this.sync_findings(cx);
-        match this.startup(cx) {
-            StartupOpen::LastPosition => match (last, first) {
-                (Some(item), _) => {
-                    this.open_item(item, true, window, cx);
-                    if let Some(editor) = this.pane.open.as_ref().and_then(|open| open.prose(cx)) {
-                        editor.update(cx, |editor, cx| editor.set_cursor(restored.cursor, window, cx));
-                    }
-                }
-                (None, Some(item)) => this.open_item(item, true, window, cx),
-                (None, None) => this.focus.focus(window, cx),
-            },
-            StartupOpen::Progress => this.open_item(BinderRef::View(binder::StoryView::Progress), true, window, cx),
-            StartupOpen::Timeline => this.open_item(BinderRef::View(binder::StoryView::Timeline), true, window, cx),
-            StartupOpen::Findings => this.open_item(BinderRef::View(binder::StoryView::Findings), true, window, cx),
-            StartupOpen::Corkboard => this.open_manuscript(binder::ManuscriptView::Corkboard, true, window, cx),
-            StartupOpen::Outline => this.open_manuscript(binder::ManuscriptView::Outline, true, window, cx),
-            StartupOpen::None => this.focus.focus(window, cx),
-        }
-        this.restore_panes(&restored, window, cx);
+        this.start(start, &restored, window, cx);
         this.show_annotation_from_env(window, cx);
         // After the first item opened, so it shows at once; it gets the
         // checker when the build is done.
@@ -470,6 +447,7 @@ mod search;
 mod sections;
 mod settings;
 mod split_merge;
+mod startup;
 mod status_bar;
 mod story;
 mod story_doc;
@@ -492,6 +470,7 @@ pub use research::LargeFiles;
 pub use review::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};
 pub use search::FindInProject;
 pub use split_merge::{MergeWithNextScene, SplitScene};
+pub(crate) use startup::Start;
 pub(crate) use status_bar::format_count;
 pub use story_doc::{OpenFindings, OpenStoryView};
 #[cfg(test)]

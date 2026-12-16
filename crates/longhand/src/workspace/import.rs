@@ -26,24 +26,15 @@ pub(super) struct ImportSession {
 
 impl Workspace {
     pub(super) fn on_import_manuscript(&mut self, _: &ImportManuscript, window: &mut Window, cx: &mut Context<Self>) {
-        let paths = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some("Import manuscript".into()),
-        });
+        let file = crate::import::choose_manuscript(cx);
         cx.spawn_in(window, async move |this, cx| {
-            let path = match paths.await {
-                Ok(Ok(Some(paths))) => paths.into_iter().next(),
-                Ok(Err(e)) => {
-                    let message = format!("Couldn't ask for the manuscript: {e}");
-                    this.update(cx, |this, cx| this.report(message.into(), cx)).ok();
-                    return;
-                }
-                _ => None,
-            };
-            let Some(path) = path else { return };
-            this.update_in(cx, |this, window, cx| this.import_manuscript_from(path, window, cx)).ok();
+            let result = file.await;
+            this.update_in(cx, |this, window, cx| match result {
+                Ok(Some(path)) => this.import_manuscript_from(path, window, cx),
+                Ok(None) => {}
+                Err(message) => this.report(message.into(), cx),
+            })
+            .ok();
         })
         .detach();
     }
@@ -89,7 +80,7 @@ impl Workspace {
             (open, _) => open.as_ref().map(|open| open.target.clone()),
         };
         let levels = self.project.levels().clone();
-        let view = cx.new(|cx| ImportView::new(name.clone(), doc, levels, window, cx));
+        let view = cx.new(|cx| ImportView::new(name.clone(), doc, Some(levels), window, cx));
         let subscription = cx.subscribe_in(&view, window, |this, _, event, window, cx| match event {
             ImportViewEvent::Import => this.import_from_view(window, cx),
             ImportViewEvent::Cancel => this.cancel_import(window, cx),

@@ -8,8 +8,9 @@ A novel in Longhand is made of **scenes**. Each scene is an HTML file. You can w
 Open a scene by selecting it in the [binder](structure.md#the-binder) or with **Go to scene…** ({picker::Scenes}). Create one with {workspace::NewScene}: it goes after the selected scene, at the end of the selected chapter, or at the end of the manuscript. When a scene turns out to be two, put the cursor where the second begins and choose [**Split scene here**](planning.md#splitting-and-merging-scenes) from the **Edit** menu.
 
 The chapter and scene title scroll with the page. Click the title to edit
-it and press Enter to return to the prose. A new scene shows **Title** and
-**Start writing…** until you fill them in. The heading stays out of the
+it and press Enter to return to the prose. The title is optional. If you leave
+it blank or clear it, the binder, scene pickers, corkboard and outline show
+up to six opening words after a save. The heading stays out of the
 prose, word count and exports.
 
 You can also edit the title and other details in the [inspector](structure.md#the-inspector).

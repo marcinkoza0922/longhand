@@ -187,6 +187,23 @@ fn a_new_scene_is_described_where_it_was_made(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn clearing_the_title_in_the_outline_or_rename_dialog_restores_the_opening(cx: &mut TestAppContext) {
+    init(cx);
+    let mut novel = start(cx, &[("harbour", "High tide.")]);
+    novel.keys("ctrl-alt-v o down space backspace enter");
+    assert_eq!(novel.meta("harbour").title, "Untitled scene");
+    novel.keys("f2");
+    novel.type_text("Docks");
+    novel.keys("enter");
+    assert_eq!(novel.meta("harbour").title, "Docks");
+    novel.keys("f2 backspace enter");
+    assert_eq!(novel.meta("harbour").title, "Untitled scene");
+    novel.workspace.read_with(novel.cx, |ws, cx| {
+        assert_eq!(ws.binder.read(cx).selected_item().unwrap().label.as_ref(), "High tide.");
+    });
+}
+
+#[gpui::test]
 fn edits_the_outlines_cells(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.keys("ctrl-alt-v o down space");

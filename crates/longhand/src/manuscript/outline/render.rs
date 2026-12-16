@@ -176,7 +176,7 @@ impl OutlineView {
                 .min_w_0()
                 .gap_2()
                 .items_baseline()
-                .child(text(scene.meta.title.clone()).font_medium())
+                .child(text(scene.label.clone()).font_medium())
                 // Sorted, it isn't under its chapter.
                 .when(self.sort.is_some(), |this| this.child(text(scene.chapter.clone()).text_xs().text_color(muted)))
                 .into_any_element(),

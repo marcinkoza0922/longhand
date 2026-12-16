@@ -34,7 +34,14 @@ scenes from Harbour.scriv").
   with a warning for now.
 - **DOCX, ODT or Markdown** (`workspace::ImportManuscript`, "Import
   manuscript…") adds chapters to the **open project**, after the last
-  chapter (a new project is New project… then this). DOCX is read with our
+  chapter. On the welcome screen it makes a **new project** (milestone
+  25). The same split preview uses the default levels. Create project…
+  suggests a folder beside the source and uses the Scrivener import’s
+  project creation and history. Both build in a temporary folder beside
+  the chosen destination and rename it into place on success. The title
+  comes from the file name without its extension. Only the chapters shown
+  are in the new novel.
+  DOCX is read with our
   own forgiving reader over `word/document.xml` and `styles.xml` with
   `quick-xml` (docx-rs's reader hangs on some damaged files): paragraphs,
   heading levels from the style's outline level, italic, bold, page

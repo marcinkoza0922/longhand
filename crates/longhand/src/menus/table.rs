@@ -63,6 +63,7 @@ pub const MENUS: &[Menu] = &[
         name: "&File",
         items: &[
             app("New Project…", "longhand::NewProject"),
+            app("New Project on Cards…", "longhand::NewProjectOnCards"),
             app("Open Project…", "longhand::OpenProject"),
             Item::Submenu { label: "Open Recent", items: &[Item::RecentProjects] },
             app("Open Archive…", "longhand::OpenArchive"),
@@ -99,7 +100,7 @@ pub const MENUS: &[Menu] = &[
             Item::Submenu {
                 label: "Import",
                 items: &[
-                    cmd("Manuscript…", "workspace::ImportManuscript"),
+                    app("Manuscript…", "workspace::ImportManuscript"),
                     app("Scrivener Project…", "longhand::ImportScrivener"),
                     cmd("Theme…", "workspace::ImportTheme"),
                 ],

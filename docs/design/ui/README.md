@@ -129,7 +129,9 @@ The app, its messages and the manual say (milestone 19):
 
 ## Startup
 
-By default, opening a project restores the last scene you edited, with the
+When creating a project, **Start writing** and **Plan on cards** open the
+first scene and the first card respectively. When reopening, by default
+Longhand restores the last document you edited, with the
 cursor and scroll position where you left them (from `~/.local/state`). This
 is configurable:
 
@@ -153,8 +155,10 @@ list of folder names; since 2026-12-15 it follows the welcome pages of
 editors such as Kate, and says more:
 
 - **A heading**: an icon, "Welcome to Longhand", what it is, and the version.
-- **Ways to start**, on the left: New project, Open project, Open archive,
-  Import from Scrivener, and [Open the sample novel](../sample-novel.md).
+- **New project** on the left offers [Start writing, Plan on cards and
+  Import a manuscript](../improvements/first-page.md), and Import from
+  Scrivener. **Open** below it offers Open project, Open archive and
+  [Open the sample novel](../sample-novel.md).
 - **Recent projects**, in a box in the middle: each one's title, words, when
   it was open last ("today", "3 days ago", then the date) and folder. The
   words and the date are noted when a project opens and when it closes, so

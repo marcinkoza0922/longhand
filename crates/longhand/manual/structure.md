@@ -19,7 +19,7 @@ The manuscript is scenes in chapters, and chapters, if you like, in parts. You b
 
 Or use the pointer: the [**+** on a row](#adding-from-the-binder) adds to it, and scenes, chapters and parts can be [dragged](#dragging).
 
-These act on what is selected in the binder, which follows the open scene. A new scene is called "Untitled scene" and opens at once, ready to type in; rename it when you know what it is.
+These act on the selection in the binder, which follows the open scene. A new scene opens ready to type in. You can leave the title blank. After a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to scene…**. Giving the scene a title replaces that label. Clear the title to show the opening words again.
 
 **Moving.** A scene moved up from the top of its chapter goes to the end of the previous chapter, and moved down from the bottom, to the start of the next. A chapter moves the same way among parts, stopping between two parts on its way if chapters may stand on their own. A part takes everything in it along. Moving and deleting only work from the binder's tree (with the keyboard in it) or from the [corkboard and the outline](planning.md), so they can't happen by accident while you write.
 

@@ -14,7 +14,8 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
 use super::sample::OpenSampleNovel;
-use super::{ImportScrivener, LonghandApp, NewProject, OpenArchive, OpenProject};
+use super::{ImportScrivener, LonghandApp, NewProject, NewProjectOnCards, OpenArchive, OpenProject};
+use crate::import::ImportManuscript;
 use crate::config::{Config, Launch};
 use crate::recent_projects::{self, OpenRecentProject, Recent};
 use crate::settings::{ConfigSource, OpenSettings, SettingsSource as _};
@@ -43,7 +44,7 @@ impl LonghandApp {
             .flex()
             .gap_8()
             .when(!columns, |this| this.flex_col().w(RECENT_WIDTH).max_w_full())
-            .child(render_actions(cx).when(columns, |this| this.w(ACTIONS_WIDTH).pt(px(30.))))
+            .child(render_actions(cx).when(columns, |this| this.w(ACTIONS_WIDTH)))
             .child(render_recent(cx).when(columns, |this| this.w(RECENT_WIDTH)))
             .child(render_help(cx).when(columns, |this| this.w(HELP_WIDTH)));
         // Centred, and scrolled in a window too small for it.
@@ -131,19 +132,33 @@ fn render_actions(cx: &App) -> Div {
     v_flex()
         .flex_none()
         .gap_2()
-        .child(button("new-project", "New project…", "Create a project in a new folder", &NewProject).primary())
-        .child(button("open-project", "Open project…", "Open an existing project folder", &OpenProject))
+        .child(h_flex().h(px(22.)).font_semibold().child("New project"))
+        .child(button("new-project", "Start writing…", "Create a project and open the first scene", &NewProject).primary())
         .child(button(
-            "open-archive",
-            "Open archive…",
-            "Unpack a .longhand file into a folder and open it",
-            &OpenArchive,
+            "plan-on-cards",
+            "Plan on cards…",
+            "Create a project and describe the first scene on the corkboard",
+            &NewProjectOnCards,
+        ))
+        .child(button(
+            "import-manuscript",
+            "Import a manuscript…",
+            "Start a project from Word, OpenDocument, Markdown or plain text",
+            &ImportManuscript,
         ))
         .child(button(
             "import-scrivener",
             "Import from Scrivener…",
             "Make a new project from a Scrivener project (.scriv)",
             &ImportScrivener,
+        ))
+        .child(div().mt_3().font_semibold().child("Open"))
+        .child(button("open-project", "Open project…", "Open an existing project folder", &OpenProject))
+        .child(button(
+            "open-archive",
+            "Open archive…",
+            "Unpack a .longhand file into a folder and open it",
+            &OpenArchive,
         ))
         .child(div().debug_selector(|| "open-sample".into()).child(
             button(

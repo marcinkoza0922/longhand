@@ -123,10 +123,17 @@ closed annotation, spelling, grammar).
 
 In all three views the scene's immediate section appears in small type
 above its title. Unplaced scenes have just the title. A separate input
-edits the same metadata as the inspector, including keeping the last
-nonempty title. Enter returns to the prose. The placeholder for “Untitled
-scene” is **Title** and an empty body shows **Start writing…**. Neither
+edits the same metadata as the inspector. Enter returns to the prose.
+The placeholder for “Untitled scene” is **Title** and an empty body
+shows **Start writing…**. Neither
 the heading nor the placeholders enter the buffer, word counts or exports.
+
+Clearing the title here, in the inspector, in the outline or with Rename
+returns the scene to “Untitled scene” on disk. The field is empty again.
+The binder, Go to scene, Go to anything, Go to recent, the corkboard and
+the outline show up to six opening words (60 characters), falling back to
+“Untitled scene” until there is text. The binder label follows saves.
+The excerpt stays out of the title field and the scene ID never changes.
 
 The spacer provider reserves whole rows above line zero, allowing for the
 current size, zoom and line height. The input follows the first row's

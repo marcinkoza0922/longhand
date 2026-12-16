@@ -11,21 +11,28 @@ A few ideas run through the whole app:
 - **The keyboard comes first.** Everything you do often has a key, and you can choose Standard, Helix or Vim keys. See [Keyboard](keyboard.md).
 
 ## Creating or opening a project
-<!-- keywords: new novel, new book, start a book, open folder, recent projects -->
+<!-- keywords: new novel, new book, start a book, start writing, plan on cards, import a manuscript, open folder, recent projects -->
 
-When Longhand starts without a project, it shows a welcome screen. Its buttons, on the left, are the ways to start:
+When Longhand starts without a project, the welcome screen offers four ways to start a **New project**.
 
-- **New project…** ({longhand::NewProject}) asks for a new folder. Longhand creates it with a first chapter, an empty scene called "Untitled scene", the Codex's default types (character, location, item, faction and concept) and a first commit. The folder's name becomes the project's title.
+- **Start writing…** (**File › New Project…**, {longhand::NewProject}) puts the cursor in the first scene. Start typing. To add details, click the strip on the right or press {workspace::FocusInspector}. Longhand remembers whether you leave the inspector open.
+- **Plan on cards…** (**File › New Project on Cards…**, {longhand::NewProjectOnCards}) puts the cursor in the first card’s synopsis. Describe what happens, press `Escape`, then add another card with {workspace::NewScene}. See [The corkboard](planning.md#the-corkboard).
+- **Import a manuscript…** ({workspace::ImportManuscript}) lets you [preview a draft](export.md#importing-a-manuscript) from Word, OpenDocument, Markdown or plain text and create a project with just those chapters.
+- **Import from Scrivener…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
+
+For writing or planning, choose a new folder. Its name becomes the title. Both choices give you one chapter with an empty scene, the default Codex types and a first commit.
+
+Under **Open** you can return to an existing novel or try the sample.
+
 - **Open project…** ({longhand::OpenProject}) asks for an existing project folder.
 - **Open archive…** ({longhand::OpenArchive}) asks for a `.longhand` file, a whole project in one file, and unpacks it into a folder (see [Project archives](export.md#project-archives)).
-- **Import from Scrivener…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
 - **Open the sample novel** ({longhand::OpenSampleNovel}) opens [a novel under way](#the-sample-novel), to look around in.
 
 In the middle are the projects you opened last, most recent first, each with its title, its words, when you had it open last and where it is. Click one to open it, or reach it with `Tab` and press `Enter`. **Clear list** empties the list; the projects stay where they are. The same list is in **File › Open Recent**, and **Open recent project…** ({longhand::OpenRecent}) shows it in a picker. Longhand keeps the last ten, and forgets a folder that has been moved or deleted.
 
 On the right are links to this manual, the keyboard reference, every command and Settings, with their keys. At the bottom, untick **Show this screen when Longhand starts** to have Longhand open your last project instead (the same as [**When Longhand starts**](settings.md#startup) in Settings).
 
-These commands also work from inside a project; opening another project saves the current one first. **Close Project** ({longhand::CloseProject}), in the File menu, saves and goes back to the welcome screen. The [command palette](keyboard.md#the-command-palette) works on the welcome screen too, with the commands that apply there.
+Inside a project, **Import manuscript…** adds chapters to that novel. To import into a new novel, choose **File › Close Project** ({longhand::CloseProject}) first. This saves your work and goes back to the welcome screen. The [command palette](keyboard.md#the-command-palette) works there too.
 
 You can also start Longhand on a project from a terminal, giving the folder, its `longhand.toml` file or a `.longhand` archive:
 
@@ -33,7 +40,7 @@ You can also start Longhand on a project from a terminal, giving the folder, its
 longhand path/to/MyNovel
 ```
 
-When a project opens, Longhand reopens the item you last had open, with the cursor where you left it. A new project opens its first scene.
+When you return to a novel, Longhand opens the item you had open, with the cursor where you left it, unless you choose something else in [Startup](settings.md#startup).
 
 ## The sample novel
 <!-- keywords: example, demo, tutorial, tour, try out, Harbour, reset sample -->
