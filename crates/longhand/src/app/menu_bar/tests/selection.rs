@@ -1,0 +1,152 @@
+//! The actual menus, inspector and shortcuts follow the focused prose selection.
+
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::component::WindowExt as _;
+
+use super::{LonghandApp, Preset, Screen, enabled, novel, open, open_menu};
+use crate::editor::{SceneEditor, ViewMode};
+
+fn editor(app: &Entity<LonghandApp>, cx: &mut VisualTestContext) -> Entity<SceneEditor> {
+    app.read_with(cx, |app, cx| {
+        let Screen::Workspace(ws) = &app.screen else { panic!("no workspace") };
+        ws.read(cx).scene_editor().unwrap().clone()
+    })
+}
+
+fn click(name: &'static str, cx: &mut VisualTestContext) {
+    let bounds = cx.debug_bounds(name).unwrap_or_else(|| panic!("no {name}"));
+    cx.simulate_click(bounds.center(), Modifiers::none());
+    cx.run_until_parked();
+}
+
+fn select(editor: &Entity<SceneEditor>, range: std::ops::Range<usize>, cx: &mut VisualTestContext) {
+    editor.update(cx, |editor, cx| editor.state().update(cx, |s, cx| s.set_selected_range(range, cx)));
+    cx.run_until_parked();
+}
+
+fn dialog(cx: &mut VisualTestContext) -> bool {
+    cx.run_until_parked();
+    cx.update(|window, cx| window.has_active_dialog(cx))
+}
+
+fn check_menus(app: &Entity<LonghandApp>, active: bool, cx: &mut VisualTestContext) {
+    for (key, label) in [
+        ("alt-o", "Comment…"),
+        ("alt-e", "Send Selection to Notes"),
+        ("alt-r", "Move Selection to Cuts"),
+    ] {
+        cx.simulate_keystrokes(key);
+        let items = open_menu(app, cx).unwrap();
+        assert_eq!(enabled(&items, label), active, "{label}");
+        if key == "alt-o" {
+            assert_eq!(enabled(&items, "Suggestion…"), active);
+        }
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+    }
+}
+
+#[gpui::test]
+fn only_highlighted_scene_prose_enables_the_menu_and_inspector(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, cx) = open(Preset::Standard, Some(&novel(dir.path())), cx);
+    cx.simulate_resize(size(px(1280.), px(960.)));
+    let editor = editor(&app, cx);
+    cx.simulate_input("Blue water.");
+    select(&editor, 2..2, cx);
+    check_menus(&app, false, cx);
+    click("empty-scene_editor::AddComment", cx);
+    assert!(!dialog(cx));
+    cx.simulate_keystrokes("ctrl-2");
+    select(&editor, 2..3, cx);
+    check_menus(&app, true, cx);
+    click("empty-scene_editor::AddComment", cx);
+    assert!(dialog(cx));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+
+    click("scene-title", cx);
+    cx.simulate_input("A title");
+    cx.simulate_keystrokes("ctrl-a");
+    check_menus(&app, false, cx);
+    cx.dispatch_action(crate::editor::annotations::AddSuggestion);
+    assert!(!dialog(cx));
+    cx.dispatch_action(crate::workspace::MoveToCuts);
+    assert_eq!(editor.read_with(cx, |e, cx| e.text(cx)), "Blue water.");
+
+    cx.simulate_keystrokes("ctrl-2");
+    select(&editor, 0..4, cx);
+    click("app-menu-Format", cx);
+    click("menu-item-Comment…", cx);
+    assert!(dialog(cx));
+    cx.simulate_input("Check color.");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    editor.read_with(cx, |e, _| {
+        let (note, range) = e.annotations().iter().next().unwrap();
+        assert_eq!(range, Some(&(0..4)));
+        assert_eq!(note.anchor.as_ref().unwrap().quote, "Blue");
+    });
+    select(&editor, 3..3, cx);
+    check_menus(&app, false, cx);
+    cx.simulate_keystrokes("alt-o");
+    assert!(enabled(&open_menu(&app, cx).unwrap(), "Scene Break"));
+}
+
+fn shortcuts(preset: Preset, comment: &str, suggestion: &str, cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, cx) = open(preset, Some(&novel(dir.path())), cx);
+    let editor = editor(&app, cx);
+    let modal = preset != Preset::Standard;
+    if modal {
+        cx.simulate_keystrokes("i");
+    }
+    cx.simulate_input("A *red* sail.");
+    if modal {
+        cx.simulate_keystrokes("escape");
+    }
+    assert_eq!(editor.read_with(cx, |e, cx| e.text(cx)), "A *red* sail.");
+    for view in [ViewMode::Rendered, ViewMode::Preview, ViewMode::Source] {
+        editor.update(cx, |e, cx| e.set_view(view, cx));
+        for keys in [comment, suggestion] {
+            select(&editor, 4..4, cx);
+            cx.simulate_keystrokes(keys);
+            assert!(!dialog(cx), "{view:?} {keys} at the cursor");
+            for (range, text) in [(3..4, "r"), (0..9, if view == ViewMode::Rendered { "A red s" } else { "A *red* s" })] {
+                if modal {
+                    select(&editor, range.start..range.start, cx);
+                    cx.simulate_keystrokes("v");
+                    select(&editor, range.start..range.end - 1, cx);
+                } else {
+                    select(&editor, range.clone(), cx);
+                }
+                cx.simulate_keystrokes(keys);
+                assert!(dialog(cx), "{view:?} {keys} {range:?}");
+                editor.read_with(cx, |e, cx| {
+                    assert_eq!(e.passage_range(cx), range);
+                    assert_eq!(e.quote(range).as_deref(), Some(text));
+                });
+                cx.simulate_keystrokes("escape");
+                cx.run_until_parked();
+                if modal {
+                    cx.simulate_keystrokes("escape");
+                }
+            }
+        }
+    }
+}
+
+#[gpui::test]
+fn standard(cx: &mut TestAppContext) {
+    shortcuts(Preset::Standard, "ctrl-alt-m", "ctrl-alt-shift-m", cx);
+}
+
+#[gpui::test]
+fn helix(cx: &mut TestAppContext) {
+    shortcuts(Preset::Helix, "space c c", "space c s", cx);
+}
+
+#[gpui::test]
+fn vim(cx: &mut TestAppContext) {
+    shortcuts(Preset::Vim, "space c c", "space c s", cx);
+}

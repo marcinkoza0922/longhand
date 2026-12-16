@@ -16,8 +16,9 @@ but no annotations.
 ### Adding a comment
 <!-- keywords: note, annotate, remark, margin note -->
 
-Select the text to comment on (or just put the cursor in a word), then
-**Add comment…** ({scene_editor::AddComment}). Type the comment and press
+Highlight a passage in the active scene, then choose **Format › Comment…**
+({scene_editor::AddComment}) or **Add comment…** in the inspector.
+Type the comment and press
 Ctrl+Enter, or click **Comment**. In this box Enter starts a new line, so a
 comment can run to several paragraphs; Escape cancels.
 
@@ -27,10 +28,15 @@ gutter to the left of the line.
 ### Suggesting a replacement
 <!-- keywords: track changes, tracked change, propose edit, redline -->
 
-Select the text and run **Suggest a replacement…**
+Highlight the text in the active scene and choose **Format › Suggestion…**
 ({scene_editor::AddSuggestion}). The box starts with the text as it is;
 change it to what you'd write instead, and press Ctrl+Enter. The text is
 underlined until the suggestion is applied or rejected.
+
+Both commands need highlighted scene text. One character is enough.
+In Helix or Vim, press `v` to select the character under the cursor.
+The dialog quotes the passage as it appears in your current view. The
+replacement field includes any Markdown formatting in the selection.
 
 ### Reading, replying and resolving
 <!-- keywords: done, close comment, mark resolved -->

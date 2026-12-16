@@ -14,6 +14,7 @@ use crate::config::{Config, Preset};
 use crate::ui_state::UiStateStore;
 
 mod panels;
+mod selection;
 
 /// Longhand in a window with GPUI Kit's root view, on the welcome screen
 /// or with `project` open; projects keep no UI state.

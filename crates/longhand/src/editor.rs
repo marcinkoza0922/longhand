@@ -47,6 +47,8 @@ mod modal;
 mod prose_keys;
 mod render;
 mod search;
+mod selection;
+pub(crate) use selection::ProseSelection;
 pub mod revision;
 mod spacing;
 mod style;

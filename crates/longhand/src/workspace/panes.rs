@@ -143,6 +143,7 @@ impl Render for Workspace {
             self.focus_open(window, cx);
         }
         self.sync_bottom_panel(cx);
+        self.sync_selection(window, cx);
         let counts = self.word_counts(cx);
         let main = self.render_columns(&counts, window, cx);
         let root = Self::finding_actions(Self::story_doc_actions(v_flex().id("workspace"), cx), cx);

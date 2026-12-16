@@ -55,9 +55,9 @@ use layer::{Placed, StatusChange, is_open_note, is_open_suggestion, is_writers};
 actions!(
     scene_editor,
     [
-        /// Comment on the selection, or the word under the cursor.
+        /// Comment on the selection.
         AddComment,
-        /// Suggest a replacement for the selection, or the word under the cursor.
+        /// Suggest a replacement for the selection.
         AddSuggestion,
         /// Reply to the comment under the cursor.
         ReplyToComment,
@@ -162,8 +162,8 @@ impl SceneEditor {
         self.state.read(cx).selected_range()
     }
 
-    /// What a new annotation attaches to: the selection, or else the word
-    /// under the cursor. `None` on blank space.
+    /// For links, findings and reattaching orphans: selection or word at
+    /// the cursor. New comments and suggestions require a selection.
     pub fn annotation_range(&self, cx: &App) -> Option<Range<usize>> {
         let selection = self.selection(cx);
         if !selection.is_empty() {

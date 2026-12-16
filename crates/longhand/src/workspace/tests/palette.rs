@@ -32,15 +32,18 @@ fn notice(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<S
 
 #[gpui::test]
 fn the_palette_starts_with_what_fits(cx: &mut TestAppContext) {
-    let (_dir, _root, _workspace, cx) = setup_with_root(cx);
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
     cx.simulate_input("Gulls.");
     let first = listed(cx);
     let headings: Vec<_> = first.iter().filter_map(|(h, _)| h.as_deref()).collect();
     assert_eq!(headings, ["Suggested", "All commands"], "nothing was used yet");
     assert_eq!(
         section(&first, "Suggested"),
-        ["Add comment…", "New scene", "Find in project", "Switch editor view", "Toggle focus mode"]
+        ["New scene", "Find in project", "Switch editor view", "Toggle focus mode"]
     );
+    cx.simulate_keystrokes("escape");
+    select(&workspace, 1..2, cx);
+    assert!(section(&listed(cx), "Suggested").contains(&"Add comment…".to_owned()));
     cx.simulate_keystrokes("escape");
 
     for title in ["toggle binder", "toggle inspector", "toggle binder", "zoom in", "zoom out", "reset zoom", "switch editor view"] {
@@ -62,12 +65,14 @@ fn commands_that_cannot_run_are_dimmed_and_last(cx: &mut TestAppContext) {
     let all = section(&listed(cx), "All commands");
     let dimmed = all.iter().position(|row| row.starts_with('(')).unwrap();
     assert!(all[dimmed..].iter().all(|row| row.starts_with('(')), "after everything that runs: {all:?}");
-    for here in ["Bold", "New scene", "Move scene, section or note to…", "Add comment…"] {
+    for here in ["Bold", "New scene", "Move scene, section or note to…"] {
         assert!(all[..dimmed].contains(&here.to_owned()), "{here} runs in a scene");
     }
     for elsewhere in [
         "(Timeline: switch order (story, reading, both))",
         "(Move entry to group…)",
+        "(Add comment…)",
+        "(Suggest a replacement…)",
         "(Reply to comment…)",
         "(Accept selected proposal)",
         "(Next revision mark)",

@@ -116,7 +116,15 @@ impl Workspace {
                 .child(
                     v_flex()
                         .gap_2()
-                        .child(div().text_sm().text_color(muted).child(detail.clone()))
+                        .child(
+                            div()
+                                .id("prompt-detail")
+                                .max_h(px(120.))
+                                .overflow_y_scroll()
+                                .text_sm()
+                                .text_color(muted)
+                                .child(detail.clone()),
+                        )
                         .child(input.element()),
                 )
                 .footer(

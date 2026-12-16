@@ -1,0 +1,56 @@
+//! What the selected prose can be used for. The menu bar and inspector
+//! only need the flags. Commands read the live selection again on dispatch.
+
+use std::ops::Range;
+
+use gpui_kit::{App, Global};
+
+use super::SceneEditor;
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct ProseSelection {
+    pub scene: bool,
+    pub nonblank: bool,
+}
+
+impl Global for ProseSelection {}
+
+impl ProseSelection {
+    pub fn shown(cx: &App) -> Self {
+        cx.try_global::<Self>().copied().unwrap_or_default()
+    }
+
+    pub fn lacks(self, command: &str) -> Option<&'static str> {
+        match command {
+            "scene_editor::AddComment" | "scene_editor::AddSuggestion" if !self.scene => {
+                Some("with text selected in a scene")
+            }
+            "workspace::MoveToCuts" if !self.scene || !self.nonblank => Some("with prose selected in a scene"),
+            "workspace::SendSelectionToNotes" if !self.nonblank => Some("with prose selected"),
+            _ => None,
+        }
+    }
+}
+
+impl SceneEditor {
+    /// For the context menu, and for the workspace when the prose has focus.
+    pub(crate) fn selected_prose(&self, cx: &App) -> ProseSelection {
+        let Some(text) = self.text.get(self.passage_range(cx)).filter(|t| !t.is_empty()) else {
+            return ProseSelection::default();
+        };
+        ProseSelection { scene: self.annotations.enabled(), nonblank: !text.trim().is_empty() }
+    }
+
+    /// Quote what was highlighted, omitting the formatting hidden by this
+    /// view. The anchor and editable replacement keep the source bytes.
+    pub(crate) fn quote(&self, range: Range<usize>) -> Option<String> {
+        let mut start = range.start;
+        let mut quote = String::new();
+        for token in self.hidden.iter().filter(|t| range.start <= t.start && t.end <= range.end) {
+            quote.push_str(self.text.get(start..token.start)?);
+            start = token.end;
+        }
+        quote.push_str(self.text.get(start..range.end)?);
+        Some(quote)
+    }
+}

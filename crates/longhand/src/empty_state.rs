@@ -8,7 +8,7 @@
 //! would, so they show their keys.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 
 use crate::manual::HelpRequest;
@@ -195,10 +195,16 @@ impl Empty {
         let muted = cx.theme().muted_foreground;
         let buttons = content.buttons.iter().filter_map(|&(label, name)| {
             let action = cx.build_action(name, None).ok()?;
-            let tooltip = crate::keys::tooltip(label.trim_end_matches('…'), action.as_ref(), cx);
+            let disabled = crate::editor::ProseSelection::shown(cx).lacks(name).is_some();
+            let tooltip = if disabled {
+                "Select text in the scene to comment on it.".into()
+            } else {
+                crate::keys::tooltip(label.trim_end_matches('…'), action.as_ref(), cx)
+            };
             let button = Button::new(SharedString::from(format!("empty-{name}"))).outline().label(label);
             let button = if room == Room::View { button.small() } else { button.xsmall() };
             let button = button
+                .disabled(disabled)
                 .tooltip(tooltip)
                 .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx));
             Some(div().debug_selector(move || format!("empty-{name}")).child(button))

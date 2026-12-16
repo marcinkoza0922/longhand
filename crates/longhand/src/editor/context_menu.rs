@@ -68,9 +68,12 @@ impl SceneEditor {
         let name = (self.links.as_ref())
             .and_then(|_| self.target_at(at))
             .is_some_and(|t| t.is_name());
-        if annotations && self.annotation_range(cx).is_some() {
+        let prose = self.selected_prose(cx);
+        if prose.scene {
             notes.push(("Add comment…".into(), Box::new(AddComment)));
             notes.push(("Suggest a replacement…".into(), Box::new(AddSuggestion)));
+        }
+        if annotations && self.annotation_range(cx).is_some() {
             notes.push(("New finding from selection…".into(), Box::new(NewFinding)));
             notes.push(("Add selection to finding…".into(), Box::new(AddToFinding)));
         }
@@ -95,6 +98,8 @@ impl SceneEditor {
         if !selection.is_empty() {
             edit.push(("Cut".into(), Box::new(text_input::Cut)));
             edit.push(("Copy".into(), Box::new(text_input::Copy)));
+        }
+        if prose.nonblank {
             edit.push(("Send selection to notes".into(), Box::new(crate::workspace::SendSelectionToNotes)));
             if annotations {
                 edit.push(("Move selection to cuts".into(), Box::new(crate::workspace::MoveToCuts)));
@@ -106,7 +111,7 @@ impl SceneEditor {
             scene.push(("Next time…".into(), Box::new(crate::workspace::NextTime)));
         }
         // Only scenes have annotations.
-        if annotations && selection.is_empty() && can_split(&self.text, at) {
+        if annotations && !prose.scene && can_split(&self.text, at) {
             scene.push(("Split scene here".into(), Box::new(SplitScene)));
         }
         vec![fixes, notes, edit, scene]

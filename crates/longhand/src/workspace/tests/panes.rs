@@ -104,6 +104,25 @@ fn setup(cx: &mut TestAppContext) -> Novel<'_> {
 }
 
 #[gpui::test]
+fn selected_prose_in_the_other_pane_cannot_supply_a_passage(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.type_text("First.");
+    select(&novel.workspace, 0..5, novel.cx);
+    novel.beside(scene("harbour"));
+    novel.type_text("Second.");
+    novel.keys("ctrl-alt-m");
+    assert!(novel.cx.debug_bounds("prompt-hint").is_none());
+    novel.workspace.read_with(novel.cx, |ws, _| assert!(ws.notice.as_deref().unwrap().contains("Select")));
+    novel.keys("ctrl-shift-p");
+    let rows = crate::picker::testing::rows(novel.cx);
+    for title in ["Add comment…", "Suggest a replacement…", "Move selection to cuts", "Send selection to notes"] {
+        assert!(rows.contains(&format!("({title})")), "{title}");
+    }
+    novel.keys("escape f6 ctrl-alt-m");
+    assert!(novel.cx.debug_bounds("prompt-hint").is_some());
+}
+
+#[gpui::test]
 fn opens_to_the_side_and_the_keyboard_goes_there(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.type_text("Mara came in.");

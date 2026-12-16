@@ -288,6 +288,17 @@ impl SceneEditor {
         self.state.update(cx, |state, cx| state.set_selected_range_with_direction(range, reversed, cx));
     }
 
+    /// A block cursor alone is a caret. In Select mode even one
+    /// character is explicit, and a forward selection includes its head.
+    pub(crate) fn passage_range(&self, cx: &App) -> Range<usize> {
+        let range = self.selection(cx);
+        match self.modal.mode {
+            Mode::Select => self.selected_span(cx),
+            Mode::Normal if !range.is_empty() && flavor(cx) == Some(Flavor::Helix) => self.selected_span(cx),
+            Mode::Normal | Mode::Insert => range,
+        }
+    }
+
     /// The selected text range, including both ends.
     fn selected_span(&self, cx: &App) -> Range<usize> {
         let (anchor, head) = self.selection_ends(cx);
