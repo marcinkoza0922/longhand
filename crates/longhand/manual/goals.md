@@ -86,9 +86,9 @@ when a session started.
 ## The progress view
 <!-- keywords: statistics, stats, dashboard, word count history -->
 
-Open it with **Open progress** ({workspace::OpenProgress}) or by clicking
-the daily or session count in the status bar. It is one of the views of [the
-Story document](story.md#the-story-document), and shows:
+Choose [**Story Tools**](story.md#switching-views) **› Progress**
+({workspace::OpenProgress}) or click the daily or session count in the
+status bar. Progress shows the following information.
 
 - the manuscript against your word target, as a bar, with the words left;
 - with a deadline, the words a day you need to make it;

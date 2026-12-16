@@ -300,6 +300,9 @@ impl Workspace {
                     // group, shows or hides what is in it (the tree's own
                     // click).
                     let name = div().id(("binder-name", ix)).flex_1().min_w_0().text_sm().truncate().child(item.label.clone());
+                    let name = name.when(item.id == BinderRef::Story.id(), |name| {
+                        name.tooltip(crate::keys::tip("Timeline, Knowledge, Threads, Findings and Progress"))
+                    });
                     let opens = BinderRef::of_row(&item.id).filter(|row| row.in_story() || opens_by_name(row, &selected_in_view));
                     let name = match opens {
                         Some(row) => {

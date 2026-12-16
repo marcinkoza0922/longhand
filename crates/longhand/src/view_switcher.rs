@@ -1,4 +1,4 @@
-//! The dropdown between the views of a document with several, Story or the
+//! The dropdown between the views of a document with several, Story Tools or the
 //! Manuscript (`docs/design/ui/views/story-switcher.md`): the name of the
 //! view shown and a chevron, at the left of every view's header. Its menu
 //! lists the views, each with its key and a count where one helps
@@ -25,7 +25,8 @@ const NAME_WIDTH: f32 = 148.;
 
 /// A view of a document that has several.
 pub trait DocumentView: Copy + Default + Eq + Hash + 'static {
-    /// What the document is called: "Story".
+    const ID: &'static str;
+    /// What the document is called, for example "Story Tools".
     const DOCUMENT: &'static str;
 
     fn all() -> &'static [Self];
@@ -36,7 +37,8 @@ pub trait DocumentView: Copy + Default + Eq + Hash + 'static {
 }
 
 impl DocumentView for StoryView {
-    const DOCUMENT: &'static str = "Story";
+    const ID: &'static str = "story";
+    const DOCUMENT: &'static str = StoryView::DOCUMENT;
 
     fn all() -> &'static [Self] {
         &Self::ALL
@@ -62,6 +64,7 @@ impl DocumentView for StoryView {
 }
 
 impl DocumentView for ManuscriptView {
+    const ID: &'static str = "manuscript";
     const DOCUMENT: &'static str = "Manuscript";
 
     fn all() -> &'static [Self] {
@@ -121,7 +124,7 @@ impl<V: DocumentView> SelectItem for Entry<V> {
             .gap_2()
             .debug_selector({
                 let view = self.view;
-                move || format!("{}-view-{}", V::DOCUMENT.to_lowercase(), view.key())
+                move || format!("{}-view-{}", V::ID, view.key())
             })
             // As wide as the widest, so the keys line up.
             .child(
@@ -218,7 +221,7 @@ impl<V: DocumentView> ViewSwitcher<V> {
 impl<V: DocumentView> Render for ViewSwitcher<V> {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync(window, cx);
-        let selector = format!("{}-switcher", V::DOCUMENT.to_lowercase());
+        let selector = format!("{}-switcher", V::ID);
         div().debug_selector(move || selector).flex_none().w(px(WIDTH)).font_semibold().child(
             Select::new(&self.select)
                 .small()

@@ -25,9 +25,9 @@ Links, the inspector and agents' tools work on it as they did.
 A calendar is a fact about the world, not something that happens in the
 story, so it belongs here.
 
-- **In the binder**, **Calendars** is the last row of the Codex, after the
-  entity types, instead of a group of Story (once the novel [has
-  one](#types-with-no-entries)). Its menu has New Calendar….
+- **In the binder**, **Calendars** appears after the entity types in the
+  Codex once the novel [has one](#types-with-no-entries). Its menu has
+  New Calendar….
 - **On disk**, `timeline/calendars/` becomes `codex/calendars/`, so
   `calendars` joins `types` as a folder name no entity type may use.
 - Calendars stay what they are: their own

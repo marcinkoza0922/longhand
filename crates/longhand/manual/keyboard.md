@@ -317,7 +317,7 @@ Every command, with its key in your keymap.
 | **Open the knowledge matrix** | {workspace::OpenKnowledge} |
 | **Open the thread graph** | {workspace::OpenThreads} |
 | **Open findings** | {workspace::OpenFindings} |
-| **Open Story view…** | {workspace::OpenStoryView} |
+| **Open Story Tools view…** | {workspace::OpenStoryView} |
 | **Go to scene…** | {picker::Scenes} |
 | **Go to entry…** | {picker::Entities} |
 | **Go to anything…** | {picker::Everything} |
@@ -448,7 +448,7 @@ In the Search tab:
 
 See [Find and replace in the project](writing.md#find-and-replace-in-the-project).
 
-### The story views
+### Story Tools
 
 **Timeline.** `Up` and `Down` select a row (`j` and `k`), `Home` and `End` go to the ends (`g g`, and `g e` or `G`), `Page Up` and `Page Down` move by a page (also `Ctrl+U` and `Ctrl+D` in Helix and Vim). In the Both layout, `Left` and `Right` choose the column. `Escape` goes to the binder.
 
@@ -499,7 +499,7 @@ See [Find and replace in the project](writing.md#find-and-replace-in-the-project
 
 These have no key until you [give them one](#changing-keys): **Next finding passage**, **Previous finding passage**, **New finding from selection…**, **Add selection to finding…**, **Dismiss finding…**, **Resolve finding**, **Reopen finding** and **Show or hide findings in the prose**.
 
-See [The story](story.md).
+See [Story Tools](story.md).
 
 ### Events, facts, threads and calendars
 

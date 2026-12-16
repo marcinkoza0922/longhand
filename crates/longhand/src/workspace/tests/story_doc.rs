@@ -1,4 +1,4 @@
-//! The Story document: its dropdown, the binder's Story row, and what each
+//! Story Tools: its dropdown, the binder row, and what each
 //! view keeps while another is shown.
 
 use std::path::PathBuf;
@@ -51,6 +51,35 @@ fn dropdown_open(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> b
         let Some(BinderRef::View(view)) = ws.pane.target() else { return false };
         ws.story_doc.views.switcher(*view).is_some_and(|switcher| switcher.read(cx).is_open(cx))
     })
+}
+
+#[gpui::test]
+fn story_tools_is_findable_by_name_and_by_view(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    workspace.read_with(cx, |ws, _| {
+        for query in ["Story", "Story Tools", "Timeline", "Progress"] {
+            let roots = binder::items(&ws.project, query, &Default::default(), false);
+            let row = roots.iter().find(|row| row.id.as_ref() == "story:").unwrap();
+            assert_eq!(row.label.as_ref(), "Story Tools");
+        }
+    });
+    run(cx, "ctrl-t");
+    cx.simulate_input("story");
+    cx.run_until_parked();
+    let rows = crate::picker::testing::rows(cx);
+    for view in StoryView::ALL {
+        assert!(rows.contains(&format!("Story Tools › {}", view.label())));
+    }
+    cx.simulate_input(" tools timeline");
+    run(cx, "enter");
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::View(StoryView::Timeline)));
+    run(cx, "ctrl-alt-v p");
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::View(StoryView::Progress)));
+    run(cx, "ctrl-r");
+    let recent = crate::picker::testing::rows(cx);
+    assert!(recent.contains(&"Story Tools › Timeline".to_owned()), "{recent:?}");
+    run(cx, "enter");
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::View(StoryView::Timeline)));
 }
 
 #[gpui::test]

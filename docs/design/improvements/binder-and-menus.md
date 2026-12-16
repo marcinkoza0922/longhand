@@ -1,92 +1,84 @@
-# Binder and menus (milestone 30, planned)
-
-Start with the View menu regression. Each change below can ship on its own.
+# Binder and menus (milestone 30, done)
 
 ## Reopen the binder
 
 In a new project, focus the binder with `Ctrl+1`, click **View › Binder**
-and open View again. The binder has collapsed, Binder and several other
-commands are grey, and a second click cannot bring it back. The same
-clicks work with the editor focused. The rail still works.
+and open View again. Previously Binder and several other commands were
+grey. The same clicks worked with the editor focused.
 
-Reproduced with the Standard keymap at the default window size. Run once
-with the initial `ctrl-1` and once without it.
+Repeat the original check with the Standard keymap at the default window
+size, once with the initial `ctrl-1` and once without it. Both runs should
+end with the binder open and the scene ready for typing.
 
 ```sh
 cargo xtask shot --new --keys 'ctrl-1 click:168,15 click:190,44 click:168,15 click:190,44'
 ```
 
 The [menu bar](../ui/menus.md#the-menu-bar) checks actions against the
-focus it took over. Trace that focus through closing the menu and hiding
-the panel. Return the keyboard to the active document, or the workspace
-if nothing is open. A hidden panel must never be the target for the next
-menu. Keep the existing rules for [layouts and focus mode](layouts.md).
+focus it took over. On a click, the popup restored focus and the command
+moved it out of the hidden panel. The bar then restored focus a second
+time, back to that panel. The popup now handles restoration alone.
+Hiding a focused panel leaves the keyboard in the active document, or
+in the workspace if nothing is open. The rules for
+[layouts and focus mode](layouts.md) stay the same.
 
-**Check** with window tests that open the actual menu twice using clicks
-and the keyboard. Start in the tree, its filter, a scene and an empty
-workspace. Check enabled items, restored width and where typing goes.
-Repeat for Inspector and Bottom Panel. Calling the toggle directly misses
-the failure.
+Window tests open the actual menu twice with clicks and with keys. They
+start in the tree, its filter, a scene and an empty workspace, check
+enabled items, panel dimensions and where typing goes, and cover Inspector
+and Bottom Panel too.
 
 ## Commands that need a selection
 
-Today Comment and Suggestion can take the word under the cursor.
-Require highlighted scene prose for both. A caret inside a word, a
-selection in the other pane or text selected in a title field cannot
-provide the passage.
+**Format › Comment** and **Suggestion** require highlighted prose in the
+active scene. The caret alone, the other pane and the title field cannot
+supply the passage. In Helix and Vim, entering Select mode explicitly
+selects even a single character.
 
-- Grey out **Format › Comment** and **Suggestion** and the inspector’s
-  Add comment button. Give disabled buttons a hint to select scene text.
-  The context menu can omit unavailable commands as it does today.
-- Use one check in the menu, [palette](../ui/keymaps.md#what-the-palette-lists),
-  inspector and handlers. A shortcut with no selection explains what to
-  select. Opening a menu must preserve the selection it acts on.
-- Check other commands against their own requirements, including Move
-  selection to cuts and Send selection to notes. Keep word actions such
-  as Add to Codex, replies to existing comments and insertion of a scene
-  break working at the cursor. Avoid changing the shared word lookup.
+- The menus, [palette](../ui/keymaps.md#what-the-palette-lists), inspector
+  and commands use the same selection rules. The context menu omits
+  unavailable actions. The inspector disables Add comment with a hint.
+  A shortcut without a selection explains what to select.
+- Opening a menu preserves the passage. The prompt quotes all of it,
+  omitting markup hidden in the current view. The anchor and editable
+  replacement keep the original source. Before attaching a comment or
+  suggestion, check the editor, range and source again.
+- Move Selection to Cuts needs nonblank scene prose. Send Selection to
+  Notes needs nonblank prose. Add to Codex and findings retain word
+  lookup. Replies and scene breaks still work at the cursor.
 
-**Check** all three keymaps and editor views. Select one character,
-select across emphasis, clear the selection, then switch panes. Verify
-the dialog quotes exactly the highlighted passage and that no command
-can use a stale selection.
+Window tests cover the three keymaps and three editor views, a single
+character, emphasis, clearing the selection and switching panes.
 
 ## Add to the row in front of you
 
-Remove the **+** beside the project title. It offers every kind of item
-but the selection that determines the destination might be out of sight.
-Keep the title, settings gear, collapse button and [row buttons](../ui/binder.md).
-The row under the pointer supplies the destination even when a different
-item was selected. Keep the menu bar, keys and palette available.
+The project header keeps the title, settings and collapse buttons.
+[Row buttons](../ui/binder.md) use the row under the pointer as the
+destination even when another item was selected. The menu bar, keys and
+palette remain available.
 
-**Codex +** goes straight to **New entry…**. The Codex row’s context
-menu uses the same single creation command. A type or group’s own **+**
-still goes directly to the name field for that type and group.
+**Codex +** and **New entry…** on its context menu open the same
+searchable picker. A type or group’s own **+** goes straight to the name
+field for that destination.
 
-- The searchable list shows every type, including hidden empty ones.
-  Give **New type…** a visible button with keyboard access even before
-  typing. Keep the current shortcut of typing a new type name. After
-  defining a type, continue making the entry with that type selected.
-  Cancelling an unfinished type leaves the picker as it was.
-- Include **Calendar** as a choice that opens the calendar editor. Keep
-  [calendar files and behavior](../sections/codex.md#calendars), including
-  the Calendars group once populated. Entity reference pickers, note
-  templates and Add to Codex from prose still offer only valid entity
-  types. Keep the direct New type and New calendar commands bindable.
+- Every type appears, including hidden empty ones. Choose **New type…**
+  (`Ctrl+N` in the picker) or type a new type name. Defining the type
+  continues to its first entry. Canceling returns to the same search.
+- **Calendar** opens the calendar editor. [Calendar files and the Calendars
+  group](../sections/codex.md#calendars) stay as before. Entity references,
+  note templates and Add to Codex from prose offer only entity types.
+  New type and New calendar remain separate bindable commands.
 
-**Check** a blank Codex, a selected character group and an unrelated
-open sheet. Add a hidden type’s first entry, define a new type, then
-create a calendar. Check the destination and focus after each operation.
+Tests use the row controls, context menu and keyboard with an empty Codex,
+a selected character group and another sheet open.
 
 ## A name for Story
 
-Use **Story Tools** as the working name. The row leads to Timeline,
-Knowledge, Threads, Findings and Progress. “Continuity” describes only
-some of these and already names a section of the inspector. “Story Tools”
-also leaves room for looking at a book’s progress.
+**Story Tools** names the [single row and view switcher](../ui/views/story-switcher.md).
+The row’s tooltip lists Timeline, Knowledge, Threads, Findings and Progress.
+Filtering the binder by a view name finds the row even in a blank project.
+The menu lists each view directly. Recent and Go to Anything use names
+such as **Story Tools › Timeline**.
 
-Keep the [single row and view switcher](../ui/views/story-switcher.md).
-Use the name in the binder, menu bar, view picker, recent items and help.
-Keep “Story” searchable, existing bindings, IDs, saved views and agent
-tools intact. Check whether a new writer can find both the timeline and
-Progress without being told where to click.
+“Story” remains searchable. Bindings, IDs, saved views and agent tools
+stay the same. Tests check search and navigation. In a usability session,
+ask a new writer to find the timeline and Progress without prompting.

@@ -58,5 +58,5 @@ cards, marks), or opens anew if its own text did.
 The exception is a document that couldn't be saved. It keeps its edits in its
 pane, whose header says so, and closing the project asks about it.
 
-The Story document's views can be side by side too, so each has its own
+The Story Tools document's views can be side by side too, so each has its own
 [switcher](views/story-switcher.md).

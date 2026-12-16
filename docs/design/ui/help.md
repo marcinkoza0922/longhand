@@ -16,7 +16,7 @@
   started; Writing (scenes, the three views, the Markdown dialect,
   autocorrect); Structure and the binder; Keyboard (presets, keymap files,
   pickers, the palette); The Codex; Annotations, spelling and
-  grammar; Story records and views; Revision; Goals and progress; Agents
+  grammar; Story Tools records and views; Revision; Goals and progress; Agents
   (MCP, provenance, proposals, Review); Files and version control;
   Import and export (milestone 8); Appearance (themes, typography, focus mode); Configuration reference;
   About themes (generated).

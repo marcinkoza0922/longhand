@@ -4,9 +4,8 @@ The menu bar (milestone 11) makes every command findable without knowing its
 key first: each item shows its binding in the active keymap, so the menus
 teach the keys.
 
-[Milestone 30](../improvements/binder-and-menus.md) covers the regression
-when reopening a hidden panel and the proposed selection checks for
-Comment and Suggestion.
+[Milestone 30](../improvements/binder-and-menus.md) covers panel focus and commands
+that require highlighted prose.
 
 ## The menu bar
 
@@ -26,7 +25,12 @@ Comment and Suggestion.
 - **Disabled items.** An item is greyed out when no handler for its command
   is on the dispatch path of whatever had the keyboard before the menu
   opened (Bold with no scene open). The menu dispatches there, not to
-  itself.
+  itself. The popup restores focus once on dismissal. A command that hides
+  a focused panel can then move focus to the document or empty workspace.
+- **Selection.** Comment and Suggestion also require highlighted text in
+  the active scene. Move Selection to Cuts and Send Selection to Notes
+  check for nonblank prose. The menu keeps the state it borrowed from
+  the editor. The command checks the live passage again when it runs.
 - **Keyboard.** `F10`, or Alt pressed and released alone, moves the keyboard
   to the menu bar in every preset. Left and Right move between menus, Up and
   Down through items, Enter runs one, Escape goes back. In the Standard
@@ -92,11 +96,11 @@ Keymap ▸ Standard, Helix, Vim (checked: the active one).
 Binder, Editor, Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`), Other Pane
 (`F6`).
 
-**Story.** New Entry (`Ctrl+Alt+E`), New Type, New Event, New Fact, New
+**Story Tools.** New Entry (`Ctrl+Alt+E`), New Type, New Event, New Fact, New
 Thread, New Calendar · Edit Type, Move Entry to Group…, Mark Reviewed
 (`Ctrl+Alt+Enter`), Mark Up to Date · Timeline (`Ctrl+Alt+V T`), Knowledge
 (`Ctrl+Alt+V K`), Threads (`Ctrl+Alt+V G`), Findings (`Ctrl+Alt+V F`), Progress
-(`Ctrl+Alt+V P`), Open Story View… · Findings ▸ New Finding from
+(`Ctrl+Alt+V P`), Open Story Tools View… · Findings ▸ New Finding from
 Selection…, Add Selection to Finding…, Dismiss…, Resolve, Reopen, Delete… ·
 Set Session Goal….
 

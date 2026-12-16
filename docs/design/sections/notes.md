@@ -22,7 +22,7 @@ by search.
 
 ## In the binder
 
-- **A line sets Notes apart** from the Manuscript, the Codex and Story:
+- **A line sets Notes apart** from the Manuscript, the Codex and Story Tools:
   Notes is where things go that fit nowhere else, and is the freest. It is
   a row of the tree that can't be selected; the arrow keys step over it
   (GPUI Kit's tree stopped at such a row, so this is a change to the

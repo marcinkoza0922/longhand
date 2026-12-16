@@ -95,7 +95,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
     cx.update(|cx: &mut App| {
         let menus = build(Options { project: true, mnemonics: false }, cx);
         let names: Vec<&str> = menus.iter().map(|m| m.name.as_ref()).collect();
-        assert_eq!(names, ["File", "Edit", "Format", "View", "Go", "Story", "Revise", "Help"]);
+        assert_eq!(names, ["File", "Edit", "Format", "View", "Go", "Story Tools", "Revise", "Help"]);
         let file = labels(find(&menus, "File"));
         assert_eq!(
             &file[..7],
@@ -137,7 +137,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
             labels(submenu(revise, "Proposals")),
             ["Accept Proposal", "Reject Proposal", "Undo Agent Task…"]
         );
-        assert_eq!(labels(submenu(find(&menus, "Story"), "Findings")).len(), 7, "the six commands on findings");
+        assert_eq!(labels(submenu(find(&menus, "Story Tools"), "Findings")).len(), 7, "the six commands on findings");
         let help = labels(find(&menus, "Help"));
         assert_eq!(help, ["Manual", "Search the Manual…", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand"]);
 

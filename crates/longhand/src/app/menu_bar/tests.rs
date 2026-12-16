@@ -172,7 +172,7 @@ fn keys_come_from_the_active_keymap(cx: &mut TestAppContext) {
         cx.simulate_keystrokes("right");
     }
     let items = open_menu(&app, cx).unwrap();
-    assert_eq!(items.first().map(|(l, ..)| l.as_ref()), Some("New Entry…"), "the Story menu");
+    assert_eq!(items.first().map(|(l, ..)| l.as_ref()), Some("New Entry…"), "the Story Tools menu");
     assert!(cx.debug_bounds("kbd:Space v t").is_some(), "Timeline shows Helix's keys");
 }
 
