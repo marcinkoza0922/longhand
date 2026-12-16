@@ -80,8 +80,9 @@ impl Workspace {
             }
         };
         let run = Rc::new(run);
-        // Closing the dialog from Enter in its input doesn't go through the
-        // dialog's own close path, which would restore focus; do it here.
+        // Restore focus immediately on Enter even when the dialog's OK
+        // already started closing it. Otherwise the next key is lost
+        // while the dialog plays its exit animation.
         // Several lines: Enter is a new line, and only Ctrl+Enter submits.
         let previous_focus = window.focused(cx);
         let multi_line = matches!(input, prompt::PromptBox::Text(_));
@@ -90,9 +91,10 @@ impl Workspace {
             move |this: &mut Self, event: &InputEvent, window: &mut Window, cx: &mut Context<Self>| {
                 if let InputEvent::PressEnter { secondary, .. } = event
                     && (*secondary || !multi_line)
-                    && run(this, window, cx)
                 {
-                    window.close_dialog(cx);
+                    if run(this, window, cx) {
+                        window.close_dialog(cx);
+                    }
                     if let Some(focus) = &previous_focus {
                         focus.focus(window, cx);
                     }
