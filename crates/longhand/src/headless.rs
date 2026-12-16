@@ -1,0 +1,89 @@
+//! Screenshots without a window (`cargo xtask shot`): the app under GPUI's
+//! test platform, with the real text system and the real renderer drawing
+//! into an image. Nothing shows on the desktop, no compositor is needed, and
+//! the pointer works as keys do (`env_keys`), hovering and dragging included.
+//!
+//! GPUI offers this only with its `test-support` feature, which the app isn't
+//! built with, so it is an ignored test that `xtask` runs. Environment
+//! variables say what to do: those the app itself reads (`XDG_STATE_HOME`,
+//! `LONGHAND_KEYS`, …) and the `LONGHAND_SHOT*` ones below.
+//!
+//! What only a real window shows isn't here: the title bar, the compositor's
+//! scaling, animations (`reduce_motion` is on). `cargo xtask shot --window`
+//! opens one.
+
+use std::env;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use gpui::{AppContext as _, HeadlessAppContext, px, size};
+use gpui_wgpu::CosmicTextSystem;
+
+use crate::app::{LonghandApp, WatchFiles};
+
+/// The PNG to write.
+const PNG: &str = "LONGHAND_SHOT";
+/// The project to open; the welcome screen without one.
+const PROJECT: &str = "LONGHAND_SHOT_PROJECT";
+/// Seconds the app gets before the shot, on its own clock.
+const WAIT: &str = "LONGHAND_SHOT_WAIT";
+/// Set: files are watched, and the app's clock is the real one.
+const WATCH: &str = "LONGHAND_SHOT_WATCH";
+/// Device pixels per pixel.
+const SCALE: &str = "LONGHAND_SHOT_SCALE";
+
+/// The app's clock moves this much at a time, then whatever is due runs.
+const TICK: Duration = Duration::from_millis(20);
+
+fn number(name: &str, default: f32) -> f32 {
+    env::var(name).map_or(default, |v| v.parse().unwrap_or_else(|_| panic!("{name}: {v:?} isn't a number")))
+}
+
+#[test]
+#[ignore = "takes a screenshot for `cargo xtask shot`, which sets the environment it reads"]
+fn shoot() {
+    let png = PathBuf::from(env::var_os(PNG).expect("`cargo xtask shot` sets LONGHAND_SHOT"));
+    let project = env::var_os(PROJECT).map(PathBuf::from);
+    let watch = env::var_os(WATCH).is_some();
+
+    // The fallback font is the one the app's own platform uses on Linux.
+    let text = Arc::new(CosmicTextSystem::new("IBM Plex Sans"));
+    let renderer = gpui_kit::platform::current_headless_renderer;
+    let mut cx = HeadlessAppContext::with_platform(text, Arc::new(crate::assets::Assets), renderer);
+    // Threads outside GPUI (Git, the file watcher) may wake tasks.
+    cx.allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::app::init(cx);
+        cx.set_reduce_motion(true);
+        if !watch {
+            cx.remove_global::<WatchFiles>();
+        }
+    });
+    let window = cx
+        .open_window(size(px(1280.), px(820.)), move |window, cx| {
+            let app = cx.new(|cx| LonghandApp::new(project, window, cx));
+            cx.new(|cx| gpui_kit::base::Root::new(app, window, cx))
+        })
+        .expect("a window to draw in");
+    let window = window.into();
+    cx.simulate_window_scale_factor_change(window, number(SCALE, 1.));
+    cx.update_window(window, |_, window, _| window.activate_window()).expect("the window is open");
+
+    let wait = Duration::from_secs_f32(number(WAIT, 4.));
+    let mut passed = Duration::ZERO;
+    while passed < wait {
+        cx.run_until_parked();
+        cx.update_window(window, |_, window, cx| window.simulate_next_frame(cx)).expect("the window is open");
+        if watch {
+            std::thread::sleep(TICK);
+        }
+        cx.advance_clock(TICK);
+        passed += TICK;
+    }
+    cx.run_until_parked();
+    cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx)).expect("the window is open");
+    let image = cx.capture_screenshot(window).expect("the frame, as an image");
+    image.save(&png).expect("a PNG file");
+}

@@ -1,21 +1,30 @@
 ---
 name: run-longhand
-description: Launch the Longhand desktop app on a sample project and screenshot a scene, an entity sheet, an entity type editor, a story record sheet, a calendar, a story view (timeline, knowledge matrix, thread graph, findings), Progress, the manual or the Export dialog, to check UI changes in the real window (KDE Wayland, no input injection).
+description: Screenshot the Longhand desktop app without opening a window, on a sample project: a scene, an entity sheet, an entity type editor, a story record sheet, a calendar, a story view (timeline, knowledge matrix, thread graph, findings), Progress, the manual or the Export dialog, with keys, clicks, hovering and dragging, to check UI changes by eye.
 ---
 
 # Running Longhand and looking at it
 
-Longhand is a GPUI desktop app. Headless tests (`cargo nextest run --profile
-agent`) cover behavior; this is for seeing the real window.
+Longhand is a GPUI desktop app. Tests (`cargo nextest run --profile agent`)
+cover behavior; this is for seeing what it looks like.
 
-## The constraint
+## How it works
 
-On this machine (KDE Plasma, Wayland) nothing can type or click into the
-window: there is no `ydotool`/`xdotool`. So instead of navigating, each run
-**starts the app on the item to look at**: Longhand reopens whatever its UI
-state file says was open, so the tool writes that file first, under a
-private `XDG_STATE_HOME` (the writer's own state is never touched).
-Screenshots come from KDE's `spectacle`.
+`cargo xtask shot` runs the app under GPUI's test platform with the real
+text system and renderer, drawing into a PNG
+(`crates/longhand/src/headless.rs`). **No window opens**, so nothing comes
+up in front of the writer; it takes about three seconds once built. The app
+is the whole app, at 1280 × 820, and follows keys and the pointer.
+
+Each run **starts the app on the item to look at**: Longhand reopens
+whatever its UI state file says was open, so the tool writes that file
+first, under a private `XDG_STATE_HOME` (the writer's own state is never
+touched).
+
+What isn't in such a shot: the title bar, the desktop's scaling and
+animations. For those, `--window` opens a real window and shoots it with
+KDE's Spectacle. It interrupts whoever is at the machine, so use it only
+when the window itself is what you are checking.
 
 ## Usage
 
@@ -43,10 +52,12 @@ adding scripts.
   didn't open (wrong id, or the project failed to load: see `app.log` in
   the output dir).
 - `--out` defaults to a new temp dir; pass the session scratchpad.
-- `--view` is the editor view: `source`, `preview` or `rendered`.
-- `--wait` (seconds, default 4) is how long the window gets before the shot.
+- `--view` is the editor view: `source`, `preview` (the default) or `rendered`.
+- `--wait` (seconds, default 4) is how long the app gets before the shot, on
+  its own clock, which runs fast.
+- `--scale 2` draws two pixels for each, to see details.
 - `--annotation <id>` shows that annotation of the open scene with its hover
-  card (the app reads `LONGHAND_SHOW_ANNOTATION`), since nothing can hover;
+  card (the app reads `LONGHAND_SHOW_ANNOTATION`), wherever it is in the text;
   `--annotation finding:<id>` goes to a finding's first passage.
 - `--collapse <keys>` starts those inspector sections collapsed (`scene`,
   `facts`, `mentions`, `ambiguous`, `annotations`, `orphaned`, `closed`;
@@ -57,15 +68,17 @@ adding scripts.
   `--wait 12 --keys 'ctrl-alt-m "Two\nlines"'` (typing takes ~60 ms a key,
   so give it time). Standard keymap keys. On the welcome screen too:
   `welcome --keys f1` shoots the manual there.
+  The pointer is in the same script: `click:X,Y`, `right-click:X,Y`,
+  `move:X,Y`, and to drag, `press:X,Y move:X,Y release:X,Y` (leave out
+  `release:` to see the drag under way). E.g. the binder's menu on a row:
+  `--keys 'right-click:60,192'`. Places are pixels from the top left of the
+  shot (with `--window`, of the window under its title bar): take one shot
+  to find them.
 - `--hover X,Y` then puts the pointer there, to see what lights up (the app
-  reads `LONGHAND_HOVER`): pixels from the window's top left, under its
-  title bar. `--hover 115,16` is the Format menu.
-- If shots with `--keys` or `--hover` look as if nothing happened, the
-  display may be off (`cat /sys/class/drm/*/dpms`): KWin then draws only a
-  window's first frame. Run the command in a KWin of its own:
-  `dbus-run-session -- kwin_wayland --virtual --width 2560 --height 1440
-  --no-lockscreen --socket longhand-shot --exit-with-session SCRIPT`, with
-  SCRIPT an executable file that runs `cargo xtask shot`.
+  reads `LONGHAND_HOVER`). `--hover 115,16` is the Format menu.
+- With `--window`, if shots with `--keys` or `--hover` look as if nothing
+  happened, the display may be off (`cat /sys/class/drm/*/dpms`): KWin then
+  draws only a window's first frame.
 - `--export FORMAT` opens the Export dialog (`ctrl-shift-x`, before any
   `--keys`) with that format chosen: `docx`, `odt`, `epub`, `pdf` or `md`;
   `pdf:manuscript` for a PDF in the manuscript layout. To look at the
@@ -102,13 +115,13 @@ adding scripts.
   `--theme "Longhand Dark" --theme "Solarized Light"`), set through a
   private `XDG_CONFIG_HOME`, so your own `config.toml` isn't read; the
   file name ends in the theme's slug.
-- Before the shot, the tool makes the app's window the active one (a KWin
-  script through `qdbus`), since another app may have taken focus.
-- The shot is of the *active* window: if another Longhand (another
-  agent's) is up and the activation fails, it may be that one. Check the
-  shot is yours and retry. Spectacle handles one shot at a time; while
-  another agent's is pending, yours can take minutes, or write nothing
-  (the tool retries that a few times).
+- With `--window`, the tool makes the app's window the active one (a KWin
+  script through `qdbus`) and shoots the *active* window: if another
+  Longhand is up and that fails, it may be the wrong one, so check the shot.
+  Spectacle handles one shot at a time; while another is pending, yours can
+  take minutes, or write nothing (the tool retries that a few times).
+- The theme follows the desktop only with `--window`; otherwise it is the
+  light one unless `--theme` or `--config` says.
 - The tool builds `longhand` first and stops each app it starts. Don't
   stop leftovers with `pkill -f <project path>`: that matches the calling
   shell's own command line too.

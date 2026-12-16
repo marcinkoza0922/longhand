@@ -24,7 +24,7 @@ novel projects.
 | `crates/longhand` | The desktop app (GPUI Kit). Its user manual is `crates/longhand/manual/`. |
 | `crates/longhand-theme` | Theme format, Helix/kitty/Ghostty conversion, semantic palette. No GUI dependencies. |
 | `crates/longhand-fuzz` | Fuzz targets, run by `cargo xtask fuzz` through `fuzz/` (`docs/fuzzing.md`). |
-| `crates/xtask` | Development tools: `cargo xtask help` (e.g. `cargo xtask shot` screenshots the app). |
+| `crates/xtask` | Development tools: `cargo xtask help` (e.g. `cargo xtask shot` screenshots the app, without a window). |
 | `vendor/` | Vendored third-party crates, if any (see below). |
 
 ## Building and testing
