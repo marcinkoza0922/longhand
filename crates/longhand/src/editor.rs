@@ -34,6 +34,8 @@ pub mod annotations;
 mod autocorrect;
 mod clipboard;
 mod context_menu;
+pub(crate) mod cuts;
+pub(crate) use clipboard::copied;
 mod derived;
 mod diagnostics;
 pub mod findings;
@@ -196,6 +198,7 @@ pub struct SceneEditor {
     /// `[prose] paragraph_spacing` as last applied.
     paragraph_spacing: f32,
     annotations: annotations::AnnotationLayer,
+    cuts: cuts::CutHistory,
     /// The findings' passages in the scene (`findings`).
     findings: findings::FindingLayer,
     /// Revision passes: marking edits, drawing marks (`revision`).
@@ -256,6 +259,7 @@ impl SceneEditor {
             // After the change it replayed.
             cx.subscribe(&state, |this, _, event: &InputHistoryEvent, cx| {
                 this.history_replayed(event, cx);
+                this.cut_replayed(event, cx);
                 this.revision_history_replayed(event, cx);
                 this.autocorrect_replayed(event, cx);
             }),
@@ -285,6 +289,7 @@ impl SceneEditor {
             title_rows: 0,
             paragraph_spacing: paragraph_spacing(cx),
             annotations: annotations::AnnotationLayer::default(),
+            cuts: cuts::CutHistory::default(),
             findings: findings::FindingLayer::default(),
             revision: revision::RevisionLayer::default(),
             edit_base: None,

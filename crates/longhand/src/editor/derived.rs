@@ -43,6 +43,7 @@ impl SceneEditor {
             }
         }
         self.end_revision_edits(event.is_replay());
+        self.finish_cut(cx);
     }
 
     pub(super) fn text_changed(&mut self, cx: &mut Context<Self>) {

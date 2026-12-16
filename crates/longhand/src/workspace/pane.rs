@@ -36,6 +36,8 @@ actions!(
 /// A document in the editor area, and what is kept for it while it is open.
 pub(super) struct Pane {
     pub(super) open: Option<OpenDoc>,
+    /// Editing one scene on the reading page. The page keeps its own scroll.
+    pub(super) reading: Option<BinderRef>,
     pub(super) save_state: SaveState,
     pub(super) pending_save: Option<Task<()>>,
     /// What is selected in the open story view; the inspector shows it.
@@ -64,6 +66,7 @@ impl Pane {
         ];
         Self {
             open: None,
+            reading: None,
             save_state: SaveState::Saved,
             pending_save: None,
             story_selection: None,

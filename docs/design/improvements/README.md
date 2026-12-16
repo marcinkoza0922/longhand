@@ -3,6 +3,7 @@
 - [A novelist’s first week with Longhand](novelist-review.md) collects criticisms, suggested improvements and ways to test them.
 - [Reliability](reliability.md) (milestone 24, done) covers formatted edits, Office handoffs, export checks and project settings.
 - [The first page](first-page.md) (milestone 25, done) covers three ways to start a novel and finding scenes before naming them.
+- [Coming back tomorrow](coming-back-tomorrow.md) (milestone 26, done) covers reminders, editing transitions in Read and setting prose aside.
 
 ## Milestones 18 to 23
 

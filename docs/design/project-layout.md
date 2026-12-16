@@ -22,7 +22,7 @@ MyNovel/
   knowledge/<slug>.toml      # one file per fact, holding each character's state over time
   threads/<slug>.toml        # plotlines and subplots
   findings/<slug>.toml       # problems found in the story, with their passages (milestone 14)
-  annotations/<scene>.jsonl  # comments, suggestions, link overrides, per scene
+  annotations/<scene>.jsonl  # comments, suggestions, overrides, revision marks, reminders and cuts
   proposals/<id>.toml        # agents' proposed changes to the writer's records
   notes/                     # the writer's notes, in folders (.md, .txt)
   research/                  # arbitrary reference material

@@ -109,7 +109,7 @@ impl Workspace {
         match event {
             StoryEvent::Open(item) => self.open_item(item.clone(), true, window, cx),
             StoryEvent::OpenPassage(id) => self.open_passage(id, None, window, cx),
-            StoryEvent::OpenScene { scene, at } => self.open_scene_at(scene, *at, window, cx),
+            StoryEvent::OpenScene { scene, at } => self.edit_while_reading(scene, *at, window, cx),
             StoryEvent::Selected(selection) => {
                 if self.pane.story_selection != *selection {
                     // Edits to the scene shown before are written first.

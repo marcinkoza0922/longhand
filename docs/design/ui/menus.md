@@ -52,7 +52,8 @@ Settings… (`Ctrl+,`) *(new)*, Novel Settings… (`Ctrl+K ,`) *(new)* · Quit
 (`Ctrl+Q`).
 
 **Edit.** Undo, Redo, Undo Binder Change (`Ctrl+Z` in the tree), Cut, Copy,
-Paste, Select All, Quick Note… (`Ctrl+Shift+J`), Send Selection to Notes ·
+Paste, Select All, Quick Note… (`Ctrl+Shift+J`), Next Time ▸ Leave a
+Reminder… (`Ctrl+K J`), Jump to Reminder, Dismiss Reminder · Send Selection to Notes ·
 Find (`Ctrl+F`), Find in Project (`Ctrl+Shift+F`) *(new)*,
 Replace in Project *(new)* · Rename (`F2`),
 Change ID (`Shift+F2`), Move to… (`Ctrl+Shift+M`), Split Scene Here, Merge
@@ -66,7 +67,9 @@ Break (`Ctrl+Shift+Enter`) · Comment (`Ctrl+Alt+M`), Suggestion
 
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
 (`Ctrl+Alt+J`) · Open to the Side, Close Pane (`Ctrl+W`) · Corkboard
-(`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Read the Manuscript (`Ctrl+Alt+V R`) · Cycle Editor View (`Ctrl+E`), Zoom ▸ Zoom In
+(`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Read the Manuscript (`Ctrl+Alt+V R`),
+Continue Reading (`Ctrl+K R`), Edit Previous and Next Scene in Read
+(`Ctrl+K [`, `Ctrl+K ]`) · Cycle Editor View (`Ctrl+E`), Zoom ▸ Zoom In
 (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom (`Ctrl+0`), Focus Mode (`Ctrl+Alt+Z`),
 Typewriter Scrolling, Marks ▸ Clean Page (`Ctrl+Alt+H`), Entry Links,
 Comments, Suggestions, Findings, Revision Marks, Spelling and Grammar
@@ -89,7 +92,8 @@ Thread, New Calendar · Edit Type, Move Entry to Group…, Mark Reviewed
 Selection…, Add Selection to Finding…, Dismiss…, Resolve, Reopen, Delete… ·
 Set Session Goal….
 
-**Revise.** Start Revision Pass (`Ctrl+K P`), Stop Revision Pass, Manage
+**Revise.** Move Selection to Cuts, Save Scene Version…, Scene Cuts…
+(`Ctrl+K C`) · Start Revision Pass (`Ctrl+K P`), Stop Revision Pass, Manage
 Passes ▸ Accept All Marks of Pass…, Rename Pass…, Recolor Pass…, Delete
 Pass… · Review (`Ctrl+Shift+R`), Spelling and Grammar (`Ctrl+Shift+D`),
 Proposals ▸ Accept (`Ctrl+Alt+A`), Reject (`Ctrl+Alt+X`), Undo Agent Task….

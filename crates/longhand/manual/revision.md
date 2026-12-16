@@ -1,7 +1,7 @@
 # Revision
 <!-- keywords: editing, rewrite, redraft, second draft, track changes -->
 
-Longhand gives you four ways to revise without losing track of what changed:
+Longhand gives you several ways to revise without losing track of what changed.
 
 <!-- m7: check against implementation -->
 - **Comments**: margin notes on a stretch of prose, with replies, that you
@@ -13,11 +13,37 @@ Longhand gives you four ways to revise without losing track of what changed:
   edit you make while the pass is active, so you can review them later.
 - **Snapshots**: every project is a git repository, and Longhand commits
   your work as you go, so an earlier version of any scene is always there.
+- **Scene cuts** keep discarded passages and alternate versions with a scene.
 
 Comments and suggestions are described in
 [Annotations, spelling and grammar](annotations.md#comments-and-suggestions);
-snapshots in [Version control](files.md#version-control). This chapter is
-about revision passes.
+snapshots in [Version control](files.md#version-control).
+
+## Scene cuts
+<!-- keywords: alternative ending, outtakes, restore, compare, save version, discarded passages -->
+
+Select a passage and choose **Move selection to cuts** from the right-click
+menu or **Revise**. Undo brings the passage back. To try another ending,
+choose **Revise → Save Scene Version…** and name the current version before
+you start rewriting. This keeps a copy of the whole scene's prose.
+
+Click **Cuts** below the scene or choose **Revise → Scene Cuts…**
+({workspace::ShowCuts}). Pick a passage or version to see the saved text
+and what restoring it would change. Minus lines show the current draft
+and plus lines show the result.
+
+- **Go to place** takes you to the original position, if Longhand can find it.
+- **Copy** copies the selected part of the saved text, or all of it if
+  nothing is selected. If the location is lost, paste it where you want it.
+- **Restore passage** puts the words back. **Restore version** first saves
+  the current prose in Cuts, then replaces it. You can undo either edit.
+
+Only the draft counts towards your word count and goes into manuscript
+exports. Cuts stay with the project, including in a project archive.
+Scene details and story references stay with the scene. Check events,
+facts and threads after changing what happens. Comments stay in the scene too.
+Those that lose their words appear under [Orphaned annotations](annotations.md)
+until Longhand can place them again or you place them yourself.
 
 <!-- m7: check against implementation -->
 ## Revision passes

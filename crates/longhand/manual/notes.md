@@ -14,6 +14,15 @@ Each entry goes at the end of **Inbox** (`notes/Inbox.md`), under the date and t
 
 To keep a passage, select it and choose **Send selection to notes** in the right-click menu or **Edit**. This copies it straight to Inbox. The original stays selected, so you can delete it if you want to cut it.
 
+## Next time
+<!-- keywords: reminder, tomorrow, return, bookmark, where I left off -->
+
+Before you stop writing, put the cursor where you want to pick up. Choose **Edit → Next Time → Leave a Reminder…** ({workspace::NextTime}). Write a line such as “Give Mara a reason to open the letter” and press Enter.
+
+The reminder appears below the scene, including when you reopen it. **Jump** returns to the passage. Click the reminder to change it or save it at a new position. **Dismiss** clears it from the scene. Each time you save a reminder, a copy goes to the Inbox. Editing the Inbox leaves the reminder alone.
+
+If the passage disappears, save the reminder again at the right place. For discarded prose you might want back, see [Scene cuts](revision.md#scene-cuts).
+
 ## Making and arranging notes
 <!-- keywords: new note, new folder, create, move, rename, organize, delete -->
 

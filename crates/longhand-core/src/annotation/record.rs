@@ -23,6 +23,12 @@ pub enum Kind {
     NoLink,
     /// A revision-pass mark (milestone 7).
     Revision,
+    /// A reminder at the writer's cursor.
+    NextTime,
+    /// A passage set aside from the draft.
+    Cut,
+    /// A named copy of a scene's prose.
+    SceneVersion,
     /// A kind this version doesn't know; kept as written.
     #[serde(untagged)]
     Other(String),
@@ -110,7 +116,8 @@ pub struct Annotation {
     pub anchor: Option<Anchor>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub body: String,
-    /// For a suggestion: the text to put in place of the quote.
+    /// For a suggestion, the proposed text. For a cut, the delimiters
+    /// and whitespace left at its point by the formatted deletion.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replacement: Option<String>,
     /// For a link: the entity.
@@ -122,8 +129,8 @@ pub struct Annotation {
     /// For a revision mark: the id of its pass.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pass: Option<String>,
-    /// For a revision mark: the text before the pass touched it (empty for
-    /// text the pass added).
+    /// For a revision mark, the text before the pass touched it. For a cut
+    /// or a scene version, the exact source to put back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub original: Option<String>,
     #[serde(default, skip_serializing_if = "Status::is_open")]
@@ -156,6 +163,15 @@ impl Annotation {
 
     pub fn is_reply(&self) -> bool {
         self.reply_to.is_some()
+    }
+
+    /// Shown with the scene, outside comment lists and the agent's tools.
+    pub fn is_writing_aid(&self) -> bool {
+        matches!(self.kind, Kind::NextTime | Kind::Cut | Kind::SceneVersion)
+    }
+
+    pub fn is_cut(&self) -> bool {
+        matches!(self.kind, Kind::Cut | Kind::SceneVersion)
     }
 }
 

@@ -10,7 +10,7 @@ use super::{SceneEditor, ViewMode};
 
 const INTERNAL: &str = "longhand/markdown";
 
-pub(super) fn copied(text: String) -> ClipboardItem {
+pub(crate) fn copied(text: String) -> ClipboardItem {
     ClipboardItem::new_string_with_metadata(text, INTERNAL.into())
 }
 

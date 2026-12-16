@@ -54,7 +54,9 @@ Click the name of a chapter or a part in the binder to read it as one page: its 
 | Go to the next or the previous scene | {manuscript_view::NextScene} and {manuscript_view::PreviousScene} |
 | Change something | `Enter`, which opens the scene at the top of the page |
 
-The page is for reading. When you find something to change, double-click it: its scene opens with the cursor there, and [Back](getting-started.md#back-and-forward) ({workspace::Back}) returns to where you were reading.
+Double-click a word to edit its scene in Read. You can also click a scene title. The end of the previous scene and the start of the next stay visible where available. Click either excerpt to edit that scene, or use **Edit previous scene in Read** ({workspace::EditPreviousScene}) and **Edit next scene in Read** ({workspace::EditNextScene}). Reading a chapter keeps you inside that chapter.
+
+Each scene keeps its own undo history and comments. Choose **Continue reading** ({workspace::ContinueReading}) to return to the page at the paragraph you edited. If the scene is already open in another pane, Longhand takes you there and leaves Read open alongside it.
 
 ## Splitting and merging scenes
 <!-- keywords: divide a scene, cut in two, join scenes, combine scenes, break up a long scene -->

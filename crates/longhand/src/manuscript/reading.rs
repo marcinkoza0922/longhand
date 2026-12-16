@@ -1,7 +1,7 @@
 //! The reading page (`docs/design/ui/views/manuscript.md#reading`): a
 //! chapter, a part or the whole manuscript, one scene after another as in
-//! Rendered, each under a quiet heading. It is for reading: Enter opens the
-//! scene at the top of the page, and a double-click the one clicked, there.
+//! Rendered, each under a quiet heading. The workspace supplies the editor
+//! when the writer edits one scene in context.
 
 pub mod blocks;
 mod render;
@@ -141,6 +141,19 @@ impl ReadingView {
     fn scroll_to_row(&mut self, item_ix: usize, cx: &mut Context<Self>) {
         self.list.scroll_to(ListOffset { item_ix, offset_in_item: px(0.) });
         cx.notify();
+    }
+
+    /// Keep the page still if the edited paragraph is already visible.
+    /// A long edit or a jump to the adjoining scene may have left it behind.
+    pub fn continue_at(&mut self, id: &Slug, cursor: usize, cx: &mut Context<Self>) {
+        let Some(ix) = self.scenes.iter().position(|s| s.id == *id) else { return };
+        let Some(scene) = self.scenes.get(ix) else { return };
+        let block = scene.blocks.partition_point(|block| block.start <= cursor).checked_sub(1);
+        let Some(row) = self.row_of(ix, block) else { return };
+        let page = self.list.viewport_bounds();
+        if !self.list.bounds_for_item(row).is_some_and(|b| b.intersects(&page)) {
+            self.scroll_to_row(row, cx);
+        }
     }
 
     fn load(&mut self, project: &Project) {

@@ -64,7 +64,7 @@ impl ReadingView {
                     .debug_selector(move || format!("reading-scene-{id}"))
                     .cursor_pointer()
                     .hover(|s| s.underline())
-                    .tooltip(crate::keys::tip("Open the scene"))
+                    .tooltip(crate::keys::tip("Edit this scene in Read"))
                     .child(scene.title.clone())
                     .on_click(cx.listener(move |this, _, _, cx| this.open(ix, 0, cx))),
             )
@@ -79,9 +79,7 @@ impl ReadingView {
             let ornament = div().text_center().text_color(theme.muted_foreground).child("⁂");
             return ornament.py(size * line_height).into_any_element();
         }
-        let highlights: Vec<_> =
-            block.styles.iter().filter_map(|(range, kind)| Some((range.clone(), style_for(*kind, theme)?))).collect();
-        let text = StyledText::new(block.text.clone()).with_highlights(combine(highlights));
+        let text = block.styled(cx);
         let layout = text.layout().clone();
         let shown = block.clone();
         div()
@@ -99,6 +97,15 @@ impl ReadingView {
                 }
             }))
             .into_any_element()
+    }
+}
+
+impl Block {
+    pub(crate) fn styled(&self, cx: &App) -> StyledText {
+        let highlights = self.styles.iter()
+            .filter_map(|(range, kind)| Some((range.clone(), style_for(*kind, cx.theme())?)))
+            .collect();
+        StyledText::new(self.text.clone()).with_highlights(combine(highlights))
     }
 }
 

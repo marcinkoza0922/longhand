@@ -115,6 +115,21 @@ impl Workspace {
                 (editor.is_some_and(|e| e.read(cx).comment_for_reply(cx).is_some()), "on a comment in a scene")
             }
             "picker::Annotations" => (self.has_annotations(cx), "in a scene with comments or suggestions"),
+            "workspace::NextTime" | "workspace::SaveSceneVersion" => (self.annotated_editor().is_some(), "in a scene"),
+            "workspace::JumpToReminder" | "workspace::DismissReminder" => {
+                (self.reminder(cx).is_some(), "in a scene with a reminder")
+            }
+            "workspace::MoveToCuts" => (
+                self.annotated_editor().is_some_and(|editor| !editor.read(cx).selection(cx).is_empty()),
+                "with prose selected in a scene",
+            ),
+            "workspace::ShowCuts" => (
+                self.annotated_editor().is_some_and(|e| e.read(cx).annotations().iter().any(|(a, _)| a.is_cut())),
+                "in a scene with cuts or alternate versions",
+            ),
+            "workspace::ContinueReading" | "workspace::EditNextScene" | "workspace::EditPreviousScene" => {
+                (self.pane.reading.is_some(), "while editing a scene in Read")
+            }
             "workspace::SendSelectionToNotes" => (
                 self.prose_editor(cx).is_some_and(|editor| !editor.read(cx).selection(cx).is_empty()),
                 "with prose selected",

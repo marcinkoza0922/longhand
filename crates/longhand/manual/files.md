@@ -22,7 +22,7 @@ This version opens **format 4** projects with HTML scenes. It cannot open or con
 | `knowledge/<id>.toml` | Facts: who knows what, and from when. |
 | `threads/<id>.toml` | Plot threads. |
 | `findings/<id>.toml` | Problems found in the story: contradictions, plot holes, loose ends (see [Findings](story.md#findings)). |
-| `annotations/<scene>.jsonl` | Comments, suggestions and link overrides for a scene, one per line. |
+| `annotations/<scene>.jsonl` | Comments, suggestions, link overrides, revision marks, reminders, cuts and scene versions, one per line. |
 | `proposals/<id>.toml` | Changes agents proposed to your Codex and story, waiting for review. |
 | `stats/sessions.jsonl` | Your writing sessions, one per line. |
 | `exports/` | Files you exported (see [Import and export](export.md#the-exports-folder)). It is in `.gitignore`, so exports aren't versioned. |

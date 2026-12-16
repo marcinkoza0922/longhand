@@ -128,6 +128,14 @@ pub const MENUS: &[Menu] = &[
             cmd("Paste", "input::Paste"),
             cmd("Select All", "input::SelectAll"),
             cmd("Quick Note…", "workspace::QuickNote"),
+            Item::Submenu {
+                label: "Next Time",
+                items: &[
+                    cmd("Leave a Reminder…", "workspace::NextTime"),
+                    cmd("Jump to Reminder", "workspace::JumpToReminder"),
+                    cmd("Dismiss Reminder", "workspace::DismissReminder"),
+                ],
+            },
             cmd("Send Selection to Notes", "workspace::SendSelectionToNotes"),
             SEP,
             cmd("Find", "input::Search"),
@@ -172,6 +180,9 @@ pub const MENUS: &[Menu] = &[
             cmd("Corkboard", "workspace::OpenCorkboard"),
             cmd("Outline", "workspace::OpenOutline"),
             cmd("Read the Manuscript", "workspace::OpenReading"),
+            cmd("Continue Reading", "workspace::ContinueReading"),
+            cmd("Edit Previous Scene in Read", "workspace::EditPreviousScene"),
+            cmd("Edit Next Scene in Read", "workspace::EditNextScene"),
             SEP,
             cmd("Cycle Editor View", "workspace::CycleEditorView"),
             Item::Submenu {
@@ -282,6 +293,10 @@ pub const MENUS: &[Menu] = &[
     Menu {
         name: "&Revise",
         items: &[
+            cmd("Move Selection to Cuts", "workspace::MoveToCuts"),
+            cmd("Save Scene Version…", "workspace::SaveSceneVersion"),
+            cmd("Scene Cuts…", "workspace::ShowCuts"),
+            SEP,
             cmd("Start Revision Pass…", "workspace::StartRevisionPass"),
             cmd("Stop Revision Pass", "workspace::StopRevisionPass"),
             Item::Submenu {

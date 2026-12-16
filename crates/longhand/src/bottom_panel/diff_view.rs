@@ -11,6 +11,12 @@ use longhand_core::diff::{self, Diff, FieldChange, Line, LineKind, Span};
 
 use super::Colors;
 
+/// The same comparison the writer sees in History, for saved prose.
+pub(crate) fn prose(diff: &Diff, cx: &App) -> AnyElement {
+    use gpui_kit::component::ActiveTheme as _;
+    render(diff, false, "No changes.", Colors::new(cx), cx.theme().mono_font_family.clone())
+}
+
 /// The whole diff; `no_changes` is said when it is empty.
 pub(super) fn render(diff: &Diff, is_type: bool, no_changes: &'static str, c: Colors, mono: SharedString) -> AnyElement {
     if diff.is_empty() {

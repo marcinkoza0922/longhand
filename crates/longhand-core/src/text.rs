@@ -70,15 +70,39 @@ pub(crate) fn plain(text: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+fn excerpt_line(line: &str) -> bool {
+    let line = line.trim();
+    !(matches!(line, "" | ":::" | "::: centered" | "---") || line.starts_with("[^") && line.contains("]:"))
+}
+
+/// First or last line of the story, skipping fences and footnote definitions.
+/// Return its source range so the editor opens where the excerpt came from.
+pub fn scene_edge(prose: &str, opening: bool) -> Option<std::ops::Range<usize>> {
+    let mut offset = 0;
+    let mut lines = prose.split_inclusive('\n').filter_map(|line| {
+        let start = offset;
+        offset += line.len();
+        if !excerpt_line(line) {
+            return None;
+        }
+        let line = line.trim_end();
+        let end = start + line.len();
+        let range = if line.starts_with('[') && line.ends_with("]{.smallcaps}") {
+            start + 1..end - "]{.smallcaps}".len()
+        } else {
+            start..end
+        };
+        Some(range)
+    });
+    if opening { lines.next() } else { lines.last() }
+}
+
 /// The first `n` words of a scene's prose, without Markdown's marks, and
 /// "…" if there are more.
 pub fn first_words(prose: &str, n: usize) -> String {
     let mut words = prose
         .lines()
-        .filter(|line| {
-            let line = line.trim();
-            !(matches!(line, ":::" | "::: centered" | "---") || line.starts_with("[^") && line.contains("]:"))
-        })
+        .filter(|line| excerpt_line(line))
         .flat_map(str::split_whitespace)
         .map(|word| plain(word.trim_start_matches(['>', '#']).trim_end_matches('\\')))
         .filter(|w| !w.is_empty());
@@ -94,6 +118,14 @@ pub fn first_words(prose: &str, n: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scene_edges_skip_the_fences_and_notes_at_a_transition() {
+        let prose = "::: centered\n[Calder, 1157]{.smallcaps}\n:::\n\n“Été.”\n\n[^1]: A footnote.\n";
+        assert_eq!(&prose[scene_edge(prose, true).unwrap()], "Calder, 1157");
+        assert_eq!(&prose[scene_edge(prose, false).unwrap()], "“Été.”");
+        assert_eq!(scene_edge("\n\n", false), None);
+    }
 
     #[test]
     fn first_words_drop_marks() {

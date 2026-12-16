@@ -86,7 +86,9 @@ impl AnnotationList {
                 },
                 Kind::Link => format!("Link to {}", a.target.as_ref().map_or("?", |t| t.as_str())),
                 Kind::NoLink => "Not linked here".to_owned(),
-                Kind::Comment | Kind::Other(_) => excerpt(a.body.lines().next().unwrap_or_default(), EXCERPT_CHARS),
+                Kind::Comment | Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::Other(_) => {
+                    excerpt(a.body.lines().next().unwrap_or_default(), EXCERPT_CHARS)
+                }
             };
             AnnotationRow {
                 id: a.id.clone(),
@@ -104,7 +106,7 @@ impl AnnotationList {
         let mut orphaned = Vec::new();
         let mut revisions: Vec<PassMarks> = Vec::new();
         for (a, range) in annotations.iter() {
-            if a.is_reply() || a.anchor.is_none() && range.is_none() {
+            if a.is_reply() || a.is_writing_aid() || a.anchor.is_none() && range.is_none() {
                 continue;
             }
             let at = range.map_or(usize::MAX, |r| r.start);
@@ -169,6 +171,9 @@ fn kind_label(row: &AnnotationRow) -> &'static str {
         (Kind::Link, _) => "Link",
         (Kind::NoLink, _) => "No link",
         (Kind::Revision, _) => "Revision mark",
+        (Kind::NextTime, _) => "Next time",
+        (Kind::Cut, _) => "Cut",
+        (Kind::SceneVersion, _) => "Scene version",
         (Kind::Other(_), _) => "Annotation",
     }
 }

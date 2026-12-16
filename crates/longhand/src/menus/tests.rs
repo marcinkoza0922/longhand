@@ -110,8 +110,16 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         );
         let revise = find(&menus, "Revise");
         assert_eq!(
+            labels(submenu(find(&menus, "Edit"), "Next Time")),
+            ["Leave a Reminder…", "Jump to Reminder", "Dismiss Reminder"]
+        );
+        assert_eq!(
             labels(revise),
             [
+                "Move Selection to Cuts",
+                "Save Scene Version…",
+                "Scene Cuts…",
+                "-",
                 "Start Revision Pass…",
                 "Stop Revision Pass",
                 "Manage Passes >",

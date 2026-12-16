@@ -20,7 +20,7 @@ use gpui_kit::*;
 use crate::editor::SceneEditor;
 
 mod diagnostics;
-mod diff_view;
+pub(crate) mod diff_view;
 mod history;
 mod history_view;
 mod items;

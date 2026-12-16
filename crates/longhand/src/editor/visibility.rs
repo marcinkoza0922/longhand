@@ -44,7 +44,7 @@ impl MarkSettings {
                 Kind::Suggestion => !self.hide_suggestions,
                 Kind::NoLink | Kind::Link => !self.hide_links,
                 Kind::Revision => !self.hide_revision_marks,
-                Kind::Other(_) => false,
+                Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::Other(_) => false,
             }
     }
 

@@ -166,6 +166,7 @@ impl Workspace {
     pub(super) fn set_open(&mut self, item: OpenDoc, cx: &mut Context<Self>) {
         let target = item.target.clone();
         self.leave_place(cx);
+        self.pane.reading = None;
         self.pane.pending_save = None;
         self.pane.save_state = SaveState::Saved;
         // What the view being closed remembers (the manual's place, a story
@@ -204,6 +205,7 @@ impl Workspace {
 
     /// Close the open document, dropping edits that weren't saved.
     pub(super) fn close_open(&mut self, cx: &mut Context<Self>) {
+        self.pane.reading = None;
         self.pane.pending_save = None;
         self.pending_meta.clear();
         if let Some(path) = self.pane.open.take().as_ref().and_then(OpenDoc::note_path) {

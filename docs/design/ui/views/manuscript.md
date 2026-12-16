@@ -77,17 +77,21 @@ The scenes of a chapter, a part or the whole novel on one page, as in
 Rendered, each under its title in small, quiet letters (parts and chapters
 have proper ones).
 
-- **It is for reading.** A double-click opens the scene at that word, `Enter`
-  the one at the top of the page, and Back returns to the same place.
+- A double-click edits a scene at that word, `Enter` at the paragraph at the
+  top of the page. Clicking a scene title edits from its beginning.
 - Arrows and `Space` scroll; `[` and `]` go from scene to scene. The header
   has the words of what is on the page.
 - A chapter's page is a document of its own, so two can be [side by
   side](../side-by-side.md), and it is in Go to recent….
-- Comments, findings, spelling and revision marks aren't shown.
+- Comments, findings, spelling and revision marks appear only while editing.
 
-**Settled.** No editing there. One page over several files, each with its
-own undo and annotations, is a project of its own; the double-click and Back
-make going to the scene and returning cheap.
+**Editing a transition** ([milestone 26](../../improvements/coming-back-tomorrow.md)).
+The scene takes the middle of the page. Up to two lines each of the
+previous scene's last paragraph and the next one's first paragraph stay
+visible. Clicking either switches the editor to that end of the adjoining
+scene, as do `Ctrl+K [` and `Ctrl+K ]`. **Continue reading** (`Ctrl+K R`)
+returns to the same page, bringing the edited paragraph into view if
+needed. Back still works.
 
 ## How it works
 

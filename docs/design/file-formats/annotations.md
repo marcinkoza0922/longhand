@@ -19,6 +19,14 @@ Kinds:
 - `link`: a manual entity link.
 - `no-link`: suppresses an automatic link.
 - `revision`: a revision-pass mark (see [Revision tools](../revision-tools.md)).
+- `next-time`, `cut` and `scene-version` belong to the writer
+  ([milestone 26](../improvements/coming-back-tomorrow.md)). Each marks
+  a point. A reminder's `body` is its text. A cut's `body` is a standalone
+  Markdown fragment, `original` the exact source removed, and `replacement`
+  any delimiters and spaces left behind. A version keeps its name in
+  `body` and the scene's prose in `original`. Like revision marks these
+  stay out of the agent's annotation lists. The reminder's separate Inbox
+  copy is searchable like any note.
 
 **Re-anchoring.**
 - When text is edited inside the app, annotation positions are updated exactly.

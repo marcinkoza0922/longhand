@@ -277,6 +277,8 @@ Every command, with its key in your keymap.
 | **Checkpoint…** | {workspace::Checkpoint} |
 | **New scene** | {workspace::NewScene} |
 | **Quick note…** | {workspace::QuickNote} |
+| **Next time** | {workspace::NextTime} |
+| **Scene cuts…** | {workspace::ShowCuts} |
 | **New chapter** (or whatever your novel's [lowest level](structure.md#levels) is called) | {workspace::NewSection} |
 | **New section…** | {workspace::NewSectionOfLevel} |
 | **New entry…** | {workspace::NewEntity} |
@@ -398,6 +400,9 @@ In a Codex entry, **Go to the fields** ({entity_sheet::FocusFields}) moves from 
 | **Outline: sort by the selected column** | {manuscript_view::SortByColumn} |
 | **Reading: next scene** | {manuscript_view::NextScene} |
 | **Reading: previous scene** | {manuscript_view::PreviousScene} |
+| **Edit the previous scene in Read** | {workspace::EditPreviousScene} |
+| **Edit the next scene in Read** | {workspace::EditNextScene} |
+| **Continue reading** | {workspace::ContinueReading} |
 
 See [Planning and reading](planning.md).
 

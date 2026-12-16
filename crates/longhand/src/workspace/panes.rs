@@ -78,7 +78,7 @@ impl Workspace {
     /// What a pane shows.
     pub(super) fn render_doc(&self, open: Option<&OpenDoc>, cx: &mut Context<Self>) -> AnyElement {
         match open.map(|open| &open.doc) {
-            Some(Doc::Scene(editor)) => editor.clone().into_any_element(),
+            Some(Doc::Scene(editor)) => self.scene_with_reminder(editor, cx),
             Some(Doc::Entity(sheet)) => sheet.clone().into_any_element(),
             Some(Doc::Note(note)) => {
                 let note = match note {
@@ -144,6 +144,7 @@ impl Render for Workspace {
         let main = self.render_columns(&counts, window, cx);
         let root = Self::finding_actions(Self::story_doc_actions(v_flex().id("workspace"), cx), cx);
         let root = Self::note_actions(self.zoom_actions(root, cx), cx);
+        let root = Self::cut_actions(Self::reminder_actions(Self::reading_actions(root, cx), cx), cx);
         let root = Self::split_merge_actions(Self::manuscript_doc_actions(Self::pane_actions(root, cx), cx), cx);
         let root = Self::mark_actions(root, cx);
         Self::search_actions(Self::revision_actions(root, cx), cx)
