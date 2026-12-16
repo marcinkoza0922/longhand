@@ -13,6 +13,7 @@ use crate::Result;
 /// say (so the next style up the chain decides).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct Props {
+    pub draft: crate::draft::Properties,
     pub bold: Option<bool>,
     pub italic: Option<bool>,
     pub vanish: Option<bool>,
@@ -26,6 +27,7 @@ pub(super) struct Props {
 impl Props {
     /// Read a property element (`w:b`, `w:jc`…) found in an `rPr` or `pPr`.
     pub(super) fn read(&mut self, element: Element, e: &quick_xml::events::BytesStart) {
+        crate::import::draft::word(&mut self.draft, e);
         match element {
             Element::B => self.bold = Some(bool_val(e)),
             Element::I => self.italic = Some(bool_val(e)),
@@ -176,6 +178,19 @@ impl Styles {
             next = style.based_on.as_deref();
         }
         out
+    }
+
+    /// Longhand's own manuscript defaults are page layout choices.
+    pub(super) fn generated(&self) -> bool {
+        self.styles.contains_key(crate::export::manuscript_style::COVER_TITLE)
+    }
+
+    pub(super) fn draft(&self, id: Option<&str>) -> crate::draft::Properties {
+        let mut properties = crate::draft::Properties::default();
+        for (_, style) in self.chain(id).into_iter().rev() {
+            properties.overlay(&style.props.draft);
+        }
+        properties
     }
 
     /// A property from the style `id`, or the nearest style it's based on

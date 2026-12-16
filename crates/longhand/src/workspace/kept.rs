@@ -248,6 +248,7 @@ impl Workspace {
         let links = self.links(None);
         let annotations = if let BinderRef::Scene(id) = item { Some(self.project.annotations(id)) } else { None };
         editor.update(cx, |editor, cx| {
+            editor.set_styles(&self.project.manifest.styles, cx);
             editor.set_links(Some(links), cx);
             if let Some(annotations) = annotations {
                 let text = editor.text(cx);

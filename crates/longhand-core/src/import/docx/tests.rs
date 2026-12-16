@@ -245,7 +245,7 @@ fn headings_from_outline_levels_and_names() {
             b(Quote, "A letter"),
             b(Quote, "Block"),
             b(Centered, "*Centered*"),
-            b(Plain, "*Left after all*"),
+            b(Plain, "[]{.para align=left}*Left after all*"),
             b(Heading(1), "*Direct italic stays*"),
         ]
     );

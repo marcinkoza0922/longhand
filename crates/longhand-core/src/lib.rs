@@ -22,6 +22,7 @@ pub mod autocorrect;
 pub mod annotation;
 pub mod diff;
 pub mod document;
+pub mod draft;
 pub mod entity;
 pub mod export;
 pub mod finding;

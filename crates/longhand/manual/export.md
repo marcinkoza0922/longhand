@@ -39,6 +39,25 @@ export. Leave the field blank to export without naming a draft.
 
 **Scenes** chooses which scenes go in by their status: **All scenes**, **Outline and up**, **Draft and up**, **Revised and up** or **Final only**. A chapter left with no scene is left out, and so is a part left with no chapter. The line under it counts what will be exported: "12 chapters, 48 scenes, 84,210 words". The choice starts at the project's `include` setting (see [Export settings](#export-settings)).
 
+### Draft formatting
+
+For Word and OpenDocument, choose **Draft formatting** to send the
+fonts, colors, indents and spacing from your scenes. The reader needs
+those fonts installed. **Standard manuscript** uses conventional
+typography and keeps emphasis and small caps. It leaves out colors,
+highlights, underlines and strikethrough. The manuscript PDF follows
+the same rules.
+
+EPUB readers may override your choices. A book PDF uses the bundled
+fonts and falls back to Libertinus Serif. Markdown spells out the
+formatting on bracketed spans, which other programs may ignore.
+Longhand never copies fonts from your computer.
+
+Highlights are private by default. Choose **Include highlights** to
+share them in a formatted reader copy. This setting has no effect on
+the original or on a project archive, which includes the scene files
+and style definitions.
+
 ### Parts in the book
 <!-- keywords: part title, acts, divider page -->
 
@@ -198,6 +217,6 @@ A scene without a heading is called after its chapter ("Arrival – 2"). The lin
 
 **Parts** come from the headings above the chapters': with chapters at level-2 headings, each level-1 heading starts a part. Text between a part's heading and its first chapter becomes a chapter named after the part. A single level-1 heading above all the chapters is taken for the book's title and left out, with a warning, unless it is numbered ("Part One"). A novel whose only level is the chapter has nowhere to put parts, so they are left out, with a warning.
 
-DOCX and ODT bring across paragraphs, headings, italics, bold, quotes, centered paragraphs, line breaks and footnotes. Endnotes become footnotes. Page layout, images, comments and revision history stay in the original document. Keep that file if you need them. Longhand skips its own generated cover and closing “END” when their paragraph styles are intact. Check the preview for text before the first chapter, which becomes a chapter of its own with a warning.
+DOCX and ODT bring across supported character and paragraph formatting, including fonts, sizes, colors and indents. Check the import preview for warnings about unsupported styles. Both formats bring across paragraphs, headings, italics, bold, quotes, centered paragraphs, line breaks and footnotes. Endnotes become footnotes. Page layout, images, comments and revision history stay in the original document. Keep that file if you need them. Longhand skips its own generated cover and closing “END” when their paragraph styles are intact. Check the preview for text before the first chapter, which becomes a chapter of its own with a warning.
 
 Press `Enter` in the preview or {import_view::Import} from any field to confirm the split. **Cancel** ({import_view::Cancel}) closes the view without importing. `Tab` moves between the rules and the buttons, {import_view::FocusRules} goes to the pattern, and `Escape` there leaves it. `Up`, `Down`, `Page Up` and `Page Down` scroll the result (`j`, `k`, `Ctrl+D` and `Ctrl+U` in Helix and Vim).

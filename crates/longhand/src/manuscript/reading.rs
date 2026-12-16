@@ -4,6 +4,7 @@
 //! when the writer edits one scene in context.
 
 pub mod blocks;
+mod draft;
 mod render;
 
 use std::collections::HashMap;
@@ -57,6 +58,7 @@ pub struct ReadingView {
     title: SharedString,
     words: usize,
     scenes: Vec<Scene>,
+    styles: longhand_core::draft::Styles,
     rows: Vec<Row>,
     list: ListState,
     /// Recompute paragraph heights when switching layouts, even if the
@@ -75,6 +77,7 @@ impl ReadingView {
             title: SharedString::default(),
             words: 0,
             scenes: Vec::new(),
+            styles: Default::default(),
             rows: Vec::new(),
             list: ListState::new(0, ListAlignment::Top, px(800.)),
             spacing: crate::ui_state::Spacing::get(cx),
@@ -162,6 +165,10 @@ impl ReadingView {
 
     fn load(&mut self, project: &Project) {
         let mut kept: HashMap<Slug, Scene> = self.scenes.drain(..).map(|scene| (scene.id.clone(), scene)).collect();
+        if self.styles != project.manifest.styles {
+            self.styles.clone_from(&project.manifest.styles);
+            kept.clear();
+        }
         let structure = &project.structure;
         let range = match &self.section {
             Some(id) => structure.subtree(id).unwrap_or_default(),
@@ -185,7 +192,7 @@ impl ReadingView {
                 self.words += project.scene_word_count(id);
                 let blocks = match kept.remove(id) {
                     Some(old) if old.prose == scene.prose() => old.blocks,
-                    Some(_) | None => Rc::new(blocks::blocks(scene.prose())),
+                    Some(_) | None => Rc::new(blocks::formatted(scene.prose(),&self.styles)),
                 };
                 let ix = self.scenes.len();
                 self.rows.push(Row::Scene { scene: ix, first: std::mem::take(&mut first) });

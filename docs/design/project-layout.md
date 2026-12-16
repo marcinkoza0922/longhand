@@ -34,7 +34,11 @@ Format 4 stores [scenes as HTML](file-formats/scenes.md) and keeps the
 writer’s [manuscript levels](sections/manuscript-levels.md) in
 `structure.toml`. Format 5 adds the explicit manuscript role and
 [book overrides](improvements/multiple-manuscripts.md) for series.
-Longhand opens both formats and refuses earlier ones.
+Format 6 allows [draft formatting](file-formats/scenes.md#draft-formatting)
+and a project style table in `longhand.toml` for both novels and series.
+Longhand opens formats 4 through 6. The first write of a style or formatted
+prose upgrades the manifest before saving data that older readers cannot
+understand. Opening a project leaves its format alone.
 
 ## Identity and references
 

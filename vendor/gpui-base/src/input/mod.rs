@@ -13,6 +13,9 @@ pub(crate) const MASK_CHAR: char = '•';
 #[path = "editor/auto_close.rs"]
 mod auto_close;
 mod base;
+// longhand: prose run metrics and paragraph geometry.
+mod rich;
+pub use rich::{ParagraphLayout, RichRun};
 #[path = "base/blink_cursor.rs"]
 pub(crate) mod blink_cursor;
 #[path = "base/change.rs"]

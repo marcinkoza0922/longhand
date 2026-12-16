@@ -16,6 +16,24 @@ pub(super) enum Piece {
     PageBreak,
 }
 
+/// Keep the conventional centered block where alignment is its only
+/// property. Other paragraphs use the editable draft prefix.
+pub(super) fn block(
+    kind: super::split::SourceKind,
+    text: String,
+    props: crate::draft::Properties,
+) -> super::split::SourceBlock {
+    use super::split::{SourceBlock, SourceKind};
+    if matches!(kind, SourceKind::Paragraph | SourceKind::Centered) && !props.is_empty() {
+        if props.attrs(true) == ".para align=center" {
+            return SourceBlock::new(SourceKind::Centered, text);
+        }
+        SourceBlock::new(SourceKind::Paragraph, format!("{}{text}", props.prefix()))
+    } else {
+        SourceBlock::new(kind, text)
+    }
+}
+
 /// The smallest parts a paragraph is written from.
 #[derive(Debug, Clone, Copy)]
 enum Atom<'a> {

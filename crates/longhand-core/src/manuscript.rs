@@ -117,6 +117,8 @@ pub enum Inline {
     Strong(Vec<Inline>),
     /// `[The End]{.smallcaps}`.
     SmallCaps(Vec<Inline>),
+    /// True for the empty marker at the beginning of a paragraph.
+    Styled(bool, crate::draft::Properties, Vec<Inline>),
     /// A footnote reference. After [`parse`], an index into
     /// [`SceneContent::notes`]; in a [`Book`], the note's number (from 1).
     Note(usize),
@@ -167,6 +169,15 @@ impl Book {
     /// outside the structure are never included; a section left with no
     /// scene is dropped.
     pub fn from_project(project: &Project, manuscript: Option<&Slug>, options: &BookOptions) -> crate::Result<Book> {
+        Self::for_reader(project, manuscript, options, false)
+    }
+
+    pub fn for_reader(
+        project: &Project,
+        manuscript: Option<&Slug>,
+        options: &BookOptions,
+        highlights: bool,
+    ) -> crate::Result<Book> {
         project.check_book_boundaries()?;
         let scope = project.book_section(manuscript)?;
         let sections = match scope {
@@ -199,7 +210,10 @@ impl Book {
                 if min_status.is_some_and(|min| meta.status < min) {
                     continue;
                 }
-                let content = parse(file.prose());
+                let prose = crate::draft::output::reader_text(file.prose(), highlights);
+                let mut content = parse(&prose);
+                crate::draft::output::prepare(&mut content.blocks, &manifest.styles, highlights);
+                for note in &mut content.notes { crate::draft::output::prepare(note, &manifest.styles, highlights); }
                 let offset = book.notes.len();
                 let index = book.chapters.len();
                 book.notes.extend(content.notes.into_iter().map(|mut blocks| {
@@ -298,7 +312,7 @@ pub(crate) fn renumber_notes(blocks: &mut [Block], offset: usize) {
         for inline in content {
             match inline {
                 Inline::Note(n) => *n += offset + 1,
-                Inline::Emphasis(c) | Inline::Strong(c) | Inline::SmallCaps(c) => inlines(c, offset),
+                Inline::Emphasis(c) | Inline::Strong(c) | Inline::Styled(_, _, c) | Inline::SmallCaps(c) => inlines(c, offset),
                 Inline::Text(_) | Inline::LineBreak | Inline::Raw(_) => {}
             }
         }

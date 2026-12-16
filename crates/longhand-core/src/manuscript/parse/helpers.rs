@@ -27,6 +27,7 @@ pub(super) fn breaks_to_spaces(content: Vec<Inline>) -> Vec<Inline> {
             Inline::Text(t) => push_text(&mut out, &t),
             Inline::Emphasis(c) => out.push(Inline::Emphasis(breaks_to_spaces(c))),
             Inline::Strong(c) => out.push(Inline::Strong(breaks_to_spaces(c))),
+            Inline::Styled(b, p, c) => out.push(Inline::Styled(b, p, breaks_to_spaces(c))),
             Inline::SmallCaps(c) => out.push(Inline::SmallCaps(breaks_to_spaces(c))),
             other @ (Inline::Note(_) | Inline::Raw(_)) => out.push(other),
         }
@@ -127,7 +128,7 @@ pub(super) fn for_each_note(blocks: &[Block], f: &mut impl FnMut(usize)) {
         for inline in content {
             match inline {
                 Inline::Note(id) => f(*id),
-                Inline::Emphasis(c) | Inline::Strong(c) | Inline::SmallCaps(c) => inlines(c, f),
+                Inline::Emphasis(c) | Inline::Strong(c) | Inline::Styled(_, _, c) | Inline::SmallCaps(c) => inlines(c, f),
                 Inline::Text(_) | Inline::LineBreak | Inline::Raw(_) => {}
             }
         }
@@ -147,7 +148,7 @@ pub(super) fn map_notes(blocks: &mut [Block], f: &impl Fn(usize) -> Inline) {
         for inline in content.iter_mut() {
             match inline {
                 Inline::Note(id) => *inline = f(*id),
-                Inline::Emphasis(c) | Inline::Strong(c) | Inline::SmallCaps(c) => inlines(c, f),
+                Inline::Emphasis(c) | Inline::Strong(c) | Inline::Styled(_, _, c) | Inline::SmallCaps(c) => inlines(c, f),
                 Inline::Text(_) | Inline::LineBreak | Inline::Raw(_) => {}
             }
         }

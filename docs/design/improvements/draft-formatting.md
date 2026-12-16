@@ -1,10 +1,27 @@
-# Draft formatting (milestone 33, planned)
+# Draft formatting (milestone 33, done)
 
 Mara reads a letter printed in blue ink. Later chapters quote the same
 letter. The writer should be able to change the typeface once for every
 extract, italicize one word and highlight a sentence to check tomorrow.
 The extracts should still look like letters when a beta reader opens the
 draft. The private highlight should stay home.
+
+## Implementation
+
+The [scene format](../file-formats/scenes.md#draft-formatting) keeps
+character runs and paragraph properties in the same Markdown buffer as
+emphasis. A text projection skips just these markers and maps matches
+back to source offsets. Formatting edits replace the markers in one undo
+step. This lets annotations follow the words. Creating a style moves
+matching direct properties into its definition. Undoing its application
+leaves the new style available to the rest of the project.
+
+The editor measures and paints the same runs. Wrapped rows of a source
+line share the height required by its largest type. The paragraph gap
+includes the space requested on either side. The theme color switch,
+recent fonts and recent colors are personal UI state. The
+[export copy](../import-export/export.md#draft-formatting) resolves the
+style definitions before handing the book to a writer.
 
 ## Format while writing
 

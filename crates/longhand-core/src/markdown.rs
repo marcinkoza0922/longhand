@@ -88,6 +88,9 @@ pub fn spans(text: &str) -> Vec<Span> {
             | Event::TaskListMarker(_) => {}
         }
     }
+    for range in crate::draft::markers(text) {
+        push(range, SpanKind::Marker);
+    }
     out.sort_by_key(|s| (s.range.start, std::cmp::Reverse(s.range.end)));
     out
 }

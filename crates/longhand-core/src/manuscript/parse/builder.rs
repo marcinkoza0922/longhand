@@ -255,6 +255,12 @@ impl<'e> Builder<'_, 'e> {
                     Piece::Close(i) => {
                         let Some(span) = self.spans.get(i) else { continue };
                         match opens.pop() {
+                            Some(at) if let Some((paragraph, properties)) = self.source
+                                .get(span.close.start+2..span.close.end-1).and_then(crate::draft::Properties::parse)
+                                && (!paragraph || at == 0 && out.is_empty()) => {
+                                let content = out.drain(at..).collect();
+                                out.push(Inline::Styled(paragraph, properties, content));
+                            }
                             Some(at) if span.smallcaps => {
                                 let content = out.drain(at..).collect();
                                 out.push(Inline::SmallCaps(content));
@@ -278,6 +284,7 @@ impl<'e> Builder<'_, 'e> {
                 Inline::Text(t) => push_text(&mut merged, &t),
                 other @ (Inline::Emphasis(_)
                 | Inline::Strong(_)
+                | Inline::Styled(..)
                 | Inline::SmallCaps(_)
                 | Inline::Note(_)
                 | Inline::LineBreak

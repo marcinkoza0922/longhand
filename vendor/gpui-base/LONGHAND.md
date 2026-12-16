@@ -174,6 +174,13 @@ Each is marked with a `// longhand:` comment.
    before painting. An explicit scroll takes precedence. Files
    `src/input/base/state.rs` and `src/input/base/element.rs`.
 
+17. **Measure and paint formatted prose.** Longhand supplies disjoint
+    `RichRun` ranges with font, size and paragraph settings. Soft wrapping,
+    painting, hit testing and caret movement share the shaped fragments,
+    including inline tokens, indents and justification. The existing
+    line-height provider supplies vertical geometry. Plain inputs keep
+    their original layout path.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal

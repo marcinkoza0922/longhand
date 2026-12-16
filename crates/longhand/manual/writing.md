@@ -103,6 +103,42 @@ Quotes and dashes are stored as the real characters (“ ” ’ —), which [au
 
 Each is one step to undo.
 
+## Draft formatting
+<!-- keywords: styles, font family, color, highlight, paragraph, indents, line spacing -->
+
+Select a passage in a scene and open **Format › Format…**. In Rendered
+you can also choose **Format…** above the page. The command palette
+offers the same commands in all three views. With no selection, character
+formatting applies to what you type next. Paragraph choices apply to
+every paragraph you touch.
+
+- Start typing a font name to narrow the list. The sample identifies a
+  missing font and shows its replacement. The draft keeps the requested
+  name. Size is in points, from 6 to 144.
+- Choose a swatch, enter a color such as `#244989` or choose **Automatic**.
+  **Format › Use theme colors on screen** hides your draft colors until
+  you choose it again. Zoom and the editor font are also personal.
+- Indents and space above and below are in points. A negative first-line
+  indent gives a hanging indent. Enter a line spacing multiplier from 1
+  to 4. **Mixed** or **±** means the selection has several values.
+- **Apply** changes the fields you edited. **Clear formatting** removes
+  direct formatting. **Body** returns the current paragraphs to the
+  default paragraph style.
+
+To reuse a look, select the passage, choose **Create style from
+selection…**, give it a name and choose **Save character style** or
+**Save paragraph style**. For example, save a paragraph style called
+*Letter*, then use **Format › Style…** on each extract. Choose **Edit…**
+beside *Letter* to see how many uses will change. Change its font and
+choose **Save changes**. You can edit **Body** here too. Undoing the
+first application of a new style keeps it available in the picker.
+
+In Source, `[]{.para style=letter}` starts a styled paragraph and
+`[Mára]{.run color=#244989}` colors one name. A font name uses `+` for
+a space. The first save of draft formatting upgrades the
+[project format](files.md). Reader copies omit highlights unless you
+[include them](export.md#draft-formatting).
+
 ## Typing and editing
 <!-- keywords: cut, copy, paste, clipboard, search in scene -->
 
@@ -112,7 +148,9 @@ In Rendered you can cut across a style boundary and undo the cut in one
 step. The remaining words keep their formatting.
 
 When you paste into a formatted scene, Longhand takes paragraphs, line
-breaks, italics and bold from the clipboard's HTML when available. With
+breaks, emphasis and supported fonts, colors and paragraph formatting
+from the clipboard's HTML when available. Choose **Paste as plain text**
+to leave out the formatting. With
 plain text it treats separate lines of dialogue as separate paragraphs.
 Use **Source** to paste Markdown with its original line breaks.
 
@@ -199,7 +237,7 @@ and where to search ({search::CycleScope} switches):
 - **Codex**: entries, and the story's events, facts and threads: their prose and the text in their fields.
 - **Everything**: both, and your [notes](notes.md).
 
-What is searched is what you wrote: a scene's text without its details, Markdown marks included (`*very*` is found by `very` and by `*very*`). Comments and suggestions are kept beside the scene, not in it, so they aren't searched; **Go to annotation…** ({picker::Annotations}) finds those. Unsaved changes in the open document are searched as they are.
+What is searched is what you wrote: a scene's text without its details, Markdown marks included (`*very*` is found by `very` and by `*very*`). Search skips draft formatting markers and finds phrases across a color or font change. Comments and suggestions are kept beside the scene, not in it, so they aren't searched; **Go to annotation…** ({picker::Annotations}) finds those. Unsaved changes in the open document are searched as they are.
 
 In the results, `Up` and `Down` (`j` and `k` in Helix and Vim) move, and `Enter` opens the document with the match selected, leaving the keyboard in the panel so you can go on to the next one. Clicking a row does the same. `Escape` returns to the editor. From anywhere, {workspace::NextSearchResult} and {workspace::PreviousSearchResult} go to the next and previous result. A match in a field opens the entry, event, fact or thread it is in.
 

@@ -55,6 +55,13 @@ fn escape(s: &str) -> String {
 }
 
 fn block(out: &mut String, paragraph: &str) {
+    if let Some(span) = crate::draft::spans(paragraph).first().filter(|s| s.paragraph && s.outer.start == 0) {
+        let attrs = paragraph.get(3..span.outer.end - 1).expect("validated paragraph");
+        write!(out, "<p data-format=\"{attrs}\">").ok();
+        inlines(out, paragraph.get(span.outer.end..).expect("validated paragraph"));
+        out.push_str("</p>");
+        return;
+    }
     let (open, close, content) = if matches!(paragraph, "***" | "---" | "* * *" | "#") {
         if paragraph == "***" {
             out.push_str("<hr/>");
@@ -129,6 +136,25 @@ fn inlines(out: &mut String, text: &str) {
         let attr = if delim.starts_with('_') { " data-marker=\"_\"" } else { "" };
         tags.push((range.start, width, format!("<{tag}{attr}>")));
         tags.push((range.end - width, width, format!("</{tag}>")));
+    }
+    // Only emit balanced HTML. A hand-typed run crossing emphasis
+    // stays literal, so even unfinished Source edits round-trip.
+    let emphasis = tags.clone();
+    for s in crate::draft::spans(text).into_iter().filter(|s| !s.paragraph) {
+        let mut depth = 0;
+        let mut crossed = false;
+        let mut inside: Vec<_> = emphasis.iter().filter(|(pos, _, _)| s.inner.contains(pos)).collect();
+        inside.sort_by_key(|t| t.0);
+        for (_, _, tag) in inside {
+            depth += if tag.starts_with("</") { -1 } else { 1 };
+            crossed |= depth < 0;
+        }
+        if crossed || depth != 0 {
+            continue;
+        }
+        let attrs = text.get(s.inner.end + 2..s.outer.end - 1).expect("validated span");
+        tags.push((s.outer.start, 1, format!("<span data-format=\"{attrs}\">")));
+        tags.push((s.inner.end, s.outer.end - s.inner.end, "</span>".into()));
     }
     tags.sort_by_key(|t| t.0);
     let mut at = 0;

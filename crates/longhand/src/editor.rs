@@ -38,6 +38,7 @@ pub(crate) mod cuts;
 pub(crate) use clipboard::copied;
 mod derived;
 mod diagnostics;
+pub(crate) mod draft;
 pub mod findings;
 mod focus;
 mod lacks;
@@ -175,6 +176,9 @@ pub struct SceneEditor {
     /// The one collection `restyle` fills: Markdown, links, annotations and
     /// diagnostics, composed.
     decorations: TextDecorationCollection,
+    styles: longhand_core::draft::Styles,
+    style_history: std::collections::BTreeMap<u64, draft::StyleEdit>,
+    draft_size: (Pixels, u32, SharedString),
     view: ViewMode,
     /// The text as of the last change, and what was derived from it.
     text: String,
@@ -208,6 +212,7 @@ pub struct SceneEditor {
     /// The text an edit the editor made itself ([`Self::apply`]) applies
     /// to: `text` already holds the result when its edit event arrives.
     edit_base: Option<String>,
+    formatting: bool,
     diagnostics: diagnostics::DiagnosticLayer,
     /// Focus mode (`focus`): the toolbar is hidden and text away from the
     /// cursor dimmed, by its own decoration collection.
@@ -260,6 +265,9 @@ impl SceneEditor {
             cx.observe(&state, |this, _, cx| this.state_notified(cx)),
             // After the change it replayed.
             cx.subscribe(&state, |this, _, event: &InputHistoryEvent, cx| {
+                if let Some(edit) = this.style_history.get(&event.step) {
+                    cx.emit(edit.replay(event.undo));
+                }
                 this.history_replayed(event, cx);
                 this.cut_replayed(event, cx);
                 this.revision_history_replayed(event, cx);
@@ -273,6 +281,9 @@ impl SceneEditor {
         let mut this = Self {
             state,
             decorations,
+            styles: Default::default(),
+            style_history: Default::default(),
+            draft_size: Default::default(),
             view,
             text: String::new(),
             concealed: Vec::new(),
@@ -295,6 +306,7 @@ impl SceneEditor {
             findings: findings::FindingLayer::default(),
             revision: revision::RevisionLayer::default(),
             edit_base: None,
+            formatting: false,
             diagnostics: diagnostics::DiagnosticLayer::default(),
             focus_mode: false,
             dim,
@@ -419,5 +431,4 @@ impl SceneEditor {
         let edit = format::toggle_quote(&self.text, selection);
         self.apply(edit, window, cx);
     }
-
 }

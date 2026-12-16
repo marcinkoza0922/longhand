@@ -32,7 +32,8 @@ fn office_round_trip(cx: &mut TestAppContext, preset: Preset) {
     }
     let html = "<p>A <i>quiet day</i>.</p><p><b>Wait</b> here.<br>Why?</p>";
     cx.write_to_clipboard(ClipboardItem::new_string_with_metadata(
-        "A quiet day.\r\nWait here.\nWhy?".into(), format!("text/html:{html}"),
+        "A quiet day.\r\nWait here.\nWhy?".into(),
+        format!("text/html:{html}"),
     ));
     cx.dispatch_action(Paste);
     cx.run_until_parked();
@@ -58,8 +59,8 @@ fn office_round_trip(cx: &mut TestAppContext, preset: Preset) {
         docx::read(&export::docx(&book, &options).unwrap()).unwrap(),
         odt::read(&export::odt(&book, &options).unwrap()).unwrap(),
     ] {
-        let paragraphs: Vec<_> = doc.blocks.iter().filter(|b| b.kind == SourceKind::Paragraph)
-            .map(|b| b.text.as_str()).collect();
+        let paragraphs: Vec<_> =
+            doc.blocks.iter().filter(|b| b.kind == SourceKind::Paragraph).map(|b| b.text.as_str()).collect();
         assert_eq!(paragraphs, ["A *quiet*", "*day*.", "**Wait** here.\\\nWhy?"]);
     }
 }
@@ -103,9 +104,7 @@ fn space_and_rich_paste_at_hidden_markers(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     cx.simulate_input("A *word*.");
     select(&workspace, 3..7, cx);
-    cx.write_to_clipboard(ClipboardItem::new_string_with_metadata(
-        "name".into(), "text/html:<em>name</em>".into(),
-    ));
+    cx.write_to_clipboard(ClipboardItem::new_string_with_metadata("name".into(), "text/html:<em>name</em>".into()));
     cx.dispatch_action(Paste);
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "A *name*.");
@@ -127,4 +126,117 @@ fn single_line_breaks_in_pasted_dialogue_are_paragraphs_only_in_formatted_scenes
     cx.dispatch_action(Paste);
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "“Ready?”\n“Yes.”");
+}
+
+fn draft_keymap(cx: &mut TestAppContext, preset: Preset) {
+    use crate::editor::draft::{AlignCenter, ToggleUnderline};
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        let config = Config { keymap: KeymapConfig { preset, ..Default::default() }, ..Default::default() };
+        crate::app::init_with(config, None, cx);
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("Draft");
+    Project::create(&root, "Draft").unwrap();
+    let (workspace, cx) = open_with_root(cx, &root, UiStateStore::none());
+    if preset != Preset::Standard {
+        keys(cx, "i");
+    }
+    let html = r#"<p><span style="color:#244989;font-size:20pt">Dear Mara</span>.</p>"#;
+    cx.write_to_clipboard(ClipboardItem::new_string_with_metadata("Dear Mara.".into(), format!("text/html:{html}")));
+    cx.dispatch_action(Paste);
+    cx.run_until_parked();
+    let original = "[Dear Mara]{.run color=#244989 size=20}.";
+    assert_eq!(editor_text(&workspace, cx), original);
+    select(&workspace, 6..10, cx);
+    cx.dispatch_action(ToggleUnderline);
+    cx.run_until_parked();
+    let styled = editor_text(&workspace, cx);
+    assert!(styled.contains("[Mara]{.run color=#244989 size=20 underline=yes}"), "{styled}");
+    select(&workspace, 2..2, cx);
+    cx.dispatch_action(AlignCenter);
+    cx.run_until_parked();
+    assert!(editor_text(&workspace, cx).starts_with("[]{.para align=center}"));
+    keys(cx, if preset == Preset::Standard { "ctrl-z" } else { "escape u" });
+    assert_eq!(editor_text(&workspace, cx), styled);
+    keys(cx, if preset == Preset::Standard { "ctrl-z" } else { "u" });
+    assert_eq!(editor_text(&workspace, cx), original);
+    keys(cx, "ctrl-s");
+    let project = Project::open(&root).unwrap();
+    assert_eq!(project.manifest.format, 6);
+    assert_eq!(project.scenes().next().unwrap().1.prose(), original);
+}
+
+#[gpui::test]
+fn draft_standard(cx: &mut TestAppContext) {
+    draft_keymap(cx, Preset::Standard);
+}
+
+#[gpui::test]
+fn draft_helix(cx: &mut TestAppContext) {
+    draft_keymap(cx, Preset::Helix);
+}
+
+#[gpui::test]
+fn draft_vim(cx: &mut TestAppContext) {
+    draft_keymap(cx, Preset::Vim);
+}
+
+#[gpui::test]
+fn format_dialog_changes_the_next_words_and_plain_paste_drops_spans(cx: &mut TestAppContext) {
+    use crate::editor::draft::{FontSize, PastePlain};
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.dispatch_action(FontSize);
+    cx.run_until_parked();
+    cx.update(|w, cx| w.draw(cx).clear(cx));
+    cx.simulate_input("22");
+    keys(cx, "enter");
+    assert_eq!(editor_text(&workspace, cx), "[]{.run size=22}");
+    cx.simulate_input("Mara");
+    assert_eq!(editor_text(&workspace, cx), "[Mara]{.run size=22}");
+    keys(cx, "space");
+    cx.simulate_input("Voss");
+    assert_eq!(editor_text(&workspace, cx), "[Mara Voss]{.run size=22}");
+    select(&workspace, 0..editor_text(&workspace, cx).len(), cx);
+    cx.write_to_clipboard(crate::editor::copied("[Mara]{.run size=14}".into()));
+    cx.dispatch_action(PastePlain);
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), "Mara");
+}
+
+#[gpui::test]
+fn draft_create_and_edit_a_style_then_undo(cx: &mut TestAppContext) {
+    use crate::editor::draft::{ChooseStyle, CreateStyle, ToggleUnderline};
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
+    let click = |selector: &'static str, cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|w, cx| w.draw(cx).clear(cx));
+        let rect = cx.debug_bounds(selector).expect("format panel button");
+        cx.simulate_click(rect.center(), gpui::Modifiers::none());
+        cx.run_until_parked();
+    };
+    cx.simulate_input("Dear Mara");
+    select(&workspace, 0..9, cx);
+    cx.dispatch_action(ToggleUnderline);
+    cx.run_until_parked();
+    cx.dispatch_action(CreateStyle);
+    cx.run_until_parked();
+    cx.update(|w, cx| w.draw(cx).clear(cx));
+    cx.simulate_input("Letter");
+    click("Save paragraph style", cx);
+    let styled = "[]{.para style=letter}Dear Mara";
+    assert_eq!(editor_text(&workspace, cx), styled);
+    cx.dispatch_action(ChooseStyle);
+    click("edit-style-letter", cx);
+    keys(cx, "ctrl-a");
+    cx.simulate_input("Dispatch");
+    keys(cx, "enter");
+    let style = || Project::open(&root).unwrap().manifest.styles.remove("letter").unwrap();
+    assert_eq!(style().name, "Dispatch");
+    assert!(style().properties.on("underline"));
+    keys(cx, "ctrl-z");
+    assert_eq!(style().name, "Letter");
+    assert_eq!(editor_text(&workspace, cx), styled);
+    keys(cx, "ctrl-z");
+    assert_eq!(editor_text(&workspace, cx), "[Dear Mara]{.run underline=yes}");
 }

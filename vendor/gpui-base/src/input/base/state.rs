@@ -506,6 +506,8 @@ pub struct InputBaseState<M: InputModeKind> {
     /// The document and decorations revisions, and whether masked, that soft wrap's font
     /// spans were last worked out from. See `sync_font_spans`.
     pub(super) font_spans_key: Option<(u64, u64, bool)>,
+    // longhand: shared with soft wrap.
+    pub(super) rich_runs: std::rc::Rc<[crate::input::RichRun]>,
     pub(super) token_presentation: super::InlineTokenPresentation,
     pub(super) token_layout_cache: Option<Box<super::token_presentation::TokenLayoutCache>>,
     /// Real per-frame bounds of the placed token elements, keyed by token
@@ -1115,6 +1117,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             validated_token_edit: false,
             document_revision: 0,
             font_spans_key: None,
+            rich_runs: std::rc::Rc::from([]),
             token_presentation: Default::default(),
             token_bounds: Default::default(),
             hovered_token: None,

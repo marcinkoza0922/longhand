@@ -3,8 +3,8 @@
 //! them, their word counts, and changing the levels themselves.
 
 use super::{MANIFEST_FILE, Problem, check_file_unchanged, write_toml};
-use crate::manifest::{FORMAT_VERSION, SINGLE_FORMAT};
 use crate::levels::{Level, Levels};
+use crate::manifest::{FORMAT_VERSION, SERIES_FORMAT, SINGLE_FORMAT};
 use crate::structure::moves::no_section;
 use crate::structure::schema::{LevelChange, Reshaped};
 use crate::structure::{STRUCTURE_FILE, Section, Structure};
@@ -295,7 +295,13 @@ fn with_levels(text: &str, levels: &Levels) -> std::result::Result<String, toml_
     let tables: ArrayOfTables = levels.iter().map(table).collect();
     let mut implicit = Table::new();
     implicit.set_implicit(true);
-    let version = if levels.manuscript().is_some() { FORMAT_VERSION } else { SINGLE_FORMAT };
+    let version = if doc.get("format").and_then(Item::as_integer) == Some(i64::from(FORMAT_VERSION)) {
+        FORMAT_VERSION
+    } else if levels.manuscript().is_some() {
+        SERIES_FORMAT
+    } else {
+        SINGLE_FORMAT
+    };
     if let Some(old) = doc.get_mut("format").and_then(Item::as_value_mut)
         && old.as_integer() != Some(i64::from(version))
     {

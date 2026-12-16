@@ -245,12 +245,14 @@ impl Linker {
         let Some(matcher) = &self.matcher else {
             return Vec::new();
         };
+        let projection = crate::draft::projection::Projection::new(text);
+        let text = projection.text.as_ref();
         let mut candidates: Vec<(Range<usize>, &Target)> = matcher
             .find_overlapping_iter(text)
             .filter_map(|m| {
                 let target = self.targets.get(m.pattern().as_usize())?;
                 let wanted = matches!(target, Target::Ambiguous(_)) == ambiguous;
-                (wanted && at_word_boundaries(text, m.start(), m.end())).then(|| (m.range(), target))
+                (wanted && at_word_boundaries(text, m.start(), m.end())).then(|| (projection.source(m.range()), target))
             })
             .filter(|(range, _)| !overlaps_any(range, exclude))
             .collect();

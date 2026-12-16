@@ -1,5 +1,11 @@
 # Import
 
+For DOCX and ODT the reader maps supported text and paragraph properties
+to [draft formatting](../file-formats/scenes.md#draft-formatting). It
+resolves inherited styles locally and flags unsupported formatting in the
+preview. The HTML clipboard reader accepts a subset of inline CSS and
+semantic tags. Paste as plain text uses only the text representation.
+
 **In the app (milestone 8).**
 
 *Import.* Both kinds of import first build a plan (chapters, scenes with

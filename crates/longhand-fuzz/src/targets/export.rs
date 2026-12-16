@@ -118,7 +118,7 @@ fn number_notes(blocks: &mut [Block]) {
         for inline in content {
             match inline {
                 Inline::Note(n) => *n += 1,
-                Inline::Emphasis(c) | Inline::Strong(c) | Inline::SmallCaps(c) => inlines(c),
+                Inline::Emphasis(c) | Inline::Strong(c) | Inline::Styled(_, _, c) | Inline::SmallCaps(c) => inlines(c),
                 Inline::Text(_) | Inline::LineBreak | Inline::Raw(_) => {}
             }
         }
@@ -144,7 +144,7 @@ fn has_raw(block: &Block) -> bool {
 fn is_raw(inline: &Inline) -> bool {
     match inline {
         Inline::Raw(_) => true,
-        Inline::Emphasis(c) | Inline::Strong(c) | Inline::SmallCaps(c) => c.iter().any(is_raw),
+        Inline::Emphasis(c) | Inline::Strong(c) | Inline::Styled(_, _, c) | Inline::SmallCaps(c) => c.iter().any(is_raw),
         Inline::Text(_) | Inline::Note(_) | Inline::LineBreak => false,
     }
 }
@@ -157,7 +157,7 @@ fn outline(blocks: &[Block]) -> Vec<String> {
         for inline in content {
             match inline {
                 Inline::Text(t) | Inline::Raw(t) => out.push_str(t),
-                Inline::Emphasis(c) | Inline::Strong(c) | Inline::SmallCaps(c) => words(c, out),
+                Inline::Emphasis(c) | Inline::Strong(c) | Inline::Styled(_, _, c) | Inline::SmallCaps(c) => words(c, out),
                 Inline::Note(_) => out.push('†'),
                 Inline::LineBreak => out.push('\n'),
             }

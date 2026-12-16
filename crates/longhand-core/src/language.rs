@@ -213,6 +213,8 @@ impl Checker {
 
     /// Diagnostics for a scene's Markdown, sorted by start.
     pub fn check(&self, markdown: &str) -> Vec<Diagnostic> {
+        let projection = crate::draft::projection::Projection::new(markdown);
+        let markdown = projection.text.as_ref();
         let chars: Vec<char> = markdown.chars().collect();
         let offsets = CharOffsets::new(markdown);
         let tokens = tokenize(markdown, &chars, &offsets);
@@ -256,7 +258,9 @@ impl Checker {
             for (rule, lint) in &cached.lints {
                 let span = lint.span.pushed_by(range.start);
                 if !self.is_name(&span.get_content_string(&chars)) {
-                    out.push(diagnostic(rule.clone(), lint, span, &offsets));
+                    let mut d = diagnostic(rule.clone(), lint, span, &offsets);
+                    d.range = projection.source(d.range);
+                    out.push(d);
                 }
             }
         }

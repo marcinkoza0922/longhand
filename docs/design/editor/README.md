@@ -6,8 +6,7 @@
 - [Splitting and merging scenes](split-and-merge.md): two scenes of one and one of two, with their annotations and what refers to them (milestone 21, done).
 - [Find and replace](find-replace.md) covers searching and replacing across the novel and links to the plan for renaming from the Codex.
 
-[Draft formatting](../improvements/draft-formatting.md) is planned for
-milestone 33. It extends the three views below with fonts, colors and
+[Draft formatting](../improvements/draft-formatting.md) extends the three views below with fonts, colors and
 shared character and paragraph styles.
 
 ## Three views of one buffer

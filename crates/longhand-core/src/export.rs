@@ -91,6 +91,7 @@ pub enum ManuscriptFont {
 /// Standard Manuscript Format, for DOCX, ODT and a manuscript PDF.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ManuscriptOptions {
+    pub draft: bool,
     pub contact: Contact,
     pub page: PageSize,
     pub font: ManuscriptFont,

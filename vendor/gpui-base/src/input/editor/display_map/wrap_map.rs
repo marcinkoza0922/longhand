@@ -126,6 +126,11 @@ impl WrapMap {
         self.wrapper.set_inline_metrics(metrics, cx);
     }
 
+    // longhand: forward rich typography to the wrapper.
+    pub(super) fn set_rich_runs(&mut self, runs: std::rc::Rc<[crate::input::RichRun]>, cx: &mut App) {
+        self.wrapper.set_rich_runs(runs, cx);
+    }
+
     pub(super) fn set_font_spans(&mut self, spans: std::rc::Rc<[FontSpan]>, cx: &mut App) {
         self.wrapper.set_font_spans(spans, cx);
     }

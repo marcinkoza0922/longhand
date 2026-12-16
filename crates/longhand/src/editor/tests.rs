@@ -424,3 +424,33 @@ fn ruler_ticks_stand_where_their_rows_are(cx: &mut TestAppContext) {
     assert!((ratio(&tops) - ratio(&rows)).abs() > 0.05, "short rows move the ticks: {tops:?} {rows:?}");
     assert!((ratio(&ys) - ratio(&tops)).abs() < 0.01, "ticks {ys:?}, row tops {tops:?}");
 }
+
+#[gpui::test]
+fn draft_mixed_rows_wrap_hit_test_and_scroll(cx: &mut TestAppContext) {
+    let t = format!(
+        "A [tall word]{{.run size=38 font=Missing+Face}} then more.\n\n{}\n\nThe end.",
+        "[Wide letters and words]{.run size=26} ".repeat(45)
+    );
+    let (editor, cx) = editor(cx, ViewMode::Rendered, &t);
+    draw(cx);
+    let row = line_bounds(&editor, cx, 0);
+    assert!(f32::from(row.size.height) > line_height(&editor, cx) * 1.8);
+    let bounds = |cx: &mut VisualTestContext, at| {
+        editor.read_with(cx, |e, cx| e.state.read(cx).range_to_bounds(&(at..at))).unwrap()
+    };
+    let a = bounds(cx, 3).center();
+    let b = bounds(cx, 7).center();
+    cx.simulate_mouse_down(a, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(b, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(b, MouseButton::Left, Modifiers::none());
+    draw(cx);
+    assert_eq!(editor.read_with(cx, |e, cx| e.state.read(cx).selected_range()), 3..7);
+    cx.simulate_keystrokes("right down");
+    draw(cx);
+    assert!(caret(&editor, cx).top() >= row.bottom() - px(1.));
+    assert!(editor.read_with(cx, |e, cx| e.state.read(cx).display_map().wrap_row_count()) > 10);
+    editor.update_in(cx, |e, w, cx| e.set_cursor(t.len(), w, cx));
+    draw(cx);
+    assert!(caret(&editor, cx).top() >= px(0.));
+    assert_eq!(cursor(&editor, cx), t.len());
+}

@@ -118,7 +118,7 @@ impl Workspace {
     fn adjoining_paragraph(&self, id: &Slug, next: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
         let scene = self.project.scene(id)?;
         let line = scene_edge(scene.prose(), next).and_then(|range| scene.prose().get(range));
-        let block = blocks::blocks(line.unwrap_or_default()).pop();
+        let block = blocks::formatted(line.unwrap_or_default(), &self.project.manifest.styles).pop();
         let label = if next { "reading-next" } else { "reading-previous" };
         let tip = if next { "Edit opening" } else { "Edit ending" };
         let (size, height) = prose_size(cx);

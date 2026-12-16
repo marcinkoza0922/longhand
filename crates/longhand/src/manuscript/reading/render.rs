@@ -79,6 +79,9 @@ impl ReadingView {
             let ornament = div().text_center().text_color(theme.muted_foreground).child("⁂");
             return ornament.py(size * line_height).into_any_element();
         }
+        if !block.draft.is_empty() {
+            return self.render_draft(row, scene, block, gap, cx);
+        }
         let text = block.styled(cx);
         let layout = text.layout().clone();
         let shown = block.clone();
@@ -102,8 +105,11 @@ impl ReadingView {
 
 impl Block {
     pub(crate) fn styled(&self, cx: &App) -> StyledText {
-        let highlights = self.styles.iter()
-            .filter_map(|(range, kind)| Some((range.clone(), style_for(*kind, cx.theme())?)))
+        let highlights = self
+            .draft
+            .iter()
+            .map(|(r, p)| (r.clone(), crate::editor::draft::highlight(p, cx)))
+            .chain(self.styles.iter().filter_map(|(range, kind)| Some((range.clone(), style_for(*kind, cx.theme())?))))
             .collect();
         StyledText::new(self.text.clone()).with_highlights(combine(highlights))
     }

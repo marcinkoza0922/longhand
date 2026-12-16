@@ -35,6 +35,7 @@ fn levels() -> Levels {
 fn full_manifest() -> Manifest {
     let slug = |s: &str| Slug::new(s).unwrap();
     Manifest {
+        styles: Default::default(),
         format: SINGLE_FORMAT,
         id: uuid::Uuid::nil(),
         title: "Harbour".into(),

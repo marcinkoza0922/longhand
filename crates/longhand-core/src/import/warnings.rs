@@ -22,6 +22,11 @@ impl Warnings {
         self.0.insert("Hidden text is left out.");
     }
 
+    pub fn formatting(&mut self) {
+        self.0
+            .insert("Unsupported formatting such as text effects, borders and raised text stays in the original file.");
+    }
+
     pub fn table(&mut self) {
         self.0.insert("Table cells become ordinary paragraphs. The table layout is lost.");
     }

@@ -181,6 +181,9 @@ pub(super) fn locate_quote(
     paragraph: Option<usize>,
     occurrence: Option<usize>,
 ) -> std::result::Result<Range<usize>, String> {
+    let projection = crate::draft::projection::Projection::new(prose);
+    let projected = !quote.contains("]{.");
+    let prose = if projected { projection.text.as_ref() } else { prose };
     let paras = crate::text::paragraphs(prose);
     let para_of = |at: usize| paras.iter().position(|r| at < r.end).map_or(paras.len().max(1), |i| i + 1);
     let mut hits: Vec<(usize, usize)> = Vec::new();
@@ -246,7 +249,8 @@ pub(super) fn locate_quote(
     let Some(&(at, _)) = hits.first() else {
         return Err(format!("\"{shown}\" isn't in the scene's prose."));
     };
-    Ok(at..at + quote.len())
+    let range = at..at + quote.len();
+    Ok(if projected { projection.source(range) } else { range })
 }
 
 /// A quote for a message, cut short if long.

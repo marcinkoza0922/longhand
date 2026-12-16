@@ -110,12 +110,13 @@ impl Workspace {
         let checker = self.checker.clone();
         let editor = cx.new(|cx| {
             let mut editor = SceneEditor::new(scene.prose(), view_mode, window, cx);
+            editor.set_styles(&self.project.manifest.styles, cx);
             editor.set_links(Some(links), cx);
             editor.set_annotations(annotations, cx);
             editor.set_checker(checker, cx);
             editor
         });
-        let subscription = cx.subscribe_in(&editor, window, |this, editor, event, window, cx| {
+        let subscription = cx.subscribe_in(&editor, window, |this, editor, event: &SceneEditorEvent, window, cx| {
             if event.is_request() {
                 this.lead_from(editor.entity_id(), window, cx);
             }
@@ -143,6 +144,24 @@ impl Workspace {
                 SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
             }
         });
+        cx.subscribe_in(&editor, window, |this, _, event: &crate::editor::draft::StyleEdit, window, cx| {
+            if this.project.manifest.styles.get(&event.id) != event.before.as_ref() {
+                return this.report("The style changed elsewhere. Kept the newer definition.".into(), cx);
+            }
+            match this.project.update_style(&event.id, event.after.clone()) {
+                Err(e) => this.report_error(e, cx),
+                Ok(()) => {
+                    this.refresh_styles(cx);
+                    this.schedule_save(window, cx);
+                }
+            }
+        })
+        .detach();
+        cx.subscribe_in(&editor, window, |this, editor, event: &crate::editor::draft::Request, window, cx| {
+            this.lead_from(editor.entity_id(), window, cx);
+            this.draft_dialog(editor.clone(), event.0, window, cx);
+        })
+        .detach();
         self.configure_revision(&editor, cx);
         self.restore_cursor(&target, &editor, window, cx);
         self.set_open(OpenDoc { target, doc: Doc::Scene(editor), _subscription: subscription }, cx);

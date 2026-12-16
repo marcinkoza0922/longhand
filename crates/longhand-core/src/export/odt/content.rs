@@ -20,7 +20,14 @@ pub(super) fn escaped_text(text: &str) -> String {
 
 /// `content.xml`: the cover, then the manuscript.
 pub(super) fn content(book: &Book, options: &ManuscriptOptions) -> String {
-    let mut body = Body { book, text: TextWriter::default(), paragraph_styles: BTreeMap::new(), notes: 0 };
+    let mut body = Body {
+        book,
+        draft: options.draft,
+        styles: BTreeMap::new(),
+        text: TextWriter::default(),
+        paragraph_styles: BTreeMap::new(),
+        notes: 0,
+    };
 
     // The cover, on the "First Page" master.
     let cover = Cover::new(book, options);
@@ -64,6 +71,13 @@ pub(super) fn content(book: &Book, options: &ManuscriptOptions) -> String {
             r#"<style:style style:name="{name}" style:family="paragraph" style:parent-style-name="{parent}"{master}><style:paragraph-properties {props}/></style:style>"#
         ).ok();
     }
+    for (props, name) in &body.styles {
+        write!(
+            xml,
+            r#"<style:style style:name="{name}" style:family="text"><style:text-properties {props}/></style:style>"#
+        )
+        .ok();
+    }
     for (bits, used) in body.text.formats.iter().enumerate() {
         if *used {
             let format = Format::from_bits(bits);
@@ -94,7 +108,55 @@ pub(super) fn content(book: &Book, options: &ManuscriptOptions) -> String {
     xml
 }
 
+fn formatting(p: &crate::draft::Properties, para: bool) -> String {
+    let mut props = String::new();
+    let mut add = |key: &str, value: &str| {
+        write!(props, r#" {key}="{value}""#).ok();
+    };
+    if para {
+        for (key, attr) in [
+            ("left", "fo:margin-left"),
+            ("right", "fo:margin-right"),
+            ("above", "fo:margin-top"),
+            ("below", "fo:margin-bottom"),
+            ("first", "fo:text-indent"),
+        ] {
+            if let Some(n) = p.number(key) {
+                add(attr, &format!("{n}pt"));
+            }
+        }
+        if let Some(align) = p.get("align") {
+            add("fo:text-align", align);
+        }
+        if let Some(n) = p.number("line") {
+            add("fo:line-height", &format!("{}%", 100. * n));
+        }
+    } else {
+        if let Some(font) = p.get("font") {
+            add("fo:font-family", font);
+        }
+        if let Some(n) = p.number("size") {
+            add("fo:font-size", &format!("{n}pt"));
+        }
+        if let Some(v) = p.ink("color") {
+            add("fo:color", v);
+        }
+        if let Some(v) = p.ink("highlight") {
+            add("fo:background-color", v);
+        }
+        if p.on("underline") {
+            add("style:text-underline-style", "solid");
+        }
+        if p.on("strike") {
+            add("style:text-line-through-style", "solid");
+        }
+    }
+    props
+}
+
 struct Body<'a> {
+    draft: bool,
+    styles: BTreeMap<String, String>,
     book: &'a Book,
     text: TextWriter,
     /// Automatic paragraph styles: (parent, master page, properties) → name.
@@ -134,7 +196,10 @@ impl Body<'_> {
             Role::Body => ("p", None, style::BODY.to_owned()),
             Role::Raw => ("p", None, style::RAW.to_owned()),
         };
-        let name = if quoted {
+        let name = if self.draft && let Content::Inlines(items) = para.content
+            && let Some(p) = crate::draft::output::paragraph(items) {
+            self.automatic(&base, None, &formatting(p, true))
+        } else if quoted {
             // Footnotes' paragraphs have no first-line indent.
             let first_line = inches(if para.role == Role::Body && !in_note { INDENT } else { 0 });
             let side = inches(INDENT * i32::try_from(para.depth).unwrap_or(1));
@@ -159,6 +224,19 @@ impl Body<'_> {
                 Inline::Text(text) | Inline::Raw(text) => self.text.span(text, format),
                 Inline::Emphasis(content) => self.inlines(content, Format { italic: true, ..format }, in_note),
                 Inline::Strong(content) => self.inlines(content, Format { bold: true, ..format }, in_note),
+                Inline::Styled(true, ..) => {}
+                Inline::Styled(false, p, content) => {
+                    let props = formatting(p, false);
+                    let custom = self.draft && !props.is_empty();
+                    if custom {
+                        let n = self.styles.len();
+                        let name = self.styles.entry(props).or_insert_with(|| format!("D{n}"));
+                        write!(self.text.out, r#"<text:span text:style-name="{name}">"#).ok();
+                    }
+                    self.inlines(content, Format { bold: format.bold || p.on("bold"),
+                        italic: format.italic || p.on("italic"), small_caps: format.small_caps || p.on("caps") }, in_note);
+                    if custom { self.text.out.push_str("</text:span>"); }
+                }
                 Inline::SmallCaps(content) => self.inlines(content, Format { small_caps: true, ..format }, in_note),
                 Inline::LineBreak => {
                     self.text.out.push_str("<text:line-break/>");

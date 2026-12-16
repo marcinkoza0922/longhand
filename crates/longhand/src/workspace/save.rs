@@ -325,6 +325,7 @@ impl Workspace {
             session: self.writing.running.clone(),
             export: self.export_state.clone(),
             search: self.search.ui_state(cx),
+            draft: crate::editor::draft::Screen::current(cx),
             zoom: Some(Zoom::get(cx)).filter(|zoom| *zoom != Zoom::default()).map(Zoom::percent),
             ..UiState::default()
         };

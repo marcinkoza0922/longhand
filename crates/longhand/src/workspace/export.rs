@@ -220,7 +220,7 @@ impl Workspace {
             Ok(draft) => draft,
             Err(e) => return self.report(format!("Export stopped. Couldn't snapshot the draft. {e}").into(), cx),
         };
-        let book = match Book::from_project(&self.project, request.book_id.as_ref(), &request.book_options()) {
+        let book = match Book::for_reader(&self.project, request.book_id.as_ref(), &request.book_options(), request.highlights) {
             Ok(book) => book,
             Err(e) => return self.report_error(e, cx),
         };
