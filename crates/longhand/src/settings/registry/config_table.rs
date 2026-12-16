@@ -233,6 +233,8 @@ pub(super) const SETTINGS: &[Setting] = &[
             Choice { label: "Progress", value: Lit::Str("progress") },
             Choice { label: "The timeline", value: Lit::Str("timeline") },
             Choice { label: "Findings", value: Lit::Str("findings") },
+            Choice { label: "Corkboard", value: Lit::Str("corkboard") },
+            Choice { label: "Outline", value: Lit::Str("outline") },
             Choice { label: "Nothing", value: Lit::Str("none") },
         ]),
         default: Lit::Str("last-position"),

@@ -2,6 +2,8 @@
 //! entity (or the story view's selection), and the edits and requests that
 //! come back from it (`docs/design/ui/README.md#layout`).
 
+use std::rc::Rc;
+
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::Reference;
@@ -34,7 +36,7 @@ impl Workspace {
 
     pub(super) fn scene_info(&self, id: &Slug, cx: &App) -> Option<SceneInfo> {
         let scene = self.project.scene(id)?;
-        let words = match self.open.as_ref().map(|open| (&open.target, &open.doc)) {
+        let words = match self.pane.open.as_ref().map(|open| (&open.target, &open.doc)) {
             Some((BinderRef::Scene(open), Doc::Scene(editor))) if open == id => editor.read(cx).words(),
             _ => self.project.scene_word_count(id),
         };
@@ -65,6 +67,7 @@ impl Workspace {
             based_on: story.based_on,
             findings: self.scene_findings(id),
             scenes: story.scenes,
+            calendars: Rc::new(self.project.calendars().clone()),
         })
     }
 
@@ -117,8 +120,8 @@ impl Workspace {
                     saved = true;
                     continue;
                 }
-                Err(longhand_core::Error::ChangedOnDisk(_)) => self.save_state = SaveState::Conflict,
-                Err(e) => self.save_state = SaveState::Failed(e.to_string().into()),
+                Err(longhand_core::Error::ChangedOnDisk(_)) => self.pane.save_state = SaveState::Conflict,
+                Err(e) => self.pane.save_state = SaveState::Failed(e.to_string().into()),
             }
             self.pending_meta.insert(id, meta);
         }
@@ -137,27 +140,18 @@ impl Workspace {
         match event {
             InspectorEvent::SceneMetaChanged(meta) => {
                 if self.inspected_scene().as_ref() == Some(&meta.id) {
-                    // A new time is resolved at once, beside the field.
-                    let before = match self.pending_meta.get(&meta.id) {
-                        Some(pending) => pending.time.clone(),
-                        None => self.project.scene(&meta.id).and_then(|s| s.meta().time.clone()),
-                    };
-                    if before != meta.time {
-                        self.inspector_dirty = true;
-                    }
-                    // Every keystroke sends one; write after a pause, like prose.
-                    self.pending_meta.insert(meta.id.clone(), meta.clone());
-                    self.schedule_save(window, cx);
+                    self.scene_meta_edited(meta, window, cx);
                 }
             }
             InspectorEvent::MoreToggled => self.persist_ui_state(cx),
+            InspectorEvent::ChooseTime => self.choose_scene_time(window, cx),
             InspectorEvent::MarkUpToDate(target) => {
                 if let Some(record) = super::story_info::record_ref(target) {
                     self.mark_up_to_date(record, cx);
                 }
             }
             InspectorEvent::Create(create) => self.create_for(create, window, cx),
-            InspectorEvent::Open(target) => self.go_to(target.clone(), window, cx),
+            InspectorEvent::Open(target) => self.go_to(target.clone(), false, window, cx),
             InspectorEvent::Finding(action) => self.on_finding_action(action, window, cx),
             InspectorEvent::Annotation(request) => self.on_annotation_request(request, window, cx),
         }

@@ -39,7 +39,7 @@ impl Workspace {
 
     /// Live word counts: the open scene's from its editor, the rest as saved.
     pub(super) fn word_counts(&self, cx: &App) -> WordCounts {
-        let live = self.open.as_ref().and_then(|open| {
+        let live = self.pane.open.as_ref().and_then(|open| {
             let (id, Doc::Scene(editor)) = (open.scene_id()?, &open.doc) else { return None };
             Some((id.clone(), editor.read(cx).words()))
         });
@@ -86,8 +86,8 @@ impl Workspace {
 
     pub(super) fn render_status_bar(&self, counts: &WordCounts, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let title = self.open.as_ref().and_then(|open| self.title_of(&open.target));
-        let (save_label, save_color) = match &self.save_state {
+        let title = self.pane.open.as_ref().and_then(|open| self.title_of(&open.target));
+        let (save_label, save_color) = match &self.pane.save_state {
             SaveState::Saved => (SharedString::from("Saved"), theme.muted_foreground),
             SaveState::Pending => ("Unsaved changes".into(), theme.muted_foreground),
             SaveState::Conflict => ("Changed on disk".into(), theme.warning),
@@ -176,7 +176,7 @@ impl Workspace {
                     .tooltip(crate::keys::tooltip("Switch editor view: source, preview or rendered", &CycleEditorView, cx))
                     .on_click(|_, window, cx| window.dispatch_action(CycleEditorView.boxed_clone(), cx)),
             )
-            .when(matches!(self.save_state, SaveState::Conflict), |this| {
+            .when(matches!(self.pane.save_state, SaveState::Conflict), |this| {
                 this.child(
                     Button::new("conflict-reload")
                         .ghost()

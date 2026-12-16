@@ -97,7 +97,7 @@ fn open_item(workspace: &Entity<Workspace>, item: BinderRef, cx: &mut VisualTest
 }
 
 fn open_id(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
-    workspace.read_with(cx, |ws, _| ws.open.as_ref().map(|open| open.target.id().to_string()).unwrap_or_default())
+    workspace.read_with(cx, |ws, _| ws.pane.open.as_ref().map(|open| open.target.id().to_string()).unwrap_or_default())
 }
 
 fn text(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
@@ -113,7 +113,7 @@ fn asking(cx: &mut VisualTestContext) -> bool {
 }
 
 fn has_fields(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> bool {
-    workspace.read_with(cx, |ws, _| matches!(ws.open.as_ref().unwrap().doc, Doc::Note(NoteDoc::Fields { .. })))
+    workspace.read_with(cx, |ws, _| matches!(ws.pane.open.as_ref().unwrap().doc, Doc::Note(NoteDoc::Fields { .. })))
 }
 
 #[gpui::test]
@@ -232,7 +232,7 @@ fn renaming_and_moving_follow_the_open_note(cx: &mut TestAppContext) {
     workspace.read_with(cx, |ws, _| {
         assert!(ws.recent_items.contains(&"note:Plans.md".to_owned()), "{:?}", ws.recent_items);
         assert!(!ws.recent_items.iter().any(|id| id.contains("Ideas")), "{:?}", ws.recent_items);
-        assert!(matches!(ws.save_state, SaveState::Saved));
+        assert!(matches!(ws.pane.save_state, SaveState::Saved));
     });
 }
 
@@ -369,7 +369,7 @@ fn changes_from_outside_are_followed(cx: &mut TestAppContext) {
     cx.simulate_input("Mine: ");
     write(&root, "a.md", "Plain again.");
     refresh(cx);
-    workspace.read_with(cx, |ws, _| assert!(matches!(ws.save_state, SaveState::Conflict)));
+    workspace.read_with(cx, |ws, _| assert!(matches!(ws.pane.save_state, SaveState::Conflict)));
     workspace.update(cx, |ws, cx| ws.keep_open(cx));
     let kept = read(&root, "notes/a.md");
     assert!(kept.starts_with("---\ntemplate: character\n---\n\n") && kept.contains("Mine: "), "{kept}");

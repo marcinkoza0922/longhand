@@ -69,14 +69,14 @@ fn typing_autosaves_after_a_pause(cx: &mut TestAppContext) {
     cx.simulate_input("The ship came in.");
     cx.run_until_parked();
     assert!(!fs::read_to_string(&scene).unwrap().contains("The ship"), "saved before the pause");
-    workspace.read_with(cx, |ws, _| assert!(matches!(ws.save_state, SaveState::Pending)));
+    workspace.read_with(cx, |ws, _| assert!(matches!(ws.pane.save_state, SaveState::Pending)));
 
     cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
     cx.run_until_parked();
     let text = fs::read_to_string(&scene).unwrap();
     assert!(text.starts_with("---\nid: untitled-scene\n"), "frontmatter kept: {text}");
     assert!(text.ends_with("\nThe ship came in."), "prose saved: {text}");
-    workspace.read_with(cx, |ws, _| assert!(matches!(ws.save_state, SaveState::Saved)));
+    workspace.read_with(cx, |ws, _| assert!(matches!(ws.pane.save_state, SaveState::Saved)));
 }
 
 #[gpui::test]
@@ -124,7 +124,7 @@ fn formatting_shortcuts_are_one_undo_step(cx: &mut TestAppContext) {
     // Formatting autosaves like typing.
     cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert!(matches!(ws.save_state, SaveState::Saved)));
+    workspace.read_with(cx, |ws, _| assert!(matches!(ws.pane.save_state, SaveState::Saved)));
 }
 
 #[gpui::test]
@@ -155,7 +155,7 @@ fn external_changes_are_never_overwritten(cx: &mut TestAppContext) {
     cx.simulate_input(" More.");
     cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert!(matches!(ws.save_state, SaveState::Conflict)));
+    workspace.read_with(cx, |ws, _| assert!(matches!(ws.pane.save_state, SaveState::Conflict)));
     assert_eq!(fs::read_to_string(&scene).unwrap(), theirs);
 
     // Autosave stays paused; the writer chooses.
@@ -166,7 +166,7 @@ fn external_changes_are_never_overwritten(cx: &mut TestAppContext) {
 
     workspace.update(cx, |ws, cx| ws.keep_open(cx));
     assert!(fs::read_to_string(&scene).unwrap().ends_with("\nMine. More. Even more."));
-    workspace.read_with(cx, |ws, _| assert!(matches!(ws.save_state, SaveState::Saved)));
+    workspace.read_with(cx, |ws, _| assert!(matches!(ws.pane.save_state, SaveState::Saved)));
 }
 
 #[gpui::test]
@@ -181,7 +181,7 @@ fn reload_takes_the_version_on_disk(cx: &mut TestAppContext) {
     workspace.update_in(cx, |ws, window, cx| ws.reload_open(window, cx));
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "Theirs.\n");
-    workspace.read_with(cx, |ws, _| assert!(matches!(ws.save_state, SaveState::Saved)));
+    workspace.read_with(cx, |ws, _| assert!(matches!(ws.pane.save_state, SaveState::Saved)));
 }
 
 #[gpui::test]
@@ -283,6 +283,7 @@ mod binder;
 mod binder_mouse;
 mod commands;
 mod commit_first;
+mod dates;
 mod deleting;
 mod diagnostics;
 mod export;
@@ -298,10 +299,13 @@ mod kept;
 mod leaving;
 mod making;
 mod manual;
+mod manuscript;
 mod notes;
 mod palette;
 mod novel_settings;
 mod panels;
+mod panes;
+mod places;
 mod records;
 mod remote;
 mod research;
@@ -310,6 +314,7 @@ mod search;
 mod sections;
 mod review;
 mod settings;
+mod split_merge;
 mod status_bar;
 mod story_doc;
 mod story_inspector;

@@ -78,7 +78,9 @@ impl Workspace {
         match created {
             Ok((_, Some(scene))) => {
                 self.structure_changed(cx);
-                self.open_scene(scene, true, window, cx);
+                if !self.show_new_scene(&scene, window, cx) {
+                    self.open_scene(scene, true, window, cx);
+                }
             }
             Ok((id, None)) => {
                 self.structure_changed(cx);
@@ -109,6 +111,13 @@ impl Workspace {
         self.prompt(heading, detail, id.to_string(), "Change ID", move |this, new, _, cx| {
             let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
             this.project.change_section_id(&id, &new).map_err(|e| e.to_string())?;
+            let moved = |item: &BinderRef| (item == &BinderRef::Section(id.clone())).then(|| BinderRef::Section(new.clone()));
+            if let Some(open) = &mut this.pane.open
+                && let Some(target) = moved(&open.target)
+            {
+                open.target = target;
+            }
+            this.documents_moved(moved);
             this.structure_changed(cx);
             this.select_in_binder(&BinderRef::Section(new), cx);
             Ok(())

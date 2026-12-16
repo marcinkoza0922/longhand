@@ -80,7 +80,7 @@ pub fn chip(
 pub const HEADER_H: f32 = 36.;
 
 /// The header row every view starts with: the view dropdown
-/// (`super::switcher::view_title`), then the view's own controls.
+/// (`crate::view_switcher::view_title`), then the view's own controls.
 pub fn header(cx: &App) -> Div {
     h_flex()
         .flex_none()

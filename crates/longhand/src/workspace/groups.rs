@@ -81,7 +81,7 @@ impl Workspace {
         if let Err(e) = self.project.save_entity(meta, &prose) {
             return self.report_error(e, cx);
         }
-        if let Some(Doc::Entity(sheet)) = self.open.as_ref().map(|open| &open.doc)
+        if let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|open| &open.doc)
             && sheet.read(cx).id() == id
             && let Some(meta) = self.project.entity(id).map(|e| e.meta().clone())
         {

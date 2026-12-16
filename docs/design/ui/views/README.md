@@ -1,16 +1,13 @@
 # Views
 
-- **Corkboard**: scene cards (synopsis, POV, status, thread colors) that can
-  be rearranged; this edits `structure.toml`.
-- **Outline**: a table of scenes with sortable and editable metadata columns.
+- **Corkboard**, **Outline** and **Read**: the manuscript as cards that can be
+  rearranged, as a table that can be sorted and edited, and as pages to read
+  ([The Manuscript document](manuscript.md), milestone 21).
 - **Timeline**: story order or reading order, swimlanes by POV or thread,
   fuzzy dates drawn as ranges.
 - **Knowledge matrix**: characters × facts, with a scrubber for story or
   reading position.
 - **Graphs**: threads, and relationships between entities.
-
-The outline and corkboard are views of the manuscript structure, so planning
-first and discovery writing use the same data.
 
 **In the app (milestone 6).** The timeline, the knowledge matrix and the
 thread graph open in the editor area, like scenes and sheets, and so do
@@ -39,12 +36,19 @@ events, facts, threads and calendars.
 - The open view and its modes (order, lanes, scrubber position) are kept
   in UI state.
 
-**Times as text.** Wherever a time is typed (a scene's in the inspector,
-an event's sheet), it is one line, read and written by
-`crate::story::time_text` (`parse(text, is_scene)`, `format(spec, is_scene)`):
+## Times as text
+
+Wherever a time is typed (a scene's in the inspector or the outline, an
+event's sheet), it is one line, read and written by `crate::story::time_text`:
 
 - `1182-01-14T18:00`, `1182-01`, `1182`: `at`.
 - `1157-05 to 1157-07`: `from` and `to`.
+- Either **as the app shows it** (milestone 21): `14 Thaw 1182 AC, 18:00`,
+  `3 – 5 Thaw 1182`. Every date the app writes can be read back, and more:
+  no era, any case, the start of a month's name, `Thaw 14, 1182`, `to` or a
+  hyphen for the dash. A month needs its year. The months are those of the
+  calendar named with `in`, else of the novel's; if only another calendar
+  has them, the time is in that one.
 - `after the-wedding + 2d`, `before the-letter - 1d 6h`: relative; the
   offset is optional, and its sign decides (`after x - 2d` is `before x
   2d`). A bare id is a scene's if a scene has it, else an event's;
@@ -54,6 +58,36 @@ an event's sheet), it is one line, read and written by
   `1182-03 to 1182-05 in calder "spring of 1182"`.
 - Empty means no time. What doesn't parse is shown under the field and
   not applied; keys Longhand doesn't know survive an edit.
+
+What is stored is always the first form, so files didn't change, and it is
+what the field shows when it is next loaded. While it is typed, the field
+keeps the writer's words.
+
+### Choosing a date
+
+A button beside the field opens a panel (milestone 21) for those who would
+rather not learn the forms above: **On a date** (year, month, day, hour, with
+the calendar's own months and their days), **Between** two, or **After or
+before** an event or a scene, found by name, by so many weeks, days, hours
+and minutes. It shows the date it comes to, and writes the same text in the
+field, so there is nothing it does that typing can't.
+
+- Only the year is needed. A month or a day that isn't known is left out
+  rather than made up.
+- It is in the scene's form, the event's sheet and a Codex entry's date
+  fields, which have only On a date. The outline's cells are typed.
+- A label and a calendar the time had are kept.
+- An event or a scene without a date can be chosen, since it may get one
+  later; the panel says so.
+
+A **Codex date field** reads the same dates, and shows the date under it. It
+isn't refused if it isn't one, since "after the war" is an answer too.
+
+`crates/longhand/src/date_panel.rs`, opened by `workspace/date_panel.rs`.
+Reading dates is `longhand-core`'s (`story/calendar/reading.rs`), tested
+against what the app writes.
+
+## As built
 
 Settled while building it (inspector, binder, Review, staleness):
 
@@ -113,6 +147,7 @@ Settled while building it (inspector, binder, Review, staleness):
 
 ## Parts
 
+- [The Manuscript document](manuscript.md): the corkboard, the outline and the reading page (milestone 21).
 - [Timeline view](timeline.md): story order, reading order and Both, lanes, flashbacks.
 - [Knowledge matrix](knowledge-matrix.md): facts by characters, the scrubber, dramatic irony.
 - [Thread graph](thread-graph.md): threads as lanes of events, `leads_to` links.

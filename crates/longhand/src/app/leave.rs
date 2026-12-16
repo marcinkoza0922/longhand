@@ -6,27 +6,43 @@ use gpui_kit::*;
 
 use super::{LonghandApp, Quit, Screen};
 
+/// What to do once nothing unsaved is left, or the writer gave it up.
+type AfterLeaving = Box<dyn FnOnce(&mut LonghandApp, &mut Window, &mut Context<LonghandApp>)>;
+
 impl LonghandApp {
     /// Save the open project's document. `false` if it has edits that
     /// couldn't be saved; [`Self::ask_to_leave`] then asks about them.
     pub(super) fn save_to_leave(&self, cx: &mut Context<Self>) -> bool {
         match &self.screen {
-            Screen::Workspace(workspace) => workspace.update(cx, |ws, cx| ws.save_to_leave(cx)),
+            Screen::Workspace(workspace) => workspace.update(cx, |ws, cx| ws.save_all_to_leave(cx)),
             Screen::Welcome => true,
         }
     }
 
-    /// Ask whether to give up the unsaved edits, and run `then` if so.
+    /// Ask whether to give up the unsaved edits, and run `then` if so. With
+    /// two panes there can be a document each to ask about.
     pub(super) fn ask_to_leave(
         &self,
         then: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.ask_about_each(Box::new(then), window, cx);
+    }
+
+    fn ask_about_each(&self, then: AfterLeaving, window: &mut Window, cx: &mut Context<Self>) {
         let Screen::Workspace(workspace) = &self.screen else { return };
         let this = cx.entity().downgrade();
         let then = move |window: &mut Window, cx: &mut App| {
-            this.update(cx, |this, cx| then(this, window, cx)).ok();
+            // Once the dialog that asked has closed: closing it closes
+            // whichever is on top.
+            window.defer(cx, move |window, cx| {
+                this.update(cx, |this, cx| match this.save_to_leave(cx) {
+                    true => then(this, window, cx),
+                    false => this.ask_about_each(then, window, cx),
+                })
+                .ok();
+            });
         };
         workspace.update(cx, |ws, cx| ws.ask_to_leave(then, window, cx));
     }

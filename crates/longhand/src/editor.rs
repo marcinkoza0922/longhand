@@ -25,7 +25,7 @@ use longhand_core::format::{self, Edit, Inline};
 use longhand_core::markdown::Concealed;
 
 /// The editor's padding on each side of the text (`px_6`).
-const TEXT_PADDING: f32 = 24.;
+pub(crate) const TEXT_PADDING: f32 = 24.;
 /// Where the mark gutter ends, from the left of the text column: just short
 /// of the text, and clear of the sheet's edge.
 const GUTTER_RIGHT: f32 = 28.;
@@ -56,8 +56,8 @@ pub const CONTEXT: &str = "SceneEditor";
 
 use derived::longhand_core_position;
 pub use diagnostics::NextDiagnostic;
-use style::{paragraph_spacing, render_token};
-pub(crate) use style::{prose_column_width, prose_font, prose_size};
+use style::render_token;
+pub(crate) use style::{paragraph_spacing, prose_column_width, prose_font, prose_size, style_for};
 
 actions!(
     scene_editor,
@@ -68,6 +68,8 @@ actions!(
         ToggleQuote,
         /// Open the entity whose name is under the cursor.
         GoToEntity,
+        /// Open the entry named at the cursor in the other pane.
+        GoToEntityToSide,
     ]
 );
 
@@ -117,8 +119,8 @@ pub enum SceneEditorEvent {
     /// The selection moved; word counts for the selection may differ.
     SelectionChanged,
     /// The writer asked to open a linked entity (`GoToEntity`, or a click
-    /// on a hover card).
-    OpenEntity(longhand_core::Slug),
+    /// on a hover card), here or in the other pane.
+    OpenEntity { id: longhand_core::Slug, to_side: bool },
     /// Annotations changed without the text changing (a comment was added,
     /// a suggestion rejected): they need saving.
     AnnotationsChanged,
@@ -130,6 +132,21 @@ pub enum SceneEditorEvent {
     Finding(findings::FindingRequest),
     /// The writer asked to accept a word as spelled right in this project.
     AddToDictionary(String),
+}
+
+impl SceneEditorEvent {
+    /// The writer asked for something, so they are in this editor: not a
+    /// change, which can also come from outside it.
+    pub fn is_request(&self) -> bool {
+        match self {
+            Self::Changed | Self::SelectionChanged | Self::AnnotationsChanged => false,
+            Self::OpenEntity { .. }
+            | Self::Create(_)
+            | Self::AddAlias(..)
+            | Self::Finding(_)
+            | Self::AddToDictionary(_) => true,
+        }
+    }
 }
 
 /// What the editor needs to link entity names

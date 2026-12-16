@@ -187,7 +187,7 @@ impl Workspace {
 
     /// Whether `doc` is the open document.
     fn open_is(&self, doc: &DocRef) -> bool {
-        let Some(open) = &self.open else { return false };
+        let Some(open) = &self.pane.open else { return false };
         match (doc, &open.target, &open.doc) {
             (DocRef::Scene(a), BinderRef::Scene(b), Doc::Scene(_))
             | (DocRef::Entity(a), BinderRef::Entity(b), Doc::Entity(_))

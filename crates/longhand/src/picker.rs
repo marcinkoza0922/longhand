@@ -38,6 +38,8 @@ actions!(
         Annotations,
         /// Search the manual's sections, by heading and by text.
         Manual,
+        /// In a picker of places to go: open the selected one in the other pane.
+        PickToSide,
     ]
 );
 
@@ -180,6 +182,9 @@ pub struct Picker {
     sections: Vec<Section>,
     placeholder: SharedString,
     on_pick: Option<OnPick>,
+    /// Runs instead with `Ctrl+Enter` or a `Ctrl+click`, in a picker of places
+    /// to go: opens the item in the other pane.
+    on_side: Option<OnPick>,
     /// In a picker that can create: what it makes.
     create: Option<Create>,
     /// What the writer typed, trimmed.
@@ -271,6 +276,7 @@ impl Picker {
                 sections: Vec::new(),
                 placeholder,
                 on_pick: Some(on_pick),
+                on_side: None,
                 create,
                 query: String::new(),
                 on_preview,
@@ -336,6 +342,17 @@ impl Picker {
         cx.notify();
     }
 
+    /// The items can open in the other pane too, as `on_side` does.
+    pub fn set_side(&mut self, on_side: impl FnOnce(usize, &mut Window, &mut App) + 'static) {
+        self.on_side = Some(only_items(on_side));
+    }
+
+    fn on_pick_to_side(&mut self, _: &PickToSide, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(index) = self.state.read(cx).selected_index() {
+            self.pick(index, true, window, cx);
+        }
+    }
+
     /// The manual's section F1 opens from this picker.
     pub fn set_help(&mut self, section: &'static str) {
         self.help = section;
@@ -360,9 +377,10 @@ impl Picker {
         }
     }
 
-    fn pick(&mut self, index: IndexPath, window: &mut Window, cx: &mut Context<Self>) {
+    fn pick(&mut self, index: IndexPath, to_side: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(item) = self.item_at(index) else { return };
         let Some(on_pick) = self.on_pick.take() else { return };
+        let on_pick = self.on_side.take().filter(|_| to_side).unwrap_or(on_pick);
         window.close_dialog(cx);
         if let Some(focus) = &self.restore_focus {
             focus.focus(window, cx);

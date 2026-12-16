@@ -9,12 +9,13 @@ use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::entity::FieldDef;
+use longhand_core::entity::{FieldDef, FieldKind};
 
 use super::{
     CONTEXT, Control, EntitySheet, EntitySheetEvent, FIELDS_CONTEXT, Field, fields, form_row, provenance_badge,
     tab_moves_focus,
 };
+use crate::date_panel;
 
 impl EntitySheet {
     fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -92,6 +93,11 @@ impl EntitySheet {
         let theme = cx.theme();
         let (muted, danger) = (theme.muted_foreground, theme.danger);
         let control = match &field.control {
+            Control::Line(input) if field.def.kind == FieldKind::Date => {
+                let choose = cx.listener(move |_, _, _, cx| cx.emit(EntitySheetEvent::ChooseDate(ix)));
+                let button = SharedString::from(format!("sheet-choose-{}", field.def.key));
+                date_panel::field(input, fields::humanize(&field.def.key), button, choose).into_any_element()
+            }
             Control::Line(input) => Input::new(input).small().into_any_element(),
             Control::Long(input) => Textarea::new(input).small().into_any_element(),
             Control::Choice(select) => {
@@ -106,6 +112,10 @@ impl EntitySheet {
                     .min_w_0()
                     .gap_0p5()
                     .child(control)
+                    .children(self.date_shown(field, cx).map(|shown| match shown {
+                        Ok(date) => div().text_xs().child(date),
+                        Err(why) => div().text_xs().text_color(danger).child(why),
+                    }))
                     .children(field.error.clone().map(|e| div().text_xs().text_color(danger).child(e)))
                     .when(!field.def.help.is_empty(), |this| {
                         this.child(div().text_xs().text_color(muted).child(field.def.help.clone()))

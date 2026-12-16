@@ -32,7 +32,7 @@ use longhand_core::num::LossyFrom as _;
 use longhand_core::story::knowledge::{Order, Step};
 
 use super::StoryEvent;
-use super::switcher::StorySwitcher;
+use crate::view_switcher::StorySwitcher;
 use crate::binder::BinderRef;
 use model::Matrix;
 

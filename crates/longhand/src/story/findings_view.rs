@@ -22,7 +22,7 @@ use longhand_core::{Project, Slug};
 
 use self::model::{Filter, Item, Row, StatusFilter};
 use super::StoryEvent;
-use super::switcher::StorySwitcher;
+use crate::view_switcher::StorySwitcher;
 use crate::binder::BinderRef;
 use crate::picker::{Picker, PickerItem};
 

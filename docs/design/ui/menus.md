@@ -53,7 +53,8 @@ Settings… (`Ctrl+,`) *(new)*, Novel Settings… (`Ctrl+K ,`) *(new)* · Quit
 **Edit.** Undo, Redo, Cut, Copy, Paste, Select All (the text box's own
 commands) · Find (`Ctrl+F`), Find in Project (`Ctrl+Shift+F`) *(new)*,
 Replace in Project *(new)* · Rename (`F2`),
-Change ID (`Shift+F2`), Move to… (`Ctrl+Shift+M`), Note
+Change ID (`Shift+F2`), Move to… (`Ctrl+Shift+M`), Split Scene Here, Merge
+with Next Scene…, Note
 Template…, Move Note to Codex…, Move Entry to Notes…, Delete.
 
 **Format.** Bold (`Ctrl+B`), Italic (`Ctrl+I`), Quote (`Ctrl+Alt+Q`), Scene
@@ -62,17 +63,19 @@ Break (`Ctrl+Shift+Enter`) · Comment (`Ctrl+Alt+M`), Suggestion
 (`Ctrl+Alt+Shift+K`).
 
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
-(`Ctrl+Alt+J`) · Cycle Editor View (`Ctrl+E`), Zoom ▸ Zoom In
+(`Ctrl+Alt+J`) · Open to the Side, Close Pane (`Ctrl+W`) · Corkboard
+(`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Read the Manuscript (`Ctrl+Alt+V R`) · Cycle Editor View (`Ctrl+E`), Zoom ▸ Zoom In
 (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom (`Ctrl+0`), Focus Mode (`Ctrl+Alt+Z`),
 Typewriter Scrolling, Revision Marks · Color Theme… (`Ctrl+K Ctrl+T`),
 Keymap ▸ Standard, Helix, Vim (checked: the active one).
 
-**Go.** Command Palette (`Ctrl+Shift+P`), Scene… (`Ctrl+P`), Entry…
+**Go.** Back (`Alt+Left`), Forward (`Alt+Right`) · Command Palette (`Ctrl+Shift+P`), Scene… (`Ctrl+P`), Entry…
 (`Ctrl+Shift+E`), Anything… (`Ctrl+T`), Recent (`Ctrl+R`), Annotations…
 (`Ctrl+Shift+O`) · Go to Entry (`F12`), Next and Previous Review Item
 (`F7`, `Shift+F7`), Next and Previous Spelling or Grammar Issue (`F8`,
 `Shift+F8`), Next and Previous Finding Passage · Focus
-Binder, Editor, Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`).
+Binder, Editor, Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`), Other Pane
+(`F6`).
 
 **Story.** New Entry (`Ctrl+Alt+E`), New Type, New Event, New Fact, New
 Thread, New Calendar · Edit Type, Move Entry to Group…, Mark Reviewed
@@ -171,7 +174,8 @@ Settled while building it:
 - **A context menu in the editor**, on right-click and on the Menu key:
   the fixes for the diagnostic under the cursor, then Comment, Suggestion,
   [Add to Codex and Another name for](../editor/entity-links.md#from-the-prose-to-the-codex)
-  (milestone 20), Link to Entry, Don't Link Here, Go to Entry, then Cut, Copy, Paste.
+  (milestone 20), Link to Entry, Don't Link Here, Go to Entry, then Cut, Copy,
+  Paste, and [Split Scene Here](../editor/split-and-merge.md) (milestone 21).
   Items that don't apply where the cursor is are left out.
   Built: `scene_editor::ShowContextMenu` (Menu and Shift+F10 in Standard)
   opens it below the cursor; a right-click goes through the text box's

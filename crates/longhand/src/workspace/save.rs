@@ -16,12 +16,12 @@ impl Workspace {
     }
 
     pub(super) fn schedule_save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if matches!(self.save_state, SaveState::Conflict) {
+        if matches!(self.pane.save_state, SaveState::Conflict) {
             cx.notify();
             return;
         }
-        self.save_state = SaveState::Pending;
-        self.pending_save = Some(cx.spawn_in(window, async move |this, cx| {
+        self.pane.save_state = SaveState::Pending;
+        self.pane.pending_save = Some(cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(AUTOSAVE_DELAY).await;
             this.update(cx, |this, cx| this.save_now(cx)).ok();
         }));
@@ -32,8 +32,8 @@ impl Workspace {
 
     /// Write the open document to disk if it changed.
     pub fn save_now(&mut self, cx: &mut Context<Self>) {
-        self.pending_save = None;
-        if self.open.is_none() || matches!(self.save_state, SaveState::Conflict) {
+        self.pane.pending_save = None;
+        if self.pane.open.is_none() || matches!(self.pane.save_state, SaveState::Conflict) {
             return;
         }
         let mut codex_changed = false;
@@ -48,7 +48,7 @@ impl Workspace {
         if let Some(result) = self.save_progress_doc(cx) {
             return self.finish_save(result, false, cx);
         }
-        let Some(open) = &self.open else { return };
+        let Some(open) = &self.pane.open else { return };
         let result = match &open.doc {
             Doc::Scene(editor) => {
                 let id = open.scene_id().expect("a scene").clone();
@@ -133,6 +133,7 @@ impl Workspace {
             | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
+            | Doc::Manuscript(_)
             | Doc::Import(_) => Ok(()),
         };
         self.finish_save(result, codex_changed, cx);
@@ -140,13 +141,13 @@ impl Workspace {
 
     /// Record how a save went, then what follows from it.
     fn finish_save(&mut self, result: Result<(), SaveError>, codex_changed: bool, cx: &mut Context<Self>) {
-        self.save_state = match result {
+        self.pane.save_state = match result {
             Ok(()) => SaveState::Saved,
             Err(SaveError::Core(Error::ChangedOnDisk(_))) => SaveState::Conflict,
             Err(SaveError::Core(e)) => SaveState::Failed(e.to_string().into()),
             Err(SaveError::Invalid(message)) => SaveState::Failed(format!("not saved: {message}").into()),
         };
-        if matches!(self.save_state, SaveState::Saved) {
+        if matches!(self.pane.save_state, SaveState::Saved) {
             self.save_pending_meta(cx);
         }
         if codex_changed {
@@ -159,7 +160,7 @@ impl Workspace {
     /// Resolve a conflict by reading the open document from disk, dropping
     /// the edits made in Longhand since the last save.
     pub(super) fn reload_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(open) = &self.open else { return };
+        let Some(open) = &self.pane.open else { return };
         let target = open.target.clone();
         let result = match &target {
             BinderRef::Scene(id) => self.project.reload_scene(id),
@@ -174,6 +175,7 @@ impl Workspace {
             | BinderRef::EntityType(_)
             | BinderRef::Story
             | BinderRef::View(_)
+            | BinderRef::Manuscript(_)
             | BinderRef::Finding(_)
             | BinderRef::Calendar(_)
             | BinderRef::Manual
@@ -182,7 +184,7 @@ impl Workspace {
             | BinderRef::NoteFolder(_) => Ok(()),
         };
         if let Err(e) = result.and_then(|()| self.reload_inspected_scenes()) {
-            self.save_state = SaveState::Failed(e.to_string().into());
+            self.pane.save_state = SaveState::Failed(e.to_string().into());
             return cx.notify();
         }
         // This drops the inspector's unsaved edits too.
@@ -214,11 +216,11 @@ impl Workspace {
         };
         // So that the inspector's edits are written over what's there now.
         let result = result.and_then(|()| self.reload_inspected_scenes());
-        self.save_state = match result {
+        self.pane.save_state = match result {
             Ok(()) => SaveState::Saved,
             Err(e) => SaveState::Failed(e.to_string().into()),
         };
-        if matches!(self.save_state, SaveState::Saved) {
+        if matches!(self.pane.save_state, SaveState::Saved) {
             self.save_pending_meta(cx);
         }
         cx.notify();
@@ -226,7 +228,7 @@ impl Workspace {
 
     /// "Keep mine" for a scene, an entity sheet, a note or a type.
     fn keep_document(&mut self, cx: &mut Context<Self>) -> longhand_core::Result<()> {
-        let Some(open) = &self.open else { return Ok(()) };
+        let Some(open) = &self.pane.open else { return Ok(()) };
         match &open.doc {
             Doc::Scene(editor) => {
                 let id = open.scene_id().expect("a scene").clone();
@@ -263,6 +265,7 @@ impl Workspace {
             | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
+            | Doc::Manuscript(_)
             | Doc::Import(_) => Ok(()),
         }
     }
@@ -270,7 +273,11 @@ impl Workspace {
     pub(super) fn persist_ui_state(&self, cx: &App) {
         // With the split view open, what was open before it: the import
         // isn't reopened.
-        let item = match (&self.open, &self.import) {
+        if self.aside {
+            // Not about the pane that doesn't lead.
+            return;
+        }
+        let item = match (&self.pane.open, &self.import) {
             (Some(open), Some(import)) if open.target == BinderRef::Import => {
                 import.previous.as_ref().map(|p| p.id().to_string())
             }
@@ -296,7 +303,8 @@ impl Workspace {
             last_type: self.last_type.as_ref().map(ToString::to_string),
             recent: self.recent_items.clone(),
             views: self.current_view_states(cx),
-            story_view: Some(self.story_doc.last.key().to_owned()),
+            story_view: Some(self.story_doc.views.last.key().to_owned()),
+            manuscript_view: Some(self.manuscript_doc.last.key().to_owned()),
             hide_findings: self.story_doc.findings_hidden,
             revision_pass: self.revision_pass.clone(),
             hide_revision_marks: !self.show_revision_marks,
@@ -307,27 +315,32 @@ impl Workspace {
             ..UiState::default()
         };
         self.panels.save_to(&mut state);
+        self.save_panes_to(&mut state);
         self.ui_state.save(&state);
     }
 
     /// The story views' remembered modes, the open view's as it is now.
     pub(super) fn current_view_states(&self, cx: &App) -> std::collections::BTreeMap<String, toml::Table> {
         let mut states = self.view_states.clone();
-        let open = match self.open.as_ref().map(|open| &open.doc) {
-            Some(Doc::Timeline(v)) => Some((StoryView::Timeline, v.read(cx).view_state())),
-            Some(Doc::Knowledge(v)) => Some((StoryView::Knowledge, v.read(cx).view_state())),
-            Some(Doc::Threads(v)) => Some((StoryView::Threads, v.read(cx).view_state())),
-            Some(Doc::Findings(v)) => Some((StoryView::Findings, v.read(cx).view_state())),
-            _ => None,
-        };
-        if let Some((view, state)) = open {
-            states.insert(view.key().to_owned(), state);
-        }
-        if let Some(Doc::Manual(v)) = self.open.as_ref().map(|open| &open.doc) {
-            states.insert(manual::VIEW_KEY.to_owned(), manual::view_state(&v.read(cx).location()));
-        }
-        if let Some(Doc::Settings(v)) = self.open.as_ref().map(|open| &open.doc) {
-            states.insert(settings::VIEW_KEY.to_owned(), settings::view_state(v.read(cx).page()));
+        for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
+            let (key, state) = match &open.doc {
+                Doc::Timeline(v) => (StoryView::Timeline.key(), v.read(cx).view_state()),
+                Doc::Knowledge(v) => (StoryView::Knowledge.key(), v.read(cx).view_state()),
+                Doc::Threads(v) => (StoryView::Threads.key(), v.read(cx).view_state()),
+                Doc::Findings(v) => (StoryView::Findings.key(), v.read(cx).view_state()),
+                Doc::Manuscript(doc) => (doc.view().key(), doc.view_state(cx)),
+                Doc::Manual(v) => (manual::VIEW_KEY, manual::view_state(&v.read(cx).location())),
+                Doc::Settings(v) => (settings::VIEW_KEY, settings::view_state(v.read(cx).page())),
+                Doc::Scene(_)
+                | Doc::Entity(_)
+                | Doc::Note(_)
+                | Doc::Type(_)
+                | Doc::Record(_)
+                | Doc::Calendar(_)
+                | Doc::Progress(_)
+                | Doc::Import(_) => continue,
+            };
+            states.insert(key.to_owned(), state);
         }
         states
     }

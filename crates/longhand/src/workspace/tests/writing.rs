@@ -320,7 +320,7 @@ fn progress_opens_from_its_key(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-alt-v p");
     cx.run_until_parked();
     workspace.read_with(cx, |ws, cx| {
-        let open = ws.open.as_ref().unwrap();
+        let open = ws.pane.open.as_ref().unwrap();
         assert_eq!(open.target, BinderRef::View(StoryView::Progress));
         assert!(matches!(open.doc, Doc::Progress(_)));
         assert_eq!(
@@ -413,7 +413,7 @@ fn the_apps_own_append_changes_nothing_else(cx: &mut TestAppContext) {
     let changes = workspace.update(cx, |ws, _| ws.project.refresh());
     assert!(changes.is_empty(), "{changes:?}");
     type_and_save(" Four.", cx);
-    workspace.read_with(cx, |ws, _| assert!(matches!(ws.save_state, super::super::SaveState::Saved)));
+    workspace.read_with(cx, |ws, _| assert!(matches!(ws.pane.save_state, super::super::SaveState::Saved)));
 }
 
 #[gpui::test]

@@ -6,6 +6,7 @@ use std::cmp::Reverse;
 use gpui_kit::*;
 use longhand_core::entity::Provenance;
 
+use super::split_merge::{MERGE_NEEDS, SPLIT_NEEDS};
 use super::Workspace;
 use crate::binder::BinderRef;
 use crate::bottom_panel::ReviewItem;
@@ -137,6 +138,8 @@ impl Workspace {
                 );
                 (moves, "on a scene, a section or a note")
             }
+            "workspace::SplitScene" => (self.split_place(cx).is_some(), SPLIT_NEEDS),
+            "workspace::MergeWithNextScene" => (self.merge_pair(cx).is_some(), MERGE_NEEDS),
             "workspace::MoveNote" => {
                 let has = self.selected_in_notes(cx).is_some() || self.target_note(cx).is_some();
                 (has, "on a note or a folder of Notes")
@@ -180,7 +183,15 @@ impl Workspace {
             "workspace::NextSearchResult" | "workspace::PreviousSearchResult" => {
                 (self.has_search_results(cx), "after a search in Find in Project")
             }
-            "workspace::FocusEditor" => (self.open.is_some(), "with something open"),
+            "workspace::FocusEditor" => (self.pane.open.is_some(), "with something open"),
+            "workspace::ClosePane" | "workspace::FocusOtherPane" => {
+                (self.beside.is_some(), "with two panes side by side")
+            }
+            "workspace::Back" => (self.can_travel(true, cx), "once you have been somewhere else"),
+            "workspace::Forward" => (self.can_travel(false, cx), "after going back"),
+            "workspace::OpenToSide" => {
+                (self.target(cx).is_some_and(|item| item.opens()), "on something that opens, in the binder")
+            }
             _ => return None,
         };
         (!has).then_some(needs)
@@ -217,6 +228,7 @@ impl Workspace {
             BinderRef::Group(_)
             | BinderRef::Story
             | BinderRef::View(_)
+            | BinderRef::Manuscript(_)
             | BinderRef::Finding(_)
             | BinderRef::Manual
             | BinderRef::Settings

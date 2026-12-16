@@ -96,6 +96,7 @@ impl Workspace {
         if self.project.scene(&scene).is_none() {
             return self.report(format!("The passage's scene, {scene}, was deleted.").into(), cx);
         }
+        self.leave_place(cx);
         self.open_scene(scene.clone(), true, window, cx);
         // Not if the open document couldn't be left.
         if self.open_scene_id() != Some(&scene) {
@@ -166,7 +167,7 @@ impl Workspace {
     /// elsewhere, the binder's selection, then what is open.
     pub(super) fn finding_target(&self, window: &Window, cx: &App) -> Option<Slug> {
         let finding_id = |item: BinderRef| if let BinderRef::Finding(id) = item { Some(id) } else { None };
-        let in_open = |focused_only: bool| match self.open.as_ref().map(|open| &open.doc)? {
+        let in_open = |focused_only: bool| match self.pane.open.as_ref().map(|open| &open.doc)? {
             Doc::Scene(editor) => {
                 let editor = editor.read(cx);
                 let ok = !focused_only || editor.is_focused(window, cx);
@@ -188,6 +189,7 @@ impl Workspace {
             | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
+            | Doc::Manuscript(_)
             | Doc::Import(_) => None,
         };
         let in_binder =
@@ -318,7 +320,7 @@ impl Workspace {
             return None;
         };
         self.save_now(cx);
-        if !matches!(self.save_state, SaveState::Saved) {
+        if !matches!(self.pane.save_state, SaveState::Saved) {
             self.report("The scene couldn't be saved, so nothing can be noted about it yet.".into(), cx);
             return None;
         }
@@ -429,6 +431,7 @@ impl Workspace {
     fn on_toggle_finding_marks(&mut self, _: &ToggleFindingMarks, _: &mut Window, cx: &mut Context<Self>) {
         self.story_doc.findings_hidden = !self.story_doc.findings_hidden;
         self.sync_findings(cx);
+        self.beside_dirty = true;
         self.persist_ui_state(cx);
         let message = match self.story_doc.findings_hidden {
             true => "Findings are hidden in the prose.",

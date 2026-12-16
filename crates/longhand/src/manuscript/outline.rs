@@ -1,0 +1,248 @@
+//! The outline (`docs/design/ui/views/manuscript.md#the-outline`): a table
+//! with a row per scene under its chapter's heading. A cell is edited in
+//! place ([`editing`]); sorting by a column ([`columns`]) lists the scenes
+//! without their headings and never changes the manuscript.
+
+mod columns;
+mod editing;
+mod render;
+
+use gpui_kit::*;
+use longhand_core::{Project, Slug};
+
+pub use self::columns::Column;
+use self::editing::Editing;
+use super::model::{Line, Manuscript, Pending};
+use super::{
+    EditSelected, MoveDown, MoveFirst, MoveLast, MoveLeft, MovePageDown, MovePageUp, MoveRight, MoveUp, OpenSelected,
+    SortByColumn, StopEditing,
+};
+use crate::binder::BinderRef;
+use crate::story::StoryEvent;
+use crate::view_switcher::ManuscriptSwitcher;
+
+pub const CONTEXT: &str = "Outline";
+
+/// How many rows Page Up and Page Down move by.
+const PAGE: isize = 12;
+
+/// Which column the rows are sorted by, and whether the other way round.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Sort {
+    column: Column,
+    descending: bool,
+}
+
+pub struct OutlineView {
+    focus: FocusHandle,
+    switcher: Option<Entity<ManuscriptSwitcher>>,
+    manuscript: Manuscript,
+    /// What is listed: the manuscript's lines, or its scenes sorted.
+    rows: Vec<Line>,
+    sort: Option<Sort>,
+    selected: Option<Slug>,
+    column: Column,
+    list: ListState,
+    editing: Option<Editing>,
+}
+
+impl EventEmitter<StoryEvent> for OutlineView {}
+
+impl OutlineView {
+    pub fn new(project: &Project, pending: &Pending, cx: &mut Context<Self>) -> Self {
+        let manuscript = Manuscript::of(project, pending);
+        let mut this = Self {
+            focus: cx.focus_handle(),
+            switcher: None,
+            selected: manuscript.scenes.first().map(|scene| scene.id().clone()),
+            manuscript,
+            rows: Vec::new(),
+            sort: None,
+            column: Column::Title,
+            list: ListState::new(0, ListAlignment::Top, px(400.)),
+            editing: None,
+        };
+        this.relist();
+        this
+    }
+
+    pub fn set_switcher(&mut self, switcher: Entity<ManuscriptSwitcher>) {
+        self.switcher = Some(switcher);
+    }
+
+    pub fn selected(&self) -> Option<&Slug> {
+        self.selected.as_ref()
+    }
+
+    pub fn project_changed(&mut self, project: &Project, pending: &Pending, cx: &mut Context<Self>) {
+        let place = self.selected_row();
+        self.manuscript = Manuscript::of(project, pending);
+        // A row stays where it is while the writer types in it, even if what
+        // they type sorts it elsewhere.
+        if self.editing.is_none() || self.rows.len() != self.row_count() {
+            self.relist();
+        }
+        if self.editing.as_ref().is_some_and(|editing| self.manuscript.scene(&editing.scene).is_none()) {
+            self.editing = None;
+        }
+        if self.selected.as_ref().is_none_or(|id| self.manuscript.scene(id).is_none()) {
+            let row = place.unwrap_or(0).min(self.rows.len().saturating_sub(1));
+            let near = self.rows.iter().skip(row).chain(self.rows.iter().take(row).rev());
+            let scene = near.clone().find_map(|line| self.scene_on(line));
+            self.select(scene, cx);
+        } else if self.selected_row() != place {
+            self.scroll_to_selection();
+        }
+        cx.notify();
+    }
+
+    /// Select a scene and bring its row into view.
+    pub fn reveal(&mut self, scene: &Slug, cx: &mut Context<Self>) {
+        if self.manuscript.scene(scene).is_some() {
+            self.select(Some(scene.clone()), cx);
+        }
+    }
+
+    // ---- What it remembers --------------------------------------------------------
+
+    pub fn view_state(&self) -> toml::Table {
+        let mut state = toml::Table::new();
+        state.insert("column".into(), self.column.key().into());
+        if let Some(sort) = self.sort {
+            state.insert("sort".into(), sort.column.key().into());
+            state.insert("descending".into(), sort.descending.into());
+        }
+        state
+    }
+
+    pub fn restore_view_state(&mut self, state: &toml::Table, cx: &mut Context<Self>) {
+        let column = |key: &str| state.get(key).and_then(|v| v.as_str()).and_then(Column::from_key);
+        self.column = column("column").unwrap_or(Column::Title);
+        let descending = state.get("descending").and_then(toml::Value::as_bool).unwrap_or(false);
+        self.sort = column("sort").map(|column| Sort { column, descending });
+        self.relist();
+        cx.notify();
+    }
+
+    // ---- The rows -------------------------------------------------------------------
+
+    fn row_count(&self) -> usize {
+        if self.sort.is_some() { self.manuscript.scenes.len() } else { self.manuscript.lines.len() }
+    }
+
+    fn relist(&mut self) {
+        self.rows = match self.sort {
+            None => self.manuscript.lines.clone(),
+            Some(sort) => {
+                let order = columns::sorted(&self.manuscript.scenes, sort.column, sort.descending);
+                order.into_iter().map(Line::Scene).collect()
+            }
+        };
+        if self.list.item_count() != self.rows.len() {
+            let top = self.list.logical_scroll_top();
+            self.list.reset(self.rows.len());
+            self.list.scroll_to(top);
+        } else {
+            // Headings and scenes aren't as tall, and may have traded places.
+            self.list.remeasure();
+        }
+    }
+
+    /// A click on a column's title, or its key: ascending, then descending,
+    /// then the manuscript's own order.
+    fn sort_by(&mut self, column: Column, cx: &mut Context<Self>) {
+        self.sort = match self.sort {
+            Some(Sort { column: by, descending: false }) if by == column => Some(Sort { column, descending: true }),
+            Some(Sort { column: by, descending: true }) if by == column => None,
+            Some(_) | None => Some(Sort { column, descending: false }),
+        };
+        self.editing = None;
+        self.relist();
+        self.scroll_to_selection();
+        cx.emit(StoryEvent::StateChanged);
+        cx.notify();
+    }
+
+    // ---- The selection ----------------------------------------------------------------
+
+    fn scene_on(&self, line: &Line) -> Option<Slug> {
+        match line {
+            Line::Scene(ix) => self.manuscript.scenes.get(*ix).map(|scene| scene.id().clone()),
+            Line::Heading(_) => None,
+        }
+    }
+
+    fn selected_row(&self) -> Option<usize> {
+        let selected = self.manuscript.position(self.selected.as_ref()?)?;
+        self.rows.iter().position(|line| *line == Line::Scene(selected))
+    }
+
+    fn select(&mut self, scene: Option<Slug>, cx: &mut Context<Self>) {
+        if self.selected != scene {
+            self.editing = None;
+            self.selected = scene;
+            cx.emit(StoryEvent::Selected(self.selected.clone().map(BinderRef::Scene)));
+        }
+        self.scroll_to_selection();
+        cx.notify();
+    }
+
+    fn scroll_to_selection(&self) {
+        let Some(row) = self.selected_row() else { return };
+        if row.checked_sub(1).is_some_and(|above| matches!(self.rows.get(above), Some(Line::Heading(_)))) {
+            self.list.scroll_to_reveal_item(row - 1);
+        }
+        self.list.scroll_to_reveal_item(row);
+    }
+
+    /// Move the selection `by` scenes, past the headings.
+    fn step(&mut self, by: isize, cx: &mut Context<Self>) {
+        let scenes: Vec<Slug> = self.rows.iter().filter_map(|line| self.scene_on(line)).collect();
+        let at = self.selected.as_ref().and_then(|id| scenes.iter().position(|scene| scene == id));
+        let ix = at.map_or(0, |at| at.saturating_add_signed(by).min(scenes.len().saturating_sub(1)));
+        if let Some(scene) = scenes.get(ix) {
+            self.select(Some(scene.clone()), cx);
+        }
+    }
+
+    fn step_column(&mut self, right: bool, cx: &mut Context<Self>) {
+        let at = Column::ALL.iter().position(|column| *column == self.column).unwrap_or(0);
+        let at = if right { at + 1 } else { at.saturating_sub(1) };
+        if let Some(column) = Column::ALL.get(at) {
+            self.column = *column;
+            self.editing = None;
+            cx.notify();
+        }
+    }
+
+    fn open(&self, cx: &mut Context<Self>) {
+        if let Some(scene) = &self.selected {
+            cx.emit(StoryEvent::Open(BinderRef::Scene(scene.clone())));
+        }
+    }
+
+    // ---- Actions ------------------------------------------------------------------------
+
+    fn actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        // As far as it goes.
+        let end = isize::MAX;
+        root.on_action(cx.listener(|this, _: &MoveUp, _, cx| this.step(-1, cx)))
+            .on_action(cx.listener(|this, _: &MoveDown, _, cx| this.step(1, cx)))
+            .on_action(cx.listener(|this, _: &MoveLeft, _, cx| this.step_column(false, cx)))
+            .on_action(cx.listener(|this, _: &MoveRight, _, cx| this.step_column(true, cx)))
+            .on_action(cx.listener(|this, _: &MovePageUp, _, cx| this.step(-PAGE, cx)))
+            .on_action(cx.listener(|this, _: &MovePageDown, _, cx| this.step(PAGE, cx)))
+            .on_action(cx.listener(move |this, _: &MoveFirst, _, cx| this.step(-end, cx)))
+            .on_action(cx.listener(move |this, _: &MoveLast, _, cx| this.step(end, cx)))
+            .on_action(cx.listener(|this, _: &OpenSelected, _, cx| this.open(cx)))
+            .on_action(cx.listener(|this, _: &EditSelected, window, cx| this.edit_cell(window, cx)))
+            .on_action(cx.listener(|this, _: &StopEditing, window, cx| this.stop_editing(window, cx)))
+            .on_action(cx.listener(|this, _: &SortByColumn, _, cx| this.sort_by(this.column, cx)))
+    }
+}
+
+impl Focusable for OutlineView {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}

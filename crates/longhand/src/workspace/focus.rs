@@ -57,13 +57,13 @@ impl Workspace {
                 self.focus_mode = Some(FocusMode {
                     binder: self.show_binder,
                     inspector: self.show_inspector,
-                    inspector_anyway: self.inspector_anyway,
+                    inspector_anyway: self.pane.inspector_anyway,
                     bottom_panel: self.show_bottom_panel,
                     fullscreen,
                 });
                 self.show_binder = false;
                 self.show_inspector = false;
-                self.inspector_anyway = false;
+                self.pane.inspector_anyway = false;
                 self.show_bottom_panel = false;
                 if fullscreen {
                     window.toggle_fullscreen();
@@ -72,7 +72,7 @@ impl Workspace {
             Some(before) => {
                 self.show_binder = before.binder;
                 self.show_inspector = before.inspector;
-                self.inspector_anyway = before.inspector_anyway;
+                self.pane.inspector_anyway = before.inspector_anyway;
                 self.show_bottom_panel = before.bottom_panel;
                 self.inspector_dirty = true;
                 if before.fullscreen && window.is_fullscreen() {
@@ -86,10 +86,15 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Tell the open document whether focus mode is on.
+    /// Tell the open document whether focus mode is on. The one beside isn't
+    /// shown then, and is as it was.
     pub(super) fn sync_focus_mode(&mut self, cx: &mut Context<Self>) {
-        let on = self.in_focus_mode();
-        match self.open.as_ref().map(|open| &open.doc) {
+        self.tell_focus_mode(self.in_focus_mode(), cx);
+        self.in_other_pane(cx, |this, cx| this.tell_focus_mode(false, cx));
+    }
+
+    fn tell_focus_mode(&self, on: bool, cx: &mut Context<Self>) {
+        match self.pane.open.as_ref().map(|open| &open.doc) {
             Some(Doc::Scene(editor)) => editor.update(cx, |editor, cx| editor.set_focus_mode(on, cx)),
             Some(Doc::Entity(sheet) | Doc::Note(NoteDoc::Fields { sheet, .. })) => {
                 sheet.update(cx, |sheet, cx| sheet.set_focus_mode(on, cx));
@@ -112,7 +117,7 @@ impl Workspace {
         {
             self.report(format!("Typewriter scrolling isn't saved: {e}").into(), cx);
         }
-        if let Some(editor) = self.prose_editor(cx) {
+        for editor in self.prose_editors(cx) {
             editor.update(cx, |_, cx| cx.notify());
         }
         cx.notify();

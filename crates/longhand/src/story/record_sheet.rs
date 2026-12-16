@@ -96,7 +96,7 @@ impl EventEmitter<StoryEvent> for RecordSheet {}
 
 impl RecordSheet {
     pub fn new(record: AnyRecord, project: &Project, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let lookup = Lookup::new(project, &record_ref(&record));
+        let lookup = Lookup::new(project, Some(&record_ref(&record)));
         let (title_text, placeholder) = match &record {
             AnyRecord::Event(r) => (r.title.clone(), "Title"),
             AnyRecord::Fact(r) => (r.statement.clone(), "Statement"),
@@ -164,7 +164,7 @@ impl RecordSheet {
     /// hashes as the project has them (Mark reviewed, Mark up to date). The
     /// form's values stay (a record changed on disk is reopened instead).
     pub fn project_changed(&mut self, project: &Project, cx: &mut Context<Self>) {
-        self.lookup = Lookup::new(project, &self.record_ref());
+        self.lookup = Lookup::new(project, Some(&self.record_ref()));
         let id = self.id().clone();
         match &mut self.form {
             Form::Event(f) => {

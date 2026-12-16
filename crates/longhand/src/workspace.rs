@@ -118,13 +118,21 @@ pub struct Workspace {
     expanded_notes: notes::ExpandedNotes,
     /// The Codex's empty types are listed too; kept in UI state.
     show_empty_types: bool,
-    open: Option<OpenDoc>,
+    /// The pane with the keyboard, or that had it last: what it has open is
+    /// "the open document" everywhere here (`pane`).
+    pane: pane::Pane,
+    /// The other pane, with two side by side.
+    beside: Option<Box<pane::Pane>>,
+    /// The pane that leads is the one on the right.
+    lead_right: bool,
+    /// The project changed since the document beside was brought up to date.
+    beside_dirty: bool,
+    /// Something is being done to the pane that doesn't lead, in the lead's
+    /// place ([`Self::in_other_pane`]).
+    aside: bool,
     view_mode: ViewMode,
     show_binder: bool,
     show_inspector: bool,
-    /// The writer opened the inspector on a page with nothing to inspect,
-    /// where it is otherwise hidden; until they leave the page.
-    inspector_anyway: bool,
     inspector: Entity<Inspector>,
     /// The inspector shows stale data; refreshed on the next render.
     inspector_dirty: bool,
@@ -143,8 +151,6 @@ pub struct Workspace {
     checker: Option<Arc<longhand_core::language::Checker>>,
     /// The checker being built; replacing it drops an out-of-date build.
     building_checker: Option<Task<()>>,
-    save_state: SaveState,
-    pending_save: Option<Task<()>>,
     /// Scene metadata edited in the inspector, by scene, written with the
     /// next save and kept until that succeeds.
     pending_meta: BTreeMap<Slug, longhand_core::scene::SceneMeta>,
@@ -168,6 +174,8 @@ pub struct Workspace {
     /// The Export and archive dialogs, while open.
     export_dialog: Option<WeakEntity<crate::export::ExportDialog>>,
     archive_dialog: Option<WeakEntity<crate::export::ArchiveDialog>>,
+    #[cfg(test)]
+    date_panel: Option<WeakEntity<crate::date_panel::DatePanel>>,
     /// The manuscript being imported, while the split view is open.
     import: Option<import::ImportSession>,
     ui_state: UiStateStore,
@@ -185,12 +193,12 @@ pub struct Workspace {
     view_states: BTreeMap<String, toml::Table>,
     /// The Story document: the dropdown between its views, and the views kept.
     story_doc: story_doc::StoryDoc,
+    /// The Manuscript document's, likewise (`manuscript_doc`).
+    manuscript_doc: views::Views<binder::ManuscriptView>,
     /// Other documents as the writer left them (`kept`).
     kept: kept::Kept,
     /// The row of the binder being dragged (`binder_panel::dragging`).
     dragging: binder_panel::Dragging,
-    /// What is selected in the open story view; the inspector shows it.
-    story_selection: Option<BinderRef>,
     /// The stale records (`story_info`), and for the binder's marks, their
     /// binder ids (1) and their groups' (how many inside).
     stale: Vec<longhand_core::story::stale::StaleRecord>,
@@ -264,18 +272,21 @@ impl Workspace {
         let linker = Rc::new(project.linker().clone());
         cx.set_global(restored.zoom.map(Zoom::from_percent).unwrap_or_default());
         let default_view = cx.try_global::<crate::config::Config>().map_or(ViewMode::Preview, |c| c.editor.view);
-        let story_doc = story_doc::StoryDoc::new(restored.story_view.as_deref(), restored.hide_findings, window, cx);
+        let story_doc = story_doc::StoryDoc::new(restored.story_view.as_deref(), restored.hide_findings);
         let mut this = Self {
             project,
             binder,
             binder_filter,
             expanded_notes: Default::default(),
             show_empty_types: restored.show_empty_types,
-            open: None,
+            pane: pane::Pane::new(window, cx),
+            beside: None,
+            lead_right: false,
+            beside_dirty: false,
+            aside: false,
             view_mode: restored.view.as_deref().and_then(ViewMode::from_key).unwrap_or(default_view),
             show_binder: !restored.hide_binder,
             show_inspector: !restored.hide_inspector,
-            inspector_anyway: false,
             inspector,
             inspector_dirty: true,
             bottom_panel,
@@ -286,8 +297,6 @@ impl Workspace {
             cards,
             checker: None,
             building_checker: None,
-            save_state: SaveState::Saved,
-            pending_save: None,
             pending_meta: BTreeMap::new(),
             vcs,
             commit_state,
@@ -301,6 +310,8 @@ impl Workspace {
             export_state: restored.export.clone(),
             export_dialog: None,
             archive_dialog: None,
+            #[cfg(test)]
+            date_panel: None,
             import: None,
             ui_state,
             recent_commands: restored.recent_commands.clone(),
@@ -310,9 +321,9 @@ impl Workspace {
             folder_watcher: None,
             view_states: restored.views.clone(),
             story_doc,
+            manuscript_doc: views::Views::new(restored.manuscript_view.as_deref()),
             kept: kept::Kept::new(restored.cursors.clone()),
             dragging: Default::default(),
-            story_selection: None,
             stale: Vec::new(),
             stale_ids: Rc::default(),
             writing: writing::Writing::new(),
@@ -333,7 +344,7 @@ impl Workspace {
             .item
             .as_deref()
             .and_then(BinderRef::parse)
-            .or_else(|| restored.scene.and_then(|s| Slug::new(s).ok()).map(BinderRef::Scene))
+            .or_else(|| restored.scene.as_deref().and_then(|s| Slug::new(s).ok()).map(BinderRef::Scene))
             .filter(|item| this.exists(item));
         let first = this.project.structure.scenes().next().cloned().map(BinderRef::Scene);
         // A session the last run didn't get to write down (a crash).
@@ -349,7 +360,7 @@ impl Workspace {
             StartupOpen::LastPosition => match (last, first) {
                 (Some(item), _) => {
                     this.open_item(item, true, window, cx);
-                    if let Some(editor) = this.open.as_ref().and_then(|open| open.prose(cx)) {
+                    if let Some(editor) = this.pane.open.as_ref().and_then(|open| open.prose(cx)) {
                         editor.update(cx, |editor, cx| editor.set_cursor(restored.cursor, window, cx));
                     }
                 }
@@ -359,8 +370,11 @@ impl Workspace {
             StartupOpen::Progress => this.open_item(BinderRef::View(binder::StoryView::Progress), true, window, cx),
             StartupOpen::Timeline => this.open_item(BinderRef::View(binder::StoryView::Timeline), true, window, cx),
             StartupOpen::Findings => this.open_item(BinderRef::View(binder::StoryView::Findings), true, window, cx),
+            StartupOpen::Corkboard => this.open_manuscript(binder::ManuscriptView::Corkboard, true, window, cx),
+            StartupOpen::Outline => this.open_manuscript(binder::ManuscriptView::Outline, true, window, cx),
             StartupOpen::None => this.focus.focus(window, cx),
         }
+        this.restore_panes(&restored, window, cx);
         this.show_annotation_from_env(window, cx);
         // After the first item opened, so it shows at once; it gets the
         // checker when the build is done.
@@ -372,13 +386,13 @@ impl Workspace {
 
     /// The id of the open scene, if a scene is open.
     pub(crate) fn open_scene_id(&self) -> Option<&Slug> {
-        self.open.as_ref().and_then(OpenDoc::scene_id)
+        self.pane.open.as_ref().and_then(OpenDoc::scene_id)
     }
 
     /// The open scene's editor, if a scene is open.
     #[cfg(test)]
     pub(crate) fn scene_editor(&self) -> Option<&Entity<SceneEditor>> {
-        match &self.open.as_ref()?.doc {
+        match &self.pane.open.as_ref()?.doc {
             Doc::Scene(editor) => Some(editor),
             _ => None,
         }
@@ -386,7 +400,12 @@ impl Workspace {
 
     /// The prose editor of whatever is open (a scene, an entity sheet).
     fn prose_editor(&self, cx: &App) -> Option<Entity<SceneEditor>> {
-        self.open.as_ref().and_then(|open| open.prose(cx))
+        self.pane.open.as_ref().and_then(|open| open.prose(cx))
+    }
+
+    /// The prose editors in both panes.
+    fn prose_editors(&self, cx: &App) -> Vec<Entity<SceneEditor>> {
+        self.panes().filter_map(|pane| pane.open.as_ref()?.prose(cx)).collect()
     }
 
     /// Save everything, remember the UI state and commit. Called when the
@@ -407,6 +426,7 @@ mod binder_panel;
 mod commit;
 mod doc;
 mod create;
+mod date_panel;
 mod diagnostics;
 mod export;
 mod external;
@@ -420,13 +440,16 @@ mod inspector;
 mod kept;
 mod leave;
 mod manual;
+mod manuscript_doc;
 mod notes;
 mod novel_settings;
 mod open;
 mod panels;
 mod palette;
+mod pane;
 mod panes;
 mod pickers;
+mod places;
 mod prompt;
 mod records;
 mod remote;
@@ -438,22 +461,28 @@ mod save;
 mod search;
 mod sections;
 mod settings;
+mod split_merge;
 mod status_bar;
 mod story;
 mod story_doc;
 mod story_info;
 mod structure;
 mod themes;
+mod views;
 mod writing;
 mod zoom;
 pub use findings::{AddToFinding, DeleteFinding, DismissFinding, NewFinding, ReopenFinding, ResolveFinding};
 pub use history::{RestoreVersion, ShowHistory, UndoAgentTask};
 pub use manual::{KeyboardReference, pick_manual_section};
+pub use manuscript_doc::{OpenCorkboard, OpenOutline, OpenReading};
 pub use notes::{MoveNote, MoveToCodex, MoveToNotes, SetNoteTemplate};
 pub use novel_settings::OpenNovelSettings;
+pub use pane::{ClosePane, OpenToSide};
+pub use places::{Back, Forward};
 pub use research::LargeFiles;
 pub use review::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};
 pub use search::FindInProject;
+pub use split_merge::{MergeWithNextScene, SplitScene};
 pub(crate) use status_bar::format_count;
 pub use story_doc::{OpenFindings, OpenStoryView};
 #[cfg(test)]

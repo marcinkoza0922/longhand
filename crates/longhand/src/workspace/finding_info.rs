@@ -24,7 +24,7 @@ impl Workspace {
     /// to it is found in its text.
     pub(super) fn sync_findings(&mut self, cx: &mut Context<Self>) {
         let open = self.project.open_findings();
-        self.story_doc.switcher.update(cx, |switcher, cx| switcher.set_open_findings(open, cx));
+        self.story_doc.set_open_findings(open, cx);
         let (Some(editor), Some(id)) = (self.annotated_editor(), self.open_scene_id().cloned()) else { return };
         let mut passages = self.project.scene_passages(&id);
         let text = editor.read(cx).text(cx);

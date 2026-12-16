@@ -113,6 +113,10 @@ pub enum StartupOpen {
     Timeline,
     /// The findings: plot holes, loose ends and the like.
     Findings,
+    /// The corkboard: a card per scene.
+    Corkboard,
+    /// The outline: a table of the scenes.
+    Outline,
     /// Nothing: the editor area is empty.
     None,
 }

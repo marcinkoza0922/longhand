@@ -138,13 +138,14 @@ in brackets.
 
 Scenes, events and dates in the Codex all use the same kind of time.
 Wherever you type one (an event's **Time**, a scene's time in the
-inspector), it is a single line:
+inspector or the [outline](planning.md#the-outline)), it is a single line.
+The button beside the field [chooses one](#choosing-a-date) instead.
 
 | You type | It means |
 |---|---|
-| `1182-03-14T18:00` | a moment |
-| `1182-03-14`, `1182-03`, `1182` | a whole day, month or year |
-| `1182-03 to 1182-05` | from the start of one to the end of the other: "spring of 1182" |
+| `14 March 1182, 18:00` or `1182-03-14T18:00` | a moment |
+| `14 March 1182`, `March 1182`, `1182` (or `1182-03-14`, `1182-03`) | a whole day, month or year |
+| `3 – 5 March 1182`, or `1182-03 to 1182-05` | from the start of one to the end of the other: "spring of 1182" |
 | `after the-wedding + 2d` | two days after the event or scene `the-wedding` |
 | `before the-letter - 1d 6h` | a day and six hours before it |
 | `after event:the-wedding` | the same time as the event, when a scene has the same ID |
@@ -154,6 +155,12 @@ Offsets are numbers with `w` (weeks), `d` (days), `h` (hours), `m`
 keeps the length of what it refers to, so "two days after the wedding" is a
 whole day if the wedding is.
 
+Months are your calendar's own: with the calendar above, `14 Thaw 1182 AC`.
+The era can be left out, and so can the end of a long month's name, as in
+`14 Sept 1182`. A month that only another of your calendars has is read in
+that calendar. When you come back to the field, the date is in numbers,
+which is how it is kept in the file.
+
 At the end you can add:
 
 - `in <calendar>` for a date written in another calendar:
@@ -161,8 +168,27 @@ At the end you can add:
 - A label in double quotes, shown instead of the dates:
   `1182-03 to 1182-05 "spring of 1182"`.
 
-Beside the field, Longhand shows the date as it resolves, or what is wrong
+Under the field, Longhand shows the date as it resolves, or what is wrong
 with it. An empty field means no time.
+
+### Choosing a date
+<!-- keywords: date picker, pick a date, calendar button, time panel, set time -->
+
+The button with a calendar, beside a scene's or an event's **Time** and a
+Codex entry's dates, opens a panel where you choose instead of type:
+
+- **On a date**: the year, then the month and the day from your calendar's
+  own, and the hour. Only the year is needed: leave out what the story
+  doesn't say. With more than one calendar, choose which at the top.
+- **Between**: the same for two dates, from the start of one to the end of
+  the other.
+- **After or before**: an event or a scene, found by name, and by how many
+  weeks, days, hours and minutes. With none of those, it is right after or
+  right before. If what you choose moves in time, this moves with it.
+
+The line at the bottom shows the date it comes to. **Set date**, or `Enter`
+in a field, writes it in the form, as if you had typed it. A Codex entry's
+date is always on a date.
 
 ## Events, facts and threads
 <!-- keywords: plot points, secrets, clues, subplots, storylines -->
@@ -228,7 +254,7 @@ Editing one that an agent wrote makes it yours (see
 ### A scene's place in the story
 <!-- keywords: scene time, when a scene happens, chronology -->
 
-The inspector shows a scene's **Time** (typed as above, with the date under
+The inspector shows a scene's **Time** (typed or [chosen](#choosing-a-date), with the date under
 it; a scene with no time of its own takes it from the events it shows), its
 **Threads** (chips; **Add…** puts the scene in a thread), the **Events
 shown** in it, and what is **Based on this scene**. Time and Threads are

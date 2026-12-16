@@ -35,7 +35,7 @@ use longhand_core::story::time::TimeRef;
 
 pub use self::model::{Data, Lanes, Order, Side};
 use super::StoryEvent;
-use super::switcher::StorySwitcher;
+use crate::view_switcher::StorySwitcher;
 use crate::binder::BinderRef;
 
 pub const CONTEXT: &str = "TimelineView";

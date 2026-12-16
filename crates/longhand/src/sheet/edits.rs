@@ -60,13 +60,13 @@ impl EntitySheet {
             Control::Long(input) => input.read(cx).value().to_string(),
             Control::Choice(_) | Control::Ref => return,
         };
-        let value = match field.def.kind {
+        let (kind, key) = (field.def.kind, field.def.key.clone());
+        let value = match kind {
             FieldKind::Number => fields::parse_number(&text),
             FieldKind::List => Ok(fields::parse_list(&text)),
-            FieldKind::Date => Ok(fields::date_value(field.date_base.as_ref(), &text)),
+            FieldKind::Date => Ok(self.read_date(ix, &text)),
             FieldKind::Text | FieldKind::Longtext | FieldKind::Enum | FieldKind::Ref => Ok(fields::text_value(&text)),
         };
-        let key = field.def.key.clone();
         let (error, value) = match value {
             Ok(value) => (None, Some(value)),
             Err(message) => (Some(message.into()), None),
@@ -184,7 +184,7 @@ impl EntitySheet {
 
     pub(super) fn open_entity(&mut self, id: &str, cx: &mut Context<Self>) {
         if let Ok(id) = Slug::new(id) {
-            cx.emit(EntitySheetEvent::OpenEntity(id));
+            cx.emit(EntitySheetEvent::OpenEntity { id, to_side: false });
         }
     }
 

@@ -1,0 +1,261 @@
+//! The reading page (`docs/design/ui/views/manuscript.md#reading`): a
+//! chapter, a part or the whole manuscript, one scene after another as in
+//! Rendered, each under a quiet heading. It is for reading: Enter opens the
+//! scene at the top of the page, and a double-click the one clicked, there.
+
+pub mod blocks;
+mod render;
+
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use gpui_kit::*;
+use longhand_core::{Project, Slug};
+
+use self::blocks::Block;
+use super::{MoveDown, MoveFirst, MoveLast, MovePageDown, MovePageUp, MoveUp, NextScene, OpenSelected, PreviousScene};
+use crate::story::StoryEvent;
+use crate::view_switcher::ManuscriptSwitcher;
+
+pub const CONTEXT: &str = "ReadingPage";
+
+/// How far a line's scroll moves.
+const LINE: f32 = 56.;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Row {
+    /// A part's or a chapter's title, so many sections in.
+    Section { title: SharedString, depth: usize },
+    /// A scene's title.
+    Scene { scene: usize, first: bool },
+    /// A paragraph of a scene.
+    Text { scene: usize, block: usize },
+}
+
+impl Row {
+    /// The scene it is part of, as an index.
+    fn scene(&self) -> Option<usize> {
+        match self {
+            Self::Section { .. } => None,
+            Self::Scene { scene, .. } | Self::Text { scene, .. } => Some(*scene),
+        }
+    }
+}
+
+struct Scene {
+    id: Slug,
+    title: SharedString,
+    prose: String,
+    blocks: Rc<Vec<Block>>,
+}
+
+pub struct ReadingView {
+    focus: FocusHandle,
+    switcher: Option<Entity<ManuscriptSwitcher>>,
+    /// The section read; the whole manuscript if none.
+    section: Option<Slug>,
+    title: SharedString,
+    words: usize,
+    scenes: Vec<Scene>,
+    rows: Vec<Row>,
+    list: ListState,
+}
+
+impl EventEmitter<StoryEvent> for ReadingView {}
+
+impl ReadingView {
+    pub fn new(project: &Project, section: Option<Slug>, cx: &mut Context<Self>) -> Self {
+        let mut this = Self {
+            focus: cx.focus_handle(),
+            switcher: None,
+            section,
+            title: SharedString::default(),
+            words: 0,
+            scenes: Vec::new(),
+            rows: Vec::new(),
+            list: ListState::new(0, ListAlignment::Top, px(800.)),
+        };
+        this.load(project);
+        this
+    }
+
+    pub fn set_switcher(&mut self, switcher: Entity<ManuscriptSwitcher>) {
+        self.switcher = Some(switcher);
+    }
+
+    /// The section it reads has this id now.
+    pub fn set_section(&mut self, section: Slug) {
+        self.section = Some(section);
+    }
+
+    /// The scene at the top of the page, if it has come to one.
+    pub fn top_scene(&self) -> Option<&Slug> {
+        let top = self.list.logical_scroll_top().item_ix;
+        let ix = self.rows.iter().skip(top).find_map(Row::scene)?;
+        self.scenes.get(ix).map(|scene| &scene.id)
+    }
+
+    pub fn project_changed(&mut self, project: &Project, cx: &mut Context<Self>) {
+        let top = self.list.logical_scroll_top();
+        let was = self.rows.get(top.item_ix).cloned();
+        let scene = was.as_ref().and_then(Row::scene).and_then(|ix| self.scenes.get(ix)).map(|scene| scene.id.clone());
+        let before = std::mem::take(&mut self.rows);
+        self.load(project);
+        // The same paragraph at the top, if it is still there.
+        if before != self.rows {
+            let now = scene.and_then(|id| self.scenes.iter().position(|scene| scene.id == id));
+            let row = match (was, now) {
+                (Some(Row::Text { block, .. }), Some(scene)) => self.row_of(scene, Some(block)),
+                (Some(Row::Scene { .. }), Some(scene)) => self.row_of(scene, None),
+                (Some(Row::Section { .. } | Row::Text { .. } | Row::Scene { .. }) | None, _) => None,
+            };
+            let item_ix = row.unwrap_or_else(|| top.item_ix.min(self.rows.len().saturating_sub(1)));
+            self.list.reset(self.rows.len());
+            self.list.scroll_to(ListOffset { item_ix, offset_in_item: top.offset_in_item });
+        } else {
+            self.list.remeasure();
+        }
+        cx.notify();
+    }
+
+    /// The row of a scene's paragraph, or of its title.
+    fn row_of(&self, scene: usize, block: Option<usize>) -> Option<usize> {
+        let title = self.rows.iter().position(|row| matches!(row, Row::Scene { scene: ix, .. } if *ix == scene));
+        let wanted = block.map(|block| Row::Text { scene, block });
+        wanted.and_then(|wanted| self.rows.iter().position(|row| *row == wanted)).or(title)
+    }
+
+    /// Scroll to a scene, unless some of it is on the page.
+    pub fn reveal(&mut self, scene: &Slug, cx: &mut Context<Self>) {
+        let Some(ix) = self.scenes.iter().position(|s| s.id == *scene) else { return };
+        let page = self.list.viewport_bounds();
+        let seen = |row: usize| self.list.bounds_for_item(row).is_some_and(|b| b.intersects(&page));
+        let on_page = self.rows.iter().enumerate().any(|(row, r)| r.scene() == Some(ix) && seen(row));
+        if let Some(row) = self.row_of(ix, None).filter(|_| !on_page) {
+            // With the titles of the chapter and the part it opens.
+            let above = self.rows.iter().take(row).rev().take_while(|r| matches!(r, Row::Section { .. })).count();
+            self.scroll_to_row(row - above, cx);
+        }
+    }
+
+    fn scroll_to_row(&mut self, item_ix: usize, cx: &mut Context<Self>) {
+        self.list.scroll_to(ListOffset { item_ix, offset_in_item: px(0.) });
+        cx.notify();
+    }
+
+    fn load(&mut self, project: &Project) {
+        let mut kept: HashMap<Slug, Scene> = self.scenes.drain(..).map(|scene| (scene.id.clone(), scene)).collect();
+        let structure = &project.structure;
+        let range = match &self.section {
+            Some(id) => structure.subtree(id).unwrap_or_default(),
+            None => 0..structure.sections.len(),
+        };
+        let read: Vec<_> =
+            structure.sections.iter().zip(structure.depths()).skip(range.start).take(range.len()).collect();
+        let outermost = read.first().map_or(0, |(_, depth)| *depth);
+        self.title = match (&self.section, read.first()) {
+            (Some(_), Some((section, _))) => section.title.clone().into(),
+            (Some(_), None) | (None, _) => project.title().to_owned().into(),
+        };
+        self.words = 0;
+        self.rows.clear();
+        for (section, depth) in read {
+            self.rows.push(Row::Section { title: section.title.clone().into(), depth: depth - outermost });
+            let mut first = true;
+            for id in &section.scenes {
+                let Some(scene) = project.scene(id) else { continue };
+                self.words += project.scene_word_count(id);
+                let blocks = match kept.remove(id) {
+                    Some(old) if old.prose == scene.prose() => old.blocks,
+                    Some(_) | None => Rc::new(blocks::blocks(scene.prose())),
+                };
+                let ix = self.scenes.len();
+                self.rows.push(Row::Scene { scene: ix, first: std::mem::take(&mut first) });
+                self.rows.extend((0..blocks.len()).map(|block| Row::Text { scene: ix, block }));
+                let title = scene.meta().title.clone().into();
+                self.scenes.push(Scene { id: id.clone(), title, prose: scene.prose().to_owned(), blocks });
+            }
+        }
+        if self.list.item_count() != self.rows.len() {
+            self.list.reset(self.rows.len());
+        }
+    }
+
+    // ---- Moving through it ------------------------------------------------------------
+
+    fn scroll(&self, by: f32, cx: &mut Context<Self>) {
+        self.list.scroll_by(px(by));
+        cx.notify();
+    }
+
+    /// Most of a page, so that the last lines are still there.
+    fn page(&self) -> f32 {
+        (self.list.viewport_bounds().size.height.as_f32() * 0.9).max(LINE)
+    }
+
+    /// To the title of the scene after this one, or of this one and then the
+    /// one before.
+    fn step_scene(&mut self, forward: bool, cx: &mut Context<Self>) {
+        let top = self.list.logical_scroll_top();
+        let title = |(ix, row): (usize, &Row)| matches!(row, Row::Scene { .. }).then_some(ix);
+        let mut titles = self.rows.iter().enumerate().filter_map(title);
+        let at = if forward {
+            titles.find(|ix| *ix > top.item_ix)
+        } else {
+            let into = top.offset_in_item > px(0.);
+            titles.rfind(|ix| *ix < top.item_ix || (into && *ix == top.item_ix)).or(Some(0))
+        };
+        if let Some(row) = at {
+            self.scroll_to_row(row, cx);
+        }
+    }
+
+    /// Open a scene at a place in it.
+    fn open(&self, scene: usize, at: usize, cx: &mut Context<Self>) {
+        if let Some(scene) = self.scenes.get(scene) {
+            cx.emit(StoryEvent::OpenScene { scene: scene.id.clone(), at });
+        }
+    }
+
+    /// Open the scene at the top of the page, at the paragraph there.
+    fn open_top(&self, cx: &mut Context<Self>) {
+        let top = self.list.logical_scroll_top().item_ix;
+        let Some(row) = self.rows.iter().skip(top).find(|row| row.scene().is_some()) else { return };
+        match row {
+            Row::Text { scene, block } => {
+                let blocks = self.scenes.get(*scene).map(|scene| scene.blocks.clone());
+                let at = blocks.and_then(|blocks| blocks.get(*block).map(|block| block.source(0)));
+                self.open(*scene, at.unwrap_or(0), cx);
+            }
+            Row::Scene { scene, .. } => self.open(*scene, 0, cx),
+            Row::Section { .. } => {}
+        }
+    }
+
+    fn actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        root.on_action(cx.listener(|this, _: &MoveUp, _, cx| this.scroll(-LINE, cx)))
+            .on_action(cx.listener(|this, _: &MoveDown, _, cx| this.scroll(LINE, cx)))
+            .on_action(cx.listener(|this, _: &MovePageUp, _, cx| this.scroll(-this.page(), cx)))
+            .on_action(cx.listener(|this, _: &MovePageDown, _, cx| this.scroll(this.page(), cx)))
+            .on_action(cx.listener(|this, _: &MoveFirst, _, cx| this.scroll_to_row(0, cx)))
+            .on_action(cx.listener(|this, _: &MoveLast, _, cx| {
+                this.list.scroll_to_end();
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &NextScene, _, cx| this.step_scene(true, cx)))
+            .on_action(cx.listener(|this, _: &PreviousScene, _, cx| this.step_scene(false, cx)))
+            .on_action(cx.listener(|this, _: &OpenSelected, _, cx| this.open_top(cx)))
+    }
+
+    /// How far through it the page is, from 0 to 1; none if it is all in view.
+    fn progress(&self) -> Option<f32> {
+        let (max, at) = (self.list.max_offset_for_scrollbar().y, -self.list.scroll_px_offset_for_scrollbar().y);
+        (max > px(0.)).then(|| (at / max).clamp(0., 1.))
+    }
+}
+
+impl Focusable for ReadingView {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}

@@ -16,7 +16,7 @@ fn clicking_the_word_counts_opens_progress(cx: &mut TestAppContext) {
     cx.simulate_click(counts.center(), Modifiers::none());
     cx.run_until_parked();
     workspace.read_with(cx, |ws, _| {
-        let open = ws.open.as_ref().unwrap();
+        let open = ws.pane.open.as_ref().unwrap();
         assert_eq!(open.target, BinderRef::View(StoryView::Progress));
         assert!(matches!(open.doc, Doc::Progress(_)));
     });

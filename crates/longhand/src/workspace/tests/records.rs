@@ -72,7 +72,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
 }
 
 fn open_target(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<BinderRef> {
-    workspace.read_with(cx, |ws, _| ws.open.as_ref().map(|open| open.target.clone()))
+    workspace.read_with(cx, |ws, _| ws.pane.open.as_ref().map(|open| open.target.clone()))
 }
 
 fn go_to(workspace: &Entity<Workspace>, item: BinderRef, cx: &mut VisualTestContext) {
@@ -92,11 +92,11 @@ fn notice(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<S
 }
 
 fn save_state(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
-    workspace.read_with(cx, |ws, _| format!("{:?}", ws.save_state))
+    workspace.read_with(cx, |ws, _| format!("{:?}", ws.pane.save_state))
 }
 
 fn sheet(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Entity<crate::story::record_sheet::RecordSheet> {
-    workspace.read_with(cx, |ws, _| match ws.open.as_ref().map(|o| &o.doc) {
+    workspace.read_with(cx, |ws, _| match ws.pane.open.as_ref().map(|o| &o.doc) {
         Some(Doc::Record(sheet)) => sheet.clone(),
         _ => panic!("no record sheet open"),
     })
@@ -106,7 +106,7 @@ fn calendar_editor(
     workspace: &Entity<Workspace>,
     cx: &mut VisualTestContext,
 ) -> Entity<crate::story::calendar_editor::CalendarEditor> {
-    workspace.read_with(cx, |ws, _| match ws.open.as_ref().map(|o| &o.doc) {
+    workspace.read_with(cx, |ws, _| match ws.pane.open.as_ref().map(|o| &o.doc) {
         Some(Doc::Calendar(editor)) => editor.clone(),
         _ => panic!("no calendar open"),
     })
@@ -161,7 +161,7 @@ fn new_records_ask_for_a_title_and_open_their_sheet(cx: &mut TestAppContext) {
 }
 
 fn sheet_focused(ws: &Workspace, window: &gpui::Window, cx: &gpui::App) -> bool {
-    match ws.open.as_ref().map(|o| &o.doc) {
+    match ws.pane.open.as_ref().map(|o| &o.doc) {
         Some(Doc::Record(sheet)) => sheet.read(cx).is_focused(window, cx),
         _ => false,
     }
@@ -257,7 +257,7 @@ fn deleting_a_record_asks_and_leaves_references(cx: &mut TestAppContext) {
     assert_ne!(head_summary(&root), "Created project", "a snapshot was committed first");
     assert!(read(&root, THREAD).contains("\"the-wedding\""), "references stay");
     workspace.read_with(cx, |ws, _| {
-        assert!(ws.open.is_none());
+        assert!(ws.pane.open.is_none());
         assert!(ws.project.record::<Event>(&slug("the-wedding")).is_none());
     });
     assert_eq!(

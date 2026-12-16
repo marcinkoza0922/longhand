@@ -45,7 +45,10 @@ Commands:
                              ITEM is a binder id: scene:<id>, entity:<id>, type:<id>,
                              event:<id>, fact:<id>, thread:<id>, finding:<id>,
                              calendar:<id>, or view:timeline, view:knowledge,
-                             view:threads, view:findings, view:progress, or
+                             view:threads, view:findings, view:progress,
+                             manuscript:corkboard, manuscript:outline,
+                             manuscript:reading, section:<id> (a part or chapter
+                             to read), or
                              manual:<chapter>[#<section>] for the manual there
                              (manual:keyboard.md#pickers; manual: alone for its start),
                              settings:[<page>] for Settings at a page (settings:Keyboard),

@@ -1,0 +1,97 @@
+# The Manuscript document (milestone 21, done)
+
+Views of the novel as a whole: a **Corkboard** and an **Outline** to plan
+in, and **Read**, the scenes one after another. They are one document with a
+dropdown between its views, like [Story](story-switcher.md), and show the
+same scenes in the same order as the binder: planning first and writing
+first use the same data.
+
+## Ways in
+
+- **The binder.** A click on the name of the Manuscript row opens the view
+  shown last (the corkboard at first). A click on a part's or a chapter's
+  name opens that section to read. The chevron shows or hides what is in
+  them, as on every row.
+- **Keys**: `Ctrl+Alt+V` then `C`, `O` or `R`; `leader v` and the same
+  letters in Helix and Vim. The View menu, the palette, and Go to anything….
+- **Startup**: `corkboard` and `outline` are among [what opens with a
+  project](../README.md#startup).
+- Each opens at the scene the writer comes from.
+
+## What the three have in common
+
+- **The selected scene is selected everywhere**: in the binder, in the
+  inspector, and for every command about a scene (rename, delete, move,
+  merge). The binder doesn't open it: a click on its name there does.
+- **They hold no edits.** A change is handed to the workspace at once
+  (`StoryEvent::SceneMeta`), as from the inspector, and written after the
+  same pause. The view and the inspector show it before it is written.
+- A view that is left keeps its scroll, selection and sorting; the sorting
+  is in the UI state too.
+- Scenes in no section are at the end, under **Unplaced**.
+
+## The corkboard
+
+A card per scene under its section's heading: title, synopsis, status, POV,
+a dot per thread (also those it is in through its events), and words against
+the goal.
+
+- **The synopsis is edited on the card**: a click on it once the card is
+  selected, or `Space` (`i` in Helix and Vim). `Escape` goes back to the
+  cards. A double-click anywhere on the card, or `Enter`, opens the scene.
+- **Cards are dragged**, with the binder's own code for where they land: a
+  line beside a card, or a chapter's heading lit for its end. Near the top
+  or the bottom the board scrolls.
+- **`Alt+Up` and `Alt+Down`** move a card earlier and later, the binder's
+  Move up and Move down. The plan was `Alt` with all four arrows, but
+  `Alt+Left` and `Alt+Right` are [Back and Forward](../back-and-forward.md).
+- **New scene** goes after the selected card and stays on the board, with
+  the keyboard in its synopsis: someone planning wants the next card, not
+  the page.
+- A click on a section's heading opens it to read.
+
+**Settled.** Chapters and parts have no synopsis. `structure.toml` has no
+place for one, a chapter's own scenes say what is in it, and nobody has
+asked. It would be a key there, shown under the heading.
+
+## The outline
+
+A row per scene under its section's heading, with the columns Scene, Status,
+POV, Synopsis, Goal, Words, Time and Threads.
+
+- **Cells are edited in place**: a click on the selected one, a double-click,
+  or `Space` (`i`). Title, synopsis, goal and [time](README.md#times-as-text)
+  are typed; status, POV and threads come from lists, the inspector's own.
+  What doesn't parse isn't applied, and the cell says why. Words are counted,
+  so they aren't edited.
+- **Sorting** is by a click on a column's title or `S`: up, down, then the
+  manuscript's order again. It changes the view, never the manuscript.
+  Sorted, there are no headings, and each row names its chapter. Scenes with
+  nothing in the column come last both ways.
+- A row keeps its place while one of its cells is edited, also when sorted by
+  that column.
+
+## Reading
+
+The scenes of a chapter, a part or the whole novel on one page, as in
+Rendered, each under its title in small, quiet letters (parts and chapters
+have proper ones).
+
+- **It is for reading.** A double-click opens the scene at that word, `Enter`
+  the one at the top of the page, and Back returns to the same place.
+- Arrows and `Space` scroll; `[` and `]` go from scene to scene. The header
+  has the words of what is on the page.
+- A chapter's page is a document of its own, so two can be [side by
+  side](../side-by-side.md), and it is in Go to recent….
+- Comments, findings, spelling and revision marks aren't shown.
+
+**Settled.** No editing there. One page over several files, each with its
+own undo and annotations, is a project of its own; the double-click and Back
+make going to the scene and returning cheap.
+
+## How it works
+
+`crates/longhand/src/manuscript/`: `model.rs` works out from the project what
+the first two show, without GPUI. Only the rows in sight are drawn.
+`workspace/manuscript_doc.rs` opens the views, and `view_switcher.rs` is the
+dropdown both documents use.

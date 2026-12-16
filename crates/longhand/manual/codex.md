@@ -79,7 +79,7 @@ The kinds of field:
 | Choice | a drop-down of options | the options, comma-separated |
 | List | one line of comma-separated values | |
 | Reference | another entry, picked by name | the type it must be (or any entry), and **Multiple** for a list of them |
-| Date | one line: a date such as `1158-11-02` | |
+| Date | one line: a date such as `2 March 1158` or `1158-03-02`, or chosen with [the button beside it](story.md#choosing-a-date) | |
 
 A **Reference** with **Multiple** holds several entries, as a faction's
 members do. The key `aliases` is special: its values are other names the
@@ -240,7 +240,9 @@ Longhand finds every entry's name and aliases in your scenes (and in other
 entries) and underlines them subtly. Rest the mouse on a linked name to see
 a card with the entry's name, type, aliases and summary (the **summary**
 field, or the first paragraph of its notes); click the card to open it. With
-the cursor on a name, {scene_editor::GoToEntity} opens it.
+the cursor on a name, {scene_editor::GoToEntity} opens it, and
+{scene_editor::GoToEntityToSide} opens it [beside the
+scene](getting-started.md#two-documents-side-by-side).
 
 How names are matched:
 

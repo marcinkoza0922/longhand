@@ -93,7 +93,7 @@ impl Workspace {
     /// Whether `item` is open, or is a folder of Notes that the open note is
     /// somewhere in.
     pub(in crate::workspace) fn is_open_in(&self, item: &BinderRef) -> bool {
-        let open = self.open.as_ref().and_then(|open| open.note_path());
+        let open = self.pane.open.as_ref().and_then(|open| open.note_path());
         let inside = |folder: &NotePath| open.is_some_and(|note| note.is_in(folder));
         self.is_open(item) || matches!(item, BinderRef::NoteFolder(folder) if inside(folder))
     }

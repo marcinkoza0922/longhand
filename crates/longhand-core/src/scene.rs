@@ -7,6 +7,14 @@ use serde::{Deserialize, Serialize};
 use crate::Slug;
 use crate::document::Document;
 
+pub(crate) mod compose;
+
+/// Whether a scene with this prose can be split at `at`: there is text before
+/// it and after it, apart from footnotes and scene breaks.
+pub fn can_split(prose: &str, at: usize) -> bool {
+    compose::split(prose, at).is_some()
+}
+
 pub const SCENES_DIR: &str = "manuscript/scenes";
 
 pub type SceneFile = Document<SceneMeta>;

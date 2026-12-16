@@ -9,7 +9,7 @@ use gpui_kit::*;
 use super::model::{Lanes, Order};
 use super::{CONTEXT, Colors, CycleLanes, CycleOrder, TimelineView};
 use crate::binder::StoryView;
-use crate::story::switcher::view_title;
+use crate::view_switcher::view_title;
 use crate::story::toolbar::{ChipColors, chip, header, new_button, segmented};
 
 impl TimelineView {

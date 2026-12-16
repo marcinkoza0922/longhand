@@ -38,7 +38,7 @@ use longhand_core::{Project, Slug};
 use self::layout::{Pt, Selection, Spacing, Step};
 use self::model::Model;
 use super::StoryEvent;
-use super::switcher::StorySwitcher;
+use crate::view_switcher::StorySwitcher;
 use crate::binder::BinderRef;
 
 pub const CONTEXT: &str = "ThreadGraph";

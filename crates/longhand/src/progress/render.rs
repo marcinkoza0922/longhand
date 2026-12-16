@@ -16,7 +16,7 @@ use super::{CONTEXT, ProgressView, WIDTH};
 use crate::binder::StoryView;
 use crate::empty_state::{Empty, Room};
 use crate::sheet::{form_row, tab_moves_focus};
-use crate::story::switcher::view_title;
+use crate::view_switcher::view_title;
 use crate::story::toolbar::header;
 use crate::workspace::format_count;
 

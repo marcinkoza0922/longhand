@@ -116,7 +116,7 @@ fn opened(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> Rc<RefCel
     let sink = opened.clone();
     cx.update(|_, cx| {
         cx.subscribe(editor, move |_, event: &SceneEditorEvent, _| {
-            if let SceneEditorEvent::OpenEntity(id) = event {
+            if let SceneEditorEvent::OpenEntity { id, .. } = event {
                 sink.borrow_mut().push(id.clone());
             }
         })

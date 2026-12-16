@@ -38,9 +38,11 @@ impl Workspace {
     /// What the inspector shows: the open document, or what is selected in
     /// the open story view.
     pub(super) fn inspected(&self) -> Option<BinderRef> {
-        let open = self.open.as_ref()?;
+        let open = self.pane.open.as_ref()?;
         match &open.doc {
-            Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Threads(_) | Doc::Findings(_) => self.story_selection.clone(),
+            Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Threads(_) | Doc::Findings(_) | Doc::Manuscript(_) => {
+                self.pane.story_selection.clone()
+            }
             Doc::Scene(_)
             | Doc::Entity(_)
             | Doc::Note(_)
@@ -66,6 +68,7 @@ impl Workspace {
             | BinderRef::Entity(_)
             | BinderRef::Story
             | BinderRef::View(_)
+            | BinderRef::Manuscript(_)
             | BinderRef::Finding(_)
             | BinderRef::Calendar(_)
             | BinderRef::Event(_)
@@ -225,6 +228,7 @@ impl Workspace {
             | BinderRef::Entity(_)
             | BinderRef::Story
             | BinderRef::View(_)
+            | BinderRef::Manuscript(_)
             | BinderRef::Finding(_)
             | BinderRef::Calendar(_)
             | BinderRef::Manual
@@ -323,6 +327,7 @@ impl Workspace {
         }
         self.stale_ids = Rc::new(ids);
         self.stale = stale;
+        self.beside_dirty = true;
         self.inspector_dirty = true;
         self.review_dirty = true;
         self.push_sheet_staleness(cx);
@@ -331,7 +336,7 @@ impl Workspace {
 
     /// Tell the open entity sheet whether it's stale.
     pub(super) fn push_sheet_staleness(&mut self, cx: &mut Context<Self>) {
-        let Some(Doc::Entity(sheet)) = self.open.as_ref().map(|open| &open.doc) else { return };
+        let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|open| &open.doc) else { return };
         let sheet = sheet.clone();
         let stale = self.stale_scenes(&RecordRef::Entity(sheet.read(cx).id().clone()));
         sheet.update(cx, |sheet, cx| sheet.set_stale(stale, cx));
@@ -439,6 +444,7 @@ pub(super) fn record_ref(item: &BinderRef) -> Option<RecordRef> {
         | BinderRef::EntityType(_)
         | BinderRef::Story
         | BinderRef::View(_)
+        | BinderRef::Manuscript(_)
         | BinderRef::Finding(_)
         | BinderRef::Calendar(_)
         | BinderRef::Manual

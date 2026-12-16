@@ -37,7 +37,7 @@ impl SceneEditor {
             "scene_editor::AddToCodex" | "scene_editor::AddAlias" => {
                 (self.name_for_codex(cx).is_some(), "on a name that isn't in the Codex yet")
             }
-            "scene_editor::GoToEntity" => (self.target_at(at).is_some_and(|t| t.is_name()), "on a linked name"),
+            "scene_editor::GoToEntity" | "scene_editor::GoToEntityToSide" => (self.target_at(at).is_some_and(|t| t.is_name()), "on a linked name"),
             "scene_editor::NextRevisionMark" | "scene_editor::PreviousRevisionMark" => {
                 (self.has_marks_to_visit(), "in a scene with revision marks")
             }

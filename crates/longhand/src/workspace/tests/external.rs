@@ -52,7 +52,7 @@ fn open_mara(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) {
 }
 
 fn sheet_prose(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
-    workspace.read_with(cx, |ws, cx| match ws.open.as_ref().map(|o| &o.doc) {
+    workspace.read_with(cx, |ws, cx| match ws.pane.open.as_ref().map(|o| &o.doc) {
         Some(Doc::Entity(sheet)) => sheet.read(cx).prose(cx),
         _ => panic!("no sheet open"),
     })
@@ -71,7 +71,7 @@ fn set_cursor(workspace: &Entity<Workspace>, offset: usize, cx: &mut VisualTestC
 }
 
 fn save_state(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
-    workspace.read_with(cx, |ws, _| format!("{:?}", ws.save_state))
+    workspace.read_with(cx, |ws, _| format!("{:?}", ws.pane.save_state))
 }
 
 /// The open scene's annotations in the editor: `(author, body, status)`.
@@ -179,7 +179,7 @@ fn the_open_scene_edited_outside(cx: &mut TestAppContext) {
     fs::remove_file(root.join(SCENE)).unwrap();
     refresh(&workspace, cx);
     workspace.read_with(cx, |ws, cx| {
-        assert!(ws.open.is_none());
+        assert!(ws.pane.open.is_none());
         let notice = ws.notice.as_ref().unwrap();
         assert!(notice.contains("untitled-scene was deleted outside Longhand"), "{notice}");
         let binder = ws.binder.read(cx);

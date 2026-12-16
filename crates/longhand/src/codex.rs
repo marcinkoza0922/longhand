@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::ops::Deref;
 use std::rc::Rc;
 
+use longhand_core::story::Calendars;
 use longhand_core::{Project, Slug};
 
 use crate::create::Types;
@@ -28,11 +29,13 @@ pub struct EntityCard {
 pub struct Cards {
     cards: Rc<BTreeMap<Slug, EntityCard>>,
     pub types: Types,
+    /// The novel's calendars, for the date fields.
+    pub calendars: Rc<Calendars>,
 }
 
 impl Cards {
     pub fn new(cards: BTreeMap<Slug, EntityCard>, types: Types) -> Self {
-        Self { cards: Rc::new(cards), types }
+        Self { cards: Rc::new(cards), types, calendars: Rc::default() }
     }
 }
 
@@ -70,7 +73,7 @@ pub fn cards(project: &Project) -> Cards {
             },
         );
     }
-    Cards::new(out, Types::of(project))
+    Cards { calendars: Rc::new(project.calendars().clone()), ..Cards::new(out, Types::of(project)) }
 }
 
 /// The first non-heading paragraph of `prose`, at most ~300 characters.

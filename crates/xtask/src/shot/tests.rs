@@ -14,6 +14,8 @@ fn parses_shot_arguments() {
     assert_eq!(parsed.view, "preview");
     assert_eq!(parsed.wait, Duration::from_millis(1500));
     assert_eq!(ShotArgs::parse(&[]).unwrap().items, vec!["scene:untitled-scene"]);
+    let pages = ["manuscript:corkboard", "section:part-one"];
+    assert_eq!(ShotArgs::parse(&args(&pages)).unwrap().items, pages);
     assert!(ShotArgs::parse(&args(&["--new"])).unwrap().new_novel);
     assert!(ShotArgs::parse(&args(&["mara-voss"])).is_err());
     assert!(ShotArgs::parse(&args(&["--view", "fancy"])).is_err());

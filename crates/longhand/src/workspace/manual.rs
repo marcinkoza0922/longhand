@@ -34,7 +34,8 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(Doc::Manual(view)) = self.open.as_ref().map(|open| &open.doc) {
+        self.show_open(&BinderRef::Manual, window, cx);
+        if let Some(Doc::Manual(view)) = self.pane.open.as_ref().map(|open| &open.doc) {
             if let Some(location) = location {
                 view.update(cx, |view, cx| view.go_to(location, true, cx));
             }

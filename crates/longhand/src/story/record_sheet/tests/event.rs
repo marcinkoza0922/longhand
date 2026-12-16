@@ -75,8 +75,8 @@ fn title_and_summary(cx: &mut TestAppContext) {
     assert_eq!(f.event().title, "Tobin sails");
     assert!(f.changes() > 0);
 
-    // Tab goes on to the time, then the summary.
-    f.cx.simulate_keystrokes("tab tab");
+    // Tab goes on to the time, the button that chooses one, then the summary.
+    f.cx.simulate_keystrokes("tab tab tab");
     f.cx.simulate_input("He goes south. ");
     f.cx.run_until_parked();
     assert_eq!(f.event().summary, "He goes south.");

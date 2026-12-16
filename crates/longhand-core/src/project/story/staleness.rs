@@ -42,6 +42,13 @@ impl Project {
         if &fresh == hashes {
             return Ok(());
         }
+        self.set_source_hashes(record, fresh)
+    }
+
+    /// Write which scenes a record is based on, and nothing else of it.
+    /// Fails with [`Error::ChangedOnDisk`] if its file changed since it was
+    /// read.
+    pub(crate) fn set_source_hashes(&mut self, record: &RecordRef, fresh: SourceHashes) -> Result<()> {
         match record {
             RecordRef::Entity(id) => {
                 self.check_entity_unchanged_on_disk(id)?;
@@ -73,7 +80,7 @@ impl Project {
         (!scenes.is_empty()).then_some(StaleRecord { record, scenes })
     }
 
-    fn source_hashes_of(&self, record: &RecordRef) -> Option<&SourceHashes> {
+    pub(crate) fn source_hashes_of(&self, record: &RecordRef) -> Option<&SourceHashes> {
         Some(match record {
             RecordRef::Entity(id) => &self.entities.get(id)?.meta().source_hashes,
             RecordRef::Event(id) => &self.story.events.get(id)?.source_hashes,

@@ -467,7 +467,7 @@ fn the_context_menu_offers_what_applies_at_the_cursor(cx: &mut TestAppContext) {
     };
     set_cursor(&editor, cx, 2);
     let on_text = ["Add comment…", "Suggest a replacement…", "New finding from selection…", "Add selection to finding…"];
-    assert_eq!(notes(&editor, cx), [&on_text[..], &["Link to entry…", "Don't link here", "Go to entry"]].concat());
+    assert_eq!(notes(&editor, cx), [&on_text[..], &["Link to entry…", "Don't link here", "Go to entry", "Open entry to the side"]].concat());
     set_cursor(&editor, cx, 15);
     let on_word = [&on_text[..], &["Add “boatman” to Codex…", "Another name for…", "Link to entry…"]].concat();
     assert_eq!(notes(&editor, cx), on_word, "a word, not a name");

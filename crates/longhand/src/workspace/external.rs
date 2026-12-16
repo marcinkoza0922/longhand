@@ -202,6 +202,8 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.follow_open_document(changes, base, window, cx);
+        self.in_other_pane(cx, |this, cx| this.follow_open_document(changes, None, window, cx));
+        self.beside_dirty = true;
         if !changes.entities.is_empty() || !changes.entity_types.is_empty() {
             self.codex_changed(cx);
         } else {
@@ -241,7 +243,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(open) = &self.open else { return };
+        let Some(open) = &self.pane.open else { return };
         let target = open.target.clone();
         // What the open document is, its id and whether it changed.
         let of = |what, id: &Slug, changed: &BTreeSet<Slug>| Some((what, id.to_string(), changed.contains(id)));
@@ -255,7 +257,7 @@ impl Workspace {
             BinderRef::Thread(id) => of("thread", id, &changes.threads),
             BinderRef::Note(path) => Some(("note", path.to_string(), changes.notes.contains(path))),
             // Views follow every change (`story_changed`); nothing to reload.
-            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import | BinderRef::NoteFolder(_) => {
+            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import | BinderRef::NoteFolder(_) => {
                 None
             }
         };
@@ -280,11 +282,12 @@ impl Workspace {
             | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
+            | Doc::Manuscript(_)
             | Doc::Import(_) => false,
         };
         // A scene edited in the inspector from a story view counts as open.
         let inspected = self.pending_meta.keys().any(|id| changes.scenes.contains(id));
-        let saved = matches!(self.save_state, SaveState::Saved);
+        let saved = matches!(self.pane.save_state, SaveState::Saved);
 
         if changed
             && !self.exists(&target)
@@ -301,11 +304,11 @@ impl Workspace {
         } else {
             if changed || inspected {
                 // Unsaved edits: stop autosave and ask (the status bar).
-                self.pending_save = None;
-                self.save_state = SaveState::Conflict;
+                self.pane.pending_save = None;
+                self.pane.save_state = SaveState::Conflict;
             }
             if let (BinderRef::Scene(id), Some(base), Some(Doc::Scene(editor))) =
-                (&target, base, self.open.as_ref().map(|open| &open.doc))
+                (&target, base, self.pane.open.as_ref().map(|open| &open.doc))
                 && changes.annotations.contains(id)
                 && let Some(scene) = self.project.scene(id)
             {
@@ -318,13 +321,17 @@ impl Workspace {
     /// Open the open document again from the project, keeping the cursor:
     /// after it was reloaded from disk.
     pub(super) fn reopen(&mut self, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(open) = &self.open else { return };
+        let Some(open) = &self.pane.open else { return };
         let target = open.target.clone();
         let cursor = open.prose(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
-        let inspector_anyway = self.inspector_anyway;
+        let inspector_anyway = self.pane.inspector_anyway;
+        let visited = self.pane.places.is_visited();
         self.close_open(cx);
         self.open_item(target, focus, window, cx);
-        self.inspector_anyway = inspector_anyway;
+        self.pane.inspector_anyway = inspector_anyway;
+        if visited {
+            self.pane.places.visited();
+        }
         if let Some(editor) = self.prose_editor(cx) {
             editor.update(cx, |editor, cx| editor.set_cursor(cursor, window, cx));
         }

@@ -190,7 +190,7 @@ fn f1_in_the_dialog_opens_its_section(cx: &mut TestAppContext) {
     open_dialog(&workspace, cx);
     cx.simulate_keystrokes("f1");
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, cx| match &ws.open.as_ref().unwrap().doc {
+    workspace.read_with(cx, |ws, cx| match &ws.pane.open.as_ref().unwrap().doc {
         crate::workspace::Doc::Manual(view) => assert_eq!(view.read(cx).location(), "export.md#the-export-dialog"),
         _ => panic!("the manual isn't open"),
     });

@@ -9,7 +9,7 @@ use crate::workspace::{Doc, Workspace};
 
 /// Where the open manual is, if the manual is open.
 fn manual_at(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<String> {
-    workspace.read_with(cx, |ws, cx| match &ws.open.as_ref()?.doc {
+    workspace.read_with(cx, |ws, cx| match &ws.pane.open.as_ref()?.doc {
         Doc::Manual(view) => Some(view.read(cx).location()),
         _ => None,
     })
@@ -22,7 +22,7 @@ fn f1_opens_the_section_for_the_focused_panel(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("f1");
     cx.run_until_parked();
     assert_eq!(manual_at(&workspace, cx).as_deref(), Some("writing.md"));
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open.as_ref().map(|o| &o.target), Some(&BinderRef::Manual)));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.pane.open.as_ref().map(|o| &o.target), Some(&BinderRef::Manual)));
 
     // In the manual, F1 is about the manual.
     cx.simulate_keystrokes("f1");
@@ -49,7 +49,7 @@ fn the_manual_reopens_where_it_was(cx: &mut TestAppContext) {
     // The next chapter, then a scene, then the manual again.
     cx.simulate_keystrokes("]");
     cx.run_until_parked();
-    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("keyboard.md"));
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("planning.md"));
     workspace.update_in(cx, |ws, window, cx| {
         let scene = longhand_core::Slug::new("untitled-scene").unwrap();
         ws.open_item(BinderRef::Scene(scene), true, window, cx);
@@ -57,7 +57,7 @@ fn the_manual_reopens_where_it_was(cx: &mut TestAppContext) {
     assert_eq!(manual_at(&workspace, cx), None);
     workspace.update_in(cx, |ws, window, cx| ws.open_manual(None, true, window, cx));
     cx.run_until_parked();
-    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("keyboard.md"));
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("planning.md"));
 }
 
 #[gpui::test]

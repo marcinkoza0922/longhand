@@ -24,6 +24,7 @@ use crate::create::Create;
 use crate::editor::{SceneEditor, SceneEditorEvent, ViewMode};
 use crate::inspector::StaleScene;
 
+mod dates;
 mod edits;
 mod fields;
 mod render;
@@ -52,8 +53,9 @@ pub enum EntitySheetEvent {
     Changed,
     /// The prose editor's selection moved.
     SelectionChanged,
-    /// The writer asked to open another entity (a reference field, a link).
-    OpenEntity(Slug),
+    /// The writer asked to open another entity (a reference field, a link),
+    /// here or in the other pane.
+    OpenEntity { id: Slug, to_side: bool },
     /// The writer typed the name of something new in a field's picker, or
     /// asked to add a name in the prose to the Codex.
     Create(Create),
@@ -63,6 +65,23 @@ pub enum EntitySheetEvent {
     AddToDictionary(String),
     /// The writer checked the stale entity against its changed scenes.
     MarkUpToDate(Slug),
+    /// Choose the date in this field in a panel.
+    ChooseDate(usize),
+}
+
+impl EntitySheetEvent {
+    /// The writer asked for something, so they are in this sheet.
+    pub fn is_request(&self) -> bool {
+        match self {
+            Self::Changed | Self::SelectionChanged => false,
+            Self::OpenEntity { .. }
+            | Self::Create(_)
+            | Self::AddAlias(..)
+            | Self::AddToDictionary(_)
+            | Self::MarkUpToDate(_)
+            | Self::ChooseDate(_) => true,
+        }
+    }
 }
 
 /// One choice in a select: a label and the value it stands for (`None` for
@@ -182,7 +201,9 @@ impl EntitySheet {
                     SceneEditorEvent::Create(create) => EntitySheetEvent::Create(create.clone()),
                     SceneEditorEvent::AddAlias(id, name) => EntitySheetEvent::AddAlias(id.clone(), name.clone()),
                     SceneEditorEvent::SelectionChanged => EntitySheetEvent::SelectionChanged,
-                    SceneEditorEvent::OpenEntity(id) => EntitySheetEvent::OpenEntity(id.clone()),
+                    SceneEditorEvent::OpenEntity { id, to_side } => {
+                        EntitySheetEvent::OpenEntity { id: id.clone(), to_side: *to_side }
+                    }
                 })
             }),
             cx.subscribe(&name, |this, _, event: &InputEvent, cx| {

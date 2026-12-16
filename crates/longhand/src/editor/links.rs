@@ -12,7 +12,7 @@
 //! Resting the mouse on a name shows a card: the entity's name, type,
 //! aliases and summary, or for an ambiguous name the candidates. Clicking
 //! the card, or `GoToEntity` with the cursor on a name, emits
-//! [`SceneEditorEvent::OpenEntity`].
+//! [`super::SceneEditorEvent::OpenEntity`].
 //!
 //! The text input only reports hovers over inline tokens, so the pointer is
 //! mapped to a text offset with the input's own `hit_test`, and the card is
@@ -31,8 +31,9 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::mentions::{Ambiguous, AmbiguousMention, LinkOverride, Linker, Mention};
 
-use super::{GoToEntity, Links, SceneEditor, SceneEditorEvent};
+use super::{GoToEntity, Links, SceneEditor};
 
+mod opening;
 #[cfg(test)]
 mod tests;
 
@@ -229,20 +230,6 @@ impl SceneEditor {
         self.links.as_ref()?.mention_at(offset).map(|m| m.entity.clone())
     }
 
-    /// `GoToEntity`: open the entity named at the cursor (the start of the
-    /// selection). On an ambiguous name, show its candidates instead.
-    pub(super) fn on_go_to_entity(&mut self, _: &GoToEntity, _: &mut Window, cx: &mut Context<Self>) {
-        let offset = self.state.read(cx).selected_range().start;
-        if let Some(id) = self.mention_at(offset) {
-            self.hide_card(cx);
-            cx.emit(SceneEditorEvent::OpenEntity(id));
-        } else if let Some(target) = self.links.as_ref().and_then(|l| l.target_at(offset)) {
-            self.hover.task = None;
-            self.hover.card = Some(target);
-            cx.notify();
-        }
-    }
-
     /// Every entity's card, when links are set.
     pub(super) fn entity_cards(&self) -> Option<crate::codex::Cards> {
         self.links.as_ref().map(|l| l.links.cards.clone())
@@ -365,11 +352,6 @@ impl SceneEditor {
         }));
     }
 
-    fn open_from_card(&mut self, id: Slug, cx: &mut Context<Self>) {
-        self.hide_card(cx);
-        cx.emit(SceneEditorEvent::OpenEntity(id));
-    }
-
     /// Where to anchor a name's card: the name, or its first character if
     /// the name wraps onto a second row.
     fn anchor_bounds(&self, range: &Range<usize>, cx: &App) -> Option<Bounds<Pixels>> {
@@ -423,7 +405,7 @@ impl SceneEditor {
                 };
                 let id = id.clone();
                 card.cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| this.open_from_card(id.clone(), cx)))
+                    .on_click(cx.listener(move |this, click, _, cx| this.open_from_card(id.clone(), click, cx)))
                     .child(
                         h_flex()
                             .gap_2()
@@ -455,7 +437,7 @@ impl SceneEditor {
                         .rounded(theme.radius)
                         .cursor_pointer()
                         .hover(|s| s.bg(theme.accent))
-                        .on_click(cx.listener(move |this, _, _, cx| this.open_from_card(id.clone(), cx)))
+                        .on_click(cx.listener(move |this, click, _, cx| this.open_from_card(id.clone(), click, cx)))
                         .child(div().font_medium().child(name))
                         .child(div().text_xs().text_color(muted).child(type_name))
                 });

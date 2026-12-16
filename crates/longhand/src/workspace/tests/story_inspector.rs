@@ -143,7 +143,7 @@ fn review_rows(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec
 }
 
 fn open_target(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<BinderRef> {
-    workspace.read_with(cx, |ws, _| ws.open.as_ref().map(|open| open.target.clone()))
+    workspace.read_with(cx, |ws, _| ws.pane.open.as_ref().map(|open| open.target.clone()))
 }
 
 /// Type at the start of the open scene and let it save.
@@ -227,7 +227,7 @@ fn editing_a_scenes_time_and_threads(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     let inspector = workspace.read_with(cx, |ws, _| ws.inspector.clone());
     let mut meta = workspace.read_with(cx, |ws, _| ws.project.scene(&slug("untitled-scene")).unwrap().meta().clone());
-    meta.time = Some(crate::story::time_text::parse("after born + 1w", |_| false).unwrap());
+    meta.time = Some(crate::story::time_text::parse("after born + 1w", &Default::default(), |_| false).unwrap());
     meta.threads = vec![slug("smuggling")];
     inspector.update(cx, |_, cx| cx.emit(InspectorEvent::SceneMetaChanged(meta.clone())));
     cx.run_until_parked();
@@ -258,7 +258,7 @@ fn editing_a_scenes_time_and_threads(cx: &mut TestAppContext) {
 fn a_scene_selected_in_a_story_view_is_inspected_and_edited(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     open(&workspace, BinderRef::View(StoryView::Timeline), cx);
-    let view = workspace.read_with(cx, |ws, _| match &ws.open.as_ref().unwrap().doc {
+    let view = workspace.read_with(cx, |ws, _| match &ws.pane.open.as_ref().unwrap().doc {
         Doc::Timeline(view) => view.clone(),
         _ => panic!("the timeline is open"),
     });
@@ -310,7 +310,7 @@ fn stale_marks_follow_scene_edits_and_mark_up_to_date(cx: &mut TestAppContext) {
 
     // The entity sheet says so, and its Mark up to date clears it.
     open(&workspace, BinderRef::Entity(slug("mara-voss")), cx);
-    let sheet = workspace.read_with(cx, |ws, _| match &ws.open.as_ref().unwrap().doc {
+    let sheet = workspace.read_with(cx, |ws, _| match &ws.pane.open.as_ref().unwrap().doc {
         Doc::Entity(sheet) => sheet.clone(),
         _ => panic!("a sheet is open"),
     });
@@ -428,7 +428,7 @@ fn staleness_follows_changes_from_outside(cx: &mut TestAppContext) {
     workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
     cx.run_until_parked();
     assert_eq!(stale_marks(&workspace, cx), ["entity:mara-voss"]);
-    let sheet = workspace.read_with(cx, |ws, _| match &ws.open.as_ref().unwrap().doc {
+    let sheet = workspace.read_with(cx, |ws, _| match &ws.pane.open.as_ref().unwrap().doc {
         Doc::Entity(sheet) => sheet.clone(),
         _ => panic!("a sheet is open"),
     });

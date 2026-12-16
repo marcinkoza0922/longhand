@@ -62,7 +62,7 @@ fn entity_sheets_are_checked_too(cx: &mut TestAppContext) {
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     workspace.update_in(cx, |ws, window, cx| ws.open_entity(Slug::new("tobin").unwrap(), true, window, cx));
     cx.run_until_parked();
-    let body = workspace.read_with(cx, |ws, cx| match &ws.open.as_ref().unwrap().doc {
+    let body = workspace.read_with(cx, |ws, cx| match &ws.pane.open.as_ref().unwrap().doc {
         Doc::Entity(sheet) => sheet.read(cx).body().clone(),
         _ => panic!("a sheet is open"),
     });

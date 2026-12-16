@@ -9,7 +9,7 @@ use crate::Result;
 /// Binder id prefixes `shot` accepts.
 const ITEM_KINDS: &[&str] = &[
     "scene:", "entity:", "note:", "type:", "event:", "fact:", "thread:", "finding:", "calendar:", "view:", "manual:",
-    "settings:",
+    "settings:", "manuscript:", "section:",
 ];
 
 impl ShotArgs {

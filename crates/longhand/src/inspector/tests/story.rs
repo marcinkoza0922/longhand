@@ -90,7 +90,7 @@ fn the_time_field_reads_text_and_says_whats_wrong(cx: &mut TestAppContext) {
     redraw(cx);
     assert!(cx.debug_bounds("scene-time-shown").is_some(), "the resolved date is shown");
     let mut other = scene("night-market", "Night market");
-    other.meta.time = Some(crate::story::time_text::parse("1157-05 to 1157-07 \"the summer\"", |_| false).unwrap());
+    other.meta.time = Some(crate::story::time_text::parse("1157-05 to 1157-07 \"the summer\"", &Default::default(), |_| false).unwrap());
     show(&inspector, Subject::Scene(other), cx);
     inspector.read_with(cx, |i, cx| assert_eq!(i.time.read(cx).value().as_ref(), "1157-05 to 1157-07 \"the summer\""));
 }

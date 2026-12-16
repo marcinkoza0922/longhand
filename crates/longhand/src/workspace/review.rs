@@ -49,6 +49,7 @@ impl Workspace {
     /// what the Review panel shows. Called by the folder watcher.
     pub(crate) fn review_changed(&mut self, cx: &mut Context<Self>) {
         self.review_dirty = true;
+        self.beside_dirty = true;
         cx.notify();
     }
 
@@ -273,10 +274,10 @@ impl Workspace {
     /// in the status bar, if it can't be saved.
     fn save_open_record(&mut self, cx: &mut Context<Self>) -> bool {
         self.save_now(cx);
-        if matches!(self.save_state, SaveState::Saved) {
+        if matches!(self.pane.save_state, SaveState::Saved) {
             return true;
         }
-        let name = self.open.as_ref().and_then(|open| self.title_of(&open.target)).unwrap_or_default();
+        let name = self.pane.open.as_ref().and_then(|open| self.title_of(&open.target)).unwrap_or_default();
         self.report(format!("“{name}” has edits that can't be saved; resolve them before accepting a change to it.").into(), cx);
         false
     }

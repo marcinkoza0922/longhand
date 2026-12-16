@@ -15,6 +15,15 @@ pub struct UiState {
     pub scene: Option<String>,
     /// The item that was open, as a binder id (`scene:dockside`, `entity:mara-voss`).
     pub item: Option<String>,
+    /// The item in the other pane, with two side by side.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub beside: Option<String>,
+    /// `item` is in the pane on the right.
+    pub lead_right: bool,
+    /// How much of the two panes' width the left one has, once the writer has
+    /// dragged the line between them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pane_split: Option<f32>,
     /// Cursor in that item's prose, as a byte offset into its Markdown.
     pub cursor: usize,
     /// Where the cursor was in each document with prose, by binder id; one
@@ -57,6 +66,8 @@ pub struct UiState {
     pub views: std::collections::BTreeMap<String, toml::Table>,
     /// The view the Story document showed last (`timeline`, `findings`…).
     pub story_view: Option<String>,
+    /// The view of the Manuscript document shown last, by key.
+    pub manuscript_view: Option<String>,
     /// Findings aren't marked in the prose.
     pub hide_findings: bool,
     /// The active revision pass's id (`docs/design/revision-tools.md`).

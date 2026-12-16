@@ -1,11 +1,11 @@
 # Writing
 
-A novel in Longhand is made of **scenes**. Each scene is one file, and its prose is written in a small, readable subset of Markdown. This chapter covers the scene editor; arranging scenes into chapters is in [Structure and the binder](structure.md).
+A novel in Longhand is made of **scenes**. Each scene is one file, and its prose is written in a small, readable subset of Markdown. This chapter covers the scene editor; arranging scenes into chapters is in [Structure and the binder](structure.md), and planning them as cards in [Planning and reading](planning.md).
 
 ## Scenes
 <!-- keywords: metadata, properties, document -->
 
-Open a scene by selecting it in the [binder](structure.md#the-binder) or with **Go to scene…** ({picker::Scenes}). Create one with {workspace::NewScene}: it goes after the selected scene, at the end of the selected chapter, or at the end of the manuscript.
+Open a scene by selecting it in the [binder](structure.md#the-binder) or with **Go to scene…** ({picker::Scenes}). Create one with {workspace::NewScene}: it goes after the selected scene, at the end of the selected chapter, or at the end of the manuscript. When a scene turns out to be two, put the cursor where the second begins and choose [**Split scene here**](planning.md#splitting-and-merging-scenes) from the **Edit** menu.
 
 A scene has prose and a few details about it, which you edit in the [inspector](structure.md#the-inspector):
 
@@ -106,8 +106,9 @@ In the Helix and Vim keymaps the editor is modal: you move and act in normal mod
 Right-click in the text, or press the `Menu` key or {scene_editor::ShowContextMenu}, for a menu of what you can do where the cursor is (a right-click moves the cursor there first, unless you click inside the selection):
 
 - the fixes for a [spelling or grammar issue](annotations.md#fixing-a-problem) under the cursor, and **Add “word” to dictionary** for a misspelling;
-- **Add comment…** and **Suggest a replacement…** on the selection or the word, **Add “name” to Codex…** and **Another name for…** on the selection or a word that isn't linked (see [From a name in your prose](codex.md#from-a-name-in-your-prose)), **Link to entry…**, **Don't link here** and **Go to entry** on a name (see [Link overrides](annotations.md#link-overrides));
-- **Cut** and **Copy** when there is a selection, and **Paste**.
+- **Add comment…** and **Suggest a replacement…** on the selection or the word, **Add “name” to Codex…** and **Another name for…** on the selection or a word that isn't linked (see [From a name in your prose](codex.md#from-a-name-in-your-prose)), **Link to entry…**, **Don't link here**, **Go to entry** and **Open entry to the side** on a name (see [Link overrides](annotations.md#link-overrides));
+- **Cut** and **Copy** when there is a selection, and **Paste**;
+- [**Split scene here**](planning.md#splitting-and-merging-scenes), with text before and after the cursor.
 
 Only what applies is listed: a Codex entry's prose takes no comments, and a word that isn't a name offers no **Go to entry**. Each item shows its key.
 

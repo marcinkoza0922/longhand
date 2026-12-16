@@ -101,8 +101,8 @@ Both places, their search and the reset buttons are built from it.
   a page of its own, not built from the registry
   ([Keymaps](keymaps.md#the-key-binding-editor-milestone-12)).
 - **Startup**: What opens with a project (`[startup] open`: last position,
-  Progress, the timeline, nothing; the corkboard and outline join when they
-  are built). Already designed ([UI](README.md#startup)) but never built;
+  Progress, the timeline, findings, nothing; and since milestone 21 the
+  corkboard and the outline). Already designed ([UI](README.md#startup)) but never built;
   this milestone builds it, with the per-novel override in Novel settings
   (`[startup] open` in `longhand.toml`, read today; its control comes with
   Novel settings). And When Longhand starts (`[startup] launch`: show the

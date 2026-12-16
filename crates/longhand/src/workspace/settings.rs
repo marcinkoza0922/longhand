@@ -11,6 +11,7 @@ use gpui_kit::*;
 use longhand_core::manifest::StartupOpen;
 
 use super::novel_settings::ProjectConfigSource;
+use super::places::Travel;
 use super::{Doc, FocusBinder, OpenDoc, Workspace};
 use crate::binder::BinderRef;
 use crate::picker::Picker;
@@ -27,7 +28,8 @@ impl Workspace {
     /// Open Settings at the page it was left at, searching for `query` if
     /// given. If it is open, search there.
     pub(super) fn open_settings(&mut self, query: Option<&str>, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(Doc::Settings(view)) = self.open.as_ref().map(|open| &open.doc) {
+        self.show_open(&BinderRef::Settings, window, cx);
+        if let Some(Doc::Settings(view)) = self.pane.open.as_ref().map(|open| &open.doc) {
             if let Some(query) = query {
                 view.update(cx, |view, cx| view.set_query(query, window, cx));
             }
@@ -83,6 +85,12 @@ impl Workspace {
 
     /// Back to the editor: what was open before Settings, else the binder.
     fn leave_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.travel(true, true, window, cx) != Travel::Nowhere {
+            return;
+        }
+        if self.beside.is_some() {
+            return self.close_pane(window, cx);
+        }
         let previous = self
             .recent_items
             .iter()

@@ -9,7 +9,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, IconName, IndexPath, Sizable a
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{Match, Picker, PickerItem};
+use super::{Match, PickToSide, Picker, PickerItem};
 use crate::fuzzy;
 
 impl Picker {
@@ -46,7 +46,7 @@ impl Picker {
 }
 
 impl Render for Picker {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let (muted, highlight, border) = (theme.muted_foreground, theme.blue, theme.border);
         let this = cx.entity().downgrade();
@@ -70,7 +70,10 @@ impl Render for Picker {
             }
         };
         let on_confirm = Rc::new(move |index: IndexPath, window: &mut Window, cx: &mut App| {
-            this.update(cx, |picker, cx| picker.pick(index, window, cx)).ok();
+            this.update(cx, |picker, cx| {
+                let to_side = window.modifiers().secondary(cx);
+                picker.pick(index, to_side, window, cx)
+            }).ok();
         });
         let nothing = if self.items.is_empty() { "Nothing here yet." } else { "Nothing found." };
         let mut command = Command::new(&self.state)
@@ -105,6 +108,25 @@ impl Render for Picker {
                     .child(hint.clone())
             });
         }
-        div().key_context("Picker").on_action(cx.listener(Self::on_help)).child(command)
+        if self.on_side.is_some() && !self.groups.is_empty() {
+            let keys = window.highest_precedence_binding_for_action(&PickToSide).map(|key| super::format_binding(&key));
+            let hint = keys.map(|keys| SharedString::from(format!("{keys} opens it to the side")));
+            command = command.footer(move |_, _, _| {
+                div()
+                    .debug_selector(|| "picker-side-hint".into())
+                    .px_3()
+                    .py_2()
+                    .border_t_1()
+                    .border_color(border)
+                    .text_sm()
+                    .text_color(muted)
+                    .children(hint.clone())
+            });
+        }
+        div()
+            .key_context("Picker")
+            .on_action(cx.listener(Self::on_help))
+            .when(self.on_side.is_some(), |this| this.on_action(cx.listener(Self::on_pick_to_side)))
+            .child(command)
     }
 }

@@ -47,7 +47,7 @@ impl Workspace {
         cx.set_global(zoom);
         // The page widens with its text, so lines break where they did and
         // the same text stays at the top.
-        if let Some(editor) = self.prose_editor(cx) {
+        for editor in self.prose_editors(cx) {
             let ratio = f64::from(zoom.percent()) / f64::from(before.percent());
             editor.update(cx, |editor, cx| editor.scale_scroll(ratio, cx));
         }
