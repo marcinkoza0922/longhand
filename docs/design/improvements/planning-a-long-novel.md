@@ -26,5 +26,5 @@ side by side, editing, moving a filtered card and reopening a project.
 For a look at the sample, run
 `cargo xtask shot --keys 'c t f "mara" enter' manuscript:corkboard`.
 
-Chapter synopses and a check for story consequences before a move remain
-proposals in the review.
+Chapter synopses remain a proposal. [Story continuity](story-continuity.md)
+checks what a move would change about the POV’s and reader’s knowledge.

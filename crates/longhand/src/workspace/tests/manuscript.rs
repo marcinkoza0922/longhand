@@ -2,6 +2,7 @@
 //! and moved in them, and the binder's selection going along.
 
 mod planning;
+mod continuity;
 
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px, size};
 use longhand_core::manifest::StartupOpen;
@@ -28,6 +29,10 @@ pub(super) struct Novel<'a> {
 }
 
 impl Novel<'_> {
+    fn drawn(&mut self, selector: &'static str) -> bool {
+        self.cx.debug_bounds(selector).is_some()
+    }
+
     pub(super) fn keys(&mut self, keys: &str) {
         self.cx.simulate_keystrokes(keys);
         self.cx.run_until_parked();

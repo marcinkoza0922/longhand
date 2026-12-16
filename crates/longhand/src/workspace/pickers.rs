@@ -254,7 +254,7 @@ impl Workspace {
         }
     }
 
-    fn scene_label(&self, id: &Slug) -> String {
+    pub(super) fn scene_label(&self, id: &Slug) -> String {
         self.project.scene(id).map(crate::scene_title::label).unwrap_or_else(|| id.to_string())
     }
 

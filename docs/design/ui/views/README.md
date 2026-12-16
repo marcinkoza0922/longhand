@@ -29,7 +29,9 @@ events, facts, threads and calendars.
   [Knowledge matrix](knowledge-matrix.md) and [Thread graph](thread-graph.md).
 - **Inspector.** For a scene: its time (editable, with the resolved
   date), its threads (editable), the events it depicts, and the records
-  based on it (with stale ones marked). For an event, fact or thread:
+  based on it (with stale ones marked). [Story continuity](../../improvements/story-continuity.md)
+  adds the POV and reader at this scene and a review of changed sources.
+  For an event, fact or thread:
   what refers to it.
 - **Review** gains a **Stale** section after the notes: each stale record
   with the scenes that changed; activating one opens it.

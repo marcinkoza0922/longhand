@@ -58,6 +58,7 @@ fn scene(id: &str, title: &str) -> SceneInfo {
         event_threads: Vec::new(),
         depicted: Vec::new(),
         based_on: Vec::new(),
+        continuity: Rc::default(),
         findings: Vec::new(),
         scenes: Rc::new([slug(id), slug("night-market")].into_iter().collect()),
         calendars: Rc::default(),

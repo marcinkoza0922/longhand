@@ -30,6 +30,7 @@ use crate::create::Create;
 use crate::binder::BinderRef;
 
 mod annotations;
+pub(crate) mod continuity;
 mod editing;
 mod finding;
 mod form;
@@ -80,6 +81,7 @@ pub struct SceneInfo {
     /// Records derived from it (`source_hashes`): target, title, kind
     /// ("Event", "Character"), and whether it's stale.
     pub based_on: Vec<(BinderRef, String, String, bool)>,
+    pub continuity: Rc<continuity::SceneContinuity>,
     /// The open findings with a passage in it, and those of deleted scenes
     /// that could be placed here.
     pub findings: Vec<ScenePassageRow>,
@@ -122,6 +124,8 @@ pub enum InspectorEvent {
     /// The writer checked a stale record (an entity, event, fact or
     /// thread) against its changed scenes.
     MarkUpToDate(BinderRef),
+    ReviewFact(Slug),
+    TrackFact { fact: Slug, scene: Slug, track: bool },
 }
 
 pub(crate) const STATUSES: [SceneStatus; 5] =
@@ -147,6 +151,7 @@ impl SelectItem for StatusItem {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Section {
     Scene,
+    Continuity,
     Mentions,
     Ambiguous,
     MentionedIn,
@@ -171,6 +176,7 @@ impl Section {
     fn title(self) -> &'static str {
         match self {
             Self::Scene => "Scene",
+            Self::Continuity => "Continuity",
             Self::Mentions => "Mentioned in this scene",
             Self::Ambiguous => "Ambiguous names",
             Self::MentionedIn => "Mentioned in",
@@ -192,6 +198,7 @@ impl Section {
     fn key(self) -> &'static str {
         match self {
             Self::Scene => "scene",
+            Self::Continuity => "continuity",
             Self::Mentions => "mentions",
             Self::Ambiguous => "ambiguous",
             Self::MentionedIn => "mentioned-in",
@@ -213,6 +220,7 @@ impl Section {
     fn from_key(key: &str) -> Option<Self> {
         let all = [
             Self::Scene,
+            Self::Continuity,
             Self::Mentions,
             Self::Ambiguous,
             Self::MentionedIn,
@@ -281,6 +289,7 @@ impl Colors {
 }
 
 pub struct Inspector {
+    all_facts: bool,
     subject: Subject,
     cards: Cards,
     focus: FocusHandle,
@@ -330,6 +339,7 @@ impl Inspector {
         ];
         Self {
             subject: Subject::None,
+            all_facts: false,
             cards,
             focus: cx.focus_handle(),
             title,

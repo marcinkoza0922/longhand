@@ -100,6 +100,7 @@ impl Workspace {
             | StoryEvent::OpenScene { .. }
             | StoryEvent::SaveFact(_)
             | StoryEvent::MarkUpToDate(_)
+            | StoryEvent::ReviewFact(_)
             | StoryEvent::SceneMeta(_)
             | StoryEvent::PlaceScene { .. }
             | StoryEvent::PickForScene(_)
@@ -130,6 +131,7 @@ impl Workspace {
                 Err(e) => self.report_error(e, cx),
             },
             StoryEvent::MarkUpToDate(record) => self.mark_up_to_date(record.clone(), cx),
+            StoryEvent::ReviewFact(id) => self.review_fact(id, window, cx),
             StoryEvent::Create(create) => self.create_for(create, window, cx),
             StoryEvent::SceneMeta(meta) => {
                 self.inspector_dirty = true;
@@ -137,7 +139,7 @@ impl Workspace {
             }
             StoryEvent::PlaceScene { scene, section, at } => {
                 let landing = Landing::Scene { section: section.clone(), at: *at };
-                self.land(&BinderRef::Scene(scene.clone()), landing, cx);
+                self.land(&BinderRef::Scene(scene.clone()), landing, window, cx);
             }
             StoryEvent::ChooseTime => self.choose_event_time(window, cx),
             StoryEvent::PickForScene(what) => self.pick_for_scene(*what, window, cx),

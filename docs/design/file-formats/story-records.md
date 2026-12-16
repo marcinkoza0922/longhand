@@ -70,7 +70,9 @@ by default the next unused one), `summary`, `events`, `provenance`,
   `human` or `confirmed` record that changes only its hashes is written
   directly (it changes nothing the writer wrote); any other change is a
   proposal, which carries the new hashes.
-- The writer's edits in the app don't touch `source_hashes`. **Mark up to
+- Ordinary edits leave `source_hashes` alone. For a fact the writer can
+  explicitly [track or stop tracking a scene](../improvements/story-continuity.md#reviewing-sources).
+  **Mark up to
   date** (on a stale record) restamps the changed scenes and drops the
   missing ones, without changing provenance.
 

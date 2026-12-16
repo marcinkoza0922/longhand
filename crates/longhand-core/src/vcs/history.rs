@@ -90,6 +90,32 @@ pub fn log(root: &Path, path: Option<&str>, limit: usize) -> Result<Log> {
     Ok(out)
 }
 
+/// Recover the exact prose a fact referred to. The hash is of the
+/// editor text, so skip metadata and decode each distinct blob only once.
+/// As in History, a scene's previous IDs aren't followed.
+pub fn source_prose(root: &Path, scene: &crate::Slug, hash: &str) -> Result<Option<String>> {
+    let repo = gix::open(root).map_err(vcs)?;
+    let Ok(head) = repo.head_id() else { return Ok(None) };
+    let path = format!("{}/{scene}.html", crate::scene::SCENES_DIR);
+    let mut walk = Walk::new(&repo, head.detach())?;
+    let mut blobs = HashSet::new();
+    while let Some(id) = walk.next()? {
+        let tree = repo.find_commit(id).map_err(vcs)?.tree().map_err(vcs)?;
+        let Some(entry) = tree.lookup_entry_by_path(&path).map_err(vcs)? else { continue };
+        if !entry.mode().is_blob() || !blobs.insert(entry.object_id()) {
+            continue;
+        }
+        let blob = entry.object().map_err(vcs)?;
+        if let Ok(text) = std::str::from_utf8(&blob.data)
+            && let Some((_, prose)) = crate::scene::SceneFile::parts(text)
+            && crate::story::stale::prose_hash(&prose) == hash
+        {
+            return Ok(Some(prose));
+        }
+    }
+    Ok(None)
+}
+
 /// HEAD's commit as a full hex id; `None` before the first commit or if
 /// the repository can't be read. Cheap: History checks it to follow
 /// commits made outside the app.

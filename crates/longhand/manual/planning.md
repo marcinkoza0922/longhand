@@ -42,6 +42,22 @@ Choose **Compact** ({manuscript_view::ToggleCompactCards}) to fit more cards on 
 
 Everything else you can do to a scene works on the selected card: rename it, delete it, [merge it with the next](#splitting-and-merging-scenes).
 
+## Checking a move
+<!-- keywords: continuity, preview move, spoilers, reveal, reorder, move anyway -->
+
+If you move a reveal earlier, the reader may already know the secret
+by the time a character asks about it. **Check continuity** shows which
+scenes would change, whose knowledge would change, and the old and new
+answers. It includes scenes hidden by your filters.
+
+The check uses [facts you’ve recorded](story.md#continuity-in-a-scene).
+It runs when you drop a card, move a scene or section in the binder, use
+the move keys, or choose a destination with **Move to**. If nothing
+changes about the answers, the move goes ahead straight away.
+
+Press `Escape` to keep the old order or choose **Move anyway** to go
+ahead. You can undo the move in one step. The prose and facts stay intact.
+
 ## The outline
 <!-- keywords: table, outliner, spreadsheet, columns, sort scenes, scene list, metadata -->
 

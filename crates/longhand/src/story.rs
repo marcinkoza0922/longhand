@@ -47,6 +47,7 @@ pub enum StoryEvent {
     /// Mark a stale record up to date (a record sheet's header button):
     /// restamp the scenes that changed.
     MarkUpToDate(RecordRef),
+    ReviewFact(Slug),
     /// The writer typed the name of something new in a sheet's picker.
     Create(Create),
     /// A scene's details were edited on its card or in its row: shown there

@@ -111,31 +111,26 @@ impl Workspace {
         Ok(())
     }
 
-    pub(super) fn on_move_up(&mut self, _: &MoveItemUp, _: &mut Window, cx: &mut Context<Self>) {
-        self.step(true, cx);
+    pub(super) fn on_move_up(&mut self, _: &MoveItemUp, window: &mut Window, cx: &mut Context<Self>) {
+        self.step(true, window, cx);
     }
 
-    pub(super) fn on_move_down(&mut self, _: &MoveItemDown, _: &mut Window, cx: &mut Context<Self>) {
-        self.step(false, cx);
+    pub(super) fn on_move_down(&mut self, _: &MoveItemDown, window: &mut Window, cx: &mut Context<Self>) {
+        self.step(false, window, cx);
     }
 
-    pub(super) fn step(&mut self, up: bool, cx: &mut Context<Self>) {
+    fn step(&mut self, up: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(item) = self.target(cx) else { return };
-        let Some(change) = self.before_move(&item, cx) else { return };
-        let moved = if let BinderRef::Scene(id) = item {
-            self.project.step_scene(&id, up)
-        } else if let BinderRef::Section(id) = item {
-            self.project.step_section(&id, up)
+        let mut order = self.project.structure.clone();
+        let moved = if let BinderRef::Scene(id) = &item {
+            order.step_scene(id, up, self.project.levels())
+        } else if let BinderRef::Section(id) = &item {
+            order.step_section(id, up, self.project.levels())
         } else {
             return;
         };
-        match moved {
-            Ok(true) => {
-                self.structure_changed(cx);
-                self.record_change(change, cx);
-            }
-            Ok(false) => {}
-            Err(e) => self.report_error(e, cx),
+        if moved {
+            self.preview_move(&item, Ok(order), window, cx);
         }
     }
 

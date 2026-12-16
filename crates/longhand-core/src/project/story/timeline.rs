@@ -1,6 +1,7 @@
 //! What the records add up to: the timeline, knowledge, and story times
 //! resolved against them.
 
+use crate::scene::SceneMeta;
 use crate::story::knowledge::{Knowledge, Order};
 use crate::story::time::{Span, TimeRef, TimeSpec};
 use crate::story::timeline::{SceneTime, Timeline};
@@ -9,9 +10,18 @@ use crate::{Project, Slug};
 impl Project {
     /// Every event's and scene's story time, in story order.
     pub fn timeline(&self) -> Timeline {
+        self.timeline_in(&self.reading_order(), None)
+    }
+
+    /// Include a scene's pending details while editing its date.
+    pub fn timeline_with_scene(&self, meta: &SceneMeta) -> Timeline {
+        self.timeline_in(&self.reading_order(), Some(meta))
+    }
+
+    pub(crate) fn timeline_in(&self, reading: &[Slug], pending: Option<&SceneMeta>) -> Timeline {
         let scenes: Vec<SceneTime<'_>> = (self.scenes.iter())
             .map(|(id, scene)| {
-                let meta = scene.meta();
+                let meta = pending.filter(|m| &m.id == id).unwrap_or_else(|| scene.meta());
                 SceneTime {
                     id,
                     title: &meta.title,
@@ -21,7 +31,7 @@ impl Project {
                 }
             })
             .collect();
-        Timeline::build(&self.story.calendars, &self.story.events, &scenes, &self.reading_order())
+        Timeline::build(&self.story.calendars, &self.story.events, &scenes, reading)
     }
 
     /// Facts placed on the steps of an order.
@@ -66,7 +76,7 @@ impl Project {
     }
 
     /// The placed scenes that exist, in reading order.
-    fn reading_order(&self) -> Vec<Slug> {
+    pub(crate) fn reading_order(&self) -> Vec<Slug> {
         self.structure.scenes().filter(|s| self.scenes.contains_key(*s)).cloned().collect()
     }
 }

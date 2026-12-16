@@ -201,9 +201,9 @@ impl Workspace {
         let before = self.pending_meta.get(&meta.id).or_else(|| self.project.scene(&meta.id).map(|s| s.meta()));
         let Some(before) = before else { return };
         // A new time is resolved at once, beside the field.
-        let retimed = before.time != meta.time;
+        let continuity_changed = before.time != meta.time || before.pov != meta.pov;
         self.pending_meta.insert(meta.id.clone(), meta.clone());
-        if retimed {
+        if continuity_changed {
             self.inspector_dirty = true;
         }
         if self.manuscript().is_some() {

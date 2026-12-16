@@ -29,6 +29,7 @@ pub(super) struct SceneStory {
     pub event_threads: Vec<Slug>,
     pub depicted: Vec<(Slug, String)>,
     pub based_on: Vec<(BinderRef, String, String, bool)>,
+    pub continuity: Rc<crate::inspector::continuity::SceneContinuity>,
     pub scenes: Rc<HashSet<Slug>>,
 }
 
@@ -85,7 +86,7 @@ impl Workspace {
     /// A scene's time, threads, events and the records based on it, with
     /// `meta` as the inspector has it (perhaps not saved yet).
     pub(super) fn scene_story(&self, id: &Slug, meta: &SceneMeta) -> SceneStory {
-        let timeline = self.project.timeline();
+        let timeline = self.project.timeline_with_scene(meta);
         let events = self.project.records::<Event>();
         let mut depicting: Vec<&Event> = events.values().filter(|e| e.depicted_in.contains(id)).collect();
         depicting.sort_by_key(|e| story_position(&timeline, &TimeRef::Event(e.id.clone())));
@@ -133,6 +134,7 @@ impl Workspace {
             event_threads,
             depicted: depicting.iter().map(|e| (e.id.clone(), e.title.clone())).collect(),
             based_on,
+            continuity: Rc::new(self.scene_continuity(meta, &timeline)),
             scenes: Rc::new(self.project.scenes().map(|(id, _)| id.clone()).collect()),
         }
     }
@@ -402,7 +404,9 @@ impl Workspace {
         if self.project.staleness(&record).is_none() {
             return self.report(format!("“{name}” is up to date.").into(), cx);
         }
-        self.save_now(cx);
+        if !self.save_for_continuity(cx) {
+            return;
+        }
         match self.project.mark_up_to_date(&record) {
             Ok(()) => {
                 self.notice = None;
@@ -413,7 +417,11 @@ impl Workspace {
                 } else {
                     self.story_changed(cx);
                 }
-                self.schedule_commit(cx);
+                if matches!(record, RecordRef::Fact(_)) {
+                    self.commit(None, cx);
+                } else {
+                    self.schedule_commit(cx);
+                }
             }
             Err(e) => self.report_error(e, cx),
         }

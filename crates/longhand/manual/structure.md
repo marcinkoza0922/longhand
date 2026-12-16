@@ -19,6 +19,8 @@ The manuscript is scenes in chapters, and chapters, if you like, in parts. You b
 
 Or use the pointer: the [**+** on a row](#adding-from-the-binder) adds to it, and scenes, chapters and parts can be [dragged](#dragging).
 
+If a move would change what a POV character or the reader knows, [check the preview](planning.md#checking-a-move) before deciding.
+
 These act on the selection in the binder, which follows the open scene. A new scene opens ready to type in. You can leave the title blank. After a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to scene…**. Giving the scene a title replaces that label. Clear the title to show the opening words again.
 
 **Moving.** A scene moved up from the top of its chapter goes to the end of the previous chapter, and moved down from the bottom, to the start of the next. A chapter moves the same way among parts, stopping between two parts on its way if chapters may stand on their own. A part takes everything in it along. Moving and deleting only work from the binder's tree (with the keyboard in it) or from the [corkboard and the outline](planning.md), so they can't happen by accident while you write.
@@ -132,11 +134,12 @@ The inspector shows the details of what is open. With a story view, the corkboar
   - **Time** is written as text, such as `14 March 1182` or `after the-wedding + 2d`, or [chosen in a panel](story.md#choosing-a-date) with the button beside it. The date it means is shown under the field; see [The story](story.md#times).
   - **Threads** are chips: click one to open the thread, × to take the scene out of it, **Add…** to pick another or make one.
   - A field that some scene of the novel uses is always shown, in every scene, so once you set one goal you never have to look for it. **More** stays open until you choose **Less**.
+- [**Continuity**](story.md#continuity-in-a-scene) compares what the POV character and reader know, with links to where they learned it.
 - **Findings**: the open [findings](story.md#findings) with a passage in the scene, when there are any. Click one to go to its text; one whose text is gone has **Place at selection**.
 - **Mentioned in this scene**: the Codex entries the prose names, grouped by type, with how often. Click one to open it.
 - **Ambiguous names**: names that more than one entry uses, which aren't linked automatically. See [The Codex](codex.md).
 - **Comments & suggestions**, **Orphaned** and **Closed**: the scene's annotations. See [comments and suggestions](annotations.md#comments-and-suggestions).
-- **Events shown** and **Based on this scene**: the events the scene depicts and what an agent wrote from it, with stale ones marked.
+- **Events shown** and **Based on this scene** list the events the scene depicts and what uses it as a source, with stale items marked.
 
 **For a Codex entry:** whether it is stale, the scenes that mention it, in reading order (**Mentioned in**), and what refers to it (**Referenced by**).
 

@@ -44,10 +44,6 @@ impl Novel<'_> {
         assert_eq!(rows(self.cx).first().map(String::as_str), Some(label));
         self.keys("enter");
     }
-
-    fn drawn(&mut self, selector: &'static str) -> bool {
-        self.cx.debug_bounds(selector).is_some()
-    }
 }
 
 #[gpui::test]

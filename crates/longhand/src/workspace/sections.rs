@@ -204,9 +204,9 @@ impl Workspace {
         Picker::open(
             format!("Move “{title}” to…"),
             items,
-            move |ix, _, cx| {
+            move |ix, window, cx| {
                 let Some(place) = places.get(ix) else { return };
-                this.update(cx, |ws, cx| ws.move_into(&moving, place.as_ref(), cx)).ok(); // gone with its window
+                this.update(cx, |ws, cx| ws.move_into(&moving, place.as_ref(), window, cx)).ok(); // gone with its window
             },
             window,
             cx,
@@ -214,22 +214,24 @@ impl Workspace {
     }
 
     /// Move a scene or a section to the end of section `into`.
-    fn move_into(&mut self, moving: &BinderRef, into: Option<&Slug>, cx: &mut Context<Self>) {
-        let Some(change) = self.before_move(moving, cx) else { return };
-        let moved = match (moving, into) {
+    pub(super) fn move_into(
+        &mut self,
+        moving: &BinderRef,
+        into: Option<&Slug>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let proposed = match (moving, into) {
             (BinderRef::Scene(scene), Some(into)) => {
                 let end = self.project.structure.section(into).map_or(0, |s| s.scenes.len());
-                self.project.place_scene(scene, Some((into, end)))
+                self.project.plan_scene_placement(scene, Some((into, end)))
             }
-            (BinderRef::Section(section), into) => self.project.move_section(section, into),
+            (BinderRef::Section(section), into) => {
+                let mut order = self.project.structure.clone();
+                order.move_section(section, into, self.project.levels()).map(|()| order)
+            }
             _ => return,
         };
-        match moved {
-            Ok(()) => {
-                self.structure_changed(cx);
-                self.record_change(change, cx);
-            }
-            Err(e) => self.report_error(e, cx),
-        }
+        self.preview_move(moving, proposed, window, cx);
     }
 }

@@ -316,6 +316,33 @@ Vim). {timeline_view::OpenSelected} opens the selected event or scene, and
 Escape goes back to the binder. A click selects a row; a double click
 opens it. The inspector shows the selected row.
 
+## Continuity in a scene
+<!-- keywords: POV, point of view, dramatic irony, secrets, reveal, reader, flashback, who knows what, evidence, track this scene -->
+
+Does Mara already know who her father is? Open a scene or select it on the
+corkboard or outline. Once the novel has a [fact](#event-fact-and-thread-forms),
+**Continuity** in the [inspector](structure.md#the-inspector) shows what
+the POV character and **The reader** know through that scene.
+
+In the sample novel, open *The Audience*. Mara suspects the truth.
+The reader knows it. Click *The Summer House* under the reader’s answer
+to revisit the reveal. Click the statement to edit the fact.
+
+- The POV follows story time. If the scene has no usable date, Longhand
+  says so and uses manuscript order. Choose a POV to see their answer.
+- The reader follows manuscript order, even in a flashback. An event
+  counts at the first scene that shows it. An unplaced scene has no
+  reading position.
+- **Unknown** means there’s no answer on file or a change can’t be placed.
+  **Unaware** means there is a history and the person doesn’t know yet.
+  **Conflicting states** means two different answers took effect at the
+  same step. Check the changes in the fact’s form.
+
+The first three facts give priority to changes here, conflicts and stale
+facts. Choose **Show all** for the rest. To try this with your own novel,
+create a fact and give the character and **The reader** their own changes.
+An agent is optional.
+
 ## The knowledge matrix
 <!-- keywords: who knows what, secrets, reveals, clues -->
 
@@ -490,7 +517,12 @@ the finding says so: the scene's inspector lists it under **Findings**,
 where **Place at selection** attaches it to the text you have selected.
 
 ## Staleness
-<!-- keywords: stale records, out of date, outdated, needs update -->
+<!-- keywords: stale records, out of date, outdated, needs update, review changes, still correct, track this scene, source -->
+
+To keep a fact tied to a passage you wrote, open the scene and choose
+**Track this scene** under the fact in [Continuity](#continuity-in-a-scene).
+Longhand remembers the whole scene as a source. **Stop tracking** removes
+that link. Neither changes when a character learns the fact.
 
 When an agent writes an entry, event, fact or thread from your scenes, it
 keeps note of the text of those scenes. If you then change one of them, what
@@ -498,6 +530,17 @@ it wrote is **stale**: it may no longer match what you wrote. It is marked
 "● stale" in the binder and listed in the Stale section of
 [Review](agents.md#review); its form and the inspector name the scenes that
 changed.
+
+For a stale fact, choose **Review changes** in the inspector or the fact’s
+form. Lines marked − show the earlier text and + shows the current draft.
+If Longhand can’t find the earlier version in the scene’s history, it says
+so. **Open scene** takes you to the draft. **Edit fact** opens the form.
+Both leave the warning in place.
+
+If the fact still holds, **Still correct** marks all its sources up to
+date and drops links to deleted scenes. Tracking a scene or marking a
+fact up to date saves a local checkpoint for future comparisons. Reviewing
+the sources leaves the fact’s authorship alone.
 
 Check it against those scenes and fix what needs fixing. Then **Mark up to
 date** ({workspace::MarkUpToDate}), also a button on the form, tells

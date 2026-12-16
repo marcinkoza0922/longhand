@@ -267,18 +267,25 @@ impl Project {
     /// Place a scene at `index` in `chapter`, or take it out of the
     /// manuscript (keeping its file) with `None`.
     pub fn place_scene(&mut self, id: &Slug, target: Option<(&Slug, usize)>) -> Result<()> {
+        let structure = self.plan_scene_placement(id, target)?;
+        self.set_structure(structure)
+    }
+
+    /// Preview a placement using the same checks and indices as a move.
+    pub fn plan_scene_placement(&self, id: &Slug, target: Option<(&Slug, usize)>) -> Result<crate::structure::Structure> {
         if !self.scenes.contains_key(id) {
             return Err(no_scene(id));
         }
         if let Some((chapter, _)) = target {
             self.scene_holder(chapter)?;
         }
-        self.structure.unplace(id);
+        let mut structure = self.structure.clone();
+        structure.unplace(id);
         if let Some((chapter, index)) = target {
-            let scenes = &mut self.structure.section_mut(chapter).expect("checked").scenes;
+            let scenes = &mut structure.section_mut(chapter).expect("checked").scenes;
             scenes.insert(index.min(scenes.len()), id.clone());
         }
-        self.save_structure()
+        Ok(structure)
     }
 
     /// Delete a scene's file and its annotations file, and remove it from
