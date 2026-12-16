@@ -95,7 +95,8 @@ the three back.
 
 To put an entry in a group:
 
-- choose the group beside the type at the top of its sheet;
+- [drag it](structure.md#dragging) onto the group in the binder;
+- or choose the group beside the type at the top of its sheet;
 - or run **Move to group…** from the binder's context menu, or **Move entity
   to group…** from the command palette;
 - or make it there: **New entity…** with a group, or an entry in one,

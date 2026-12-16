@@ -23,6 +23,33 @@ view. In live preview and rendered views, motions count visible characters.
 > prose, hidden markers and inline decorations, and whether a custom prose
 > editor component is needed.
 
+A novel opens in live preview until the writer chooses a view for it, which
+it then keeps (milestone 18; it was Source). Live preview rather than
+Rendered, because the marks appear where the writer is typing, so nothing is
+hidden for good. `[editor] view` in `config.toml` is the view for novels
+with none chosen (Settings › Editor › **View for new novels**). `.txt` notes
+always open in Source.
+
+### Going back to a document
+
+Going to another document and back finds the editor as it was left: undo
+history, selection and scroll (milestone 18). It is for scenes, entity
+sheets and notes; the story views keep their own place.
+
+- **20 editors are kept**, the ones left longest ago going first. A novel's
+  scenes are small, so the number only bounds what a long session holds.
+- **Changes made meanwhile** (Replace all, a restored version, an agent, an
+  edit on disk) don't need to know about kept editors. A document is saved
+  before another replaces it, so a kept editor holds what the project did;
+  one whose text or fields differ when it is shown again is dropped, and the
+  document opens anew at the cursor it was left at. So **a change from
+  outside clears the undo history**: undoing into a text that was replaced
+  would bring back what an agent or another program changed, unseen.
+- Links, annotations and spelling are brought up to date when it is shown.
+- **After a restart** only the cursor is there, one for each document, in
+  the UI state. The view scrolls to it.
+- Renaming, moving or changing the ID of a document takes its editor along.
+
 ### Gutter, overview ruler and spacing
 
 Milestone 1 built all three views on GPUI Kit's `TextareaState`, then the

@@ -1,14 +1,13 @@
-//! What the binder needs for Notes: which of its folders are expanded, the
-//! line above it, and its menu.
+//! What the binder needs for Notes: which of its folders are expanded, and
+//! the line above it.
 
 use std::collections::HashMap;
 
 use gpui_kit::component::h_flex;
 use gpui_kit::component::list::ListItem;
-use gpui_kit::component::menu::PopupMenu;
 use gpui_kit::*;
 
-use super::{NewNote, NewNoteFolder, NewNoteFromTemplate, Workspace};
+use super::Workspace;
 use crate::binder::{self, BinderRef};
 
 /// Which rows of Notes the writer expanded or collapsed, by id: its folders
@@ -47,11 +46,4 @@ pub(in crate::workspace) fn divider(ix: usize, color: Hsla) -> ListItem {
             .h(rems(1.25))
             .child(div().w_full().h(px(1.)).bg(color)),
     )
-}
-
-/// The binder's items that make something in Notes.
-pub(in crate::workspace) fn new_note_items(menu: PopupMenu) -> PopupMenu {
-    menu.menu("New note…", Box::new(NewNote))
-        .menu("New note from template…", Box::new(NewNoteFromTemplate))
-        .menu("New folder…", Box::new(NewNoteFolder))
 }

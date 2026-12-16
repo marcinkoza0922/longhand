@@ -5,7 +5,8 @@
 
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::note::{NOTE_KEYS, NotePath};
+use longhand_core::entity::EntityType;
+use longhand_core::note::{NOTE_KEYS, NoteMeta, NotePath};
 
 use super::doc::NoteDoc;
 use super::{Doc, FocusEditor, OpenDoc, Workspace};
@@ -18,7 +19,7 @@ mod codex_moves;
 mod deleting;
 mod rows;
 pub(super) use codex_moves::left_behind;
-pub(super) use rows::{ExpandedNotes, divider, new_note_items};
+pub(super) use rows::{ExpandedNotes, divider};
 
 actions!(
     workspace,
@@ -68,23 +69,21 @@ impl Workspace {
         if !self.may_open(move |this, window, cx| this.open_note(again, focus, window, cx), window, cx) {
             return;
         }
+        if self.resume(&target, focus, window, cx) {
+            return;
+        }
         let Some(note) = self.project.note(&path) else { return };
         let prose = note.prose().to_owned();
         let (links, checker) = (self.links(None), self.checker.clone());
         let (doc, subscription) = match note.meta().cloned() {
             None => {
-                let view = if path.is_plain_text() { ViewMode::Source } else { self.view_mode };
+                let view = self.view_for(&target);
                 let editor = cx.new(|cx| SceneEditor::new(&prose, view, window, cx));
                 let subscription = cx.subscribe_in(&editor, window, Self::on_note_event);
                 (NoteDoc::Text(editor), subscription)
             }
             Some(meta) => {
-                let mut ty = meta.kind().and_then(|kind| self.project.entity_type(&kind)).cloned();
-                // A note needs these keys for itself: such a field shows
-                // with the others, read-only.
-                if let Some(ty) = &mut ty {
-                    ty.fields.retain(|field| !NOTE_KEYS.contains(&field.key.as_str()));
-                }
+                let ty = self.note_type(&meta);
                 let (fields, cards, view) = (meta.as_entity(path.name()), self.cards.clone(), self.view_mode);
                 let template = meta.template.clone();
                 let sheet = cx.new(|cx| {
@@ -100,10 +99,27 @@ impl Workspace {
             body.set_links(Some(links), cx);
             body.set_checker(checker, cx);
         });
+        self.restore_cursor(&target, &doc.body(cx), window, cx);
         if focus {
             doc.focus(window, cx);
         }
         self.set_open(OpenDoc { target, doc: Doc::Note(doc), _subscription: subscription }, cx);
+    }
+
+    /// The type whose fields a note with a template shows.
+    pub(super) fn note_type(&self, meta: &NoteMeta) -> Option<EntityType> {
+        let mut ty = self.project.entity_type(&meta.kind()?)?.clone();
+        // A note needs these keys for itself: such a field shows with the
+        // others, read-only.
+        ty.fields.retain(|field| !NOTE_KEYS.contains(&field.key.as_str()));
+        Some(ty)
+    }
+
+    /// The view a document with prose opens in: a plain text note's is
+    /// Source, whatever the others are in.
+    pub(super) fn view_for(&self, item: &BinderRef) -> ViewMode {
+        let plain = matches!(item, BinderRef::Note(path) if path.is_plain_text());
+        if plain { ViewMode::Source } else { self.view_mode }
     }
 
     fn on_note_event(
@@ -335,12 +351,17 @@ impl Workspace {
         }
         let title = format!("Move “{}” to…", moving.name());
         self.pick_folder(title, places, window, cx, move |this, folder, _, cx| {
-            this.save_now(cx);
-            match this.project.move_note(&moving, folder.as_ref()) {
-                Ok(new) => this.note_moved(&moving, &new, cx),
-                Err(e) => this.report_error(e, cx),
-            }
+            this.move_note_into(&moving, folder.as_ref(), cx);
         });
+    }
+
+    /// Move a note or a folder into `folder`, or to the top of Notes.
+    pub(super) fn move_note_into(&mut self, moving: &NotePath, folder: Option<&NotePath>, cx: &mut Context<Self>) {
+        self.save_now(cx);
+        match self.project.move_note(moving, folder) {
+            Ok(new) => self.note_moved(moving, &new, cx),
+            Err(e) => self.report_error(e, cx),
+        }
     }
 
     /// Pick one of `places`: folders of Notes, or (`None`) its top.
@@ -394,6 +415,7 @@ impl Workspace {
                 sheet.update(cx, |sheet, cx| sheet.set_note_name(name, cx));
             }
         }
+        self.kept.follow(moved);
         let follow = |id: &str| BinderRef::parse(id).as_ref().and_then(moved).map(|item| item.id());
         for id in &mut self.recent_items {
             if let Some(new) = follow(id) {

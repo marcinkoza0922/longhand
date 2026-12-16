@@ -169,13 +169,7 @@ impl Structure {
     pub fn move_section(&mut self, id: &Slug, into: Option<&Slug>, levels: &Levels) -> Result<()> {
         let section = self.section(id).ok_or_else(|| no_section(id))?;
         let target = into.map(|into| self.section(into).ok_or_else(|| no_section(into))).transpose()?;
-        if !levels.allows(target.map(|t| &t.level), &section.level) {
-            let name = levels.get(&section.level).map_or_else(|| section.level.to_string(), |l| l.lower());
-            return Err(Error::Invalid(match target {
-                Some(target) => format!("a {name} can't be in {}", target.title),
-                None => format!("a {name} can't stand on its own"),
-            }));
-        }
+        check_allowed(section, target, levels)?;
         let top = self.ancestors(id).first().map(|s| s.id.clone());
         if into.is_none() && top.is_none() {
             return Ok(());
@@ -186,6 +180,33 @@ impl Structure {
         // Only a section inside itself isn't there any more.
         let after = after.ok_or_else(|| Error::Invalid(format!("{id} can't be moved into itself")))?;
         rest.insert(Place { parent: into.map(|_| after.start), at: after.end }, taken);
+        *self = rest;
+        Ok(())
+    }
+
+    /// Whether section `id` can be moved next to section `beside`, into the
+    /// one that is in: its level is allowed there, and `beside` isn't in it.
+    pub fn can_be_beside(&self, id: &Slug, beside: &Slug, levels: &Levels) -> bool {
+        let Some(section) = self.section(id) else { return false };
+        let around = self.ancestors(beside);
+        self.section(beside).is_some()
+            && beside != id
+            && around.iter().all(|s| &s.id != id)
+            && levels.allows(around.last().map(|s| &s.level), &section.level)
+    }
+
+    /// Move a section, with everything in it, to right before section
+    /// `beside`, or to right after it and what is in it.
+    pub fn move_section_beside(&mut self, id: &Slug, beside: &Slug, after: bool, levels: &Levels) -> Result<()> {
+        let section = self.section(id).ok_or_else(|| no_section(id))?;
+        self.section(beside).ok_or_else(|| no_section(beside))?;
+        check_allowed(section, self.ancestors(beside).last().copied(), levels)?;
+        let mut rest = self.clone();
+        let (_, taken) = rest.take(id).ok_or_else(|| no_section(id))?;
+        // Only a section inside itself isn't there any more.
+        let range = rest.subtree(beside).ok_or_else(|| Error::Invalid(format!("{id} can't be moved into itself")))?;
+        let parent = rest.parents().get(range.start).copied().flatten();
+        rest.insert(Place { parent, at: if after { range.end } else { range.start } }, taken);
         *self = rest;
         Ok(())
     }
@@ -276,4 +297,17 @@ impl Structure {
 
 pub(crate) fn no_section(id: &Slug) -> Error {
     Error::Invalid(format!("no section {id}"))
+}
+
+/// An error if the levels don't let `section` be directly in `parent`, or
+/// with `None`, in no other.
+fn check_allowed(section: &Section, parent: Option<&Section>, levels: &Levels) -> Result<()> {
+    if levels.allows(parent.map(|p| &p.level), &section.level) {
+        return Ok(());
+    }
+    let name = levels.get(&section.level).map_or_else(|| section.level.to_string(), |l| l.lower());
+    Err(Error::Invalid(match parent {
+        Some(parent) => format!("a {name} can't be in {}", parent.title),
+        None => format!("a {name} can't stand on its own"),
+    }))
 }

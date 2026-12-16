@@ -136,6 +136,22 @@ pub(super) const SETTINGS: &[Setting] = &[
     },
     Setting {
         scope: Scope::Config,
+        key: "editor.view",
+        page: EDITOR,
+        group: "Writing",
+        name: "View for new novels",
+        description: "How a novel's text shows until you choose a view for it. Each novel remembers its own.",
+        keywords: &["source", "live preview", "rendered", "markdown", "wysiwyg", "markers"],
+        control: Control::Choice(&[
+            Choice { label: "Live preview", value: Lit::Str("preview") },
+            Choice { label: "Rendered", value: Lit::Str("rendered") },
+            Choice { label: "Source", value: Lit::Str("source") },
+        ]),
+        default: Lit::Str("preview"),
+        manual: "writing.md#the-three-views",
+    },
+    Setting {
+        scope: Scope::Config,
         key: "focus.fullscreen",
         page: EDITOR,
         group: "Focus mode",

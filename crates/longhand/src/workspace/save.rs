@@ -283,6 +283,7 @@ impl Workspace {
             scene: self.open_scene_id().map(|id| id.to_string()),
             item,
             cursor,
+            cursors: self.kept_cursors(cx),
             view: Some(self.view_mode.key().to_owned()),
             hide_binder: !show_binder,
             hide_inspector: !show_inspector,
@@ -343,6 +344,6 @@ impl From<Error> for SaveError {
 }
 
 /// Whether two type definitions would write the same file.
-fn same_type(a: &longhand_core::entity::EntityType, b: &longhand_core::entity::EntityType) -> bool {
+pub(super) fn same_type(a: &longhand_core::entity::EntityType, b: &longhand_core::entity::EntityType) -> bool {
     toml::to_string(a).ok() == toml::to_string(b).ok()
 }

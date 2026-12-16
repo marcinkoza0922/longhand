@@ -1,0 +1,218 @@
+//! Where a row dragged in the binder would land, and putting it there.
+//!
+//! Scenes and sections have an order, so they land between rows or in a
+//! section; entries and notes are sorted by name, so they land only *in* a
+//! group or a folder. Where nothing would change, or the novel's levels don't
+//! allow it, there is no landing, and so no mark.
+
+use gpui_kit::*;
+use longhand_core::Slug;
+use longhand_core::note::NotePath;
+
+use super::super::Workspace;
+use super::dragging::Mark;
+use crate::binder::{self, BinderRef};
+
+/// The row under the pointer.
+pub(super) struct Over {
+    pub(super) row: SharedString,
+    /// How far down the row, from 0 to 1.
+    pub(super) down: f32,
+    pub(super) folded: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Landing {
+    /// A scene, at this place in a section once it is out of where it was.
+    Scene { section: Slug, at: usize },
+    /// A section, before or after another and what is in it.
+    Beside { section: Slug, after: bool },
+    /// A section, at the end of what is in another.
+    Into(Slug),
+    /// An entry, in a group of its type or in none.
+    Group(Option<Slug>),
+    /// A note or a folder, in a folder or at the top of Notes.
+    Folder(Option<NotePath>),
+}
+
+/// A landing, the row its mark is on, and the mark.
+type Marked = (Landing, SharedString, Mark);
+
+impl Workspace {
+    pub(super) fn can_drag(item: &BinderRef) -> bool {
+        matches!(
+            item,
+            BinderRef::Scene(_)
+                | BinderRef::Section(_)
+                | BinderRef::Entity(_)
+                | BinderRef::Note(_)
+                | BinderRef::NoteFolder(_)
+        )
+    }
+
+    /// Where `item` would land if it were dropped at `over`.
+    pub(super) fn landing(&self, item: &BinderRef, over: &Over, cx: &App) -> Option<Marked> {
+        // The order isn't all in view, so nothing lands between rows.
+        let filtered = !self.binder_filter.read(cx).value().trim().is_empty();
+        let at = BinderRef::parse(&over.row);
+        let landing = if let BinderRef::Scene(scene) = item {
+            self.scene_landing(scene, at?, over, cx)
+        } else if let BinderRef::Section(section) = item {
+            self.section_landing(section, &at?, over, cx)
+        } else if let BinderRef::Entity(entity) = item {
+            self.entity_landing(entity, at?)
+        } else if let BinderRef::Note(path) | BinderRef::NoteFolder(path) = item {
+            self.note_landing(path, at, over)
+        } else {
+            None
+        };
+        landing.filter(|(_, _, mark)| !filtered || *mark == Mark::Into)
+    }
+
+    fn scene_landing(&self, scene: &Slug, at: BinderRef, over: &Over, cx: &App) -> Option<Marked> {
+        let structure = &self.project.structure;
+        let from = structure.section_of(scene).map(|s| (s.id.clone(), s.scenes.iter().position(|id| id == scene)));
+        let (section, at, mark) = if let BinderRef::Section(id) = at {
+            let section = structure.section(&id).filter(|s| self.project.levels().is_lowest(&s.level))?;
+            let others = section.scenes.iter().filter(|id| *id != scene).count();
+            (id, others, Mark::Into)
+        } else if let BinderRef::Scene(id) = at {
+            let section = structure.section_of(&id)?;
+            let before = over.down < 0.5;
+            // Counted without the scene itself, which leaves its place first.
+            let ix = section.scenes.iter().filter(|other| *other != scene).position(|other| *other == id)?;
+            let depth = self.depth_of(&over.row, cx);
+            let mark = if before { Mark::Above { depth } } else { Mark::Below { depth } };
+            (section.id.clone(), if before { ix } else { ix + 1 }, mark)
+        } else {
+            return None;
+        };
+        let stays = from == Some((section.clone(), Some(at)));
+        (!stays).then(|| (Landing::Scene { section, at }, over.row.clone(), mark))
+    }
+
+    /// On a section's own row, its upper half is before it and its lower half
+    /// after it, or in it if it can be. Anywhere in what it holds is after it:
+    /// a chapter is mostly its scenes, so that is where the pointer is.
+    fn section_landing(&self, moving: &Slug, at: &BinderRef, over: &Over, cx: &App) -> Option<Marked> {
+        let (structure, levels) = (&self.project.structure, self.project.levels());
+        let own = if let BinderRef::Section(id) = at { Some(id.clone()) } else { None };
+        let row = if let BinderRef::Scene(scene) = at {
+            structure.section_of(scene)?
+        } else {
+            structure.section(own.as_ref()?)?
+        };
+        let around = structure.ancestors(&row.id);
+        if &row.id == moving || around.iter().any(|s| &s.id == moving) {
+            return None;
+        }
+        let level = &structure.section(moving)?.level;
+        let parent = structure.ancestors(moving).last().map(|s| s.id.clone());
+        let beside = [row].into_iter().chain(around.iter().rev().copied());
+        let beside = beside.map(|s| &s.id).find(|id| structure.can_be_beside(moving, id, levels));
+        let on_own_row = own.is_some() && beside == Some(&row.id);
+        let landing = if own.is_some() && levels.allows(Some(&row.level), level) && (!on_own_row || over.down >= 0.25) {
+            let last = structure.sections.iter().rfind(|s| s.parent.as_ref() == Some(&row.id));
+            let stays = parent.as_ref() == Some(&row.id) && last.is_some_and(|s| &s.id == moving);
+            (!stays).then(|| (Landing::Into(row.id.clone()), over.row.clone(), Mark::Into))
+        } else {
+            let section = beside?.clone();
+            let after = !on_own_row || over.down >= 0.5;
+            let row = BinderRef::Section(section.clone()).id();
+            let depth = self.depth_of(&row, cx);
+            let below = || (self.last_row_in(row.clone(), cx), Mark::Below { depth });
+            let (row, mark) = if after { below() } else { (row, Mark::Above { depth }) };
+            Some((Landing::Beside { section, after }, row, mark))
+        };
+        landing.filter(|(landing, ..)| {
+            let Landing::Beside { section, after } = landing else { return true };
+            let mut moved = structure.clone();
+            moved.move_section_beside(moving, section, *after, levels).is_ok() && moved != *structure
+        })
+    }
+
+    fn depth_of(&self, row: &SharedString, cx: &App) -> usize {
+        let tree = self.binder.read(cx);
+        tree.index_of(row).and_then(|ix| tree.entry(ix)).map_or(0, |entry| entry.depth())
+    }
+
+    /// The last row shown of those in `row`, or the row itself.
+    fn last_row_in(&self, row: SharedString, cx: &App) -> SharedString {
+        let tree = self.binder.read(cx);
+        let Some(ix) = tree.index_of(&row) else { return row };
+        let depth = self.depth_of(&row, cx);
+        let inside = (ix + 1..).map_while(|ix| tree.entry(ix)).take_while(|entry| entry.depth() > depth);
+        inside.last().map_or(row, |entry| entry.item().id.clone())
+    }
+
+    fn entity_landing(&self, entity: &Slug, at: BinderRef) -> Option<Marked> {
+        let of = |id: &Slug| {
+            let meta = self.project.entity(id)?.meta();
+            let group = self.project.entity_type(&meta.kind)?.group_of(meta).map(|group| group.id.clone());
+            Some((meta.kind.clone(), group))
+        };
+        let (kind, group) = of(entity)?;
+        // On another entry: in the group that one is in.
+        let (onto, into) = if let BinderRef::EntityGroup { kind, group } = at {
+            (kind, Some(group))
+        } else if let BinderRef::EntityType(kind) = at {
+            (kind, None)
+        } else if let BinderRef::Entity(other) = at {
+            of(&other)?
+        } else {
+            return None;
+        };
+        if onto != kind || into == group {
+            return None;
+        }
+        let row = match &into {
+            Some(group) => BinderRef::EntityGroup { kind, group: group.clone() },
+            None => BinderRef::EntityType(kind),
+        };
+        Some((Landing::Group(into), row.id(), Mark::Into))
+    }
+
+    fn note_landing(&self, path: &NotePath, at: Option<BinderRef>, over: &Over) -> Option<Marked> {
+        // On a note: in the folder that one is in.
+        let into = if over.row == binder::NOTES.id() {
+            None
+        } else if let Some(BinderRef::NoteFolder(folder)) = at {
+            Some(folder)
+        } else if let Some(BinderRef::Note(note)) = at {
+            note.parent()
+        } else {
+            return None;
+        };
+        let inside = into.as_ref().is_some_and(|into| into == path || into.is_in(path));
+        if inside || path.parent() == into {
+            return None;
+        }
+        let row = into.clone().map_or(binder::NOTES, BinderRef::NoteFolder);
+        Some((Landing::Folder(into), row.id(), Mark::Into))
+    }
+
+    /// Put `item` where it was dropped.
+    pub(super) fn land(&mut self, item: &BinderRef, landing: Landing, cx: &mut Context<Self>) {
+        let moved = match (item, landing) {
+            (BinderRef::Scene(scene), Landing::Scene { section, at }) => {
+                self.project.place_scene(scene, Some((&section, at)))
+            }
+            (BinderRef::Section(moving), Landing::Beside { section, after }) => {
+                self.project.move_section_beside(moving, &section, after)
+            }
+            (BinderRef::Section(moving), Landing::Into(section)) => self.project.move_section(moving, Some(&section)),
+            (BinderRef::Entity(entity), Landing::Group(group)) => return self.move_to_group(entity, group, cx),
+            (BinderRef::Note(path) | BinderRef::NoteFolder(path), Landing::Folder(folder)) => {
+                return self.move_note_into(path, folder.as_ref(), cx);
+            }
+            _ => return,
+        };
+        match moved {
+            Ok(()) => {
+                self.structure_changed(cx);
+                self.select_in_binder(item, cx);
+            }
+            Err(e) => self.report_error(e, cx),
+        }
+    }
+}

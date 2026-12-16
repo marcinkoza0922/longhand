@@ -250,7 +250,9 @@ fn a_small_window_still_has_room_for_the_editor(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_desk_focuses_and_scrolls_the_sheet(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
-    cx.simulate_input(&"A line.\n\n".repeat(200));
+    // Pasted: typing this much takes most of a minute.
+    cx.write_to_clipboard(gpui::ClipboardItem::new_string("A line.\n\n".repeat(200)));
+    keys(cx, "ctrl-v");
     select(&workspace, 3..3, cx);
     draw(cx);
     let sheet = bounds(cx, "sheet");

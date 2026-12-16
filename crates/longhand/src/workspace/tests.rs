@@ -84,12 +84,8 @@ fn three_views_hide_markers_differently(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     cx.simulate_input("A *quiet* day.\n\nNext.");
     cx.run_until_parked();
-    assert_eq!(token_count(&workspace, cx), 0, "source shows every marker");
-
-    cx.simulate_keystrokes("ctrl-e");
-    cx.run_until_parked();
     workspace.read_with(cx, |ws, cx| {
-        assert_eq!(ws.view_mode, ViewMode::Preview);
+        assert_eq!(ws.view_mode, ViewMode::Preview, "a new novel starts in live preview");
         assert_eq!(ws.scene_editor().unwrap().read(cx).view(), ViewMode::Preview);
     });
     assert_eq!(token_count(&workspace, cx), 2, "preview hides markers away from the cursor");
@@ -103,7 +99,7 @@ fn three_views_hide_markers_differently(cx: &mut TestAppContext) {
 
     cx.simulate_keystrokes("ctrl-e");
     cx.run_until_parked();
-    assert_eq!(token_count(&workspace, cx), 0);
+    assert_eq!(token_count(&workspace, cx), 0, "source shows every marker");
     assert_eq!(editor_text(&workspace, cx), "A *quiet* day.\n\nNext.", "views never change the text");
 }
 
@@ -207,7 +203,7 @@ fn restores_scene_cursor_and_view(cx: &mut TestAppContext) {
     workspace.read_with(cx, |ws, cx| {
         assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene-2");
         assert_eq!(ws.scene_editor().unwrap().read(cx).cursor(cx), 5);
-        assert_eq!(ws.view_mode, ViewMode::Preview);
+        assert_eq!(ws.view_mode, ViewMode::Rendered);
     });
     // Leaving also ended the writing session and committed.
     assert_eq!(
@@ -284,6 +280,7 @@ fn checkpoint_commits_with_the_writers_message(cx: &mut TestAppContext) {
 mod annotations;
 mod codex;
 mod binder;
+mod binder_mouse;
 mod commands;
 mod commit_first;
 mod deleting;
@@ -294,6 +291,7 @@ mod findings;
 mod focus;
 mod history;
 mod import;
+mod kept;
 mod leaving;
 mod manual;
 mod notes;

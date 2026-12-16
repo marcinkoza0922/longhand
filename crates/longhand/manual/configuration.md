@@ -75,6 +75,7 @@ See [Prose typography](appearance.md#prose-typography).
 |---|---|---|---|
 | `typewriter` | `false` | Typewriter scrolling: keep the cursor's line in the middle of the editor. **Toggle typewriter scrolling** sets it. | Settings › Editor › Typewriter scrolling |
 | `autocorrect` | `true` | Typographic autocorrect: curly quotes, `—` for `--`, `…` for `...` as you type. | Settings › Editor › Autocorrect |
+| `view` | `"preview"` | The [view](writing.md#the-three-views) of a novel you haven't chosen one for: `"preview"`, `"rendered"` or `"source"`. | Settings › Editor › View for new novels |
 
 <!-- m7: check against implementation -->
 ### [focus]
@@ -143,6 +144,7 @@ paragraph_spacing = 0.5
 [editor]
 typewriter = false
 autocorrect = true
+view = "preview"
 
 [focus]
 fullscreen = true

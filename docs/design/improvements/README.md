@@ -1,0 +1,35 @@
+# Improvements (milestones 18 to 23)
+
+Thirty improvements in six milestones, from a review of the app on
+2026-12-15: the sample novel and a nearly empty one, looked at in the
+window, and checked against the code. Milestone 18 is done.
+
+- [First fixes](first-fixes.md) (milestone 18, done): undo and the cursor kept between documents, menus that fit, Live preview by default, "+" and drag and drop in the binder.
+- [Simplicity](simplicity.md) (milestone 19): quieter new novels, a shorter scene form, an inspector that hides itself, one word per thing, a smaller Revise menu.
+- [Discoverability](discoverability.md) (milestone 20): empty views with buttons, a palette that starts with what fits, no dead ends, Add to Codex, a sample novel.
+- [Usability](usability.md) (milestone 21): side-by-side panes, Back and Forward, the corkboard and outline, splitting and merging scenes, reading a chapter whole, help with dates.
+- [Aesthetics](aesthetics.md) (milestone 22): a calmer binder, a clean page, the scene's title on the page, a bundled typeface, tidier headers.
+- [Quality of life](quality-of-life.md) (milestone 23): quick notes, undo in the binder, today's words, and pickers for the cover and for icons.
+
+## How to read them
+
+Each part says how things are **today**, the **plan**, and what is still
+**to settle**. The plans are proposals: what is to settle is decided when
+the milestone starts, and what was decided then moves to the part of the
+design it belongs to. As for every change, the manual follows in the same
+change.
+
+## Order
+
+The numbers are the proposed order. What depends on what:
+
+- **18 before 19 and 21.** A new novel can hide its empty types only once
+  "+" offers them. Panes and Back need documents that keep their place, and
+  the corkboard reuses the binder's drag and drop.
+- **19 before 20.** The words are settled before empty views, buttons and a
+  sample novel use them.
+- **21 is by far the largest.** It has its own order, and each step can
+  ship alone.
+- **22 and 23 depend on nothing**, except that undo in the binder (23) also
+  covers 18's drag and drop. It can come forward if dragging proves too
+  easy to do by accident.

@@ -57,6 +57,17 @@ Each is marked with a `// longhand:` comment.
    checked) and `PopupMenu::submenu_named`. Files: `src/menu/app_menu_bar.rs`,
    `src/menu/popup_menu.rs`.
 
+7. **Menus as tall as they need to be.** A popup menu was scrollable only
+   when it had more than 20 items, and then at most half the window's height
+   and 450 px, with nothing showing that it went on. Now every menu may
+   scroll and is at most the window's height less a margin; a menu of the
+   menu bar stays below the bar (`set_max_height`). One that is cut off
+   fades at that edge, with a chevron (`update_cut_off`,
+   `render_cut_edge`), and the item the keyboard selects is scrolled clear
+   of the fade (`reveal_item`, in place of `ScrollHandle::scroll_to_item`).
+   For an application's tests: `is_cut_off` and `selected_is_clear`. Files:
+   `src/menu/popup_menu.rs`, `src/menu/app_menu_bar.rs`.
+
 The crate's own tests were not run here (its dev-dependencies build a second
 GPUI); the test-only `AppMenuBar` literal was given the new field so it
 still compiles. Longhand's tests (`crates/longhand/src/app/menu_bar/tests.rs`)
@@ -65,7 +76,7 @@ cover the changes.
 ## Upstream
 
 Not yet proposed. The key-label hook, greying out unavailable items in the
-menu bar, `AppMenuBar::open` and the select's highlight event and `open`
+menu bar, menus that fit the window, `AppMenuBar::open` and the select's highlight event and `open`
 would each make a small, additive pull request; mnemonics would want a
 decision on the `&` convention (it is Windows'), including showing the
 underline only while Alt is held.

@@ -1,0 +1,221 @@
+//! Going back to a document: its undo history, selection and cursor are as
+//! the writer left them, unless the document changed meanwhile.
+
+use std::fs;
+use std::path::PathBuf;
+
+use gpui::{Entity, TestAppContext, VisualTestContext};
+use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind};
+use longhand_core::note::NotePath;
+use longhand_core::{Project, Slug};
+
+use super::super::kept::MAX_KEPT;
+use super::{init, open_with_root as open, select};
+use crate::binder::BinderRef;
+use crate::ui_state::UiStateStore;
+use crate::workspace::Workspace;
+
+const PROSE: &str = "Mara walked to Dockside.";
+
+fn slug(s: &str) -> Slug {
+    Slug::new(s).unwrap()
+}
+
+fn scene(id: &str) -> BinderRef {
+    BinderRef::Scene(slug(id))
+}
+
+/// A project with two scenes ("untitled-scene", empty and open, and
+/// "harbour"), a character and a note.
+fn project(dir: &tempfile::TempDir) -> PathBuf {
+    let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let chapter = project.structure.sections[0].id.clone();
+    project.create_scene(&chapter, "Harbour").unwrap();
+    project.create_entity(&slug("character"), "Mara").unwrap();
+    project.create_note(None, "Ideas", None).unwrap();
+    project.root().to_path_buf()
+}
+
+fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspace>, &mut VisualTestContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(&dir);
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    (dir, root, workspace, cx)
+}
+
+fn go(workspace: &Entity<Workspace>, item: BinderRef, cx: &mut VisualTestContext) {
+    workspace.update_in(cx, |ws, window, cx| ws.open_item(item.clone(), true, window, cx));
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open.as_ref().map(|open| &open.target), Some(&item)));
+}
+
+/// The open document's prose, and what is selected in it.
+fn prose(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> (String, std::ops::Range<usize>) {
+    workspace.read_with(cx, |ws, cx| {
+        let editor = ws.prose_editor(cx).unwrap();
+        let editor = editor.read(cx);
+        (editor.text(cx), editor.selection(cx))
+    })
+}
+
+#[gpui::test]
+fn a_scene_keeps_its_undo_history_and_selection(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    cx.simulate_input(PROSE);
+    cx.run_until_parked();
+    select(&workspace, 5..11, cx);
+
+    go(&workspace, scene("harbour"), cx);
+    assert_eq!(prose(&workspace, cx), (String::new(), 0..0));
+    go(&workspace, scene("untitled-scene"), cx);
+    assert_eq!(prose(&workspace, cx), (PROSE.to_owned(), 5..11));
+
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert_eq!(prose(&workspace, cx).0, "", "undo goes back past the change of scene");
+
+    // The kept editor is the open document's again: its edits are saved.
+    workspace.update(cx, |ws, cx| ws.save_now(cx));
+    let file = fs::read_to_string(root.join("manuscript/scenes/untitled-scene.md")).unwrap();
+    assert!(!file.contains("Mara"), "{file}");
+}
+
+#[gpui::test]
+fn sheets_and_notes_keep_theirs_too(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    for item in [BinderRef::Entity(slug("mara")), BinderRef::Note(NotePath::new("Ideas.md").unwrap())] {
+        go(&workspace, item.clone(), cx);
+        cx.simulate_input(PROSE);
+        cx.run_until_parked();
+        cx.simulate_keystrokes("left left");
+        let left = prose(&workspace, cx);
+        go(&workspace, scene("harbour"), cx);
+        go(&workspace, item.clone(), cx);
+        assert_eq!(prose(&workspace, cx), left, "{item:?}");
+        cx.simulate_keystrokes("ctrl-z");
+        cx.run_until_parked();
+        assert_eq!(prose(&workspace, cx).0, "", "{item:?}");
+    }
+}
+
+#[gpui::test]
+fn a_document_changed_meanwhile_opens_anew_at_its_cursor(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    cx.simulate_input(PROSE);
+    cx.run_until_parked();
+    select(&workspace, 5..5, cx);
+    go(&workspace, scene("harbour"), cx);
+
+    let changed = "Mara ran to Dockside.";
+    workspace.update(cx, |ws, _| ws.project.save_scene_prose(&slug("untitled-scene"), changed).unwrap());
+    go(&workspace, scene("untitled-scene"), cx);
+    assert_eq!(prose(&workspace, cx), (changed.to_owned(), 5..5));
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert_eq!(prose(&workspace, cx).0, changed, "undo can't bring back text from before the change");
+}
+
+#[gpui::test]
+fn a_sheet_with_a_field_changed_meanwhile_opens_anew(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    let mara = BinderRef::Entity(slug("mara"));
+    go(&workspace, mara.clone(), cx);
+    go(&workspace, scene("harbour"), cx);
+    workspace.update(cx, |ws, _| {
+        let entity = ws.project.entity(&slug("mara")).unwrap();
+        let (mut meta, prose) = (entity.meta().clone(), entity.prose().to_owned());
+        meta.name = "Mara Voss".into();
+        ws.project.save_entity(meta, &prose).unwrap();
+    });
+    go(&workspace, mara, cx);
+    workspace.update(cx, |ws, cx| ws.save_now(cx));
+    workspace.read_with(cx, |ws, _| {
+        assert_eq!(ws.project.entity(&slug("mara")).unwrap().meta().name, "Mara Voss", "not written back");
+    });
+}
+
+#[gpui::test]
+fn a_comment_added_meanwhile_shows(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    cx.simulate_input(PROSE);
+    cx.run_until_parked();
+    go(&workspace, scene("harbour"), cx);
+    workspace.update(cx, |ws, _| {
+        let id = slug("untitled-scene");
+        let mut annotations = ws.project.annotations(&id);
+        annotations.add(Annotation::new(Kind::Comment, AUTHOR_HUMAN), Some(0..4), PROSE);
+        ws.project.set_annotations(&id, annotations).unwrap();
+    });
+    go(&workspace, scene("untitled-scene"), cx);
+    workspace.read_with(cx, |ws, cx| {
+        let editor = ws.scene_editor().unwrap().read(cx);
+        assert_eq!(editor.annotations().iter().count(), 1);
+    });
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert_eq!(prose(&workspace, cx).0, "", "the text didn't change, so its history is kept");
+}
+
+#[gpui::test]
+fn a_new_document_with_a_deleted_ones_id_starts_empty(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    go(&workspace, scene("harbour"), cx);
+    cx.simulate_input(PROSE);
+    cx.run_until_parked();
+    go(&workspace, scene("untitled-scene"), cx);
+    workspace.update(cx, |ws, cx| {
+        ws.delete_scene(&slug("harbour"), cx);
+        let chapter = ws.project.structure.sections[0].id.clone();
+        assert_eq!(ws.project.create_scene(&chapter, "Harbour").unwrap(), slug("harbour"));
+    });
+    go(&workspace, scene("harbour"), cx);
+    assert_eq!(prose(&workspace, cx), (String::new(), 0..0));
+}
+
+#[gpui::test]
+fn the_cursor_follows_a_new_id(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    cx.simulate_input(PROSE);
+    cx.run_until_parked();
+    select(&workspace, 5..5, cx);
+    go(&workspace, scene("harbour"), cx);
+    workspace.update(cx, |ws, cx| ws.change_scene_id(&slug("untitled-scene"), &slug("dockside"), cx).unwrap());
+    go(&workspace, scene("dockside"), cx);
+    assert_eq!(prose(&workspace, cx), (PROSE.to_owned(), 5..5));
+}
+
+#[gpui::test]
+fn cursors_are_kept_across_restarts(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(&dir);
+    let store = UiStateStore::at(dir.path().join("ui.toml"));
+    {
+        let (workspace, cx) = open(cx, &root, store.clone());
+        cx.simulate_input(PROSE);
+        cx.run_until_parked();
+        select(&workspace, 5..5, cx);
+        go(&workspace, scene("harbour"), cx);
+        cx.simulate_input("Gulls.");
+        cx.run_until_parked();
+        workspace.update(cx, |ws, cx| ws.shutdown(cx));
+    }
+    let (workspace, cx) = open(cx, &root, store);
+    assert_eq!(prose(&workspace, cx), ("Gulls.".to_owned(), 6..6));
+    go(&workspace, scene("untitled-scene"), cx);
+    assert_eq!(prose(&workspace, cx), (PROSE.to_owned(), 5..5));
+}
+
+#[gpui::test]
+fn only_so_many_editors_are_kept(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    let ids: Vec<Slug> = workspace.update(cx, |ws, _| {
+        let chapter = ws.project.structure.sections[0].id.clone();
+        (0..MAX_KEPT + 3).map(|i| ws.project.create_scene(&chapter, &format!("Scene {i}")).unwrap()).collect()
+    });
+    for id in ids {
+        go(&workspace, BinderRef::Scene(id), cx);
+    }
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.kept.len(), MAX_KEPT));
+}

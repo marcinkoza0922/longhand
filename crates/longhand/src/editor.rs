@@ -69,7 +69,9 @@ actions!(
     ]
 );
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// How the prose shows its Markdown. `[editor] view` names one in lowercase.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum ViewMode {
     Source,
     Preview,
@@ -288,6 +290,15 @@ impl SceneEditor {
         self.sync_tokens(cx);
         self.sync_spacing(cx);
         cx.notify();
+    }
+
+    /// Show the editor again after another document took its place: as the
+    /// writer left it, but with no hover card, and in the mode a document
+    /// opens in. Draws everything anew, since the theme may have changed.
+    pub fn resume(&mut self, view: ViewMode, cx: &mut Context<Self>) {
+        self.hide_card(cx);
+        self.set_mode(Self::initial_mode(cx), cx);
+        self.set_view(view, cx);
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {

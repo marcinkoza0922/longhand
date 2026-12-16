@@ -112,6 +112,13 @@ Settled while building it:
   a menu's name (`&File`, `F&ormat`) while `AppMenuBar::set_alt_held` says
   Alt is held or a menu opened with `open` is open; the names carry the
   `&` only in the Standard preset, and never in the native macOS menus.
+- **A menu is as tall as it needs to be** (milestone 18), up to the window's
+  edge, and the menu bar's stay below the bar. One that doesn't fit scrolls,
+  and fades at the edge where it goes on, with a chevron. Before, any menu
+  of more than 20 items scrolled at half the window's height, and File was
+  cut off after Export with nothing to say so. The keyboard's item is kept
+  clear of the fade. A test opens every menu at the default window size and
+  checks that none scrolls.
 - **F10 and Alt alone open File** with its first item selected; Left and
   Right select the first item of the menu they move to. Pressed again,
   they close it. Mnemonics are `Alt+F`, `E`, `O` (Format), `V`, `G`, `S`,

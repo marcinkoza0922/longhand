@@ -1,6 +1,6 @@
 use crate::beyond_window::ExtendBeyondWindow as _;
 use crate::{
-    InteractiveElementExt as _, Selectable, Sizable,
+    ElementExt as _, InteractiveElementExt as _, Selectable, Sizable,
     actions::{Cancel, SelectLeft, SelectRight},
     button::{Button, ButtonVariants},
     global_state::GlobalState,
@@ -11,7 +11,7 @@ use crate::{
 use gpui::{
     App, AppContext as _, ClickEvent, Context, DismissEvent, Entity, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, KeyBinding, MouseButton, OwnedMenu, ParentElement,
-    Render, Role, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Subscription,
+    Pixels, Render, Role, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Subscription,
     Window, anchored, deferred, div, prelude::FluentBuilder, px,
 };
 // longhand: menu names with an underlined mnemonic.
@@ -230,6 +230,8 @@ pub(super) struct AppMenu {
     name: SharedString,
     menu: OwnedMenu,
     popup_menu: Option<Entity<PopupMenu>>,
+    // longhand: where its name ends, for how tall its menu may be.
+    bottom: Pixels,
 
     _subscription: Option<Subscription>,
 }
@@ -248,6 +250,7 @@ impl AppMenu {
             name,
             menu: menu.clone(),
             popup_menu: None,
+            bottom: px(0.),
             _subscription: None,
         })
     }
@@ -302,6 +305,10 @@ impl AppMenu {
                 menu.clone()
             }
         };
+
+        // longhand: below the menu bar, down to the margin at the window's edge.
+        let height = window.viewport_size().height - self.bottom - px(12.);
+        popup_menu.update(cx, |menu, _| menu.set_max_height(height));
 
         let focus_handle = popup_menu.read(cx).focus_handle(cx);
         if !focus_handle.contains_focused(window, cx) {
@@ -370,9 +377,12 @@ impl Render for AppMenu {
         let (name, mnemonic) = split_mnemonic(&self.name);
         let mnemonic = mnemonic.filter(|_| self.menu_bar.read(cx).shows_mnemonics());
 
+        // longhand: for how tall the menu may be.
+        let this = cx.entity();
         div()
             .id(self.ix)
             .relative()
+            .on_prepaint(move |bounds, _, cx| this.update(cx, |this, _| this.bottom = bounds.bottom()))
             .child(
                 Button::new("menu")
                     .small()

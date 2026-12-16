@@ -1,0 +1,64 @@
+# The binder with the pointer
+
+The binder's commands act on its selection, from a key, a menu or the
+palette. Milestone 18 added two ways that need none of these to be known:
+a **+** on what can hold something, and dragging. What the binder lists is
+in [its sections](../sections/README.md).
+
+## "+"
+
+- **On a row** that can hold something: Manuscript, its sections, the
+  Codex's types and groups, Calendars, Story's groups, Notes and its
+  folders. It shows with the pointer on the row and on the selected row, at
+  the right of the count.
+- It adds to *that* row, whatever was selected: pressing it selects the row
+  first, then runs the row's own "New…" command. Where there is a choice
+  (Manuscript, Codex, Story, Notes and its folders, and a section with two
+  or more levels under it) it opens a short menu. A part gets a chapter, a
+  chapter a scene.
+- **In the header**, always there: everything that can be added, going by
+  the selection as the menu bar's commands do.
+- The tooltip names the command and its key. What each row offers is one
+  list (`binder_panel/adding.rs`), which the right-click menus use too.
+
+## Dragging
+
+**What lands where** (`binder_panel/landing.rs`):
+
+| Dragged | Lands |
+|---|---|
+| A scene, also an unplaced one | Before or after a scene, by the half of the row the pointer is on; at the end of a chapter, on the chapter's row |
+| A section | Beside another, or at the end of one that can hold it, where the novel's [levels](../sections/manuscript-levels.md) allow |
+| An entry | In a group of its type, or in none, on the type's row |
+| A note or a folder | In a folder, or at the top of Notes |
+
+- Entries and notes are sorted by name, so they go *into* something and
+  never between two rows. An entry's row stands for its group there, and a
+  note's for its folder.
+- **A section over what another holds** goes after that other one: a
+  chapter is mostly its scenes, so that is where the pointer is. A part
+  dragged over a chapter goes by the part the chapter is in. On a row that
+  could both hold it and stand beside it, the top quarter is before it and
+  the rest is in it.
+- **A line** shows where it would go, as deep in the tree as it would be,
+  or the row is lit if it would go inside. Where the levels don't allow it,
+  or nothing would change, nothing shows, and letting go does nothing.
+- **With a filter on**, only dropping into a row works: the order isn't all
+  in view.
+- Resting on a collapsed row for 0.6 s opens it, and the list scrolls with
+  the pointer within 24 px of its top or bottom. Escape cancels, as does
+  letting go outside the list.
+- A press becomes a drag after the pointer has moved 2 px (GPUI's own
+  threshold), and a press that does isn't a click, so clicking never moves
+  anything and dragging never opens anything.
+- A move is the same one that Move to… or `Alt+Up` makes, in one step, and
+  what moved is selected. Undoing it is [planned](../improvements/quality-of-life.md).
+
+One row at a time. Selecting several was left out: the binder's selection
+is what every command acts on, and each would need to say what it does with
+many.
+
+The row under the pointer is worked out from the pointer's place in the
+list, not by each row for itself, because the list also scrolls under a
+pointer that rests. In the core, `Structure::move_section_beside` puts a
+section before or after another; the rest was there.

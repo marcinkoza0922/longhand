@@ -133,6 +133,14 @@ impl Project {
         self.set_structure(structure)
     }
 
+    /// Move a section to right before or after another
+    /// ([`Structure::move_section_beside`]).
+    pub fn move_section_beside(&mut self, id: &Slug, beside: &Slug, after: bool) -> Result<()> {
+        let mut structure = self.structure.clone();
+        structure.move_section_beside(id, beside, after, self.levels())?;
+        self.set_structure(structure)
+    }
+
     /// Delete a section. What is in it stays, and the scenes it held itself
     /// become unplaced ([`Structure::delete_section`]); returns them.
     pub fn delete_section(&mut self, id: &Slug) -> Result<Vec<Slug>> {

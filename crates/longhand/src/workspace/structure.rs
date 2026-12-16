@@ -99,6 +99,7 @@ impl Workspace {
         {
             open.target = BinderRef::Scene(new.clone());
         }
+        self.kept.follow(|item| (item == &BinderRef::Scene(id.clone())).then(|| BinderRef::Scene(new.clone())));
         self.inspector_dirty = true;
         self.persist_ui_state(cx);
         self.structure_changed(cx);

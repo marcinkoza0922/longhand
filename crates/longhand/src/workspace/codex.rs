@@ -31,6 +31,9 @@ impl Workspace {
         if !self.may_open(move |this, window, cx| this.open_entity(again, focus, window, cx), window, cx) {
             return;
         }
+        if self.resume(&target, focus, window, cx) {
+            return;
+        }
         let Some(entity) = self.project.entity(&id) else { return };
         let (meta, prose) = (entity.meta().clone(), entity.prose().to_owned());
         let ty = self.project.entity_type(&meta.kind).cloned();
@@ -53,6 +56,7 @@ impl Workspace {
                 this.mark_up_to_date(longhand_core::story::RecordRef::Entity(id.clone()), cx)
             }
         });
+        self.restore_cursor(&target, &sheet.read(cx).body().clone(), window, cx);
         if focus {
             sheet.update(cx, |sheet, cx| sheet.focus(window, cx));
         }
@@ -293,7 +297,7 @@ impl Workspace {
         );
     }
 
-    fn move_to_group(&mut self, id: &Slug, group: Option<Slug>, cx: &mut Context<Self>) {
+    pub(super) fn move_to_group(&mut self, id: &Slug, group: Option<Slug>, cx: &mut Context<Self>) {
         self.save_now(cx);
         let Some(entity) = self.project.entity(id) else { return };
         let (mut meta, prose) = (entity.meta().clone(), entity.prose().to_owned());
@@ -351,6 +355,7 @@ impl Workspace {
             {
                 open.target = BinderRef::Entity(new.clone());
             }
+            this.kept.follow(|item| (item == &BinderRef::Entity(id.clone())).then(|| BinderRef::Entity(new.clone())));
             // References in the open sheet's form changed on disk.
             this.reopen_sheet(window, cx);
             this.codex_changed(cx);

@@ -14,6 +14,8 @@ use gpui::{
     prelude::FluentBuilder, px, rems,
 };
 use gpui::{ClickEvent, Half, MouseDownEvent, OwnedMenuItem, Point, Subscription};
+// longhand: the shaded edge of a menu that is cut off.
+use gpui::{linear_color_stop, linear_gradient};
 use gpui_base::{LayoutDirection, LogicalStyledExt as _, TestSupportExt as _};
 
 use std::collections::HashSet;
@@ -24,6 +26,10 @@ const CONTEXT: &str = "PopupMenu";
 /// How many frames a newly opened scrollable menu waits for its items to be
 /// measured before it gives up scrolling to the checked item.
 const SCROLL_TO_CHECKED_FRAMES: u8 = 4;
+
+// longhand: a menu that is cut off shows that there is more.
+/// The height of a menu's faded edge, in rems.
+const CUT_EDGE: f32 = 2.;
 
 // longhand: a hook for the keys shown beside menu items.
 /// The application's own labels for the keys beside menu items, set with
@@ -384,6 +390,8 @@ pub struct PopupMenu {
     scroll_to_checked_frames: u8,
     external_link_icon: bool,
     scroll_handle: ScrollHandle,
+    // longhand: whether there is more above and below what is in view.
+    cut_off: (bool, bool),
     /// The side of its parent menu this submenu is on, as last drawn.
     side: Side,
 
@@ -425,9 +433,12 @@ impl PopupMenu {
             check_side: Side::Left,
             checkable: HashSet::new(),
             bounds: Bounds::default(),
-            scrollable: false,
+            // longhand: any menu scrolls where the window is too short for it;
+            // one that fits has nothing to scroll.
+            scrollable: true,
             scroll_to_checked_frames: SCROLL_TO_CHECKED_FRAMES,
             scroll_handle: ScrollHandle::default(),
+            cut_off: (false, false),
             external_link_icon: true,
             size: Size::default(),
             side: Side::Right,
@@ -530,11 +541,17 @@ impl PopupMenu {
         self
     }
 
-    /// Set max height of the popup menu, default is half of the window height,
-    /// at most 28.125rem (450px at the default 16px rem)
+    // longhand: the window's height, where it was half of it and at most 450px.
+    /// Set max height of the popup menu, default is the window's height less a
+    /// margin.
     pub fn max_h(mut self, height: impl Into<Pixels>) -> Self {
         self.max_height = Some(height.into());
         self
+    }
+
+    // longhand: the menu bar's menus stay below it.
+    pub(super) fn set_max_height(&mut self, height: Pixels) {
+        self.max_height = Some(height);
     }
 
     /// Set the menu to be scrollable to show vertical scrollbar.
@@ -919,10 +936,6 @@ impl PopupMenu {
             }
         }
 
-        if self.menu_items.len() > 20 {
-            self.scrollable = true;
-        }
-
         self
     }
 
@@ -1021,6 +1034,47 @@ impl PopupMenu {
         })
     }
 
+    // longhand: for an application's tests.
+    /// Whether the menu is too tall for its place, so that it scrolls.
+    #[doc(hidden)]
+    pub fn is_cut_off(&self) -> bool {
+        self.scroll_handle.max_offset().y > px(1.)
+    }
+
+    // longhand: a menu that is cut off shows that there is more.
+    fn update_cut_off(&mut self, cx: &mut Context<Self>) {
+        let above = -self.scroll_handle.offset().y;
+        let below = self.scroll_handle.max_offset().y - above;
+        let cut_off = (above > px(1.), below > px(1.));
+        if self.cut_off != cut_off {
+            self.cut_off = cut_off;
+            cx.notify();
+        }
+    }
+
+    // longhand: a menu that is cut off shows that there is more.
+    /// The edge of a menu that goes on past it: faded, with a chevron.
+    fn render_cut_edge(&self, bottom: bool, cx: &App) -> impl IntoElement {
+        let popover = cx.theme().popover;
+        let icon = if bottom { IconName::ChevronDown } else { IconName::ChevronUp };
+        div()
+            .absolute()
+            .left_0()
+            .right_0()
+            .map(|this| if bottom { this.bottom_0() } else { this.top_0() })
+            .h(rems(CUT_EDGE))
+            .flex()
+            .justify_center()
+            .map(|this| if bottom { this.items_end() } else { this.items_start() })
+            .rounded(cx.theme().radius)
+            .bg(linear_gradient(
+                if bottom { 0. } else { 180. },
+                linear_color_stop(popover, 0.4),
+                linear_color_stop(popover.opacity(0.), 1.),
+            ))
+            .child(Icon::new(icon).xsmall().text_color(cx.theme().muted_foreground))
+    }
+
     /// Whether any item can be chosen, which separators, labels and disabled
     /// items cannot.
     pub(crate) fn has_enabled_items(&self) -> bool {
@@ -1115,9 +1169,43 @@ impl PopupMenu {
     fn set_selected_index(&mut self, ix: usize, cx: &mut Context<Self>) {
         if self.selected_index != Some(ix) {
             self.selected_index = Some(ix);
-            self.scroll_handle.scroll_to_item(ix);
+            self.reveal_item(ix, cx);
             cx.notify();
         }
+    }
+
+    // longhand: was `ScrollHandle::scroll_to_item`, which leaves an item under
+    // the faded edge of a menu that is cut off.
+    /// Scroll item `ix` into view, clear of the faded edges.
+    fn reveal_item(&self, ix: usize, cx: &App) {
+        let Some(item) = self.scroll_handle.bounds_for_item(ix) else {
+            return self.scroll_handle.scroll_to_item(ix);
+        };
+        let (view, edge) = (self.scroll_handle.bounds(), Self::cut_edge_height(cx));
+        let mut offset = self.scroll_handle.offset();
+        let highest = view.top() + edge - item.top();
+        let lowest = view.bottom() - edge - item.bottom();
+        offset.y = offset.y.max(highest).min(lowest.max(highest));
+        offset.y = offset.y.clamp(-self.scroll_handle.max_offset().y.max(px(0.)), px(0.));
+        self.scroll_handle.set_offset(offset);
+    }
+
+    // longhand: the root element sets the rem to the theme's font size.
+    fn cut_edge_height(cx: &App) -> Pixels {
+        rems(CUT_EDGE).to_pixels(cx.theme().font_size)
+    }
+
+    // longhand: for an application's tests.
+    /// Whether the selected item is in view, with no faded edge over it.
+    #[doc(hidden)]
+    pub fn selected_is_clear(&self, cx: &App) -> bool {
+        let item = self.selected_index.and_then(|ix| self.scroll_handle.bounds_for_item(ix));
+        let (view, offset) = (self.scroll_handle.bounds(), self.scroll_handle.offset().y);
+        let edge = |cut_off: bool| if cut_off { Self::cut_edge_height(cx) } else { px(0.) };
+        item.is_some_and(|item| {
+            item.top() + offset >= view.top() + edge(self.cut_off.0) - px(1.)
+                && item.bottom() + offset <= view.bottom() - edge(self.cut_off.1) + px(1.)
+        })
     }
 
     /// Scroll a scrollable menu once, as it opens, so its checked item is the
@@ -1150,6 +1238,10 @@ impl PopupMenu {
         ) {
             (Some(first), Some(checked)) => {
                 self.scroll_to_checked_frames = 0;
+                // longhand: every menu comes here now; one that fits stays put.
+                if !self.is_cut_off() {
+                    return;
+                }
                 let mut offset = self.scroll_handle.offset();
                 offset.y = first.top() - checked.top();
                 self.scroll_handle.set_offset(offset);
@@ -1809,8 +1901,9 @@ impl Render for PopupMenu {
         let mut position = 0;
 
         let max_height = self.max_height.unwrap_or_else(|| {
-            let window_half_height = window.window_bounds().get_bounds().size.height * 0.5;
-            window_half_height.min(rems(28.125).to_pixels(window.rem_size()))
+            // longhand: as tall as the menu needs, up to the window's edge (the
+            // margin menus are kept from it by, twice).
+            window.viewport_size().height - px(16.)
         });
 
         let has_left_icon = self
@@ -1885,10 +1978,18 @@ impl Render for PopupMenu {
             .on_prepaint(move |bounds, _, cx| {
                 view.update(cx, |menu, cx| {
                     menu.bounds = bounds;
+                    menu.update_cut_off(cx);
                     if let Some(parent) = menu.parent_menu.as_ref().and_then(|p| p.upgrade()) {
                         menu.side = side_of(bounds, parent.read(cx).bounds);
                     }
                 });
+            })
+            // longhand: a menu that is cut off shows that there is more.
+            .when(self.cut_off.0, |this| {
+                this.child(self.render_cut_edge(false, cx))
+            })
+            .when(self.cut_off.1, |this| {
+                this.child(self.render_cut_edge(true, cx))
             })
             .when(self.scrollable, |this| {
                 this.vertical_scrollbar(&self.scroll_handle)

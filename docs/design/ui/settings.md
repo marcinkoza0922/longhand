@@ -92,7 +92,7 @@ Both places, their search and the reset buttons are built from it.
   Dark theme; drop-downs list installed themes, previewing as the theme
   picker does) · Prose font (installed families; the platform's serif by
   default), Size, Line height, Line length (`measure`), Paragraph spacing.
-- **Editor**: Autocorrect, Typewriter scrolling · Focus mode: Fullscreen,
+- **Editor**: View for new novels, Autocorrect, Typewriter scrolling · Focus mode: Fullscreen,
   What stays bright (`dim`: paragraph, sentence, nothing), Line length in
   focus mode (`measure`).
 - **Keyboard**: Keymap (Standard, Helix, Vim), Leader key (a key field:
