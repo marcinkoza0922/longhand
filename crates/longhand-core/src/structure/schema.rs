@@ -119,6 +119,7 @@ impl Reshaped {
             }
         }
         self.structure.sections.insert(0, Section {
+            template: None,
             level, id, title: title.to_owned(), parent: None, scenes: Vec::new(),
         });
         self.effects.push(format!("Everything in the current structure goes into one manuscript, “{title}”."));
@@ -285,7 +286,7 @@ impl Reshaped {
                     let title = format!("{} {number}", wanted.name);
                     let id = ids.new_id(&title, level);
                     let parent = parent.and_then(|p| old.sections.get(p)).map(|p| p.id.clone());
-                    let new = Section { level: level.clone(), id: id.clone(), parent, title, scenes: Vec::new() };
+                    let new = Section { template: None, level: level.clone(), id: id.clone(), parent, title, scenes: Vec::new() };
                     ids.sections.push(new.clone());
                     sections.push(new);
                     id
@@ -324,7 +325,7 @@ impl Reshaped {
                 made += 1;
                 let title = format!("{name} {made}");
                 let id = ids.new_id(&title, level);
-                let new = Section { level: level.clone(), id, parent, title, scenes };
+                let new = Section { template: None, level: level.clone(), id, parent, title, scenes };
                 ids.sections.push(new.clone());
                 sections.push(new);
             }

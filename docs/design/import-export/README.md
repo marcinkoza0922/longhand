@@ -3,9 +3,9 @@
 - [Export](export.md): the manuscript model, the Export dialog, Markdown, DOCX, ODT, EPUB and PDF, the project archive.
 - [Import](import.md) covers Scrivener projects and the assisted split for DOCX, ODT and Markdown manuscripts.
 
-Export supports individual manuscripts and [draft styles](../improvements/draft-formatting.md).
+Export supports individual manuscripts and [draft styles](../improvements/draft-formatting.md)
+with [chapter and scene templates](../improvements/chapter-and-scene-templates.md).
 The [planned milestones](../README.md#planned-milestones) add
-[chapter and scene templates](../improvements/chapter-and-scene-templates.md),
 [submissions](../improvements/submissions.md), [returned drafts](../improvements/returned-drafts.md)
 and [book layout](../improvements/book-layout.md).
 

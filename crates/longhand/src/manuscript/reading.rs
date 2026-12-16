@@ -26,9 +26,9 @@ const LINE: f32 = 56.;
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Row {
     /// A part's or a chapter's title, so many sections in.
-    Section { title: SharedString, depth: usize },
+    Section { title: SharedString, depth: usize, style: Option<longhand_core::draft::Properties> },
     /// A scene's title.
-    Scene { scene: usize, first: bool },
+    Scene { scene: usize, marker: Option<SharedString> },
     /// A paragraph of a scene.
     Text { scene: usize, block: usize },
 }
@@ -185,8 +185,15 @@ impl ReadingView {
         self.words = 0;
         self.rows.clear();
         for (section, depth) in read {
-            self.rows.push(Row::Section { title: section.title.clone().into(), depth: depth - outermost });
-            let mut first = true;
+            let chapter = project.levels().is_lowest(&section.level);
+            let first = section.scenes.iter().find(|id| project.scene(id).is_some_and(|s| !s.prose().trim().is_empty()));
+            let opening = chapter.then(|| project.chapter_opening(section, first, true)).flatten();
+            let title = opening.as_ref().map_or(&section.title, |o| &o.text);
+            let style = opening.as_ref().and_then(|o| o.style()).cloned();
+            self.rows.push(Row::Section { title: title.clone().into(), depth: depth - outermost, style });
+            let book = project.manuscript_of(&section.id).map(|s| &s.id);
+            let template = project.chapter_template(section);
+            let mut written = false;
             for id in &section.scenes {
                 let Some(scene) = project.scene(id) else { continue };
                 self.words += project.scene_word_count(id);
@@ -195,7 +202,11 @@ impl ReadingView {
                     Some(_) | None => Rc::new(blocks::formatted(scene.prose(),&self.styles)),
                 };
                 let ix = self.scenes.len();
-                self.rows.push(Row::Scene { scene: ix, first: std::mem::take(&mut first) });
+                let marker = (written && !blocks.is_empty()).then(|| {
+                    project.scene_marker(template, book, scene.meta()).unwrap_or_else(|| project.project_marker()).to_owned().into()
+                });
+                written |= !blocks.is_empty();
+                self.rows.push(Row::Scene { scene: ix, marker });
                 self.rows.extend((0..blocks.len()).map(|block| Row::Text { scene: ix, block }));
                 let title = scene.meta().title.clone().into();
                 self.scenes.push(Scene { id: id.clone(), title, prose: scene.prose().to_owned(), blocks });
@@ -282,5 +293,38 @@ impl ReadingView {
 impl Focusable for ReadingView {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Project, ReadingView, Row, Slug};
+    use gpui::{AppContext as _, TestAppContext};
+    use longhand_core::templates::{Heading, Kind, Template};
+
+    #[gpui::test]
+    fn read_uses_the_opening_and_the_incoming_scene_even_after_a_gap(cx: &mut TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        let mut p = Project::create(dir.path(), "Letters").unwrap();
+        let chapter = p.structure.sections[0].id.clone();
+        let start = p.structure.sections[0].scenes[0].clone();
+        p.save_scene_prose(&start, "First.").unwrap();
+        let template = Template { heading: Heading::Number, marker: Some("Wrong".into()), ..Default::default() };
+        p.save_template(Kind::Chapter, Some(template), None, vec![]).unwrap();
+        p.create_scene(&chapter, "Empty").unwrap();
+        let id = Slug::new("emma").unwrap();
+        let t = Template { id: id.clone(), name: "Emma".into(), marker: Some("◆".into()), ..Default::default() };
+        p.save_template(Kind::Scene, Some(t), None, vec![]).unwrap();
+        let last = p.create_scene_from_template(&chapter, 2, Some(id)).unwrap();
+        p.save_scene_prose(&last, "Last.").unwrap();
+        let view = cx.new(|cx| ReadingView::new(&p, Some(chapter), cx));
+        view.read_with(cx, |view, _| {
+            assert!(matches!(&view.rows[0], Row::Section { title, .. } if title == "1"));
+            let marks: Vec<_> = view.rows.iter().filter_map(|r| match r {
+                Row::Scene { marker: Some(m), .. } => Some(m.as_ref()),
+                _ => None,
+            }).collect();
+            assert_eq!(marks, ["◆"]);
+        });
     }
 }

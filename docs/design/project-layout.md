@@ -36,7 +36,8 @@ writer’s [manuscript levels](sections/manuscript-levels.md) in
 [book overrides](improvements/multiple-manuscripts.md) for series.
 Format 6 allows [draft formatting](file-formats/scenes.md#draft-formatting)
 and a project style table in `longhand.toml` for both novels and series.
-Longhand opens formats 4 through 6. The first write of a style or formatted
+Format 7 adds [chapter and scene templates](improvements/chapter-and-scene-templates.md)
+and their assignments. Longhand opens formats 4 through 7. The first write of a style or formatted
 prose upgrades the manifest before saving data that older readers cannot
 understand. Opening a project leaves its format alone.
 

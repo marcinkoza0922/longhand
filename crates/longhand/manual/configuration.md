@@ -230,6 +230,33 @@ color = "#244989"
 first = "12"
 ```
 
+### [templates]
+
+Use Project settings › Templates › Chapter and scene templates to
+edit [templates](structure.md#templates). In format 7 each definition
+has a stable ID. The optional `template` key on a chapter in
+`manuscript/structure.toml` or in a scene’s details names that ID.
+
+```toml
+[[templates.chapters]]
+id = "letter"
+name = "Letter"
+heading = "custom"
+custom = "{pov} · {number}"
+first_scene = "emma"
+
+[[templates.scenes]]
+id = "emma"
+name = "Emma"
+marker = "◆ ◆ ◆"
+pov = "emma"
+```
+
+Each list in `[templates.offer]` or `[manuscript.books.open-water.templates]`
+is called `chapters` or `scenes`. Put the default ID first. An omitted list
+inherits the project choices, initially all definitions in file order.
+An omitted marker inherits the break. An empty marker leaves blank space.
+
 ### [[manuscript.level]]
 <!-- keywords: parts, acts, levels, structure -->
 
@@ -250,7 +277,7 @@ name = "Chapter"
 | `id` | | What `structure.toml` calls the level. It stays when you rename the level. |
 | `name` | | What the app calls it. |
 | `required` | `false` | Whether everything below must be in a section of this level. Not for the lowest level, which always is. |
-| `in_book` | `true` | Whether its titles are printed in exports. The lowest level always prints its titles. |
+| `in_book` | `true` | Whether titles of an upper level are printed. Chapter templates control the lowest level. |
 | `role` | none | `"manuscript"` on a required outer level above chapters makes a [series](structure.md#writing-a-series). This replaces `in_book` and requires at least format 5. |
 
 Project settings writes individual book overrides under the manuscript’s section ID. Omit any value to inherit the project default. An empty cover string leaves a book without a cover. Longhand keeps the EPUB identifier in `epub_id` when you change a manuscript ID.
@@ -357,7 +384,7 @@ How the novel is exported (see [Import and export](export.md#export-settings)).
 | Key | Default | Meaning | In Project settings |
 |---|---|---|---|
 | `byline` | the `author` | The name on the cover of a manuscript or e-book. | Project settings › Export › Byline |
-| `scene_break` | `"* * *"` | What separates scenes in an EPUB, a book PDF and Markdown. A standard manuscript always uses `#`. | Project settings › Export › Scene break |
+| `scene_break` | `"* * *"` | Default break inherited by templates. A standard manuscript always uses `#`. | Project settings › Export › Scene break |
 | `include` | all scenes | The lowest status exported: `"idea"`, `"outline"`, `"draft"`, `"revised"` or `"final"`. The Export dialog starts with it and can change it for one export. | Project settings › Export › Include scenes from status |
 | `cover` | none | The EPUB's cover picture, a path in the project such as `"research/cover.jpg"`. | Project settings › Export › Cover |
 

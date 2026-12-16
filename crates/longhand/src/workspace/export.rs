@@ -91,7 +91,7 @@ impl Workspace {
         let preview = |id: Option<&longhand_core::Slug>| -> longhand_core::Result<export::Preview> {
             let cover = self.project.book_cover(id).map(|c| (c.to_owned(), self.project.root().join(c)));
             let book = Book::from_project(&self.project, id, &export::book_options(None))?;
-            Ok(export::Preview { id: id.cloned(), book, cover })
+            Ok(export::Preview::new(&self.project, id.cloned(), book, cover))
         };
         let previews = if self.project.levels().manuscript().is_some() {
             self.project.manuscripts().map(|s| preview(Some(&s.id))).collect::<longhand_core::Result<_>>()?

@@ -1,5 +1,5 @@
 //! Small changes to settings files. Keep the writer's spelling, comments
-//! and unknown keys, including on individual revision passes.
+//! and unknown keys, including on individual revision passes and templates.
 
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, TableLike, Value};
 
@@ -49,12 +49,7 @@ fn set(table: &mut dyn TableLike, key: &str, value: Option<&toml::Value>) -> Res
 
 /// Apply just the differences between two typed settings tables. A field
 /// with the default value might be absent on disk or spelled out by hand.
-pub(crate) fn section(
-    text: &str,
-    name: &str,
-    before: &toml::Table,
-    after: &toml::Table,
-) -> Result<String, String> {
+pub(crate) fn section(text: &str, name: &str, before: &toml::Table, after: &toml::Table) -> Result<String, String> {
     let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
     let item = doc.entry(name).or_insert(toml_edit::table());
     let inline = item.is_inline_table();
@@ -66,9 +61,13 @@ pub(crate) fn section(
         if before.get(key) == Some(value) {
             continue;
         }
-        if name == "revision" && key == "passes" && !inline && !table.get(key).is_some_and(Item::is_array) {
-            let passes = revision_passes(table.get(key), before.get(key), value)?;
-            table.insert(key, Item::ArrayOfTables(passes));
+        if ((name == "revision" && key == "passes")
+            || (name == "templates" && matches!(key.as_str(), "chapters" | "scenes")))
+            && !inline
+            && !table.get(key).is_some_and(Item::is_array)
+        {
+            let entries = named_tables(table.get(key), before.get(key), value)?;
+            table.insert(key, Item::ArrayOfTables(entries));
         } else {
             set(table, key, Some(value))?;
         }
@@ -79,18 +78,28 @@ pub(crate) fn section(
     Ok(doc.to_string())
 }
 
-fn revision_passes(old: Option<&Item>, before: Option<&toml::Value>, value: &toml::Value) -> Result<ArrayOfTables, String> {
+fn named_tables(
+    old: Option<&Item>,
+    before: Option<&toml::Value>,
+    value: &toml::Value,
+) -> Result<ArrayOfTables, String> {
     let previous = old.and_then(Item::as_array_of_tables);
     let earlier = before.and_then(toml::Value::as_array);
-    let mut passes = ArrayOfTables::new();
-    for pass in value.as_array().ok_or("expected a list of revision passes")? {
-        let fields = pass.as_table().ok_or("expected a revision pass")?;
+    let mut entries = ArrayOfTables::new();
+    for entry in value.as_array().ok_or("expected a list of tables")? {
+        let fields = entry.as_table().ok_or("expected a named table")?;
         let id = fields.get("id").and_then(toml::Value::as_str);
         let mut table = previous
             .and_then(|old| old.iter().find(|t| t.get("id").and_then(Item::as_str) == id))
             .cloned()
             .unwrap_or_else(Table::new);
-        let original = earlier.into_iter().flatten().filter_map(toml::Value::as_table)
+        // Keep each definition's comments but take its position from the
+        // new order. Otherwise the serializer restores the old default.
+        table.set_position(previous.and_then(|tables| tables.get(entries.len())).and_then(Table::position));
+        let original = earlier
+            .into_iter()
+            .flatten()
+            .filter_map(toml::Value::as_table)
             .find(|p| p.get("id").and_then(toml::Value::as_str) == id);
         if let Some(original) = original {
             for key in original.keys().filter(|key| !fields.contains_key(*key)) {
@@ -98,11 +107,11 @@ fn revision_passes(old: Option<&Item>, before: Option<&toml::Value>, value: &tom
             }
         }
         for (key, field) in fields {
-            if original.and_then(|p| p.get(key)) != Some(field) {
+            if !table.contains_key(key) || original.and_then(|p| p.get(key)) != Some(field) {
                 set(&mut table, key, Some(field))?;
             }
         }
-        passes.push(table);
+        entries.push(table);
     }
-    Ok(passes)
+    Ok(entries)
 }

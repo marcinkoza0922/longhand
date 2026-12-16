@@ -107,7 +107,7 @@ pub(super) fn write(book: &Book, options: &ManuscriptOptions) -> Result<Vec<u8>>
     docx = docx.add_section(cover(book, options, margin));
 
     let mut writer = Writer { book, footnotes: 0, draft: options.draft };
-    for (i, para) in smf::body(book).iter().enumerate() {
+    for (i, para) in smf::body(book, options.draft).iter().enumerate() {
         let mut p = writer.paragraph(para, false, None);
         // The first title follows the cover's section break, which already
         // starts a new page.
@@ -340,6 +340,7 @@ impl Writer<'_> {
         }
         match para.content {
             Content::Inlines(inlines) => self.inlines(p, inlines, Format::default(), in_note),
+            Content::Hidden(text) => p.add_run(Run::new().vanish().add_text(smf::xml_text(text))),
             Content::Text(text) => text_run(p, text, Format::default(), true),
         }
     }

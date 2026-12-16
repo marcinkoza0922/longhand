@@ -344,7 +344,7 @@ impl SettingsView {
                 self.open_dropdown(setting, window, cx);
             }
             // Its switches are reached with Tab.
-            Control::Rules { .. } => {}
+            Control::Templates | Control::Rules { .. } => {}
             Control::Levels => self.focus_levels(setting, window, cx),
             Control::Cover => self.choose_cover(setting, cx),
             Control::Number(_) | Control::Text { .. } | Control::Line { .. } | Control::Lines { .. } | Control::Date => {
@@ -404,7 +404,7 @@ impl SettingsView {
                 named(setting.key) || named(enabled)
             }
             // Its presets are the way back.
-            Control::Levels => false,
+            Control::Levels | Control::Templates => false,
             Control::Cover
             | Control::Switch
             | Control::Choice(_)

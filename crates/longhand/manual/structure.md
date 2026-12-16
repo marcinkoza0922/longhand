@@ -35,6 +35,54 @@ These act on the selection in the binder, which follows the open scene. A new sc
 
 The order of parts, chapters and scenes is kept in one file, `manuscript/structure.toml`, never in file names, so reordering changes only that file. See [Files and version control](files.md#the-manuscripts-structure).
 
+## Templates
+<!-- keywords: heading, numbering, divider, ornament, marker, separator, POV -->
+
+To call a chapter *The letter* in the binder and print *Emma · 7* above
+the prose, open **Project settings › Templates**. Edit the chapter
+default or choose **Add template**. Give it a name, choose **Custom** and
+insert `{pov}`, type the separator, then insert `{number}`. The sample
+updates as you type. Choose a [style](writing.md#draft-formatting) for
+the heading if you like. **Both** puts the number above the title.
+**No heading** keeps the chapter and its navigation label.
+
+The number follows the chapter’s position in its manuscript, starting
+at 1 in each book. `{title}` uses the binder title. `{pov}` uses the
+opening scene’s character name and stays empty if no one is assigned.
+In [Export](export.md#draft-formatting) the opening scene is the first
+written scene that passes the status filter.
+
+The chapter sets the usual break. To give Emma’s scenes their own
+ornament, add a scene template, choose **Marker** and enter `◆ ◆ ◆`.
+**Blank space** leaves a gap. **Chapter break** follows the containing
+chapter, which can use the project’s **Export › Scene break**. The
+incoming scene decides the break. Empty scenes add none. Breaks you
+type inside the prose stay in place.
+
+**Initial POV** fills the character once on creation. Changing a
+template later leaves the POV alone, and changing the POV leaves the
+template alone. **First scene** chooses the scene template to use
+when you add a chapter.
+
+- **Keep both** offers the new template alongside the existing ones.
+  **Use only this** makes it the sole choice. Use **Offer** or **Offered**
+  to change the list and **Set default** to put a choice first. In a
+  series the selector at the bottom sets which book’s choices you edit.
+  Template definitions are shared across the project.
+- With several choices, adding a chapter or scene opens a picker. Type
+  to narrow the list, then press Enter. Escape cancels creation. With one
+  choice, you go straight to the new item. Imports use the defaults.
+- Select a chapter or scene and use **Change template…**
+  ({workspace::ChangeTemplate}) to see its current choice and where
+  its break comes from. Choose the default to follow later changes.
+  Explicit choices travel with moves. A split copies the choice, and
+  merging keeps the first scene’s choice.
+- **Remove…** asks for a replacement and shows affected items before
+  you confirm. You can rename a template without changing its uses.
+
+Saving templates or explicit assignments switches the project to
+[format 7](files.md#the-project-folder). Older versions cannot open it.
+
 ## Levels
 <!-- keywords: parts, acts, books, volumes, prologue, sequence, hierarchy, manuscript structure, schema -->
 

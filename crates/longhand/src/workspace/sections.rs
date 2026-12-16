@@ -5,6 +5,7 @@
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use longhand_core::Slug;
+use longhand_core::templates::Kind;
 
 use super::{MoveNote, MoveTo, NewSection, NewSectionOfLevel, Workspace};
 use crate::binder::BinderRef;
@@ -69,37 +70,63 @@ impl Workspace {
     fn new_section(&mut self, level: &Slug, window: &mut Window, cx: &mut Context<Self>) {
         let near = self.target_section(cx);
         if self.project.levels().manuscript().is_some_and(|top| &top.id == level) {
-            return self.new_section_near(level, near, window, cx);
+            return self.new_section_near(level, near, None, window, cx);
         }
         let level = level.clone();
         self.with_destination(window, cx, move |ws, book, window, cx| {
             let near = near.filter(|id| book.is_none() || ws.project.manuscript_of(id).map(|s| &s.id) == book.as_ref());
-            ws.new_section_near(&level, near.or(book), window, cx);
+            let near = near.or(book);
+            if ws.project.levels().is_lowest(&level) {
+                ws.pick_new_template(Kind::Chapter, near.clone().as_ref(), window, cx, move |ws, choice, window, cx| {
+                    ws.new_section_near(&level, near, Some((Kind::Chapter, choice)), window, cx);
+                });
+            } else {
+                ws.new_section_near(&level, near, None, window, cx);
+            }
         });
     }
 
-    pub(super) fn new_section_near(&mut self, level: &Slug, near: Option<Slug>, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(name) = self.project.levels().get(level).map(|l| l.name.clone()) else { return };
-        let book = near.as_ref().and_then(|id| self.project.manuscript_of(id));
+    /// The suggested binder title counts all existing sections, even
+    /// when inserting in the middle changes the printed chapter number.
+    pub(super) fn new_section_title(&self, level: &Slug, near: Option<&Slug>) -> Option<String> {
+        let name = &self.project.levels().get(level)?.name;
+        let book = near.and_then(|id| self.project.manuscript_of(id));
         let sections = &self.project.structure.sections;
         let inside = book.filter(|s| &s.level != level)
             .and_then(|s| self.project.structure.subtree(&s.id)).and_then(|range| sections.get(range)).unwrap_or(sections);
         let number = inside.iter().filter(|s| &s.level == level).count() + 1;
-        let lowest = self.project.levels().is_lowest(level);
-        let created = self.project.create_section(level, &format!("{name} {number}"), near.as_ref()).and_then(|id| {
-            let scene = if lowest { Some(self.project.create_scene(&id, longhand_core::scene::UNTITLED)?) } else { None };
-            Ok((id, scene))
-        });
-        match created {
-            Ok((_, Some(scene))) => {
+        Some(format!("{name} {number}"))
+    }
+
+    pub(super) fn new_section_near(
+        &mut self,
+        level: &Slug,
+        near: Option<Slug>,
+        template: Option<(Kind, Option<Slug>)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(title) = self.new_section_title(level, near.as_ref()) else { return };
+        if let Some((kind, choice)) = template {
+            let result = self.project.create_chapter_with_scene(&title, near.as_ref(), kind, choice);
+            return self.created_scene(result, window, cx);
+        }
+        match self.project.create_section(level, &title, near.as_ref()) {
+            Ok(id) => {
+                self.structure_changed(cx);
+                self.select_in_binder(&BinderRef::Section(id), cx);
+            }
+            Err(e) => self.report_error(e, cx),
+        }
+    }
+
+    pub(super) fn created_scene(&mut self, result: longhand_core::Result<Slug>, window: &mut Window, cx: &mut Context<Self>) {
+        match result {
+            Ok(scene) => {
                 self.structure_changed(cx);
                 if !self.show_new_scene(&scene, window, cx) {
                     self.open_scene(scene, true, window, cx);
                 }
-            }
-            Ok((id, None)) => {
-                self.structure_changed(cx);
-                self.select_in_binder(&BinderRef::Section(id), cx);
             }
             Err(e) => self.report_error(e, cx),
         }

@@ -146,6 +146,7 @@ pub const MENUS: &[Menu] = &[
             SEP,
             cmd("Rename…", "workspace::RenameItem"),
             cmd("Change ID…", "workspace::ChangeItemId"),
+            cmd("Change Template…", "workspace::ChangeTemplate"),
             cmd("Move to…", "workspace::MoveTo"),
             cmd("Split Scene Here", "workspace::SplitScene"),
             cmd("Merge with Next Scene…", "workspace::MergeWithNextScene"),

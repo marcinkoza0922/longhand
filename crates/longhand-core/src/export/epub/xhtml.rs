@@ -109,18 +109,21 @@ impl NoteMap {
 /// then its endnotes.
 pub(super) fn chapter_page(book: &Book, index: usize, notes: &NoteMap) -> String {
     let chapter = book.chapters.get(index);
-    let heading = chapter.map_or("", |c| c.title.trim());
+    let heading = chapter.map_or("", |c| c.heading());
     let title = super::chapter_title(book, index);
     let mut writer = ChapterWriter { book, index, notes, out: String::new(), refs: HashMap::new() };
 
     writer.out.push_str("<section epub:type=\"chapter\" class=\"chapter\">\n");
     if !heading.is_empty() {
-        writeln!(writer.out, "<h1>{}</h1>", esc(heading)).ok();
+        let style = chapter.and_then(|c| c.opening.as_ref()?.style())
+            .map(|p| format!(" style=\"{}\"", esc(&p.css()))).unwrap_or_default();
+        let lines = esc(heading).replace('\n', "<br/>");
+        writeln!(writer.out, "<h1{style}>{lines}</h1>").ok();
     }
     let mut first = true;
     for scene in chapter.into_iter().flat_map(|c| c.written_scenes()) {
         if !first {
-            writer.scene_break();
+            writer.scene_break(scene.marker.as_deref());
         }
         first = false;
         writer.blocks(&scene.blocks);
@@ -141,8 +144,13 @@ struct ChapterWriter<'a> {
 }
 
 impl ChapterWriter<'_> {
-    fn scene_break(&mut self) {
-        writeln!(self.out, "<p class=\"break\" role=\"separator\">{}</p>", esc(&scene_break_text(self.book))).ok();
+    fn scene_break(&mut self, marker: Option<&str>) {
+        let text = match marker {
+            Some("") => "\u{a0}".to_owned(),
+            Some(text) => text.to_owned(),
+            None => scene_break_text(self.book),
+        };
+        writeln!(self.out, "<p class=\"break\" role=\"separator\">{}</p>", esc(&text)).ok();
     }
 
     fn blocks(&mut self, blocks: &[Block]) {
@@ -175,7 +183,7 @@ impl ChapterWriter<'_> {
                 }
                 self.out.push_str("</blockquote>\n");
             }
-            Block::SceneBreak => self.scene_break(),
+            Block::SceneBreak => self.scene_break(None),
             Block::Centered(blocks) => {
                 self.out.push_str("<div class=\"centered\">\n");
                 for block in blocks {

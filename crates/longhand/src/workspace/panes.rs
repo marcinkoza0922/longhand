@@ -165,6 +165,7 @@ impl Render for Workspace {
                 this.add_research(paths.paths().to_vec(), window, cx);
             }))
             .on_action(cx.listener(Self::on_new_scene))
+            .on_action(cx.listener(Self::on_change_template))
             .on_action(cx.listener(Self::on_new_section))
             .on_action(cx.listener(Self::on_new_section_of))
             .on_action(cx.listener(Self::on_new_section_of_level))

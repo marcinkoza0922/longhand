@@ -54,8 +54,8 @@ impl Format {
     pub fn label(self) -> &'static str {
         match self {
             Self::Markdown => "Markdown",
-            Self::Docx => "Word (DOCX), standard manuscript",
-            Self::Odt => "OpenDocument (ODT), standard manuscript",
+            Self::Docx => "Word (DOCX)",
+            Self::Odt => "OpenDocument (ODT)",
             Self::Epub => "EPUB 3",
             Self::Pdf => "PDF",
         }

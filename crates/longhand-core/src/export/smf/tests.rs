@@ -67,7 +67,7 @@ fn geometry_puts_chapters_a_third_down() {
 #[test]
 fn body_flattens_chapters_scenes_and_blocks() {
     let book = sample_book();
-    let body = body(&book);
+    let body = body(&book, false);
     let roles: Vec<(Role, usize)> = body.iter().map(|p| (p.role, p.depth)).collect();
     assert_eq!(
         roles,
@@ -100,7 +100,7 @@ fn body_flattens_chapters_scenes_and_blocks() {
 #[test]
 fn parts_come_before_their_first_chapter() {
     let book = sample_book_in_parts();
-    let body = body(&book);
+    let body = body(&book, false);
     let titles: Vec<(Role, &Content)> = (body.iter())
         .filter(|p| matches!(p.role, Role::Division(_) | Role::ChapterTitle))
         .map(|p| (p.role, &p.content))
@@ -122,7 +122,7 @@ fn empty_scenes_get_no_scene_break() {
     for at in [2, 1, 1, 0] {
         book.chapters[0].scenes.insert(at, empty.clone());
     }
-    assert_eq!(body(&book), body(&whole));
+    assert_eq!(body(&book, false), body(&whole, false));
 }
 
 #[test]

@@ -30,6 +30,7 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("workspace::Forward", "Forward"),
     ("workspace::RenameItem", "Rename…"),
     ("workspace::ChangeItemId", "Change ID…"),
+    ("workspace::ChangeTemplate", "Change template…"),
     ("workspace::DeleteItem", "Delete…"),
     // With the name of the novel's lowest level ([`super::LowestLevel`]).
     ("workspace::NewSection", "New chapter"),

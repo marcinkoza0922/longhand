@@ -5,9 +5,10 @@
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use longhand_core::Slug;
+use longhand_core::templates::Kind;
 use longhand_core::story::RecordKind;
 
-use super::{ChangeItemId, DeleteItem, MoveItemDown, MoveItemUp, NewScene, NewSection, RenameItem, Workspace};
+use super::{ChangeItemId, DeleteItem, MoveItemDown, MoveItemUp, NewScene, RenameItem, Workspace};
 use crate::binder::BinderRef;
 
 impl Workspace {
@@ -18,11 +19,18 @@ impl Workspace {
                 Some(id) if ws.target_section(cx).and_then(|s| ws.project.manuscript_of(&s)).is_none() => Some(BinderRef::Section(id)),
                 _ => target,
             };
-            ws.new_scene_near(target, window, cx);
+            let near = match &target {
+                Some(BinderRef::Section(id)) => Some(id.clone()),
+                Some(BinderRef::Scene(id)) => ws.project.structure.section_of(id).map(|s| s.id.clone()),
+                _ => None,
+            };
+            ws.pick_new_template(Kind::Scene, near.as_ref(), window, cx, move |ws, choice, window, cx| {
+                ws.new_scene_near(target, choice, window, cx);
+            });
         });
     }
 
-    fn new_scene_near(&mut self, target: Option<BinderRef>, window: &mut Window, cx: &mut Context<Self>) {
+    fn new_scene_near(&mut self, target: Option<BinderRef>, choice: Option<Slug>, window: &mut Window, cx: &mut Context<Self>) {
         let structure = &self.project.structure;
         let lowest = |id: &Slug| structure.section(id).is_some_and(|s| self.project.levels().is_lowest(&s.level));
         // After the selected scene, at the end of the selected chapter (the
@@ -39,7 +47,7 @@ impl Workspace {
                     // A part with no chapter yet gets its first.
                     None => {
                         let level = self.project.levels().lowest().id.clone();
-                        return self.new_section_near(&level, Some(id), window, cx);
+                        return self.new_section_near(&level, Some(id), Some((Kind::Scene, choice)), window, cx);
                     }
                 }
             }
@@ -48,15 +56,12 @@ impl Workspace {
         let place = place.filter(|(id, _)| lowest(id));
         let place = place
             .or_else(|| structure.sections.iter().rfind(|s| lowest(&s.id)).map(|s| (s.id.clone(), s.scenes.len())));
-        let Some((chapter, index)) = place else { return self.on_new_section(&NewSection, window, cx) };
-        match self.project.create_scene_at(&chapter, index, longhand_core::scene::UNTITLED) {
-            Ok(id) => {
-                self.structure_changed(cx);
-                if !self.show_new_scene(&id, window, cx) {
-                    self.open_scene(id, true, window, cx);
-                }
-            }
-            Err(e) => self.report_error(e, cx),
+        if let Some((chapter, index)) = place {
+            let result = self.project.create_scene_from_template(&chapter, index, choice);
+            self.created_scene(result, window, cx);
+        } else {
+            let level = self.project.levels().lowest().id.clone();
+            self.new_section_near(&level, None, Some((Kind::Scene, choice)), window, cx);
         }
     }
 

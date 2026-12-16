@@ -121,3 +121,30 @@ fn pdfcraft_checks_both_layouts() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn templates_on_book_and_draft_pages_leave_standard_manuscripts_alone() {
+    use longhand_core::manuscript::Opening;
+    let mut book = sample();
+    let mut props = longhand_core::draft::Properties::default();
+    props.set("color", "#2456AB");
+    props.set("size", "18");
+    let title = "Emma #1";
+    book.chapters[0].opening = Some(Opening {
+        text: title.into(),
+        inlines: vec![Inline::Styled(false, props, vec![text(title)])],
+    });
+    book.chapters[0].scenes[1].marker = Some("Ornament".into());
+    book.chapters[2].opening = Some(Opening { text: String::new(), inlines: vec![] });
+    for layout in [book_layout(), Layout::Manuscript(ManuscriptOptions { draft: true, ..manuscript_options() }),
+        Layout::Manuscript(manuscript_options())] {
+        let standard = matches!(&layout, Layout::Manuscript(opts) if !opts.draft);
+        let doc = compile(&book, &layout).unwrap();
+        let pages = (0..doc.pages().len()).map(|i| page_text(&doc, i)).collect::<Vec<_>>().join("\n");
+        assert_eq!(pages.contains("Storm"), standard, "{layout:?}");
+        assert_eq!(pages.contains("Arrival"), standard);
+        assert_eq!(pages.contains(title), !standard);
+        assert_eq!(pages.contains("Ornament"), !standard);
+        assert!(pdf(&book, &layout).unwrap().starts_with(b"%PDF-"));
+    }
+}

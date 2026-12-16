@@ -33,6 +33,7 @@ impl Project {
         let (first, second) = compose::split(scene.prose(), at)
             .ok_or_else(|| Error::Invalid("a scene is split between two pieces of text".into()))?;
         let (status, pov) = (scene.meta().status, scene.meta().pov.clone());
+        let template = scene.meta().template.clone();
         self.check_scene_files(id)?;
         let based = self.up_to_date_with(&[id]);
 
@@ -47,6 +48,7 @@ impl Project {
         let fill = |meta: &mut SceneMeta| {
             meta.status = status;
             meta.pov = pov;
+            meta.template = template;
         };
         let place = self.structure.section_of(id).map(|s| s.id.clone()).zip(self.structure.position(id));
         let new = match place {

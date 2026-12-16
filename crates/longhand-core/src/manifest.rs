@@ -16,7 +16,8 @@ pub const MANIFEST_FILE: &str = "longhand.toml";
 /// and would silently combine a series into one book.
 pub const SINGLE_FORMAT: u32 = 4;
 pub const SERIES_FORMAT: u32 = 5;
-pub const FORMAT_VERSION: u32 = 6;
+pub const DRAFT_FORMAT: u32 = 6;
+pub const FORMAT_VERSION: u32 = 7;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Manifest {
@@ -30,6 +31,8 @@ pub struct Manifest {
     pub author: String,
     #[serde(default, skip_serializing_if = "crate::draft::Styles::is_empty")]
     pub styles: crate::draft::Styles,
+    #[serde(default, skip_serializing_if = "crate::templates::Templates::is_default")]
+    pub templates: crate::templates::Templates,
     /// The levels above the scene (`[[manuscript.level]]`).
     #[serde(default, skip_serializing_if = "ManuscriptSettings::is_default")]
     pub manuscript: ManuscriptSettings,
@@ -66,20 +69,25 @@ pub struct Manifest {
 
 impl Manifest {
     pub fn check_format(&self) -> crate::Result<()> {
-        if !crate::draft::validate(&self.styles) || (!self.styles.is_empty() && self.format < FORMAT_VERSION) {
+        self.templates.validate()?;
+        if self.format < FORMAT_VERSION && (!self.templates.is_default()
+            || self.manuscript.books.values().any(|book| !book.templates.is_empty())) {
+            return Err(crate::Error::Invalid("templates require format 7".into()));
+        }
+        if !crate::draft::validate(&self.styles) || (!self.styles.is_empty() && self.format < DRAFT_FORMAT) {
             return Err(crate::Error::Invalid("invalid draft styles or missing format 6".into()));
         }
         let series = self.manuscript.levels.manuscript().is_some();
         let message = match self.format {
             SINGLE_FORMAT if !series => return Ok(()),
-            FORMAT_VERSION => return Ok(()),
+            DRAFT_FORMAT | FORMAT_VERSION => return Ok(()),
             SERIES_FORMAT if series => return Ok(()),
             SINGLE_FORMAT => "a manuscript role requires project format 5".to_owned(),
             SERIES_FORMAT => "format 5 needs a manuscript role on the outermost level".to_owned(),
             n if n > FORMAT_VERSION => format!(
-                "this project uses format {n}, but this version of Longhand only understands formats 4, 5 and 6, please update Longhand"
+                "this project uses format {n}, but this version of Longhand only understands formats 4, 5, 6 and 7, please update Longhand"
             ),
-            n => format!("this project was made by an older version of Longhand (format {n}). Longhand opens formats 4, 5 and 6"),
+            n => format!("this project was made by an older version of Longhand (format {n}). Longhand opens formats 4, 5, 6 and 7"),
         };
         Err(crate::Error::Invalid(message))
     }
@@ -88,6 +96,7 @@ impl Manifest {
         Self {
             format: SINGLE_FORMAT,
             styles: Default::default(),
+            templates: Default::default(),
             id: Uuid::new_v4(),
             title: title.into(),
             author: String::new(),

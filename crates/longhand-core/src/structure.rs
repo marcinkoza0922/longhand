@@ -61,6 +61,8 @@ pub struct Section {
     #[serde(default, rename = "in", skip_serializing_if = "Option::is_none")]
     pub parent: Option<Slug>,
     pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<Slug>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scenes: Vec<Slug>,
 }

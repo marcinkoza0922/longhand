@@ -35,6 +35,10 @@ XML cannot express. A bare `body` or
 `article` uses details from the file name. The reader rejects malformed XML
 and unsupported body elements. It never runs scripts or loads resources.
 
+## Templates
+
+Format 7 adds an optional `template` key in the YAML metadata. It is the stable ID of a [scene template](../improvements/chapter-and-scene-templates.md). Missing keys follow the current default. Unknown IDs survive subsequent saves.
+
 ## Draft formatting
 
 Format 6 adds an optional `data-format` attribute on a paragraph or an

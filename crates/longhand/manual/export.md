@@ -33,7 +33,7 @@ export. Leave the field blank to export without naming a draft.
 <!-- keywords: exclude, leave out -->
 
 - The parts, chapters and scenes of the manuscript, in the binder's order. Unplaced scenes are never exported.
-- Chapter titles become headings. Scene titles are your own labels and are left out; the scenes of a chapter are separated by a scene break (`* * *`, or `#` in a standard manuscript). A scene with no text is left out, without a break of its own.
+- [Templates](structure.md#templates) control chapter headings and breaks between scenes. Scene titles stay in the project. A scene with no text is left out, without a break of its own.
 - Italics, bold, block quotes, centered blocks, small caps and footnotes come along as you wrote them (see [the Markdown dialect](writing.md)). Footnotes are numbered through the whole book.
 - Never exported: synopses and other scene details, comments and suggestions, revision marks, the Codex and the story's events, facts and threads.
 
@@ -41,16 +41,18 @@ export. Leave the field blank to export without naming a draft.
 
 ### Draft formatting
 
-For Word and OpenDocument, choose **Draft formatting** to send the
-fonts, colors, indents and spacing from your scenes. The reader needs
-those fonts installed. **Standard manuscript** uses conventional
+For Word, OpenDocument and manuscript PDF, choose **Draft formatting** to use
+your chapter headings, scene breaks and draft styles. Check the first
+heading and the breaks under Options after setting the status filter.
+**Standard manuscript** uses the binder titles, centered `#` breaks and conventional
 typography and keeps emphasis and small caps. It leaves out colors,
-highlights, underlines and strikethrough. The manuscript PDF follows
-the same rules.
+highlights, underlines and strikethrough.
 
-EPUB readers may override your choices. A book PDF uses the bundled
+EPUB, book PDF and Markdown use templates automatically. EPUB readers
+may override your choices. PDF uses the bundled
 fonts and falls back to Libertinus Serif. Markdown spells out the
-formatting on bracketed spans, which other programs may ignore.
+formatting on bracketed spans, which other programs may ignore. Markdown
+puts a two-line heading on one line and marks a hidden chapter with an HTML comment.
 Longhand never copies fonts from your computer.
 
 Highlights are private by default. Choose **Include highlights** to
@@ -74,7 +76,7 @@ Exports go in the project's `exports/` folder unless you choose another. The fir
 ### Standard manuscript: Word and OpenDocument
 <!-- keywords: shunn, submission, libreoffice -->
 
-**Word (DOCX)** and **OpenDocument (ODT)** are laid out in Standard Manuscript Format, the plain layout agents, editors and publishers expect:
+By default **Word (DOCX)** and **OpenDocument (ODT)** are laid out in Standard Manuscript Format, the plain layout agents, editors and publishers expect:
 
 - Letter or A4 paper, with one-inch margins.
 - Times New Roman, or Courier New, at 12 points; double-spaced, with paragraphs indented and no space between them.
@@ -110,7 +112,7 @@ Under **Cover**, click **Choose…** to pick a JPEG, PNG, WebP or GIF. The same 
 ### Markdown
 <!-- keywords: plain text -->
 
-**Markdown** is the whole book in one plain-text file: the title, author and language at the top, each chapter as a `#` heading (or under its part's, as `##`), scene breaks as `* * *`, and your formatting as you wrote it. [Pandoc](https://pandoc.org) can turn it into almost any other format, for example `pandoc Harbour.md -o Harbour.html`.
+**Markdown** is the whole book in one plain-text file: the title, author and language at the top, each chapter as a `#` heading (or under its part's, as `##`), scene breaks as `* * *` by default, and your formatting as you wrote it. [Pandoc](https://pandoc.org) can turn it into almost any other format, for example `pandoc Harbour.md -o Harbour.html`.
 
 ## Export settings
 <!-- keywords: page size, legal name, title page -->

@@ -13,11 +13,11 @@ fn pt(text: &str) -> Block {
 }
 
 fn scene(id: &str, blocks: Vec<Block>) -> Scene {
-    Scene { id: Slug::new(id).unwrap(), title: id.into(), status: SceneStatus::Draft, blocks, words: 0 }
+    Scene { marker: None, id: Slug::new(id).unwrap(), title: id.into(), status: SceneStatus::Draft, blocks, words: 0 }
 }
 
 fn chapter(id: &str, title: &str, scenes: Vec<Scene>) -> Chapter {
-    Chapter { id: Slug::new(id).unwrap(), title: title.into(), scenes }
+    Chapter { opening: None, id: Slug::new(id).unwrap(), title: title.into(), scenes }
 }
 
 fn book(chapters: Vec<Chapter>, notes: Vec<Note>) -> Book {

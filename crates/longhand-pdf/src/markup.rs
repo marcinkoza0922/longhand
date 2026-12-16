@@ -16,7 +16,7 @@ use crate::{Layout, Trim};
 /// The markup for `book` in `layout`.
 pub(crate) fn source(book: &Book, layout: &Layout) -> String {
     let mut w =
-        Writer { out: String::new(), book, manuscript: matches!(layout, Layout::Manuscript(_)), notes: HashSet::new() };
+        Writer { out: String::new(), book, manuscript: matches!(layout, Layout::Manuscript(options) if !options.draft), notes: HashSet::new() };
     match layout {
         Layout::Book { trim } => w.book_layout(*trim),
         Layout::Manuscript(options) => w.manuscript_layout(options),
@@ -124,7 +124,6 @@ impl Writer<'_> {
         self.line("  #metadata(none) <lh-end>");
         self.line("]");
         let book = self.book;
-        let scene_break = lit(&book.scene_break);
         for (_, item) in book.contents() {
             self.out.push('\n');
             let chapter = match item {
@@ -134,13 +133,7 @@ impl Writer<'_> {
                 }
                 Item::Chapter(chapter) => chapter,
             };
-            self.line(&format!("#lh-chapter({})", lit(&chapter.title)));
-            for (i, scene) in chapter.written_scenes().enumerate() {
-                if i > 0 {
-                    self.line(&format!("\n#lh-break({scene_break})"));
-                }
-                self.blocks(&scene.blocks);
-            }
+            self.chapter(chapter);
             self.line("\n#metadata(none) <lh-end>");
         }
     }
@@ -189,18 +182,37 @@ impl Writer<'_> {
                 }
                 Item::Chapter(chapter) => chapter,
             };
-            self.line(&format!("#lh-chapter({})", lit(&chapter.title)));
-            for (i, scene) in chapter.written_scenes().enumerate() {
-                if i > 0 {
-                    self.line("\n#lh-break(\"#\")");
-                }
-                self.blocks(&scene.blocks);
-            }
+            self.chapter(chapter);
         }
         self.line("\n#lh-end");
     }
 
     // ---- Blocks and inlines, shared ----
+
+    fn chapter(&mut self, chapter: &longhand_core::manuscript::Chapter) {
+        if !self.manuscript && let Some(opening) = &chapter.opening {
+            if chapter.heading().is_empty() {
+                // The heading still has a location and a PDF outline entry.
+                self.line(&format!("#{{ show heading: it => none; lh-chapter({}) }}", lit(chapter.navigation())));
+            } else {
+                self.out.push_str("#lh-chapter[");
+                if let Some(p) = opening.style() && let Some(align @ ("left" | "center" | "right")) = p.get("align") {
+                    self.line(&format!("#set align({align})"));
+                }
+                self.inlines(&opening.inlines);
+                self.line("]");
+            }
+        } else {
+            self.line(&format!("#lh-chapter({})", lit(&chapter.title)));
+        }
+        for (i, scene) in chapter.written_scenes().enumerate() {
+            if i > 0 {
+                let mark = if self.manuscript { "#" } else { scene.marker.as_deref().unwrap_or(&self.book.scene_break) };
+                self.line(&format!("\n#lh-break({})", lit(if mark.is_empty() { "\u{a0}" } else { mark })));
+            }
+            self.blocks(&scene.blocks);
+        }
+    }
 
     fn blocks(&mut self, blocks: &[Block]) {
         for block in blocks {

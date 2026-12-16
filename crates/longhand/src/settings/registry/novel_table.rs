@@ -83,6 +83,18 @@ pub(super) const SETTINGS: &[Setting] = &[
         default: Lit::Absent,
         manual: "structure.md#levels",
     },
+    Setting {
+        scope: Scope::Novel,
+        key: "templates",
+        page: "Templates",
+        group: "Manuscript",
+        name: "Chapter and scene templates",
+        description: "Edit shared templates and choose which ones to offer here. Saving uses format 7, which older versions cannot open.",
+        keywords: &["heading", "separator", "marker", "ornament", "pov", "number", "scene break", "style"],
+        control: Control::Templates,
+        default: Lit::Absent,
+        manual: "structure.md#templates",
+    },
     // ---- Language -----------------------------------------------------------
     Setting {
         scope: Scope::Novel,

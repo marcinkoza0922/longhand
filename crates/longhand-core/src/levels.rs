@@ -227,6 +227,8 @@ pub struct ManuscriptSettings {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BookSettings {
+    #[serde(skip_serializing_if = "crate::templates::Offers::is_empty")]
+    pub templates: crate::templates::Offers,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub byline: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

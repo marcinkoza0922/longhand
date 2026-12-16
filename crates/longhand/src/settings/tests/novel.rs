@@ -36,6 +36,10 @@ fn full_manifest() -> Manifest {
     let slug = |s: &str| Slug::new(s).unwrap();
     Manifest {
         styles: Default::default(),
+        templates: longhand_core::templates::Templates {
+            offer: longhand_core::templates::Offers { chapters: vec![slug("default")], scenes: vec![slug("default")] },
+            ..Default::default()
+        },
         format: SINGLE_FORMAT,
         id: uuid::Uuid::nil(),
         title: "Harbour".into(),
@@ -182,6 +186,11 @@ fn defaults_choices_and_bounds_are_what_longhand_toml_takes() {
                 assert!(with_value(s.key, Some("x".into())).is_ok(), "{}", s.key);
             }
             Control::Switch => assert!(with_value(s.key, Some(true.into())).is_ok(), "{}", s.key),
+            Control::Templates => {
+                let templates = full_manifest().templates;
+                let value = toml::Value::try_from(&templates).unwrap();
+                assert_eq!(with_value(s.key, Some(value)).unwrap().templates, templates);
+            }
             Control::Levels => {
                 let value = toml::Value::try_from(levels()).unwrap();
                 assert_eq!(with_value(s.key, Some(value)).unwrap().manuscript.levels, levels());

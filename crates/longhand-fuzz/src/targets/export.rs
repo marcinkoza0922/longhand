@@ -93,6 +93,7 @@ fn book(prose: &str, title: &str) -> Book {
     });
     let id = Slug::new("one").expect("a slug");
     let scene = Scene {
+        marker: None,
         id: id.clone(),
         title: title.to_owned(),
         status: SceneStatus::default(),
@@ -108,7 +109,7 @@ fn book(prose: &str, title: &str) -> Book {
         scene_break: "* * *".to_owned(),
         divisions: Vec::new(),
         notes: notes.collect(),
-        chapters: vec![Chapter { id, title: title.to_owned(), scenes: vec![scene] }],
+        chapters: vec![Chapter { opening: None, id, title: title.to_owned(), scenes: vec![scene] }],
     }
 }
 

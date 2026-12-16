@@ -6,7 +6,7 @@ use gpui_kit::*;
 use longhand_core::levels::Levels;
 
 use super::super::{
-    ChangeItemId, DeleteItem, DismissFinding, EditEntityType, MarkConfirmed, MarkUpToDate, MergeWithNextScene, MoveItemDown, MoveItemUp,
+    ChangeTemplate, ChangeItemId, DeleteItem, DismissFinding, EditEntityType, MarkConfirmed, MarkUpToDate, MergeWithNextScene, MoveItemDown, MoveItemUp,
     MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEntity, NewEntityType, NewEvent, NewFact,
     NewFinding, NewThread, OpenCorkboard, OpenFindings, OpenKnowledge, OpenOutline, OpenProgress, OpenReading, OpenStoryView, OpenThreads, OpenTimeline,
     OpenToSide, RenameItem, ReopenFinding, ResolveFinding, SetNoteTemplate, SetSessionGoal, ToggleEmptyTypes,
@@ -16,7 +16,7 @@ use crate::binder::{self, BinderRef};
 
 /// The menu of the row with this id. `empty_types`: the Codex's empty types
 /// are listed.
-pub(super) fn row_menu(menu: PopupMenu, row: &SharedString, levels: &Levels, empty_types: bool) -> PopupMenu {
+pub(super) fn row_menu(menu: PopupMenu, row: &SharedString, levels: &Levels, empty_types: bool, chapters: &std::collections::HashSet<longhand_core::Slug>) -> PopupMenu {
     let item = BinderRef::parse(row);
     let menu = match item.as_ref().is_some_and(BinderRef::opens) {
         true => menu.menu("Open to the side", Box::new(OpenToSide)).separator(),
@@ -24,11 +24,14 @@ pub(super) fn row_menu(menu: PopupMenu, row: &SharedString, levels: &Levels, emp
     };
     match item {
         Some(BinderRef::Scene(_)) => manuscript_menu(menu, levels)
+            .menu("Change template…", Box::new(ChangeTemplate))
             .menu("Merge with next scene…", Box::new(MergeWithNextScene))
             .separator()
             .menu("Delete", Box::new(DeleteItem)),
-        Some(BinderRef::Section(_)) => {
-            manuscript_menu(menu, levels).separator().menu("Delete…", Box::new(DeleteItem))
+        Some(BinderRef::Section(id)) => {
+            let menu = manuscript_menu(menu, levels);
+            let menu = if chapters.contains(&id) { menu.menu("Change template…", Box::new(ChangeTemplate)) } else { menu };
+            menu.separator().menu("Delete…", Box::new(DeleteItem))
         }
         Some(BinderRef::Entity(_)) => menu
             .menu("New entry…", Box::new(NewEntity))

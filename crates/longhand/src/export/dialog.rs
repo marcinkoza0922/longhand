@@ -73,6 +73,7 @@ impl SelectItem for BookChoice {
 }
 
 pub struct Preview {
+    examples: Vec<(Option<SceneStatus>, String)>,
     pub id: Option<Slug>,
     pub cover: Option<(String, PathBuf)>,
     pub book: Book,
@@ -269,7 +270,7 @@ impl ExportDialog {
             snapshot: (!name.trim().is_empty()).then(|| name.trim().to_owned()),
             format: self.format,
             min_status: self.min_status(cx),
-            highlights: self.highlights && (self.draft && matches!(self.format, Format::Docx | Format::Odt)
+            highlights: self.highlights && (self.draft
                 || !super::is_manuscript(self.format, self.pdf_layout)),
             manuscript: ManuscriptOptions { draft: self.draft, contact: config.contact(), page: self.page, font: self.font },
             pdf_layout: self.pdf_layout,
@@ -298,5 +299,39 @@ impl ExportDialog {
 impl Focusable for ExportDialog {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
+    }
+}
+
+impl Preview {
+    pub fn new(project: &longhand_core::Project, id: Option<Slug>, book: Book, cover: Option<(String, PathBuf)>) -> Self {
+        // Only the opening POV and the set of visible breaks can change
+        // with the filter. No need for five copies of the manuscript.
+        let examples = FILTERS.into_iter().map(|min| {
+            let mut heading = None;
+            let mut breaks = Vec::new();
+            for chapter in &book.chapters {
+                let mut included = chapter.written_scenes().filter(|s| Some(s.status) >= min);
+                let Some(first) = included.next() else { continue };
+                if heading.is_none() && let Some(section) = project.structure.section(&chapter.id) {
+                    let text = project.chapter_opening(section, Some(&first.id), false)
+                        .map_or_else(|| chapter.title.clone(), |o| o.text);
+                    heading = Some(if text.trim().is_empty() { "No visible heading".into() }
+                        else { format!("“{}”", text.replace('\n', " / ")) });
+                }
+                for scene in included {
+                    let mark = scene.marker.as_deref().unwrap_or(&book.scene_break);
+                    let label = if mark.is_empty() { "blank space" } else { mark };
+                    if !breaks.contains(&label) { breaks.push(label); }
+                }
+            }
+            let title = heading.unwrap_or_else(|| "No written scenes".into());
+            let marks = if breaks.is_empty() { "no breaks".into() } else { breaks.join(", ") };
+            (min, format!("Templates · {title} · Between scenes · {marks}"))
+        }).collect();
+        Self { examples, id, book, cover }
+    }
+
+    pub(super) fn example(&self, min: Option<SceneStatus>) -> String {
+        self.examples.iter().find(|(status, _)| *status == min).map(|(_, s)| s.clone()).unwrap_or_default()
     }
 }

@@ -58,7 +58,7 @@ impl ExportDialog {
         if is_manuscript(self.format, self.pdf_layout) {
             column = column.child(self.render_manuscript(cx));
         }
-        if matches!(self.format, Format::Docx | Format::Odt) {
+        if is_manuscript(self.format, self.pdf_layout) {
             column = column.child(
                 RadioGroup::horizontal("draft-layout")
                     .selected_index(Some(usize::from(self.draft)))
@@ -70,8 +70,8 @@ impl ExportDialog {
                     })),
             );
         }
-        if is_manuscript(self.format, self.pdf_layout) && (!self.draft || self.format == Format::Pdf) {
-            column = column.child(note("Keeps emphasis and small caps. Uses manuscript typography and omits colors, highlights, underlines and strikeout.".into()));
+        if is_manuscript(self.format, self.pdf_layout) && !self.draft {
+            column = column.child(note("Uses binder titles and # between scenes. Keeps emphasis and small caps. Uses manuscript typography and omits colors, highlights, underlines and strikeout.".into()));
         } else {
             let info = match self.format {
                 Format::Pdf => "Uses bundled fonts only. Missing faces fall back to Libertinus Serif.",
@@ -83,6 +83,7 @@ impl ExportDialog {
                     "Uses draft styles on manuscript pages. The reader needs the requested fonts."
                 }
             };
+            column = column.child(note(self.preview(cx).example(self.min_status(cx)).into()));
             column = column.child(note(info.into())).child(
                 RadioGroup::horizontal("private")
                     .selected_index(Some(usize::from(self.highlights)))

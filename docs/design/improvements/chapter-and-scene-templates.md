@@ -1,4 +1,4 @@
-# Chapter and scene templates (milestone 34, planned)
+# Chapter and scene templates (milestone 34, done)
 
 A chapter called “The letter” in the binder might open with “Chapter 7”,
 with “Michael” or with no visible heading. Emma’s scenes might start with
@@ -71,3 +71,32 @@ that creates a first scene and a mixed-POV chapter with a filtered middle
 scene. Compare Read and every output, including navigation for a hidden
 heading. Reorder chapters, change a template, reopen and verify unchanged
 prose, annotations and existing POVs.
+
+## Implementation
+
+- The first saved definition, offer list or explicit assignment requires
+  format 7. The format 6 reader would discard an unknown field when
+  rewriting the flat section list. It rejects a format 7 manifest before
+  loading the structure. Merely opening the settings leaves the version
+  alone. Changes to levels and draft styles keep the higher version.
+- `[[templates.chapters]]` and `[[templates.scenes]]` hold ordered
+  definitions. Each kind defaults to one entry with ID `default`. The
+  optional `chapters` and `scenes` lists in `[templates.offer]` and
+  `[manuscript.books.<id>.templates]` name the choices in order, default
+  first. A book inherits each omitted list independently. The project
+  offers all definitions unless restricted. The footer selects the scope.
+- With one choice the item follows the default. Picking one explicitly
+  stores `template` on the item. The picker for an existing item includes
+  its current explicit choice even after a move out of scope. Missing IDs
+  remain on disk and use a fallback until repaired.
+- Custom fields are `{number}`, `{title}` and `{pov}`. Expansion is a single
+  pass. Chapter numbers track binder order within the manuscript, even
+  when a status filter omits a chapter. The opening POV comes from the
+  first written scene still included. A missing POV expands to empty text.
+  A missing marker inherits and an empty string requests blank space.
+- Read retains the small clickable scene labels for editing. Export
+  previews the first opening and distinct breaks for the chosen filter.
+  Markdown puts two heading lines on one line and uses an HTML comment
+  containing the chapter ID for a hidden opening. EPUB and PDF keep the
+  binder title for navigation when the heading is hidden. The draft
+  options for Office and manuscript PDF share the same templates.

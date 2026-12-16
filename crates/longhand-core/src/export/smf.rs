@@ -198,6 +198,7 @@ pub(super) enum Role {
 /// A paragraph's content.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Content<'a> {
+    Hidden(&'a str),
     Inlines(&'a [Inline]),
     /// Plain text; a newline is a line break.
     Text(&'a str),
@@ -220,7 +221,7 @@ pub(super) const END: &str = "END";
 
 /// The book after the cover, in order: each part's title, each chapter's, its
 /// scenes with a scene break between them, and "END".
-pub(super) fn body(book: &Book) -> Vec<Para<'_>> {
+pub(super) fn body(book: &Book, draft: bool) -> Vec<Para<'_>> {
     let mut out = Vec::new();
     for (_, item) in book.contents() {
         let chapter = match item {
@@ -231,10 +232,16 @@ pub(super) fn body(book: &Book) -> Vec<Para<'_>> {
             }
             Item::Chapter(chapter) => chapter,
         };
-        out.push(Para { role: Role::ChapterTitle, depth: 0, content: Content::Text(chapter.title.trim()) });
+        let content = match &chapter.opening {
+            Some(_) if draft && chapter.heading().is_empty() => Content::Hidden(chapter.navigation()),
+            Some(opening) if draft => Content::Inlines(&opening.inlines),
+            Some(_) | None => Content::Text(chapter.title.trim()),
+        };
+        out.push(Para { role: Role::ChapterTitle, depth: 0, content });
         for (i, scene) in chapter.written_scenes().enumerate() {
             if i > 0 {
-                out.push(scene_break(0));
+                let text = if draft { scene.marker.as_deref().unwrap_or(&book.scene_break) } else { SCENE_BREAK };
+                out.push(Para { role: Role::SceneBreak, depth: 0, content: Content::Text(text) });
             }
             flow(&mut out, &scene.blocks, 0, false);
         }

@@ -158,6 +158,17 @@ impl Project {
         }
         // Check every file this touches before changing any of them.
         let refs = self.references_to(id);
+        let mut templates = self.manifest.templates.clone();
+        let mut initial_povs = 0;
+        for t in &mut templates.scenes {
+            if t.pov.as_ref() == Some(id) {
+                t.pov = Some(new_id.clone());
+                initial_povs += 1;
+            }
+        }
+        if initial_povs > 0 && self.read_current_manifest()?.1.templates != self.manifest.templates {
+            return Err(Error::ChangedOnDisk(self.root.join(crate::manifest::MANIFEST_FILE)));
+        }
         self.check_entity_unchanged_on_disk(id)?;
         for r in &refs {
             match r {
@@ -189,11 +200,12 @@ impl Project {
 
         let result = self
             .retarget_references(&refs, id, new_id)
+            .and_then(|()| self.change_section("templates", |m| &m.templates, &templates))
             .and_then(|()| self.retarget_links(&linking, id, new_id))
             .and_then(|()| self.retarget_notes(&notes, id, new_id))
             .and_then(|()| self.apply_retarget(plan));
         self.rebuild_mentions();
-        result.map(|_| refs.len() + story_refs)
+        result.map(|_| refs.len() + story_refs + initial_povs)
     }
 
     /// Scenes with a `link` annotation to an entity.

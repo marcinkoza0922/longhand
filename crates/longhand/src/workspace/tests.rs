@@ -346,3 +346,4 @@ mod structure;
 mod quality;
 mod writing;
 mod zoom;
+mod templates;

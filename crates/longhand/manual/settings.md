@@ -115,7 +115,7 @@ Settings"); click it to search there instead, and Settings do the same the
 other way. Escape clears the search, then closes the dialog; so does
 **Close**.
 
-In a [series](structure.md#writing-a-series), use the selector beside **Byline, cover and goals** to edit project defaults or just one book. When a book is selected, blank fields inherit project values. Reset a value to restore that default. The other settings still apply to the whole project.
+In a [series](structure.md#writing-a-series), use the selector beside **Byline, cover, goals and templates** to edit project defaults or just one book. When a book is selected, blank fields inherit project values. Reset a value to restore that default. The other settings still apply to the whole project.
 
 The pages:
 
@@ -124,6 +124,8 @@ The pages:
   their names, which are required, which are in the book, and presets. A
   change that moves or removes something asks first. See
   [Levels](structure.md#levels).
+- [Templates](structure.md#templates) sets chapter headings and breaks
+  between scenes. Each book can offer its own choices.
 - **Language**: the dialect, the dictionary (the words **Add word to
   dictionary** adds), and the grammar rules: every rule the checker knows,
   with a switch, what it looks for, and whether it is on by default (some
