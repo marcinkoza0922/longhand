@@ -12,6 +12,7 @@ use super::{Doc, OpenDoc, Workspace};
 use crate::binder::{BinderRef, ManuscriptView};
 use crate::manuscript::ManuscriptDoc;
 use crate::manuscript::corkboard::Corkboard;
+use crate::manuscript::model::Filters;
 use crate::manuscript::outline::OutlineView;
 use crate::manuscript::reading::ReadingView;
 use crate::story::{ScenePicker, StoryEvent};
@@ -106,7 +107,7 @@ impl Workspace {
         }
         let (doc, subscription) = match view {
             ManuscriptView::Corkboard => {
-                let v = cx.new(|cx| Corkboard::new(&self.project, &self.pending_meta, cx));
+                let v = cx.new(|cx| Corkboard::new(&self.project, &self.pending_meta, &state, cx));
                 let s = events(&v, window, cx);
                 (ManuscriptDoc::Corkboard(v), s)
             }
@@ -148,6 +149,29 @@ impl Workspace {
         Some(doc)
     }
 
+    /// A kept view picks this up on opening. Both visible views follow now.
+    pub(super) fn filter_scenes(&mut self, filters: Filters, cx: &mut Context<Self>) {
+        self.planning.filters = filters;
+        self.refresh_planning(cx);
+    }
+
+    pub(super) fn refresh_planning(&self, cx: &mut Context<Self>) {
+        for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
+            if let Doc::Manuscript(doc) = &open.doc && doc.has_scenes() {
+                doc.project_changed(&self.project, &self.pending_meta, &self.planning, cx);
+            }
+        }
+    }
+
+    /// New and Undo must land on the actual scene, even if it doesn't match.
+    pub(super) fn reveal_created_scene(&mut self, scene: &Slug, cx: &mut Context<Self>) {
+        let Some(doc) = self.manuscript().filter(|doc| doc.has_scenes()).cloned() else { return };
+        if self.planning.filters.active() && !doc.shows(scene, cx) {
+            self.filter_scenes(Filters::default(), cx);
+        }
+        doc.reveal(scene, cx);
+    }
+
     /// Select the open document's row in the binder: in the Manuscript
     /// document, the selected scene's.
     pub(super) fn select_open_in_binder(&self, cx: &mut Context<Self>) {
@@ -166,7 +190,7 @@ impl Workspace {
     /// the keyboard where it is described: `false` if that isn't open.
     pub(super) fn show_new_scene(&mut self, scene: &Slug, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(doc) = self.manuscript().filter(|doc| doc.has_scenes()).cloned() else { return false };
-        doc.reveal(scene, cx);
+        self.reveal_created_scene(scene, cx);
         doc.edit_new(window, cx);
         true
     }

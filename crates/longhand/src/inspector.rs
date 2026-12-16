@@ -372,6 +372,10 @@ impl Inspector {
         self.focus.contains_focused(window, cx)
     }
 
+    pub fn editing_synopsis(&self, window: &Window, cx: &App) -> bool {
+        self.synopsis.read(cx).focus_handle(cx).is_focused(window)
+    }
+
     /// Focus the first control: the scene's title, or the first section of
     /// an entity.
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {

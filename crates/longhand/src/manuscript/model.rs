@@ -10,12 +10,16 @@ use longhand_core::story::timeline::Timeline;
 use longhand_core::story::{Calendars, Event, Span, Thread};
 use longhand_core::{Project, Slug};
 
+mod filtering;
+pub use filtering::{Filters, Gap, Planning};
+
 /// Scene metadata typed but not written yet, by scene.
 pub type Pending = BTreeMap<Slug, SceneMeta>;
 
 /// A thread a scene belongs to, itself or through an event shown in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ThreadMark {
+    pub id: Slug,
     pub title: String,
     /// The thread's `color` key, and its index among the threads, which says
     /// its color when it has none.
@@ -91,6 +95,7 @@ pub struct Heading {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Line {
     Heading(Heading),
+    Gap(Gap),
     /// An index in [`Manuscript::scenes`].
     Scene(usize),
 }
@@ -102,6 +107,7 @@ pub struct Manuscript {
     pub scenes: Vec<SceneRow>,
     /// The novel's calendars, to read a date as it's typed.
     pub calendars: Calendars,
+    pub planning: Planning,
 }
 
 impl Manuscript {
@@ -232,7 +238,7 @@ impl<'a> Reader<'a> {
             .filter_map(|id| {
                 let thread = threads.get(id)?;
                 let index = threads.keys().position(|key| key == id)?;
-                Some(ThreadMark { title: thread.title.clone(), color: thread.color.clone(), index })
+                Some(ThreadMark { id: id.clone(), title: thread.title.clone(), color: thread.color.clone(), index })
             })
             .collect()
     }
@@ -265,6 +271,7 @@ mod tests {
         let lines: Vec<String> = (manuscript.lines.iter())
             .map(|line| match line {
                 Line::Heading(heading) => format!("# {} ({})", heading.title, heading.words),
+                Line::Gap(_) => panic!("unfiltered"),
                 Line::Scene(ix) => manuscript.scenes[*ix].meta.title.clone(),
             })
             .collect();

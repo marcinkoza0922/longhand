@@ -67,7 +67,9 @@ Break (`Ctrl+Shift+Enter`) · Comment (`Ctrl+Alt+M`), Suggestion
 
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
 (`Ctrl+Alt+J`) · Open to the Side, Close Pane (`Ctrl+W`) · Corkboard
-(`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Read the Manuscript (`Ctrl+Alt+V R`),
+(`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`),
+[Planning](views/manuscript.md#filtering-scenes) ▸ Filter Scenes, Clear Scene Filters,
+Thread Legend, Compact Cards, Choose Outline Columns · Read the Manuscript (`Ctrl+Alt+V R`),
 Continue Reading (`Ctrl+K R`), Edit Previous and Next Scene in Read
 (`Ctrl+K [`, `Ctrl+K ]`) · Cycle Editor View (`Ctrl+E`), Zoom ▸ Zoom In
 (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom (`Ctrl+0`), Focus Mode (`Ctrl+Alt+Z`),

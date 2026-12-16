@@ -140,6 +140,9 @@ impl Workspace {
         match event {
             InspectorEvent::SceneMetaChanged(meta) => {
                 if self.inspected_scene().as_ref() == Some(&meta.id) {
+                    if self.planning.filters.missing_synopsis && self.inspector.read(cx).editing_synopsis(window, cx) {
+                        self.planning.editing_synopsis = Some(meta.id.clone());
+                    }
                     self.scene_meta_edited(meta, window, cx);
                 }
             }

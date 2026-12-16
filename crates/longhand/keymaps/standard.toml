@@ -308,6 +308,10 @@ context = "FindingsView"
 context = "Corkboard"
 
 [section.bindings]
+"f" = "manuscript_view::FilterScenes"
+"shift-f" = "manuscript_view::ClearFilters"
+"c" = "manuscript_view::ToggleCompactCards"
+"t" = "manuscript_view::ToggleThreadLegend"
 "up" = "manuscript_view::MoveUp"
 "down" = "manuscript_view::MoveDown"
 "left" = "manuscript_view::MoveLeft"
@@ -330,6 +334,10 @@ context = "Corkboard"
 context = "Outline"
 
 [section.bindings]
+"f" = "manuscript_view::FilterScenes"
+"shift-f" = "manuscript_view::ClearFilters"
+"c" = "manuscript_view::ChooseColumns"
+"t" = "manuscript_view::ToggleThreadLegend"
 "up" = "manuscript_view::MoveUp"
 "down" = "manuscript_view::MoveDown"
 "left" = "manuscript_view::MoveLeft"

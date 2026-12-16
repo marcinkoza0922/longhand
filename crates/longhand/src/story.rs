@@ -59,6 +59,8 @@ pub enum StoryEvent {
     ChooseTime,
     /// Choose the selected scene's POV or threads from a list.
     PickForScene(ScenePicker),
+    /// Show the same subset of scenes in both planning views.
+    FilterScenes(crate::manuscript::model::Filters),
     /// The view changed a mode worth remembering (order, lanes, scrubber
     /// position): persist the UI state.
     StateChanged,

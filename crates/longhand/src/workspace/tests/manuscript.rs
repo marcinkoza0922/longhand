@@ -1,6 +1,8 @@
 //! The Manuscript document: the corkboard and the outline, what is edited
 //! and moved in them, and the binder's selection going along.
 
+mod planning;
+
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px, size};
 use longhand_core::manifest::StartupOpen;
 use longhand_core::scene::{SceneMeta, SceneStatus};

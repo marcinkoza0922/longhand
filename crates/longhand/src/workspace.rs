@@ -196,6 +196,7 @@ pub struct Workspace {
     story_doc: story_doc::StoryDoc,
     /// The Manuscript document's, likewise (`manuscript_doc`).
     manuscript_doc: views::Views<binder::ManuscriptView>,
+    planning: crate::manuscript::model::Planning,
     /// Other documents as the writer left them (`kept`).
     kept: kept::Kept,
     /// The row of the binder being dragged (`binder_panel::dragging`).
@@ -331,6 +332,7 @@ impl Workspace {
             view_states: restored.views.clone(),
             story_doc,
             manuscript_doc: views::Views::new(restored.manuscript_view.as_deref()),
+            planning: Default::default(),
             kept: kept::Kept::new(restored.cursors.clone()),
             dragging: Default::default(),
             stale: Vec::new(),

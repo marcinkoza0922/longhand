@@ -179,6 +179,16 @@ pub const MENUS: &[Menu] = &[
             SEP,
             cmd("Corkboard", "workspace::OpenCorkboard"),
             cmd("Outline", "workspace::OpenOutline"),
+            Item::Submenu {
+                label: "Planning",
+                items: &[
+                    cmd("Filter Scenes…", "manuscript_view::FilterScenes"),
+                    cmd("Clear Scene Filters", "manuscript_view::ClearFilters"),
+                    cmd("Thread Legend", "manuscript_view::ToggleThreadLegend"),
+                    cmd("Compact Cards", "manuscript_view::ToggleCompactCards"),
+                    cmd("Choose Outline Columns…", "manuscript_view::ChooseColumns"),
+                ],
+            },
             cmd("Read the Manuscript", "workspace::OpenReading"),
             cmd("Continue Reading", "workspace::ContinueReading"),
             cmd("Edit Previous Scene in Read", "workspace::EditPreviousScene"),

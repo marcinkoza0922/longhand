@@ -1,4 +1,4 @@
-# The Manuscript document (milestone 21, done)
+# The Manuscript document
 
 Views of the novel as a whole: a **Corkboard** and an **Outline** to plan
 in, and **Read**, the scenes one after another. They are one document with a
@@ -30,12 +30,41 @@ first use the same data.
   is in the UI state too.
 - Scenes in no section are at the end, under **Unplaced**.
 
+## Filtering scenes
+
+On the corkboard and outline, **Filter…** (`F`) opens a searchable list
+of POVs and threads in use, statuses and **Missing synopsis**. Combine
+one of each. Each new choice previews how many scenes would match.
+Pick a checked choice to remove it. The summary shows the
+filters and how many scenes match, with **Clear** (`Shift+F`) even when
+none match. **Legend** (`T`) pairs thread dots with names and a click
+on a name toggles that thread. Matching uses IDs and includes threads
+inherited through events.
+
+Both views share the filters while the project is open, including when
+they are side by side. Read and the binder keep the whole book. Headings
+above a match keep their full word count. In manuscript order, between
+two matching scenes, a line gives the number of scenes skipped and their
+total words. Unplaced scenes have no distances. Sorting hides the gaps.
+
+Selection and keyboard navigation follow the visible scenes. When no
+scene matches, the binder selects Manuscript. A field being typed in
+stays until editing ends, including a missing synopsis being filled in
+on the card, in the outline or in the inspector. New scene and binder
+undo clear the filters if needed to show the result. Moves use positions
+in the full manuscript.
+
+The layout choices below and each view’s legend are kept in UI state
+([milestone 27](../../improvements/planning-a-long-novel.md)).
+
 ## The corkboard
 
 A card per scene under its section's heading: title, synopsis, status, POV,
 a dot per thread (also those it is in through its events), and words against
 the goal.
 
+- **Compact** (`C`) fits more cards across and shows one line of synopsis.
+  An edited card expands. The POV has a line of its own in both sizes.
 - **The synopsis is edited on the card**: a click on it once the card is
   selected, or `Space` (`i` in Helix and Vim). `Escape` goes back to the
   cards. A double-click anywhere on the card, or `Enter`, opens the scene.
@@ -59,6 +88,10 @@ asked. It would be a key there, shown under the heading.
 A row per scene under its section's heading, with the columns Scene, Status,
 POV, Synopsis, Goal, Words, Time and Threads.
 
+- **Columns…** (`C`) hides or shows any column except Scene. **Compact
+  outline** keeps Scene, Status, POV, Words and Threads. **Show all columns**
+  restores the full table. The arrow keys skip hidden columns. Hiding the
+  sorted column restores manuscript order.
 - **Cells are edited in place**: a click on the selected one, a double-click,
   or `Space` (`i`). Title, synopsis, goal and [time](README.md#times-as-text)
   are typed; status, POV and threads come from lists, the inspector's own.

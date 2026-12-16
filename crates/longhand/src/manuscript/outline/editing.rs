@@ -70,8 +70,7 @@ impl OutlineView {
     /// something. The rows can be sorted by it now.
     fn finish(&mut self, cx: &mut Context<Self>) {
         if self.editing.take().is_some() {
-            self.relist();
-            cx.notify();
+            self.rebuild(self.selected_row(), false, cx);
         }
     }
 

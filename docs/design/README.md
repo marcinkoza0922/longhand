@@ -18,7 +18,7 @@ All interview questions are resolved. Known technical risks are listed under
 - [Version control](version-control/README.md): automatic commits, remotes, images and large files.
 - [UI](ui/README.md): layout, startup, the views, keymaps, themes and help.
 - [Import and export](import-export/README.md): manuscripts, the project archive, Scrivener, DOCX and ODT import.
-- [Improvements](improvements/README.md) covers milestones 18 to 26 and the [novelist’s review](improvements/novelist-review.md) of what to improve next.
+- [Improvements](improvements/README.md) covers milestones 18 to 27 and the [novelist’s review](improvements/novelist-review.md) of what to improve next.
 - [The sample novel](sample-novel.md): a novel under way to look around in, shared with the development tools (milestone 20, done).
 - [Risks](risks.md): technical risks and how each turned out.
 - [Backlog](backlog.md): changes asked for that still need design.
@@ -85,3 +85,4 @@ All interview questions are resolved. Known technical risks are listed under
 | 24 | Reliability | Formatting through paste, editing, undo and export, warnings before Office import, checks for unsaved edits before export, and comments kept in project settings ([Reliability](improvements/reliability.md)) — *done* |
 | 25 | The first page | Start in the prose, plan on cards or import straight into a new project. Find unnamed scenes by their opening words ([The first page](improvements/first-page.md)) — *done* |
 | 26 | Coming back tomorrow | Next time reminders, editing a scene in Read with its neighbours visible, and keeping cuts and alternate versions with their scene ([Coming back tomorrow](improvements/coming-back-tomorrow.md)) — *done* |
+| 27 | Planning a long novel | Shared scene filters and gaps between matches, compact cards, a thread legend and a choice of outline columns ([Planning a long novel](improvements/planning-a-long-novel.md)) — *done* |

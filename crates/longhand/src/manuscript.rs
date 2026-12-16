@@ -7,6 +7,7 @@
 //! once ([`StoryEvent::SceneMeta`]), as the inspector does.
 
 mod cards;
+mod controls;
 pub mod corkboard;
 pub mod model;
 pub mod outline;
@@ -17,7 +18,7 @@ use longhand_core::scene::SceneMeta;
 use longhand_core::{Project, Slug};
 
 use self::corkboard::Corkboard;
-use self::model::Pending;
+use self::model::{Manuscript, Pending, Planning};
 use self::outline::OutlineView;
 use self::reading::ReadingView;
 use crate::binder::{BinderRef, ManuscriptView};
@@ -50,6 +51,12 @@ actions!(
         PreviousScene,
         /// Sort the outline by the selected column, then the other way, then not at all.
         SortByColumn,
+        /// Choose or remove one of the shared filters.
+        FilterScenes,
+        ClearFilters,
+        ToggleCompactCards,
+        ChooseColumns,
+        ToggleThreadLegend,
     ]
 );
 
@@ -139,6 +146,14 @@ impl ManuscriptDoc {
         }
     }
 
+    pub fn shows(&self, scene: &Slug, cx: &App) -> bool {
+        match self {
+            Self::Corkboard(v) => v.read(cx).shows(scene),
+            Self::Outline(v) => v.read(cx).shows(scene),
+            Self::Reading(_) => false,
+        }
+    }
+
     /// Describe the scene just made and selected: its synopsis on the card,
     /// its title in the outline.
     pub fn edit_new(&self, window: &mut Window, cx: &mut App) {
@@ -150,10 +165,11 @@ impl ManuscriptDoc {
     }
 
     /// Show the project as it is now, with the edits not written yet.
-    pub fn project_changed(&self, project: &Project, pending: &Pending, cx: &mut App) {
+    pub fn project_changed(&self, project: &Project, pending: &Pending, planning: &Planning, cx: &mut App) {
+        let book = || Manuscript { planning: planning.clone(), ..Manuscript::of(project, pending) };
         match self {
-            Self::Corkboard(v) => v.update(cx, |v, cx| v.project_changed(project, pending, cx)),
-            Self::Outline(v) => v.update(cx, |v, cx| v.project_changed(project, pending, cx)),
+            Self::Corkboard(v) => v.update(cx, |v, cx| v.project_changed(book(), cx)),
+            Self::Outline(v) => v.update(cx, |v, cx| v.project_changed(book(), cx)),
             Self::Reading(v) => v.update(cx, |v, cx| v.project_changed(project, cx)),
         }
     }
@@ -161,7 +177,8 @@ impl ManuscriptDoc {
     /// What it remembers between runs.
     pub fn view_state(&self, cx: &App) -> toml::Table {
         match self {
-            Self::Corkboard(_) | Self::Reading(_) => toml::Table::new(),
+            Self::Corkboard(v) => v.read(cx).view_state(),
+            Self::Reading(_) => toml::Table::new(),
             Self::Outline(v) => v.read(cx).view_state(),
         }
     }
@@ -172,4 +189,19 @@ fn edited(before: &SceneMeta, edit: impl FnOnce(&mut SceneMeta)) -> Option<Story
     let mut meta = before.clone();
     edit(&mut meta);
     (meta != *before).then(|| StoryEvent::SceneMeta(Box::new(meta)))
+}
+
+/// Show the selection, including its heading when it fits. A distant row
+/// may have no measured height yet, especially just after a filter change.
+/// In that case scroll straight to its index instead of estimating a distance.
+fn show_row(list: &ListState, row: usize, heading: bool) {
+    let first = if heading { row.saturating_sub(1) } else { row };
+    if list.bounds_for_item(row).is_none() {
+        list.scroll_to(ListOffset { item_ix: first, offset_in_item: px(0.) });
+    } else {
+        if heading {
+            list.scroll_to_reveal_item(first);
+        }
+        list.scroll_to_reveal_item(row);
+    }
 }

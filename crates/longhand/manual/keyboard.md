@@ -397,6 +397,11 @@ In a Codex entry, **Go to the fields** ({entity_sheet::FocusFields}) moves from 
 |---|---|
 | **Corkboard, outline, reading: open the scene** | {manuscript_view::OpenSelected} |
 | **Corkboard, outline: edit the synopsis or the cell** | {manuscript_view::EditSelected} |
+| **Filter scenes on the corkboard and outline** | {manuscript_view::FilterScenes} |
+| **Clear scene filters** | {manuscript_view::ClearFilters} |
+| **Show or hide the thread legend** | {manuscript_view::ToggleThreadLegend} |
+| **Toggle compact cards on the corkboard** | {manuscript_view::ToggleCompactCards} |
+| **Choose outline columns** | {manuscript_view::ChooseColumns} |
 | **Outline: sort by the selected column** | {manuscript_view::SortByColumn} |
 | **Reading: next scene** | {manuscript_view::NextScene} |
 | **Reading: previous scene** | {manuscript_view::PreviousScene} |
