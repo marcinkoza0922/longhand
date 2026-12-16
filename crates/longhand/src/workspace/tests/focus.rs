@@ -87,7 +87,7 @@ fn focus_mode_is_not_remembered(cx: &mut TestAppContext) {
     // leaving it would restore them.
     keys(vcx, "ctrl-alt-j");
     workspace.update(vcx, |ws, cx| ws.shutdown(cx));
-    let saved = UiStateStore::at(state.clone()).load();
+    let saved = UiStateStore::at(state.clone()).load().current;
     assert!(!saved.hide_binder && !saved.hide_inspector && !saved.show_bottom_panel, "{saved:?}");
 
     let (workspace, vcx) = open(cx, &root, UiStateStore::at(state));

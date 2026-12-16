@@ -235,6 +235,21 @@ fn separators_only_between_items() {
 }
 
 #[gpui::test]
+fn layout_menu_checks_only_the_active_layout(cx: &mut TestAppContext) {
+    use crate::ui_state::Layout;
+    init(Preset::Standard, cx);
+    cx.update(|cx| {
+        for layout in [Layout::Writing, Layout::Reviewing] {
+            cx.set_global(layout);
+            let menus = build(Options { project: true, mnemonics: false }, cx);
+            let items = labels(submenu(find(&menus, "View"), "Layout"));
+            let checked = items.into_iter().filter(|s| s.ends_with(" *")).collect::<Vec<_>>();
+            assert_eq!(checked, [format!("{} *", layout.label())]);
+        }
+    });
+}
+
+#[gpui::test]
 fn marks_menu_checks_the_visible_kinds(cx: &mut TestAppContext) {
     use crate::editor::MarkSettings;
     init(Preset::Standard, cx);

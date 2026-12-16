@@ -15,7 +15,7 @@ A few ideas run through the whole app:
 
 When Longhand starts without a project, the welcome screen offers four ways to start a **New project**.
 
-- **Start writing…** (**File › New Project…**, {longhand::NewProject}) puts the cursor in the first scene. Start typing. To add details, click the strip on the right or press {workspace::FocusInspector}. Longhand remembers whether you leave the inspector open.
+- **Start writing…** (**File › New Project…**, {longhand::NewProject}) puts the cursor in the first scene in the [Writing layout](appearance.md#writing-and-reviewing-layouts). Start typing. To add details, click the strip on the right or press {workspace::FocusInspector}. To see comments, links and spelling marks, switch to Reviewing with {workspace::SwitchLayout}.
 - **Plan on cards…** (**File › New Project on Cards…**, {longhand::NewProjectOnCards}) puts the cursor in the first card’s synopsis. Describe what happens, press `Escape`, then add another card with {workspace::NewScene}. See [The corkboard](planning.md#the-corkboard).
 - **Import a manuscript…** ({workspace::ImportManuscript}) lets you [preview a draft](export.md#importing-a-manuscript) from Word, OpenDocument, Markdown or plain text and create a project with just those chapters.
 - **Import from Scrivener…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).

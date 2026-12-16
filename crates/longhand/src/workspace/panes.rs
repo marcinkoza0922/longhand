@@ -152,7 +152,7 @@ impl Render for Workspace {
         let root = Self::note_actions(self.zoom_actions(root, cx), cx);
         let root = Self::cut_actions(Self::reminder_actions(Self::reading_actions(root, cx), cx), cx);
         let root = Self::split_merge_actions(Self::manuscript_doc_actions(Self::pane_actions(root, cx), cx), cx);
-        let root = Self::mark_actions(root, cx);
+        let root = Self::layout_actions(Self::mark_actions(root, cx), cx);
         Self::search_actions(Self::revision_actions(root, cx), cx)
             .key_context(CONTEXT)
             .track_focus(&self.focus)

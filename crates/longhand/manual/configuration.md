@@ -65,7 +65,8 @@ See [Themes](appearance.md#themes).
 | `measure` | `70` | Line length, in characters of the prose font. | Settings › Appearance › Line length |
 | `paragraph_spacing` | `0.5` | Space between paragraphs in live preview and rendered, in lines. | Settings › Appearance › Paragraph spacing |
 
-See [Prose typography](appearance.md#prose-typography).
+For one novel, [Writing and Reviewing](appearance.md#writing-and-reviewing-layouts)
+can each override the last three values. See [Prose typography](appearance.md#prose-typography).
 
 <!-- m7: check against implementation -->
 ### [editor]
@@ -86,7 +87,7 @@ See [Prose typography](appearance.md#prose-typography).
 | `fullscreen` | `true` | Make the window fullscreen in focus mode. | Settings › Editor › Fullscreen |
 | `clean_page` | `true` | Hide marks on entering focus mode. | Settings › Editor › Clean page in focus mode |
 | `dim` | `"paragraph"` | What stays undimmed in focus mode: `"paragraph"`, `"sentence"` (the cursor's sentence), or `"none"` (nothing is dimmed). | Settings › Editor › What stays bright |
-| `measure` | `120` | Line length in focus mode, in characters of the prose font. A longer `[prose]` `measure` is used instead. | Settings › Editor › Line length in focus mode |
+| `measure` | `120` | Line length in focus mode, in characters of the prose font. A longer line length in the current layout takes precedence. | Settings › Editor › Line length in focus mode |
 
 See [Focus mode](appearance.md#focus-mode).
 

@@ -125,6 +125,34 @@ fn opens_to_the_side_and_the_keyboard_goes_there(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn changing_layout_updates_both_panes_without_changing_the_lead(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    for (side, text) in [(false, "Left."), (true, "Right.")] {
+        if side {
+            novel.beside(scene("harbour"));
+        }
+        novel.type_text(text);
+        select(&novel.workspace, 0..4, novel.cx);
+        novel.keys("ctrl-alt-m");
+        novel.type_text("Check this.");
+        novel.keys("ctrl-enter");
+    }
+    let before = novel.panes();
+    let marks = |novel: &mut Novel<'_>| {
+        novel.workspace.read_with(novel.cx, |ws, cx| {
+            ws.prose_editors(cx).iter().map(|e| e.read(cx).marks().len()).collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(marks(&mut novel), [1, 1]);
+    novel.keys("ctrl-k l");
+    assert_eq!(marks(&mut novel), [0, 0]);
+    assert_eq!(novel.panes(), before);
+    novel.keys("ctrl-k l");
+    assert_eq!(marks(&mut novel), [1, 1]);
+    assert_eq!(novel.panes(), before);
+}
+
+#[gpui::test]
 fn the_pane_with_the_keyboard_leads(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.beside(scene("harbour"));

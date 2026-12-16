@@ -330,6 +330,7 @@ Every command, with its key in your keymap.
 | **Zoom in** | {workspace::ZoomIn} |
 | **Zoom out** | {workspace::ZoomOut} |
 | **Reset zoom** | {workspace::ResetZoom} |
+| **Switch between Writing and Reviewing layouts** | {workspace::SwitchLayout} |
 | **Toggle focus mode** | {workspace::ToggleFocusMode} |
 | **Clean page** | {workspace::ToggleCleanPage} |
 | **Toggle typewriter scrolling** | {workspace::ToggleTypewriterScrolling} |

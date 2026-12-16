@@ -59,6 +59,9 @@ pub struct ReadingView {
     scenes: Vec<Scene>,
     rows: Vec<Row>,
     list: ListState,
+    /// Recompute paragraph heights when switching layouts, even if the
+    /// reading pane itself hasn't changed width.
+    spacing: crate::ui_state::Spacing,
 }
 
 impl EventEmitter<StoryEvent> for ReadingView {}
@@ -74,6 +77,7 @@ impl ReadingView {
             scenes: Vec::new(),
             rows: Vec::new(),
             list: ListState::new(0, ListAlignment::Top, px(800.)),
+            spacing: crate::ui_state::Spacing::get(cx),
         };
         this.load(project);
         this

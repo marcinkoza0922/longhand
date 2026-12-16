@@ -604,6 +604,8 @@ pub struct InputBaseState<M: InputModeKind> {
     /// Authoritative `f64` vertical scroll offset (`<= 0.0`) to preserve precision past `2^24` px.
     pub(crate) scroll_y_f64: f64,
     pub(crate) deferred_scroll_y_f64: Option<f64>,
+    // longhand: byte, wrap affinity and viewport y to keep through one reflow.
+    pub(super) reflow_anchor: Option<(usize, bool, f64)>,
     pub(crate) last_synced_handle_y: Cell<Pixels>,
     /// Authoritative `f64` scrollable height in pixels.
     pub(crate) scroll_height_f64: f64,
@@ -1160,6 +1162,7 @@ impl<M: InputModeKind> InputBaseState<M> {
             scroll_size: gpui::size(px(0.), px(0.)),
             scroll_y_f64: 0.0,
             deferred_scroll_y_f64: None,
+            reflow_anchor: None,
             last_synced_handle_y: Cell::new(px(0.)),
             scroll_height_f64: 0.0,
             editor_scrollbar_snapshot: Cell::new(None),
@@ -3973,6 +3976,32 @@ impl<M: InputModeKind> InputBaseState<M> {
     /// Authoritative vertical scroll offset in `f64` pixels (`<= 0.0`).
     pub fn scroll_y_f64(&self) -> f64 {
         self.effective_scroll_y_f64()
+    }
+
+    /// longhand: keep the cursor's row at the same height when the host
+    /// changes wrapping or spacing. If scrolled away, follow the text in
+    /// the middle of the viewport instead. An explicit scroll wins.
+    pub fn keep_place_on_reflow(&mut self) {
+        let (Some(bounds), Some(height)) = (self.last_bounds, self.line_height()) else {
+            return;
+        };
+        let line = f64::from(f32::from(height));
+        let viewport = f64::from(f32::from(bounds.size.height));
+        if line <= 0.0 || viewport <= 0.0 {
+            return;
+        }
+        let scroll = self.scroll_y_f64();
+        let map = &self.display_map;
+        let cursor = self.cursor();
+        let row = map.offset_to_display_row(cursor, self.cursor_line_end_affinity);
+        let y = map.display_row_top(row) * line + scroll;
+        self.reflow_anchor = if y >= 0.0 && y + f64::from(map.display_row_height(row)) * line <= viewport {
+            Some((cursor, self.cursor_line_end_affinity, y))
+        } else {
+            let (offset, affinity) = self.index_for_mouse_position(bounds.center());
+            let row = map.offset_to_display_row(offset, affinity);
+            Some((offset, affinity, map.display_row_top(row) * line + scroll))
+        };
     }
 
     /// Set vertical scroll offset in `f64` pixels without `f32` quantization.

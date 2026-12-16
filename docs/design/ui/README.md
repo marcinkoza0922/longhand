@@ -17,7 +17,8 @@
 An IDE-style dock layout (using GPUI Kit docks). Every panel can be toggled
 from the keyboard. The writing area is a sheet on a desk, and the panels
 have collapse buttons and rails ([Page and
-panels](page-and-panels.md)).
+panels](page-and-panels.md)). The [Writing and Reviewing layouts](../improvements/layouts.md)
+remember different panels, marks, line length and spacing for each novel.
 
 - **Left: Binder.** The structure tree (parts, chapters, scenes), the Codex
   grouped by type, notes and research. Filter-as-you-type. Rows have a

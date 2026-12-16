@@ -173,6 +173,16 @@ pub const MENUS: &[Menu] = &[
             cmd("Binder", "workspace::ToggleBinder"),
             cmd("Inspector", "workspace::ToggleInspector"),
             cmd("Bottom Panel", "workspace::ToggleBottomPanel"),
+            Item::Submenu {
+                label: "Layout",
+                items: &[
+                    cmd("Writing", "workspace::WritingLayout"),
+                    cmd("Reviewing", "workspace::ReviewingLayout"),
+                    SEP,
+                    cmd("Switch Layout", "workspace::SwitchLayout"),
+                    cmd("Line Length and Spacing…", "workspace::LayoutSpacing"),
+                ],
+            },
             SEP,
             cmd("Open to the Side", "workspace::OpenToSide"),
             cmd("Close Pane", "workspace::ClosePane"),

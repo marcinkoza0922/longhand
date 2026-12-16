@@ -104,8 +104,9 @@ closed annotation, spelling, grammar).
   rows, and spacers add the row where the Markdown has no blank line.
   Blank lines between paragraphs are shorter (below).
 - **Paragraph spacing** (milestone 7): in live preview and rendered, a
-  blank line between paragraphs is drawn `[prose] paragraph_spacing` rows
-  tall (`config.toml`; default 0.5), and in Source as a full row. It stays
+  blank line between paragraphs uses the [layout's](../improvements/layouts.md)
+  paragraph spacing or `[prose] paragraph_spacing` (default 0.5 rows).
+  Source draws a full row. It stays
   a real row of the buffer that the cursor can stand on and type in. The
   vendored engine gets rows of different heights: a height per display row
   (the line height unless the editor's spacing hook says otherwise) and a
@@ -153,5 +154,5 @@ underlying ranges, checking and marking new revisions continue.
 
 Each kind has a separate switch in the same menu. Checking a kind on a
 clean page leaves Clean page and shows that kind. Both panes use the
-novel's choices, kept in UI state, including the existing
+current [layout's](../improvements/layouts.md) choices, kept in UI state, including the existing
 `hide_findings` and `hide_revision_marks` keys.

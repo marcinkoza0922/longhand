@@ -126,6 +126,11 @@ fn combine(styles: Vec<(std::ops::Range<usize>, HighlightStyle)>) -> Vec<(std::o
 
 impl Render for ReadingView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let spacing = crate::ui_state::Spacing::get(cx);
+        if self.spacing != spacing {
+            self.spacing = spacing;
+            self.list.remeasure();
+        }
         let (size, line_height) = prose_size(cx);
         let column = prose_column_width(false, cx);
         let (empty, muted) = (self.scenes.is_empty(), cx.theme().muted_foreground);

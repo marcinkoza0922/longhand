@@ -63,19 +63,7 @@ impl Workspace {
         match self.focus_mode.take() {
             None => {
                 let fullscreen = cx.try_global::<Config>().is_none_or(|c| c.focus.fullscreen) && !window.is_fullscreen();
-                self.focus_mode = Some(FocusMode {
-                    binder: self.show_binder,
-                    inspector: self.show_inspector,
-                    inspector_anyway: self.pane.inspector_anyway,
-                    bottom_panel: self.show_bottom_panel,
-                    fullscreen,
-                    clean_page: self.marks.clean_page,
-                });
-                self.marks.clean_page |= cx.try_global::<Config>().is_none_or(|c| c.focus.clean_page);
-                self.show_binder = false;
-                self.show_inspector = false;
-                self.pane.inspector_anyway = false;
-                self.show_bottom_panel = false;
+                self.hide_for_focus(fullscreen, cx);
                 if fullscreen {
                     window.toggle_fullscreen();
                 }
@@ -96,6 +84,25 @@ impl Workspace {
         // The keyboard stays in (or goes back to) the document.
         self.focus_open(window, cx);
         cx.notify();
+    }
+
+    /// Apply focus mode over the new layout without toggling fullscreen.
+    pub(super) fn refocus_layout(&mut self, cx: &App) {
+        if let Some(before) = &self.focus_mode {
+            self.hide_for_focus(before.fullscreen, cx);
+        }
+    }
+
+    fn hide_for_focus(&mut self, fullscreen: bool, cx: &App) {
+        self.focus_mode = Some(FocusMode {
+            binder: std::mem::take(&mut self.show_binder),
+            inspector: std::mem::take(&mut self.show_inspector),
+            inspector_anyway: std::mem::take(&mut self.pane.inspector_anyway),
+            bottom_panel: std::mem::take(&mut self.show_bottom_panel),
+            fullscreen,
+            clean_page: self.marks.clean_page,
+        });
+        self.marks.clean_page |= cx.try_global::<Config>().is_none_or(|c| c.focus.clean_page);
     }
 
     /// Tell the open document whether focus mode is on. The one beside isn't

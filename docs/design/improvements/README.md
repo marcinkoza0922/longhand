@@ -6,6 +6,7 @@
 - [Coming back tomorrow](coming-back-tomorrow.md) (milestone 26, done) covers reminders, editing transitions in Read and setting prose aside.
 - [Planning a long novel](planning-a-long-novel.md) (milestone 27, done) covers filtering scenes, measuring gaps and fitting more of the manuscript on screen.
 - [Story continuity](story-continuity.md) (milestone 28, done) compares POV and reader knowledge, previews moves and reviews changed sources.
+- [Writing and Reviewing layouts](layouts.md) (milestone 29, done) remembers two arrangements of the panels, marks and prose for each novel.
 
 ## Milestones 18 to 23
 

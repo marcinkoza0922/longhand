@@ -167,6 +167,13 @@ Each is marked with a `// longhand:` comment.
    edits, IME composition and replay keep their normal behavior.
    File `src/input/base/state.rs`.
 
+16. **Keep a passage in view across layout changes.** Longhand calls
+   `keep_place_on_reflow` before changing panel sizes or prose spacing.
+   The next layout places the visible cursor or a line of text near the
+   middle at its former height, after wrapping and measuring spacers and
+   before painting. An explicit scroll takes precedence. Files
+   `src/input/base/state.rs` and `src/input/base/element.rs`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal

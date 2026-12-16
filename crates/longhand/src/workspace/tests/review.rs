@@ -395,7 +395,7 @@ fn the_panel_and_its_tab_are_remembered(cx: &mut TestAppContext) {
         let (_, cx) = open(cx, &root, UiStateStore::at(state.clone()));
         run(cx, "ctrl-shift-d");
     }
-    let restored = UiStateStore::at(state.clone()).load();
+    let restored = UiStateStore::at(state.clone()).load().current;
     assert!(restored.show_bottom_panel);
     assert_eq!(restored.bottom_tab.as_deref(), Some("diagnostics"));
     let (workspace, cx) = open(cx, &root, UiStateStore::at(state));

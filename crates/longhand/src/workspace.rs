@@ -16,7 +16,7 @@ use crate::binder;
 use crate::bottom_panel::{self, BottomPanel};
 use crate::editor::{SceneEditor, ViewMode};
 use crate::inspector::Inspector;
-use crate::ui_state::UiStateStore;
+use crate::ui_state::{Layout, LayoutState, UiStateStore};
 use crate::zoom::Zoom;
 use doc::{Doc, OpenDoc};
 use save::SaveError;
@@ -132,6 +132,8 @@ pub struct Workspace {
     /// place ([`Self::in_other_pane`]).
     aside: bool,
     view_mode: ViewMode,
+    layout: Layout,
+    other_layout: LayoutState,
     show_binder: bool,
     show_inspector: bool,
     inspector: Entity<Inspector>,
@@ -244,13 +246,18 @@ impl Workspace {
         for problem in &project.problems {
             eprintln!("longhand: {}: {}", problem.path.display(), problem.message);
         }
-        let restored = ui_state.load();
+        let mut restored = ui_state.load();
+        if start == Start::Writing {
+            restored.layout = Layout::Writing;
+            restored.current = Layout::Writing.initial();
+        }
+        let current = &restored.current;
         let rows = binder::items(&project, "", &HashMap::new(), restored.show_empty_types);
         let binder = cx.new(|cx| TreeState::new(cx).items(rows));
         let binder_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
         let cards = codex_data::cards(&project);
         let inspector = cx.new(|cx| Inspector::new(cards.clone(), restored.show_more_fields, window, cx));
-        let tab = restored.bottom_tab.as_deref().and_then(bottom_panel::Tab::from_key).unwrap_or(bottom_panel::Tab::Review);
+        let tab = current.tab();
         let scope = restored
             .history_scope
             .as_deref()
@@ -280,7 +287,9 @@ impl Workspace {
         cx.set_global(restored.zoom.map(Zoom::from_percent).unwrap_or_default());
         let default_view = cx.try_global::<crate::config::Config>().map_or(ViewMode::Rendered, |c| c.editor.view);
         let story_doc = story_doc::StoryDoc::new(restored.story_view.as_deref());
-        cx.set_global(restored.marks);
+        cx.set_global(restored.layout);
+        cx.set_global(current.spacing);
+        cx.set_global(current.marks);
         let mut this = Self {
             project,
             binder,
@@ -295,12 +304,14 @@ impl Workspace {
             beside_dirty: false,
             aside: false,
             view_mode: restored.view.as_deref().and_then(ViewMode::from_key).unwrap_or(default_view),
-            show_binder: !restored.hide_binder,
-            show_inspector: start != Start::Writing && !restored.hide_inspector,
+            layout: restored.layout,
+            other_layout: restored.other_layout.clone().unwrap_or_else(|| restored.layout.other().initial()),
+            show_binder: !current.hide_binder,
+            show_inspector: !current.hide_inspector,
             inspector,
             inspector_dirty: true,
             bottom_panel,
-            show_bottom_panel: restored.show_bottom_panel,
+            show_bottom_panel: current.show_bottom_panel,
             panels: panels::Panels::new(&restored, cx),
             review_dirty: true,
             linker,
@@ -339,7 +350,7 @@ impl Workspace {
             stale_ids: Rc::default(),
             writing: writing::Writing::new(),
             revision_pass: restored.revision_pass.clone(),
-            marks: restored.marks,
+            marks: current.marks,
             focus_mode: None,
             zoom_scrolled: Rc::default(),
             search: search::SearchState::new(&restored.search, window, cx),
@@ -429,6 +440,7 @@ mod history;
 mod import;
 mod inspector;
 mod kept;
+mod layout;
 mod leave;
 mod manual;
 mod marks;

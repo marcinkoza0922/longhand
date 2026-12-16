@@ -10,7 +10,7 @@ use gpui_kit::*;
 
 use super::status_bar::WordCounts;
 use super::{Doc, FocusEditor, ToggleBinder, ToggleInspector, Workspace};
-use crate::ui_state::UiState;
+use crate::ui_state::{LayoutState, UiState};
 
 /// The width of the strip left where a panel is hidden.
 const RAIL: Pixels = px(28.);
@@ -79,18 +79,30 @@ impl Panels {
             panes,
             pane_split: restored.pane_split.filter(|split| split.is_finite()),
             both_fit: true,
-            binder_width: restored.binder_width,
-            inspector_width: restored.inspector_width,
-            bottom_height: restored.bottom_height,
+            binder_width: restored.current.binder_width,
+            inspector_width: restored.current.inspector_width,
+            bottom_height: restored.current.bottom_height,
         }
     }
 
-    /// Put the sizes in the UI state to be saved.
-    pub(super) fn save_to(&self, state: &mut UiState) {
+    /// Forget the resizable groups' last drag preferences so that the new
+    /// layout's sizes take effect even if both layouts show the same panels.
+    pub(super) fn restore(&mut self, state: &LayoutState, cx: &mut App) {
+        self.binder_width = state.binder_width;
+        self.inspector_width = state.inspector_width;
+        self.bottom_height = state.bottom_height;
+        self.columns.update(cx, |group, _| *group = ResizableState::default());
+        self.rows.update(cx, |group, _| *group = ResizableState::default());
+    }
+
+    pub(super) fn save_to(&self, state: &mut LayoutState) {
         state.binder_width = self.binder_width;
         state.inspector_width = self.inspector_width;
         state.bottom_height = self.bottom_height;
-        state.pane_split = self.pane_split;
+    }
+
+    pub(super) fn saved_split(&self) -> Option<f32> {
+        self.pane_split
     }
 
     pub(super) fn pane_columns(&self) -> &Entity<ResizableState> {

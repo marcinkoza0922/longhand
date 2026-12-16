@@ -89,7 +89,7 @@ fn the_writers_choice_is_not_touched(cx: &mut TestAppContext) {
     keys(vcx, "ctrl-alt-i ctrl-alt-i");
     assert!(!shown(&workspace, vcx));
     workspace.update(vcx, |ws, cx| ws.shutdown(cx));
-    assert!(!UiStateStore::at(state.clone()).load().hide_inspector);
+    assert!(!UiStateStore::at(state.clone()).load().current.hide_inspector);
 
     // Hidden by the writer, it stays hidden where there is something to
     // inspect, and opening it on a page without is for that page.
@@ -101,7 +101,7 @@ fn the_writers_choice_is_not_touched(cx: &mut TestAppContext) {
     go(&workspace, scene(), vcx);
     assert!(!shown(&workspace, vcx));
     workspace.update(vcx, |ws, cx| ws.shutdown(cx));
-    assert!(UiStateStore::at(state).load().hide_inspector);
+    assert!(UiStateStore::at(state).load().current.hide_inspector);
 }
 
 #[gpui::test]

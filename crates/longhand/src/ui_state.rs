@@ -1,12 +1,81 @@
 //! Per-project UI state: `~/.local/state/longhand/<project-uuid>/ui.toml`.
 //!
-//! Losing this file is harmless
-//! (`docs/design/project-layout.md#outside-the-project-xdg`): it only lets
-//! Longhand reopen the last scene with the cursor where the writer left it.
+//! Losing it forgets local preferences and places in the novel, never prose.
 
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+
+/// Older UI state describes the Reviewing layout and keeps its original keys.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Layout {
+    Writing,
+    #[default]
+    Reviewing,
+}
+
+impl gpui_kit::Global for Layout {}
+
+impl Layout {
+    pub fn other(self) -> Self {
+        match self {
+            Self::Writing => Self::Reviewing,
+            Self::Reviewing => Self::Writing,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Writing => "Writing",
+            Self::Reviewing => "Reviewing",
+        }
+    }
+
+    pub fn initial(self) -> LayoutState {
+        match self {
+            Self::Writing => LayoutState {
+                hide_inspector: true,
+                marks: crate::editor::MarkSettings { clean_page: true, ..Default::default() },
+                ..Default::default()
+            },
+            Self::Reviewing => LayoutState::default(),
+        }
+    }
+}
+
+/// Empty values follow the writer's Appearance settings, including later changes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Spacing {
+    pub measure: Option<f32>,
+    pub line_height: Option<f32>,
+    pub paragraph_spacing: Option<f32>,
+}
+
+impl gpui_kit::Global for Spacing {}
+
+impl Spacing {
+    pub fn get(cx: &gpui_kit::App) -> Self {
+        cx.try_global::<Self>().copied().unwrap_or_default()
+    }
+}
+
+/// What changes with the layout. Documents and the split between them stay.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LayoutState {
+    pub hide_binder: bool,
+    pub hide_inspector: bool,
+    pub show_bottom_panel: bool,
+    pub binder_width: Option<f32>,
+    pub inspector_width: Option<f32>,
+    pub bottom_height: Option<f32>,
+    pub bottom_tab: Option<String>,
+    #[serde(flatten)]
+    pub marks: crate::editor::MarkSettings,
+    pub spacing: Spacing,
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -31,27 +100,17 @@ pub struct UiState {
     pub cursors: std::collections::BTreeMap<String, usize>,
     /// Editor view: `source`, `preview` or `rendered`.
     pub view: Option<String>,
-    pub hide_binder: bool,
-    pub hide_inspector: bool,
+    pub layout: Layout,
+    #[serde(flatten)]
+    pub current: LayoutState,
+    pub other_layout: Option<LayoutState>,
     /// The binder lists the Codex's empty types too.
     pub show_empty_types: bool,
     /// More is open in the inspector's scene form.
     pub show_more_fields: bool,
-    /// The bottom panel (Review, Diagnostics) is shown; hidden by default.
-    pub show_bottom_panel: bool,
-    /// How wide the binder and the inspector and how tall the bottom panel
-    /// are, in pixels, once the writer has dragged them.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub binder_width: Option<f32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub inspector_width: Option<f32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub bottom_height: Option<f32>,
     /// How large prose is drawn, in percent, if not 100 (`crate::zoom`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub zoom: Option<u16>,
-    /// The bottom panel's tab: `review`, `diagnostics`, `history` or `search`.
-    pub bottom_tab: Option<String>,
     /// History's scope: `document` or `project`.
     pub history_scope: Option<String>,
     /// Command names, most recently run first.
@@ -68,9 +127,6 @@ pub struct UiState {
     pub story_view: Option<String>,
     /// The view of the Manuscript document shown last, by key.
     pub manuscript_view: Option<String>,
-    /// Includes the original hide_findings and hide_revision_marks keys.
-    #[serde(flatten)]
-    pub marks: crate::editor::MarkSettings,
     /// The active revision pass's id (`docs/design/revision-tools.md`).
     pub revision_pass: Option<String>,
     /// The writing session in progress, a `stats/sessions.jsonl` line not

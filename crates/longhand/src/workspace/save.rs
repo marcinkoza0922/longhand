@@ -290,20 +290,18 @@ impl Workspace {
             (open, _) => open.as_ref().map(|open| open.target.id().to_string()),
         };
         let cursor = self.prose_editor(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
-        // Not focus mode's hidden panels: it isn't remembered.
-        let (show_binder, show_inspector, show_bottom_panel) = self.chosen_panels();
         let mut state = UiState {
             scene: self.open_scene_id().map(|id| id.to_string()),
             item,
             cursor,
             cursors: self.kept_cursors(cx),
             view: Some(self.view_mode.key().to_owned()),
-            hide_binder: !show_binder,
-            hide_inspector: !show_inspector,
+            layout: self.layout,
+            current: self.current_layout(cx),
+            other_layout: Some(self.other_layout.clone()),
+            pane_split: self.panels.saved_split(),
             show_empty_types: self.show_empty_types,
             show_more_fields: self.inspector.read(cx).shows_more(),
-            show_bottom_panel,
-            bottom_tab: Some(self.bottom_panel.read(cx).tab().key().to_owned()),
             history_scope: Some(self.bottom_panel.read(cx).history_scope().key().to_owned()),
             recent_commands: self.recent_commands.clone(),
             last_type: self.last_type.as_ref().map(ToString::to_string),
@@ -311,7 +309,6 @@ impl Workspace {
             views: self.current_view_states(cx),
             story_view: Some(self.story_doc.views.last.key().to_owned()),
             manuscript_view: Some(self.manuscript_doc.last.key().to_owned()),
-            marks: self.chosen_marks(),
             revision_pass: self.revision_pass.clone(),
             session: self.writing.running.clone(),
             export: self.export_state.clone(),
@@ -319,7 +316,6 @@ impl Workspace {
             zoom: Some(Zoom::get(cx)).filter(|zoom| *zoom != Zoom::default()).map(Zoom::percent),
             ..UiState::default()
         };
-        self.panels.save_to(&mut state);
         self.save_panes_to(&mut state);
         self.ui_state.save(&state);
     }
