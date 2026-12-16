@@ -64,15 +64,15 @@ The binder lists, from the top:
 
 - **Manuscript**: the parts, chapters and scenes, in reading order, each with its word count;
 - **Unplaced scenes**, if there are any;
-- **Codex**: the entity types (Characters, Locations, …), each with its [groups](codex.md#groups) and entries, then the calendars; see [The Codex](codex.md);
-- **Story**: the events in story order, the facts, the threads and the findings, in groups; see [Story records and views](story.md);
+- **Codex**: the types (Characters, Locations, …), each with its [groups](codex.md#groups) and entries, then the calendars. A type that came with the novel is listed once it [has an entry](codex.md#types-with-no-entries); see [The Codex](codex.md);
+- **Story**: the events in story order, the facts, the threads and the findings, in groups; see [The story](story.md);
 - **Notes**, under a line: your own notes and folders, which the story doesn't depend on; see [Notes](notes.md).
 
 The manuscript and the Codex have an icon and a color each: their headings, parts, chapters, types and groups are in that color, while scenes and entries are in the ordinary one. A theme can [choose the colors](appearance.md#thread-colors-and-other-signals).
 
-Story records that may be out of date with the scenes they came from are marked "● stale", and a collapsed group says how many it holds. The **Findings** group says how many are open.
+What an agent wrote from scenes that have changed since is marked "● stale", and a collapsed group says how many it holds. The **Findings** group says how many are open.
 
-Selecting a scene, a Codex entry or a note opens it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on an entity type it opens the type's editor. Clicking the **Story** row's name opens [the Story document](story.md#the-story-document) (a click on its chevron shows what is in it), and clicking a group or a record under it opens [the view that shows it](story.md#the-story-document). Every other group expands wherever you click it.
+Selecting a scene, a Codex entry or a note opens it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens the type's editor. Clicking the **Story** row's name opens [the Story document](story.md#the-story-document) (a click on its chevron shows what is in it), and clicking a group or anything in one opens [the view that shows it](story.md#the-story-document). Every other group expands wherever you click it.
 
 ### Adding from the binder
 <!-- keywords: plus button, new, create, insert -->
@@ -95,7 +95,7 @@ Rest on a collapsed row to open it, or near the top or bottom of the binder to s
 
 ### The right-click menu
 
-Right-click a row for the commands that apply to it: new scene, chapter or part, rename, move to, change ID, move up or down, delete; for entries and records also **Mark reviewed**, **Mark up to date** and **Edit type**, for entries, **Move to group…**, for findings, **Dismiss…**, **Resolve** and **Reopen**; on the Story row, opening each view; and on its groups, creating events, facts or threads. The menu of **Codex** has new entities, types and calendars, and the rows of **Notes** have [the commands for notes](notes.md#making-and-arranging-notes).
+Right-click a row for the commands that apply to it: new scene, chapter or part, rename, move to, change ID, move up or down, delete; for entries, events, facts and threads also **Mark reviewed** and **Mark up to date**, for entries, **Edit type** and **Move to group…**, for findings, **Dismiss…**, **Resolve** and **Reopen**; on the Story row, opening each view; and on its groups, creating events, facts or threads. The menu of **Codex** has new entries, types and calendars, and **Show empty types**, and the rows of **Notes** have [the commands for notes](notes.md#making-and-arranging-notes).
 
 ### Moving around the binder
 <!-- keywords: navigate, arrow keys, keyboard navigation -->
@@ -114,25 +114,30 @@ In the Helix and Vim keymaps the leader keys for [pickers](keyboard.md#pickers),
 ### Filtering
 <!-- keywords: search, find scene, narrow down -->
 
-Type in the field at the top of the binder (or press {workspace::FilterBinder} in the tree) to narrow the binder to matching scenes, chapters, parts, entries, records and notes. Matching is fuzzy, so a few letters of a title are enough, and an entry's aliases count. The parts, chapters, types, groups and folders the matches belong to stay in view, expanded. `Enter` moves to the results, `Down` moves into the tree, and `Escape` clears the filter.
+Type in the field at the top of the binder (or press {workspace::FilterBinder} in the tree) to narrow the binder to matching scenes, chapters, parts, entries, events, facts, threads and notes. Matching is fuzzy, so a few letters of a title are enough, and an entry's aliases count. The parts, chapters, types, groups and folders the matches belong to stay in view, expanded. `Enter` moves to the results, `Down` moves into the tree, and `Escape` clears the filter.
 
 ## The inspector
-<!-- keywords: properties, metadata, details panel, right panel, scene details -->
+<!-- keywords: properties, metadata, details panel, right panel, scene details, more fields, word goal, hidden inspector -->
 
 The inspector shows the details of what is open. With a story view open, it shows the row or cell selected in the view. Its sections can be collapsed by clicking their headers.
 
 **For a scene:**
 
-- **Scene**: a form for the scene's **Title**, **Status**, **POV** (choose from the Codex, or open the character's sheet), **Synopsis**, word **Goal** (a whole number, or empty for none), **Time** and **Threads**. Changes apply as you make them and are saved with the scene. Time is written as text, such as `1182-03-14T18:00` or `after the-wedding + 2d`, and the date it means is shown under the field; see [Story records and views](story.md). Threads are chips: click one to open the thread, × to take the scene out of it, **Add…** to pick another.
+- **Scene**: a form for the scene's **Title**, **Status**, **POV** (choose from the Codex, or open the character) and **Synopsis**, and under **More** its **Goal**, **Time** and **Threads**. Changes apply as you make them and are saved with the scene.
+  - The **Goal** is how many words the scene should have, or empty for none; the words it has are shown against it.
+  - **Time** is written as text, such as `1182-03-14T18:00` or `after the-wedding + 2d`, and the date it means is shown under the field; see [The story](story.md#times).
+  - **Threads** are chips: click one to open the thread, × to take the scene out of it, **Add…** to pick another.
+  - A field that some scene of the novel uses is always shown, in every scene, so once you set one goal you never have to look for it. **More** stays open until you choose **Less**.
 - **Findings**: the open [findings](story.md#findings) with a passage in the scene, when there are any. Click one to go to its text; one whose text is gone has **Place at selection**.
-- **Facts**: the chapter it is in and its words against its goal.
-- **Mentioned in this scene**: the Codex entries the prose names, grouped by type, with how often. Click one to open its sheet.
+- **Mentioned in this scene**: the Codex entries the prose names, grouped by type, with how often. Click one to open it.
 - **Ambiguous names**: names that more than one entry uses, which aren't linked automatically. See [The Codex](codex.md).
 - **Comments & suggestions**, **Orphaned** and **Closed**: the scene's annotations. See [comments and suggestions](annotations.md#comments-and-suggestions).
-- **Events shown** and **Based on this scene**: the events the scene depicts and the story records made from it, with stale ones marked.
+- **Events shown** and **Based on this scene**: the events the scene depicts and what an agent wrote from it, with stale ones marked.
 
 **For a Codex entry:** whether it is stale, the scenes that mention it, in reading order (**Mentioned in**), and what refers to it (**Referenced by**).
 
 **For an event, fact or thread:** whether it is stale, its **Details** (an event's time, participants, place and threads; a fact's truth and who knows it; a thread's members) and what refers to it.
+
+**Where there is nothing to inspect** (a note, a type, a calendar, Settings, the manual, the progress view), the inspector folds away to a strip at the edge, and comes back with the next scene or entry. Open it there anyway ({workspace::ToggleInspector}, or a click on the strip) and it stays until you leave that page. If you hide it yourself on a scene, it stays hidden everywhere.
 
 Every control and every row that leads somewhere can be reached with `Tab` and `Shift+Tab`; `Enter` or `Space` activates it. `Escape` returns to the editor.

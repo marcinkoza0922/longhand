@@ -42,7 +42,7 @@ Settled while building it (record sheets, calendar editor, commands):
   (or the reader) their changes, each a row with a left border in the
   state's color: the state (icon and word), the anchor as a button (the
   picker of From the start, the scenes and the events), ×, then belief and
-  source (typed, or **Entity…** picks one). **Change…** adds a change
+  source (typed, or **Entry…** picks one). **Change…** adds a change
   (Knows, then asks where); **Add character…** adds someone as Unaware
   from the start. A person's only change can't be removed (remove the
   person instead). What the form doesn't show (a change's `note`) stays.

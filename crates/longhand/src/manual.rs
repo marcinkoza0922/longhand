@@ -51,15 +51,15 @@ pub const CONTEXT_HELP: &[(&str, &str)] = &[
     ("Progress", "goals.md#the-progress-view"),
     ("ImportView", "export.md#importing-a-manuscript"),
     ("CalendarEditor", "story.md#calendars"),
-    ("RecordSheet", "story.md#record-sheets"),
+    ("RecordSheet", "story.md#event-fact-and-thread-forms"),
     ("TimelineView", "story.md#the-timeline"),
     ("KnowledgeView", "story.md#the-knowledge-matrix"),
     ("ThreadGraph", "story.md#the-thread-graph"),
     ("FindingsView", "story.md#findings"),
-    ("TypeEditor", "codex.md#entity-types"),
+    ("TypeEditor", "codex.md#types"),
     // Around a note's sheet or editor.
     ("Note", "notes.md"),
-    ("EntitySheet", "codex.md#entity-sheets"),
+    ("EntitySheet", "codex.md#entries"),
     ("SceneEditor", "writing.md"),
     ("Inspector", "structure.md#the-inspector"),
     ("Search", "writing.md#find-and-replace-in-the-project"),
@@ -254,6 +254,13 @@ fn without_code_spans(line: &str) -> String {
         }
     }
     out
+}
+
+/// The lines a writer reads as words: without comments, code and keys.
+#[cfg(test)]
+pub fn prose(text: &str) -> Vec<String> {
+    let text = expand_with(text, |_| Some("key".to_owned()));
+    lines(&text).filter(|(_, _, code)| !code).map(|(_, line, _)| without_code_spans(line)).collect()
 }
 
 /// The command names in a chapter's `{namespace::Command}` placeholders,

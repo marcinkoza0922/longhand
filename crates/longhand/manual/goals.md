@@ -26,8 +26,10 @@ dash or a scene break on its own doesn't count. Markdown markers such as
 <!-- keywords: word target, scene length -->
 
 To give a scene a word goal, open it and type a number in **Goal** in the
-inspector's scene form ({workspace::FocusInspector}). It is stored in the
-scene's frontmatter as `goal_words`. Leave it empty for no goal.
+inspector's scene form ({workspace::FocusInspector}); until a scene of the
+novel has one, the field is under **More**. The scene's words are shown
+against it there. It is stored in the scene's frontmatter as `goal_words`.
+Leave it empty for no goal.
 
 <!-- m7: check against implementation -->
 A chapter's goal is the sum of its scenes' goals. It is shown, not stored.
@@ -55,10 +57,10 @@ it.
 ## Writing sessions
 <!-- keywords: sprint, daily words, streak, timer -->
 
-A **writing session** starts the first time you change a scene's prose
-after opening the project, or after 30 minutes without writing. It ends
-after 30 minutes without a change, or when you close the project. Editing
-entity sheets doesn't count.
+A **writing session** starts the first time you change a scene's prose after
+opening the project, or after 30 minutes without writing. It ends after 30
+minutes without a change, or when you close the project. Editing the Codex
+doesn't count.
 
 Each time a scene is saved, the words it gained count as added and the
 words it lost as removed, for the session and for that scene.

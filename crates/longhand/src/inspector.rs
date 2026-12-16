@@ -1,11 +1,10 @@
 //! The inspector: the right panel, showing context for the open item
 //! (`docs/design/ui/README.md#layout`).
 //!
-//! For a scene: its metadata as a form, a few facts (chapter, words toward
-//! the goal), the Codex entries its prose mentions and the names it
-//! can't link, its annotations (`annotations`), and its story: its time and
-//! threads in the form, the events it shows and the records based on it
-//! (`story`). For an entity: whether it's stale, the scenes that mention it
+//! For a scene: its metadata as a form (`form`), the Codex entries its prose
+//! mentions and the names it can't link, its annotations (`annotations`),
+//! and its story: its time and threads in the form, the events it shows and
+//! the records based on it (`story`). For an entity: whether it's stale, the scenes that mention it
 //! and what refers to it. For an event, fact or thread: a summary, whether
 //! it's stale and what refers to it. For a finding: its passages and what
 //! to do about it (`finding`). Every edit in the form is applied at once and
@@ -31,12 +30,14 @@ use crate::binder::BinderRef;
 mod annotations;
 mod editing;
 mod finding;
+mod form;
 mod render;
 mod story;
 mod subjects;
 pub use annotations::{AnnotationList, AnnotationRequest, AnnotationRow};
 use editing::parse_goal;
 pub use finding::{FindingAction, FindingInfo, PassagePlace, PassageRow, ScenePassageRow};
+pub use form::MoreFields;
 use render::{empty_note, field};
 pub use story::{Link, RecordInfo, StaleScene, TimeShown};
 
@@ -57,11 +58,9 @@ pub enum Subject {
 #[derive(Clone)]
 pub struct SceneInfo {
     pub meta: SceneMeta,
-    /// What the section it is in is called, "Chapter".
-    pub level: String,
-    /// The chapter's title; `None` for an unplaced scene.
-    pub chapter: Option<String>,
     pub words: usize,
+    /// The fields behind More that some scene of the novel uses.
+    pub used: MoreFields,
     /// Entities mentioned in the scene's prose (as saved), most mentioned first.
     pub mentions: Vec<(Slug, usize)>,
     /// Names in the prose that more than one entity uses: the name, the
@@ -103,6 +102,8 @@ pub struct EntityInfo {
 pub enum InspectorEvent {
     /// The writer edited the scene's metadata in the inspector.
     SceneMetaChanged(SceneMeta),
+    /// The writer opened or closed More in the scene's form.
+    MoreToggled,
     /// The writer picked something to open.
     Open(BinderRef),
     /// The writer acted on an annotation of the open scene.
@@ -137,7 +138,6 @@ impl SelectItem for StatusItem {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Section {
     Scene,
-    Facts,
     Mentions,
     Ambiguous,
     MentionedIn,
@@ -162,7 +162,6 @@ impl Section {
     fn title(self) -> &'static str {
         match self {
             Self::Scene => "Scene",
-            Self::Facts => "Facts",
             Self::Mentions => "Mentioned in this scene",
             Self::Ambiguous => "Ambiguous names",
             Self::MentionedIn => "Mentioned in",
@@ -177,14 +176,13 @@ impl Section {
             Self::Revisions => "Revision marks",
             Self::Findings => "Findings",
             Self::Passages => "Passages",
-            Self::Records => "Records",
+            Self::Records => "Involved",
         }
     }
 
     fn key(self) -> &'static str {
         match self {
             Self::Scene => "scene",
-            Self::Facts => "facts",
             Self::Mentions => "mentions",
             Self::Ambiguous => "ambiguous",
             Self::MentionedIn => "mentioned-in",
@@ -206,7 +204,6 @@ impl Section {
     fn from_key(key: &str) -> Option<Self> {
         let all = [
             Self::Scene,
-            Self::Facts,
             Self::Mentions,
             Self::Ambiguous,
             Self::MentionedIn,
@@ -281,6 +278,8 @@ pub struct Inspector {
     title: Entity<InputState>,
     status: Entity<SelectState<Vec<StatusItem>>>,
     pov_focus: FocusHandle,
+    /// Its own, not one of `stops`: those move along when fields appear.
+    more_focus: FocusHandle,
     synopsis: Entity<TextareaState>,
     goal: Entity<InputState>,
     /// The scene's story time as text (`crate::story::time_text`).
@@ -291,6 +290,10 @@ pub struct Inspector {
     title_empty: bool,
     /// Why the goal field's text isn't applied.
     goal_error: Option<SharedString>,
+    /// More is open: the form shows every field.
+    more: bool,
+    /// The fields shown without it.
+    needed: MoreFields,
     collapsed: HashSet<Section>,
     /// The open scene's annotations, when a scene is shown.
     annotations: Option<AnnotationList>,
@@ -304,7 +307,8 @@ pub struct Inspector {
 impl EventEmitter<InspectorEvent> for Inspector {}
 
 impl Inspector {
-    pub fn new(cards: Cards, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// With `more`, the scene's form starts with every field shown.
+    pub fn new(cards: Cards, more: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let title = cx.new(|cx| InputState::new(window, cx).placeholder("Title"));
         let status = cx.new(|cx| SelectState::new(STATUSES.map(StatusItem).to_vec(), None, window, cx));
         let synopsis = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 10).placeholder("What happens"));
@@ -324,12 +328,15 @@ impl Inspector {
             title,
             status,
             pov_focus: cx.focus_handle(),
+            more_focus: cx.focus_handle().tab_stop(true),
             synopsis,
             goal,
             time,
             time_error: None,
             title_empty: false,
             goal_error: None,
+            more,
+            needed: MoreFields::default(),
             // Closed annotations are history; shown on request.
             collapsed: initially_collapsed(),
             annotations: None,
@@ -342,12 +349,14 @@ impl Inspector {
     /// Show a subject. Called whenever the open item or the project changes;
     /// for the same scene, inputs the writer is editing keep their text.
     pub fn set_subject(&mut self, subject: Subject, cards: Cards, window: &mut Window, cx: &mut Context<Self>) {
+        let mut same = false;
         if let Subject::Scene(info) = &subject {
-            let same = matches!(&self.subject, Subject::Scene(old) if old.meta.id == info.meta.id);
+            same = matches!(&self.subject, Subject::Scene(old) if old.meta.id == info.meta.id);
             self.load_scene(&info.meta, !same, window, cx);
             self.load_time(info, !same, window, cx);
         }
         self.subject = subject;
+        self.update_needed_fields(!same);
         self.cards = cards;
         cx.notify();
     }

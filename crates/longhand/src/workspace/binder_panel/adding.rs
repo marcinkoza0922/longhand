@@ -63,8 +63,8 @@ fn in_section(levels: &Levels, level: &Slug) -> Vec<Addition> {
 
 pub(super) fn in_codex() -> Vec<Addition> {
     vec![
-        addition("New entity…", NewEntity),
-        addition("New entity type…", NewEntityType),
+        addition("New entry…", NewEntity),
+        addition("New type…", NewEntityType),
         addition("New calendar…", NewCalendar),
     ]
 }
@@ -102,7 +102,7 @@ fn in_row(row: &SharedString, levels: &Levels, sections: &HashMap<SharedString, 
         return additions();
     }
     match BinderRef::parse(row) {
-        Some(BinderRef::EntityType(_) | BinderRef::EntityGroup { .. }) => vec![addition("New entity…", NewEntity)],
+        Some(BinderRef::EntityType(_) | BinderRef::EntityGroup { .. }) => vec![addition("New entry…", NewEntity)],
         Some(BinderRef::NoteFolder(_)) => in_notes(),
         _ => Vec::new(),
     }

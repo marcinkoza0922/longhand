@@ -58,7 +58,7 @@ impl Workspace {
         let path = relative.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
         let kind_label = match target {
             BinderRef::Scene(_) => "Scene",
-            BinderRef::Entity(_) => "Entity",
+            BinderRef::Entity(_) => "Entry",
             BinderRef::EntityType(_) | BinderRef::Calendar(_) => "",
             BinderRef::Event(_) => "Event",
             BinderRef::Fact(_) => "Fact",

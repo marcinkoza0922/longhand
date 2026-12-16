@@ -1,8 +1,8 @@
-# Story records and views
-<!-- keywords: plot, plotting, chronology, worldbuilding -->
+# The story
+<!-- keywords: story records, views, plot, plotting, chronology, worldbuilding -->
 
-Beyond the manuscript and the Codex, Longhand keeps three kinds of
-**story record**, each a small file in the project:
+Beyond the manuscript and the Codex, Longhand keeps three kinds of thing
+about the story, each a small file in the project:
 
 - **Events**: things that happen in the story's world, with a time, the
   people involved, a place, and the scenes that show them.
@@ -13,11 +13,10 @@ It also keeps **findings**: problems someone noticed in the story, such as
 a contradiction or a loose end (see [Findings](#findings)). Dates are
 counted in a [calendar](#calendars), which is part of the Codex.
 
-In the binder, after the Codex, the **Story** row holds all of them,
-in groups: **Events** (in story order), **Facts**, **Threads** and
-**Findings** (open ones first). Click its chevron to show
-them. Records written from scenes that have changed since are marked
-"● stale".
+In the binder, after the Codex, the **Story** row holds all of them, in
+groups: **Events** (in story order), **Facts**, **Threads** and **Findings**
+(open ones first). Click its chevron to show them. Those written from scenes
+that have changed since are marked "● stale".
 
 ## The Story document
 <!-- keywords: views, switch view, dashboard -->
@@ -50,9 +49,9 @@ The rows under **Story** open the view they belong to:
 | **Threads**, or a thread | The thread graph |
 | **Findings**, or a finding | The findings |
 
-Clicking a record selects it in its view, and selecting one in a view
-selects it in the binder. Double-click an event, fact or thread, or press
-Enter on it, to open its [sheet](#record-sheets). A group's chevron shows
+Clicking one selects it in its view, and selecting one in a view selects it
+in the binder. Double-click an event, fact or thread, or press Enter on it,
+to open its [form](#event-fact-and-thread-forms). A group's chevron shows
 what is in it without opening anything.
 
 ## Calendars
@@ -137,9 +136,9 @@ in brackets.
 ## Times
 <!-- keywords: time of day, duration, chronology -->
 
-Scenes, events and entity dates all use the same kind of time. Wherever
-you type one (an event's **Time**, a scene's time in the inspector), it is a
-single line:
+Scenes, events and dates in the Codex all use the same kind of time.
+Wherever you type one (an event's **Time**, a scene's time in the
+inspector), it is a single line:
 
 | You type | It means |
 |---|---|
@@ -169,21 +168,22 @@ with it. An empty field means no time.
 <!-- keywords: plot points, secrets, clues, subplots, storylines -->
 
 Make them with **New event…**, **New fact…** and **New thread…** from the
-command palette, or from the binder's context menu on **Timeline**,
-**Knowledge** or **Threads**. Give the title (for a fact, its statement),
-and the new record opens with its first field ready to type in.
+command palette, or from the binder's context menu on **Events**, **Facts**
+or **Threads**. Give the title (for a fact, its statement), and it opens
+with its first field ready to type in.
 
-Open a record from a view (select it and press Enter), from the inspector,
-from Review, or by clicking a reference to it on another sheet.
+Open one from a view (select it and press Enter), from the inspector, from
+Review, or by clicking a reference to it.
 
-### Record sheets
+### Event, fact and thread forms
+<!-- keywords: record sheets -->
 
-A record opens as a form, saved after a pause like an entity sheet. At the
-top: its title, its kind and ID, and who wrote it; if it is stale, the
-scenes that changed and **Mark up to date** (see [Staleness](#staleness)).
+Each opens as a form, saved after a pause like a Codex entry. At the top:
+its title, its kind and ID, and who wrote it; if it is stale, the scenes
+that changed and **Mark up to date** (see [Staleness](#staleness)).
 
 **Event**: Title; **Time** (see [Times](#times)); Summary; **Participants**
-(entities); **Location** (one entity); **Threads**; **Depicted in** (the
+and **Location** (entries of the Codex); **Threads**; **Depicted in** (the
 scenes that show it on the page); **Leads to** (events it causes, in any
 thread).
 
@@ -201,8 +201,8 @@ reader**, for dramatic irony), the changes in what they know:
 
 - the **state**: Unaware, Suspects, Knows, Believes otherwise or Forgot;
 - **when**: from the start, at a scene, or at an event (click to choose);
-- what they believe or suspect instead, and who or what they learned it
-  from (typed, or **Entity…** to pick one).
+- what they believe or suspect instead, and who or what they learned it from
+  (typed, or **Entry…** to pick one).
 
 **Change…** adds a change to a character, **Add character…** adds someone
 (unaware from the start), and × removes a change or a character. A
@@ -212,15 +212,14 @@ character.
 References are chips: click one to open it, × to remove it, and **Add…**
 to pick another with a fuzzy picker.
 
-Editing a record that an agent wrote makes it yours (see
+Editing one that an agent wrote makes it yours (see
 [Provenance](agents.md#provenance)).
 
-### Keys in a record sheet
+### Keys in the forms
 
 - Tab and Shift+Tab move between the fields and buttons.
 - {record_sheet::FocusForm} goes to the first field.
-- Escape leaves a field for the sheet; Escape again goes back to the
-  binder.
+- Escape leaves a field for the form; Escape again goes back to the binder.
 - With an item of a list focused (Tab to it): {record_sheet::MoveItemUp}
   and {record_sheet::MoveItemDown} move one of a thread's events up and
   down its order, and {record_sheet::RemoveItem} removes it.
@@ -228,23 +227,25 @@ Editing a record that an agent wrote makes it yours (see
 ### A scene's place in the story
 <!-- keywords: scene time, when a scene happens, chronology -->
 
-The inspector shows a scene's **Time** (typed as above, with the date
-under it; a scene with no time of its own takes it from the events it
-shows), its **Threads** (chips; **Add…** puts the scene in a thread), the
-**Events shown** in it, and the records **Based on this scene**.
+The inspector shows a scene's **Time** (typed as above, with the date under
+it; a scene with no time of its own takes it from the events it shows), its
+**Threads** (chips; **Add…** puts the scene in a thread), the **Events
+shown** in it, and what is **Based on this scene**. Time and Threads are
+behind **More** until a scene of the novel uses them (see [the
+inspector](structure.md#the-inspector)).
 
 For an event, fact or thread, the inspector shows its details and
-**Referenced by**: every record that refers to it.
+**Referenced by**: everything that refers to it.
 
 ### Renaming, changing IDs, deleting
 
-As for entities, from the binder's context menu or with the record
-selected:
+As for the Codex's entries, from the binder's context menu or with the
+event, fact or thread selected:
 
-- **Rename…** ({workspace::RenameItem}) puts the cursor in the title of an
-  open sheet, or asks. Renaming a calendar changes its `name`.
+- **Rename…** ({workspace::RenameItem}) puts the cursor in the title if it
+  is open, or asks. Renaming a calendar changes its `name`.
 - **Change ID…** ({workspace::ChangeItemId}) renames the file and updates
-  every reference to the record (in scenes, events, facts, threads and
+  every reference to it (in scenes, events, facts, threads and
   `longhand.toml`).
 - **Delete…** ({workspace::DeleteItem}) commits a snapshot first and says
   how many references are left pointing nowhere. If you delete the default
@@ -433,8 +434,8 @@ click one to go to it.
 
 ### What to do about one
 
-In the inspector, on the card in the text, in the **Story** menu or in the
-binder's context menu:
+In the inspector, on the card in the text, under **Findings** in the
+**Story** menu or in the binder's context menu:
 
 - **Dismiss…**: it isn't a problem. You can say why; agents read the
   reason, and don't raise the finding again.
@@ -447,7 +448,7 @@ binder's context menu:
 ### Noting your own
 
 Select the text in a scene and choose **New finding from selection…** (in
-the context menu or the **Story** menu), pick the kind, and write what is
+the context menu, or **Story › Findings**), pick the kind, and write what is
 wrong. **Add selection to finding…** adds the selected text to an open
 finding as another passage.
 
@@ -456,25 +457,25 @@ the finding says so: the scene's inspector lists it under **Findings**,
 where **Place at selection** attaches it to the text you have selected.
 
 ## Staleness
-<!-- keywords: out of date, outdated, needs update -->
+<!-- keywords: stale records, out of date, outdated, needs update -->
 
-When an agent writes a record from your scenes, the record remembers the
-text of those scenes. If you then change one of them, the record is
-**stale**: it may no longer match what you wrote. Stale records are marked
+When an agent writes an entry, event, fact or thread from your scenes, it
+keeps note of the text of those scenes. If you then change one of them, what
+it wrote is **stale**: it may no longer match what you wrote. It is marked
 "● stale" in the binder and listed in the Stale section of
-[Review](agents.md#review); their sheets and the inspector name the scenes
-that changed.
+[Review](agents.md#review); its form and the inspector name the scenes that
+changed.
 
-Check the record against those scenes and fix what needs fixing. Then
-**Mark record up to date** ({workspace::MarkUpToDate}), or the **Mark up to
-date** button on the sheet, tells Longhand it has been checked. Changing a
-scene's status or title doesn't make anything stale; only its prose counts.
+Check it against those scenes and fix what needs fixing. Then **Mark up to
+date** ({workspace::MarkUpToDate}), also a button on the form, tells
+Longhand it has been checked. Changing a scene's status or title doesn't
+make anything stale; only its prose counts.
 
 ## Reviewing what agents wrote
-<!-- keywords: ai, unreviewed -->
+<!-- keywords: ai, unreviewed, mark confirmed -->
 
-Records an agent wrote are marked "Generated, not reviewed" until you
-check them. **Mark reviewed** ({workspace::MarkConfirmed}) on the selected
-event, fact or thread marks it as reviewed; editing it marks it as yours.
-After that, agents can only propose changes to it. See
-[Provenance](agents.md#provenance).
+Events, facts and threads an agent wrote are marked "Generated, not
+reviewed" until you check them. **Mark reviewed**
+({workspace::MarkConfirmed}) on the selected event, fact or thread marks it
+as reviewed; editing it marks it as yours. After that, agents can only
+propose changes to it. See [Provenance](agents.md#provenance).

@@ -245,7 +245,7 @@ Spelling and grammar settings (see
 | Key | Default | Meaning | In Novel settings |
 |---|---|---|---|
 | `dialect` | `"american"` | The English spelling to check against: `"american"`, `"british"`, `"canadian"`, `"australian"` or `"indian"`. | Novel settings › Language › Dialect |
-| `dictionary` | empty | Words accepted as spelled right. **Add word to dictionary** adds to it. Entity names and aliases are accepted without being listed. | Novel settings › Language › Dictionary |
+| `dictionary` | empty | Words accepted as spelled right. **Add word to dictionary** adds to it. The names and aliases of Codex entries are accepted without being listed. | Novel settings › Language › Dictionary |
 | `disabled_rules` | empty | Grammar rules to turn off, by name, in addition to those off by default. | Novel settings › Language › Grammar rules |
 | `enabled_rules` | empty | Rules to turn on: ones off by default, or rules the checker leaves off. `disabled_rules` wins over this. | Novel settings › Language › Grammar rules |
 

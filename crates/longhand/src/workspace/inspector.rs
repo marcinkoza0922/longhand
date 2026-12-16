@@ -8,7 +8,7 @@ use longhand_core::entity::Reference;
 
 use super::{Doc, SaveState, Workspace};
 use crate::binder::BinderRef;
-use crate::inspector::{EntityInfo, InspectorEvent, SceneInfo, Subject};
+use crate::inspector::{EntityInfo, InspectorEvent, MoreFields, SceneInfo, Subject};
 
 impl Workspace {
     /// Show the open item's context in the inspector, or the item selected
@@ -54,12 +54,8 @@ impl Workspace {
         }
         Some(SceneInfo {
             meta,
-            level: self.project.structure.section_of(id).map_or_else(
-                || self.project.levels().lowest().name.clone(),
-                |section| self.project.level_name(section),
-            ),
-            chapter: self.project.structure.section_of(id).map(|c| c.title.clone()),
             words,
+            used: self.used_scene_fields(),
             mentions: self.project.mentions().entities_in(id),
             ambiguous,
             time: story.time,
@@ -70,6 +66,13 @@ impl Workspace {
             findings: self.scene_findings(id),
             scenes: story.scenes,
         })
+    }
+
+    /// The fields of the scene form that some scene uses, edits not written
+    /// yet included.
+    fn used_scene_fields(&self) -> MoreFields {
+        let metas = self.project.scenes().map(|(id, scene)| self.pending_meta.get(id).unwrap_or(scene.meta()));
+        metas.map(MoreFields::used_in).fold(MoreFields::default(), MoreFields::and)
     }
 
     pub(super) fn entity_info(&self, id: &Slug) -> EntityInfo {
@@ -147,6 +150,7 @@ impl Workspace {
                     self.schedule_save(window, cx);
                 }
             }
+            InspectorEvent::MoreToggled => self.persist_ui_state(cx),
             InspectorEvent::MarkUpToDate(target) => {
                 if let Some(record) = super::story_info::record_ref(target) {
                     self.mark_up_to_date(record, cx);

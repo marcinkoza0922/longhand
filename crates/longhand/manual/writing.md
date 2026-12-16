@@ -15,8 +15,8 @@ A scene has prose and a few details about it, which you edit in the [inspector](
 | Status | Idea, Outline, Draft (the default), Revised or Final. |
 | POV | The point-of-view character, an entry in the [Codex](codex.md). |
 | Synopsis | A line or two on what happens. |
-| Goal | A word goal for the scene. |
-| Time | When the scene happens in the story. See [Story records and views](story.md). |
+| Goal | A word goal for the scene. This and the next two are under **More** until a scene of the novel uses them. |
+| Time | When the scene happens in the story. See [The story](story.md). |
 | Threads | The plotlines it belongs to. |
 
 In the file, these details are a block of YAML at the top (the *frontmatter*), and the prose follows:
@@ -40,7 +40,7 @@ The editor shows only the prose; the frontmatter is edited through the inspector
 ### Going back to a scene
 <!-- keywords: undo history, cursor position, switch scenes, return -->
 
-Go to another scene and come back, and everything is as you left it: the cursor, the scroll position and the undo history, so `Undo` still takes back what you wrote before you left. This works for the last 20 scenes, entity sheets and notes you had open. If the text changed in the meantime, through **Replace all**, an agent or another program, the cursor is kept but the undo history starts anew. After you restart Longhand, the cursor is where you left it in each one.
+Go to another scene and come back, and everything is as you left it: the cursor, the scroll position and the undo history, so `Undo` still takes back what you wrote before you left. This works for the last 20 scenes, Codex entries and notes you had open. If the text changed in the meantime, through **Replace all**, an agent or another program, the cursor is kept but the undo history starts anew. After you restart Longhand, the cursor is where you left it in each one.
 
 ## The three views
 <!-- keywords: wysiwyg, hide markup, reading mode, markdown preview -->
@@ -51,7 +51,7 @@ The editor can show a scene in three ways. All three edit the same text, with th
 - **Live preview** hides the formatting marks except in the paragraph you are editing, so the page reads cleanly while the marks stay easy to edit.
 - **Rendered** hides every mark and shows a small toolbar above the page: **Italic**, **Bold**, **Scene break** and **Quote**.
 
-A new novel starts in live preview; **Settings › Editor › View for new novels** changes that. The view applies to every scene, entity sheet and note, except `.txt` notes, which always open in Source. Each novel remembers the view you chose for it. In live preview and rendered, motions in the Helix and Vim keymaps skip hidden marks, so a word motion never lands on a `*`.
+A new novel starts in live preview; **Settings › Editor › View for new novels** changes that. The view applies to every scene, Codex entry and note, except `.txt` notes, which always open in Source. Each novel remembers the view you chose for it. In live preview and rendered, motions in the Helix and Vim keymaps skip hidden marks, so a word motion never lands on a `*`.
 
 ## Markdown in scenes
 <!-- keywords: markup, syntax, rich text, underline, emphasis -->
@@ -106,22 +106,22 @@ In the Helix and Vim keymaps the editor is modal: you move and act in normal mod
 Right-click in the text, or press the `Menu` key or {scene_editor::ShowContextMenu}, for a menu of what you can do where the cursor is (a right-click moves the cursor there first, unless you click inside the selection):
 
 - the fixes for a [spelling or grammar issue](annotations.md#fixing-a-problem) under the cursor, and **Add “word” to dictionary** for a misspelling;
-- **Add comment…** and **Suggest a replacement…** on the selection or the word, **Link to entity…**, **Don't link here** and **Go to entity** on a name (see [Link overrides](annotations.md#link-overrides));
+- **Add comment…** and **Suggest a replacement…** on the selection or the word, **Link to entry…**, **Don't link here** and **Go to entry** on a name (see [Link overrides](annotations.md#link-overrides));
 - **Cut** and **Copy** when there is a selection, and **Paste**.
 
-Only what applies is listed: an entity sheet's prose takes no comments, and a word that isn't a name offers no **Go to entity**. Each item shows its key.
+Only what applies is listed: a Codex entry's prose takes no comments, and a word that isn't a name offers no **Go to entry**. Each item shows its key.
 
 ## Word counts
 <!-- keywords: statistics, stats, length, how long, character count -->
 
 The status bar counts the words in the selection (when there is one), the open scene, its chapter and the whole manuscript, and the binder shows the count beside every scene, chapter and part. A word is any run of characters between spaces that contains a letter or a digit, so formatting marks, scene breaks and dashes standing alone don't count, and "well—maybe" counts once.
 
-The inspector shows the scene's words against its goal. For goals across the whole book and daily writing, see [Goals and progress](goals.md).
+The inspector shows the scene's words against its goal, under **Goal**. For goals across the whole book and daily writing, see [Goals and progress](goals.md).
 
 ## Names and links
 <!-- keywords: mentions, wiki links, tags, hover card -->
 
-Names of characters, places and every other Codex entry, and their aliases, are found in your prose and underlined. Hover over one to see a summary card; {scene_editor::GoToEntity} on a name opens its sheet. A name that more than one entry uses is marked differently and isn't linked until you say which entry it is. See [The Codex](codex.md).
+Names of characters, places and every other Codex entry, and their aliases, are found in your prose and underlined. Hover over one to see a summary card; {scene_editor::GoToEntity} on a name opens its entry. A name that more than one entry uses is marked differently and isn't linked until you say which entry it is. See [The Codex](codex.md).
 
 Spelling and grammar issues are underlined as you write, and comments and suggestions appear beside the text. See [Annotations, spelling and grammar](annotations.md).
 
@@ -168,12 +168,12 @@ Beside the field are the options:
 and where to search ({search::CycleScope} switches):
 
 - **Manuscript**: the scenes, chapters first in reading order, then scenes in no chapter. The default.
-- **Codex**: entity sheets and story records (events, facts, threads), their prose and the text in their fields.
+- **Codex**: entries, and the story's events, facts and threads: their prose and the text in their fields.
 - **Everything**: both, and your [notes](notes.md).
 
 What is searched is what you wrote: a scene's text without its front matter, Markdown marks included (`*very*` is found by `very` and by `*very*`). Comments and suggestions are kept beside the scene, not in it, so they aren't searched; **Go to annotation…** ({picker::Annotations}) finds those. Unsaved changes in the open document are searched as they are.
 
-In the results, `Up` and `Down` (`j` and `k` in Helix and Vim) move, and `Enter` opens the document with the match selected, leaving the keyboard in the panel so you can go on to the next one. Clicking a row does the same. `Escape` returns to the editor. From anywhere, {workspace::NextSearchResult} and {workspace::PreviousSearchResult} go to the next and previous result. A match in a field opens the sheet it is on.
+In the results, `Up` and `Down` (`j` and `k` in Helix and Vim) move, and `Enter` opens the document with the match selected, leaving the keyboard in the panel so you can go on to the next one. Clicking a row does the same. `Escape` returns to the editor. From anywhere, {workspace::NextSearchResult} and {workspace::PreviousSearchResult} go to the next and previous result. A match in a field opens the entry, event, fact or thread it is in.
 
 ### Replacing
 

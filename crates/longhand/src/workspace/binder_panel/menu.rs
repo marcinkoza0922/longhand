@@ -9,13 +9,14 @@ use super::super::{
     ChangeItemId, DeleteItem, DismissFinding, EditEntityType, MarkConfirmed, MarkUpToDate, MoveItemDown, MoveItemUp,
     MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEntity, NewEntityType, NewEvent, NewFact,
     NewFinding, NewThread, OpenFindings, OpenKnowledge, OpenProgress, OpenStoryView, OpenThreads, OpenTimeline,
-    RenameItem, ReopenFinding, ResolveFinding, SetNoteTemplate, SetSessionGoal,
+    RenameItem, ReopenFinding, ResolveFinding, SetNoteTemplate, SetSessionGoal, ToggleEmptyTypes,
 };
 use super::adding::{add_items, in_codex, in_manuscript, in_notes};
 use crate::binder::{self, BinderRef};
 
-/// The menu of the row with this id.
-pub(super) fn row_menu(menu: PopupMenu, row: &SharedString, levels: &Levels) -> PopupMenu {
+/// The menu of the row with this id. `empty_types`: the Codex's empty types
+/// are listed.
+pub(super) fn row_menu(menu: PopupMenu, row: &SharedString, levels: &Levels, empty_types: bool) -> PopupMenu {
     match BinderRef::parse(row) {
         Some(BinderRef::Scene(_)) | Some(BinderRef::Section(_)) => add_items(menu, &in_manuscript(levels))
             .separator()
@@ -28,7 +29,7 @@ pub(super) fn row_menu(menu: PopupMenu, row: &SharedString, levels: &Levels) -> 
             .separator()
             .menu("Delete…", Box::new(DeleteItem)),
         Some(BinderRef::Entity(_)) => menu
-            .menu("New entity…", Box::new(NewEntity))
+            .menu("New entry…", Box::new(NewEntity))
             .separator()
             .menu("Rename…", Box::new(RenameItem))
             .menu("Change ID…", Box::new(ChangeItemId))
@@ -55,15 +56,15 @@ pub(super) fn row_menu(menu: PopupMenu, row: &SharedString, levels: &Levels) -> 
             .menu("Delete…", Box::new(DeleteItem)),
         _ if *row == binder::NOTES.id() => add_items(menu, &in_notes()),
         Some(BinderRef::EntityType(_)) => menu
-            .menu("New entity…", Box::new(NewEntity))
-            .menu("New entity type…", Box::new(NewEntityType))
+            .menu("New entry…", Box::new(NewEntity))
+            .menu("New type…", Box::new(NewEntityType))
             .separator()
             .menu("Edit type", Box::new(EditEntityType))
             .menu("Change ID…", Box::new(ChangeItemId))
             .separator()
             .menu("Delete…", Box::new(DeleteItem)),
         Some(BinderRef::EntityGroup { .. }) => {
-            menu.menu("New entity…", Box::new(NewEntity)).separator().menu("Edit type", Box::new(EditEntityType))
+            menu.menu("New entry…", Box::new(NewEntity)).separator().menu("Edit type", Box::new(EditEntityType))
         }
         Some(BinderRef::Event(_)) => story_record_menu(menu, "New event…", Box::new(NewEvent)),
         Some(BinderRef::Fact(_)) => story_record_menu(menu, "New fact…", Box::new(NewFact)),
@@ -98,7 +99,9 @@ pub(super) fn row_menu(menu: PopupMenu, row: &SharedString, levels: &Levels) -> 
             .separator()
             .menu("New finding from selection…", Box::new(NewFinding)),
         _ if *row == binder::CALENDARS.id() => menu.menu("New calendar…", Box::new(NewCalendar)),
-        _ if *row == binder::CODEX.id() => add_items(menu, &in_codex()),
+        _ if *row == binder::CODEX.id() => add_items(menu, &in_codex())
+            .separator()
+            .menu_with_check("Show empty types", empty_types, Box::new(ToggleEmptyTypes)),
         _ => add_items(menu, &in_manuscript(levels)),
     }
 }

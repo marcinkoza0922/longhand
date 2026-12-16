@@ -374,7 +374,7 @@ impl Workspace {
         let kind = match record {
             RecordRef::Entity(id) => (self.project.entity(id))
                 .and_then(|e| self.project.entity_type(&e.meta().kind))
-                .map_or_else(|| "Entity".to_owned(), |t| t.name.clone()),
+                .map_or_else(|| "Entry".to_owned(), |t| t.name.clone()),
             RecordRef::Event(_) => RecordKind::Event.label().to_owned(),
             RecordRef::Fact(_) => RecordKind::Fact.label().to_owned(),
             RecordRef::Thread(_) => RecordKind::Thread.label().to_owned(),

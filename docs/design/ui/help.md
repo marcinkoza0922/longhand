@@ -98,10 +98,10 @@ Settled while building it:
   Progress → goals.md#the-progress-view; CalendarEditor, RecordSheet,
   TimelineView, KnowledgeView, ThreadGraph, FindingsView → their sections of
   story.md;
-  TypeEditor → codex.md#entity-types; EntitySheet → codex.md#entity-sheets;
+  TypeEditor → codex.md#types; EntitySheet → codex.md#entries;
   SceneEditor → writing.md; Inspector → structure.md#the-inspector;
   BottomPanel → agents.md#review (annotations.md#spelling-and-grammar on
-  the Diagnostics tab); Binder → structure.md#the-binder; anything else →
+  the Spelling and grammar tab); Binder → structure.md#the-binder; anything else →
   getting-started.md. A test checks every entry names a real section.
   Pickers are dialogs outside the workspace, so F1 in one closes it and
   hands the workspace the picker's section.

@@ -2,10 +2,10 @@
 
 Thirty improvements in six milestones, from a review of the app on
 2026-12-15: the sample novel and a nearly empty one, looked at in the
-window, and checked against the code. Milestone 18 is done.
+window, and checked against the code. Milestones 18 and 19 are done.
 
 - [First fixes](first-fixes.md) (milestone 18, done): undo and the cursor kept between documents, menus that fit, Live preview by default, "+" and drag and drop in the binder.
-- [Simplicity](simplicity.md) (milestone 19): quieter new novels, a shorter scene form, an inspector that hides itself, one word per thing, a smaller Revise menu.
+- [Simplicity](simplicity.md) (milestone 19, done): quieter new novels, a shorter scene form, an inspector that hides itself, one word per thing, a smaller Revise menu.
 - [Discoverability](discoverability.md) (milestone 20): empty views with buttons, a palette that starts with what fits, no dead ends, Add to Codex, a sample novel.
 - [Usability](usability.md) (milestone 21): side-by-side panes, Back and Forward, the corkboard and outline, splitting and merging scenes, reading a chapter whole, help with dates.
 - [Aesthetics](aesthetics.md) (milestone 22): a calmer binder, a clean page, the scene's title on the page, a bundled typeface, tidier headers.

@@ -121,8 +121,8 @@ impl TypeEditor {
         let count = row.def.as_ref().and_then(|g| self.usage.groups.get(g.id.as_str())).copied().unwrap_or(0);
         let usage = match count {
             0 => "empty".to_owned(),
-            1 => "1 sheet".to_owned(),
-            n => format!("{n} sheets"),
+            1 => "1 entry".to_owned(),
+            n => format!("{n} entries"),
         };
         h_flex()
             .gap_2()
@@ -152,7 +152,7 @@ impl TypeEditor {
                     .ghost()
                     .xsmall()
                     .icon(IconName::Delete)
-                    .tooltip("Remove group; its sheets are kept")
+                    .tooltip("Remove group; its entries are kept")
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.remove_group(uid, cx))),
             )
     }
@@ -172,7 +172,7 @@ impl TypeEditor {
                     .border_b_1()
                     .border_color(cx.theme().border)
                     .child(div().font_semibold().text_sm().child("Groups"))
-                    .child(div().text_xs().text_color(muted).child("Optional. How the binder groups sheets of this type.")),
+                    .child(div().text_xs().text_color(muted).child("Optional. How the binder groups entries of this type.")),
             )
             .children(rows)
             .child(
@@ -185,7 +185,7 @@ impl TypeEditor {
                             .outline()
                             .icon(IconName::Plus)
                             .label("Add group")
-                            .tooltip("Add a group for sheets of this type")
+                            .tooltip("Add a group for entries of this type")
                             .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.add_group(window, cx))),
                     )
                     .when(offer_defaults, |this| {

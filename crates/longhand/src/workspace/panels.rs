@@ -9,7 +9,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::status_bar::WordCounts;
-use super::{FocusEditor, ToggleBinder, ToggleInspector, Workspace};
+use super::{Doc, FocusEditor, ToggleBinder, ToggleInspector, Workspace};
 use crate::ui_state::UiState;
 
 /// The width of the strip left where a panel is hidden.
@@ -121,9 +121,46 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Show or hide the inspector, as [`Self::set_binder_shown`].
+    /// Whether the inspector could have something to say about the open
+    /// document. The story views' selection comes and goes, so theirs stays.
+    fn has_details(&self) -> bool {
+        match self.open.as_ref().map(|open| &open.doc) {
+            Some(
+                Doc::Scene(_)
+                | Doc::Entity(_)
+                | Doc::Record(_)
+                | Doc::Timeline(_)
+                | Doc::Knowledge(_)
+                | Doc::Threads(_)
+                | Doc::Findings(_),
+            ) => true,
+            Some(
+                Doc::Note(_)
+                | Doc::Type(_)
+                | Doc::Calendar(_)
+                | Doc::Manual(_)
+                | Doc::Settings(_)
+                | Doc::Progress(_)
+                | Doc::Import(_),
+            )
+            | None => false,
+        }
+    }
+
+    /// Whether the inspector is shown: as the writer chose, but where there
+    /// is nothing to inspect only if they opened it there.
+    pub(super) fn inspector_shown(&self) -> bool {
+        if self.has_details() { self.show_inspector } else { self.inspector_anyway }
+    }
+
+    /// Show or hide the inspector, as [`Self::set_binder_shown`]. Where there
+    /// is nothing to inspect, that is for this page only, not a choice to keep.
     pub(super) fn set_inspector_shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
-        self.show_inspector = shown;
+        if self.has_details() {
+            self.show_inspector = shown;
+        } else {
+            self.inspector_anyway = shown;
+        }
         self.inspector_dirty = true;
         if !shown && self.inspector.read(cx).contains_focus(window, cx) {
             self.on_focus_editor(&FocusEditor, window, cx);
@@ -150,7 +187,7 @@ impl Workspace {
             }
         };
         let (binder, min_binder) = column(self.show_binder, &BINDER, self.panels.binder_width);
-        let (inspector, min_inspector) = column(self.show_inspector, &INSPECTOR, self.panels.inspector_width);
+        let (inspector, min_inspector) = column(self.inspector_shown(), &INSPECTOR, self.panels.inspector_width);
         let room = window.viewport_size().width - rails - MIN_EDITOR_WIDTH;
         let [binder, inspector] = fit([binder, inspector], [min_binder, min_inspector], room);
         ([binder, inspector], (room - binder - inspector).max(px(0.)))
@@ -173,6 +210,7 @@ impl Workspace {
         let ([binder_width, inspector_width], spare) = self.column_widths(window);
         let rail = self.rail_width();
         let has_rails = !self.in_focus_mode();
+        let show_inspector = self.inspector_shown();
         // Dragged past its threshold, a panel already looks collapsed.
         let collapsing = self.panels.columns.read(cx).collapsing_panel();
         let panel = |limits: &Limits, shown: bool, width: Pixels| {
@@ -189,10 +227,10 @@ impl Workspace {
         } else if self.show_binder {
             binder = binder.child(self.render_binder(counts, cx));
         }
-        let mut inspector = panel(&INSPECTOR, self.show_inspector, inspector_width);
+        let mut inspector = panel(&INSPECTOR, show_inspector, inspector_width);
         if collapsing == Some(INSPECTOR_IX) {
             inspector = inspector.when(has_rails, |this| this.child(self.render_rail(Side::Right, cx)));
-        } else if self.show_inspector {
+        } else if show_inspector {
             inspector = inspector.child(self.inspector.clone());
         }
         let this = cx.entity().downgrade();
@@ -209,7 +247,7 @@ impl Workspace {
             .size_full()
             .when(has_rails && !self.show_binder, |this| this.child(self.render_rail(Side::Left, cx)))
             .child(div().flex_1().min_w_0().h_full().child(columns))
-            .when(has_rails && !self.show_inspector, |this| this.child(self.render_rail(Side::Right, cx)))
+            .when(has_rails && !show_inspector, |this| this.child(self.render_rail(Side::Right, cx)))
             .into_any_element()
     }
 
@@ -290,7 +328,7 @@ impl Workspace {
                 if self.show_binder {
                     self.panels.binder_width = dragged(sizes.get(BINDER_IX), binder).or(self.panels.binder_width);
                 }
-                if self.show_inspector {
+                if self.inspector_shown() {
                     self.panels.inspector_width =
                         dragged(sizes.get(INSPECTOR_IX), inspector).or(self.panels.inspector_width);
                 }

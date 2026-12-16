@@ -197,7 +197,7 @@ impl Project {
             return Err(Error::Invalid(format!(
                 "the type {} still has {count} {}; delete or move them first",
                 ty.name,
-                if count == 1 { "entity" } else { "entities" }
+                if count == 1 { "entry" } else { "entries" }
             )));
         }
         remove_file_if_exists(&self.entity_type_path(id))?;

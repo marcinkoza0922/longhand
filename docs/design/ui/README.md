@@ -24,27 +24,29 @@ panels](page-and-panels.md)).
   knowledge and thread views, one at a time. Two side by side are planned
   for [milestone 21](../improvements/usability.md#1-side-by-side-panes).
 - **Right: Inspector.** Context for the current item: scene metadata, entities
-  mentioned in it, annotations, threads. For a scene (milestone 3): an
-  editable form for title, status, POV, synopsis and word goal; the
-  entities mentioned, grouped by type, with counts; ambiguous names. For an
+  mentioned in it, annotations, threads. For a scene: [its
+  form](#the-scenes-form); the entities mentioned, grouped by type, with
+  counts; ambiguous names. For an
   entity: the scenes that mention it, in reading order, and what refers to
-  it. Toggled with `Ctrl+Alt+I`, focused with `Ctrl+3`.
-- **Bottom: Review, Diagnostics, History and Search.** Proposals,
+  it. Toggled with `Ctrl+Alt+I`, focused with `Ctrl+3`, and [out of the
+  way](page-and-panels.md#where-there-is-nothing-to-inspect) where there is
+  nothing to inspect.
+- **Bottom: Review, Spelling and grammar, History and Search.** Proposals,
   suggestions, Harper diagnostics, agent activity, git history and Find in
   Project.
   In milestone 5 the bottom panel has two tabs. **Review** lists open
   proposals (author, record, note; the diff below the selected one; Accept,
   Reject), then open suggestions and comments not written by the writer,
   across all scenes in reading order (activating one opens the scene at it,
-  where Apply and Reject work as in the editor, with undo). **Diagnostics**
-  lists the open scene's diagnostics; activating one moves the cursor
+  where Apply and Reject work as in the editor, with undo). **Spelling and
+  grammar** lists the open scene's diagnostics; activating one moves the cursor
   there. The status bar counts open proposals. Milestone 9 adds a third
   tab, **History** ([Version control in the app](../version-control/milestone-9.md#history)),
   and milestone 11 a fourth, **Search** ([Find and replace](../editor/find-replace.md)).
   - The panel sits under the editor (between binder and inspector),
     resizable, hidden at first; whether it's shown and its tab are kept
     in UI state. A proposal row shows the record, its type, the author
-    and note, and "changed since" or "record gone"; the selected one's
+    and note, and "changed since" or "deleted"; the selected one's
     details and diff are beside the list, with Accept and Reject. Notes
     include Harper's suggestions. Activating a proposal opens its record
     and keeps the keyboard in the panel.
@@ -60,13 +62,51 @@ panels](page-and-panels.md)).
     Removed and added text have red and green backgrounds and `−`/`+`/`~`
     markers; changed words are underlined too.
   - Keys: `Ctrl+Alt+J` toggles the panel, `Ctrl+4` focuses it,
-    `Ctrl+Shift+R` opens Review and `Ctrl+Shift+D` Diagnostics (`leader r`
+    `Ctrl+Shift+R` opens Review and `Ctrl+Shift+D` Spelling and grammar (`leader r`
     and `leader d` in Helix and Vim), `F7`/`Shift+F7` (`]r`/`[r`) go to the
     next and previous item to review (a note opens in its scene; a
     proposal is selected in the panel). In the panel: Up/Down (`j`/`k`),
     Enter, Left/Right (`h`/`l`) switch tabs, Escape back to the editor;
     Accept and Reject are `Ctrl+Alt+A`/`Ctrl+Alt+X` (as Apply and Reject
     for a suggestion), `a`/`x` in Helix and Vim.
+
+## The scene's form
+
+Title, Status, POV and Synopsis are always shown. Goal, Time and Threads are
+behind **More** (milestone 19).
+
+- **Each is shown without More once any scene of the novel uses it**, so a
+  writer who dates their scenes has Time on the new ones too. A scene also
+  uses Time and Threads through the events it shows. With all three in use
+  there is no More.
+- A field that is shown stays while its scene does, even when emptied.
+- More stays open from scene to scene until **Less**, and is kept in the UI
+  state (`show_more_fields`).
+- The scene's words against its goal are under Goal ("1,200 of 2,500
+  (48%)", over a bar), when it has one.
+
+## One word per thing
+
+The app, its messages and the manual say (milestone 19):
+
+| Word | Instead of |
+|---|---|
+| entry | entity, sheet |
+| type | entity type |
+| event, fact, thread, by name | record |
+| Mark reviewed | Mark confirmed |
+| Spelling and grammar | Diagnostics |
+
+- What can be any of them is named by what happens to it ("What this
+  proposal changes no longer exists"), or all are listed.
+- The old words are search keywords in the palette and the manual, so "new
+  entity" still finds **New entry…**, and `:entity` still runs it.
+- Command names (`workspace::NewEntity`), key contexts (`EntitySheet`), files
+  on disk, provenance's `confirmed`, code, these documents and agents' tools
+  keep theirs.
+- Tests (`crates/longhand/src/wording.rs`) go through the palette, the menus,
+  the settings, the places keys apply and the manual, and fail on an old
+  word.
 
 ## Startup
 

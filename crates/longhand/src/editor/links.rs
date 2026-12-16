@@ -458,7 +458,7 @@ impl SceneEditor {
                     div()
                         .text_xs()
                         .text_color(muted)
-                        .child(format!("“{}” is not linked: more than one entity uses it.", ambiguous.name)),
+                        .child(format!("“{}” is not linked: more than one entry uses it.", ambiguous.name)),
                 )
                 .children(candidates)
             }

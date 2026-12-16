@@ -74,13 +74,13 @@ impl SceneEditor {
             notes.push(("Add selection to finding…".into(), Box::new(AddToFinding)));
         }
         if annotations && self.entity_cards().is_some() && self.link_override_range(cx).is_some() {
-            notes.push(("Link to entity…".into(), Box::new(LinkSelectionToEntity)));
+            notes.push(("Link to entry…".into(), Box::new(LinkSelectionToEntity)));
         }
         if annotations && self.links.is_some() && (name || !selection.is_empty()) {
             notes.push(("Don't link here".into(), Box::new(DontLinkHere)));
         }
         if name {
-            notes.push(("Go to entity".into(), Box::new(GoToEntity)));
+            notes.push(("Go to entry".into(), Box::new(GoToEntity)));
         }
 
         let mut edit: Group = Vec::new();

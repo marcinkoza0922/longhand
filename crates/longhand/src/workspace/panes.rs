@@ -61,11 +61,11 @@ impl Workspace {
     }
 
     fn on_toggle_inspector(&mut self, _: &ToggleInspector, window: &mut Window, cx: &mut Context<Self>) {
-        self.set_inspector_shown(!self.show_inspector, window, cx);
+        self.set_inspector_shown(!self.inspector_shown(), window, cx);
     }
 
     fn on_focus_inspector(&mut self, _: &FocusInspector, window: &mut Window, cx: &mut Context<Self>) {
-        self.show_inspector = true;
+        self.set_inspector_shown(true, window, cx);
         self.refresh_inspector(window, cx);
         self.inspector.update(cx, |inspector, cx| inspector.focus(window, cx));
         cx.notify();
@@ -108,8 +108,13 @@ impl Workspace {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.inspector_dirty && self.show_inspector {
-            self.refresh_inspector(window, cx);
+        if self.inspector_shown() {
+            if self.inspector_dirty {
+                self.refresh_inspector(window, cx);
+            }
+        } else if self.inspector.read(cx).contains_focus(window, cx) {
+            // It went away with the document it was about.
+            self.focus_open(window, cx);
         }
         // The focused view can go away (the binder opened another item while
         // focus was in the old one); keys would then reach nothing.
@@ -148,6 +153,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_delete))
             .on_action(cx.listener(Self::on_move_to))
             .on_action(cx.listener(Self::on_filter_binder))
+            .on_action(cx.listener(Self::on_toggle_empty_types))
             .on_action(cx.listener(Self::on_clear_binder_filter))
             .on_action(cx.listener(Self::on_open_item))
             .on_action(cx.listener(Self::on_commands))

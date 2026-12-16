@@ -27,7 +27,7 @@ In the Helix and Vim presets many commands start with the **leader** key, `Space
 ## Modal editing
 <!-- keywords: vi, kakoune -->
 
-In the Helix and Vim presets, the scene editor (and an entity sheet's prose) has modes. The status bar shows the current one.
+In the Helix and Vim presets, the scene editor (and a Codex entry's prose) has modes. The status bar shows the current one.
 
 - **Normal** mode is for moving and acting on text. The cursor is a block over a character. Keys that aren't bound do nothing; they never type. Scenes open in normal mode.
 - **Insert** mode is ordinary typing, with a bar cursor. `Escape` returns to normal mode (also `Ctrl+[` in Vim).
@@ -129,7 +129,7 @@ In the Helix and Vim presets, `:` opens the palette too, like a command line. A 
 | `new` | **New scene** |
 | `rename` | **Rename…** |
 | `view` | **Switch editor view** |
-| `entity` | **New entity…** |
+| `entry`, `entity` | **New entry…** |
 | `comment` | **Add comment…** |
 | `review` | **Review proposals and agents' notes** |
 | `history`, `log` | **Show history** |
@@ -147,7 +147,7 @@ Pickers find something by name and take you there. They match the same way as th
 | Picker | Key | Finds |
 |---|---|---|
 | **Go to scene…** | {picker::Scenes} | Scenes, with their chapter |
-| **Go to entity…** | {picker::Entities} | Codex entries, by name or alias ("the Voss girl" finds Mara), with their type |
+| **Go to entry…** | {picker::Entities} | Codex entries, by name or alias ("the Voss girl" finds Mara), with their type |
 | **Go to anything…** | {picker::Everything} | Parts, chapters, scenes, Codex entries and notes |
 | **Go to recent…** | {picker::Recent} | What you opened recently, most recent first. The item that is open is left out, so pressing it twice goes back and forth between two |
 | **Go to annotation…** | {picker::Annotations} | The open scene's comments and suggestions, open ones first; see [Annotations](annotations.md#comments-and-suggestions) |
@@ -162,9 +162,9 @@ A chapter or part picked in **Go to anything…** is shown in the binder.
 **Settings › Key bindings** ({workspace::OpenSettings}, then the Key bindings page) lists every command the command palette has, with its keys: what they are, where they work ("in a project", "in the editor, normal mode", "everywhere"), and whether they are the keymap's or yours (yours have a coloured border; hover over keys to see). The filter on top finds commands by name, by what they do, or by other words for them, as the palette does.
 
 - **Find by key**: click **Press keys** and press a key or a sequence. The list narrows to the commands bound to it, or to sequences it starts (`Ctrl+Alt+V` finds the views it opens), in any context. Escape lists everything again.
-- **Add keys** on a command records new ones. Press them, chords and sequences included: `Ctrl+K P`, `g f`, or your leader key and a letter (saved as `leader w`, so it follows the leader key if you change it). Enter, or a pause, ends the recording; Escape cancels it.
+- **Add keys** on a command waits for new ones. Press them, chords and sequences included: `Ctrl+K P`, `g f`, or your leader key and a letter (saved as `leader w`, so it follows the leader key if you change it). Enter, or a pause, ends the recording; Escape cancels it.
 - Then choose **where the keys work**: the command's usual place is chosen for you, and the button beside the keys offers the others. Before you save, Longhand says what the keys would take: "Takes Ctrl+N from “New scene” in a project", or that a binding in a more specific place keeps them there. **Save** (or Enter) writes them; Escape doesn't.
-- The pencil on a binding records other keys for it; the × removes it. Removing one of the keymap's bindings unbinds it (it stays listed, struck through, as *removed*); removing one of yours deletes it. A binding whose keys you gave to another command says so.
+- The pencil on a binding changes its keys; the × removes it. Removing one of the keymap's bindings unbinds it (it stays listed, struck through, as *removed*); removing one of yours deletes it. A binding whose keys you gave to another command says so.
 - A command whose keys you changed is marked **Changed**; **Reset** puts its keys back as the keymap has them, taking back keys you gave to other commands. **Reset all** does that for every command, after asking.
 
 **Each keymap is edited on its own.** The button on the left chooses which (the one in use, at first). Helix and Vim are built on Standard, so a change to Standard reaches them too, unless they bind those keys themselves; a change to Helix or Vim stays in that keymap. Changes apply at once: menus, tooltips and this manual show the new keys.
@@ -213,14 +213,14 @@ Longhand reads the file again when you save it. **Reload keymaps** ({longhand::R
 | `Longhand` | The whole window, including the welcome screen |
 | `Workspace` | The project window |
 | `Binder` | The binder; its tree is `Binder > Tree`, its filter field `Binder > Input` |
-| `SceneEditor` | The prose editor, in scenes and entity sheets. In Helix and Vim it has a `mode` (`normal`, `select`, `insert`, `operator` while a Vim operator waits for a motion, `pending` while a command such as `f` waits for a character) and `count` while a count is typed |
-| `EntitySheet` | An entity's sheet; its form is `EntitySheetFields` |
-| `TypeEditor` | An entity type's editor |
+| `SceneEditor` | The prose editor, in scenes, entries and notes. In Helix and Vim it has a `mode` (`normal`, `select`, `insert`, `operator` while a Vim operator waits for a motion, `pending` while a command such as `f` waits for a character) and `count` while a count is typed |
+| `EntitySheet` | A Codex entry; its form is `EntitySheetFields` |
+| `TypeEditor` | A type's editor |
 | `Inspector` | The inspector |
-| `BottomPanel` | Review, Diagnostics and History |
+| `BottomPanel` | Review, Spelling and grammar, and History |
 | `Search` | The bottom panel's Search tab; its results are `SearchResults`, its fields `SearchQuery > Input` and `SearchReplace > Input` |
 | `TimelineView`, `KnowledgeView`, `ThreadGraph`, `FindingsView` | The story views |
-| `RecordSheet` | An event's, fact's or thread's sheet |
+| `RecordSheet` | An event, a fact or a thread |
 | `CalendarEditor` | A calendar's text |
 | `Manual` | This manual |
 | `ExportDialog` | The Export and project archive dialogs |
@@ -231,7 +231,7 @@ Longhand reads the file again when you save it. **Reload keymaps** ({longhand::R
 <!-- m7: check against implementation -->
 The Progress view is `Progress`.
 
-Contexts combine with `&&` (both), `||` (either), `!` (not) and `>` (inside): `EntitySheet > SceneEditor` is the prose editor of an entity sheet. Keys in the scene editor's modes need `> Input` at the end, as in the example above, because the text field inside the editor is a deeper context that has keys of its own.
+Contexts combine with `&&` (both), `||` (either), `!` (not) and `>` (inside): `EntitySheet > SceneEditor` is the prose editor of a Codex entry. Keys in the scene editor's modes need `> Input` at the end, as in the example above, because the text field inside the editor is a deeper context that has keys of its own.
 
 The preset files are built into Longhand. Their text is in Longhand's source, in `crates/longhand/keymaps/` (`standard.toml`, `helix.toml`, `vim.toml`), and makes a good starting point for your own sections.
 
@@ -263,7 +263,7 @@ Every command, with its key in your keymap.
 | **New scene** | {workspace::NewScene} |
 | **New chapter** (or whatever your novel's [lowest level](structure.md#levels) is called) | {workspace::NewSection} |
 | **New section…** | {workspace::NewSectionOfLevel} |
-| **New entity…** | {workspace::NewEntity} |
+| **New entry…** | {workspace::NewEntity} |
 | **Mark reviewed** | {workspace::MarkConfirmed} |
 | **Rename…** | {workspace::RenameItem} |
 | **Change ID…** | {workspace::ChangeItemId} |
@@ -291,7 +291,7 @@ Every command, with its key in your keymap.
 | **Open findings** | {workspace::OpenFindings} |
 | **Open Story view…** | {workspace::OpenStoryView} |
 | **Go to scene…** | {picker::Scenes} |
-| **Go to entity…** | {picker::Entities} |
+| **Go to entry…** | {picker::Entities} |
 | **Go to anything…** | {picker::Everything} |
 | **Go to recent…** | {picker::Recent} |
 | **Go to annotation…** | {picker::Annotations} |
@@ -320,7 +320,7 @@ Every command, with its key in your keymap.
 | **Bold** | {scene_editor::ToggleBold} |
 | **Block quote** | {scene_editor::ToggleQuote} |
 | **Insert scene break** | {scene_editor::InsertSceneBreak} |
-| **Go to entity under cursor** | {scene_editor::GoToEntity} |
+| **Go to entry under cursor** | {scene_editor::GoToEntity} |
 | **Next spelling or grammar issue** | {scene_editor::NextDiagnostic} |
 | **Previous spelling or grammar issue** | {scene_editor::PreviousDiagnostic} |
 | **Fix spelling or grammar issue…** | {scene_editor::FixDiagnostic} |
@@ -333,13 +333,13 @@ Every command, with its key in your keymap.
 | **Reject suggestion** | {scene_editor::RejectSuggestion} |
 | **Next comment or suggestion** | {scene_editor::NextAnnotation} |
 | **Previous comment or suggestion** | {scene_editor::PreviousAnnotation} |
-| **Link selection to entity…** | {scene_editor::LinkSelectionToEntity} |
+| **Link selection to entry…** | {scene_editor::LinkSelectionToEntity} |
 | **Don't link here** | {scene_editor::DontLinkHere} |
 | **Remove link override** | {scene_editor::RemoveLinkOverride} |
 | **Delete comment or suggestion** | {scene_editor::DeleteAnnotation} |
 | **Show context menu** | {scene_editor::ShowContextMenu} |
 
-In an entity sheet, **Go to sheet fields** ({entity_sheet::FocusFields}) moves from the prose to the form and **Go to sheet prose** ({entity_sheet::FocusProse}) back; `Escape` in a field also goes back to the prose.
+In a Codex entry, **Go to the fields** ({entity_sheet::FocusFields}) moves from the prose to the form and **Go to the prose** ({entity_sheet::FocusProse}) back; `Escape` in a field also goes back to the prose.
 
 ### The binder
 
@@ -363,7 +363,7 @@ In an entity sheet, **Go to sheet fields** ({entity_sheet::FocusFields}) moves f
 |---|---|
 | Move through the list | `Up` and `Down` (`j` and `k` in Helix and Vim); `Home` and `End` (`g g`, and `g e` or `G`) |
 | Open the selected row | `Enter` |
-| Switch between Review, Diagnostics, History and Search | `Left` and `Right` (`h` and `l`) |
+| Switch between Review, Spelling and grammar, History and Search | `Left` and `Right` (`h` and `l`) |
 | Accept the selected proposal | {workspace::AcceptProposal} |
 | Reject the selected proposal | {workspace::RejectProposal} |
 | History: the open document, or the whole project | `s` |
@@ -440,19 +440,19 @@ See [Find and replace in the project](writing.md#find-and-replace-in-the-project
 
 These have no key until you [give them one](#changing-keys): **Next finding passage**, **Previous finding passage**, **New finding from selection…**, **Add selection to finding…**, **Dismiss finding…**, **Resolve finding**, **Reopen finding** and **Show or hide findings in the prose**.
 
-See [Story records and views](story.md).
+See [The story](story.md).
 
-### Record sheets and calendars
+### Events, facts, threads and calendars
 
 | Command | Key |
 |---|---|
-| **Go to record fields** | {record_sheet::FocusForm} |
+| **Go to the fields of an event, fact or thread** | {record_sheet::FocusForm} |
 | **Move list item up** | {record_sheet::MoveItemUp} |
 | **Move list item down** | {record_sheet::MoveItemDown} |
 | **Remove list item** | {record_sheet::RemoveItem} |
 | **Go to the calendar's problem** | {calendar_editor::GoToProblem} |
 
-In a sheet, `Tab` and `Shift+Tab` move between controls, `Escape` leaves a field for the sheet, and from the sheet goes to the binder. See [record sheets](story.md#record-sheets).
+In the form, `Tab` and `Shift+Tab` move between controls, `Escape` leaves a field for the form, and from the form goes to the binder. See [their forms](story.md#event-fact-and-thread-forms).
 
 ### Importing a manuscript
 
@@ -473,5 +473,5 @@ See [Getting help](getting-started.md#getting-help).
 See [Keys in Settings](settings.md#keys-in-settings). Novel settings use the
 same keys; Escape with no search closes them. On the Key bindings page,
 Down goes from the filter to the commands, Up and Down move between them,
-Enter records keys for the selected one, and Escape clears the filter, then
+Enter asks for new keys for the selected one, and Escape clears the filter, then
 goes back; while recorded keys wait, Enter saves them and Escape doesn't.

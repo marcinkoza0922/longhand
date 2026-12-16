@@ -157,7 +157,7 @@ impl Project {
     /// caller asks the writer first ([`ProposalState::TargetChanged`]).
     pub fn accept_proposal(&mut self, id: &str) -> Result<()> {
         let proposal = self.proposal(id)?;
-        let missing = || Error::Invalid(format!("the record proposal {id} changes no longer exists; reject it instead"));
+        let missing = || Error::Invalid(format!("what proposal {id} changes no longer exists; reject it instead"));
         match &proposal.target {
             Target::Entity(target) => {
                 let current = self.entity(target).ok_or_else(missing)?;

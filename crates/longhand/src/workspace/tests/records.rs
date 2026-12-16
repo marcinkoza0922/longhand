@@ -297,7 +297,7 @@ fn marking_records_reviewed(cx: &mut TestAppContext) {
     select(&workspace, BinderRef::Event(slug("the-letter")), cx);
     cx.simulate_keystrokes("ctrl-alt-enter");
     cx.run_until_parked();
-    assert!(notice(&workspace, cx).unwrap().contains("Nothing to confirm"));
+    assert!(notice(&workspace, cx).unwrap().contains("Nothing to review"));
 }
 
 #[gpui::test]

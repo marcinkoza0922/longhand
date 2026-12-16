@@ -58,6 +58,8 @@ actions!(
         NewEntityType,
         /// Edit the fields of the selected entity's type.
         EditEntityType,
+        /// List the Codex's types with no entries in the binder, or leave them out.
+        ToggleEmptyTypes,
         /// Move the selected entity to another of its type's groups, such as Main or Minor characters.
         MoveToGroup,
         /// Mark a generated entity as reviewed, so agents only propose changes to it.
@@ -114,10 +116,15 @@ pub struct Workspace {
     binder_filter: Entity<InputState>,
     /// Which rows of Notes are expanded, to stay so (`notes`).
     expanded_notes: notes::ExpandedNotes,
+    /// The Codex's empty types are listed too; kept in UI state.
+    show_empty_types: bool,
     open: Option<OpenDoc>,
     view_mode: ViewMode,
     show_binder: bool,
     show_inspector: bool,
+    /// The writer opened the inspector on a page with nothing to inspect,
+    /// where it is otherwise hidden; until they leave the page.
+    inspector_anyway: bool,
     inspector: Entity<Inspector>,
     /// The inspector shows stale data; refreshed on the next render.
     inspector_dirty: bool,
@@ -220,11 +227,12 @@ impl Workspace {
         for problem in &project.problems {
             eprintln!("longhand: {}: {}", problem.path.display(), problem.message);
         }
-        let binder = cx.new(|cx| TreeState::new(cx).items(binder::items(&project, "", &HashMap::new())));
+        let restored = ui_state.load();
+        let rows = binder::items(&project, "", &HashMap::new(), restored.show_empty_types);
+        let binder = cx.new(|cx| TreeState::new(cx).items(rows));
         let binder_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
         let cards = codex_data::cards(&project);
-        let inspector = cx.new(|cx| Inspector::new(cards.clone(), window, cx));
-        let restored = ui_state.load();
+        let inspector = cx.new(|cx| Inspector::new(cards.clone(), restored.show_more_fields, window, cx));
         let tab = restored.bottom_tab.as_deref().and_then(bottom_panel::Tab::from_key).unwrap_or(bottom_panel::Tab::Review);
         let scope = restored
             .history_scope
@@ -260,10 +268,12 @@ impl Workspace {
             binder,
             binder_filter,
             expanded_notes: Default::default(),
+            show_empty_types: restored.show_empty_types,
             open: None,
             view_mode: restored.view.as_deref().and_then(ViewMode::from_key).unwrap_or(default_view),
             show_binder: !restored.hide_binder,
             show_inspector: !restored.hide_inspector,
+            inspector_anyway: false,
             inspector,
             inspector_dirty: true,
             bottom_panel,

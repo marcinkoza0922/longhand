@@ -13,15 +13,15 @@ and Longhand keeps it all under version control so nothing is lost.
 | `longhand.toml` | The project's title, author and settings (see [Configuration](configuration.md#longhandtoml)). Opening this file opens the project. |
 | `manuscript/structure.toml` | The order of [parts, chapters and scenes](#the-manuscripts-structure). |
 | `manuscript/scenes/<id>.md` | One scene per file: its details (title, POV, status, …) at the top, then the prose. |
-| `codex/types/<type>.toml` | Entity types: the fields and [groups](codex.md#groups) each kind of entity has. |
-| `codex/<plural>/<id>.md` | Entity sheets, such as `codex/characters/mara-voss.md`. |
+| `codex/types/<type>.toml` | The Codex's types: the fields and [groups](codex.md#groups) each kind of entry has. |
+| `codex/<plural>/<id>.md` | Codex entries, such as `codex/characters/mara-voss.md`. |
 | `codex/calendars/<id>.toml` | Your calendars. |
 | `timeline/events/<id>.toml` | Events. |
 | `knowledge/<id>.toml` | Facts: who knows what, and from when. |
 | `threads/<id>.toml` | Plot threads. |
 | `findings/<id>.toml` | Problems found in the story: contradictions, plot holes, loose ends (see [Findings](story.md#findings)). |
 | `annotations/<scene>.jsonl` | Comments, suggestions and link overrides for a scene, one per line. |
-| `proposals/<id>.toml` | Changes agents proposed to your records, waiting for review. |
+| `proposals/<id>.toml` | Changes agents proposed to your Codex and story, waiting for review. |
 | `stats/sessions.jsonl` | Your writing sessions, one per line. |
 | `exports/` | Files you exported (see [Import and export](export.md#the-exports-folder)). It is in `.gitignore`, so exports aren't versioned. |
 | `notes/` | Your [notes](notes.md), in Markdown or plain text, in folders as you like. |
@@ -34,9 +34,8 @@ and Longhand keeps it all under version control so nothing is lost.
 `stats/sessions.jsonl` is written as you write; see
 [Writing sessions](goals.md#writing-sessions).
 
-A new project starts with one chapter holding one scene, the default entity
-types (character, location, item, faction and concept) and its first
-commit.
+A new project starts with one chapter holding one scene, the Codex's default
+types (character, location, item, faction and concept) and its first commit.
 
 Order is kept in `manuscript/structure.toml`, never in file names, so
 moving a scene changes one file.
@@ -74,12 +73,12 @@ is an unplaced scene.
 ## Ids
 <!-- keywords: slugs, file names, identifiers -->
 
-Every scene, chapter, part, entity, entity type, event, fact, thread and calendar
+Every scene, chapter, part, entry, type, event, fact, thread and calendar
 has an **id**: lowercase letters and digits joined by hyphens, such as
 `mara-voss` or `the-wedding`. It is the file's name and is also written
 inside the file. Ids are made from the title when you create something
-("Mara's Letter" becomes `maras-letter`), with `-2`, `-3` added if the id
-is taken.
+("Mara's Letter" becomes `maras-letter`), with `-2`, `-3` added if the id is
+taken.
 
 Everything refers to everything else by id: a scene's POV, an event's
 participants, a link from the prose. So:
@@ -105,10 +104,9 @@ the list of files and what is wrong with each (the terminal Longhand was
 started from has them too). Fix the file and Longhand reads it again.
 
 Keys Longhand doesn't know in a file are kept when Longhand saves it.
-Comments in TOML files are not: when Longhand writes `longhand.toml`, an
-entity type, an event, a fact or a thread, it rewrites the file in its own
-layout. Calendars are the exception; they are saved exactly as you typed
-them.
+Comments in TOML files are not: when Longhand writes `longhand.toml`, a
+type, an event, a fact or a thread, it rewrites the file in its own layout.
+Calendars are the exception; they are saved exactly as you typed them.
 
 ## Outside the project
 <!-- keywords: config folder, app data, cache -->
@@ -127,19 +125,20 @@ project folder keeps your place.
 ## Version control
 <!-- keywords: backup, versions, snapshots -->
 
-Every project is a git repository. You don't need to know anything about
-git to use Longhand: it commits your work for you. If you do know git, the
-project works with all the usual tools.
+Every project is a git repository. You don't need to know anything about git
+to use Longhand: it commits your work for you. If you do know git, the
+project works with all the usual tools. The commands for it are under **File
+› Version Control**.
 
 ### When Longhand commits
 <!-- keywords: autosave, auto commit, snapshot, backup -->
 
 - after you stop writing for five minutes;
 - when you quit, or open another project;
-- before deleting a scene, an entity, an entity type, an event, a fact, a
-  thread or a calendar, and before replacing all, restoring a version or
-  accepting an agent's proposal, so what was there stays in the history (if
-  that commit fails, nothing is changed and the status bar says so);
+- before deleting a scene, an entry, a type, an event, a fact, a thread or a
+  calendar, and before replacing all, restoring a version or accepting an
+  agent's proposal, so what was there stays in the history (if that commit
+  fails, nothing is changed and the status bar says so);
 - whenever you run **Checkpoint…** ({workspace::Checkpoint}), with an
   optional message describing the moment ("Finished the first draft").
 
@@ -162,9 +161,9 @@ The **History** tab of the bottom panel ({workspace::ShowHistory}) lists
 the project's commits, newest first: when, who, and what. An agent's
 commits carry an **agent** badge.
 
-- **This document** lists the commits that changed the open scene, sheet,
-  entity type, record or calendar; **Whole project** lists every commit.
-  Switch with the buttons above the list, or `s` in the panel.
+- **This document** lists the commits that changed the open scene, entry,
+  type, event, fact, thread or calendar; **Whole project** lists every
+  commit. Switch with the buttons above the list, or `s` in the panel.
 - Beside the list, This document shows what the selected commit changed
   in the document (**Changes in this commit**), or how that version
   differs from the document now (**Compared with now**); `d` switches.

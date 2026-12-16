@@ -12,7 +12,8 @@ Links, the inspector and agents' tools work on it as they did.
   palette, search scopes, dialogs and the manual, whose `bible.md` becomes
   `codex.md`. "Story bible" and "bible" stay as search keywords there and
   in the palette. What the Codex holds are *entries* to the writer and
-  *entities* in code and tools, as today.
+  *entities* in code and tools ([one word per
+  thing](../ui/README.md#one-word-per-thing)).
 - **For agents**: no tool has "bible" in its name, so none is renamed.
   `search` takes the scope `codex` instead of `bible`. The generated
   `AGENTS.md` is rewritten on opening, as always.
@@ -25,12 +26,28 @@ A calendar is a fact about the world, not something that happens in the
 story, so it belongs here.
 
 - **In the binder**, **Calendars** is the last row of the Codex, after the
-  entity types, instead of a group of Story. Its menu has New Calendar….
+  entity types, instead of a group of Story (once the novel [has
+  one](#types-with-no-entries)). Its menu has New Calendar….
 - **On disk**, `timeline/calendars/` becomes `codex/calendars/`, so
   `calendars` joins `types` as a folder name no entity type may use.
 - Calendars stay what they are: their own
   [format](../file-formats/calendars-and-times.md) and sheet, not entities.
   They aren't linked in the prose and have no groups.
+
+## Types with no entries
+
+A new novel's Codex is Characters and Locations (milestone 19). The other
+types it comes with (Items, Factions, Concepts) are listed once they have an
+entry, and Calendars once the novel has one of its own. The types stay on
+disk, so agents see no difference.
+
+- **New entry…** on the Codex's row asks which type, and offers all of them.
+  Elsewhere it goes by the selection, as it did. The new entry brings its
+  type into the list.
+- **Show empty types**, in the Codex's menu and the palette, lists them all,
+  and is kept in the UI state (`show_empty_types`).
+- A type the writer made is always listed, and a filter finds every type.
+- No row shows a count of zero: not a type, a group, a chapter or a scene.
 
 ## Groups
 
@@ -56,7 +73,7 @@ group: main
   after its groups. A `group` the type doesn't have is kept in the file,
   and the entry is listed as without one; its sheet says "(not a group)".
 - **In the binder**: an empty group is shown, so that entries can be made
-  in it. New entity… on a group, or on an entry in one, makes the new entry
+  in it. New entry… on a group, or on an entry in one, makes the new entry
   in that group. **Move to group…** moves the selected entry; filtering
   matches group names too.
 - **On the sheet**, the group is a drop-down beside the type, shown when

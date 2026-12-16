@@ -106,7 +106,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         page: LANGUAGE,
         group: "Spelling",
         name: "Dictionary",
-        description: "Words accepted as spelled right, one a line: Add to dictionary adds here. Entity names need no entry.",
+        description: "Words accepted as spelled right, one a line: Add to dictionary adds here. Names in the Codex needn't be here.",
         keywords: &["spell check", "spellcheck", "words", "add word", "custom dictionary"],
         control: Control::Lines { placeholder: "One word a line" },
         default: Lit::List(&[]),

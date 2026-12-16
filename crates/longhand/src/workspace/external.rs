@@ -247,8 +247,8 @@ impl Workspace {
         let of = |what, id: &Slug, changed: &BTreeSet<Slug>| Some((what, id.to_string(), changed.contains(id)));
         let document = match &target {
             BinderRef::Scene(id) => of("scene", id, &changes.scenes),
-            BinderRef::Entity(id) => of("entity", id, &changes.entities),
-            BinderRef::EntityType(id) => of("entity type", id, &changes.entity_types),
+            BinderRef::Entity(id) => of("entry", id, &changes.entities),
+            BinderRef::EntityType(id) => of("type", id, &changes.entity_types),
             BinderRef::Calendar(id) => of("calendar", id, &changes.calendars),
             BinderRef::Event(id) => of("event", id, &changes.events),
             BinderRef::Fact(id) => of("fact", id, &changes.facts),
@@ -321,8 +321,10 @@ impl Workspace {
         let Some(open) = &self.open else { return };
         let target = open.target.clone();
         let cursor = open.prose(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
+        let inspector_anyway = self.inspector_anyway;
         self.close_open(cx);
         self.open_item(target, focus, window, cx);
+        self.inspector_anyway = inspector_anyway;
         if let Some(editor) = self.prose_editor(cx) {
             editor.update(cx, |editor, cx| editor.set_cursor(cursor, window, cx));
         }

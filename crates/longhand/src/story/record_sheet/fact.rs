@@ -100,7 +100,7 @@ fn build_rows(
                         })
                     };
                     let belief = input(change.belief.as_ref(), "Belief: what they believe instead", window, cx);
-                    let source = input(change.source.as_ref(), "Source: an entity id, or words", window, cx);
+                    let source = input(change.source.as_ref(), "Source: an entry's ID, or words", window, cx);
                     for (input, which) in [(&belief, Text::Belief), (&source, Text::Source)] {
                         subscriptions.push(cx.subscribe(input, move |this, _, event: &InputEvent, cx| {
                             if matches!(event, InputEvent::Change) {
@@ -383,7 +383,7 @@ pub(super) fn render(sheet: &mut RecordSheet, _window: &mut Window, cx: &mut Con
                             Button::new(SharedString::from(format!("source-{p}-{c}")))
                                 .ghost()
                                 .xsmall()
-                                .label("Entity…")
+                                .label("Entry…")
                                 .tab_stop(false)
                                 .tooltip("Choose who they learned it from")
                                 .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {

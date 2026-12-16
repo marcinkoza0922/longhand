@@ -22,8 +22,8 @@ mod table;
 #[cfg(test)]
 mod tests;
 
-pub use table::MENUS;
-use table::{Item, Scope};
+use table::Scope;
+pub use table::{Item, MENUS};
 
 actions!(
     longhand,

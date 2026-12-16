@@ -29,6 +29,7 @@ actions!(
 pub(super) struct FocusMode {
     binder: bool,
     inspector: bool,
+    pub(super) inspector_anyway: bool,
     bottom_panel: bool,
     /// Focus mode made the window fullscreen.
     fullscreen: bool,
@@ -56,11 +57,13 @@ impl Workspace {
                 self.focus_mode = Some(FocusMode {
                     binder: self.show_binder,
                     inspector: self.show_inspector,
+                    inspector_anyway: self.inspector_anyway,
                     bottom_panel: self.show_bottom_panel,
                     fullscreen,
                 });
                 self.show_binder = false;
                 self.show_inspector = false;
+                self.inspector_anyway = false;
                 self.show_bottom_panel = false;
                 if fullscreen {
                     window.toggle_fullscreen();
@@ -69,6 +72,7 @@ impl Workspace {
             Some(before) => {
                 self.show_binder = before.binder;
                 self.show_inspector = before.inspector;
+                self.inspector_anyway = before.inspector_anyway;
                 self.show_bottom_panel = before.bottom_panel;
                 self.inspector_dirty = true;
                 if before.fullscreen && window.is_fullscreen() {

@@ -1,0 +1,113 @@
+//! What the Codex leaves out while it is empty: the types a new novel has no
+//! entries of, its calendars, and counts of zero.
+
+use std::path::{Path, PathBuf};
+
+use gpui::{Entity, TestAppContext, VisualTestContext};
+use longhand_core::{Project, Slug};
+
+use super::{init, open_with_root as open};
+use crate::binder::{self, BinderRef, CODEX};
+use crate::ui_state::UiStateStore;
+use crate::workspace::{NewEntity, ToggleEmptyTypes, Workspace};
+
+fn slug(s: &str) -> Slug {
+    Slug::new(s).unwrap()
+}
+
+fn new_novel(dir: &Path) -> PathBuf {
+    Project::create(dir.join("novel"), "Novel").unwrap().root().to_path_buf()
+}
+
+/// The labels of the Codex's rows.
+fn rows(project: &Project, filter: &str, empty_types: bool) -> Vec<String> {
+    let items = binder::items(project, filter, &Default::default(), empty_types);
+    let codex = items.iter().find(|i| i.id == CODEX.id());
+    codex.map_or_else(Vec::new, |codex| codex.children.iter().map(|i| i.label.to_string()).collect())
+}
+
+fn listed(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<String> {
+    workspace.read_with(cx, |ws, _| rows(&ws.project, "", ws.show_empty_types))
+}
+
+#[test]
+fn a_new_novels_codex_is_characters_and_locations() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = new_novel(dir.path());
+    let project = Project::open(&root).unwrap();
+    assert_eq!(rows(&project, "", false), ["Characters", "Locations"]);
+    let all = rows(&project, "", true);
+    assert_eq!(all.len(), project.entity_types().count() + 1, "{all:?}");
+    assert_eq!(all.last().map(String::as_str), Some("Calendars"));
+    assert!(all.iter().all(|label| !label.contains("(0)")), "{all:?}");
+    // A filter finds what isn't listed.
+    assert_eq!(rows(&project, "concept", false), ["Concepts"]);
+    assert_eq!(rows(&project, "calendars", false), ["Calendars"]);
+}
+
+#[test]
+fn an_entry_a_type_of_ones_own_and_a_calendar_are_listed() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = new_novel(dir.path());
+    let mut project = Project::open(&root).unwrap();
+    project.create_entity(&slug("concept"), "The Tide").unwrap();
+    assert_eq!(rows(&project, "", false), ["Characters", "Concepts (1)", "Locations"]);
+
+    project.create_entity_type("Ship").unwrap();
+    assert!(rows(&project, "", false).contains(&"Ships".to_owned()), "{:?}", rows(&project, "", false));
+
+    assert!(!rows(&project, "", false).contains(&"Calendars".to_owned()));
+    project.create_calendar("Harbour Reckoning").unwrap();
+    assert_eq!(rows(&project, "", false).last().map(String::as_str), Some("Calendars"));
+}
+
+#[gpui::test]
+fn show_empty_types_is_kept(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = new_novel(dir.path());
+    let state = dir.path().join("ui.toml");
+    let (workspace, vcx) = open(cx, &root, UiStateStore::at(state.clone()));
+    assert_eq!(listed(&workspace, vcx), ["Characters", "Locations"]);
+    vcx.update(|window, cx| window.dispatch_action(Box::new(ToggleEmptyTypes), cx));
+    vcx.run_until_parked();
+    assert!(listed(&workspace, vcx).len() > 2);
+    assert!(UiStateStore::at(state.clone()).load().show_empty_types);
+
+    let (workspace, vcx) = open(cx, &root, UiStateStore::at(state.clone()));
+    assert!(listed(&workspace, vcx).len() > 2);
+    vcx.update(|window, cx| window.dispatch_action(Box::new(ToggleEmptyTypes), cx));
+    vcx.run_until_parked();
+    assert_eq!(listed(&workspace, vcx), ["Characters", "Locations"]);
+    assert!(!UiStateStore::at(state).load().show_empty_types);
+}
+
+#[gpui::test]
+fn new_entry_on_the_codex_offers_every_type(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = new_novel(dir.path());
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    // With a character open, which the command would otherwise take its type from.
+    workspace.update_in(cx, |ws, window, cx| {
+        let id = ws.project.create_entity(&slug("character"), "Mara").unwrap();
+        ws.refresh_binder(cx);
+        ws.go_to(BinderRef::Entity(id), window, cx);
+        let codex = CODEX.id();
+        ws.binder.update(cx, |tree, cx| {
+            let ix = tree.index_of(&codex);
+            tree.set_selected_index(ix, cx);
+        });
+        ws.on_new_entity(&NewEntity, window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_input("concept");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_input("The Tide");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(listed(&workspace, cx), ["Characters (1)", "Concepts (1)", "Locations"]);
+    let selected = workspace.read_with(cx, |ws, cx| ws.target(cx));
+    assert!(matches!(selected, Some(BinderRef::Entity(id)) if id.as_str() == "the-tide"), "its row is in the list");
+}

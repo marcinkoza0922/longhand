@@ -55,7 +55,7 @@ impl BottomPanel {
         let tab = |tab: Tab, label: &'static str, count: usize, cx: &mut Context<Self>| {
             let active = self.tab == tab;
             let tooltip = match tab {
-                Tab::Review => crate::keys::tooltip("Proposals, agents' notes and stale records", &ShowReview, cx),
+                Tab::Review => crate::keys::tooltip("Proposals, agents' notes and what is stale", &ShowReview, cx),
                 Tab::Diagnostics => crate::keys::tooltip("Spelling and grammar in the open scene", &ShowDiagnostics, cx),
                 Tab::History => crate::keys::tooltip("Commits of the open document or the whole project", &ShowHistory, cx),
                 Tab::Search => crate::keys::tooltip("Find and replace in the whole novel", &FindInProject, cx),
@@ -89,7 +89,7 @@ impl BottomPanel {
             .border_b_1()
             .border_color(c.border)
             .child(tab(Tab::Review, "REVIEW", proposals + notes, cx))
-            .child(tab(Tab::Diagnostics, "DIAGNOSTICS", diagnostics, cx))
+            .child(tab(Tab::Diagnostics, "SPELLING AND GRAMMAR", diagnostics, cx))
             .child(tab(Tab::History, "HISTORY", 0, cx))
             .child(tab(Tab::Search, "SEARCH", self.search.as_ref().map_or(0, |s| s.read(cx).results().total), cx))
             .child(div().flex_1())

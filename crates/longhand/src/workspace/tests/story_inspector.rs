@@ -17,7 +17,7 @@ use crate::bottom_panel::ReviewItem;
 use crate::inspector::{InspectorEvent, Link, Subject, TimeShown};
 use crate::story::StoryEvent;
 use crate::ui_state::UiStateStore;
-use crate::workspace::{AUTOSAVE_DELAY, Doc, MarkUpToDate, Workspace};
+use crate::workspace::{AUTOSAVE_DELAY, Doc, MarkUpToDate, ToggleEmptyTypes, Workspace};
 
 const MARA: &str = "codex/characters/mara-voss.md";
 const HARBOUR: &str = "manuscript/scenes/harbour.md";
@@ -402,12 +402,12 @@ fn the_binder_lists_events_in_story_order(cx: &mut TestAppContext) {
     let root = project(&dir);
     let project = Project::open(&root).unwrap();
     assert!(project.problems.is_empty(), "{:?}", project.problems);
-    let items = binder::items(&project, "", &Default::default());
+    let items = binder::items(&project, "", &Default::default(), false);
     let story = items.iter().find(|i| i.id == BinderRef::Story.id()).unwrap();
     let groups: Vec<_> = story.children.iter().map(|i| i.label.to_string()).collect();
     assert_eq!(groups, ["Events", "Facts", "Threads", "Findings"]);
     let codex = items.iter().find(|i| i.id == binder::CODEX.id()).unwrap();
-    assert_eq!(codex.children.last().unwrap().id, binder::CALENDARS.id(), "the calendars are in the Codex");
+    assert!(codex.children.iter().all(|i| i.id != binder::CALENDARS.id()), "the novel has no calendar of its own");
     let events: Vec<_> = (story.children[0].children.iter())
         .filter_map(|i| match BinderRef::parse(&i.id) {
             Some(BinderRef::Event(id)) => Some(id.to_string()),
@@ -438,6 +438,8 @@ fn staleness_follows_changes_from_outside(cx: &mut TestAppContext) {
 #[gpui::test]
 fn enter_in_the_binder_opens_story_records_and_views(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
+    // The built-in calendar is listed with the empty types.
+    workspace.update_in(cx, |ws, window, cx| ws.on_toggle_empty_types(&ToggleEmptyTypes, window, cx));
     for item in [
         BinderRef::Event(slug("arrives")),
         BinderRef::Calendar(slug("gregorian")),
