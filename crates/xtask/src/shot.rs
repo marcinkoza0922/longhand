@@ -9,7 +9,7 @@ use std::{env, fs, thread};
 
 use longhand_core::Project;
 
-use crate::{Result, import, sample_project};
+use crate::{Result, import, new_project, sample_project};
 
 mod args;
 mod headless;
@@ -25,6 +25,8 @@ pub(crate) struct ShotArgs {
     items: Vec<String>,
     out: Option<PathBuf>,
     project: Option<PathBuf>,
+    /// Start from a new novel with nothing in it, not the sample.
+    new_novel: bool,
     view: String,
     wait: Duration,
     /// Open a real window and screenshot that.
@@ -108,6 +110,7 @@ pub(crate) fn run(args: ShotArgs) -> Result<()> {
 
     let project = match &args.project {
         Some(dir) => dir.canonicalize()?,
+        None if args.new_novel => new_project(&out.join("New"))?,
         None => sample_project(&out.join("Harbour"))?,
     };
     let uuid = Project::open(&project)?.manifest.id;
