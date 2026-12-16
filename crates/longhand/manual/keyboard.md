@@ -275,6 +275,7 @@ Every command, with its key in your keymap.
 | **Save** | {workspace::Save} |
 | **Checkpoint…** | {workspace::Checkpoint} |
 | **New scene** | {workspace::NewScene} |
+| **Quick note…** | {workspace::QuickNote} |
 | **New chapter** (or whatever your novel's [lowest level](structure.md#levels) is called) | {workspace::NewSection} |
 | **New section…** | {workspace::NewSectionOfLevel} |
 | **New entry…** | {workspace::NewEntity} |
@@ -327,6 +328,7 @@ Every command, with its key in your keymap.
 | **Zoom out** | {workspace::ZoomOut} |
 | **Reset zoom** | {workspace::ResetZoom} |
 | **Toggle focus mode** | {workspace::ToggleFocusMode} |
+| **Clean page** | {workspace::ToggleCleanPage} |
 | **Toggle typewriter scrolling** | {workspace::ToggleTypewriterScrolling} |
 | **Choose theme…** | {picker::Themes} |
 | **Import theme…** | {workspace::ImportTheme} |
@@ -378,6 +380,7 @@ In a Codex entry, **Go to the fields** ({entity_sheet::FocusFields}) moves from 
 | **Move item up** | {workspace::MoveItemUp} |
 | **Move item down** | {workspace::MoveItemDown} |
 | **Delete…** | {workspace::DeleteItem} |
+| **Undo binder change** | {workspace::UndoBinder} |
 
 `Up` and `Down` move (`j` and `k` in Helix and Vim), `Left` and `Right` collapse and expand (`h` and `l`). In the filter field, `Escape` clears it and `Down` moves into the tree. See [the binder](structure.md#the-binder).
 

@@ -107,12 +107,12 @@ fn passages_follow_edits(cx: &mut TestAppContext) {
 #[gpui::test]
 fn hidden_findings_are_still_followed(cx: &mut TestAppContext) {
     let (editor, cx) = editor(cx);
-    editor.update(cx, |e, cx| e.set_findings_shown(false, cx));
+    editor.update(cx, |e, cx| e.set_mark_settings(crate::editor::MarkSettings { hide_findings: true, ..Default::default() }, cx));
     assert!(marked(&editor, cx).is_empty() && !underlined(&editor, cx, 14..21));
     assert_eq!(editor.read_with(cx, |e, _| e.finding_target_at(15)), None, "no card");
     set_cursor(&editor, cx, 0);
     cx.simulate_input("Oh. ");
-    editor.update(cx, |e, cx| e.set_findings_shown(true, cx));
+    editor.update(cx, |e, cx| e.set_mark_settings(Default::default(), cx));
     assert_eq!(marked(&editor, cx).first(), Some(&(18..25, FindingKind::Contradiction)));
 }
 

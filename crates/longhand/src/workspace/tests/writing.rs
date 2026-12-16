@@ -461,3 +461,33 @@ fn progress_scrolls_from_the_keys(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(offset(&workspace, cx), 0.);
 }
+
+#[gpui::test]
+fn today_includes_finished_sessions_and_yields_to_a_manual_goal(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(&dir, "session = 500\ndaily = 4");
+    let (ws, cx, _) = open_at(cx, &dir, &root);
+    let status = |cx: &mut VisualTestContext| ws.read_with(cx, |ws, cx| ws.goal_status(cx).unwrap());
+    assert_eq!(status(cx).0, "Today: 0 / 4");
+    type_and_save("One two. ", cx);
+    ws.update(cx, |ws, cx| ws.end_session(cx));
+    type_and_save("Three four.", cx);
+    let (label, hint, met) = status(cx);
+    assert_eq!(label, "Today: 4 / 4");
+    assert!(met && hint.contains("Session: 2 / 500"));
+    ws.update(cx, |ws, _| assert_eq!(ws.info.take().unwrap().0.as_ref(), "Daily goal met"));
+    select_all_and_type("One.", cx);
+    select_all_and_type("One two three four.", cx);
+    assert!(ws.read_with(cx, |ws, _| ws.info.is_none()));
+    cx.dispatch_action(SetSessionGoal);
+    cx.run_until_parked();
+    cx.simulate_input("10");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(status(cx).0, "Session: 2 / 10");
+    ws.update(cx, |ws, cx| ws.end_session(cx));
+    assert_eq!(status(cx).0, "Today: 4 / 4");
+    set_clock(&ws, "2026-12-15T00:01:00Z", cx);
+    assert_eq!(status(cx).0, "Today: 0 / 4");
+}

@@ -213,9 +213,13 @@ impl SceneEditor {
         if self.diagnostics.lint.is_none() {
             return;
         }
-        let marks = self.diagnostics.marks();
-        self.set_marks(MarkLayer::Diagnostics, marks, cx);
+        self.sync_diagnostic_marks(cx);
         self.schedule_check(CHECK_DELAY, cx);
+    }
+
+    pub(super) fn sync_diagnostic_marks(&mut self, cx: &mut Context<Self>) {
+        let marks = if self.visibility.diagnostics() { self.diagnostics.marks() } else { Vec::new() };
+        self.set_marks(MarkLayer::Diagnostics, marks, cx);
     }
 
     /// After `delay`, check the text on the background executor. Replaces
@@ -256,8 +260,7 @@ impl SceneEditor {
             return;
         }
         self.diagnostics.diagnostics = diagnostics;
-        let marks = self.diagnostics.marks();
-        self.set_marks(MarkLayer::Diagnostics, marks, cx);
+        self.sync_diagnostic_marks(cx);
         self.restyle(cx);
         // A card shown for a diagnostic follows it, or goes with it.
         if let Some(Target::Diagnostic { range, .. }) = self.shown_card().cloned() {

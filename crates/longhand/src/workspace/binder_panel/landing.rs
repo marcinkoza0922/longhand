@@ -193,6 +193,14 @@ impl Workspace {
 
     /// Put `item` where it was dropped.
     pub(in crate::workspace) fn land(&mut self, item: &BinderRef, landing: Landing, cx: &mut Context<Self>) {
+        match (item, &landing) {
+            (BinderRef::Entity(entity), Landing::Group(group)) => return self.move_to_group(entity, group.clone(), cx),
+            (BinderRef::Note(path) | BinderRef::NoteFolder(path), Landing::Folder(folder)) => {
+                return self.move_note_into(path, folder.as_ref(), cx);
+            }
+            _ => {}
+        }
+        let Some(change) = self.before_move(item, cx) else { return };
         let moved = match (item, landing) {
             (BinderRef::Scene(scene), Landing::Scene { section, at }) => {
                 self.project.place_scene(scene, Some((&section, at)))
@@ -201,16 +209,13 @@ impl Workspace {
                 self.project.move_section_beside(moving, &section, after)
             }
             (BinderRef::Section(moving), Landing::Into(section)) => self.project.move_section(moving, Some(&section)),
-            (BinderRef::Entity(entity), Landing::Group(group)) => return self.move_to_group(entity, group, cx),
-            (BinderRef::Note(path) | BinderRef::NoteFolder(path), Landing::Folder(folder)) => {
-                return self.move_note_into(path, folder.as_ref(), cx);
-            }
             _ => return,
         };
         match moved {
             Ok(()) => {
                 self.structure_changed(cx);
                 self.select_in_binder(item, cx);
+                self.record_change(change, cx);
             }
             Err(e) => self.report_error(e, cx),
         }

@@ -26,7 +26,7 @@ pub(super) fn row_menu(menu: PopupMenu, row: &SharedString, levels: &Levels, emp
         Some(BinderRef::Scene(_)) => manuscript_menu(menu, levels)
             .menu("Merge with next scene…", Box::new(MergeWithNextScene))
             .separator()
-            .menu("Delete…", Box::new(DeleteItem)),
+            .menu("Delete", Box::new(DeleteItem)),
         Some(BinderRef::Section(_)) => {
             manuscript_menu(menu, levels).separator().menu("Delete…", Box::new(DeleteItem))
         }

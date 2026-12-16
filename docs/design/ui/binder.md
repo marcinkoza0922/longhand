@@ -52,7 +52,7 @@ in [its sections](../sections/README.md).
   threshold), and a press that does isn't a click, so clicking never moves
   anything and dragging never opens anything.
 - A move is the same one that Move to… or `Alt+Up` makes, in one step, and
-  what moved is selected. Undoing it is [planned](../improvements/quality-of-life.md).
+  what moved is selected. See [Undo](#undo).
 
 One row at a time. Selecting several was left out: the binder's selection
 is what every command acts on, and each would need to say what it does with
@@ -62,3 +62,25 @@ The row under the pointer is worked out from the pointer's place in the
 list, not by each row for itself, because the list also scrolls under a
 pointer that rests. In the core, `Structure::move_section_beside` puts a
 section before or after another; the rest was there.
+
+## Undo
+
+**Undo** in the status bar follows a move, a change of group or a deletion.
+**Edit → Undo Binder Change** and `Ctrl+Z` with the tree focused reach back
+one step at a time until the project closes. In a text field the same key
+still undoes typing. Dragging, the keyboard, the corkboard and the menus
+use the same stack.
+
+- Deleting one scene goes ahead once the scene and any annotations are
+  safe in a snapshot. Unsaved conflicts still ask, as do other deletions.
+- A deletion checks that the snapshot holds each file that will go.
+  Undo reads those files from that commit. Empty note folders are
+  remembered separately because Git doesn't store them.
+- A reorder keeps the previous manuscript order, a group change the
+  previous sheet. A move within Notes reverses the rename, including any
+  number added to avoid a taken name. Moves between Notes and the Codex
+  restore the original file and remove the new one.
+- Undo checks all affected paths before writing. If a file has changed
+  since or an old path has been taken, the whole undo stops and the status
+  bar says why. Other files can change freely. Undo commits the result
+  separately, then the next older change is available.

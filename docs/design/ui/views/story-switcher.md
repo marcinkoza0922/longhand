@@ -67,8 +67,11 @@ an event or a scene in the timeline, a fact or an event in Knowledge, a
 thread or an event in Threads. Findings has one thing to make, so it is a
 plain button, **New…**; Progress has none.
 
-In Knowledge the step's title keeps its room in a narrow window, and its
-chapter and date are cut short instead.
+The header measures its controls in the space each pane has (milestone 22).
+When the row is too wide, the key hints go first, then the group labels.
+A summary that still doesn't fit moves to an icon's tooltip. Knowledge
+keeps the step title as long as it fits and puts its chapter and date in
+the tooltip first. A very narrow pane can scroll the controls sideways.
 
 ## Settled while building
 

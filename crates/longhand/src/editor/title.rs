@@ -1,0 +1,143 @@
+//! A scene's title is a separate input in the space above the prose.
+//! It follows the first row in the same frame, like the mark gutter.
+
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::*;
+use longhand_core::num::LossyFrom;
+
+use super::{SceneEditor, SceneEditorEvent, prose_font, prose_size};
+
+pub(super) struct Title {
+    input: Entity<InputState>,
+    value: String,
+    chapter: Option<String>,
+}
+
+fn field_text(title: &str) -> &str {
+    if title == "Untitled scene" { "" } else { title }
+}
+
+impl SceneEditor {
+    /// Called for scenes only. The inspector, binder, or a move to another
+    /// chapter can change either line while the scene stays open.
+    pub fn sync_title(&mut self, value: &str, chapter: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(title) = &mut self.title {
+            if title.value == value && title.chapter.as_deref() == chapter {
+                return;
+            }
+            title.chapter = chapter.map(str::to_owned);
+            if title.value != value {
+                title.value = value.to_owned();
+                title.input.update(cx, |input, cx| input.set_value(field_text(value).to_owned(), window, cx));
+            }
+        } else {
+            let input =
+                cx.new(|cx| InputState::new(window, cx).placeholder("Title").default_value(field_text(value).to_owned()));
+            self._subscriptions.push(cx.subscribe_in(&input, window, Self::on_title));
+            self.title = Some(Title { input, value: value.to_owned(), chapter: chapter.map(str::to_owned) });
+            self.state.update(cx, |state, cx| state.set_placeholder("Start writing…", window, cx));
+        }
+        self.sync_spacing(cx);
+        cx.notify();
+    }
+
+    fn on_title(&mut self, input: &Entity<InputState>, event: &InputEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(title) = &mut self.title else { return };
+        match event {
+            InputEvent::PressEnter { .. } => self.focus(window, cx),
+            InputEvent::Change => {
+                let text = input.read(cx).value();
+                let text = text.trim();
+                if !text.is_empty() && text != title.value {
+                    title.value = text.to_owned();
+                    cx.emit(SceneEditorEvent::TitleChanged(title.value.clone()));
+                }
+            }
+            InputEvent::Blur => {
+                // Like the inspector, keep the last nonempty title.
+                let kept = field_text(&title.value);
+                if input.read(cx).value().as_ref() != kept {
+                    input.update(cx, |input, cx| input.set_value(kept.to_owned(), window, cx));
+                }
+            }
+            InputEvent::Focus => {}
+        }
+    }
+
+    /// Enough whole rows even with very small type or tight line spacing.
+    pub(super) fn title_rows(&self, cx: &App) -> usize {
+        let Some(title) = &self.title else { return 0 };
+        if self.focus_mode {
+            return 0;
+        }
+        let (size, height) = prose_size(cx);
+        let needed = title_height(cx) + px(if title.chapter.is_some() { 32. } else { 14. });
+        usize::lossy_from((needed / (size * height)).ceil()).max(1)
+    }
+
+    pub(super) fn render_title(&self, cx: &App) -> Option<impl IntoElement + use<>> {
+        let title = self.title.as_ref().filter(|_| !self.focus_mode)?;
+        let state = self.state.clone();
+        let muted = cx.theme().muted_foreground;
+        let mut heading = v_flex()
+            .id("page-heading")
+            .w_full()
+            .text_color(muted)
+            .children(
+                title
+                    .chapter
+                    .clone()
+                    .map(|chapter| div().h(px(18.)).line_height(px(18.)).text_xs().truncate().child(chapter)),
+            )
+            .child(
+                div().debug_selector(|| "scene-title".into()).w_full().h(title_height(cx)).child(
+                    Input::new(&title.input)
+                        .aria_label("Scene title")
+                        .appearance(false)
+                        .bordered(false)
+                        .p_0()
+                        .h_full()
+                        .font_family(prose_font(cx))
+                        .text_size(title_size(cx))
+                        .line_height(relative(1.3))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(muted),
+                ),
+            )
+            .into_any_element();
+        Some(
+            canvas(
+                move |bounds, window, cx| {
+                    let start = state.read(cx).range_to_bounds(&(0..0))?;
+                    let width = (bounds.size.width - (start.left() - bounds.left()) * 2.).max(px(1.));
+                    let size = heading.layout_as_root(
+                        size(AvailableSpace::Definite(width), AvailableSpace::MinContent),
+                        window,
+                        cx,
+                    );
+                    let origin = point(start.left(), start.top() - size.height - px(12.));
+                    window.with_content_mask(Some(ContentMask { bounds }), |window| heading.prepaint_at(origin, window, cx));
+                    Some(heading)
+                },
+                |bounds, heading, window, cx| {
+                    if let Some(mut heading) = heading {
+                        window.with_content_mask(Some(ContentMask { bounds }), |window| heading.paint(window, cx));
+                    }
+                },
+            )
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full(),
+        )
+    }
+}
+
+fn title_size(cx: &App) -> Pixels {
+    (prose_size(cx).0 * 1.35).clamp(px(18.), px(36.))
+}
+
+fn title_height(cx: &App) -> Pixels {
+    (title_size(cx) * 1.4).ceil()
+}

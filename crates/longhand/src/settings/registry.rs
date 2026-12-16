@@ -102,6 +102,7 @@ impl Setting {
         match &self.control {
             Control::Rules { enabled } => vec![self.key, enabled],
             Control::Switch
+            | Control::Cover
             | Control::Levels
             | Control::Choice(_)
             | Control::Number(_)
@@ -162,6 +163,8 @@ pub enum Control {
     /// them changes the novel's sections too, so it isn't written as a value:
     /// `SettingsSource::change_levels` makes it.
     Levels,
+    /// The EPUB image chooser shared with Export.
+    Cover,
 }
 
 /// A choice: what it's called and the value written.

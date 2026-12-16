@@ -100,6 +100,9 @@ impl Workspace {
             CommitState::Failed(e) => Some((format!("Not versioned: {e}"), theme.danger)),
         };
         let problems = self.project.problems.len();
+        let undo = self.binder_undo.last().is_some_and(|change| {
+            self.info.as_ref().is_some_and(|(message, _)| message == &change.message)
+        });
         let config_problems = config_problems(cx).len();
         let held = self.held_back.len();
         let plural = |n: usize| if n == 1 { "" } else { "s" };
@@ -116,7 +119,18 @@ impl Workspace {
             .text_xs()
             .text_color(theme.muted_foreground)
             .children(mode.map(|m| div().min_w(px(64.)).font_semibold().text_color(theme.foreground).child(m)))
-            .children(title.map(|t| div().text_color(theme.foreground).child(t)))
+            .children(title.map(|t| div().min_w_0().truncate().text_color(theme.foreground).child(t)))
+            .when(self.marks.clean_page, |bar| {
+                let action = super::marks::ToggleCleanPage;
+                bar.child(
+                    div().debug_selector(|| "marks-hidden".into()).flex_none().child(
+                        Button::new("marks-hidden").ghost().xsmall()
+                            .label("Marks hidden")
+                            .tooltip(crate::keys::tooltip("Show marks in the prose", &action, cx))
+                            .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx)),
+                    ),
+                )
+            })
             .child(Self::render_word_counts(counts, cx))
             .children(self.render_session_status(cx))
             .children(self.render_revision_status(cx))
@@ -130,6 +144,11 @@ impl Workspace {
                     .child(message)
                     .when_some(detail, |this, detail| this.tooltip(crate::keys::tip(detail)))
             }))
+            .when(undo, |bar| bar.child(div().flex_none().debug_selector(|| "undo-binder".into()).child(
+                Button::new("undo-binder").ghost().xsmall().label("Undo")
+                    .tooltip(crate::keys::tooltip("Undo binder change", &super::binder_undo::UndoBinder, cx))
+                    .on_click(cx.listener(|this, _, window, cx| this.on_undo_binder(&super::binder_undo::UndoBinder, window, cx))),
+            )))
             .when(problems > 0, |this| {
                 this.child(div().debug_selector(|| "file-problems".into()).child(
                     Button::new("file-problems")
@@ -165,7 +184,8 @@ impl Workspace {
             })
             .children(self.render_diagnostic_count(cx))
             .children(self.render_proposal_count(cx))
-            .children(commit.map(|(label, color)| div().max_w(px(320.)).truncate().text_color(color).child(label)))
+            .children(commit.filter(|_| !undo || !matches!(self.commit_state, CommitState::Done(_)))
+                .map(|(label, color)| div().max_w(px(320.)).truncate().text_color(color).child(label)))
             .children(self.render_push_status(cx))
             .children(self.render_zoom(cx))
             .child(

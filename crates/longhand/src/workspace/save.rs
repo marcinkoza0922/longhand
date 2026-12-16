@@ -65,9 +65,6 @@ impl Workspace {
                 if result.is_ok() {
                     let words_after = self.project.scene_word_count(&id);
                     // The running session counts the words (`writing`).
-                    if let Some(session) = &mut self.writing.running {
-                        session.record(id.as_str(), words_before, words_after);
-                    }
                     self.inspector_dirty = true;
                     // Someone else's annotations merged in on the way to disk.
                     let saved = self.project.annotations(&id);
@@ -75,6 +72,7 @@ impl Workspace {
                         editor.update(cx, |editor, cx| editor.merge_annotations(&annotations, &saved, &text, cx));
                         self.review_changed(cx);
                     }
+                    self.count_session_words(id.as_str(), words_before, words_after, cx);
                     self.review_dirty = true;
                     // The prose changed: records derived from it may be stale now.
                     self.update_stale(cx);
@@ -305,9 +303,8 @@ impl Workspace {
             views: self.current_view_states(cx),
             story_view: Some(self.story_doc.views.last.key().to_owned()),
             manuscript_view: Some(self.manuscript_doc.last.key().to_owned()),
-            hide_findings: self.story_doc.findings_hidden,
+            marks: self.chosen_marks(),
             revision_pass: self.revision_pass.clone(),
-            hide_revision_marks: !self.show_revision_marks,
             session: self.writing.running.clone(),
             export: self.export_state.clone(),
             search: self.search.ui_state(cx),

@@ -108,7 +108,7 @@ From left to right, the status bar shows:
 - in the Helix and Vim keymaps, the editing mode (`NORMAL`, `INSERT`, `SELECT` or `VISUAL`) and any count or command you are typing;
 - the title of what is open;
 - word counts: the selection (when there is one), the scene, its chapter and the whole manuscript (click to open [Progress](goals.md#the-progress-view));
-- the words written this session, when there is one, and the revision pass your edits are marked as (click to change it);
+- today's words against your [daily goal](goals.md#writing-sessions) or the session count, and the revision pass your edits are marked as (click to change it);
 - messages, such as why a command couldn't run;
 - warnings: files in the project Longhand couldn't read, mistakes in `config.toml` or your keymap, and large files it didn't commit (click one for the list);
 - the number of spelling and grammar issues in the open scene (click to go to the next one) and of open proposals from agents (click to review them);

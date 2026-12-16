@@ -37,11 +37,10 @@ binder.
   a plain set of shapes when it isn't one.
 - **Colors**: the Manuscript's and the Codex's rows have a text color each,
   so they stand apart from Notes, which has the binder's ordinary one. The
-  color is on the section's row and its structure (levels, types, groups, Calendars)
-  and on the icons; scene and entry titles keep the ordinary color, so a
-  long list stays easy to read.
-  [Milestone 22](../improvements/aesthetics.md#a-calmer-binder) plans to
-  keep it only on the section's row and the icons.
+  color is on the two section headings and their icons, including icons
+  further down the tree. Since [milestone 22](../improvements/aesthetics.md#a-calmer-binder),
+  parts, chapters, types, groups and Calendars use ordinary text in a
+  heavier weight, with scene and entry titles in regular weight.
 - **Theme keys**: `[semantic] manuscript` and `codex`. A theme that doesn't
   set them gets the palette's blue and reddish purple, with their lightness
   shifted until they have 4.5:1 contrast with `panel` (they are text, so

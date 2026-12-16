@@ -149,13 +149,16 @@ How your prose looks in the editor is set apart from the theme, in the
 
 ```toml
 [prose]
-font = "Literata"          # a font family; default: your system's serif font
+font = "Source Serif 4"    # bundled with Longhand
 size = 17                  # in pixels
 line_height = 1.6          # times the size
 measure = 70               # line length, in characters
 paragraph_spacing = 0.5    # space between paragraphs, in lines
 ```
 
+- **Settings › Appearance › Prose font** lists Source Serif 4 first, then
+  **The system's serif** (`font = "system-serif"`) and your installed fonts.
+  The default is Source Serif 4. Book PDFs keep their own typeface.
 - `measure` sets how wide the prose column is: about that many characters
   of the prose font fit on a line. [The page](#the-page) is as wide as the
   column, and stays in the middle as the window grows.
@@ -203,12 +206,18 @@ same command brings back what was shown before. You can still show a panel
 with its key while in focus mode. Longhand always starts outside focus
 mode.
 
-While in focus mode, text outside the paragraph you're writing in is
-dimmed. Three settings in `config.toml` change how it looks:
+Focus mode hides the scene heading and turns on [Clean page](writing.md#clean-page).
+Turn off **Settings › Editor › Clean page in focus mode** to keep marks
+visible. You can still toggle Clean page while writing. Leaving focus mode
+restores your previous Clean page choice.
+
+Text outside the paragraph you're writing in is dimmed. You can adjust
+focus mode in `config.toml`.
 
 ```toml
 [focus]
 fullscreen = true      # false keeps the window as it is
+clean_page = true      # hide marks on entering focus mode
 dim = "paragraph"      # "sentence" dims all but the cursor's sentence; "none" dims nothing
 measure = 120          # line length, in characters; never less than [prose] measure
 ```

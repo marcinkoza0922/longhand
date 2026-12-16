@@ -13,6 +13,8 @@ use longhand_core::manuscript::{Book, BookOptions};
 use longhand_core::scene::SceneStatus;
 
 mod archive;
+pub(crate) mod cover;
+pub(crate) use dialog::ExportEvent;
 mod dialog;
 
 pub use archive::ArchiveDialog;

@@ -352,6 +352,7 @@ fn vcs(e: impl std::fmt::Display) -> Error {
 
 mod changes;
 mod gitignore;
+pub mod binder;
 pub mod history;
 mod large_files;
 pub mod remote;

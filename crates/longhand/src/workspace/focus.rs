@@ -33,9 +33,18 @@ pub(super) struct FocusMode {
     bottom_panel: bool,
     /// Focus mode made the window fullscreen.
     fullscreen: bool,
+    clean_page: bool,
 }
 
 impl Workspace {
+    pub(super) fn chosen_marks(&self) -> crate::editor::MarkSettings {
+        let mut marks = self.marks;
+        if let Some(before) = &self.focus_mode {
+            marks.clean_page = before.clean_page;
+        }
+        marks
+    }
+
     pub(super) fn in_focus_mode(&self) -> bool {
         self.focus_mode.is_some()
     }
@@ -60,7 +69,9 @@ impl Workspace {
                     inspector_anyway: self.pane.inspector_anyway,
                     bottom_panel: self.show_bottom_panel,
                     fullscreen,
+                    clean_page: self.marks.clean_page,
                 });
+                self.marks.clean_page |= cx.try_global::<Config>().is_none_or(|c| c.focus.clean_page);
                 self.show_binder = false;
                 self.show_inspector = false;
                 self.pane.inspector_anyway = false;
@@ -70,6 +81,7 @@ impl Workspace {
                 }
             }
             Some(before) => {
+                self.marks.clean_page = before.clean_page;
                 self.show_binder = before.binder;
                 self.show_inspector = before.inspector;
                 self.pane.inspector_anyway = before.inspector_anyway;
@@ -89,6 +101,7 @@ impl Workspace {
     /// Tell the open document whether focus mode is on. The one beside isn't
     /// shown then, and is as it was.
     pub(super) fn sync_focus_mode(&mut self, cx: &mut Context<Self>) {
+        self.sync_marks(cx);
         self.tell_focus_mode(self.in_focus_mode(), cx);
         self.in_other_pane(cx, |this, cx| this.tell_focus_mode(false, cx));
     }

@@ -77,6 +77,7 @@ fn defaults_and_choices_are_what_config_toml_takes() {
             | Control::Theme { .. }
             | Control::Font { .. }
             | Control::Options { .. }
+            | Control::Cover
             | Control::Levels
             | Control::Rules { .. } => {}
         }
@@ -339,4 +340,20 @@ fn a_theme_is_previewed_and_escape_puts_it_back(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(config(cx).theme.name.as_deref(), Some("Gruvbox Dark Hard"));
     assert_eq!(file_text(dir.path()), "[theme]\nname = \"Gruvbox Dark Hard\"\n");
+}
+
+#[gpui::test]
+fn the_system_serif_is_the_choice_after_the_bundled_font(cx: &mut TestAppContext) {
+    let (_dir, view, _, cx) = setup(cx);
+    let font = setting("prose.font");
+    view.update_in(cx, |v, window, cx| v.show_page(font.page, window, cx));
+    cx.run_until_parked();
+    let label = |cx: &mut VisualTestContext| view.read_with(cx, |v, cx| v.dropdown_title(font.key, cx));
+    assert_eq!(label(cx).as_deref(), Some("Source Serif 4"));
+    view.update_in(cx, |v, window, cx| v.activate(font, window, cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    assert_eq!(config(cx).prose.font.as_deref(), Some("system-serif"));
+    assert_eq!(label(cx).as_deref(), Some("The system's serif"));
 }

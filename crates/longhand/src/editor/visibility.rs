@@ -1,0 +1,78 @@
+//! What is drawn over the prose. Hiding a layer never changes its data.
+
+use gpui_kit::*;
+use longhand_core::annotation::Kind;
+
+use super::SceneEditor;
+
+/// Per-novel switches. The master switch leaves the individual choices intact.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(default)]
+pub struct MarkSettings {
+    pub clean_page: bool,
+    pub hide_links: bool,
+    pub hide_comments: bool,
+    pub hide_suggestions: bool,
+    pub hide_diagnostics: bool,
+    pub hide_revision_marks: bool,
+    pub hide_findings: bool,
+}
+
+impl Global for MarkSettings {}
+
+impl MarkSettings {
+    pub fn revisions(self) -> bool {
+        !self.clean_page && !self.hide_revision_marks
+    }
+
+    pub fn findings(self) -> bool {
+        !self.clean_page && !self.hide_findings
+    }
+
+    pub(super) fn links(self) -> bool {
+        !self.clean_page && !self.hide_links
+    }
+
+    pub(super) fn diagnostics(self) -> bool {
+        !self.clean_page && !self.hide_diagnostics
+    }
+
+    pub(super) fn annotation(self, kind: &Kind) -> bool {
+        !self.clean_page
+            && match kind {
+                Kind::Comment => !self.hide_comments,
+                Kind::Suggestion => !self.hide_suggestions,
+                Kind::NoLink | Kind::Link => !self.hide_links,
+                Kind::Revision => !self.hide_revision_marks,
+                Kind::Other(_) => false,
+            }
+    }
+
+    pub fn checked(self, command: &str) -> bool {
+        match command {
+            "workspace::ToggleCleanPage" => self.clean_page,
+            "workspace::ToggleLinkMarks" => self.links(),
+            "workspace::ToggleCommentMarks" => self.annotation(&Kind::Comment),
+            "workspace::ToggleSuggestionMarks" => self.annotation(&Kind::Suggestion),
+            "workspace::ToggleDiagnosticMarks" => self.diagnostics(),
+            "workspace::ToggleRevisionMarks" => self.revisions(),
+            "workspace::ToggleFindingMarks" => self.findings(),
+            _ => false,
+        }
+    }
+}
+
+impl SceneEditor {
+    pub fn set_mark_settings(&mut self, marks: MarkSettings, cx: &mut Context<Self>) {
+        if self.visibility == marks {
+            return;
+        }
+        self.visibility = marks;
+        self.hide_card(cx);
+        self.sync_finding_marks(cx);
+        self.sync_annotation_marks(cx);
+        self.sync_diagnostic_marks(cx);
+        self.restyle(cx);
+        cx.notify();
+    }
+}

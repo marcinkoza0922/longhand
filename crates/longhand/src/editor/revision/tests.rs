@@ -336,7 +336,7 @@ fn helix_keys_move_between_marks(cx: &mut TestAppContext) {
 #[gpui::test]
 fn hidden_marks_are_still_made_but_not_drawn(cx: &mut TestAppContext) {
     let (editor, cx) = editor(cx, TEXT);
-    editor.update(cx, |e, cx| e.set_revision_marks_shown(false, cx));
+    editor.update(cx, |e, cx| e.set_mark_settings(crate::editor::MarkSettings { clean_page: true, ..Default::default() }, cx));
     set_cursor(&editor, cx, 0);
     cx.simulate_input("So. ");
     assert_eq!(marks(&editor, cx), vec![mark("So. ", "")]);
@@ -348,7 +348,7 @@ fn hidden_marks_are_still_made_but_not_drawn(cx: &mut TestAppContext) {
     cx.dispatch_action(ApplySuggestion);
     cx.run_until_parked();
     assert_eq!(marks(&editor, cx).len(), 1);
-    editor.update(cx, |e, cx| e.set_revision_marks_shown(true, cx));
+    editor.update(cx, |e, cx| e.set_mark_settings(Default::default(), cx));
     assert_eq!(editor.read_with(cx, |e, _| e.marks()).len(), 1);
 }
 

@@ -68,9 +68,7 @@ impl Workspace {
     pub(in crate::workspace) fn delete_note(&mut self, path: &NotePath, cx: &mut Context<Self>) {
         let folder = self.project.has_note_folder(path);
         let item = if folder { BinderRef::NoteFolder(path.clone()) } else { BinderRef::Note(path.clone()) };
-        if !self.commit_before_deleting(&item, cx) {
-            return;
-        }
+        let Some(change) = self.commit_before_deleting(&item, cx) else { return };
         // Again: a file may have come since the dialog opened.
         match self.files_to_delete(path) {
             Ok((_, left_out)) if left_out.is_empty() => {}
@@ -87,6 +85,8 @@ impl Workspace {
             self.project.refresh();
             self.refresh_binder(cx);
             self.report_error(e, cx);
+        } else {
+            self.record_change(change, cx);
         }
     }
 

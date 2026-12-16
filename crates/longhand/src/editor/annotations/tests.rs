@@ -472,3 +472,24 @@ fn the_context_menu_offers_what_applies_at_the_cursor(cx: &mut TestAppContext) {
     let on_word = [&on_text[..], &["Add “boatman” to Codex…", "Another name for…", "Link to entry…"]].concat();
     assert_eq!(notes(&editor, cx), on_word, "a word, not a name");
 }
+
+#[gpui::test]
+fn clean_page_keeps_hidden_annotations_attached(cx: &mut TestAppContext) {
+    use crate::editor::MarkSettings;
+    let (all, ids) = annotated(TEXT, vec![(comment("Why?"), 5..9), (suggestion("quay"), 14..21)]);
+    let (editor, cx) = editor(cx, TEXT, all);
+    let settings = MarkSettings { hide_comments: true, ..Default::default() };
+    editor.update(cx, |e, cx| e.set_mark_settings(MarkSettings { clean_page: true, ..settings }, cx));
+    set_cursor(&editor, cx, 0);
+    cx.simulate_input("Then ");
+    draw(cx);
+    editor.read_with(cx, |e, cx| {
+        assert!(e.marks().is_empty() && e.painted_marks().is_empty());
+        assert!(e.state().read(cx).overview_ruler_marks().is_empty());
+        assert!(e.target_at(20).is_none() && e.decorations(cx).is_empty());
+    });
+    assert_eq!(range_of(&editor, cx, &ids[0]), Some(10..14));
+    editor.update(cx, |e, cx| e.set_mark_settings(settings, cx));
+    assert_eq!(editor.read_with(cx, |e, _| e.marks()), vec![Mark { range: 19..26, kind: MarkKind::Suggestion }]);
+    assert_eq!(styles_on(&editor, cx, 19..26), vec![(false, true)]);
+}

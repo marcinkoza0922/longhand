@@ -5,6 +5,15 @@ Notes are for whatever fits nowhere else: ideas, outlines, cut passages, questio
 
 They are the last section of the [binder](structure.md#the-binder), under a line that sets them apart from the manuscript, the Codex and the story.
 
+## Quick notes
+<!-- keywords: inbox, capture, save selection, cut passage, ideas -->
+
+Choose **Edit → Quick Note…** ({workspace::QuickNote}) to jot something down without leaving the page, even in focus mode. Enter starts a new line. Press `Ctrl+Enter` to save or Escape to leave the draft for the next time you open Quick note in this project. Save the draft before closing the project.
+
+Each entry goes at the end of **Inbox** (`notes/Inbox.md`), under the date and the open scene's title. Longhand creates the note the first time you save. You can edit it like any other note.
+
+To keep a passage, select it and choose **Send selection to notes** in the right-click menu or **Edit**. This copies it straight to Inbox. The original stays selected, so you can delete it if you want to cut it.
+
 ## Making and arranging notes
 <!-- keywords: new note, new folder, create, move, rename, organize, delete -->
 

@@ -224,3 +224,20 @@ fn separators_only_between_items() {
         .collect();
     assert_eq!(shown, ["a", "-", "b"]);
 }
+
+#[gpui::test]
+fn marks_menu_checks_the_visible_kinds(cx: &mut TestAppContext) {
+    use crate::editor::MarkSettings;
+    init(Preset::Standard, cx);
+    cx.update(|cx| {
+        let marks = MarkSettings { hide_suggestions: true, ..Default::default() };
+        let checked = |cx: &App| {
+            let menus = build(Options { project: true, mnemonics: false }, cx);
+            labels(submenu(find(&menus, "View"), "Marks")).into_iter().filter(|s| s.ends_with(" *")).collect::<Vec<_>>()
+        };
+        cx.set_global(marks);
+        assert_eq!(checked(cx), ["Entry Links *", "Comments *", "Findings *", "Revision Marks *", "Spelling and Grammar *"]);
+        cx.set_global(MarkSettings { clean_page: true, ..marks });
+        assert_eq!(checked(cx), ["Clean Page *"]);
+    });
+}

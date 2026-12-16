@@ -221,3 +221,22 @@ fn the_project_archive_asks_for_its_file(cx: &mut TestAppContext) {
         assert!(notice.starts_with("Couldn't export Novel.longhand: "), "{notice}");
     }
 }
+
+#[gpui::test]
+fn epub_follows_cover_changes_even_before_exporting(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
+    let dialog = open_dialog(&workspace, cx);
+    let path = root.join("picture.png");
+    image::RgbImage::new(24, 36).save(&path).unwrap();
+    dialog.update(cx, |d, cx| {
+        d.set_format(Format::Epub, cx);
+        cx.emit(crate::export::ExportEvent::Cover(Some("picture.png".into())));
+    });
+    cx.run_until_parked();
+    assert_eq!(dialog.read_with(cx, |d, cx| d.request(cx).cover), Some(path.clone()));
+    assert!(fs::read_to_string(root.join("longhand.toml")).unwrap().contains("picture.png"));
+    dialog.update(cx, |_, cx| cx.emit(crate::export::ExportEvent::Cover(None)));
+    cx.run_until_parked();
+    assert!(dialog.read_with(cx, |d, cx| d.request(cx).cover).is_none());
+    assert!(path.is_file());
+}

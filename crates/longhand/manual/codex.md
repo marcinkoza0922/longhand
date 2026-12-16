@@ -59,9 +59,10 @@ type** with one of its entries selected or open. The editor shows:
   (`characters`). Lowercase letters, digits and dashes. Changing it renames
   the folder. `types` and `calendars` are folders of the Codex's own and
   can't be used.
-- **Icon**: shown beside the type in the binder. Type the name of any icon
-  in the Lucide set (listed on lucide.dev), such as `user`, `map` or
-  `sailboat`. A name that isn't one shows a plain set of shapes.
+- **Icon** appears beside the type in the binder. Click it to browse the
+  Lucide grid or search for a name like `sailboat`. Click an icon or press
+  Enter for the highlighted one. **Use general icon** clears the choice.
+  An unknown name stays in the file and shows the general shapes icon.
 - **Groups**: see [Groups](#groups).
 - **Fields**, one row each: the field's **key** (lowercase letters, digits
   and underscores; shown in the entry as a label, so `first_appearance`

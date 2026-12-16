@@ -138,7 +138,7 @@ impl Workspace {
         let Some(list) = self.annotation_list(cx) else {
             return self.report("Open a scene to find its comments and suggestions.".into(), cx);
         };
-        let marks: Vec<(String, crate::inspector::AnnotationRow)> = match self.show_revision_marks {
+        let marks: Vec<(String, crate::inspector::AnnotationRow)> = match self.marks.revisions() {
             true => (list.revisions.iter())
                 .flat_map(|group| group.rows.iter().map(|row| (group.name.clone(), row.clone())))
                 .collect(),

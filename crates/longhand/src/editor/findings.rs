@@ -61,7 +61,6 @@ pub enum FindingRequest {
 pub(super) struct FindingLayer {
     passages: Vec<ScenePassage>,
     cards: FindingCards,
-    hidden: bool,
 }
 
 impl FindingLayer {
@@ -75,11 +74,6 @@ impl FindingLayer {
     /// The open findings' passages that have a place.
     fn open(&self) -> impl Iterator<Item = (&ScenePassage, &Range<usize>, &FindingCard)> {
         self.passages.iter().filter_map(|p| Some((p, p.range.as_ref()?, self.cards.get(&p.finding)?)))
-    }
-
-    /// Those drawn: none while findings are hidden.
-    fn drawn(&self) -> impl Iterator<Item = (&ScenePassage, &Range<usize>, &FindingCard)> {
-        self.open().filter(|_| !self.hidden)
     }
 
     /// The smallest open passage at `offset`, counting both edges.
@@ -107,16 +101,6 @@ impl SceneEditor {
         self.refresh_findings(cx);
     }
 
-    /// Show or hide findings in the prose (their passages are still
-    /// followed).
-    pub fn set_findings_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
-        if self.findings.hidden == shown {
-            self.findings.hidden = !shown;
-            self.hide_card(cx);
-            self.refresh_findings(cx);
-        }
-    }
-
     /// Every finding's passages in the scene, with ranges into the current
     /// text.
     pub fn finding_passages(&self) -> &[ScenePassage] {
@@ -131,8 +115,11 @@ impl SceneEditor {
 
     /// After the text changed (the ranges moved already): new marks.
     pub(super) fn sync_finding_marks(&mut self, cx: &mut Context<Self>) {
+        if !self.visibility.findings() {
+            return self.set_marks(MarkLayer::Findings, Vec::new(), cx);
+        }
         let color = finding_color(cx);
-        let mut marks: Vec<Mark> = (self.findings.drawn())
+        let mut marks: Vec<Mark> = (self.findings.open())
             .map(|(_, range, card)| Mark { range: range.clone(), kind: MarkKind::Finding(card.kind, color) })
             .collect();
         marks.sort_by_key(|m| (m.range.start, m.range.end));
@@ -141,6 +128,9 @@ impl SceneEditor {
 
     /// Faint underlines under the passages.
     pub(super) fn finding_decorations(&self, cx: &App) -> Vec<TextDecoration> {
+        if !self.visibility.findings() {
+            return Vec::new();
+        }
         let style = HighlightStyle {
             underline: Some(UnderlineStyle {
                 thickness: px(1.),
@@ -150,7 +140,7 @@ impl SceneEditor {
             ..Default::default()
         };
         self.findings
-            .drawn()
+            .open()
             .filter(|(_, range, _)| !range.is_empty())
             .map(|(_, range, _)| TextDecoration::new(range.clone(), style))
             .collect()
@@ -158,7 +148,7 @@ impl SceneEditor {
 
     /// The passage a hover card can show at `offset`.
     pub(super) fn finding_target_at(&self, offset: usize) -> Option<Target> {
-        if self.findings.hidden {
+        if !self.visibility.findings() {
             return None;
         }
         let (passage, range) = self.findings.at(offset)?;
@@ -180,7 +170,7 @@ impl SceneEditor {
         let found = self.findings.passages.iter().find(|p| &p.finding == id && p.passage == passage);
         let Some(range) = found.and_then(|p| p.range.clone()) else { return false };
         self.select_range(range.clone(), window, cx);
-        if !self.findings.hidden && self.findings.cards.contains_key(id) {
+        if self.visibility.findings() && self.findings.cards.contains_key(id) {
             self.show_card(Target::Finding { range, id: id.clone(), passage }, cx);
         }
         true

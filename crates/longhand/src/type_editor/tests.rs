@@ -184,8 +184,7 @@ fn invalid_definitions_explain_why(cx: &mut TestAppContext) {
     set(key, "worn_state2", &editor, cx);
     assert!(result(&editor, cx).is_ok());
 
-    // Empty icon is no icon.
-    set(|e| e.icon.clone(), " ", &editor, cx);
+    editor.update(cx, |e, cx| e.set_icon(None, cx));
     assert_eq!(result(&editor, cx).unwrap().icon, None);
 }
 
@@ -243,4 +242,24 @@ fn groups_can_be_added_renamed_reordered_and_removed(cx: &mut TestAppContext) {
     assert_eq!(groups(&editor, cx), [pair("heirlooms", "Keepsakes")]);
     cx.run_until_parked();
     assert_eq!(*changes.borrow(), 2);
+}
+
+#[gpui::test]
+fn icon_grid_keeps_unknown_names_until_a_choice(cx: &mut TestAppContext) {
+    let (editor, changes, cx) = open(cx);
+    editor.update_in(cx, |editor, window, cx| {
+        editor.ty.icon = Some("unknown-icon".into());
+        editor.choose_icon(window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(result(&editor, cx).unwrap().icon.as_deref(), Some("unknown-icon"));
+    editor.update_in(cx, |editor, window, cx| editor.choose_icon(window, cx));
+    cx.run_until_parked();
+    cx.simulate_input("sailboat");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(result(&editor, cx).unwrap().icon.as_deref(), Some("sailboat"));
+    assert_eq!(*changes.borrow(), 1);
 }

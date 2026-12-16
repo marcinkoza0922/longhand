@@ -64,27 +64,31 @@ impl UndoPlan {
 
     /// Write the plan into the work tree. Returns the paths changed.
     pub fn apply(&self, root: &Path) -> Result<Vec<String>> {
-        let mut changed = Vec::new();
-        for step in self.writes() {
-            let path = root.join(&step.path);
-            match &step.action {
-                UndoAction::Restore(bytes) | UndoAction::Merge(Some(bytes)) => {
-                    if let Some(dir) = path.parent() {
-                        fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
-                    }
-                    crate::fsutil::write_atomic(&path, bytes)?;
-                }
-                UndoAction::Delete | UndoAction::Merge(None) => match fs::remove_file(&path) {
-                    Ok(()) => {}
-                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                    Err(e) => return Err(Error::io(&path, e)),
-                },
-                UndoAction::AlreadyUndone | UndoAction::Kept => continue,
-            }
-            changed.push(step.path.clone());
-        }
-        Ok(changed)
+        apply_steps(root, self.writes())
     }
+}
+
+pub(super) fn apply_steps<'a>(root: &Path, steps: impl Iterator<Item = &'a UndoStep>) -> Result<Vec<String>> {
+    let mut changed = Vec::new();
+    for step in steps {
+        let path = root.join(&step.path);
+        match &step.action {
+            UndoAction::Restore(bytes) | UndoAction::Merge(Some(bytes)) => {
+                if let Some(dir) = path.parent() {
+                    fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
+                }
+                crate::fsutil::write_atomic(&path, bytes)?;
+            }
+            UndoAction::Delete | UndoAction::Merge(None) => match fs::remove_file(&path) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(Error::io(&path, e)),
+            },
+            UndoAction::AlreadyUndone | UndoAction::Kept => continue,
+        }
+        changed.push(step.path.clone());
+    }
+    Ok(changed)
 }
 
 /// What undoing `commit` (a full hex id) would do to each file it changed,

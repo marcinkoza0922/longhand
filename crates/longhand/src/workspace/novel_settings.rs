@@ -163,6 +163,7 @@ impl Workspace {
         let text = file::set_key(&text, key, value).map_err(|e| format!("{MANIFEST_FILE}: {e}"))?;
         self.project.write_manifest_text(&text).map_err(|e| e.to_string())?;
         self.novel_setting_changed(key, cx);
+        self.schedule_commit(cx);
         Ok(())
     }
 
@@ -173,8 +174,6 @@ impl Workspace {
         match section {
             "language" => self.language_changed(cx),
             "goals" => self.refresh_progress(cx),
-            // New limits may let held-back files through, or hold others back.
-            "versioning" => self.schedule_commit(cx),
             "timeline" => self.story_changed(cx),
             // Read when they are used: opening the project, exporting,
             // adding research. The title and author are drawn from the project.

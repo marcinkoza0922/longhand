@@ -69,17 +69,20 @@ impl Workspace {
         committed
     }
 
-    /// [`Self::commit_first`] for deleting `item`. `false` too if it has
+    /// [`Self::commit_first`] for deleting `item`. `None` too if it has
     /// edits that can't be saved, so the commit wouldn't have them: the
     /// writer was asked about those (`ask_to_delete`), but its file may have
     /// changed on disk since.
-    pub(super) fn commit_before_deleting(&mut self, item: &BinderRef, cx: &mut Context<Self>) -> bool {
+    pub(super) fn commit_before_deleting(&mut self, item: &BinderRef, cx: &mut Context<Self>) -> Option<super::binder_undo::Pending> {
         let name = self.title_of(item).unwrap_or_else(|| item.id().to_string());
         if !self.save_to_delete(item, cx) {
             self.report(format!("“{name}” wasn't deleted: it has edits that can't be saved.").into(), cx);
-            return false;
+            return None;
         }
-        self.commit_first(&format!("“{name}” wasn't deleted"), cx)
+        if !self.commit_first(&format!("“{name}” wasn't deleted"), cx) {
+            return None;
+        }
+        self.before_removal(item, false, cx)
     }
 
     fn commit_finished(&mut self, result: longhand_core::Result<CommitOutcome>, cx: &mut Context<Self>) {

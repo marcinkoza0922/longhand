@@ -47,6 +47,7 @@ actions!(
 
 /// Set up the app with the writer's configuration from `~/.config/longhand`.
 pub fn init(cx: &mut App) {
+    crate::assets::register_fonts(cx);
     let dir = config::config_dir();
     let (config, problem) = config::load(dir.as_deref());
     if let Some(problem) = &problem {

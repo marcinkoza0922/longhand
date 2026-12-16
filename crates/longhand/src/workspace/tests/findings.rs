@@ -296,7 +296,7 @@ fn hiding_findings_is_remembered(cx: &mut TestAppContext) {
     assert_eq!(marks(&workspace, cx), 1);
     act(cx, findings::ToggleFindingMarks);
     assert_eq!(marks(&workspace, cx), 0);
-    assert!(store.load().hide_findings);
+    assert!(store.load().marks.hide_findings);
     act(cx, findings::ToggleFindingMarks);
     assert_eq!(marks(&workspace, cx), 1);
 }

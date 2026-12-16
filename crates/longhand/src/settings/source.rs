@@ -19,6 +19,10 @@ use crate::config::{Config, ConfigDir};
 
 /// A settings file, for a settings view.
 pub trait SettingsSource {
+    fn project_root(&self, _: &App) -> Option<PathBuf> {
+        None
+    }
+
     fn scope(&self) -> Scope;
 
     /// Every value the file has now, defaults filled in where its types have

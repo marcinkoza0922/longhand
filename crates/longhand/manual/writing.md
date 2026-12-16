@@ -7,7 +7,12 @@ A novel in Longhand is made of **scenes**. Each scene is one file, and its prose
 
 Open a scene by selecting it in the [binder](structure.md#the-binder) or with **Go to scene…** ({picker::Scenes}). Create one with {workspace::NewScene}: it goes after the selected scene, at the end of the selected chapter, or at the end of the manuscript. When a scene turns out to be two, put the cursor where the second begins and choose [**Split scene here**](planning.md#splitting-and-merging-scenes) from the **Edit** menu.
 
-A scene has prose and a few details about it, which you edit in the [inspector](structure.md#the-inspector):
+The chapter and scene title scroll with the page. Click the title to edit
+it and press Enter to return to the prose. A new scene shows **Title** and
+**Start writing…** until you fill them in. The heading stays out of the
+prose, word count and exports.
+
+You can also edit the title and other details in the [inspector](structure.md#the-inspector).
 
 | Detail | What it is |
 |---|---|
@@ -49,9 +54,23 @@ The editor can show a scene in three ways. All three edit the same text, with th
 
 - **Source** shows the Markdown as it is in the file, with the formatting marks (`*`, `**`, `>`) visible and styled.
 - **Live preview** hides the formatting marks except in the paragraph you are editing, so the page reads cleanly while the marks stay easy to edit.
-- **Rendered** hides every mark and shows a small toolbar above the page: **Italic**, **Bold**, **Scene break** and **Quote**.
+- **Rendered** hides Markdown formatting marks. Hover over the **Italic**, **Bold**, **Scene break** and **Quote** icons above the page to see their commands and keys.
 
 A new novel starts in live preview; **Settings › Editor › View for new novels** changes that. The view applies to every scene, Codex entry and note, except `.txt` notes, which always open in Source. Each novel remembers the view you chose for it. In live preview and rendered, motions in the Helix and Vim keymaps skip hidden marks, so a word motion never lands on a `*`.
+
+## Clean page
+<!-- keywords: marks hidden, hide annotations, underlines, gutter, ruler -->
+
+Press {workspace::ToggleCleanPage} or choose **View › Marks › Clean Page**
+to hide entry links, comments, suggestions, findings, revision marks and
+spelling and grammar marks in both panes. The icons beside the text and the
+ticks on the scrollbar disappear too. Marks still follow your edits, and
+an active revision pass keeps marking them.
+
+Click **Marks hidden** in the status bar or press the key again to restore
+the marks you had visible. **View › Marks** also has a switch for each kind.
+Choosing a kind on a clean page shows it and leaves Clean page. Each novel
+remembers your choices.
 
 ## Markdown in scenes
 <!-- keywords: markup, syntax, rich text, underline, emphasis -->

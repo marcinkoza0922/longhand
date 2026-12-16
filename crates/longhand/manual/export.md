@@ -64,7 +64,7 @@ The byline is the name on the cover: `byline` in the project's settings, or else
 
 **EPUB 3** is an e-book for reading devices and apps. Each chapter is a section of the book, listed in its table of contents. Footnotes become notes at the end of their chapter, linked both ways. The book's language comes from the project's spelling dialect.
 
-The cover is a picture in the project, named by `cover` in the project's settings, such as `cover = "research/cover.jpg"` (JPEG, PNG, WebP or GIF). The dialog shows which picture it is, or "None". Without one, the book has no cover image.
+Under **Cover**, click **Choose…** to pick a JPEG, PNG, WebP or GIF. The same control is in **Novel settings → Export**. A picture already in the project stays where it is. Longhand copies an outside picture into `research/`, keeping the original. Check the thumbnail or click **Remove** to leave the book without a cover. Removing the cover keeps the picture on disk. The choice is saved immediately, even if you cancel the export.
 
 ### PDF
 <!-- keywords: print, printable -->

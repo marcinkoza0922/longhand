@@ -117,16 +117,13 @@ fn change_id_dialog_rejects_invalid_ids(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn deleting_a_scene_asks_and_commits_first(cx: &mut TestAppContext) {
+fn deleting_a_scene_commits_first_and_needs_no_confirmation(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup_with_root(cx);
     cx.simulate_keystrokes("ctrl-n");
     cx.simulate_input("Doomed prose.");
     cx.simulate_keystrokes("ctrl-1");
     cx.run_until_parked();
     cx.simulate_keystrokes("delete");
-    cx.run_until_parked();
-    assert!(root.join("manuscript/scenes/untitled-scene-2.md").is_file(), "deleted without asking");
-    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert!(!root.join("manuscript/scenes/untitled-scene-2.md").exists());
     workspace.read_with(cx, |ws, _| {

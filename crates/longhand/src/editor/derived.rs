@@ -5,7 +5,7 @@
 use std::ops::Range;
 
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::input::{InlineToken, InputContent, InputEditsEvent, TextDecoration};
+use gpui_kit::component::input::{InlineToken, InputContent, InputEditsEvent, Spacer, TextDecoration};
 use gpui_kit::*;
 use longhand_core::markdown::{self, ConcealKind};
 use longhand_core::num::LossyFrom;
@@ -118,27 +118,32 @@ impl SceneEditor {
             .into_iter()
             .filter_map(|span| style_for(span.kind, theme).map(|style| TextDecoration::new(span.range, style)))
             .collect();
-        if let Some(links) = &self.links {
+        if self.visibility.links() && let Some(links) = &self.links {
             decorations.extend(links.decorations(theme));
         }
-        decorations.extend(self.annotations.decorations(theme));
+        decorations.extend(self.annotations.decorations(theme, self.visibility));
         decorations.extend(self.finding_decorations(cx));
         decorations.extend(self.revision_decorations(cx));
-        decorations.extend(self.diagnostics.decorations(theme));
+        if self.visibility.diagnostics() {
+            decorations.extend(self.diagnostics.decorations(theme));
+        }
         decorations
     }
 
-    /// Paragraph spacing and space around scene breaks in live preview and
-    /// rendered (`spacing`).
+    /// Room for the heading and the view's paragraph and scene-break spacing.
     pub(super) fn sync_spacing(&mut self, cx: &mut Context<Self>) {
         self.paragraph_spacing = paragraph_spacing(cx);
-        let (spacers, heights) = match self.view {
+        let (mut spacers, heights) = match self.view {
             ViewMode::Source => (Vec::new(), Vec::new()),
             ViewMode::Preview | ViewMode::Rendered => (
                 spacing::spacers(&self.text, &self.concealed),
                 spacing::paragraph_heights(&self.text, &self.concealed, self.paragraph_spacing),
             ),
         };
+        self.title_rows = self.title_rows(cx);
+        if self.title_rows > 0 {
+            spacers.insert(0, Spacer::above(0, self.title_rows));
+        }
         if self.spacing.set(spacers, heights) {
             self.state.update(cx, |state, cx| state.refresh_spacers(cx));
         }

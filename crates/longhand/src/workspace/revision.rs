@@ -48,16 +48,13 @@ impl Workspace {
         self.project.revision_pass(self.revision_pass.as_deref()?)
     }
 
-    /// Tell a scene's editor the passes, the active one and whether marks
-    /// show.
+    /// Tell a scene's editor the passes and the active one.
     pub(super) fn configure_revision(&self, editor: &Entity<SceneEditor>, cx: &mut App) {
         let passes = self.pass_infos();
         let active = self.active_pass().map(|p| p.id.to_string());
-        let shown = self.show_revision_marks;
         editor.update(cx, |editor, cx| {
             editor.set_revision_passes(passes, cx);
             editor.set_revision_pass(active, cx);
-            editor.set_revision_marks_shown(shown, cx);
         });
     }
 
@@ -173,8 +170,7 @@ impl Workspace {
     }
 
     pub(super) fn on_toggle_revision_marks(&mut self, _: &ToggleRevisionMarks, _: &mut Window, cx: &mut Context<Self>) {
-        self.show_revision_marks = !self.show_revision_marks;
-        self.revision_changed(cx);
+        self.toggle_marks(|m| &mut m.hide_revision_marks, cx);
     }
 
     pub(super) fn on_accept_all_marks(
@@ -385,7 +381,7 @@ impl Workspace {
         let pass = self.active_pass()?;
         let color = pass_color(&pass.color, cx);
         let hover = cx.theme().accent;
-        let hidden = !self.show_revision_marks;
+        let hidden = self.marks.hide_revision_marks && !self.marks.clean_page;
         let tooltip = if hidden {
             "Your edits are marked as this pass (marks hidden). Click to change the pass"
         } else {

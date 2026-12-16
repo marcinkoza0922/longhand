@@ -7,6 +7,22 @@ use gpui_kit::*;
 
 pub struct Assets;
 
+pub const BOOK_FONT: &str = "Source Serif 4";
+pub const SYSTEM_SERIF: &str = "system-serif";
+
+/// Adobe's static faces, under the SIL Open Font License in fonts/LICENSE.md.
+pub fn register_fonts(cx: &App) {
+    let fonts: Vec<Cow<'static, [u8]>> = vec![
+        Cow::Borrowed(include_bytes!("../fonts/SourceSerif4-Regular.ttf")),
+        Cow::Borrowed(include_bytes!("../fonts/SourceSerif4-It.ttf")),
+        Cow::Borrowed(include_bytes!("../fonts/SourceSerif4-Bold.ttf")),
+        Cow::Borrowed(include_bytes!("../fonts/SourceSerif4-BoldIt.ttf")),
+    ];
+    if let Err(error) = cx.text_system().add_fonts(fonts) {
+        eprintln!("longhand: loading {BOOK_FONT}: {error}");
+    }
+}
+
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
         assets::AllAssets.load(path)

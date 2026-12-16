@@ -132,7 +132,7 @@ impl SceneEditor {
     /// After the text changed (the ranges moved already): new marks,
     /// revision marks included.
     pub(super) fn sync_annotation_marks(&mut self, cx: &mut Context<Self>) {
-        let mut marks = self.annotations.marks();
+        let mut marks = self.annotations.marks(self.visibility);
         marks.extend(self.revision_marks(cx));
         marks.sort_by_key(|m| (m.range.start, m.range.end));
         self.set_marks(MarkLayer::Annotations, marks, cx);

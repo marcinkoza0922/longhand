@@ -115,6 +115,11 @@ impl Workspace {
                 (editor.is_some_and(|e| e.read(cx).comment_for_reply(cx).is_some()), "on a comment in a scene")
             }
             "picker::Annotations" => (self.has_annotations(cx), "in a scene with comments or suggestions"),
+            "workspace::SendSelectionToNotes" => (
+                self.prose_editor(cx).is_some_and(|editor| !editor.read(cx).selection(cx).is_empty()),
+                "with prose selected",
+            ),
+            "workspace::UndoBinder" => (!self.binder_undo.is_empty(), "after moving or deleting a binder item"),
             "workspace::RenameItem" | "workspace::DeleteItem" => {
                 let finding = |item: &BinderRef| name == "workspace::DeleteItem" && matches!(item, BinderRef::Finding(_));
                 (target().is_some_and(|item| self.can_be_renamed(&item) || finding(&item)), "on an item of the binder")
@@ -205,7 +210,7 @@ impl Workspace {
     /// Whether Go to annotation… has any to list.
     fn has_annotations(&self, cx: &App) -> bool {
         self.annotation_list(cx).is_some_and(|list| {
-            let marks = self.show_revision_marks && list.revisions.iter().any(|group| !group.rows.is_empty());
+            let marks = self.marks.revisions() && list.revisions.iter().any(|group| !group.rows.is_empty());
             marks || !list.open.is_empty() || !list.closed.is_empty()
         })
     }

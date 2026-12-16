@@ -213,8 +213,11 @@ impl SettingsView {
             }
             Control::Font { absent } => {
                 values.push(((*absent).into(), None, None));
+                values.push(("The system's serif".into(), None, Some(toml::Value::String(crate::assets::SYSTEM_SERIF.into()))));
                 let fonts = font_names(cx);
-                values.extend(fonts.iter().map(|f| (f.clone().into(), None, Some(toml::Value::String(f.clone())))));
+                values.extend(fonts.iter().filter(|f| *f != absent).map(|f| {
+                    (f.clone().into(), None, Some(toml::Value::String(f.clone())))
+                }));
             }
             Control::Switch
             | Control::Number(_)
@@ -224,9 +227,11 @@ impl SettingsView {
             | Control::Date
             | Control::Key
             | Control::Rules { .. }
+            | Control::Cover
             | Control::Levels => {}
         }
         let mut selected = match &setting.control {
+            Control::Font { absent } if current.and_then(toml::Value::as_str) == Some(*absent) => Some(0),
             Control::Choice(choices) => choices.iter().position(|c| c.value.is(current)),
             Control::Switch
             | Control::Number(_)
@@ -239,6 +244,7 @@ impl SettingsView {
             | Control::Font { .. }
             | Control::Options { .. }
             | Control::Rules { .. }
+            | Control::Cover
             | Control::Levels => values.iter().position(|(_, _, value)| same(value.as_ref(), current)),
         };
         if selected.is_none()
@@ -278,6 +284,7 @@ impl SettingsView {
             | Control::Key
             | Control::Options { .. }
             | Control::Rules { .. }
+            | Control::Cover
             | Control::Levels => (px(200.), px(240.)),
         };
         div()

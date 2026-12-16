@@ -67,12 +67,12 @@ impl SceneEditor {
 
     /// Whether there is a mark to move to.
     pub(in crate::editor) fn has_marks_to_visit(&self) -> bool {
-        !self.revision.hidden && !self.navigable_marks().is_empty()
+        self.visibility.revisions() && !self.navigable_marks().is_empty()
     }
 
     /// Move to the next or previous mark, wrapping around, and show its card.
     fn step_revision_mark(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if self.revision.hidden {
+        if !self.visibility.revisions() {
             return;
         }
         let all = self.navigable_marks();
@@ -90,7 +90,7 @@ impl SceneEditor {
     /// The mark a command acts on: the one whose card is shown, else the
     /// smallest under the cursor.
     pub(in crate::editor) fn mark_for_command(&self, cx: &App) -> Option<String> {
-        if !self.revision.shown() {
+        if !self.visibility.revisions() {
             return None;
         }
         if let Some(Target::Annotation { id, .. }) = self.shown_card()

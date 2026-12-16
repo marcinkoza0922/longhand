@@ -318,7 +318,18 @@ impl Workspace {
                         Section::Manuscript => manuscript,
                         Section::Codex => codex,
                     });
-                    let icon = icons.get(&item.id).map(|path| Icon::empty().path(path.clone()).small());
+                    let icon = icons.get(&item.id).map(|path| {
+                        Icon::empty().path(path.clone()).small().when_some(color, |icon, color| icon.text_color(color))
+                    });
+                    let name = name.when_some(color, |name, color| {
+                        if item.id == binder::MANUSCRIPT.id() || item.id == binder::CODEX.id() {
+                            name.text_color(color).font_weight(FontWeight::BOLD)
+                        } else if entry.depth() <= 1 {
+                            name.font_weight(FontWeight::SEMIBOLD)
+                        } else {
+                            name.font_weight(FontWeight::MEDIUM)
+                        }
+                    });
                     // The same room in every row, so that the counts line up.
                     let add = h_flex().flex_none().w_5().justify_end().children(adding.button(ix, &item.id, selected));
                     let row = h_flex().id(("binder-row", ix));
@@ -334,7 +345,6 @@ impl Workspace {
                                     .flex_1()
                                     .min_w_0()
                                     .gap_1p5()
-                                    .when_some(color, |this, color| this.text_color(color))
                                     .children(icon)
                                     .child(name),
                             )

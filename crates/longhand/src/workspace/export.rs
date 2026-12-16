@@ -26,6 +26,17 @@ impl Workspace {
         self.save_now(cx);
         let init = self.export_dialog_init(cx);
         let dialog = cx.new(|cx| ExportDialog::new(init, window, cx));
+        cx.subscribe_in(&dialog, window, |this, dialog, event: &export::ExportEvent, window, cx| match event {
+            export::ExportEvent::Cover(value) => {
+                let setting = value.clone().map(toml::Value::String);
+                let written = this.write_novel_setting("export.cover", setting.as_ref(), cx);
+                dialog.update(cx, |d, cx| d.cover_changed(written.map(|()| value.clone()), cx));
+            }
+            export::ExportEvent::ContactSettings => {
+                window.close_dialog(cx);
+                this.open_settings(Some("export.contact"), true, window, cx);
+            }
+        }).detach();
         self.export_dialog = Some(dialog.downgrade());
         let this = cx.entity().downgrade();
         let first = Cell::new(true);
@@ -60,6 +71,7 @@ impl Workspace {
         let settings = &self.project.manifest.export;
         let cover = settings.cover.as_deref().map(str::trim).filter(|c| !c.is_empty());
         DialogInit {
+            root: self.project.root().to_owned(),
             config: cx.global::<Config>().export.clone(),
             state: self.export_state.clone(),
             include: settings.include,

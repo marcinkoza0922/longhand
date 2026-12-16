@@ -1,0 +1,181 @@
+//! The workspace's stack of binder changes. Moves and deletes are separate
+//! from the text editor's undo, even when they affect the open document.
+
+use gpui_kit::*;
+use longhand_core::note::NotePath;
+use longhand_core::structure::STRUCTURE_FILE;
+use longhand_core::vcs::binder::Edit;
+use longhand_core::{Error, Result as CoreResult};
+
+use super::Workspace;
+use crate::binder::BinderRef;
+
+actions!(workspace, [UndoBinder]);
+
+pub(super) struct Change {
+    item: BinderRef,
+    pub(super) message: SharedString,
+    undo: Undo,
+}
+
+enum Undo {
+    Files(Edit),
+    NoteMove { from: NotePath, to: NotePath, expected: [u8; 32] },
+}
+
+/// Captured before the operation. The removed files and the file rewritten
+/// in place (the order, or an entry's group) need different checks.
+pub(super) struct Pending {
+    item: BinderRef,
+    message: SharedString,
+    removed: Option<Edit>,
+    rewriting: Option<Edit>,
+}
+
+impl Workspace {
+    fn file_of(&self, item: &BinderRef) -> CoreResult<String> {
+        self.history_item(item).map(|doc| doc.path).ok_or_else(|| Error::Invalid("No file for this item.".into()))
+    }
+
+    fn capture_change(&self, item: &BinderRef, verb: &str, remove: bool) -> CoreResult<Pending> {
+        let root = self.project.root();
+        let name = self.title_of(item).unwrap_or_else(|| item.id().to_string());
+        let message = format!("{verb} “{name}”").into();
+        let mut rewriting = None;
+        let mut removed = None;
+        if matches!(item, BinderRef::Section(_) | BinderRef::Scene(_)) {
+            rewriting = Some(Edit::rewriting(root, STRUCTURE_FILE.to_owned())?);
+        } else if !remove {
+            rewriting = Some(Edit::rewriting(root, self.file_of(item)?)?);
+        }
+        if remove && !matches!(item, BinderRef::Section(_)) {
+            let mut folders = Vec::new();
+            let paths = if let BinderRef::NoteFolder(path) = item {
+                folders.push(path.to_project());
+                folders.extend(
+                    self.project.note_folders().into_iter().filter(|p| p.is_in(path)).map(NotePath::to_project),
+                );
+                self.project.files_at_note(path)?
+            } else {
+                let mut paths = vec![self.file_of(item)?];
+                if let BinderRef::Scene(id) = item {
+                    let annotations = self.project.annotations_path(id);
+                    if annotations.exists() || annotations.is_symlink() {
+                        paths.push(
+                            annotations.strip_prefix(root).expect("project annotations").to_string_lossy().into_owned(),
+                        );
+                    }
+                }
+                paths
+            };
+            removed = Some(Edit::deleting(root, paths, folders)?);
+        }
+        Ok(Pending { item: item.clone(), message, removed, rewriting })
+    }
+
+    pub(super) fn before_move(&mut self, item: &BinderRef, cx: &mut Context<Self>) -> Option<Pending> {
+        if !matches!(item, BinderRef::Scene(_) | BinderRef::Section(_) | BinderRef::Entity(_)) {
+            return None;
+        }
+        self.capture_change(item, "Moved", false).map_err(|e| self.report_error(e, cx)).ok()
+    }
+
+    pub(super) fn before_removal(&mut self, item: &BinderRef, moving: bool, cx: &mut Context<Self>) -> Option<Pending> {
+        let verb = if moving { "Moved" } else { "Deleted" };
+        self.capture_change(item, verb, true)
+            .map_err(|e| {
+                self.report(format!("Nothing was {}. {e}", verb.to_lowercase()).into(), cx);
+            })
+            .ok()
+    }
+
+    pub(super) fn record_change(&mut self, change: Pending, cx: &mut Context<Self>) {
+        self.finish_change(change, None, cx);
+    }
+
+    pub(super) fn finish_change(&mut self, change: Pending, created: Option<&BinderRef>, cx: &mut Context<Self>) {
+        let Pending { item, message, removed, mut rewriting } = change;
+        let root = self.project.root();
+        if let Some(edit) = &mut rewriting
+            && let Err(e) = edit.rewritten(root)
+        {
+            return self.report_error(e, cx);
+        }
+        let mut edit = match (removed, rewriting) {
+            (Some(mut edit), Some(order)) => {
+                edit.include(order);
+                edit
+            }
+            (Some(edit), None) | (None, Some(edit)) => edit,
+            (None, None) => return,
+        };
+        if let Some(new) = created
+            && let Err(e) = self.file_of(new).and_then(|path| edit.created(root, path))
+        {
+            return self.report_error(e, cx);
+        }
+        if !edit.is_empty() {
+            self.push_change(Change { item, message, undo: Undo::Files(edit) }, cx);
+        }
+    }
+
+    pub(super) fn record_note_move(&mut self, from: &NotePath, to: &NotePath, cx: &mut Context<Self>) {
+        if from == to {
+            return;
+        }
+        let item = if self.project.has_note_folder(to) {
+            BinderRef::NoteFolder(from.clone())
+        } else {
+            BinderRef::Note(from.clone())
+        };
+        let message = format!("Moved “{}”", from.name()).into();
+        let expected = match self.project.note_move_fingerprint(to) {
+            Ok(hash) => hash,
+            Err(e) => return self.report(format!("{message}, but undo is unavailable. {e}").into(), cx),
+        };
+        let undo = Undo::NoteMove { from: from.clone(), to: to.clone(), expected };
+        self.push_change(Change { item, message, undo }, cx);
+    }
+
+    fn push_change(&mut self, change: Change, cx: &mut Context<Self>) {
+        self.report_info(change.message.clone(), None, cx);
+        self.binder_undo.push(change);
+    }
+
+    pub(super) fn on_undo_binder(&mut self, _: &UndoBinder, window: &mut Window, cx: &mut Context<Self>) {
+        if self.binder_undo.is_empty() {
+            return self.report("No binder changes to undo.".into(), cx);
+        }
+        if !self.save_all_to_leave(cx) {
+            return self.report("Nothing was undone. There are unsaved edits.".into(), cx);
+        }
+        if !self.commit_first("Nothing was undone", cx) {
+            return;
+        }
+        let Some(change) = self.binder_undo.pop() else { return };
+        let result = match &change.undo {
+            Undo::Files(edit) => edit.restore(self.project.root()),
+            Undo::NoteMove { from, to, expected } => {
+                self.project.undo_note_move(to, from, expected).map(|()| self.note_moved(to, from, cx))
+            }
+        };
+        if let Err(e) = result {
+            self.binder_undo.push(change);
+            return self.report(format!("Couldn't undo the binder change. {e}").into(), cx);
+        }
+        self.refresh_from_disk(window, cx);
+        if let BinderRef::Scene(scene) = &change.item
+            && let Some(doc) = self.manuscript().filter(|doc| doc.has_scenes())
+        {
+            doc.reveal(scene, cx);
+            self.pane.story_selection = self.view_selection(cx);
+        }
+        self.select_in_binder(&change.item, cx);
+        let message = format!("Undid: {}", change.message);
+        if self.commit_blocking(Some(message.clone()), cx) {
+            self.report_info(message.into(), None, cx);
+        } else {
+            self.report("Undone, but the change couldn't be committed.".into(), cx);
+        }
+    }
+}

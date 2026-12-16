@@ -12,7 +12,7 @@ use super::view_state::order_key;
 use super::{Colors, KnowledgeView, StepForward, StepBack, SwitchOrder};
 use crate::binder::StoryView;
 use crate::view_switcher::view_title;
-use crate::story::toolbar::{header, new_button};
+use crate::story::toolbar::{Controls, header, new_button};
 
 impl KnowledgeView {
     pub(super) fn render_scrubber(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
@@ -114,7 +114,7 @@ impl KnowledgeView {
                     .child(arrow("knowledge-step-forward", IconName::ChevronRight, self.step < last, true, cx)),
             )
             .child(div().flex_none().text_xs().text_color(c.muted).child(format!("{} / {}", self.step, last)))
-            .children(kind.map(|kind| {
+            .child(Controls::default().label(
                 div()
                     .flex_none()
                     .px_1()
@@ -123,21 +123,8 @@ impl KnowledgeView {
                     .border_color(c.border)
                     .text_size(px(10.))
                     .text_color(c.muted)
-                    .child(kind)
-            }))
-            .child(
-                div()
-                    .debug_selector(|| "knowledge-step-title".into())
-                    .min_w_0()
-                    .truncate()
-                    .text_sm()
-                    .font_semibold()
-                    .child(title.unwrap_or_default()),
-            )
-            // In what the title leaves.
-            .child(
-                div().flex_1().min_w_0().truncate().text_right().text_xs().text_color(c.muted).child(details.join("  ·  ")),
-            );
+                    .child(kind.unwrap_or_default())
+            ).step(title.unwrap_or_default(), details.join(" · "), c.muted));
         // One tick per step, the current one raised; scenes are full
         // height and events short, so the two read apart without color.
         let ticks = steps.iter().enumerate().map(|(i, s)| {

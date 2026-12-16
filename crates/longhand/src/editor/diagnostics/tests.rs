@@ -401,7 +401,7 @@ fn the_context_menu_offers_the_fixes_under_the_cursor(cx: &mut TestAppContext) {
     s.set_cursor(14);
     assert_eq!(menu_labels(&mut s)[0], ["Replace with “the”", "Replace with “ten”", "Add “teh” to dictionary"]);
     s.editor.update(s.cx, |e, cx| e.state.update(cx, |s, cx| s.set_selected_range(2..5, cx)));
-    assert_eq!(menu_labels(&mut s)[2], ["Cut", "Copy", "Paste"]);
+    assert_eq!(menu_labels(&mut s)[2], ["Cut", "Copy", "Send selection to notes", "Paste"]);
 
     // A right-click on the word opens the menu there; its first item applies.
     s.set_cursor(0);
@@ -425,4 +425,20 @@ fn the_context_menu_offers_the_fixes_under_the_cursor(cx: &mut TestAppContext) {
     s.keys("escape");
     let back = s.cx.update(|window, _| in_editor.is_focused(window));
     assert!(back, "Escape gives the editor the keyboard back");
+}
+
+#[gpui::test]
+fn hiding_spelling_keeps_the_checker_running(cx: &mut TestAppContext) {
+    let mut s = setup(cx, Preset::Standard, "teh mat");
+    s.editor.update(s.cx, |editor, cx| {
+        editor.set_mark_settings(crate::editor::MarkSettings { hide_diagnostics: true, ..Default::default() }, cx);
+    });
+    s.set_cursor(0);
+    s.cx.simulate_input("On ");
+    s.wait(CHECK_DELAY * 2);
+    assert_eq!(s.ranges(), vec![3..6]);
+    assert!(s.squiggles().is_empty());
+    assert!(s.editor.read_with(s.cx, |e, _| e.marks().is_empty() && e.target_at(4).is_none()));
+    s.editor.update(s.cx, |e, cx| e.set_mark_settings(Default::default(), cx));
+    assert_eq!(s.squiggles(), vec![3..6]);
 }

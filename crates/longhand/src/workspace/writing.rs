@@ -65,6 +65,9 @@ pub(super) struct Writing {
     /// A goal set with "Set session goal…" while no session was running:
     /// the next session starts with it instead of `[goals] session`.
     pub(super) next_goal: Option<Option<u64>>,
+    manual_goal: bool,
+    finished: std::collections::BTreeMap<jiff::civil::Date, stats::DayTotal>,
+    announced: Option<jiff::civil::Date>,
     /// Ends the session once writing has paused for [`stats::IDLE`].
     idle: Option<Task<()>>,
     /// When the idle check runs after a change: [`stats::IDLE`]. Tests
@@ -76,25 +79,68 @@ pub(super) struct Writing {
 impl Writing {
     pub(super) fn new() -> Self {
         let idle_after = Duration::try_from(stats::IDLE).unwrap_or_default();
-        Self { clock: Clock::System, tz: TimeZone::system(), running: None, next_goal: None, idle: None, idle_after }
+        Self {
+            clock: Clock::System, tz: TimeZone::system(), running: None, next_goal: None, idle: None, idle_after,
+            manual_goal: false, finished: Default::default(), announced: None,
+        }
     }
 }
 
 /// The status bar's text for a session of `words` against `goal`.
 pub(crate) fn session_label(words: i64, goal: Option<u64>) -> String {
+    goal_label("Session", words, goal)
+}
+
+fn goal_label(period: &str, words: i64, goal: Option<u64>) -> String {
     let words = if words < 0 {
         format!("−{}", format_count(usize::lossy_from(words.unsigned_abs())))
     } else {
         format_count(usize::lossy_from(words))
     };
     match goal {
-        Some(goal) => format!("Session: {words} / {}", format_count(usize::lossy_from(goal))),
-        None => format!("Session: {words} words"),
+        Some(goal) => format!("{period}: {words} / {}", format_count(usize::lossy_from(goal))),
+        None => format!("{period}: {words} words"),
     }
 }
 
 impl Workspace {
     // ---- Sessions ---------------------------------------------------------
+
+    /// Read once on open and after appending, never during layout.
+    pub(super) fn read_session_totals(&mut self) {
+        match stats::read(self.project.root()) {
+            Ok((sessions, _)) => self.writing.finished = stats::by_day(&sessions, &self.writing.tz),
+            Err(e) => eprintln!("longhand: {e}"),
+        }
+    }
+
+    pub(super) fn today_words(&self, cx: &App) -> i64 {
+        let writing = &self.writing;
+        let today = stats::local_date(writing.clock.now(cx), &writing.tz);
+        let running = writing.running.as_ref().filter(|s| stats::local_date(s.start, &writing.tz) == today);
+        writing.finished.get(&today).map_or(0, stats::DayTotal::net) + running.map_or(0, Session::net)
+    }
+
+    pub(super) fn count_session_words(&mut self, scene: &str, before: usize, after: usize, cx: &mut Context<Self>) {
+        if before == after || self.writing.running.is_none() {
+            return;
+        }
+        let previous = self.today_words(cx);
+        if self.info.as_ref().is_some_and(|(message, _)| message.as_ref() == "Daily goal met") {
+            self.info = None;
+        }
+        if let Some(session) = &mut self.writing.running {
+            session.record(scene, before, after);
+        }
+        let today = stats::local_date(self.writing.clock.now(cx), &self.writing.tz);
+        if let Some(goal) = self.project.manifest.goals.daily.filter(|g| *g > 0).and_then(|g| i64::try_from(g).ok())
+            && self.writing.announced != Some(today)
+            && previous < goal && self.today_words(cx) >= goal
+        {
+            self.writing.announced = Some(today);
+            self.report_info("Daily goal met".into(), None, cx);
+        }
+    }
 
     /// A session left in UI state by a crash: write it down now.
     pub(super) fn recover_session(&mut self, session: Session, cx: &mut Context<Self>) {
@@ -146,9 +192,13 @@ impl Workspace {
     pub(super) fn end_session(&mut self, cx: &mut Context<Self>) {
         self.writing.idle = None;
         let Some(session) = self.writing.running.take() else { return };
+        self.writing.manual_goal = false;
         if !session.is_empty() {
             match stats::append(self.project.root(), &session) {
-                Ok(()) => self.schedule_commit(cx),
+                Ok(()) => {
+                    self.read_session_totals();
+                    self.schedule_commit(cx);
+                }
                 Err(e) => self.report_error(e, cx),
             }
         }
@@ -175,6 +225,7 @@ impl Workspace {
             "Set goal",
             |this, text, _, cx| {
                 let goal = progress::parse_words(&text)?;
+                this.writing.manual_goal = goal.is_some();
                 match &mut this.writing.running {
                     Some(session) => session.goal = goal,
                     None => this.writing.next_goal = Some(goal),
@@ -189,28 +240,37 @@ impl Workspace {
         );
     }
 
-    /// The status bar's session words, if there is a session or a goal for
-    /// one. A click opens Progress.
-    pub(super) fn render_session_status(&self, cx: &App) -> Option<AnyElement> {
-        use gpui_kit::component::button::{Button, ButtonVariants as _};
-        use gpui_kit::component::{ActiveTheme as _, Sizable as _};
+    pub(super) fn goal_status(&self, cx: &App) -> Option<(String, String, bool)> {
         let session = self.writing.running.as_ref();
         let goal = session.map_or_else(|| self.next_session_goal(), |s| s.goal.filter(|g| *g > 0));
+        let words = session.map_or(0, Session::net);
+        let label = session_label(words, goal);
+        if !self.writing.manual_goal && let Some(daily) = self.project.manifest.goals.daily.filter(|g| *g > 0) {
+            let today = self.today_words(cx);
+            let count = goal_label("Today", today, Some(daily));
+            return Some((count, format!("{label}. Click for Progress"), today >= i64::lossy_from(daily)));
+        }
         if session.is_none() && goal.is_none() {
             return None;
         }
-        let words = session.map_or(0, Session::net);
         let met = goal.is_some_and(|g| words >= i64::lossy_from(g));
         let tooltip = if session.is_some() {
             "Words written this session, against its goal. Click for Progress"
         } else {
             "The next session's goal: a session starts when you change a scene. Click for Progress"
         };
-        let tooltip = crate::keys::tooltip(tooltip, &OpenProgress, cx);
+        Some((label, tooltip.to_owned(), met))
+    }
+
+    pub(super) fn render_session_status(&self, cx: &App) -> Option<AnyElement> {
+        use gpui_kit::component::button::{Button, ButtonVariants as _};
+        use gpui_kit::component::{ActiveTheme as _, Sizable as _};
+        let (label, tooltip, met) = self.goal_status(cx)?;
+        let tooltip = crate::keys::tooltip(&tooltip, &OpenProgress, cx);
         let button = Button::new("session-words")
             .ghost()
             .xsmall()
-            .label(session_label(words, goal))
+            .label(label)
             .tooltip(tooltip)
             .on_click(|_, window, cx| window.dispatch_action(OpenProgress.boxed_clone(), cx));
         let color = if met { cx.theme().success } else { cx.theme().muted_foreground };

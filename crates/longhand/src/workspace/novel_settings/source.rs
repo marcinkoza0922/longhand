@@ -51,6 +51,10 @@ impl NovelSource {
 }
 
 impl SettingsSource for NovelSource {
+    fn project_root(&self, cx: &App) -> Option<std::path::PathBuf> {
+        Some(self.workspace.upgrade()?.read(cx).project.root().to_owned())
+    }
+
     fn scope(&self) -> Scope {
         Scope::Novel
     }

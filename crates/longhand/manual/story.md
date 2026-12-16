@@ -40,6 +40,10 @@ Each view stays as you left it (its order, filters, scroll and selection)
 while you are in another one or in a scene, and the Story row opens the
 view you used last. The inspector shows what is selected in the view.
 
+When the header is short of space, the key hints and then the group labels
+disappear. Hover over the information icon to read a summary that doesn't
+fit. In a very narrow pane you can scroll the header sideways.
+
 The rows under **Story** open the view they belong to:
 
 | Click | Opens |
@@ -436,7 +440,7 @@ The passages of open findings have a faint orange underline, an icon in
 the gutter and a tick on the scrollbar. Point at one to see what is wrong,
 what this passage has to do with it, and the finding's other passages;
 click one of those to go to it. **Show or hide findings in the prose**
-(also **View › Findings in the Prose**) hides the marks.
+(also **View › Marks › Findings**) hides the marks.
 
 **Next finding passage** and **Previous finding passage**, in the **Go**
 menu, go through the passages of every open finding in reading order,

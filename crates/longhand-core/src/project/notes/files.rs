@@ -2,6 +2,7 @@
 //! does here is what a file manager would: the files are the organisation.
 
 use std::fs;
+use std::io::Read as _;
 
 use super::no_note;
 use crate::filename::check_name;
@@ -41,6 +42,52 @@ impl Project {
         let (stem, extension) = if is_folder { (path.file_name(), "") } else { (path.name(), path.extension()) };
         let new = self.free_note_path(folder, stem, extension, None);
         self.move_to(path, new)
+    }
+
+    /// Detect later edits or a replacement at a moved note's new path.
+    /// Include files the binder doesn't list, without retaining their bytes.
+    pub fn note_move_fingerprint(&self, path: &NotePath) -> Result<[u8; 32]> {
+        let mut hash = blake3::Hasher::new();
+        let mut buffer = [0; 8192];
+        for name in self.files_at_note(path)? {
+            let file = self.root.join(&name);
+            let mut content = blake3::Hasher::new();
+            if file.is_symlink() || !file.is_file() {
+                return Err(Error::ChangedOnDisk(file));
+            }
+            let mut reader = fs::File::open(&file).map_err(|e| Error::io(&file, e))?;
+            loop {
+                let count = reader.read(&mut buffer).map_err(|e| Error::io(&file, e))?;
+                if count == 0 {
+                    break;
+                }
+                content.update(buffer.get(..count).expect("read at most the buffer's length"));
+            }
+            hash.update(blake3::hash(name.as_bytes()).as_bytes()).update(content.finalize().as_bytes());
+        }
+        Ok(*hash.finalize().as_bytes())
+    }
+
+    /// Reverse a move, even if a collision gave the note a new name.
+    /// A later occupant of its old name must never be replaced.
+    pub fn undo_note_move(&mut self, path: &NotePath, original: &NotePath, expected: &[u8; 32]) -> Result<()> {
+        self.check_in_notes(path)?;
+        self.check_folder(original.parent().as_ref())?;
+        let destination = self.note_file(original);
+        for note in [path, original] {
+            for part in self.note_file(note).ancestors().take_while(|p| *p != self.root()) {
+                if part.is_symlink() {
+                    return Err(Error::ChangedOnDisk(part.to_owned()));
+                }
+            }
+        }
+        if destination.try_exists().map_err(|e| Error::io(&destination, e))? {
+            return Err(Error::ChangedOnDisk(destination));
+        }
+        if &self.note_move_fingerprint(path)? != expected {
+            return Err(Error::ChangedOnDisk(self.note_file(path)));
+        }
+        self.move_to(path, original.clone()).map(|_| ())
     }
 
     fn move_to(&mut self, path: &NotePath, new: NotePath) -> Result<NotePath> {

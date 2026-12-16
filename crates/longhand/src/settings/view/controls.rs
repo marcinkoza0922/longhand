@@ -71,6 +71,7 @@ impl SettingsView {
             | Control::Theme { .. }
             | Control::Font { .. }
             | Control::Options { .. }
+            | Control::Cover
             | Control::Levels
             | Control::Rules { .. } => return None,
         };

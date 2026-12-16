@@ -41,7 +41,7 @@ by search.
   folder…**, which can make the folder; Delete…. They are in the context menu, the palette and the
   menu bar. With something outside Notes selected, new notes go at the top.
   `Ctrl+Shift+M` moves notes as it moves scenes.
-- **Deleting** asks and commits a snapshot first, as for scenes. A folder's
+- **Deleting** asks and commits a snapshot first. A folder's
   dialog counts everything in it, unlisted files included. If some of it
   isn't in version control (too large, or ignored), the dialog names those
   files and the folder can't be deleted from the app. The same goes for a
@@ -118,3 +118,13 @@ Templates other than entity types, links to notes, pictures in notes, and
   renames and moves follow the open note; deleting a folder with files
   version control leaves out; changes from outside; the Codex and back.
 - Fuzzing: `files` checks that a note is written as it was read.
+
+## Quick notes
+
+**Edit → Quick Note…** (`Ctrl+Shift+J`) uses one `notes/Inbox.md`. Saving
+with `Ctrl+Enter` appends a Markdown heading with the local date and,
+in a scene, its title, then the text. Escape keeps the draft, including
+the original heading, until saved or the project closes. An open Inbox
+in either pane follows the change. **Send selection to notes**, also on
+the prose context menu, copies the selection there in one step. The
+writer decides whether to delete the original.

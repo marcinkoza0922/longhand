@@ -75,6 +75,7 @@ impl Workspace {
 
     pub(super) fn move_to_group(&mut self, id: &Slug, group: Option<Slug>, cx: &mut Context<Self>) {
         self.save_now(cx);
+        let Some(change) = self.before_move(&BinderRef::Entity(id.clone()), cx) else { return };
         let Some(entity) = self.project.entity(id) else { return };
         let (mut meta, prose) = (entity.meta().clone(), entity.prose().to_owned());
         meta.group = group.map(|g| g.to_string());
@@ -93,5 +94,6 @@ impl Workspace {
         self.codex_changed(cx);
         self.select_in_binder(&BinderRef::Entity(id.clone()), cx);
         self.schedule_commit(cx);
+        self.record_change(change, cx);
     }
 }

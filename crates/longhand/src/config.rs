@@ -103,7 +103,7 @@ pub struct ThemeConfig {
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ProseConfig {
-    /// A font family; `None` is the platform's serif.
+    /// A font family or `system-serif`. Defaults to the bundled book face.
     pub font: Option<String>,
     /// In px.
     pub size: f32,
@@ -146,6 +146,8 @@ impl Default for EditorConfig {
 pub struct FocusConfig {
     /// Make the window fullscreen in focus mode.
     pub fullscreen: bool,
+    /// Start focus mode with the marks in the prose hidden.
+    pub clean_page: bool,
     /// What stays undimmed around the cursor.
     pub dim: FocusDim,
     /// Characters per line in focus mode, if more than `[prose] measure`.
@@ -154,7 +156,7 @@ pub struct FocusConfig {
 
 impl Default for FocusConfig {
     fn default() -> Self {
-        Self { fullscreen: true, dim: FocusDim::Paragraph, measure: 120. }
+        Self { fullscreen: true, clean_page: true, dim: FocusDim::Paragraph, measure: 120. }
     }
 }
 

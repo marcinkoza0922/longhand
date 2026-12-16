@@ -71,26 +71,30 @@ pub(crate) fn paragraph_spacing(cx: &App) -> f32 {
     if spacing.is_finite() { spacing.clamp(0.1, 3.) } else { 0.5 }
 }
 
-/// Serif families to try for prose, in order, when `[prose] font` doesn't
-/// name one.
-const PROSE_FONTS: &[&str] = &["Noto Serif", "Source Serif 4", "Literata", "Libertinus Serif", "Liberation Serif", "DejaVu Serif"];
+/// The system serif option prefers installed families over the bundled face.
+const PROSE_FONTS: &[&str] = &["Noto Serif", "Literata", "Libertinus Serif", "Liberation Serif", "DejaVu Serif"];
 
 /// The prose font: `[prose] font`, else `LONGHAND_PROSE_FONT`, else the
-/// first installed family from [`PROSE_FONTS`], else the UI font.
+/// bundled book face.
 pub(crate) fn prose_font(cx: &App) -> SharedString {
-    if let Some(font) = cx.global::<crate::config::Config>().prose.font.as_deref().filter(|f| !f.is_empty()) {
-        return font.to_owned().into();
+    use crate::assets::{BOOK_FONT, SYSTEM_SERIF};
+    static ENV: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    let configured = cx.global::<crate::config::Config>().prose.font.as_deref().filter(|f| !f.is_empty());
+    let font = configured.or_else(|| ENV.get_or_init(|| {
+        std::env::var("LONGHAND_PROSE_FONT").ok().filter(|f| !f.is_empty())
+    }).as_deref());
+    match font {
+        None => return BOOK_FONT.into(),
+        Some(SYSTEM_SERIF) => {}
+        Some(name) => return name.to_owned().into(),
     }
     static FONT: std::sync::OnceLock<Option<SharedString>> = std::sync::OnceLock::new();
     FONT.get_or_init(|| {
-        if let Some(font) = std::env::var("LONGHAND_PROSE_FONT").ok().filter(|f| !f.is_empty()) {
-            return Some(font.into());
-        }
         let installed = cx.text_system().all_font_names();
         PROSE_FONTS.iter().find(|f| installed.iter().any(|i| i == *f)).map(|f| SharedString::from(*f))
     })
     .clone()
-    .unwrap_or_else(|| cx.theme().font_family.clone())
+    .unwrap_or_else(|| BOOK_FONT.into())
 }
 
 /// `[prose]` size, with the zoom, and line height, with sane bounds.

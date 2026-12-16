@@ -12,7 +12,7 @@ const CARET_WIDTH: f32 = 2.;
 impl SceneEditor {
     /// The empty marks' bars, drawn over the text.
     pub(in crate::editor) fn render_caret_marks(&self, cx: &App) -> CaretMarks {
-        let points = if self.revision.hidden {
+        let points = if !self.visibility.revisions() {
             Vec::new()
         } else {
             (self.annotations.annotations.iter())

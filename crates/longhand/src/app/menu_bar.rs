@@ -27,6 +27,7 @@ impl LonghandApp {
     pub(super) fn observe_menus(cx: &mut Context<Self>) -> Vec<Subscription> {
         vec![
             cx.observe_global::<crate::keymap::Keymaps>(|this, cx| this.rebuild_menus(cx)),
+            cx.observe_global::<crate::editor::MarkSettings>(|this, cx| this.rebuild_menus(cx)),
             cx.observe_global::<crate::commands::LowestLevel>(|this, cx| this.rebuild_menus(cx)),
             cx.observe_global::<crate::recent_projects::RecentProjects>(|this, cx| this.rebuild_menus(cx)),
         ]

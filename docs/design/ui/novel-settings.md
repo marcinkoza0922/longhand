@@ -81,7 +81,7 @@ Revision passes are not settings: their commands (Revise menu) manage them.
   is named in `disabled_rules` or `enabled_rules` only while it differs
   from its default; Reset empties both.
 - **Empty means none.** A number, date or text with no default (goals,
-  the scene break, the cover, the image quality override) is removed from
+  the scene break, the image quality override) is removed from
   the file when its field is emptied. A deadline that isn't a date is
   refused, as Progress refuses it. The title has no default: it is never
   marked Changed or reset.
@@ -90,8 +90,8 @@ Revision passes are not settings: their commands (Revise menu) manage them.
   it ("Yours: 85"). On the Settings page, the "This novel uses …" note is
   a link that opens Novel settings searching for that key.
 - **The default calendar** offers the novel's calendars, with Gregorian
-  first for no value. The cover is a path typed in the project, not a file
-  dialog.
+  first for no value. **Cover** shares the [Export](../import-export/export.md)
+  thumbnail and file chooser. **Remove** clears the key and keeps the file.
 - **A broken `longhand.toml`**: **Restore from History** writes back the
   newest committed version that reads (History alone can only restore the
   open document). Other commands that change the file (Add word to
