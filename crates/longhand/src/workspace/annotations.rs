@@ -14,7 +14,7 @@ use crate::editor::{ProseSelection, SceneEditor};
 use crate::editor::annotations::{AddComment, AddSuggestion, ReplyToComment, excerpt};
 use crate::inspector::{AnnotationList, AnnotationRequest};
 
-/// How much of the annotated text a prompt quotes.
+/// How much of the annotated text a reply prompt quotes.
 const QUOTE_CHARS: usize = 60;
 
 struct Passage {

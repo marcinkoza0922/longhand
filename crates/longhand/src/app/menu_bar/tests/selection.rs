@@ -93,6 +93,22 @@ fn only_highlighted_scene_prose_enables_the_menu_and_inspector(cx: &mut TestAppC
     assert!(enabled(&open_menu(&app, cx).unwrap(), "Scene Break"));
 }
 
+#[gpui::test]
+fn changing_the_selection_while_the_prompt_is_open_cannot_attach_a_stale_comment(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, cx) = open(Preset::Standard, Some(&novel(dir.path())), cx);
+    let editor = editor(&app, cx);
+    cx.simulate_input("Blue water.");
+    select(&editor, 0..4, cx);
+    cx.simulate_keystrokes("ctrl-alt-m");
+    assert!(dialog(cx));
+    cx.simulate_input("Check color.");
+    select(&editor, 5..10, cx);
+    cx.simulate_keystrokes("ctrl-enter");
+    assert!(!dialog(cx));
+    editor.read_with(cx, |e, _| assert!(e.annotations().iter().next().is_none()));
+}
+
 fn shortcuts(preset: Preset, comment: &str, suggestion: &str, cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let (app, cx) = open(preset, Some(&novel(dir.path())), cx);

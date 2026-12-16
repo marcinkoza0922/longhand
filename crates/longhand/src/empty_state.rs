@@ -182,7 +182,7 @@ impl Empty {
                 manual: "codex.md#links-in-the-manuscript",
             },
             Self::Comments => Content {
-                text: "Open comments and suggestions on this scene are listed here. None now.",
+                text: "No open comments or suggestions. Select text in the scene to add one.",
                 buttons: &[("Add comment…", "scene_editor::AddComment")],
                 manual: "annotations.md#comments-and-suggestions",
             },

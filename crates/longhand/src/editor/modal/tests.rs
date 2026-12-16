@@ -226,6 +226,22 @@ fn helix_delete_keeps_hidden_styles_balanced(cx: &mut TestAppContext) {
 // ---- Helix ----------------------------------------------------------------
 
 #[gpui::test]
+fn passages_include_the_head_of_a_helix_motion_but_stop_at_the_end_of_an_input_selection(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(cx, Preset::Helix, "|The ship.");
+    let passage = |cx: &mut VisualTestContext| editor.read_with(cx, |e, cx| e.passage_range(cx));
+    assert_eq!(passage(cx), 0..0);
+    keys(cx, "e");
+    assert_eq!(passage(cx), 0..3);
+    keys(cx, ";");
+    assert!(passage(cx).is_empty());
+    for range in [0..2, 4..5] {
+        editor.update(cx, |e, cx| e.state.update(cx, |s, cx| s.set_selected_range(range.clone(), cx)));
+        cx.run_until_parked();
+        assert_eq!(passage(cx), range);
+    }
+}
+
+#[gpui::test]
 fn helix_word_motions_select(cx: &mut TestAppContext) {
     let (editor, cx) = editor(cx, Preset::Helix, "|The ship came in.");
     keys(cx, "w");
