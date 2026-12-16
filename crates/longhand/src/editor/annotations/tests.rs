@@ -60,7 +60,8 @@ fn links() -> (Links, Rc<dyn Finder>) {
         };
         (slug(id), card)
     };
-    let cards = Rc::new(BTreeMap::from([card("mara", "Mara Voss"), card("tobin", "Tobin")]));
+    let cards = BTreeMap::from([card("mara", "Mara Voss"), card("tobin", "Tobin")]);
+    let cards = crate::codex::Cards::new(cards, Default::default());
     (Links { linker: Rc::new(Linker::default()), cards, exclude: None }, Rc::new(Names))
 }
 
@@ -465,10 +466,9 @@ fn the_context_menu_offers_what_applies_at_the_cursor(cx: &mut TestAppContext) {
         groups.get(1).map(|g| g.iter().map(|(label, _)| label.to_string()).collect::<Vec<_>>()).unwrap_or_default()
     };
     set_cursor(&editor, cx, 2);
-    let on_text =
-        ["Add comment…", "Suggest a replacement…", "New finding from selection…", "Add selection to finding…", "Link to entry…"];
-    let on_name = [&on_text[..], &["Don't link here", "Go to entry"]].concat();
-    assert_eq!(notes(&editor, cx), on_name);
+    let on_text = ["Add comment…", "Suggest a replacement…", "New finding from selection…", "Add selection to finding…"];
+    assert_eq!(notes(&editor, cx), [&on_text[..], &["Link to entry…", "Don't link here", "Go to entry"]].concat());
     set_cursor(&editor, cx, 15);
-    assert_eq!(notes(&editor, cx), on_text, "a word, not a name");
+    let on_word = [&on_text[..], &["Add “boatman” to Codex…", "Another name for…", "Link to entry…"]].concat();
+    assert_eq!(notes(&editor, cx), on_word, "a word, not a name");
 }

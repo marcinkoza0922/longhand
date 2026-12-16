@@ -140,9 +140,9 @@ impl Workspace {
         let ids: Vec<String> = passes.iter().map(|p| p.id.clone()).collect();
         let this = cx.entity().downgrade();
         Picker::open_or_create(
-            "Start revision pass… (type a name for a new one)",
+            "Start revision pass…",
             items,
-            |name| format!("New pass “{name}”"),
+            "New pass",
             move |picked, window, cx| {
                 this.update(cx, |this, cx| match picked {
                     Picked::Item(ix) => {

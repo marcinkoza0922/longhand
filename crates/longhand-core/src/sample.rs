@@ -1,0 +1,166 @@
+//! The sample novel, "Harbour": five scenes of a novel under way, with a
+//! Codex, a timeline in a calendar of its own, threads, facts, findings,
+//! comments and writing sessions, for a new writer to look around in and for
+//! the development tools to shoot (`docs/design/sample-novel.md`).
+//!
+//! Its files are in `crates/longhand-core/sample` and built into the app.
+//! They have two problems on purpose, for the tools: an orphaned comment, and
+//! two records that don't match their scenes. [`create`] leaves those out;
+//! [`create_with_problems`] has them.
+
+use std::fs;
+use std::path::Path;
+
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Span, Timestamp};
+
+use crate::error::{Error, Result};
+use crate::fsutil::write_atomic;
+use crate::manifest::MANIFEST_FILE;
+use crate::{Project, stats};
+
+/// What it is called, and its folder.
+pub const TITLE: &str = "Harbour";
+
+macro_rules! sample {
+    ($path:literal) => {
+        ($path, include_str!(concat!("../sample/", $path)))
+    };
+}
+
+/// Every file, by its path in the project.
+const FILES: &[(&str, &str)] = &[
+    sample!("annotations/untitled-scene.jsonl"),
+    sample!("codex/calendars/calder.toml"),
+    sample!("codex/characters/admiral-hale.md"),
+    sample!("codex/characters/mara-voss.md"),
+    sample!("codex/characters/tobin-hale.md"),
+    sample!("codex/factions/the-tide-guild.md"),
+    sample!("codex/locations/dockside.md"),
+    sample!("findings/how-tobin-knew-her.toml"),
+    sample!("findings/maras-bag.toml"),
+    sample!("findings/the-red-ink.toml"),
+    sample!("findings/whose-letter-it-is.toml"),
+    sample!("knowledge/admiral-is-maras-father.toml"),
+    sample!("knowledge/tobin-owes-the-guild.toml"),
+    sample!("manuscript/scenes/the-audience.md"),
+    sample!("manuscript/scenes/the-lantern.md"),
+    sample!("manuscript/scenes/the-letter.md"),
+    sample!("manuscript/scenes/the-summer-house.md"),
+    sample!("manuscript/scenes/untitled-scene.md"),
+    sample!("manuscript/structure.toml"),
+    sample!("notes/Act two/The flood.md"),
+    sample!("notes/Ideas.md"),
+    sample!("notes/The ferryman.md"),
+    sample!("proposals/p-7c1e.toml"),
+    sample!("proposals/p-9d04.toml"),
+    sample!("stats/sessions.jsonl"),
+    sample!("threads/smuggling-ring.toml"),
+    sample!("threads/the-inheritance.toml"),
+    sample!("timeline/events/mara-arrives.toml"),
+    sample!("timeline/events/mara-is-born.toml"),
+    sample!("timeline/events/mara-reads-the-letter.toml"),
+    sample!("timeline/events/supper-at-the-lantern.toml"),
+    sample!("timeline/events/the-affair.toml"),
+    sample!("timeline/events/the-audience-held.toml"),
+    sample!("timeline/events/the-run-to-the-teeth.toml"),
+    sample!("timeline/events/tobin-borrows.toml"),
+];
+
+/// What its `longhand.toml` has besides what every novel's has. The prose is
+/// British ("harbourmaster", "quarrelled"); dates are in its own calendar.
+const SETTINGS: &str = r#"
+[language]
+dialect = "british"
+
+[timeline]
+calendar = "calder"
+
+[goals]
+words = 60000
+daily = 600
+session = 500
+
+[[revision.passes]]
+id = "trim"
+name = "Pass 1 – trim"
+color = "thread-1"
+
+[[revision.passes]]
+id = "dialogue"
+name = "Pass 2 – dialogue"
+color = "thread-3"
+"#;
+
+/// Make the sample novel in `dir`, which must not exist or be empty. Its
+/// writing sessions end today, and its deadline is half a year away.
+pub fn create(dir: &Path) -> Result<Project> {
+    let mut project = create_with_problems(dir)?;
+    for stale in project.stale_records() {
+        project.mark_up_to_date(&stale.record)?;
+    }
+    let scenes: Vec<_> = project.structure.scenes().cloned().collect();
+    for scene in scenes {
+        let mut notes = project.annotations(&scene);
+        let orphans: Vec<String> = notes.orphans().map(|note| note.id.clone()).collect();
+        for id in &orphans {
+            notes.remove(id);
+        }
+        if !orphans.is_empty() {
+            project.set_annotations(&scene, notes)?;
+        }
+    }
+    Ok(project)
+}
+
+/// Like [`create`], with the problems the development tools need to show.
+pub fn create_with_problems(dir: &Path) -> Result<Project> {
+    let root = Project::create(dir, TITLE)?.root().to_path_buf();
+    for (path, text) in FILES {
+        let path = root.join(path);
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder).map_err(|e| Error::io(folder, e))?;
+        }
+        write_atomic(&path, text.as_bytes())?;
+    }
+    let tz = TimeZone::system();
+    let now = Timestamp::now();
+    write_settings(&root.join(MANIFEST_FILE), now, &tz)?;
+    move_sessions(&root, now, &tz)?;
+    Project::open(&root)
+}
+
+fn write_settings(manifest: &Path, now: Timestamp, tz: &TimeZone) -> Result<()> {
+    let text = fs::read_to_string(manifest).map_err(|e| Error::io(manifest, e))?;
+    let mut table: toml::Table = text.parse().map_err(|e| Error::parse(manifest, e))?;
+    let mut settings: toml::Table = SETTINGS.parse().map_err(|e| Error::parse(manifest, e))?;
+    let today = now.to_zoned_datetime(tz.clone()).date();
+    if let (Ok(deadline), Some(goals)) =
+        (today.checked_add(Span::new().months(6)), settings.get_mut("goals").and_then(toml::Value::as_table_mut))
+    {
+        goals.insert("deadline".into(), deadline.to_string().into());
+    }
+    table.extend(settings);
+    write_atomic(manifest, table.to_string().as_bytes())
+}
+
+/// Move the writing sessions by whole days, so the last one is today and
+/// Progress has a current month to show.
+fn move_sessions(root: &Path, now: Timestamp, tz: &TimeZone) -> Result<()> {
+    let today = stats::local_date(now, tz);
+    let (mut sessions, _) = stats::read(root)?;
+    let Some(last) = sessions.iter().map(|s| stats::local_date(s.start, tz)).max() else { return Ok(()) };
+    let shift = SignedDuration::from_hours(24 * stats::days_between(last, today));
+    let path = stats::sessions_path(root);
+    let mut text = String::new();
+    for session in &mut sessions {
+        session.start = session.start.checked_add(shift).map_err(|e| Error::parse(&path, e))?;
+        session.end = session.end.checked_add(shift).map_err(|e| Error::parse(&path, e))?;
+        text.push_str(&session.to_line());
+        text.push('\n');
+    }
+    write_atomic(&path, text.as_bytes())
+}
+
+#[cfg(test)]
+mod tests;

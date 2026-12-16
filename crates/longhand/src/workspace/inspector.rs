@@ -156,6 +156,7 @@ impl Workspace {
                     self.mark_up_to_date(record, cx);
                 }
             }
+            InspectorEvent::Create(create) => self.create_for(create, window, cx),
             InspectorEvent::Open(target) => self.go_to(target.clone(), window, cx),
             InspectorEvent::Finding(action) => self.on_finding_action(action, window, cx),
             InspectorEvent::Annotation(request) => self.on_annotation_request(request, window, cx),

@@ -115,6 +115,11 @@ impl Target {
             | Self::Diagnostic { range, .. } => range,
         }
     }
+
+    /// A name of one or more entries.
+    pub(super) fn is_name(&self) -> bool {
+        matches!(self, Self::Entity { .. } | Self::Ambiguous { .. })
+    }
 }
 
 /// The links set on an editor and the names found in its text.
@@ -157,7 +162,7 @@ impl LinkState {
     }
 
     /// The name at `offset`, linked or ambiguous.
-    fn target_at(&self, offset: usize) -> Option<Target> {
+    pub(super) fn target_at(&self, offset: usize) -> Option<Target> {
         let linked = self.mention_at(offset).map(|m| Target::Entity { range: m.range.clone(), id: m.entity.clone() });
         let ambiguous = || self.ambiguous_at(offset).map(|m| Target::Ambiguous { range: m.range.clone(), name: m.name });
         linked.or_else(ambiguous)

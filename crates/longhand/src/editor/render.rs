@@ -77,6 +77,7 @@ impl Render for SceneEditor {
         let root = Self::prose_key_actions(root, cx);
         let root = Self::revision_actions(root, cx);
         let root = Self::context_menu_actions(root, cx);
+        let root = Self::to_codex_actions(root, cx);
         let this = cx.entity().downgrade();
         let column = prose_column_width(self.focus_mode, cx);
         Self::annotation_actions(Self::modal_actions(root, cx), cx)

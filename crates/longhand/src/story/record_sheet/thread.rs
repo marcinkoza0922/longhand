@@ -197,7 +197,7 @@ fn render_events(sheet: &mut RecordSheet, cx: &mut Context<RecordSheet>) -> Div 
                     .xsmall()
                     .icon(IconName::ArrowUp)
                     .tab_stop(false)
-                    .tooltip("Move up")
+                    .tooltip(if n == 0 { "It is first already" } else { "Move up" })
                     .disabled(n == 0)
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.move_id(field, &up, -1, cx))),
             )
@@ -207,7 +207,7 @@ fn render_events(sheet: &mut RecordSheet, cx: &mut Context<RecordSheet>) -> Div 
                     .xsmall()
                     .icon(IconName::ArrowDown)
                     .tab_stop(false)
-                    .tooltip("Move down")
+                    .tooltip(if n + 1 == count { "It is last already" } else { "Move down" })
                     .disabled(n + 1 == count)
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.move_id(field, &down, 1, cx))),
             )

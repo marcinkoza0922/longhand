@@ -18,6 +18,7 @@ use crate::workspace::Workspace;
 mod leave;
 mod menu_bar;
 mod projects;
+mod sample;
 mod scrivener;
 mod welcome;
 mod welcome_manual;
@@ -157,6 +158,8 @@ pub struct LonghandApp {
     /// Where an opened project's UI state is kept: in the writer's state
     /// folder, or nowhere in tests.
     ui_state: fn(uuid::Uuid) -> UiStateStore,
+    /// Where the writer's copy of the sample novel is, or goes (`sample`).
+    sample_dir: Option<PathBuf>,
     focus: FocusHandle,
     /// The menu bar above the screen (`menu_bar`).
     menu_bar: Entity<AppMenuBar>,
@@ -190,6 +193,7 @@ impl LonghandApp {
             settings: None,
             manual: None,
             ui_state: UiStateStore::for_project,
+            sample_dir: sample::default_dir(),
             focus: cx.focus_handle(),
             menu_bar: AppMenuBar::new(cx),
             lone_alt: false,
@@ -400,6 +404,8 @@ impl Render for LonghandApp {
             .on_action(cx.listener(Self::on_open_recent))
             .on_action(cx.listener(Self::on_open_recent_project))
             .on_action(cx.listener(Self::on_about))
+            .on_action(cx.listener(Self::on_open_sample))
+            .on_action(cx.listener(Self::on_reset_sample))
             .on_action(cx.listener(Self::on_clear_recent))
             .on_action(cx.listener(Self::on_quit))
             .when(project, |root| root.on_action(cx.listener(Self::on_close_project)))

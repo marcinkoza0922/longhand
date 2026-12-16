@@ -100,7 +100,7 @@ impl Inspector {
         h_flex()
             .gap_1()
             .child(
-                div().flex_1().min_w_0().child(
+                div().debug_selector(|| "scene-pov".into()).flex_1().min_w_0().child(
                     Button::new("inspector-pov")
                         .track_focus(&self.pov_focus)
                         .small()

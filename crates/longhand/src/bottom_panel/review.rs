@@ -12,15 +12,13 @@ use super::{
     BottomPanel, BottomPanelEvent, Colors, NoteItem, ProposalItem, ReviewItem, StaleItem, diff_view, empty, group_header,
     list_row,
 };
+use crate::empty_state::{Empty, Room};
 use crate::workspace::{AcceptProposal, RejectProposal};
 
 impl BottomPanel {
     pub(super) fn render_review(&mut self, focused: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         if self.review.is_empty() && self.problems.is_empty() {
-            return empty(
-                "Nothing to review: no proposals, no open comments or suggestions from agents, and nothing stale.",
-                c,
-            );
+            return Empty::Review.render(Room::Panel, cx);
         }
         let mut rows: Vec<AnyElement> = Vec::new();
         let mut last_group: Option<String> = None;
@@ -136,7 +134,10 @@ impl BottomPanel {
                                 .xsmall()
                                 .label("Accept")
                                 .disabled(p.state == ProposalState::TargetMissing)
-                                .tooltip(crate::keys::tooltip("Replace the current version with the proposed one", &AcceptProposal, cx))
+                                .tooltip(match p.state {
+                                    ProposalState::TargetMissing => "What it changes is gone from the novel".into(),
+                                    ProposalState::Current | ProposalState::TargetChanged => crate::keys::tooltip("Replace the current version with the proposed one", &AcceptProposal, cx),
+                                })
                                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(BottomPanelEvent::Accept(accept_id.clone())))),
                         ),
                     )

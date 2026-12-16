@@ -117,7 +117,7 @@ pub(super) fn is_open_note(a: &Annotation) -> bool {
     a.status.is_open() && !a.is_reply() && matches!(a.kind, Kind::Comment | Kind::Suggestion)
 }
 
-pub(super) fn is_comment_thread(a: &Annotation) -> bool {
+pub(in crate::editor) fn is_comment_thread(a: &Annotation) -> bool {
     a.kind == Kind::Comment && !a.is_reply() && a.status.is_open()
 }
 
@@ -125,11 +125,11 @@ pub(super) fn is_open_suggestion(a: &Annotation) -> bool {
     a.kind == Kind::Suggestion && a.status.is_open()
 }
 
-pub(super) fn is_link_override(a: &Annotation) -> bool {
+pub(in crate::editor) fn is_link_override(a: &Annotation) -> bool {
     matches!(a.kind, Kind::Link | Kind::NoLink)
 }
 
-pub(super) fn is_deletable(a: &Annotation) -> bool {
+pub(in crate::editor) fn is_deletable(a: &Annotation) -> bool {
     is_open_note(a) || is_link_override(a)
 }
 

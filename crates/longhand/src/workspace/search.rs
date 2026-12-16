@@ -189,6 +189,11 @@ impl Workspace {
         self.step_search(false, window, cx);
     }
 
+    /// Whether the last search found anything to step through.
+    pub(super) fn has_search_results(&self, cx: &App) -> bool {
+        self.search.panel.read(cx).has_results()
+    }
+
     /// Go to the next (or previous) match: open its document at it. The
     /// keyboard stays where it is: in the panel, or in the editor.
     fn step_search(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {

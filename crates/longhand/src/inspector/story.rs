@@ -5,7 +5,7 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -14,7 +14,8 @@ use longhand_core::story::TimeSpec;
 
 use super::{Colors, Inspector, InspectorEvent, SceneInfo, Section, Subject, empty_note, field};
 use crate::binder::BinderRef;
-use crate::picker::{Picker, PickerItem};
+use crate::create::What;
+use crate::picker::{Picked, Picker, PickerItem};
 use crate::story::time_text;
 
 /// A scene a stale record was derived from, which changed since or is gone.
@@ -123,27 +124,32 @@ impl Inspector {
         self.apply(|meta| meta.threads = threads, cx);
     }
 
+    fn add_thread(&mut self, id: Slug, cx: &mut Context<Self>) {
+        let Some(mut threads) = self.scene_meta().map(|m| m.threads.clone()) else { return };
+        threads.push(id);
+        self.set_threads(threads, cx);
+    }
+
     /// Ask for a thread to add to the scene: the threads it isn't in yet.
     fn pick_thread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Subject::Scene(info) = &self.subject else { return };
         let available: Vec<(Slug, String)> =
             info.threads.iter().filter(|(id, _)| !info.meta.threads.contains(id)).cloned().collect();
-        if available.is_empty() {
-            return;
-        }
         let items = available.iter().map(|(id, title)| PickerItem::new(title.clone()).detail(id.to_string())).collect();
         let this = cx.entity().downgrade();
-        Picker::open(
+        Picker::open_or_create(
             "Add the scene to a thread…",
             items,
-            move |ix, _, cx| {
-                let Some((id, _)) = available.get(ix).cloned() else { return };
-                this.update(cx, |this, cx| {
-                    let Some(mut threads) = this.scene_meta().map(|m| m.threads.clone()) else { return };
-                    threads.push(id);
-                    this.set_threads(threads, cx);
-                })
-                .ok();
+            "New thread",
+            move |picked, _, cx| {
+                let asked = this.update(cx, |this, cx| match picked {
+                    Picked::Item(ix) => {
+                        let Some((id, _)) = available.get(ix).cloned() else { return };
+                        this.add_thread(id, cx);
+                    }
+                    Picked::New(title) => this.create(What::Thread, title, Self::add_thread, cx),
+                });
+                asked.ok(); // gone with its window
             },
             window,
             cx,
@@ -227,15 +233,13 @@ impl Inspector {
                     ),
                 )
         });
-        let available = info.threads.iter().filter(|(id, _)| !info.meta.threads.contains(id)).count();
         let add = div().debug_selector(|| "scene-thread-add".into()).child(
             Button::new("inspector-thread-add")
                 .ghost()
                 .xsmall()
                 .icon(IconName::Plus)
                 .label("Add…")
-                .disabled(available == 0)
-                .tooltip(if info.threads.is_empty() { "The project has no threads yet" } else { "Add to a thread" })
+                .tooltip("Add to a thread, or make one")
                 .on_click(cx.listener(|this, _, window, cx| this.pick_thread(window, cx))),
         );
         let through_events: Vec<String> =

@@ -25,6 +25,7 @@ use longhand_core::Slug;
 use longhand_core::scene::{SceneMeta, SceneStatus};
 
 use crate::codex::Cards;
+use crate::create::Create;
 use crate::binder::BinderRef;
 
 mod annotations;
@@ -106,6 +107,8 @@ pub enum InspectorEvent {
     MoreToggled,
     /// The writer picked something to open.
     Open(BinderRef),
+    /// The writer typed the name of something new in a picker.
+    Create(Create),
     /// The writer acted on an annotation of the open scene.
     Annotation(AnnotationRequest),
     /// The writer acted on a finding or one of its passages.

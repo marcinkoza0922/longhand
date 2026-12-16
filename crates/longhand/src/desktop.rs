@@ -47,7 +47,7 @@ pub fn run(mut args: impl Iterator<Item = OsString>) -> i32 {
 }
 
 /// `$XDG_DATA_HOME`, else `~/.local/share`.
-fn data_home() -> Option<PathBuf> {
+pub fn data_home() -> Option<PathBuf> {
     std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())

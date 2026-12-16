@@ -88,7 +88,8 @@ Pass… · Review (`Ctrl+Shift+R`), Spelling and Grammar (`Ctrl+Shift+D`),
 Proposals ▸ Accept (`Ctrl+Alt+A`), Reject (`Ctrl+Alt+X`), Undo Agent Task….
 
 **Help.** Manual (`F1`), Search the Manual (`Shift+F1`), Keyboard Reference
-(the manual's Keyboard chapter) · About Longhand *(new)*.
+(the manual's Keyboard chapter) · Open the Sample Novel · About Longhand
+*(new)*.
 
 Replace in Project opens the same Search tab as Find in Project, with the
 replace field focused. It has no key of its own in Standard (`Ctrl+Shift+H`,
@@ -136,7 +137,7 @@ Settled while building it:
   keyboard was). Keyboard Reference is a command of its own,
   `workspace::KeyboardReference`. The manual opens on the welcome screen
   too, in place of the welcome content ([Help](help.md)), so the welcome
-  screen's Help menu has all four items, and its palette lists the
+  screen's Help menu has all its items, and its palette lists the
   manual's commands.
 - **Open Recent** is also a palette command (`longhand::OpenRecent`), a
   picker over the same list; its items run `longhand::OpenRecentProject`,
@@ -169,7 +170,8 @@ Settled while building it:
   setting waits for the Settings page.
 - **A context menu in the editor**, on right-click and on the Menu key:
   the fixes for the diagnostic under the cursor, then Comment, Suggestion,
-  Link to Entry, Don't Link Here, Go to Entry, then Cut, Copy, Paste.
+  [Add to Codex and Another name for](../editor/entity-links.md#from-the-prose-to-the-codex)
+  (milestone 20), Link to Entry, Don't Link Here, Go to Entry, then Cut, Copy, Paste.
   Items that don't apply where the cursor is are left out.
   Built: `scene_editor::ShowContextMenu` (Menu and Shift+F10 in Standard)
   opens it below the cursor; a right-click goes through the text box's

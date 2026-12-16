@@ -9,7 +9,7 @@ use gpui_kit::*;
 use super::{CONTEXT, Colors, ThreadGraph, ToggleSpacing, ZoomFit, ZoomIn, ZoomOut};
 use crate::binder::StoryView;
 use crate::story::switcher::view_title;
-use crate::story::toolbar::{ChipColors, chip, header, segmented};
+use crate::story::toolbar::{ChipColors, chip, header, new_button, segmented};
 
 impl ThreadGraph {
     pub(super) fn render_toolbar(&self, c: Colors, window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -58,6 +58,7 @@ impl ThreadGraph {
         );
         header(cx)
             .child(view_title(self.switcher.as_ref(), StoryView::Threads))
+            .child(new_button(StoryView::Threads, &self.focus, cx))
             .child(segmented("Spacing", Kbd::binding_for_action(&ToggleSpacing, Some(CONTEXT), window), spacing, chips))
             .child(zoom)
             .child(div().flex_1().min_w_4())

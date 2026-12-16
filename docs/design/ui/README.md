@@ -85,6 +85,22 @@ behind **More** (milestone 19).
 - The scene's words against its goal are under Goal ("1,200 of 2,500
   (48%)", over a bar), when it has one.
 
+## Empty places
+
+Wherever nothing is listed yet, the place says what it is for (milestone 20):
+a sentence or two, one or two buttons that do the first thing, and **Learn
+more**, which opens its section of the manual. It names no files.
+
+- It is one component, `crates/longhand/src/empty_state.rs`, with every
+  text in one table. The story views, the bottom panel's tabs, the
+  inspector's sections, Progress's list of sessions and the editor area with nothing
+  open use it, at three sizes.
+- A button runs a command, so its tooltip teaches the key. A place the
+  writer can't fill (Review, which agents do) has only the link.
+- **The timeline** shows its own above the Undated list while nothing is
+  dated, since a new novel always has an undated scene.
+- Tests check that each button names a command and each link a section.
+
 ## One word per thing
 
 The app, its messages and the manual say (milestone 19):
@@ -136,7 +152,7 @@ editors such as Kate, and says more:
 
 - **A heading**: an icon, "Welcome to Longhand", what it is, and the version.
 - **Ways to start**, on the left: New project, Open project, Open archive,
-  Import from Scrivener.
+  Import from Scrivener, and [Open the sample novel](../sample-novel.md).
 - **Recent projects**, in a box in the middle: each one's title, words, when
   it was open last ("today", "3 days ago", then the date) and folder. The
   words and the date are noted when a project opens and when it closes, so

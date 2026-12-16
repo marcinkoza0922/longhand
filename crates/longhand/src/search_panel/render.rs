@@ -15,6 +15,7 @@ use super::{
     CONTEXT, CycleScope, QUERY_CONTEXT, REPLACE_CONTEXT, RESULTS_CONTEXT, Replace, ReplaceAll, SearchEvent,
     SearchPanel, ToggleMatchCase, TogglePreserveCase, ToggleRegex, ToggleWholeWord,
 };
+use crate::empty_state::{Empty, Room};
 
 /// Theme colors used while rendering, copied out so `cx` stays free.
 #[derive(Clone, Copy)]
@@ -81,9 +82,15 @@ impl SearchPanel {
                 .tooltip(crate::keys::tooltip("Where to search", &CycleScope, cx))
                 .on_click(cx.listener(move |this, _, _, cx| this.set_scope(scope, cx)))
         });
-        let replace_all_tip = crate::keys::tooltip("Replace every match, after asking", &ReplaceAll, cx);
-        let replace_tip = crate::keys::tooltip("Replace the selected match and go to the next", &Replace, cx);
         let no_results = self.results.total == 0;
+        let replace_all_tip = match no_results {
+            true => "Search for something first: there are no matches".into(),
+            false => crate::keys::tooltip("Replace every match, after asking", &ReplaceAll, cx),
+        };
+        let replace_tip = match self.selected() {
+            None => "Select a match to replace it".into(),
+            Some(_) => crate::keys::tooltip("Replace the selected match and go to the next", &Replace, cx),
+        };
         v_flex()
             .flex_none()
             .px_2()
@@ -218,13 +225,14 @@ impl SearchPanel {
             }
         }
         if rows.is_empty() {
-            let message = match (self.query_text(cx).is_empty(), self.error.is_some()) {
-                (true, _) => "Type to search the manuscript, the Codex, or everything.",
-                (false, true) => "",
-                (false, false) if self.searching => "",
-                (false, false) => "No matches.",
+            let nothing = match (self.query_text(cx).is_empty(), self.error.is_some() || self.searching) {
+                (true, _) => Empty::Search.render(Room::Panel, cx),
+                (false, true) => div().into_any_element(),
+                (false, false) => {
+                    div().px_3().py_2().text_sm().text_color(c.muted).child("No matches.").into_any_element()
+                }
             };
-            rows.push(div().px_3().py_2().text_sm().text_color(c.muted).child(message).into_any_element());
+            rows.push(nothing);
         }
         div()
             .id("search-results")

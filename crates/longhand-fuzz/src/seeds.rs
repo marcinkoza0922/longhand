@@ -9,7 +9,7 @@ use crate::SEPARATOR;
 
 macro_rules! sample {
     ($path:literal) => {
-        include_str!(concat!("../../xtask/sample/", $path))
+        include_str!(concat!("../../longhand-core/sample/", $path))
     };
 }
 

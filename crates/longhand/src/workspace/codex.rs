@@ -12,10 +12,9 @@ use longhand_core::story::RecordKind;
 
 use super::notes::left_behind;
 use super::{
-    Doc, EditEntityType, MarkConfirmed, MoveToGroup, NewEntity, NewEntityType, OpenDoc, Workspace,
+    Doc, EditEntityType, MarkConfirmed, NewEntity, NewEntityType, OpenDoc, Workspace,
 };
 use crate::binder::{BinderRef, CODEX};
-use crate::picker::{Picker, PickerItem};
 use crate::sheet::{EntitySheet, EntitySheetEvent};
 use crate::type_editor::{TypeEditor, TypeEditorEvent, TypeUsage};
 
@@ -52,6 +51,8 @@ impl Workspace {
             EntitySheetEvent::SelectionChanged => cx.notify(),
             EntitySheetEvent::OpenEntity(id) => this.open_entity(id.clone(), true, window, cx),
             EntitySheetEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
+            EntitySheetEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
+            EntitySheetEvent::Create(create) => this.create_for(create, window, cx),
             EntitySheetEvent::MarkUpToDate(id) => {
                 this.mark_up_to_date(longhand_core::story::RecordRef::Entity(id.clone()), cx)
             }
@@ -134,7 +135,7 @@ impl Workspace {
     }
 
     /// The entity type the Codex actions apply to.
-    fn target_type(&self, cx: &App) -> Option<Slug> {
+    pub(super) fn target_type(&self, cx: &App) -> Option<Slug> {
         let of_entity = |id: &Slug| self.project.entity(id).map(|e| e.meta().kind.clone());
         match self.target(cx) {
             Some(BinderRef::EntityType(id) | BinderRef::EntityGroup { kind: id, .. }) => Some(id),
@@ -169,25 +170,9 @@ impl Workspace {
             return self.ask_entity_name(kind, self.target_group(cx), window, cx);
         }
         // Nothing says which type: ask.
-        let (types, items): (Vec<Slug>, Vec<PickerItem>) = self
-            .project
-            .entity_types()
-            .map(|(id, ty)| (id.clone(), PickerItem::new(ty.name.clone())))
-            .unzip();
-        if types.is_empty() {
-            return self.report("Create a type first (New type…).".into(), cx);
-        }
-        let this = cx.entity().downgrade();
-        Picker::open(
-            "New entry of type…",
-            items,
-            move |ix, window, cx| {
-                let Some(kind) = types.get(ix).cloned() else { return };
-                this.update(cx, |ws, cx| ws.ask_entity_name(kind, None, window, cx)).ok();
-            },
-            window,
-            cx,
-        );
+        self.pick_type("New entry of type…", None, window, cx, |this, kind, window, cx| {
+            this.ask_entity_name(kind, None, window, cx);
+        });
     }
 
     fn ask_entity_name(&mut self, kind: Slug, group: Option<Slug>, window: &mut Window, cx: &mut Context<Self>) {
@@ -195,6 +180,7 @@ impl Workspace {
         let title = format!("New {type_name}");
         self.prompt(title, "Name", String::new(), "Create", move |this, name, window, cx| {
             let id = this.project.create_entity_in(&kind, group.as_ref(), name.trim()).map_err(|e| e.to_string())?;
+            this.last_type = Some(kind.clone());
             this.codex_changed(cx);
             this.schedule_commit(cx);
             this.open_entity(id, false, window, cx);
@@ -265,61 +251,6 @@ impl Workspace {
             }
             Err(e) => self.report_error(e, cx),
         }
-    }
-
-    /// "Move to group…": pick one of the type's groups, or none.
-    pub(super) fn on_move_to_group(&mut self, _: &MoveToGroup, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(id) = self.target_entity(cx) else {
-            return self.report("Select an entry to move to a group.".into(), cx);
-        };
-        let Some(meta) = self.project.entity(&id).map(|e| e.meta().clone()) else { return };
-        let Some(ty) = self.project.entity_type(&meta.kind) else { return };
-        if ty.groups.is_empty() {
-            let message = format!("The type {} has no groups. Add some in its editor (Edit type).", ty.name);
-            return self.report(message.into(), cx);
-        }
-        let current = ty.group_of(&meta).map(|g| g.id.clone());
-        let (mut groups, mut items): (Vec<Option<Slug>>, Vec<PickerItem>) = (ty.groups.iter())
-            .filter(|g| Some(&g.id) != current.as_ref())
-            .map(|g| (Some(g.id.clone()), PickerItem::new(g.name.clone())))
-            .unzip();
-        if meta.group.is_some() {
-            groups.push(None);
-            items.push(PickerItem::new("No group"));
-        }
-        let this = cx.entity().downgrade();
-        Picker::open(
-            format!("Move “{}” to group…", meta.name),
-            items,
-            move |ix, _, cx| {
-                let Some(group) = groups.get(ix).cloned() else { return };
-                this.update(cx, |ws, cx| ws.move_to_group(&id, group, cx)).ok(); // gone with its window
-            },
-            window,
-            cx,
-        );
-    }
-
-    pub(super) fn move_to_group(&mut self, id: &Slug, group: Option<Slug>, cx: &mut Context<Self>) {
-        self.save_now(cx);
-        let Some(entity) = self.project.entity(id) else { return };
-        let (mut meta, prose) = (entity.meta().clone(), entity.prose().to_owned());
-        meta.group = group.map(|g| g.to_string());
-        if let Err(e) = self.project.save_entity(meta, &prose) {
-            return self.report_error(e, cx);
-        }
-        if let Some(Doc::Entity(sheet)) = self.open.as_ref().map(|open| &open.doc)
-            && sheet.read(cx).id() == id
-            && let Some(meta) = self.project.entity(id).map(|e| e.meta().clone())
-        {
-            sheet.update(cx, |sheet, cx| {
-                sheet.set_group(meta.group, cx);
-                sheet.set_provenance(meta.provenance, cx);
-            });
-        }
-        self.codex_changed(cx);
-        self.select_in_binder(&BinderRef::Entity(id.clone()), cx);
-        self.schedule_commit(cx);
     }
 
     pub(super) fn rename_entity(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {

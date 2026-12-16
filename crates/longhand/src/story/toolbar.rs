@@ -1,11 +1,16 @@
-//! Pieces of the story views' headers: the row itself, and chips that choose
-//! a mode, grouped under a label with the key that cycles them.
+//! Pieces of the story views' headers: the row itself, **New ▾**, and chips
+//! that choose a mode, grouped under a label with the key that cycles them.
 
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::kbd::Kbd;
-use gpui_kit::component::{StyledExt as _, h_flex};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu};
+use gpui_kit::component::{Sizable as _, StyledExt as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+
+use crate::binder::StoryView;
+use crate::workspace::{NewEvent, NewFact, NewFinding, NewScene, NewThread};
 
 /// The colors chips are drawn in.
 #[derive(Clone, Copy)]
@@ -85,4 +90,44 @@ pub fn header(cx: &App) -> Div {
         .gap_3()
         .border_b_1()
         .border_color(cx.theme().border)
+}
+
+/// What a view's **New ▾** makes: what it shows, the most fitting first.
+fn makes(view: StoryView) -> Vec<(&'static str, Box<dyn Action>)> {
+    match view {
+        StoryView::Timeline => vec![("New event…", Box::new(NewEvent)), ("New scene", Box::new(NewScene))],
+        StoryView::Knowledge => vec![("New fact…", Box::new(NewFact)), ("New event…", Box::new(NewEvent))],
+        StoryView::Threads => vec![("New thread…", Box::new(NewThread)), ("New event…", Box::new(NewEvent))],
+        StoryView::Findings => vec![("New finding…", Box::new(NewFinding))],
+        StoryView::Progress => Vec::new(),
+    }
+}
+
+/// **New ▾** in a view's header, or the one thing the view makes as a plain
+/// button. `focus` is the view's, where the commands run.
+pub fn new_button(view: StoryView, focus: &FocusHandle, cx: &App) -> AnyElement {
+    let makes = makes(view);
+    let button = Button::new("story-new").xsmall().outline();
+    let focus = focus.clone();
+    let button = match makes.as_slice() {
+        [] => return div().into_any_element(),
+        [(label, action)] => {
+            let tooltip = crate::keys::tooltip(label.trim_end_matches('…'), action.as_ref(), cx);
+            let action = action.boxed_clone();
+            button
+                .label("New…")
+                .tooltip(tooltip)
+                .on_click(move |_, window, cx| focus.dispatch_action(action.as_ref(), window, cx))
+                .into_any_element()
+        }
+        _ => button
+            .label("New")
+            .dropdown_caret(true)
+            .dropdown_menu(move |menu: PopupMenu, _, _| {
+                let menu = menu.action_context(focus.clone());
+                makes.iter().fold(menu, |menu, (label, action)| menu.menu(*label, action.boxed_clone()))
+            })
+            .into_any_element(),
+    };
+    div().debug_selector(|| "story-new".into()).flex_none().child(button).into_any_element()
 }

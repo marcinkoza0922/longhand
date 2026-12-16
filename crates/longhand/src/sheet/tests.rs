@@ -83,12 +83,13 @@ fn card(id: &str, name: &str, ty: &str) -> (Slug, EntityCard) {
 }
 
 fn cards() -> Cards {
-    Rc::new(BTreeMap::from([
+    let cards = BTreeMap::from([
         card("mara-voss", "Mara Voss", "character"),
         card("tomas", "Tomas Brandt", "character"),
         card("ilse", "Ilse Brandt", "character"),
         card("harbor", "The Harbor", "location"),
-    ]))
+    ]);
+    Cards::new(cards, [(slug("character"), "Character".into()), (slug("location"), "Location".into())].into_iter().collect())
 }
 
 fn mara() -> EntityMeta {
@@ -127,6 +128,8 @@ fn open(
                     EntitySheetEvent::OpenEntity(id) => format!("open {id}"),
                     EntitySheetEvent::AddToDictionary(word) => format!("learn {word}"),
                     EntitySheetEvent::MarkUpToDate(id) => format!("up to date {id}"),
+                    EntitySheetEvent::Create(create) => format!("create {create:?}"),
+                    EntitySheetEvent::AddAlias(id, name) => format!("alias of {id} {name}"),
                 });
             })
             .detach();
@@ -335,7 +338,7 @@ fn cards_refresh_reference_labels(cx: &mut TestAppContext) {
     assert!(!sheet.read_with(cx, |s, _| s.ref_label("newcomer")).1);
     let mut more = (*cards()).clone();
     more.extend([card("newcomer", "The Newcomer", "character")]);
-    sheet.update(cx, |s, cx| s.set_cards(Rc::new(more), cx));
+    sheet.update(cx, |s, cx| s.set_cards(Cards::new(more, Default::default()), cx));
     assert_eq!(sheet.read_with(cx, |s, _| s.ref_label("newcomer")), ("The Newcomer".into(), true));
 }
 

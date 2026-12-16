@@ -87,6 +87,14 @@ impl ManualView {
             (n, Some(c)) => format!("{} of {n}", c + 1),
             (n, None) => format!("{n} matches"),
         };
+        let back = match self.back.is_empty() {
+            true => "Nowhere to go back to yet".into(),
+            false => tip("Back to where you were", &Back),
+        };
+        let forward = match self.forward.is_empty() {
+            true => "Nowhere to go forward to: you haven't gone back".into(),
+            false => tip("Forward again", &Forward),
+        };
         h_flex()
             .flex_none()
             .gap_1()
@@ -95,11 +103,11 @@ impl ManualView {
             .border_b_1()
             .border_color(theme.border)
             .child(
-                button("manual-back", "Back", tip("Back to where you were", &Back), Box::new(Back))
+                button("manual-back", "Back", back, Box::new(Back))
                     .disabled(self.back.is_empty()),
             )
             .child(
-                button("manual-forward", "Forward", tip("Forward again", &Forward), Box::new(Forward))
+                button("manual-forward", "Forward", forward, Box::new(Forward))
                     .disabled(self.forward.is_empty()),
             )
             .child(

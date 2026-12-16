@@ -9,6 +9,7 @@ use longhand_core::story::records::KnowledgeState;
 
 use super::view_state::order_key;
 use super::{CONTEXT, Colors, KnowledgeView};
+use crate::empty_state::{Empty, Room};
 use crate::story::colors::{state_color, state_icon};
 
 impl KnowledgeView {
@@ -46,15 +47,6 @@ impl KnowledgeView {
             .into_any_element()
     }
 
-    fn render_empty(&self, c: Colors) -> AnyElement {
-        let message = if self.matrix.facts.is_empty() {
-            "No facts yet. A fact records who knows what, and when: make one with New fact, then add \
-             characters' states in it, or set them here."
-        } else {
-            "No one has a state for any fact yet. Open a fact (Enter) to add characters' states."
-        };
-        div().px_4().py_3().text_sm().text_color(c.muted).child(message).into_any_element()
-    }
 }
 
 impl Render for KnowledgeView {
@@ -62,8 +54,11 @@ impl Render for KnowledgeView {
         let c = Colors::new(cx);
         let focused = self.focus.contains_focused(window, cx);
         let scrubber = self.render_scrubber(c, cx);
-        let body =
-            if self.matrix.facts.is_empty() { self.render_empty(c) } else { self.render_grid(window, focused, c, cx) };
+        let body = if self.matrix.facts.is_empty() {
+            Empty::Knowledge.render(Room::View, cx)
+        } else {
+            self.render_grid(window, focused, c, cx)
+        };
         let history = if self.matrix.facts.is_empty() { None } else { Some(self.render_history(c, cx)) };
         let keys = v_flex()
             .id("knowledge_view")

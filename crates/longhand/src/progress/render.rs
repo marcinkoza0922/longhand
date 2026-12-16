@@ -14,6 +14,7 @@ use longhand_core::stats::{self, PACE_DAYS};
 use super::text::{duration, format_u64, plural, short_date, signed, streak_text, summary_lines};
 use super::{CONTEXT, ProgressView, WIDTH};
 use crate::binder::StoryView;
+use crate::empty_state::{Empty, Room};
 use crate::sheet::{form_row, tab_moves_focus};
 use crate::story::switcher::view_title;
 use crate::story::toolbar::header;
@@ -137,7 +138,7 @@ impl ProgressView {
         section("Goals", c).child(
             v_flex()
                 .gap_2()
-                .child(div().text_xs().text_color(c.muted).child("Saved in longhand.toml under [goals]."))
+                .child(div().text_xs().text_color(c.muted).child("Saved with the novel; Novel settings has them too."))
                 .children(rows),
         )
     }
@@ -171,7 +172,7 @@ impl ProgressView {
             .children(empty)
     }
 
-    fn render_sessions(&self, c: Colors) -> Div {
+    fn render_sessions(&self, c: Colors, cx: &App) -> Div {
         let tz = self.data.tz.clone();
         let titles = &self.data.scene_titles;
         let header = h_flex()
@@ -221,7 +222,7 @@ impl ProgressView {
                 .child(div().flex_1().min_w_0().truncate().text_color(c.muted).child(scenes))
         });
         let empty = self.data.sessions.is_empty().then(|| {
-            div().text_sm().text_color(c.muted).child("No sessions yet: a session starts when you change a scene.")
+            Empty::Sessions.render(Room::Section, cx)
         });
         let problems = (!self.data.problems.is_empty()).then(|| {
             let n = self.data.problems.len();
@@ -269,7 +270,7 @@ impl Render for ProgressView {
             .child(self.render_chart(c))
             .child(self.render_goals(cx))
             .child(self.render_chapters(c))
-            .child(self.render_sessions(c));
+            .child(self.render_sessions(c, cx));
         let keys = tab_moves_focus(
             div()
                 .id("progress")

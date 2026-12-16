@@ -115,7 +115,8 @@ Motions and text objects follow prose conventions rather than a programmer's:
 **Command palette** ({picker::Commands}) lists every command in Longhand by name. Type a few letters of the name to narrow the list; the letters you typed are highlighted in the names that match. `Up` and `Down` move, `Enter` runs the command and `Escape` closes the palette.
 
 - Each command shows its key, as it applies where you were when you opened the palette.
-- Commands you have run recently come first.
+- Before you type, the list starts with **Recent**, the last five commands you ran, and **Suggested**, a few that fit where you are: in a scene, for instance, **Add comment…** and **New scene**. **All commands** follow, by name.
+- Commands that can't run where you are are dimmed and come last. Choose one to see in the status bar where it works.
 - A name ending in `…` asks for something before it acts, such as a title or a chapter, in the palette itself.
 - Commands are also found by other words for them, after the names: "word count" finds **Open progress**, "spell check" the spelling commands, "backup" **Checkpoint…** and **Push**. The word that matched is shown beside the name.
 
@@ -155,6 +156,13 @@ Pickers find something by name and take you there. They match the same way as th
 | **Command palette** | {picker::Commands} | Every command; see [above](#the-command-palette) |
 
 A chapter or part picked in **Go to anything…** is shown in the binder.
+
+### Making what isn't listed
+<!-- keywords: create from picker, new thread, new character, add missing -->
+
+Where you choose something for a form (a scene's point of view or threads, an event's participants, the group of an entry, a note's folder), the picker can also make it. Type the name of something that isn't there, and the last row offers it: **New thread “Smugglers”**. Press `Enter`, and it is made and chosen, and you are still where you were. Open it later to fill in the rest.
+
+If Longhand can't tell what type a new Codex entry should be, it asks after the name, with the type you used last on top.
 
 ## Changing keys
 <!-- keywords: custom shortcuts, rebind keys, remap, key bindings, keybindings, change shortcut -->
@@ -249,6 +257,8 @@ Every command, with its key in your keymap.
 | **Help for the focused panel** | {workspace::Help} |
 | **Search the manual…** | {picker::Manual} |
 | **Open the keyboard reference** | {workspace::KeyboardReference} |
+| **Open the sample novel** | {longhand::OpenSampleNovel} |
+| **Put the sample novel back as it was…** | {longhand::ResetSampleNovel} |
 | **New project…** | {longhand::NewProject} |
 | **Open project…** | {longhand::OpenProject} |
 | **Open recent project…** | {longhand::OpenRecent} |
@@ -333,6 +343,8 @@ Every command, with its key in your keymap.
 | **Reject suggestion** | {scene_editor::RejectSuggestion} |
 | **Next comment or suggestion** | {scene_editor::NextAnnotation} |
 | **Previous comment or suggestion** | {scene_editor::PreviousAnnotation} |
+| **Add to Codex…** | {scene_editor::AddToCodex} |
+| **Another name for…** | {scene_editor::AddAlias} |
 | **Link selection to entry…** | {scene_editor::LinkSelectionToEntity} |
 | **Don't link here** | {scene_editor::DontLinkHere} |
 | **Remove link override** | {scene_editor::RemoveLinkOverride} |

@@ -293,6 +293,7 @@ impl Workspace {
             bottom_tab: Some(self.bottom_panel.read(cx).tab().key().to_owned()),
             history_scope: Some(self.bottom_panel.read(cx).history_scope().key().to_owned()),
             recent_commands: self.recent_commands.clone(),
+            last_type: self.last_type.as_ref().map(ToString::to_string),
             recent: self.recent_items.clone(),
             views: self.current_view_states(cx),
             story_view: Some(self.story_doc.last.key().to_owned()),

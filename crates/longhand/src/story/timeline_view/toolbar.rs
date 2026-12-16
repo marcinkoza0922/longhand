@@ -10,7 +10,7 @@ use super::model::{Lanes, Order};
 use super::{CONTEXT, Colors, CycleLanes, CycleOrder, TimelineView};
 use crate::binder::StoryView;
 use crate::story::switcher::view_title;
-use crate::story::toolbar::{ChipColors, chip, header, segmented};
+use crate::story::toolbar::{ChipColors, chip, header, new_button, segmented};
 
 impl TimelineView {
     pub(super) fn render_toolbar(&self, c: Colors, window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -53,9 +53,24 @@ impl TimelineView {
             .collect();
         header(cx)
             .child(view_title(self.switcher.as_ref(), StoryView::Timeline))
+            .child(new_button(StoryView::Timeline, &self.focus, cx))
             .child(segmented("Order", Kbd::binding_for_action(&CycleOrder, Some(CONTEXT), window), order_chips, chips))
             .child(segmented("Lanes", Kbd::binding_for_action(&CycleLanes, Some(CONTEXT), window), lane_chips, chips))
-            .child(div().flex_1().min_w_4())
+            // The counts, or nothing where they don't fit: they wrap to a
+            // second line, which is cut off.
+            .child(
+                h_flex()
+                    .flex_1()
+                    .min_w_4()
+                    .h_4()
+                    .flex_wrap()
+                    .justify_end()
+                    .overflow_hidden()
+                    .text_xs()
+                    .text_color(c.muted)
+                    .child(div().w(px(1.)).h_4())
+                    .child(div().flex_none().h_4().whitespace_nowrap().child(summary.join(" · "))),
+            )
             .when(unresolved > 0, |this| {
                 this.child(
                     h_flex()
@@ -66,7 +81,6 @@ impl TimelineView {
                         .child(format!("{unresolved} unresolved")),
                 )
             })
-            .child(div().min_w_0().truncate().text_xs().text_color(c.muted).child(summary.join(" · ")))
             .into_any_element()
     }
 }

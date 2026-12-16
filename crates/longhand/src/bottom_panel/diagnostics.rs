@@ -7,6 +7,7 @@ use gpui_kit::*;
 use longhand_core::language::DiagnosticKind;
 
 use super::{BottomPanel, Colors, empty, list_row};
+use crate::empty_state::{Empty, Room};
 
 impl BottomPanel {
     /// The open document's diagnostics as rows.
@@ -41,7 +42,7 @@ impl BottomPanel {
 
     pub(super) fn render_diagnostics(&mut self, rows: Vec<DiagnosticRow>, focused: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         if self.editor.is_none() {
-            return empty("Open a scene or a Codex entry to see its spelling and grammar issues.", c);
+            return Empty::Issues.render(Room::Panel, cx);
         }
         if rows.is_empty() {
             return empty("No spelling or grammar issues in this document.", c);

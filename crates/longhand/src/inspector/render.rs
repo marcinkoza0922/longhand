@@ -11,6 +11,7 @@ use longhand_core::Slug;
 
 use super::{CONTEXT, Colors, Inspector, InspectorEvent, Section, Subject};
 use crate::binder::BinderRef;
+use crate::empty_state::{Empty, Room};
 use crate::workspace::ToggleInspector;
 
 impl Inspector {
@@ -156,13 +157,7 @@ impl Render for Inspector {
         let c = Colors::new(cx);
         let subject = self.subject.clone();
         let body = match &subject {
-            Subject::None => div()
-                .px_1()
-                .pt_2()
-                .text_sm()
-                .text_color(c.muted)
-                .child("Open a scene or a Codex entry to see its details here.")
-                .into_any_element(),
+            Subject::None => div().pt_2().child(Empty::Inspector.render(Room::Section, cx)).into_any_element(),
             Subject::Scene(info) => self.render_scene(info, c, cx),
             Subject::Entity(info) => self.render_entity(info, c, cx),
             Subject::Record(info) => self.render_record(info, c, cx),

@@ -38,7 +38,7 @@ by search.
 
 - **Commands**: **New note** and **New folder**, in the selected folder, or
   beside the selected note; **New note from template…**; Rename…; **Move to
-  folder…**; Delete…. They are in the context menu, the palette and the
+  folder…**, which can make the folder; Delete…. They are in the context menu, the palette and the
   menu bar. With something outside Notes selected, new notes go at the top.
   `Ctrl+Shift+M` moves notes as it moves scenes.
 - **Deleting** asks and commits a snapshot first, as for scenes. A folder's

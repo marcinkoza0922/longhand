@@ -12,7 +12,7 @@ use super::doc::NoteDoc;
 use super::{Doc, FocusEditor, OpenDoc, Workspace};
 use crate::binder::BinderRef;
 use crate::editor::{SceneEditor, SceneEditorEvent, ViewMode};
-use crate::picker::{Picker, PickerItem};
+use crate::picker::{Picked, Picker, PickerItem};
 use crate::sheet::{EntitySheet, EntitySheetEvent};
 
 mod codex_moves;
@@ -133,6 +133,8 @@ impl Workspace {
             SceneEditorEvent::Changed => self.schedule_save(window, cx),
             SceneEditorEvent::SelectionChanged => cx.notify(),
             SceneEditorEvent::OpenEntity(id) => self.open_entity(id.clone(), true, window, cx),
+            SceneEditorEvent::Create(create) => self.create_for(create, window, cx),
+            SceneEditorEvent::AddAlias(id, name) => self.add_alias(id, name, window, cx),
             SceneEditorEvent::AddToDictionary(word) => self.add_to_dictionary(word, cx),
             // Comments and findings are about scenes.
             SceneEditorEvent::AnnotationsChanged | SceneEditorEvent::Finding(_) => {}
@@ -150,6 +152,8 @@ impl Workspace {
             EntitySheetEvent::Changed => self.schedule_save(window, cx),
             EntitySheetEvent::SelectionChanged => cx.notify(),
             EntitySheetEvent::OpenEntity(id) => self.open_entity(id.clone(), true, window, cx),
+            EntitySheetEvent::Create(create) => self.create_for(create, window, cx),
+            EntitySheetEvent::AddAlias(id, name) => self.add_alias(id, name, window, cx),
             EntitySheetEvent::AddToDictionary(word) => self.add_to_dictionary(word, cx),
             // A note is based on no scene, so it is never stale.
             EntitySheetEvent::MarkUpToDate(_) => {}
@@ -169,7 +173,7 @@ impl Workspace {
 
     /// The note or folder the binder has selected, or, with nothing
     /// selected, the open note.
-    fn selected_in_notes(&self, cx: &App) -> Option<BinderRef> {
+    pub(super) fn selected_in_notes(&self, cx: &App) -> Option<BinderRef> {
         let item = match self.binder.read(cx).selected_item() {
             Some(row) => BinderRef::parse(&row.id),
             None => self.open.as_ref().map(|open| open.target.clone()),
@@ -179,7 +183,7 @@ impl Workspace {
 
     /// The note the commands for one apply to: the selected one, or the one
     /// that is open.
-    fn target_note(&self, cx: &App) -> Option<NotePath> {
+    pub(super) fn target_note(&self, cx: &App) -> Option<NotePath> {
         match self.selected_in_notes(cx) {
             Some(BinderRef::Note(path)) => Some(path),
             _ => self.open.as_ref().and_then(|open| open.note_path().cloned()),
@@ -242,34 +246,6 @@ impl Workspace {
             this.update_in(cx, |this, window, cx| this.on_focus_editor(&FocusEditor, window, cx)).ok();
         })
         .detach();
-    }
-
-    /// Pick one of the entity types (but `except`).
-    fn pick_type(
-        &mut self,
-        title: impl Into<SharedString>,
-        except: Option<&Slug>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-        then: impl Fn(&mut Self, Slug, &mut Window, &mut Context<Self>) + 'static,
-    ) {
-        let types = self.project.entity_types().filter(|(id, _)| Some(*id) != except);
-        let (types, items): (Vec<Slug>, Vec<PickerItem>) =
-            types.map(|(id, ty)| (id.clone(), PickerItem::new(ty.name.clone()))).unzip();
-        if types.is_empty() {
-            return self.report("Create a type first (New type…).".into(), cx);
-        }
-        let this = cx.entity().downgrade();
-        Picker::open(
-            title,
-            items,
-            move |ix, window, cx| {
-                let Some(kind) = types.get(ix).cloned() else { return };
-                this.update(cx, |this, cx| then(this, kind, window, cx)).ok(); // gone with its window
-            },
-            window,
-            cx,
-        );
     }
 
     // ---- Changing ----------------------------------------------------------
@@ -346,9 +322,6 @@ impl Workspace {
         let into = |folder: &&NotePath| **folder != moving && !folder.is_in(&moving);
         let folders = self.project.note_folders().into_iter().filter(into).cloned().map(Some);
         let places: Vec<Option<NotePath>> = std::iter::once(None).chain(folders).filter(|p| *p != here).collect();
-        if places.is_empty() {
-            return self.report("There is no other folder in Notes: make one first (New folder…).".into(), cx);
-        }
         let title = format!("Move “{}” to…", moving.name());
         self.pick_folder(title, places, window, cx, move |this, folder, _, cx| {
             this.move_note_into(&moving, folder.as_ref(), cx);
@@ -364,7 +337,8 @@ impl Workspace {
         }
     }
 
-    /// Pick one of `places`: folders of Notes, or (`None`) its top.
+    /// Pick one of `places`: folders of Notes, or (`None`) its top; or make
+    /// a folder.
     fn pick_folder(
         &mut self,
         title: String,
@@ -382,12 +356,25 @@ impl Workspace {
         });
         let items = items.collect();
         let this = cx.entity().downgrade();
-        Picker::open(
+        Picker::open_or_create(
             title,
             items,
-            move |ix, window, cx| {
-                let Some(place) = places.get(ix).cloned() else { return };
-                this.update(cx, |this, cx| then(this, place, window, cx)).ok(); // gone with its window
+            "New folder",
+            move |picked, window, cx| {
+                let picked = this.update(cx, |this, cx| {
+                    let place = match picked {
+                        Picked::Item(ix) => places.get(ix).cloned(),
+                        Picked::New(name) => match this.project.create_note_folder(None, &name) {
+                            Ok(folder) => Some(Some(folder)),
+                            Err(e) => return this.report_error(e, cx),
+                        },
+                    };
+                    if let Some(place) = place {
+                        this.notes_changed(cx);
+                        then(this, place, window, cx);
+                    }
+                });
+                picked.ok(); // gone with its window
             },
             window,
             cx,

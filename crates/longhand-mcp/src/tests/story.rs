@@ -1,4 +1,4 @@
-//! The story tools on the sample project of `crates/xtask/sample`: a
+//! The story tools on the sample project of `crates/longhand-core/sample`: a
 //! calendar of its own, events, facts and threads of every provenance, and
 //! two stale records.
 
@@ -17,7 +17,7 @@ fn story_harness() -> Harness {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("harbour");
     let project = Project::create(&root, "Harbour").unwrap();
-    copy_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../xtask/sample"), project.root());
+    copy_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../longhand-core/sample"), project.root());
     let manifest = root.join(longhand_core::manifest::MANIFEST_FILE);
     let mut table: toml::Table = fs::read_to_string(&manifest).unwrap().parse().unwrap();
     table.insert("timeline".into(), toml::Table::from_iter([("calendar".to_owned(), "calder".into())]).into());

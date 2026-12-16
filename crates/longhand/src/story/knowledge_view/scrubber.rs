@@ -12,7 +12,7 @@ use super::view_state::order_key;
 use super::{Colors, KnowledgeView, StepForward, StepBack, SwitchOrder};
 use crate::binder::StoryView;
 use crate::story::switcher::view_title;
-use crate::story::toolbar::header;
+use crate::story::toolbar::{header, new_button};
 
 impl KnowledgeView {
     pub(super) fn render_scrubber(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
@@ -54,10 +54,11 @@ impl KnowledgeView {
                 .text_color(if enabled { c.fg } else { c.muted.opacity(0.5) })
                 .when(enabled, |this| this.cursor_pointer().hover(|s| s.bg(c.hover)))
                 .child(Icon::new(icon).small())
-                .tooltip(crate::keys::tip(if forward {
-                    crate::keys::tooltip("Step forward", &StepForward, cx)
-                } else {
-                    crate::keys::tooltip("Step back", &StepBack, cx)
+                .tooltip(crate::keys::tip(match (forward, enabled) {
+                    (true, true) => crate::keys::tooltip("Step forward", &StepForward, cx),
+                    (false, true) => crate::keys::tooltip("Step back", &StepBack, cx),
+                    (true, false) => "This is the end of the story".into(),
+                    (false, false) => "This is the start of the story".into(),
                 }))
                 .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                     let step = if forward { this.step + 1 } else { this.step.saturating_sub(1) };
@@ -93,6 +94,7 @@ impl KnowledgeView {
             .gap_2()
             .border_b_0()
             .child(view_title(self.switcher.as_ref(), StoryView::Knowledge))
+            .child(new_button(StoryView::Knowledge, &self.focus, cx))
             .child(
                 h_flex()
                     .flex_none()
@@ -126,14 +128,16 @@ impl KnowledgeView {
             .child(
                 div()
                     .debug_selector(|| "knowledge-step-title".into())
-                    .flex_1()
                     .min_w_0()
                     .truncate()
                     .text_sm()
                     .font_semibold()
                     .child(title.unwrap_or_default()),
             )
-            .child(div().flex_none().text_xs().text_color(c.muted).child(details.join("  ·  ")));
+            // In what the title leaves.
+            .child(
+                div().flex_1().min_w_0().truncate().text_right().text_xs().text_color(c.muted).child(details.join("  ·  ")),
+            );
         // One tick per step, the current one raised; scenes are full
         // height and events short, so the two read apart without color.
         let ticks = steps.iter().enumerate().map(|(i, s)| {

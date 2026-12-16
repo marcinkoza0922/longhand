@@ -24,7 +24,7 @@ fn old_words(text: &str) -> Vec<&'static str> {
 }
 
 /// Panics with every text that has an old word.
-fn check(texts: impl IntoIterator<Item = String>) {
+pub fn check(texts: impl IntoIterator<Item = String>) {
     let mut checked = 0;
     let wrong: Vec<String> = texts
         .into_iter()

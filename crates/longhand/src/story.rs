@@ -24,6 +24,7 @@ use longhand_core::Slug;
 use longhand_core::story::{Event, Fact, RecordKind, RecordRef, Thread};
 
 use crate::binder::BinderRef;
+use crate::create::Create;
 
 /// What a story view or sheet asks of the workspace.
 #[derive(Debug, Clone)]
@@ -44,6 +45,8 @@ pub enum StoryEvent {
     /// Mark a stale record up to date (a record sheet's header button):
     /// restamp the scenes that changed.
     MarkUpToDate(RecordRef),
+    /// The writer typed the name of something new in a sheet's picker.
+    Create(Create),
     /// The view changed a mode worth remembering (order, lanes, scrubber
     /// position): persist the UI state.
     StateChanged,

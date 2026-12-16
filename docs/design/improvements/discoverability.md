@@ -1,78 +1,72 @@
-# Discoverability (milestone 20, planned)
+# Discoverability (milestone 20, done)
 
 The app shows what can be done from where the writer is, instead of
-expecting them to know a command's name.
+expecting them to know a command's name. What was decided is in the part of
+the design each belongs to; this is why, and what was settled on the way.
 
 ## Empty views with buttons
 
-**Today.** The thread graph says "New thread and New event in the command
-palette add them." The timeline's message talks about frontmatter, and is
-never seen in a new novel, which lists its one undated scene instead.
+**Before.** The thread graph said "New thread and New event in the command
+palette add them." The timeline's message talked about frontmatter, and was
+never seen in a new novel, which listed its one undated scene instead.
 
-**Plan.**
+**Now.** [One empty state for every place](../ui/README.md#empty-places):
+what it is for, the buttons that start it, and its section of the manual.
+The story views' headers have [**New**](../ui/views/story-switcher.md#new-in-the-header), since
+adding the second is as hard to find as the first.
 
-- One shared empty state for the story views, the bottom panel's tabs and
-  the inspector's sections: a sentence on what the place is for, one or two
-  buttons that do the first thing, and a link to the manual. No file names
-  or frontmatter.
-- The timeline shows its own above the Undated list while nothing is dated.
-- The story views' headers get **New ▾** (event, fact, thread, finding, as
-  fits the view), since adding the second is as hard to find as the first.
+**Settled.** A finding is about some text, and the Findings view has none
+selected. So **New finding…** there asks for the scene, opens it, and says
+to select the text and choose the command again.
 
 ## A palette that starts with what fits
 
-**Today.** Recently run commands come first, then every command by name. The
-first time, that is "About Longhand" and "Accept all marks of pass…".
-Commands that can't run where the writer is look like the others.
+**Before.** Recently run commands came first, then every command by name.
+The first time, that was "About Longhand" and "Accept all marks of pass…".
+Commands that couldn't run where the writer was looked like the others.
 
-**Plan.** With nothing typed, the list has three headed parts: **Recent**
-(at most five), **Suggested** for where the keyboard was (a short table per
-context: in a scene, Add comment, New scene, Find in Project, Switch editor
-view, Focus mode), then **All commands**. Commands that can't run there are
-dimmed and come last, also while typing. The workspace handles some commands
-only to say that nothing is selected, so availability needs a check of its
-own for those.
+**Now.** [Recent, Suggested, then All commands](../ui/keymaps.md#what-the-palette-lists),
+with the ones that can't run dimmed and last.
+
+**Settled.** A dimmed command can still be picked: it says where it works
+("“Move entry to group” works on an entry"), which teaches more than a row
+that does nothing. Exact short names (`:w`) win even when dimmed.
 
 ## No dead ends
 
-**Today.** In a scene's form, **Add…** under Threads is greyed out when the
-novel has no threads, with no reason given. POV in a novel with no entries
-offers only "None".
+**Before.** In a scene's form, **Add…** under Threads was greyed out when the
+novel had no threads, with no reason given. POV in a novel with no entries
+offered only "None".
 
-**Plan.** A picker for something the writer can create ends with a row that
-creates it: typing "Smugglers" offers **New thread “Smugglers”**, which makes
-it and picks it, without leaving the scene. It applies to POV, threads,
-participants, locations, events, Link to…, Move to group… and Move to
-folder…. A control that is still disabled says why in its tooltip.
+**Now.** [A picker makes what it doesn't list](../ui/keymaps.md#pickers-that-create),
+without leaving the scene. A control that is disabled says why in its
+tooltip.
+
+**Settled.**
+
+- POV, participants and a fact's characters make a character, a location
+  field a location, and a reference field the type it refers to. **Link
+  to…**, or a novel without that type, asks for the type after the name.
+- A scene isn't made this way ("Depicted in"): it needs a place in the
+  manuscript, so it is made there.
+- Types are made the same way, in the picker that asks for one.
 
 ## Add to Codex
 
-**Today.** New entry… starts from an empty name and leaves the scene for
-the new entry.
+**Before.** New entry… started from an empty name and left the scene for the
+new entry.
 
-**Plan.**
-
-- The editor's context menu, on a selection or a word that isn't linked, has
-  **Add “Lira Hale” to Codex…**. It asks for the type, the last one used
-  first, makes the entry and stays in the scene, where the name is
-  underlined at once.
-- **Another name for…** beside it adds the text to an entry's aliases.
-- A possessive ending and punctuation are left out of the name ("Lira’s" is
-  "Lira").
-- `Ctrl+Alt+E` with a selection does the same.
+**Now.** [**Add “Lira Hale” to Codex…** and **Another name for…**](../editor/entity-links.md#from-the-prose-to-the-codex)
+on a selection or a word, in every prose editor.
 
 ## A sample novel
 
-**Today.** A new writer starts with an empty novel and can't see what the
-Codex, the timeline or findings look like in use. The sample the development
-tools use (`crates/xtask/sample/`) isn't in the app.
+**Before.** A new writer started with an empty novel and couldn't see what
+the Codex, the timeline or findings look like in use. The sample the
+development tools use wasn't in the app.
 
-**Plan.** **Open the sample novel**, on the welcome screen and in the Help
-menu, opens a copy the writer can change freely, and that can be put back as
-it was. It is built into the app, and its sessions and deadline are moved to
-the present day, as `cargo xtask shot` does.
+**Now.** [**Open the sample novel**](../sample-novel.md), on the welcome
+screen and in the Help menu.
 
-**To settle.** Where the copy goes (proposed: the app's own data folder, so
-it doesn't ask); whether it is the tools' sample. That one has problems on
-purpose (an orphaned comment, stale records), so proposed: the same novel,
-with those only in the tools' copy.
+**Settled.** The copy goes in the app's own data folder, so it doesn't ask
+where. It is the tools' sample, without the problems that one has on purpose.

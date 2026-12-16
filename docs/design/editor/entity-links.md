@@ -25,3 +25,19 @@
   from the files. Through milestone 3 it is built in memory when a project
   opens, which takes milliseconds for a novel; it moves into the SQLite
   cache if full-text search (milestone 5) needs it there.
+
+## From the prose to the Codex
+
+The context menu on a selection, or on a word that isn't linked, has two
+commands (milestone 20):
+
+- **Add “Lira Hale” to Codex…** (`scene_editor::AddToCodex`) asks for the
+  type, makes the entry, and stays in the prose. `Ctrl+Alt+E` (New entry…)
+  does the same while a name is selected.
+- **Another name for…** (`scene_editor::AddAlias`) adds the text to the
+  `aliases` of an entry, which can be made there too.
+
+The name is linked at once. It is taken without a possessive ending or the
+punctuation and emphasis around it ("Lira’s," is "Lira"). Text over a line
+or 80 characters isn't a name, and neither command is offered for a name an
+entry already has. Both work in notes and entries too.

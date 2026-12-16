@@ -7,7 +7,8 @@ use longhand_core::entity::{EntityMeta, EntityType, FieldKind};
 use serde_json::Value;
 
 use super::{Choice, Control, EntitySheet, EntitySheetEvent, FocusFields, FocusProse, fields};
-use crate::picker::{Picker, PickerItem};
+use crate::create::Create;
+use crate::picker::{Picked, Picker, PickerItem};
 
 impl EntitySheet {
     pub(super) fn name_edited(&mut self, cx: &mut Context<Self>) {
@@ -141,28 +142,39 @@ impl EntitySheet {
             None => format!("{}: choose an entry…", fields::humanize(&def.key)),
         };
         let multiple = def.multiple;
+        let (what, create) = self.cards.types.new_entry(def.to.as_ref().map(Slug::as_str));
         let this = cx.entity().downgrade();
-        Picker::open(
+        Picker::open_or_create(
             placeholder,
             items,
+            create,
             move |picked, _, cx| {
-                let Some(target) = targets.get(picked).cloned() else { return };
-                this.update(cx, |sheet, cx| {
-                    let ids = match (target, multiple) {
-                        (Some(id), true) => {
-                            let mut ids = sheet.ref_ids(ix);
-                            ids.push(id);
-                            ids
-                        }
-                        (target, _) => target.into_iter().collect(),
-                    };
-                    sheet.set_refs(ix, ids, cx);
-                })
-                .ok();
+                let set = this.update(cx, |sheet, cx| match picked {
+                    Picked::Item(picked) => {
+                        let Some(target) = targets.get(picked).cloned() else { return };
+                        sheet.put_ref(ix, target, multiple, cx);
+                    }
+                    Picked::New(name) => {
+                        let this = cx.entity().downgrade();
+                        cx.emit(EntitySheetEvent::Create(Create::new(what, name, move |id, _, cx| {
+                            let set = this.update(cx, |sheet, cx| sheet.put_ref(ix, Some(id.to_string()), multiple, cx));
+                            set.ok(); // closed since
+                        })));
+                    }
+                });
+                set.ok(); // gone with its window
             },
             window,
             cx,
         );
+    }
+
+    /// Point a reference field to an entry: add it to a list, else replace
+    /// what is there (`None` clears it).
+    fn put_ref(&mut self, ix: usize, target: Option<String>, multiple: bool, cx: &mut Context<Self>) {
+        let mut ids = if multiple { self.ref_ids(ix) } else { Vec::new() };
+        ids.extend(target);
+        self.set_refs(ix, ids, cx);
     }
 
     /// The display name of a type, from any card of that type.

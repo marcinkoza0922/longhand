@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::{Disableable as _, WindowExt as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Error;
 use longhand_core::import::{self, ImportPlan, ImportSummary, scrivener};
@@ -111,7 +112,13 @@ impl LonghandApp {
                 .w(px(640.))
                 .child(preview.clone())
                 .footer(DialogFooter::new().child(DialogClose::new().trigger(|button| button.label("Cancel"))).child(
-                    DialogAction::new().child(Button::new("scrivener-ok").primary().label("Import…").disabled(empty)),
+                    DialogAction::new().child(
+                        Button::new("scrivener-ok")
+                            .primary()
+                            .label("Import…")
+                            .disabled(empty)
+                            .when(empty, |button| button.tooltip("The project has no chapters to import")),
+                    ),
                 ))
                 .on_ok(move |_, window, cx| {
                     let (title, plan, source) = {

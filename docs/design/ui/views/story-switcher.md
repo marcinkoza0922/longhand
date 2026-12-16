@@ -60,6 +60,16 @@ way in and a dropdown between them. Designed 2026-12-14, from the
 - **Recent items and the "Go to anything" picker** list each view by name
   ("Story › Timeline"), so a view is still one step from the picker.
 
+## New in the header
+
+Beside the dropdown is **New ▾** (milestone 20), with what the view shows:
+an event or a scene in the timeline, a fact or an event in Knowledge, a
+thread or an event in Threads. Findings has one thing to make, so it is a
+plain button, **New…**; Progress has none.
+
+In Knowledge the step's title keeps its room in a narrow window, and its
+chapter and date are cut short instead.
+
 ## Settled while building
 
 - **One header** (`story::toolbar::header`) with the dropdown first, then

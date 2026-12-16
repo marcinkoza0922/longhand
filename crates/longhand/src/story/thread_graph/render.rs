@@ -11,6 +11,7 @@ use super::layout::{NODE_W, Rect, Selection};
 use super::model::EventInfo;
 use super::paint::paint_graph;
 use super::{CONTEXT, Colors, GUTTER_W, HEADER_H, ThreadGraph, ticks};
+use crate::empty_state::{Empty, Room};
 use crate::story::colors::thread_color;
 
 impl Render for ThreadGraph {
@@ -46,13 +47,7 @@ impl Render for ThreadGraph {
         let area = div().id("thread_graph_area").size_full().relative().overflow_hidden();
         let graph = self.model.graph.clone();
         if graph.lanes.is_empty() {
-            return root(
-                area.flex()
-                    .items_center()
-                    .justify_center()
-                    .text_color(c.muted)
-                    .child("No threads or events yet. New thread and New event in the command palette add them."),
-            );
+            return root(area.child(Empty::Threads.render(Room::View, cx)));
         }
 
         let lane_colors: Vec<Hsla> = (self.model.lanes.iter())

@@ -2,9 +2,12 @@
 //! hover cards, pickers and the inspector.
 
 use std::collections::BTreeMap;
+use std::ops::Deref;
 use std::rc::Rc;
 
 use longhand_core::{Project, Slug};
+
+use crate::create::Types;
 
 /// What a view needs to show an entity without the project.
 #[derive(Debug, Clone, PartialEq)]
@@ -20,8 +23,26 @@ pub struct EntityCard {
     pub summary: String,
 }
 
-/// All entities, by id.
-pub type Cards = Rc<BTreeMap<Slug, EntityCard>>;
+/// All entities, by id, and the types there are.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Cards {
+    cards: Rc<BTreeMap<Slug, EntityCard>>,
+    pub types: Types,
+}
+
+impl Cards {
+    pub fn new(cards: BTreeMap<Slug, EntityCard>, types: Types) -> Self {
+        Self { cards: Rc::new(cards), types }
+    }
+}
+
+impl Deref for Cards {
+    type Target = BTreeMap<Slug, EntityCard>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.cards
+    }
+}
 
 /// Cards for every entity in the project.
 pub fn cards(project: &Project) -> Cards {
@@ -49,7 +70,7 @@ pub fn cards(project: &Project) -> Cards {
             },
         );
     }
-    Rc::new(out)
+    Cards::new(out, Types::of(project))
 }
 
 /// The first non-heading paragraph of `prose`, at most ~300 characters.
