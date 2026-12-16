@@ -26,7 +26,7 @@ pub(super) const SUGGESTED: &[(&str, &[&str])] = &[
     ("Outline", &["workspace::NewScene", "manuscript_view::FilterScenes", "manuscript_view::SortByColumn", "workspace::OpenCorkboard", "workspace::MoveTo"]),
     ("ReadingPage", &["manuscript_view::NextScene", "manuscript_view::PreviousScene", "workspace::OpenCorkboard", "workspace::OpenOutline"]),
     ("RecordSheet", &["workspace::RenameItem", "workspace::OpenTimeline", "workspace::OpenKnowledge", "workspace::OpenThreads"]),
-    ("Progress", &["workspace::SetSessionGoal", "progress::FocusGoals", "workspace::FocusEditor"]),
+    ("Progress", &["workspace::SetSessionGoal", "progress::FocusGoals", "workspace::ToggleRevisionProgress", "workspace::SetRevisionGoal", "workspace::FocusEditor"]),
     ("Manual", &["picker::Manual", "workspace::KeyboardReference"]),
     ("TypeEditor", &["workspace::NewEntity", "workspace::NewEntityType"]),
     // A note with a template's fields is drawn as an entry is.

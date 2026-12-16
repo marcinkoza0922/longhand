@@ -191,6 +191,15 @@ impl Workspace {
             | "workspace::RecolorRevisionPass"
             | "workspace::DeleteRevisionPass" => (!self.pass_infos().is_empty(), "once there is a revision pass"),
             "workspace::StopRevisionPass" => (self.revision_pass.is_some(), "during a revision pass"),
+            "workspace::NextSceneReview" => (self.active_pass().is_some(), "during a revision pass"),
+            "workspace::FinishSceneReview" => (
+                self.active_pass().is_some() && self.open_scene_id().is_some(), "in a scene during a revision pass",
+            ),
+            "workspace::ReopenSceneReview" => (
+                self.active_pass().zip(self.open_scene_id())
+                    .is_some_and(|(pass, scene)| self.project.scene_review(scene, &pass.id).is_some()),
+                "in a scene reviewed in the active pass",
+            ),
             "workspace::NextSearchResult" | "workspace::PreviousSearchResult" => {
                 (self.has_search_results(cx), "after a search in Find in Project")
             }

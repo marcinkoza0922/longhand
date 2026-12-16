@@ -12,6 +12,30 @@ use crate::project::scenes::parse_scene;
 use crate::{Error, Project, Slug};
 
 impl Project {
+    pub(super) fn refresh_reviews(&mut self, changes: &mut ExternalChanges) {
+        use crate::project::reviews::{REVIEWS_DIR, SceneReviews};
+
+        let dir = self.root.join(REVIEWS_DIR);
+        let mut problems = Vec::new();
+        let listed = files_with_extension(&dir, "jsonl", &mut problems);
+        self.report_listing(problems);
+        let ids: HashSet<&Slug> = listed.iter().map(|(id, _)| id).collect();
+        let before = self.reviews.len();
+        self.reviews.retain(|id, _| ids.contains(id));
+        changes.reviews = before != self.reviews.len();
+        for (id, path) in listed {
+            if self.disk.check(&path) == Seen::Changed && let Some(text) = self.read_or_report(&path) {
+                let (reviews, issues) = SceneReviews::read(&text, &path);
+                self.replace_problems(&path, issues);
+                if self.reviews.get(&id) != Some(&reviews) {
+                    self.reviews.insert(id, reviews);
+                    changes.reviews = true;
+                }
+            }
+        }
+        self.forget_problems_of_missing_files(&dir);
+    }
+
     pub(super) fn refresh_manifest(&mut self, changes: &mut ExternalChanges) {
         let path = self.root.join(MANIFEST_FILE);
         if self.disk.check(&path) != Seen::Changed {

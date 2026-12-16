@@ -122,6 +122,9 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
                 "-",
                 "Start Revision Pass…",
                 "Stop Revision Pass",
+                "Finish Scene Review",
+                "Reopen Scene Review",
+                "Next Scene to Review",
                 "Manage Passes >",
                 "-",
                 "Review",
@@ -138,6 +141,11 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
             ["Accept Proposal", "Reject Proposal", "Undo Agent Task…"]
         );
         assert_eq!(labels(submenu(find(&menus, "Story Tools"), "Findings")).len(), 7, "the six commands on findings");
+        assert_eq!(
+            labels(submenu(find(&menus, "Story Tools"), "Progress Options")),
+            ["Switch Word and Revision Progress", "Set Daily Revision Goal…", "Choose Revision Scope…",
+                "Show or Hide Writing Streak", "Show or Hide Projected Finish"],
+        );
         let help = labels(find(&menus, "Help"));
         assert_eq!(help, ["Manual", "Search the Manual…", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand"]);
 

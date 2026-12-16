@@ -24,7 +24,9 @@ that have changed since are marked "● stale".
 Click **Story Tools** in the binder to open the timeline the first time.
 Click the view name at the left of its header to switch views. You can
 also pick a view directly from the **Story Tools** menu, including
-[Progress](goals.md#the-progress-view) to see your word counts and goals.
+[Progress](goals.md#the-progress-view) to see your word counts and goals
+or [track revision](goals.md#revision-progress). Resolving or dismissing
+a finding saves the active pass in its file, even on a day with no edits.
 
 | View | Key |
 |---|---|

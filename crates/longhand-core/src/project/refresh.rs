@@ -49,6 +49,7 @@ pub struct ExternalChanges {
     pub threads: BTreeSet<Slug>,
     /// Findings, or the places of their passages.
     pub findings: BTreeSet<Slug>,
+    pub reviews: bool,
     pub notes: BTreeSet<NotePath>,
     /// The folders in `notes/`.
     pub note_folders: bool,
@@ -213,6 +214,7 @@ impl Project {
         changes.facts = self.refresh_records::<Fact>();
         changes.threads = self.refresh_records::<Thread>();
         self.refresh_findings(&mut changes);
+        self.refresh_reviews(&mut changes);
         self.refresh_notes(&mut changes);
         changes.proposals = self.disk.proposals_changed(&self.root.join(crate::proposal::PROPOSALS_DIR));
         self.disk.finish();

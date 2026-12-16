@@ -61,6 +61,7 @@ fn full_manifest() -> Manifest {
             extra: toml::Table::new(),
         },
         revision: RevisionSettings {
+            retired_ids: Vec::new(),
             passes: vec![RevisionPass {
                 id: slug("dialogue"),
                 name: "Dialogue".into(),

@@ -69,15 +69,15 @@ fn a_session_ends_after_half_an_hour_idle() {
 #[test]
 fn lines_are_as_in_the_design() {
     let mut s = Session::start(at("2026-12-14T09:02:11Z"), Some(500));
-    s.record("dockside", 0, 980);
+    s.record("dockside", 0, 1190);
+    s.record("dockside", 1190, 980);
     s.record("customs-house", 0, 130);
-    s.added += 210;
-    s.removed += 210;
     s.touch(at("2026-12-14T10:15:40Z"));
-    assert_eq!(
-        s.to_line(),
-        r#"{"start":"2026-12-14T09:02:11Z","end":"2026-12-14T10:15:40Z","added":1320,"removed":210,"scenes":{"customs-house":130,"dockside":980},"goal":500}"#
-    );
+    assert_eq!(serde_json::from_str::<Session>(&s.to_line()).unwrap(), s);
+    let legacy = r#"{"start":"2026-12-14T09:02:11Z","end":"2026-12-14T10:15:40Z","added":1320,"removed":210,"scenes":{"customs-house":130,"dockside":980},"goal":500}"#;
+    s.changes.clear();
+    assert_eq!(s.to_line(), legacy);
+    assert_eq!(serde_json::from_str::<Session>(legacy).unwrap(), s);
     let plain = Session::start(at("2026-12-14T09:02:11Z"), None);
     assert_eq!(
         plain.to_line(),

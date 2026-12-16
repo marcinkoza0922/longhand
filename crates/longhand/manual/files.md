@@ -25,6 +25,7 @@ This version opens single novels in **format 4** and [series](structure.md#writi
 | `annotations/<scene>.jsonl` | Comments, suggestions, link overrides, revision marks, reminders, cuts and scene versions, one per line. |
 | `proposals/<id>.toml` | Changes agents proposed to your Codex and story, waiting for review. |
 | `stats/sessions.jsonl` | Your writing sessions, one per line. |
+| `stats/reviews/<scene>.jsonl` | Dated decisions to [finish or reopen a review](revision.md#reviewing-a-scene), with the pass ID and a hash of the reviewed text. |
 | `snapshots.jsonl` | [Named drafts](#snapshots-and-backups), one per line, with each draft’s ID, date, commit and omitted files. |
 | `exports/` | Files you exported (see [Import and export](export.md#the-exports-folder)). It is in `.gitignore`, so exports aren't versioned. |
 | `notes/` | Your [notes](notes.md), in Markdown or plain text, in folders as you like. |

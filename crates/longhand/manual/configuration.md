@@ -374,6 +374,8 @@ name = "Pass 2 – dialogue"
 color = "thread-3"
 ```
 
+Longhand keeps deleted pass IDs in `[revision] retired_ids` so a new pass
+with the same name starts with its own [progress](goals.md#revision-progress).
 See [Revision passes](revision.md#revision-passes).
 
 ### The project's [export]

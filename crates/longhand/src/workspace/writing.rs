@@ -59,6 +59,7 @@ impl Clock {
 
 /// The writing session state of a workspace.
 pub(super) struct Writing {
+    pub(super) progress: progress::revision::Settings,
     pub(super) clock: Clock,
     /// Local days are this zone's.
     pub(super) tz: TimeZone,
@@ -81,10 +82,10 @@ pub(super) struct Writing {
 }
 
 impl Writing {
-    pub(super) fn new() -> Self {
+    pub(super) fn new(progress: progress::revision::Settings) -> Self {
         let idle_after = Duration::try_from(stats::IDLE).unwrap_or_default();
         Self {
-            clock: Clock::System, tz: TimeZone::system(), running: None, next_goal: None, idle: None, idle_after,
+            progress, clock: Clock::System, tz: TimeZone::system(), running: None, next_goal: None, idle: None, idle_after,
             manual_goal: false, finished: BTreeMap::new(), by_scene: BTreeMap::new(), announced: BTreeSet::new(),
         }
     }
@@ -152,10 +153,11 @@ impl Workspace {
             self.info = None;
         }
         if let Some(session) = &mut self.writing.running {
-            session.record(scene, before, after);
+            session.record_in_pass(scene, before, after, self.revision_pass.as_deref());
         }
         let today = stats::local_date(self.writing.clock.now(cx), &self.writing.tz);
-        if let Some(goal) = self.active_goals().daily.filter(|g| *g > 0).and_then(|g| i64::try_from(g).ok())
+        if !self.writing.progress.revision
+            && let Some(goal) = self.active_goals().daily.filter(|g| *g > 0).and_then(|g| i64::try_from(g).ok())
             && previous < goal && self.today_words(cx) >= goal
             && self.writing.announced.insert((today, self.open_book().cloned()))
         {
@@ -262,6 +264,9 @@ impl Workspace {
     }
 
     pub(super) fn goal_status(&self, cx: &App) -> Option<(String, String, bool)> {
+        if self.writing.progress.revision {
+            return Some(self.revision_goal_status(cx));
+        }
         let session = self.writing.running.as_ref();
         let goal = session.map_or_else(|| self.next_session_goal(), |s| s.goal.filter(|g| *g > 0));
         let words = session.map_or(0, Session::net);
@@ -302,7 +307,10 @@ impl Workspace {
 
     fn progress_data(&self, cx: &App) -> progress::Data {
         let now = self.writing.clock.now(cx);
-        progress::Data::build(&self.project, self.writing.running.as_ref(), now, self.writing.tz.clone())
+        progress::Data::build(
+            &self.project, self.writing.running.as_ref(), now, self.writing.tz.clone(),
+            self.writing.progress.clone(), self.active_pass(),
+        )
     }
 
     /// A Progress view, for the Story document (`story_doc`).

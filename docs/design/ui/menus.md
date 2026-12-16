@@ -102,10 +102,13 @@ Thread, New Calendar · Edit Type, Move Entry to Group…, Mark Reviewed
 (`Ctrl+Alt+V K`), Threads (`Ctrl+Alt+V G`), Findings (`Ctrl+Alt+V F`), Progress
 (`Ctrl+Alt+V P`), Open Story Tools View… · Findings ▸ New Finding from
 Selection…, Add Selection to Finding…, Dismiss…, Resolve, Reopen, Delete… ·
-Set Session Goal….
+Set Session Goal… · Progress Options ▸ Switch Word and Revision Progress,
+Set Daily Revision Goal…, Choose Revision Scope…, Show or Hide Writing
+Streak, Show or Hide Projected Finish.
 
 **Revise.** Move Selection to Cuts, Save Scene Version…, Scene Cuts…
-(`Ctrl+K C`) · Start Revision Pass (`Ctrl+K P`), Stop Revision Pass, Manage
+(`Ctrl+K C`) · Start Revision Pass (`Ctrl+K P`), Stop Revision Pass, Finish
+Scene Review, Reopen Scene Review, Next Scene to Review, Manage
 Passes ▸ Accept All Marks of Pass…, Rename Pass…, Recolor Pass…, Delete
 Pass… · Review (`Ctrl+Shift+R`), Spelling and Grammar (`Ctrl+Shift+D`),
 Proposals ▸ Accept (`Ctrl+Alt+A`), Reject (`Ctrl+Alt+X`), Undo Agent Task….

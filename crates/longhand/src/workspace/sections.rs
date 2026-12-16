@@ -153,6 +153,9 @@ impl Workspace {
         self.prompt(heading, detail, id.to_string(), "Change ID", move |this, new, _, cx| {
             let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
             this.project.change_section_id(&id, &new).map_err(|e| e.to_string())?;
+            if this.writing.progress.book.as_ref() == Some(&id) {
+                this.writing.progress.book = Some(new.clone());
+            }
             let moved = |item: &BinderRef| (item == &BinderRef::Section(id.clone())).then(|| BinderRef::Section(new.clone()));
             if let Some(open) = &mut this.pane.open
                 && let Some(target) = moved(&open.target)

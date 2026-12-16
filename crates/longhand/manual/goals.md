@@ -110,7 +110,47 @@ status bar. Progress shows the following information.
 - each chapter with its words and goal;
 - your last 20 sessions.
 
-You can edit the goals there; they are saved to `longhand.toml`.
+Choose **Words** to edit these goals. Longhand saves them to
+`longhand.toml`. Click **Streak** or **Projected finish** in the header
+to hide or show each one.
+
+## Revision progress
+<!-- keywords: rewrite, revision goal, scenes reviewed, findings resolved, words cut, daily target -->
+
+Choose **Revision** in Progress to count a day of editing. For example,
+to check three scenes a day for dialogue, follow these steps.
+
+1. Click **Start revision pass…** and pick or create *Dialogue*. This
+   starts the [pass](revision.md#revision-passes) in the editor too.
+2. In a series, leave **Whole project** selected or choose one book.
+3. Click **Daily goal…** or press {progress::FocusGoals}. Choose
+   **Scenes reviewed**, enter `3` and confirm. Leave the number blank
+   to show a count without a target.
+4. Choose **Next scene to review**. After reading, choose **Revise →
+   Finish Scene Review** ({workspace::FinishSceneReview}), even if you
+   didn’t change a word. Use **Revise → Next Scene to Review** to continue.
+
+The status bar follows your daily revision goal. Click it to return to
+Progress. The list puts scenes still to check first. Click any scene to
+open it. A **Changed** scene keeps its credit but comes up again for
+[another look](revision.md#reviewing-a-scene). **Reopen Scene Review**
+removes the credit.
+
+For a continuity pass, try **Findings resolved** instead. A finding with
+passages in two books counts once for the project and appears in either
+book. Reopening removes it from the total. Dismissals have a separate
+count. With no active pass you see findings across all passes.
+
+**Words between saves** shows gains, cuts and the net change together.
+If you cut 800 words and add 200 before saving, that save counts as 600
+removed. Moving, splitting and merging scenes earn no words. **All saves**
+includes writing outside the pass. A dash means an older session lacks
+the detail to calculate the figure, or a scene ID in that session is
+no longer in the project. Try **Whole project** for those totals.
+
+Choose **Words** again to return to your writing goals. Switching views
+leaves the pass active until you stop it. Longhand remembers these display
+choices and the daily revision goal on this device for this project.
 
 <!-- m7: check against implementation -->
 ## Goals and agents

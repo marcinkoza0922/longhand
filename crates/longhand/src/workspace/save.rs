@@ -322,6 +322,7 @@ impl Workspace {
             story_view: Some(self.story_doc.views.last.key().to_owned()),
             manuscript_view: Some(self.manuscript_doc.last.key().to_owned()),
             revision_pass: self.revision_pass.clone(),
+            progress: self.writing.progress.clone(),
             session: self.writing.running.clone(),
             export: self.export_state.clone(),
             search: self.search.ui_state(cx),

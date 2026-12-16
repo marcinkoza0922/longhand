@@ -336,6 +336,16 @@ pub const MENUS: &[Menu] = &[
             },
             SEP,
             cmd("Set Session Goal…", "workspace::SetSessionGoal"),
+            Item::Submenu {
+                label: "Progress Options",
+                items: &[
+                    cmd("Switch Word and Revision Progress", "workspace::ToggleRevisionProgress"),
+                    cmd("Set Daily Revision Goal…", "workspace::SetRevisionGoal"),
+                    cmd("Choose Revision Scope…", "workspace::ChooseRevisionScope"),
+                    cmd("Show or Hide Writing Streak", "workspace::ToggleProgressStreak"),
+                    cmd("Show or Hide Projected Finish", "workspace::ToggleFinishProjection"),
+                ],
+            },
         ],
     },
     Menu {
@@ -347,6 +357,9 @@ pub const MENUS: &[Menu] = &[
             SEP,
             cmd("Start Revision Pass…", "workspace::StartRevisionPass"),
             cmd("Stop Revision Pass", "workspace::StopRevisionPass"),
+            cmd("Finish Scene Review", "workspace::FinishSceneReview"),
+            cmd("Reopen Scene Review", "workspace::ReopenSceneReview"),
+            cmd("Next Scene to Review", "workspace::NextSceneReview"),
             Item::Submenu {
                 label: "Manage Passes",
                 items: &[

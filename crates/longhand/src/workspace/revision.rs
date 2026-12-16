@@ -17,6 +17,8 @@ use crate::editor::SceneEditor;
 use crate::editor::revision::{PassInfo, pass_color};
 use crate::picker::{Picked, Picker, PickerItem};
 
+mod progress;
+
 actions!(
     workspace,
     [
@@ -44,7 +46,7 @@ impl Workspace {
     }
 
     /// The active pass, if it still exists.
-    fn active_pass(&self) -> Option<&longhand_core::manifest::RevisionPass> {
+    pub(super) fn active_pass(&self) -> Option<&longhand_core::manifest::RevisionPass> {
         self.project.revision_pass(self.revision_pass.as_deref()?)
     }
 
@@ -69,12 +71,20 @@ impl Workspace {
         }
         self.beside_dirty = true;
         self.inspector_dirty = true;
+        self.refresh_progress(cx);
         self.persist_ui_state(cx);
         cx.notify();
     }
 
     /// Make `pass` the active pass (`None` stops marking).
     pub(super) fn set_active_pass(&mut self, pass: Option<String>, cx: &mut Context<Self>) {
+        // Don't assign unsaved changes to the next pass.
+        if self.open_scene_id().is_some() && pass != self.revision_pass {
+            self.save_now(cx);
+            if !matches!(self.pane.save_state, super::SaveState::Saved) {
+                return self.report("Save the scene before changing passes.".into(), cx);
+            }
+        }
         self.revision_pass = pass;
         self.revision_changed(cx);
     }
@@ -412,7 +422,8 @@ impl Workspace {
 
     /// Register the revision commands on the workspace's root element.
     pub(super) fn revision_actions(div: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
-        div.on_action(cx.listener(Self::on_start_revision_pass))
+        Self::progress_actions(div, cx)
+            .on_action(cx.listener(Self::on_start_revision_pass))
             .on_action(cx.listener(Self::on_stop_revision_pass))
             .on_action(cx.listener(Self::on_accept_all_marks))
             .on_action(cx.listener(Self::on_rename_revision_pass))

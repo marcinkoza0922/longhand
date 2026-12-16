@@ -20,6 +20,11 @@ impl Project {
     /// Replace the revision passes and write `longhand.toml`.
     pub fn set_revision_passes(&mut self, passes: Vec<RevisionPass>) -> Result<()> {
         let mut revision = self.manifest.revision.clone();
+        for old in &revision.passes {
+            if !passes.iter().any(|p| p.id == old.id) && !revision.retired_ids.contains(&old.id) {
+                revision.retired_ids.push(old.id.clone());
+            }
+        }
         revision.passes = passes;
         self.change_section("revision", |m| &m.revision, &revision)
     }
@@ -31,7 +36,9 @@ impl Project {
         let name = name.trim();
         let base = Slug::from_title(name).ok_or_else(|| Error::Invalid(format!("“{name}” can't name a pass")))?;
         let passes = self.revision_passes();
-        let id = Slug::unique(base, |s| passes.iter().any(|p| &p.id == s));
+        let id = Slug::unique(base, |s| {
+            passes.iter().any(|p| &p.id == s) || self.manifest.revision.retired_ids.contains(s)
+        });
         let color = next_pass_color(passes).to_owned();
         let mut passes = passes.to_vec();
         passes.push(RevisionPass { id: id.clone(), name: name.to_owned(), color, extra: Default::default() });
