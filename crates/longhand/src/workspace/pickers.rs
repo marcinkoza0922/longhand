@@ -54,7 +54,7 @@ impl Workspace {
         entries.extend(self.project.notes().map(|(path, _)| (BinderRef::Note(path.clone()), note_item(path))));
         let views = ManuscriptView::ALL.map(|v| (v, PickerItem::new(v.path()).detail("Manuscript view")));
         entries.extend(views.map(|(v, item)| (BinderRef::Manuscript(v), item)));
-        entries.extend(StoryView::ALL.map(|v| (BinderRef::View(v), PickerItem::new(v.path()).detail("Story view"))));
+        entries.extend(StoryView::ALL.map(|v| (BinderRef::View(v), PickerItem::new(v.path()).detail("View"))));
         let (targets, mut items): (Vec<BinderRef>, Vec<PickerItem>) = entries.into_iter().unzip();
         // Then the manual's sections, after the novel's own items.
         let (sections, manual): (Vec<String>, Vec<PickerItem>) = super::manual::manual_items(false, cx).into_iter().unzip();
@@ -108,7 +108,7 @@ impl Workspace {
                     BinderRef::EntityType(id) => {
                         PickerItem::new(self.project.entity_type(id)?.name.clone()).detail("Type")
                     }
-                    BinderRef::View(view) => PickerItem::new(view.path()).detail("Story view"),
+                    BinderRef::View(view) => PickerItem::new(view.path()).detail("View"),
                     BinderRef::Manuscript(view) => PickerItem::new(view.path()).detail("Manuscript view"),
                     BinderRef::Note(path) if self.exists(&target) => note_item(path),
                     BinderRef::Group(_)
@@ -238,7 +238,7 @@ impl Workspace {
             BinderRef::Entity(id) => self.project.entity(id).map(|e| e.meta().name.clone()),
             BinderRef::EntityType(id) => self.project.entity_type(id).map(|t| format!("{} (type)", t.name)),
             BinderRef::Group(_) | BinderRef::EntityGroup { .. } => None,
-            BinderRef::Story => Some("Story".to_owned()),
+            BinderRef::Story => Some(StoryView::DOCUMENT.to_owned()),
             BinderRef::View(view) => Some(view.path()),
             BinderRef::Manuscript(view) => Some(view.path()),
             BinderRef::Calendar(id) => self.project.calendars().get(id).map(|c| format!("{} (calendar)", c.name)),

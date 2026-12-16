@@ -55,7 +55,7 @@ impl Workspace {
             Some(Doc::Progress(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Import(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Manuscript(doc)) => doc.focus(window, cx),
-            None => {}
+            None => self.focus.focus(window, cx),
         }
     }
 
@@ -140,12 +140,10 @@ impl Render for Workspace {
         // The focused view can go away (the binder opened another item while
         // focus was in the old one); keys would then reach nothing.
         if window.focused(cx).is_none() {
-            match &self.pane.open {
-                Some(_) => self.on_focus_editor(&FocusEditor, window, cx),
-                None => self.focus.focus(window, cx),
-            }
+            self.focus_open(window, cx);
         }
         self.sync_bottom_panel(cx);
+        self.sync_selection(window, cx);
         let counts = self.word_counts(cx);
         let main = self.render_columns(&counts, window, cx);
         let root = Self::finding_actions(Self::story_doc_actions(v_flex().id("workspace"), cx), cx);

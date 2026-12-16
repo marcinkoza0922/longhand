@@ -59,9 +59,12 @@ impl Workspace {
     }
 
     pub(super) fn on_send_selection(&mut self, _: &SendSelectionToNotes, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.prose_selection(window, cx).nonblank {
+            return self.report("Select prose to send to the Inbox.".into(), cx);
+        }
         let Some(editor) = self.prose_editor(cx) else { return };
         let text = editor.read(cx).text(cx);
-        let selection = text.get(editor.read(cx).selection(cx)).unwrap_or_default();
+        let selection = text.get(editor.read(cx).passage_range(cx)).unwrap_or_default();
         if let Err(e) = self.append_inbox(&self.note_heading(cx), selection, window, cx) {
             self.report(e.into(), cx);
         }

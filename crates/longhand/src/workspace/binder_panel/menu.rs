@@ -90,7 +90,7 @@ pub(super) fn row_menu(menu: PopupMenu, row: &SharedString, levels: &Levels, emp
             .menu("Threads", Box::new(OpenThreads))
             .menu("Findings", Box::new(OpenFindings))
             .menu("Progress", Box::new(OpenProgress))
-            .menu("Open Story view…", Box::new(OpenStoryView))
+            .menu("Open Story Tools view…", Box::new(OpenStoryView))
             .separator()
             .menu("Set session goal…", Box::new(SetSessionGoal)),
         _ if *row == binder::EVENTS.id() => menu.menu("New event…", Box::new(NewEvent)),

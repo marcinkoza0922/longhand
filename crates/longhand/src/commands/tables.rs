@@ -63,7 +63,7 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("workspace::OpenKnowledge", "Open the knowledge matrix"),
     ("workspace::OpenThreads", "Open the thread graph"),
     ("workspace::OpenFindings", "Open findings"),
-    ("workspace::OpenStoryView", "Open Story view…"),
+    ("workspace::OpenStoryView", "Open Story Tools view…"),
     ("workspace::OpenCorkboard", "Open the corkboard"),
     ("workspace::OpenOutline", "Open the outline"),
     ("workspace::OpenReading", "Read the manuscript"),
@@ -203,6 +203,7 @@ pub(super) const TITLES: &[(&str, &str)] = &[
 /// Commands that aren't listed: ones that only make sense from a key.
 pub(super) const HIDDEN: &[&str] = &[
     "picker::PickToSide",
+    "picker::PromptCreate",
     "timeline_view::SelectNext",
     "timeline_view::SelectPrevious",
     "timeline_view::SelectFirst",
@@ -358,6 +359,7 @@ pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
     ("workspace::MoveToCodex", &["promote", "make entity", "canon", "character"]),
     ("workspace::MoveToNotes", &["move entity to notes", "demote", "not canon"]),
     ("workspace::MoveToGroup", &["move entity to group", "main character", "minor character", "folder", "category"]),
+    ("workspace::OpenStoryView", &["story", "open story view", "timeline", "knowledge", "threads", "findings", "progress"]),
     ("workspace::OpenTimeline", &["chronology", "calendar", "events", "dates"]),
     ("workspace::OpenKnowledge", &["who knows what", "secrets", "reveals"]),
     ("workspace::OpenFindings", &["plot holes", "contradictions", "inconsistencies", "problems", "continuity", "issues"]),

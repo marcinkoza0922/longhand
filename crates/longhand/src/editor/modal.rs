@@ -144,6 +144,9 @@ enum Pending {
 #[derive(Default)]
 pub(super) struct Modal {
     pub(super) mode: Mode,
+    /// A forward motion stores its last character under the block caret.
+    /// A range made by dragging the mouse already ends after it.
+    forward_motion: Option<Range<usize>>,
     count: Option<usize>,
     operator: Option<Operator>,
     pending: Option<Pending>,
@@ -285,7 +288,21 @@ impl SceneEditor {
         } else {
             (head..anchor + char_len(&self.text, anchor), true)
         };
+        self.modal.forward_motion = (head > anchor).then(|| range.clone());
         self.state.update(cx, |state, cx| state.set_selected_range_with_direction(range, reversed, cx));
+    }
+
+    /// A block cursor alone is a caret. In Select mode even one
+    /// character is explicit, and a forward selection includes its head.
+    pub(crate) fn passage_range(&self, cx: &App) -> Range<usize> {
+        let range = self.selection(cx);
+        match self.modal.mode {
+            Mode::Select => self.selected_span(cx),
+            Mode::Normal if self.modal.forward_motion.as_ref() == Some(&range) && flavor(cx) == Some(Flavor::Helix) => {
+                self.selected_span(cx)
+            }
+            Mode::Normal | Mode::Insert => range,
+        }
     }
 
     /// The selected text range, including both ends.
@@ -315,6 +332,9 @@ impl SceneEditor {
 
     /// Called when the input's selection changed.
     pub(super) fn modal_selection_changed(&mut self, cx: &mut Context<Self>) {
+        if self.modal.forward_motion.as_ref() != Some(&self.selection) {
+            self.modal.forward_motion = None;
+        }
         self.clamp_cursor(cx);
     }
 

@@ -18,7 +18,7 @@ All interview questions are resolved. Known technical risks are listed under
 - [Version control](version-control/README.md): automatic commits, remotes, images and large files.
 - [UI](ui/README.md): layout, startup, the views, keymaps, themes and help.
 - [Import and export](import-export/README.md): manuscripts, the project archive, Scrivener, DOCX and ODT import.
-- [Improvements](improvements/README.md) covers milestones 18 to 29 and the [novelist’s review](improvements/novelist-review.md) of what to improve next.
+- [Improvements](improvements/README.md) covers milestones 18 to 41, their dependencies and the [novelist’s review](improvements/novelist-review.md).
 - [The sample novel](sample-novel.md): a novel under way to look around in, shared with the development tools (milestone 20, done).
 - [Risks](risks.md): technical risks and how each turned out.
 - [Backlog](backlog.md): changes asked for that still need design.
@@ -41,7 +41,7 @@ All interview questions are resolved. Known technical risks are listed under
 
 ### Scope
 
-- One novel per project. A shared series bible is out of scope for now.
+- One novel by default. [Milestone 32](improvements/multiple-manuscripts.md) proposes an optional manuscript level for books that share a Codex.
 - Linux is the primary platform; macOS may follow.
 - English only for now, for spelling and grammar.
 
@@ -54,7 +54,30 @@ All interview questions are resolved. Known technical risks are listed under
 - Version control: `gix` (pure-Rust git).
 - Cache: SQLite.
 
-## Milestones (proposed)
+## Planned milestones
+
+Milestones 0 to 30 are complete. Start with snapshots and backups
+in milestone 31. The [order of work](improvements/README.md#order-of-work)
+shows which later milestones can move independently.
+
+| # | Milestone | What the writer can do |
+|---|---|---|
+| 31 | [Snapshots and backups](improvements/snapshots-and-backups.md) | Name a draft, compare it, open a copy and see when and where the last backup was made. |
+| 32 | [One project, several manuscripts](improvements/multiple-manuscripts.md) | Add a manuscript level for a series, share the Codex and export each book separately. |
+| 33 | [Draft formatting](improvements/draft-formatting.md) | Change fonts, sizes, colors and paragraph formatting, highlight passages and reuse named styles. |
+| 34 | [Chapter and scene templates](improvements/chapter-and-scene-templates.md) | Choose chapter headings and scene breaks, including styles for different points of view. |
+| 35 | [Revision progress](improvements/revision-progress.md) | Count scenes reviewed, findings resolved and words cut. |
+| 36 | [Submissions](improvements/submissions.md) | Preview a sample by chapter or word limit, save presets and record what went out. |
+| 37 | [Returned drafts](improvements/returned-drafts.md) | Compare a returned DOCX with the draft sent and review comments and edits against the current prose. |
+| 38 | [Renaming from the Codex](improvements/codex-renaming.md) | Review changes to mentions of a renamed character, place or other entry. |
+| 39 | [Research and history](improvements/research-and-history.md) | Browse research in the binder and follow a document’s history across renames. |
+| 40 | [Fetch and merge](improvements/fetch-and-merge.md) | Preview incoming work and resolve differences before changing the project. |
+| 41 | [Book layout](improvements/book-layout.md) | Design a print edition and preview the PDF produced by Typst. |
+
+## Completed milestones
+
+The original plan and the decisions made as each milestone shipped follow.
+Deferrals describe the position at the time.
 
 | # | Milestone | Contents |
 |---|---|---|
@@ -67,9 +90,9 @@ All interview questions are resolved. Known technical risks are listed under
 | 6 | Story views | Calendars, timeline, knowledge matrix, thread graph, staleness; their MCP tools (`get_timeline`, `get_knowledge`, `get_threads`, `upsert_event`, `upsert_fact`, `upsert_thread`, `list_stale`) — *done* (a thread graph drawn to scale, with zoom, moves to milestone 10; long values in the inspector's detail rows are cut off instead of wrapping, for milestone 7) |
 | 7 | Polish | Themes (the ones kitty, Ghostty and Helix all ship, theme picker, user import), manual, stats and goals, revision passes, focus mode, typewriter scrolling, typographic autocorrect, paragraph spacing in the prose editor, wrapping long values in the inspector — *done* |
 | 8 | Interchange | The manuscript model; export to Markdown, DOCX and ODT (Standard Manuscript Format), EPUB 3, PDF (Typst, book or manuscript); the `.longhand` project archive and desktop integration; Scrivener import; DOCX and Markdown import with an assisted split — *done* (parts in the structure, imported footnotes and comments, and History, remotes and adding images are unscheduled) |
-| 9 | Version control | History tab (per-document and whole-project history, diffs, restore, undo an agent task), remotes and push through the system `git`, adding research and images (WebP/JPEG, downscaling), the list of large files ([milestone 9](version-control/milestone-9.md)) — *done* (following a renamed file's history, fetching and merging from the remote, and showing `research/` in the binder are unscheduled) |
+| 9 | Version control | History tab (per-document and whole-project history, diffs, restore, undo an agent task), remotes and push through the system `git`, adding research and images (WebP/JPEG, downscaling), the list of large files ([milestone 9](version-control/milestone-9.md)) — *done* (see [Research and history](improvements/research-and-history.md) and [Fetch and merge](improvements/fetch-and-merge.md) for follow-ups) |
 | 10 | Thread graph to scale | A second spacing for the thread graph, along story time: axis breaks for long empty stretches, sub-rows for crowded lanes, zoom, a calendar axis ([Thread graph](ui/views/thread-graph.md#to-scale-milestone-10)) — *done* |
-| 11 | Menus, settings and search | The menu bar with every command and its keys, Open Recent, Close Project, About, the editor's context menu, a clickable status bar ([Menus](ui/menus.md)); the writer's settings page with fuzzy search over names and keywords, and `[startup]` ([Settings](ui/settings.md)); the novel's settings in a dialog from the binder ([Novel settings](ui/novel-settings.md)); keywords for Search the manual and the palette ([Help](ui/help.md)); find and replace across the novel ([Find and replace](editor/find-replace.md)); the manual on the welcome screen — *done* (names that follow the Codex are still to be planned, in [Find and replace](editor/find-replace.md)) |
+| 11 | Menus, settings and search | The menu bar with every command and its keys, Open Recent, Close Project, About, the editor's context menu, a clickable status bar ([Menus](ui/menus.md)); the writer's settings page with fuzzy search over names and keywords, and `[startup]` ([Settings](ui/settings.md)); the novel's settings in a dialog from the binder ([Novel settings](ui/novel-settings.md)); keywords for Search the manual and the palette ([Help](ui/help.md)); find and replace across the novel ([Find and replace](editor/find-replace.md)); the manual on the welcome screen — *done* (see [Renaming from the Codex](improvements/codex-renaming.md) for milestone 38) |
 | 12 | Key bindings | Changing single key bindings in Settings: every command and its keys, find by key, conflicts, reset, written to `keymap.toml` ([Keymaps](ui/keymaps.md#the-key-binding-editor-milestone-12)) — *done* (a sequence ending in Enter, and Escape, are still bound by hand in `keymap.toml`) |
 | 13 | Page and panels | The writing area as a centred sheet on a desk, with `page`, `desk` and `page_border` theme colors derived for every theme; collapse buttons on the binder and inspector, rails to reopen them, dragging to collapse, panel sizes kept between runs ([Page and panels](ui/page-and-panels.md)) — *done* |
 | 14 | Story views and findings | One Story document with a dropdown of views (Timeline, Knowledge, Threads, Findings, Progress) and one Story row in the binder ([Where the story views live](ui/views/story-switcher.md)); findings: plot holes, loose ends, contradictions and other problems, as records with anchored passages, a Findings view, marks in the prose, the writer's own findings, and the agent's tools and `find_problems` prompt, which never suggest fixes ([Findings](ui/views/findings.md)) — *done* |
@@ -88,3 +111,4 @@ All interview questions are resolved. Known technical risks are listed under
 | 27 | Planning a long novel | Shared scene filters and gaps between matches, compact cards, a thread legend and a choice of outline columns ([Planning a long novel](improvements/planning-a-long-novel.md)) — *done* |
 | 28 | Story continuity | POV and reader knowledge in the scene inspector, a preview of changes before moving scenes and a comparison of stale facts with their sources ([Story continuity](improvements/story-continuity.md)) — *done* |
 | 29 | Writing and Reviewing layouts | Two arrangements per novel for panels, marks, line length and spacing. Keep the passage in view when switching ([Writing and Reviewing layouts](improvements/layouts.md)) — *done* |
+| 30 | Binder and menus | Reopen hidden panels from View, see which commands need a selection, add items where they belong and find Story Tools ([Binder and menus](improvements/binder-and-menus.md)) — *done* |

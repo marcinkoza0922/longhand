@@ -67,6 +67,9 @@ Kinds:
     instead.
   - Saving new prose re-attaches the scene's annotations in memory the
     same way; the editor then saves them with their exact ranges.
+- New comments and suggestions require selected prose in the active scene.
+  The prompt quotes the passage as displayed, while the anchor and the
+  replacement field keep the source text. Replies still work at the cursor.
 - In the editor, a comment's range gets a faint background and a gutter
   icon; a suggestion shows its replacement struck-through-and-inserted on
   hover, with **Apply** and **Reject**. Annotations for the open scene are

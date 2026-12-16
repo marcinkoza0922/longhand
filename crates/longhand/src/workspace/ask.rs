@@ -63,23 +63,26 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         input.select_all(cx);
-        // Enter in the input and the dialog's OK can both fire; act once.
+        // Enter can fire both the input event and the dialog's OK. Only
+        // the first may submit and close, or we'd close the picker below.
         let done = Rc::new(Cell::new(false));
         let run = {
             let input = input.clone();
             move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
                 if done.replace(true) {
-                    return;
+                    return false;
                 }
                 match submit(this, input.value(cx), window, cx) {
                     Ok(()) => this.notice = None,
                     Err(message) => this.report(message.into(), cx),
                 }
+                true
             }
         };
         let run = Rc::new(run);
-        // Closing the dialog from Enter in its input doesn't go through the
-        // dialog's own close path, which would restore focus; do it here.
+        // Restore focus immediately on Enter even when the dialog's OK
+        // already started closing it. Otherwise the next key is lost
+        // while the dialog plays its exit animation.
         // Several lines: Enter is a new line, and only Ctrl+Enter submits.
         let previous_focus = window.focused(cx);
         let multi_line = matches!(input, prompt::PromptBox::Text(_));
@@ -89,8 +92,9 @@ impl Workspace {
                 if let InputEvent::PressEnter { secondary, .. } = event
                     && (*secondary || !multi_line)
                 {
-                    run(this, window, cx);
-                    window.close_dialog(cx);
+                    if run(this, window, cx) {
+                        window.close_dialog(cx);
+                    }
                     if let Some(focus) = &previous_focus {
                         focus.focus(window, cx);
                     }
@@ -116,7 +120,15 @@ impl Workspace {
                 .child(
                     v_flex()
                         .gap_2()
-                        .child(div().text_sm().text_color(muted).child(detail.clone()))
+                        .child(
+                            div()
+                                .id("prompt-detail")
+                                .max_h(px(120.))
+                                .overflow_y_scroll()
+                                .text_sm()
+                                .text_color(muted)
+                                .child(detail.clone()),
+                        )
                         .child(input.element()),
                 )
                 .footer(
@@ -135,8 +147,7 @@ impl Workspace {
                         .child(DialogAction::new().child(Button::new("prompt-ok").primary().label(ok))),
                 )
                 .on_ok(move |_, window, cx| {
-                    this.update(cx, |this, cx| run(this, window, cx)).ok();
-                    true
+                    this.update(cx, |this, cx| run(this, window, cx)).unwrap_or(true)
                 })
         });
     }

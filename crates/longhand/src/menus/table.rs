@@ -273,7 +273,7 @@ pub const MENUS: &[Menu] = &[
         ],
     },
     Menu {
-        name: "&Story",
+        name: "&Story Tools",
         items: &[
             cmd("New Entry…", "workspace::NewEntity"),
             cmd("New Type…", "workspace::NewEntityType"),
@@ -292,7 +292,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Threads", "workspace::OpenThreads"),
             cmd("Findings", "workspace::OpenFindings"),
             cmd("Progress", "workspace::OpenProgress"),
-            cmd("Open Story View…", "workspace::OpenStoryView"),
+            cmd("Open Story Tools View…", "workspace::OpenStoryView"),
             SEP,
             Item::Submenu {
                 label: "Findings",

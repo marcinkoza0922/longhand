@@ -19,7 +19,7 @@ pub const UNPLACED: BinderRef = BinderRef::Group("unplaced");
 pub const CODEX: BinderRef = BinderRef::Group("codex");
 /// The Codex's last row.
 pub const CALENDARS: BinderRef = BinderRef::Group("calendars");
-/// The Story row's groups.
+/// The Story Tools row's groups.
 pub const EVENTS: BinderRef = BinderRef::Group("events");
 pub const FACTS: BinderRef = BinderRef::Group("facts");
 pub const THREADS: BinderRef = BinderRef::Group("threads");
@@ -201,11 +201,11 @@ fn codex_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool, em
     (!filtering || !rows.is_empty()).then(|| TreeItem::new(CODEX.id(), "Codex").expanded(true).children(rows))
 }
 
-/// The Story row and the records under it, in groups: events in story
+/// The Story Tools row and the records under it, in groups: events in story
 /// order, facts, threads and findings (open first). `None` when the filter
 /// leaves nothing of it.
 fn story_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) -> Option<TreeItem> {
-    let whole = !filtering || hit("Story");
+    let whole = !filtering || hit(StoryView::DOCUMENT);
     // A group with the items the filter leaves: every item if it matches
     // the group's own name. Without a filter an empty group is a plain row,
     // whose menu makes the first record.
@@ -240,7 +240,8 @@ fn story_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) ->
     .into_iter()
     .flatten()
     .collect();
-    (whole || !groups.is_empty()).then(|| TreeItem::new(BinderRef::Story.id(), "Story").expanded(filtering).children(groups))
+    let matched = whole || !groups.is_empty() || StoryView::ALL.iter().any(|view| hit(view.label()));
+    matched.then(|| TreeItem::new(BinderRef::Story.id(), StoryView::DOCUMENT).expanded(filtering).children(groups))
 }
 
 /// Notes, with its folders and what is in them. `None` when the filter

@@ -70,19 +70,21 @@ The binder lists, from the top:
 - **Manuscript**: the parts, chapters and scenes, in reading order, each with its word count;
 - **Unplaced scenes**, if there are any;
 - **Codex**: the types (Characters, Locations, …), each with its [groups](codex.md#groups) and entries, then the calendars. A type that came with the novel is listed once it [has an entry](codex.md#types-with-no-entries); see [The Codex](codex.md);
-- **Story**: the events in story order, the facts, the threads and the findings, in groups; see [The story](story.md);
+- [**Story Tools**](story.md) opens Timeline, Knowledge, Threads, Findings and Progress. Expand it to see events, facts, threads and findings in groups.
 - **Notes**, under a line: your own notes and folders, which the story doesn't depend on; see [Notes](notes.md).
 
 The Manuscript and Codex headings and their icons have a [color each](appearance.md#thread-colors-and-other-signals). Parts, chapters, types and groups use the ordinary text color, with heavier type for higher levels.
 
 What an agent wrote from scenes that have changed since is marked "● stale", and a collapsed group says how many it holds. The **Findings** group says how many are open.
 
-Selecting a scene, a Codex entry or a note opens it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens the type's editor. Clicking the name of a chapter or a part opens it [to read as one page](planning.md#reading-a-chapter-or-the-whole-novel), and **Manuscript** opens [the corkboard, the outline or the whole novel](planning.md#the-manuscript-document), whichever you used last. The **Story** row's name opens [the Story document](story.md#the-story-document). A click on the chevron beside any of them shows what is in it instead, and clicking a group or anything in one opens [the view that shows it](story.md#the-story-document). Every other group expands wherever you click it.
+Selecting a scene, a Codex entry or a note opens it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens the type's editor. Clicking the name of a chapter or a part opens it [to read as one page](planning.md#reading-a-chapter-or-the-whole-novel), and **Manuscript** opens [the corkboard, the outline or the whole novel](planning.md#the-manuscript-document), whichever you used last. Click [**Story Tools**](story.md#switching-views) to return to the last view you used. A click on the chevron beside any of them shows what is in it instead, and clicking a group or anything in one opens [the view that shows it](story.md#switching-views). Every other group expands wherever you click it.
 
 ### Adding from the binder
 <!-- keywords: plus button, new, create, insert -->
 
-Point at a row that can hold something and a **+** appears at its right; the selected row always has one. It adds to that row, whatever is selected: a scene to a chapter, a chapter to a part, an entry to a type or a group, a note to a folder. Where there is a choice, as on Manuscript, Codex, Story and Notes, it opens a short menu. The **+** at the top of the binder is always there and offers everything.
+Point at a row that can hold something to see its **+**. A selected row that can hold something always shows it. Click **+** to add to that row, even if a different one is selected. A chapter gets a scene, a part gets a chapter and a character group gets a character. On Manuscript, Story Tools, Notes and note folders you can choose what to add from a short menu.
+
+On **Codex**, **+** opens [New entry…](codex.md#entries) directly. Pick a type, make one or choose **Calendar**.
 
 ### Dragging
 <!-- keywords: drag and drop, move, reorder, rearrange, mouse -->
@@ -100,7 +102,12 @@ Rest on a collapsed row to open it, or near the top or bottom of the binder to s
 
 ### The right-click menu
 
-Right-click a row for the commands that apply to it: **Open to the side**, in [the other pane](getting-started.md#two-documents-side-by-side); new scene, chapter or part, rename, move to, change ID, move up or down, merge a scene with the next, delete; for entries, events, facts and threads also **Mark reviewed** and **Mark up to date**, for entries, **Edit type** and **Move to group…**, for findings, **Dismiss…**, **Resolve** and **Reopen**; on the Story row, opening each view; and on its groups, creating events, facts or threads. The menu of **Codex** has new entries, types and calendars, and **Show empty types**, and the rows of **Notes** have [the commands for notes](notes.md#making-and-arranging-notes).
+Right-click a row for its commands. **Open to the side** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). In the manuscript you can create, rename, change an ID, move, merge with the next scene or delete.
+
+- Entries, events, facts and threads offer **Mark reviewed** and **Mark up to date**. Entries also offer **Edit type** and **Move to group…**.
+- **Codex** offers **New entry…** and **Show empty types**.
+- **Story Tools** opens each view. Its groups let you create events, facts and threads. Right-click a finding to dismiss, resolve or reopen it.
+- The rows of **Notes** have [their own commands](notes.md#making-and-arranging-notes).
 
 ### Moving around the binder
 <!-- keywords: navigate, arrow keys, keyboard navigation -->
@@ -131,7 +138,7 @@ The inspector shows the details of what is open. With a story view, the corkboar
 
 - **Scene**: a form for the scene's **Title**, **Status**, **POV** (choose from the Codex, [make a character](keyboard.md#making-what-isnt-listed), or open the one it has) and **Synopsis**, and under **More** its **Goal**, **Time** and **Threads**. Changes apply as you make them and are saved with the scene.
   - The **Goal** is how many words the scene should have, or empty for none; the words it has are shown against it.
-  - **Time** is written as text, such as `14 March 1182` or `after the-wedding + 2d`, or [chosen in a panel](story.md#choosing-a-date) with the button beside it. The date it means is shown under the field; see [The story](story.md#times).
+  - **Time** is written as text, such as `14 March 1182` or `after the-wedding + 2d`, or [chosen in a panel](story.md#choosing-a-date) with the button beside it. The date it means is shown under the field; see [Story Tools](story.md#times).
   - **Threads** are chips: click one to open the thread, × to take the scene out of it, **Add…** to pick another or make one.
   - A field that some scene of the novel uses is always shown, in every scene, so once you set one goal you never have to look for it. **More** stays open until you choose **Less**.
 - [**Continuity**](story.md#continuity-in-a-scene) compares what the POV character and reader know, with links to where they learned it.

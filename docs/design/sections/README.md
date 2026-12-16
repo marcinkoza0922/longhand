@@ -26,13 +26,12 @@ binder.
 
 ## The binder
 
-- **Order**: Manuscript, Unplaced scenes (if any), Codex, Story, Notes.
+- **Order**: Manuscript, Unplaced scenes (if any), Codex, Story Tools, Notes.
   A [line](notes.md#in-the-binder) sets Notes apart from the rest.
-  Story keeps its events, facts, threads and findings
-  ([Where the story views live](../ui/views/story-switcher.md)); its
-  calendars move to the Codex.
+  [Story Tools](../ui/views/story-switcher.md) groups events, facts,
+  threads and findings. Calendars live in the Codex.
 - **Icons**: each section's row has its own icon: an open book for the
-  Manuscript, a library for the Codex, a notebook for Notes; Story has a
+  Manuscript, a library for the Codex, a notebook for Notes; Story Tools has a
   route. Entity types show the `icon` their file names: any Lucide icon, or
   a plain set of shapes when it isn't one.
 - **Colors**: the Manuscript's and the Codex's rows have a text color each,

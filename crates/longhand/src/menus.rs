@@ -159,7 +159,8 @@ fn command_item(label: &str, command: &str, checked: bool, cx: &App) -> Option<M
         crate::commands::NEW_SECTION => format!("New {}", crate::commands::LowestLevel::name(cx)).into(),
         _ => label.to_owned().into(),
     };
-    Some(MenuItem::Action { name, action, os_action: None, checked, disabled: false })
+    let disabled = crate::editor::ProseSelection::shown(cx).lacks(command).is_some();
+    Some(MenuItem::Action { name, action, os_action: None, checked, disabled })
 }
 
 /// Open Recent's items: the projects opened last, or a note that there are none.

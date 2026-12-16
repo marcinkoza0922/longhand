@@ -6,6 +6,10 @@ Chapter. Before this, chapters were the only level: parts were in the design
 but never built. **Built in milestone 16**; what was settled on the way is at
 the end.
 
+[Milestone 32](../improvements/multiple-manuscripts.md) proposes a role
+for the outer level to let a project contain several manuscripts.
+Existing levels named Book continue to work as described here.
+
 ## The schema
 
 In `longhand.toml`, from the top level down:

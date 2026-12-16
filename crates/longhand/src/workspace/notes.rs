@@ -225,7 +225,7 @@ impl Workspace {
     }
 
     fn on_new_note_from_template(&mut self, _: &NewNoteFromTemplate, window: &mut Window, cx: &mut Context<Self>) {
-        self.pick_type("New note with the fields of…", None, window, cx, |this, kind, window, cx| {
+        self.pick_type("New note with the fields of…", super::create::Choices::Entities, window, cx, |this, kind, window, cx| {
             let name = this.project.entity_type(&kind).map_or_else(String::new, |ty| ty.name.to_lowercase());
             this.ask_note_name(&format!("New note with {name} fields"), Some(kind), window, cx);
         });

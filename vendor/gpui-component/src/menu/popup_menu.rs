@@ -1696,6 +1696,8 @@ impl PopupMenu {
                         .when(!show_link_icon, |this| {
                             this.child(
                                 div()
+                                    // longhand: let window tests click the actual item by label.
+                                    .debug_selector(|| format!("menu-item-{label}"))
                                     .flex_1()
                                     .min_w(px(0.))
                                     .overflow_hidden()

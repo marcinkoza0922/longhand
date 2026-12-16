@@ -33,6 +33,10 @@ Each is marked with a `// longhand:` comment.
    would take (`Window::is_action_available_in`), as native menus validate
    their items. Files: `src/menu/popup_menu.rs`, `src/menu/app_menu_bar.rs`
    (`AppMenu::build_popup_menu`).
+   On dismissal the popup restores focus once. The bar no longer takes
+   focus back after a command has moved it away from a hidden panel.
+   Debug selectors on menu names and item labels let window tests click
+   them regardless of the font.
 3. **Opening from the keyboard.** `AppMenuBar::open(ix)`, `close()` and
    `is_open()`. A menu opened by `open`, or reached with Left and Right,
    starts with its first enabled item selected (`select_first`,

@@ -91,7 +91,7 @@ impl SceneEditor {
 
     /// Whether the editor's text, rather than an input inside the editor
     /// (the search panel), has focus.
-    pub(super) fn text_focused(&self, window: &Window, cx: &App) -> bool {
+    pub(crate) fn text_focused(&self, window: &Window, cx: &App) -> bool {
         self.state.read(cx).focus_handle(cx).is_focused(window)
     }
 

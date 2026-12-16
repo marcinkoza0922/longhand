@@ -25,9 +25,10 @@ impl Workspace {
         let focus = window.focused(cx).unwrap_or_else(|| self.focus.clone());
         // What Review has selected may be older than the project.
         self.sync_bottom_panel(cx);
+        let selection = self.prose_selection(window, cx);
         let mut listed: Vec<(Command, Option<&'static str>)> = (commands::all(cx).into_iter())
             .map(|command| {
-                let lacks = self.command_lacks(&command, &focus, window, cx);
+                let lacks = selection.lacks(command.name).or_else(|| self.command_lacks(&command, &focus, window, cx));
                 (command, lacks)
             })
             .collect();
@@ -99,9 +100,6 @@ impl Workspace {
     fn lacks(&self, name: &str, window: &Window, cx: &App) -> Option<&'static str> {
         let target = || self.target(cx);
         let (has, needs) = match name {
-            "scene_editor::AddComment" | "scene_editor::AddSuggestion" => {
-                (self.has_passage(cx), "on some text in a scene")
-            }
             // With no scene open it asks which.
             "workspace::NewFinding" => {
                 (self.annotated_editor().is_none() || self.has_passage(cx), "on some text in a scene")
@@ -119,10 +117,6 @@ impl Workspace {
             "workspace::JumpToReminder" | "workspace::DismissReminder" => {
                 (self.reminder(cx).is_some(), "in a scene with a reminder")
             }
-            "workspace::MoveToCuts" => (
-                self.annotated_editor().is_some_and(|editor| !editor.read(cx).selection(cx).is_empty()),
-                "with prose selected in a scene",
-            ),
             "workspace::ShowCuts" => (
                 self.annotated_editor().is_some_and(|e| e.read(cx).annotations().iter().any(|(a, _)| a.is_cut())),
                 "in a scene with cuts or alternate versions",
@@ -130,10 +124,6 @@ impl Workspace {
             "workspace::ContinueReading" | "workspace::EditNextScene" | "workspace::EditPreviousScene" => {
                 (self.pane.reading.is_some(), "while editing a scene in Read")
             }
-            "workspace::SendSelectionToNotes" => (
-                self.prose_editor(cx).is_some_and(|editor| !editor.read(cx).selection(cx).is_empty()),
-                "with prose selected",
-            ),
             "workspace::UndoBinder" => (!self.binder_undo.is_empty(), "after moving or deleting a binder item"),
             "workspace::RenameItem" | "workspace::DeleteItem" => {
                 let finding = |item: &BinderRef| name == "workspace::DeleteItem" && matches!(item, BinderRef::Finding(_));
@@ -217,7 +207,7 @@ impl Workspace {
         (!has).then_some(needs)
     }
 
-    /// Whether there is text in the open scene to comment on.
+    /// Whether a finding has a passage (a selection or word at the cursor).
     fn has_passage(&self, cx: &App) -> bool {
         self.annotated_editor().is_some_and(|editor| editor.read(cx).annotation_range(cx).is_some())
     }

@@ -1,5 +1,5 @@
 //! What the binder's rows, and whatever can be open in the editor area, are
-//! called: [`BinderRef`], and the views of the Story document.
+//! called: [`BinderRef`], and the views of the Story Tools document.
 
 use gpui_kit::SharedString;
 use longhand_core::Slug;
@@ -23,10 +23,10 @@ pub enum BinderRef {
         group: Slug,
     },
     Entity(Slug),
-    /// The Story row: the Story document, at the view shown last
+    /// The Story Tools row: the Story Tools document, at the view shown last
     /// (`docs/design/ui/views/story-switcher.md`).
     Story,
-    /// The Story document at one of its views (not rows of the binder).
+    /// The Story Tools document at one of its views (not rows of the binder).
     View(StoryView),
     /// The Manuscript document at one of its views: the whole novel, from the
     /// Manuscript row (`docs/design/ui/views/manuscript.md`).
@@ -48,7 +48,7 @@ pub enum BinderRef {
     NoteFolder(NotePath),
 }
 
-/// The views of the Story document, in the order its dropdown lists them.
+/// The views of the Story Tools document, in the order its dropdown lists them.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum StoryView {
     #[default]
@@ -62,6 +62,7 @@ pub enum StoryView {
 }
 
 impl StoryView {
+    pub const DOCUMENT: &'static str = "Story Tools";
     pub const ALL: [StoryView; 5] = [Self::Timeline, Self::Knowledge, Self::Threads, Self::Findings, Self::Progress];
 
     pub fn key(self) -> &'static str {
@@ -89,9 +90,9 @@ impl StoryView {
     }
 
     /// The view by its full name, where it stands among other things (the
-    /// pickers): "Story › Timeline".
+    /// pickers): "Story Tools › Timeline".
     pub fn path(self) -> String {
-        format!("Story › {}", self.label())
+        format!("{} › {}", Self::DOCUMENT, self.label())
     }
 }
 
@@ -195,12 +196,12 @@ impl BinderRef {
         groups.into_iter().find(|group| group.id() == id).or_else(|| Self::parse(id))
     }
 
-    /// Whether this is the Story row or one under it.
+    /// Whether this is the Story Tools row or one under it.
     pub fn in_story(&self) -> bool {
         *self == Self::Story || self.story_view().is_some()
     }
 
-    /// The view of the Story document that shows this row of the Story
+    /// The view of the Story Tools document that shows this row of the Story
     /// section: a group, or a record in it.
     pub fn story_view(&self) -> Option<StoryView> {
         if *self == EVENTS || matches!(self, Self::Event(_)) {

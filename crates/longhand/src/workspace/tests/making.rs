@@ -119,6 +119,7 @@ fn a_selected_name_goes_to_the_codex_from_the_scene(cx: &mut TestAppContext) {
     select(&workspace, 0.."Lira’s".len(), cx);
     cx.dispatch_action(NewEntity);
     cx.run_until_parked();
+    assert!(!testing::rows(cx).contains(&"Calendar".to_owned()));
     answer("character", cx);
     assert_eq!(entry(&workspace, "lira", cx).name, "Lira");
     assert_eq!(open_id(&workspace, cx), SCENE);
@@ -174,6 +175,15 @@ fn link_to_makes_an_entry_and_links_the_text(cx: &mut TestAppContext) {
     answer("character", cx);
     assert_eq!(linked_at(&workspace, 6, cx).as_deref(), Some("tobin-hale"));
     assert!(entry(&workspace, "tobin-hale", cx).aliases.is_empty(), "only there");
+}
+
+#[gpui::test]
+fn a_calendar_cannot_be_a_note_template(cx: &mut TestAppContext) {
+    let (_dir, _root, _workspace, cx) = setup_with_root(cx);
+    cx.dispatch_action(crate::workspace::notes::NewNoteFromTemplate);
+    cx.run_until_parked();
+    let choices = testing::rows(cx);
+    assert!(choices.contains(&"Character".to_owned()) && !choices.contains(&"Calendar".to_owned()));
 }
 
 #[gpui::test]

@@ -4,7 +4,7 @@ An agent reads the novel and finds **plot holes, loose ends,
 contradictions, unexplained plot points** and similar problems, and links
 every passage involved, **without suggesting fixes**. The writer decides
 what to do with each. Findings are a story record of their own, listed in
-the Story document's Findings view ([Where the story views
+the Story Tools document's Findings view ([Where the story views
 live](story-switcher.md)) and marked in the prose. Designed 2026-12-14,
 from the [Backlog](../../backlog.md).
 
@@ -78,10 +78,10 @@ note = "Mara reads it on the fourteenth."
   file and shown to agents), **Resolve**, **Reopen**, and **Delete**
   (asks first, and says that an agent may raise a deleted finding again;
   a dismissed one it won't). Each is a command in the palette and the
-  Story menu, applied to the selected finding (in the view, the binder, or
+  Story Tools menu, applied to the selected finding (in the view, the binder, or
   the passage under the cursor).
 - **The writer's own findings.** "New finding from selection" (the
-  editor's context menu and the Story menu) asks for a kind and a summary
+  editor's context menu and the Story Tools menu) asks for a kind and a summary
   and makes a finding with that passage, author `human`; "Add selection to
   finding…" picks an open finding to add a passage to, or makes the first.
   With no scene open, as in the Findings view, New finding asks which scene,

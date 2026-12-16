@@ -10,14 +10,65 @@ use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind};
 
 use super::{Doc, Workspace};
 use crate::binder::BinderRef;
-use crate::editor::SceneEditor;
+use crate::editor::{ProseSelection, SceneEditor};
 use crate::editor::annotations::{AddComment, AddSuggestion, ReplyToComment, excerpt};
 use crate::inspector::{AnnotationList, AnnotationRequest};
 
-/// How much of the annotated text a prompt quotes.
+/// How much of the annotated text a reply prompt quotes.
 const QUOTE_CHARS: usize = 60;
 
+struct Passage {
+    editor: Entity<SceneEditor>,
+    range: std::ops::Range<usize>,
+    source: String,
+    quote: String,
+}
+
+impl Passage {
+    fn attach(&self, note: Annotation, ws: &Workspace, cx: &mut App) -> Result<(), String> {
+        let editor = self.editor.read(cx);
+        if ws.annotated_editor().as_ref() != Some(&self.editor)
+            || editor.passage_range(cx) != self.range
+            || editor.text(cx).get(self.range.clone()) != Some(self.source.as_str())
+        {
+            return Err("The passage changed. Select the text again.".into());
+        }
+        self.editor.update(cx, |editor, cx| editor.add_annotation(note, Some(self.range.clone()), cx));
+        Ok(())
+    }
+}
+
 impl Workspace {
+    /// A title field, search box or other pane can have its own selection.
+    pub(super) fn prose_selection(&self, window: &Window, cx: &App) -> ProseSelection {
+        self.prose_editor(cx)
+            .filter(|e| e.read(cx).text_focused(window, cx))
+            .map(|e| e.read(cx).selected_prose(cx))
+            .unwrap_or_default()
+    }
+
+    /// Leave the menu's state alone while it has borrowed the keyboard.
+    pub(super) fn sync_selection(&self, window: &Window, cx: &mut Context<Self>) {
+        if self.focus.contains_focused(window, cx) {
+            let selection = self.prose_selection(window, cx);
+            if selection != ProseSelection::shown(cx) {
+                cx.set_global(selection);
+                App::notify(cx, self.inspector.entity_id());
+            }
+        }
+    }
+
+    fn passage(&self, window: &Window, cx: &App) -> Option<Passage> {
+        if !self.prose_selection(window, cx).scene {
+            return None;
+        }
+        let editor = self.annotated_editor()?;
+        let range = editor.read(cx).passage_range(cx);
+        let source = editor.read(cx).text(cx).get(range.clone())?.to_owned();
+        let quote = editor.read(cx).quote(range.clone())?;
+        Some(Passage { editor, range, source, quote })
+    }
+
     /// The open scene's editor: the only one that takes annotations.
     pub(super) fn annotated_editor(&self) -> Option<Entity<SceneEditor>> {
         match &self.pane.open.as_ref()?.doc {
@@ -63,38 +114,33 @@ impl Workspace {
     }
 
     pub(super) fn on_add_comment(&mut self, _: &AddComment, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(editor) = self.editor_for_annotations(cx) else { return };
-        let Some(range) = editor.read(cx).annotation_range(cx) else {
-            return self.report("Select the text to comment on.".into(), cx);
+        let Some(passage) = self.passage(window, cx) else {
+            return self.report("Select text in the scene to comment on it.".into(), cx);
         };
-        let Some(quote) = editor.read(cx).text(cx).get(range.clone()).map(|t| excerpt(t, QUOTE_CHARS)) else { return };
-        self.prompt_text("Add a comment", format!("On “{quote}”"), String::new(), "Comment", move |_, body, _, cx| {
+        let detail = format!("On “{}”", passage.quote);
+        self.prompt_text("Add a comment", detail, String::new(), "Comment", move |this, body, _, cx| {
             let body = body.trim();
             if body.is_empty() {
                 return Err("A comment needs some text.".into());
             }
             let mut comment = Annotation::new(Kind::Comment, AUTHOR_HUMAN);
             comment.body = body.to_owned();
-            editor.update(cx, |editor, cx| editor.add_annotation(comment, Some(range.clone()), cx));
-            Ok(())
+            passage.attach(comment, this, cx)
         }, window, cx);
     }
 
     pub(super) fn on_add_suggestion(&mut self, _: &AddSuggestion, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(editor) = self.editor_for_annotations(cx) else { return };
-        let Some(range) = editor.read(cx).annotation_range(cx) else {
-            return self.report("Select the text to suggest a replacement for.".into(), cx);
+        let Some(passage) = self.passage(window, cx) else {
+            return self.report("Select text in the scene to suggest a replacement.".into(), cx);
         };
-        let Some(quote) = editor.read(cx).text(cx).get(range.clone()).map(str::to_owned) else { return };
-        let detail = format!("Replace “{}” with", excerpt(&quote, QUOTE_CHARS));
-        self.prompt_text("Suggest a replacement", detail, quote.clone(), "Suggest", move |_, replacement, _, cx| {
-            if replacement == quote {
+        let detail = format!("Replace “{}” with", passage.quote);
+        self.prompt_text("Suggest a replacement", detail, passage.source.clone(), "Suggest", move |this, replacement, _, cx| {
+            if replacement == passage.source {
                 return Err("The replacement is the same as the text.".into());
             }
             let mut suggestion = Annotation::new(Kind::Suggestion, AUTHOR_HUMAN);
             suggestion.replacement = Some(replacement);
-            editor.update(cx, |editor, cx| editor.add_annotation(suggestion, Some(range.clone()), cx));
-            Ok(())
+            passage.attach(suggestion, this, cx)
         }, window, cx);
     }
 

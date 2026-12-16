@@ -13,10 +13,10 @@
 thread graph open in the editor area, like scenes and sheets, and so do
 events, facts, threads and calendars.
 
-- **Binder.** After the Codex, one **Story** row whose name opens the
-  views and whose groups hold the events, facts, threads, findings and
-  calendars ([Where the story views live](story-switcher.md), milestone
-  14; before it, each view had a row of its own). Stale records are marked. Commands: open each
+- **Binder.** After the Codex, one **Story Tools** row opens the
+  [views](story-switcher.md). Its groups hold events, facts, threads and
+  findings. Calendars belong to the [Codex](../../sections/codex.md#calendars).
+  Stale records are marked. Commands: open each
   view; new event, fact, thread, calendar; rename, change id and delete,
   as for entities; Mark reviewed (`agent` → `confirmed`) and Mark up to
   date. Each view is a palette command with a key: Standard
@@ -154,6 +154,5 @@ Settled while building it (inspector, binder, Review, staleness):
 - [Knowledge matrix](knowledge-matrix.md): facts by characters, the scrubber, dramatic irony.
 - [Thread graph](thread-graph.md): threads as lanes of events, `leads_to` links.
 - [Record sheets](record-sheets.md): the forms for events, facts and threads, the calendar editor, and the commands on records.
-- [Where the story views live](story-switcher.md): one Story document with a dropdown of views, one Story row in the binder (milestone 14).
+- [Where the story views live](story-switcher.md) describes the Story Tools row and its dropdown of views (milestones 14 and 30).
 - [Findings](findings.md): plot holes, loose ends and contradictions an agent finds, with their passages; the record, the view, the marks and the tools (milestone 14).
-

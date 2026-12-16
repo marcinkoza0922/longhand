@@ -42,8 +42,11 @@ impl Workspace {
         let Some(editor) = self.annotated_editor() else {
             return self.report("Open a scene to set a passage aside.".into(), cx);
         };
+        if !self.prose_selection(window, cx).scene {
+            return self.report("Select the passage to move to Cuts.".into(), cx);
+        }
         let text = editor.read(cx).text(cx);
-        let range = editor.read(cx).selection(cx);
+        let range = editor.read(cx).passage_range(cx);
         let Some((cut, edit)) = Annotation::cut(&text, range) else {
             return self.report("Select the passage to move to Cuts.".into(), cx);
         };

@@ -1,5 +1,5 @@
-# The story
-<!-- keywords: story records, views, plot, plotting, chronology, worldbuilding -->
+# Story Tools
+<!-- keywords: story, the story, story records, views, plot, plotting, chronology, worldbuilding, timeline, progress -->
 
 Beyond the manuscript and the Codex, Longhand keeps three kinds of thing
 about the story, each a small file in the project:
@@ -13,19 +13,18 @@ It also keeps **findings**: problems someone noticed in the story, such as
 a contradiction or a loose end (see [Findings](#findings)). Dates are
 counted in a [calendar](#calendars), which is part of the Codex.
 
-In the binder, after the Codex, the **Story** row holds all of them, in
+In the binder, after the Codex, the **Story Tools** row holds all of them, in
 groups: **Events** (in story order), **Facts**, **Threads** and **Findings**
 (open ones first). Click its chevron to show them. Those written from scenes
 that have changed since are marked "● stale".
 
-## The Story document
+## Switching views
 <!-- keywords: views, switch view, dashboard -->
 
-Clicking the **Story** row's name opens the Story document, in the editor
-area like a scene. It has five views: the **timeline**, the **knowledge
-matrix**, the **threads**, the **findings** and
-[**progress**](goals.md#the-progress-view). The name at the left of its
-header is a menu of them. The commands that open each are:
+Click **Story Tools** in the binder to open the timeline the first time.
+Click the view name at the left of its header to switch views. You can
+also pick a view directly from the **Story Tools** menu, including
+[Progress](goals.md#the-progress-view) to see your word counts and goals.
 
 | View | Key |
 |---|---|
@@ -37,14 +36,14 @@ header is a menu of them. The commands that open each are:
 | The menu itself: type part of a view's name, then Enter | {workspace::OpenStoryView} |
 
 Each view stays as you left it (its order, filters, scroll and selection)
-while you are in another one or in a scene, and the Story row opens the
+while you are in another one or in a scene, and the Story Tools row opens the
 view you used last. The inspector shows what is selected in the view.
 
 When the header is short of space, the key hints and then the group labels
 disappear. Hover over the information icon to read a summary that doesn't
 fit. In a very narrow pane you can scroll the header sideways.
 
-The rows under **Story** open the view they belong to:
+The rows under **Story Tools** open the view they belong to:
 
 | Click | Opens |
 |---|---|
@@ -63,9 +62,9 @@ what is in it without opening anything.
 
 Every date in a project is counted in a calendar. A novel set in our world
 needs nothing: the Gregorian calendar is built in. For an invented world,
-make your own with **New calendar…** (in the command palette, or the binder's
-context menu on **Codex** or **Calendars**): give it a name, and it starts as
-twelve months of 30 days, ready to edit.
+click **+** on **Codex** and choose **Calendar**. You can also run
+**New calendar…** from Story Tools, the command palette or the Calendars
+row. Give it a name. It starts with twelve months of 30 days, ready to edit.
 
 ### The calendar editor
 
@@ -493,7 +492,7 @@ click one to go to it.
 ### What to do about one
 
 In the inspector, on the card in the text, under **Findings** in the
-**Story** menu or in the binder's context menu:
+**Story Tools** menu or in the binder's context menu:
 
 - **Dismiss…**: it isn't a problem. You can say why; agents read the
   reason, and don't raise the finding again.
@@ -506,7 +505,7 @@ In the inspector, on the card in the text, under **Findings** in the
 ### Noting your own
 
 Select the text in a scene and choose **New finding from selection…** (in
-the context menu, or **Story › Findings**), pick the kind, and write what is
+the context menu, or **Story Tools › Findings**), pick the kind, and write what is
 wrong. **Add selection to finding…** adds the selected text to an open
 finding as another passage. **New…** at the top of the Findings view asks
 which scene the finding is about first, and opens it for you to select the

@@ -29,10 +29,15 @@ task".
 configured, Longhand can push on demand and, if enabled, automatically after
 commits. Push failures are reported without interrupting your writing.
 
-Push and fetch **run the system `git` binary**; all local operations use
+Push **runs the system `git` binary**. Local operations use
 `gix`. This way push uses exactly the user's own SSH config, SSH agent and
 credential helpers, with no authentication code of Longhand's own. If `git` isn't
 installed, remotes are disabled and the settings screen explains why.
+
+[Snapshots and backups](../improvements/snapshots-and-backups.md),
+[Research and history](../improvements/research-and-history.md) and
+[Fetch and merge](../improvements/fetch-and-merge.md) are planned for
+milestones 31, 39 and 40 respectively.
 
 ## Images and large files
 

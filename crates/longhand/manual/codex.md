@@ -32,9 +32,10 @@ You can change these and add your own: a ship, a spell, a family.
 
 Until a novel has items, factions or concepts, the binder doesn't list those
 types; Characters and Locations, and the types you made, are always there.
-**New entry…** in the menu of **Codex** (its **+**, or a right-click) offers
-every type, and making the first entry brings its type into the list.
-Calendars are listed once the novel has one of its own.
+Click **+** on **Codex** or right-click it and choose **New entry…**.
+Search all types, including hidden ones. Making the first entry brings
+its type into the binder. Choose **Calendar** to make a calendar and open
+its editor. Calendars appear in the binder once the novel has one of its own.
 
 To see them all, choose **Show empty types** in the right-click menu of
 **Codex**, or run **Show or hide empty types** from the command palette. The
@@ -43,8 +44,13 @@ choice is kept for each novel. Filtering the binder finds them too.
 ### Creating a type
 <!-- keywords: new category -->
 
-Run **New type…** from the command palette, or from the binder's context
-menu on **Codex** or on a type. Give the type a singular name ("Ship"). The
+In the **New entry…** picker, click **New type…** or press {picker::PromptCreate}.
+Give it a singular name, such as “Ship”. Escape returns to the same search.
+You can also type a new name straight into the search and choose the row
+that creates it. Either way, Longhand then asks for the name of the first entry.
+
+To define a type on its own, choose **Story Tools › New Type…**, run
+**New type…** from the command palette or right-click a type in the binder. The
 new type starts with an **aliases** list and a **summary** field, and opens
 in the type editor.
 

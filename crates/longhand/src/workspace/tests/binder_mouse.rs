@@ -9,6 +9,7 @@ use longhand_core::{Project, Slug};
 use super::super::AUTOSAVE_DELAY;
 use super::{init, open_with_root as open};
 use crate::binder::BinderRef;
+use crate::picker::testing::rows;
 use crate::ui_state::UiStateStore;
 use crate::workspace::Workspace;
 
@@ -327,5 +328,99 @@ fn rows_that_hold_nothing_have_no_plus(cx: &mut TestAppContext) {
     for name in ["binder-add-scene:a1", "binder-add-note:Ideas.md"] {
         assert!(cx.debug_bounds(name).is_none(), "{name}");
     }
-    assert!(cx.debug_bounds("binder-add").is_some(), "the header's is always there");
+    assert!(cx.debug_bounds("binder-add").is_none(), "only rows have a +");
+    for name in ["binder-title", "binder-novel-settings", "binder-hide"] {
+        assert!(cx.debug_bounds(name).is_some(), "{name}");
+    }
+}
+
+fn answer(text: &str, cx: &mut VisualTestContext) {
+    cx.simulate_input(text);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+}
+
+fn click(selector: &'static str, cx: &mut VisualTestContext) {
+    let at = cx.debug_bounds(selector).unwrap_or_else(|| panic!("no {selector}")).center();
+    cx.simulate_click(at, Modifiers::none());
+    cx.run_until_parked();
+}
+
+fn check_entry(ws: &Entity<Workspace>, id: &str, kind: &str, cx: &mut VisualTestContext) {
+    ws.update_in(cx, |ws, window, cx| {
+        let id = slug(id);
+        let meta = ws.project.entity(&id).unwrap_or_else(|| panic!("missing {id}, {:?}", ws.notice)).meta();
+        assert_eq!(meta.kind, slug(kind));
+        assert!(meta.group.is_none());
+        assert_eq!(ws.pane.target(), Some(&BinderRef::Entity(id)));
+        assert!(ws.prose_editor(cx).unwrap().read(cx).text_focused(window, cx));
+    });
+}
+
+#[gpui::test]
+fn codex_plus_offers_all_types_and_calendar_whatever_is_open(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup(cx);
+    expand(&ws, "type:character", cx);
+    add_to("entity-group:character/minor", cx);
+    answer("Fox", cx);
+    add_to("group:codex", cx);
+    let choices = rows(cx);
+    assert!(choices.contains(&"Concept".into()) && choices.contains(&"Calendar".into()), "{choices:?}");
+    assert!(cx.debug_bounds("picker-create").is_some());
+    assert!(cx.debug_bounds("kbd:Ctrl+N").is_some());
+    answer("Concept", cx);
+    answer("The Tide", cx);
+    check_entry(&ws, "the-tide", "concept", cx);
+
+    add_to("group:codex", cx);
+    assert_eq!(rows(cx).first().unwrap(), "Concept");
+    cx.simulate_input("Loc");
+    cx.run_until_parked();
+    let filtered = rows(cx);
+    click("picker-create", cx);
+    cx.simulate_input("Abandoned");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(rows(cx), filtered);
+    assert!(!root.join("codex/types/abandoned.toml").exists());
+    cx.simulate_keystrokes("ctrl-n");
+    cx.run_until_parked();
+    answer("Ship", cx);
+    answer("The Gull", cx);
+    check_entry(&ws, "the-gull", "ship", cx);
+
+    add_to("group:codex", cx);
+    assert_eq!(rows(cx).first().unwrap(), "Ship");
+    answer("Calendar", cx);
+    answer("Tide Reckoning", cx);
+    assert!(root.join("codex/calendars/tide-reckoning.toml").is_file());
+    ws.update_in(cx, |ws, window, cx| {
+        let open = ws.pane.open.as_ref().unwrap();
+        assert_eq!(open.target, BinderRef::Calendar(slug("tide-reckoning")));
+        let crate::workspace::Doc::Calendar(editor) = &open.doc else { panic!("no calendar editor") };
+        assert!(editor.read(cx).is_focused(window, cx));
+        assert!(ws.binder.read(cx).index_of(&crate::binder::CALENDARS.id()).is_some());
+    });
+}
+
+#[gpui::test]
+fn codex_context_menu_starts_the_same_picker_in_a_blank_novel(cx: &mut TestAppContext) {
+    let (_dir, _root, ws, cx) = super::setup_with_root(cx);
+    let at = in_row("group:codex", 0.5, cx);
+    cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
+    cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("menu-item-New type…").is_none());
+    assert!(cx.debug_bounds("menu-item-New calendar…").is_none());
+    assert!(cx.debug_bounds("menu-item-Show empty types").is_some());
+    click("menu-item-New entry…", cx);
+    assert_eq!(rows(cx), ["Character", "Concept", "Faction", "Item", "Location", "Calendar"]);
+    click("picker-create", cx);
+    answer("Spell", cx);
+    answer("The Fog", cx);
+    check_entry(&ws, "the-fog", "spell", cx);
+    add_to("group:codex", cx);
+    answer("Boat", cx);
+    answer("Ferry", cx);
+    check_entry(&ws, "ferry", "boat", cx);
 }
