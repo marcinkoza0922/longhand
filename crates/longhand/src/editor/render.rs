@@ -49,7 +49,10 @@ impl Render for SceneEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_modal(cx);
         #[expect(clippy::float_cmp, reason = "detects a changed setting: any difference counts")]
-        if self.paragraph_spacing != paragraph_spacing(cx) || self.title_rows != self.title_rows(cx) {
+        if self.paragraph_spacing != paragraph_spacing(cx)
+            || self.title_rows != self.title_rows(cx)
+            || self.draft_size != (prose_size(cx).0, prose_size(cx).1.to_bits(), prose_font(cx))
+        {
             self.sync_spacing(cx);
         }
         self.sync_typewriter(window, cx);
@@ -64,6 +67,11 @@ impl Render for SceneEditor {
             .border_b_1()
             .border_color(theme.border)
             .bg(theme.sidebar)
+            .when(self.title.is_some(), |bar| bar
+                .child(Button::new("fmt-style").ghost().small().label("Style…")
+                    .on_click(|_,w,cx| w.dispatch_action(Box::new(super::draft::ChooseStyle), cx)))
+                .child(Button::new("fmt-panel").ghost().small().label("Format…")
+                    .on_click(|_,w,cx| w.dispatch_action(Box::new(super::draft::DraftFormat), cx))))
             .child(toolbar_button("fmt-italic", assets::IconName::Italic, "Italic", ToggleItalic, cx))
             .child(toolbar_button("fmt-bold", assets::IconName::Bold, "Bold", ToggleBold, cx))
             .child(toolbar_button("fmt-break", assets::IconName::SeparatorHorizontal, "Insert a scene break", InsertSceneBreak, cx))
@@ -76,6 +84,7 @@ impl Render for SceneEditor {
         let root = Self::diagnostic_actions(root, cx);
         let root = Self::prose_key_actions(root, cx);
         let root = Self::clipboard_actions(root, cx);
+        let root = self.draft_actions(root, cx);
         let root = Self::revision_actions(root, cx);
         let root = Self::context_menu_actions(root, cx);
         let root = Self::to_codex_actions(root, cx);

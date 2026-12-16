@@ -156,7 +156,9 @@ impl ChapterWriter<'_> {
     fn block(&mut self, block: &Block, in_note: bool) {
         match block {
             Block::Paragraph(content) => {
-                self.out.push_str("<p>");
+                if let Some(p) = crate::draft::output::paragraph(content) {
+                    write!(self.out, "<p style=\"{}\">", esc(&p.css())).ok();
+                } else { self.out.push_str("<p>"); }
                 self.inlines(content, in_note);
                 self.out.push_str("</p>\n");
             }
@@ -195,6 +197,8 @@ impl ChapterWriter<'_> {
                 Inline::Text(text) => self.out.push_str(&esc(text)),
                 Inline::Emphasis(c) => self.wrap("<em>", c, "</em>", in_note),
                 Inline::Strong(c) => self.wrap("<strong>", c, "</strong>", in_note),
+                Inline::Styled(false, p, c) => self.wrap(&format!("<span style=\"{}\">", esc(&p.css())), c, "</span>", in_note),
+                Inline::Styled(true, ..) => {}
                 Inline::SmallCaps(c) => self.wrap("<span class=\"smallcaps\">", c, "</span>", in_note),
                 Inline::Note(n) => self.note_ref(*n, in_note),
                 Inline::LineBreak => self.out.push_str("<br/>"),
@@ -283,7 +287,7 @@ fn blocks_refer_to(blocks: &[Block], n: usize) -> bool {
     fn inlines(content: &[Inline], n: usize) -> bool {
         content.iter().any(|i| match i {
             Inline::Note(m) => *m == n,
-            Inline::Emphasis(c) | Inline::Strong(c) | Inline::SmallCaps(c) => inlines(c, n),
+            Inline::Emphasis(c) | Inline::Strong(c) | Inline::Styled(_, _, c) | Inline::SmallCaps(c) => inlines(c, n),
             Inline::Text(_) | Inline::LineBreak | Inline::Raw(_) => false,
         })
     }

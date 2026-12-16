@@ -26,7 +26,9 @@ impl SceneEditor {
         let edits = event.edits();
         let base = self.edit_base.take().filter(|base| edits.first().is_some_and(|(edit, after)| fits(base, edit, after)));
         let mut before = base.unwrap_or_else(|| self.text.clone());
-        let pass = self.begin_revision_edits(event.is_replay(), cx);
+        // Marker-only edits move anchors but add no new prose to a revision pass.
+        let formatting = std::mem::take(&mut self.formatting);
+        let pass = self.begin_revision_edits(event.is_replay(), cx).filter(|_| !formatting);
         for (ix, (edit, after)) in edits.iter().enumerate() {
             let (range, new_len) = narrow_edit(&before, edit, after);
             match &pass {
@@ -119,6 +121,7 @@ impl SceneEditor {
             .into_iter()
             .filter_map(|span| style_for(span.kind, theme).map(|style| TextDecoration::new(span.range, style)))
             .collect();
+        decorations.extend(self.draft_decorations(cx));
         if self.visibility.links() && let Some(links) = &self.links {
             decorations.extend(links.decorations(theme));
         }
@@ -134,13 +137,14 @@ impl SceneEditor {
     /// Room for the heading and the view's paragraph and scene-break spacing.
     pub(super) fn sync_spacing(&mut self, cx: &mut Context<Self>) {
         self.paragraph_spacing = paragraph_spacing(cx);
-        let (mut spacers, heights) = match self.view {
+        let (mut spacers, mut heights) = match self.view {
             ViewMode::Source => (Vec::new(), Vec::new()),
             ViewMode::Preview | ViewMode::Rendered => (
                 spacing::spacers(&self.text, &self.concealed),
                 spacing::paragraph_heights(&self.text, &self.concealed, self.paragraph_spacing),
             ),
         };
+        self.typography(&mut heights, cx);
         self.title_rows = self.title_rows(cx);
         if self.title_rows > 0 {
             spacers.insert(0, Spacer::above(0, self.title_rows));
@@ -241,4 +245,3 @@ pub(super) fn longhand_core_position(text: &str, offset: usize) -> component::in
     let character = before.get(line_start..).unwrap_or_default().encode_utf16().count();
     component::input::Position::new(u32::lossy_from(line), u32::lossy_from(character))
 }
-

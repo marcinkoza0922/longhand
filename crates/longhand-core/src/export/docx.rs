@@ -106,7 +106,7 @@ pub(super) fn write(book: &Book, options: &ManuscriptOptions) -> Result<Vec<u8>>
     }
     docx = docx.add_section(cover(book, options, margin));
 
-    let mut writer = Writer { book, footnotes: 0 };
+    let mut writer = Writer { book, footnotes: 0, draft: options.draft };
     for (i, para) in smf::body(book).iter().enumerate() {
         let mut p = writer.paragraph(para, false, None);
         // The first title follows the cover's section break, which already
@@ -230,15 +230,36 @@ fn styles(book: &Book, options: &ManuscriptOptions) -> Vec<Style> {
 
 /// Run formatting from the inlines around a run.
 #[derive(Debug, Clone, Copy, Default)]
-struct Format {
+struct Format<'a> {
+    draft: Option<&'a crate::draft::Properties>,
     italic: bool,
     bold: bool,
     small_caps: bool,
 }
 
-impl Format {
+impl Format<'_> {
     fn run(self) -> Run {
         let mut run = Run::new();
+        if let Some(p) = self.draft {
+            if let Some(font) = p.get("font") {
+                run = run.fonts(RunFonts::new().ascii(font).hi_ansi(font).cs(font).east_asia(font));
+            }
+            if let Some(size) = p.number("size") {
+                run = run.size(usize::lossy_from((size * 2.).round()));
+            }
+            if let Some(color) = p.ink("color") {
+                run = run.color(color.trim_start_matches('#'));
+            }
+            if let Some(fill) = p.ink("highlight") {
+                run = run.shading(docx_rs::Shading::new().fill(fill.trim_start_matches('#')));
+            }
+            if p.on("underline") {
+                run = run.underline("single");
+            }
+            if p.on("strike") {
+                run = run.strike();
+            }
+        }
         if self.small_caps {
             run = run.style(style::SMALL_CAPS);
         }
@@ -252,7 +273,34 @@ impl Format {
     }
 }
 
+fn paragraph_format(mut p: Paragraph, props: &crate::draft::Properties) -> Paragraph {
+    if let Some(align) = props.get("align") {
+        p = p.align(match align {
+            "right" => AlignmentType::Right,
+            "center" => AlignmentType::Center,
+            "justify" => AlignmentType::Both,
+            _ => AlignmentType::Left,
+        });
+    }
+    let twips = |key| props.number(key).map(|n| i32::lossy_from((20. * n).round()));
+    let first =
+        twips("first").map(|n| if n < 0 { SpecialIndentType::Hanging(-n) } else { SpecialIndentType::FirstLine(n) });
+    p = p.indent(twips("left"), first, twips("right"), None);
+    let mut spacing = LineSpacing::new();
+    if let Some(n) = props.number("line") {
+        spacing = spacing.line(i32::lossy_from((240. * n).round())).line_rule(LineSpacingType::Auto);
+    }
+    if let Some(n) = twips("above") {
+        spacing = spacing.before(u32::lossy_from(n));
+    }
+    if let Some(n) = twips("below") {
+        spacing = spacing.after(u32::lossy_from(n));
+    }
+    p.line_spacing(spacing)
+}
+
 struct Writer<'a> {
+    draft: bool,
     book: &'a Book,
     /// Footnotes written so far; the last one's id.
     footnotes: usize,
@@ -302,6 +350,12 @@ impl Writer<'_> {
                 Inline::Text(text) | Inline::Raw(text) => text_run(p, text, format, false),
                 Inline::Emphasis(content) => self.inlines(p, content, Format { italic: true, ..format }, in_note),
                 Inline::Strong(content) => self.inlines(p, content, Format { bold: true, ..format }, in_note),
+                Inline::Styled(true, props, _) => if self.draft { paragraph_format(p, props) } else { p },
+                Inline::Styled(false, props, content) => self.inlines(p, content, Format {
+                    draft: self.draft.then_some(props),
+                    bold: format.bold || props.on("bold"), italic: format.italic || props.on("italic"),
+                    small_caps: format.small_caps || props.on("caps"),
+                }, in_note),
                 Inline::SmallCaps(content) => self.inlines(p, content, Format { small_caps: true, ..format }, in_note),
                 Inline::LineBreak => p.add_run(format.run().add_break(BreakType::TextWrapping)),
                 // A note inside a note has nowhere to go.

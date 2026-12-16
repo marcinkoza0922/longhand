@@ -34,6 +34,20 @@ fn placed(project: &Project, scene: &Slug, id: &str) -> (usize, String) {
 }
 
 #[test]
+fn agent_passage_follows_the_words_across_draft_styles() {
+    let (_dir, mut project) = project();
+    let scene = scene_with_prose(&mut project);
+    let prose = "Mara [came in]{.run size=24} on the tide.";
+    project.save_scene_prose(&scene, prose).unwrap();
+    let (id, _) =
+        project.agent_add_annotation(&claude(), note(&scene, Kind::Comment, "Mara came in on the tide")).unwrap();
+    assert_eq!(project.annotations(&scene).range(&id), Some(0..prose.len() - 1));
+    let plain = "Mara came in on the tide.";
+    project.save_scene_prose(&scene, plain).unwrap();
+    assert_eq!(project.annotations(&scene).range(&id), Some(0..plain.len() - 1));
+}
+
+#[test]
 fn adds_a_comment_by_the_agent() {
     let (_dir, mut project) = project();
     let scene = scene_with_prose(&mut project);

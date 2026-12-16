@@ -92,6 +92,8 @@ pub struct DialogInit {
 }
 
 pub struct ExportDialog {
+    highlights: bool,
+    draft: bool,
     root: PathBuf,
     cover_error: Option<String>,
     formats: Vec<Format>,
@@ -150,6 +152,8 @@ impl ExportDialog {
         });
         Self {
             root,
+            draft: false,
+            highlights: false,
             cover_error: None,
             formats,
             format,
@@ -265,7 +269,9 @@ impl ExportDialog {
             snapshot: (!name.trim().is_empty()).then(|| name.trim().to_owned()),
             format: self.format,
             min_status: self.min_status(cx),
-            manuscript: ManuscriptOptions { contact: config.contact(), page: self.page, font: self.font },
+            highlights: self.highlights && (self.draft && matches!(self.format, Format::Docx | Format::Odt)
+                || !super::is_manuscript(self.format, self.pdf_layout)),
+            manuscript: ManuscriptOptions { draft: self.draft, contact: config.contact(), page: self.page, font: self.font },
             pdf_layout: self.pdf_layout,
             trim: self.trim,
             cover: self.preview(cx).cover.as_ref().map(|(_, path)| path.clone()),

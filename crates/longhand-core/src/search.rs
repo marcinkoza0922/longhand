@@ -140,9 +140,17 @@ pub struct Replacement {
 pub fn plan_doc(doc: &Doc, query: &Query, with: &str) -> Vec<Replacement> {
     let mut out = Vec::new();
     for (field, text) in &doc.fields {
+        let markers = crate::draft::markers(text);
         for range in query.find(text) {
             let found = text.get(range.clone()).unwrap_or_default().to_owned();
-            let with = query.replacement(text, &range, with);
+            let mut with = query.replacement(text, &range, with);
+            if markers.iter().any(|m| m.start >= range.start && m.end <= range.end) {
+                let edit = crate::format::prose::replace(text, range.clone(), &with, None);
+                let found = text.get(edit.range.clone()).unwrap_or_default().to_string();
+                with = edit.text;
+                out.push(Replacement { field: field.clone(), range: edit.range, found, with });
+                continue;
+            }
             out.push(Replacement { field: field.clone(), range, found, with });
         }
     }

@@ -15,7 +15,8 @@ pub const MANIFEST_FILE: &str = "longhand.toml";
 /// Existing single novels retain format 4. Readers of 4 ignore a role
 /// and would silently combine a series into one book.
 pub const SINGLE_FORMAT: u32 = 4;
-pub const FORMAT_VERSION: u32 = 5;
+pub const SERIES_FORMAT: u32 = 5;
+pub const FORMAT_VERSION: u32 = 6;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Manifest {
@@ -27,6 +28,8 @@ pub struct Manifest {
     pub title: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub author: String,
+    #[serde(default, skip_serializing_if = "crate::draft::Styles::is_empty")]
+    pub styles: crate::draft::Styles,
     /// The levels above the scene (`[[manuscript.level]]`).
     #[serde(default, skip_serializing_if = "ManuscriptSettings::is_default")]
     pub manuscript: ManuscriptSettings,
@@ -63,16 +66,20 @@ pub struct Manifest {
 
 impl Manifest {
     pub fn check_format(&self) -> crate::Result<()> {
+        if !crate::draft::validate(&self.styles) || (!self.styles.is_empty() && self.format < FORMAT_VERSION) {
+            return Err(crate::Error::Invalid("invalid draft styles or missing format 6".into()));
+        }
         let series = self.manuscript.levels.manuscript().is_some();
         let message = match self.format {
             SINGLE_FORMAT if !series => return Ok(()),
-            FORMAT_VERSION if series => return Ok(()),
+            FORMAT_VERSION => return Ok(()),
+            SERIES_FORMAT if series => return Ok(()),
             SINGLE_FORMAT => "a manuscript role requires project format 5".to_owned(),
-            FORMAT_VERSION => "format 5 needs a manuscript role on the outermost level".to_owned(),
+            SERIES_FORMAT => "format 5 needs a manuscript role on the outermost level".to_owned(),
             n if n > FORMAT_VERSION => format!(
-                "this project uses format {n}, but this version of Longhand only understands formats 4 and 5, please update Longhand"
+                "this project uses format {n}, but this version of Longhand only understands formats 4, 5 and 6, please update Longhand"
             ),
-            n => format!("this project was made by an older version of Longhand (format {n}). Longhand opens formats 4 and 5"),
+            n => format!("this project was made by an older version of Longhand (format {n}). Longhand opens formats 4, 5 and 6"),
         };
         Err(crate::Error::Invalid(message))
     }
@@ -80,6 +87,7 @@ impl Manifest {
     pub fn new(title: impl Into<String>) -> Self {
         Self {
             format: SINGLE_FORMAT,
+            styles: Default::default(),
             id: Uuid::new_v4(),
             title: title.into(),
             author: String::new(),

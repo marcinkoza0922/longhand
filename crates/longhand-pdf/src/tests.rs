@@ -98,6 +98,7 @@ fn sample() -> Book {
 
 fn manuscript_options() -> ManuscriptOptions {
     ManuscriptOptions {
+        draft: false,
         contact: Contact {
             legal_name: "Mara Kathleen Hale".into(),
             lines: vec!["12 Quay Street".into(), "Portsmouth".into(), "mara@example.com".into()],
@@ -145,6 +146,19 @@ fn baselines(frame: &Frame, offset: Point, out: &mut Vec<(f64, String)>) {
 }
 
 // ---- The markup ----
+
+#[test]
+fn formatted_book_compiles_with_missing_font_and_manuscript_omits_ink() {
+    let mut book = sample();
+    let mut content = longhand_core::manuscript::parse(
+        "[]{.para align=right first=-8 line=1.5}[Dear Mára]{.run font=Missing+Face size=17 color=#122356 highlight=#FFDD00 strike=yes underline=yes}",
+    );
+    longhand_core::draft::output::prepare(&mut content.blocks, &Default::default(), true);
+    book.chapters[0].scenes[0].blocks = content.blocks;
+    assert!(typst_source(&book, &book_layout()).contains("#122356"));
+    assert!(!typst_source(&book, &Layout::Manuscript(manuscript_options())).contains("#122356"));
+    compile(&book, &book_layout()).unwrap();
+}
 
 #[test]
 fn literals_escape_quotes_backslashes_and_controls() {

@@ -217,7 +217,11 @@ pub(crate) fn split(prose: &str, at: usize) -> Option<(Composed, Composed)> {
             let text = trimmed(prose, text, &near);
             if !text.is_empty() {
                 part.paragraph();
+                let (open, close) = crate::draft::edit::split_markers(prose, at);
+                if ix == 1 && text.start >= at && part.text.is_empty() { part.push(&open); }
+                let last = text.end <= at && prose.get(text.end..at).is_some_and(|s| s.trim().is_empty());
                 part.take(0, prose, text, &[]);
+                if ix == 0 && last { part.push(&close); }
             }
         }
         if part.text.is_empty() {

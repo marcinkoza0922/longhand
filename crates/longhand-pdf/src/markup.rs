@@ -212,6 +212,18 @@ impl Writer<'_> {
 
     fn block(&mut self, block: &Block) {
         match block {
+            Block::Paragraph(content) if !self.manuscript && let Some(p) = longhand_core::draft::output::paragraph(content) => {
+                let pt = |k| p.number(k).unwrap_or(0.);
+                self.out.push_str(&format!("#block(width: 100%, above: {}pt, below: {}pt, inset: (left: {}pt, right: {}pt))[",
+                    pt("above"), pt("below"), pt("left"), pt("right")));
+                let align = p.get("align").unwrap_or("left");
+                if matches!(align, "left" | "right" | "center") { self.line(&format!("#set align({align})")); }
+                self.line(&format!("#set par(justify: {}, first-line-indent: (amount: {}pt, all: true), hanging-indent: {}pt)",
+                    align=="justify", pt("first").max(0.), (-pt("first")).max(0.)));
+                if let Some(n) = p.number("line") { self.line(&format!("#set par(leading: {}em)",n-0.7)); }
+                self.inlines(content);
+                self.out.push(']');
+            }
             Block::Paragraph(content) => self.inlines(content),
             Block::Heading { level, content } => {
                 self.out.push_str(&format!("#lh-heading({level})["));
@@ -253,6 +265,24 @@ impl Writer<'_> {
                 }
                 Inline::Emphasis(c) => self.wrap("emph", c),
                 Inline::Strong(c) => self.wrap("strong", c),
+                Inline::Styled(true, ..) => {}
+                Inline::Styled(false, p, c) => {
+                    let mut wrappers = Vec::new();
+                    if p.on("bold") { wrappers.push("strong".into()); }
+                    if p.on("italic") { wrappers.push("emph".into()); }
+                    if p.on("caps") { wrappers.push("smallcaps".into()); }
+                    if !self.manuscript {
+                        if p.on("underline") { wrappers.push("underline".into()); }
+                        if p.on("strike") { wrappers.push("strike".into()); }
+                        if let Some(n) = p.number("size") { wrappers.push(format!("text(size: {n}pt)")); }
+                        if let Some(v) = p.ink("color") { wrappers.push(format!("text(fill: rgb({}))",lit(v))); }
+                        if let Some(v) = p.ink("highlight") { wrappers.push(format!("highlight(fill: rgb({}))",lit(v))); }
+                        if let Some(v) = p.get("font") { wrappers.push(format!("text(font: ({}, \"Libertinus Serif\"))",lit(v))); }
+                    }
+                    for w in &wrappers { self.out.push_str(&format!("#{w}[")); }
+                    self.inlines(c);
+                    self.out.push_str(&"]".repeat(wrappers.len()));
+                }
                 Inline::SmallCaps(c) => self.wrap("smallcaps", c),
                 Inline::LineBreak => self.out.push_str("#linebreak()"),
                 Inline::Note(n) => self.note(*n),
@@ -295,6 +325,7 @@ fn strip_notes(blocks: &[Block]) -> Vec<Block> {
                 Inline::Note(n) => Inline::Text(format!("[^{n}]")),
                 Inline::Emphasis(c) => Inline::Emphasis(inlines(c)),
                 Inline::Strong(c) => Inline::Strong(inlines(c)),
+                Inline::Styled(b,p,c) => Inline::Styled(*b,p.clone(),inlines(c)),
                 Inline::SmallCaps(c) => Inline::SmallCaps(inlines(c)),
                 other @ (Inline::Text(_) | Inline::LineBreak | Inline::Raw(_)) => other.clone(),
             })

@@ -91,6 +91,48 @@ impl Project {
         Ok((text, disk))
     }
 
+    pub(super) fn ensure_draft_format(&mut self, prose: &str) -> Result<()> {
+        if !crate::draft::spans(prose).is_empty() {
+            self.upgrade_draft_format()?;
+        }
+        Ok(())
+    }
+
+    fn upgrade_draft_format(&mut self) -> Result<()> {
+        let version = crate::manifest::FORMAT_VERSION;
+        if self.manifest.format == version {
+            return Ok(());
+        }
+        let (text, _) = self.read_current_manifest()?;
+        let path = self.root.join(MANIFEST_FILE);
+        let edited =
+            edit::set_key(&text, "format", Some(&i64::from(version).into())).map_err(|e| Error::parse(&path, e))?;
+        check_file_unchanged(&path, &text)?;
+        self.write_manifest_text(&edited)
+    }
+
+    pub fn set_style(&mut self, id: &str, style: crate::draft::Style) -> Result<()> {
+        self.update_style(id, Some(style))
+    }
+
+    pub fn update_style(&mut self, id: &str, style: Option<crate::draft::Style>) -> Result<()> {
+        let mut styles = self.manifest.styles.clone();
+        if let Some(definition) = style {
+            styles.insert(id.into(), definition);
+        } else {
+            styles.remove(id);
+        }
+        if !crate::draft::validate(&styles) {
+            return Err(Error::Invalid("Check the style name and formatting".into()));
+        }
+        self.upgrade_draft_format()?;
+        self.change_section("styles", |m| &m.styles, &styles)
+    }
+
+    pub fn style_uses(&self, id: &str) -> usize {
+        self.scenes().map(|(_, scene)| crate::draft::uses(scene.prose(), id)).sum()
+    }
+
     /// Replace `longhand.toml` with `text` (Novel settings change one key
     /// with `toml_edit`, keeping the rest of the file), if it reads as a
     /// manifest of this project: the same id, a format this version knows.
@@ -99,6 +141,9 @@ impl Project {
         let path = self.root.join(MANIFEST_FILE);
         let manifest: Manifest = toml::from_str(text).map_err(|e| Error::parse(&path, e))?;
         manifest.check_format()?;
+        if self.manifest.format == crate::manifest::FORMAT_VERSION && manifest.format != self.manifest.format {
+            return Err(Error::Invalid("Cannot downgrade a draft with styles".into()));
+        }
         if manifest.id != self.manifest.id {
             return Err(Error::Invalid(format!("{}: the project's id can't change", path.display())));
         }

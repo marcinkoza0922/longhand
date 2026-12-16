@@ -1,13 +1,19 @@
 # Export
 
-**In the app (milestone 8).**
+## Draft formatting
 
-*The manuscript model.* The core builds a `Book` from `structure.toml` and
-the scene files. It holds the title, byline, language, divisions and
-chapters. Chapters contain scenes. Each scene contains paragraphs,
+Resolve [draft styles](../file-formats/scenes.md#draft-formatting)
+before export. Highlights require opt-in. Standard manuscripts keep
+emphasis and small caps. Draft copies use native Office properties, CSS
+in EPUB, bracketed Markdown spans or bundled PDF fonts.
+
+## The book
+
+The core builds a `Book` from `structure.toml` and scene files. It holds
+the title, byline, language, divisions and chapters. Chapters contain scenes. Each scene contains paragraphs,
 headings (levels 2–6), block quotes, scene breaks, centered blocks
 (`::: centered`), footnote definitions or raw blocks. Inlines include
-text, emphasis, strong, small caps (`[x]{.smallcaps}`) and footnote
+text, draft styles, emphasis, strong, small caps (`[x]{.smallcaps}`) and footnote
 references. The parser supplements pulldown-cmark with a pass for Pandoc
 fenced divs and bracketed spans. It preserves unsupported markup verbatim.
 Footnote labels are local to a scene. The model numbers them across the

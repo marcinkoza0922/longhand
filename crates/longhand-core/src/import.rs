@@ -19,6 +19,7 @@ use crate::{Error, Project, Result, Slug};
 
 pub mod clipboard;
 pub mod docx;
+mod draft;
 mod emphasis;
 mod inline;
 pub mod odt;

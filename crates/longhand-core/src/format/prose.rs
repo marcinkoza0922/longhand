@@ -12,10 +12,11 @@ struct Style<'a> {
     outer: Range<usize>,
     inner: Range<usize>,
     marker: &'a str,
+    close: &'a str,
 }
 
 fn styles(text: &str) -> Vec<Style<'_>> {
-    markdown::spans(text)
+    let mut result: Vec<_> = markdown::spans(text)
         .into_iter()
         .filter_map(|span| {
             let width = match span.kind {
@@ -30,9 +31,20 @@ fn styles(text: &str) -> Vec<Style<'_>> {
             }
             let inner = outer.start + width..outer.end - width;
             let marker = text.get(outer.start..inner.start)?;
-            Some(Style { outer, inner, marker })
+            Some(Style { outer, inner, marker, close: marker })
         })
-        .collect()
+        .collect();
+    for span in crate::draft::spans(text).into_iter().filter(|s| !s.paragraph) {
+        let [open, close] = span.markers();
+        result.push(Style {
+            outer: span.outer,
+            inner: span.inner,
+            marker: text.get(open).expect("validated opener"),
+            close: text.get(close).expect("validated closer"),
+        });
+    }
+    result.sort_by_key(|s| s.outer.start);
+    result
 }
 
 /// When the editor would delete an invisible delimiter alone, use the
@@ -70,7 +82,7 @@ pub fn fragment(text: &str, mut range: Range<usize>) -> String {
                 open.push_str(s.marker);
             }
             if range.end <= s.inner.end {
-                close.insert_str(0, s.marker);
+                close.insert_str(0, s.close);
             }
         }
     }
@@ -103,18 +115,30 @@ fn edit(text: &str, range: Range<usize>, insert: &str, backward: Option<bool>, r
     if text.get(range.clone()).is_none() {
         return Edit::unchanged(range);
     }
-    let styled_insert = insert.contains(['*', '_']) && !styles(insert).is_empty();
+    let styled_insert = insert.contains(['*', '_', '[']) && !styles(insert).is_empty();
     let styles = styles(text);
     let mut range = match backward {
         Some(direction) if insert.is_empty() => visible_delete(text, &styles, range, direction),
         Some(_) | None => range,
     };
+    // Rendered can report the caret on either side of a hidden prefix.
+    // When joining paragraphs the leading paragraph keeps its style.
+    if let Some(p) = crate::draft::spans(text).into_iter().find(|s| s.paragraph && s.outer.start == range.end) {
+        if range.is_empty() {
+            range = p.outer.end..p.outer.end;
+        } else if text.get(range.clone()).is_some_and(|s| s.ends_with("\n\n")) {
+            range.end = p.outer.end;
+        }
+    }
     let split = insert.contains("\n\n");
-    let outside = split || !insert.is_empty() && insert.trim().is_empty();
+    let whitespace = !insert.is_empty() && insert.trim().is_empty();
     let mut close = String::new();
     let mut open = String::new();
     for s in styles.iter().rev() {
         let (a, b) = (s.inner.start, s.inner.end);
+        // Emphasis needs non-space delimiters. A draft run can contain
+        // spaces, including the one before the next word typed.
+        let outside = split || (whitespace && s.marker != "[");
         if range.end <= s.outer.start || range.start >= s.outer.end {
             continue;
         }
@@ -140,7 +164,7 @@ fn edit(text: &str, range: Range<usize>, insert: &str, backward: Option<bool>, r
             continue;
         }
         if range.start > a {
-            close.push_str(s.marker);
+            close.push_str(s.close);
         } else {
             range.start = range.start.min(s.outer.start);
         }
@@ -161,6 +185,9 @@ fn edit(text: &str, range: Range<usize>, insert: &str, backward: Option<bool>, r
         }
     }
     replacement.push_str(insert);
+    if insert.ends_with("\n\n") {
+        replacement.push_str(crate::draft::edit::paragraph_prefix(text, range.start));
+    }
     let cursor = range.start + replacement.len();
     if !open.is_empty() && let Some(right) = text.get(range.end..) {
         let spaces = right.len() - right.trim_start_matches([' ', '\t']).len();
@@ -174,7 +201,7 @@ fn edit(text: &str, range: Range<usize>, insert: &str, backward: Option<bool>, r
     if insert.is_empty() {
         let left = styles.iter().find(|s| s.outer.end == range.start);
         let right = styles.iter().find(|s| s.outer.start == range.end);
-        let closing = if replacement.is_empty() { left.map(|s| s.marker) } else { Some(replacement.as_str()) };
+        let closing = if replacement.is_empty() { left.map(|s| s.close) } else { Some(replacement.as_str()) };
         let opening = if open.is_empty() { right.map(|s| s.marker) } else { Some(open.as_str()) };
         if closing.is_some() && closing == opening {
             if replacement.is_empty() && let Some(s) = left {

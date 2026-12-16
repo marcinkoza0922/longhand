@@ -541,6 +541,12 @@ impl DisplayMap {
         self.rebuild_fold_projection();
     }
 
+    // longhand: reproject display rows after changing rich typography.
+    pub(crate) fn set_rich_runs(&mut self, runs: std::rc::Rc<[crate::input::RichRun]>, cx: &mut App) {
+        self.wrap_map.set_rich_runs(runs, cx);
+        self.rebuild_fold_projection();
+    }
+
     pub fn on_layout_changed(&mut self, wrap_width: Option<Pixels>, cx: &mut App) {
         self.wrap_map.on_layout_changed(wrap_width, cx);
         self.rebuild_fold_projection();

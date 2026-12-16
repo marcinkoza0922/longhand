@@ -536,6 +536,8 @@ pub(crate) struct TextWrapper {
     pub(crate) lines: SumTree<LineItem>,
 
     inline_metrics: Rc<[(Range<usize>, Pixels)]>,
+    // longhand: use the same typography for wrapping and drawing.
+    rich: Rc<[crate::input::RichRun]>,
     /// Sorted, disjoint ranges drawn in another weight or style than `font`.
     font_spans: Rc<[FontSpan]>,
     /// Exact native widths avoid reshaping the same prefix when a drag crosses wrap thresholds.
@@ -564,6 +566,7 @@ impl TextWrapper {
             tab_size: TabSize::default().tab_size,
             lines: SumTree::new(&()),
             inline_metrics: Rc::from([]),
+            rich: Rc::from([]),
             font_spans: Rc::from([]),
             width_measurements: Rc::default(),
             version: 0,
@@ -838,6 +841,7 @@ impl TextWrapper {
             .text_system()
             .line_wrapper(self.font.clone(), self.font_size);
         let metrics = self.inline_metrics.clone();
+        let rich = self.rich.clone();
         let spans = self.font_spans.clone();
         let measurements = self.width_measurements.clone();
         if reuse == Reuse::Nothing {
@@ -922,6 +926,19 @@ impl TextWrapper {
         #[cfg(test)]
         let fast_non_ascii = self.fast_non_ascii;
         let mut wrap_line = |line_str: &str, wrap_width: Pixels, line_start: usize| {
+            if let Some(para) = crate::input::rich::paragraph(&rich, line_start..line_start + line_str.len()) {
+                return MeasuredWrap::uncached(crate::input::rich::wrap(
+                    line_str,
+                    line_start,
+                    wrap_width,
+                    &rich,
+                    &metrics,
+                    &text_system,
+                    &font,
+                    font_size,
+                    para,
+                ));
+            }
             let mut fragments = Vec::new();
             let mut offset = 0;
             let mut inlays = Vec::new();
@@ -1154,6 +1171,13 @@ impl TextWrapper {
 
     /// Set the ranges drawn in another weight or style than the font, sorted and disjoint,
     /// and wrap again the lines whose spans changed.
+    pub(super) fn set_rich_runs(&mut self, rich: Rc<[crate::input::RichRun]>, cx: &mut App) {
+        self.rich = rich;
+        if self._initialized && self.wrap_width.is_some() {
+            self.update_all(&self.text.clone(), cx);
+        }
+    }
+
     pub(crate) fn set_font_spans(&mut self, spans: Rc<[FontSpan]>, cx: &mut App) {
         if self.font_spans == spans {
             return;

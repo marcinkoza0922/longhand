@@ -52,7 +52,8 @@ struct Fragment {
     plain: String,
     paragraphs: Vec<String>,
     pieces: Vec<Piece>,
-    stack: Vec<(LocalName, Fmt)>,
+    stack: Vec<(LocalName, Fmt, crate::draft::Properties)>,
+    paragraph: crate::draft::Properties,
     skip: Option<LocalName>,
 }
 
@@ -62,14 +63,14 @@ impl Fragment {
             let text = inline::render(&self.pieces, false);
             self.pieces.clear();
             if !text.is_empty() {
-                self.paragraphs.push(text);
+                self.paragraphs.push(format!("{}{text}",self.paragraph.prefix()));
                 self.plain.push('\n');
             }
         }
     }
 
     fn style(&self) -> Fmt {
-        self.stack.last().map(|(_, style)| *style).unwrap_or_default()
+        self.stack.last().map(|(_, style, _)| *style).unwrap_or_default()
     }
 
     fn tag(&mut self, tag: Tag) {
@@ -95,11 +96,11 @@ impl Fragment {
         let block = matches!(name, "p" | "div" | "li" | "blockquote" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6");
         if block {
             self.flush();
-        } else if !matches!(name, "span" | "b" | "i" | "em" | "strong" | "font" | "a") {
+        } else if !matches!(name, "span" | "b" | "i" | "em" | "strong" | "font" | "a" | "u" | "s" | "del" | "strike" | "mark") {
             return;
         }
         if !opening {
-            if let Some(index) = self.stack.iter().rposition(|(key, _)| key == &tag.name) {
+            if let Some(index) = self.stack.iter().rposition(|(key, _, _)| key == &tag.name) {
                 self.stack.truncate(index);
             }
         } else if !tag.self_closing && self.stack.len() < 128 {
@@ -109,7 +110,28 @@ impl Fragment {
             if let Some(css) = tag.attrs.iter().find(|a| a.name.local.as_ref() == "style") {
                 apply_css(&mut style, &css.value);
             }
-            self.stack.push((tag.name, style));
+            let mut p = self.stack.last().map(|(_,_,p)| p.clone()).unwrap_or_default();
+            match name {
+                "u" => { p.set("underline","yes"); }
+                "s" | "del" | "strike" => { p.set("strike","yes"); }
+                "mark" => { p.set("highlight","#FFFF00"); }
+                _ => {}
+            }
+            for attr in &tag.attrs {
+                match attr.name.local.as_ref() {
+                    "style" => for field in attr.value.split(';') {
+                        if let Some((k,v)) = field.split_once(':') { super::draft::css(&mut p,&k.trim().to_lowercase(),v); }
+                    }
+                    key @ ("face" | "color") => { super::draft::css(&mut p,key,&attr.value); }
+                    "align" if block => { p.set("align",&attr.value); }
+                    _ => {}
+                }
+            }
+            if block {
+                self.paragraph = p.clone();
+                for key in crate::draft::CHARACTER { self.paragraph.remove(key); }
+            }
+            self.stack.push((tag.name, style, p));
         }
     }
 }
@@ -135,7 +157,9 @@ impl TokenSink for Fragment {
             Token::TagToken(tag) => self.tag(tag),
             Token::CharacterTokens(text) if self.skip.is_none() => {
                 self.plain.push_str(&text);
-                self.pieces.push(Piece::Text(text.to_string(), self.style()));
+                let fmt = self.style();
+                let props = self.stack.last().map(|(_,_,p)| p.character()).unwrap_or_default();
+                super::draft::push(&mut self.pieces,text.to_string(),fmt,&props);
             }
             Token::CharacterTokens(_) | Token::CommentToken(_) | Token::DoctypeToken(_)
             | Token::NullCharacterToken | Token::ParseError(_) | Token::EOFToken => {}

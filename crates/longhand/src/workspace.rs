@@ -278,6 +278,7 @@ impl Workspace {
             Err(e) => (None, CommitState::Failed(e.to_string().into())),
         };
         let linker = Rc::new(project.linker().clone());
+        cx.set_global(restored.draft.clone());
         cx.set_global(restored.zoom.map(Zoom::from_percent).unwrap_or_default());
         let default_view = cx.try_global::<crate::config::Config>().map_or(ViewMode::Rendered, |c| c.editor.view);
         let story_doc = story_doc::StoryDoc::new(restored.story_view.as_deref());
@@ -422,6 +423,7 @@ mod doc;
 mod create;
 mod date_panel;
 mod diagnostics;
+mod draft;
 mod export;
 mod external;
 mod fact_review;

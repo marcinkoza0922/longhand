@@ -106,6 +106,7 @@ impl Trim {
 /// What to export: everything chosen in the dialog.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Request {
+    pub highlights: bool,
     pub book_id: Option<longhand_core::Slug>,
     /// A fresh, optional name for the full project at export time.
     pub snapshot: Option<String>,

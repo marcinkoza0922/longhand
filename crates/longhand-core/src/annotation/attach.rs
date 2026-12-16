@@ -102,6 +102,7 @@ pub(super) fn locate(prose: &Prose, anchor: &Anchor) -> Option<Range<usize>> {
         .map(|start| start..start + len)
         .filter(|r| confident(text, anchor, r))
         .min_by_key(|r| rank(text, anchor, r))
+        .or_else(|| crate::draft::projection::locate(text,anchor))
         .or_else(|| fuzzy(prose, anchor))
 }
 

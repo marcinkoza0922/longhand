@@ -35,6 +35,38 @@ XML cannot express. A bare `body` or
 `article` uses details from the file name. The reader rejects malformed XML
 and unsupported body elements. It never runs scripts or loads resources.
 
+## Draft formatting
+
+Format 6 adds an optional `data-format` attribute on a paragraph or an
+inline `span`. Each carries one validated list of properties. Longhand
+leaves unstyled scenes in the same HTML subset as before.
+
+```html
+<p data-format=".para style=letter first=-8">Dear <span data-format=".run color=#2456AB font=Source+Serif+4">Mára</span></p>
+```
+
+In Source the same paragraph reads
+
+```markdown
+[]{.para style=letter first=-8}Dear [Mára]{.run color=#2456AB font=Source+Serif+4}
+```
+
+An empty paragraph marker goes first. Inline spans nest. Unsupported
+properties or incomplete syntax stay literal. Font names encode spaces
+as `+` and a literal plus as `%2B`. A style reference is a stable slug
+in the project's `[styles]` table. Each definition has a display name,
+a paragraph flag and a properties table. Without an explicit paragraph
+style, use `body` if defined. Resolve paragraph properties first, followed
+by character style and direct character properties. A missing definition
+leaves the ID intact.
+
+- Character properties include `font`, `size` (6–144 points), `color` and
+  `highlight` (`#RRGGBB` or `auto`), and `yes` or `no` for `bold`, `italic`,
+  `underline`, `strike` and `caps`.
+- Paragraphs also accept `align` (left, center, right or justify), a line
+  spacing multiplier `line` (1–4), and `left`, `right`, `first`, `above` and
+  `below` (0–288 points). A negative `first` gives a hanging indent.
+
 ## Markdown dialect
 
 The editor decodes the HTML into a common text buffer with a small set of

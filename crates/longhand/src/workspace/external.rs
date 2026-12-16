@@ -219,6 +219,7 @@ impl Workspace {
             self.review_changed(cx);
         }
         if changes.manifest {
+            self.refresh_styles(cx);
             self.revision_passes_changed(cx);
         }
         // Scenes count too: their times, threads and prose (staleness).

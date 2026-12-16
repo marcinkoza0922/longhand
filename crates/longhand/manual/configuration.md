@@ -210,6 +210,26 @@ author = "Mara Voss"
 | `id` | The project's identity. Your place in the project (open item, cursor) is remembered by it. Don't change it. | |
 | `format` | The file format version. Don't change it. | |
 
+### [styles]
+<!-- keywords: named styles, body, character, paragraph -->
+
+[Format › Style…](writing.md#draft-formatting) manages the styles for
+every scene in a project. The table key is the permanent ID used in
+scenes. You can change the display name in the picker. The special ID
+`body` supplies the default for paragraphs with no other style.
+
+```toml
+[styles.letter]
+name = "Letter"
+paragraph = true
+
+[styles.letter.properties]
+font = "Source Serif 4"
+size = "14"
+color = "#244989"
+first = "12"
+```
+
 ### [[manuscript.level]]
 <!-- keywords: parts, acts, levels, structure -->
 
@@ -231,7 +251,7 @@ name = "Chapter"
 | `name` | | What the app calls it. |
 | `required` | `false` | Whether everything below must be in a section of this level. Not for the lowest level, which always is. |
 | `in_book` | `true` | Whether its titles are printed in exports. The lowest level always prints its titles. |
-| `role` | none | `"manuscript"` on a required outer level above chapters makes a [series](structure.md#writing-a-series). This replaces `in_book` and changes the project to format 5. |
+| `role` | none | `"manuscript"` on a required outer level above chapters makes a [series](structure.md#writing-a-series). This replaces `in_book` and requires at least format 5. |
 
 Project settings writes individual book overrides under the manuscript’s section ID. Omit any value to inherit the project default. An empty cover string leaves a book without a cover. Longhand keeps the EPUB identifier in `epub_id` when you change a manuscript ID.
 

@@ -66,6 +66,7 @@ impl Project {
     /// and re-attach what is anchored to the prose
     /// ([`Self::overwrite_scene_prose`]).
     pub(super) fn write_scene(&mut self, id: &Slug, updated: SceneFile) -> Result<()> {
+        self.ensure_draft_format(updated.prose())?;
         let path = self.scene_path(id);
         let scene = self.scenes.get_mut(id).ok_or_else(|| no_scene(id))?;
         // Memory changes only once the file has: after a failed write, the
@@ -245,6 +246,7 @@ impl Project {
         fill(&mut meta);
         meta.id = id.clone();
         let scene = SceneFile::new(meta, prose)?;
+        self.ensure_draft_format(prose)?;
         write_atomic(&self.scene_path(&id), scene.to_text().as_bytes())?;
         self.scenes.insert(id.clone(), scene);
         self.words.insert(id.clone(), crate::text::word_count(prose));

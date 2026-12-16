@@ -199,6 +199,12 @@ fn inlines(content: &[Inline], line_start: &mut LineStart) -> String {
             Inline::Text(text) => text_into(&mut out, text, line_start),
             Inline::Emphasis(c) => delimited(&mut out, c, false, next_in_word, line_start),
             Inline::Strong(c) => delimited(&mut out, c, true, next_in_word, line_start),
+            Inline::Styled(para, p, c) => {
+                let mut inner = LineStart::No;
+                if *para { out.push_str(&p.prefix()); }
+                else { out.push_str(&p.wrap(&inlines(c, &mut inner))); }
+                *line_start = LineStart::No;
+            }
             Inline::SmallCaps(c) => {
                 out.push('[');
                 let mut inner = LineStart::No;

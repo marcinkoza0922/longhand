@@ -84,6 +84,8 @@ impl Query {
     /// regular expression like `a*` matches nothing everywhere) are left
     /// out; with Whole word, so are matches inside a longer word.
     pub fn find(&self, text: &str) -> Vec<Range<usize>> {
+        let projection = crate::draft::projection::Projection::new(text);
+        let text = projection.text.as_ref();
         let mut out = Vec::new();
         let mut at = 0;
         while at <= text.len() {
@@ -94,7 +96,7 @@ impl Query {
                 at = next_boundary(text, m.start());
                 continue;
             }
-            out.push(m.range());
+            out.push(projection.source(m.range()));
             at = m.end();
         }
         out
@@ -105,6 +107,18 @@ impl Query {
     /// expanded (`$1`, `${name}`, `$$` for a dollar sign); with Matching case
     /// (and Match case off), in the match's case.
     pub fn replacement(&self, text: &str, range: &Range<usize>, with: &str) -> String {
+        let slice = text.get(range.clone()).unwrap_or_default();
+        if slice.contains("]{.") || slice.contains('[') && text.contains("]{.") {
+            let projection = crate::draft::projection::Projection::new(text);
+            let visible = projection.visible(range.start)..projection.visible(range.end);
+            if visible.len() < range.len() {
+                return self.expand(&projection.text, &visible, with);
+            }
+        }
+        self.expand(text, range, with)
+    }
+
+    fn expand(&self, text: &str, range: &Range<usize>, with: &str) -> String {
         let mut out = String::new();
         let expanded = self.options.regex
             && match self.regex.captures_at(text, range.start) {

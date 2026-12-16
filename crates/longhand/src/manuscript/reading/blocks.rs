@@ -20,6 +20,7 @@ pub struct Block {
     pub text: String,
     /// Ranges of `text`, in order, that look different from the rest.
     pub styles: Vec<(Range<usize>, SpanKind)>,
+    pub draft: Vec<(Range<usize>, longhand_core::draft::Properties)>,
     /// No blank line before it, so no space either.
     pub tight: bool,
     /// Where it starts in the scene.
@@ -36,7 +37,17 @@ impl Block {
     }
 }
 
+#[cfg(test)]
 pub fn blocks(prose: &str) -> Vec<Block> {
+    formatted(prose, &Default::default())
+}
+
+pub fn formatted(prose: &str, styles: &longhand_core::draft::Styles) -> Vec<Block> {
+    let runs = if styles.is_empty() && !prose.contains("]{.") {
+        Vec::new()
+    } else {
+        longhand_core::draft::edit::runs(prose, styles)
+    };
     let (hidden, spans) = (concealed(prose), spans(prose));
     let mut blocks = Vec::new();
     let (mut offset, mut tight) = (0, false);
@@ -52,6 +63,7 @@ pub fn blocks(prose: &str) -> Vec<Block> {
             kind: BlockKind::Paragraph,
             text: String::new(),
             styles: Vec::new(),
+            draft: Vec::new(),
             tight,
             start,
             pieces: Vec::new(),
@@ -79,6 +91,12 @@ pub fn blocks(prose: &str) -> Vec<Block> {
                 if !shown.is_empty() {
                     block.styles.push((shown, span.kind));
                 }
+            }
+        }
+        for run in runs.iter().filter(|r| r.range.start < range.end && r.range.end > range.start) {
+            let shown = block.shown(run.range.start)..block.shown(run.range.end);
+            if !shown.is_empty() && !run.effective.is_empty() {
+                block.draft.push((shown,run.effective.clone()));
             }
         }
         block.styles.sort_by_key(|(range, _)| (range.start, range.end));

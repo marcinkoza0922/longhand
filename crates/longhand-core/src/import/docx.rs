@@ -139,7 +139,7 @@ fn element_of(e: &BytesStart) -> Element {
 }
 
 /// An attribute's value, by local name (`w:val` is `val`), or `xml:space`.
-fn attr(e: &BytesStart, key: &[u8]) -> Option<String> {
+pub(super) fn attr(e: &BytesStart, key: &[u8]) -> Option<String> {
     e.attributes().flatten().find(|a| a.key.local_name().as_ref() == key || a.key.as_ref() == key).map(|a| {
         a.normalized_value(quick_xml::XmlVersion::Implicit1_0)
             .map(|v| v.into_owned())
@@ -148,6 +148,6 @@ fn attr(e: &BytesStart, key: &[u8]) -> Option<String> {
 }
 
 /// An on/off property: on unless `w:val` is `0`, `false` or `off`.
-fn bool_val(e: &BytesStart) -> bool {
+pub(super) fn bool_val(e: &BytesStart) -> bool {
     !attr(e, b"val").is_some_and(|v| matches!(v.trim(), "0" | "false" | "off" | "none"))
 }

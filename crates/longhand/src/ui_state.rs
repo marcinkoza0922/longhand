@@ -111,6 +111,7 @@ pub struct UiState {
     /// How large prose is drawn, in percent, if not 100 (`crate::zoom`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub zoom: Option<u16>,
+    pub draft: crate::editor::draft::Screen,
     /// History's scope: `document` or `project`.
     pub history_scope: Option<String>,
     /// Command names, most recently run first.

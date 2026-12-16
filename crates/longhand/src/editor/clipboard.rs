@@ -41,6 +41,21 @@ impl SceneEditor {
         }
     }
 
+    pub(super) fn paste_plain(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(item) = cx.read_from_clipboard() else { return };
+        let Some(mut plain) = item.text() else { return };
+        if item.metadata().is_some_and(|s| s == INTERNAL) {
+            for marker in longhand_core::markdown::concealed(&plain).into_iter().rev() {
+                if matches!(marker.kind, longhand_core::markdown::ConcealKind::Marker) {
+                    plain.replace_range(marker.range, "");
+                }
+            }
+        }
+        let range = self.state.read(cx).selected_range();
+        let text = clipboard::prose(&plain, None);
+        self.apply(prose::replace(&self.text, range, &text, None), window, cx);
+    }
+
     fn paste_prose(&mut self, _: &Paste, window: &mut Window, cx: &mut Context<Self>) {
         if !self.clipboard_target(window, cx) || !self.state.read(cx).is_editable() {
             return;

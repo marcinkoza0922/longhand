@@ -164,6 +164,7 @@ impl<'s> Body<'s> {
             b"drawing" | b"pict" | b"object" | b"txbxContent" | b"altChunk" | b"AlternateContent" => {
                 self.warnings.objects();
             }
+            b"vertAlign" | b"effect" | b"shadow" | b"emboss" | b"outline" | b"bdr" | b"pBdr" | b"caps" => self.warnings.formatting(),
             b"tbl" => self.warnings.table(),
             _ => {}
         }
@@ -185,7 +186,7 @@ impl<'s> Body<'s> {
                     para.style = attr(e, b"val");
                 }
             }
-            (Element::Jc | Element::OutlineLvl | Element::PageBreakBefore, Some(Element::PPr)) => {
+            (Element::Jc | Element::OutlineLvl | Element::PageBreakBefore | Element::Other, Some(Element::PPr)) => {
                 if let Some(para) = self.paras.last_mut() {
                     para.props.read(element, e);
                 }
@@ -208,7 +209,7 @@ impl<'s> Body<'s> {
                     run.style = attr(e, b"val");
                 }
             }
-            (Element::B | Element::I | Element::Vanish, Some(Element::RPr)) => {
+            (Element::B | Element::I | Element::Vanish | Element::Other, Some(Element::RPr)) => {
                 if let Some(run) = self.run.as_mut() {
                     run.props.read(element, e);
                 }
@@ -328,7 +329,11 @@ impl<'s> Body<'s> {
             return;
         }
         let fmt = Fmt { bold: prop(|p| p.bold), italic: prop(|p| p.italic) };
-        para.pieces.push(Piece::Text(text, fmt));
+        let mut props = styles.draft(run_style);
+        if let Some(r) = run {
+            props.overlay(&r.props.draft);
+        }
+        crate::import::draft::push(&mut para.pieces, text, fmt, &props.character());
     }
 
     fn push(&mut self, piece: Piece) {
@@ -355,7 +360,10 @@ impl<'s> Body<'s> {
             let one_line = matches!(kind.kind, SourceKind::Heading(_));
             let text = inline::render(segment, one_line);
             if !text.is_empty() && !(style == Some(manuscript_style::END) && text == "END") {
-                self.blocks.push(SourceBlock::new(kind.kind, text));
+                let mut props = self.styles.draft(style);
+                if self.styles.generated() { props = Default::default(); }
+                props.overlay(&para.props.draft);
+                self.blocks.push(inline::block(kind.kind,text,props));
             }
         }
         if para.section == Some(true) {

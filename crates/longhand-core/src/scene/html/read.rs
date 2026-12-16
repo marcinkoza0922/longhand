@@ -80,7 +80,13 @@ fn block(node: Node<'_, '_>, out: &mut String) -> Parsed<()> {
     let mut suffix = "";
     match node.tag_name().name() {
         "p" => {
-            check(node, &["class"])?;
+            check(node, &["class", "data-format"])?;
+            if let Some(attrs) = node.attribute("data-format") {
+                if node.has_attribute("class") || !matches!(crate::draft::Properties::parse(attrs), Some((true, _))) {
+                    return Err("invalid paragraph formatting".into());
+                }
+                out.push_str(&format!("[]{{{attrs}}}"));
+            }
             match node.attribute("class") {
                 Some("centered") => {
                     out.push_str("::: centered\n");
@@ -180,6 +186,13 @@ fn inline(node: Node<'_, '_>, opening: bool, out: &mut String) -> Parsed<()> {
             if node.has_tag_name("strong") {
                 out.push(marker);
             }
+        }
+        "span" if let Some(attrs) = node.attribute("data-format") => {
+            check(node, &["data-format"])?;
+            if !matches!(crate::draft::Properties::parse(attrs), Some((false, _))) {
+                return Err("invalid character formatting".into());
+            }
+            if opening { out.push('['); } else { out.push_str(&format!("]{{{attrs}}}")); }
         }
         "span" if node.attribute("class") == Some("smallcaps") => {
             check(node, &["class"])?;

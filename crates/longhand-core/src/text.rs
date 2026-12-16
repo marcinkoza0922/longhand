@@ -5,7 +5,11 @@
 /// and punctuation-only tokens (`***`, `—`) don't count; hyphenated and
 /// dash-joined words ("well—maybe") count once.
 pub fn word_count(text: &str) -> usize {
-    text.split_whitespace().filter(|w| w.chars().any(char::is_alphanumeric)).count()
+    crate::draft::projection::Projection::new(text)
+        .text
+        .split_whitespace()
+        .filter(|w| w.chars().any(char::is_alphanumeric))
+        .count()
 }
 
 /// The paragraphs of `prose`: maximal runs of non-blank lines, as byte ranges
@@ -100,7 +104,8 @@ pub fn scene_edge(prose: &str, opening: bool) -> Option<std::ops::Range<usize>> 
 /// The first `n` words of a scene's prose, without Markdown's marks, and
 /// "…" if there are more.
 pub fn first_words(prose: &str, n: usize) -> String {
-    let mut words = prose
+    let projection = crate::draft::projection::Projection::new(prose);
+    let mut words = projection.text
         .lines()
         .filter(|line| excerpt_line(line))
         .flat_map(str::split_whitespace)

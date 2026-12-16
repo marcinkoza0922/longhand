@@ -35,6 +35,7 @@ fn parse(content: &str, styles: Option<&str>) -> Result<SourceDoc> {
     let mut reader = Reader::default();
     if let Some(xml) = styles {
         let doc = Document::parse(xml).map_err(|e| Error::parse("styles.xml", e))?;
+        reader.generated = xml.contains(manuscript_style::COVER_TITLE);
         reader.add_styles(&doc);
     }
     let doc = Document::parse(content).map_err(|e| Error::parse("content.xml", e))?;
@@ -59,6 +60,9 @@ fn parse(content: &str, styles: Option<&str>) -> Result<SourceDoc> {
             _ => {}
         }
     }
+    if reader.unsupported {
+        warnings.formatting();
+    }
     reader.blocks(text, &mut blocks, false, 0)?;
     Ok(SourceDoc {
         blocks,
@@ -69,6 +73,8 @@ fn parse(content: &str, styles: Option<&str>) -> Result<SourceDoc> {
 
 #[derive(Default)]
 struct Reader {
+    unsupported: bool,
+    generated: bool,
     paragraph: HashMap<String, Style>,
     character: HashMap<String, Style>,
     notes: std::collections::BTreeMap<String, String>,
@@ -76,6 +82,7 @@ struct Reader {
 
 #[derive(Default)]
 struct Style {
+    draft: crate::draft::Properties,
     parent: String,
     bold: Option<bool>,
     italic: Option<bool>,
@@ -105,6 +112,9 @@ fn resolve(styles: &HashMap<String, Style>, node: Node<'_, '_>) -> Style {
         result.end_mark |= name == manuscript_style::END;
         result.quote |= matches!(name, "Quote" | "Quotations" | "Quotations_20_1" | "Block_20_Quotation");
         let Some(s) = styles.get(name) else { break };
+        let mut inherited = s.draft.clone();
+        inherited.overlay(&result.draft);
+        result.draft = inherited;
         result.bold = result.bold.or(s.bold);
         result.italic = result.italic.or(s.italic);
         result.centered = result.centered.or(s.centered);
@@ -134,6 +144,16 @@ impl Reader {
                 ..Default::default()
             };
             for p in node.children() {
+                if p.has_tag_name((STYLE,"text-properties")) || p.has_tag_name((STYLE,"paragraph-properties")) {
+                    for attr in p.attributes() {
+                        if !self.generated && matches!(attr.name(), "text-position" | "text-shadow" | "border" | "text-outline" | "text-transform") {
+                            self.unsupported = true;
+                        }
+                        if !self.generated || name.starts_with('D') || name.starts_with('P') || name.starts_with("T_") {
+                            super::draft::css(&mut style.draft,attr.name(),attr.value());
+                        }
+                    }
+                }
                 if p.has_tag_name((STYLE, "text-properties")) {
                     style.bold = p
                         .attribute((FO, "font-weight"))
@@ -186,10 +206,10 @@ impl Reader {
                 style.format(Fmt::default())
             };
             let mut pieces = Vec::new();
-            self.runs(n, fmt, &mut pieces, in_note, depth + 1)?;
+            self.runs(n, fmt, &Default::default(), &mut pieces, in_note, depth + 1)?;
             let text = inline::render(&pieces, heading);
             if !text.is_empty() && !(style.end_mark && text == "END") {
-                blocks.push(SourceBlock::new(kind, text));
+                blocks.push(inline::block(kind,text,style.draft));
             }
             if !in_note && style.after == Some(true) {
                 page_break(blocks);
@@ -198,11 +218,19 @@ impl Reader {
         Ok(())
     }
 
-    fn runs(&mut self, parent: Node<'_, '_>, fmt: Fmt, pieces: &mut Vec<Piece>, in_note: bool, depth: u8) -> Result<()> {
+    fn runs(
+        &mut self,
+        parent: Node<'_, '_>,
+        fmt: Fmt,
+        properties: &crate::draft::Properties,
+        pieces: &mut Vec<Piece>,
+        in_note: bool,
+        depth: u8,
+    ) -> Result<()> {
         check_depth(depth)?;
         for n in parent.children() {
             if n.is_text() {
-                pieces.push(Piece::Text(n.text().unwrap_or_default().into(), fmt));
+                super::draft::push(pieces,n.text().unwrap_or_default().into(),fmt,properties);
             } else if !n.is_element() || skip(n) {
                 continue;
             } else if n.has_tag_name((TEXT, "line-break")) {
@@ -221,7 +249,9 @@ impl Reader {
                 }
             } else {
                 let style = resolve(&self.character, n);
-                self.runs(n, style.format(fmt), pieces, in_note, depth + 1)?;
+                let mut props = properties.clone();
+                props.overlay(&style.draft.character());
+                self.runs(n, style.format(fmt), &props, pieces, in_note, depth + 1)?;
             }
         }
         Ok(())
