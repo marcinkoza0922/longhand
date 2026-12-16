@@ -153,7 +153,7 @@ impl Workspace {
         let what = kind.label();
         let detail = format!(
             "{what} ID (lowercase letters, digits and hyphens; also the file name). \
-             Records and scenes that refer to it are updated."
+             Whatever refers to it is updated."
         );
         let title = format!("Change {} ID", noun(kind));
         self.prompt(
@@ -204,7 +204,7 @@ impl Workspace {
         self.save_now(cx);
         let Some(current) = self.record_provenance_of(kind, &id) else { return };
         if current != Provenance::Agent {
-            return self.report(format!("Nothing to confirm: {}.", current.label().to_lowercase()).into(), cx);
+            return self.report(format!("Nothing to review: {}.", current.label().to_lowercase()).into(), cx);
         }
         let result = match kind {
             RecordKind::Event => self.project.set_record_provenance::<Event>(&id, Provenance::Confirmed),

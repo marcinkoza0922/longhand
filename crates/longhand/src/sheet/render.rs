@@ -197,7 +197,7 @@ impl EntitySheet {
         let note = if self.ty.is_some() {
             "Not part of the type; kept as they are."
         } else {
-            "There is no such entity type; fields are kept as they are."
+            "There is no such type; fields are kept as they are."
         };
         v_flex()
             .gap_1()

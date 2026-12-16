@@ -24,6 +24,10 @@ pub struct UiState {
     pub view: Option<String>,
     pub hide_binder: bool,
     pub hide_inspector: bool,
+    /// The binder lists the Codex's empty types too.
+    pub show_empty_types: bool,
+    /// More is open in the inspector's scene form.
+    pub show_more_fields: bool,
     /// The bottom panel (Review, Diagnostics) is shown; hidden by default.
     pub show_bottom_panel: bool,
     /// How wide the binder and the inspector and how tall the bottom panel

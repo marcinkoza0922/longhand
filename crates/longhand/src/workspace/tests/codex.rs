@@ -12,7 +12,7 @@ use super::{head_summary, init, open_with_root as open};
 use crate::binder::BinderRef;
 use crate::inspector::InspectorEvent;
 use crate::ui_state::UiStateStore;
-use crate::workspace::{Doc, Workspace};
+use crate::workspace::{Doc, ToggleEmptyTypes, Workspace};
 
 const SCENE: &str = "manuscript/scenes/untitled-scene.md";
 const MARA: &str = "codex/characters/mara-voss.md";
@@ -139,7 +139,6 @@ fn inspector_data_for_scenes_and_entities(cx: &mut TestAppContext) {
     workspace.read_with(cx, |ws, cx| {
         let scene = ws.scene_info(&slug("untitled-scene"), cx).unwrap();
         assert_eq!(scene.mentions, vec![(slug("mara-voss"), 2), (slug("dockside"), 1)]);
-        assert_eq!(scene.chapter.as_deref(), Some("Chapter 1"));
 
         let mara = ws.entity_info(&slug("mara-voss"));
         assert_eq!(mara.mentioned_in, vec![(slug("untitled-scene"), "Untitled scene".to_owned(), 2)]);
@@ -238,6 +237,8 @@ fn entity_types_with_entities_cant_be_deleted(cx: &mut TestAppContext) {
     workspace.read_with(cx, |ws, _| assert!(ws.notice.is_some()));
     assert!(root.join("codex/types/character.toml").is_file());
 
+    // An empty one, not listed until asked for.
+    workspace.update_in(cx, |ws, window, cx| ws.on_toggle_empty_types(&ToggleEmptyTypes, window, cx));
     select(&workspace, BinderRef::EntityType(slug("concept")), cx);
     cx.simulate_keystrokes("ctrl-1 delete");
     cx.run_until_parked();
@@ -357,7 +358,7 @@ fn vim_g_d_and_g_f_in_sheets(cx: &mut TestAppContext) {
 /// group.
 fn rows_of(workspace: &Entity<Workspace>, kind: &str, filter: &str, cx: &mut VisualTestContext) -> Vec<String> {
     workspace.read_with(cx, |ws, _| {
-        let items = crate::binder::items(&ws.project, filter, &Default::default());
+        let items = crate::binder::items(&ws.project, filter, &Default::default(), false);
         let codex = items.iter().find(|i| i.id == crate::binder::CODEX.id()).unwrap();
         let ty = codex.children.iter().find(|i| i.id == BinderRef::EntityType(slug(kind)).id()).unwrap();
         let mut rows = Vec::new();
@@ -372,7 +373,7 @@ fn rows_of(workspace: &Entity<Workspace>, kind: &str, filter: &str, cx: &mut Vis
 #[gpui::test]
 fn entities_are_listed_and_moved_in_groups(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    assert_eq!(rows_of(&workspace, "character", "", cx), ["Main (0)", "Supporting (0)", "Minor (0)", "Mara Voss", "Tobin"]);
+    assert_eq!(rows_of(&workspace, "character", "", cx), ["Main", "Supporting", "Minor", "Mara Voss", "Tobin"]);
 
     // The command moves the open sheet's entity; the sheet shows it.
     select(&workspace, BinderRef::Entity(slug("mara-voss")), cx);
@@ -383,7 +384,7 @@ fn entities_are_listed_and_moved_in_groups(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(
         rows_of(&workspace, "character", "", cx),
-        ["Main (1)", "  Mara Voss", "Supporting (0)", "Minor (0)", "Tobin"]
+        ["Main (1)", "  Mara Voss", "Supporting", "Minor", "Tobin"]
     );
     let text = fs::read_to_string(root.join(MARA)).unwrap();
     assert!(text.contains("group: main") && text.contains("provenance: human"), "{text}");

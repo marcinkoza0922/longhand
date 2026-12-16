@@ -48,6 +48,14 @@ pub(crate) fn sample_project(dir: &Path) -> Result<PathBuf> {
     Ok(project.root().canonicalize()?)
 }
 
+/// A new novel, as New project makes it: one empty scene and the default types.
+pub(crate) fn new_project(dir: &Path) -> Result<PathBuf> {
+    if dir.exists() {
+        fs::remove_dir_all(dir)?;
+    }
+    Ok(Project::create(dir, "New Novel")?.root().canonicalize()?)
+}
+
 /// Move the sample's writing sessions by whole days, so the last one is
 /// today and Progress has a current month to show.
 fn shift_sessions(root: &Path, today: jiff::civil::Date) -> Result<()> {

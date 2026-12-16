@@ -47,8 +47,8 @@ folder…. A control that is still disabled says why in its tooltip.
 
 ## Add to Codex
 
-**Today.** New entity… starts from an empty name and leaves the scene for
-the new sheet.
+**Today.** New entry… starts from an empty name and leaves the scene for
+the new entry.
 
 **Plan.**
 

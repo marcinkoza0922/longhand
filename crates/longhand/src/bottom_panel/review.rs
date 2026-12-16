@@ -18,7 +18,7 @@ impl BottomPanel {
     pub(super) fn render_review(&mut self, focused: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         if self.review.is_empty() && self.problems.is_empty() {
             return empty(
-                "Nothing to review: no proposals, no open comments or suggestions from agents, and no stale records.",
+                "Nothing to review: no proposals, no open comments or suggestions from agents, and nothing stale.",
                 c,
             );
         }
@@ -117,10 +117,10 @@ impl BottomPanel {
             ProposalState::Current => None,
             ProposalState::TargetChanged => Some((
                 c.warning,
-                "The record changed since this was proposed. The diff is against the record as it is now; accepting replaces it, and asks first.",
+                "This changed since the proposal was made. The diff is against it as it is now; accepting replaces it, and asks first.",
             )),
             ProposalState::TargetMissing => {
-                Some((c.danger, "The record no longer exists. This proposal can only be rejected."))
+                Some((c.danger, "What this would change no longer exists. The proposal can only be rejected."))
             }
         };
         let header = v_flex()
@@ -136,7 +136,7 @@ impl BottomPanel {
                                 .xsmall()
                                 .label("Accept")
                                 .disabled(p.state == ProposalState::TargetMissing)
-                                .tooltip(crate::keys::tooltip("Write the proposed version over the record", &AcceptProposal, cx))
+                                .tooltip(crate::keys::tooltip("Replace the current version with the proposed one", &AcceptProposal, cx))
                                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(BottomPanelEvent::Accept(accept_id.clone())))),
                         ),
                     )
@@ -146,7 +146,7 @@ impl BottomPanel {
                                 .outline()
                                 .xsmall()
                                 .label("Reject")
-                                .tooltip(crate::keys::tooltip("Discard the proposal; the record stays as it is", &RejectProposal, cx))
+                                .tooltip(crate::keys::tooltip("Discard the proposal; nothing else changes", &RejectProposal, cx))
                                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(BottomPanelEvent::Reject(reject_id.clone())))),
                         ),
                     ),
@@ -170,7 +170,7 @@ impl BottomPanel {
             .child(diff_view::render(
                 &p.diff,
                 p.is_type,
-                "No changes: the proposal matches the record as it is now.",
+                "No changes: the proposal matches the current version.",
                 c,
                 cx.theme().mono_font_family.clone(),
             ))
@@ -220,7 +220,7 @@ fn proposal_row(p: &ProposalItem, c: Colors) -> AnyElement {
     let state = match p.state {
         ProposalState::Current => None,
         ProposalState::TargetChanged => Some(("changed since", c.warning)),
-        ProposalState::TargetMissing => Some(("record gone", c.danger)),
+        ProposalState::TargetMissing => Some(("deleted", c.danger)),
     };
     v_flex()
         .w_full()
@@ -260,7 +260,7 @@ fn stale_row(s: &StaleItem, c: Colors) -> AnyElement {
                 .child(div().flex_none().text_xs().text_color(c.muted).child(s.kind.clone()))
                 .child(div().flex_1())
                 .when(s.target.is_none(), |this| {
-                    this.child(div().flex_none().text_xs().text_color(c.danger).child("record gone"))
+                    this.child(div().flex_none().text_xs().text_color(c.danger).child("deleted"))
                 }),
         )
         .child(

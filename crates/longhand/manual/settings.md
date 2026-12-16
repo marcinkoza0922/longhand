@@ -59,7 +59,7 @@ goes back to the setting; in a drop-down list, Enter chooses and Escape
 closes it, and either way the keyboard goes back to the setting. Escape clears the search, and pressed again goes back to
 what you had open before.
 
-The **Leader key** records a key: Enter on it (or a click) and press the
+The **Leader key** waits for a key: Enter on it (or a click) and press the
 key you want, with any modifiers. Escape leaves it as it was.
 
 ## Startup

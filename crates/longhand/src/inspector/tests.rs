@@ -11,9 +11,11 @@ use longhand_core::scene::{SceneMeta, SceneStatus};
 
 // Not `use super::*`: that would import GPUI's `test` attribute through
 // `gpui_kit::*`, and `#[gpui::test]` expands to a plain `#[test]`.
-use super::{EntityInfo, Inspector, InspectorEvent, SceneInfo, Subject, TimeShown, parse_goal, thousands};
+use super::{EntityInfo, Inspector, InspectorEvent, MoreFields, SceneInfo, Subject, TimeShown, parse_goal, thousands};
 use crate::codex::{Cards, EntityCard};
 use crate::binder::BinderRef;
+
+mod form;
 
 type Events = Rc<RefCell<Vec<InspectorEvent>>>;
 
@@ -46,9 +48,8 @@ fn scene(id: &str, title: &str) -> SceneInfo {
     meta.extra.insert("mood".into(), serde_json::json!("grim"));
     SceneInfo {
         meta,
-        level: "Chapter".into(),
-        chapter: Some("Arrival".into()),
         words: 1200,
+        used: MoreFields { goal: true, time: true, threads: true },
         mentions: vec![(slug("mara-voss"), 3), (slug("brass-key"), 1)],
         ambiguous: vec![("Hale".into(), vec![slug("tom-hale"), slug("hale-and-sons")], 2)],
         time: TimeShown::Undated,
@@ -73,7 +74,7 @@ fn init(cx: &mut TestAppContext) {
 fn setup(cx: &mut TestAppContext, subject: Subject) -> (Entity<Inspector>, &mut VisualTestContext, Events) {
     init(cx);
     let (root, cx) = cx.add_window_view(|window, cx| {
-        let inspector = cx.new(|cx| Inspector::new(cards(), window, cx));
+        let inspector = cx.new(|cx| Inspector::new(cards(), false, window, cx));
         Root::new(inspector, window, cx)
     });
     let inspector = root.read_with(cx, |root, _| root.view().clone().downcast::<Inspector>().ok().unwrap());

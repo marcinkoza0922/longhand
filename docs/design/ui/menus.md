@@ -43,8 +43,9 @@ Keys shown are Standard's. *(new)* marks a command this milestone adds.
 Recent ▸ *(new)*, Open Archive…, Close Project *(new)* · New Scene
 (`Ctrl+N`), New Chapter (`Ctrl+Alt+N`; named after the
 novel's lowest level), New Section…, New in Notes ▸ Note…, Note from
-Template…, Folder… · Save (`Ctrl+S`), Checkpoint
-(`Ctrl+Alt+S`) · Import ▸ Manuscript…, Scrivener Project…, Theme… · Add
+Template…, Folder… · Save (`Ctrl+S`), Version Control ▸ Checkpoint…
+(`Ctrl+Alt+S`), History (`Ctrl+Shift+H`), Restore Version…, Push, Large
+Files… · Import ▸ Manuscript…, Scrivener Project…, Theme… · Add
 Research… · Export ▸ Manuscript… (`Ctrl+Shift+X`), Project Archive… ·
 Settings… (`Ctrl+,`) *(new)*, Novel Settings… (`Ctrl+K ,`) *(new)* · Quit
 (`Ctrl+Q`).
@@ -53,11 +54,11 @@ Settings… (`Ctrl+,`) *(new)*, Novel Settings… (`Ctrl+K ,`) *(new)* · Quit
 commands) · Find (`Ctrl+F`), Find in Project (`Ctrl+Shift+F`) *(new)*,
 Replace in Project *(new)* · Rename (`F2`),
 Change ID (`Shift+F2`), Move to… (`Ctrl+Shift+M`), Note
-Template…, Move Note to Codex…, Move Entity to Notes…, Delete.
+Template…, Move Note to Codex…, Move Entry to Notes…, Delete.
 
 **Format.** Bold (`Ctrl+B`), Italic (`Ctrl+I`), Quote (`Ctrl+Alt+Q`), Scene
 Break (`Ctrl+Shift+Enter`) · Comment (`Ctrl+Alt+M`), Suggestion
-(`Ctrl+Alt+Shift+M`), Link to Entity… (`Ctrl+Alt+K`), Don't Link Here
+(`Ctrl+Alt+Shift+M`), Link to Entry… (`Ctrl+Alt+K`), Don't Link Here
 (`Ctrl+Alt+Shift+K`).
 
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
@@ -66,23 +67,25 @@ Break (`Ctrl+Shift+Enter`) · Comment (`Ctrl+Alt+M`), Suggestion
 Typewriter Scrolling, Revision Marks · Color Theme… (`Ctrl+K Ctrl+T`),
 Keymap ▸ Standard, Helix, Vim (checked: the active one).
 
-**Go.** Command Palette (`Ctrl+Shift+P`), Scene… (`Ctrl+P`), Entity…
+**Go.** Command Palette (`Ctrl+Shift+P`), Scene… (`Ctrl+P`), Entry…
 (`Ctrl+Shift+E`), Anything… (`Ctrl+T`), Recent (`Ctrl+R`), Annotations…
-(`Ctrl+Shift+O`) · Go to Entity (`F12`), Next and Previous Review Item
-(`F7`, `Shift+F7`), Next and Previous Diagnostic (`F8`, `Shift+F8`) · Focus
+(`Ctrl+Shift+O`) · Go to Entry (`F12`), Next and Previous Review Item
+(`F7`, `Shift+F7`), Next and Previous Spelling or Grammar Issue (`F8`,
+`Shift+F8`), Next and Previous Finding Passage · Focus
 Binder, Editor, Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`).
 
-**Story.** New Entity (`Ctrl+Alt+E`), New Entity Type, New Event, New Fact,
-New Thread, New Calendar · Edit Entity Type, Mark Confirmed
+**Story.** New Entry (`Ctrl+Alt+E`), New Type, New Event, New Fact, New
+Thread, New Calendar · Edit Type, Move Entry to Group…, Mark Reviewed
 (`Ctrl+Alt+Enter`), Mark Up to Date · Timeline (`Ctrl+Alt+V T`), Knowledge
-(`Ctrl+Alt+V K`), Threads (`Ctrl+Alt+V G`), Progress (`Ctrl+Alt+V P`), Set
-Session Goal….
+(`Ctrl+Alt+V K`), Threads (`Ctrl+Alt+V G`), Findings (`Ctrl+Alt+V F`), Progress
+(`Ctrl+Alt+V P`), Open Story View… · Findings ▸ New Finding from
+Selection…, Add Selection to Finding…, Dismiss…, Resolve, Reopen, Delete… ·
+Set Session Goal….
 
-**Revise.** Start Revision Pass (`Ctrl+K P`), Stop Revision Pass, Accept
-All Marks of Pass, Rename, Recolor and Delete Revision Pass · Review
-(`Ctrl+Shift+R`), Diagnostics (`Ctrl+Shift+D`), History (`Ctrl+Shift+H`) ·
-Accept Proposal (`Ctrl+Alt+A`), Reject Proposal (`Ctrl+Alt+X`), Restore
-Version, Undo Agent Task · Push, Large Files….
+**Revise.** Start Revision Pass (`Ctrl+K P`), Stop Revision Pass, Manage
+Passes ▸ Accept All Marks of Pass…, Rename Pass…, Recolor Pass…, Delete
+Pass… · Review (`Ctrl+Shift+R`), Spelling and Grammar (`Ctrl+Shift+D`),
+Proposals ▸ Accept (`Ctrl+Alt+A`), Reject (`Ctrl+Alt+X`), Undo Agent Task….
 
 **Help.** Manual (`F1`), Search the Manual (`Shift+F1`), Keyboard Reference
 (the manual's Keyboard chapter) · About Longhand *(new)*.
@@ -95,8 +98,13 @@ the usual one, is History's): in the tab, `Tab` reaches the replace field
 Settings and Novel Settings are separate items on purpose: the writer's
 own [Settings](settings.md) apply to every novel; [Novel settings](novel-settings.md)
 are this novel's, and also open from the gear beside its title in the
-binder. Version Control Settings… leaves Revise: it becomes the Version
+binder. Version Control Settings… isn't in a menu: it is the Version
 control page of Novel settings, and the command opens it there.
+
+Revise had fifteen items on four subjects until milestone 19: revision
+passes, the bottom panel's tabs, agents' proposals and git. Git went to File,
+where Checkpoint already was, and what comes in sets (a pass's commands, a
+proposal's, a finding's) into submenus.
 
 Settled while building it:
 
@@ -161,7 +169,7 @@ Settled while building it:
   setting waits for the Settings page.
 - **A context menu in the editor**, on right-click and on the Menu key:
   the fixes for the diagnostic under the cursor, then Comment, Suggestion,
-  Link to Entity, Don't Link Here, Go to Entity, then Cut, Copy, Paste.
+  Link to Entry, Don't Link Here, Go to Entry, then Cut, Copy, Paste.
   Items that don't apply where the cursor is are left out.
   Built: `scene_editor::ShowContextMenu` (Menu and Shift+F10 in Standard)
   opens it below the cursor; a right-click goes through the text box's

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use gpui_kit::SharedString;
 use gpui_kit::component::tree::TreeItem;
-use longhand_core::entity::EntityFile;
+use longhand_core::entity::{DEFAULT_TYPES, EntityFile};
 use longhand_core::note::NotePath;
 use longhand_core::proposal::Target;
 use longhand_core::story::time::TimeRef;
@@ -238,8 +238,14 @@ impl Section {
 /// title (or an entity's alias) fuzzy-matches it are shown, with the groups
 /// they're in, all expanded; a matching section or entity type shows all of
 /// its items. `expanded`: which rows of Notes the writer expanded or
-/// collapsed, by id.
-pub fn items(project: &Project, filter: &str, expanded: &HashMap<SharedString, bool>) -> Vec<TreeItem> {
+/// collapsed, by id. `empty_types`: list what a new novel's Codex leaves out
+/// ([`listed_when_empty`]).
+pub fn items(
+    project: &Project,
+    filter: &str,
+    expanded: &HashMap<SharedString, bool>,
+    empty_types: bool,
+) -> Vec<TreeItem> {
     let filter = filter.trim();
     let filtering = !filter.is_empty();
     let hit = |text: &str| filtering && crate::fuzzy::matches(filter, text);
@@ -257,7 +263,7 @@ pub fn items(project: &Project, filter: &str, expanded: &HashMap<SharedString, b
         roots.push(TreeItem::new(UNPLACED.id(), "Unplaced scenes").expanded(true).children(unplaced));
     }
 
-    roots.extend(codex_item(project, filtering, &hit));
+    roots.extend(codex_item(project, filtering, &hit, empty_types));
     roots.extend(story_item(project, filtering, &hit));
     if let Some(notes) = notes_item(project, filtering, &hit, expanded) {
         if !roots.is_empty() {
@@ -304,23 +310,41 @@ fn section_items(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool)
     made.remove(&None).unwrap_or_default().into_iter().rev().collect()
 }
 
+/// Whether a type is listed while it has no entries: Characters and
+/// Locations, which a novel starts with, and the types its writer made. The
+/// other types of a new novel wait for an entry
+/// (`docs/design/sections/codex.md`, "In the binder").
+fn listed_when_empty(kind: &Slug) -> bool {
+    matches!(kind.as_str(), "character" | "location") || DEFAULT_TYPES.iter().all(|(id, _)| *id != kind.as_str())
+}
+
+/// "Characters (3)", or "Characters" when there are none.
+fn counted(name: &str, n: usize) -> String {
+    if n == 0 { name.to_owned() } else { format!("{name} ({n})") }
+}
+
 /// The Codex: the entity types with their entities, in the types' groups
 /// (those without one after them), then the calendars. `None` when the
-/// filter leaves nothing of it.
-fn codex_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) -> Option<TreeItem> {
+/// filter leaves nothing of it. A filter also finds the types left out while
+/// they are empty.
+fn codex_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool, empty_types: bool) -> Option<TreeItem> {
     let entity_item = |e: &EntityFile| TreeItem::new(BinderRef::Entity(e.meta().id.clone()).id(), e.meta().name.clone());
+    let everything = filtering || empty_types;
     let mut rows: Vec<TreeItem> = project
         .entity_types()
         .filter_map(|(kind, ty)| {
             let entities = project.entities_of(kind);
-            let label = format!("{} ({})", capitalize(ty.plural.as_str()), entities.len());
+            if entities.is_empty() && !everything && !listed_when_empty(kind) {
+                return None;
+            }
+            let label = counted(&capitalize(ty.plural.as_str()), entities.len());
             let all = !filtering || hit(&ty.name) || hit(ty.plural.as_str());
             let shown = |e: &EntityFile| hit(&e.meta().name) || e.meta().aliases.iter().any(|a| hit(a));
             let mut children = Vec::new();
             for group in &ty.groups {
                 let members: Vec<_> =
                     entities.iter().filter(|e| ty.group_of(e.meta()).is_some_and(|g| g.id == group.id)).collect();
-                let label = format!("{} ({})", group.name, members.len());
+                let label = counted(&group.name, members.len());
                 let all = all || hit(&group.name);
                 let members: Vec<_> = members.into_iter().filter(|e| all || shown(e)).map(|e| entity_item(e)).collect();
                 // Without a filter an empty group is a plain row, whose menu
@@ -338,7 +362,9 @@ fn codex_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) ->
         .collect();
 
     // The project's calendars, and the built-in Gregorian when it's the
-    // default (the default first).
+    // default (the default first). With none of its own, there is nothing
+    // to see there.
+    let own = project.calendars().iter().any(|(id, _)| project.calendar_text(id).is_some());
     let all = !filtering || hit("Calendars");
     let calendars: Vec<TreeItem> = project
         .calendars()
@@ -347,7 +373,7 @@ fn codex_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) ->
         .filter(|(_, c)| all || hit(&c.name))
         .map(|(id, c)| TreeItem::new(BinderRef::Calendar(id.clone()).id(), c.name.clone()))
         .collect();
-    if all || !calendars.is_empty() {
+    if (own || everything) && (all || !calendars.is_empty()) {
         rows.push(TreeItem::new(CALENDARS.id(), "Calendars").expanded(filtering).children(calendars));
     }
     (!filtering || !rows.is_empty()).then(|| TreeItem::new(CODEX.id(), "Codex").expanded(true).children(rows))

@@ -95,13 +95,13 @@ impl Workspace {
                 let name = entity.map_or_else(|| id.to_string(), |e| e.meta().name.clone());
                 let kind = entity
                     .and_then(|e| self.project.entity_type(&e.meta().kind))
-                    .map_or_else(|| "Entity".to_owned(), |t| t.name.clone());
+                    .map_or_else(|| "Entry".to_owned(), |t| t.name.clone());
                 (name, kind, entity.map(|_| BinderRef::Entity(id.clone())))
             }
             Target::EntityType(id) => {
                 let ty = self.project.entity_type(id);
                 let name = ty.map_or_else(|| id.to_string(), |t| t.name.clone());
-                (name, "Entity type".to_owned(), ty.map(|_| BinderRef::EntityType(id.clone())))
+                (name, "Type".to_owned(), ty.map(|_| BinderRef::EntityType(id.clone())))
             }
             Target::Event(id) => self.record_target::<Event>(id),
             Target::Fact(id) => self.record_target::<Fact>(id),
@@ -214,7 +214,7 @@ impl Workspace {
             }
             ReviewItem::Proposal(proposal) => match &proposal.target {
                 Some(target) => self.open_item(target.clone(), false, window, cx),
-                None => self.report("The record this proposal changes no longer exists.".into(), cx),
+                None => self.report("What this proposal changes no longer exists.".into(), cx),
             },
             // Like a proposal: the keyboard stays in Review, to step on.
             ReviewItem::Stale(stale) => match &stale.target {
@@ -238,18 +238,18 @@ impl Workspace {
         }
         match self.project.proposal_state(&proposal) {
             ProposalState::TargetMissing => {
-                self.report("The record this proposal changes no longer exists; reject it instead.".into(), cx)
+                self.report("What this proposal changes no longer exists; reject it instead.".into(), cx)
             }
             ProposalState::Current => self.finish_accept(&id, &target, window, cx),
             ProposalState::TargetChanged => {
                 let name = self.title_of(&target).unwrap_or_else(|| target.id().to_string());
                 let history = if self.vcs.is_some() {
-                    "The record as it is now is committed first, so it stays in the project's history."
+                    "The current version is committed first, so it stays in the project's history."
                 } else {
                     "This project isn't under version control, so they can't be restored."
                 };
                 let description = format!(
-                    "Accepting replaces the record with the proposed version, so changes made to it since the \
+                    "Accepting replaces it with the proposed version, so changes made to it since the \
                      proposal are lost. {history}"
                 );
                 let this = cx.entity().downgrade();

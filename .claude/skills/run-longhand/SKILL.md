@@ -33,6 +33,7 @@ cargo xtask shot                                   # the sample scene
 cargo xtask shot scene:untitled-scene entity:mara-voss type:faction
 cargo xtask shot --out /path/to/dir --view preview entity:mara-voss
 cargo xtask shot --project ~/Novels/Mine entity:some-id
+cargo xtask shot --new                             # a new novel, with nothing in it
 ```
 
 The tool is `crates/xtask` (`cargo xtask help`); extend it rather than
@@ -61,7 +62,7 @@ adding scripts.
   card (the app reads `LONGHAND_SHOW_ANNOTATION`), wherever it is in the text;
   `--annotation finding:<id>` goes to a finding's first passage.
 - `--collapse <keys>` starts those inspector sections collapsed (`scene`,
-  `facts`, `mentions`, `ambiguous`, `annotations`, `orphaned`, `closed`;
+  `mentions`, `ambiguous`, `annotations`, `orphaned`, `closed`;
   `+closed` expands one), to bring lower sections into view.
 - `--keys '<keys>'` presses keys a second after opening (the app reads
   `LONGHAND_KEYS`): keystrokes separated by spaces, text in double quotes
@@ -153,7 +154,7 @@ always has the current default types (a test checks it opens cleanly). It holds:
 - Arrival's annotations (`annotations/untitled-scene.jsonl`): comments `c1a7f3`
   (an agent's, with a reply) and `c3d401` (several lines), suggestion `s2c9e1`, a `no-link`
   on the second "Hale", an orphan `o5f312` and a resolved comment. E.g.
-  `cargo xtask shot --annotation s2c9e1 --collapse scene,facts,mentions,+closed`;
+  `cargo xtask shot --annotation s2c9e1 --collapse scene,mentions,+closed`;
 - goals (`[goals]`: 60,000 words, a deadline six months from today, 600 a
   day, sessions of 500) and 38 writing sessions over six weeks
   (`stats/sessions.jsonl`), moved by whole days so the last one is today,

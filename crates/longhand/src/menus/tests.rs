@@ -104,7 +104,32 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         assert_eq!(file.last().map(String::as_str), Some("Quit"));
         let settings = file.iter().position(|l| l == "Settings…").expect("File has Settings…");
         assert_eq!(file.get(settings + 1).map(String::as_str), Some("Novel Settings…"), "{file:?}");
-        assert!(!labels(find(&menus, "Revise")).iter().any(|l| l.contains("Version Control")));
+        assert_eq!(
+            labels(submenu(find(&menus, "File"), "Version Control")),
+            ["Checkpoint…", "History", "Restore Version…", "-", "Push", "Large Files…"]
+        );
+        let revise = find(&menus, "Revise");
+        assert_eq!(
+            labels(revise),
+            [
+                "Start Revision Pass…",
+                "Stop Revision Pass",
+                "Manage Passes >",
+                "-",
+                "Review",
+                "Spelling and Grammar",
+                "Proposals >"
+            ]
+        );
+        assert_eq!(
+            labels(submenu(revise, "Manage Passes")),
+            ["Accept All Marks of Pass…", "Rename Pass…", "Recolor Pass…", "Delete Pass…"]
+        );
+        assert_eq!(
+            labels(submenu(revise, "Proposals")),
+            ["Accept Proposal", "Reject Proposal", "Undo Agent Task…"]
+        );
+        assert_eq!(labels(submenu(find(&menus, "Story"), "Findings")).len(), 7, "the six commands on findings");
         let help = labels(find(&menus, "Help"));
         assert_eq!(help, ["Manual", "Search the Manual…", "Keyboard Reference", "-", "About Longhand"]);
 

@@ -7,11 +7,11 @@ use gpui_kit::KeyBindingContextPredicate as P;
 
 /// Places, most specific first: the identifiers a context must have, and
 /// what to call it.
-const PLACES: &[(&[&str], &str)] = &[
-    (&["EntitySheet", "SceneEditor"], "in an entity sheet's prose"),
+pub const PLACES: &[(&[&str], &str)] = &[
+    (&["EntitySheet", "SceneEditor"], "in an entry's prose"),
     (&["SceneEditor"], "in the editor"),
-    (&["EntitySheetFields"], "in an entity sheet's form"),
-    (&["EntitySheet"], "in an entity sheet"),
+    (&["EntitySheetFields"], "in an entry's fields"),
+    (&["EntitySheet"], "in an entry"),
     (&["Binder", "Input"], "in the binder's filter"),
     (&["Binder"], "in the binder"),
     (&["Inspector", "Input"], "in the inspector's fields"),
@@ -26,10 +26,10 @@ const PLACES: &[(&[&str], &str)] = &[
     (&["KnowledgeView"], "in the knowledge matrix"),
     (&["ThreadGraph"], "in the thread graph"),
     (&["FindingsView"], "in the findings"),
-    (&["RecordSheet", "Input"], "in a story record's fields"),
-    (&["RecordSheet"], "in a story record"),
+    (&["RecordSheet", "Input"], "in the fields of an event, fact or thread"),
+    (&["RecordSheet"], "in an event, fact or thread"),
     (&["CalendarEditor"], "in a calendar"),
-    (&["TypeEditor"], "in an entity type"),
+    (&["TypeEditor"], "in a type"),
     (&["Welcome", "ManualPage"], "in the manual, on the welcome screen"),
     (&["Manual", "Input"], "in the manual's find field"),
     (&["ManualPage"], "in the manual"),
@@ -107,7 +107,7 @@ mod tests {
         );
         assert_eq!(
             describe(Some("EntitySheet > SceneEditor && (mode == normal || mode == select) > Input")),
-            "in an entity sheet's prose, normal and select modes"
+            "in an entry's prose, normal and select modes"
         );
         assert_eq!(describe(Some("Binder > Tree")), "in the binder");
         assert_eq!(describe(Some("Binder > Input")), "in the binder's filter");

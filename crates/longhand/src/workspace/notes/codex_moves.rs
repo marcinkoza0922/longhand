@@ -52,7 +52,7 @@ impl Workspace {
 
     pub(super) fn on_move_to_notes(&mut self, _: &MoveToNotes, window: &mut Window, cx: &mut Context<Self>) {
         let Some(id) = self.target_entity(cx) else {
-            return self.report("Select an entity to move to Notes.".into(), cx);
+            return self.report("Select an entry to move to Notes.".into(), cx);
         };
         let Some(name) = self.project.entity(&id).map(|e| e.meta().name.clone()) else { return };
         let folders = self.project.note_folders().into_iter().cloned().map(Some);

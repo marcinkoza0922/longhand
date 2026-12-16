@@ -178,7 +178,7 @@ fn invalid_definitions_explain_why(cx: &mut TestAppContext) {
     set(key, "owner", &editor, cx);
     assert_eq!(result(&editor, cx).unwrap_err(), "Two fields use the key “owner”.");
     set(key, "name", &editor, cx);
-    assert!(result(&editor, cx).unwrap_err().contains("“name” is used by every sheet"));
+    assert!(result(&editor, cx).unwrap_err().contains("“name” is used by every entry"));
     set(key, "Worn-State", &editor, cx);
     assert!(result(&editor, cx).unwrap_err().contains("lowercase letters, digits and underscores"));
     set(key, "worn_state2", &editor, cx);

@@ -257,7 +257,7 @@ impl Workspace {
         let (types, items): (Vec<Slug>, Vec<PickerItem>) =
             types.map(|(id, ty)| (id.clone(), PickerItem::new(ty.name.clone()))).unzip();
         if types.is_empty() {
-            return self.report("Create an entity type first (New entity type…).".into(), cx);
+            return self.report("Create a type first (New type…).".into(), cx);
         }
         let this = cx.entity().downgrade();
         Picker::open(

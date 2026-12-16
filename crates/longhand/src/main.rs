@@ -47,6 +47,8 @@ mod story;
 mod theme;
 mod type_editor;
 mod ui_state;
+#[cfg(test)]
+mod wording;
 mod workspace;
 mod zoom;
 

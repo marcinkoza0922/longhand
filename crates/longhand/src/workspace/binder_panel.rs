@@ -17,8 +17,8 @@ use longhand_core::num::LossyFrom;
 use super::notes::divider;
 use super::status_bar::WordCounts;
 use super::{
-    BINDER_CONTEXT, ClearBinderFilter, FilterBinder, FocusEditor, OpenItem, OpenNovelSettings, ToggleBinder, Workspace,
-    format_count,
+    BINDER_CONTEXT, ClearBinderFilter, FilterBinder, FocusEditor, OpenItem, OpenNovelSettings, ToggleBinder,
+    ToggleEmptyTypes, Workspace, format_count,
 };
 use crate::assets::type_icon;
 use crate::binder::{self, BinderRef, Section};
@@ -50,7 +50,7 @@ impl Workspace {
         let selected = self.target(cx);
         let filter = self.binder_filter.read(cx).value();
         self.keep_expanded_notes(&filter, cx);
-        let items = binder::items(&self.project, &filter, &self.expanded_notes.rows);
+        let items = binder::items(&self.project, &filter, &self.expanded_notes.rows, self.show_empty_types);
         self.binder.update(cx, |tree, cx| tree.set_items(items, cx));
         if let Some(item) = selected {
             self.select_in_binder(&item, cx);
@@ -104,6 +104,12 @@ impl Workspace {
         self.binder_filter.update(cx, |input, cx| input.set_value("", window, cx));
         self.refresh_binder(cx);
         self.binder.update(cx, |tree, cx| tree.focus(window, cx));
+    }
+
+    pub(super) fn on_toggle_empty_types(&mut self, _: &ToggleEmptyTypes, _: &mut Window, cx: &mut Context<Self>) {
+        self.show_empty_types = !self.show_empty_types;
+        self.refresh_binder(cx);
+        self.persist_ui_state(cx);
     }
 
     pub(super) fn on_open_item(&mut self, _: &OpenItem, window: &mut Window, cx: &mut Context<Self>) {
@@ -222,6 +228,7 @@ impl Workspace {
         let icons = self.binder_icons();
         let [manuscript, codex] = crate::theme::section_colors(cx);
         let adding = self.adding();
+        let empty_types = self.show_empty_types;
         let this = cx.entity().downgrade();
         v_flex()
             .size_full()
@@ -248,7 +255,7 @@ impl Workspace {
                     } else {
                         div().w_3().into_any_element()
                     };
-                    let words = counts.get(&item.id).map(|w| format_count(*w));
+                    let words = counts.get(&item.id).filter(|w| **w > 0).map(|w| format_count(*w));
                     // A stale record: a dot, and the word, so color isn't the
                     // only sign; a collapsed group, how many it holds.
                     let stale = match stale.get(&item.id) {
@@ -325,7 +332,7 @@ impl Workspace {
                     // Right-clicking a row selects it, so the actions apply to it.
                     binder.update(cx, |tree, cx| tree.set_selected_index(Some(ix), cx));
                     let menu = menu.action_context(menu_target.clone());
-                    row_menu(menu, &entry.item().id, &levels)
+                    row_menu(menu, &entry.item().id, &levels, empty_types)
                 }),
                 cx,
             ))

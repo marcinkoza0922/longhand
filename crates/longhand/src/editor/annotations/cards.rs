@@ -179,7 +179,7 @@ impl SceneEditor {
             Kind::Revision => self.render_revision_card(&a, &range, card, window, cx),
             Kind::NoLink => card
                 .child(div().font_semibold().child("Not linked here"))
-                .child(div().text_xs().text_color(muted).child("Entity names in this text aren't linked."))
+                .child(div().text_xs().text_color(muted).child("Names in this text aren't linked to the Codex."))
                 .child(h_flex().pt_1().child(self.card_button(
                     "annotation-remove-link",
                     "Link again",

@@ -19,6 +19,7 @@ impl Inspector {
         edit(&mut meta);
         if meta != info.meta {
             info.meta = meta.clone();
+            self.update_needed_fields(false);
             cx.emit(InspectorEvent::SceneMetaChanged(meta));
         }
         cx.notify();

@@ -152,7 +152,7 @@ impl Inspector {
 
     /// The form's Time field: the text, and under it the resolved date or
     /// what's wrong.
-    pub(super) fn render_time_field(&mut self, info: &SceneInfo, c: Colors) -> AnyElement {
+    pub(super) fn render_time_field(&mut self, info: &SceneInfo, c: Colors) -> Div {
         let note = self.time_error.clone().map(|e| (e, c.danger));
         let shown = match (&self.time_error, &info.time) {
             (Some(_), _) => None,
@@ -178,12 +178,12 @@ impl Inspector {
             .gap_0p5()
             .child(Input::new(&self.time).small().aria_label("Story time"))
             .children(shown.map(|s| div().debug_selector(|| "scene-time-shown".into()).text_xs().child(s)));
-        field("Time", control, note, c).into_any_element()
+        field("Time", control, note, c)
     }
 
     /// The form's Threads field: a chip per thread (opens it, or removes
     /// it), "Add…", and the threads its events put it in.
-    pub(super) fn render_threads_field(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_threads_field(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> Div {
         let name = |id: &Slug| info.threads.iter().find(|(t, _)| t == id).map(|(_, title)| title.clone());
         let chips = info.meta.threads.iter().enumerate().map(|(n, id)| {
             let (label, found) = match name(id) {
@@ -251,7 +251,7 @@ impl Inspector {
                 )
             },
         );
-        field("Threads", control, None, c).into_any_element()
+        field("Threads", control, None, c)
     }
 
     // ---- A scene's story records ------------------------------------------
@@ -294,7 +294,7 @@ impl Inspector {
                     .gap_1()
                     .child(
                         div().px_1().text_xs().text_color(c.muted).child(
-                            "Records an agent derived from this scene; stale ones were written before it changed.",
+                            "What an agent wrote from this scene; stale ones were written before it changed.",
                         ),
                     )
                     .child(v_flex().children(rows))

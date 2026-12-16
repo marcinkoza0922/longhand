@@ -306,7 +306,7 @@ impl KnowledgeView {
              more than they do."
                 .to_owned()
         } else if character.missing {
-            format!("{}: there's no entity with this id.", character.who)
+            format!("{}: there's no entry with this ID.", character.who)
         } else {
             character.name.clone()
         };

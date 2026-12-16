@@ -20,7 +20,7 @@ impl BottomPanel {
         let switch = self.render_scope_switch(c, cx);
         let body = match (&self.history.scope, &self.history.doc, &self.history.log) {
             (HistoryScope::Document, None, _) => {
-                empty("No document with a file is open. Open a scene, a sheet or a record, or show the whole project.", c)
+                empty("No document with a file is open. Open a scene, an entry, an event, a fact or a thread, or show the whole project.", c)
             }
             (_, _, None) => empty("Reading the history…", c),
             (_, _, Some(Err(e))) => div()

@@ -7,7 +7,7 @@ the automatic links to the Codex. You write them, agents write them,
 and the spelling and grammar checker can write suggestions too. None of them
 changes your prose until you say so.
 
-Annotations belong to scenes. Entity sheets get spelling and grammar checks
+Annotations belong to scenes. Codex entries get spelling and grammar checks
 but no annotations.
 
 ## Comments and suggestions
@@ -98,23 +98,23 @@ the editor and click **Place at selection**; or delete it.
 ## Link overrides
 <!-- keywords: unlink, wrong link, not a name, ignore name, disambiguate -->
 
-Longhand links entity names in your prose automatically (see
-[Links in the manuscript](codex.md#links-in-the-manuscript)). When it gets one
-wrong, override it at that place:
+Longhand links the names of Codex entries in your prose automatically (see
+[Links in the manuscript](codex.md#links-in-the-manuscript)). When it gets
+one wrong, override it at that place:
 
-- **Link selection to entity…** ({scene_editor::LinkSelectionToEntity})
-  links the selection, or the name under the cursor, to an entity you pick.
-  Use it for a nickname that isn't an alias, or to settle an ambiguous name
-  ("Hale" here means the admiral). For an ambiguous name, the entities that
-  use it are listed first.
+- **Link selection to entry…** ({scene_editor::LinkSelectionToEntity}) links
+  the selection, or the name under the cursor, to an entry you pick. Use it
+  for a nickname that isn't an alias, or to settle an ambiguous name ("Hale"
+  here means the admiral). For an ambiguous name, the entries that use it
+  are listed first.
 - **Don't link here** ({scene_editor::DontLinkHere}) stops the selection,
   or the name under the cursor, from linking at that place only.
 - **Remove link override** ({scene_editor::RemoveLinkOverride}) takes an
   override away, so the automatic links apply again. The card of a linked
   name has a **Remove link** button too.
 
-A link to an entity that has since been deleted is shown as broken.
-Changing an entity's ID updates the links to it.
+A link to an entry that has since been deleted is shown as broken. Changing
+an entry's ID updates the links to it.
 
 ## Where annotations are kept
 <!-- keywords: file format, storage, sidecar -->
@@ -137,8 +137,8 @@ Revision marks are annotations too; see
 ## Spelling and grammar
 <!-- keywords: spell check, spellcheck, proofreading, typos, red underline, grammar check -->
 
-Longhand checks spelling and grammar as you write, in scenes and entity
-sheets, with the Harper checker built in. Nothing is sent anywhere. The
+Longhand checks spelling and grammar as you write, in scenes and Codex
+entries, with the Harper checker built in. Nothing is sent anywhere. The
 check runs a moment after you stop typing.
 
 Problems are underlined: spelling in the error color, grammar and
@@ -165,9 +165,9 @@ lists every fix (and **Add to dictionary** for a misspelling), or applies
 the only one there is. **Add word to dictionary** takes the misspelled word
 at the cursor, or the word under it.
 
-The status bar counts the problems in the open scene or sheet ("3
-issues"); click it to go to the next one. **List spelling and grammar
-issues** ({workspace::ShowDiagnostics}) opens the Diagnostics tab of the
+The status bar counts the problems in the open scene or entry ("3 issues");
+click it to go to the next one. **List spelling and grammar issues**
+({workspace::ShowDiagnostics}) opens the Spelling and grammar tab of the
 bottom panel, which lists them; choose one to put the cursor there.
 
 ### Reviewing them as suggestions
@@ -182,9 +182,9 @@ reject them like any suggestion; they are listed in Review too.
 ### The dictionary
 <!-- keywords: custom dictionary, ignore word, learn spelling, british spelling, american spelling -->
 
-Names and aliases of your entities are never flagged: the Codex is
-part of the dictionary. Words you add with **Add to dictionary** go into
-the project's `longhand.toml`:
+Names and aliases of your entries are never flagged: the Codex is part of
+the dictionary. Words you add with **Add to dictionary** go into the
+project's `longhand.toml`:
 
 ```toml
 [language]

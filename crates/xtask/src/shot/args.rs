@@ -18,6 +18,7 @@ impl ShotArgs {
             items: Vec::new(),
             out: None,
             project: None,
+            new_novel: false,
             view: "preview".into(),
             wait: Duration::from_secs(4),
             window: false,
@@ -43,6 +44,7 @@ impl ShotArgs {
             match arg.as_str() {
                 "--out" => parsed.out = Some(value("--out")?.into()),
                 "--project" => parsed.project = Some(value("--project")?.into()),
+                "--new" => parsed.new_novel = true,
                 "--annotation" => parsed.annotation = Some(value("--annotation")?),
                 "--collapse" => parsed.collapse = Some(value("--collapse")?),
                 "--keys" => parsed.keys = Some(value("--keys")?),

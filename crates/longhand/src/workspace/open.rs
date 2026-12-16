@@ -137,7 +137,7 @@ impl Workspace {
         }
         self.sync_focus_mode(cx);
         self.story_selection = None;
-        self.inspector_dirty = true;
+        self.leave_inspector();
         self.push_sheet_staleness(cx);
         self.select_in_binder(&target, cx);
         if target == BinderRef::Import {
@@ -160,8 +160,18 @@ impl Workspace {
         self.import = None;
         self.story_selection = None;
         self.save_state = SaveState::Saved;
-        self.inspector_dirty = true;
+        self.leave_inspector();
         cx.notify();
+    }
+
+    /// Another document is open: the inspector is about that one, and one
+    /// opened with nothing to inspect isn't kept.
+    fn leave_inspector(&mut self) {
+        self.inspector_dirty = true;
+        self.inspector_anyway = false;
+        if let Some(before) = &mut self.focus_mode {
+            before.inspector_anyway = false;
+        }
     }
 
     /// Link settings for a prose editor; `exclude` is the entity whose

@@ -165,6 +165,20 @@ and no way back but those.
   the document.
 - The View menu's Binder, Inspector and Bottom panel entries are unchanged.
 
+### Where there is nothing to inspect
+
+On a note, a type, a calendar, Settings, the manual, Progress and Import,
+and with nothing open, the inspector is its rail (milestone 19). It returns
+with the next document.
+
+- This is the app's doing, not the writer's choice, so `hide_inspector`
+  doesn't change, as in focus mode. One the writer hid stays hidden.
+- A writer who opens it there anyway (the rail, `Ctrl+Alt+I`, `Ctrl+3`) keeps
+  it open until they leave that page. A page reloaded from disk isn't left.
+- The story views keep it, since it follows their selection, which comes and
+  goes.
+- `Workspace::has_details` says which documents have something to inspect.
+
 ## The manual
 
 *Appearance* describes the page and desk (and the three tokens, for

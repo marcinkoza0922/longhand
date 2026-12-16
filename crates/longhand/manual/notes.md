@@ -31,9 +31,9 @@ A note opens in the same editor as a scene, with its [views](writing.md), [spell
 ## Notes with fields
 <!-- keywords: template, character note, form, draft character -->
 
-**New note from template…** makes a note with the fields of one of your [entity types](codex.md#entity-types), such as a character's, in a form above the text. Use it for someone who may never make it into the book.
+**New note from template…** makes a note with the fields of one of the Codex's [types](codex.md#types), such as a character's, in a form above the text. Use it for someone who may never make it into the book.
 
-It looks like a Codex sheet but isn't an entry: the header says "Note · Character fields", its name and aliases aren't linked in the manuscript, and nothing can refer to it.
+It looks like a Codex entry but isn't one: the header says "Note · Character fields", its name and aliases aren't linked in the manuscript, and nothing can refer to it.
 
 **Choose note template…** (**Template…** in the binder's menu) gives a note a template, changes it, or takes it away with **No template**. The fields you filled in stay in the file either way.
 

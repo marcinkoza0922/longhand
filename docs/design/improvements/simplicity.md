@@ -1,90 +1,72 @@
-# Simplicity (milestone 19, planned)
+# Simplicity (milestone 19, done)
 
-Less on screen until it is wanted. Nothing is removed: every command keeps
-its place in the palette, and no file format changes.
+Less on screen until it is wanted. Nothing was removed: every command keeps
+its place in the palette, and no file format changed. What was decided is in
+the part of the design each belongs to; this is why, and what was settled on
+the way.
 
 ## Quieter new novels
 
-**Today.** A new novel's binder has one scene, and under it five entity
+**Before.** A new novel's binder had one scene, and under it five entity
 types at "(0)", Calendars, Story and Notes.
 
-**Plan.**
+**Now.** [Types with no entries aren't
+listed](../sections/codex.md#types-with-no-entries), except Characters and
+Locations, and neither is Calendars until the novel has one. Counts of zero
+aren't shown.
 
-- Types with no entries aren't listed, except Characters and Locations. The
-  Codex's **+** ([First fixes](first-fixes.md#-in-the-binder)) offers every
-  type, and making an entry brings its type into the list.
-- Calendars is listed once the novel has one of its own.
-- **Show empty types**, in the Codex's menu, lists them all, and is kept in
-  UI state. The types stay on disk, so agents see no difference.
-- Counts of zero aren't shown.
+**Settled.**
 
-**To settle.** Whether Story is hidden too while it has no records. Proposed:
-no, since it is also the way to the timeline and Progress. Notes stays
-shown, as [decided](../sections/notes.md#folders-and-files).
+- Story is always listed, since it is also the way to the timeline and
+  Progress. Notes stays too, as [decided](../sections/notes.md#folders-and-files).
+- A type the writer made is always listed: they asked for it by name, and it
+  would vanish the moment it was made.
+- A filter finds what isn't listed.
 
 ## A shorter scene form
 
-**Today.** The inspector shows seven fields for every scene, then a Facts
-section that repeats the chapter and the word count the binder and the
+**Before.** The inspector showed seven fields for every scene, then a Facts
+section that repeated the chapter and the word count the binder and the
 status bar already show.
 
-**Plan.** Title, Status, POV and Synopsis are always shown. Goal, Time and
-Threads are behind **More**, and each is shown without it once filled in.
-Whether More is open is kept in UI state. The Facts section goes: the words
-against the goal move under Goal.
+**Now.** [Four fields, and the rest behind More](../ui/README.md#the-scenes-form).
+Facts is gone: the words against the goal are under Goal.
 
-**To settle.** A writer who dates every scene wants Time on the new ones
-too. Proposed: once any scene in the novel uses a field, it is always shown.
+**Settled.** A writer who dates every scene wants Time on the new ones too,
+so once any scene in the novel uses a field, it is always shown. A field
+that is shown stays while its scene does: emptying the novel's only goal to
+type another doesn't take the field away under the cursor.
 
 ## An inspector that hides itself
 
-**Today.** In Settings, Progress, the type editor and the manual, the
-inspector is a column that says "Open a scene or a Codex entry to see its
+**Before.** In Settings, Progress, the type editor and the manual, the
+inspector was a column that said "Open a scene or a Codex entry to see its
 details here."
 
-**Plan.** Where there is nothing to inspect, it becomes its
-[rail](../ui/page-and-panels.md#collapsible-sidebars), and it returns with
-the next document. This is the app's doing, not the writer's choice, so
-`hide_inspector` doesn't change, as in focus mode. The story views keep it,
-since it follows their selection. A writer who opens it anyway keeps it
-open until they leave that page.
+**Now.** [It is its rail there](../ui/page-and-panels.md#where-there-is-nothing-to-inspect),
+and it returns with the next document.
 
 ## One word per thing
 
-**Today.** [The Codex](../sections/codex.md#the-rename) settled that it
+**Before.** [The Codex](../sections/codex.md#the-rename) settled that it
 holds *entries* to the writer and *entities* in code. Parts of the app
-follow that ("No scene mentions this entry yet"), and others don't ("New
-entity…", "3 sheets use this type"). "Facts" is both a story record and a section of the inspector, and
-one command is "Mark Confirmed" in the menu and "Mark reviewed" in the
-palette.
+followed that ("No scene mentions this entry yet"), and others didn't ("New
+entity…", "3 sheets use this type"). "Facts" was both a story record and a
+section of the inspector, and one command was "Mark Confirmed" in the menu
+and "Mark reviewed" in the palette.
 
-**Plan.**
-
-| The app says | Instead of |
-|---|---|
-| entry | entity, sheet |
-| type | entity type |
-| event, fact, thread, by name | record |
-| Mark reviewed | Mark Confirmed |
-| Spelling and grammar | Diagnostics |
-
-The old words stay as search keywords in the palette and the manual.
-Command names in `keymap.toml`, files on disk and the agents' tools don't
-change. A test goes through the labels of the palette and the menus and
-fails on the old words.
+**Now.** [One word for each](../ui/README.md#one-word-per-thing), in the
+app, its messages and the manual, with a test for it.
 
 ## A smaller Revise menu
 
-**Today.** Fifteen items on four subjects: revision passes, the bottom
+**Before.** Fifteen items on four subjects: revision passes, the bottom
 panel's tabs, agents' proposals, and git.
 
-**Plan.**
+**Now.** Revise has seven, git is under **File › Version Control**, and
+Story's commands on findings are under **Findings** ([Menus](../ui/menus.md#the-menus)).
 
-- **Revise**: Start and Stop Revision Pass; **Manage Passes ▸** (Accept All
-  Marks, Rename, Recolor, Delete); Review, Spelling and Grammar; **Proposals
-  ▸** (Accept, Reject, Undo Agent Task).
-- **File › Version Control ▸**: Checkpoint, History, Restore Version, Push,
-  Large Files.
-- **Story**: the six commands on findings go into **Findings ▸**.
+## Along the way
 
-[Menus](../ui/menus.md#the-menus) is updated with it.
+`cargo xtask shot --new` draws a novel as it is when just made, rather than
+the sample one.

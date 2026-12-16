@@ -45,7 +45,7 @@ impl Project {
     pub fn create_entity_in(&mut self, kind: &Slug, group: Option<&Slug>, name: &str) -> Result<Slug> {
         let name = name.trim();
         if name.is_empty() {
-            return Err(Error::Invalid("an entity needs a name".into()));
+            return Err(Error::Invalid("an entry needs a name".into()));
         }
         let plural = self.entity_type(kind).ok_or_else(|| no_type(kind))?.plural.clone();
         let base = Slug::from_title(name).unwrap_or_else(|| Slug::new("entity").expect("valid"));
@@ -154,7 +154,7 @@ impl Project {
             return Ok(0);
         }
         if self.entity_id_taken(new_id) {
-            return Err(Error::Invalid(format!("an entity with the id {new_id} already exists")));
+            return Err(Error::Invalid(format!("an entry with the ID {new_id} already exists")));
         }
         // Check every file this touches before changing any of them.
         let refs = self.references_to(id);
@@ -336,7 +336,7 @@ impl Project {
                     Ok(entity) if entity.meta().kind != kind => problems.push(Problem {
                         path,
                         message: format!(
-                            "frontmatter type {} doesn't match the folder (codex/{plural} holds {kind} sheets); \
+                            "frontmatter type {} doesn't match the folder (codex/{plural} holds {kind} entries); \
                              file skipped",
                             entity.meta().kind
                         ),
@@ -344,7 +344,7 @@ impl Project {
                     Ok(_) if self.entities.contains_key(&id) => problems.push(Problem {
                         path,
                         message: format!(
-                            "another entity already uses the id {id}; ids must be unique across all types"
+                            "another entry already uses the ID {id}; IDs must be unique across all types"
                         ),
                     }),
                     Ok(entity) => {

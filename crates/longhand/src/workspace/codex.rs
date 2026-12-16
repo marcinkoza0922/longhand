@@ -14,7 +14,7 @@ use super::notes::left_behind;
 use super::{
     Doc, EditEntityType, MarkConfirmed, MoveToGroup, NewEntity, NewEntityType, OpenDoc, Workspace,
 };
-use crate::binder::BinderRef;
+use crate::binder::{BinderRef, CODEX};
 use crate::picker::{Picker, PickerItem};
 use crate::sheet::{EntitySheet, EntitySheetEvent};
 use crate::type_editor::{TypeEditor, TypeEditorEvent, TypeUsage};
@@ -162,7 +162,10 @@ impl Workspace {
     // ---- Creating -------------------------------------------------------
 
     pub(super) fn on_new_entity(&mut self, _: &NewEntity, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(kind) = self.target_type(cx) {
+        // On the Codex's own row, any type, whatever is open: that is the way
+        // to the types that aren't listed while they are empty.
+        let on_codex = self.binder.read(cx).selected_item().is_some_and(|item| item.id == CODEX.id());
+        if let Some(kind) = self.target_type(cx).filter(|_| !on_codex) {
             return self.ask_entity_name(kind, self.target_group(cx), window, cx);
         }
         // Nothing says which type: ask.
@@ -172,11 +175,11 @@ impl Workspace {
             .map(|(id, ty)| (id.clone(), PickerItem::new(ty.name.clone())))
             .unzip();
         if types.is_empty() {
-            return self.report("Create an entity type first (New entity type…).".into(), cx);
+            return self.report("Create a type first (New type…).".into(), cx);
         }
         let this = cx.entity().downgrade();
         Picker::open(
-            "New entity of type…",
+            "New entry of type…",
             items,
             move |ix, window, cx| {
                 let Some(kind) = types.get(ix).cloned() else { return };
@@ -211,7 +214,7 @@ impl Workspace {
 
     pub(super) fn on_new_entity_type(&mut self, _: &NewEntityType, window: &mut Window, cx: &mut Context<Self>) {
         let detail = "Name, singular (for example “Ship” or “Spell”)";
-        self.prompt("New entity type", detail, String::new(), "Create", |this, name, window, cx| {
+        self.prompt("New type", detail, String::new(), "Create", |this, name, window, cx| {
             let id = this.project.create_entity_type(name.trim()).map_err(|e| e.to_string())?;
             this.codex_changed(cx);
             this.schedule_commit(cx);
@@ -227,7 +230,7 @@ impl Workspace {
     pub(super) fn on_edit_entity_type(&mut self, _: &EditEntityType, window: &mut Window, cx: &mut Context<Self>) {
         match self.target_type(cx) {
             Some(kind) => self.open_entity_type(kind, true, window, cx),
-            None => self.report("Select an entity or an entity type.".into(), cx),
+            None => self.report("Select an entry or a type in the Codex.".into(), cx),
         }
     }
 
@@ -241,11 +244,11 @@ impl Workspace {
             _ => {}
         }
         let Some(id) = self.target_entity(cx) else {
-            return self.report("Select an entity, event, fact or thread to mark as reviewed.".into(), cx);
+            return self.report("Select an entry, event, fact or thread to mark as reviewed.".into(), cx);
         };
         let Some(current) = self.project.entity(&id).map(|e| e.meta().provenance) else { return };
         if current != Provenance::Agent {
-            return self.report(format!("Nothing to confirm: {}.", current.label().to_lowercase()).into(), cx);
+            return self.report(format!("Nothing to review: {}.", current.label().to_lowercase()).into(), cx);
         }
         self.save_now(cx);
         match self.project.set_entity_provenance(&id, Provenance::Confirmed) {
@@ -267,7 +270,7 @@ impl Workspace {
     /// "Move to group…": pick one of the type's groups, or none.
     pub(super) fn on_move_to_group(&mut self, _: &MoveToGroup, window: &mut Window, cx: &mut Context<Self>) {
         let Some(id) = self.target_entity(cx) else {
-            return self.report("Select an entity to move to a group.".into(), cx);
+            return self.report("Select an entry to move to a group.".into(), cx);
         };
         let Some(meta) = self.project.entity(&id).map(|e| e.meta().clone()) else { return };
         let Some(ty) = self.project.entity_type(&meta.kind) else { return };
@@ -328,12 +331,12 @@ impl Workspace {
             return sheet.update(cx, |sheet, cx| sheet.focus_name(window, cx));
         }
         let Some(name) = self.project.entity(&id).map(|e| e.meta().name.clone()) else { return };
-        self.prompt("Rename entity", "Name", name, "Rename", move |this, name, _, cx| {
+        self.prompt("Rename entry", "Name", name, "Rename", move |this, name, _, cx| {
             let name = name.trim();
             if name.is_empty() {
-                return Err("An entity needs a name.".into());
+                return Err("An entry needs a name.".into());
             }
-            let entity = this.project.entity(&id).ok_or("The entity no longer exists.")?;
+            let entity = this.project.entity(&id).ok_or("The entry no longer exists.")?;
             let (mut meta, prose) = (entity.meta().clone(), entity.prose().to_owned());
             meta.name = name.to_owned();
             this.project.save_entity(meta, &prose).map_err(|e| e.to_string())?;
@@ -344,9 +347,9 @@ impl Workspace {
     }
 
     pub(super) fn change_entity_id(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
-        let detail = "Entity ID (lowercase letters, digits and hyphens; also the file name). \
-                      Scenes and entities that refer to it are updated.";
-        self.prompt("Change entity ID", detail, id.to_string(), "Change ID", move |this, new, window, cx| {
+        let detail = "Entry ID (lowercase letters, digits and hyphens; also the file name). \
+                      Scenes and entries that refer to it are updated.";
+        self.prompt("Change entry ID", detail, id.to_string(), "Change ID", move |this, new, window, cx| {
             let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
             this.save_now(cx);
             this.project.change_entity_id(&id, &new).map_err(|e| e.to_string())?;
@@ -367,8 +370,8 @@ impl Workspace {
 
     pub(super) fn change_entity_type_id(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
         let detail = "Type ID (lowercase letters, digits and hyphens; also the file name). \
-                      Its entities are updated.";
-        self.prompt("Change entity type ID", detail, id.to_string(), "Change ID", move |this, new, window, cx| {
+                      Its entries are updated.";
+        self.prompt("Change type ID", detail, id.to_string(), "Change ID", move |this, new, window, cx| {
             let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
             this.save_now(cx);
             this.project.change_entity_type_id(&id, &new).map_err(|e| e.to_string())?;
@@ -434,7 +437,7 @@ impl Workspace {
         let Some(name) = self.project.entity_type(&id).map(|t| t.name.clone()) else { return };
         let count = self.project.entities_of(&id).len();
         if count > 0 {
-            let plural = if count == 1 { "entity" } else { "entities" };
+            let plural = if count == 1 { "entry" } else { "entries" };
             return self.report(format!("“{name}” still has {count} {plural}; delete them first.").into(), cx);
         }
         let this = cx.entity().downgrade();
@@ -442,8 +445,8 @@ impl Workspace {
             let (this, id) = (this.clone(), id.clone());
             alert
                 .confirm()
-                .title(format!("Delete the entity type “{name}”?"))
-                .description("It has no entities. A snapshot is committed first, so it can be restored.")
+                .title(format!("Delete the type “{name}”?"))
+                .description("It has no entries. A snapshot is committed first, so it can be restored.")
                 .ok_text("Delete")
                 .on_ok(move |_, _, cx| {
                     this.update(cx, |this, cx| {

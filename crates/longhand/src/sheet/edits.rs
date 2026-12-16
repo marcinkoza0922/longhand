@@ -138,7 +138,7 @@ impl EntitySheet {
         let target = def.to.as_ref().and_then(|to| self.type_name(to));
         let placeholder = match target {
             Some(ty) => format!("{}: choose a {}…", fields::humanize(&def.key), ty.to_lowercase()),
-            None => format!("{}: choose an entity…", fields::humanize(&def.key)),
+            None => format!("{}: choose an entry…", fields::humanize(&def.key)),
         };
         let multiple = def.multiple;
         let this = cx.entity().downgrade();

@@ -91,7 +91,7 @@ impl Project {
             let Some(text) = self.read_or_report(&path) else { continue };
             match self.entities.get(&id) {
                 Some(entity) if entity.meta().kind != kind => {
-                    let message = format!("another entity already uses the id {id}; ids must be unique across all types");
+                    let message = format!("another entry already uses the ID {id}; IDs must be unique across all types");
                     self.report(&path, message);
                     continue;
                 }
@@ -129,7 +129,7 @@ impl Project {
             }
             if entity.meta().kind != kind {
                 let message = format!(
-                    "frontmatter type {} doesn't match the folder (codex/{plural} holds {kind} sheets); file skipped",
+                    "frontmatter type {} doesn't match the folder (codex/{plural} holds {kind} entries); file skipped",
                     entity.meta().kind
                 );
                 self.report(&path, message);

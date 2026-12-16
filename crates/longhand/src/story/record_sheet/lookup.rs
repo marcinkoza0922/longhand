@@ -21,7 +21,7 @@ pub enum Target {
 impl Target {
     pub fn noun(self) -> &'static str {
         match self {
-            Self::Entity => "entity",
+            Self::Entity => "entry",
             Self::Scene => "scene",
             Self::Event => "event",
             Self::Thread => "thread",

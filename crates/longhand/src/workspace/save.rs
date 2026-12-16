@@ -287,6 +287,8 @@ impl Workspace {
             view: Some(self.view_mode.key().to_owned()),
             hide_binder: !show_binder,
             hide_inspector: !show_inspector,
+            show_empty_types: self.show_empty_types,
+            show_more_fields: self.inspector.read(cx).shows_more(),
             show_bottom_panel,
             bottom_tab: Some(self.bottom_panel.read(cx).tab().key().to_owned()),
             history_scope: Some(self.bottom_panel.read(cx).history_scope().key().to_owned()),

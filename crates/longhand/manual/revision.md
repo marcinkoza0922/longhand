@@ -28,7 +28,7 @@ pass is active, every change you make to a scene's prose is marked, and the
 marks stay until you accept or revert them. You can see at a glance what a
 pass touched, what the text said before, and keep or undo each change.
 
-Entity sheets aren't marked; only scenes are.
+Codex entries aren't marked; only scenes are.
 
 <!-- m7: check against implementation -->
 ### Starting and stopping a pass
@@ -45,8 +45,8 @@ Starting another pass switches to it. The active pass is yours alone: it
 isn't stored in the project, so it doesn't follow the project to another
 computer.
 
-Passes are renamed, recolored and deleted from the command palette.
-Deleting a pass accepts all of its marks.
+Passes are renamed, recolored and deleted under **Revise › Manage Passes**,
+or from the command palette. Deleting a pass accepts all of its marks.
 
 <!-- m7: check against implementation -->
 ### What gets marked

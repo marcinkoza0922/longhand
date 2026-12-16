@@ -236,7 +236,7 @@ impl Workspace {
     pub(super) fn on_mark_up_to_date(&mut self, _: &MarkUpToDate, _: &mut Window, cx: &mut Context<Self>) {
         match self.up_to_date_target(cx) {
             Some(record) => self.mark_up_to_date(record, cx),
-            None => self.report("Select a record or an entity to mark up to date.".into(), cx),
+            None => self.report("Select an entry, event, fact or thread to mark up to date.".into(), cx),
         }
     }
 }

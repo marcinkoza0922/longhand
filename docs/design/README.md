@@ -18,7 +18,7 @@ All interview questions are resolved. Known technical risks are listed under
 - [Version control](version-control/README.md): automatic commits, remotes, images and large files.
 - [UI](ui/README.md): layout, startup, the views, keymaps, themes and help.
 - [Import and export](import-export/README.md): manuscripts, the project archive, Scrivener and DOCX import.
-- [Improvements](improvements/README.md): simplicity, discoverability, usability, aesthetics and quality of life (milestones 18 to 23; 18 is done).
+- [Improvements](improvements/README.md): simplicity, discoverability, usability, aesthetics and quality of life (milestones 18 to 23; 18 and 19 are done).
 - [Risks](risks.md): technical risks and how each turned out.
 - [Backlog](backlog.md): changes asked for that still need design.
 
@@ -76,7 +76,7 @@ All interview questions are resolved. Known technical risks are listed under
 | 16 | Manuscript levels | The writer's schema of levels above the scene, Part › Chapter by default, each level required or optional, in the book or not; its page in Novel settings, and what a change does to the novel; parts in exports and imports (format 3) ([Manuscript levels](sections/manuscript-levels.md)) — *done* |
 | 17 | Notes | Notes in the binder, with folders to any depth; a note editor; notes with an entity type's fields; moving between Notes and the Codex ([Notes](sections/notes.md)) — *done* |
 | 18 | First fixes | Undo and the cursor kept when switching documents, menus that fit the window, Live preview by default, "+" buttons and drag and drop in the binder ([First fixes](improvements/first-fixes.md)) — *done* |
-| 19 | Simplicity | Empty Codex types hidden, a shorter scene form, the inspector hidden where it has nothing to show, one word per thing, a smaller Revise menu ([Simplicity](improvements/simplicity.md)) |
+| 19 | Simplicity | Empty Codex types hidden, a shorter scene form, the inspector hidden where it has nothing to show, one word per thing, a smaller Revise menu ([Simplicity](improvements/simplicity.md)) — *done* |
 | 20 | Discoverability | Empty views with buttons, a palette that starts with what fits, pickers that can create what is missing, Add to Codex from the text, a sample novel ([Discoverability](improvements/discoverability.md)) |
 | 21 | Usability | Side-by-side panes, Back and Forward, the corkboard and outline, splitting and merging scenes, reading a chapter whole, help with dates ([Usability](improvements/usability.md)) |
 | 22 | Aesthetics | Less color in the binder, a clean page, the scene's title on the page, a bundled typeface, tidier headers ([Aesthetics](improvements/aesthetics.md)) |

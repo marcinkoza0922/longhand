@@ -75,7 +75,7 @@ impl FindingKind {
     /// What the kind means, for a picker and for agents.
     pub fn meaning(self) -> &'static str {
         match self {
-            Self::Contradiction => "two passages, or a passage and a record, can't both be true",
+            Self::Contradiction => "two passages, or a passage and an entry, event or fact, can't both be true",
             Self::PlotHole => "an event the story's own logic doesn't allow",
             Self::LooseEnd => "something set up and never paid off",
             Self::Unexplained => "something that happens without a cause the reader is given",

@@ -98,7 +98,7 @@ fn every_help_context_names_a_section() {
 #[test]
 fn help_picks_the_innermost_panel() {
     let stack = |names: &[&str]| names.iter().map(|n| KeyContext::parse(n).unwrap()).collect::<Vec<_>>();
-    assert_eq!(help_for(&stack(&["Workspace", "EntitySheet", "SceneEditor", "Input"])), "codex.md#entity-sheets");
+    assert_eq!(help_for(&stack(&["Workspace", "EntitySheet", "SceneEditor", "Input"])), "codex.md#entries");
     assert_eq!(help_for(&stack(&["Workspace", "SceneEditor", "Input"])), "writing.md");
     assert_eq!(help_for(&stack(&["Workspace", "Binder", "Tree"])), "structure.md#the-binder");
     assert_eq!(help_for(&stack(&["Longhand"])), DEFAULT_HELP);

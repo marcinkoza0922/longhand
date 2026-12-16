@@ -173,7 +173,7 @@ impl TypeEditor {
     /// Choices for a reference's target: any entity, or one type. A target
     /// that isn't a known type stays selectable.
     fn target_choices(&self, current: Option<&Slug>) -> Vec<Choice> {
-        let mut choices = vec![Choice::new("Any entity", None)];
+        let mut choices = vec![Choice::new("Any entry", None)];
         choices.extend(self.types.iter().map(|(id, name)| Choice::new(name.clone(), Some(id.to_string()))));
         if let Some(current) = current.filter(|c| !self.types.iter().any(|(id, _)| id == *c)) {
             choices.push(Choice::new(current.to_string(), Some(current.to_string())));
@@ -243,7 +243,7 @@ impl TypeEditor {
                 return Err(format!("Field key “{key}” can only use lowercase letters, digits and underscores."));
             }
             if RESERVED_KEYS.contains(&key.as_str()) {
-                return Err(format!("“{key}” is used by every sheet; choose another key."));
+                return Err(format!("“{key}” is used by every entry; choose another key."));
             }
             if fields.iter().any(|f| f.key == key) {
                 return Err(format!("Two fields use the key “{key}”."));
@@ -394,9 +394,9 @@ impl Render for TypeEditor {
         let theme = cx.theme();
         let (muted, danger) = (theme.muted_foreground, theme.danger);
         let usage = match self.usage.entities {
-            0 => "No sheets use this type yet.".to_owned(),
-            1 => "1 sheet uses this type.".to_owned(),
-            n => format!("{n} sheets use this type."),
+            0 => "No entries use this type yet.".to_owned(),
+            1 => "1 entry uses this type.".to_owned(),
+            n => format!("{n} entries use this type."),
         };
         let header = v_flex()
             .gap_2()
@@ -404,7 +404,7 @@ impl Render for TypeEditor {
                 h_flex()
                     .gap_2()
                     .items_baseline()
-                    .child(div().text_xl().font_semibold().child("Entity type"))
+                    .child(div().text_xl().font_semibold().child("Type"))
                     .child(div().text_xs().text_color(muted).child(format!("codex/types/{}.toml", self.id)))
                     .child(div().text_xs().text_color(muted).child(usage)),
             )
@@ -415,7 +415,7 @@ impl Render for TypeEditor {
                         .gap_0p5()
                         .child(div().w(px(320.)).child(Input::new(&self.plural).small()))
                         .child(div().text_xs().text_color(muted).child(
-                            "The folder under codex/ that holds sheets of this type: lowercase letters, digits and dashes.",
+                            "The folder under codex/ that holds entries of this type: lowercase letters, digits and dashes.",
                         )),
                 ),
             )
@@ -445,7 +445,7 @@ impl Render for TypeEditor {
                         div()
                             .text_xs()
                             .text_color(muted)
-                            .child("Key, kind, its settings, and help shown under the field on each sheet."),
+                            .child("Key, kind, its settings, and help shown under the field in each entry."),
                     ),
             )
             .children(rows)

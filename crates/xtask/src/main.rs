@@ -32,7 +32,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::{env, fs};
 
-use sample::sample_project;
+use sample::{new_project, sample_project};
 
 type Result<T, E = Box<dyn std::error::Error>> = std::result::Result<T, E>;
 
@@ -54,6 +54,7 @@ Commands:
                              (default scene:untitled-scene). Prints each PNG's path.
       --out DIR              Where screenshots go (default: a new temp dir)
       --project DIR          An existing project (default: a fresh copy of the sample)
+      --new                  A new novel with nothing in it, instead of the sample
       --view VIEW            source | preview | rendered (default preview)
       --wait SECONDS         How long the app gets before the shot (default 4; without a
                              window that is the app's own clock, which runs fast)
@@ -97,7 +98,7 @@ Commands:
                              graph's `event=mara-arrives` or the timeline's
                              `order=both`; may be repeated
       --collapse KEYS        Inspector sections to start collapsed, comma-separated
-                             (scene, facts, mentions, ambiguous, annotations, orphaned,
+                             (scene, mentions, ambiguous, annotations, orphaned,
                              closed; +key expands one), to show those below
       --external PATH=FILE   Two seconds after opening, write FILE's contents to PATH
                              (relative to the project) as an agent would (temp file,

@@ -61,7 +61,7 @@ impl Workspace {
 
     pub(super) fn on_pick_entity(&mut self, _: &picker::Entities, window: &mut Window, cx: &mut Context<Self>) {
         let (targets, items) = self.entity_items().into_iter().unzip();
-        self.open_go_to("Go to entity…", targets, items, window, cx);
+        self.open_go_to("Go to entry…", targets, items, window, cx);
     }
 
     pub(super) fn on_pick_anything(&mut self, _: &picker::Everything, window: &mut Window, cx: &mut Context<Self>) {
@@ -127,7 +127,7 @@ impl Workspace {
                         PickerItem::new(entity.name.clone()).detail(kind)
                     }
                     BinderRef::EntityType(id) => {
-                        PickerItem::new(self.project.entity_type(id)?.name.clone()).detail("Entity type")
+                        PickerItem::new(self.project.entity_type(id)?.name.clone()).detail("Type")
                     }
                     BinderRef::View(view) => PickerItem::new(view.path()).detail("Story view"),
                     BinderRef::Note(path) if self.exists(&target) => note_item(path),

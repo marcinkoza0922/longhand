@@ -5,7 +5,7 @@ Longhand is a desktop application for writing a novel. You write scenes, arrange
 A few ideas run through the whole app:
 
 - **One novel per project.** A project is an ordinary folder on your disk.
-- **Your files are the book.** Scenes, sheets and records are plain text files (Markdown and TOML) that any text editor can open. Nothing important lives only inside Longhand. See [Files and version control](files.md).
+- **Your files are the book.** Scenes, Codex entries, events and notes are plain text files (Markdown and TOML) that any text editor can open. Nothing important lives only inside Longhand. See [Files and version control](files.md).
 - **History is automatic.** Every project is a git repository, and Longhand commits your work for you. You don't need to know git is there.
 - **Agents assist, you decide.** See [Agents](agents.md).
 - **The keyboard comes first.** Everything you do often has a key, and you can choose Standard, Helix or Vim keys. See [Keyboard](keyboard.md).
@@ -15,7 +15,7 @@ A few ideas run through the whole app:
 
 When Longhand starts without a project, it shows a welcome screen. Its buttons, on the left, are the ways to start:
 
-- **New project…** ({longhand::NewProject}) asks for a new folder. Longhand creates it with a first chapter, an empty scene called "Untitled scene", the default entity types (character, location, item, faction and concept) and a first commit. The folder's name becomes the project's title.
+- **New project…** ({longhand::NewProject}) asks for a new folder. Longhand creates it with a first chapter, an empty scene called "Untitled scene", the Codex's default types (character, location, item, faction and concept) and a first commit. The folder's name becomes the project's title.
 - **Open project…** ({longhand::OpenProject}) asks for an existing project folder.
 - **Open archive…** ({longhand::OpenArchive}) asks for a `.longhand` file, a whole project in one file, and unpacks it into a folder (see [Project archives](export.md#project-archives)).
 - **Import from Scrivener…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
@@ -40,9 +40,9 @@ When a project opens, Longhand reopens the item you last had open, with the curs
 The project window has five parts:
 
 - **The binder**, on the left: the manuscript's chapters and scenes, the Codex grouped by type, the story's events, facts, threads and findings, and your [notes](notes.md). Add to it with the **+** on a row, and drag rows to rearrange them. See [the binder](structure.md#the-binder).
-- **The editor area**, in the middle: the open scene, entity sheet, story view or record. What you write is on [a page](appearance.md#the-page), with the desk around it. See [Writing](writing.md).
+- **The editor area**, in the middle: the open scene, Codex entry, story view, event, fact or thread. What you write is on [a page](appearance.md#the-page), with the desk around it. See [Writing](writing.md).
 - **The inspector**, on the right: details of what is open, such as a scene's title, status and point of view, the characters it mentions and its comments. See [the inspector](structure.md#the-inspector).
-- **The bottom panel**, under the editor, hidden at first: **Review** (agents' proposals and notes) and **Diagnostics** (spelling and grammar). See [Review](agents.md#review) and [spelling and grammar](annotations.md#spelling-and-grammar).
+- **The bottom panel**, under the editor, hidden at first: **Review** (agents' proposals and notes), **Spelling and grammar**, **History** and **Search**. See [Review](agents.md#review) and [spelling and grammar](annotations.md#spelling-and-grammar).
 - **The status bar**, along the bottom.
 
 Each panel can be shown, hidden and focused from the keyboard:
