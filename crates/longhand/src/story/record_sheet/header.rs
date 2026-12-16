@@ -53,7 +53,7 @@ impl RecordSheet {
                         .xsmall()
                         .label(title.clone())
                         .disabled(*reason == StaleReason::Missing)
-                        .tooltip("Open the scene")
+                        .tooltip(if *reason == StaleReason::Missing { "The scene is gone from the novel" } else { "Open the scene" })
                         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open(Target::Scene, &open, cx))),
                 )
                 .child(div().text_color(muted).child(what))

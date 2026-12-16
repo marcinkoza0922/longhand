@@ -74,8 +74,8 @@ group: main
   and the entry is listed as without one; its sheet says "(not a group)".
 - **In the binder**: an empty group is shown, so that entries can be made
   in it. New entry… on a group, or on an entry in one, makes the new entry
-  in that group. **Move to group…** moves the selected entry; filtering
-  matches group names too.
+  in that group. **Move to group…** moves the selected entry, and can make
+  the group; filtering matches group names too.
 - **On the sheet**, the group is a drop-down beside the type, shown when
   the type has groups. **In the type editor**, Groups is a list above
   Fields: add, rename, reorder, remove. Removing a group doesn't touch
@@ -105,5 +105,5 @@ opened with its Codex seemingly empty.
 
 - Core: groups read, written, removed and left unknown; the reserved folder
   and key names; a format 1 novel refused.
-- The sample project in `crates/xtask/sample/` moves to the new layout,
+- The sample project in `crates/longhand-core/sample/` moves to the new layout,
   with groups.

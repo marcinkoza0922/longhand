@@ -25,7 +25,7 @@ pub fn run(data: &[u8]) {
     }
     let sandbox = tempfile::tempdir().expect("a temporary folder");
     let root = sandbox.path().join("project");
-    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../xtask/sample");
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../longhand-core/sample");
     Project::create(&root, "Harbour").expect("a new project");
     copy_dir(&sample, &root);
     let project = Project::open(&root).expect("the sample project opens");

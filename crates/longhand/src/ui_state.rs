@@ -47,6 +47,9 @@ pub struct UiState {
     pub history_scope: Option<String>,
     /// Command names, most recently run first.
     pub recent_commands: Vec<String>,
+    /// The type of the entry made last, by id.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_type: Option<String>,
     /// Binder ids (`scene:dockside`) of recently opened items, most recent first.
     pub recent: Vec<String>,
     /// What each story view remembers (order, lanes, position), by view key

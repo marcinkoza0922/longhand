@@ -1,4 +1,4 @@
-//! The sample project's story (`crates/xtask/sample`), read straight from
+//! The sample project's story (`crates/longhand-core/sample`), read straight from
 //! its files (no `Project`): calendars, timeline, threads and knowledge
 //! together.
 
@@ -20,7 +20,7 @@ fn slug(s: &str) -> Slug {
 }
 
 fn sample(path: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../xtask/sample").join(path)
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("sample").join(path)
 }
 
 /// Every `.toml` (or `.md`) file in a sample folder, by file stem.

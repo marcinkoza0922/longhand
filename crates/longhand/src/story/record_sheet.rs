@@ -37,6 +37,7 @@ use longhand_core::{Project, Slug};
 
 use super::{AnyRecord, StoryEvent};
 use crate::binder::BinderRef;
+use crate::create::{Create, What};
 use crate::sheet::tab_moves_focus;
 
 mod event;
@@ -250,6 +251,20 @@ impl RecordSheet {
             Target::Thread => BinderRef::Thread(id.clone()),
         };
         cx.emit(StoryEvent::Open(item));
+    }
+
+    /// Have something made from a picker, and then use it here.
+    fn create(
+        &self,
+        what: What,
+        name: String,
+        then: impl Fn(&mut Self, Slug, &mut Window, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let this = cx.entity().downgrade();
+        cx.emit(StoryEvent::Create(Create::new(what, name, move |id, window, cx| {
+            this.update(cx, |sheet, cx| then(sheet, id, window, cx)).ok(); // closed since
+        })));
     }
 
     fn on_focus_form(&mut self, _: &FocusForm, window: &mut Window, cx: &mut Context<Self>) {

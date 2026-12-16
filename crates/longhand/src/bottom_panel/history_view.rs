@@ -12,6 +12,7 @@ use longhand_core::vcs::history::{ChangeKind, CommitInfo};
 
 use super::history::{Compare, Detail, DiffKind, HistoryScope, LIMIT};
 use super::{BottomPanel, BottomPanelEvent, Colors, ToggleHistoryCompare, ToggleHistoryScope, diff_view, empty, list_row};
+use crate::empty_state::{Empty, Room};
 use crate::workspace::{RestoreVersion, UndoAgentTask};
 
 impl BottomPanel {
@@ -19,9 +20,7 @@ impl BottomPanel {
         self.load_history(cx);
         let switch = self.render_scope_switch(c, cx);
         let body = match (&self.history.scope, &self.history.doc, &self.history.log) {
-            (HistoryScope::Document, None, _) => {
-                empty("No document with a file is open. Open a scene, an entry, an event, a fact or a thread, or show the whole project.", c)
-            }
+            (HistoryScope::Document, None, _) => Empty::History.render(Room::Panel, cx),
             (_, _, None) => empty("Reading the history…", c),
             (_, _, Some(Err(e))) => div()
                 .px_3()
@@ -30,7 +29,7 @@ impl BottomPanel {
                 .text_color(c.danger)
                 .child(format!("The history can't be read: {e}"))
                 .into_any_element(),
-            (_, _, Some(Ok(log))) if log.commits.is_empty() => empty("No commits yet.", c),
+            (_, _, Some(Ok(log))) if log.commits.is_empty() => Empty::Commits.render(Room::Panel, cx),
             (_, _, Some(Ok(_))) => self.render_history_list(focused, c, cx),
         };
         v_flex().size_full().child(switch).child(div().flex_1().min_h_0().child(body)).into_any_element()

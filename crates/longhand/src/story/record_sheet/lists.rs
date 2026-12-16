@@ -10,7 +10,8 @@ use gpui_kit::*;
 use longhand_core::Slug;
 
 use super::{Form, MoveItemDown, MoveItemUp, RecordSheet, RemoveItem, Target};
-use crate::picker::{Picker, PickerItem};
+use crate::create::What;
+use crate::picker::{Picked, Picker, PickerItem};
 use crate::sheet::form_row;
 
 /// A list of references on a sheet.
@@ -134,20 +135,47 @@ impl RecordSheet {
         let verb = if field.multiple() { "add" } else { "choose" };
         let placeholder = format!("{}: {verb} {} {}…", field.label(), article(target.noun()), target.noun());
         let this = cx.entity().downgrade();
-        Picker::open(
+        let chosen = move |picked: usize, cx: &mut App| {
+            let Some(choice) = choices.get(picked).cloned() else { return };
+            let chosen = this.update(cx, |sheet, cx| match choice {
+                Some(id) => sheet.put_id(field, id, cx),
+                None => sheet.set_ids(field, Vec::new(), cx),
+            });
+            chosen.ok(); // gone with its window
+        };
+        let (what, create) = match field {
+            ListField::Participants => self.lookup.types.new_entry(Some("character")),
+            ListField::Location => self.lookup.types.new_entry(Some("location")),
+            ListField::Threads => (What::Thread, "New thread".into()),
+            ListField::LeadsTo | ListField::Events => (What::Event, "New event".into()),
+            // A scene is made where it goes in the manuscript.
+            ListField::DepictedIn => {
+                Picker::open(placeholder, items, move |picked, _, cx| chosen(picked, cx), window, cx);
+                return;
+            }
+        };
+        let this = cx.entity().downgrade();
+        Picker::open_or_create(
             placeholder,
             items,
-            move |picked, _, cx| {
-                let Some(choice) = choices.get(picked).cloned() else { return };
-                this.update(cx, |sheet, cx| match choice {
-                    Some(id) if field.multiple() => sheet.add_id(field, id, cx),
-                    choice => sheet.set_ids(field, choice.into_iter().collect(), cx),
-                })
-                .ok();
+            create,
+            move |picked, _, cx| match picked {
+                Picked::Item(picked) => chosen(picked, cx),
+                Picked::New(name) => {
+                    let asked = this.update(cx, |sheet, cx| {
+                        sheet.create(what, name, move |sheet, id, _, cx| sheet.put_id(field, id, cx), cx);
+                    });
+                    asked.ok(); // gone with its window
+                }
             },
             window,
             cx,
         );
+    }
+
+    /// Add to a list; where there is one reference at most, replace it.
+    fn put_id(&mut self, field: ListField, id: Slug, cx: &mut Context<Self>) {
+        if field.multiple() { self.add_id(field, id, cx) } else { self.set_ids(field, vec![id], cx) }
     }
 
     /// The list item with focus.

@@ -22,6 +22,11 @@ impl LonghandApp {
         if !self.save_to_leave(cx) {
             return self.ask_to_leave(|this, window, cx| this.on_close_project(&CloseProject, window, cx), window, cx);
         }
+        self.leave_project(window, cx);
+    }
+
+    /// Back to the welcome screen. Edits that can't be saved are dropped.
+    pub(super) fn leave_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Screen::Workspace(workspace) = &self.screen else { return };
         workspace.update(cx, |ws, cx| ws.shutdown(cx));
         self.screen = Screen::Welcome;

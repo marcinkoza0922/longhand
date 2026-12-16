@@ -72,6 +72,17 @@ impl Workspace {
         }
     }
 
+    /// The project's folder.
+    pub(crate) fn root(&self) -> &std::path::Path {
+        self.project.root()
+    }
+
+    /// The open scene's text as it is in the editor.
+    #[cfg(test)]
+    pub(crate) fn scene_text(&self, cx: &App) -> String {
+        self.scene_editor().map(|editor| editor.read(cx).text(cx)).unwrap_or_default()
+    }
+
     pub(super) fn is_open(&self, item: &BinderRef) -> bool {
         self.open.as_ref().is_some_and(|open| &open.target == item)
     }
@@ -109,6 +120,8 @@ impl Workspace {
             SceneEditorEvent::SelectionChanged => cx.notify(),
             SceneEditorEvent::OpenEntity(id) => this.open_entity(id.clone(), true, window, cx),
             SceneEditorEvent::Finding(request) => this.on_finding_request(request, window, cx),
+            SceneEditorEvent::Create(create) => this.create_for(create, window, cx),
+            SceneEditorEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
             SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
         });
         self.configure_revision(&editor, cx);

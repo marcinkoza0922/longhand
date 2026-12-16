@@ -45,6 +45,7 @@ pub mod num;
 pub mod project;
 pub mod proposal;
 pub mod research;
+pub mod sample;
 pub mod scene;
 pub mod search;
 pub mod stats;

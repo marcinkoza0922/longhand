@@ -94,6 +94,7 @@ impl Workspace {
                 Err(e) => self.report_error(e, cx),
             },
             StoryEvent::MarkUpToDate(record) => self.mark_up_to_date(record.clone(), cx),
+            StoryEvent::Create(create) => self.create_for(create, window, cx),
             StoryEvent::StateChanged => self.persist_ui_state(cx),
         }
     }

@@ -272,6 +272,11 @@ impl SearchPanel {
         Some(next)
     }
 
+    /// Whether there are matches to step through.
+    pub fn has_results(&self) -> bool {
+        self.results.listed() > 0
+    }
+
     /// "42 matches in 17 scenes", or what the panel is doing.
     pub fn summary(&self, cx: &App) -> String {
         if let Some(error) = &self.error {

@@ -37,6 +37,7 @@ mod derived;
 mod diagnostics;
 pub mod findings;
 mod focus;
+mod lacks;
 mod links;
 pub mod marks;
 mod modal;
@@ -46,6 +47,7 @@ mod search;
 pub mod revision;
 mod spacing;
 mod style;
+pub mod to_codex;
 #[cfg(test)]
 mod tests;
 mod typewriter;
@@ -120,6 +122,10 @@ pub enum SceneEditorEvent {
     /// Annotations changed without the text changing (a comment was added,
     /// a suggestion rejected): they need saving.
     AnnotationsChanged,
+    /// The writer asked to add a name to the Codex.
+    Create(crate::create::Create),
+    /// The writer asked to make a name in the text another name of an entry.
+    AddAlias(longhand_core::Slug, String),
     /// The writer acted on a finding's card.
     Finding(findings::FindingRequest),
     /// The writer asked to accept a word as spelled right in this project.

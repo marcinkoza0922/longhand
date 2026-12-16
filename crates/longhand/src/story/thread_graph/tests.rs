@@ -381,7 +381,7 @@ fn the_view_follows_a_project_change(cx: &mut TestAppContext) {
     assert_eq!(last_selected(&events), event("arrives"));
 }
 
-/// The screenshot sample (`crates/xtask/sample`): two threads, a shared
+/// The screenshot sample (`crates/longhand-core/sample`): two threads, a shared
 /// event, `leads_to` links, an undated event and a stale one.
 #[gpui::test]
 fn the_sample_project_lays_out(cx: &mut TestAppContext) {
@@ -399,7 +399,7 @@ fn the_sample_project_lays_out(cx: &mut TestAppContext) {
     }
     let dir = tempfile::tempdir().unwrap();
     let root = Project::create(dir.path().join("Harbour"), "Harbour").unwrap().root().to_path_buf();
-    copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../xtask/sample"), &root);
+    copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../longhand-core/sample"), &root);
     let project = Project::open(&root).unwrap();
     let (graph, cx, _events) = setup(cx, &project);
     graph.read_with(cx, |g, _| {

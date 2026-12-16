@@ -13,6 +13,7 @@ use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
+use super::sample::OpenSampleNovel;
 use super::{ImportScrivener, LonghandApp, NewProject, OpenArchive, OpenProject};
 use crate::config::{Config, Launch};
 use crate::recent_projects::{self, OpenRecentProject, Recent};
@@ -143,6 +144,15 @@ fn render_actions(cx: &App) -> Div {
             "Import from Scrivener…",
             "Make a new project from a Scrivener project (.scriv)",
             &ImportScrivener,
+        ))
+        .child(div().debug_selector(|| "open-sample".into()).child(
+            button(
+                "open-sample",
+                "Open the sample novel",
+                "A novel under way, to look around in and change as you like",
+                &OpenSampleNovel,
+            )
+            .w_full(),
         ))
 }
 

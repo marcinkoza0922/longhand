@@ -11,6 +11,7 @@ use gpui_kit::*;
 
 use super::model::Order;
 use super::{CONTEXT, Colors, DATE_W, GUTTER, Geometry, PAD_X, PLACE_W, TimelineView, paint};
+use crate::empty_state::{Empty, Room};
 use crate::story::colors::thread_color;
 
 impl TimelineView {
@@ -64,15 +65,23 @@ impl TimelineView {
             .into_any_element()
     }
 
-    fn empty_message(&self) -> Option<&'static str> {
+    /// What is missing, and whether the list still has something to show
+    /// under what says so (events and scenes with no time).
+    fn empty(&self) -> Option<(Empty, bool)> {
         if self.data.entries.is_empty() {
-            return Some(
-                "Nothing on the timeline yet. Give a scene a time (time: in its frontmatter) or add an event, \
-                 and it shows here.",
-            );
+            return Some((Empty::Timeline, false));
         }
-        (self.order == Order::Both && self.layout().rows.is_empty())
-            .then_some("No scenes yet: Both sets scenes in story order beside the same scenes in reading order.")
+        match self.order {
+            Order::Both => self.layout().rows.is_empty().then_some((Empty::NoScenes, false)),
+            // A time that doesn't resolve is still one the writer gave.
+            Order::Story => self
+                .data
+                .entries
+                .iter()
+                .all(|entry| entry.span.is_none() && entry.unresolved.is_none())
+                .then_some((Empty::NothingDated, true)),
+            Order::Reading => None,
+        }
     }
 }
 
@@ -82,9 +91,11 @@ impl Render for TimelineView {
         let g = self.geometry();
         let lane_colors = self.lane_colors(cx);
         let toolbar = self.render_toolbar(c, window, cx);
-        let body = match self.empty_message() {
-            Some(message) => div().p_4().text_sm().text_color(c.muted).child(message).into_any_element(),
-            None => {
+        let empty = self.empty();
+        let above = empty.map(|(empty, _)| empty.render(Room::View, cx));
+        let body = match empty {
+            Some((_, false)) => v_flex().size_full().children(above).into_any_element(),
+            Some((_, true)) | None => {
                 let header = self.render_column_header(g, &lane_colors, c);
                 let decoration = paint::Overlay {
                     data: self.data.clone(),
@@ -102,6 +113,7 @@ impl Render for TimelineView {
                     .pb_4();
                 v_flex()
                     .size_full()
+                    .children(above)
                     .child(header)
                     .child(div().relative().flex_1().min_h_0().child(list).vertical_scrollbar(&self.scroll))
                     .into_any_element()

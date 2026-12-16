@@ -79,7 +79,7 @@ fn links(exclude: Option<&str>) -> (Links, Rc<dyn Finder>) {
         ambiguous: vec![Ambiguous { name: "Captain".into(), entities: vec![slug("mara"), slug("oren")] }],
     };
     let links =
-        Links { linker: Rc::new(Linker::default()), cards: Rc::new(cards), exclude: exclude.map(slug) };
+        Links { linker: Rc::new(Linker::default()), cards: crate::codex::Cards::new(cards, Default::default()), exclude: exclude.map(slug) };
     (links, Rc::new(names))
 }
 

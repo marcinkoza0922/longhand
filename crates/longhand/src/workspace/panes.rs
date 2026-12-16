@@ -1,7 +1,7 @@
 //! The panes: the window's content (`Render`), what is in the editor area,
 //! and showing, hiding and focusing the panels (`panels` lays them out).
 
-use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -10,6 +10,7 @@ use super::notes::NOTE_CONTEXT;
 use super::{
     CONTEXT, CycleEditorView, Doc, FocusBinder, FocusEditor, FocusInspector, ToggleBinder, ToggleInspector, Workspace,
 };
+use crate::empty_state::{Empty, Room};
 
 impl Workspace {
     fn on_toggle_binder(&mut self, _: &ToggleBinder, window: &mut Window, cx: &mut Context<Self>) {
@@ -97,9 +98,7 @@ impl Workspace {
                 .size_full()
                 .flex()
                 .items_center()
-                .justify_center()
-                .text_color(cx.theme().muted_foreground)
-                .child("Select a scene, a Codex entry or a note in the binder, or press Ctrl+N to create a scene.")
+                .child(Empty::Editor.render(Room::View, cx))
                 .into_any_element(),
         }
     }

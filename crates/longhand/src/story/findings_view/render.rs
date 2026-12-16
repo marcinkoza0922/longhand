@@ -9,6 +9,7 @@ use longhand_core::finding::FindingStatus;
 
 use super::model::{Item, Row};
 use super::{CONTEXT, FindingsView};
+use crate::empty_state::{Empty, Room};
 use crate::story::colors::{finding_color, finding_icon};
 
 /// The column of the kind's icon and word.
@@ -67,13 +68,13 @@ impl FindingsView {
             }))
     }
 
-    fn empty_message(&self) -> &'static str {
+    /// What shows while nothing is listed: what findings are, or that the
+    /// filters leave none.
+    fn render_empty(&self, c: Colors, cx: &App) -> AnyElement {
         if self.rows.is_empty() {
-            "No findings. An agent adds them when you ask it to find problems in the story; \
-             to note one yourself, select some text in a scene and choose New finding from selection…"
-        } else {
-            "No findings match the filters above."
+            return Empty::Findings.render(Room::View, cx);
         }
+        div().p_4().text_sm().text_color(c.muted).child("No findings match the filters above.").into_any_element()
     }
 }
 
@@ -153,7 +154,7 @@ impl Render for FindingsView {
                 Some(self.line(ix, focused, c, cx).child(content).into_any_element())
             })
             .collect();
-        let empty = lines.is_empty().then(|| div().p_4().text_sm().text_color(c.muted).child(self.empty_message()));
+        let empty = lines.is_empty().then(|| self.render_empty(c, cx));
         let list = div()
             .relative()
             .size_full()

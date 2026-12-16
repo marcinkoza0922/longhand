@@ -49,10 +49,8 @@ mod layer;
 mod tests;
 
 pub use cards::{author_label, excerpt, time_label};
-pub(super) use layer::AnnotationLayer;
-use layer::{
-    Placed, StatusChange, is_comment_thread, is_deletable, is_link_override, is_open_note, is_open_suggestion, is_writers,
-};
+pub(super) use layer::{AnnotationLayer, is_comment_thread, is_deletable, is_link_override};
+use layer::{Placed, StatusChange, is_open_note, is_open_suggestion, is_writers};
 
 actions!(
     scene_editor,
@@ -178,7 +176,7 @@ impl SceneEditor {
 
     /// The annotation a command acts on: the one whose card is shown, else
     /// the smallest one under the cursor; only those `want` accepts.
-    fn annotation_for_command(&self, want: impl Fn(&Annotation) -> bool, cx: &App) -> Option<String> {
+    pub(in crate::editor) fn annotation_for_command(&self, want: impl Fn(&Annotation) -> bool, cx: &App) -> Option<String> {
         if let Some(Target::Annotation { id, .. }) = self.shown_card()
             && self.annotations.annotations.get(id).is_some_and(&want)
         {

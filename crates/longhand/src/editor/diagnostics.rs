@@ -163,7 +163,7 @@ fn validated(mut diagnostics: Vec<Diagnostic>, text: &str) -> Vec<Diagnostic> {
 }
 
 /// The word around `offset`: letters, digits and inner apostrophes.
-fn word_at(text: &str, offset: usize) -> Option<Range<usize>> {
+pub(super) fn word_at(text: &str, offset: usize) -> Option<Range<usize>> {
     let is_word = |c: char| c.is_alphanumeric() || c == '\'' || c == '’';
     let offset = offset.min(text.len());
     let (before, after) = text.split_at_checked(offset)?;

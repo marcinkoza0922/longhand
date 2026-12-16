@@ -164,7 +164,7 @@ impl Workspace {
     /// The finding at the keyboard: the passage under the cursor in the
     /// editor, or the Findings view's selection. With the keyboard
     /// elsewhere, the binder's selection, then what is open.
-    fn finding_target(&self, window: &Window, cx: &App) -> Option<Slug> {
+    pub(super) fn finding_target(&self, window: &Window, cx: &App) -> Option<Slug> {
         let finding_id = |item: BinderRef| if let BinderRef::Finding(id) = item { Some(id) } else { None };
         let in_open = |focused_only: bool| match self.open.as_ref().map(|open| &open.doc)? {
             Doc::Scene(editor) => {
@@ -334,7 +334,27 @@ impl Workspace {
         }
     }
 
+    /// A finding is about some text of a scene. With no scene open (in the
+    /// Findings view), go to one first.
+    fn pick_scene_for_finding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (scenes, items) = self.scene_items();
+        let this = cx.entity().downgrade();
+        let pick = move |ix: usize, window: &mut Window, cx: &mut App| {
+            let Some(scene) = scenes.get(ix).cloned() else { return };
+            let opened = this.update(cx, |this, cx| {
+                this.open_scene(scene, true, window, cx);
+                let next = crate::keys::tooltip("New finding from selection…", &NewFinding, cx);
+                this.report_info(format!("Select the text the finding is about, then choose {next}").into(), None, cx);
+            });
+            opened.ok(); // gone with its window
+        };
+        Picker::open("A finding about which scene?", items, pick, window, cx);
+    }
+
     fn on_new_finding(&mut self, _: &NewFinding, window: &mut Window, cx: &mut Context<Self>) {
+        if self.annotated_editor().is_none() {
+            return self.pick_scene_for_finding(window, cx);
+        }
         let Some((scene, range, quote)) = self.selected_passage("Select the text the finding is about.", cx) else {
             return;
         };
@@ -376,6 +396,7 @@ impl Workspace {
         }, window, cx);
     }
 
+    /// "Add selection to finding…": pick an open one; the first is made.
     fn on_add_to_finding(&mut self, _: &AddToFinding, window: &mut Window, cx: &mut Context<Self>) {
         let Some((scene, range, quote)) = self.selected_passage("Select the text to add to a finding.", cx) else {
             return;
@@ -386,7 +407,7 @@ impl Workspace {
             .map(|f| (f.id.clone(), PickerItem::new(f.summary.clone()).detail(f.kind.label())))
             .unzip();
         if ids.is_empty() {
-            return self.report("There are no open findings: make one with New finding from selection….".into(), cx);
+            return self.on_new_finding(&NewFinding, window, cx);
         }
         let this = cx.entity().downgrade();
         let pick = move |ix: usize, _: &mut Window, cx: &mut App| {

@@ -198,6 +198,10 @@ pub(crate) fn run(args: ShotArgs) -> Result<()> {
             command.env("XDG_CONFIG_HOME", home);
         }
         command.env("XDG_STATE_HOME", &state);
+        if item == "welcome" {
+            // Where "Open the sample novel" puts its copy.
+            command.env("XDG_DATA_HOME", out.join("data"));
+        }
         let file_name = item.replace([':', '#'], "-").replace(".md", "");
         let mut name = match &args.annotation {
             Some(id) => format!("{file_name}-{id}"),

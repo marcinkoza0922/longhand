@@ -14,12 +14,13 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::story::Fact;
-use longhand_core::story::records::{Anchor, Change, CharacterStates, KnowledgeState, READER};
+use longhand_core::story::records::{Anchor, Change, KnowledgeState, READER};
 
 use super::{Form, RecordSheet, Target};
-use crate::picker::{Picker, PickerItem};
 use crate::sheet::{Choice, ChoiceState, choice_state, form_row};
 use crate::story::colors::{state_color, state_icon};
+
+mod picks;
 
 pub struct FactForm {
     pub record: Fact,
@@ -172,40 +173,6 @@ impl RecordSheet {
         cx.notify();
     }
 
-    /// Ask for a character (or the reader) to add, with one change:
-    /// unaware from the start.
-    pub(super) fn pick_character(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(form) = self.fact() else { return };
-        let present: Vec<&str> = form.record.states.iter().map(|s| s.who.as_str()).collect();
-        let mut whos = Vec::new();
-        let mut items = Vec::new();
-        if !present.contains(&READER) {
-            whos.push(READER.to_owned());
-            items.push(PickerItem::new("The reader").detail("For dramatic irony"));
-        }
-        for named in self.lookup.list(Target::Entity).iter().filter(|n| !present.contains(&n.id.as_str())) {
-            whos.push(named.id.to_string());
-            items.push(PickerItem::new(named.name.clone()).detail(named.detail.clone()));
-        }
-        let this = cx.entity().downgrade();
-        Picker::open(
-            "Add a character…",
-            items,
-            move |picked, window, cx| {
-                let Some(who) = whos.get(picked).cloned() else { return };
-                this.update(cx, |sheet, cx| {
-                    sheet.restructure(window, cx, |fact| {
-                        let changes = vec![Change::new(KnowledgeState::Unaware, Anchor::Start)];
-                        fact.states.push(CharacterStates { who, changes, extra: toml::Table::new() });
-                    })
-                })
-                .ok();
-            },
-            window,
-            cx,
-        );
-    }
-
     pub(super) fn remove_character(&mut self, p: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.restructure(window, cx, |fact| {
             if p < fact.states.len() {
@@ -237,55 +204,6 @@ impl RecordSheet {
                 person.changes.remove(c);
             }
         });
-    }
-
-    /// Ask where a change happens: from the start, at a scene, at an event.
-    pub(super) fn pick_anchor(&mut self, p: usize, c: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let mut anchors = vec![Anchor::Start];
-        let mut items = vec![PickerItem::new("From the start").detail("Before the first scene")];
-        for scene in self.lookup.list(Target::Scene) {
-            anchors.push(Anchor::Scene(scene.id.clone()));
-            items.push(PickerItem::new(scene.name.clone()).detail(format!("Scene · {}", scene.detail)));
-        }
-        for event in self.lookup.list(Target::Event) {
-            anchors.push(Anchor::Event(event.id.clone()));
-            items.push(PickerItem::new(event.name.clone()).detail(format!("Event · {}", event.detail)));
-        }
-        let this = cx.entity().downgrade();
-        Picker::open(
-            "Where does it change? The start, a scene or an event…",
-            items,
-            move |picked, _, cx| {
-                let Some(anchor) = anchors.get(picked).cloned() else { return };
-                this.update(cx, |sheet, cx| sheet.edit_change(p, c, cx, |change| change.set_anchor(anchor))).ok();
-            },
-            window,
-            cx,
-        );
-    }
-
-    /// Ask which entity a change's source is, and write its id.
-    pub(super) fn pick_source(&mut self, p: usize, c: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let entities: Vec<Slug> = self.lookup.entities.iter().map(|e| e.id.clone()).collect();
-        let items =
-            self.lookup.entities.iter().map(|e| PickerItem::new(e.name.clone()).detail(e.detail.clone())).collect();
-        let this = cx.entity().downgrade();
-        Picker::open(
-            "Learned it from…",
-            items,
-            move |picked, window, cx| {
-                let Some(id) = entities.get(picked).cloned() else { return };
-                this.update(cx, |sheet, cx| {
-                    if let Some(row) = sheet.fact().and_then(|f| f.rows.get(p)?.get(c)) {
-                        row.source.update(cx, |input, cx| input.set_value(id.to_string(), window, cx));
-                    }
-                    sheet.edit_change(p, c, cx, |change| change.source = Some(id.to_string()));
-                })
-                .ok();
-            },
-            window,
-            cx,
-        );
     }
 
     /// What a change's anchor button says, and whether it's sound.

@@ -1,4 +1,5 @@
-//! The command palette and the workspace's pickers (`docs/design/ui/keymaps.md`).
+//! The workspace's pickers (`docs/design/ui/keymaps.md`); the command palette
+//! is in `palette`.
 
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -7,56 +8,28 @@ use longhand_core::story::{Event, Fact, Thread};
 
 use super::Workspace;
 use crate::binder::{BinderRef, StoryView};
-use crate::commands;
 use crate::picker::{self, Picker, PickerItem};
 
 /// How many recent commands and items are remembered.
 const MAX_RECENT: usize = 30;
 
 impl Workspace {
-    pub(super) fn on_commands(&mut self, _: &picker::Commands, window: &mut Window, cx: &mut Context<Self>) {
-        // Key hints as they apply where the writer was, not in the palette.
-        let focus = window.focused(cx).unwrap_or_else(|| self.focus.clone());
-        let mut commands = commands::all(cx);
-        // Recently used first, most recent first; the rest keep title order.
-        commands.sort_by_key(|c| self.recent_commands.iter().position(|r| r == c.name).unwrap_or(usize::MAX));
-        let items = commands
-            .iter()
-            .map(|c| {
-                let binding = window.highest_precedence_binding_for_action_in(c.action.as_ref(), &focus);
-                PickerItem::new(c.title.clone())
-                    .keys(binding.as_ref().map(picker::format_binding))
-                    .aliases(c.aliases)
-                    .keywords(c.keywords.iter().copied())
-            })
-            .collect();
-        let this = cx.entity().downgrade();
-        Picker::open(
-            "Run a command…",
-            items,
-            move |ix, window, cx| {
-                let Some(command) = commands.get(ix) else { return };
-                this.update(cx, |ws, cx| ws.remember_command(command.name, cx)).ok();
-                window.dispatch_action(command.action.boxed_clone(), cx);
-            },
-            window,
-            cx,
-        )
-        .update(cx, |picker, _| picker.set_help("keyboard.md#the-command-palette"));
+    pub(super) fn on_pick_scene(&mut self, _: &picker::Scenes, window: &mut Window, cx: &mut Context<Self>) {
+        let (scenes, items) = self.scene_items();
+        self.open_go_to("Go to scene…", scenes.into_iter().map(BinderRef::Scene).collect(), items, window, cx);
     }
 
-    pub(super) fn on_pick_scene(&mut self, _: &picker::Scenes, window: &mut Window, cx: &mut Context<Self>) {
+    /// Every scene with its chapter, in reading order, then the unplaced.
+    pub(super) fn scene_items(&self) -> (Vec<Slug>, Vec<PickerItem>) {
         let structure = &self.project.structure;
         let placed = structure.sections.iter().flat_map(|c| c.scenes.iter().map(move |s| (s, Some(c.title.as_str()))));
         let unplaced = self.project.unplaced_scenes().into_iter().map(|s| (s, None));
-        let (targets, items) = placed
-            .chain(unplaced)
+        (placed.chain(unplaced))
             .map(|(id, chapter)| {
                 let item = PickerItem::new(self.scene_title(id)).detail(chapter.unwrap_or("Unplaced").to_owned());
-                (BinderRef::Scene(id.clone()), item)
+                (id.clone(), item)
             })
-            .unzip();
-        self.open_go_to("Go to scene…", targets, items, window, cx);
+            .unzip()
     }
 
     pub(super) fn on_pick_entity(&mut self, _: &picker::Entities, window: &mut Window, cx: &mut Context<Self>) {
@@ -273,7 +246,7 @@ impl Workspace {
         self.project.scene(id).map(|s| s.meta().title.clone()).unwrap_or_else(|| id.to_string())
     }
 
-    fn remember_command(&mut self, name: &str, cx: &mut Context<Self>) {
+    pub(super) fn remember_command(&mut self, name: &str, cx: &mut Context<Self>) {
         remember(&mut self.recent_commands, name);
         self.persist_ui_state(cx);
     }

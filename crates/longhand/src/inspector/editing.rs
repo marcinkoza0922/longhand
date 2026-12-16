@@ -9,7 +9,8 @@ use longhand_core::Slug;
 use longhand_core::scene::SceneMeta;
 
 use super::{Inspector, InspectorEvent, StatusItem, Subject};
-use crate::picker::{Picker, PickerItem};
+use crate::create::{Create, What};
+use crate::picker::{Picked, Picker, PickerItem};
 
 impl Inspector {
     /// Change the scene's metadata and report it, if it changed.
@@ -84,6 +85,27 @@ impl Inspector {
         }
     }
 
+    /// Have something made, and use it in the form of the scene it was
+    /// asked for in.
+    pub(super) fn create(
+        &self,
+        what: What,
+        name: String,
+        then: impl Fn(&mut Self, Slug, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let this = cx.entity().downgrade();
+        let scene = self.scene_meta().map(|meta| meta.id.clone());
+        cx.emit(InspectorEvent::Create(Create::new(what, name, move |id, _, cx| {
+            let used = this.update(cx, |this, cx| {
+                if this.scene_meta().map(|meta| &meta.id) == scene.as_ref() {
+                    then(this, id, cx);
+                }
+            });
+            used.ok(); // gone with its window
+        })));
+    }
+
     /// Ask for the point-of-view character: characters first, then every
     /// other entry, then "None".
     pub(super) fn pick_pov(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -105,13 +127,22 @@ impl Inspector {
             .collect();
         targets.push(None);
         items.push(PickerItem::new("None").detail("no point-of-view character"));
+        let (what, create) = self.cards.types.new_entry(Some("character"));
         let this = cx.entity().downgrade();
-        Picker::open(
+        Picker::open_or_create(
             "Point-of-view character…",
             items,
-            move |ix, _, cx| {
-                let Some(pov) = targets.get(ix).cloned() else { return };
-                this.update(cx, |this, cx| this.apply(|meta| meta.pov = pov, cx)).ok();
+            create,
+            move |picked, _, cx| {
+                let this = &this;
+                let asked = this.update(cx, |form, cx| match picked {
+                    Picked::Item(ix) => {
+                        let Some(pov) = targets.get(ix).cloned() else { return };
+                        form.apply(|meta| meta.pov = pov, cx);
+                    }
+                    Picked::New(name) => form.create(what, name, |form, id, cx| form.apply(|meta| meta.pov = Some(id), cx), cx),
+                });
+                asked.ok(); // gone with its window
             },
             window,
             cx,

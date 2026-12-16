@@ -173,6 +173,8 @@ pub struct Workspace {
     ui_state: UiStateStore,
     /// Command names, most recently run first.
     recent_commands: Vec<String>,
+    /// The type of the last entry made, listed first when one is asked for.
+    last_type: Option<Slug>,
     /// Binder ids of recently opened items, most recent first.
     recent_items: Vec<String>,
     focus: FocusHandle,
@@ -302,6 +304,7 @@ impl Workspace {
             import: None,
             ui_state,
             recent_commands: restored.recent_commands.clone(),
+            last_type: restored.last_type.as_deref().and_then(|id| Slug::new(id).ok()),
             recent_items: restored.recent.clone(),
             focus: cx.focus_handle(),
             folder_watcher: None,
@@ -403,12 +406,14 @@ mod codex;
 mod binder_panel;
 mod commit;
 mod doc;
+mod create;
 mod diagnostics;
 mod export;
 mod external;
 mod finding_info;
 mod findings;
 mod focus;
+mod groups;
 mod history;
 mod import;
 mod inspector;
@@ -419,6 +424,7 @@ mod notes;
 mod novel_settings;
 mod open;
 mod panels;
+mod palette;
 mod panes;
 mod pickers;
 mod prompt;

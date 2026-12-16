@@ -20,6 +20,7 @@ use longhand_core::entity::{EntityMeta, EntityType, FieldDef, FieldKind, Provena
 use serde_json::{Map, Value};
 
 use crate::codex::Cards;
+use crate::create::Create;
 use crate::editor::{SceneEditor, SceneEditorEvent, ViewMode};
 use crate::inspector::StaleScene;
 
@@ -53,6 +54,11 @@ pub enum EntitySheetEvent {
     SelectionChanged,
     /// The writer asked to open another entity (a reference field, a link).
     OpenEntity(Slug),
+    /// The writer typed the name of something new in a field's picker, or
+    /// asked to add a name in the prose to the Codex.
+    Create(Create),
+    /// The writer asked to make a name in the prose another name of an entry.
+    AddAlias(Slug, String),
     /// The writer asked to accept a word as spelled right in this project.
     AddToDictionary(String),
     /// The writer checked the stale entity against its changed scenes.
@@ -173,6 +179,8 @@ impl EntitySheet {
                     // Sheets have no annotations; nothing else to save.
                     SceneEditorEvent::Changed | SceneEditorEvent::AnnotationsChanged => EntitySheetEvent::Changed,
                     SceneEditorEvent::AddToDictionary(word) => EntitySheetEvent::AddToDictionary(word.clone()),
+                    SceneEditorEvent::Create(create) => EntitySheetEvent::Create(create.clone()),
+                    SceneEditorEvent::AddAlias(id, name) => EntitySheetEvent::AddAlias(id.clone(), name.clone()),
                     SceneEditorEvent::SelectionChanged => EntitySheetEvent::SelectionChanged,
                     SceneEditorEvent::OpenEntity(id) => EntitySheetEvent::OpenEntity(id.clone()),
                 })

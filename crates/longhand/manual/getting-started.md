@@ -19,6 +19,7 @@ When Longhand starts without a project, it shows a welcome screen. Its buttons, 
 - **Open project…** ({longhand::OpenProject}) asks for an existing project folder.
 - **Open archive…** ({longhand::OpenArchive}) asks for a `.longhand` file, a whole project in one file, and unpacks it into a folder (see [Project archives](export.md#project-archives)).
 - **Import from Scrivener…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
+- **Open the sample novel** ({longhand::OpenSampleNovel}) opens [a novel under way](#the-sample-novel), to look around in.
 
 In the middle are the projects you opened last, most recent first, each with its title, its words, when you had it open last and where it is. Click one to open it, or reach it with `Tab` and press `Enter`. **Clear list** empties the list; the projects stay where they are. The same list is in **File › Open Recent**, and **Open recent project…** ({longhand::OpenRecent}) shows it in a picker. Longhand keeps the last ten, and forgets a folder that has been moved or deleted.
 
@@ -33,6 +34,13 @@ longhand path/to/MyNovel
 ```
 
 When a project opens, Longhand reopens the item you last had open, with the cursor where you left it. A new project opens its first scene.
+
+## The sample novel
+<!-- keywords: example, demo, tutorial, tour, try out, Harbour, reset sample -->
+
+To see what a novel looks like in Longhand before you have one of your own, choose **Open the sample novel** on the welcome screen or in the **Help** menu. It opens "Harbour": five scenes with their characters and places, a timeline in a calendar of its own, threads, facts and findings, comments and suggestions, and some weeks of writing sessions.
+
+The copy is yours. Write in it, delete things, try commands: your own novels aren't touched, and it stays as you leave it. To start over, run **Put the sample novel back as it was…** from the [command palette](keyboard.md#the-command-palette); everything you changed in it is lost.
 
 ## The window
 <!-- keywords: layout, panes, sidebar, interface -->
@@ -127,4 +135,6 @@ While the manual has the keyboard:
 
 `Escape` closes the find field; pressed again, it goes back to the binder (on the welcome screen, back to the welcome screen).
 
-**Tooltips.** Hover over a button or control to see what it does. When it runs a command, the tooltip shows the command's key in your keymap.
+**Empty places.** Where there is nothing yet (a view with no events, an inspector section with no comments), Longhand says what the place is for, with buttons that start it. **Learn more** opens this manual at the section about it.
+
+**Tooltips.** Hover over a button or control to see what it does. When it runs a command, the tooltip shows the command's key in your keymap. On a control that is greyed out, it says why.

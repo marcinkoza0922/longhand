@@ -123,10 +123,10 @@ The inspector shows the details of what is open. With a story view open, it show
 
 **For a scene:**
 
-- **Scene**: a form for the scene's **Title**, **Status**, **POV** (choose from the Codex, or open the character) and **Synopsis**, and under **More** its **Goal**, **Time** and **Threads**. Changes apply as you make them and are saved with the scene.
+- **Scene**: a form for the scene's **Title**, **Status**, **POV** (choose from the Codex, [make a character](keyboard.md#making-what-isnt-listed), or open the one it has) and **Synopsis**, and under **More** its **Goal**, **Time** and **Threads**. Changes apply as you make them and are saved with the scene.
   - The **Goal** is how many words the scene should have, or empty for none; the words it has are shown against it.
   - **Time** is written as text, such as `1182-03-14T18:00` or `after the-wedding + 2d`, and the date it means is shown under the field; see [The story](story.md#times).
-  - **Threads** are chips: click one to open the thread, × to take the scene out of it, **Add…** to pick another.
+  - **Threads** are chips: click one to open the thread, × to take the scene out of it, **Add…** to pick another or make one.
   - A field that some scene of the novel uses is always shown, in every scene, so once you set one goal you never have to look for it. **More** stays open until you choose **Less**.
 - **Findings**: the open [findings](story.md#findings) with a passage in the scene, when there are any. Click one to go to its text; one whose text is gone has **Place at selection**.
 - **Mentioned in this scene**: the Codex entries the prose names, grouped by type, with how often. Click one to open it.

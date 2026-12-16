@@ -110,7 +110,8 @@ To put an entry in a group:
 - [drag it](structure.md#dragging) onto the group in the binder;
 - or choose the group beside the type at the top of the entry;
 - or run **Move to group…** from the binder's context menu, or **Move entry
-  to group…** from the command palette;
+  to group…** from the command palette (type a new name there to make the
+  group);
 - or make it there: **New entry…** with a group, or an entry in one,
   selected in the binder.
 
@@ -126,8 +127,24 @@ doesn't show what is in them.
 
 To create an entry, run **New entry…** ({workspace::NewEntity}). With a
 type, a group or an entry selected in the binder, the new one is of that
-type and in that group; otherwise Longhand asks which. Type its name, and it
-opens.
+type and in that group; otherwise Longhand asks which (type a new name there
+to make a type). Type its name, and it opens.
+
+### From a name in your prose
+<!-- keywords: add to codex, new character from selection, alias, nickname, another name -->
+
+You don't have to leave a scene to add someone you have just named. Select
+the name, or right-click a word, and choose:
+
+- **Add “Lira Hale” to Codex…** to make an entry of that name. Longhand asks
+  for its type, the one you used last first. {workspace::NewEntity} does the
+  same while a name is selected.
+- **Another name for…** to add it to the aliases of an entry you pick: a
+  nickname, a title, a first name.
+
+You stay in the scene, and the name is underlined at once. A possessive
+ending and punctuation are left out, so “Lira’s” becomes "Lira". This works
+in notes and in the prose of entries too.
 
 An entry has:
 

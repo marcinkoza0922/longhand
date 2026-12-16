@@ -1,0 +1,31 @@
+# The sample novel
+
+A novel under way, "Harbour": five scenes, characters, a calendar of its
+own, events, facts, threads, findings, comments, revision marks and six
+weeks of writing sessions. A new writer can look around in it before they
+have anything of their own (milestone 20).
+
+- **Open the sample novel** (`longhand::OpenSampleNovel`) is on the welcome
+  screen, in the Help menu and in the palette. The first time it makes the
+  writer's copy; later it opens that copy as they left it.
+- **The copy is the writer's to change.** It is an ordinary project in
+  `$XDG_DATA_HOME/longhand/Harbour` (`~/.local/share`), so nothing asks where
+  to put it, and it is listed in Open Recent like any other.
+- **Put the sample novel back as it was…** (`longhand::ResetSampleNovel`, in
+  the palette) asks, then replaces the copy with a new one, with a new
+  history. The old copy is removed only once the new one is complete.
+- **It looks current.** When a copy is made, its sessions are moved by whole
+  days so the last is today, and its deadline is six months away.
+
+## One source
+
+Its files are in `crates/longhand-core/sample/` and built into the app
+(`longhand_core::sample`); a test checks that each file there is listed. The
+project around them is made as New project makes one, so it always has the
+current default types.
+
+`cargo xtask shot` and `export` use the same files. They need something
+wrong to show, so the files have two problems on purpose: an orphaned
+comment, and an event and a fact that are stale. `sample::create`, which the
+app uses, clears those up after making the copy; `sample::create_with_problems`
+doesn't.

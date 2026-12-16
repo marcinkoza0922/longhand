@@ -134,7 +134,7 @@ impl TypeEditor {
                     .ghost()
                     .xsmall()
                     .icon(IconName::ArrowUp)
-                    .tooltip("Move up")
+                    .tooltip(if n == 0 { "It is first already" } else { "Move up" })
                     .disabled(n == 0)
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.move_group(uid, -1, cx))),
             )
@@ -143,7 +143,7 @@ impl TypeEditor {
                     .ghost()
                     .xsmall()
                     .icon(IconName::ArrowDown)
-                    .tooltip("Move down")
+                    .tooltip(if n + 1 == self.groups.len() { "It is last already" } else { "Move down" })
                     .disabled(n + 1 == self.groups.len())
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.move_group(uid, 1, cx))),
             )

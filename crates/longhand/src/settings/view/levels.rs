@@ -10,6 +10,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, IconName, Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::levels::{Level, Levels, MAX_LEVELS, PRESETS};
@@ -24,6 +25,10 @@ use crate::settings::registry::Setting;
 const NEW_NAMES: &[&str] = &["Part", "Book", "Act", "Section", "Volume"];
 /// The same for one below the lowest.
 const NEW_LOWEST: &[&str] = &["Chapter", "Sequence", "Section"];
+
+/// Why a level can't be added, and why the last one can't go.
+const FULL: &str = "A novel has four levels at most";
+const ONLY: &str = "A novel has at least one level";
 
 /// The name fields, by level.
 pub(super) type LevelFields = HashMap<Slug, (Entity<InputState>, Subscription)>;
@@ -99,6 +104,7 @@ impl SettingsView {
             .xsmall()
             .icon(IconName::Plus)
             .label(format!("Add a level below {}", levels.lowest().name))
+            .when(full, |button| button.tooltip(FULL))
             .disabled(read_only || full)
             .on_click(cx.listener(move |this, _, window, cx| {
                 let change = LevelChange::Add { at: MAX_LEVELS, name: below.clone(), required: true };
@@ -173,6 +179,7 @@ impl SettingsView {
         };
         let above = new_name(levels, NEW_NAMES);
         let removed = level.id.clone();
+        let full = levels.count() >= MAX_LEVELS;
         h_flex()
             .gap_3()
             .pl_2()
@@ -183,8 +190,8 @@ impl SettingsView {
                     .ghost()
                     .xsmall()
                     .icon(IconName::Plus)
-                    .tooltip(format!("Add a level above {}", level.name))
-                    .disabled(read_only || levels.count() >= MAX_LEVELS)
+                    .tooltip(if full { FULL.to_owned() } else { format!("Add a level above {}", level.name) })
+                    .disabled(read_only || full)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         let change = LevelChange::Add { at: ix, name: above.clone(), required: false };
                         this.change_levels(setting, change, window, cx);
@@ -195,7 +202,7 @@ impl SettingsView {
                     .ghost()
                     .xsmall()
                     .icon(IconName::Close)
-                    .tooltip(format!("Remove {}", level.name))
+                    .tooltip(if levels.count() == 1 { ONLY.to_owned() } else { format!("Remove {}", level.name) })
                     .disabled(read_only || levels.count() == 1)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.change_levels(setting, LevelChange::Remove(removed.clone()), window, cx);

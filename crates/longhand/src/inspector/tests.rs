@@ -38,7 +38,8 @@ fn cards() -> Cards {
         card("hale-and-sons", "Hale & Sons", "organization", "Organization"),
         card("brass-key", "The Brass Key", "item", "Item"),
     ];
-    Rc::new(all.into_iter().map(|c| (c.id.clone(), c)).collect::<BTreeMap<_, _>>())
+    let cards = all.into_iter().map(|c| (c.id.clone(), c)).collect::<BTreeMap<_, _>>();
+    Cards::new(cards, [(slug("character"), "Character".into())].into_iter().collect())
 }
 
 fn scene(id: &str, title: &str) -> SceneInfo {

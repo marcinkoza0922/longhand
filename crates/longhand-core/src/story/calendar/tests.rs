@@ -9,7 +9,7 @@ const DAY: i64 = 86_400;
 
 /// The sample project's calendar: 12 months, 365 days, a leap day in
 /// Deepwinter every 4 years, its 1-01-01 on Gregorian 803-03-21.
-const CALDER: &str = include_str!("../../../../xtask/sample/codex/calendars/calder.toml");
+const CALDER: &str = include_str!("../../../sample/codex/calendars/calder.toml");
 
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()

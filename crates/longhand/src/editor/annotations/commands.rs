@@ -9,7 +9,7 @@ use longhand_core::Slug;
 use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, ApplyError, Kind, Status};
 use longhand_core::format::Edit;
 
-use super::super::SceneEditor;
+use super::super::{SceneEditor, SceneEditorEvent};
 use super::super::links::Target;
 use super::super::revision::is_mark;
 use super::{
@@ -17,7 +17,8 @@ use super::{
     PreviousAnnotation, RejectSuggestion, RemoveLinkOverride, ResolveComment, StatusChange, excerpt,
     is_comment_thread, is_deletable, is_link_override, is_open_suggestion,
 };
-use crate::picker::{Picker, PickerItem};
+use crate::create::{Create, What};
+use crate::picker::{Picked, Picker, PickerItem};
 
 impl SceneEditor {
     /// Apply a suggestion as one undo step, which undo reverses for the
@@ -101,7 +102,7 @@ impl SceneEditor {
 
     /// The suggestion or revision mark Apply and Reject (Accept and Revert
     /// on a mark) act on.
-    fn suggestion_or_mark(&self, cx: &App) -> Option<(String, bool)> {
+    pub(in crate::editor) fn suggestion_or_mark(&self, cx: &App) -> Option<(String, bool)> {
         let marks = self.revision.shown();
         let id = self.annotation_for_command(|a| is_open_suggestion(a) || marks && is_mark(a), cx)?;
         let mark = self.annotations.annotations.get(&id).is_some_and(is_mark);
@@ -142,6 +143,11 @@ impl SceneEditor {
 
     fn on_previous_annotation(&mut self, _: &PreviousAnnotation, window: &mut Window, cx: &mut Context<Self>) {
         self.step_annotation(false, window, cx);
+    }
+
+    /// Whether there is an open comment or suggestion to move to.
+    pub(in crate::editor) fn has_open_notes(&self) -> bool {
+        !self.annotations.navigable().is_empty()
     }
 
     /// Move to the next or previous open comment or suggestion, wrapping
@@ -231,21 +237,40 @@ impl SceneEditor {
             .collect();
         let quote = excerpt(self.text.get(range.clone()).unwrap_or_default(), 40);
         let this = cx.entity().downgrade();
-        Picker::open(
+        Picker::open_or_create(
             format!("Link “{quote}” to…"),
             items,
-            move |ix, _, cx| {
-                let Some(target) = targets.get(ix).cloned() else { return };
-                this.update(cx, |this, cx| {
-                    let mut link = Annotation::new(Kind::Link, AUTHOR_HUMAN);
-                    link.target = Some(target);
-                    this.set_link_override(range, link, cx);
-                })
-                .ok();
+            "New entry",
+            move |picked, _, cx| {
+                let linked = this.update(cx, |this, cx| match picked {
+                    Picked::Item(ix) => {
+                        let Some(target) = targets.get(ix).cloned() else { return };
+                        this.link_to(range, target, cx);
+                    }
+                    Picked::New(name) => {
+                        let this = cx.entity().downgrade();
+                        cx.emit(SceneEditorEvent::Create(Create::new(What::Entry(None), name, move |id, _, cx| {
+                            let linked = this.update(cx, |this, cx| this.link_to(range.clone(), id, cx));
+                            linked.ok(); // closed since
+                        })));
+                    }
+                });
+                linked.ok(); // gone with its window
             },
             window,
             cx,
         );
+    }
+
+    /// Link `range` to an entry, unless its name did that by itself.
+    fn link_to(&mut self, range: Range<usize>, target: Slug, cx: &mut Context<Self>) {
+        let by_name = self.links.as_ref().and_then(|links| links.target_at(range.start));
+        if by_name == Some(Target::Entity { range: range.clone(), id: target.clone() }) {
+            return;
+        }
+        let mut link = Annotation::new(Kind::Link, AUTHOR_HUMAN);
+        link.target = Some(target);
+        self.set_link_override(range, link, cx);
     }
 
     /// Register the annotation commands on the editor's root element.

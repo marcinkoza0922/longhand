@@ -17,9 +17,9 @@ use longhand_core::language::{DiagnosticKind, Fix};
 
 use super::annotations::{AddComment, AddSuggestion, DontLinkHere, LinkSelectionToEntity};
 use super::diagnostics::AddWordToDictionary;
-use super::links::Target;
 use super::{GoToEntity, SceneEditor};
-use crate::workspace::{AddToFinding, NewFinding};
+use super::to_codex::{AddAlias, AddToCodex};
+use crate::workspace::{AddToFinding, NewEntity, NewFinding};
 
 actions!(
     scene_editor,
@@ -66,12 +66,18 @@ impl SceneEditor {
         // A linked (or ambiguous) name under the cursor.
         let name = (self.links.as_ref())
             .and_then(|_| self.target_at(at))
-            .is_some_and(|t| matches!(t, Target::Entity { .. } | Target::Ambiguous { .. }));
+            .is_some_and(|t| t.is_name());
         if annotations && self.annotation_range(cx).is_some() {
             notes.push(("Add comment…".into(), Box::new(AddComment)));
             notes.push(("Suggest a replacement…".into(), Box::new(AddSuggestion)));
             notes.push(("New finding from selection…".into(), Box::new(NewFinding)));
             notes.push(("Add selection to finding…".into(), Box::new(AddToFinding)));
+        }
+        if let Some(name) = self.name_for_codex(cx) {
+            // With a selection New entry… does it, and has a key to show.
+            let add: Box<dyn Action> = if selection.is_empty() { Box::new(AddToCodex) } else { Box::new(NewEntity) };
+            notes.push((format!("Add “{name}” to Codex…").into(), add));
+            notes.push(("Another name for…".into(), Box::new(AddAlias)));
         }
         if annotations && self.entity_cards().is_some() && self.link_override_range(cx).is_some() {
             notes.push(("Link to entry…".into(), Box::new(LinkSelectionToEntity)));

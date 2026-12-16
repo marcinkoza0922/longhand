@@ -8,8 +8,9 @@ use gpui_kit::component::{StyledExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use longhand_core::Slug;
 
-use super::{Colors, EntityInfo, Inspector, SceneInfo, Section, empty_note};
+use super::{Colors, EntityInfo, Inspector, SceneInfo, Section};
 use crate::binder::BinderRef;
+use crate::empty_state::{Empty, Room};
 
 impl Inspector {
     pub(super) fn render_scene(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
@@ -31,7 +32,7 @@ impl Inspector {
 
     fn render_mentions(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         if info.mentions.is_empty() {
-            return empty_note("No Codex entries are mentioned in this scene.", c);
+            return Empty::Mentions.render(Room::Section, cx);
         }
         // Grouped by type, types by name; within a type, most mentioned first.
         let mut groups: BTreeMap<String, Vec<(Slug, usize)>> = BTreeMap::new();
@@ -94,7 +95,7 @@ impl Inspector {
         let detail = (!info.mentioned_in.is_empty()).then(|| info.mentioned_in.len().to_string());
         let mentioned = self.section(Section::MentionedIn, detail, c, cx, |this, cx| {
             if info.mentioned_in.is_empty() {
-                return empty_note("No scene mentions this entry yet.", c);
+                return Empty::MentionedIn.render(Room::Section, cx);
             }
             let rows: Vec<_> = info
                 .mentioned_in

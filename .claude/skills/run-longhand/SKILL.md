@@ -130,8 +130,10 @@ adding scripts.
 
 ## The sample project
 
-`crates/xtask/sample/` is copied over a freshly created project, so it
-always has the current default types (a test checks it opens cleanly). It holds:
+The sample novel (`longhand_core::sample`, files in
+`crates/longhand-core/sample/`; the app's **Open the sample novel** makes the
+same one without its deliberate problems) is written over a freshly created
+project, so it always has the current default types (a test checks it opens cleanly). It holds:
 
 - characters `mara-voss` (agent-generated, aliases incl. "Miss Voss"),
   `tobin-hale` and `admiral-hale` (both use the alias "Hale", so it's
@@ -166,4 +168,6 @@ always has the current default types (a test checks it opens cleanly). It holds:
 
 That shows links, the ambiguous-name style, the inspector's scene form,
 mentions and backlinks, an unreviewed sheet and a type with references.
-Add files to `crates/xtask/sample/` when a feature needs more to show.
+Add files to `crates/longhand-core/sample/`, and to the list in
+`crates/longhand-core/src/sample.rs`, when a feature needs more to show.
+Writers see them too.

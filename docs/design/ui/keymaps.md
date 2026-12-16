@@ -70,7 +70,8 @@ context = "SceneEditor && mode == normal > Input"
   `:` line is the palette itself, with exact aliases that win over fuzzy
   matches (`:w` saves, `:q` quits).
   - It lists **every command** in the app, with its keybinding in the active
-    keymap and fuzzy matching on the name. Recently used commands come first.
+    keymap and fuzzy matching on the name. With nothing typed it starts
+    with [what fits](#what-the-palette-lists).
   - Commands are registered in one place, so a new feature is in the palette
     as soon as it exists: every action in the app's command namespaces
     (`longhand`, `workspace`, `scene_editor`, `picker`) is listed. Modal
@@ -87,6 +88,44 @@ context = "SceneEditor && mode == normal > Input"
   the prose. Tab moves through the form's controls.
 - Every frequent action is keyboard-reachable. Settings screens are allowed to
   be mouse-first.
+
+## What the palette lists
+
+With nothing typed, the list has three headed parts (milestone 20):
+
+- **Recent**: the last five commands run, the latest first.
+- **Suggested**, for where the keyboard was: a short table per key context
+  (`commands/suggested.rs`). In a scene: Add comment, New scene, Find in
+  project, Switch editor view, Focus mode. One already under Recent isn't
+  repeated.
+- **All commands**, by name.
+
+**Commands that can't run there are dimmed and come last**, also while
+typing, except that an exact short name still wins. Recent and Suggested
+leave them out. Picking one runs nothing and says in the status bar where it
+works. Two things decide it:
+
+- whether anything where the keyboard was handles the command;
+- for the commands the workspace or the editor handle only to say that
+  nothing is selected, a check of their own (`workspace/palette.rs`,
+  `editor/lacks.rs`), which also has the words for what is missing.
+
+## Pickers that create
+
+A picker for something the writer can make ends with a row that makes it
+(milestone 20): typing "Smugglers" where threads are listed offers **New
+thread “Smugglers”**, unless one has exactly that name. Until something is
+typed, a line under the list says so.
+
+- It is in the pickers for POV, threads, participants, locations, events,
+  a fact's characters and sources, reference fields, **Link to…**, **Move to
+  group…**, **Move to folder…** and the type of a new entry. Start revision
+  pass… has had it since milestone 11.
+- **The writer stays where they are**: what is made is picked, not opened. A
+  form can't make anything itself, so it sends the workspace a
+  `create::Create` with what to make, its name and what to do with its id.
+- The type picker lists the type used last first (kept in the UI state as
+  `last_type`).
 
 ## The key binding editor (milestone 12)
 

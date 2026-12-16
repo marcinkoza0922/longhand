@@ -9,6 +9,8 @@ use longhand_core::story::timeline::Timeline;
 use longhand_core::story::{Calendars, Event, RecordRef, Thread};
 use longhand_core::{Project, Slug};
 
+use crate::create::Types;
+
 /// What a reference points to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Target {
@@ -49,6 +51,7 @@ pub struct Lookup {
     pub events: Vec<Named>,
     /// By title.
     pub threads: Vec<Named>,
+    pub types: Types,
     calendars: Calendars,
     timeline: Timeline,
     /// The scenes that make the record stale, with their titles.
@@ -130,7 +133,8 @@ impl Lookup {
             RecordRef::Entity(_) | RecordRef::Event(_) | RecordRef::Fact(_) => Vec::new(),
         };
 
-        Self { entities, scenes, events, threads, calendars, timeline, stale, naming }
+        let types = Types::of(project);
+        Self { entities, scenes, events, threads, types, calendars, timeline, stale, naming }
     }
 
     pub fn list(&self, target: Target) -> &[Named] {

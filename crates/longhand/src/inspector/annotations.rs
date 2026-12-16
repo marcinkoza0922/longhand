@@ -13,9 +13,10 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::annotation::{Annotation, Kind, SceneAnnotations, Status};
 
-use super::{Colors, Inspector, InspectorEvent, Section, empty_note};
+use super::{Colors, Inspector, InspectorEvent, Section};
 use crate::editor::annotations::{author_label, excerpt};
 use crate::editor::revision::{PassInfo, mark_summary, pass_color};
+use crate::empty_state::{Empty, Room};
 
 /// How much of the annotated text a row shows.
 const EXCERPT_CHARS: usize = 60;
@@ -188,7 +189,7 @@ impl Inspector {
         let count = |n: usize| (n > 0).then(|| n.to_string());
         sections.push(self.section(Section::Annotations, count(list.open.len()), c, cx, |this, cx| {
             if list.open.is_empty() {
-                return empty_note("No open comments or suggestions.", c);
+                return Empty::Comments.render(Room::Section, cx);
             }
             let rows: Vec<_> = list.open.iter().map(|row| this.annotation_row(row, c, cx)).collect();
             v_flex().children(rows).into_any_element()

@@ -167,8 +167,8 @@ with it. An empty field means no time.
 ## Events, facts and threads
 <!-- keywords: plot points, secrets, clues, subplots, storylines -->
 
-Make them with **New event…**, **New fact…** and **New thread…** from the
-command palette, or from the binder's context menu on **Events**, **Facts**
+Make them with **New ▾** at the top of a view, with **New event…**, **New
+fact…** and **New thread…** from the command palette, or from the binder's context menu on **Events**, **Facts**
 or **Threads**. Give the title (for a fact, its statement), and it opens
 with its first field ready to type in.
 
@@ -210,7 +210,8 @@ character keeps at least one change; to take them out, remove the
 character.
 
 References are chips: click one to open it, × to remove it, and **Add…**
-to pick another with a fuzzy picker.
+to pick another with a fuzzy picker, or [make
+it](keyboard.md#making-what-isnt-listed).
 
 Editing one that an agent wrote makes it yours (see
 [Provenance](agents.md#provenance)).
@@ -450,7 +451,9 @@ In the inspector, on the card in the text, under **Findings** in the
 Select the text in a scene and choose **New finding from selection…** (in
 the context menu, or **Story › Findings**), pick the kind, and write what is
 wrong. **Add selection to finding…** adds the selected text to an open
-finding as another passage.
+finding as another passage. **New…** at the top of the Findings view asks
+which scene the finding is about first, and opens it for you to select the
+text.
 
 Passages move with the text as you edit. If you delete a passage's text,
 the finding says so: the scene's inspector lists it under **Findings**,

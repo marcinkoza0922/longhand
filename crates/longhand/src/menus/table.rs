@@ -285,6 +285,8 @@ pub const MENUS: &[Menu] = &[
             app("Search the Manual…", "picker::Manual"),
             app("Keyboard Reference", "workspace::KeyboardReference"),
             SEP,
+            app("Open the Sample Novel", "longhand::OpenSampleNovel"),
+            SEP,
             app("About Longhand", "longhand::About"),
         ],
     },

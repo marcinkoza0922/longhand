@@ -358,7 +358,10 @@ impl ImportView {
                     .primary()
                     .label(import_label)
                     .disabled(scenes_count == 0)
-                    .tooltip(crate::keys::tooltip("Add these after the project's last chapter", &Import, cx))
+                    .tooltip(match scenes_count {
+                        0 => "There are no scenes to import yet".into(),
+                        _ => crate::keys::tooltip("Add these after the project's last chapter", &Import, cx),
+                    })
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(ImportViewEvent::Import))),
             );
         v_flex()

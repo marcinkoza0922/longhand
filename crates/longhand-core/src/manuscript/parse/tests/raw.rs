@@ -179,7 +179,7 @@ fn the_sample_scenes_parse_and_show_the_dialect() {
             }
         }
     }
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../xtask/sample/manuscript/scenes");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("sample/manuscript/scenes");
     let mut found = Vec::new();
     let mut notes = 0;
     for entry in std::fs::read_dir(dir).unwrap() {

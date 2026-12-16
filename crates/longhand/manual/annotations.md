@@ -104,7 +104,8 @@ one wrong, override it at that place:
 
 - **Link selection to entry…** ({scene_editor::LinkSelectionToEntity}) links
   the selection, or the name under the cursor, to an entry you pick. Use it
-  for a nickname that isn't an alias, or to settle an ambiguous name ("Hale"
+  for a nickname that should link only here (for one that should link
+  everywhere, choose **Another name for…** in the context menu), or to settle an ambiguous name ("Hale"
   here means the admiral). For an ambiguous name, the entries that use it
   are listed first.
 - **Don't link here** ({scene_editor::DontLinkHere}) stops the selection,

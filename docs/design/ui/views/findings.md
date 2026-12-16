@@ -83,7 +83,9 @@ note = "Mara reads it on the fourteenth."
 - **The writer's own findings.** "New finding from selection" (the
   editor's context menu and the Story menu) asks for a kind and a summary
   and makes a finding with that passage, author `human`; "Add selection to
-  finding…" picks an open finding to add a passage to. The Findings view
+  finding…" picks an open finding to add a passage to, or makes the first.
+  With no scene open, as in the Findings view, New finding asks which scene,
+  opens it and says to select the text (milestone 20). The Findings view
   then doubles as a list of loose ends kept by hand.
 - Findings aren't in **Review**, which is for what to accept or reject
   (proposals, suggestions). The binder's Findings group and the dropdown
