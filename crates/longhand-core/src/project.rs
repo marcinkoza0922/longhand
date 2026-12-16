@@ -67,6 +67,7 @@ pub struct Project {
     /// Calendars, events, facts and threads.
     story: StoryStore,
     findings: findings::FindingStore,
+    reviews: BTreeMap<Slug, reviews::SceneReviews>,
     notes: notes::NoteStore,
 }
 
@@ -144,6 +145,7 @@ impl Project {
             disk: Default::default(),
             story: Default::default(),
             findings: Default::default(),
+            reviews: Default::default(),
             notes: Default::default(),
         };
         project.load_scenes(&mut problems);
@@ -151,6 +153,7 @@ impl Project {
         project.load_annotations(&mut problems);
         project.load_story(&mut problems);
         project.load_findings(&mut problems);
+        project.load_reviews(&mut problems);
         project.load_notes(&mut problems);
         for scene in project.structure.scenes() {
             if !project.scenes.contains_key(scene) {
@@ -271,6 +274,7 @@ mod refresh;
 mod replace;
 pub use refresh::ExternalChanges;
 mod revision;
+mod reviews;
 pub use revision::next_pass_color;
 mod scenes;
 mod templates;

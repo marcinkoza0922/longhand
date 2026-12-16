@@ -45,7 +45,7 @@ pub fn duration(d: jiff::SignedDuration) -> String {
 
 /// What the manuscript card says under the bar: words left, the deadline,
 /// the projection. One line each.
-pub fn summary_lines(p: &stats::Progress) -> Vec<String> {
+pub fn summary_lines(p: &stats::Progress, projection: bool) -> Vec<String> {
     let mut lines = Vec::new();
     match (p.target, p.words_left) {
         (Some(target), Some(0)) => lines.push(format!("Target of {} words reached.", format_u64(target))),
@@ -53,7 +53,8 @@ pub fn summary_lines(p: &stats::Progress) -> Vec<String> {
             let percent = (f64::lossy_from(p.manuscript) / f64::lossy_from(target) * 100.).floor();
             lines.push(format!("{} words left ({percent}% written).", format_u64(left)))
         }
-        _ => lines.push("Set a manuscript target below to see the words left and a projected finish.".into()),
+        _ if projection => lines.push("Set a manuscript target below to see the words left and a projected finish.".into()),
+        _ => lines.push("Set a manuscript target below to see the words left.".into()),
     }
     match (&p.deadline, p.days_to_deadline, p.needed_per_day) {
         (Some(Err(e)), _, _) => lines.push(format!("Deadline: {e}.")),
@@ -71,7 +72,7 @@ pub fn summary_lines(p: &stats::Progress) -> Vec<String> {
         }
         _ => {}
     }
-    if p.words_left.is_some_and(|left| left > 0) {
+    if projection && p.words_left.is_some_and(|left| left > 0) {
         let pace: i64 = p.pace.round().lossy_into();
         lines.push(match p.projected_finish {
             Some(date) => format!(

@@ -27,6 +27,7 @@ MyNovel/
   notes/                     # the writer's notes, in folders (.md, .txt)
   research/                  # arbitrary reference material
   stats/sessions.jsonl       # writing session history
+  stats/reviews/<scene>.jsonl # dated scene reviews by pass
   snapshots.jsonl            # named drafts, their commits and omissions
 ```
 

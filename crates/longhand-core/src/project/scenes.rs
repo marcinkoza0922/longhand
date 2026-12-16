@@ -140,6 +140,9 @@ impl Project {
         if self.scene_id_taken(new_id) {
             return Err(Error::Invalid(format!("a scene with the id {new_id} already exists")));
         }
+        if self.reviews_path(new_id).exists() {
+            return Err(Error::Invalid(format!("scene reviews already exist for {new_id}")));
+        }
         if self.annotations_path(new_id).exists() {
             return Err(Error::Invalid(format!(
                 "{} already exists; move it away to use the id {new_id}",
@@ -180,6 +183,7 @@ impl Project {
         if old_notes.exists() {
             fs::rename(&old_notes, &new_notes).map_err(|e| Error::io(&old_notes, e))?;
         }
+        self.move_reviews(id, new_id)?;
         fs::remove_file(&old_path).map_err(|e| Error::io(&old_path, e))?;
         self.apply_retarget(plan).map(|_| ())
     }
@@ -242,7 +246,9 @@ impl Project {
     ) -> Result<Slug> {
         let base = Slug::from_title(title).unwrap_or_else(|| Slug::new("scene").expect("valid"));
         // A stray annotations file would otherwise be taken for the new scene's.
-        let id = Slug::unique(base, |s| self.scene_id_taken(s) || self.annotations_path(s).exists());
+        let id = Slug::unique(base, |s| {
+            self.scene_id_taken(s) || self.annotations_path(s).exists() || self.reviews_path(s).exists()
+        });
         let mut meta = SceneMeta::new(id.clone(), title);
         fill(&mut meta);
         meta.id = id.clone();

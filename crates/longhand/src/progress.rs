@@ -17,6 +17,7 @@
 
 mod chart;
 mod render;
+pub(crate) mod revision;
 #[cfg(test)]
 mod tests;
 mod text;
@@ -28,7 +29,7 @@ use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use longhand_core::levels::Level;
-use longhand_core::manifest::Goals;
+use longhand_core::manifest::{Goals, RevisionPass};
 use longhand_core::stats::{self, Session};
 use longhand_core::{Project, Slug};
 
@@ -67,6 +68,8 @@ actions!(
 #[derive(Debug, Clone)]
 pub struct Data {
     pub progress: stats::Progress,
+    pub settings: revision::Settings,
+    pub revision: Option<revision::Revision>,
     pub books: Vec<(String, usize, Goals)>,
     pub chapters: Vec<ChapterRow>,
     /// What the chapters are called: the novel's lowest level.
@@ -94,7 +97,10 @@ pub struct ChapterRow {
 impl Data {
     /// From the project (its sessions file, goals and word counts) and the
     /// running session, at `now` in `tz`.
-    pub fn build(project: &Project, running: Option<&Session>, now: Timestamp, tz: TimeZone) -> Self {
+    pub fn build(
+        project: &Project, running: Option<&Session>, now: Timestamp, tz: TimeZone,
+        settings: revision::Settings, pass: Option<&RevisionPass>,
+    ) -> Self {
         let (mut sessions, problems) = match stats::read(project.root()) {
             Ok((sessions, problems)) => (sessions, problems.into_iter().map(|p| p.message).collect()),
             Err(e) => (Vec::new(), vec![e.to_string()]),
@@ -104,6 +110,7 @@ impl Data {
             sessions.push(running.clone());
         }
         let progress = stats::progress(&sessions, &project.manifest.goals, project.manuscript_word_count(), now, &tz);
+        let revision = settings.revision.then(|| revision::Revision::build(project, &sessions, &tz, &settings, pass));
         let books = project.manuscripts().map(|s| {
             (s.title.clone(), project.section_word_count(&s.id), project.book_goals(Some(&s.id)))
         }).collect();
@@ -129,9 +136,9 @@ impl Data {
         }
         recent.sort_by_key(|(s, running)| std::cmp::Reverse((*running, s.start)));
         recent.truncate(RECENT_SESSIONS);
-        let scene_titles = project.scenes().map(|(id, s)| (id.to_string(), s.meta().title.clone())).collect();
+        let scene_titles = project.scenes().map(|(id, s)| (id.to_string(), crate::scene_title::label(s))).collect();
         let level = project.levels().lowest().clone();
-        Self { progress, books, chapters, level, sessions: recent, scene_titles, problems, tz }
+        Self { progress, settings, revision, books, chapters, level, sessions: recent, scene_titles, problems, tz }
     }
 }
 
@@ -271,9 +278,13 @@ impl ProgressView {
     /// New data, and the goals as saved now. The goal fields follow when
     /// the view is next drawn ([`Self::sync_fields`]).
     pub fn set_data(&mut self, data: Data, goals: Goals, cx: &mut Context<Self>) {
+        if self.data.settings.revision != data.settings.revision {
+            self.scroll.set_offset(Point::default());
+        }
         self.data = data;
+        // A local display toggle can happen before the goal autosave.
+        self.fields_stale |= self.goals != goals;
         self.goals = goals;
-        self.fields_stale = true;
         cx.notify();
     }
 
@@ -325,6 +336,9 @@ impl ProgressView {
     // ---- Actions --------------------------------------------------------
 
     fn on_focus_goals(&mut self, _: &FocusGoals, window: &mut Window, cx: &mut Context<Self>) {
+        if self.data.settings.revision {
+            return window.dispatch_action(revision::SetRevisionGoal.boxed_clone(), cx);
+        }
         let input = self.field(GoalField::Words).clone();
         input.update(cx, |input, cx| input.focus(window, cx));
         // The goals are below the fold on a small window.

@@ -79,7 +79,7 @@ fn the_summary_says_what_is_left() {
     let goals = Goals { words: Some(10_000), deadline: Some("2026-12-23".into()), ..Goals::default() };
     let p = stats::progress(&sessions, &goals, 9_000, at("2026-12-14T12:00:00Z"), &TimeZone::UTC);
     assert_eq!(
-        summary_lines(&p),
+        summary_lines(&p, true),
         [
             "1,000 words left (90% written).",
             "Deadline 23 December 2026: 10 days to go, 100 words a day needed.",
@@ -90,7 +90,7 @@ fn the_summary_says_what_is_left() {
     let goals = Goals { words: Some(10_000), deadline: Some("2026-12-01".into()), ..Goals::default() };
     let p = stats::progress(&[], &goals, 9_000, at("2026-12-14T12:00:00Z"), &TimeZone::UTC);
     assert_eq!(
-        summary_lines(&p),
+        summary_lines(&p, true),
         [
             "1,000 words left (90% written).",
             "The deadline, 1 December 2026, has passed.",
@@ -99,11 +99,12 @@ fn the_summary_says_what_is_left() {
     );
 
     let p = stats::progress(&[], &Goals::default(), 9_000, at("2026-12-14T12:00:00Z"), &TimeZone::UTC);
-    assert_eq!(summary_lines(&p), ["Set a manuscript target below to see the words left and a projected finish."]);
+    assert_eq!(summary_lines(&p, true), ["Set a manuscript target below to see the words left and a projected finish."]);
+    assert_eq!(summary_lines(&p, false), ["Set a manuscript target below to see the words left."]);
 
     let goals = Goals { words: Some(5_000), deadline: Some("2026-12-23".into()), ..Goals::default() };
     let p = stats::progress(&[], &goals, 9_000, at("2026-12-14T12:00:00Z"), &TimeZone::UTC);
-    assert_eq!(summary_lines(&p), ["Target of 5,000 words reached.", "Deadline 23 December 2026: 10 days to go."]);
+    assert_eq!(summary_lines(&p, true), ["Target of 5,000 words reached.", "Deadline 23 December 2026: 10 days to go."]);
 }
 
 #[test]
@@ -131,7 +132,7 @@ fn data_from_a_project() {
     fs::write(&path, lines).unwrap();
 
     let running = session("2026-12-14T09:00:00Z", "untitled-scene", 4);
-    let data = Data::build(&project, Some(&running), at("2026-12-14T12:00:00Z"), TimeZone::UTC);
+    let data = Data::build(&project, Some(&running), at("2026-12-14T12:00:00Z"), TimeZone::UTC, Default::default(), None);
     assert_eq!(data.chapters.len(), 2);
     assert_eq!((data.chapters[0].words, data.chapters[0].goal), (4, Some(2500)), "the scenes' goals add up");
     assert_eq!((&data.chapters[1].id, data.chapters[1].goal), (&other, None));
@@ -145,7 +146,7 @@ fn data_from_a_project() {
 
     // An empty running session isn't listed.
     let empty = Session::start(at("2026-12-14T11:00:00Z"), None);
-    let data = Data::build(&project, Some(&empty), at("2026-12-14T12:00:00Z"), TimeZone::UTC);
+    let data = Data::build(&project, Some(&empty), at("2026-12-14T12:00:00Z"), TimeZone::UTC, Default::default(), None);
     assert!(!data.sessions[0].1);
     assert_eq!(data.progress.today_words, 0);
 }

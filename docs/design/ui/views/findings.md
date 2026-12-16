@@ -50,7 +50,9 @@ note = "Mara reads it on the fourteenth."
   it was when the finding was made and is never rewritten; `note` says
   what the passage contributes. A finding has at least one passage.
 - **Status** is the writer's: `open`, `dismissed` (with an optional
-  `reason`), `resolved`. `status_changed` records when.
+  `reason`), `resolved`. `status_changed` records when. Since
+  [milestone 35](../../improvements/revision-progress.md), `status_pass`
+  records the active pass ID at resolution or dismissal. Reopening clears it.
 - Findings carry `author` (the MCP client's name, as for annotations),
   not [provenance](../../file-formats/provenance.md): they aren't records
   the writer maintains, so there are no proposals. An agent may change

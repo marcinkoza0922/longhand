@@ -20,6 +20,8 @@ use crate::view_switcher::view_title;
 use crate::story::toolbar::header;
 use crate::workspace::format_count;
 
+mod revision;
+
 #[derive(Clone, Copy)]
 pub(super) struct Colors {
     pub(super) fg: Hsla,
@@ -94,7 +96,8 @@ impl ProgressView {
                 let color = if p.words_left == Some(0) { c.met } else { c.bar.opacity(1.) };
                 this.child(meter(f64::lossy_from(p.manuscript), f64::lossy_from(target), color, c))
             })
-            .children(summary_lines(p).into_iter().map(|line| div().text_sm().text_color(c.muted).child(line)))
+            .children(summary_lines(p, !self.data.settings.hide_projection).into_iter()
+                .map(|line| div().text_sm().text_color(c.muted).child(line)))
             .children(self.data.books.iter().map(|(title, words, goals)| {
                 let target = goals.words.map_or_else(String::new, |n| format!(" of {}", format_u64(n)));
                 let deadline = goals.deadline.as_ref().map_or_else(String::new, |date| format!(" · due {date}"));
@@ -117,7 +120,7 @@ impl ProgressView {
             .flex_wrap()
             .gap_3()
             .child(tile("Today", today.0, today.1, c))
-            .child(tile("Streak", streak.0, streak.1, c))
+            .when(!self.data.settings.hide_streak, |row| row.child(tile("Streak", streak.0, streak.1, c)))
             .child(tile("Pace", pace.0, pace.1, c))
     }
 
@@ -238,7 +241,7 @@ impl ProgressView {
                 .text_color(c.danger)
                 .child(format!("{n} {what} of {} couldn't be read (see terminal).", stats::SESSIONS_FILE))
         });
-        section("Recent sessions", c)
+        section("Recent sessions · Word changes between saves", c)
             .children(problems)
             .when(!self.data.sessions.is_empty(), |this| this.child(header))
             .children(rows)
@@ -264,19 +267,21 @@ impl Render for ProgressView {
             .px_6()
             .pt_4()
             .pb_8()
-            .gap_6()
-            .child(self.render_manuscript(c))
-            .child(self.render_tiles(c))
-            .child(
-                div()
-                    .text_sm()
-                    .text_color(c.muted)
-                    .child(streak_text(self.data.progress.streak, self.data.progress.daily)),
-            )
-            .child(self.render_chart(c))
-            .child(self.render_goals(cx))
-            .child(self.render_chapters(c))
-            .child(self.render_sessions(c, cx));
+            .gap_6();
+        let column = if let Some(revision) = &self.data.revision {
+            self.render_revision(column, revision, c, cx)
+        } else {
+            column.child(self.render_manuscript(c))
+                .child(self.render_tiles(c))
+                .when(!self.data.settings.hide_streak, |column| column.child(
+                    div().text_sm().text_color(c.muted)
+                        .child(streak_text(self.data.progress.streak, self.data.progress.daily)),
+                ))
+                .child(self.render_chart(c))
+                .child(self.render_goals(cx))
+                .child(self.render_chapters(c))
+                .child(self.render_sessions(c, cx))
+        };
         let keys = tab_moves_focus(
             div()
                 .id("progress")
@@ -305,7 +310,8 @@ impl Render for ProgressView {
         // The keys are the page's, not the header's: its dropdown is typed in.
         v_flex()
             .size_full()
-            .child(header(cx).child(view_title(self.switcher.as_ref(), StoryView::Progress)))
+            .child(header(cx).child(view_title(self.switcher.as_ref(), StoryView::Progress))
+                .child(self.progress_controls(cx)))
             .child(keys)
     }
 }

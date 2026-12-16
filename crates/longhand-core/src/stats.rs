@@ -32,6 +32,8 @@ use crate::manifest::Goals;
 use crate::num::LossyFrom;
 use crate::{Error, Problem, Result};
 
+pub mod revision;
+
 /// The session history, relative to the project root.
 pub const SESSIONS_FILE: &str = "stats/sessions.jsonl";
 
@@ -60,13 +62,26 @@ pub struct Session {
     /// The session's goal, in words.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub goal: Option<u64>,
+    /// Changes between saves, including scenes whose net came back to zero.
+    /// Earlier sessions only kept the project totals and per-scene net.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<SaveTotals>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SaveTotals {
+    pub scene: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pass: Option<String>,
+    pub added: u64,
+    pub removed: u64,
 }
 
 impl Session {
     /// A session whose first change is at `at`.
     pub fn start(at: Timestamp, goal: Option<u64>) -> Self {
         let at = to_second(at);
-        Self { start: at, end: at, added: 0, removed: 0, scenes: BTreeMap::new(), goal }
+        Self { start: at, end: at, added: 0, removed: 0, scenes: BTreeMap::new(), goal, changes: Vec::new() }
     }
 
     /// Words added less words removed.
@@ -86,14 +101,29 @@ impl Session {
 
     /// A save took `scene` from `before` words to `after`.
     pub fn record(&mut self, scene: &str, before: usize, after: usize) {
+        self.record_in_pass(scene, before, after, None);
+    }
+
+    pub fn record_in_pass(&mut self, scene: &str, before: usize, after: usize, pass: Option<&str>) {
         let delta = i64::lossy_from(after) - i64::lossy_from(before);
         if delta == 0 {
             return;
         }
+        let change = match self.changes.iter_mut().find(|c| c.scene == scene && c.pass.as_deref() == pass) {
+            Some(change) => change,
+            None => {
+                self.changes.push(SaveTotals {
+                    scene: scene.to_owned(), pass: pass.map(str::to_owned), added: 0, removed: 0,
+                });
+                self.changes.last_mut().expect("just added")
+            }
+        };
         if delta > 0 {
             self.added += delta.unsigned_abs();
+            change.added += delta.unsigned_abs();
         } else {
             self.removed += delta.unsigned_abs();
+            change.removed += delta.unsigned_abs();
         }
         let net = self.scenes.entry(scene.to_owned()).or_default();
         *net += delta;
@@ -123,12 +153,12 @@ impl Session {
     }
 }
 
-fn to_second(at: Timestamp) -> Timestamp {
+pub(crate) fn to_second(at: Timestamp) -> Timestamp {
     Timestamp::from_second(at.as_second()).unwrap_or(at)
 }
 
 /// Timestamps as RFC 3339 text in UTC, to the second.
-mod rfc3339 {
+pub(crate) mod rfc3339 {
     use jiff::Timestamp;
     use serde::{Deserialize as _, Deserializer, Serializer, de};
 
@@ -151,19 +181,23 @@ pub fn sessions_path(root: &Path) -> PathBuf {
 /// Read the sessions in `text`, the contents of `path`. Lines that don't
 /// parse are skipped and reported; blank lines are skipped.
 pub fn parse(text: &str, path: &Path) -> (Vec<Session>, Vec<Problem>) {
-    let mut sessions = Vec::new();
+    parse_lines(text, path)
+}
+
+pub(crate) fn parse_lines<T: serde::de::DeserializeOwned>(text: &str, path: &Path) -> (Vec<T>, Vec<Problem>) {
+    let mut records = Vec::new();
     let mut problems = Vec::new();
     for (ix, line) in text.lines().enumerate() {
         let line = line.trim();
         if line.is_empty() {
             continue;
         }
-        match serde_json::from_str::<Session>(line) {
-            Ok(session) => sessions.push(session),
+        match serde_json::from_str(line) {
+            Ok(record) => records.push(record),
             Err(e) => problems.push(Problem { path: path.to_path_buf(), message: format!("line {}: {e}", ix + 1) }),
         }
     }
-    (sessions, problems)
+    (records, problems)
 }
 
 /// The project's sessions, in the file's order, and the lines that didn't
@@ -180,12 +214,15 @@ pub fn read(root: &Path) -> Result<(Vec<Session>, Vec<Problem>)> {
 /// Add `session` as the file's last line, after a newline if the file
 /// doesn't end with one (a hand edit, a merge).
 pub fn append(root: &Path, session: &Session) -> Result<()> {
-    let path = sessions_path(root);
-    let io = |e| Error::io(&path, e);
+    append_line(&sessions_path(root), &session.to_line())
+}
+
+pub(crate) fn append_line(path: &Path, record: &str) -> Result<()> {
+    let io = |e| Error::io(path, e);
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
     }
-    let mut file = fs::File::options().read(true).append(true).create(true).open(&path).map_err(io)?;
+    let mut file = fs::File::options().read(true).append(true).create(true).open(path).map_err(io)?;
     let len = file.metadata().map_err(io)?.len();
     let mut line = String::new();
     if len > 0 {
@@ -196,7 +233,7 @@ pub fn append(root: &Path, session: &Session) -> Result<()> {
             line.push('\n');
         }
     }
-    line.push_str(&session.to_line());
+    line.push_str(record);
     line.push('\n');
     file.write_all(line.as_bytes()).map_err(io)?;
     file.sync_all().map_err(io)

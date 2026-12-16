@@ -74,6 +74,24 @@ computer.
 Passes are renamed, recolored and deleted under **Revise › Manage Passes**,
 or from the command palette. Deleting a pass accepts all of its marks.
 
+### Reviewing a scene
+<!-- keywords: finish scene review, reopen, reviewed, next scene to review, changed -->
+
+With a pass active, choose **Revise → Finish Scene Review**
+({workspace::FinishSceneReview}) in the open scene. Longhand saves the
+scene and the date, even if it needed no edits. Accepting marks
+leaves the decision alone. **Reopen Scene Review**
+({workspace::ReopenSceneReview}) takes it off the completed list for this
+pass only.
+
+**Next Scene to Review** ({workspace::NextSceneReview}) follows reading
+order in the scope chosen in [Progress](goals.md#revision-progress) and
+wraps at the end. It includes scenes whose prose changed since review.
+Renaming a scene keeps its review. After a split, check the changed first
+scene and the new second scene. After a merge, check the combined text.
+Finish again to mark the new version reviewed. Each scene counts once per pass,
+on its latest completion date.
+
 <!-- m7: check against implementation -->
 ### What gets marked
 <!-- keywords: tracked changes, change bars, highlight edits -->

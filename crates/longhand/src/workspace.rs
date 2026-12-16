@@ -344,7 +344,7 @@ impl Workspace {
             dragging: Default::default(),
             stale: Vec::new(),
             stale_ids: Rc::default(),
-            writing: writing::Writing::new(),
+            writing: writing::Writing::new(restored.progress.clone()),
             revision_pass: restored.revision_pass.clone(),
             marks: current.marks,
             focus_mode: None,
@@ -459,7 +459,7 @@ mod remote;
 mod replace;
 mod research;
 mod review;
-mod revision;
+pub(crate) mod revision;
 mod save;
 mod search;
 mod sections;

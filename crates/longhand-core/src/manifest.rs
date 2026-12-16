@@ -237,6 +237,9 @@ impl ExportSettings {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RevisionSettings {
+    /// Deleted passes can still be named by sessions, reviews and findings.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub retired_ids: Vec<crate::Slug>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub passes: Vec<RevisionPass>,
     /// Keys this version doesn't know.

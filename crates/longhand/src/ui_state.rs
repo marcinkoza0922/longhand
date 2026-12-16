@@ -130,6 +130,7 @@ pub struct UiState {
     pub manuscript_view: Option<String>,
     /// The active revision pass's id (`docs/design/revision-tools.md`).
     pub revision_pass: Option<String>,
+    pub progress: crate::progress::revision::Settings,
     /// The writing session in progress, a `stats/sessions.jsonl` line not
     /// written yet (`docs/design/editor/writing-aids.md`).
     pub session: Option<longhand_core::stats::Session>,

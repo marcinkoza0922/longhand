@@ -142,8 +142,20 @@ impl Project {
 
     /// Dismiss (with an optional reason), resolve or reopen a finding.
     pub fn set_finding_status(&mut self, id: &Slug, status: FindingStatus, reason: Option<&str>) -> Result<()> {
+        self.set_finding_status_in_pass(id, status, reason, None, jiff::Timestamp::now())
+    }
+
+    /// Persist the decision and its pass together, even outside a writing session.
+    pub fn set_finding_status_in_pass(
+        &mut self,
+        id: &Slug,
+        status: FindingStatus,
+        reason: Option<&str>,
+        pass: Option<&Slug>,
+        at: jiff::Timestamp,
+    ) -> Result<()> {
         self.edit_finding(id, |_, placed| {
-            placed.edit(|finding| finding.set_status(status, reason));
+            placed.edit(|finding| finding.decide(status, reason, pass, at));
             Ok(())
         })
     }
@@ -329,7 +341,7 @@ impl Project {
 
     /// The findings in memory with their ids, for changing the ids they
     /// refer to (`story/ids.rs`).
-    pub(super) fn placed_findings(&self) -> impl Iterator<Item = (&Slug, &PlacedFinding)> {
+    pub(crate) fn placed_findings(&self) -> impl Iterator<Item = (&Slug, &PlacedFinding)> {
         self.findings.placed.iter()
     }
 }
