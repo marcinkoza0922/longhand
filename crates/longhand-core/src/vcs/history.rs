@@ -209,7 +209,7 @@ pub(super) fn blob_at(repo: &gix::Repository, commit: ObjectId, path: &str) -> R
     Ok(Some(blob.data.clone()))
 }
 
-fn files_of(repo: &gix::Repository, commit: ObjectId) -> Result<BTreeMap<String, (EntryKind, ObjectId)>> {
+pub(super) fn files_of(repo: &gix::Repository, commit: ObjectId) -> Result<BTreeMap<String, (EntryKind, ObjectId)>> {
     let tree = repo.find_commit(commit).map_err(vcs)?.tree_id().map_err(vcs)?.detach();
     tree_files(repo, tree)
 }

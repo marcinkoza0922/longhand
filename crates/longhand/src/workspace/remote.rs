@@ -49,7 +49,8 @@ impl Workspace {
         self.push_state = PushState::Running;
         cx.notify();
         let root = self.project.root().to_path_buf();
-        let task = cx.background_spawn(async move { remote::push(&root) });
+        let backups = self.backups.clone();
+        let task = cx.background_spawn(async move { backups.push(&root) });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             this.update(cx, |this, cx| {

@@ -27,6 +27,7 @@ MyNovel/
   notes/                     # the writer's notes, in folders (.md, .txt)
   research/                  # arbitrary reference material
   stats/sessions.jsonl       # writing session history
+  snapshots.jsonl            # named drafts, their commits and omissions
 ```
 
 Format 4 stores [scenes as HTML](file-formats/scenes.md) and keeps the
@@ -74,6 +75,7 @@ The levels are the writer's, in `longhand.toml`: Part › Chapter by default.
 | App config, keymaps, themes | `~/.config/longhand/` | TOML |
 | Cache (search index, analysis cache) | `~/.cache/longhand/<project-uuid>/` | SQLite. Can be deleted at any time and is rebuilt from files |
 | UI state (layout, open tabs, cursors) | `~/.local/state/longhand/<project-uuid>/` | Losing it is harmless |
+| Last saves, archives and pushes | `~/.local/state/longhand/<project-uuid>/backups.toml` | Local to this device |
 
 The cache is keyed by the manifest's UUID, so moving the folder doesn't
 invalidate it.

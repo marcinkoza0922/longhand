@@ -170,6 +170,8 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_new_section_of_level))
             .on_action(cx.listener(Self::on_save))
             .on_action(cx.listener(Self::on_checkpoint))
+            .on_action(cx.listener(Self::on_save_snapshot))
+            .on_action(cx.listener(Self::on_show_snapshots))
             .on_action(cx.listener(Self::on_toggle_binder))
             .on_action(cx.listener(Self::on_cycle_view))
             .on_action(cx.listener(Self::on_focus_binder))

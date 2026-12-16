@@ -336,6 +336,7 @@ mod sections;
 mod review;
 mod settings;
 mod split_merge;
+mod snapshots;
 mod status_bar;
 mod story_doc;
 mod story_inspector;

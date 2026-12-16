@@ -74,6 +74,7 @@ pub struct ExportDialog {
     pdf_layout: PdfLayout,
     trim: Trim,
     filter: Entity<SelectState<Vec<Filter>>>,
+    pub(crate) snapshot: Entity<InputState>,
     legal_name: Entity<InputState>,
     contact: Entity<TextareaState>,
     config: ExportConfig,
@@ -122,6 +123,7 @@ impl ExportDialog {
             pdf_layout: state.pdf_layout.as_deref().and_then(PdfLayout::from_key).unwrap_or_default(),
             trim: state.trim.as_deref().and_then(Trim::from_key).unwrap_or_default(),
             filter,
+            snapshot: cx.new(|cx| InputState::new(window, cx).placeholder("Optional draft name")),
             legal_name,
             contact,
             config,
@@ -209,7 +211,9 @@ impl ExportDialog {
     /// What to export.
     pub fn request(&self, cx: &App) -> Request {
         let config = self.config(cx);
+        let name = self.snapshot.read(cx).value();
         Request {
+            snapshot: (!name.trim().is_empty()).then(|| name.trim().to_owned()),
             format: self.format,
             min_status: self.min_status(cx),
             manuscript: ManuscriptOptions { contact: config.contact(), page: self.page, font: self.font },

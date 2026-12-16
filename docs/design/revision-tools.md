@@ -5,8 +5,7 @@
   Apply and Reject.
 - **Revision passes**: named passes ("Pass 2 – dialogue") with a color.
   Edits made while a pass is active are marked so they can be reviewed.
-- **Snapshots**: provided by git ([Version control](version-control/README.md)). You can compare any scene with an
-  earlier version.
+- **[Snapshots](improvements/snapshots-and-backups.md)** name whole drafts in History. Compare with the current project or open a draft as an independent copy.
 - **[Scene cuts](improvements/coming-back-tomorrow.md#scene-cuts)** keep passages and named alternatives with the scene for comparison and restoration.
 
 **Revision passes in the app (milestone 7).**

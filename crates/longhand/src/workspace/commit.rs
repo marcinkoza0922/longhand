@@ -4,8 +4,16 @@
 use gpui_kit::*;
 use longhand_core::vcs::CommitOutcome;
 
-use super::{Checkpoint, CommitState, IDLE_COMMIT_DELAY, Workspace};
+use super::{Checkpoint, IDLE_COMMIT_DELAY, Workspace};
 use crate::binder::BinderRef;
+
+#[derive(Debug, Clone)]
+pub(super) enum CommitState {
+    Idle,
+    Running,
+    Done(SharedString),
+    Failed(SharedString),
+}
 
 impl Workspace {
     /// Commit after [`IDLE_COMMIT_DELAY`] without further edits.
@@ -85,7 +93,7 @@ impl Workspace {
         self.before_removal(item, false, cx)
     }
 
-    fn commit_finished(&mut self, result: longhand_core::Result<CommitOutcome>, cx: &mut Context<Self>) {
+    pub(super) fn commit_finished(&mut self, result: longhand_core::Result<CommitOutcome>, cx: &mut Context<Self>) {
         match result {
             Ok(outcome) => {
                 if let Some(summary) = outcome.summary {

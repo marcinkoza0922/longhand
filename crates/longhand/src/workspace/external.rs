@@ -307,6 +307,7 @@ impl Workspace {
                 // Unsaved edits: stop autosave and ask (the status bar).
                 self.pane.pending_save = None;
                 self.pane.save_state = SaveState::Conflict;
+                self.record_local_save();
             }
             if let (BinderRef::Scene(id), Some(base), Some(Doc::Scene(editor))) =
                 (&target, base, self.pane.open.as_ref().map(|open| &open.doc))

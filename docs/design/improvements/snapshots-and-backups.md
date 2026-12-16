@@ -1,4 +1,4 @@
-# Snapshots and backups (milestone 31, planned)
+# Snapshots and backups (milestone 31, done)
 
 “Show me the draft I sent Jo in April” should work a year and several
 thousand automatic commits later. Build on [History](../version-control/milestone-9.md#history)
@@ -47,3 +47,33 @@ copy of a draft.
 annotations. Test failed saves, an unavailable commit, a full destination,
 a held-back image and archives with and without history. A failed export
 must never be recorded as sent.
+
+## Decisions in the app
+
+- History and File › Version Control both offer **Save snapshot…** and
+  **Snapshots and backups…**. The project’s `snapshots.jsonl` holds one
+  record per name, with a UUID, a Unix timestamp in seconds, the full
+  commit ID and lists of ignored and held-back paths. The draft precedes
+  the catalogue commit. Two names can refer to the same tree even though
+  the catalogue changed between them.
+- Export takes an optional name each time. Freeze the saved revision
+  before writing the manuscript. Commit the name only after the file is
+  written successfully. Later edits stay out of that revision. A name
+  records the entire project even when a filter limits the manuscript.
+- Compare the revision with the saved files in the background, without
+  committing. Match scene IDs and their containing sections in reading
+  order. A common subsequence keeps an insertion from counting every
+  following scene as moved. Show edited moves once under Moved, with
+  the same field and word diff as History. Removed scenes follow the old
+  order. List changes to annotations and other files separately.
+- A copy requires a new folder outside the project. Extract only ordinary
+  files from the tree, replace the project UUID, leave out the old
+  catalogue and validate the project before starting fresh history.
+  Clean up the new folder if recovery fails. Opening an archive instead
+  keeps the original project ID. An archive without history keeps the
+  names and identifies the missing revisions as unavailable.
+- Keep the latest success and any later failure for each operation in
+  `backups.toml` alongside the device’s UI state. A local save describes
+  the document. An archive covers the working files, including ordinary
+  ignored and held-back files outside `exports/`. A push covers committed
+  files through the pushed revision. List differences still on disk.

@@ -20,6 +20,11 @@ Export runs in the background so you can go on writing. When it's done,
 hover over the status bar message to see where the file is. A failed
 export leaves no half-written file.
 
+To keep a [snapshot](files.md#snapshots-and-backups), enter a name under
+**Save snapshot**. It covers the whole project, including scenes left out
+by the status filter. The name appears in History only after a successful
+export. Leave the field blank to export without naming a draft.
+
 `Escape` closes the dialog without exporting. Longhand remembers the format you chose, and the PDF options, for the next time.
 
 ### What is exported
@@ -108,10 +113,15 @@ A project archive is the whole project folder in one file, ending in `.longhand`
 
 **Export project archive…** ({workspace::ExportArchive}) asks one question, **Include history**:
 
-- Unchecked (the default), the archive holds the project's files as they are now. It is smaller, and the copy starts a history of its own.
+- Unchecked (the default), the archive holds the project's files as they are now. The recovered project starts fresh history. It keeps snapshot names, but the earlier drafts are unavailable.
 - Checked, it also holds every version Longhand has committed, so the copy has the whole history.
 
 Then it asks where to save the archive, like an export, named after the novel (`Harbour.longhand`). The `exports/` folder is never included. If a folder in the project is a git repository of its own (reference material you cloned into `research/`, say), its files are included but its `.git` folder isn't.
+
+An archive includes ordinary files even if Git ignores them or Longhand
+holds them back for size. Check for private files before sharing it.
+Keep backups on a different drive. [Snapshots and backups](files.md#snapshots-and-backups)
+shows the last successful archive, where you saved it and any skipped files.
 
 ### Opening an archive
 <!-- keywords: unzip, restore backup -->

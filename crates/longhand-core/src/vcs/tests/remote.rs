@@ -11,6 +11,8 @@ fn set_change_and_remove_the_remote() {
     }
     let (_dir, root, _vcs) = setup();
     assert_eq!(remote::remote_url(&root).unwrap(), None);
+    remote::set_remote_url(&root, Some("https://alice:secret@example.com/a.git?token=private")).unwrap();
+    assert_eq!(remote::push_destination(&root).as_deref(), Some("https://example.com/a.git"));
     remote::set_remote_url(&root, Some("git@example.com:me/novel.git")).unwrap();
     assert_eq!(remote::remote_url(&root).unwrap().as_deref(), Some("git@example.com:me/novel.git"));
     remote::set_remote_url(&root, Some(" https://example.com/novel.git ")).unwrap();

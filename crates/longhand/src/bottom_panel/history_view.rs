@@ -13,7 +13,7 @@ use longhand_core::vcs::history::{ChangeKind, CommitInfo};
 use super::history::{Compare, Detail, DiffKind, HistoryScope, LIMIT};
 use super::{BottomPanel, BottomPanelEvent, Colors, ToggleHistoryCompare, ToggleHistoryScope, diff_view, empty, list_row};
 use crate::empty_state::{Empty, Room};
-use crate::workspace::{RestoreVersion, UndoAgentTask};
+use crate::workspace::{RestoreVersion, SaveSnapshot, ShowSnapshots, UndoAgentTask};
 
 impl BottomPanel {
     pub(super) fn render_history(&mut self, focused: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
@@ -63,6 +63,10 @@ impl BottomPanel {
             .border_color(c.border)
             .child(button("history-scope-document", "This document", HistoryScope::Document, cx))
             .child(button("history-scope-project", "Whole project", HistoryScope::Project, cx))
+            .child(Button::new("history-save-snapshot").xsmall().ghost().label("Save snapshot…")
+                .on_click(|_, window, cx| window.dispatch_action(SaveSnapshot.boxed_clone(), cx)))
+            .child(Button::new("history-snapshots").xsmall().ghost().label("Snapshots and backups…")
+                .on_click(|_, window, cx| window.dispatch_action(ShowSnapshots.boxed_clone(), cx)))
             .children(doc.map(|label| div().ml_2().text_xs().text_color(c.muted).truncate().child(label)))
             .into_any_element()
     }

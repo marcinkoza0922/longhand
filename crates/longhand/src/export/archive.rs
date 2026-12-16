@@ -40,7 +40,7 @@ impl Render for ArchiveDialog {
             .gap_3()
             .child(div().text_sm().text_color(muted).child(
                 "The whole project folder in one .longhand file, to keep as a backup or open on another computer. \
-                 Exports are left out.",
+                 Includes ignored and held-back files. The exports folder is left out.",
             ))
             .child(Checkbox::new("archive-history").label("Include history").checked(self.include_history).on_click(
                 cx.listener(|this, checked: &bool, _, cx| {
@@ -49,8 +49,11 @@ impl Render for ArchiveDialog {
                 }),
             ))
             .child(div().text_xs().text_color(muted).child(
-                "Every version Longhand has committed. Without it, the archive is smaller and the copy starts a new \
-                 history.",
+                "Include history to recover earlier drafts and snapshots. Without it you keep only the current files. \
+                 An archive beside the project may be on the same disk. Choose a different drive for a backup.",
+            ))
+            .child(div().text_xs().text_color(muted).child(
+                "To check the backup, use Open project archive and unpack it in another folder. It keeps this project's identity.",
             ))
     }
 }

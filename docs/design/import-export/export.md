@@ -56,6 +56,10 @@ Manuscripts and archives require successful saves in both panes before
 the dialog and again before writing. Conflicts or save failures stop the
 export and leave the destination untouched.
 
+The [optional snapshot name](../improvements/snapshots-and-backups.md)
+in Export applies to the whole project at export time. Longhand records
+the name after the manuscript is written successfully.
+
 For EPUB, **Cover** shows a thumbnail and **Choose…** and **Remove**,
 shared with Novel settings. JPEG, PNG, WebP and GIF are accepted.
 Choosing a picture already in the project uses its relative path.

@@ -106,6 +106,8 @@ impl Trim {
 /// What to export: everything chosen in the dialog.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Request {
+    /// A fresh, optional name for the full project at export time.
+    pub snapshot: Option<String>,
     pub format: Format,
     /// The lowest status exported; `None` exports every scene.
     pub min_status: Option<SceneStatus>,
