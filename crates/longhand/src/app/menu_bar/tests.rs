@@ -235,3 +235,46 @@ fn the_welcome_screens_help_menu_opens_the_manual(cx: &mut TestAppContext) {
     let at = app.read_with(cx, |app, cx| app.manual.as_ref().map(|view| view.read(cx).location()));
     assert_eq!(at.as_deref(), Some("getting-started.md"), "Manual shows the manual in place of the welcome screen");
 }
+
+/// The menus too tall for a window this high, so that they scroll.
+fn cut_off(app: &Entity<LonghandApp>, height: f32, cx: &mut VisualTestContext) -> Vec<&'static str> {
+    cx.simulate_resize(gpui::size(gpui::px(1280.), gpui::px(height)));
+    let mut cut = Vec::new();
+    for (ix, menu) in crate::menus::MENUS.iter().enumerate() {
+        app.update_in(cx, |app, window, cx| app.menu_bar.update(cx, |bar, cx| bar.open(ix, window, cx)));
+        cx.run_until_parked();
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        let popup = app.read_with(cx, |app, cx| app.menu_bar.read(cx).open_popup(cx)).unwrap();
+        if popup.read_with(cx, |popup, _| popup.is_cut_off()) {
+            cut.push(menu.name);
+        }
+        cx.simulate_keystrokes("escape");
+    }
+    cut
+}
+
+#[gpui::test]
+fn every_menu_fits_the_window_the_app_opens_with(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = novel(dir.path());
+    let (app, cx) = open(Preset::Standard, Some(&root), cx);
+    assert_eq!(cut_off(&app, 820., cx), Vec::<&str>::new());
+    assert!(cut_off(&app, 400., cx).contains(&"&File"), "a short window's scrolls");
+}
+
+#[gpui::test]
+fn the_keyboards_item_is_never_under_a_cut_edge(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = novel(dir.path());
+    let (app, cx) = open(Preset::Standard, Some(&root), cx);
+    cx.simulate_resize(gpui::size(gpui::px(1280.), gpui::px(400.)));
+    cx.simulate_keystrokes("alt-f");
+    // To the last item, and over all of them, up and then down.
+    for key in std::iter::repeat_n("up", 20).chain(std::iter::repeat_n("down", 20)) {
+        cx.simulate_keystrokes(key);
+        cx.run_until_parked();
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        let popup = app.read_with(cx, |app, cx| app.menu_bar.read(cx).open_popup(cx)).unwrap();
+        assert!(popup.read_with(cx, |popup, cx| popup.is_cut_off() && popup.selected_is_clear(cx)), "{key}");
+    }
+}

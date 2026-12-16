@@ -26,6 +26,8 @@ mod env_keys;
 mod editor;
 mod export;
 mod fuzzy;
+#[cfg(all(test, target_os = "linux"))]
+mod headless;
 mod import;
 mod inspector;
 mod keymap;

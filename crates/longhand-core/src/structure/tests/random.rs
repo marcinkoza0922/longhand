@@ -98,7 +98,7 @@ fn moving_and_deleting_lose_no_scene() {
         let before = s.clone();
         let mut scenes: Vec<Slug> = s.scenes().cloned().collect();
         let what;
-        match random.below(4) {
+        match random.below(5) {
             0 => {
                 let up = random.below(2) == 0;
                 what = format!("{}: step {id}, up: {up}", show(&before));
@@ -115,6 +115,19 @@ fn moving_and_deleting_lose_no_scene() {
                 what = format!("{}: move {id} to {into:?}", show(&before));
                 s.move_section(&id, into.as_ref(), &levels).unwrap();
                 assert!(s.ancestors(&id).last().map(|s| &s.id) == into.as_ref(), "{what}: {}", show(&s));
+            }
+            3 => {
+                let Some(beside) = random.pick(&s) else { continue };
+                let after = random.below(2) == 0;
+                what = format!("{}: move {id} beside {beside}, after: {after}", show(&before));
+                let moved = s.move_section_beside(&id, &beside, after, &levels);
+                assert_eq!(moved.is_ok(), before.can_be_beside(&id, &beside, &levels), "{what}");
+                if moved.is_ok() {
+                    let (id, beside) = (s.subtree(&id).unwrap(), s.subtree(&beside).unwrap());
+                    assert!(if after { beside.end == id.start } else { id.end == beside.start }, "{what}: {}", show(&s));
+                } else {
+                    assert_eq!(s, before, "{what}");
+                }
             }
             2 => {
                 what = format!("{}: delete {id}", show(&before));

@@ -155,6 +155,10 @@ Each is marked with a `// longhand:` comment.
    enabled one (`next_enabled`). Longhand's binder has a disabled row as
    the line above Notes (`docs/design/sections/notes.md`), and its test
    `vim_keys_move_in_the_binder` covers it. File: `src/tree.rs`.
+14. **Expanding a tree's item from outside.** `TreeState::expand(id)` opens
+   a collapsed item without selecting it; `toggle_expand` is private. The
+   binder opens a collapsed row that a drag rests on
+   (`docs/design/ui/binder.md`). File: `src/tree.rs`.
 
 ## Upstream
 

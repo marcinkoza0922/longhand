@@ -37,6 +37,11 @@ The ship came in on the evening tide, and *nobody* was waiting.
 
 The editor shows only the prose; the frontmatter is edited through the inspector. Fields Longhand doesn't know, added by you or an agent, are kept when the scene is saved.
 
+### Going back to a scene
+<!-- keywords: undo history, cursor position, switch scenes, return -->
+
+Go to another scene and come back, and everything is as you left it: the cursor, the scroll position and the undo history, so `Undo` still takes back what you wrote before you left. This works for the last 20 scenes, entity sheets and notes you had open. If the text changed in the meantime, through **Replace all**, an agent or another program, the cursor is kept but the undo history starts anew. After you restart Longhand, the cursor is where you left it in each one.
+
 ## The three views
 <!-- keywords: wysiwyg, hide markup, reading mode, markdown preview -->
 
@@ -46,7 +51,7 @@ The editor can show a scene in three ways. All three edit the same text, with th
 - **Live preview** hides the formatting marks except in the paragraph you are editing, so the page reads cleanly while the marks stay easy to edit.
 - **Rendered** hides every mark and shows a small toolbar above the page: **Italic**, **Bold**, **Scene break** and **Quote**.
 
-The view applies to every scene and entity sheet, and Longhand remembers it. In live preview and rendered, motions in the Helix and Vim keymaps skip hidden marks, so a word motion never lands on a `*`.
+A new novel starts in live preview; **Settings › Editor › View for new novels** changes that. The view applies to every scene, entity sheet and note, except `.txt` notes, which always open in Source. Each novel remembers the view you chose for it. In live preview and rendered, motions in the Helix and Vim keymaps skip hidden marks, so a word motion never lands on a `*`.
 
 ## Markdown in scenes
 <!-- keywords: markup, syntax, rich text, underline, emphasis -->

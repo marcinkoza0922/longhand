@@ -1,7 +1,7 @@
 //! Development tools for Longhand, run as `cargo xtask <command>`.
 //!
-//! - `shot`: launch the app on a project, open one item per run, and
-//!   screenshot the window ([`shot`]). See `.claude/skills/run-longhand/SKILL.md`.
+//! - `shot`: run the app on a project, open one item per run, and
+//!   screenshot it, without a window ([`shot`]). See `.claude/skills/run-longhand/SKILL.md`.
 //! - `export <format>`: export the sample project headlessly ([`export`]).
 //! - `themes update`: refresh the bundled theme snapshots ([`themes`]).
 //! - `fuzz`: run the fuzz targets of `crates/longhand-fuzz` ([`fuzz`]).
@@ -40,7 +40,8 @@ const USAGE: &str = "\
 cargo xtask <command>
 
 Commands:
-  shot [OPTIONS] [ITEM...]   Launch Longhand on each ITEM in turn and screenshot the window.
+  shot [OPTIONS] [ITEM...]   Run Longhand on each ITEM in turn and screenshot it, without
+                             opening a window.
                              ITEM is a binder id: scene:<id>, entity:<id>, type:<id>,
                              event:<id>, fact:<id>, thread:<id>, finding:<id>,
                              calendar:<id>, or view:timeline, view:knowledge,
@@ -53,8 +54,13 @@ Commands:
                              (default scene:untitled-scene). Prints each PNG's path.
       --out DIR              Where screenshots go (default: a new temp dir)
       --project DIR          An existing project (default: a fresh copy of the sample)
-      --view VIEW            source | preview | rendered (default source)
-      --wait SECONDS         How long the window gets before the shot (default 4)
+      --view VIEW            source | preview | rendered (default preview)
+      --wait SECONDS         How long the app gets before the shot (default 4; without a
+                             window that is the app's own clock, which runs fast)
+      --scale N              Device pixels per pixel (default 1), to see details
+      --size WxH             The window's size (default 1280x820)
+      --window               Open a real window and shoot that with Spectacle (KDE), for
+                             the title bar, the desktop's scaling or animations
       --annotation ID        In a scene, show this annotation with its hover card
                              (finding:<id>: that finding's first passage)
                              (sets LONGHAND_SHOW_ANNOTATION for the app)
@@ -62,7 +68,9 @@ Commands:
                              --annotation): keystrokes separated by spaces, text in
                              double quotes, \\n in it for Enter; e.g. to show the
                              comment dialog: 'ctrl-alt-m \"Two\\nlines\"'; on the
-                             welcome screen too: 'welcome --keys f1' shows its manual
+                             welcome screen too: 'welcome --keys f1' shows its manual.
+                             The pointer too: move:X,Y click:X,Y right-click:X,Y, and to
+                             drag, press:X,Y move:X,Y release:X,Y
                              (sets LONGHAND_KEYS for the app)
       --hover X,Y            Then put the pointer there, in pixels from the window's
                              top left, under its title bar (sets LONGHAND_HOVER)

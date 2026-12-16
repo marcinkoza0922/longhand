@@ -11,6 +11,8 @@ use gpui_kit::Global;
 use longhand_core::export::{Contact, ManuscriptFont, PageSize};
 use serde::{Deserialize, Serialize};
 
+use crate::editor::ViewMode;
+
 #[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
@@ -128,11 +130,13 @@ pub struct EditorConfig {
     pub typewriter: bool,
     /// Curly quotes, dashes and ellipses as you type.
     pub autocorrect: bool,
+    /// The view of a novel that none was chosen for (each remembers its own).
+    pub view: ViewMode,
 }
 
 impl Default for EditorConfig {
     fn default() -> Self {
-        Self { typewriter: false, autocorrect: true }
+        Self { typewriter: false, autocorrect: true, view: ViewMode::Preview }
     }
 }
 

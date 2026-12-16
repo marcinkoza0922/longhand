@@ -353,6 +353,19 @@ impl TreeState {
         }
     }
 
+    // longhand: a drag that rests on a collapsed entry opens it.
+    /// Expands the item with this id, if it is shown and collapsed, without
+    /// selecting it.
+    pub fn expand(&mut self, id: &SharedString, cx: &mut Context<Self>) {
+        let collapsed = self
+            .index_of(id)
+            .filter(|ix| self.entries.get(*ix).is_some_and(|e| e.is_folder() && !e.is_expanded()));
+        if let Some(ix) = collapsed {
+            self.toggle_expand(ix, cx);
+            cx.notify();
+        }
+    }
+
     fn toggle_expand(&mut self, ix: usize, cx: &mut Context<Self>) {
         let Some(entry) = self.entries.get(ix) else {
             return;

@@ -16,6 +16,8 @@ The manuscript is scenes in chapters, and chapters, if you like, in parts. You b
 | Move a scene to another chapter, or a chapter to another part | **Move scene, section or note to…** ({workspace::MoveTo}): pick where; it goes to the end there |
 | Delete the selected scene, chapter or part | **Delete…** ({workspace::DeleteItem}) |
 
+Or use the pointer: the [**+** on a row](#adding-from-the-binder) adds to it, and scenes, chapters and parts can be [dragged](#dragging).
+
 These act on what is selected in the binder, which follows the open scene. A new scene is called "Untitled scene" and opens at once, ready to type in; rename it when you know what it is.
 
 **Moving.** A scene moved up from the top of its chapter goes to the end of the previous chapter, and moved down from the bottom, to the start of the next. A chapter moves the same way among parts, stopping between two parts on its way if chapters may stand on their own. A part takes everything in it along. Moving and deleting only work from the binder's tree (with the keyboard in it), so they can't happen by accident while you write.
@@ -71,6 +73,27 @@ The manuscript and the Codex have an icon and a color each: their headings, part
 Story records that may be out of date with the scenes they came from are marked "● stale", and a collapsed group says how many it holds. The **Findings** group says how many are open.
 
 Selecting a scene, a Codex entry or a note opens it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on an entity type it opens the type's editor. Clicking the **Story** row's name opens [the Story document](story.md#the-story-document) (a click on its chevron shows what is in it), and clicking a group or a record under it opens [the view that shows it](story.md#the-story-document). Every other group expands wherever you click it.
+
+### Adding from the binder
+<!-- keywords: plus button, new, create, insert -->
+
+Point at a row that can hold something and a **+** appears at its right; the selected row always has one. It adds to that row, whatever is selected: a scene to a chapter, a chapter to a part, an entry to a type or a group, a note to a folder. Where there is a choice, as on Manuscript, Codex, Story and Notes, it opens a short menu. The **+** at the top of the binder is always there and offers everything.
+
+### Dragging
+<!-- keywords: drag and drop, move, reorder, rearrange, mouse -->
+
+Drag a row to move it. A line shows where it will go, or the row it will go into lights up; where nothing shows, letting go does nothing.
+
+| Drag | To |
+|---|---|
+| A scene, also an unplaced one | Between two scenes, or onto a chapter to put it at the end |
+| A chapter or a part | Between others, or onto a part to put a chapter at its end, wherever [the levels](#levels) allow it. Everything in it comes along |
+| A Codex entry | Onto a [group](codex.md#groups) of its type, or onto the type to take it out of its group |
+| A note or a folder | Onto a folder, or onto **Notes** for the top |
+
+Rest on a collapsed row to open it, or near the top or bottom of the binder to scroll. `Escape` cancels. While the binder is filtered you can only drop things *onto* a row, because the rows between may be hidden.
+
+### The right-click menu
 
 Right-click a row for the commands that apply to it: new scene, chapter or part, rename, move to, change ID, move up or down, delete; for entries and records also **Mark reviewed**, **Mark up to date** and **Edit type**, for entries, **Move to group…**, for findings, **Dismiss…**, **Resolve** and **Reopen**; on the Story row, opening each view; and on its groups, creating events, facts or threads. The menu of **Codex** has new entities, types and calendars, and the rows of **Notes** have [the commands for notes](notes.md#making-and-arranging-notes).
 

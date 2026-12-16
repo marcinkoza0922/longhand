@@ -13,7 +13,7 @@ They are the last section of the [binder](structure.md#the-binder), under a line
 | Make a note | **New note…**, and type its name. It opens, ready to write in |
 | Make a folder | **New folder…** in the binder's menu, or **New folder in Notes…** from the palette |
 | Rename a note or folder | **Rename…** ({workspace::RenameItem}) |
-| Move a note or folder | **Move to folder…** ({workspace::MoveTo}) |
+| Move a note or folder | [Drag it](structure.md#dragging) onto a folder, or **Move to folder…** ({workspace::MoveTo}) |
 | Delete a note or folder | **Delete…** ({workspace::DeleteItem}) |
 
 A new note or folder goes in the folder selected in the binder, or beside the selected note; with anything else selected, it goes at the top of Notes. Folders are listed first, then notes, both by name.

@@ -176,6 +176,10 @@ pub struct Workspace {
     view_states: BTreeMap<String, toml::Table>,
     /// The Story document: the dropdown between its views, and the views kept.
     story_doc: story_doc::StoryDoc,
+    /// Other documents as the writer left them (`kept`).
+    kept: kept::Kept,
+    /// The row of the binder being dragged (`binder_panel::dragging`).
+    dragging: binder_panel::Dragging,
     /// What is selected in the open story view; the inspector shows it.
     story_selection: Option<BinderRef>,
     /// The stale records (`story_info`), and for the binder's marks, their
@@ -249,6 +253,7 @@ impl Workspace {
         };
         let linker = Rc::new(project.linker().clone());
         cx.set_global(restored.zoom.map(Zoom::from_percent).unwrap_or_default());
+        let default_view = cx.try_global::<crate::config::Config>().map_or(ViewMode::Preview, |c| c.editor.view);
         let story_doc = story_doc::StoryDoc::new(restored.story_view.as_deref(), restored.hide_findings, window, cx);
         let mut this = Self {
             project,
@@ -256,7 +261,7 @@ impl Workspace {
             binder_filter,
             expanded_notes: Default::default(),
             open: None,
-            view_mode: restored.view.as_deref().and_then(ViewMode::from_key).unwrap_or(ViewMode::Source),
+            view_mode: restored.view.as_deref().and_then(ViewMode::from_key).unwrap_or(default_view),
             show_binder: !restored.hide_binder,
             show_inspector: !restored.hide_inspector,
             inspector,
@@ -292,6 +297,8 @@ impl Workspace {
             folder_watcher: None,
             view_states: restored.views.clone(),
             story_doc,
+            kept: kept::Kept::new(restored.cursors.clone()),
+            dragging: Default::default(),
             story_selection: None,
             stale: Vec::new(),
             stale_ids: Rc::default(),
@@ -395,6 +402,7 @@ mod focus;
 mod history;
 mod import;
 mod inspector;
+mod kept;
 mod leave;
 mod manual;
 mod notes;

@@ -243,7 +243,7 @@ impl SceneEditor {
         if flavor(cx).is_some() { Mode::Normal } else { Mode::Insert }
     }
 
-    fn set_mode(&mut self, mode: Mode, cx: &mut Context<Self>) {
+    pub(super) fn set_mode(&mut self, mode: Mode, cx: &mut Context<Self>) {
         self.modal.mode = mode;
         self.modal.reset();
         self.sync_cursor_shape(cx);

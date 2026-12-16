@@ -1,6 +1,7 @@
 # UI
 
 - [Views](views/README.md): corkboard, outline and the story views; the binder, inspector and Review for story records; findings.
+- [The binder with the pointer](binder.md): "+" on what can hold something, and drag and drop (milestone 18, done).
 - [Keymaps](keymaps.md): the Standard, Helix and Vim presets, prose motions, pickers, the command palette, and the key binding editor (milestone 12, done).
 - [Themes](themes.md): the theme format, bundled collections, licenses, the semantic palette, prose typography.
 - [Help](help.md): the in-app manual, F1, tooltips, keywords for search.
@@ -17,9 +18,11 @@ have collapse buttons and rails ([Page and
 panels](page-and-panels.md)).
 
 - **Left: Binder.** The structure tree (parts, chapters, scenes), the Codex
-  grouped by type, notes and research. Filter-as-you-type.
-- **Center: Editor tabs and splits.** Scenes, entity sheets, and the
-  timeline, knowledge and thread views.
+  grouped by type, notes and research. Filter-as-you-type. Rows have a
+  "+" and can be [dragged](binder.md).
+- **Center: The editor area.** Scenes, entity sheets, and the timeline,
+  knowledge and thread views, one at a time. Two side by side are planned
+  for [milestone 21](../improvements/usability.md#1-side-by-side-panes).
 - **Right: Inspector.** Context for the current item: scene metadata, entities
   mentioned in it, annotations, threads. For a scene (milestone 3): an
   editable form for title, status, POV, synopsis and word goal; the
@@ -80,8 +83,9 @@ launch = "welcome"       # welcome | last-project
 
 It can also be overridden per project in `longhand.toml` (`[startup] open`).
 Built in milestone 11, with its control in [Settings](settings.md#the-pages).
-The corkboard and the outline aren't built yet; they join the choices when
-they are. `launch` is what Longhand does when started without a project:
+The corkboard and the outline aren't built yet ([milestone
+21](../improvements/usability.md#3-the-corkboard-and-the-outline)); they join
+the choices when they are. `launch` is what Longhand does when started without a project:
 [the welcome screen](#the-welcome-screen) or the project open last.
 
 ## The welcome screen

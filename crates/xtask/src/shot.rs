@@ -1,20 +1,22 @@
-//! `cargo xtask shot`: launch the app on one item per run and screenshot
-//! the window. Its arguments are parsed in `shot/args.rs`, the UI state that
+//! `cargo xtask shot`: run the app on one item per run and screenshot it,
+//! without a window (`shot/headless.rs`) unless `--window` asks for one
+//! (`shot/window.rs`). Its arguments are parsed in `shot/args.rs`, the UI state that
 //! opens the item is written by `shot/ui_state.rs`.
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::time::Duration;
 use std::{env, fs, thread};
 
 use longhand_core::Project;
 
-use crate::{Result, import, sample_project, which, workspace_root};
+use crate::{Result, import, sample_project};
 
 mod args;
+mod headless;
 #[cfg(test)]
 mod tests;
 mod ui_state;
+mod window;
 
 use ui_state::{ui_state, with_layout};
 
@@ -25,6 +27,12 @@ pub(crate) struct ShotArgs {
     project: Option<PathBuf>,
     view: String,
     wait: Duration,
+    /// Open a real window and screenshot that.
+    window: bool,
+    /// Device pixels per pixel, without a window.
+    scale: f32,
+    /// How large the app's window would be, without one.
+    size: (u16, u16),
     /// An annotation to show, with its card.
     annotation: Option<String>,
     /// Inspector sections to collapse (or, with `+`, expand).
@@ -57,31 +65,48 @@ pub(crate) struct ShotArgs {
 /// How long after opening `--external` writes happen.
 const EXTERNAL_AFTER: Duration = Duration::from_secs(2);
 
-/// Nothing can type or click into a window on KDE Wayland here, so each run
-/// starts the app on the item to look at: Longhand reopens what its UI state
+/// The `--external` files, to write while the app runs.
+struct External<'a> {
+    project: &'a Path,
+    files: &'a [(PathBuf, PathBuf)],
+}
+
+impl External<'_> {
+    fn is_empty(&self) -> bool {
+        self.files.is_empty()
+    }
+
+    /// Give the app time to open, then write them.
+    fn write(&self) -> Result<()> {
+        if !self.is_empty() {
+            thread::sleep(EXTERNAL_AFTER);
+        }
+        for (path, file) in self.files {
+            write_external(&self.project.join(path), &fs::read(file)?)?;
+        }
+        Ok(())
+    }
+}
+
+/// Each run starts the app on the item to look at: Longhand reopens what its UI state
 /// says was open, and the state lives in a private `XDG_STATE_HOME`, so the
 /// writer's own is never touched.
 pub(crate) fn run(args: ShotArgs) -> Result<()> {
-    which("spectacle").ok_or("spectacle (KDE) is needed for screenshots")?;
-    let root = workspace_root();
-    let out = match args.out {
-        Some(out) => out,
+    let out = match &args.out {
+        Some(out) => out.clone(),
         None => env::temp_dir().join(format!("longhand-shot-{}", std::process::id())),
     };
     fs::create_dir_all(&out)?;
     let out = out.canonicalize()?;
 
-    let status = Command::new(env::var_os("CARGO").unwrap_or("cargo".into()))
-        .args(["build", "--quiet", "--package", "longhand"])
-        .current_dir(&root)
-        .status()?;
-    if !status.success() {
-        return Err("building longhand failed".into());
-    }
-    let target = env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), PathBuf::from);
-    let app = target.join("debug/longhand");
+    let app = if args.window {
+        Some(window::build()?)
+    } else {
+        headless::build()?;
+        None
+    };
 
-    let project = match args.project {
+    let project = match &args.project {
         Some(dir) => dir.canonicalize()?,
         None => sample_project(&out.join("Harbour"))?,
     };
@@ -127,7 +152,12 @@ pub(crate) fn run(args: ShotArgs) -> Result<()> {
             ui_text = toml::to_string(&table)?;
         }
         fs::write(&ui, ui_text)?;
-        let mut command = Command::new(&app);
+        // `welcome`: the welcome screen, listing the projects shot before it.
+        let open = (!welcome && item != "welcome").then_some(project.as_path());
+        let mut command = match &app {
+            Some(app) => window::command(app, open),
+            None => headless::command(open),
+        };
         if let Some(id) = &args.annotation {
             command.env("LONGHAND_SHOW_ANNOTATION", id);
         }
@@ -148,10 +178,6 @@ pub(crate) fn run(args: ShotArgs) -> Result<()> {
         if let Some(path) = &import {
             command.env("LONGHAND_IMPORT", path);
         }
-        // `welcome`: the welcome screen, listing the projects shot before it.
-        if !welcome && item != "welcome" {
-            command.arg(&project);
-        }
         if let Some(theme) = theme {
             // The --config file, if any, with the theme set in it.
             let config = out.join("config-themes").join(theme_slug(theme));
@@ -168,24 +194,7 @@ pub(crate) fn run(args: ShotArgs) -> Result<()> {
         } else if let Some(home) = &config_home {
             command.env("XDG_CONFIG_HOME", home);
         }
-        let mut child = command
-            .env("XDG_STATE_HOME", &state)
-            .stdout(fs::File::create(&log)?)
-            .stderr(Stdio::from(fs::File::options().append(true).open(&log)?))
-            .spawn()?;
-        if args.external.is_empty() {
-            thread::sleep(args.wait);
-        } else {
-            thread::sleep(EXTERNAL_AFTER);
-            for (path, file) in &args.external {
-                write_external(&project.join(path), &fs::read(file)?)?;
-            }
-            thread::sleep(args.wait.saturating_sub(EXTERNAL_AFTER).max(Duration::from_secs(1)));
-        }
-        if let Some(status) = child.try_wait()? {
-            let log_text = fs::read_to_string(&log).unwrap_or_default();
-            return Err(format!("longhand exited early ({status}); {}:\n{log_text}", log.display()).into());
-        }
+        command.env("XDG_STATE_HOME", &state);
         let file_name = item.replace([':', '#'], "-").replace(".md", "");
         let mut name = match &args.annotation {
             Some(id) => format!("{file_name}-{id}"),
@@ -214,34 +223,12 @@ pub(crate) fn run(args: ShotArgs) -> Result<()> {
         // A note in a folder has a `/` in its id.
         let png = out.join(format!("{}.png", name.replace('/', "-")));
         fs::remove_file(&png).ok();
-        // Other apps (another Longhand) may have taken focus meanwhile: bring
-        // this one's window to the front, and give it time to draw.
-        if activate_window(child.id(), &out) {
-            thread::sleep(Duration::from_millis(800));
+        let external = External { project: &project, files: &args.external };
+        if args.window {
+            window::shoot(command, &args, &external, &png, &log)?;
+        } else {
+            headless::shoot(command, &args, &external, &png, &log)?;
         }
-        // -a takes the active window. Spectacle is one instance per
-        // session: while another shot is being taken, it may report success
-        // and write nothing, so check and try again.
-        let mut shot = Ok(());
-        for attempt in 0..4 {
-            if attempt > 0 {
-                thread::sleep(Duration::from_secs(2));
-                activate_window(child.id(), &out);
-                thread::sleep(Duration::from_millis(500));
-            }
-            shot = match Command::new("spectacle").args(["-b", "-n", "-a", "-o"]).arg(&png).status() {
-                Ok(status) if status.success() && png.is_file() => Ok(()),
-                Ok(status) if status.success() => Err("spectacle wrote no screenshot".to_owned()),
-                Ok(_) => Err("spectacle failed".to_owned()),
-                Err(e) => Err(format!("spectacle: {e}")),
-            };
-            if shot.is_ok() {
-                break;
-            }
-        }
-        child.kill()?;
-        child.wait()?;
-        shot?;
         println!("{}", png.display());
     }
     eprintln!("project: {}", project.display());
@@ -251,30 +238,6 @@ pub(crate) fn run(args: ShotArgs) -> Result<()> {
 /// A theme name as part of a file name.
 fn theme_slug(name: &str) -> String {
     name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect()
-}
-
-/// Make the window of process `pid` the active one, through a KWin script
-/// (KDE Plasma 6). Whether it ran.
-fn activate_window(pid: u32, out: &Path) -> bool {
-    let Some(qdbus) = which("qdbus") else { return false };
-    let script = out.join("activate-window.js");
-    let window = format!("for (const w of workspace.windowList()) if (w.pid === {pid})");
-    let source = format!("{window} {{ w.keepAbove = true; workspace.activeWindow = w; }}");
-    if fs::write(&script, source).is_err() {
-        return false;
-    }
-    let name = format!("longhand-shot-{pid}");
-    let kwin = |path: &str, method: &str, args: &[&str]| {
-        let mut command = Command::new(&qdbus);
-        let output = command.args(["org.kde.KWin", path, method]).args(args).stderr(Stdio::null()).output();
-        output.ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
-    };
-    let scripting = "org.kde.kwin.Scripting";
-    let id = kwin("/Scripting", &format!("{scripting}.loadScript"), &[&script.to_string_lossy(), &name]);
-    let id = id.and_then(|id| id.parse::<i64>().ok()).filter(|id| *id >= 0);
-    let ran = id.is_some_and(|id| kwin(&format!("/Scripting/Script{id}"), "org.kde.kwin.Script.run", &[]).is_some());
-    kwin("/Scripting", &format!("{scripting}.unloadScript"), &[&name]);
-    ran
 }
 
 /// Write a file into the project as an agent does: a temp file, then a rename.

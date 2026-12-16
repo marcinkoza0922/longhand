@@ -247,6 +247,26 @@ fn moving_to_a_section_of_the_writers_choice() {
 }
 
 #[test]
+fn moving_beside_a_section() {
+    let levels = levels("Part Chapter!");
+    let moved = |text: &str, id: &str, beside: &str, after: bool| {
+        let mut structure = read(text);
+        match structure.move_section_beside(&slug(id), &slug(beside), after, &levels) {
+            Ok(()) => show(&structure),
+            Err(e) => e.to_string(),
+        }
+    };
+    let text = "p1[c1(a) c2(b)] p2[c3(c)] c4(d)";
+    assert_eq!(moved(text, "c3", "c2", false), "p1[c1(a) c3(c) c2(b)] p2 c4(d)");
+    assert_eq!(moved(text, "c1", "c3", true), "p1[c2(b)] p2[c3(c) c1(a)] c4(d)");
+    assert_eq!(moved(text, "c1", "p1", false), "c1(a) p1[c2(b)] p2[c3(c)] c4(d)", "a chapter can stand alone");
+    assert_eq!(moved(text, "p2", "p1", false), "p2[c3(c)] p1[c1(a) c2(b)] c4(d)", "with its chapters");
+    assert_eq!(moved(text, "p1", "p2", true), "p2[c3(c)] p1[c1(a) c2(b)] c4(d)", "after what it holds");
+    assert!(moved(text, "p2", "c1", true).contains("can't be in"));
+    assert!(moved(text, "p1", "p1", true).contains("into itself"));
+}
+
+#[test]
 fn new_sections_go_by_the_selection() {
     let add = |text: &str, level: &str, near: Option<&str>, levels: &Levels| {
         let mut s = read(text);

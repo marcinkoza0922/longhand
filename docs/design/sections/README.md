@@ -40,6 +40,8 @@ binder.
   color is on the section's row and its structure (levels, types, groups, Calendars)
   and on the icons; scene and entry titles keep the ordinary color, so a
   long list stays easy to read.
+  [Milestone 22](../improvements/aesthetics.md#a-calmer-binder) plans to
+  keep it only on the section's row and the icons.
 - **Theme keys**: `[semantic] manuscript` and `codex`. A theme that doesn't
   set them gets the palette's blue and reddish purple, with their lightness
   shifted until they have 4.5:1 contrast with `panel` (they are text, so

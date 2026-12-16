@@ -48,3 +48,7 @@ tempfile = "3"
 gix.workspace = true
 # Test images for adding research.
 image.workspace = true
+
+# Linux's text system, for screenshots without a window (`src/headless.rs`).
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui_wgpu = { package = "gpui-pre-wgpu", version = "0.3.16", features = ["test-support"] }

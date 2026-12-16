@@ -322,6 +322,11 @@ impl EntitySheet {
         self.meta.clone()
     }
 
+    /// The type the form was made from.
+    pub fn entity_type(&self) -> Option<&EntityType> {
+        self.ty.as_ref()
+    }
+
     pub fn prose(&self, cx: &App) -> String {
         self.body.read(cx).text(cx)
     }

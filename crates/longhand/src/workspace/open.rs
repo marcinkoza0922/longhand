@@ -85,6 +85,9 @@ impl Workspace {
         if !self.may_open(move |this, window, cx| this.open_scene(again, focus, window, cx), window, cx) {
             return;
         }
+        if self.resume(&target, focus, window, cx) {
+            return self.sync_findings(cx);
+        }
         let Some(scene) = self.project.scene(&id) else { return };
         let view_mode = self.view_mode;
         let links = self.links(None);
@@ -109,6 +112,7 @@ impl Workspace {
             SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
         });
         self.configure_revision(&editor, cx);
+        self.restore_cursor(&target, &editor, window, cx);
         if focus {
             editor.update(cx, |editor, cx| editor.focus(window, cx));
         }
@@ -129,7 +133,7 @@ impl Workspace {
             if let Some(path) = replaced.note_path() {
                 self.project.reparse_note(path);
             }
-            self.story_doc.keep(replaced);
+            self.keep_left(replaced, cx);
         }
         self.sync_focus_mode(cx);
         self.story_selection = None;

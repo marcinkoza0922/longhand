@@ -12,21 +12,24 @@ use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::levels::Levels;
 use longhand_core::num::LossyFrom;
 
-use super::notes::{divider, new_note_items};
-use super::sections::NewSectionOf;
+use super::notes::divider;
 use super::status_bar::WordCounts;
 use super::{
-    BINDER_CONTEXT, ChangeItemId, ClearBinderFilter, DeleteItem, DismissFinding, EditEntityType, FilterBinder,
-    FocusEditor, MarkConfirmed, MarkUpToDate, MoveItemDown, MoveItemUp, MoveNote, MoveTo, MoveToCodex, MoveToGroup,
-    MoveToNotes, NewCalendar, NewEntity, NewEntityType, NewEvent, NewFact, NewFinding, NewScene, NewSection, NewThread, OpenFindings, OpenItem,
-    OpenKnowledge, OpenNovelSettings, OpenProgress, OpenStoryView, OpenThreads, OpenTimeline, RenameItem,
-    ReopenFinding, ResolveFinding, SetNoteTemplate, SetSessionGoal, ToggleBinder, Workspace, format_count,
+    BINDER_CONTEXT, ClearBinderFilter, FilterBinder, FocusEditor, OpenItem, OpenNovelSettings, ToggleBinder, Workspace,
+    format_count,
 };
 use crate::assets::type_icon;
 use crate::binder::{self, BinderRef, Section};
+
+mod adding;
+mod dragging;
+mod landing;
+mod menu;
+
+pub(super) use dragging::Dragging;
+use menu::row_menu;
 
 impl Workspace {
     pub(super) fn on_binder_changed(&mut self, tree: Entity<TreeState>, window: &mut Window, cx: &mut Context<Self>) {
@@ -43,6 +46,7 @@ impl Workspace {
 
     pub(super) fn refresh_binder(&mut self, cx: &mut Context<Self>) {
         crate::commands::LowestLevel::set(&self.project.levels().lowest().name, cx);
+        self.prune_kept();
         let selected = self.target(cx);
         let filter = self.binder_filter.read(cx).value();
         self.keep_expanded_notes(&filter, cx);
@@ -191,6 +195,7 @@ impl Workspace {
                 ),
             )
             .child(div().flex_1())
+            .child(self.render_add_to_binder())
             .child(
                 div().debug_selector(|| "binder-hide".into()).flex_none().child(
                     Button::new("binder-hide")
@@ -204,6 +209,7 @@ impl Workspace {
     }
 
     pub(super) fn render_binder(&self, counts: &WordCounts, cx: &mut Context<Self>) -> impl IntoElement {
+        let drag = self.drag_marks(cx);
         let theme = cx.theme();
         let counts = counts.by_item.clone();
         let stale = self.stale_ids.clone();
@@ -215,6 +221,7 @@ impl Workspace {
         let notes = self.finding_notes();
         let icons = self.binder_icons();
         let [manuscript, codex] = crate::theme::section_colors(cx);
+        let adding = self.adding();
         let this = cx.entity().downgrade();
         v_flex()
             .size_full()
@@ -227,8 +234,8 @@ impl Workspace {
             .on_action(cx.listener(Self::on_binder_first))
             .on_action(cx.listener(Self::on_binder_last))
             .child(div().px_2().pb_2().child(Input::new(&self.binder_filter).small()))
-            .child(
-                tree(&self.binder, move |ix, entry, selected, _, _| {
+            .child(self.drag_area(
+                tree(&self.binder, move |ix, entry, selected, _, cx| {
                     let item = entry.item();
                     // The line that sets Notes apart from the rest: what is
                     // under it belongs nowhere else.
@@ -288,11 +295,15 @@ impl Workspace {
                         Section::Codex => codex,
                     });
                     let icon = icons.get(&item.id).map(|path| Icon::empty().path(path.clone()).small());
+                    // The same room in every row, so that the counts line up.
+                    let add = h_flex().flex_none().w_5().justify_end().children(adding.button(ix, &item.id, selected));
+                    let row = h_flex().id(("binder-row", ix));
                     ListItem::new(ix).selected(selected).py_0p5().child(
-                        h_flex()
+                        drag.row(row, &item.id, &item.label, cx)
+                            .group(adding::ROW)
                             .w_full()
                             .gap_1()
-                            .pl(px(f32::lossy_from(entry.depth()) * 14.))
+                            .pl(indent(entry.depth()))
                             .child(chevron)
                             .child(
                                 h_flex()
@@ -306,109 +317,24 @@ impl Workspace {
                             .children(stale)
                             .children(misplaced)
                             .children(note.map(|note| div().flex_none().pr_2().text_xs().text_color(muted).child(note)))
-                            .children(words.map(|w| div().flex_none().pr_2().text_xs().text_color(muted).child(w))),
+                            .children(words.map(|w| div().flex_none().text_xs().text_color(muted).child(w)))
+                            .child(add),
                     )
                 })
-                .context_menu(move |ix, entry, menu, window, cx| {
+                .context_menu(move |ix, entry, menu, _, cx| {
                     // Right-clicking a row selects it, so the actions apply to it.
                     binder.update(cx, |tree, cx| tree.set_selected_index(Some(ix), cx));
                     let menu = menu.action_context(menu_target.clone());
-                    let _ = window;
-                    match BinderRef::parse(&entry.item().id) {
-                        Some(BinderRef::Scene(_)) | Some(BinderRef::Section(_)) => new_items(menu, &levels)
-                            .separator()
-                            .menu("Rename…", Box::new(RenameItem))
-                            .menu("Change ID…", Box::new(ChangeItemId))
-                            .separator()
-                            .menu("Move up", Box::new(MoveItemUp))
-                            .menu("Move down", Box::new(MoveItemDown))
-                            .menu("Move to…", Box::new(MoveTo))
-                            .separator()
-                            .menu("Delete…", Box::new(DeleteItem)),
-                        Some(BinderRef::Entity(_)) => menu
-                            .menu("New entity…", Box::new(NewEntity))
-                            .separator()
-                            .menu("Rename…", Box::new(RenameItem))
-                            .menu("Change ID…", Box::new(ChangeItemId))
-                            .menu("Mark reviewed", Box::new(MarkConfirmed))
-                            .menu("Move to group…", Box::new(MoveToGroup))
-                            .menu("Mark up to date", Box::new(MarkUpToDate))
-                            .menu("Edit type", Box::new(EditEntityType))
-                            .separator()
-                            .menu("Move to Notes…", Box::new(MoveToNotes))
-                            .menu("Delete…", Box::new(DeleteItem)),
-                        Some(BinderRef::Note(_)) => new_note_items(menu)
-                            .separator()
-                            .menu("Rename…", Box::new(RenameItem))
-                            .menu("Move to folder…", Box::new(MoveNote))
-                            .menu("Template…", Box::new(SetNoteTemplate))
-                            .separator()
-                            .menu("Move to Codex…", Box::new(MoveToCodex))
-                            .menu("Delete…", Box::new(DeleteItem)),
-                        Some(BinderRef::NoteFolder(_)) => new_note_items(menu)
-                            .separator()
-                            .menu("Rename…", Box::new(RenameItem))
-                            .menu("Move to folder…", Box::new(MoveNote))
-                            .separator()
-                            .menu("Delete…", Box::new(DeleteItem)),
-                        _ if entry.item().id == binder::NOTES.id() => new_note_items(menu),
-                        Some(BinderRef::EntityType(_)) => menu
-                            .menu("New entity…", Box::new(NewEntity))
-                            .menu("New entity type…", Box::new(NewEntityType))
-                            .separator()
-                            .menu("Edit type", Box::new(EditEntityType))
-                            .menu("Change ID…", Box::new(ChangeItemId))
-                            .separator()
-                            .menu("Delete…", Box::new(DeleteItem)),
-                        Some(BinderRef::EntityGroup { .. }) => menu
-                            .menu("New entity…", Box::new(NewEntity))
-                            .separator()
-                            .menu("Edit type", Box::new(EditEntityType)),
-                        Some(BinderRef::Event(_)) => story_record_menu(menu, "New event…", Box::new(NewEvent)),
-                        Some(BinderRef::Fact(_)) => story_record_menu(menu, "New fact…", Box::new(NewFact)),
-                        Some(BinderRef::Thread(_)) => story_record_menu(menu, "New thread…", Box::new(NewThread)),
-                        Some(BinderRef::Calendar(_)) => menu
-                            .menu("New calendar…", Box::new(NewCalendar))
-                            .separator()
-                            .menu("Rename…", Box::new(RenameItem))
-                            .menu("Change ID…", Box::new(ChangeItemId))
-                            .separator()
-                            .menu("Delete…", Box::new(DeleteItem)),
-                        Some(BinderRef::Finding(_)) => menu
-                            .menu("Dismiss…", Box::new(DismissFinding))
-                            .menu("Resolve", Box::new(ResolveFinding))
-                            .menu("Reopen", Box::new(ReopenFinding))
-                            .separator()
-                            .menu("Delete…", Box::new(DeleteItem)),
-                        Some(BinderRef::Story) => menu
-                            .menu("Timeline", Box::new(OpenTimeline))
-                            .menu("Knowledge", Box::new(OpenKnowledge))
-                            .menu("Threads", Box::new(OpenThreads))
-                            .menu("Findings", Box::new(OpenFindings))
-                            .menu("Progress", Box::new(OpenProgress))
-                            .menu("Open Story view…", Box::new(OpenStoryView))
-                            .separator()
-                            .menu("Set session goal…", Box::new(SetSessionGoal)),
-                        _ if entry.item().id == binder::EVENTS.id() => menu.menu("New event…", Box::new(NewEvent)),
-                        _ if entry.item().id == binder::FACTS.id() => menu.menu("New fact…", Box::new(NewFact)),
-                        _ if entry.item().id == binder::THREADS.id() => menu.menu("New thread…", Box::new(NewThread)),
-                        _ if entry.item().id == binder::FINDINGS.id() => menu
-                            .menu("Open findings", Box::new(OpenFindings))
-                            .separator()
-                            .menu("New finding from selection…", Box::new(NewFinding)),
-                        _ if entry.item().id == binder::CALENDARS.id() => {
-                            menu.menu("New calendar…", Box::new(NewCalendar))
-                        }
-                        _ if entry.item().id == binder::CODEX.id() => menu
-                            .menu("New entity…", Box::new(NewEntity))
-                            .menu("New entity type…", Box::new(NewEntityType))
-                            .menu("New calendar…", Box::new(NewCalendar)),
-                        _ => new_items(menu, &levels),
-                    }
-                })
-                .flex_1(),
-            )
+                    row_menu(menu, &entry.item().id, &levels)
+                }),
+                cx,
+            ))
     }
+}
+
+/// How far in a row at this depth of the tree is.
+fn indent(depth: usize) -> Pixels {
+    px(f32::lossy_from(depth) * 14.)
 }
 
 impl Workspace {
@@ -447,35 +373,4 @@ impl Workspace {
         let group = (open > 0).then(|| (binder::FINDINGS.id(), format!("{open} open").into()));
         closed.chain(group).collect()
     }
-}
-
-/// The binder's items that make a section of each level, from the top one
-/// down, and a scene.
-fn new_items(menu: component::menu::PopupMenu, levels: &Levels) -> component::menu::PopupMenu {
-    let menu = levels.iter().fold(menu, |menu, level| {
-        let label = format!("New {}", level.lower());
-        // The lowest has a command of its own, whose key the menu shows.
-        let action: Box<dyn Action> = match levels.is_lowest(&level.id) {
-            true => Box::new(NewSection),
-            false => Box::new(NewSectionOf { level: level.id.clone() }),
-        };
-        menu.menu(label, action)
-    });
-    menu.menu("New scene", Box::new(NewScene))
-}
-
-/// The binder's menu for an event, fact or thread.
-fn story_record_menu(
-    menu: component::menu::PopupMenu,
-    new: &'static str,
-    action: Box<dyn Action>,
-) -> component::menu::PopupMenu {
-    menu.menu(new, action)
-        .separator()
-        .menu("Rename…", Box::new(RenameItem))
-        .menu("Change ID…", Box::new(ChangeItemId))
-        .menu("Mark reviewed", Box::new(MarkConfirmed))
-        .menu("Mark up to date", Box::new(MarkUpToDate))
-        .separator()
-        .menu("Delete…", Box::new(DeleteItem))
 }
