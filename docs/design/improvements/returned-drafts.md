@@ -1,4 +1,4 @@
-# Returned drafts (milestone 37, planned)
+# Returned drafts (milestone 37, done)
 
 An editor comments on a sentence in chapter three. The writer has
 rewritten the sentence since sending the sample. **Compare returned
@@ -44,3 +44,29 @@ comment anchor, an insertion, an edit the writer already made and a
 tracked deletion. Then compare a partial export after a split and reorder.
 Reopen Review, reject one item, apply another, undo and compare again.
 Verify that only deliberate applications changed prose.
+
+## Implementation decisions
+
+- **File › Import › Compare Returned Draft…** starts with the list of
+  recorded DOCX exports. Check the pinned revision and source ranges,
+  then compare the saved export text with the reader’s copy and both
+  panes’ live text on a background thread. Cancelling needs no save.
+- Use the pre-revision text to align paragraphs and the accepted
+  text to find edits. Preserve revision and comment bylines. Plain
+  edits use the last editor from document properties if available.
+  Headings narrow the search. Missing paragraphs alone never imply
+  deletion. Only offer a new paragraph between consecutive matching
+  neighbours. Report unsupported content and keep note text, objects,
+  tables and layout changes out of the comparison.
+- Look first in the scene with the recorded ID. Offer a choice for
+  repeated text and exact matches in other scenes in the same book.
+  Compare the writer’s and reader’s edits at word boundaries. Show
+  overlaps and unmatched text for manual review. A comment can be
+  placed on the writer’s selection or a current paragraph. Check
+  proposed replacements on a copy through the manuscript parser.
+- **Add to Review** saves both panes and checks every selected target
+  before writing scene annotations. The annotation identity belongs to
+  the submission and reader item, independent of the current scene and
+  the DOCX package bytes. Repeating the comparison skips open and
+  closed items. A partial write can be retried. Reject or resolve an
+  item to keep that decision on file. Deleting it removes the record.

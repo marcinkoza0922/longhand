@@ -6,9 +6,9 @@
 Export supports individual manuscripts and [draft styles](../improvements/draft-formatting.md)
 with [chapter and scene templates](../improvements/chapter-and-scene-templates.md)
 and [submissions](../improvements/submissions.md).
-The [planned milestones](../README.md#planned-milestones) add
-[returned drafts](../improvements/returned-drafts.md)
-and [book layout](../improvements/book-layout.md).
+Compare [returned drafts](../improvements/returned-drafts.md) against
+recorded DOCX exports. [Book layout](../improvements/book-layout.md)
+is planned for milestone 41.
 
 **Export**
 - **Project archive**: the project folder zipped, without `.git` by default.

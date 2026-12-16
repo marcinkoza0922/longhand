@@ -11,6 +11,23 @@ use crate::fsutil::write_atomic;
 use crate::{Project, Result, Slug};
 
 impl Project {
+    /// A preview must not recreate a missing scene or overwrite unseen
+    /// annotation changes (including another import of the same return).
+    pub(crate) fn check_review_target(&self, id: &Slug) -> Result<()> {
+        let scene = self.scene_path(id);
+        if !scene.is_file() {
+            return Err(crate::Error::ChangedOnDisk(scene));
+        }
+        self.check_unchanged_on_disk(id)?;
+        let path = self.annotations_path(id);
+        if read_if_exists(&path)?.as_deref().unwrap_or_default()
+            != self.annotation_files.get(id).map_or("", String::as_str)
+        {
+            return Err(crate::Error::ChangedOnDisk(path));
+        }
+        Ok(())
+    }
+
     pub fn annotations_path(&self, scene: &Slug) -> PathBuf {
         self.root.join(ANNOTATIONS_DIR).join(format!("{scene}.jsonl"))
     }

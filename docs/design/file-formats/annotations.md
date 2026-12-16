@@ -42,10 +42,15 @@ Kinds:
   the open one. A line that doesn't parse is reported as a problem and kept
   verbatim on save; unknown keys and kinds survive a round trip.
 - Fields: `id` (short random hex, unique in its file), `kind`, `author`
-  (`human` for the writer, `harper`, `agent:<name>`), `created` (RFC 3339,
+  (`human` for the writer, `harper`, `agent:<name>`, `reader:<name>`), `created` (RFC 3339,
   UTC), `anchor`, `body`, `replacement` (suggestions), `target` (links),
   `reply_to` and `status` (`open`, `resolved`, `applied`, `rejected`).
   `anchor.hint` is the byte offset of the quote in the prose.
+- A [returned draft](../improvements/returned-drafts.md) adds a
+  `returned` object with the `submission` UUID, `file_blake3`, stable
+  `item` fingerprint and original `anchor`. A suggested insertion has
+  an empty quote. Apply checks the original target even after a save
+  refreshes the live anchor. An unsafe replacement stays pending.
 - **Threads**: a reply is a `comment` with `reply_to` set to the first
   comment's id and no anchor of its own. Resolving resolves the thread.
 - **Re-anchoring.** An edit before an anchored range shifts it; an edit
@@ -100,5 +105,5 @@ Kinds:
   `Ctrl+Alt+…` chords (`M` comment, `Shift+M` suggest, `.`/`,` next and
   previous) and `Ctrl+Shift+O` opens the picker.
 - The bottom panel (Review, Diagnostics; milestone 5, [UI, Layout](../ui/README.md#layout)) also
-  lists agents' and Harper's open notes across all scenes, and the open
+  lists readers', agents' and Harper's open notes across all scenes, and the open
   scene's diagnostics.

@@ -54,7 +54,7 @@ Recent ▸ *(new)*, Open Archive…, Close Project *(new)* · New Scene
 novel's lowest level), New Section…, New in Notes ▸ Note…, Note from
 Template…, Folder… · Save (`Ctrl+S`), Version Control ▸ Checkpoint…
 (`Ctrl+Alt+S`), History (`Ctrl+Shift+H`), Restore Version…, Push, Large
-Files… · Import ▸ Manuscript…, Scrivener Project…, Theme… · Add
+Files… · Import ▸ Manuscript…, Compare Returned Draft…, Scrivener Project…, Theme… · Add
 Research… · Export ▸ Manuscript… (`Ctrl+Shift+X`), Project Archive… ·
 Settings… (`Ctrl+,`) *(new)*, Novel Settings… (`Ctrl+K ,`) *(new)* · Quit
 (`Ctrl+Q`).

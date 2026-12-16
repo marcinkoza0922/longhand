@@ -283,6 +283,13 @@ impl Cut {
     }
 }
 
+/// Today's text in the same coordinates as a submission, without a word cap.
+pub(crate) fn body_paragraphs(prose: &str) -> Vec<Paragraph> {
+    let mut cut = Cut { remaining: usize::MAX, ..Cut::default() };
+    let body = parse::mapped(prose, Some(&mut cut));
+    paragraphs(&body.blocks, &cut.body, &[])
+}
+
 fn paragraphs(blocks: &[Block], ranges: &[Range<usize>], offsets: &[(usize, usize)]) -> Vec<Paragraph> {
     fn visit(blocks: &[Block], emit: &mut impl FnMut(&Block)) {
         for block in blocks {

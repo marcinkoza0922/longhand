@@ -63,14 +63,16 @@ showing, or else the one under the cursor:
 
 Applying a suggestion replaces the text. If the text has changed since the
 suggestion was made, Longhand shows what it was made for and what is there
-now, and asks before replacing it.
+now, and asks before replacing it. If a [returned draft](export.md#comparing-a-returned-draft)
+suggestion no longer matches its passage or insertion point, it stays
+pending. Check the text and make any changes yourself.
 
 Applying, rejecting and resolving can be undone like typing: undo puts the
 text and the annotation back as they were, and redo does it again. Adding
 and deleting annotations aren't undo steps.
 
 Deleting asks first when a comment has replies, or when someone else wrote
-it (an agent, or the checker). Your own notes go at once.
+it (a reader, an agent or the checker). Your own notes go at once.
 
 Resolving a comment, or applying or rejecting a suggestion, doesn't delete
 it: it is kept in the file and listed under **Closed** in the inspector.
@@ -90,7 +92,7 @@ it: it is kept in the file and listed under **Closed** in the inspector.
   ones.
 - **Go to annotation…** ({picker::Annotations}) lists them all in a
   picker; pick one to go to it.
-- Comments and suggestions written by agents or the checker, across all
+- Comments and suggestions from readers, agents or the checker, across all
   scenes, are also listed in the Review panel: see [Review](agents.md#review).
 
 ### Orphaned annotations

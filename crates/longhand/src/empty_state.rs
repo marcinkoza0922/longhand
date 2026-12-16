@@ -140,8 +140,7 @@ impl Empty {
                 manual: "goals.md",
             },
             Self::Review => Content {
-                text: "Nothing to review. What agents propose and ask about shows here, and whatever was based on a \
-                       scene that has changed since.",
+                text: "Nothing to review. Reader comments, suggestions, agent proposals and items based on changed scenes appear here.",
                 buttons: &[],
                 manual: "agents.md#review",
             },

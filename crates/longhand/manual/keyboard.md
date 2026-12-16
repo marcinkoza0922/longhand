@@ -132,7 +132,7 @@ In the Helix and Vim presets, `:` opens the palette too, like a command line. A 
 | `view` | **Switch editor view** |
 | `entry`, `entity` | **New entry…** |
 | `comment` | **Add comment…** |
-| `review` | **Review proposals and agents' notes** |
+| `review` | **Review proposals, comments and suggestions** |
 | `history`, `log` | **Show history** |
 | `timeline`, `knowledge`, `threads`, `findings`, `progress` | Open the timeline, the knowledge matrix, the thread graph, the findings, progress |
 | `export` | **Export…** |
@@ -301,7 +301,7 @@ Every command, with its key in your keymap.
 | **Focus editor** | {workspace::FocusEditor} |
 | **Focus inspector** | {workspace::FocusInspector} |
 | **Focus bottom panel** | {workspace::FocusBottomPanel} |
-| **Review proposals and agents' notes** | {workspace::ShowReview} |
+| **Review proposals, comments and suggestions** | {workspace::ShowReview} |
 | **List spelling and grammar issues** | {workspace::ShowDiagnostics} |
 | **Show history** | {workspace::ShowHistory} |
 | **Next review item** | {workspace::NextReviewItem} |

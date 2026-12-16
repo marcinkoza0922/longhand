@@ -78,6 +78,8 @@ pub struct BadLine {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ApplyError {
     NotASuggestion,
+    /// The original returned edit no longer matches. Leave it pending.
+    StaleReturn,
     /// It has no place in the prose.
     Orphaned,
     /// The text at its range no longer matches its quote.
@@ -344,6 +346,21 @@ impl SceneAnnotations {
             return Err(ApplyError::NotASuggestion);
         };
         let range = self.range(id).ok_or(ApplyError::Orphaned)?;
+        if let Some(origin) = a.extra.get("returned") {
+            // The ordinary anchor follows edits and is rewritten on save.
+            // A reader's suggestion must still fit its original target.
+            let anchor = origin.get("anchor")
+                .and_then(|v| serde_json::from_value::<Anchor>(v.clone()).ok())
+                .ok_or(ApplyError::StaleReturn)?;
+            let current = Anchor::new(prose, range.clone());
+            let before = anchor.prefix == current.prefix;
+            let after = anchor.suffix == current.suffix;
+            let context = if range.is_empty() { before && after } else { before || after };
+            if !a.status.is_open() || !context || prose.get(range.clone()) != Some(anchor.quote.as_str()) {
+                return Err(ApplyError::StaleReturn);
+            }
+            return Ok((range, replacement.clone()));
+        }
         let now = prose.get(range.clone()).unwrap_or_default();
         match &a.anchor {
             Some(anchor) if anchor.quote != now => Err(ApplyError::Changed { now: now.to_owned() }),

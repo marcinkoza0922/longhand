@@ -55,7 +55,7 @@ impl BottomPanel {
         let tab = |tab: Tab, label: &'static str, count: usize, cx: &mut Context<Self>| {
             let active = self.tab == tab;
             let tooltip = match tab {
-                Tab::Review => crate::keys::tooltip("Proposals, agents' notes and what is stale", &ShowReview, cx),
+                Tab::Review => crate::keys::tooltip("Proposals, comments, suggestions and stale items", &ShowReview, cx),
                 Tab::Diagnostics => crate::keys::tooltip("Spelling and grammar in the open scene", &ShowDiagnostics, cx),
                 Tab::History => crate::keys::tooltip("Commits of the open document or the whole project", &ShowHistory, cx),
                 Tab::Search => crate::keys::tooltip("Find and replace in the whole novel", &FindInProject, cx),
