@@ -328,6 +328,10 @@ impl AppMenu {
         self._subscription.take();
         self.popup_menu.take();
         self.menu_bar.update(cx, |state, cx| {
+            // longhand: PopupMenu::dismiss already restored focus. By the
+            // time this event arrives the action may have moved it again
+            // (for example, away from a panel it just hid).
+            state.action_context = None;
             state.on_cancel(&Cancel, window, cx);
         });
     }
@@ -381,6 +385,8 @@ impl Render for AppMenu {
         let this = cx.entity();
         div()
             .id(self.ix)
+            // longhand: let window tests click a menu by name across fonts.
+            .debug_selector(|| format!("app-menu-{name}"))
             .relative()
             .on_prepaint(move |bounds, _, cx| this.update(cx, |this, _| this.bottom = bounds.bottom()))
             .child(

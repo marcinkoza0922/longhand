@@ -13,6 +13,8 @@ use crate::app::{LonghandApp, Screen};
 use crate::config::{Config, Preset};
 use crate::ui_state::UiStateStore;
 
+mod panels;
+
 /// Longhand in a window with GPUI Kit's root view, on the welcome screen
 /// or with `project` open; projects keep no UI state.
 fn open<'a>(
