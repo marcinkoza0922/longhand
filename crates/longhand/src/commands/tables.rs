@@ -203,6 +203,7 @@ pub(super) const TITLES: &[(&str, &str)] = &[
 /// Commands that aren't listed: ones that only make sense from a key.
 pub(super) const HIDDEN: &[&str] = &[
     "picker::PickToSide",
+    "picker::PromptCreate",
     "timeline_view::SelectNext",
     "timeline_view::SelectPrevious",
     "timeline_view::SelectFirst",

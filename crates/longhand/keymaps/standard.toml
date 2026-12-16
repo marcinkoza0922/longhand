@@ -147,11 +147,12 @@ context = "Binder > Input"
 "down" = "workspace::FocusBinder"
 
 [[section]]
-# The pickers of places to go: open the selected one in the other pane.
+# Open a place to the side, or ask for a new type in the New entry picker.
 context = "Picker > Input"
 
 [section.bindings]
 "ctrl-enter" = "picker::PickToSide"
+"ctrl-n" = "picker::PromptCreate"
 
 [[section]]
 context = "SceneEditor"

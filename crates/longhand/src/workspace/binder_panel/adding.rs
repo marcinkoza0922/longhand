@@ -1,6 +1,5 @@
 //! What can be added to each of the binder's sections and rows, for the
-//! right-click menus, the **+** at the right of a row that can hold
-//! something, and the **+** in the header, which offers everything.
+//! right-click menus and the **+** on a row that can hold something.
 //!
 //! The "New…" commands act on the binder's selection, so a row's **+**
 //! selects its row first. It runs the command where there is only one, and
@@ -21,7 +20,7 @@ use longhand_core::levels::Levels;
 use super::super::notes::{NewNote, NewNoteFolder, NewNoteFromTemplate};
 use super::super::sections::NewSectionOf;
 use super::super::{
-    NewCalendar, NewEntity, NewEntityType, NewEvent, NewFact, NewScene, NewSection, NewThread, Workspace,
+    NewCalendar, NewEntity, NewEvent, NewFact, NewScene, NewSection, NewThread, Workspace,
 };
 use crate::binder::{self, BinderRef};
 
@@ -62,11 +61,7 @@ fn in_section(levels: &Levels, level: &Slug) -> Vec<Addition> {
 }
 
 pub(super) fn in_codex() -> Vec<Addition> {
-    vec![
-        addition("New entry…", NewEntity),
-        addition("New type…", NewEntityType),
-        addition("New calendar…", NewCalendar),
-    ]
+    vec![addition("New entry…", NewEntity)]
 }
 
 fn in_story() -> Vec<Addition> {
@@ -177,21 +172,5 @@ impl Workspace {
             levels: self.project.levels().clone(),
             sections: sections.map(|s| (BinderRef::Section(s.id.clone()).id(), s.level.clone())).collect(),
         }
-    }
-
-    /// The header's **+**, always there: everything that can be added, by
-    /// the selection as the menu bar's commands do.
-    pub(super) fn render_add_to_binder(&self) -> impl IntoElement {
-        let (focus, levels) = (self.focus.clone(), self.project.levels().clone());
-        div().debug_selector(|| "binder-add".into()).flex_none().child(
-            Button::new("binder-add").ghost().xsmall().icon(IconName::Plus).tooltip("New…").dropdown_menu(
-                move |menu, _, _| {
-                    let menu = add_items(menu.action_context(focus.clone()), &in_manuscript(&levels));
-                    [in_codex(), in_story(), in_notes()]
-                        .iter()
-                        .fold(menu, |menu, additions| add_items(menu.separator(), additions))
-                },
-            ),
-        )
     }
 }

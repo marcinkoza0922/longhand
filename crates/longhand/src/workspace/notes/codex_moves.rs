@@ -21,7 +21,7 @@ impl Workspace {
             return self.move_to_codex(&path, &kind, window, cx);
         }
         let title = format!("Move “{}” to the Codex as…", path.name());
-        self.pick_type(title, None, window, cx, move |this, kind, window, cx| {
+        self.pick_type(title, crate::workspace::create::Choices::Entities, window, cx, move |this, kind, window, cx| {
             this.move_to_codex(&path, &kind, window, cx);
         });
     }

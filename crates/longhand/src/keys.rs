@@ -49,6 +49,7 @@ pub(crate) fn places(modal: bool) -> Vec<Vec<KeyContext>> {
     for names in [
         &["Binder", "Tree"][..],
         &["Binder", "Input"],
+        &["Picker", "Input"],
         &["Inspector"],
         &["BottomPanel"],
         &["Search", "SearchResults"],

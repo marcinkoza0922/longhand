@@ -216,7 +216,6 @@ impl Workspace {
                 ),
             )
             .child(div().flex_1())
-            .child(self.render_add_to_binder())
             .child(
                 div().debug_selector(|| "binder-hide".into()).flex_none().child(
                     Button::new("binder-hide")

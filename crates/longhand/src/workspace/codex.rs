@@ -179,7 +179,7 @@ impl Workspace {
             return self.ask_entity_name(kind, self.target_group(cx), window, cx);
         }
         // Nothing says which type: ask.
-        self.pick_type("New entry of type…", None, window, cx, |this, kind, window, cx| {
+        self.pick_type("New entry of type…", super::create::Choices::Codex, window, cx, |this, kind, window, cx| {
             this.ask_entity_name(kind, None, window, cx);
         });
     }

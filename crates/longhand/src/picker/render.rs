@@ -3,13 +3,14 @@
 
 use std::rc::Rc;
 
+use gpui_kit::component::button::Button;
 use gpui_kit::component::command::{Command, CommandGroup, CommandItem};
 use gpui_kit::component::kbd::Kbd;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, IndexPath, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{Match, PickToSide, Picker, PickerItem};
+use super::{Match, PickToSide, Picker, PickerItem, PromptCreate};
 use crate::fuzzy;
 
 impl Picker {
@@ -95,9 +96,14 @@ impl Render for Picker {
         }
         // Until something is typed, there is no row that creates: say that
         // typing a name makes one.
-        if let Some(hint) = self.create.as_ref().filter(|_| self.query.is_empty()).map(super::Create::hint) {
+        if let Some(create) = &self.create
+            && (self.query.is_empty() || self.on_create.is_some())
+        {
+            let hint = self.query.is_empty().then(|| create.hint());
+            let button = self.on_create.as_ref().map(|_| format!("{}…", create.0));
+            let keys = button.as_ref().and_then(|_| crate::keys::keys(&PromptCreate, cx));
             command = command.footer(move |_, _, _| {
-                div()
+                h_flex()
                     .debug_selector(|| "picker-create-hint".into())
                     .px_3()
                     .py_2()
@@ -105,7 +111,19 @@ impl Render for Picker {
                     .border_color(border)
                     .text_sm()
                     .text_color(muted)
-                    .child(hint.clone())
+                    .child(div().flex_1().children(hint.clone()))
+                    .when_some(button.clone(), |row, label| {
+                        row.child(
+                            div().debug_selector(|| "picker-create".into()).child(
+                                Button::new("picker-create")
+                                    .small()
+                                    .outline()
+                                    .label(label)
+                                    .children(keys.clone().map(Kbd::label))
+                                    .on_click(|_, window, cx| window.dispatch_action(Box::new(PromptCreate), cx)),
+                            ),
+                        )
+                    })
             });
         }
         if self.on_side.is_some() && !self.groups.is_empty() {
@@ -126,6 +144,7 @@ impl Render for Picker {
         div()
             .key_context("Picker")
             .on_action(cx.listener(Self::on_help))
+            .when(self.on_create.is_some(), |this| this.on_action(cx.listener(Self::prompt_create)))
             .when(self.on_side.is_some(), |this| this.on_action(cx.listener(Self::on_pick_to_side)))
             .child(command)
     }

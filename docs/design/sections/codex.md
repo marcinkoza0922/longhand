@@ -41,9 +41,11 @@ types it comes with (Items, Factions, Concepts) are listed once they have an
 entry, and Calendars once the novel has one of its own. The types stay on
 disk, so agents see no difference.
 
-- **New entry…** on the Codex's row asks which type, and offers all of them.
-  Elsewhere it goes by the selection, as it did. The new entry brings its
-  type into the list.
+- **New entry…** is the only creation command on the Codex row. Its **+**
+  opens the picker directly. It offers every type and a separate Calendar
+  choice that starts the calendar editor. Pickers for references, prose
+  names and note templates keep to entity types. On a type or group, **+**
+  asks for the entry's name directly.
 - **Show empty types**, in the Codex's menu and the palette, lists them all,
   and is kept in the UI state (`show_empty_types`).
 - A type the writer made is always listed, and a filter finds every type.

@@ -5,23 +5,21 @@ palette. Milestone 18 added two ways that need none of these to be known:
 a **+** on what can hold something, and dragging. What the binder lists is
 in [its sections](../sections/README.md).
 
-[Milestone 30](../improvements/binder-and-menus.md) plans to remove the
-header’s **+**, simplify creation on the Codex row and rename Story.
-The following describes the current behavior.
-
 ## "+"
 
 - **On a row** that can hold something: Manuscript, its sections, the
-  Codex's types and groups, Calendars, Story's groups, Notes and its
+  Codex, its types and groups, Calendars, Story Tools and its groups, Notes and its
   folders. It shows with the pointer on the row and on the selected row, at
   the right of the count.
 - It adds to *that* row, whatever was selected: pressing it selects the row
   first, then runs the row's own "New…" command. Where there is a choice
-  (Manuscript, Codex, Story, Notes and its folders, and a section with two
+  (Manuscript, Story Tools, Notes and its folders, and a section with two
   or more levels under it) it opens a short menu. A part gets a chapter, a
   chapter a scene.
-- **In the header**, always there: everything that can be added, going by
-  the selection as the menu bar's commands do.
+- **Codex** opens [New entry…](../sections/codex.md#types-with-no-entries)
+  directly. The project header keeps the title, gear and collapse button.
+  [Milestone 30](../improvements/binder-and-menus.md) removed its **+**
+  because it could act on a selection scrolled out of sight.
 - The tooltip names the command and its key. What each row offers is one
   list (`binder_panel/adding.rs`), which the right-click menus use too.
 

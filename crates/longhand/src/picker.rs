@@ -40,6 +40,8 @@ actions!(
         Manual,
         /// In a picker of places to go: open the selected one in the other pane.
         PickToSide,
+        /// Open a prompt to create an item from a picker.
+        PromptCreate,
     ]
 );
 
@@ -132,6 +134,7 @@ pub enum Picked {
 type OnPick = Box<dyn FnOnce(Picked, &mut Window, &mut App)>;
 type OnPreview = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 type OnDismiss = Box<dyn FnOnce(&mut App)>;
+type OnCreate = Box<dyn Fn(String, &mut Window, &mut App)>;
 
 /// What a picker can make from the text typed, as its command is called:
 /// "New thread".
@@ -187,6 +190,8 @@ pub struct Picker {
     on_side: Option<OnPick>,
     /// In a picker that can create: what it makes.
     create: Option<Create>,
+    /// Optional button to ask for a name without replacing the current query.
+    on_create: Option<OnCreate>,
     /// What the writer typed, trimmed.
     query: String,
     /// Runs as the selection moves onto an item (the theme picker's preview).
@@ -278,6 +283,7 @@ impl Picker {
                 on_pick: Some(on_pick),
                 on_side: None,
                 create,
+                on_create: None,
                 query: String::new(),
                 on_preview,
                 on_dismiss,
@@ -347,6 +353,16 @@ impl Picker {
         self.on_side = Some(only_items(on_side));
     }
 
+    pub fn set_create_prompt(&mut self, prompt: impl Fn(String, &mut Window, &mut App) + 'static) {
+        self.on_create = Some(Box::new(prompt));
+    }
+
+    fn prompt_create(&mut self, _: &PromptCreate, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(prompt) = &self.on_create {
+            prompt(self.query.clone(), window, cx);
+        }
+    }
+
     fn on_pick_to_side(&mut self, _: &PickToSide, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(index) = self.state.read(cx).selected_index() {
             self.pick(index, true, window, cx);
@@ -379,13 +395,17 @@ impl Picker {
 
     fn pick(&mut self, index: IndexPath, to_side: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(item) = self.item_at(index) else { return };
+        let picked = if item == self.items.len() { Picked::New(self.query.clone()) } else { Picked::Item(item) };
+        self.finish(picked, to_side, window, cx);
+    }
+
+    pub fn finish(&mut self, picked: Picked, to_side: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(on_pick) = self.on_pick.take() else { return };
         let on_pick = self.on_side.take().filter(|_| to_side).unwrap_or(on_pick);
         window.close_dialog(cx);
         if let Some(focus) = &self.restore_focus {
             focus.focus(window, cx);
         }
-        let picked = if item == self.items.len() { Picked::New(self.query.clone()) } else { Picked::Item(item) };
         on_pick(picked, window, cx);
     }
 }

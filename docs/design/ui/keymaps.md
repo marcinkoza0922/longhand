@@ -125,7 +125,9 @@ typed, a line under the list says so.
   form can't make anything itself, so it sends the workspace a
   `create::Create` with what to make, its name and what to do with its id.
 - The type picker lists the type used last first (kept in the UI state as
-  `last_type`).
+  `last_type`). In New entry, **New type…** (`Ctrl+N` in the picker)
+  opens a name prompt over the list. Cancel returns to the same query
+  and row. Creating the type continues to the entry name.
 
 ## The key binding editor (milestone 12)
 

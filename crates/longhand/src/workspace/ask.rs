@@ -63,18 +63,20 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         input.select_all(cx);
-        // Enter in the input and the dialog's OK can both fire; act once.
+        // Enter can fire both the input event and the dialog's OK. Only
+        // the first may submit and close, or we'd close the picker below.
         let done = Rc::new(Cell::new(false));
         let run = {
             let input = input.clone();
             move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
                 if done.replace(true) {
-                    return;
+                    return false;
                 }
                 match submit(this, input.value(cx), window, cx) {
                     Ok(()) => this.notice = None,
                     Err(message) => this.report(message.into(), cx),
                 }
+                true
             }
         };
         let run = Rc::new(run);
@@ -88,8 +90,8 @@ impl Workspace {
             move |this: &mut Self, event: &InputEvent, window: &mut Window, cx: &mut Context<Self>| {
                 if let InputEvent::PressEnter { secondary, .. } = event
                     && (*secondary || !multi_line)
+                    && run(this, window, cx)
                 {
-                    run(this, window, cx);
                     window.close_dialog(cx);
                     if let Some(focus) = &previous_focus {
                         focus.focus(window, cx);
@@ -143,8 +145,7 @@ impl Workspace {
                         .child(DialogAction::new().child(Button::new("prompt-ok").primary().label(ok))),
                 )
                 .on_ok(move |_, window, cx| {
-                    this.update(cx, |this, cx| run(this, window, cx)).ok();
-                    true
+                    this.update(cx, |this, cx| run(this, window, cx)).unwrap_or(true)
                 })
         });
     }
