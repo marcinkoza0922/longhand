@@ -56,7 +56,7 @@ fn chapters_and_scenes_in_order_without_empty_chapters_or_unplaced_scenes() {
     let dir = tempfile::tempdir().unwrap();
     let project = project(dir.path());
     let book = Book::from_project(&project, None, &BookOptions::default()).unwrap();
-    assert_eq!(book.id, project.manifest.id);
+    assert_ne!(book.id, project.manifest.id, "the public identifier keeps the project UUID private");
     assert_eq!(book.title, "Harbour");
     let chapters: Vec<_> = book.chapters.iter().map(|c| (c.id.as_str(), c.title.as_str())).collect();
     assert_eq!(chapters, [("chapter-1", "Port Calder"), ("the-admiralty", "The Admiralty")]);

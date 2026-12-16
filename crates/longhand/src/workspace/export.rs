@@ -11,12 +11,13 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::*;
 use longhand_core::export::archive::{self, ArchiveOptions};
-use longhand_core::manuscript::Book;
 use longhand_core::num::LossyFrom;
 
 use super::{Workspace, format_count};
 use crate::config::{self, Config, ConfigDir};
-use crate::export::{self, ArchiveDialog, DialogInit, Export, ExportArchive, ExportDialog, Request};
+use crate::export::{self, ArchiveDialog, DialogInit, Export, ExportArchive, ExportDialog, Proof};
+
+mod write;
 
 /// The project's folder for exports, listed in its `.gitignore`.
 pub(crate) const EXPORTS_DIR: &str = "exports";
@@ -55,7 +56,19 @@ impl Workspace {
                 window.close_dialog(cx);
                 this.open_settings(Some("export.contact"), true, window, cx);
             }
+            export::ExportEvent::SavePreset => {
+                dialog.read(cx).remember(&mut this.export_state, cx);
+                this.persist_ui_state(cx);
+                dialog.update(cx, |d, cx| {
+                    d.message = Some("Preset saved for this project on this device.".into());
+                    cx.notify();
+                });
+            }
         }).detach();
+        self.show_export(dialog, window, cx);
+    }
+
+    fn show_export(&mut self, dialog: Entity<ExportDialog>, window: &mut Window, cx: &mut Context<Self>) {
         self.export_dialog = Some(dialog.downgrade());
         let this = cx.entity().downgrade();
         let first = Cell::new(true);
@@ -66,7 +79,7 @@ impl Workspace {
             }
             let (this, content) = (this.clone(), dialog.clone());
             d.title("Export")
-                .w(px(840.))
+                .w(px(1100.).min(window.viewport_size().width - px(28.)))
                 .child(dialog.clone())
                 .footer(
                     DialogFooter::new()
@@ -74,11 +87,12 @@ impl Workspace {
                         .child(DialogAction::new().child(Button::new("export-ok").primary().label("Export…"))),
                 )
                 .on_ok(move |_, window, cx| {
+                    let Some(proof) = content.update(cx, |d, cx| d.confirmed(cx)) else { return false; };
                     // Close now, giving the focus back to where it was: the
                     // dialog's own close on OK does that only after its exit
                     // animation, and not at all with reduced motion.
                     window.close_dialog(cx);
-                    this.update(cx, |this, cx| this.export_from(&content, window, cx)).ok();
+                    this.update(cx, |this, cx| this.export_from(content.clone(), proof, window, cx)).ok();
                     false
                 })
         });
@@ -86,12 +100,12 @@ impl Workspace {
 
     /// What the Export dialog starts from: the writer's config, the
     /// project's `[export]`, the choices remembered, and every scene.
-    fn export_dialog_init(&self, cx: &App) -> longhand_core::Result<DialogInit> {
+    fn export_dialog_init(&self, cx: &Context<Self>) -> longhand_core::Result<DialogInit> {
         self.project.check_book_boundaries()?;
         let preview = |id: Option<&longhand_core::Slug>| -> longhand_core::Result<export::Preview> {
             let cover = self.project.book_cover(id).map(|c| (c.to_owned(), self.project.root().join(c)));
-            let book = Book::from_project(&self.project, id, &export::book_options(None))?;
-            Ok(export::Preview::new(&self.project, id.cloned(), book, cover))
+            let title = self.project.book_section(id)?.map_or(self.project.title(), |s| &s.title);
+            Ok(export::Preview { id: id.cloned(), title: title.to_owned(), cover })
         };
         let previews = if self.project.levels().manuscript().is_some() {
             self.project.manuscripts().map(|s| preview(Some(&s.id))).collect::<longhand_core::Result<_>>()?
@@ -99,6 +113,7 @@ impl Workspace {
             vec![preview(None)?]
         };
         Ok(DialogInit {
+            workspace: cx.entity().downgrade(),
             root: self.project.root().to_owned(),
             config: cx.global::<Config>().export.clone(),
             state: self.export_state.clone(),
@@ -110,14 +125,16 @@ impl Workspace {
     }
 
     /// Export as the dialog says: keep its settings, then ask for the file.
-    fn export_from(&mut self, dialog: &Entity<ExportDialog>, window: &mut Window, cx: &mut Context<Self>) {
-        let (request, changes, settings) = {
-            let dialog = dialog.read(cx);
-            dialog.remember(&mut self.export_state);
-            (dialog.request(cx), dialog.config_changes(cx), dialog.config(cx))
-        };
+    fn export_from(&mut self, dialog: Entity<ExportDialog>, proof: Proof, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings_changed(&dialog, cx) {
+            return self.refresh_export(dialog, window, cx);
+        }
+        dialog.read(cx).remember(&mut self.export_state, cx);
+        let changes = dialog.read(cx).config_changes(cx);
         self.export_dialog = None;
         if !changes.is_empty() {
+            let settings = dialog.read(cx).config(cx);
+            dialog.update(cx, |d, _| d.saved_config(settings.clone()));
             cx.global_mut::<Config>().export = settings;
             if let Some(dir) = cx.global::<ConfigDir>().0.clone()
                 && let Err(e) = config::save_settings(&dir, "export", changes)
@@ -125,14 +142,25 @@ impl Workspace {
                 self.report(format!("Your contact details weren't saved: {e}").into(), cx);
             }
         }
-        let title = match self.project.book_section(request.book_id.as_ref()) {
-            Ok(Some(book)) => book.title.as_str(),
-            Ok(None) => self.project.title(),
-            Err(e) => return self.report_error(e, cx),
-        };
-        let name = export::file_name(title, request.format.extension());
-        let extension = request.format.extension();
-        self.ask_for_file(name, extension, window, cx, move |this, path, cx| this.export_to(request, path, cx));
+        let extension = proof.request.format.extension();
+        let name = export::file_name(&proof.sample.book.title, extension);
+        self.ask_for_file(name, extension, window, cx, move |this, path, window, cx| {
+            this.export_to(dialog, proof, path, window, cx)
+        });
+    }
+
+    fn settings_changed(&self, dialog: &Entity<ExportDialog>, cx: &App) -> bool {
+        dialog.read(cx).settings_changed(&cx.global::<Config>().export, self.project.manifest.export.include)
+    }
+
+    fn refresh_export(&mut self, dialog: Entity<ExportDialog>, window: &mut Window, cx: &mut Context<Self>) {
+        match self.export_dialog_init(cx) {
+            Ok(init) => {
+                dialog.update(cx, |d, cx| d.reload(init, window, cx));
+                self.show_export(dialog, window, cx);
+            }
+            Err(e) => self.report_error(e, cx),
+        }
     }
 
     /// The system's save dialog in the folder exported to last (the
@@ -146,7 +174,7 @@ impl Workspace {
         extension: &'static str,
         window: &mut Window,
         cx: &mut Context<Self>,
-        then: impl FnOnce(&mut Self, PathBuf, &mut Context<Self>) + 'static,
+        then: impl FnOnce(&mut Self, PathBuf, &mut Window, &mut Context<Self>) + 'static,
     ) {
         let folder = self.export_folder();
         let path = cx.prompt_for_new_path(&folder, Some(&name));
@@ -163,7 +191,7 @@ impl Workspace {
             let full = export::with_extension(path.clone(), extension);
             let ask = full != path && full.exists();
             this.update_in(cx, |this, window, cx| {
-                if ask { this.confirm_replacing(full, window, cx, then) } else { then(this, full, cx) }
+                if ask { this.confirm_replacing(full, window, cx, then) } else { then(this, full, window, cx) }
             })
             .ok();
         })
@@ -176,7 +204,7 @@ impl Workspace {
         path: PathBuf,
         window: &mut Window,
         cx: &mut Context<Self>,
-        then: impl FnOnce(&mut Self, PathBuf, &mut Context<Self>) + 'static,
+        then: impl FnOnce(&mut Self, PathBuf, &mut Window, &mut Context<Self>) + 'static,
     ) {
         let title = format!("Replace “{}”?", file_name(&path));
         let folder = path.parent().map(|f| f.display().to_string()).unwrap_or_default();
@@ -187,9 +215,9 @@ impl Workspace {
         window.open_alert_dialog(cx, move |alert, _, _| {
             let (this, then) = (this.clone(), then.clone());
             alert.confirm().title(title.clone()).description(description.clone()).ok_text("Replace").on_ok(
-                move |_, _, cx| {
+                move |_, window, cx| {
                     if let Some((then, path)) = then.take() {
-                        this.update(cx, |this, cx| then(this, path, cx)).ok();
+                        this.update(cx, |this, cx| then(this, path, window, cx)).ok();
                     }
                     true
                 },
@@ -208,50 +236,6 @@ impl Workspace {
             eprintln!("longhand: {}: {e}", exports.display());
         }
         exports
-    }
-
-    /// Build the book now, from the saved project, and write it to `path`
-    /// on a background thread.
-    pub(super) fn export_to(&mut self, request: Request, path: PathBuf, cx: &mut Context<Self>) {
-        if !self.ready_to_export(cx) {
-            return;
-        }
-        let snapshot = match request.snapshot.as_ref().map(|name| self.prepare_snapshot(name, cx)).transpose() {
-            Ok(draft) => draft,
-            Err(e) => return self.report(format!("Export stopped. Couldn't snapshot the draft. {e}").into(), cx),
-        };
-        let book = match Book::for_reader(&self.project, request.book_id.as_ref(), &request.book_options(), request.highlights) {
-            Ok(book) => book,
-            Err(e) => return self.report_error(e, cx),
-        };
-        let words = book.word_count();
-        let name = file_name(&path);
-        let ignore = self.before_writing_to(&path, cx);
-        self.report_info(format!("Exporting {name}…").into(), None, cx);
-        let task = cx.background_spawn(async move {
-            ignore();
-            export::export(&request, &book, &path).map(|()| (path, snapshot.map(|s| s.record()).transpose()))
-        });
-        cx.spawn(async move |this, cx| {
-            let result = task.await;
-            this.update(cx, |this, cx| match result {
-                Ok((path, snapshot)) => {
-                    let mut message = format!("Exported {} words to {name}", format_count(words));
-                    match snapshot {
-                        Ok(Some((draft, outcome))) => {
-                            message.push_str(". ");
-                            message.push_str(&this.snapshot_saved(&draft, outcome, cx));
-                        }
-                        Ok(None) => {}
-                        Err(e) => return this.report(format!("{message}. Couldn't save the snapshot. {e}").into(), cx),
-                    }
-                    this.report_info(message.into(), Some(path.display().to_string().into()), cx);
-                }
-                Err(e) => this.report(format!("Couldn't export {name}: {e}").into(), cx),
-            })
-            .ok();
-        })
-        .detach();
     }
 
     /// Remember the folder of `path` for next time; returns what must run
@@ -308,7 +292,7 @@ impl Workspace {
         self.archive_dialog = None;
         self.export_state.archive_history = include_history;
         let name = export::file_name(self.project.title(), archive::EXTENSION);
-        self.ask_for_file(name, archive::EXTENSION, window, cx, move |this, path, cx| {
+        self.ask_for_file(name, archive::EXTENSION, window, cx, move |this, path, _, cx| {
             this.archive_to(path, include_history, cx)
         });
     }

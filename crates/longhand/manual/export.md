@@ -6,7 +6,9 @@ Your novel lives in the project as plain text, one file per scene. When it's tim
 ## The Export dialog
 <!-- keywords: compile, print, save as, publish, submit -->
 
-**Export…** ({workspace::Export}) opens the Export dialog. Choose the format on the left; its few options are on the right. **Export…** in the dialog (or `Enter`) then asks where to save the file, in your system's save dialog:
+**Export…** ({workspace::Export}) opens the Export dialog. Choose a format,
+set its options and check the preview. **Export…** in the dialog (or
+`Enter`) asks where to save the file.
 
 - The first time, it opens in the project's `exports/` folder. After that, it opens in the folder you exported to last.
 - The file is named after the novel's title, such as `Harbour.docx`. If you type a name without the extension, Longhand adds it, and asks before replacing a file that already has that name.
@@ -16,7 +18,9 @@ In a [series](structure.md#writing-a-series), check **Manuscript** before export
 Longhand saves both panes before exporting a manuscript or a project archive.
 It checks again after you choose a file. If a save fails or a file has
 changed on disk, export stops and the destination stays untouched. Resolve
-the problem in the pane with unsaved edits, then export again.
+the problem in the pane with unsaved edits, then export again. If the
+draft or settings changed since the preview, check the refreshed copy
+and choose **Export…** again.
 
 Export runs in the background so you can go on writing. When it's done,
 hover over the status bar message to see where the file is. A failed
@@ -28,6 +32,47 @@ by the status filter. The name appears in History only after a successful
 export. Leave the field blank to export without naming a draft.
 
 `Escape` closes the dialog without exporting. Longhand remembers the format you chose, and the PDF options, for the next time.
+
+### Submissions and reader copies
+<!-- keywords: agent, sample, chapter range, word limit, beta reader, preset, sent, record -->
+
+Export opens on **Manuscript**, with the whole book selected. Switch to
+**Submission** for a standard Word manuscript or **Beta reader** for a
+book PDF without a contact block. In builds without PDF support, Beta
+reader starts with draft formatting in Word. For a manuscript, clear
+**Include contact block** to leave your details off this copy.
+
+For the first three chapters up to 10,000 words, enter `1-3` in
+**Chapters** and `10000` in **Word limit**. You can also enter a list
+such as `1, 3-5`. Longhand uses the book’s chapter numbers and reading
+order. Clear either field to remove that limit.
+
+Longhand applies **Scenes** first, then stops at the last complete
+paragraph that fits. If the first paragraph is too long, raise or clear
+the limit. The count includes headings you wrote inside scenes. It
+excludes generated titles, breaks and footnotes, so it can differ from
+the status bar. Notes referenced in the sample travel with it.
+
+Check the opening, ending, any partial chapter and the scenes under
+**Included in reading order**. For PDF, wait for the pages and use
+**First**, the arrows or **Last** to look through them. Other formats
+show approximate layout because the reader controls pagination.
+
+**Save preset** keeps the format, styling, status filter, chapter
+numbers and limit for this project on this device. Submission and Beta
+reader remember their choices separately when you export. Check the
+numbers again after moving chapters or choosing a different book.
+
+Choose **Keep a record of this export** to save the sample with a
+[snapshot](files.md#snapshots-and-backups) of the whole project. The
+name is optional. The entry includes the exported passages, chapter
+order, settings and a fingerprint of the file. Your contact block
+stays out of the entry. Save a copy with contact details outside
+the project or in `exports/`. If recording fails after the file is
+written, **Retry recording** leaves that file alone.
+
+Export only writes a local file. After you send it, choose **Mark as
+sent** beside its entry in **Snapshots and backups…**.
 
 ### What is exported
 <!-- keywords: exclude, leave out -->
@@ -112,7 +157,11 @@ Under **Cover**, click **Choose…** to pick a JPEG, PNG, WebP or GIF. The same 
 ### Markdown
 <!-- keywords: plain text -->
 
-**Markdown** is the whole book in one plain-text file: the title, author and language at the top, each chapter as a `#` heading (or under its part's, as `##`), scene breaks as `* * *` by default, and your formatting as you wrote it. [Pandoc](https://pandoc.org) can turn it into almost any other format, for example `pandoc Harbour.md -o Harbour.html`.
+**Markdown** puts the selection in one plain-text file with the title,
+author and language at the top, each chapter as a `#` heading (or under
+its part, as `##`) and scene breaks as `* * *` by default.
+[Pandoc](https://pandoc.org) can turn it into almost any other format,
+for example `pandoc Harbour.md -o Harbour.html`.
 
 ## Export settings
 <!-- keywords: page size, legal name, title page -->
@@ -141,7 +190,8 @@ A project archive is the whole project folder in one file, ending in `.longhand`
 
 Then it asks where to save the archive, like an export, named after the novel (`Harbour.longhand`). The `exports/` folder is never included. If a folder in the project is a git repository of its own (reference material you cloned into `research/`, say), its files are included but its `.git` folder isn't.
 
-An archive includes ordinary files even if Git ignores them or Longhand
+An archive includes recorded exports and their text even without history.
+It includes ordinary files even if Git ignores them or Longhand
 holds them back for size. Check for private files before sharing it.
 Keep backups on a different drive. [Snapshots and backups](files.md#snapshots-and-backups)
 shows the last successful archive, where you saved it and any skipped files.

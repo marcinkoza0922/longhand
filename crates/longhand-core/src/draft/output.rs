@@ -7,6 +7,14 @@ use crate::manuscript::{Block, Inline};
 /// Remove private attributes before parsing. This also covers Markdown
 /// the manuscript reader preserves verbatim, e.g. a list or code block.
 pub(crate) fn reader_text(prose: &str, highlights: bool) -> std::borrow::Cow<'_, str> {
+    mapped_text(prose, highlights, None)
+}
+
+/// Remember how many source bytes each redaction replaced, so a passage
+/// in the reader's copy still points into the writer's original prose.
+pub(crate) fn mapped_text<'a>(
+    prose: &'a str, highlights: bool, offsets: Option<&mut Vec<(usize, usize)>>,
+) -> std::borrow::Cow<'a, str> {
     if highlights || !prose.contains("highlight=") {
         return prose.into();
     }
@@ -28,6 +36,13 @@ pub(crate) fn reader_text(prose: &str, highlights: bool) -> std::borrow::Cow<'_,
         }
     }
     edits.sort_by_key(|(range, _)| range.start);
+    if let Some(offsets) = offsets {
+        let mut removed = 0;
+        for (range, replacement) in &edits {
+            removed += range.len().saturating_sub(replacement.len());
+            offsets.push((range.end - removed, removed));
+        }
+    }
     let mut copy = std::borrow::Cow::Borrowed(prose);
     for (range, replacement) in edits.into_iter().rev() {
         copy.to_mut().replace_range(range, &replacement);

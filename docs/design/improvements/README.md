@@ -1,12 +1,11 @@
 # Improvements
 
-## Planned milestones 36 to 41
+## Planned milestones 37 to 41
 
 These are proposals. Each describes a writer’s task, the changes it needs
 and a way to check the result. The manual describes the released behavior
 and changes with the implementation.
 
-- [36 · Submissions](submissions.md) selects, previews and records a sample for an agent or reader.
 - [37 · Returned drafts](returned-drafts.md) brings comments and proposed edits from a returned DOCX into Review.
 - [38 · Renaming from the Codex](codex-renaming.md) offers changes to linked mentions when an entry’s name or aliases change.
 - [39 · Research and history](research-and-history.md) brings reference files into the binder and follows renamed files in History.
@@ -31,7 +30,7 @@ Try the [novelist’s review](novelist-review.md#how-to-decide-what-to-build)
 again with a new writer, a full draft and a two-book project. Watch where
 the writer hesitates over what will change or which book will go out.
 
-## Completed milestones 24 to 35
+## Completed milestones 24 to 36
 
 - [A novelist’s first week with Longhand](novelist-review.md) collects criticisms, suggested improvements and ways to test them.
 - [Reliability](reliability.md) (milestone 24, done) covers formatted edits, Office handoffs, export checks and project settings.
@@ -46,6 +45,7 @@ the writer hesitates over what will change or which book will go out.
 - [Draft formatting](draft-formatting.md) (milestone 33, done) covers character and paragraph formatting, reusable styles and what travels with the draft.
 - [Chapter and scene templates](chapter-and-scene-templates.md) (milestone 34, done) covers shared definitions, book defaults, chapter openings and scene markers.
 - [Revision progress](revision-progress.md) (milestone 35, done) counts a day spent cutting and reviewing.
+- [Submissions](submissions.md) (milestone 36, done) selects, previews and records a sample for an agent or reader.
 
 ## Milestones 18 to 23
 

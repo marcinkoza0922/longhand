@@ -97,6 +97,7 @@ prose, annotations and existing POVs.
 - Read retains the small clickable scene labels for editing. Export
   previews the first opening and distinct breaks for the chosen filter.
   Markdown puts two heading lines on one line and uses an HTML comment
-  containing the chapter ID for a hidden opening. EPUB and PDF keep the
+  for a hidden opening. [Submissions](submissions.md) removed the internal
+  chapter ID from this comment. EPUB and PDF keep the
   binder title for navigation when the heading is hidden. The draft
   options for Office and manuscript PDF share the same templates.

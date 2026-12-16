@@ -40,7 +40,7 @@ pub(super) fn write(book: &Book) -> String {
             Item::Chapter(chapter) => chapter,
         };
         if chapter.heading().is_empty() {
-            out.push_str(&format!("\n<!-- chapter {} -->\n", chapter.id));
+            out.push_str("\n<!-- chapter -->\n");
         } else if let Some(opening) = &chapter.opening {
             let text = heading_text(&inlines(&opening.inlines, &mut LineStart::Yes));
             out.push_str(&format!("\n{} {text}\n", "#".repeat(usize::from(chapter_level))));

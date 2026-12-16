@@ -4,9 +4,10 @@
 - [Import](import.md) covers Scrivener projects and the assisted split for DOCX, ODT and Markdown manuscripts.
 
 Export supports individual manuscripts and [draft styles](../improvements/draft-formatting.md)
-with [chapter and scene templates](../improvements/chapter-and-scene-templates.md).
+with [chapter and scene templates](../improvements/chapter-and-scene-templates.md)
+and [submissions](../improvements/submissions.md).
 The [planned milestones](../README.md#planned-milestones) add
-[submissions](../improvements/submissions.md), [returned drafts](../improvements/returned-drafts.md)
+[returned drafts](../improvements/returned-drafts.md)
 and [book layout](../improvements/book-layout.md).
 
 **Export**

@@ -176,6 +176,24 @@ pub struct ExportState {
     pub trim: Option<String>,
     /// The project archive includes the history.
     pub archive_history: bool,
+    pub submission: Option<ExportPreset>,
+    pub beta: Option<ExportPreset>,
+}
+
+/// No destination, name or contact text travels with these choices.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExportPreset {
+    pub format: String,
+    pub layout: String,
+    pub trim: String,
+    pub draft: bool,
+    pub highlights: bool,
+    pub contact: bool,
+    pub page: crate::config::PageConfig,
+    pub font: crate::config::FontConfig,
+    pub min_status: Option<longhand_core::scene::SceneStatus>,
+    pub chapters: String,
+    pub limit: String,
 }
 
 impl ExportState {

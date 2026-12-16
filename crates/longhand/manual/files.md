@@ -27,6 +27,7 @@ This version opens single novels in **format 4** and [series](structure.md#writi
 | `stats/sessions.jsonl` | Your writing sessions, one per line. |
 | `stats/reviews/<scene>.jsonl` | Dated decisions to [finish or reopen a review](revision.md#reviewing-a-scene), with the pass ID and a hash of the reviewed text. |
 | `snapshots.jsonl` | [Named drafts](#snapshots-and-backups), one per line, with each draft’s ID, date, commit and omitted files. |
+| `submissions/` | [Recorded exports](export.md#submissions-and-reader-copies), including the exported passages and the revision they came from. |
 | `exports/` | Files you exported (see [Import and export](export.md#the-exports-folder)). It is in `.gitignore`, so exports aren't versioned. |
 | `notes/` | Your [notes](notes.md), in Markdown or plain text, in folders as you like. |
 | `research/` | Reference material, in any format. Longhand creates this folder and versions what you put in it; **Add research…** copies files there (see [Adding research](#adding-research)). The app doesn't show it yet. |
@@ -194,6 +195,10 @@ Open **Snapshots and backups…** ({workspace::ShowSnapshots}) to find
 these drafts, newest first, even after they drop out of the last 1,000
 commits. Check the list of held-back and ignored files under each name.
 You’ll need another way to recover those files.
+
+For a [recorded export](export.md#submissions-and-reader-copies), check
+the book, chapters, word count and format. **Mark as sent** saves
+your confirmation and the time. Longhand never sends the file.
 
 - **Compare with current draft** saves your work, then groups added,
   moved, changed and removed scenes in reading order. Choose **Show diff**

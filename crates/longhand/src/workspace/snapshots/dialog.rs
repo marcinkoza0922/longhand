@@ -14,6 +14,24 @@ use super::{SaveSnapshot, ShowSnapshots, Workspace};
 use crate::bottom_panel::full_time;
 
 impl Workspace {
+    fn mark_sent(&mut self, draft: &Snapshot, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(vcs) = &self.vcs else { return self.report("Version control is unavailable.".into(), cx); };
+        let result = {
+            let mut vcs = vcs.lock().unwrap_or_else(|e| e.into_inner());
+            let author = vcs.author(&self.project.manifest.author);
+            vcs.confirm_sent(draft, &author, &self.project.manifest.versioning)
+        };
+        window.close_dialog(cx);
+        match result {
+            Ok(mut outcome) => {
+                outcome.held_back.clone_from(&self.held_back);
+                self.commit_finished(Ok(outcome), cx);
+                self.on_show_snapshots(&ShowSnapshots, window, cx);
+            }
+            Err(e) => self.report_error(e, cx),
+        }
+    }
+
     pub(in crate::workspace) fn on_show_snapshots(
         &mut self,
         _: &ShowSnapshots,
@@ -64,7 +82,7 @@ impl Workspace {
                 Ok(drafts) => {
                     if drafts.iter().any(|(_, available)| !available) {
                         content = content.child(div().text_color(danger).child(
-                            "Some drafts are unavailable. Archives without history keep names only. Open the original project or an archive with history."));
+                            "Some drafts are unavailable. Archives without history keep names and export records. Open the original project or an archive with history."));
                     }
                     for (draft, available) in drafts {
                         content = content.child(row(draft, *available, &this, cx));
@@ -154,6 +172,23 @@ fn row(draft: &Snapshot, available: bool, ws: &WeakEntity<Workspace>, cx: &App) 
     v_flex()
         .gap_1()
         .child(buttons)
+        .when_some(draft.submission.as_ref(), |row, export| {
+            let when = export.sent_at.map_or_else(|| "Exported · Sending unconfirmed".into(), |t| format!("Sent · {}", full_time(t)));
+            let mut detail = v_flex().gap_1().text_xs()
+                .child(format!("{when} · {} · {} · {} words · {}", export.title, export.preset, export.words, export.format.to_uppercase()))
+                .child(div().text_color(muted).child(format!("{}{}", export.chapters.join(" · "), if export.partial { " (partial)" } else { "" })));
+            if export.sent_at.is_none() {
+                let (ws, draft) = (ws.clone(), draft.clone());
+                detail = detail.child(h_flex().child(div().debug_selector(|| "mark-export-sent".into()).child(
+                    Button::new(SharedString::from(format!("sent-{id}"))).small().outline().label("Mark as sent")
+                        .tooltip("Confirm you sent this file yourself. Longhand sends nothing.")
+                        .on_click(move |_, window, cx| {
+                            // The workspace may have closed.
+                            ws.update(cx, |ws, cx| ws.mark_sent(&draft, window, cx)).ok();
+                        }))));
+            }
+            row.child(detail)
+        })
         .when(!draft.held_back.is_empty(), |row| {
             row.child(
                 div()
