@@ -20,7 +20,7 @@ every novel, so it is always clear which one a change affects.
 ## The dialog
 
 In a [series](../improvements/multiple-manuscripts.md), the footer selects
-project defaults or one manuscript. Only Byline, Cover and the Goals page
+project defaults or one manuscript. Byline, Cover, Goals and the list of templates to offer
 use that selection. Reset removes an override and restores inheritance.
 
 - A modal dialog over the window, titled "Project settings — *The Title*",
@@ -51,6 +51,7 @@ use that selection. Reset removes an override and restores inheritance.
   writer's Startup setting).
 - **Structure** (milestones 16 and 32): the levels above the scene, with presets
   ([Manuscript levels](../sections/manuscript-levels.md#changing-the-schema)).
+- [Templates](../improvements/chapter-and-scene-templates.md) previews and saves shared headings, first-scene choices, marker and POV defaults. Each manuscript can offer a different selection.
 - **Language**: Dialect · Dictionary (a list; the same words as "Add to
   dictionary") · Grammar rules: every Harper rule with a switch, its
   description, and whether it is on by default (writes `disabled_rules`

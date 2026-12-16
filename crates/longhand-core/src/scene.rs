@@ -26,6 +26,8 @@ pub struct SceneMeta {
     pub id: Slug,
     pub title: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<Slug>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pov: Option<Slug>,
     #[serde(default)]
     pub status: SceneStatus,
@@ -49,6 +51,7 @@ impl SceneMeta {
         Self {
             id,
             title: title.into(),
+            template: None,
             pov: None,
             status: SceneStatus::default(),
             synopsis: String::new(),

@@ -78,6 +78,8 @@ scenes = ["dockside", "customs-house"]
 - **Existing novels** aren't updated: `format` becomes 3, and older ones
   are refused, as for [format 2](codex.md#existing-novels).
 
+Format 7 adds an optional `template` key to a lowest-level section. It selects a [chapter template](../improvements/chapter-and-scene-templates.md) by ID and stays with that section during moves.
+
 ## Changing the schema
 
 Project settings has a **Structure** page: the levels in order, each with its

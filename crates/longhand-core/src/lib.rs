@@ -52,6 +52,7 @@ pub mod search;
 pub mod stats;
 pub mod story;
 pub mod structure;
+pub mod templates;
 pub mod text;
 pub mod vcs;
 

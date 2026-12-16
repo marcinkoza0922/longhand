@@ -4,7 +4,7 @@
 
 use super::{MANIFEST_FILE, Problem, check_file_unchanged, write_toml};
 use crate::levels::{Level, Levels};
-use crate::manifest::{FORMAT_VERSION, SERIES_FORMAT, SINGLE_FORMAT};
+use crate::manifest::{DRAFT_FORMAT, SERIES_FORMAT, SINGLE_FORMAT};
 use crate::structure::moves::no_section;
 use crate::structure::schema::{LevelChange, Reshaped};
 use crate::structure::{STRUCTURE_FILE, Section, Structure};
@@ -173,12 +173,16 @@ impl Project {
     /// Write `structure`, and have it in memory once it is written.
     pub(super) fn set_structure(&mut self, structure: Structure) -> Result<()> {
         structure.validate()?;
+        if structure.sections.iter().any(|s| s.template.is_some()) {
+            self.ensure_format(crate::manifest::FORMAT_VERSION)?;
+        }
         let path = self.root.join(STRUCTURE_FILE);
         write_toml(&path, &structure, "structure")?;
         self.structure = structure;
         self.problems.retain(|p| p.path != path);
         let mistakes = self.structure_problems();
         self.problems.extend(mistakes);
+        self.check_templates();
         Ok(())
     }
 
@@ -197,6 +201,7 @@ impl Project {
         self.problems.retain(|p| !before.contains(p));
         let now = self.structure_problems();
         self.problems.extend(now);
+        self.check_templates();
     }
 
     /// What `change` to the levels would come to, changing nothing.
@@ -295,17 +300,18 @@ fn with_levels(text: &str, levels: &Levels) -> std::result::Result<String, toml_
     let tables: ArrayOfTables = levels.iter().map(table).collect();
     let mut implicit = Table::new();
     implicit.set_implicit(true);
-    let version = if doc.get("format").and_then(Item::as_integer) == Some(i64::from(FORMAT_VERSION)) {
-        FORMAT_VERSION
+    let version = if let Some(current) = doc.get("format").and_then(Item::as_integer)
+        && current >= i64::from(DRAFT_FORMAT) {
+        current
     } else if levels.manuscript().is_some() {
-        SERIES_FORMAT
+        i64::from(SERIES_FORMAT)
     } else {
-        SINGLE_FORMAT
+        i64::from(SINGLE_FORMAT)
     };
     if let Some(old) = doc.get_mut("format").and_then(Item::as_value_mut)
-        && old.as_integer() != Some(i64::from(version))
+        && old.as_integer() != Some(version)
     {
-        let mut value = toml_edit::Value::from(i64::from(version));
+        let mut value = toml_edit::Value::from(version);
         *value.decor_mut() = old.decor().clone();
         *old = value;
     }

@@ -1,5 +1,9 @@
 # Export
 
+## Chapter and scene templates
+
+[Templates](../improvements/chapter-and-scene-templates.md) resolve a visible opening separately from the binder title and a marker on each incoming scene. Read and the export preview use the same resolver. Each writer emits a break only between written scenes, keeping breaks within the prose independent. Standard manuscripts use the binder title and centered `#`. Draft DOCX, ODT and manuscript PDF join EPUB, Markdown and book PDF in using the template choices.
+
 ## Draft formatting
 
 Resolve [draft styles](../file-formats/scenes.md#draft-formatting)
@@ -30,8 +34,8 @@ an upper level only if it is `in_book`
 ([Manuscript levels](../sections/manuscript-levels.md#export-and-import)).
 Scenes outside the structure are never exported. A **status filter**
 leaves out scenes below a status (default: none left out; "Final only",
-"Revised and up" are the common choices). Chapter titles are headings;
-scene titles are not exported (they are the writer's labels), and
+"Revised and up" are the common choices). The default heading is the chapter title.
+Scene titles are not exported (they are the writer's labels), and
 consecutive scenes of a chapter are separated by a scene break. Synopses,
 annotations, revision marks and story records are never exported.
 
@@ -113,11 +117,8 @@ manuscript formats links to the writer's Settings.
   embedded. Two layouts: **Book** (a reading copy: 5.5 × 8.5 in or A5,
   Libertinus Serif, running heads, chapter openings on a new page) and
   **Manuscript** (the DOCX layout above, in Courier Prime, OFL, bundled).
-  Typst is a large dependency (about 135 crates the tree doesn't have) and
-  its embedding API changes with every minor release, so it lives in its
-  own crate, `longhand-pdf`, which the app uses behind the `pdf` cargo
-  feature (on by default). `longhand-core` and `longhand-mcp` never build
-  it. Without the feature the dialog doesn't offer PDF.
+  Only the app builds `longhand-pdf`, behind the default `pdf` feature.
+  Disabling it removes PDF from the dialog.
 
 *Project archive.* "Export project archive…" (`workspace::ExportArchive`)
 zips the project folder into `<Title>.longhand`: the files under one
@@ -137,22 +138,12 @@ it. On Linux only, for now; other systems are for packaging.
 
 *Agents.* No MCP tools for import and export in this milestone.
 
-*Testing.* Writers have golden tests over a small `Book` (the XML parts
-compared after normalizing). Opt-in tests (`#[ignore]`d) open the files
-in real readers when they're installed, to catch files that are
-well-formed but rejected or laid out wrongly: WordCraft (`wordcraft-cli`
-validates the DOCX, reads both manuscripts and renders their pages) and
-LibreOffice (converts both to PDF) for DOCX and ODT; epubcheck and
-calibre's Check Book (`calibre-debug`) for EPUB; PDFCraft (`pdfcraft-cli
-check`) for PDF. They're in `longhand_core::export::external_checks` and
-`longhand-pdf`'s tests: `cargo nextest run --run-ignored only
-external_checks` (and `pdfcraft`). A missing tool is skipped with a note;
-`LONGHAND_REQUIRE_CHECKERS=1` makes it fail, and `LONGHAND_EXPORT_KEEP`
-keeps the files and renders. The sample project gets a footnote, a centered
-block, small caps and a block quote; `cargo xtask` gains `export
-<format>` (export the sample headlessly, for looking at the files) and
-fixtures for imports: a small Scrivener 3 and Scrivener 2 project and a
-DOCX, made by hand.
+*Testing.* Golden tests compare normalized XML for a small `Book`.
+Run `cargo nextest run --run-ignored only external_checks pdfcraft` to
+check Office files with WordCraft and LibreOffice, EPUBs with epubcheck
+and calibre, and PDFs with PDFCraft. Set `LONGHAND_REQUIRE_CHECKERS=1`
+to fail on missing tools or `LONGHAND_EXPORT_KEEP` to keep the files
+and renders. Use `cargo xtask export <format>` to export the sample.
 
 **Settled while building it (milestone 8).**
 

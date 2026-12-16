@@ -16,6 +16,8 @@ use crate::scene::SceneStatus;
 use crate::{Project, Slug};
 
 mod parse;
+mod opening;
+pub use opening::Opening;
 
 /// The book to export.
 #[derive(Debug, Clone, PartialEq)]
@@ -43,6 +45,7 @@ pub struct Book {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Chapter {
+    pub opening: Option<Opening>,
     pub id: Slug,
     pub title: String,
     pub scenes: Vec<Scene>,
@@ -78,6 +81,8 @@ impl Chapter {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Scene {
+    /// Override between scenes. None uses the book marker, Some("") leaves space.
+    pub marker: Option<String>,
     pub id: Slug,
     /// The writer's label; not exported as a heading.
     pub title: String,
@@ -203,6 +208,7 @@ impl Book {
         // The level of each division, as its place in the schema.
         let mut depths: Vec<usize> = Vec::new();
         for chapter in sections {
+            let template = project.template(crate::templates::Kind::Chapter, manuscript, chapter.template.as_ref());
             let mut scenes = Vec::new();
             for id in &chapter.scenes {
                 let Some(file) = project.scene(id) else { continue };
@@ -224,6 +230,7 @@ impl Book {
                 let mut blocks = content.blocks;
                 renumber_notes(&mut blocks, offset);
                 scenes.push(Scene {
+                    marker: project.scene_marker(template, manuscript, meta).map(str::to_owned),
                     id: id.clone(),
                     title: meta.title.clone(),
                     status: meta.status,
@@ -232,7 +239,9 @@ impl Book {
                 });
             }
             if !scenes.is_empty() {
-                book.chapters.push(Chapter { id: chapter.id.clone(), title: chapter.title.clone(), scenes });
+                let first = scenes.iter().find(|s| !s.blocks.is_empty()).map(|s| &s.id);
+                let opening = project.chapter_opening(chapter, first, highlights);
+                book.chapters.push(Chapter { opening, id: chapter.id.clone(), title: chapter.title.clone(), scenes });
                 let end = book.chapters.len();
                 for section in project.structure.ancestors(&chapter.id) {
                     let levels = project.levels();

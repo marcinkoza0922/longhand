@@ -129,6 +129,7 @@ impl Workspace {
                 let finding = |item: &BinderRef| name == "workspace::DeleteItem" && matches!(item, BinderRef::Finding(_));
                 (target().is_some_and(|item| self.can_be_renamed(&item) || finding(&item)), "on an item of the binder")
             }
+            "workspace::ChangeTemplate" => (self.template_target(cx).is_some(), "on a chapter or scene"),
             "workspace::ChangeItemId" => {
                 let has_id = |item: &BinderRef| {
                     self.can_be_renamed(item)

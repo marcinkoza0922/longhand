@@ -8,6 +8,7 @@
 
 mod levels;
 mod source;
+mod templates;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -85,7 +86,9 @@ impl Workspace {
         self.save_now(cx);
         let remote = remote::remote_url(self.project.root()).ok().flatten();
         let books = cx.new(|cx| SelectState::new(Vec::<BookChoice>::new(), None, window, cx));
-        let source = Rc::new(NovelSource::new(cx.entity().downgrade(), remote, books.clone()));
+        let workspace = cx.entity().downgrade();
+        let templates = cx.new(|cx| templates::Page::new(workspace.clone(), books.clone(), cx));
+        let source = Rc::new(NovelSource::new(workspace, remote, books.clone(), templates));
         let title = dialog_title(self.project.title());
         let view = cx.new(|cx| {
             cx.observe(&books, |_, _, cx| cx.notify()).detach();
@@ -134,7 +137,7 @@ impl Workspace {
             }
             let scope = series.then(|| {
                 h_flex().gap_2().flex_1().text_xs()
-                    .child("Byline, cover and goals")
+                    .child("Byline, cover, goals and templates")
                     .child(div().w(px(220.)).debug_selector(|| "settings-manuscript".into()).child(Select::new(&books).small().menu_width(px(300.))))
                     .child("Reset a book’s value to use the project default.")
             });
@@ -201,6 +204,7 @@ impl Workspace {
         match section {
             "language" => self.language_changed(cx),
             "goals" | "manuscript" => self.refresh_progress(cx),
+            "export" if key == "export.scene_break" => self.refresh_styles(cx),
             "timeline" => self.story_changed(cx),
             // Read when they are used: opening the project, exporting,
             // adding research. The title and author are drawn from the project.

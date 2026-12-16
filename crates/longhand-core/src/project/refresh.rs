@@ -216,6 +216,7 @@ impl Project {
         self.refresh_notes(&mut changes);
         changes.proposals = self.disk.proposals_changed(&self.root.join(crate::proposal::PROPOSALS_DIR));
         self.disk.finish();
+        self.check_templates();
         changes
     }
 

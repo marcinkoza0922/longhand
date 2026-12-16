@@ -19,6 +19,8 @@ use crate::config::{Config, ConfigDir};
 
 /// A settings file, for a settings view.
 pub trait SettingsSource {
+    fn templates(&self) -> Option<gpui_kit::AnyElement> { None }
+
     fn project_root(&self, _: &App) -> Option<PathBuf> {
         None
     }

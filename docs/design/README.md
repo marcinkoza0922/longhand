@@ -56,13 +56,12 @@ All interview questions are resolved. Known technical risks are listed under
 
 ## Planned milestones
 
-Milestones 0 to 33 are complete. Start with chapter and scene templates
-in milestone 34. The [order of work](improvements/README.md#order-of-work)
+Milestones 0 to 34 are complete. Start with revision progress
+in milestone 35. The [order of work](improvements/README.md#order-of-work)
 shows which later milestones can move independently.
 
 | # | Milestone | What the writer can do |
 |---|---|---|
-| 34 | [Chapter and scene templates](improvements/chapter-and-scene-templates.md) | Choose chapter headings and scene breaks, including styles for different points of view. |
 | 35 | [Revision progress](improvements/revision-progress.md) | Count scenes reviewed, findings resolved and words cut. |
 | 36 | [Submissions](improvements/submissions.md) | Preview a sample by chapter or word limit, save presets and record what went out. |
 | 37 | [Returned drafts](improvements/returned-drafts.md) | Compare a returned DOCX with the draft sent and review comments and edits against the current prose. |
@@ -112,3 +111,4 @@ Deferrals describe the position at the time.
 | 31 | Snapshots and backups | Name a draft in History or Export, compare it, open an independent copy and check local saves, archives and pushes ([Snapshots and backups](improvements/snapshots-and-backups.md)) — *done* |
 | 32 | One project, several manuscripts | An optional manuscript role for series, per-book planning, counts, imports, exports and overrides with a shared Codex ([One project, several manuscripts](improvements/multiple-manuscripts.md)) — *done* |
 | 33 | Draft formatting | Character and paragraph formatting, reusable project styles, private highlights and styled exports ([Draft formatting](improvements/draft-formatting.md)) — *done* |
+| 34 | Chapter and scene templates | Per-book choices, POV defaults, styled headings and scene breaks in Read and export ([Chapter and scene templates](improvements/chapter-and-scene-templates.md)) — *done* |

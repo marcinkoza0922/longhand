@@ -245,6 +245,7 @@ impl Workspace {
         let [manuscript, codex] = crate::theme::section_colors(cx);
         let adding = self.adding();
         let empty_types = self.show_empty_types;
+        let chapters: std::collections::HashSet<_> = self.project.chapters().map(|s| s.id.clone()).collect();
         let selected_in_view = self.manuscript().and_then(|_| self.pane.story_selection.clone());
         let this = cx.entity().downgrade();
         v_flex()
@@ -363,7 +364,7 @@ impl Workspace {
                     // Right-clicking a row selects it, so the actions apply to it.
                     binder.update(cx, |tree, cx| tree.set_selected_index(Some(ix), cx));
                     let menu = menu.action_context(menu_target.clone());
-                    row_menu(menu, &entry.item().id, &levels, empty_types)
+                    row_menu(menu, &entry.item().id, &levels, empty_types, &chapters)
                 }),
                 cx,
             ))

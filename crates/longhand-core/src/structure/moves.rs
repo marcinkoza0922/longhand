@@ -109,7 +109,7 @@ impl Structure {
         };
         let id = self.new_id(title, level);
         let section =
-            Section { level: level.clone(), id: id.clone(), parent: None, title: title.to_owned(), scenes: Vec::new() };
+            Section { template: None, level: level.clone(), id: id.clone(), parent: None, title: title.to_owned(), scenes: Vec::new() };
         self.insert(place, vec![section]);
         Ok(id)
     }
@@ -119,7 +119,7 @@ impl Structure {
     pub(crate) fn append_section(&mut self, level: &Slug, title: &str, into: Option<&Slug>) -> Slug {
         let id = self.new_id(title, level);
         let (level, parent) = (level.clone(), into.cloned());
-        self.sections.push(Section { level, id: id.clone(), parent, title: title.to_owned(), scenes: Vec::new() });
+        self.sections.push(Section { template: None, level, id: id.clone(), parent, title: title.to_owned(), scenes: Vec::new() });
         self.arrange();
         id
     }

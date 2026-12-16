@@ -38,7 +38,7 @@ fn prose(n: usize) -> Block {
 }
 
 fn scene(id: &str, blocks: Vec<Block>) -> Scene {
-    Scene { id: Slug::new(id).unwrap(), title: id.to_owned(), status: SceneStatus::Draft, blocks, words: 1250 }
+    Scene { marker: None, id: Slug::new(id).unwrap(), title: id.to_owned(), status: SceneStatus::Draft, blocks, words: 1250 }
 }
 
 /// Three chapters of several scenes, using every block and inline kind.
@@ -79,12 +79,13 @@ fn sample() -> Book {
         divisions: Vec::new(),
         chapters: vec![
             Chapter {
+                opening: None,
                 id: Slug::new("arrival").unwrap(),
                 title: "Arrival".into(),
                 scenes: vec![scene("letter", first), scene("dock", second)],
             },
-            Chapter { id: Slug::new("the-log").unwrap(), title: "The Log".into(), scenes: vec![scene("log", third)] },
-            Chapter { id: Slug::new("storm").unwrap(), title: "Storm".into(), scenes: vec![scene("storm", fourth)] },
+            Chapter { opening: None, id: Slug::new("the-log").unwrap(), title: "The Log".into(), scenes: vec![scene("log", third)] },
+            Chapter { opening: None, id: Slug::new("storm").unwrap(), title: "Storm".into(), scenes: vec![scene("storm", fourth)] },
         ],
         notes: vec![
             Note {

@@ -58,7 +58,7 @@ required = true
   against a file with a role exported both manuscripts together. Choosing
   the role writes format 5, which that reader refuses. Returning to one
   book writes format 4 again. Projects with [draft formatting](draft-formatting.md)
-  stay at format 6 through either change. Opening a project never converts it.
+  keep format 6 or the higher template format through either change. Opening a project never converts it.
 
 ## Where book boundaries matter
 

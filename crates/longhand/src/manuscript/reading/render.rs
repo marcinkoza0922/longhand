@@ -20,13 +20,34 @@ const PADDING: f32 = crate::editor::TEXT_PADDING;
 impl ReadingView {
     fn render_row(&mut self, ix: usize, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let row = match self.rows.get(ix).cloned() {
-            Some(Row::Section { title, depth }) => {
-                let title = div().debug_selector(|| format!("reading-section-{title}")).font_semibold().child(title);
+            Some(Row::Section { title, depth, style }) => {
+                let label = div().debug_selector(|| format!("reading-section-{title}"));
                 let size = prose_size(cx).0;
-                let title = title.text_size(if depth == 0 { size * 1.7 } else { size * 1.35 });
-                div().pt_8().pb_4().text_center().child(title).into_any_element()
+                let size = if depth == 0 { size * 1.7 } else { size * 1.35 };
+                if title.trim().is_empty() {
+                    div().pt_8().into_any_element()
+                } else if let Some(p) = style {
+                    use crate::editor::draft;
+                    let text = StyledText::new(title.clone()).with_highlights([(0..title.len(), draft::highlight(&p, cx))]);
+                    let styled = label.font_family(draft::face(&p, cx).0)
+                        .text_size(p.number("size").map_or(size, |n| px(n * draft::point(cx))))
+                        .line_height(relative(p.number("line").unwrap_or(1.3)))
+                        .pt(px(p.number("above").unwrap_or_default() * draft::point(cx)))
+                        .pb(px(p.number("below").unwrap_or_default() * draft::point(cx)))
+                        .child(text);
+                    let styled = match p.get("align") {
+                        Some("left" | "justify") => styled.text_left(),
+                        Some("right") => styled.text_right(),
+                        _ => styled.text_center(),
+                    };
+                    div().pt_8().pb_4().child(styled).into_any_element()
+                } else {
+                    label.text_size(size).font_semibold().pt_8().pb_4().text_center().child(title).into_any_element()
+                }
             }
-            Some(Row::Scene { scene, first }) => self.render_scene_title(scene, first, cx),
+            Some(Row::Scene { scene, marker }) => v_flex()
+                .children(marker.map(|mark| div().py_4().text_center().child(mark)))
+                .child(self.render_scene_title(scene, cx)).into_any_element(),
             Some(Row::Text { scene, block }) => {
                 let blocks = self.scenes.get(scene).map(|scene| scene.blocks.clone());
                 match blocks.as_ref().and_then(|blocks| blocks.get(block)) {
@@ -46,12 +67,11 @@ impl ReadingView {
     }
 
     /// A scene's title, small and quiet: it isn't in the book.
-    fn render_scene_title(&self, ix: usize, first: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn render_scene_title(&self, ix: usize, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let Some(scene) = self.scenes.get(ix) else { return div().into_any_element() };
         let id = scene.id.clone();
         div()
-            .when(!first, |this| this.pt_8())
             .pb_3()
             .flex()
             .justify_center()

@@ -14,7 +14,7 @@ pub(in crate::export) fn sample_book() -> Book {
         Block::Paragraph(content)
     }
     fn scene(id: &str, blocks: Vec<Block>, words: usize) -> Scene {
-        Scene { id: crate::Slug::new(id).unwrap(), title: id.into(), status: SceneStatus::Draft, blocks, words }
+        Scene { marker: None, id: crate::Slug::new(id).unwrap(), title: id.into(), status: SceneStatus::Draft, blocks, words }
     }
 
     let one = vec![
@@ -60,11 +60,13 @@ pub(in crate::export) fn sample_book() -> Book {
         scene_break: "* * *".into(),
         chapters: vec![
             Chapter {
+                opening: None,
                 id: crate::Slug::new("one").unwrap(),
                 title: "Chapter One".into(),
                 scenes: vec![scene("arrival", one, 84_000), scene("gull", two, 210)],
             },
             Chapter {
+                opening: None,
                 id: crate::Slug::new("two").unwrap(),
                 title: "Chapter <Two>".into(),
                 scenes: vec![scene("later", three, 4)],

@@ -23,8 +23,8 @@ pub(super) fn write(book: &Book) -> String {
     out.push_str(&format!("lang: {}\n", yaml_string(&book.language)));
     out.push_str("---\n");
 
-    let scene_break = scene_break(&book.scene_break);
-    let dialect = Dialect { scene_break: &scene_break, above: usize::from(book.chapter_level() - 1) };
+    let default_break = scene_break(&book.scene_break);
+    let dialect = Dialect { scene_break: &default_break, above: usize::from(book.chapter_level() - 1) };
     let chapter_level = book.chapter_level();
     let title = |out: &mut String, level: u8, title: &str| {
         out.push_str(&format!("\n{} ", "#".repeat(usize::from(level.min(6)))));
@@ -39,11 +39,22 @@ pub(super) fn write(book: &Book) -> String {
             }
             Item::Chapter(chapter) => chapter,
         };
-        title(&mut out, chapter_level, &chapter.title);
+        if chapter.heading().is_empty() {
+            out.push_str(&format!("\n<!-- chapter {} -->\n", chapter.id));
+        } else if let Some(opening) = &chapter.opening {
+            let text = heading_text(&inlines(&opening.inlines, &mut LineStart::Yes));
+            out.push_str(&format!("\n{} {text}\n", "#".repeat(usize::from(chapter_level))));
+        } else {
+            title(&mut out, chapter_level, &chapter.title);
+        }
         for (i, scene) in chapter.written_scenes().enumerate() {
             if i > 0 {
                 out.push('\n');
-                out.push_str(&scene_break);
+                match scene.marker.as_deref() {
+                    Some("") => out.push_str("&nbsp;"),
+                    Some(mark) => out.push_str(&scene_break(mark)),
+                    None => out.push_str(&default_break),
+                }
                 out.push('\n');
             }
             for block in scene.blocks.iter().map(|b| block(b, &dialect)).filter(|b| !b.is_empty()) {

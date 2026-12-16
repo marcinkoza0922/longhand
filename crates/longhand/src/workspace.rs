@@ -12,10 +12,9 @@ use longhand_core::vcs::{HeldBack, Vcs};
 use longhand_core::{Project, Slug};
 
 use crate::codex::{self as codex_data, Cards};
-use crate::binder;
+use crate::{binder, inspector::Inspector};
 use crate::bottom_panel::{self, BottomPanel};
 use crate::editor::{SceneEditor, ViewMode};
-use crate::inspector::Inspector;
 use crate::ui_state::{Layout, LayoutState, UiStateStore};
 use crate::zoom::Zoom;
 use commit::CommitState;
@@ -43,6 +42,7 @@ actions!(
         FocusEditor,
         RenameItem,
         ChangeItemId,
+        ChangeTemplate,
         MoveItemUp,
         MoveItemDown,
         DeleteItem,
@@ -473,6 +473,7 @@ mod story;
 mod story_doc;
 mod story_info;
 mod structure;
+mod templates;
 mod themes;
 mod views;
 mod writing;
@@ -481,8 +482,7 @@ pub use findings::{AddToFinding, DeleteFinding, DismissFinding, NewFinding, Reop
 pub use history::{RestoreVersion, ShowHistory, UndoAgentTask};
 pub use manual::{KeyboardReference, pick_manual_section};
 pub use manuscript_doc::{OpenCorkboard, OpenOutline, OpenReading};
-pub use notes::{MoveNote, MoveToCodex, MoveToNotes, SetNoteTemplate};
-pub use notes::SendSelectionToNotes;
+pub use notes::{MoveNote, MoveToCodex, MoveToNotes, SendSelectionToNotes, SetNoteTemplate};
 pub use cuts::MoveToCuts;
 pub use reminders::NextTime;
 pub use novel_settings::OpenNovelSettings;

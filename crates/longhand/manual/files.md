@@ -5,7 +5,7 @@ A Longhand project is an ordinary folder of text files. Everything that
 matters is in it, in formats you can read and edit with any text editor,
 and Longhand keeps it all under version control so nothing is lost.
 
-This version opens single novels in **format 4** and [series](structure.md#writing-a-series) in **format 5**. Both use HTML scenes. The first time you save [draft formatting](writing.md#draft-formatting) or create a style, Longhand switches the project to **format 6**. This includes formatting brought in by paste or import. Older versions cannot open it. Opening a project or changing your screen font leaves the format alone. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
+This version opens single novels in **format 4** and [series](structure.md#writing-a-series) in **format 5**. Both use HTML scenes. The first time you save [draft formatting](writing.md#draft-formatting) or create a style, Longhand switches the project to **format 6**. This includes formatting brought in by paste or import. Older versions cannot open it. Saving [chapter and scene templates](structure.md#templates) or explicit assignments uses **format 7**. It includes the features of format 6 and stays at 7 when you edit styles or restructure the book. Opening a project or changing your screen font leaves the format alone. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
 
 ## The project folder
 <!-- keywords: folder structure, directory layout, where is my novel saved -->

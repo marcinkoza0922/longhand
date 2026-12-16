@@ -93,14 +93,13 @@ impl Project {
 
     pub(super) fn ensure_draft_format(&mut self, prose: &str) -> Result<()> {
         if !crate::draft::spans(prose).is_empty() {
-            self.upgrade_draft_format()?;
+            self.ensure_format(crate::manifest::DRAFT_FORMAT)?;
         }
         Ok(())
     }
 
-    fn upgrade_draft_format(&mut self) -> Result<()> {
-        let version = crate::manifest::FORMAT_VERSION;
-        if self.manifest.format == version {
+    pub(super) fn ensure_format(&mut self, version: u32) -> Result<()> {
+        if self.manifest.format >= version {
             return Ok(());
         }
         let (text, _) = self.read_current_manifest()?;
@@ -125,12 +124,13 @@ impl Project {
         if !crate::draft::validate(&styles) {
             return Err(Error::Invalid("Check the style name and formatting".into()));
         }
-        self.upgrade_draft_format()?;
+        self.ensure_format(crate::manifest::DRAFT_FORMAT)?;
         self.change_section("styles", |m| &m.styles, &styles)
     }
 
     pub fn style_uses(&self, id: &str) -> usize {
-        self.scenes().map(|(_, scene)| crate::draft::uses(scene.prose(), id)).sum()
+        let prose: usize = self.scenes().map(|(_, scene)| crate::draft::uses(scene.prose(), id)).sum();
+        prose + self.manifest.templates.chapters.iter().filter(|t| t.style.as_deref() == Some(id)).count()
     }
 
     /// Replace `longhand.toml` with `text` (Novel settings change one key
@@ -141,8 +141,8 @@ impl Project {
         let path = self.root.join(MANIFEST_FILE);
         let manifest: Manifest = toml::from_str(text).map_err(|e| Error::parse(&path, e))?;
         manifest.check_format()?;
-        if self.manifest.format == crate::manifest::FORMAT_VERSION && manifest.format != self.manifest.format {
-            return Err(Error::Invalid("Cannot downgrade a draft with styles".into()));
+        if self.manifest.format >= crate::manifest::DRAFT_FORMAT && manifest.format < self.manifest.format {
+            return Err(Error::Invalid("Cannot downgrade a draft with styles or templates".into()));
         }
         if manifest.id != self.manifest.id {
             return Err(Error::Invalid(format!("{}: the project's id can't change", path.display())));

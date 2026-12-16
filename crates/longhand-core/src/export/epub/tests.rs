@@ -30,13 +30,14 @@ fn para(content: Vec<Inline>) -> Block {
 }
 
 fn scene(id: &str, blocks: Vec<Block>) -> Scene {
-    Scene { id: Slug::new(id).unwrap(), title: format!("Scene {id}"), status: SceneStatus::Draft, blocks, words: 10 }
+    Scene { marker: None, id: Slug::new(id).unwrap(), title: format!("Scene {id}"), status: SceneStatus::Draft, blocks, words: 10 }
 }
 
 /// A book using every block and inline kind, with markup-like text
 /// everywhere to check the escaping, and notes in two chapters.
 fn sample_book() -> Book {
     let one = Chapter {
+        opening: None,
         id: Slug::new("arrival").unwrap(),
         title: "Arrival & <Departure>".into(),
         scenes: vec![
@@ -71,6 +72,7 @@ fn sample_book() -> Book {
         ],
     };
     let two = Chapter {
+        opening: None,
         id: Slug::new("open-water").unwrap(),
         title: String::new(),
         scenes: vec![scene(

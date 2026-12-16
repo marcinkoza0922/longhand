@@ -112,6 +112,9 @@ POV, Synopsis, Goal, Words, Time and Threads.
 The scenes of a chapter, a part or the whole novel on one page, as in
 Rendered, each under its title in small, quiet letters (parts and chapters
 have proper ones).
+[Chapter and scene templates](../../improvements/chapter-and-scene-templates.md)
+control the heading and the marker before each subsequent written scene.
+Read keeps empty scene labels available for editing.
 
 - A double-click edits a scene at that word, `Enter` at the paragraph at the
   top of the page. Clicking a scene title edits from its beginning.

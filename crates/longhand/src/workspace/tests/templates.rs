@@ -1,0 +1,106 @@
+//! The actual keyboard and settings paths to shared templates.
+
+use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext};
+use longhand_core::templates::{Heading, Kind, Template};
+use longhand_core::{Project, Slug};
+
+use super::setup_with_root;
+use crate::workspace::{ChangeTemplate, NewSection};
+
+fn slug(s: &str) -> Slug {
+    Slug::new(s).unwrap()
+}
+
+fn both(p: &mut Project) {
+    let scene =
+        Template { id: slug("star"), name: "Starlight".into(), marker: Some("★".into()), ..Default::default() };
+    let chapter = Template {
+        id: slug("sky"),
+        name: "Sky".into(),
+        heading: Heading::Both,
+        first_scene: Some(scene.id.clone()),
+        ..Default::default()
+    };
+    p.save_template(Kind::Chapter, Some(chapter), None, vec![]).unwrap();
+    p.save_template(Kind::Scene, Some(scene), None, vec![]).unwrap();
+}
+
+#[gpui::test]
+fn escape_cancels_both_commands_and_a_chapter_asks_only_once(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    ws.update(cx, |ws, _| both(&mut ws.project));
+    let before = Project::open(&root).unwrap().structure;
+    cx.simulate_keystrokes("ctrl-n escape");
+    cx.run_until_parked();
+    cx.dispatch_action(NewSection);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(Project::open(&root).unwrap().structure, before);
+    cx.dispatch_action(NewSection);
+    cx.run_until_parked();
+    cx.simulate_input("Sky");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let p = Project::open(&root).unwrap();
+    let chapter = p.structure.sections.last().unwrap();
+    assert_eq!(chapter.template, Some(slug("sky")));
+    assert_eq!(p.scene(&chapter.scenes[0]).unwrap().meta().template, Some(slug("star")));
+    cx.simulate_input("Visible.");
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    cx.dispatch_action(ChangeTemplate);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let saved = Project::open(&root).unwrap();
+    let file = saved.scene(&chapter.scenes[0]).unwrap();
+    assert_eq!(file.prose(), "Visible.");
+    assert_eq!(file.meta().template, None);
+    cx.simulate_keystrokes("ctrl-n");
+    cx.run_until_parked();
+    cx.simulate_input("Starlight");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let saved = Project::open(&root).unwrap();
+    let last = saved.structure.scenes().last().unwrap();
+    assert_eq!(saved.scene(last).unwrap().meta().template, Some(slug("star")));
+}
+
+#[gpui::test]
+fn a_single_scene_choice_skips_the_picker_even_with_several_chapters(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    ws.update(cx, |ws, _| {
+        both(&mut ws.project);
+        ws.project.save_template(Kind::Scene, None, None, vec![slug("star")]).unwrap();
+        let id = ws.project.structure.sections[0].id.clone();
+        ws.project.delete_section(&id).unwrap();
+    });
+    cx.simulate_keystrokes("ctrl-n");
+    cx.run_until_parked();
+    let saved = Project::open(&root).unwrap();
+    assert_eq!(saved.structure.sections.len(), 1);
+    assert_eq!(saved.structure.sections[0].scenes.len(), 1);
+    assert_eq!(saved.structure.sections[0].template, None);
+}
+
+fn click(cx: &mut VisualTestContext, selector: &'static str) {
+    let point = cx.debug_bounds(selector).unwrap_or_else(|| panic!("missing {selector}")).center();
+    cx.simulate_mouse_down(point, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(point, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+}
+
+#[gpui::test]
+fn project_settings_adds_a_named_template(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    ws.update_in(cx, |ws, w, cx| ws.open_novel_settings(Some("Templates"), None, w, cx));
+    cx.run_until_parked();
+    click(cx, "add-chapter-template");
+    cx.simulate_input("Letters");
+    cx.run_until_parked();
+    click(cx, "save-template");
+    let p = Project::open(&root).unwrap();
+    assert_eq!(p.templates(Kind::Chapter, None).len(), 2);
+    assert_eq!(p.templates(Kind::Chapter, None)[1].name, "Letters");
+}

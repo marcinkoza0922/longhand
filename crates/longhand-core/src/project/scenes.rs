@@ -225,7 +225,8 @@ impl Project {
         fill: impl FnOnce(&mut SceneMeta),
     ) -> Result<Slug> {
         self.scene_holder(chapter)?;
-        let id = self.create_unplaced_scene(title, prose, fill)?;
+        let pov = self.initial_pov(chapter, None);
+        let id = self.create_unplaced_scene(title, prose, |meta| { meta.pov = pov; fill(meta); })?;
         let scenes = &mut self.structure.section_mut(chapter).expect("checked").scenes;
         scenes.insert(index.min(scenes.len()), id.clone());
         self.save_structure()?;
@@ -245,6 +246,7 @@ impl Project {
         let mut meta = SceneMeta::new(id.clone(), title);
         fill(&mut meta);
         meta.id = id.clone();
+        if meta.template.is_some() { self.ensure_format(crate::manifest::FORMAT_VERSION)?; }
         let scene = SceneFile::new(meta, prose)?;
         self.ensure_draft_format(prose)?;
         write_atomic(&self.scene_path(&id), scene.to_text().as_bytes())?;
@@ -326,6 +328,7 @@ impl Project {
             return Err(Error::Invalid("a scene needs a title".into()));
         }
         self.check_unchanged_on_disk(&id)?;
+        if meta.template.is_some() { self.ensure_format(crate::manifest::FORMAT_VERSION)?; }
         let path = self.scene_path(&id);
         let scene = self.scenes.get_mut(&id).expect("checked");
         let mut updated = scene.clone();

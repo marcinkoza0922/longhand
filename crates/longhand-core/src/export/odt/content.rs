@@ -55,7 +55,7 @@ pub(super) fn content(book: &Book, options: &ManuscriptOptions) -> String {
 
     // The manuscript: its first paragraph moves to the "Standard" master,
     // which starts a new page numbered 1.
-    for (i, para) in smf::body(book).iter().enumerate() {
+    for (i, para) in smf::body(book, options.draft).iter().enumerate() {
         body.paragraph(para, false, i == 0);
     }
 
@@ -198,7 +198,9 @@ impl Body<'_> {
         };
         let name = if self.draft && let Content::Inlines(items) = para.content
             && let Some(p) = crate::draft::output::paragraph(items) {
-            self.automatic(&base, None, &formatting(p, true))
+            if start {
+                self.automatic(&base, Some(style::STANDARD), &format!("style:page-number=\"1\" {}", formatting(p, true)))
+            } else { self.automatic(&base, None, &formatting(p, true)) }
         } else if quoted {
             // Footnotes' paragraphs have no first-line indent.
             let first_line = inches(if para.role == Role::Body && !in_note { INDENT } else { 0 });
@@ -213,6 +215,7 @@ impl Body<'_> {
         self.text.open(element, &name, level);
         match para.content {
             Content::Inlines(inlines) => self.inlines(inlines, Format::default(), in_note),
+            Content::Hidden(title) => self.text.out.push_str(&format!(r#"<text:hidden-text xmlns:ooow="http://openoffice.org/2004/writer" text:condition="ooow:true()" text:is-hidden="true" text:string-value="{}"/>"#, smf::escape(title))),
             Content::Text(text) => self.text.text(text, true),
         }
         self.text.close(element);

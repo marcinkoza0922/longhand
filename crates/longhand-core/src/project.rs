@@ -166,6 +166,7 @@ impl Project {
         problems.extend(crate::generated::update_agent_files(&project.root));
         problems.extend(project.structure_problems());
         project.problems = problems;
+        project.check_templates();
         project.rebuild_calendars();
         project.rebuild_mentions();
         Ok(project)
@@ -272,6 +273,7 @@ pub use refresh::ExternalChanges;
 mod revision;
 pub use revision::next_pass_color;
 mod scenes;
+mod templates;
 mod series;
 pub(crate) mod sections;
 pub use sections::ChapterPlace;

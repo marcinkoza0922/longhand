@@ -101,6 +101,7 @@ impl Setting {
     pub fn keys(&self) -> Vec<&'static str> {
         match &self.control {
             Control::Rules { enabled } => vec![self.key, enabled],
+            Control::Templates => vec!["templates.chapters", "templates.scenes", "templates.offer.chapters", "templates.offer.scenes"],
             Control::Switch
             | Control::Cover
             | Control::Levels
@@ -163,6 +164,7 @@ pub enum Control {
     /// them changes the novel's sections too, so it isn't written as a value:
     /// `SettingsSource::change_levels` makes it.
     Levels,
+    Templates,
     /// The EPUB image chooser shared with Export.
     Cover,
 }

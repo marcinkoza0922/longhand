@@ -180,7 +180,7 @@ fn language_of(book: &Book) -> String {
 
 /// A chapter's title for the contents, or "Chapter N" if it has none.
 fn chapter_title(book: &Book, index: usize) -> String {
-    let title = book.chapters.get(index).map_or("", |c| c.title.trim());
+    let title = book.chapters.get(index).map_or("", |c| c.navigation());
     if title.is_empty() { format!("Chapter {}", index + 1) } else { title.into() }
 }
 
