@@ -3,7 +3,7 @@
 //! file name, and scenes whose file is gone.
 
 use super::*;
-use crate::manifest::FORMAT_VERSION;
+use crate::manifest::{FORMAT_VERSION, SINGLE_FORMAT};
 
 /// The same scene as files Longhand wouldn't write that way.
 const ODD_SCENES: &[(&str, &str)] = &[
@@ -131,8 +131,8 @@ fn other_formats_are_refused() {
     let (_dir, project) = temp_project();
     let path = project.root().join(MANIFEST_FILE);
     let text = fs::read_to_string(&path).unwrap();
-    let with_format = |n: u32| text.replace(&format!("format = {FORMAT_VERSION}"), &format!("format = {n}"));
-    fs::write(&path, with_format(FORMAT_VERSION - 1)).unwrap();
+    let with_format = |n: u32| text.replace(&format!("format = {SINGLE_FORMAT}"), &format!("format = {n}"));
+    fs::write(&path, with_format(SINGLE_FORMAT - 1)).unwrap();
     assert!(Project::open(project.root()).unwrap_err().to_string().contains("older version of Longhand"));
     fs::write(&path, with_format(FORMAT_VERSION + 1)).unwrap();
     assert!(Project::open(project.root()).unwrap_err().to_string().contains("please update Longhand"));

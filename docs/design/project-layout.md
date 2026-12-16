@@ -32,7 +32,9 @@ MyNovel/
 
 Format 4 stores [scenes as HTML](file-formats/scenes.md) and keeps the
 writer’s [manuscript levels](sections/manuscript-levels.md) in
-`structure.toml`. Longhand refuses earlier formats. There is no migration.
+`structure.toml`. Format 5 adds the explicit manuscript role and
+[book overrides](improvements/multiple-manuscripts.md) for series.
+Longhand opens both formats and refuses earlier ones.
 
 ## Identity and references
 

@@ -14,7 +14,7 @@ The status bar at the bottom of the window always shows:
 - **Scene**: the open scene's words, as you type.
 - **Chapter**: the words in the open scene's chapter, under the name of your novel's
   [lowest level](structure.md#levels).
-- **Manuscript**: the words in every chapter.
+- **Manuscript** counts every chapter. In a series, a scene’s count follows its book. The Project row and Progress still show the total for the whole project.
 
 The binder shows the count of each scene, chapter and part beside its title.
 
@@ -39,7 +39,7 @@ A chapter's goal is the sum of its scenes' goals. It is shown, not stored.
 <!-- keywords: target word count, book length, nanowrimo, word count goal -->
 
 Goals for the whole book are set in the [Progress view](#the-progress-view),
-on the Goals page of [Novel settings](settings.md#novel-settings) (the
+on the Goals page of [Project settings](settings.md#project-settings) (the
 same goals), or by hand in `longhand.toml`. Every one is optional:
 
 ```toml
@@ -52,6 +52,11 @@ session = 500            # the goal each new writing session starts with
 
 With a deadline, Longhand works out how many words a day you need to make
 it.
+
+In a series, Progress shows the project totals and each book’s word count,
+target and deadline. Edit the project defaults in Progress. To give a book
+its own goals, choose it at the bottom of Project settings and open Goals.
+Reset a field to follow the project default again.
 
 <!-- m7: check against implementation -->
 ## Writing sessions
@@ -69,6 +74,11 @@ With a daily goal, the status bar shows today's net words across sessions
 and your target ("Today: 318 / 600"). Hover over it to see this session's
 count. When you reach the target, the count changes color and the status
 bar says "Daily goal met" once. Click the count to open Progress.
+
+While a book is open, Today counts the net changes to the scenes currently
+in that book. Moving a chapter moves its contribution to Today. A writing
+session can span several books and keeps the goal it started with. Progress
+keeps the shared session history.
 
 Without a daily goal the bar shows the session's words and any session
 goal. **Set session goal…** ({workspace::SetSessionGoal}) gives this

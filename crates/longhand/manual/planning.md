@@ -1,11 +1,13 @@
 # Planning and reading
 
-The binder shows your novel as a list of titles. The **Manuscript** document shows it whole, in three ways: as cards to plan with, as a table to fill in, and as a page to read. All three are the same scenes, in the same order as the binder, so whatever you change in one is changed everywhere.
+The binder shows your novel as a list of titles. The **Project** document shows it whole, in three ways: as cards to plan with, as a table to fill in, and as a page to read. All three are the same scenes, in the same order as the binder, so whatever you change in one is changed everywhere.
 
-## The Manuscript document
-<!-- keywords: overview, views, whole novel, plan, bird's-eye view -->
+## The Project document
+<!-- keywords: manuscript, overview, views, whole novel, plan, bird's-eye view -->
 
-Click the name of the **Manuscript** row in the binder to open it as you left it. The first time it opens as the corkboard. The dropdown at the top left changes the view, and each view has its key:
+In a [series](structure.md#writing-a-series), open a manuscript in the binder to read it. Switch to the corkboard or outline to plan just that book. Each pane names its scope. **Project** brings back every book, including any unplaced scenes in the planning views. Find in Project searches across the series.
+
+Click the name of the **Project** row in the binder to open it as you left it. The first time it opens as the corkboard. The dropdown at the top left changes the view, and each view has its key:
 
 | View | Key |
 |---|---|

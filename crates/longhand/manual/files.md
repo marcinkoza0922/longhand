@@ -5,7 +5,7 @@ A Longhand project is an ordinary folder of text files. Everything that
 matters is in it, in formats you can read and edit with any text editor,
 and Longhand keeps it all under version control so nothing is lost.
 
-This version opens **format 4** projects with HTML scenes. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
+This version opens single novels in **format 4** and [series](structure.md#writing-a-series) in **format 5**. Both use HTML scenes. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
 
 ## The project folder
 <!-- keywords: folder structure, directory layout, where is my novel saved -->
@@ -239,7 +239,7 @@ agent's commit stays in the history.
 
 To keep a copy of the project elsewhere (GitHub, a server, another
 disk), open **Version control settings…** (the Version control page of
-[Novel settings](settings.md#novel-settings)) and enter a **Remote**: an
+[Project settings](settings.md#project-settings)) and enter a **Remote**: an
 SSH URL such as `git@github.com:me/novel.git`, an HTTPS URL, or a folder;
 it is set when you press Enter or leave the field. It is the repository's
 `origin`, so git sees it too.
@@ -302,7 +302,7 @@ largest first, and choose for each:
   project archives. Commits, snapshots and pushes leave it out.
 
 The limits, and the files allowed past them, are on the Version control
-page of [Novel settings](settings.md#novel-settings), and in `longhand.toml`:
+page of [Project settings](settings.md#project-settings), and in `longhand.toml`:
 
 ```toml
 [versioning]

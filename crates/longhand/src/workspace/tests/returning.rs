@@ -49,7 +49,7 @@ fn next_time_follows_edits_and_leaves_a_copy_after_dismissal(cx: &mut TestAppCon
     assert!(entry.contains("Next time\n\nWhy the letter?"), "{entry}");
     assert!(!fs::read_to_string(root.join(SCENE)).unwrap().contains("Why"));
     let saved = Project::open(&root).unwrap();
-    let book = Book::from_project(&saved, &BookOptions::default());
+    let book = Book::from_project(&saved, None, &BookOptions::default()).unwrap();
     assert!(!longhand_core::export::markdown(&book).contains("Why the letter?"));
     let (ws, window) = open_with_root(cx, &root, UiStateStore::none());
     assert!(window.debug_bounds("next-time").is_some());
@@ -122,7 +122,7 @@ fn passage_survives_reopen_and_restores_the_comment_and_italics(cx: &mut TestApp
     let scene = Slug::new("untitled-scene").unwrap();
     assert_eq!(saved.scene_word_count(&scene), 2);
     assert!(!fs::read_to_string(root.join(SCENE)).unwrap().contains("red"));
-    let book = Book::from_project(&saved, &BookOptions::default());
+    let book = Book::from_project(&saved, None, &BookOptions::default()).unwrap();
     let export = longhand_core::export::markdown(&book);
     assert!(export.contains("The door.") && !export.contains("*red*"), "{export}");
     let (ws, window) = open_with_root(cx, &root, UiStateStore::none());

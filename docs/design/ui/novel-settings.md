@@ -1,4 +1,4 @@
-# Novel settings
+# Project settings
 
 This novel's settings (milestone 11), from its `longhand.toml`: they travel
 with the book, are committed with it, and apply whoever opens it. They are
@@ -8,9 +8,9 @@ every novel, so it is always clear which one a change affects.
 ## Opening it
 
 - **The gear.** A gear button sits right after the novel's title, at the
-  top of the binder (tooltip: "Novel settings (keys)"). Clicking the
+  top of the binder (tooltip: "Project settings (keys)"). Clicking the
   title opens it too.
-- **Novel Settings…** (`workspace::OpenNovelSettings`, `Ctrl+K ,` in every
+- **Project Settings…** (`workspace::OpenNovelSettings`, `Ctrl+K ,` in every
   preset, as `Ctrl+K Ctrl+T` is the theme picker) in the File menu,
   under Settings, and in the palette.
 - **Version Control Settings…** (`workspace::VersionControlSettings`, kept
@@ -19,7 +19,11 @@ every novel, so it is always clear which one a change affects.
 
 ## The dialog
 
-- A modal dialog over the window, titled "Novel settings — *The Title*",
+In a [series](../improvements/multiple-manuscripts.md), the footer selects
+project defaults or one manuscript. Only Byline, Cover and the Goals page
+use that selection. Reset removes an override and restores inheritance.
+
+- A modal dialog over the window, titled "Project settings — *The Title*",
   large enough for its pages (about two thirds of the window), closed with
   Escape or Close.
 - It is laid out like Settings, so nothing has to be learned twice: search
@@ -45,7 +49,7 @@ every novel, so it is always clear which one a change affects.
 
 - **Novel**: Title, Author · What opens with this novel (overrides the
   writer's Startup setting).
-- **Manuscript** (milestone 16): the levels above the scene, with presets
+- **Structure** (milestones 16 and 32): the levels above the scene, with presets
   ([Manuscript levels](../sections/manuscript-levels.md#changing-the-schema)).
 - **Language**: Dialect · Dictionary (a list; the same words as "Add to
   dictionary") · Grammar rules: every Harper rule with a switch, its
@@ -67,7 +71,7 @@ Revision passes are not settings: their commands (Revise menu) manage them.
   section, which the Helix and Vim presets build on (neither rebinds
   `Ctrl+K`). The dialog is two thirds of the window (at least 760 × 420),
   with a **Close** button under it; Escape clears the search, then closes
-  it. Its header says "Novel settings — *The Title*" and follows the
+  it. Its header says "Project settings — *The Title*" and follows the
   title as it is typed, as the window's title does.
 - **The remote is git's**, not `longhand.toml`'s: its row (key
   `remote.origin.url`, tooltip "git config: remote.origin.url") sets the
@@ -88,7 +92,7 @@ Revision passes are not settings: their commands (Revise menu) manage them.
 - **Overrides** name the writer's value in their first choice ("Use my
   setting (Where you left off)"), and an image quality left empty shows
   it ("Yours: 85"). On the Settings page, the "This novel uses …" note is
-  a link that opens Novel settings searching for that key.
+  a link that opens Project settings searching for that key.
 - **The default calendar** offers the novel's calendars, with Gregorian
   first for no value. **Cover** shares the [Export](../import-export/export.md)
   thumbnail and file chooser. **Remove** clears the key and keeps the file.

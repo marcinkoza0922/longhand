@@ -1,4 +1,4 @@
-//! Novel settings' Version control page and pushing, against a bare
+//! Project settings' Version control page and pushing, against a bare
 //! repository. Skipped where `git` isn't installed.
 
 use std::process::Command;
@@ -20,7 +20,7 @@ fn settings_set_the_remote_and_pushing_follows_commits(cx: &mut TestAppContext) 
     assert!(Command::new("git").args(["init", "--bare", "-q"]).arg(&bare).status().unwrap().success());
     cx.dispatch_action(crate::workspace::remote::VersionControlSettings);
     cx.run_until_parked();
-    let view = workspace.read_with(cx, |ws, _| ws.novel_settings_view()).expect("Novel settings are open");
+    let view = workspace.read_with(cx, |ws, _| ws.novel_settings_view()).expect("Project settings are open");
     let url = bare.to_string_lossy().into_owned();
     view.update(cx, |view, cx| {
         view.write(registry::find(Scope::Novel, GIT_REMOTE).unwrap(), Some(url.into()), cx);

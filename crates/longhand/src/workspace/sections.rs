@@ -67,9 +67,24 @@ impl Workspace {
     /// Make a section of `level` near the selection. One that holds scenes
     /// gets its first, which opens; any other is selected in the binder.
     fn new_section(&mut self, level: &Slug, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(name) = self.project.levels().get(level).map(|l| l.name.clone()) else { return };
-        let number = self.project.structure.sections.iter().filter(|s| &s.level == level).count() + 1;
         let near = self.target_section(cx);
+        if self.project.levels().manuscript().is_some_and(|top| &top.id == level) {
+            return self.new_section_near(level, near, window, cx);
+        }
+        let level = level.clone();
+        self.with_destination(window, cx, move |ws, book, window, cx| {
+            let near = near.filter(|id| book.is_none() || ws.project.manuscript_of(id).map(|s| &s.id) == book.as_ref());
+            ws.new_section_near(&level, near.or(book), window, cx);
+        });
+    }
+
+    pub(super) fn new_section_near(&mut self, level: &Slug, near: Option<Slug>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(name) = self.project.levels().get(level).map(|l| l.name.clone()) else { return };
+        let book = near.as_ref().and_then(|id| self.project.manuscript_of(id));
+        let sections = &self.project.structure.sections;
+        let inside = book.filter(|s| &s.level != level)
+            .and_then(|s| self.project.structure.subtree(&s.id)).and_then(|range| sections.get(range)).unwrap_or(sections);
+        let number = inside.iter().filter(|s| &s.level == level).count() + 1;
         let lowest = self.project.levels().is_lowest(level);
         let created = self.project.create_section(level, &format!("{name} {number}"), near.as_ref()).and_then(|id| {
             let scene = if lowest { Some(self.project.create_scene(&id, longhand_core::scene::UNTITLED)?) } else { None };
@@ -139,10 +154,24 @@ impl Workspace {
             1 => Some("The section in it is kept, in its place in the order.".to_owned()),
             n => Some(format!("The {n} sections in it are kept, in their places in the order.")),
         };
-        let description = match (held, scenes) {
+        let mut description = match (held, scenes) {
             (None, None) => format!("The {word} is empty."),
             (held, scenes) => held.into_iter().chain(scenes).collect::<Vec<_>>().join(" "),
         };
+        if self.project.manuscript(&id).is_some() {
+            let mut after = structure.clone();
+            if let Err(e) = after.delete_section(&id, self.project.levels()) {
+                return self.report_error(e, cx);
+            }
+            if let Some(child) = structure.sections.get(inside.start + 1).filter(|s| s.parent.as_ref() == Some(&id))
+                && let Some(book) = after.manuscript_of(&child.id, self.project.levels())
+            {
+                description.push_str(&format!(" Its contents will join “{}”.", book.title));
+            }
+            if self.project.book_settings(Some(&id)).is_some() {
+                description.push_str(" Its manuscript settings will be removed.");
+            }
+        }
         let heading = format!("Delete the {word} “{}”?", section.title);
         let this = cx.entity().downgrade();
         window.open_alert_dialog(cx, move |alert, _, _| {

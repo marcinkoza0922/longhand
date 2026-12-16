@@ -69,7 +69,17 @@ impl Workspace {
         for id in self.project.unplaced_scenes() {
             by_item.insert(BinderRef::Scene(id.clone()).id(), scene(id));
         }
+        by_item.insert(crate::binder::MANUSCRIPT.id(), manuscript);
         let open_scene = self.open_scene_id();
+        let mut label = if self.project.levels().manuscript().is_some() { "Project".to_owned() } else { "Manuscript".to_owned() };
+        if let Some(id) = self.open_book() && let Some(book) = self.project.manuscript(id) {
+            manuscript = by_item.get(&BinderRef::Section(id.clone()).id()).copied().unwrap_or_default();
+            label = if self.pane.target() == Some(&BinderRef::Section(id.clone())) {
+                self.project.level_name(book)
+            } else {
+                book.title.clone()
+            };
+        }
         WordCounts {
             selection: self.prose_editor(cx).map_or(0, |editor| editor.read(cx).selection_words()),
             scene: live.as_ref().map(|(_, words)| *words),
@@ -80,6 +90,7 @@ impl Workspace {
                     Some((self.project.level_name(c), words))
                 }),
             manuscript,
+            label,
             by_item: Rc::new(by_item),
         }
     }
@@ -235,7 +246,9 @@ impl Workspace {
             .when(counts.selection > 0, |this| this.child(format!("Selection: {}", format_count(counts.selection))))
             .children(counts.scene.map(|w| format!("Scene: {}", format_count(w))))
             .children(counts.chapter.as_ref().map(|(level, words)| format!("{level}: {}", format_count(*words))))
-            .child(format!("Manuscript: {} words", format_count(counts.manuscript)))
+            .child(h_flex().gap_1()
+                .child(div().max_w(px(146.)).truncate().child(format!("{}:", counts.label)))
+                .child(format!("{} words", format_count(counts.manuscript))))
             .tooltip(crate::keys::tip(crate::keys::tooltip("Open progress: goals and words written", &OpenProgress, cx)))
             .on_click(|_, window, cx| window.dispatch_action(OpenProgress.boxed_clone(), cx))
     }
@@ -356,6 +369,7 @@ pub(super) struct WordCounts {
     /// What the open scene's section is called, and its words.
     pub(super) chapter: Option<(String, usize)>,
     pub(super) manuscript: usize,
+    label: String,
     /// By binder item id.
     pub(super) by_item: Rc<HashMap<SharedString, usize>>,
 }

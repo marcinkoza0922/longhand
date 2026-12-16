@@ -124,7 +124,7 @@ Comments and layout are kept as you typed them.
 <!-- keywords: real dates, standard calendar -->
 
 Dates are shown in the project's **default calendar**, set on the
-Timeline page of [Novel settings](settings.md#novel-settings), or in
+Timeline page of [Project settings](settings.md#project-settings), or in
 `longhand.toml`:
 
 ```toml

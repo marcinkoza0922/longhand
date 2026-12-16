@@ -5,7 +5,7 @@
 //!
 //! The view knows its settings only through the registry and a
 //! [`SettingsSource`], so the same view serves the writer's Settings page and
-//! Novel settings. What happens outside it (going back, opening the manual)
+//! Project settings. What happens outside it (going back, opening the manual)
 //! is for its host, through [`SettingsEvent`].
 //!
 //! Keyboard: the search field has the keyboard when the view opens. Down
@@ -84,7 +84,7 @@ enum FieldInput {
 pub struct SettingsView {
     source: Rc<dyn SettingsSource>,
     scope: Scope,
-    /// The header's title, if not the scope's ("Novel settings — Harbour").
+    /// The header's title, if not the scope's ("Project settings — Harbour").
     title: Option<SharedString>,
     /// The page shown while there is no search.
     page: &'static str,

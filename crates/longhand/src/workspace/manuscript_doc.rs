@@ -65,7 +65,10 @@ impl Workspace {
             };
             let open = match kept {
                 Some(open) => open,
-                None => self.new_manuscript_view(target, window, cx),
+                None => {
+                    let view = if let BinderRef::Manuscript(view) = &target { *view } else { ManuscriptView::Reading };
+                    self.new_manuscript_view(target, view, window, cx)
+                }
             };
             self.set_open(open, cx);
             // A kept view missed what changed since.
@@ -88,12 +91,40 @@ impl Workspace {
         self.open_scene_id().cloned().or_else(|| self.manuscript()?.place(cx))
     }
 
-    fn new_manuscript_view(&mut self, target: BinderRef, window: &mut Window, cx: &mut Context<Self>) -> OpenDoc {
-        // A part or a chapter has only the one.
-        let view = if let BinderRef::Manuscript(view) = &target { *view } else { ManuscriptView::Reading };
+    /// Switching views on a manuscript keeps that section as the pane's
+    /// document. The Project row always opens the unscoped views.
+    fn switch_manuscript(&mut self, view: ManuscriptView, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(BinderRef::Section(id)) = self.pane.target() else {
+            return self.open_manuscript(view, true, window, cx);
+        };
+        if self.project.manuscript(id).is_none() {
+            return self.open_manuscript(view, true, window, cx);
+        }
+        if self.manuscript().is_some_and(|d| d.view() == view) {
+            return self.focus_open(window, cx);
+        }
+        let target = BinderRef::Section(id.clone());
+        if !self.may_open(move |this, window, cx| this.switch_manuscript(view, window, cx), window, cx) {
+            return;
+        }
+        let from = self.scene_at(cx);
+        let open = self.new_manuscript_view(target, view, window, cx);
+        self.pane.open = Some(open);
+        self.refresh_open_view(cx);
+        if let (Some(scene), Some(doc)) = (from, self.manuscript()) {
+            doc.reveal(&scene, cx);
+        }
+        self.pane.story_selection = self.view_selection(cx);
+        self.inspector_dirty = true;
+        self.select_open_in_binder(cx);
+        self.focus_open(window, cx);
+        cx.notify();
+    }
+
+    fn new_manuscript_view(&mut self, target: BinderRef, view: ManuscriptView, window: &mut Window, cx: &mut Context<Self>) -> OpenDoc {
         let state = self.view_states.get(view.key()).cloned().unwrap_or_default();
         let open = |this: &mut Self, view, window: &mut Window, cx: &mut Context<Self>| {
-            this.open_manuscript(view, true, window, cx);
+            this.switch_manuscript(view, window, cx);
         };
         let (switcher, picked) = self.new_switcher(view, target.clone(), open, window, cx);
         fn events<V: EventEmitter<StoryEvent>>(
@@ -158,7 +189,7 @@ impl Workspace {
     pub(super) fn refresh_planning(&self, cx: &mut Context<Self>) {
         for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
             if let Doc::Manuscript(doc) = &open.doc && doc.has_scenes() {
-                doc.project_changed(&self.project, &self.pending_meta, &self.planning, cx);
+                doc.project_changed(&self.project, &self.pending_meta, &self.planning, &open.target, cx);
             }
         }
     }
@@ -191,6 +222,9 @@ impl Workspace {
     pub(super) fn show_new_scene(&mut self, scene: &Slug, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(doc) = self.manuscript().filter(|doc| doc.has_scenes()).cloned() else { return false };
         self.reveal_created_scene(scene, cx);
+        if !doc.shows(scene, cx) {
+            return false;
+        }
         doc.edit_new(window, cx);
         true
     }
@@ -236,13 +270,13 @@ impl Workspace {
 
     pub(super) fn manuscript_doc_actions(div: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         div.on_action(cx.listener(|this, _: &OpenCorkboard, window, cx| {
-            this.open_manuscript(ManuscriptView::Corkboard, true, window, cx);
+            this.switch_manuscript(ManuscriptView::Corkboard, window, cx);
         }))
         .on_action(cx.listener(|this, _: &OpenOutline, window, cx| {
-            this.open_manuscript(ManuscriptView::Outline, true, window, cx);
+            this.switch_manuscript(ManuscriptView::Outline, window, cx);
         }))
         .on_action(cx.listener(|this, _: &OpenReading, window, cx| {
-            this.open_manuscript(ManuscriptView::Reading, true, window, cx);
+            this.switch_manuscript(ManuscriptView::Reading, window, cx);
         }))
     }
 }

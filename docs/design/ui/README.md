@@ -9,7 +9,7 @@
 - [Help](help.md): the in-app manual, F1, tooltips, keywords for search.
 - [Menus](menus.md): the menu bar, Open Recent, Close Project, the editor's context menu, the clickable status bar.
 - [Settings](settings.md): the writer's settings page (`config.toml`), with fuzzy search over names and keywords.
-- [Novel settings](novel-settings.md): the novel's settings (`longhand.toml`), a dialog opened from the gear beside its title.
+- [Project settings](novel-settings.md): the novel's settings (`longhand.toml`), a dialog opened from the gear beside its title.
 - [Page and panels](page-and-panels.md): the writing area as a sheet on a desk, its theme colors, and collapsible sidebars with rails (milestone 13, done).
 
 ## Layout

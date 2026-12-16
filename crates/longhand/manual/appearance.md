@@ -159,7 +159,7 @@ with color blindness. Every theme adjusts them so they stay readable on its
 background. Longhand never relies on color alone: there is always an icon,
 a word or a pattern too.
 
-The binder's Manuscript and Codex rows have a color each, made from the same
+The binder's Project and Codex rows have a color each, made from the same
 set and adjusted to be readable on the theme's panels. A theme file can set
 its own:
 

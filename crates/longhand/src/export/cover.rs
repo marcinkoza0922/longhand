@@ -1,4 +1,4 @@
-//! The same cover chooser for Export and Novel settings.
+//! The same cover chooser for Export and Project settings.
 
 use std::path::{Path, PathBuf};
 

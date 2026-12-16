@@ -333,6 +333,7 @@ mod research;
 mod revision;
 mod search;
 mod sections;
+mod series;
 mod review;
 mod settings;
 mod split_merge;

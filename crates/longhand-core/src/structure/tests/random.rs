@@ -89,6 +89,35 @@ fn a_change_of_schema_keeps_every_scene_in_order() {
 }
 
 #[test]
+fn series_preview_wrapping_reuse_and_flatten_keep_the_order() {
+    let mut random = Random(32);
+    for _ in 0..500 {
+        let levels = random.levels();
+        let before = random.structure(&levels);
+        let original = before.clone();
+        let wrap = before.reshaped(&levels, &LevelChange::Series { title: "Harbour".into() });
+        assert_eq!(before, original, "cancelled preview");
+        if levels.count() == 4 {
+            assert!(wrap.is_err());
+        } else {
+            let wrapped = wrap.unwrap();
+            check(&wrapped.structure, &wrapped.levels, "series");
+            let top = wrapped.levels.manuscript().unwrap();
+            assert!(wrapped.structure.scenes().eq(before.scenes()));
+            let single = wrapped.structure.reshaped(&wrapped.levels, &LevelChange::Remove(top.id.clone())).unwrap();
+            assert_eq!((single.structure, single.levels), (original, levels.clone()));
+        }
+        if levels.count() > 1 {
+            let series = before.reshaped(&levels, &LevelChange::Manuscripts(true)).unwrap();
+            check(&series.structure, &series.levels, "reuse");
+            let back = series.structure.reshaped(&series.levels, &LevelChange::Manuscripts(false)).unwrap();
+            assert!(back.levels.manuscript().is_none());
+            assert!(back.structure.scenes().eq(before.scenes()));
+        }
+    }
+}
+
+#[test]
 fn moving_and_deleting_lose_no_scene() {
     let mut random = Random(2);
     for _ in 0..4000 {

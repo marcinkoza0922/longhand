@@ -3,7 +3,7 @@
 //! whole file as Novel settings write it, one key at a time.
 
 use super::{MANIFEST_FILE, Manifest, check_file_unchanged, read_to_string, write_atomic};
-use crate::manifest::{FORMAT_VERSION, edit};
+use crate::manifest::edit;
 use crate::{Error, Project, Result};
 
 impl Project {
@@ -84,9 +84,10 @@ impl Project {
         let path = self.root.join(MANIFEST_FILE);
         let text = read_to_string(&path)?;
         let disk: Manifest = toml::from_str(&text).map_err(|e| Error::parse(&path, e))?;
-        if disk.id != self.manifest.id || disk.format != FORMAT_VERSION {
+        if disk.id != self.manifest.id || disk.format != self.manifest.format {
             return Err(Error::ChangedOnDisk(path));
         }
+        disk.check_format()?;
         Ok((text, disk))
     }
 
@@ -97,8 +98,9 @@ impl Project {
     pub fn write_manifest_text(&mut self, text: &str) -> Result<()> {
         let path = self.root.join(MANIFEST_FILE);
         let manifest: Manifest = toml::from_str(text).map_err(|e| Error::parse(&path, e))?;
-        if manifest.id != self.manifest.id || manifest.format != FORMAT_VERSION {
-            return Err(Error::Invalid(format!("{}: the project's id and format can't change", path.display())));
+        manifest.check_format()?;
+        if manifest.id != self.manifest.id {
+            return Err(Error::Invalid(format!("{}: the project's id can't change", path.display())));
         }
         write_atomic(&path, text.as_bytes())?;
         let calendar = manifest.timeline.calendar != self.manifest.timeline.calendar;

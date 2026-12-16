@@ -129,9 +129,9 @@ impl ManuscriptView {
         }
     }
 
-    /// "Manuscript › Outline".
+    /// "Project › Outline".
     pub fn path(self) -> String {
-        format!("Manuscript › {}", self.label())
+        format!("Project › {}", self.label())
     }
 }
 

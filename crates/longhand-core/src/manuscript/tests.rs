@@ -55,7 +55,7 @@ fn scene_ids(book: &Book) -> Vec<Vec<&str>> {
 fn chapters_and_scenes_in_order_without_empty_chapters_or_unplaced_scenes() {
     let dir = tempfile::tempdir().unwrap();
     let project = project(dir.path());
-    let book = Book::from_project(&project, &BookOptions::default());
+    let book = Book::from_project(&project, None, &BookOptions::default()).unwrap();
     assert_eq!(book.id, project.manifest.id);
     assert_eq!(book.title, "Harbour");
     let chapters: Vec<_> = book.chapters.iter().map(|c| (c.id.as_str(), c.title.as_str())).collect();
@@ -71,7 +71,7 @@ fn chapters_and_scenes_in_order_without_empty_chapters_or_unplaced_scenes() {
 #[test]
 fn footnotes_are_numbered_through_the_book() {
     let dir = tempfile::tempdir().unwrap();
-    let book = Book::from_project(&project(dir.path()), &BookOptions::default());
+    let book = Book::from_project(&project(dir.path()), None, &BookOptions::default()).unwrap();
     let scene = |c: usize, s: usize| &book.chapters[c].scenes[s].blocks;
     assert_eq!(scene(0, 0), &[Block::Paragraph(vec![t("The ship came in."), Inline::Note(1)])]);
     assert_eq!(
@@ -107,33 +107,33 @@ fn the_status_filter_leaves_out_scenes_and_their_notes() {
     set_status(&mut project, "the-tower", SceneStatus::Final);
     set_status(&mut project, "the-audience", SceneStatus::Revised);
 
-    let all = Book::from_project(&project, &BookOptions::default());
+    let all = Book::from_project(&project, None, &BookOptions::default()).unwrap();
     assert_eq!(scene_ids(&all), [vec!["untitled-scene", "the-tower"], vec!["the-audience"]]);
 
-    let revised = Book::from_project(&project, &BookOptions { min_status: Some(SceneStatus::Revised) });
+    let revised = Book::from_project(&project, None, &BookOptions { min_status: Some(SceneStatus::Revised) }).unwrap();
     assert_eq!(scene_ids(&revised), [vec!["the-tower"], vec!["the-audience"]]);
     // The tower's notes are now 1 and 2.
     assert_eq!(revised.notes.len(), 3);
     assert_eq!(revised.notes[0].blocks, vec![pt("She counted.")]);
     assert_eq!(revised.notes[1].blocks, vec![Block::Paragraph(vec![t("Facing the sea"), Inline::Note(1), t(".")])]);
 
-    let final_only = Book::from_project(&project, &BookOptions { min_status: Some(SceneStatus::Final) });
+    let final_only = Book::from_project(&project, None, &BookOptions { min_status: Some(SceneStatus::Final) }).unwrap();
     assert_eq!(scene_ids(&final_only), [vec!["the-tower"]]);
     assert_eq!(final_only.word_count(), project.scene_word_count(&slug("the-tower")));
 
     // `[export] include` is the project's own filter; no status keeps every scene.
     project.manifest.export.include = Some(SceneStatus::Final);
-    assert_eq!(scene_ids(&Book::from_project(&project, &BookOptions::for_project(&project))), [vec!["the-tower"]]);
-    assert_eq!(Book::from_project(&project, &BookOptions::default()), all);
+    assert_eq!(scene_ids(&Book::from_project(&project, None, &BookOptions::for_project(&project)).unwrap()), [vec!["the-tower"]]);
+    assert_eq!(Book::from_project(&project, None, &BookOptions::default()).unwrap(), all);
     let idea = BookOptions { min_status: Some(SceneStatus::Idea) };
-    assert_eq!(Book::from_project(&project, &idea).chapters.len(), 2);
+    assert_eq!(Book::from_project(&project, None, &idea).unwrap().chapters.len(), 2);
 }
 
 #[test]
 fn nothing_left_is_an_empty_book() {
     let dir = tempfile::tempdir().unwrap();
     let project = project(dir.path());
-    let book = Book::from_project(&project, &BookOptions { min_status: Some(SceneStatus::Final) });
+    let book = Book::from_project(&project, None, &BookOptions { min_status: Some(SceneStatus::Final) }).unwrap();
     assert!(book.chapters.is_empty());
     assert!(book.notes.is_empty());
     assert_eq!(book.word_count(), 0);
@@ -144,10 +144,10 @@ fn byline_falls_back_to_the_author() {
     let dir = tempfile::tempdir().unwrap();
     let mut project = project(dir.path());
     project.manifest.author = "Margaret Hale".into();
-    let book = Book::from_project(&project, &BookOptions::default());
+    let book = Book::from_project(&project, None, &BookOptions::default()).unwrap();
     assert_eq!((book.author.as_str(), book.byline.as_str()), ("Margaret Hale", "Margaret Hale"));
     project.manifest.export.byline = "M. K. Hale".into();
-    let book = Book::from_project(&project, &BookOptions::default());
+    let book = Book::from_project(&project, None, &BookOptions::default()).unwrap();
     assert_eq!((book.author.as_str(), book.byline.as_str()), ("Margaret Hale", "M. K. Hale"));
 }
 
@@ -157,7 +157,7 @@ fn language_comes_from_the_dialect() {
     let mut project = project(dir.path());
     let mut language = |dialect: Option<&str>| {
         project.manifest.language.dialect = dialect.map(str::to_owned);
-        Book::from_project(&project, &BookOptions::default()).language
+        Book::from_project(&project, None, &BookOptions::default()).unwrap().language
     };
     assert_eq!(language(None), "en-US");
     assert_eq!(language(Some("american")), "en-US");
@@ -173,9 +173,9 @@ fn language_comes_from_the_dialect() {
 fn scene_break_comes_from_the_settings() {
     let dir = tempfile::tempdir().unwrap();
     let mut project = project(dir.path());
-    assert_eq!(Book::from_project(&project, &BookOptions::default()).scene_break, "* * *");
+    assert_eq!(Book::from_project(&project, None, &BookOptions::default()).unwrap().scene_break, "* * *");
     project.manifest.export.scene_break = Some("❦".into());
-    assert_eq!(Book::from_project(&project, &BookOptions::default()).scene_break, "❦");
+    assert_eq!(Book::from_project(&project, None, &BookOptions::default()).unwrap().scene_break, "❦");
 }
 
 /// The divisions as `(id, level, chapters)`.
@@ -195,7 +195,7 @@ fn parts_hold_their_written_chapters() {
         project.move_section(&slug(id), Some(&one)).unwrap();
     }
     assert_eq!(project.structure.scenes_in(&empty).count(), 0);
-    let book = Book::from_project(&project, &BookOptions::default());
+    let book = Book::from_project(&project, None, &BookOptions::default()).unwrap();
     assert_eq!(divisions(&book), [("part-one", 1, 1..2)], "a part with nothing in it is left out");
     let contents: Vec<_> = (book.contents().into_iter())
         .map(|(depth, item)| match item {
@@ -209,7 +209,7 @@ fn parts_hold_their_written_chapters() {
     // A level that isn't in the book leaves no trace of itself.
     let change = LevelChange::InBook { level: part, in_book: false };
     project.change_levels(&change).unwrap();
-    let book = Book::from_project(&project, &BookOptions::default());
+    let book = Book::from_project(&project, None, &BookOptions::default()).unwrap();
     assert_eq!(divisions(&book), []);
     assert_eq!(book.chapter_level(), 1);
     assert_eq!(scene_ids(&book).len(), 2);
@@ -221,7 +221,7 @@ fn headings_count_only_the_levels_the_book_uses() {
     let mut project = project(dir.path());
     // Book › Part › Chapter, with no Part made.
     project.change_levels(&LevelChange::Add { at: 0, name: "Book".into(), required: true }).unwrap();
-    let book = Book::from_project(&project, &BookOptions::default());
+    let book = Book::from_project(&project, None, &BookOptions::default()).unwrap();
     assert_eq!(book.divisions.len(), 1);
     assert_eq!((book.divisions[0].level, book.divisions[0].chapters.clone()), (1, 0..2));
     assert_eq!(book.chapter_level(), 2);

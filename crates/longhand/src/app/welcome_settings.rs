@@ -29,7 +29,7 @@ impl LonghandApp {
                     SettingsEvent::Back => this.close_settings(window, cx),
                     SettingsEvent::OpenManual(location) => this.open_welcome_manual(Some(location), window, cx),
                     SettingsEvent::SearchManual(query) => this.search_welcome_manual(Some(query), window, cx),
-                    // Novel settings need a project.
+                    // Project settings need a project.
                     SettingsEvent::OpenOther(_) => {}
                 });
                 self.settings = Some((view.clone(), subscription));

@@ -1,4 +1,4 @@
-//! The novel's settings, `longhand.toml`, as Novel settings show them
+//! The novel's settings, `longhand.toml`, as Project settings show them
 //! (`docs/design/ui/novel-settings.md#the-pages`). A test checks that this
 //! table and `longhand_core::manifest::Manifest` name the same keys.
 //!
@@ -9,7 +9,7 @@
 use super::{Choice, Control, GIT_REMOTE, Lit, NumberRange, Scope, Setting};
 
 const NOVEL: &str = "Novel";
-const MANUSCRIPT: &str = "Manuscript";
+const STRUCTURE: &str = "Structure";
 const LANGUAGE: &str = "Language";
 const GOALS: &str = "Goals";
 const EXPORT: &str = "Export";
@@ -35,7 +35,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         keywords: &["name", "book title", "rename"],
         control: Control::Text { placeholder: "The title" },
         default: Lit::Required,
-        manual: "settings.md#novel-settings",
+        manual: "settings.md#project-settings",
     },
     Setting {
         scope: Scope::Novel,
@@ -47,7 +47,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         keywords: &["writer", "name", "pen name"],
         control: Control::Text { placeholder: "Your name" },
         default: Lit::Str(""),
-        manual: "settings.md#novel-settings",
+        manual: "settings.md#project-settings",
     },
     Setting {
         scope: Scope::Novel,
@@ -74,11 +74,11 @@ pub(super) const SETTINGS: &[Setting] = &[
     Setting {
         scope: Scope::Novel,
         key: "manuscript.level",
-        page: MANUSCRIPT,
+        page: STRUCTURE,
         group: "Structure",
         name: "Levels",
-        description: "What the novel is divided into above its scenes, from the top down.",
-        keywords: &["part", "chapter", "act", "book", "volume", "structure", "hierarchy", "sections", "prologue"],
+        description: "Choose levels above the scenes. Series wraps the current project in one manuscript.",
+        keywords: &["manuscript", "series", "part", "chapter", "act", "book", "volume", "structure", "hierarchy", "sections", "prologue"],
         control: Control::Levels,
         default: Lit::Absent,
         manual: "structure.md#levels",

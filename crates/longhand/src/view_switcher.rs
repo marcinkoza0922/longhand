@@ -65,7 +65,7 @@ impl DocumentView for StoryView {
 
 impl DocumentView for ManuscriptView {
     const ID: &'static str = "manuscript";
-    const DOCUMENT: &'static str = "Manuscript";
+    const DOCUMENT: &'static str = "Project";
 
     fn all() -> &'static [Self] {
         &Self::ALL

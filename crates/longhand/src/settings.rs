@@ -13,7 +13,7 @@
 //! - [`bindings`]: the Key bindings page, changing the keys of any command
 //!   in `keymap.toml`.
 //!
-//! Novel settings (`docs/design/ui/novel-settings.md`) reuse all of it with
+//! Project settings (`docs/design/ui/novel-settings.md`) reuse all of it with
 //! a source for `longhand.toml`.
 
 use gpui_kit::{App, actions};

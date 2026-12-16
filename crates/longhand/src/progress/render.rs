@@ -88,12 +88,18 @@ impl ProgressView {
         };
         v_flex()
             .gap_2()
+            .when(!self.data.books.is_empty(), |this| this.child("Project"))
             .child(div().text_2xl().font_semibold().text_color(c.fg).child(headline))
             .when_some(p.target, |this, target| {
                 let color = if p.words_left == Some(0) { c.met } else { c.bar.opacity(1.) };
                 this.child(meter(f64::lossy_from(p.manuscript), f64::lossy_from(target), color, c))
             })
             .children(summary_lines(p).into_iter().map(|line| div().text_sm().text_color(c.muted).child(line)))
+            .children(self.data.books.iter().map(|(title, words, goals)| {
+                let target = goals.words.map_or_else(String::new, |n| format!(" of {}", format_u64(n)));
+                let deadline = goals.deadline.as_ref().map_or_else(String::new, |date| format!(" · due {date}"));
+                div().text_sm().child(format!("{title} · {}{target} words{deadline}", format_count(*words)))
+            }))
     }
 
     fn render_tiles(&self, c: Colors) -> Div {
@@ -138,7 +144,7 @@ impl ProgressView {
         section("Goals", c).child(
             v_flex()
                 .gap_2()
-                .child(div().text_xs().text_color(c.muted).child("Saved with the novel; Novel settings has them too."))
+                .child(div().text_xs().text_color(c.muted).child("Edit project goals here. Set goals for individual books in Project settings."))
                 .children(rows),
         )
     }

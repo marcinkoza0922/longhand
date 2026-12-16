@@ -25,7 +25,7 @@ pulldown-cmark = { version = "0.13", default-features = false }
 serde-saphyr = "3.1"
 thiserror = "2"
 toml = "1.2"
-uuid = { version = "1.29", features = ["v4", "serde"] }
+uuid = { version = "1.29", features = ["v4", "v5", "serde"] }
 gix = { version = "0.91", default-features = false, features = ["sha1", "index", "excludes"] }
 aho-corasick = "1"
 # Find in Project's regular expressions (`longhand_core::search`).

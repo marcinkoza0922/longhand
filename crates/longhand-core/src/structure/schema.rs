@@ -5,12 +5,16 @@
 use std::collections::{BTreeMap, HashMap};
 
 use super::{Section, Structure};
-use crate::levels::{Level, Levels};
+use crate::levels::{Level, Levels, Role};
 use crate::{Error, Result, Slug};
 
 /// A change the writer makes to the levels.
 #[derive(Debug, Clone, PartialEq)]
 pub enum LevelChange {
+    /// Wrap the existing structure in a single book without replacing custom levels.
+    Series { title: String },
+    /// Give the outer level the role, or keep it as an ordinary division.
+    Manuscripts(bool),
     Rename { level: Slug, name: String },
     /// Add a level so that it is the one at `at` from the top. At the very
     /// bottom it holds the scenes, and is required whatever `required` says.
@@ -38,6 +42,8 @@ impl Structure {
     pub fn reshaped(&self, levels: &Levels, change: &LevelChange) -> Result<Reshaped> {
         let mut result = Reshaped { levels: levels.clone(), structure: self.clone(), effects: Vec::new() };
         match change {
+            LevelChange::Series { title } => result.series(title)?,
+            LevelChange::Manuscripts(on) => result.manuscripts(*on)?,
             LevelChange::Rename { level, name } => {
                 let name = new_name(levels, name, Some(level))?;
                 result.edit(level, |l| l.name = name)?;
@@ -92,7 +98,52 @@ impl Reshaped {
         Ok(())
     }
 
+    fn series(&mut self, title: &str) -> Result<()> {
+        if self.levels.manuscript().is_some() {
+            return Err(Error::Invalid("this project already has a manuscript level".into()));
+        }
+        // A pre-existing division called Manuscript keeps its name and meaning.
+        let name = ["Manuscript", "Book", "Volume", "Work"]
+            .into_iter().find_map(|name| new_name(&self.levels, name, None).ok())
+            .ok_or_else(|| Error::Invalid("reuse the outer level as a manuscript or remove a level first".into()))?;
+        let level = self.levels.new_id(&name);
+        let mut outer = Level::new(level.clone(), name);
+        outer.required = true;
+        outer.role = Some(Role::Manuscript);
+        self.levels = self.levels.edit(|levels| levels.insert(0, outer))?;
+        let id = self.structure.new_id(title, &level);
+        let parents = self.structure.parents();
+        for (section, parent) in self.structure.sections.iter_mut().zip(parents) {
+            if parent.is_none() {
+                section.parent = Some(id.clone());
+            }
+        }
+        self.structure.sections.insert(0, Section {
+            level, id, title: title.to_owned(), parent: None, scenes: Vec::new(),
+        });
+        self.effects.push(format!("Everything in the current structure goes into one manuscript, “{title}”."));
+        Ok(())
+    }
+
+    fn manuscripts(&mut self, on: bool) -> Result<()> {
+        let top = self.levels.upper().first().ok_or_else(|| Error::Invalid("add a level above chapters first".into()))?;
+        let id = top.id.clone();
+        self.edit(&id, |level| {
+            level.role = on.then_some(Role::Manuscript);
+            level.required |= on;
+        })?;
+        if on {
+            self.wrap(&id);
+            let count = self.structure.sections.iter().filter(|s| s.level == id).count();
+            self.effects.push(format!("Each of the {count} outer sections supplies its own title and exports separately."));
+        }
+        Ok(())
+    }
+
     fn preset(&mut self, names: &[String]) -> Result<()> {
+        if self.levels.manuscript().is_some() {
+            self.manuscripts(false)?;
+        }
         while self.levels.count() > names.len().max(1) {
             let top = self.levels.iter().next().map(|l| l.id.clone());
             self.remove(&top.ok_or_else(|| Error::Invalid("a manuscript needs a level".into()))?)?;

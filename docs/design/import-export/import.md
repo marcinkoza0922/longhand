@@ -8,6 +8,11 @@ touching anything, show it, and only then write it. Scenes get ids from
 their titles like new scenes do. The import is one commit ("Imported 42
 scenes from Harbour.scriv").
 
+For imports into a [series](../improvements/multiple-manuscripts.md), pick
+the target manuscript from the selection or open scene. Ask the writer when
+the destination is ambiguous. The preview names the destination and keeps
+its ID until import. Map headings to the levels inside that manuscript.
+
 - **Scrivener** (`app::ImportScrivener`, "Import Scrivener project…", on
   the welcome screen and in the palette) makes a **new project**. It reads
   the `.scrivx` with `roxmltree`, Scrivener 3 (`Files/Data/<UUID>/`) and 2

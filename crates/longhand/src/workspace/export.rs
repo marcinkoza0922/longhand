@@ -36,12 +36,19 @@ impl Workspace {
         if !self.ready_to_export(cx) {
             return;
         }
-        let init = self.export_dialog_init(cx);
+        let init = match self.export_dialog_init(cx) {
+            Ok(init) => init,
+            Err(e) => return self.report_error(e, cx),
+        };
         let dialog = cx.new(|cx| ExportDialog::new(init, window, cx));
         cx.subscribe_in(&dialog, window, |this, dialog, event: &export::ExportEvent, window, cx| match event {
             export::ExportEvent::Cover(value) => {
-                let setting = value.clone().map(toml::Value::String);
-                let written = this.write_novel_setting("export.cover", setting.as_ref(), cx);
+                let id = dialog.read(cx).book_id(cx);
+                let key = id.as_ref().map_or_else(|| "export.cover".into(), |id| format!("manuscript.books.{id}.cover"));
+                // An explicit empty cover suppresses an inherited picture.
+                let setting = value.clone().or_else(|| id.as_ref().map(|_| String::new())).map(toml::Value::String);
+                let written = this.project.book_section(id.as_ref()).map(|_| ()).map_err(|e| e.to_string())
+                    .and_then(|()| this.write_novel_setting(&key, setting.as_ref(), cx));
                 dialog.update(cx, |d, cx| d.cover_changed(written.map(|()| value.clone()), cx));
             }
             export::ExportEvent::ContactSettings => {
@@ -79,18 +86,27 @@ impl Workspace {
 
     /// What the Export dialog starts from: the writer's config, the
     /// project's `[export]`, the choices remembered, and every scene.
-    pub(super) fn export_dialog_init(&self, cx: &App) -> DialogInit {
-        let settings = &self.project.manifest.export;
-        let cover = settings.cover.as_deref().map(str::trim).filter(|c| !c.is_empty());
-        DialogInit {
+    fn export_dialog_init(&self, cx: &App) -> longhand_core::Result<DialogInit> {
+        self.project.check_book_boundaries()?;
+        let preview = |id: Option<&longhand_core::Slug>| -> longhand_core::Result<export::Preview> {
+            let cover = self.project.book_cover(id).map(|c| (c.to_owned(), self.project.root().join(c)));
+            let book = Book::from_project(&self.project, id, &export::book_options(None))?;
+            Ok(export::Preview { id: id.cloned(), book, cover })
+        };
+        let previews = if self.project.levels().manuscript().is_some() {
+            self.project.manuscripts().map(|s| preview(Some(&s.id))).collect::<longhand_core::Result<_>>()?
+        } else {
+            vec![preview(None)?]
+        };
+        Ok(DialogInit {
             root: self.project.root().to_owned(),
             config: cx.global::<Config>().export.clone(),
             state: self.export_state.clone(),
-            include: settings.include,
-            cover: cover.map(|c| (c.to_owned(), self.project.root().join(c))),
-            book: Book::from_project(&self.project, &export::book_options(None)),
+            include: self.project.manifest.export.include,
+            previews,
+            active: self.active_book(cx),
             level: self.project.levels().lowest().clone(),
-        }
+        })
     }
 
     /// Export as the dialog says: keep its settings, then ask for the file.
@@ -109,7 +125,12 @@ impl Workspace {
                 self.report(format!("Your contact details weren't saved: {e}").into(), cx);
             }
         }
-        let name = export::file_name(self.project.title(), request.format.extension());
+        let title = match self.project.book_section(request.book_id.as_ref()) {
+            Ok(Some(book)) => book.title.as_str(),
+            Ok(None) => self.project.title(),
+            Err(e) => return self.report_error(e, cx),
+        };
+        let name = export::file_name(title, request.format.extension());
         let extension = request.format.extension();
         self.ask_for_file(name, extension, window, cx, move |this, path, cx| this.export_to(request, path, cx));
     }
@@ -199,7 +220,10 @@ impl Workspace {
             Ok(draft) => draft,
             Err(e) => return self.report(format!("Export stopped. Couldn't snapshot the draft. {e}").into(), cx),
         };
-        let book = Book::from_project(&self.project, &request.book_options());
+        let book = match Book::from_project(&self.project, request.book_id.as_ref(), &request.book_options()) {
+            Ok(book) => book,
+            Err(e) => return self.report_error(e, cx),
+        };
         let words = book.word_count();
         let name = file_name(&path);
         let ignore = self.before_writing_to(&path, cx);

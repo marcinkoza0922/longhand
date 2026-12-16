@@ -166,15 +166,23 @@ impl Book {
     /// [`BookOptions::for_project`] for the project's own filter). Scenes
     /// outside the structure are never included; a section left with no
     /// scene is dropped.
-    pub fn from_project(project: &Project, options: &BookOptions) -> Book {
+    pub fn from_project(project: &Project, manuscript: Option<&Slug>, options: &BookOptions) -> crate::Result<Book> {
+        project.check_book_boundaries()?;
+        let scope = project.book_section(manuscript)?;
+        let sections = match scope {
+            Some(book) => project.structure.subtree(&book.id).and_then(|range| project.structure.sections.get(range))
+                .ok_or_else(|| crate::Error::Invalid(format!("missing manuscript {}", book.id)))?,
+            None => &project.structure.sections,
+        };
         let manifest = &project.manifest;
         let settings = &manifest.export;
         let min_status = options.min_status;
         let mut book = Book {
-            id: manifest.id,
-            title: manifest.title.clone(),
+            id: scope.map_or(manifest.id, |s| project.book_uuid(&s.id)),
+            title: scope.map_or(&manifest.title, |s| &s.title).clone(),
             author: manifest.author.clone(),
-            byline: if settings.byline.is_empty() { manifest.author.clone() } else { settings.byline.clone() },
+            byline: project.book_settings(manuscript).and_then(|b| b.byline.clone())
+                .unwrap_or_else(|| if settings.byline.is_empty() { manifest.author.clone() } else { settings.byline.clone() }),
             language: language_tag(manifest.language.dialect.as_deref()),
             scene_break: settings.scene_break.clone().unwrap_or_else(|| "* * *".into()),
             chapters: Vec::new(),
@@ -183,7 +191,7 @@ impl Book {
         };
         // The level of each division, as its place in the schema.
         let mut depths: Vec<usize> = Vec::new();
-        for chapter in &project.structure.sections {
+        for chapter in sections {
             let mut scenes = Vec::new();
             for id in &chapter.scenes {
                 let Some(file) = project.scene(id) else { continue };
@@ -215,7 +223,7 @@ impl Book {
                 for section in project.structure.ancestors(&chapter.id) {
                     let levels = project.levels();
                     let Some(depth) = levels.index(&section.level) else { continue };
-                    if !levels.get(&section.level).is_some_and(|l| l.in_book) {
+                    if !levels.get(&section.level).is_some_and(|l| l.role.is_none() && l.in_book) {
                         continue;
                     }
                     if let Some(division) = book.divisions.iter_mut().find(|d| d.id == section.id) {
@@ -232,7 +240,7 @@ impl Book {
         for (division, depth) in book.divisions.iter_mut().zip(depths) {
             division.level = u8::try_from(used.range(..=depth).count()).unwrap_or(u8::MAX);
         }
-        book
+        Ok(book)
     }
 
     /// The divisions and chapters in reading order, each with how many

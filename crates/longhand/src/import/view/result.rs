@@ -15,6 +15,8 @@ pub(super) fn column(view: &super::ImportView, cx: &App) -> Div {
     let (name, plan, levels) = (&view.name, &view.plan, &view.levels);
     let destination = if view.new_project {
         "These chapters will start a new project.".to_owned()
+    } else if let Some(title) = &view.destination {
+        format!("Added to “{title}” after its last {}.", levels.lowest().lower())
     } else {
         format!("Added after the project's last {}.", levels.lowest().lower())
     };

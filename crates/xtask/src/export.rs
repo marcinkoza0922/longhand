@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use longhand_core::Project;
+use longhand_core::{Project, Slug};
 use longhand_core::export::{self, Contact, EpubOptions, Format, ManuscriptFont, ManuscriptOptions, PageSize};
 use longhand_core::manuscript::{Book, BookOptions};
 use longhand_core::scene::SceneStatus;
@@ -18,6 +18,7 @@ pub struct ExportArgs {
     format: Format,
     out: Option<PathBuf>,
     project: Option<PathBuf>,
+    manuscript: Option<Slug>,
     /// A PDF in the manuscript layout, not a book.
     manuscript_pdf: bool,
     a5: bool,
@@ -43,6 +44,7 @@ impl ExportArgs {
             format,
             out: None,
             project: None,
+            manuscript: None,
             manuscript_pdf: false,
             a5: false,
             page: PageSize::Letter,
@@ -53,6 +55,7 @@ impl ExportArgs {
             let mut value = |name: &str| args.next().cloned().ok_or_else(|| format!("{name} needs a value"));
             match arg.as_str() {
                 "--out" => parsed.out = Some(value("--out")?.into()),
+                "--manuscript" => parsed.manuscript = Some(Slug::new(value("--manuscript")?)?),
                 "--project" => parsed.project = Some(value("--project")?.into()),
                 "--layout" => match value("--layout")?.as_str() {
                     "book" => parsed.manuscript_pdf = false,
@@ -103,8 +106,8 @@ pub fn run(args: ExportArgs) -> Result<()> {
     };
     let project = Project::open(&root)?;
     let min_status = args.include.or(project.manifest.export.include);
-    let book = Book::from_project(&project, &BookOptions { min_status });
-    let path = out.join(format!("{}.{}", project.title(), args.format.extension()));
+    let book = Book::from_project(&project, args.manuscript.as_ref(), &BookOptions { min_status })?;
+    let path = out.join(format!("{}.{}", book.title.replace(['/', '\\'], "-"), args.format.extension()));
     let bytes = write(&args, &book, &project)?;
     export::write_file(&path, &bytes)?;
     eprintln!("{} chapters, {} words", book.chapters.len(), book.word_count());
@@ -126,7 +129,7 @@ fn write(args: &ExportArgs, book: &Book, project: &Project) -> Result<Vec<u8>> {
         Format::Markdown => export::markdown(book).into_bytes(),
         Format::Docx => export::docx(book, &manuscript)?,
         Format::Odt => export::odt(book, &manuscript)?,
-        Format::Epub => export::epub(book, &EpubOptions { cover: cover(project)?, modified: None })?,
+        Format::Epub => export::epub(book, &EpubOptions { cover: cover(project, args.manuscript.as_ref())?, modified: None })?,
         Format::Pdf => {
             let layout = if args.manuscript_pdf {
                 longhand_pdf::Layout::Manuscript(manuscript)
@@ -141,8 +144,8 @@ fn write(args: &ExportArgs, book: &Book, project: &Project) -> Result<Vec<u8>> {
 }
 
 /// `[export] cover`, read, with its media type.
-fn cover(project: &Project) -> Result<Option<(Vec<u8>, String)>> {
-    let Some(cover) = project.manifest.export.cover.as_deref() else { return Ok(None) };
+fn cover(project: &Project, id: Option<&Slug>) -> Result<Option<(Vec<u8>, String)>> {
+    let Some(cover) = project.book_cover(id) else { return Ok(None) };
     let path = project.root().join(cover);
     let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     let media_type = match extension.as_str() {

@@ -39,7 +39,7 @@ fn the_registry_names_every_key_config_toml_accepts() {
 
 #[test]
 fn keys_are_read_from_nested_types() {
-    // As Novel settings read `longhand.toml`'s sections (`tests/novel.rs`).
+    // As Project settings read `longhand.toml`'s sections (`tests/novel.rs`).
     let keys = keys_under::<longhand_core::manifest::Versioning>("versioning");
     assert_eq!(keys, ["versioning.max_file_mb", "versioning.max_binaries_mb", "versioning.allow_large", "versioning.auto_push"]);
 }

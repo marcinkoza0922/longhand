@@ -97,7 +97,7 @@ fn sample(out: &Path, format: Sample) -> Result<PathBuf> {
             n += 1;
         }
     }
-    let book = Book::from_project(&project, &BookOptions::default());
+    let book = Book::from_project(&project, None, &BookOptions::default())?;
     let contact = Contact { legal_name: "Margaret Hale".into(), lines: vec!["1 Quay Street, Calder".into()] };
     let options = ManuscriptOptions { contact, ..Default::default() };
     let (name, bytes) = match format {

@@ -63,7 +63,7 @@ fn html_to_office_and_back_to_html() {
         .create_scene_with(&chapter, 1, "Next", "The next scene.\n\nEND", |_| {})
         .unwrap();
     let source = Project::open(project.root()).unwrap();
-    let book = Book::from_project(&source, &BookOptions::default());
+    let book = Book::from_project(&source, None, &BookOptions::default()).unwrap();
     let options = ManuscriptOptions::default();
     for (name, doc) in [
         ("book.odt", read(&export::odt(&book, &options).unwrap()).unwrap()),

@@ -11,6 +11,8 @@ Your novel lives in the project as plain text, one file per scene. When it's tim
 - The first time, it opens in the project's `exports/` folder. After that, it opens in the folder you exported to last.
 - The file is named after the novel's title, such as `Harbour.docx`. If you type a name without the extension, Longhand adds it, and asks before replacing a file that already has that name.
 
+In a [series](structure.md#writing-a-series), check **Manuscript** before exporting. Longhand starts with the selected or open book, or the first book if none is active. The title, byline, EPUB cover, chapter order and footnotes belong to that book. Choosing or removing its cover here changes only that book. To inherit the shared cover again, reset the book’s cover in **Project settings › Export**. If the structure is misplaced, correct it in the binder before exporting.
+
 Longhand saves both panes before exporting a manuscript or a project archive.
 It checks again after you choose a file. If a save fails or a file has
 changed on disk, export stops and the destination stays untouched. Resolve
@@ -40,7 +42,7 @@ export. Leave the field blank to export without naming a draft.
 ### Parts in the book
 <!-- keywords: part title, acts, divider page -->
 
-A part's title comes before its first chapter: on a page of its own, centered, in Word, OpenDocument and PDF; as a page of its own, with its chapters under it in the table of contents, in EPUB; and as a heading above the chapters' in Markdown. The same goes for every other [level](structure.md#levels) above the chapters. To leave a level's titles out, turn off its **In the book** on the Manuscript page of Novel settings.
+A part's title comes before its first chapter: on a page of its own, centered, in Word, OpenDocument and PDF; as a page of its own, with its chapters under it in the table of contents, in EPUB; and as a heading above the chapters' in Markdown. The same goes for every other [level](structure.md#levels) above the chapters. To leave a level's titles out, turn off its **In the book** on the Structure page of Project settings.
 
 ### The exports folder
 <!-- keywords: output folder, where exported files go -->
@@ -76,7 +78,7 @@ The byline is the name on the cover: `byline` in the project's settings, or else
 
 **EPUB 3** is an e-book for reading devices and apps. Each chapter is a section of the book, listed in its table of contents. Footnotes become notes at the end of their chapter, linked both ways. The book's language comes from the project's spelling dialect.
 
-Under **Cover**, click **Choose…** to pick a JPEG, PNG, WebP or GIF. The same control is in **Novel settings → Export**. A picture already in the project stays where it is. Longhand copies an outside picture into `research/`, keeping the original. Check the thumbnail or click **Remove** to leave the book without a cover. Removing the cover keeps the picture on disk. The choice is saved immediately, even if you cancel the export.
+Under **Cover**, click **Choose…** to pick a JPEG, PNG, WebP or GIF. The same control is in **Project settings → Export**. A picture already in the project stays where it is. Longhand copies an outside picture into `research/`, keeping the original. Check the thumbnail or click **Remove** to leave the book without a cover. Removing the cover keeps the picture on disk. The choice is saved immediately, even if you cancel the export.
 
 ### PDF
 <!-- keywords: print, printable -->
@@ -94,7 +96,7 @@ Under **Cover**, click **Choose…** to pick a JPEG, PNG, WebP or GIF. The same 
 ## Export settings
 <!-- keywords: page size, legal name, title page -->
 
-The project's own export settings are on the Export page of [Novel settings](settings.md#novel-settings), and in `longhand.toml` under `[export]`. They travel with the book. All are optional:
+The project's own export settings are on the Export page of [Project settings](settings.md#project-settings), and in `longhand.toml` under `[export]`. They travel with the book. All are optional:
 
 ```toml
 [export]
@@ -170,7 +172,7 @@ How Scrivener's binder becomes chapters and scenes:
 Choose a Word (`.docx`), OpenDocument (`.odt`), Markdown (`.md`) or text (`.txt`) file with **File › Import › Manuscript…** ({workspace::ImportManuscript}). Where you start matters.
 
 - On the **welcome screen**, **Import a manuscript…** starts a new novel with just the chapters in the preview. Its title comes from the file name. **Create project…** asks for a new or empty folder and suggests one beside the original file. Cancel the folder picker to return to the preview.
-- **Inside a project**, **Import** adds the chapters after the novel’s last chapter. To start a separate novel, use **File › Close Project** first.
+- **Inside a project**, **Import** adds the chapters after the last chapter of the selected manuscript. Check its title in the preview. If several books are possible, choose one when prompted. To start a separate project, use **File › Close Project** first.
 
 The manuscript opens in a view of its own. The **rules** on the left split it into chapters and scenes. The **result** on the right shows totals, warnings and a list of chapters with each scene's word count and opening words. The preview updates as you change the rules.
 

@@ -1,4 +1,4 @@
-//! Changing the manuscript's levels from Novel settings
+//! Changing the manuscript's levels from Project settings
 //! (`docs/design/sections/manuscript-levels.md`, "Changing the schema"). A
 //! change that does nothing to the sections is made at once, as every novel
 //! setting is. One that does asks first, saying what, and is a commit of its
@@ -35,10 +35,16 @@ impl Workspace {
         );
         let this = cx.entity().downgrade();
         window.open_alert_dialog(cx, move |alert, _, _| {
-            let (this, change) = (this.clone(), change.clone());
+            let (this, change, planned) = (this.clone(), change.clone(), planned.clone());
             alert.confirm().title(title.clone()).description(description.clone()).ok_text("Change").on_ok(
                 move |_, _, cx| {
-                    this.update(cx, |this, cx| this.change_levels_now(&change, cx)).ok(); // gone with its window
+                    this.update(cx, |this, cx| {
+                        if this.project.plan_levels(&change).ok().as_ref() == Some(&planned) {
+                            this.change_levels_now(&change, cx);
+                        } else {
+                            this.report("The structure changed. Preview the change again.".into(), cx);
+                        }
+                    }).ok(); // gone with its window
                     true
                 },
             )
@@ -48,7 +54,9 @@ impl Workspace {
 
     /// Make a change the writer was asked about, as one commit.
     fn change_levels_now(&mut self, change: &LevelChange, cx: &mut Context<Self>) {
-        let error = if !self.commit_first("The levels weren't changed", cx) {
+        let error = if self.save_both(cx).is_err() {
+            Some("Save both panes before changing the structure.".to_owned())
+        } else if !self.commit_first("The levels weren't changed", cx) {
             Some("The levels weren't changed: the project as it is now couldn't be committed first.".to_owned())
         } else {
             self.project.change_levels(change).err().map(|e| e.to_string())
@@ -76,6 +84,9 @@ impl Workspace {
 fn question(change: &LevelChange, levels: &Levels) -> String {
     let name = |id: &longhand_core::Slug| levels.get(id).map_or_else(|| id.to_string(), |level| level.name.clone());
     match change {
+        LevelChange::Series { .. } => "Start a series?".into(),
+        LevelChange::Manuscripts(true) => "Use the outer level for manuscripts?".into(),
+        LevelChange::Manuscripts(false) => "Return to a single manuscript?".into(),
         LevelChange::Rename { level, name: new } => format!("Rename {} to {new}?", name(level)),
         LevelChange::Add { name, .. } => format!("Add the level {name}?"),
         LevelChange::Remove(level) => format!("Remove {}?", name(level)),

@@ -2,20 +2,22 @@
 
 **In the app (milestone 8).**
 
-*The manuscript model.* Every export goes through one model,
-`longhand_core::manuscript`, built from `structure.toml` and the scenes
-with no GUI: a `Book` (title, byline, language, chapters, and since
-milestone 16 the divisions, such as parts, over them) whose chapters
-hold scenes, and whose scenes hold blocks. Blocks: paragraph, heading
-(levels 2–6), block quote, scene break, centered block (`::: centered`),
-footnote definition, raw (anything outside the dialect, kept verbatim).
-Inlines: text, emphasis, strong, small caps (`[x]{.smallcaps}`), footnote
-reference, raw. The parser is pulldown-cmark plus a small pass for the
-Pandoc fenced divs and bracketed spans, which `markdown::spans` doesn't
-recognize yet (the editor can use the same pass later). Footnote labels are
-local to a scene; the model numbers them through the book, so two scenes'
-`[^1]` don't collide. Each writer (Markdown, DOCX, ODT, EPUB, Typst for
-PDF) takes a `Book` and options, and is tested on the model without files.
+*The manuscript model.* The core builds a `Book` from `structure.toml` and
+the scene files. It holds the title, byline, language, divisions and
+chapters. Chapters contain scenes. Each scene contains paragraphs,
+headings (levels 2–6), block quotes, scene breaks, centered blocks
+(`::: centered`), footnote definitions or raw blocks. Inlines include
+text, emphasis, strong, small caps (`[x]{.smallcaps}`) and footnote
+references. The parser supplements pulldown-cmark with a pass for Pandoc
+fenced divs and bracketed spans. It preserves unsupported markup verbatim.
+Footnote labels are local to a scene. The model numbers them across the
+book to avoid collisions. Each writer (Markdown, DOCX, ODT, EPUB, Typst
+for PDF) takes a `Book` and options.
+
+For a [series](../improvements/multiple-manuscripts.md), Export selects
+one manuscript before filtering scenes and numbering chapters and notes.
+It starts with the active book. Misplaced chapters block export. Archives
+include everything.
 
 *What is exported.* The sections and scenes of `structure.toml`, in order;
 an upper level only if it is `in_book`
@@ -61,7 +63,7 @@ in Export applies to the whole project at export time. Longhand records
 the name after the manuscript is written successfully.
 
 For EPUB, **Cover** shows a thumbnail and **Choose…** and **Remove**,
-shared with Novel settings. JPEG, PNG, WebP and GIF are accepted.
+shared with Project settings. JPEG, PNG, WebP and GIF are accepted.
 Choosing a picture already in the project uses its relative path.
 An outside picture is copied unchanged into `research/` under a free name.
 The choice writes just `export.cover` immediately, keeping the manifest's

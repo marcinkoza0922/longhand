@@ -113,6 +113,7 @@ Commands:
                              docx, odt, epub, pdf or md. Manuscripts get a sample contact block.
       --out DIR              Where the file goes (default: a new temp dir)
       --project DIR          An existing project (default: a fresh copy of the sample)
+      --manuscript ID        Which manuscript to export (required in a series)
       --layout LAYOUT        A PDF's layout: book or manuscript (default book)
       --trim TRIM            A book PDF's page: digest (5.5 x 8.5 in) or a5 (default digest)
       --page PAGE            A manuscript's paper: letter or a4 (default letter)

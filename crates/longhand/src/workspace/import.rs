@@ -20,6 +20,7 @@ use crate::import::{ImportManuscript, ManuscriptKind, file_name, read_manuscript
 pub(super) struct ImportSession {
     /// Its file name, "Draft.docx": the commit message and the view's title.
     pub name: String,
+    destination: Option<Slug>,
     /// What was open before the view, to go back to on Cancel.
     pub previous: Option<BinderRef>,
 }
@@ -42,6 +43,12 @@ impl Workspace {
     /// Read the manuscript at `path` on a background thread, then open the
     /// split view on it.
     pub(crate) fn import_manuscript_from(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.with_destination(window, cx, move |ws, destination, window, cx| {
+            ws.read_import(path, destination, window, cx);
+        });
+    }
+
+    fn read_import(&mut self, path: PathBuf, destination: Option<Slug>, window: &mut Window, cx: &mut Context<Self>) {
         let name = file_name(&path);
         if ManuscriptKind::of(&path).is_none() {
             let message =
@@ -55,7 +62,7 @@ impl Workspace {
             this.update_in(cx, |this, window, cx| match result {
                 Ok(doc) => {
                     this.info = None;
-                    this.open_import_view(name, doc, window, cx);
+                    this.open_import_view(name, doc, destination, window, cx);
                 }
                 Err(e) => this.report(format!("Couldn't read {name}: {e}").into(), cx),
             })
@@ -64,13 +71,13 @@ impl Workspace {
         .detach();
     }
 
-    fn open_import_view(&mut self, name: String, doc: SourceDoc, window: &mut Window, cx: &mut Context<Self>) {
+    fn open_import_view(&mut self, name: String, doc: SourceDoc, destination: Option<Slug>, window: &mut Window, cx: &mut Context<Self>) {
         // One manuscript at a time.
         self.show_open(&BinderRef::Import, window, cx);
         if !self.save_to_leave(cx) {
             let this = cx.entity().downgrade();
             let then = move |window: &mut Window, cx: &mut App| {
-                this.update(cx, |this, cx| this.open_import_view(name, doc, window, cx)).ok();
+                this.update(cx, |this, cx| this.open_import_view(name, doc, destination, window, cx)).ok();
             };
             return self.ask_to_leave(then, window, cx);
         }
@@ -80,12 +87,20 @@ impl Workspace {
             (open, _) => open.as_ref().map(|open| open.target.clone()),
         };
         let levels = self.project.levels().clone();
-        let view = cx.new(|cx| ImportView::new(name.clone(), doc, Some(levels), window, cx));
+        let title = match self.project.book_section(destination.as_ref()) {
+            Ok(section) => section.map(|s| format!("{} ({})", s.title, s.id)),
+            Err(e) => return self.report_error(e, cx),
+        };
+        let view = cx.new(|cx| {
+            let mut view = ImportView::new(name.clone(), doc, Some(levels), window, cx);
+            view.destination = title;
+            view
+        });
         let subscription = cx.subscribe_in(&view, window, |this, _, event, window, cx| match event {
             ImportViewEvent::Import => this.import_from_view(window, cx),
             ImportViewEvent::Cancel => this.cancel_import(window, cx),
         });
-        self.import = Some(ImportSession { name, previous });
+        self.import = Some(ImportSession { name, previous, destination });
         self.set_open(OpenDoc { target: BinderRef::Import, doc: Doc::Import(view), _subscription: subscription }, cx);
         self.focus_open(window, cx);
     }
@@ -147,7 +162,11 @@ impl Workspace {
         // The writer's own changes first, so the import is a commit of its own.
         self.commit_blocking(None, cx);
         let before: HashSet<Slug> = self.project.structure.scenes().cloned().collect();
-        let result = import::apply(&mut self.project, &plan, &name);
+        let destination = self.import.as_ref().and_then(|i| i.destination.as_ref());
+        if let Err(e) = self.project.book_section(destination) {
+            return self.report_error(e, cx);
+        }
+        let result = import::apply_into(&mut self.project, &plan, &name, destination);
         let first_scene = self.project.structure.scenes().find(|id| !before.contains(id)).cloned();
         self.import = None;
         self.close_open(cx);

@@ -74,7 +74,7 @@ pub fn items(
     let sections = section_items(project, filtering, &hit);
     let mut roots = Vec::new();
     if !filtering || !sections.is_empty() {
-        roots.push(TreeItem::new(MANUSCRIPT.id(), "Manuscript").expanded(true).children(sections));
+        roots.push(TreeItem::new(MANUSCRIPT.id(), "Project").expanded(true).children(sections));
     }
 
     let unplaced: Vec<_> =

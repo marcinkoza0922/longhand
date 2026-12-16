@@ -4,8 +4,13 @@
 
 # A Longhand novel project
 
-This folder is one novel, written with Longhand. The writer writes the
-manuscript; agents help build and maintain the Codex (characters,
+A project holds one novel or a series. Read `project_info` and
+`list_structure` for the explicit manuscript role and section IDs.
+Scope `find_problems` to a book by its section ID. The books share a Codex
+and story timeline. Follow binder order across books for reader knowledge
+and story time for characters. Unplaced scenes belong to no book.
+
+The writer writes the manuscripts. Agents help build and maintain the Codex (characters,
 places, items, …) and the story records (timeline, who knows what, plot
 threads), leave comments and suggestions, and find problems in the story.
 The writer reviews everything an agent does.

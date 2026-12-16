@@ -12,11 +12,22 @@ use crate::binder::BinderRef;
 
 impl Workspace {
     pub(super) fn on_new_scene(&mut self, _: &NewScene, window: &mut Window, cx: &mut Context<Self>) {
+        let target = self.target(cx);
+        self.with_destination(window, cx, move |ws, book, window, cx| {
+            let target = match book {
+                Some(id) if ws.target_section(cx).and_then(|s| ws.project.manuscript_of(&s)).is_none() => Some(BinderRef::Section(id)),
+                _ => target,
+            };
+            ws.new_scene_near(target, window, cx);
+        });
+    }
+
+    fn new_scene_near(&mut self, target: Option<BinderRef>, window: &mut Window, cx: &mut Context<Self>) {
         let structure = &self.project.structure;
         let lowest = |id: &Slug| structure.section(id).is_some_and(|s| self.project.levels().is_lowest(&s.level));
         // After the selected scene, at the end of the selected chapter (the
         // last one in a selected part), or at the end of the manuscript.
-        let place = match self.target(cx) {
+        let place = match target {
             Some(BinderRef::Scene(id)) => {
                 structure.position(&id).and_then(|(c, s)| Some((structure.sections.get(c)?.id.clone(), s + 1)))
             }
@@ -26,7 +37,10 @@ impl Workspace {
                 match last {
                     Some(last) => Some((last.id.clone(), last.scenes.len())),
                     // A part with no chapter yet gets its first.
-                    None => return self.on_new_section(&NewSection, window, cx),
+                    None => {
+                        let level = self.project.levels().lowest().id.clone();
+                        return self.new_section_near(&level, Some(id), window, cx);
+                    }
                 }
             }
             _ => None,

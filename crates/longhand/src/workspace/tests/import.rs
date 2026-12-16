@@ -250,7 +250,7 @@ fn round_trip(
     source.create_scene_with(&chapter, 1, "Second", "Mara walked the quay.", |_| {}).unwrap();
     let second = source.create_chapter("The Admiralty").unwrap();
     source.create_scene_with(&second, 0, "Audience", "Hale kept her waiting.", |_| {}).unwrap();
-    let book = Book::from_project(&source, &BookOptions::default());
+    let book = Book::from_project(&source, None, &BookOptions::default()).unwrap();
     let bytes = write(&book, &ManuscriptOptions::default()).unwrap();
     let file = dir.path().join(format!("Harbour.{extension}"));
     fs::write(&file, bytes).unwrap();

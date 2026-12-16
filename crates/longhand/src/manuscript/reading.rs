@@ -172,6 +172,7 @@ impl ReadingView {
         let outermost = read.first().map_or(0, |(_, depth)| *depth);
         self.title = match (&self.section, read.first()) {
             (Some(_), Some((section, _))) => section.title.clone().into(),
+            (None, _) if project.levels().manuscript().is_some() => format!("Project · {}", project.title()).into(),
             (Some(_), None) | (None, _) => project.title().to_owned().into(),
         };
         self.words = 0;

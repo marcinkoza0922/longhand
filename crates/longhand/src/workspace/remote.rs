@@ -1,6 +1,6 @@
 //! Remotes in the workspace (`docs/design/version-control/milestone-9.md#remotes`):
 //! pushing in the background, and the push's state in the status bar. The
-//! remote itself is set on Novel settings' Version control page
+//! remote itself is set on Project settings' Version control page
 //! (`novel_settings`), which `VersionControlSettings` opens.
 
 use gpui_kit::prelude::FluentBuilder as _;
@@ -14,7 +14,7 @@ actions!(
     [
         /// Push the project to its remote.
         Push,
-        /// Novel settings at the Version control page: the remote, pushing
+        /// Project settings at the Version control page: the remote, pushing
         /// after each commit, and the size limits.
         VersionControlSettings,
     ]
