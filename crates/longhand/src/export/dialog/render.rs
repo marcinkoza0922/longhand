@@ -196,7 +196,13 @@ impl Render for ExportDialog {
             // As tall as the tallest options, so the dialog doesn't jump.
             .min_h(px(320.))
             .gap_4()
-            .child(self.render_formats(cx))
+            .child(v_flex().w(px(320.)).flex_none().gap_3()
+                .child(self.render_formats(cx))
+                .child(v_flex().gap_1()
+                    .child(heading("Save snapshot", cx))
+                    .child(Input::new(&self.snapshot).small())
+                    .child(div().text_xs().text_color(cx.theme().muted_foreground)
+                        .child("Name the whole project in History if this export succeeds. Includes scenes outside the filter."))))
             .child(div().w(px(1.)).flex_none().self_stretch().bg(border))
             .child(self.render_options(cx))
     }

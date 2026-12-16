@@ -198,6 +198,10 @@ pub struct UiStateStore {
 }
 
 impl UiStateStore {
+    pub fn backup_path(&self) -> Option<PathBuf> {
+        self.path.as_ref().map(|path| path.with_file_name("backups.toml"))
+    }
+
     /// The default location for the project with this manifest id.
     pub fn for_project(id: uuid::Uuid) -> Self {
         Self { path: state_dir().map(|b| b.join(id.to_string()).join("ui.toml")) }

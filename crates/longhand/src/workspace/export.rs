@@ -25,12 +25,8 @@ impl Workspace {
     /// Both the preview and the final file use the saved project. Check
     /// again after the file chooser, which can stay open during edits.
     fn ready_to_export(&mut self, cx: &mut Context<Self>) -> bool {
-        if !self.save_to_leave(cx) {
-            self.report("Export stopped. Resolve the unsaved edits and try again.".into(), cx);
-            return false;
-        }
-        if self.beside_unsaved() && self.in_other_pane(cx, Self::save_to_leave) != Some(true) {
-            self.report("Export stopped. Resolve the unsaved edits in the other pane and try again.".into(), cx);
+        if let Err(reason) = self.save_both(cx) {
+            self.report(format!("Export stopped. {reason}").into(), cx);
             return false;
         }
         true
@@ -199,6 +195,10 @@ impl Workspace {
         if !self.ready_to_export(cx) {
             return;
         }
+        let snapshot = match request.snapshot.as_ref().map(|name| self.prepare_snapshot(name, cx)).transpose() {
+            Ok(draft) => draft,
+            Err(e) => return self.report(format!("Export stopped. Couldn't snapshot the draft. {e}").into(), cx),
+        };
         let book = Book::from_project(&self.project, &request.book_options());
         let words = book.word_count();
         let name = file_name(&path);
@@ -206,13 +206,21 @@ impl Workspace {
         self.report_info(format!("Exporting {name}…").into(), None, cx);
         let task = cx.background_spawn(async move {
             ignore();
-            export::export(&request, &book, &path).map(|()| path)
+            export::export(&request, &book, &path).map(|()| (path, snapshot.map(|s| s.record()).transpose()))
         });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             this.update(cx, |this, cx| match result {
-                Ok(path) => {
-                    let message = format!("Exported {} words to {name}", format_count(words));
+                Ok((path, snapshot)) => {
+                    let mut message = format!("Exported {} words to {name}", format_count(words));
+                    match snapshot {
+                        Ok(Some((draft, outcome))) => {
+                            message.push_str(". ");
+                            message.push_str(&this.snapshot_saved(&draft, outcome, cx));
+                        }
+                        Ok(None) => {}
+                        Err(e) => return this.report(format!("{message}. Couldn't save the snapshot. {e}").into(), cx),
+                    }
                     this.report_info(message.into(), Some(path.display().to_string().into()), cx);
                 }
                 Err(e) => this.report(format!("Couldn't export {name}: {e}").into(), cx),
@@ -242,6 +250,7 @@ impl Workspace {
 
     pub(super) fn on_export_archive(&mut self, _: &ExportArchive, window: &mut Window, cx: &mut Context<Self>) {
         if !self.ready_to_export(cx) {
+            self.backups.archive_stopped();
             return;
         }
         let include_history = self.export_state.archive_history;
@@ -283,15 +292,19 @@ impl Workspace {
     /// Zip the project into `path` on a background thread.
     pub(super) fn archive_to(&mut self, path: PathBuf, include_history: bool, cx: &mut Context<Self>) {
         if !self.ready_to_export(cx) {
+            self.backups.archive(&path, include_history, Err("Some edits couldn't be saved.".into()));
             return;
         }
+        let backups = self.backups.clone();
         let root = self.project.root().to_path_buf();
         let name = file_name(&path);
         let ignore = self.before_writing_to(&path, cx);
         self.report_info(format!("Exporting {name}…").into(), None, cx);
         let task = cx.background_spawn(async move {
             ignore();
-            archive::write(&root, &path, ArchiveOptions { include_history }).map(|summary| (summary, path))
+            let result = archive::write(&root, &path, ArchiveOptions { include_history });
+            backups.archive(&path, include_history, result.as_ref().map_err(ToString::to_string));
+            result.map(|summary| (summary, path))
         });
         cx.spawn(async move |this, cx| {
             let result = task.await;
@@ -302,7 +315,10 @@ impl Workspace {
                     } else {
                         format!("{} files", format_count(summary.files))
                     };
-                    let message = format!("Exported the project to {name} ({files}, {})", format_size(summary.bytes));
+                    let mut message = format!("Exported the project to {name} ({files}, {})", format_size(summary.bytes));
+                    if !summary.skipped.is_empty() {
+                        message.push_str(". Some files were skipped. See Snapshots and backups.");
+                    }
                     this.report_info(message.into(), Some(path.display().to_string().into()), cx);
                 }
                 Err(e) => this.report(format!("Couldn't export {name}: {e}").into(), cx),

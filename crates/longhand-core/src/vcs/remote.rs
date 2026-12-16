@@ -34,6 +34,30 @@ pub fn remote_url(root: &Path) -> Result<Option<String>> {
     Ok(url.filter(|url| !url.trim().is_empty()))
 }
 
+/// Where a push goes, including a configured push URL. Keep credentials
+/// and query strings out of local backup records.
+pub fn push_destination(root: &Path) -> Option<String> {
+    let output = git(root, &["remote", "get-url", "--push", REMOTE]).ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let url = String::from_utf8_lossy(&output.stdout);
+    let url = url.trim().split(['?', '#']).next()?;
+    if let Some((scheme, address)) = url.split_once("://") {
+        let address = address.rsplit_once('@').map_or(address, |(_, host)| host);
+        Some(format!("{scheme}://{address}"))
+    } else {
+        Some(url.to_owned())
+    }
+}
+
+/// Read the upstream updated by a successful push. HEAD may have
+/// advanced again while the network operation was in flight.
+pub fn pushed_commit(root: &Path) -> Option<String> {
+    let output = git(root, &["rev-parse", "--verify", "@{upstream}"]).ok()?;
+    output.status.success().then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
 /// Set the project's `origin` to `url`, or remove it with `None` (or an
 /// empty URL). Runs `git remote`.
 pub fn set_remote_url(root: &Path, url: Option<&str>) -> Result<()> {

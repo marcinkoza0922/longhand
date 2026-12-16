@@ -18,6 +18,7 @@ use crate::editor::{SceneEditor, ViewMode};
 use crate::inspector::Inspector;
 use crate::ui_state::{Layout, LayoutState, UiStateStore};
 use crate::zoom::Zoom;
+use commit::CommitState;
 use doc::{Doc, OpenDoc};
 use save::SaveError;
 
@@ -101,14 +102,6 @@ enum SaveState {
     Failed(SharedString),
 }
 
-#[derive(Debug, Clone)]
-enum CommitState {
-    Idle,
-    Running,
-    Done(SharedString),
-    Failed(SharedString),
-}
-
 pub struct Workspace {
     project: Project,
     binder: Entity<TreeState>,
@@ -167,6 +160,7 @@ pub struct Workspace {
     /// The last push, and whether another is asked for (`remote`).
     push_state: remote::PushState,
     push_again: bool,
+    backups: snapshots::Backups,
     /// The last error from a binder action, shown in the status bar.
     notice: Option<SharedString>,
     /// The last report that isn't an error (an export done), with more in
@@ -326,6 +320,7 @@ impl Workspace {
             head_watch: None,
             push_state: remote::PushState::default(),
             push_again: false,
+            backups: snapshots::Backups::load(ui_state.backup_path()),
             notice: None,
             info: None,
             export_state: restored.export.clone(),
@@ -377,6 +372,7 @@ impl Workspace {
         this.language_changed(cx);
         crate::env_keys::press(window, cx);
         this.report_theme_problems(cx);
+        this.check_snapshots(cx);
         this
     }
 
@@ -467,6 +463,7 @@ mod search;
 mod sections;
 mod settings;
 mod split_merge;
+mod snapshots;
 mod startup;
 mod status_bar;
 mod story;
@@ -491,6 +488,7 @@ pub use places::{Back, Forward};
 pub use research::LargeFiles;
 pub use review::{AcceptProposal, RejectProposal, ShowDiagnostics, ShowReview, ToggleBottomPanel};
 pub use search::FindInProject;
+pub use snapshots::{SaveSnapshot, ShowSnapshots};
 pub use split_merge::{MergeWithNextScene, SplitScene};
 pub(crate) use startup::Start;
 pub(crate) use status_bar::format_count;

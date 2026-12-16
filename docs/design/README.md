@@ -56,13 +56,12 @@ All interview questions are resolved. Known technical risks are listed under
 
 ## Planned milestones
 
-Milestones 0 to 30 are complete. Start with snapshots and backups
-in milestone 31. The [order of work](improvements/README.md#order-of-work)
+Milestones 0 to 31 are complete. Start with multiple manuscripts
+in milestone 32. The [order of work](improvements/README.md#order-of-work)
 shows which later milestones can move independently.
 
 | # | Milestone | What the writer can do |
 |---|---|---|
-| 31 | [Snapshots and backups](improvements/snapshots-and-backups.md) | Name a draft, compare it, open a copy and see when and where the last backup was made. |
 | 32 | [One project, several manuscripts](improvements/multiple-manuscripts.md) | Add a manuscript level for a series, share the Codex and export each book separately. |
 | 33 | [Draft formatting](improvements/draft-formatting.md) | Change fonts, sizes, colors and paragraph formatting, highlight passages and reuse named styles. |
 | 34 | [Chapter and scene templates](improvements/chapter-and-scene-templates.md) | Choose chapter headings and scene breaks, including styles for different points of view. |
@@ -112,3 +111,4 @@ Deferrals describe the position at the time.
 | 28 | Story continuity | POV and reader knowledge in the scene inspector, a preview of changes before moving scenes and a comparison of stale facts with their sources ([Story continuity](improvements/story-continuity.md)) — *done* |
 | 29 | Writing and Reviewing layouts | Two arrangements per novel for panels, marks, line length and spacing. Keep the passage in view when switching ([Writing and Reviewing layouts](improvements/layouts.md)) — *done* |
 | 30 | Binder and menus | Reopen hidden panels from View, see which commands need a selection, add items where they belong and find Story Tools ([Binder and menus](improvements/binder-and-menus.md)) — *done* |
+| 31 | Snapshots and backups | Name a draft in History or Export, compare it, open an independent copy and check local saves, archives and pushes ([Snapshots and backups](improvements/snapshots-and-backups.md)) — *done* |

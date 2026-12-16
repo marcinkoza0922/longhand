@@ -106,7 +106,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         assert_eq!(file.get(settings + 1).map(String::as_str), Some("Novel Settings…"), "{file:?}");
         assert_eq!(
             labels(submenu(find(&menus, "File"), "Version Control")),
-            ["Checkpoint…", "History", "Restore Version…", "-", "Push", "Large Files…"]
+            ["Checkpoint…", "History", "Save Snapshot…", "Snapshots and Backups…", "Restore Version…", "-", "Push", "Large Files…"]
         );
         let revise = find(&menus, "Revise");
         assert_eq!(

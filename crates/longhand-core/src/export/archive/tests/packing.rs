@@ -7,6 +7,22 @@ use zip::write::SimpleFileOptions;
 use super::*;
 
 #[test]
+fn a_full_disk_at_sync_leaves_the_previous_archive_intact() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(dir.path());
+    let dest = dir.path().join("out/Novel.longhand");
+    write(&root, &dest, ArchiveOptions::default()).unwrap();
+    let previous = fs::read(&dest).unwrap();
+    fs::write(root.join("research/new"), "Another file").unwrap();
+    let result = write_with_sync(&root, &dest, ArchiveOptions::default(), |_| {
+        Err(io::ErrorKind::StorageFull.into())
+    });
+    assert!(matches!(result, Err(Error::Io { source, .. }) if source.kind() == io::ErrorKind::StorageFull));
+    assert_eq!(fs::read(&dest).unwrap(), previous);
+    assert_eq!(fs::read_dir(dest.parent().unwrap()).unwrap().count(), 1);
+}
+
+#[test]
 fn round_trip_without_history() {
     let dir = tempfile::tempdir().unwrap();
     let root = project(dir.path());

@@ -25,6 +25,7 @@ This version opens **format 4** projects with HTML scenes. It cannot open or con
 | `annotations/<scene>.jsonl` | Comments, suggestions, link overrides, revision marks, reminders, cuts and scene versions, one per line. |
 | `proposals/<id>.toml` | Changes agents proposed to your Codex and story, waiting for review. |
 | `stats/sessions.jsonl` | Your writing sessions, one per line. |
+| `snapshots.jsonl` | [Named drafts](#snapshots-and-backups), one per line, with each draft’s ID, date, commit and omitted files. |
 | `exports/` | Files you exported (see [Import and export](export.md#the-exports-folder)). It is in `.gitignore`, so exports aren't versioned. |
 | `notes/` | Your [notes](notes.md), in Markdown or plain text, in folders as you like. |
 | `research/` | Reference material, in any format. Longhand creates this folder and versions what you put in it; **Add research…** copies files there (see [Adding research](#adding-research)). The app doesn't show it yet. |
@@ -120,6 +121,7 @@ Longhand keeps a little outside the project folder:
 | `~/.config/longhand/config.toml` | Your settings (see [Configuration](configuration.md#configtoml)). |
 | `~/.config/longhand/keymap.toml` | Your own key bindings (see [Keyboard](keyboard.md#keymap-files)). |
 | `~/.local/state/longhand/<project id>/ui.toml` | What was open, where the cursor was, which panels were shown, recent items. Losing it is harmless. |
+| `~/.local/state/longhand/<project id>/backups.toml` | When and where Longhand last saved, archived and pushed on this device. |
 
 `<project id>` is the `id` in `longhand.toml`, so moving or renaming the
 project folder keeps your place.
@@ -177,6 +179,44 @@ commits carry an **agent** badge.
 - History follows commits made outside the app, such as an agent's, while
   it is shown. It lists the latest 1,000 commits. A renamed document's
   history starts at the rename.
+
+### Snapshots and backups
+<!-- keywords: named draft, recover, compare drafts, copy, backup status, previous version -->
+
+In History or **File › Version Control**, choose **Save snapshot…**
+({workspace::SaveSnapshot}). Give the draft a name you’ll recognize,
+such as “For Jo in April”. Longhand saves both panes and commits outstanding
+changes first. You can give the same draft several names. You can also
+name a draft [while exporting](export.md#the-export-dialog).
+
+Open **Snapshots and backups…** ({workspace::ShowSnapshots}) to find
+these drafts, newest first, even after they drop out of the last 1,000
+commits. Check the list of held-back and ignored files under each name.
+You’ll need another way to recover those files.
+
+- **Compare with current draft** saves your work, then groups added,
+  moved, changed and removed scenes in reading order. Choose **Show diff**
+  for the earlier text (−) and current text (+). A moved scene can have
+  edits too. Changes to other files, including annotations, appear separately.
+- **Open as a copy…** asks for a new folder outside the open project.
+  Longhand checks the copy before opening it. It has the earlier prose,
+  annotations and Codex, with the links between them intact. It gets
+  its own project ID, local settings and history, with no remote or
+  inherited snapshots. The original project stays in its folder.
+
+The top of the dialog shows this device’s **last local save**, **last
+project archive** and **last push** separately. Check the time, destination,
+files left out and any later failure. Local saves write to your project
+folder. A push sends only committed versions. A snapshot depends on the
+history in that folder, so losing the folder can cost you all its drafts.
+
+For your first backup, choose **Export project archive…**, turn on
+**Include history** to keep earlier drafts, and save on a different
+drive. An archive beside the project may be on the same disk. Use
+**Open project archive…** to [unpack it in another folder](export.md#opening-an-archive)
+and check it. The recovered project keeps its identity. If a draft
+says **History unavailable**, open the original project or an archive
+that includes its history.
 
 ### Undoing an agent's task
 <!-- keywords: revert ai, undo ai, roll back -->
@@ -258,8 +298,8 @@ largest first, and choose for each:
 - **Shrink…** (images): the image questions above, for the project's copy.
   If it's the e-book's cover, the cover setting follows its new name.
 - **Commit anyway**: adds its path to `allow_large`.
-- **Leave out**: adds it to `.gitignore`. It stays in the folder, but isn't
-  versioned or included in a project archive.
+- **Leave out** adds it to `.gitignore`. It stays in the folder and in
+  project archives. Commits, snapshots and pushes leave it out.
 
 The limits, and the files allowed past them, are on the Version control
 page of [Novel settings](settings.md#novel-settings), and in `longhand.toml`:

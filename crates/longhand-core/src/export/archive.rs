@@ -56,6 +56,15 @@ pub struct ArchiveSummary {
 
 /// Zip the project at `root` into `dest` (atomically).
 pub fn write(root: &Path, dest: &Path, options: ArchiveOptions) -> Result<ArchiveSummary> {
+    write_with_sync(root, dest, options, fs::File::sync_all)
+}
+
+fn write_with_sync(
+    root: &Path,
+    dest: &Path,
+    options: ArchiveOptions,
+    sync: impl FnOnce(&fs::File) -> io::Result<()>,
+) -> Result<ArchiveSummary> {
     let root = fs::canonicalize(root).map_err(|e| Error::io(root, e))?;
     if !root.join(MANIFEST_FILE).is_file() {
         return Err(Error::NotAProject(root));
@@ -88,7 +97,7 @@ pub fn write(root: &Path, dest: &Path, options: ArchiveOptions) -> Result<Archiv
         walk.dir(&mut zip, &root, &top, "")?;
         let file = zip.finish().map_err(|e| zip_error(&tmp, e))?;
         let file = file.into_inner().map_err(|e| Error::io(&tmp, e.into_error()))?;
-        file.sync_all().map_err(|e| Error::io(&tmp, e))?;
+        sync(&file).map_err(|e| Error::io(&tmp, e))?;
         fs::rename(&tmp, &dest).map_err(|e| Error::io(&dest, e))
     })();
     if let Err(e) = result {

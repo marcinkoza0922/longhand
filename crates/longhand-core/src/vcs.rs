@@ -141,11 +141,21 @@ impl Vcs {
     /// one, a readable summary of the changes is used. Returns without
     /// committing if nothing changed.
     pub fn commit_all(&mut self, message: Option<&str>, author: &Author, limits: &Versioning) -> Result<CommitOutcome> {
+        self.commit_worktree(message, author, limits, None).map(|(_, outcome)| outcome)
+    }
+
+    fn commit_worktree(
+        &mut self,
+        message: Option<&str>,
+        author: &Author,
+        limits: &Versioning,
+        ignored: Option<&mut Vec<String>>,
+    ) -> Result<(ObjectId, CommitOutcome)> {
         let repo = gix::open(&self.root).map_err(vcs)?;
         let head_commit = repo.head_id().ok().map(|id| id.detach());
         let old = head_files(&repo, head_commit)?;
 
-        let mut files = self.scan(&repo)?;
+        let mut files = self.scan_reporting(&repo, ignored)?;
         let held_back = hold_back(&mut files, &old, limits);
         let mut new = BTreeMap::new();
         for file in &files {
@@ -153,13 +163,13 @@ impl Vcs {
         }
 
         let changes = Changes::between(&old, &new);
-        if head_commit.is_some() && changes.is_empty() {
-            return Ok(CommitOutcome { commit: None, summary: None, held_back });
+        if let Some(head) = head_commit && changes.is_empty() {
+            return Ok((head, CommitOutcome { commit: None, summary: None, held_back }));
         }
         let summary = if head_commit.is_none() { "Created project".to_owned() } else { changes.summary() };
         let summary = message.map(str::trim).filter(|m| !m.is_empty()).map(str::to_owned).unwrap_or(summary);
         let commit = write_commit(&repo, &new, &format!("{summary}\n\n{}\n", changes.details()), author, author, head_commit)?;
-        Ok(CommitOutcome { commit: Some(commit.to_string()), summary: Some(summary), held_back })
+        Ok((commit, CommitOutcome { commit: Some(commit.to_string()), summary: Some(summary), held_back }))
     }
 
     /// Commit only `paths` (relative to the root), as they are in the work
@@ -269,6 +279,10 @@ impl Vcs {
     /// versioned as plain files, without its `.git`: git allows no such name
     /// in a tree.
     fn scan(&self, repo: &gix::Repository) -> Result<Vec<FileEntry>> {
+        self.scan_reporting(repo, None)
+    }
+
+    fn scan_reporting(&self, repo: &gix::Repository, mut ignored: Option<&mut Vec<String>>) -> Result<Vec<FileEntry>> {
         let index = gix::index::State::new(repo.object_hash());
         let mut excludes = repo
             .excludes(&index, None, gix::worktree::stack::state::ignore::Source::WorktreeThenIdMappingIfNotSkipped)
@@ -278,22 +292,36 @@ impl Vcs {
         while let Some(dir) = stack.pop() {
             let abs = if dir.is_empty() { self.root.clone() } else { self.root.join(&dir) };
             let entries = fs::read_dir(&abs).map_err(|e| Error::io(&abs, e))?;
-            for entry in entries.flatten() {
-                let Ok(name) = entry.file_name().into_string() else { continue };
+            for entry in entries {
+                let entry = entry.map_err(|e| Error::io(&abs, e))?;
+                let Ok(name) = entry.file_name().into_string() else {
+                    if let Some(list) = &mut ignored {
+                        let path = entry.path();
+                        list.push(path.strip_prefix(&self.root).unwrap_or(&path).display().to_string());
+                    }
+                    continue;
+                };
                 if name.eq_ignore_ascii_case(".git") {
                     continue;
                 }
                 let rel = if dir.is_empty() { name } else { format!("{dir}/{name}") };
-                let Ok(file_type) = entry.file_type() else { continue };
+                let file_type = entry.file_type().map_err(|e| Error::io(entry.path(), e))?;
                 let mode = if file_type.is_dir() { gix::index::entry::Mode::DIR } else { gix::index::entry::Mode::FILE };
                 let excluded = excludes.at_path(&rel, Some(mode)).map_err(vcs)?.is_excluded();
-                if excluded {
+                if excluded || !(file_type.is_dir() || file_type.is_file()) {
+                    if let Some(list) = &mut ignored {
+                        if file_type.is_dir() {
+                            snapshot::list_ignored(&self.root, rel, list)?;
+                        } else {
+                            list.push(rel);
+                        }
+                    }
                     continue;
                 }
                 if file_type.is_dir() {
                     stack.push(rel);
                 } else if file_type.is_file() {
-                    let Ok(meta) = entry.metadata() else { continue };
+                    let meta = entry.metadata().map_err(|e| Error::io(entry.path(), e))?;
                     out.push(self.file_entry(rel, &meta));
                 }
                 // Symlinks and other special files are not versioned.
@@ -356,6 +384,7 @@ pub mod binder;
 pub mod history;
 mod large_files;
 pub mod remote;
+pub mod snapshot;
 mod tree;
 pub mod undo;
 

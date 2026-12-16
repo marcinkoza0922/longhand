@@ -49,9 +49,25 @@ fn settings_set_the_remote_and_pushing_follows_commits(cx: &mut TestAppContext) 
     }
     workspace.read_with(cx, |ws, _| assert!(matches!(ws.push_state, PushState::Done), "{:?}", ws.push_state));
     let head = gix::open(&root).unwrap().head_id().unwrap().to_string();
+    let success = workspace.read_with(cx, |ws, _| ws.backups.records().push.success.unwrap());
+    assert_eq!(success.destination, bare.display().to_string());
+    assert!(success.detail.contains(&head[..10]));
     let out = Command::new("git").arg("-C").arg(&bare).args(["rev-parse", "HEAD"]).output().unwrap();
     let pushed = Command::new("git").arg("-C").arg(&bare).args(["log", "--all", "--format=%H"]).output().unwrap();
     assert!(String::from_utf8_lossy(&pushed.stdout).contains(&head), "{}", String::from_utf8_lossy(&out.stdout));
+    // Saved work outside a commit and ignored files are still local.
+    std::fs::write(root.join("research/map.png"), "not yet committed").unwrap();
+    std::fs::write(root.join("ignored.tmp"), "ignored").unwrap();
+    let backups = workspace.read_with(cx, |ws, _| ws.backups.clone());
+    backups.push(&root).unwrap();
+    let pushed = backups.records().push.success.unwrap();
+    assert!(pushed.omitted.contains(&"research/map.png".into()));
+    assert!(pushed.omitted.contains(&"ignored.tmp".into()));
+    remote::set_remote_url(&root, None).unwrap();
+    assert_eq!(backups.push(&root), Err(remote::PushError::NoRemote));
+    let report = backups.records().push;
+    assert!(report.failure.is_some());
+    assert_eq!(report.success.unwrap().destination, success.destination);
 }
 
 fn fs_text(path: &std::path::Path) -> String {

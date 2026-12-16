@@ -281,3 +281,49 @@ fn the_keyboards_item_is_never_under_a_cut_edge(cx: &mut TestAppContext) {
         assert!(popup.read_with(cx, |popup, cx| popup.is_cut_off() && popup.selected_is_clear(cx)), "{key}");
     }
 }
+
+#[gpui::test]
+fn snapshot_buttons_compare_and_open_the_copy_as_a_new_project(cx: &mut TestAppContext) {
+    use gpui::{MouseButton, px, size};
+    use longhand_core::vcs::snapshot;
+    let dir = tempfile::tempdir().unwrap();
+    let root = novel(dir.path());
+    let (app, cx) = open(Preset::Standard, Some(&root), cx);
+    cx.simulate_resize(size(px(1550.), px(1100.)));
+    cx.simulate_input("First version.");
+    cx.dispatch_action(crate::workspace::SaveSnapshot);
+    cx.run_until_parked();
+    cx.simulate_input("For Jo");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let id = snapshot::list(&root).unwrap()[0].0.id;
+    cx.simulate_input(" Second version.");
+    cx.dispatch_action(crate::workspace::ShowSnapshots);
+    cx.run_until_parked();
+    let click = |action: &str, cx: &mut VisualTestContext| {
+        let name = Box::leak(format!("{action}-{id}").into_boxed_str());
+        let at = cx.debug_bounds(name).unwrap().center();
+        cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+        cx.run_until_parked();
+    };
+    click("compare", cx);
+    assert!(cx.debug_bounds("draft-comparison").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    click("copy", cx);
+    assert!(cx.did_prompt_for_new_path());
+    let dest = dir.path().join("new");
+    cx.simulate_new_path_selection(|_| Some(dest.clone()));
+    cx.run_until_parked();
+    let copy = Project::open(&dest).unwrap();
+    let source = Project::open(&root).unwrap();
+    assert_ne!(copy.manifest.id, source.manifest.id);
+    let id = source.structure.scenes().next().unwrap();
+    assert_eq!(copy.scene(id).unwrap().prose(), "First version.");
+    assert!(source.scene(id).unwrap().prose().contains("Second version."));
+    app.read_with(cx, |app, cx| {
+        assert!(matches!(&app.screen, Screen::Workspace(_)));
+        assert_eq!(crate::recent_projects::list(cx).first(), Some(&dest));
+    });
+}

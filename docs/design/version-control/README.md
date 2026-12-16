@@ -34,10 +34,11 @@ Push **runs the system `git` binary**. Local operations use
 credential helpers, with no authentication code of Longhand's own. If `git` isn't
 installed, remotes are disabled and the settings screen explains why.
 
-[Snapshots and backups](../improvements/snapshots-and-backups.md),
+[Snapshots and backups](../improvements/snapshots-and-backups.md) adds
+named drafts, independent copies and backup status in milestone 31.
 [Research and history](../improvements/research-and-history.md) and
 [Fetch and merge](../improvements/fetch-and-merge.md) are planned for
-milestones 31, 39 and 40 respectively.
+milestones 39 and 40 respectively.
 
 ## Images and large files
 
@@ -83,8 +84,8 @@ original stays in git history.
   writer sees a list of the largest files.
 - For each one the options are: shrink it (images only, the same two
   questions as above), commit anyway, or exclude it with `.gitignore`. An
-  excluded file stays in the folder but isn't versioned and isn't included in
-  the project archive.
+  excluded file stays in the folder and travels with a project archive.
+  Snapshots and pushes leave it out.
 
 **Repositories inside the project** (a clone in `research/`) are versioned as
 plain files, without their `.git`: git allows no such name in a tree, and one

@@ -373,6 +373,12 @@ fn the_document_beside_can_be_in_conflict(cx: &mut TestAppContext) {
     };
     assert_eq!(state(&mut novel), (true, true));
     assert_eq!(novel.text_beside(), "Mine.", "the writer's text is kept");
+    novel.cx.dispatch_action(crate::workspace::SaveSnapshot);
+    novel.cx.run_until_parked();
+    novel.type_text("Conflicted draft");
+    novel.keys("enter");
+    assert!(longhand_core::vcs::snapshot::list(&novel.root).unwrap().is_empty());
+    assert_eq!(state(&mut novel), (true, true));
     novel.keys("ctrl-shift-x");
     novel.workspace.read_with(novel.cx, |ws, _| {
         assert!(ws.export_dialog.is_none());

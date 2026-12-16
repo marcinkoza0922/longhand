@@ -12,7 +12,13 @@ use crate::zoom::Zoom;
 
 impl Workspace {
     pub(super) fn on_save(&mut self, _: &Save, _: &mut Window, cx: &mut Context<Self>) {
+        let already_saved = matches!(self.pane.save_state, SaveState::Saved);
         self.save_now(cx);
+        if already_saved && matches!(self.pane.save_state, SaveState::Saved)
+            && self.history_doc().is_some()
+        {
+            self.record_local_save();
+        }
     }
 
     pub(super) fn schedule_save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -145,6 +151,8 @@ impl Workspace {
 
     /// Record how a save went, then what follows from it.
     fn finish_save(&mut self, result: Result<(), SaveError>, codex_changed: bool, cx: &mut Context<Self>) {
+        // Merely opening or leaving an unchanged document isn't a new save.
+        let edited = !matches!(self.pane.save_state, SaveState::Saved) || !self.pending_meta.is_empty();
         self.pane.save_state = match result {
             Ok(()) => SaveState::Saved,
             Err(SaveError::Core(Error::ChangedOnDisk(_))) => SaveState::Conflict,
@@ -153,6 +161,9 @@ impl Workspace {
         };
         if matches!(self.pane.save_state, SaveState::Saved) {
             self.save_pending_meta(cx);
+        }
+        if edited || !matches!(self.pane.save_state, SaveState::Saved) {
+            self.record_local_save();
         }
         if codex_changed {
             self.codex_changed(cx);
@@ -227,6 +238,7 @@ impl Workspace {
         if matches!(self.pane.save_state, SaveState::Saved) {
             self.save_pending_meta(cx);
         }
+        self.record_local_save();
         cx.notify();
     }
 

@@ -88,6 +88,8 @@ pub const MENUS: &[Menu] = &[
                 items: &[
                     cmd("Checkpoint…", "workspace::Checkpoint"),
                     cmd("History", "workspace::ShowHistory"),
+                    cmd("Save Snapshot…", "workspace::SaveSnapshot"),
+                    cmd("Snapshots and Backups…", "workspace::ShowSnapshots"),
                     cmd("Restore Version…", "workspace::RestoreVersion"),
                     SEP,
                     cmd("Push", "workspace::Push"),
