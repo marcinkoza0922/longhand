@@ -103,6 +103,7 @@ pub const MENUS: &[Menu] = &[
                 label: "Import",
                 items: &[
                     app("Manuscript…", "workspace::ImportManuscript"),
+                    cmd("Compare Returned Draft…", "workspace::CompareReturnedDraft"),
                     app("Scrivener Project…", "longhand::ImportScrivener"),
                     cmd("Theme…", "workspace::ImportTheme"),
                 ],

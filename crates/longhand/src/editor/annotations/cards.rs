@@ -22,9 +22,10 @@ pub fn author_label(author: &str) -> String {
     match author {
         "" | AUTHOR_HUMAN => "You".into(),
         "harper" => "Harper".into(),
+        "reader:Reader" => "Reader".into(),
         a => match a.strip_prefix("agent:") {
             Some(name) => format!("{name} (agent)"),
-            None => a.into(),
+            None => a.strip_prefix("reader:").map_or_else(|| a.into(), |name| format!("{name} (reader)")),
         },
     }
 }

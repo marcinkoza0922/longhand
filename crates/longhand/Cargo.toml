@@ -51,6 +51,8 @@ gpui-kit = { version = "0.13", features = ["test-support"] }
 gix.workspace = true
 # Test images for adding research.
 image.workspace = true
+# Return a Word document with comments and tracked edits in workspace tests.
+zip = { version = "8.6", default-features = false, features = ["deflate"] }
 
 # Linux's text system, for screenshots without a window (`src/headless.rs`).
 [target.'cfg(target_os = "linux")'.dev-dependencies]

@@ -141,7 +141,8 @@ It lists, in order:
    one per row, prose line by line, with removed text in red with `−`, added
    text in green with `+`, and changed words underlined.
 2. **Notes**: open comments and suggestions on your scenes that someone
-   else wrote (an agent, or the spelling and grammar checker), by scene in
+   else wrote (a [reader](export.md#comparing-a-returned-draft), an agent
+   or the spelling and grammar checker), by scene in
    reading order. Activating one opens the scene at it, where you apply,
    reject, reply or resolve as usual (see
    [Annotations](annotations.md#comments-and-suggestions)).

@@ -198,6 +198,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_export))
             .on_action(cx.listener(Self::on_export_archive))
             .on_action(cx.listener(Self::on_import_manuscript))
+            .on_action(cx.listener(Self::on_compare_returned_draft))
             .on_action(cx.listener(Self::on_add_comment))
             .on_action(cx.listener(Self::on_add_suggestion))
             .on_action(cx.listener(Self::on_reply_to_comment))

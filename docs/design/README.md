@@ -56,13 +56,12 @@ All interview questions are resolved. Known technical risks are listed under
 
 ## Planned milestones
 
-Milestones 0 to 36 are complete. Start with returned drafts
-in milestone 37. The [order of work](improvements/README.md#order-of-work)
+Milestones 0 to 37 are complete. Start with renaming from the Codex
+in milestone 38. The [order of work](improvements/README.md#order-of-work)
 shows which later milestones can move independently.
 
 | # | Milestone | What the writer can do |
 |---|---|---|
-| 37 | [Returned drafts](improvements/returned-drafts.md) | Compare a returned DOCX with the draft sent and review comments and edits against the current prose. |
 | 38 | [Renaming from the Codex](improvements/codex-renaming.md) | Review changes to mentions of a renamed character, place or other entry. |
 | 39 | [Research and history](improvements/research-and-history.md) | Browse research in the binder and follow a document’s history across renames. |
 | 40 | [Fetch and merge](improvements/fetch-and-merge.md) | Preview incoming work and resolve differences before changing the project. |
@@ -112,3 +111,4 @@ Deferrals describe the position at the time.
 | 34 | Chapter and scene templates | Per-book choices, POV defaults, styled headings and scene breaks in Read and export ([Chapter and scene templates](improvements/chapter-and-scene-templates.md)) — *done* |
 | 35 | Revision progress | Daily goals for scenes reviewed or findings resolved by pass and book, and words added and removed between saves ([Revision progress](improvements/revision-progress.md)) — *done* |
 | 36 | Submissions | Preview a sample by chapter or word limit, save presets and record what went out ([Submissions](improvements/submissions.md)) — *done* |
+| 37 | Returned drafts | Compare a reader’s DOCX with the recorded export and current prose, then select comments and suggestions for Review ([Returned drafts](improvements/returned-drafts.md)) — *done* |

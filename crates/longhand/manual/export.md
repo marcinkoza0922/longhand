@@ -74,6 +74,37 @@ written, **Retry recording** leaves that file alone.
 Export only writes a local file. After you send it, choose **Mark as
 sent** beside its entry in **Snapshots and backups…**.
 
+### Comparing a returned draft
+<!-- keywords: Word, DOCX, reader comments, tracked changes, redline, editor, compare returned draft -->
+
+Choose **File › Import › Compare Returned Draft…**. Pick the recorded
+Word export the reader received, then their returned DOCX. If the
+original revision is unavailable, open the original project or recover
+an archive with history. **Import manuscript…** still adds new chapters.
+
+Check the book, date and included chapters. The preview shows **Sent**,
+**Returned** and **Current** together. It counts plain edits and tracked
+changes once. Missing chapters and the rest of a shortened sample stay
+untouched. Check the warnings for content such as tables and objects.
+
+- Use the arrows to step through items or click a group to jump to it.
+  Press **Space** to select a suggestion or comment, or to clear it.
+  Brackets mark the proposed target. Empty brackets show an insertion point.
+- For **Check match**, confirm the scene and paragraph. For a comment
+  that moved, press **P** or choose **Place comment…** and search for a
+  paragraph. To use an exact passage, highlight it in the scene before
+  starting the comparison. It appears first in the placement list.
+- Check **Conflicts** and **Unmatched** against the reader’s file.
+  Decide how to edit these passages yourself. You can keep a comment
+  independently of any edit. Already applied and previously imported
+  items need no further import.
+
+Choose **Add to Review** or press **Ctrl+Enter**. **Escape** cancels.
+The returned file stays untouched. In [Review](agents.md#review), press
+**Enter** on a note to open the passage. Reply, resolve, reject or
+apply there. Only **Apply** changes the prose. Undo reopens the
+suggestion. You can compare again without duplicating open or closed notes.
+
 ### What is exported
 <!-- keywords: exclude, leave out -->
 

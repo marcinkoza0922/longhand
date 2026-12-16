@@ -24,6 +24,7 @@ mod emphasis;
 mod inline;
 pub mod odt;
 mod package;
+pub mod returned;
 pub mod rtf;
 pub mod scrivener;
 pub mod split;

@@ -89,6 +89,33 @@ pub fn load(root: &Path, id: Uuid) -> Result<Record> {
     Ok(record)
 }
 
+/// The sent words come from the export map. Check its source ranges against
+/// the pinned scenes, even if the export code has changed since then.
+pub(crate) fn baseline(root: &Path, draft: &Snapshot) -> Result<Record> {
+    use crate::scene::{SCENES_DIR, SceneFile, SceneMeta, UNTITLED};
+
+    let record = load(root, draft.id)?;
+    if record.draft != *draft || record.paragraphs.is_empty() {
+        return Err(Error::Invalid("The submission changed or has no paragraph map. Choose another export.".into()));
+    }
+    let unavailable = || Error::Invalid(
+        "The source draft is unavailable. Recover the project with history or choose a different export.".into(),
+    );
+    let repo = gix::open(root).map_err(|_| unavailable())?;
+    let commit = history::resolve(&repo, &draft.commit).map_err(|_| unavailable())?;
+    for scene in record.paragraphs.iter().flat_map(|c| &c.scenes) {
+        let path = format!("{SCENES_DIR}/{}.html", scene.id);
+        let data = history::blob_at(&repo, commit, &path)?.ok_or_else(unavailable)?;
+        let source = SceneFile::parse(Path::new(&path), std::str::from_utf8(&data).map_err(vcs)?, || {
+            SceneMeta::new(scene.id.clone(), UNTITLED)
+        })?;
+        if scene.paragraphs.iter().any(|p| source.prose().get(p.source.clone()).is_none()) {
+            return Err(unavailable());
+        }
+    }
+    Ok(record)
+}
+
 pub(super) fn list(root: &Path) -> Result<Vec<Snapshot>> {
     let mut drafts = Vec::new();
     if !check_dir(root)? {
