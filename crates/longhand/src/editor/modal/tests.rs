@@ -198,6 +198,31 @@ fn motions_skip_hidden_markers(cx: &mut TestAppContext) {
     assert_eq!(show(&editor, cx), "A *quie|t* day.");
 }
 
+#[gpui::test]
+fn vim_delete_keeps_hidden_styles_balanced(cx: &mut TestAppContext) {
+    let (editor, cx) = editor_in(cx, Preset::Vim, ViewMode::Rendered, "|A *quiet* day.");
+    keys(cx, "w d w");
+    assert_eq!(show(&editor, cx), "A |day.");
+    keys(cx, "u 0 d w");
+    assert_eq!(editor.read_with(cx, |e, cx| e.text(cx)), "*quiet* day.");
+}
+
+#[gpui::test]
+fn vim_change_across_the_end_of_italics(cx: &mut TestAppContext) {
+    let (editor, cx) = editor_in(cx, Preset::Vim, ViewMode::Rendered, "A *quiet |day* today.");
+    keys(cx, "c $");
+    assert_eq!(show(&editor, cx), "A *quiet* |");
+    cx.simulate_input("night.");
+    assert_eq!(show(&editor, cx), "A *quiet* night.|");
+}
+
+#[gpui::test]
+fn helix_delete_keeps_hidden_styles_balanced(cx: &mut TestAppContext) {
+    let (editor, cx) = editor_in(cx, Preset::Helix, ViewMode::Rendered, "|A *quiet* day.");
+    keys(cx, "w w d");
+    assert_eq!(show(&editor, cx), "A |day.");
+}
+
 // ---- Helix ----------------------------------------------------------------
 
 #[gpui::test]

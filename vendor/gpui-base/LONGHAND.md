@@ -160,6 +160,13 @@ Each is marked with a `// longhand:` comment.
    binder opens a collapsed row that a drag rests on
    (`docs/design/ui/binder.md`). File: `src/tree.rs`.
 
+15. **Adjust a direct edit before recording it.** A scene can set
+   `set_interactive_edit` to balance invisible delimiters on a deletion,
+   a typed replacement or a paragraph break. The adjusted text and caret
+   reach history and annotations together. Other inputs, programmatic
+   edits, IME composition and replay keep their normal behavior.
+   File `src/input/base/state.rs`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal

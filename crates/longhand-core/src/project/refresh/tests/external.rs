@@ -28,7 +28,7 @@ fn a_scene_edited_outside_is_reloaded_and_its_annotations_follow() {
 fn scenes_added_and_removed_outside() {
     let (_dir, mut project, scene, _) = project_with_content();
     let root = project.root().to_path_buf();
-    fs::write(root.join(SCENES_DIR).join("harbour.md"), "---\nid: harbour\ntitle: Harbour\n---\n\nThe Gull.").unwrap();
+    fs::write(root.join(SCENES_DIR).join("harbour.html"), "<html><head><template id='longhand'>id: harbour\ntitle: Harbour\n</template></head><body><p>The Gull.</p></body></html>").unwrap();
     let notes = "{\"id\":\"x1\",\"kind\":\"comment\",\"anchor\":{\"quote\":\"Gull\"},\"body\":\"Which ship?\"}\n";
     fs::write(project.annotations_path(&slug("harbour")), notes).unwrap();
 

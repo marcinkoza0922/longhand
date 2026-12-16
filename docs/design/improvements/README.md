@@ -1,4 +1,9 @@
-# Improvements (milestones 18 to 23)
+# Improvements
+
+- [A novelist’s first week with Longhand](novelist-review.md) collects criticisms, suggested improvements and ways to test them.
+- [Reliability](reliability.md) (milestone 24, done) covers formatted edits, Office handoffs, export checks and project settings.
+
+## Milestones 18 to 23
 
 Thirty improvements in six milestones, from a review of the app on
 2026-12-15: the sample novel and a nearly empty one, looked at in the

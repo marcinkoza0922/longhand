@@ -80,6 +80,7 @@ pub fn from_scrivener(data: &[u8]) {
 
 fn split_up(doc: &SourceDoc, rules: &SplitRules) {
     let plan = split::split(doc, rules);
+    assert!(plan.warnings.starts_with(&doc.warnings));
     usable(&plan);
     for chapter in &plan.chapters {
         assert!(!chapter.scenes.is_empty(), "chapters without scenes are dropped: {:?}", chapter.title);

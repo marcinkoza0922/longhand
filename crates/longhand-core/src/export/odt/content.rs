@@ -127,6 +127,7 @@ impl Body<'_> {
             Role::Heading(..=2) => ("p", None, style::SCENE_HEADING.to_owned()),
             Role::Heading(_) => ("p", None, style::SCENE_SUBHEADING.to_owned()),
             Role::Centered => ("p", None, style::CENTERED.to_owned()),
+            Role::End => ("p", None, style::END.to_owned()),
             Role::SceneBreak => ("p", None, style::SCENE_BREAK.to_owned()),
             Role::Body | Role::Raw if in_note => ("p", None, style::FOOTNOTE.to_owned()),
             Role::Body if quoted => ("p", None, style::QUOTE.to_owned()),

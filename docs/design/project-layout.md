@@ -12,7 +12,7 @@ MyNovel/
   .gitignore                 # generated
   manuscript/
     structure.toml           # the order of parts, chapters and scenes
-    scenes/<slug>.md         # one scene per file: frontmatter + prose
+    scenes/<slug>.html       # one scene per file, including its details
   codex/
     types/<type>.toml        # entity type templates (character, location, …)
     calendars/<slug>.toml    # calendar definitions
@@ -29,10 +29,9 @@ MyNovel/
   stats/sessions.jsonl       # writing session history
 ```
 
-This is format 3, since milestone 16, which put the writer's own levels in
-`structure.toml` ([Manuscript levels](sections/manuscript-levels.md)).
-Format 1 had `bible/`, and the calendars in `timeline/`; format 2 had only
-chapters. Older formats are refused.
+Format 4 stores [scenes as HTML](file-formats/scenes.md) and keeps the
+writer’s [manuscript levels](sections/manuscript-levels.md) in
+`structure.toml`. Longhand refuses earlier formats. There is no migration.
 
 ## Identity and references
 

@@ -190,8 +190,8 @@ fn replace_all_asks_then_makes_one_commit(cx: &mut TestAppContext) {
     cx.run_until_parked();
     settle(cx);
     assert_eq!(open_scene(&workspace, cx).1, "Kaderly waited.", "the open scene, through its editor");
-    let dockside = fs::read_to_string(root.join("manuscript/scenes/dockside.md")).unwrap();
-    assert!(dockside.ends_with("\n\nKaderly came in. KADERLY! said the harbourmaster."), "{dockside}");
+    let dockside = fs::read_to_string(root.join("manuscript/scenes/dockside.html")).unwrap();
+    assert!(dockside.contains("Kaderly came in. KADERLY! said the harbourmaster.</p>"), "{dockside}");
     assert_eq!(head_summary(&root), "Replace “calder” with “Kaderly”: 3 in 2 scenes");
     assert_eq!(summary(&workspace, cx), "No matches");
 

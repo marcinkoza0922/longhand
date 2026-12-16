@@ -39,7 +39,9 @@ pub fn packages(data: &[u8]) {
     let docx = export::docx(&book, &options).expect("DOCX export works");
     well_formed(&docx, "DOCX");
     import::docx::read(&docx).expect("our own DOCX imports");
-    well_formed(&export::odt(&book, &options).expect("ODT export works"), "ODT");
+    let odt = export::odt(&book, &options).expect("ODT export works");
+    well_formed(&odt, "ODT");
+    import::odt::read(&odt).expect("our own ODT imports");
     let epub = EpubOptions { cover: None, modified: Some(jiff::Timestamp::UNIX_EPOCH) };
     well_formed(&export::epub(&book, &epub).expect("EPUB export works"), "EPUB");
 }

@@ -34,7 +34,7 @@ by default the next unused one), `summary`, `events`, `provenance`,
   thread and the events in its `events` list; `events` gives the order
   (listed ones first, as listed, then the other members in story order).
   So an event joins a thread by naming it, without writing the thread's
-  file. A scene belongs to the threads in its frontmatter `threads` and
+  file. A scene belongs to the threads in its `threads` field and
   those of the events it depicts.
 - The thread graph's edges are consecutive members of a thread, plus
   `leads_to`, which may cross threads.

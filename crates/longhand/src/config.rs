@@ -136,7 +136,7 @@ pub struct EditorConfig {
 
 impl Default for EditorConfig {
     fn default() -> Self {
-        Self { typewriter: false, autocorrect: true, view: ViewMode::Preview }
+        Self { typewriter: false, autocorrect: true, view: ViewMode::Rendered }
     }
 }
 

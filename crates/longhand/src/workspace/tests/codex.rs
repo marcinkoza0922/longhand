@@ -14,7 +14,7 @@ use crate::inspector::InspectorEvent;
 use crate::ui_state::UiStateStore;
 use crate::workspace::{Doc, ToggleEmptyTypes, Workspace};
 
-const SCENE: &str = "manuscript/scenes/untitled-scene.md";
+const SCENE: &str = "manuscript/scenes/untitled-scene.html";
 const MARA: &str = "codex/characters/mara-voss.md";
 
 fn slug(s: &str) -> Slug {
@@ -44,7 +44,7 @@ fn codex_project(dir: &tempfile::TempDir) -> PathBuf {
     .unwrap();
     fs::write(
         root.join(SCENE),
-        "---\nid: untitled-scene\ntitle: Untitled scene\npov: mara-voss\n---\n\nMara walked to Dockside. Mara's hands were cold.\n",
+        "<html><head><template id='longhand'>id: untitled-scene\ntitle: Untitled scene\npov: mara-voss\n</template></head><body><p>Mara walked to Dockside. Mara's hands were cold.\n</p></body></html>",
     )
     .unwrap();
     root
@@ -163,7 +163,8 @@ fn inspector_edits_scene_metadata(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let text = fs::read_to_string(root.join(SCENE)).unwrap();
     assert!(text.contains("title: Arrival") && text.contains("pov: tobin"), "{text}");
-    assert!(text.ends_with("Mara's hands were cold.\n"), "prose kept: {text}");
+    let reopened = Project::open(&root).unwrap();
+    assert_eq!(reopened.scene(&slug("untitled-scene")).unwrap().prose(), "Mara walked to Dockside. Mara's hands were cold.\n");
     workspace.read_with(cx, |ws, cx| {
         let label = ws.binder.read(cx).selected_item().map(|i| i.label.clone());
         assert_eq!(label.as_deref(), Some("Arrival"));

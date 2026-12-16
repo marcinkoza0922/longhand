@@ -77,7 +77,7 @@ fn a_scene_keeps_its_undo_history_and_selection(cx: &mut TestAppContext) {
 
     // The kept editor is the open document's again: its edits are saved.
     workspace.update(cx, |ws, cx| ws.save_now(cx));
-    let file = fs::read_to_string(root.join("manuscript/scenes/untitled-scene.md")).unwrap();
+    let file = fs::read_to_string(root.join("manuscript/scenes/untitled-scene.html")).unwrap();
     assert!(!file.contains("Mara"), "{file}");
 }
 

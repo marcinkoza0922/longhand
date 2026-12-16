@@ -25,7 +25,7 @@ fn write(root: &Path, path: &str, text: &str) {
 }
 
 fn scene(id: &str, title: &str, meta: &str) -> String {
-    format!("---\nid: {id}\ntitle: {title}\n{meta}---\n\nProse of {title}.\n")
+    format!("<html><head><template id='longhand'>id: {id}\ntitle: {title}\n{meta}</template></head><body><p>Prose of {title}.\n</p></body></html>")
 }
 
 /// A small novel in the Gregorian calendar:
@@ -49,7 +49,7 @@ fn novel(root: &Path) {
             "[[section]]\nlevel = \"chapter\"\nid = \"two\"\ntitle = \"Two\"\nscenes = [\"childhood\", \"ending\", \"no-time\"]\n",
         ),
     );
-    fs::remove_file(root.join("manuscript/scenes/untitled-scene.md")).unwrap();
+    fs::remove_file(root.join("manuscript/scenes/untitled-scene.html")).unwrap();
     let scenes = [
         ("opening", "Opening", "pov: alice\ntime: { at: \"1900-05-01T10:00\" }\nthreads: [main]\n"),
         ("dinner", "Dinner", "pov: bob\ntime: { after: { scene: opening, offset: 6h } }\n"),
@@ -59,7 +59,7 @@ fn novel(root: &Path) {
         ("draft", "Draft", "time: { at: \"1900-05-02\" }\n"),
     ];
     for (id, title, meta) in scenes {
-        write(root, &format!("manuscript/scenes/{id}.md"), &scene(id, title, meta));
+        write(root, &format!("manuscript/scenes/{id}.html"), &scene(id, title, meta));
     }
     let events = [
         (

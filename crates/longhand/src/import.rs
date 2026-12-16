@@ -17,7 +17,7 @@ use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::import::split::{self, SourceDoc};
-use longhand_core::import::{ImportPlan, PlannedChapter, docx};
+use longhand_core::import::{ImportPlan, PlannedChapter, docx, odt};
 use longhand_core::levels::Levels;
 
 use crate::workspace::format_count;
@@ -25,7 +25,7 @@ use crate::workspace::format_count;
 actions!(
     workspace,
     [
-        /// Add the chapters of a Word or Markdown manuscript to the project, split as you choose.
+        /// Add the chapters of a Word, OpenDocument or Markdown manuscript to the project, split as you choose.
         ImportManuscript,
     ]
 );
@@ -39,16 +39,18 @@ pub const SCRIVENER_HELP: &str = "export.md#importing-a-scrivener-project";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ManuscriptKind {
     Docx,
+    Odt,
     /// Markdown, or plain text read as Markdown.
     Text,
 }
 
 impl ManuscriptKind {
-    /// By the file's extension: `.docx`, or `.md`, `.markdown`, `.txt`.
+    /// By the file's extension: `.docx`, `.odt`, or `.md`, `.markdown`, `.txt`.
     pub fn of(path: &Path) -> Option<Self> {
         let extension = path.extension()?.to_str()?.to_ascii_lowercase();
         match extension.as_str() {
             "docx" => Some(Self::Docx),
+            "odt" => Some(Self::Odt),
             "md" | "markdown" | "txt" => Some(Self::Text),
             _ => None,
         }
@@ -59,10 +61,11 @@ impl ManuscriptKind {
 /// DOCX is a few megabytes of XML.
 pub fn read_manuscript(path: &Path) -> Result<SourceDoc, String> {
     let kind = ManuscriptKind::of(path)
-        .ok_or_else(|| format!("{} isn't a Word (.docx), Markdown (.md) or text (.txt) file", file_name(path)))?;
+        .ok_or_else(|| format!("{} isn't a Word (.docx), OpenDocument (.odt), Markdown (.md) or text (.txt) file", file_name(path)))?;
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     match kind {
         ManuscriptKind::Docx => docx::read(&bytes).map_err(|e| e.to_string()),
+        ManuscriptKind::Odt => odt::read(&bytes).map_err(|e| e.to_string()),
         ManuscriptKind::Text => Ok(split::read_markdown(&longhand_core::import::rtf::decode_text(&bytes))),
     }
 }
@@ -326,7 +329,7 @@ mod tests {
         assert_eq!(ManuscriptKind::of(Path::new("draft.md")), Some(ManuscriptKind::Text));
         assert_eq!(ManuscriptKind::of(Path::new("draft.markdown")), Some(ManuscriptKind::Text));
         assert_eq!(ManuscriptKind::of(Path::new("draft.txt")), Some(ManuscriptKind::Text));
-        assert_eq!(ManuscriptKind::of(Path::new("draft.odt")), None);
+        assert_eq!(ManuscriptKind::of(Path::new("draft.ODT")), Some(ManuscriptKind::Odt));
         assert_eq!(ManuscriptKind::of(Path::new("draft")), None);
     }
 

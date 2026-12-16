@@ -4,6 +4,81 @@
 use super::*;
 
 #[test]
+fn commands_preserve_comments_and_unknown_keys_in_their_own_sections() {
+    let (_dir, mut project) = temp_project();
+    let path = project.root().join(MANIFEST_FILE);
+    let extra = r#"
+# Spelling
+[language]
+future = 'keep'
+dictionary = [
+    "Mara", # name
+] # words
+
+[goals]
+words = 80_000 # book
+daily = 500 # sprint
+
+[versioning]
+future = 'also keep'
+allow_large = ["map.png"] # research
+
+[[revision.passes]] # pass one
+id = 'voice'
+name = "Voice" # working title
+color = 'thread-1'
+future = 'more'
+"#;
+    project.write_manifest_text(&format!("{}{extra}", fs::read_to_string(&path).unwrap())).unwrap();
+    project.add_to_dictionary("Tobin").unwrap();
+    let mut goals = project.manifest.goals.clone();
+    goals.daily = Some(600);
+    project.set_goals(goals).unwrap();
+    let mut versioning = project.manifest.versioning.clone();
+    versioning.allow_large.push("plan.pdf".into());
+    project.set_versioning(versioning).unwrap();
+    project.add_revision_pass("Second").unwrap();
+    project.update_revision_pass("voice", |p| p.name = "Dialogue".into()).unwrap();
+    project.delete_revision_pass("second", None).unwrap();
+    let text = fs::read_to_string(path).unwrap();
+    for kept in [
+        "# Spelling", "future = 'keep'", "# name", "# words", "words = 80_000 # book", "daily = 600 # sprint",
+        "future = 'also keep'", "# research", "[[revision.passes]] # pass one", "id = 'voice'",
+        "name = \"Dialogue\" # working title", "color = 'thread-1'", "future = 'more'",
+    ] {
+        assert!(text.contains(kept), "lost {kept} in {text}");
+    }
+    let reopened = Project::open(project.root()).unwrap();
+    assert_eq!(reopened.manifest.language.dictionary, ["Mara", "Tobin"]);
+    assert_eq!(reopened.manifest.versioning.allow_large, ["map.png", "plan.pdf"]);
+    assert_eq!(reopened.revision_passes().len(), 1);
+    project.update_revision_pass("voice", |p| {
+        p.extra.insert("future".into(), toml::Value::Integer(7));
+    }).unwrap();
+    assert_eq!(project.revision_pass("voice").unwrap().extra["future"].as_integer(), Some(7));
+}
+
+#[test]
+fn settings_follow_fresh_text_and_refuse_conflicting_or_broken_edits() {
+    let (_dir, mut project) = temp_project();
+    let path = project.root().join(MANIFEST_FILE);
+    let original = fs::read_to_string(&path).unwrap();
+    fs::write(&path, format!("{original}\n# From disk\n[goals]\ndaily = 500\n")).unwrap();
+    project.add_to_dictionary("Mara").unwrap();
+    assert_eq!(project.manifest.goals.daily, Some(500));
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(text.contains("# From disk"));
+    for changed in [text.replace("500", "800"), format!("{text}bad = [")] {
+        fs::write(&path, &changed).unwrap();
+        let mut goals = project.manifest.goals.clone();
+        goals.daily = None;
+        assert!(project.set_goals(goals).is_err());
+        assert_eq!(project.manifest.goals.daily, Some(500));
+        assert_eq!(fs::read_to_string(&path).unwrap(), changed);
+    }
+}
+
+#[test]
 fn dictionary_and_language_checker() {
     let (_dir, project) = temp_project();
     // Settings this version doesn't know survive a save.

@@ -99,8 +99,8 @@ fn closing_with_unsaved_edits_asks_first(cx: &mut TestAppContext) {
     let asking = |cx: &mut gpui::VisualTestContext| cx.update(gpui_kit::component::WindowExt::has_active_dialog);
 
     cx.simulate_input("Mine.");
-    let scene = dir.path().join("novel/manuscript/scenes/untitled-scene.md");
-    std::fs::write(&scene, "---\nid: untitled-scene\ntitle: Theirs\n---\n\nTheirs.\n").unwrap();
+    let scene = dir.path().join("novel/manuscript/scenes/untitled-scene.html");
+    std::fs::write(&scene, "<html><head><template id='longhand'>id: untitled-scene\ntitle: Theirs\n</template></head><body><p>Theirs.\n</p></body></html>").unwrap();
 
     cx.dispatch_action(super::Quit);
     cx.run_until_parked();
@@ -121,5 +121,5 @@ fn closing_with_unsaved_edits_asks_first(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     app.read_with(cx, |app, _| assert!(matches!(app.screen, Screen::Welcome), "closed once the edits are given up"));
-    assert!(std::fs::read_to_string(&scene).unwrap().ends_with("Theirs.\n"));
+    assert!(std::fs::read_to_string(&scene).unwrap().contains("Theirs.\n</p>"));
 }

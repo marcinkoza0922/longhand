@@ -8,10 +8,12 @@ use std::collections::BTreeMap;
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 
-use super::inline::{self, Fmt, Piece};
 use super::styles::{self, Props, Styles};
 use super::{Element, attr, element_of, invalid_xml};
+use crate::export::manuscript_style;
+use crate::import::inline::{self, Fmt, Piece};
 use crate::import::split::{SourceBlock, SourceKind};
+use crate::import::warnings::Warnings;
 use crate::{Error, Result};
 
 /// A paragraph being read.
@@ -51,6 +53,7 @@ struct Run {
 /// `footnotes.xml` or `endnotes.xml`.
 pub(super) struct Body<'s> {
     styles: &'s Styles,
+    warnings: &'s mut Warnings,
     pub(super) blocks: Vec<SourceBlock>,
     pub(super) footnotes: BTreeMap<String, String>,
     paras: Vec<Para>,
@@ -63,9 +66,10 @@ pub(super) struct Body<'s> {
 }
 
 impl<'s> Body<'s> {
-    pub(super) fn read(xml: &str, part: &str, styles: &'s Styles) -> Result<Self> {
+    pub(super) fn read(xml: &str, part: &str, styles: &'s Styles, warnings: &'s mut Warnings) -> Result<Self> {
         let mut body = Self {
             styles,
+            warnings,
             blocks: Vec::new(),
             footnotes: BTreeMap::new(),
             paras: Vec::new(),
@@ -79,6 +83,9 @@ impl<'s> Body<'s> {
         let mut skip = 0usize;
         loop {
             let event = reader.read_event().map_err(|e| invalid_xml(part, &e))?;
+            if let Event::Start(e) | Event::Empty(e) = &event {
+                body.warn(e.local_name().as_ref());
+            }
             match event {
                 // `<x/>` comes as `Empty`, with no `End`.
                 Event::Start(_) if skip > 0 => skip += 1,
@@ -144,6 +151,22 @@ impl<'s> Body<'s> {
             return Err(Error::Invalid(format!("the DOCX file is damaged: {part} ends early")));
         }
         Ok(body)
+    }
+
+    /// Check even inside skipped elements, such as a comment in a text box.
+    fn warn(&mut self, name: &[u8]) {
+        match name {
+            b"commentRangeStart" | b"commentRangeEnd" | b"commentReference" => self.warnings.comments(),
+            b"ins" | b"del" | b"delText" | b"moveFrom" | b"moveTo" | b"rPrChange" | b"pPrChange"
+            | b"sectPrChange" | b"tblPrChange" | b"trPrChange" | b"tcPrChange" | b"numberingChange" => {
+                self.warnings.changes();
+            }
+            b"drawing" | b"pict" | b"object" | b"txbxContent" | b"altChunk" | b"AlternateContent" => {
+                self.warnings.objects();
+            }
+            b"tbl" => self.warnings.table(),
+            _ => {}
+        }
     }
 
     /// Whether to leave out `element` and everything in it.
@@ -301,6 +324,7 @@ impl<'s> Body<'s> {
                 .unwrap_or(false)
         };
         if prop(|p| p.vanish) {
+            self.warnings.hidden();
             return;
         }
         let fmt = Fmt { bold: prop(|p| p.bold), italic: prop(|p| p.italic) };
@@ -316,7 +340,9 @@ impl<'s> Body<'s> {
     /// Turn a paragraph into blocks: its text, split at page breaks.
     fn finish(&mut self, para: Para) {
         let kind = para.kind.unwrap_or_else(|| kind(self.styles, &para));
-        if kind.toc {
+        let style = para.style.as_deref();
+        let cover = self.blocks.is_empty() && matches!(style, Some(manuscript_style::COVER | manuscript_style::COVER_TITLE));
+        if kind.toc || cover {
             return;
         }
         if kind.page_break_before {
@@ -328,7 +354,7 @@ impl<'s> Body<'s> {
             }
             let one_line = matches!(kind.kind, SourceKind::Heading(_));
             let text = inline::render(segment, one_line);
-            if !text.is_empty() {
+            if !text.is_empty() && !(style == Some(manuscript_style::END) && text == "END") {
                 self.blocks.push(SourceBlock::new(kind.kind, text));
             }
         }

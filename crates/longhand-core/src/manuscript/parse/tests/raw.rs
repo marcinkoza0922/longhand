@@ -183,8 +183,10 @@ fn the_sample_scenes_parse_and_show_the_dialect() {
     let mut found = Vec::new();
     let mut notes = 0;
     for entry in std::fs::read_dir(dir).unwrap() {
-        let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
-        let content = parse(text.splitn(3, "---\n").nth(2).unwrap());
+        let path = entry.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let scene = crate::scene::SceneFile::parse(&path, &text, || unreachable!()).unwrap();
+        let content = parse(scene.prose());
         assert!(!content.blocks.is_empty());
         walk(&content.blocks, &mut found);
         notes += content.notes.len();

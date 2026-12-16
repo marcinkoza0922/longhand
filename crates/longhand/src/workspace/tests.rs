@@ -11,7 +11,7 @@ use super::{AUTOSAVE_DELAY, IDLE_COMMIT_DELAY, SaveState, Workspace};
 use crate::editor::ViewMode;
 use crate::ui_state::UiStateStore;
 
-const SCENE: &str = "manuscript/scenes/untitled-scene.md";
+const SCENE: &str = "manuscript/scenes/untitled-scene.html";
 
 fn init(cx: &mut TestAppContext) {
     cx.update(|cx| {
@@ -74,8 +74,8 @@ fn typing_autosaves_after_a_pause(cx: &mut TestAppContext) {
     cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
     cx.run_until_parked();
     let text = fs::read_to_string(&scene).unwrap();
-    assert!(text.starts_with("---\nid: untitled-scene\n"), "frontmatter kept: {text}");
-    assert!(text.ends_with("\nThe ship came in."), "prose saved: {text}");
+    assert!(text.contains("<template id=\"longhand\">id: untitled-scene\n"), "scene details kept: {text}");
+    assert!(text.contains("The ship came in.</p>"), "prose saved: {text}");
     workspace.read_with(cx, |ws, _| assert!(matches!(ws.pane.save_state, SaveState::Saved)));
 }
 
@@ -85,22 +85,39 @@ fn three_views_hide_markers_differently(cx: &mut TestAppContext) {
     cx.simulate_input("A *quiet* day.\n\nNext.");
     cx.run_until_parked();
     workspace.read_with(cx, |ws, cx| {
-        assert_eq!(ws.view_mode, ViewMode::Preview, "a new novel starts in live preview");
-        assert_eq!(ws.scene_editor().unwrap().read(cx).view(), ViewMode::Preview);
+        assert_eq!(ws.view_mode, ViewMode::Rendered, "a new novel starts in rendered");
+        assert_eq!(ws.scene_editor().unwrap().read(cx).view(), ViewMode::Rendered);
     });
-    assert_eq!(token_count(&workspace, cx), 2, "preview hides markers away from the cursor");
-
     select(&workspace, 3..3, cx);
-    assert_eq!(token_count(&workspace, cx), 0, "preview shows markers on the cursor's line");
-
-    cx.simulate_keystrokes("ctrl-e");
-    cx.run_until_parked();
     assert_eq!(token_count(&workspace, cx), 2, "rendered hides markers everywhere");
 
     cx.simulate_keystrokes("ctrl-e");
     cx.run_until_parked();
     assert_eq!(token_count(&workspace, cx), 0, "source shows every marker");
+
+    cx.simulate_keystrokes("ctrl-e");
+    cx.run_until_parked();
+    assert_eq!(token_count(&workspace, cx), 0, "preview shows markers on the cursor's line");
+    select(&workspace, 17..17, cx);
+    assert_eq!(token_count(&workspace, cx), 2, "preview hides markers away from the cursor");
     assert_eq!(editor_text(&workspace, cx), "A *quiet* day.\n\nNext.", "views never change the text");
+}
+
+#[gpui::test]
+fn scene_paragraph_and_line_breaks_survive_saving(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_input("Wait.");
+    cx.simulate_keystrokes("enter");
+    cx.simulate_input("Why?");
+    cx.simulate_keystrokes("shift-enter");
+    cx.simulate_input("The light.");
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    let html = fs::read_to_string(root.join(SCENE)).unwrap();
+    assert!(html.contains("<p>Wait.</p>\n<p>Why?<br/>The light.</p>"), "{html}");
+    let reopened = Project::open(root).unwrap();
+    let id = reopened.structure.scenes().next().unwrap();
+    assert_eq!(reopened.scene(id).unwrap().prose(), editor_text(&workspace, cx));
 }
 
 #[gpui::test]
@@ -150,7 +167,7 @@ fn external_changes_are_never_overwritten(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
 
-    let theirs = "---\nid: untitled-scene\ntitle: Untitled scene\n---\n\nTheirs.\n";
+    let theirs = "<html><head><template id='longhand'>id: untitled-scene\ntitle: Untitled scene\n</template></head><body><p>Theirs.\n</p></body></html>";
     fs::write(&scene, theirs).unwrap();
     cx.simulate_input(" More.");
     cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
@@ -165,7 +182,7 @@ fn external_changes_are_never_overwritten(cx: &mut TestAppContext) {
     assert_eq!(fs::read_to_string(&scene).unwrap(), theirs);
 
     workspace.update(cx, |ws, cx| ws.keep_open(cx));
-    assert!(fs::read_to_string(&scene).unwrap().ends_with("\nMine. More. Even more."));
+    assert!(fs::read_to_string(&scene).unwrap().contains("Mine. More. Even more.</p>"));
     workspace.read_with(cx, |ws, _| assert!(matches!(ws.pane.save_state, SaveState::Saved)));
 }
 
@@ -174,7 +191,7 @@ fn reload_takes_the_version_on_disk(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     cx.simulate_input("Mine.");
     cx.simulate_keystrokes("ctrl-s");
-    fs::write(root.join(SCENE), "---\nid: untitled-scene\ntitle: Untitled scene\n---\n\nTheirs.\n").unwrap();
+    fs::write(root.join(SCENE), "<html><head><template id='longhand'>id: untitled-scene\ntitle: Untitled scene\n</template></head><body><p>Theirs.\n</p></body></html>").unwrap();
     cx.simulate_input(" More.");
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
@@ -203,7 +220,7 @@ fn restores_scene_cursor_and_view(cx: &mut TestAppContext) {
     workspace.read_with(cx, |ws, cx| {
         assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene-2");
         assert_eq!(ws.scene_editor().unwrap().read(cx).cursor(cx), 5);
-        assert_eq!(ws.view_mode, ViewMode::Rendered);
+        assert_eq!(ws.view_mode, ViewMode::Source);
     });
     // Leaving also ended the writing session and committed.
     assert_eq!(
@@ -273,7 +290,7 @@ fn checkpoint_commits_with_the_writers_message(cx: &mut TestAppContext) {
     assert_eq!(head_summary(&root), "Before the rewrite");
     let repo = gix::open(&root).unwrap();
     let message = repo.head_commit().unwrap().message_raw().unwrap().to_string();
-    assert!(message.contains("M manuscript/scenes/untitled-scene.md"), "{message}");
+    assert!(message.contains("M manuscript/scenes/untitled-scene.html"), "{message}");
     workspace.read_with(cx, |ws, _| assert!(matches!(&ws.commit_state, super::CommitState::Done(s) if s == "Before the rewrite")));
 }
 
@@ -308,6 +325,7 @@ mod panels;
 mod panes;
 mod places;
 mod records;
+mod reliability;
 mod remote;
 mod research;
 mod revision;

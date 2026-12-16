@@ -32,14 +32,24 @@ scenes from Harbour.scriv").
   page breaks dropped, typographic characters kept as Unicode; anything
   else is plain text. Inline comments and footnotes in the RTF are dropped
   with a warning for now.
-- **DOCX or Markdown** (`workspace::ImportManuscript`, "Import
+- **DOCX, ODT or Markdown** (`workspace::ImportManuscript`, "Import
   manuscript…") adds chapters to the **open project**, after the last
   chapter (a new project is New project… then this). DOCX is read with our
   own forgiving reader over `word/document.xml` and `styles.xml` with
   `quick-xml` (docx-rs's reader hangs on some damaged files): paragraphs,
   heading levels from the style's outline level, italic, bold, page
   breaks, centered paragraphs, block quotes from Quote styles, footnotes,
-  and endnotes (as footnotes).
+  and endnotes (as footnotes). ODT reads `content.xml` with named styles
+  from `styles.xml` and automatic styles from the document. It follows
+  paragraph and character style inheritance, takes heading levels from
+  `text:h`, and maps line and page breaks, notes, quotes, centering, bold
+  and italic into the same blocks as DOCX. Both readers bound individual
+  XML parts to 256 MiB. Page layout, images, comments and change history
+  stay outside the manuscript. Accepted imports write HTML scenes.
+  The split preview shows warnings above the chapters. DOCX and ODT
+  report comments, tracked changes, objects, hidden text and flattened
+  tables once per kind, including occurrences in notes. These warnings
+  survive changes to the rules. The original stays in place.
   The **split** view (in the editor area) shows the rules on the left and
   the result on the right, updated as the rules change: chapters start at
   a heading of level 1 (or 2), or at a line matching a pattern ("Chapter
@@ -64,7 +74,7 @@ scenes from Harbour.scriv").
 - *Markdown.* A `---` at the very start opens frontmatter only if the next
   line isn't blank and the block is a YAML mapping; otherwise it is a scene
   break, and nothing is left out.
-- *Emphasis (RTF and DOCX).* Markdown doesn't count a `*` between
+- *Emphasis (RTF, DOCX and ODT).* Markdown doesn't count a `*` between
   punctuation and a letter on the wrong side (`*wait—*he said`), so the
   punctuation goes outside: `*wait*—he said`. Both importers place their
   markers with `import::emphasis`.
@@ -82,7 +92,7 @@ scenes from Harbour.scriv").
 above the chapters. The open project's own levels are used; if it has only
 one, parts are left out, with a warning.
 
-- *DOCX and Markdown.* Text between a part's heading and its first chapter
+- *DOCX, ODT and Markdown.* Text between a part's heading and its first chapter
   becomes a chapter titled like the part. One heading alone above every
   chapter is taken for the book's title and left out, with a warning,
   unless it reads as a numbered part ("Part One", "Book 2", "Act III").

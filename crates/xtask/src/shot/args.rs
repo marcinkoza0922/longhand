@@ -19,7 +19,7 @@ impl ShotArgs {
             out: None,
             project: None,
             new_novel: false,
-            view: "preview".into(),
+            view: "rendered".into(),
             wait: Duration::from_secs(4),
             window: false,
             scale: 1.,

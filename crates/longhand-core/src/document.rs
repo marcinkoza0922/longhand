@@ -71,12 +71,6 @@ impl<M: Serialize + DeserializeOwned> Document<M> {
         Ok(())
     }
 
-    /// Correct the metadata in memory only: [`Self::to_text`] keeps the
-    /// frontmatter as it was read until [`Self::set_meta`].
-    pub(crate) fn correct_meta(&mut self, correct: impl FnOnce(&mut M)) {
-        correct(&mut self.meta);
-    }
-
     pub fn prose(&self) -> &str {
         &self.prose
     }

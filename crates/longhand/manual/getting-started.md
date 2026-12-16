@@ -5,7 +5,7 @@ Longhand is a desktop application for writing a novel. You write scenes, arrange
 A few ideas run through the whole app:
 
 - **One novel per project.** A project is an ordinary folder on your disk.
-- **Your files are the book.** Scenes, Codex entries, events and notes are plain text files (Markdown and TOML) that any text editor can open. Nothing important lives only inside Longhand. See [Files and version control](files.md).
+- **Your files are the book.** Scenes, Codex entries, events and notes are plain text files (HTML, Markdown and TOML) that any text editor can open. Nothing important lives only inside Longhand. See [Files and version control](files.md).
 - **History is automatic.** Every project is a git repository, and Longhand commits your work for you. You don't need to know git is there.
 - **Agents assist, you decide.** See [Agents](agents.md).
 - **The keyboard comes first.** Everything you do often has a key, and you can choose Standard, Helix or Vim keys. See [Keyboard](keyboard.md).

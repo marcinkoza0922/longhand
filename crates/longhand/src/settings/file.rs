@@ -34,46 +34,7 @@ pub fn set(table: &mut toml::Table, key: &str, value: Option<toml::Value>) {
     }
 }
 
-/// `text`, a TOML file, with the dotted `key` set to `value`, or removed
-/// (`None`). The rest of the file is kept as it was.
-pub fn set_key(text: &str, key: &str, value: Option<&toml::Value>) -> Result<String, String> {
-    let mut doc: toml_edit::DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
-    let (parents, last) = split(key);
-    let mut table: &mut dyn toml_edit::TableLike = doc.as_table_mut();
-    match value {
-        Some(value) => {
-            for parent in parents {
-                let entry = table.entry(parent).or_insert(toml_edit::table());
-                table = entry.as_table_like_mut().ok_or_else(|| format!("`{parent}` isn't a table"))?;
-            }
-            let mut item: toml_edit::Value =
-                value.to_string().parse().map_err(|e: toml_edit::TomlError| format!("`{key}`: {e}"))?;
-            // A comment after the old value stays after the new one; one
-            // above the key stays with the key, which is kept.
-            match table.get_mut(last) {
-                Some(old) => {
-                    if let Some(value) = old.as_value() {
-                        *item.decor_mut() = value.decor().clone();
-                    }
-                    *old = toml_edit::Item::Value(item);
-                }
-                None => {
-                    table.insert(last, toml_edit::Item::Value(item));
-                }
-            }
-        }
-        None => {
-            for parent in parents {
-                match table.get_mut(parent).and_then(toml_edit::Item::as_table_like_mut) {
-                    Some(inner) => table = inner,
-                    None => return Ok(doc.to_string()),
-                }
-            }
-            table.remove(last);
-        }
-    }
-    Ok(doc.to_string())
-}
+pub use longhand_core::manifest::set_key;
 
 /// `prose.size` → (`[prose]`, `size`).
 fn split(key: &str) -> (Vec<&str>, &str) {

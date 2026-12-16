@@ -1,5 +1,5 @@
 //! Import manuscript… in the workspace
-//! (`docs/design/import-export/import.md`, "DOCX or Markdown"): ask for the
+//! (`docs/design/import-export/import.md`, "DOCX, ODT or Markdown"): ask for the
 //! file, read it off the UI thread, open the split view (`crate::import::view`)
 //! in the editor area, and on Import write its plan into the project as
 //! one commit.
@@ -54,7 +54,7 @@ impl Workspace {
         let name = file_name(&path);
         if ManuscriptKind::of(&path).is_none() {
             let message =
-                format!("Longhand can't import {name}: choose a Word (.docx), Markdown (.md) or text (.txt) file.");
+                format!("Longhand can't import {name}: choose a Word (.docx), OpenDocument (.odt), Markdown (.md) or text (.txt) file.");
             return self.report(message.into(), cx);
         }
         self.report_info(format!("Reading {name}…").into(), None, cx);

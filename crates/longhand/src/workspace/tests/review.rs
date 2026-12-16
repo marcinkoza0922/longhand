@@ -41,9 +41,9 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
     let root = project.root().to_path_buf();
     fs::create_dir_all(root.join("codex/characters")).unwrap();
     fs::write(root.join(MARA), MARA_TEXT).unwrap();
-    let scene = |id: &str, title: &str, prose: &str| format!("---\nid: {id}\ntitle: {title}\n---\n\n{prose}\n");
-    fs::write(root.join("manuscript/scenes/untitled-scene.md"), scene("untitled-scene", "Arrival", FIRST)).unwrap();
-    fs::write(root.join("manuscript/scenes/harbour.md"), scene("harbour", "Harbour", SECOND)).unwrap();
+    let scene = |id: &str, title: &str, prose: &str| format!("<html><head><template id='longhand'>id: {id}\ntitle: {title}\n</template></head><body><p>{prose}\n</p></body></html>");
+    fs::write(root.join("manuscript/scenes/untitled-scene.html"), scene("untitled-scene", "Arrival", FIRST)).unwrap();
+    fs::write(root.join("manuscript/scenes/harbour.html"), scene("harbour", "Harbour", SECOND)).unwrap();
     let first = [
         note("h1", "suggestion", "harper", "walked", 5, r#","replacement":"strode""#),
         note("w1", "comment", "human", "Dockside", 15, r#","body":"Mine.""#),

@@ -2,7 +2,7 @@
 
 The files of a project, and what the app and agents do with them.
 
-- [Scenes](scenes.md): Markdown with YAML frontmatter, and the Markdown dialect.
+- [Scenes](scenes.md): HTML scene files, their metadata and the editor’s Markdown conventions.
 - [Entity sheets](entity-sheets.md): user-defined entity types and the sheets made from them.
 - [Timeline](timeline.md): the time model, calendars, events, story and reading order.
 - [Knowledge](knowledge.md): one file per fact, each character's state over the story.

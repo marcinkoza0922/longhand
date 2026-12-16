@@ -19,7 +19,9 @@ impl Project {
 
     /// Replace the revision passes and write `longhand.toml`.
     pub fn set_revision_passes(&mut self, passes: Vec<RevisionPass>) -> Result<()> {
-        self.change_manifest(|manifest| manifest.revision.passes = passes)
+        let mut revision = self.manifest.revision.clone();
+        revision.passes = passes;
+        self.change_section("revision", |m| &m.revision, &revision)
     }
 
     /// Add a pass named `name` with the next free color (the first palette

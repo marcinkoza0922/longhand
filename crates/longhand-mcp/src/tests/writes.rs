@@ -115,5 +115,5 @@ fn annotates_and_resolves() {
     assert_eq!(log[0].0, "test-client (agent)");
     assert!(log[0].3.starts_with("Read-through\n\n- Added a comment on scene dockside"), "{}", log[0].3);
     assert!(head_file(&h.root, "annotations/dockside.jsonl").unwrap().contains("Which quay?"));
-    assert_eq!(head_file(&h.root, "manuscript/scenes/dockside.md").unwrap().matches("nobody").count(), 1, "prose untouched");
+    assert_eq!(head_file(&h.root, "manuscript/scenes/dockside.html").unwrap().matches("nobody").count(), 1, "prose untouched");
 }

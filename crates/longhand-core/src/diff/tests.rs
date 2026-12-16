@@ -17,6 +17,17 @@ fn field(key: &str, old: Option<&str>, new: Option<&str>) -> FieldChange {
 }
 
 #[test]
+fn history_compares_scene_details_and_prose() {
+    let old = "<html><head><template id='longhand'>title: Noon</template></head><body><p>At <em>noon</em>.</p></body></html>";
+    let new = old.replace("Noon", "Dusk").replace("noon", "dusk");
+    let diff = scene(old, &new);
+    assert_eq!(diff.fields, [field("title", Some("Noon"), Some("Dusk"))]);
+    let prose = |diff: &Diff| texts(diff).into_iter().map(|(_, t)| t).collect::<Vec<_>>();
+    assert_eq!(prose(&diff), ["At *noon*.", "At *dusk*."]);
+    assert_eq!(prose(&scene("", old)), ["At *noon*."]);
+}
+
+#[test]
 fn identical_texts_have_no_diff() {
     let text = "---\nid: a\nname: A\n---\n\nProse.\n";
     assert!(entity(text, text).is_empty());

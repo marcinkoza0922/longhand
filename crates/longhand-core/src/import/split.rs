@@ -1,6 +1,6 @@
 //! The assisted split (`docs/design/import-export/import.md`): a manuscript
-//! read into a [`SourceDoc`] (from DOCX by [`super::docx::read`], from Markdown
-//! by [`read_markdown`]) becomes chapters and scenes by [`SplitRules`].
+//! read into a [`SourceDoc`] by [`super::docx::read`], [`super::odt::read`]
+//! or [`read_markdown`] becomes chapters and scenes by [`SplitRules`].
 
 use std::collections::BTreeMap;
 
@@ -18,6 +18,8 @@ pub use plan::split;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SourceDoc {
     pub blocks: Vec<SourceBlock>,
+    /// Limitations of the source conversion, independent of the split rules.
+    pub warnings: Vec<String>,
     /// Footnote definitions by label; the blocks refer to them as `[^label]`.
     pub footnotes: BTreeMap<String, String>,
 }

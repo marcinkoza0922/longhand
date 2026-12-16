@@ -123,7 +123,7 @@ struct ChapterAcc {
 /// part. One heading over the whole manuscript is taken as the book's title.
 pub fn split(doc: &SourceDoc, rules: &SplitRules) -> ImportPlan {
     let mut chapters: Vec<ChapterAcc> = Vec::new();
-    let mut warnings = Vec::new();
+    let mut warnings = doc.warnings.clone();
     let mut above = Vec::new();
     let parts = find_parts(doc, rules);
     let mut part: Option<usize> = None;

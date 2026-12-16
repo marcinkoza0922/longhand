@@ -77,7 +77,7 @@ fn the_staleness_loop() {
 
     // A deleted scene: dropped from the sources when named.
     h.ok("upsert_fact", json!({ "id": "tobin-owes-the-guild", "sources": ["untitled-scene"] }));
-    fs::remove_file(h.root.join("manuscript/scenes/untitled-scene.md")).unwrap();
+    fs::remove_file(h.root.join("manuscript/scenes/untitled-scene.html")).unwrap();
     let stale = h.ok("list_stale", json!({}));
     assert!(stale.contains("## Scene `untitled-scene`: deleted"), "{stale}");
     assert!(stale.contains("event `mara-arrives`") && stale.contains("fact `tobin-owes-the-guild`"), "{stale}");

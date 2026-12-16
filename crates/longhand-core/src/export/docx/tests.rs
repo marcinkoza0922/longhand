@@ -159,12 +159,12 @@ fn cover_has_contact_block_word_count_title_and_byline() {
     assert_eq!(
         &paras[..6],
         [
-            ("Cover".into(), "Mara Kestrel Hale\tabout 84,000 words".into()),
-            ("Cover".into(), "12 Quay Street".into()),
-            ("Cover".into(), "Portwen, PW1 2AB".into()),
-            ("Cover".into(), "mara@example.com".into()),
-            ("CoverTitle".into(), "The Harbour & the Sea".into()),
-            ("CoverTitle".into(), "by M. K. Hale".into()),
+            ("LonghandCover".into(), "Mara Kestrel Hale\tabout 84,000 words".into()),
+            ("LonghandCover".into(), "12 Quay Street".into()),
+            ("LonghandCover".into(), "Portwen, PW1 2AB".into()),
+            ("LonghandCover".into(), "mara@example.com".into()),
+            ("LonghandCoverTitle".into(), "The Harbour & the Sea".into()),
+            ("LonghandCoverTitle".into(), "by M. K. Hale".into()),
         ]
     );
     let doc = parse(&parts["word/document.xml"]);
@@ -184,7 +184,7 @@ fn cover_without_contact_has_the_word_count_and_byline() {
     book.chapters[0].scenes[0].words = 7_349;
     let parts = export(&book, &ManuscriptOptions::default());
     let paras = paragraphs(&parts["word/document.xml"]);
-    assert_eq!(paras[0], ("Cover".into(), "\tabout 7,300 words".into()));
+    assert_eq!(paras[0], ("LonghandCover".into(), "\tabout 7,300 words".into()));
     assert_eq!(paras[1].1, "The Harbour & the Sea");
     assert_eq!(paras[2].1, "by M. K. Hale");
 }
@@ -213,7 +213,7 @@ fn body_paragraphs_have_their_styles() {
             ("Body", "Second scene[^2]."),
             ("Heading1", "Chapter <Two>"),
             ("Body", "Chapter two begins."),
-            ("Centered", "END"),
+            ("LonghandEnd", "END"),
         ]
     );
 }
@@ -226,7 +226,7 @@ fn styles_set_indents_centering_and_chapter_openings() {
     assert_eq!(attr(named(find("Body"), "ind")[0], "firstLine"), Some("720"));
     let quote = named(find("Quote"), "ind")[0];
     assert_eq!((attr(quote, "left"), attr(quote, "right")), (Some("720"), Some("720")));
-    for id in ["Heading1", "Centered", "SceneBreak", "SceneHeading", "SceneSubheading", "CoverTitle"] {
+    for id in ["Heading1", "Centered", "SceneBreak", "SceneHeading", "SceneSubheading", "LonghandCoverTitle"] {
         assert_eq!(attr(named(find(id), "jc")[0], "val"), Some("center"), "{id}");
     }
     let chapter = find("Heading1");
@@ -352,7 +352,7 @@ fn text_is_escaped_and_control_characters_dropped() {
     book.chapters[0].title = "A\u{1}B & <C>".into();
     let parts = export(&book, &sample_options());
     let paras = paragraphs(&parts["word/document.xml"]);
-    assert!(paras.iter().any(|(s, t)| s == "CoverTitle" && t == "Tom & Jerry's \"<Story>\""));
+    assert!(paras.iter().any(|(s, t)| s == "LonghandCoverTitle" && t == "Tom & Jerry's \"<Story>\""));
     assert!(paras.iter().any(|(s, t)| s == "Heading1" && t == "AB & <C>"));
     let core = parse(&parts["docProps/core.xml"]);
     assert_eq!(named(core.root(), "title")[0].text(), Some("Tom & Jerry's \"<Story>\""));
@@ -376,7 +376,7 @@ fn an_empty_book_is_a_cover_and_end() {
     let parts = export(&book, &ManuscriptOptions::default());
     let paras = paragraphs(&parts["word/document.xml"]);
     assert_eq!(paras[0].1, "\tabout 100 words");
-    assert_eq!(paras.last().unwrap(), &("Centered".to_owned(), "END".to_owned()));
+    assert_eq!(paras.last().unwrap(), &("LonghandEnd".to_owned(), "END".to_owned()));
     let header = parse(&parts["word/header1.xml"]);
     assert_eq!(text(named(header.root(), "p")[0]), "1");
 }

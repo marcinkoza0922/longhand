@@ -13,7 +13,7 @@ use super::history::{blob_at, changes, first_parent, resolve};
 use super::vcs;
 use crate::annotation::{ANNOTATIONS_DIR, SceneAnnotations};
 use crate::scene::SCENES_DIR;
-use crate::{Error, Result, frontmatter};
+use crate::{Error, Result};
 
 /// What undoing a commit would do.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,7 +130,7 @@ pub fn plan(root: &Path, commit: &str) -> Result<UndoPlan> {
     for (index, now, after, before) in to_merge {
         let Some(path) = steps.get(index).map(|s| s.path.clone()) else { continue };
         let Some(scene) = annotations_scene(&path) else { continue };
-        let scene_path = format!("{SCENES_DIR}/{scene}.md");
+        let scene_path = format!("{SCENES_DIR}/{scene}.html");
         let restored = steps.iter().find_map(|s| match &s.action {
             UndoAction::Restore(bytes) if s.path == scene_path => Some(bytes.clone()),
             UndoAction::Restore(_)
@@ -173,7 +173,7 @@ fn merge_annotations(
     after: Option<&[u8]>,
     before: Option<&[u8]>,
 ) -> Option<Option<Vec<u8>>> {
-    let prose = frontmatter::split(scene_text).body.trim_start_matches(['\n', '\r']).to_owned();
+    let prose = crate::scene::SceneFile::parts(scene_text)?.1;
     let text = |bytes: Option<&[u8]>| -> Option<String> {
         match bytes {
             Some(bytes) => std::str::from_utf8(bytes).ok().map(str::to_owned),

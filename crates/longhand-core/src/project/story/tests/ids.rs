@@ -17,7 +17,7 @@ fn changing_an_event_id_updates_every_reference() {
         f.states.push(CharacterStates { who: "mara-voss".into(), changes, extra: toml::Table::new() });
     });
     set_scene_time(&mut project, "dockside", after_event("the-wedding"));
-    let unrelated = file(&project, "manuscript/scenes/the-letter.md");
+    let unrelated = file(&project, "manuscript/scenes/the-letter.html");
 
     let new = slug("the-marriage");
     let changed = project.change_record_id::<Event>(&wedding, &new).unwrap();
@@ -34,7 +34,7 @@ fn changing_an_event_id_updates_every_reference() {
     assert_eq!(fact.states[0].changes[0].at_event, Some(new.clone()));
     let scene = project.scene(&slug("dockside")).unwrap();
     assert_eq!(scene.meta().time.as_ref().unwrap().after.as_ref().unwrap().event, Some(new.clone()));
-    assert_eq!(file(&project, "manuscript/scenes/the-letter.md"), unrelated);
+    assert_eq!(file(&project, "manuscript/scenes/the-letter.html"), unrelated);
 
     let reopened = Project::open(project.root()).unwrap();
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
@@ -162,6 +162,9 @@ fn changing_a_calendar_id_updates_every_calendar_key() {
     let epoch = "name = \"Old Reckoning\"\nepoch = { at = \"1-01-21\", calendar = \"calder\" }   # where it starts\n\n[[month]]\nname = \"One\"\ndays = 10\n";
     project.save_calendar_text(&slug("old"), epoch).unwrap();
     project.set_default_calendar(Some(&calder)).unwrap();
+    let path = project.root().join(MANIFEST_FILE);
+    let manifest = fs::read_to_string(&path).unwrap().replace("\"calder\"", "\"calder\"  # custom year");
+    fs::write(&path, &manifest).unwrap();
     let time = TimeSpec { calendar: Some(calder.clone()), ..TimeSpec::at("1182") };
     record::<Event>(&mut project, "Arrival", |e| e.time = Some(time.clone()));
     set_scene_time(&mut project, "dockside", time.clone());
@@ -185,6 +188,7 @@ fn changing_a_calendar_id_updates_every_calendar_key() {
 
     let new = slug("port-calder");
     assert_eq!(project.change_calendar_id(&calder, &new).unwrap(), 5);
+    assert_eq!(fs::read_to_string(&path).unwrap(), manifest.replace("\"calder\"", "\"port-calder\""));
     assert!(project.calendars().get(&calder).is_none());
     assert_eq!(project.calendar_text(&new), Some(CALDER));
     assert!(!project.calendar_path(&calder).exists());

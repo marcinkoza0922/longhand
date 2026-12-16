@@ -41,7 +41,7 @@ extra_days = 1
 - Years are integers and may be 0 or negative (year 0 is the year before
   year 1). Months and days count from 1.
 
-**Times.** Scenes (`time:` in the frontmatter), events (`time`) and
+**Times.** Scenes (`time:` in the scene details), events (`time`) and
 entity `date` fields share one format, a table with:
 
 - `at = "<date>"`, where a date is `Y`, `Y-MM`, `Y-MM-DD`, `Y-MM-DDTHH:MM`

@@ -12,7 +12,7 @@ use longhand_core::frontmatter;
 use longhand_core::manifest::Manifest;
 use longhand_core::note::{Note, NoteMeta, NotePath};
 use longhand_core::proposal::Proposal;
-use longhand_core::scene::SceneMeta;
+use longhand_core::scene::{SceneFile, SceneMeta};
 use longhand_core::story::calendar::Calendar;
 use longhand_core::story::records::{self, Event, Fact, StoryRecord, Thread};
 use longhand_core::structure::Structure;
@@ -28,7 +28,7 @@ pub fn run(data: &[u8]) {
     let kind = input.choice(14);
     let Some(text) = input.text() else { return };
     match kind {
-        0 => document(text, || SceneMeta::new(slug(), "Scene")),
+        0 => scene(text),
         1 => document(text, || EntityMeta::new(slug(), slug(), "Entity")),
         2 => record::<Event>(text),
         3 => record::<Fact>(text),
@@ -48,11 +48,12 @@ pub fn run(data: &[u8]) {
 /// Input: which kind of diff, then the old and the new text.
 pub fn diffs(data: &[u8]) {
     let mut input = Input::new(data);
-    let kind = input.choice(3);
+    let kind = input.choice(4);
     let Some((old, new)) = input.text().and_then(|t| t.split_once(SEPARATOR)) else { return };
     let diff = match kind {
         0 => diff::entity(old, new),
         1 => diff::record(old, new),
+        3 => diff::scene(old, new),
         _ => {
             let diff = diff::lines(old, new);
             for hunk in &diff.hunks {
@@ -79,6 +80,24 @@ fn slug() -> Slug {
 
 fn json<T: Serialize>(value: &T) -> serde_json::Value {
     serde_json::to_value(value).expect("what was parsed serializes")
+}
+
+fn scene(text: &str) {
+    let path = Path::new("scene.html");
+    let fallback = || SceneMeta::new(slug(), "Scene");
+    let mut scene = match SceneFile::parse(path, text, fallback) {
+        Ok(mut scene) => {
+            assert_eq!(scene.to_text(), text);
+            scene.set_prose(scene.prose().to_owned());
+            scene
+        }
+        Err(_) => SceneFile::new(fallback(), text).expect("a scene with default details"),
+    };
+    scene.set_meta(scene.meta().clone()).expect("scene details serialize");
+    let written = scene.to_text();
+    let again = SceneFile::parse(path, &written, fallback).unwrap_or_else(|e| unreadable(&e.to_string(), &written));
+    assert_eq!(again.meta(), scene.meta());
+    assert_eq!(again.prose(), scene.prose());
 }
 
 fn document<M: Serialize + DeserializeOwned + Clone + Debug>(text: &str, fallback: impl Fn() -> M) {

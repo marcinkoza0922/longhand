@@ -348,8 +348,10 @@ fn a_line_break_with_nothing_after_it_is_dropped() {
 fn the_sample_scenes_round_trip() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("sample/manuscript/scenes");
     for entry in std::fs::read_dir(dir).unwrap() {
-        let text = std::fs::read_to_string(entry.unwrap().path()).unwrap();
-        assert_round_trip(text.splitn(3, "---\n").nth(2).unwrap());
+        let path = entry.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let scene = crate::scene::SceneFile::parse(&path, &text, || unreachable!()).unwrap();
+        assert_round_trip(scene.prose());
     }
 }
 

@@ -20,7 +20,7 @@ use crate::ui_state::UiStateStore;
 use crate::workspace::{AUTOSAVE_DELAY, Doc, MarkUpToDate, ToggleEmptyTypes, Workspace};
 
 const MARA: &str = "codex/characters/mara-voss.md";
-const HARBOUR: &str = "manuscript/scenes/harbour.md";
+const HARBOUR: &str = "manuscript/scenes/harbour.html";
 const ARRIVES: &str = "timeline/events/arrives.toml";
 
 fn slug(s: &str) -> Slug {
@@ -35,9 +35,9 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
     let chapter = project.structure.sections[0].id.clone();
     project.create_scene(&chapter, "Harbour").unwrap();
     let root = project.root().to_path_buf();
-    let scene = |id: &str, title: &str, prose: &str| format!("---\nid: {id}\ntitle: {title}\n---\n\n{prose}\n");
+    let scene = |id: &str, title: &str, prose: &str| format!("<html><head><template id='longhand'>id: {id}\ntitle: {title}\n</template></head><body><p>{prose}\n</p></body></html>");
     let arrival = "Mara walked to Dockside. Her hands were cold.";
-    fs::write(root.join("manuscript/scenes/untitled-scene.md"), scene("untitled-scene", "Arrival", arrival)).unwrap();
+    fs::write(root.join("manuscript/scenes/untitled-scene.html"), scene("untitled-scene", "Arrival", arrival)).unwrap();
     fs::write(root.join(HARBOUR), scene("harbour", "Harbour", "The tide came in. Nobody waited.")).unwrap();
     let project = Project::open(&root).unwrap();
     let hash = |id: &str| project.scene_hash(&slug(id)).unwrap();
@@ -237,7 +237,7 @@ fn editing_a_scenes_time_and_threads(cx: &mut TestAppContext) {
     assert_eq!(info.time, TimeShown::Own("8 January 1158 – 7 January 1159".into()), "a year, a week later");
     assert_eq!(info.meta.threads, vec![slug("smuggling")]);
     save(cx);
-    let text = fs::read_to_string(root.join("manuscript/scenes/untitled-scene.md")).unwrap();
+    let text = fs::read_to_string(root.join("manuscript/scenes/untitled-scene.html")).unwrap();
     assert!(text.contains("threads:\n- smuggling") || text.contains("threads: [smuggling]"), "{text}");
     assert!(text.contains("after:") && text.contains("event: born") && text.contains("offset: 1w"), "{text}");
     // The story follows: the scene is now in story order before Mara arrives.

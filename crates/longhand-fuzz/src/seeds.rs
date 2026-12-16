@@ -21,8 +21,8 @@ macro_rules! fixture {
 
 type Seeds = Vec<Vec<u8>>;
 
-const SCENE: &str = sample!("manuscript/scenes/the-letter.md");
-const LONG_SCENE: &str = sample!("manuscript/scenes/untitled-scene.md");
+const SCENE: &str = sample!("manuscript/scenes/the-letter.html");
+const LONG_SCENE: &str = sample!("manuscript/scenes/untitled-scene.html");
 const ENTITY: &str = sample!("codex/characters/mara-voss.md");
 const EVENT: &str = sample!("timeline/events/mara-arrives.toml");
 const FACT: &str = sample!("knowledge/tobin-owes-the-guild.toml");
@@ -38,6 +38,11 @@ const DIALECT: &[&str] = &[
     "#\n\n\\# not a heading\\\nline  \nbreak\n\n---\n",
 ];
 
+fn scene_prose(file: &str) -> String {
+    longhand_core::scene::SceneFile::parse(std::path::Path::new("seed.html"), file, || unreachable!())
+        .expect("valid sample scene").prose().to_owned()
+}
+
 fn bytes(texts: impl IntoIterator<Item = String>) -> Seeds {
     texts.into_iter().map(String::into_bytes).collect()
 }
@@ -47,7 +52,7 @@ fn joined(parts: &[&str]) -> String {
 }
 
 pub fn prose() -> Seeds {
-    bytes(DIALECT.iter().copied().chain([SCENE]).map(str::to_owned))
+    bytes(DIALECT.iter().copied().map(str::to_owned).chain([scene_prose(SCENE)]))
 }
 
 pub fn editing() -> Seeds {
@@ -62,7 +67,7 @@ pub fn annotations() -> Seeds {
 {"id":"a3","kind":"revision","pass":"trim","original":"x","anchor":{"quote":"","hint":3},"body":"","status":"open"}
 not json"#;
     let prose = DIALECT.first().copied().unwrap_or_default();
-    bytes([format!("{edits}{}", joined(&[short, prose])), format!("{edits}{}", joined(&[ANNOTATIONS, LONG_SCENE]))])
+    bytes([format!("{edits}{}", joined(&[short, prose])), format!("{edits}{}", joined(&[ANNOTATIONS, &scene_prose(LONG_SCENE)]))])
 }
 
 pub fn search() -> Seeds {
@@ -74,7 +79,7 @@ pub fn search() -> Seeds {
 }
 
 pub fn files() -> Seeds {
-    let manifest = "format = 3\nid = \"6f0c8a52-6f0b-4c56-9b1c-0d9d1a3f7a11\"\ntitle = \"T\"\nauthor = \"A\"\n\n\
+    let manifest = "format = 4\nid = \"6f0c8a52-6f0b-4c56-9b1c-0d9d1a3f7a11\"\ntitle = \"T\"\nauthor = \"A\"\n\n\
                     [export]\nbyline = \"B\"\ninclude = \"draft\"\n\n[goals]\nwords = 10\ndeadline = \"2027-01-01\"\n\n\
                     [[manuscript.level]]\nid = \"act\"\nname = \"Act\"\nrequired = true\nin_book = false\n\n\
                     [[manuscript.level]]\nid = \"chapter\"\nname = \"Chapter\"\n";

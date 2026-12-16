@@ -52,6 +52,10 @@ words to Harbour.docx", with the path in its tooltip. Exporting runs off
 the UI thread; errors are reported, never half-written files (write to a
 temporary file, then rename).
 
+Manuscripts and archives require successful saves in both panes before
+the dialog and again before writing. Conflicts or save failures stop the
+export and leave the destination untouched.
+
 For EPUB, **Cover** shows a thumbnail and **Choose…** and **Remove**,
 shared with Novel settings. JPEG, PNG, WebP and GIF are accepted.
 Choosing a picture already in the project uses its relative path.
@@ -77,7 +81,10 @@ manuscript formats links to the writer's Settings.
   on a new page, a third of the way down, its title centered. Scene breaks
   are a centered `#`. Italics stay italics. "END" closes the manuscript.
   Block quotes are indented half an inch more on both sides; footnotes are
-  Word footnotes.
+  Word footnotes. DOCX and ODT mark generated cover and end paragraphs
+  with distinct style IDs (`LonghandCover`, `LonghandCoverTitle` and
+  `LonghandEnd`) so reading an export skips the cover and closing mark
+  while preserving the writer’s own centered text.
 - **ODT**, the same layout, written by hand (no crate writes ODT):
   `mimetype` first and stored, `META-INF/manifest.xml`, `meta.xml` (with
   the word count), `styles.xml` (page layouts, a first-page master for the

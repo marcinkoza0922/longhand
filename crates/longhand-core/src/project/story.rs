@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{MANIFEST_FILE, Problem, files_with_extension, read_if_exists, remove_file_if_exists, write_toml};
+use super::{MANIFEST_FILE, Problem, files_with_extension, read_if_exists, remove_file_if_exists};
 use crate::fsutil::read_to_string;
 use crate::story::calendar::{CALENDARS_DIR, Calendar, Calendars};
 use crate::story::records::{self, Event, Fact, RecordKind, RecordRef, StoryRecord, THREAD_COLORS, Thread};

@@ -7,12 +7,10 @@ use crate::manifest::FORMAT_VERSION;
 
 /// The same scene as files Longhand wouldn't write that way.
 const ODD_SCENES: &[(&str, &str)] = &[
-    ("no frontmatter", "The ship came in.\n"),
-    ("a blank line first", "\nThe ship came in.\n"),
-    ("a BOM", "\u{feff}---\nid: loose\ntitle: Loose\n---\n\nThe ship came in.\n"),
-    ("Windows line endings", "---\r\nid: loose\r\ntitle: Loose\r\n---\r\n\r\nThe ship came in.\r\n"),
-    ("spaces after the delimiter", "---  \nid: loose\ntitle: Loose\n--- \n\nThe ship came in.\n"),
-    ("a ... closer", "---\nid: loose\ntitle: Loose\n...\n\nThe ship came in.\n"),
+    ("no details", "<article><p>The ship came in.</p></article>"),
+    ("a blank line first", "\n<body><p>The ship came in.</p></body>"),
+    ("a BOM", "\u{feff}<body><p>The ship came in.</p></body>"),
+    ("Windows line endings", "<body>\r\n<p>The ship came in.</p>\r\n</body>"),
 ];
 
 #[test]
@@ -37,7 +35,7 @@ fn scenes_written_another_way_can_be_saved() {
         // A change made by someone else is still noticed, also after a reload.
         fs::write(&path, text).unwrap();
         let mut project = open();
-        fs::write(&path, format!("{text}More.")).unwrap();
+        fs::write(&path, text.replace("</p>", " More.</p>")).unwrap();
         assert!(matches!(project.save_scene_prose(&id, "Mine."), Err(Error::ChangedOnDisk(_))), "{what}");
         project.reload_scene(&id).unwrap();
         project.save_scene_prose(&id, "Mine.").unwrap_or_else(|e| panic!("{what}, reloaded: {e}"));
@@ -61,11 +59,11 @@ fn sheets_written_another_way_can_be_saved() {
     }
 }
 
-/// A project with scenes `a` and `b`, where b's frontmatter says `id: a`,
+/// A project with scenes `a` and `b`, where b's metadata says `id: a`,
 /// as after copying the file.
 fn copied_scene() -> (tempfile::TempDir, Project) {
     let (dir, project) = temp_project();
-    let text = "---\nid: a\ntitle: A\nthreads:\n- storm\n---\n\nThe ship came in.\n";
+    let text = "<html><head><template id='longhand'>id: a\ntitle: A\nthreads:\n- storm\n</template></head><body><p>The ship came in.\n</p></body></html>";
     for id in ["a", "b"] {
         fs::write(project.scene_path(&slug(id)), text).unwrap();
     }
@@ -98,7 +96,7 @@ fn a_scene_given_anothers_id_outside_the_app_keeps_its_own_file() {
     let b = project.create_scene(&chapter, "B").unwrap();
     project.refresh();
     let path = project.scene_path(&b);
-    let text = "---\nid: untitled-scene\ntitle: B, changed\n---\n\nThe ship came in.\n";
+    let text = "<html><head><template id='longhand'>id: untitled-scene\ntitle: B, changed\n</template></head><body><p>The ship came in.\n</p></body></html>";
 
     fs::write(&path, text).unwrap();
     project.refresh();
@@ -107,9 +105,10 @@ fn a_scene_given_anothers_id_outside_the_app_keeps_its_own_file() {
 
     project.reload_scene(&b).unwrap();
     assert_eq!(project.scene(&b).unwrap().meta().id, b, "read again by reload");
-    // Saving the prose isn't a conflict, and leaves the frontmatter as it was.
+    // Saving the prose isn't a conflict, and leaves the metadata as it was.
     project.save_scene_prose(&b, "It sailed.\n").unwrap();
-    assert_eq!(fs::read_to_string(&path).unwrap(), text.replace("The ship came in.", "It sailed."));
+    let saved = fs::read_to_string(&path).unwrap();
+    assert!(saved.contains("id: untitled-scene") && saved.contains("<p>It sailed."), "{saved}");
 }
 
 #[test]

@@ -68,7 +68,7 @@ fn binder_undo_walks_moves_and_deletion_in_order(cx: &mut TestAppContext) {
     keys(cx, "ctrl-n");
     cx.simulate_input("The lighthouse.");
     keys(cx, "ctrl-1");
-    let scene = root.join("manuscript/scenes/untitled-scene-2.md");
+    let scene = root.join("manuscript/scenes/untitled-scene-2.html");
     let order = root.join(STRUCTURE_FILE);
     let first = fs::read(&order).unwrap();
     keys(cx, "alt-up");
@@ -80,7 +80,7 @@ fn binder_undo_walks_moves_and_deletion_in_order(cx: &mut TestAppContext) {
     keys(cx, "ctrl-z");
     workspace.read_with(cx, |ws, _| assert_eq!(ws.binder_undo.len(), 1, "{:?}", ws.notice));
     assert_eq!(fs::read(&order).unwrap(), moved);
-    assert!(fs::read_to_string(&scene).unwrap().ends_with("The lighthouse."));
+    assert!(fs::read_to_string(&scene).unwrap().contains("The lighthouse.</p>"));
     assert!(head_summary(&root).starts_with("Undid"));
     keys(cx, "ctrl-z");
     assert_eq!(fs::read(&order).unwrap(), first);
@@ -164,7 +164,7 @@ fn the_undo_button_brings_back_the_scene_with_its_annotations(cx: &mut TestAppCo
     cx.simulate_click(button.center(), gpui::Modifiers::none());
     cx.run_until_parked();
     assert_eq!(fs::read(&file).unwrap(), saved);
-    assert!(fs::read_to_string(root.join(SCENE)).unwrap().ends_with("Clouds gathered."));
+    assert!(fs::read_to_string(root.join(SCENE)).unwrap().contains("Clouds gathered.</p>"));
     assert!(cx.debug_bounds("undo-binder").is_none());
 }
 
@@ -175,6 +175,6 @@ fn an_ignored_scene_cannot_be_deleted_without_a_snapshot(cx: &mut TestAppContext
     cx.simulate_input("This must survive.");
     keys(cx, "ctrl-1");
     keys(cx, "delete");
-    assert!(fs::read_to_string(root.join(SCENE)).unwrap().ends_with("This must survive."));
+    assert!(fs::read_to_string(root.join(SCENE)).unwrap().contains("This must survive.</p>"));
     assert!(ws.read_with(cx, |ws, _| ws.binder_undo.is_empty()));
 }

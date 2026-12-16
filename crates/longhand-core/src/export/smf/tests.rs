@@ -88,7 +88,7 @@ fn body_flattens_chapters_scenes_and_blocks() {
             (Role::Body, 0),
             (Role::ChapterTitle, 0),
             (Role::Body, 0),
-            (Role::Centered, 0), // END
+            (Role::End, 0), // END
         ]
     );
     assert_eq!(body[0].content, Content::Text("Chapter One"));

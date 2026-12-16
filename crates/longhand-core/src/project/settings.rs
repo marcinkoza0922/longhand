@@ -2,8 +2,8 @@
 //! (the checker and the project dictionary), goals and versioning; and the
 //! whole file as Novel settings write it, one key at a time.
 
-use super::{MANIFEST_FILE, Manifest, write_atomic, write_toml};
-use crate::manifest::FORMAT_VERSION;
+use super::{MANIFEST_FILE, Manifest, check_file_unchanged, read_to_string, write_atomic};
+use crate::manifest::{FORMAT_VERSION, edit};
 use crate::{Error, Project, Result};
 
 impl Project {
@@ -35,37 +35,59 @@ impl Project {
         if word.is_empty() || self.manifest.language.dictionary.iter().any(|w| w == word) {
             return Ok(());
         }
-        self.change_manifest(|manifest| manifest.language.dictionary.push(word.to_owned()))
+        let mut language = self.manifest.language.clone();
+        language.dictionary.push(word.to_owned());
+        self.change_section("language", |m| &m.language, &language)
     }
 
     /// Replace `[goals]` in `longhand.toml`
     /// (`docs/design/editor/writing-aids.md`) and write the manifest,
     /// if they changed.
     pub fn set_goals(&mut self, goals: crate::manifest::Goals) -> Result<()> {
-        if self.manifest.goals == goals {
-            return Ok(());
-        }
-        self.change_manifest(|manifest| manifest.goals = goals)
+        self.change_section("goals", |m| &m.goals, &goals)
     }
 
     /// Replace `[versioning]` in `longhand.toml`
     /// (`docs/design/version-control/milestone-9.md#remotes`) and write the
     /// manifest, if it changed.
     pub fn set_versioning(&mut self, versioning: crate::manifest::Versioning) -> Result<()> {
-        if self.manifest.versioning == versioning {
-            return Ok(());
-        }
-        self.change_manifest(|manifest| manifest.versioning = versioning)
+        self.change_section("versioning", |m| &m.versioning, &versioning)
     }
 
-    /// Change the manifest and write it. After a failed write the one in
-    /// memory is as it was, so trying again writes it.
-    pub(super) fn change_manifest(&mut self, change: impl FnOnce(&mut Manifest)) -> Result<()> {
-        let mut manifest = self.manifest.clone();
-        change(&mut manifest);
-        write_toml(&self.root.join(MANIFEST_FILE), &manifest, "manifest")?;
-        self.manifest = manifest;
-        Ok(())
+    /// Start with the latest text, even if only a comment changed. Refuse
+    /// to overwrite a concurrent edit to the same setting.
+    pub(super) fn change_section<T: serde::Serialize + PartialEq>(
+        &mut self,
+        name: &str,
+        section: fn(&Manifest) -> &T,
+        updated: &T,
+    ) -> Result<()> {
+        let current = section(&self.manifest);
+        if current == updated {
+            return Ok(());
+        }
+        let (text, disk) = self.read_current_manifest()?;
+        let path = self.root.join(MANIFEST_FILE);
+        let table = |t: &T| toml::Table::try_from(t).map_err(|e| Error::serialize("settings", e));
+        let (before, after, latest) = (table(current)?, table(updated)?, table(section(&disk))?);
+        for key in before.keys().chain(after.keys()) {
+            if before.get(key) != after.get(key) && latest.get(key) != before.get(key) {
+                return Err(Error::ChangedOnDisk(path));
+            }
+        }
+        let edited = edit::section(&text, name, &before, &after).map_err(|e| Error::parse(&path, e))?;
+        check_file_unchanged(&path, &text)?;
+        self.write_manifest_text(&edited)
+    }
+
+    pub(super) fn read_current_manifest(&self) -> Result<(String, Manifest)> {
+        let path = self.root.join(MANIFEST_FILE);
+        let text = read_to_string(&path)?;
+        let disk: Manifest = toml::from_str(&text).map_err(|e| Error::parse(&path, e))?;
+        if disk.id != self.manifest.id || disk.format != FORMAT_VERSION {
+            return Err(Error::ChangedOnDisk(path));
+        }
+        Ok((text, disk))
     }
 
     /// Replace `longhand.toml` with `text` (Novel settings change one key

@@ -43,7 +43,7 @@ impl Workspace {
 
     pub(super) fn history_item(&self, target: &BinderRef) -> Option<HistoryDoc> {
         let (path, kind) = match target {
-            BinderRef::Scene(id) => (self.project.scene_path(id), DiffKind::Entity),
+            BinderRef::Scene(id) => (self.project.scene_path(id), DiffKind::Scene),
             BinderRef::Entity(id) => (self.project.entity_path(id)?, DiffKind::Entity),
             BinderRef::EntityType(id) => (self.project.entity_type_path(id), DiffKind::Lines),
             BinderRef::Calendar(id) => (self.project.calendar_path(id), DiffKind::Lines),
@@ -249,7 +249,7 @@ impl Workspace {
             let stem = rest.strip_suffix(ext)?;
             (!stem.contains('/')).then(|| Slug::new(stem).ok()).flatten()
         };
-        if let Some(id) = in_dir(SCENES_DIR, ".md").or_else(|| in_dir(longhand_core::annotation::ANNOTATIONS_DIR, ".jsonl")) {
+        if let Some(id) = in_dir(SCENES_DIR, ".html").or_else(|| in_dir(longhand_core::annotation::ANNOTATIONS_DIR, ".jsonl")) {
             self.project.scene(&id).map(|_| BinderRef::Scene(id))
         } else if let Some(id) = in_dir(TYPES_DIR, ".toml") {
             self.project.entity_type(&id).map(|_| BinderRef::EntityType(id))

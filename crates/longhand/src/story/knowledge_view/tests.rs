@@ -41,21 +41,21 @@ fn write(root: &Path, path: &str, text: &str) {
 
 fn scene(id: &str, title: &str, time: Option<&str>) -> String {
     let time = time.map(|t| format!("time: {{ at: \"{t}\" }}\n")).unwrap_or_default();
-    format!("---\nid: {id}\ntitle: {title}\n{time}---\n\nText.\n")
+    format!("<html><head><template id='longhand'>id: {id}\ntitle: {title}\n{time}</template></head><body><p>Text.\n</p></body></html>")
 }
 
 /// The project described at the top, on disk.
 fn fixture(dir: &Path) -> std::path::PathBuf {
     let root = Project::create(dir.join("novel"), "Novel").unwrap().root().to_path_buf();
-    fs::remove_file(root.join("manuscript/scenes/untitled-scene.md")).unwrap();
+    fs::remove_file(root.join("manuscript/scenes/untitled-scene.html")).unwrap();
     write(
         &root,
         "manuscript/structure.toml",
         "[[section]]\nlevel = \"chapter\"\nid = \"c1\"\ntitle = \"Part One\"\nscenes = [\"one\", \"two\", \"three\"]\n",
     );
-    write(&root, "manuscript/scenes/one.md", &scene("one", "One", Some("1200-01-01")));
-    write(&root, "manuscript/scenes/two.md", &scene("two", "Two", Some("1199-01")));
-    write(&root, "manuscript/scenes/three.md", &scene("three", "Three", None));
+    write(&root, "manuscript/scenes/one.html", &scene("one", "One", Some("1200-01-01")));
+    write(&root, "manuscript/scenes/two.html", &scene("two", "Two", Some("1199-01")));
+    write(&root, "manuscript/scenes/three.html", &scene("three", "Three", None));
     write(
         &root,
         "timeline/events/party.toml",

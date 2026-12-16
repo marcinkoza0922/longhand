@@ -1,5 +1,4 @@
-//! The split view's right side: the totals, each chapter the rules make
-//! with its scenes (title, words, first words), then the warnings.
+//! The split view's right side: totals, warnings, then chapters and scenes.
 
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -14,7 +13,7 @@ use crate::workspace::format_count;
 /// The result, as a column to center in the view's scrolling area.
 pub(super) fn column(name: &str, plan: &ImportPlan, levels: &Levels, cx: &App) -> Div {
     let theme = cx.theme();
-    let (fg, muted, border, warning) = (theme.foreground, theme.muted_foreground, theme.border, theme.warning);
+    let (fg, muted, border) = (theme.foreground, theme.muted_foreground, theme.border);
     let words = |n: usize| if n == 1 { "1 word".to_owned() } else { format!("{} words", format_count(n)) };
     let chapters = plan.chapters.iter().enumerate().map(|(ix, chapter)| {
         let scenes = chapter.scenes.iter().map(|scene| {
@@ -74,11 +73,6 @@ pub(super) fn column(name: &str, plan: &ImportPlan, levels: &Levels, cx: &App) -
             .text_color(muted)
             .child("Nothing to import: the manuscript has no text these rules can split.")
     });
-    let warned = match plan.warnings.len() {
-        0 => None,
-        1 => Some("1 warning, listed last".to_owned()),
-        n => Some(format!("{n} warnings, listed last")),
-    };
     v_flex()
         .w_full()
         .max_w(px(RESULT_WIDTH))
@@ -92,16 +86,17 @@ pub(super) fn column(name: &str, plan: &ImportPlan, levels: &Levels, cx: &App) -
                 .child(div().text_xs().text_color(muted).child("IMPORT"))
                 .child(div().text_xl().font_semibold().text_color(fg).child(name.to_owned()))
                 .child(div().debug_selector(|| "import-totals".into()).text_color(fg).child(totals(plan, levels)))
-                .child(div().text_xs().text_color(muted).child(format!("Added after the project's last {}.", levels.lowest().lower())))
-                .children(warned.map(|text| div().text_xs().text_color(warning).child(text))),
+                .child(div().text_xs().text_color(muted).child(format!("Added after the project's last {}.", levels.lowest().lower()))),
         )
-        .child(v_flex().child(heading(&plural(&levels.lowest().name), cx)).children(chapters).children(empty))
         .when(!plan.warnings.is_empty(), |this| {
             this.child(
                 v_flex()
+                    .debug_selector(|| "import-warnings".into())
                     .gap_1()
                     .child(heading(&format!("Warnings ({})", plan.warnings.len()), cx))
-                    .children(warning_list(plan, cx)),
+                    .children(warning_list(plan, cx))
+                    .child(div().text_xs().text_color(muted).child("The original file stays unchanged.")),
             )
         })
+        .child(v_flex().child(heading(&plural(&levels.lowest().name), cx)).children(chapters).children(empty))
 }

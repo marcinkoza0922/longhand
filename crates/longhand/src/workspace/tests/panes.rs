@@ -139,7 +139,7 @@ fn the_pane_with_the_keyboard_leads(cx: &mut TestAppContext) {
     assert_eq!(shown(&mut novel), (Some(slug("harbour")), Some(scene("harbour"))));
     assert_eq!(novel.text_beside(), "Left.");
     let left = fs::read_to_string(novel.root.join(super::SCENE)).unwrap();
-    assert!(left.ends_with("Left."), "what was typed is saved as the keyboard leaves: {left}");
+    assert!(left.contains("Left.</p>"), "what was typed is saved as the keyboard leaves: {left}");
 }
 
 #[gpui::test]
@@ -173,8 +173,8 @@ fn a_pane_closes(cx: &mut TestAppContext) {
     novel.type_text(" More.");
     novel.save();
     let text = |path: &str| fs::read_to_string(novel.root.join(path)).unwrap();
-    assert!(text(super::SCENE).ends_with("First. More."));
-    assert!(text("manuscript/scenes/harbour.md").ends_with("Second."));
+    assert!(text(super::SCENE).contains("First. More.</p>"));
+    assert!(text("manuscript/scenes/harbour.html").contains("Second.</p>"));
 
     // The button closes its own pane, whichever leads.
     novel.beside(scene("harbour"));
@@ -249,8 +249,8 @@ fn another_id_is_followed_in_both_panes(cx: &mut TestAppContext) {
     novel.keys("f6");
     novel.type_text("Here.");
     novel.save();
-    let text = fs::read_to_string(novel.root.join("manuscript/scenes/arrival.md")).unwrap();
-    assert!(text.ends_with("Here."), "{text}");
+    let text = fs::read_to_string(novel.root.join("manuscript/scenes/arrival.html")).unwrap();
+    assert!(text.contains("Here.</p>"), "{text}");
 }
 
 #[gpui::test]
@@ -326,6 +326,12 @@ fn the_document_beside_can_be_in_conflict(cx: &mut TestAppContext) {
     };
     assert_eq!(state(&mut novel), (true, true));
     assert_eq!(novel.text_beside(), "Mine.", "the writer's text is kept");
+    novel.keys("ctrl-shift-x");
+    novel.workspace.read_with(novel.cx, |ws, _| {
+        assert!(ws.export_dialog.is_none());
+        assert!(ws.notice.as_ref().unwrap().contains("other pane"));
+    });
+    assert_eq!(state(&mut novel), (true, true));
     let may_leave = novel.workspace.update(novel.cx, |ws, cx| ws.save_all_to_leave(cx));
     assert!(!may_leave);
     assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(entity("mara")), false), "it is the open one now");

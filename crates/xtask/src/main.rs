@@ -58,7 +58,7 @@ Commands:
       --out DIR              Where screenshots go (default: a new temp dir)
       --project DIR          An existing project (default: a fresh copy of the sample)
       --new                  A new novel with nothing in it, instead of the sample
-      --view VIEW            source | preview | rendered (default preview)
+      --view VIEW            source | preview | rendered (default rendered)
       --wait SECONDS         How long the app gets before the shot (default 4; without a
                              window that is the app's own clock, which runs fast)
       --scale N              Device pixels per pixel (default 1), to see details
@@ -91,8 +91,8 @@ Commands:
       --import SOURCE        Start an import without the file dialog (sets LONGHAND_IMPORT):
                              a .scriv folder shows the Scrivener preview on the welcome
                              screen (crates/longhand-core/tests/fixtures/scrivener/
-                             Harbour.scriv); a .docx, .md or .txt file opens the split
-                             view in the project; sample-md or sample-docx, a generated
+                             Harbour.scriv); a .docx, .odt, .md or .txt file opens the split
+                             view in the project; sample-md, sample-docx or sample-odt, a generated
                              eight-chapter manuscript
       --pass ID              Start with this revision pass active (the sample has
                              `trim` and `dialogue`)

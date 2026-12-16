@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use super::{MANIFEST_FILE, Problem, StoryTarget, no_calendar, read_if_exists, remove_file_if_exists, write_toml};
+use super::{MANIFEST_FILE, Problem, StoryTarget, no_calendar, read_if_exists, remove_file_if_exists};
 use crate::fsutil::write_atomic;
 use crate::story::calendar::{CALENDARS_DIR, Calendar, Calendars};
 use crate::{Error, Project, Result, Slug};
@@ -105,15 +105,9 @@ impl Project {
         {
             return Err(no_calendar(id));
         }
-        if self.manifest.timeline.calendar.as_ref() == id {
-            return Ok(());
-        }
-        let mut manifest = self.manifest.clone();
-        manifest.timeline.calendar = id.cloned();
-        write_toml(&self.root.join(MANIFEST_FILE), &manifest, "manifest")?;
-        self.manifest = manifest;
-        self.rebuild_calendars();
-        Ok(())
+        let mut timeline = self.manifest.timeline.clone();
+        timeline.calendar = id.cloned();
+        self.change_section("timeline", |m| &m.timeline, &timeline)
     }
 
     /// Whether a calendar (a project one or the built-in), or a calendar

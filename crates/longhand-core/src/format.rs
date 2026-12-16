@@ -10,6 +10,8 @@ use std::ops::Range;
 use crate::markdown::{self, SpanKind};
 use crate::num::LossyFrom;
 
+pub mod prose;
+
 /// Replace `range` with `text`, then select `selection` (in the new text).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Edit {

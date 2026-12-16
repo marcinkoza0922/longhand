@@ -22,8 +22,24 @@ use crate::export::{self, ArchiveDialog, DialogInit, Export, ExportArchive, Expo
 pub(crate) const EXPORTS_DIR: &str = "exports";
 
 impl Workspace {
+    /// Both the preview and the final file use the saved project. Check
+    /// again after the file chooser, which can stay open during edits.
+    fn ready_to_export(&mut self, cx: &mut Context<Self>) -> bool {
+        if !self.save_to_leave(cx) {
+            self.report("Export stopped. Resolve the unsaved edits and try again.".into(), cx);
+            return false;
+        }
+        if self.beside_unsaved() && self.in_other_pane(cx, Self::save_to_leave) != Some(true) {
+            self.report("Export stopped. Resolve the unsaved edits in the other pane and try again.".into(), cx);
+            return false;
+        }
+        true
+    }
+
     pub(super) fn on_export(&mut self, _: &Export, window: &mut Window, cx: &mut Context<Self>) {
-        self.save_now(cx);
+        if !self.ready_to_export(cx) {
+            return;
+        }
         let init = self.export_dialog_init(cx);
         let dialog = cx.new(|cx| ExportDialog::new(init, window, cx));
         cx.subscribe_in(&dialog, window, |this, dialog, event: &export::ExportEvent, window, cx| match event {
@@ -180,6 +196,9 @@ impl Workspace {
     /// Build the book now, from the saved project, and write it to `path`
     /// on a background thread.
     pub(super) fn export_to(&mut self, request: Request, path: PathBuf, cx: &mut Context<Self>) {
+        if !self.ready_to_export(cx) {
+            return;
+        }
         let book = Book::from_project(&self.project, &request.book_options());
         let words = book.word_count();
         let name = file_name(&path);
@@ -222,6 +241,9 @@ impl Workspace {
     }
 
     pub(super) fn on_export_archive(&mut self, _: &ExportArchive, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.ready_to_export(cx) {
+            return;
+        }
         let include_history = self.export_state.archive_history;
         let dialog = cx.new(|cx| ArchiveDialog::new(include_history, cx));
         self.archive_dialog = Some(dialog.downgrade());
@@ -252,7 +274,6 @@ impl Workspace {
     fn archive_from(&mut self, include_history: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.archive_dialog = None;
         self.export_state.archive_history = include_history;
-        self.save_now(cx);
         let name = export::file_name(self.project.title(), archive::EXTENSION);
         self.ask_for_file(name, archive::EXTENSION, window, cx, move |this, path, cx| {
             this.archive_to(path, include_history, cx)
@@ -261,6 +282,9 @@ impl Workspace {
 
     /// Zip the project into `path` on a background thread.
     pub(super) fn archive_to(&mut self, path: PathBuf, include_history: bool, cx: &mut Context<Self>) {
+        if !self.ready_to_export(cx) {
+            return;
+        }
         let root = self.project.root().to_path_buf();
         let name = file_name(&path);
         let ignore = self.before_writing_to(&path, cx);

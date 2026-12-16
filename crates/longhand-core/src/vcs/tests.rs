@@ -25,7 +25,7 @@ fn setup() -> (tempfile::TempDir, PathBuf, Vcs) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("novel");
     fs::create_dir_all(root.join(SCENES_DIR)).unwrap();
-    fs::write(root.join(SCENES_DIR).join("dockside.md"), "The ship came in.").unwrap();
+    fs::write(root.join(SCENES_DIR).join("dockside.html"), "The ship came in.").unwrap();
     let vcs = Vcs::open_or_init(&root).unwrap();
     (dir, root, vcs)
 }
@@ -37,7 +37,7 @@ fn first_commit_then_nothing_to_do() {
     let first = vcs.commit_all(None, &author(), &limits).unwrap();
     assert!(first.commit.is_some());
     assert_eq!(first.summary.as_deref(), Some("Created project"));
-    assert_eq!(head_files(&root), vec![".gitignore", "manuscript/scenes/dockside.md"]);
+    assert_eq!(head_files(&root), vec![".gitignore", "manuscript/scenes/dockside.html"]);
 
     let again = vcs.commit_all(None, &author(), &limits).unwrap();
     assert_eq!(again, CommitOutcome::default());
@@ -51,18 +51,18 @@ fn readable_summaries() {
 
     let scenes = root.join(SCENES_DIR);
     for id in ["a", "b", "c", "d"] {
-        fs::write(scenes.join(format!("{id}.md")), id).unwrap();
+        fs::write(scenes.join(format!("{id}.html")), id).unwrap();
     }
     let out = vcs.commit_all(None, &author(), &limits).unwrap();
     assert_eq!(out.summary.as_deref(), Some("Added 4 scenes: a, b, c and 1 more"));
 
-    fs::write(scenes.join("a.md"), "changed").unwrap();
-    fs::remove_file(scenes.join("b.md")).unwrap();
+    fs::write(scenes.join("a.html"), "changed").unwrap();
+    fs::remove_file(scenes.join("b.html")).unwrap();
     fs::write(root.join(STRUCTURE_FILE), "").unwrap();
     let out = vcs.commit_all(Some("  "), &author(), &limits).unwrap();
     assert_eq!(out.summary.as_deref(), Some("Edited scene a; deleted scene b; reorganized the manuscript"));
 
-    fs::write(scenes.join("c.md"), "changed").unwrap();
+    fs::write(scenes.join("c.html"), "changed").unwrap();
     let out = vcs.commit_all(Some("Before the big rewrite"), &author(), &limits).unwrap();
     assert_eq!(out.summary.as_deref(), Some("Before the big rewrite"));
 
@@ -70,7 +70,7 @@ fn readable_summaries() {
     fs::write(root.join(crate::stats::SESSIONS_FILE), "{}\n").unwrap();
     let out = vcs.commit_all(None, &author(), &limits).unwrap();
     assert_eq!(out.summary.as_deref(), Some("Recorded writing sessions"));
-    fs::write(scenes.join("c.md"), "changed again").unwrap();
+    fs::write(scenes.join("c.html"), "changed again").unwrap();
     fs::write(root.join(crate::stats::SESSIONS_FILE), "{}\n{}\n").unwrap();
     let out = vcs.commit_all(None, &author(), &limits).unwrap();
     assert_eq!(out.summary.as_deref(), Some("Edited scene c; recorded writing sessions"));
@@ -79,12 +79,12 @@ fn readable_summaries() {
 #[test]
 fn respects_gitignore_and_skips_temp_files() {
     let (_dir, root, mut vcs) = setup();
-    fs::write(root.join(SCENES_DIR).join(".dockside.md.123.tmp"), "partial").unwrap();
+    fs::write(root.join(SCENES_DIR).join(".dockside.html.123.tmp"), "partial").unwrap();
     fs::create_dir_all(root.join("research/private")).unwrap();
     fs::write(root.join("research/private/x.txt"), "x").unwrap();
     fs::write(root.join(".gitignore"), format!("{DEFAULT_GITIGNORE}research/private/\n")).unwrap();
     vcs.commit_all(None, &author(), &Versioning::default()).unwrap();
-    assert_eq!(head_files(&root), vec![".gitignore", "manuscript/scenes/dockside.md"]);
+    assert_eq!(head_files(&root), vec![".gitignore", "manuscript/scenes/dockside.html"]);
 }
 
 #[test]
@@ -145,7 +145,7 @@ fn holds_back_large_files_until_allowed() {
 fn git_cli_sees_a_clean_tree() {
     let (_dir, root, mut vcs) = setup();
     vcs.commit_all(None, &author(), &Versioning::default()).unwrap();
-    fs::write(root.join(SCENES_DIR).join("dockside.md"), "Edited.").unwrap();
+    fs::write(root.join(SCENES_DIR).join("dockside.html"), "Edited.").unwrap();
     vcs.commit_all(None, &author(), &Versioning::default()).unwrap();
     // Skip quietly where git isn't installed; gix is all Longhand needs.
     let Some(status) = git(&root, &["status", "--porcelain"]) else { return };
@@ -175,7 +175,7 @@ fn commits_only_the_given_paths() {
 
     // The writer edits a scene while the agent writes two sheets and
     // deletes one.
-    fs::write(root.join(SCENES_DIR).join("dockside.md"), "The writer's edit.").unwrap();
+    fs::write(root.join(SCENES_DIR).join("dockside.html"), "The writer's edit.").unwrap();
     fs::write(root.join("codex/characters/mara.md"), "Mara").unwrap();
     fs::create_dir_all(root.join("proposals")).unwrap();
     fs::write(root.join("proposals/p-1.toml"), "id = 'p-1'").unwrap();
@@ -188,7 +188,7 @@ fn commits_only_the_given_paths() {
         .unwrap();
     assert!(out.commit.is_some());
     assert_eq!(out.summary.as_deref(), Some("Codex pass"));
-    assert_eq!(head_blob(&root, "manuscript/scenes/dockside.md").as_deref(), Some("The ship came in."));
+    assert_eq!(head_blob(&root, "manuscript/scenes/dockside.html").as_deref(), Some("The ship came in."));
     assert_eq!(head_blob(&root, "codex/characters/mara.md").as_deref(), Some("Mara"));
     assert!(head_blob(&root, "proposals/p-1.toml").is_some());
     assert_eq!(head_blob(&root, "codex/characters/tobin.md"), None);
@@ -224,7 +224,7 @@ fn commit_paths_respects_limits_and_ignores() {
         .commit_paths(&["research/big.txt", "notes.tmp", "small.md"], "Agent", &Author::agent("a"), None, &limits)
         .unwrap();
     assert_eq!(out.held_back.iter().map(|h| h.path.as_str()).collect::<Vec<_>>(), ["research/big.txt"]);
-    assert_eq!(head_files(&root), vec![".gitignore", "manuscript/scenes/dockside.md", "small.md"]);
+    assert_eq!(head_files(&root), vec![".gitignore", "manuscript/scenes/dockside.html", "small.md"]);
 }
 
 mod history;
@@ -247,11 +247,11 @@ fn a_repository_inside_the_project_is_versioned_without_its_git_folder() {
     assert!(vcs.commit_all(None, &author(), &limits).unwrap().commit.is_some());
     assert_eq!(
         head_files(&root),
-        vec![".gitignore", "manuscript/scenes/dockside.md", "research/harbours/tides.md"]
+        vec![".gitignore", "manuscript/scenes/dockside.html", "research/harbours/tides.md"]
     );
 
     // And what is written afterwards still gets a history.
-    fs::write(root.join(SCENES_DIR).join("dockside.md"), "The ship sailed.").unwrap();
+    fs::write(root.join(SCENES_DIR).join("dockside.html"), "The ship sailed.").unwrap();
     assert!(vcs.commit_all(None, &author(), &limits).unwrap().commit.is_some());
 }
 
@@ -278,7 +278,7 @@ fn commit_paths_leaves_a_file_ignored_since_as_it_was() {
 #[test]
 fn a_file_saved_while_it_is_read_is_not_cached() {
     let (_dir, root, _vcs) = setup();
-    let path = root.join(SCENES_DIR).join("dockside.md");
+    let path = root.join(SCENES_DIR).join("dockside.html");
     let (bytes, stamp) = read_with_stamp(&path, |p| fs::read(p)).unwrap();
     assert_eq!(bytes, b"The ship came in.");
     let meta = fs::metadata(&path).unwrap();

@@ -68,7 +68,7 @@ fn read(root: &Path) -> String {
 
 /// Another program gives the scene a new title and prose.
 fn change_outside(root: &Path) {
-    fs::write(root.join(SCENE), "---\nid: untitled-scene\ntitle: Theirs\n---\n\nTheirs.\n").unwrap();
+    fs::write(root.join(SCENE), "<html><head><template id='longhand'>id: untitled-scene\ntitle: Theirs\n</template></head><body><p>Theirs.\n</p></body></html>").unwrap();
 }
 
 /// Type a synopsis for `id` in the inspector.
@@ -97,7 +97,7 @@ fn leaving_a_document_in_conflict_asks_first(cx: &mut TestAppContext) {
 
     // Keep mine settles it, and then nothing is asked.
     workspace.update(cx, |ws, cx| ws.keep_open(cx));
-    assert!(read(&root).ends_with("\nMine."));
+    assert!(read(&root).contains("Mine.</p>"));
     go_to(&workspace, BinderRef::Scene(slug("harbour")), cx);
     assert!(!asking(cx));
     assert_eq!(open_scene(&workspace, cx), "harbour");
@@ -115,7 +115,7 @@ fn discarding_the_edits_opens_what_was_asked_for(cx: &mut TestAppContext) {
     assert!(!asking(cx));
     assert_eq!(open_scene(&workspace, cx), "harbour");
     assert!(saved(&workspace, cx));
-    assert!(read(&root).ends_with("\nTheirs.\n"), "their version is left alone");
+    assert!(read(&root).contains("Theirs.\n</p>"), "their version is left alone");
 }
 
 #[cfg(unix)]
@@ -135,7 +135,7 @@ fn a_failed_write_is_tried_again(cx: &mut TestAppContext) {
     fs::set_permissions(&scenes, fs::Permissions::from_mode(0o755)).unwrap();
     press("ctrl-s", cx);
     assert!(saved(&workspace, cx));
-    assert!(read(&root).ends_with("\nMine."), "{}", read(&root));
+    assert!(read(&root).contains("Mine.</p>"), "{}", read(&root));
 }
 
 #[gpui::test]
@@ -189,7 +189,8 @@ fn scenes_edited_from_a_story_view_conflict_too(cx: &mut TestAppContext) {
         pause(cx);
         assert!(saved(&workspace, cx));
         let text = read(&root);
-        assert!(text.ends_with("\nTheirs.\n"), "the prose wasn't edited here: {text}");
+        let reopened = Project::open(&root).unwrap();
+        assert_eq!(reopened.scene(&slug("untitled-scene")).unwrap().prose(), "Theirs.\n");
         assert_eq!(text.contains("Mara arrives."), keep, "{text}");
     }
 }

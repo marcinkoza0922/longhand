@@ -75,7 +75,7 @@ See [Prose typography](appearance.md#prose-typography).
 |---|---|---|---|
 | `typewriter` | `false` | Typewriter scrolling: keep the cursor's line in the middle of the editor. **Toggle typewriter scrolling** sets it. | Settings › Editor › Typewriter scrolling |
 | `autocorrect` | `true` | Typographic autocorrect: curly quotes, `—` for `--`, `…` for `...` as you type. | Settings › Editor › Autocorrect |
-| `view` | `"preview"` | The [view](writing.md#the-three-views) of a novel you haven't chosen one for: `"preview"`, `"rendered"` or `"source"`. | Settings › Editor › View for new novels |
+| `view` | `"rendered"` | The [view](writing.md#the-three-views) of a novel you haven't chosen one for: `"preview"`, `"rendered"` or `"source"`. | Settings › Editor › View for new novels |
 
 <!-- m7: check against implementation -->
 ### [focus]
@@ -145,7 +145,7 @@ paragraph_spacing = 0.5
 [editor]
 typewriter = false
 autocorrect = true
-view = "preview"
+view = "rendered"
 
 [focus]
 fullscreen = true
@@ -188,16 +188,15 @@ This file is what makes a folder a Longhand project. Every setting in it
 has a control in [Novel settings](settings.md#novel-settings), the gear
 beside the novel's title in the binder; the last column says where.
 
-Novel settings change one key at a time and keep the rest of the file as
-you wrote it, comments included. A few commands still rewrite the whole
-file, losing its comments (though not settings Longhand doesn't know):
-**Add word to dictionary**, saving goals in Progress, revision passes and
-large files. If the file has a mistake, Novel settings say so and can't
-change it until it is fixed; **Restore from History** there brings back
+Longhand changes individual settings and keeps surrounding comments,
+the order of your settings and unfamiliar keys. This also applies when
+you add a dictionary word, save goals in Progress, edit revision passes,
+change the default calendar or allow a large file. If the file has a
+mistake, Novel settings say so. **Restore from History** brings back
 the last committed version that reads.
 
 ```toml
-format = 3
+format = 4
 id = "5d2f…"
 title = "Harbour"
 author = "Mara Voss"

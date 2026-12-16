@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use gpui_kit::*;
-use longhand_core::format::Edit;
+use longhand_core::format::{Edit, prose};
 use longhand_core::motion::{self, Motion};
 
 use super::super::SceneEditor;
@@ -54,7 +54,11 @@ impl SceneEditor {
 
     pub(super) fn operate(&mut self, op: Operator, range: Range<usize>, linewise: bool, window: &mut Window, cx: &mut Context<Self>) {
         let range = range.start.min(self.text.len())..range.end.min(self.text.len());
-        let mut range = range;
+        let mut range = if self.hidden.is_empty() {
+            range
+        } else {
+            self.formatted_range(range, op)
+        };
         if op == Operator::Change && linewise {
             // `cc` and `cj` keep a line to type on.
             let lines = self.text.get(range.clone()).unwrap_or_default();
@@ -64,10 +68,16 @@ impl SceneEditor {
                 range.start += 1;
             }
         }
-        let Some(text) = self.text.get(range.clone()).map(str::to_owned) else { return };
+        let formatted = !self.hidden.is_empty() && !linewise;
+        let text = if formatted {
+            prose::fragment(&self.text, range.clone())
+        } else {
+            let Some(text) = self.text.get(range.clone()) else { return };
+            text.to_owned()
+        };
         if !text.is_empty() {
             self.modal.linewise_yank = linewise.then(|| text.clone());
-            cx.write_to_clipboard(ClipboardItem::new_string(text));
+            cx.write_to_clipboard(super::super::clipboard::copied(text));
         }
         let start = range.start;
         match op {
@@ -75,23 +85,69 @@ impl SceneEditor {
                 self.set_mode(Mode::Normal, cx);
                 self.select_ends(start, start, cx);
             }
-            Operator::Delete => {
-                self.apply(Edit { range, text: String::new(), selection: start..start }, window, cx);
-                self.set_mode(Mode::Normal, cx);
-                self.select_ends(start, start, cx);
-            }
-            Operator::Change => {
-                self.apply(Edit { range, text: String::new(), selection: start..start }, window, cx);
-                self.enter_insert(start, cx);
+            Operator::Delete | Operator::Change => {
+                let edit = if formatted && op == Operator::Change {
+                    prose::change(&self.text, range)
+                } else if formatted {
+                    prose::replace(&self.text, range, "", None)
+                } else {
+                    Edit { range, text: String::new(), selection: start..start }
+                };
+                let start = edit.selection.start;
+                self.apply(edit, window, cx);
+                if op == Operator::Change {
+                    self.enter_insert(start, cx);
+                } else {
+                    self.set_mode(Mode::Normal, cx);
+                    self.select_ends(start, start, cx);
+                }
             }
         }
         self.clamp_cursor(cx);
     }
 
+    /// Motions skip invisible delimiters. Include both ends of fully selected
+    /// styles in a delete or yank, but leave them for the replacement in a
+    /// change. Never consume the opening marker of the following word.
+    fn formatted_range(&self, mut range: Range<usize>, op: Operator) -> Range<usize> {
+        use longhand_core::markdown::{self, SpanKind};
+
+        let spans = markdown::spans(&self.text);
+        for span in spans.iter().rev() {
+            let width = match span.kind {
+                SpanKind::Strong => 2,
+                SpanKind::Emphasis => 1,
+                SpanKind::BlockQuote | SpanKind::Heading | SpanKind::Marker | SpanKind::FootnoteDef
+                | SpanKind::FootnoteRef | SpanKind::SceneBreak => continue,
+            };
+            let (start, end) = (span.range.start, span.range.end);
+            if end - start <= width * 2 || self.hidden.binary_search_by_key(&start, |r| r.start).is_err() {
+                continue;
+            }
+            let inner = start + width..end - width;
+            if range.end == inner.start && range.start <= start {
+                range.end = start;
+            } else if range.start == inner.end && range.end >= end {
+                range.start = end;
+            } else if range.start <= inner.start && range.end >= inner.end
+                && !(op == Operator::Change && range == inner)
+            {
+                range.start = range.start.min(start);
+                range.end = range.end.max(end);
+            }
+        }
+        range
+    }
+
     pub(super) fn on_paste(&mut self, after: bool, window: &mut Window, cx: &mut Context<Self>) {
         let count = self.modal.take_count();
-        let Some(clip) = cx.read_from_clipboard().and_then(|c| c.text()) else { return };
-        let linewise = self.modal.linewise_yank.as_deref() == Some(clip.as_str());
+        self.with_clipboard(window, cx, move |this, clip, window, cx| {
+            this.paste_at_cursor(&clip, after, count, window, cx);
+        });
+    }
+
+    fn paste_at_cursor(&mut self, clip: &str, after: bool, count: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let linewise = self.modal.linewise_yank.as_deref() == Some(clip);
         let span = self.selected_span(cx);
         let (_, head) = self.selection_ends(cx);
         let pasted = clip.repeat(count.max(1));
@@ -99,8 +155,13 @@ impl SceneEditor {
         if self.modal.mode == Mode::Select {
             // Replace the selection.
             let start = span.start;
-            let end = start + pasted.len();
-            self.apply(Edit { range: span, text: pasted, selection: start..start }, window, cx);
+            let edit = if self.formatted_scene() {
+                prose::replace(&self.text, span, &pasted, None)
+            } else {
+                Edit { range: span, text: pasted, selection: start..start }
+            };
+            let end = edit.range.start + edit.text.len();
+            self.apply(edit, window, cx);
             self.set_mode(Mode::Normal, cx);
             let last = prev_char(&self.text, end);
             self.select_ends(last, last, cx);
@@ -130,8 +191,15 @@ impl SceneEditor {
         };
         let len = text.len();
         let pasted_at = if linewise && text.starts_with('\n') { at + 1 } else { at };
-        self.apply(Edit { range: at..at, text, selection: at..at }, window, cx);
-        let end = at + len;
+        let mut end = at + len;
+        let edit = if self.formatted_scene() && !linewise {
+            let edit = prose::replace(&self.text, at..at, &text, None);
+            end = edit.selection.end;
+            edit
+        } else {
+            Edit { range: at..at, text, selection: at..at }
+        };
+        self.apply(edit, window, cx);
         if flavor(cx) == Some(Flavor::Helix) {
             // Helix selects what it pasted.
             self.select_ends(pasted_at, prev_char(&self.text, end), cx);

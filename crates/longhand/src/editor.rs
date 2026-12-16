@@ -32,6 +32,7 @@ const GUTTER_RIGHT: f32 = 28.;
 
 pub mod annotations;
 mod autocorrect;
+mod clipboard;
 mod context_menu;
 mod derived;
 mod diagnostics;
@@ -320,6 +321,7 @@ impl SceneEditor {
 
     pub fn set_view(&mut self, view: ViewMode, cx: &mut Context<Self>) {
         self.view = view;
+        self.sync_prose_edits(cx);
         self.revealed = None;
         self.restyle(cx);
         self.sync_tokens(cx);

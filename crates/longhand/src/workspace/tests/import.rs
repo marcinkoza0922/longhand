@@ -116,6 +116,7 @@ fn rules_change_the_result_and_import_is_one_commit(cx: &mut TestAppContext) {
         assert_eq!(view.rules(cx).chapter, ChapterRule::Pattern("Part #".into()));
         assert!(!view.plan().warnings.is_empty(), "{:?}", view.plan());
     });
+    assert!(cx.debug_bounds("import-warnings").is_some());
     view.update_in(cx, |view, window, cx| {
         let rules = SplitRules { chapter: ChapterRule::Heading(1), ..view.rules(cx) };
         view.set_rules(&rules, window, cx);
@@ -131,7 +132,7 @@ fn rules_change_the_result_and_import_is_one_commit(cx: &mut TestAppContext) {
     let titles: Vec<_> = project.structure.sections.iter().map(|c| c.title.as_str()).collect();
     assert_eq!(titles, ["Chapter 1", "Chapter One: Arrival", "Chapter Two"]);
     let first = project.structure.sections[1].scenes[0].clone();
-    let scene = fs::read_to_string(root.join(format!("manuscript/scenes/{first}.md"))).unwrap();
+    let scene = fs::read_to_string(root.join(format!("manuscript/scenes/{first}.html"))).unwrap();
     assert!(scene.contains("The ship came in") && scene.contains("Mara walked the quay"), "{scene}");
     workspace.read_with(cx, |ws, cx| {
         assert!(ws.import_view().is_none(), "the view closed");
@@ -217,7 +218,7 @@ fn unreadable_manuscripts_are_reported(cx: &mut TestAppContext) {
 
     import_file(&write_draft(dir.path(), "Draft.odt", "PK"), cx);
     let notice_text = notice(&workspace, cx).unwrap();
-    assert!(notice_text.starts_with("Longhand can't import Draft.odt: choose a Word (.docx)"), "{notice_text}");
+    assert!(notice_text.starts_with("Couldn't read Draft.odt: this isn't an ODT file"), "{notice_text}");
 
     import_file(&dir.path().join("Missing.md"), cx);
     let notice_text = notice(&workspace, cx).unwrap();
@@ -226,6 +227,19 @@ fn unreadable_manuscripts_are_reported(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_docx_longhand_exported_imports_back(cx: &mut TestAppContext) {
+    round_trip(cx, "docx", export::docx);
+}
+
+#[gpui::test]
+fn an_odt_longhand_exported_imports_back(cx: &mut TestAppContext) {
+    round_trip(cx, "ODT", export::odt);
+}
+
+fn round_trip(
+    cx: &mut TestAppContext,
+    extension: &str,
+    write: fn(&Book, &ManuscriptOptions) -> longhand_core::Result<Vec<u8>>,
+) {
     let (dir, root, workspace, cx) = setup_with_root(cx);
     // A manuscript of two chapters, exported as Standard Manuscript Format.
     let source = Project::create(dir.path().join("source"), "Harbour").unwrap();
@@ -237,8 +251,8 @@ fn a_docx_longhand_exported_imports_back(cx: &mut TestAppContext) {
     let second = source.create_chapter("The Admiralty").unwrap();
     source.create_scene_with(&second, 0, "Audience", "Hale kept her waiting.", |_| {}).unwrap();
     let book = Book::from_project(&source, &BookOptions::default());
-    let bytes = export::docx(&book, &ManuscriptOptions::default()).unwrap();
-    let file = dir.path().join("Harbour.docx");
+    let bytes = write(&book, &ManuscriptOptions::default()).unwrap();
+    let file = dir.path().join(format!("Harbour.{extension}"));
     fs::write(&file, bytes).unwrap();
 
     import_file(&file, cx);
@@ -246,10 +260,7 @@ fn a_docx_longhand_exported_imports_back(cx: &mut TestAppContext) {
     view.read_with(cx, |view, _| {
         let plan = view.plan();
         let chapters: Vec<_> = plan.chapters.iter().map(|c| c.title.as_str()).collect();
-        assert!(
-            chapters.ends_with(&["Chapter 1", "The Admiralty"]),
-            "the chapters, after the cover page's text: {chapters:?}"
-        );
+        assert_eq!(chapters, ["Chapter 1", "The Admiralty"]);
         let last = &plan.chapters[plan.chapters.len() - 2];
         assert_eq!(last.scenes.len(), 2, "the scene break splits the first chapter");
         assert!(last.scenes[0].prose.contains("*evening*"), "italics kept: {}", last.scenes[0].prose);

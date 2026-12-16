@@ -45,9 +45,9 @@ fn copy_dir(from: &Path, to: &Path) {
 
 /// Change a scene's prose on disk, as the writer does.
 fn revise_scene(h: &Harness, scene: &str, extra: &str) {
-    let path = h.root.join(format!("manuscript/scenes/{scene}.md"));
+    let path = h.root.join(format!("manuscript/scenes/{scene}.html"));
     let text = fs::read_to_string(&path).unwrap();
-    fs::write(&path, format!("{}\n\n{extra}\n", text.trim_end())).unwrap();
+    fs::write(&path, text.replace("</body>", &format!("<p>{extra}\n</p>\n</body>"))).unwrap();
 }
 
 fn file(h: &Harness, path: &str) -> String {

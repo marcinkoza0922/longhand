@@ -36,6 +36,7 @@ impl SceneEditor {
                 cx.new(|cx| InputState::new(window, cx).placeholder("Title").default_value(field_text(value).to_owned()));
             self._subscriptions.push(cx.subscribe_in(&input, window, Self::on_title));
             self.title = Some(Title { input, value: value.to_owned(), chapter: chapter.map(str::to_owned) });
+            self.sync_prose_edits(cx);
             self.state.update(cx, |state, cx| state.set_placeholder("Start writing…", window, cx));
         }
         self.sync_spacing(cx);
