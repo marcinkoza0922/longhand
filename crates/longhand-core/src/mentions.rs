@@ -358,3 +358,5 @@ impl MentionIndex {
 
 #[cfg(test)]
 mod tests;
+
+pub mod rename;

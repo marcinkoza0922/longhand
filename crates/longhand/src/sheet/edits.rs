@@ -11,6 +11,21 @@ use crate::create::Create;
 use crate::picker::{Picked, Picker, PickerItem};
 
 impl EntitySheet {
+    pub(super) fn name_input(&mut self, event: &component::input::InputEvent, cx: &mut Context<Self>) {
+        use component::input::InputEvent;
+        if self.note.is_some() {
+            return;
+        }
+        match event {
+            InputEvent::Blur | InputEvent::PressEnter { .. } => {
+                if std::mem::take(&mut self.editing_names) {
+                    cx.emit(EntitySheetEvent::NamesFinished);
+                }
+            }
+            InputEvent::Focus | InputEvent::Change => {}
+        }
+    }
+
     pub(super) fn name_edited(&mut self, cx: &mut Context<Self>) {
         let name = self.name.read(cx).value().trim().to_owned();
         // An empty name can't be saved; keep the last one until there's text.
@@ -18,6 +33,7 @@ impl EntitySheet {
             return;
         }
         self.meta.name = name;
+        self.editing_names = true;
         cx.emit(EntitySheetEvent::Changed);
         cx.notify();
     }
@@ -85,6 +101,9 @@ impl EntitySheet {
         let before = fields::get(&self.meta, key);
         fields::set(&mut self.meta, key, value);
         if fields::get(&self.meta, key) != before {
+            if key == "aliases" && self.note.is_none() {
+                self.editing_names = true;
+            }
             cx.emit(EntitySheetEvent::Changed);
         }
         cx.notify();

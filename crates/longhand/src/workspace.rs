@@ -62,6 +62,7 @@ actions!(
         ToggleEmptyTypes,
         /// Move the selected entity to another of its type's groups, such as Main or Minor characters.
         MoveToGroup,
+        ReviewMentions,
         /// Mark a generated entity as reviewed, so agents only propose changes to it.
         MarkConfirmed,
         ToggleInspector,
@@ -141,6 +142,7 @@ pub struct Workspace {
     review_dirty: bool,
     /// Entity names for links, and short descriptions of entities.
     linker: Rc<longhand_core::mentions::Linker>,
+    renames: BTreeMap<Slug, rename::Pending>,
     cards: Cards,
     /// Spelling and grammar, built on a background thread; rebuilt when the
     /// Codex or the dictionary changes. `None` until the first build is done.
@@ -310,6 +312,7 @@ impl Workspace {
             panels: panels::Panels::new(&restored, cx),
             review_dirty: true,
             linker,
+            renames: BTreeMap::new(),
             cards,
             checker: None,
             building_checker: None,
@@ -382,15 +385,6 @@ impl Workspace {
         self.pane.open.as_ref().and_then(OpenDoc::scene_id)
     }
 
-    /// The open scene's editor, if a scene is open.
-    #[cfg(test)]
-    pub(crate) fn scene_editor(&self) -> Option<&Entity<SceneEditor>> {
-        match &self.pane.open.as_ref()?.doc {
-            Doc::Scene(editor) => Some(editor),
-            _ => None,
-        }
-    }
-
     /// The prose editor of whatever is open (a scene, an entity sheet).
     fn prose_editor(&self, cx: &App) -> Option<Entity<SceneEditor>> {
         self.pane.open.as_ref().and_then(|open| open.prose(cx))
@@ -456,6 +450,7 @@ mod places;
 mod prompt;
 mod records;
 mod remote;
+mod rename;
 mod replace;
 mod research;
 mod returned;

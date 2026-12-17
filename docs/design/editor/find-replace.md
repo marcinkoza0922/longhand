@@ -2,7 +2,7 @@
 
 Searching and replacing across the novel (milestone 11), beyond the open
 document's own find (`Ctrl+F`). [Milestone 38](../improvements/codex-renaming.md)
-plans how to review mentions when a name in the Codex changes.
+adds a review of mentions when a name in the Codex changes.
 
 ## Find in project
 
@@ -79,6 +79,6 @@ plans how to review mentions when a name in the Codex changes.
 
 ## Names that follow the Codex
 
-The [plan for renaming](../improvements/codex-renaming.md) starts from
+[Renaming from the Codex](../improvements/codex-renaming.md) starts from
 [entity links](entity-links.md) and lets the writer approve individual
 mentions. Find in Project remains available for other uses of the old name.

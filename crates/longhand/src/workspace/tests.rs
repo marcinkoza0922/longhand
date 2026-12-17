@@ -333,6 +333,7 @@ mod research;
 mod revision;
 mod revision_progress;
 mod search;
+mod rename;
 mod sections;
 mod series;
 mod review;

@@ -51,6 +51,8 @@ actions!(
 pub enum EntitySheetEvent {
     /// A field or the prose changed; the workspace saves after a pause.
     Changed,
+    /// The writer finished typing a name or its aliases.
+    NamesFinished,
     /// The prose editor's selection moved.
     SelectionChanged,
     /// The writer asked to open another entity (a reference field, a link),
@@ -73,7 +75,7 @@ impl EntitySheetEvent {
     /// The writer asked for something, so they are in this sheet.
     pub fn is_request(&self) -> bool {
         match self {
-            Self::Changed | Self::SelectionChanged => false,
+            Self::Changed | Self::NamesFinished | Self::SelectionChanged => false,
             Self::OpenEntity { .. }
             | Self::Create(_)
             | Self::AddAlias(..)
@@ -154,6 +156,7 @@ pub struct EntitySheet {
     ty: Option<EntityType>,
     cards: Cards,
     name: Entity<InputState>,
+    pub(crate) editing_names: bool,
     /// The group it is in, if its type has any (or it names one).
     group: Option<Entity<ChoiceState>>,
     /// [`Self::set_group`] was called: the select needs the new value (set
@@ -210,6 +213,7 @@ impl EntitySheet {
                 if matches!(event, InputEvent::Change) {
                     this.name_edited(cx);
                 }
+                this.name_input(event, cx);
             }),
         ];
 
@@ -245,6 +249,7 @@ impl EntitySheet {
             ty,
             cards,
             name,
+            editing_names: false,
             group,
             group_changed: false,
             fields,
@@ -287,6 +292,9 @@ impl EntitySheet {
             let subscription = cx.subscribe(&input, move |this, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {
                     this.field_edited(ix, cx);
+                }
+                if this.fields.get(ix).is_some_and(|f| f.def.key == "aliases") {
+                    this.name_input(event, cx);
                 }
             });
             (Control::Line(input), Some(subscription))
