@@ -1,4 +1,4 @@
-# Book layout (milestone 41, planned)
+# Book layout (milestone 41, done)
 
 Design a print edition of a finished manuscript. Keep the familiar
 [book PDF](../import-export/export.md) as the starting point. Build a
@@ -41,3 +41,31 @@ POVs, a footnote near a page boundary, an intentional blank and a missing
 font. Compare preview and output page counts, openings, headings and
 folios. Switch back to a standard submission and verify the draft and
 submission settings are unchanged.
+
+## Implementation
+
+- **Export › Manuscript › PDF › Book** offers the reading copy and
+  the selected book’s editions. An edit stays in the dialog until
+  **Save edition**. **Make a copy** starts a separate entry. Export can
+  write an unsaved design. Selection, status filter, private highlights
+  and submission presets remain separate from edition settings.
+- The version 1 table in [the manifest](../project-layout.md) has a
+  stable slug. Each write checks the original against disk and patches
+  one key. Book ID changes carry the editions with the rest of the book
+  settings. Readers without the editor retain the tables as extra keys.
+- Map style IDs before the shared sample builder resolves scenes, notes
+  and headings. A reset clears the named properties before applying
+  print font and size. Explicit runs still override the result.
+  Use the same bundled font catalogue as reading copies. A missing
+  family uses Libertinus Serif and keeps its requested name on disk.
+- Each ordered matter item begins a page. Contents and chapter jumps
+  follow the laid-out headings and openings, including hidden titles.
+  Physical position controls sides and blank pages. Logical numbering
+  starts on the first page, the first body page or the first chapter.
+  Extra pages never enter the manuscript model or word totals.
+- The editor debounces changes. Both Typst compilation and conversion
+  of the current page or spread to SVG run on background workers.
+  The last displayed sheets can remain visible with a warning after
+  invalidation. Export checks the current proof, saved edition and
+  project again after the file chooser. Print size uses 96 logical
+  pixels per inch and depends on display scaling.

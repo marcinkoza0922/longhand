@@ -6,22 +6,34 @@
 //! as markup or code: no `*`, `#`, `$`, `<`, `@`, `=`, list markers or smart
 //! quotes. The markup itself is only ours.
 
-use std::collections::HashSet;
+mod book;
+use std::collections::{BTreeSet, HashSet};
 
 use longhand_core::export::{ManuscriptOptions, PageSize, approximate_words};
 use longhand_core::manuscript::{Block, Book, Inline, Item};
 
-use crate::{Layout, Trim};
+use crate::Layout;
 
 /// The markup for `book` in `layout`.
 pub(crate) fn source(book: &Book, layout: &Layout) -> String {
-    let mut w =
-        Writer { out: String::new(), book, manuscript: matches!(layout, Layout::Manuscript(options) if !options.draft), notes: HashSet::new() };
+    render(book, layout).0
+}
+
+pub(super) fn render(book: &Book, layout: &Layout) -> (String, Vec<String>) {
+    let mut w = Writer {
+        out: String::new(),
+        book,
+        manuscript: matches!(layout, Layout::Manuscript(options) if !options.draft),
+        notes: HashSet::new(),
+        missing: BTreeSet::new(),
+        drop_cap: false,
+    };
     match layout {
-        Layout::Book { trim } => w.book_layout(*trim),
+        Layout::Book { trim } => w.book_layout(&Default::default(), Some(*trim)),
+        Layout::Edition(edition) => w.book_layout(edition, None),
         Layout::Manuscript(options) => w.manuscript_layout(options),
     }
-    w.out
+    (w.out, w.missing.into_iter().collect())
 }
 
 /// `s` as a Typst string literal. Line breaks become spaces (a hard break
@@ -76,6 +88,8 @@ struct Writer<'a> {
     manuscript: bool,
     /// Footnotes already placed: a second reference points at the first.
     notes: HashSet<usize>,
+    missing: BTreeSet<String>,
+    drop_cap: bool,
 }
 
 impl Writer<'_> {
@@ -102,40 +116,6 @@ impl Writer<'_> {
         self.line(&format!("#let lh-byline = {}", lit(&book.byline)));
         // The headings of parts, if there are any, are above the chapters'.
         self.line(&format!("#let lh-level = {}", book.chapter_level()));
-    }
-
-    // ---- Book layout ----
-
-    fn book_layout(&mut self, trim: Trim) {
-        self.line("// Longhand: book layout");
-        self.common("Libertinus Serif", "11pt", true);
-        let size = match trim {
-            Trim::Digest => "width: 5.5in, height: 8.5in",
-            Trim::A5 => "paper: \"a5\"",
-        };
-        self.line(&format!(
-            "#set page({size}, margin: (inside: 0.8in, outside: 0.6in, top: 0.8in, bottom: 0.75in), \
-             header-ascent: 40%, footer-descent: 40%)"
-        ));
-        self.out.push_str(BOOK_PREAMBLE);
-        // The title page, then a blank verso.
-        self.line("#page(header: none, footer: none)[");
-        self.line("  #align(center + horizon, stack(spacing: 2em, text(size: 22pt, lh-title), text(size: 13pt, smallcaps(lh-byline))))");
-        self.line("  #metadata(none) <lh-end>");
-        self.line("]");
-        let book = self.book;
-        for (_, item) in book.contents() {
-            self.out.push('\n');
-            let chapter = match item {
-                Item::Division(division) => {
-                    self.line(&format!("#lh-part({}, {})", division.level, lit(&division.title)));
-                    continue;
-                }
-                Item::Chapter(chapter) => chapter,
-            };
-            self.chapter(chapter);
-            self.line("\n#metadata(none) <lh-end>");
-        }
     }
 
     // ---- Manuscript layout ----
@@ -210,7 +190,12 @@ impl Writer<'_> {
                 let mark = if self.manuscript { "#" } else { scene.marker.as_deref().unwrap_or(&self.book.scene_break) };
                 self.line(&format!("\n#lh-break({})", lit(if mark.is_empty() { "\u{a0}" } else { mark })));
             }
-            self.blocks(&scene.blocks);
+            if self.drop_cap && i == 0 && let [Block::Paragraph(first), rest @ ..] = scene.blocks.as_slice()
+                && self.initial(first) {
+                self.blocks(rest);
+            } else {
+                self.blocks(&scene.blocks);
+            }
         }
     }
 
@@ -224,7 +209,11 @@ impl Writer<'_> {
 
     fn block(&mut self, block: &Block) {
         match block {
-            Block::Paragraph(content) if !self.manuscript && let Some(p) = longhand_core::draft::output::paragraph(content) => {
+            // A font-only style still flows as a normal paragraph with
+            // the edition's justification, indentation and line spacing.
+            Block::Paragraph(content) if !self.manuscript
+                && let Some(p) = longhand_core::draft::output::paragraph(content)
+                && longhand_core::draft::PARAGRAPH.iter().any(|key| p.get(key).is_some()) => {
                 let pt = |k| p.number(k).unwrap_or(0.);
                 self.out.push_str(&format!("#block(width: 100%, above: {}pt, below: {}pt, inset: (left: {}pt, right: {}pt))[",
                     pt("above"), pt("below"), pt("left"), pt("right")));
@@ -289,7 +278,7 @@ impl Writer<'_> {
                         if let Some(n) = p.number("size") { wrappers.push(format!("text(size: {n}pt)")); }
                         if let Some(v) = p.ink("color") { wrappers.push(format!("text(fill: rgb({}))",lit(v))); }
                         if let Some(v) = p.ink("highlight") { wrappers.push(format!("highlight(fill: rgb({}))",lit(v))); }
-                        if let Some(v) = p.get("font") { wrappers.push(format!("text(font: ({}, \"Libertinus Serif\"))",lit(v))); }
+                        if let Some(v) = p.get("font") { wrappers.push(format!("text(font: {})", lit(self.face(v)))); }
                     }
                     for w in &wrappers { self.out.push_str(&format!("#{w}[")); }
                     self.inlines(c);
@@ -355,69 +344,6 @@ fn strip_notes(blocks: &[Block]) -> Vec<Block> {
         .collect()
 }
 
-/// The book layout's styles and helpers, after `set page`.
-///
-/// Running heads: the byline on even pages, the title on odd ones; none on
-/// the title page, chapter openings, or the blank pages before them (a
-/// page after a chapter's end, `<lh-end>`, and before the next opening).
-const BOOK_PREAMBLE: &str = r#"#set par(justify: true, leading: 0.62em, spacing: 0.62em, first-line-indent: (amount: 1.3em, all: false))
-#set footnote.entry(gap: 0.5em, indent: 0em)
-#show footnote.entry: set text(size: 9pt)
-#show footnote.entry: set par(first-line-indent: 0pt)
-#let lh-quiet(p) = {
-  let opens = query(heading).map(h => h.location().page())
-  let ends = query(<lh-end>).map(m => m.location().page())
-  p == 1 or opens.contains(p) or (ends.contains(p - 1) and not ends.contains(p) and opens.contains(p + 1))
-}
-#set page(
-  header: context {
-    let p = here().page()
-    if not lh-quiet(p) {
-      set text(size: 9pt)
-      if calc.even(p) { align(left, smallcaps(lh-byline)) } else { align(right, smallcaps(lh-title)) }
-    }
-  },
-  footer: context {
-    let p = here().page()
-    let opens = query(heading.where(level: lh-level)).map(h => h.location().page())
-    if opens.contains(p) or not lh-quiet(p) {
-      align(center, text(size: 9pt, counter(page).display()))
-    }
-  },
-)
-#show heading: it => block(width: 100%, below: 3.5em, {
-  set align(center)
-  set text(size: if it.level == lh-level { 17pt } else { 22pt }, weight: "regular")
-  set par(justify: false)
-  it.body
-})
-#let lh-chapter(title) = {
-  pagebreak(to: "odd", weak: true)
-  v(1.4in)
-  heading(level: lh-level, title)
-}
-// A part's title on a page of its own, with a blank verso.
-#let lh-part(level, title) = {
-  pagebreak(to: "odd", weak: true)
-  align(center + horizon, heading(level: level, title))
-  [#metadata(none) <lh-end>]
-}
-#let lh-break(mark) = block(width: 100%, above: 1.1em, below: 1.1em, align(center, mark))
-#let lh-quote(body) = block(above: 1em, below: 1em, pad(x: 1.5em, body))
-#let lh-centered(body) = block(width: 100%, above: 1em, below: 1em, {
-  set par(first-line-indent: 0pt, justify: false)
-  align(center, body)
-})
-#let lh-heading(level, body) = block(width: 100%, above: 1.6em, below: 1em, {
-  set par(first-line-indent: 0pt, justify: false)
-  align(center, if level <= 2 { text(weight: "bold", body) } else { emph(body) })
-})
-#let lh-raw(body) = block(width: 100%, above: 1em, below: 1em, {
-  set par(first-line-indent: 0pt, justify: false)
-  body
-})
-"#;
-
 /// The manuscript layout's styles and helpers, after `set page` and
 /// `lh-running`, `lh-sink`.
 ///
@@ -433,7 +359,7 @@ const MANUSCRIPT_PREAMBLE: &str = r#"#set text(top-edge: 0.8em, bottom-edge: -0.
 #set footnote.entry(gap: 0.5em, indent: 0em)
 #show footnote.entry: set par(leading: 0.3em, first-line-indent: 0pt)
 #set page(header: context {
-  if here().page() > 1 { align(right, [#lh-running#counter(page).display()]) }
+  if here().page() > 1 { align(right, [#metadata(none)<lh-head>#lh-running#metadata(none)<lh-folio>#counter(page).display()]) }
 })
 #show heading: it => block(width: 100%, below: 3em, {
   set align(center)
@@ -447,6 +373,7 @@ const MANUSCRIPT_PREAMBLE: &str = r#"#set text(top-edge: 0.8em, bottom-edge: -0.
 }
 #let lh-chapter(title) = {
   pagebreak(weak: true)
+  [#metadata(none) <lh-opening>]
   v(lh-sink)
   heading(level: lh-level, title)
 }

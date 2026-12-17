@@ -43,6 +43,10 @@ and their assignments. Longhand opens formats 4 through 7. The first write of a 
 prose upgrades the manifest before saving data that older readers cannot
 understand. Opening a project leaves its format alone.
 
+[Print editions](improvements/book-layout.md) live in `longhand.toml`
+under `editions.<id>` or `manuscript.books.<book>.editions.<id>`. Each
+edition carries its own version. Builds without PDF preserve these tables.
+
 ## Identity and references
 
 - Every object has a **stable slug ID**, such as `mara-voss` or `dockside`. The ID is

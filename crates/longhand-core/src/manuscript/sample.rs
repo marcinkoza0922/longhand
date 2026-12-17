@@ -84,6 +84,13 @@ impl Paragraph {
 
 impl Sample {
     pub fn new(project: &Project, manuscript: Option<&Slug>, selection: &Selection) -> Result<Self> {
+        Self::with_styles(project, manuscript, selection, &project.manifest.styles)
+    }
+
+    /// Resolve named styles on the reader copy, including headings and notes.
+    pub fn with_styles(
+        project: &Project, manuscript: Option<&Slug>, selection: &Selection, styles: &crate::draft::Styles,
+    ) -> Result<Self> {
         project.check_book_boundaries()?;
         project.book_section(manuscript)?;
         let available = project
@@ -107,7 +114,7 @@ impl Sample {
             ..Builder::default()
         };
         let options = BookOptions { min_status: selection.min_status };
-        let mut book = Book::build(project, manuscript, &options, selection.highlights, Some(&mut builder))?;
+        let mut book = Book::build(project, manuscript, &options, selection.highlights, styles, Some(&mut builder))?;
         // Document properties should only name the writer by the public byline.
         book.author.clone_from(&book.byline);
         if builder.stopped.is_some() && book.word_count() == 0 {

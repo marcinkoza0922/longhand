@@ -7401,6 +7401,7 @@ dependencies = [
  "typst-layout",
  "typst-pdf",
  "typst-svg",
+ "unicode-segmentation",
  "uuid",
 ]
 

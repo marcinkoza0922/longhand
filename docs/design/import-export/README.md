@@ -8,7 +8,7 @@ with [chapter and scene templates](../improvements/chapter-and-scene-templates.m
 and [submissions](../improvements/submissions.md).
 Compare [returned drafts](../improvements/returned-drafts.md) against
 recorded DOCX exports. [Book layout](../improvements/book-layout.md)
-is planned for milestone 41.
+adds print editions with a live PDF preview.
 
 **Export**
 - **Project archive**: the project folder zipped, without `.git` by default.

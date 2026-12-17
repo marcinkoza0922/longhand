@@ -15,14 +15,10 @@ use crate::workspace::format_count;
 #[derive(Default)]
 pub(super) struct PreviewState {
     request: Option<Request>,
-    proof: Option<Proof>,
+    pub(super) proof: Option<Proof>,
     error: Option<String>,
     #[cfg(feature = "pdf")]
     task: Option<Task<()>>,
-    #[cfg(feature = "pdf")]
-    page: usize,
-    #[cfg(feature = "pdf")]
-    image: Option<Arc<Image>>,
 }
 
 impl ExportDialog {
@@ -35,6 +31,9 @@ impl ExportDialog {
 
     pub(super) fn sample(&self, cx: &App) -> Result<Arc<Sample>, String> {
         let request = self.reader_request(cx);
+        if let Err(e) = &request.edition {
+            return Err(e.clone());
+        }
         if self.preview_state.request.as_ref().is_some_and(|r| r.same_selection(&request))
             && let Some(proof) = &self.preview_state.proof
         {
@@ -49,6 +48,13 @@ impl ExportDialog {
         if self.preview_state.request.as_ref() == Some(&request) {
             return;
         }
+        #[cfg(feature = "pdf")]
+        {
+            self.page_view.cancel();
+            if request.format != Format::Pdf {
+                self.page_view = Default::default();
+            }
+        }
         let sample = self.sample(cx);
         self.preview_state = PreviewState { request: Some(request.clone()), ..Default::default() };
         let sample = match sample {
@@ -62,6 +68,9 @@ impl ExportDialog {
         #[cfg(feature = "pdf")]
         if request.format == Format::Pdf {
             self.preview_state.task = Some(cx.spawn(async move |this, cx| {
+                if request.edition.as_ref().is_ok_and(Option::is_some) {
+                    cx.background_executor().timer(std::time::Duration::from_millis(180)).await;
+                }
                 let result = cx
                     .background_spawn(async move { longhand_pdf::preview(&sample.book, &request.pdf_layout()) })
                     .await;
@@ -71,7 +80,7 @@ impl ExportDialog {
                         if let Some(proof) = &mut this.preview_state.proof {
                             proof.pdf = Some(Arc::new(pdf));
                         }
-                        this.set_page(0, cx);
+                        this.set_page(this.page_view.index, cx);
                     }
                     Err(e) => {
                         this.preview_state.error = Some(e);
@@ -91,7 +100,7 @@ impl ExportDialog {
         }
         let mut proof = self.preview_state.proof.clone()?;
         #[cfg(feature = "pdf")]
-        if proof.request.format == Format::Pdf && proof.pdf.is_none() {
+        if proof.request.format == Format::Pdf && (proof.pdf.is_none() || self.page_view.pending()) {
             self.message = Some("Check the finished PDF preview before exporting.".into());
             cx.notify();
             return None;
@@ -101,61 +110,36 @@ impl ExportDialog {
     }
 
     #[cfg(feature = "pdf")]
-    fn set_page(&mut self, index: usize, cx: &mut Context<Self>) {
-        let state = &mut self.preview_state;
-        if let Some(pdf) = state.proof.as_ref().and_then(|proof| proof.pdf.as_ref())
-            && let Some(svg) = pdf.page(index)
-        {
-            state.page = index;
-            state.image = Some(Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes())));
-            cx.notify();
-        }
+    pub(super) fn pdf(&self) -> Option<&Arc<longhand_pdf::Preview>> {
+        self.preview_state.proof.as_ref()?.pdf.as_ref()
     }
 
-    #[cfg(feature = "pdf")]
-    fn pages(&self, cx: &mut Context<Self>) -> Div {
-        use gpui_kit::component::button::{Button, ButtonVariants as _};
-        use gpui_kit::component::{Disableable as _, Sizable as _, h_flex};
-        let state = &self.preview_state;
-        let Some(pdf) = state.proof.as_ref().and_then(|proof| proof.pdf.as_ref()) else {
-            return div().child("Laying out PDF pages…");
-        };
-        let current = state.page;
-        let last = pdf.count().saturating_sub(1);
-        let button = |label: &'static str, index: usize| {
-            Button::new(label)
-                .small()
-                .ghost()
-                .label(label)
-                .disabled(index == current)
-                .on_click(cx.listener(move |this, _, _, cx| this.set_page(index, cx)))
-        };
-        let controls = h_flex()
-            .justify_between()
-            .child(button("First", 0))
-            .child(button("‹", current.saturating_sub(1)))
-            .child(format!("{} of {}", current + 1, pdf.count()))
-            .child(button("›", (current + 1).min(last)))
-            .child(button("Last", last));
-        v_flex().gap_1().child(controls).children(
-            state
-                .image
-                .clone()
-                .map(|image| img(image).object_fit(ObjectFit::Contain).bg(white()).w_full().h(px(440.)).flex_none()),
-        )
+    pub(crate) fn source_changed(&mut self, cx: &mut Context<Self>) {
+        self.preview_state = PreviewState::default();
+        cx.notify();
     }
 
-    pub(super) fn render_preview(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_preview(&self, _height: Pixels, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
         let note = |s: String| div().text_color(muted).child(s);
         let mut column = v_flex().gap_2().text_xs().min_w_0().flex_none();
         if let Some(error) = &self.preview_state.error {
-            return column.child(div().text_color(cx.theme().danger).child(error.clone()));
+            column = column.child(div().text_color(cx.theme().danger).child(error.clone()));
+        }
+        #[cfg(feature = "pdf")]
+        if self.format == Format::Pdf {
+            column = column.child(self.pages(self.preview_state.error.is_some(), _height, cx));
+        }
+        if self.preview_state.error.is_some() {
+            return column;
         }
         let Some(proof) = &self.preview_state.proof else { return column };
         let sample = &proof.sample;
         let book = &sample.book;
         let request = &proof.request;
+        if request.highlights && request.edition.as_ref().is_ok_and(Option::is_some) {
+            column = column.child(div().text_color(cx.theme().warning).child("This copy includes draft highlights."));
+        }
         let contact = &request.manuscript.contact;
         let block = std::iter::once(&contact.legal_name)
             .chain(&contact.lines)
@@ -182,12 +166,7 @@ impl ExportDialog {
             };
             column = column.child(div().text_color(cx.theme().warning).child(status));
         }
-        if self.format == Format::Pdf {
-            #[cfg(feature = "pdf")]
-            {
-                column = column.child(self.pages(cx));
-            }
-        } else {
+        if self.format != Format::Pdf {
             column = column.child(note("Approximate layout · Line and page breaks depend on the reader.".into()));
         }
         if sample.prose().next().is_some() {

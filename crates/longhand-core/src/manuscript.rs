@@ -184,7 +184,7 @@ impl Book {
         options: &BookOptions,
         highlights: bool,
     ) -> crate::Result<Book> {
-        Self::build(project, manuscript, options, highlights, None)
+        Self::build(project, manuscript, options, highlights, &project.manifest.styles, None)
     }
 
     fn build(
@@ -192,6 +192,7 @@ impl Book {
         manuscript: Option<&Slug>,
         options: &BookOptions,
         highlights: bool,
+        styles: &crate::draft::Styles,
         mut sample: Option<&mut sample::Builder>,
     ) -> crate::Result<Book> {
         project.check_book_boundaries()?;
@@ -243,8 +244,8 @@ impl Book {
                     let prose = crate::draft::output::reader_text(file.prose(), highlights);
                     (parse(&prose), project.scene_word_count(id))
                 };
-                crate::draft::output::prepare(&mut content.blocks, &manifest.styles, highlights);
-                for note in &mut content.notes { crate::draft::output::prepare(note, &manifest.styles, highlights); }
+                crate::draft::output::prepare(&mut content.blocks, styles, highlights);
+                for note in &mut content.notes { crate::draft::output::prepare(note, styles, highlights); }
                 let offset = book.notes.len();
                 let index = book.chapters.len();
                 book.notes.extend(content.notes.into_iter().map(|mut blocks| {
@@ -265,7 +266,7 @@ impl Book {
             }
             if !scenes.is_empty() {
                 let first = scenes.iter().find(|s| !s.blocks.is_empty()).map(|s| &s.id);
-                let opening = project.chapter_opening(chapter, first, highlights);
+                let opening = project.styled_opening(chapter, first, highlights, styles);
                 book.chapters.push(Chapter { opening, id: chapter.id.clone(), title: chapter.title.clone(), scenes });
                 let end = book.chapters.len();
                 for section in project.structure.ancestors(&chapter.id) {

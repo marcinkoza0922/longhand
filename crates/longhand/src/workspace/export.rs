@@ -43,6 +43,12 @@ impl Workspace {
         };
         let dialog = cx.new(|cx| ExportDialog::new(init, window, cx));
         cx.subscribe_in(&dialog, window, |this, dialog, event: &export::ExportEvent, window, cx| match event {
+            #[cfg(feature = "pdf")]
+            export::ExportEvent::SaveEdition => {
+                if dialog.update(cx, |d, cx| d.save_edition(&mut this.project, cx)) {
+                    this.schedule_commit(cx);
+                }
+            }
             export::ExportEvent::Cover(value) => {
                 let id = dialog.read(cx).book_id(cx);
                 let key = id.as_ref().map_or_else(|| "export.cover".into(), |id| format!("manuscript.books.{id}.cover"));
@@ -143,19 +149,29 @@ impl Workspace {
             }
         }
         let extension = proof.request.format.extension();
-        let name = export::file_name(&proof.sample.book.title, extension);
+        let title = &proof.sample.book.title;
+        let name = match &proof.request.edition {
+            Ok(Some(e)) => export::file_name(&format!("{title} - {}", e.name), extension),
+            Ok(None) | Err(_) => export::file_name(title, extension),
+        };
         self.ask_for_file(name, extension, window, cx, move |this, path, window, cx| {
             this.export_to(dialog, proof, path, window, cx)
         });
     }
 
     fn settings_changed(&self, dialog: &Entity<ExportDialog>, cx: &App) -> bool {
+        #[cfg(feature = "pdf")]
+        if dialog.read(cx).edition_changed(&self.project, cx) {
+            return true;
+        }
         dialog.read(cx).settings_changed(&cx.global::<Config>().export, self.project.manifest.export.include)
     }
 
     fn refresh_export(&mut self, dialog: Entity<ExportDialog>, window: &mut Window, cx: &mut Context<Self>) {
         match self.export_dialog_init(cx) {
             Ok(init) => {
+                #[cfg(feature = "pdf")]
+                dialog.update(cx, |d, cx| d.refresh_edition(&self.project, window, cx));
                 dialog.update(cx, |d, cx| d.reload(init, window, cx));
                 self.show_export(dialog, window, cx);
             }

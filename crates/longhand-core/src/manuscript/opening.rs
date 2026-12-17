@@ -48,6 +48,12 @@ impl Project {
     }
 
     pub fn chapter_opening(&self, section: &Section, first: Option<&Slug>, highlights: bool) -> Option<Opening> {
+        self.styled_opening(section, first, highlights, &self.manifest.styles)
+    }
+
+    pub(super) fn styled_opening(
+        &self, section: &Section, first: Option<&Slug>, highlights: bool, styles: &crate::draft::Styles,
+    ) -> Option<Opening> {
         let template = self.chapter_template(section);
         if template.heading == Heading::Title && template.style.is_none() {
             return None;
@@ -61,7 +67,7 @@ impl Project {
             }
             inlines.push(Inline::Text(line.to_owned()));
         }
-        if let Some(style) = template.style.as_ref().and_then(|id| self.manifest.styles.get(id)) {
+        if let Some(style) = template.style.as_ref().and_then(|id| styles.get(id)) {
             let mut props = style.properties.clone();
             if !highlights {
                 props.remove("highlight");

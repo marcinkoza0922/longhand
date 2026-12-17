@@ -182,8 +182,53 @@ Under **Cover**, click **Choose…** to pick a JPEG, PNG, WebP or GIF. The same 
 
 **PDF** has two layouts:
 
-- **Book**: a reading copy, set in Libertinus Serif with running heads, each chapter starting on a new page. Choose the page size: 5.5 × 8.5 inches, or A5.
+- **Book** makes a reading copy in Libertinus Serif at 5.5 × 8.5 inches or A5. You can also [design a print edition](#print-editions).
 - **Manuscript**: the standard manuscript layout above, as a PDF, with the same paper, font and contact options. Courier is Courier Prime in a PDF.
+
+### Print editions
+<!-- keywords: book layout, typography, trim, gutter, pagination, drop cap, widows, orphans, folios, contents, Typst -->
+
+Open **Export…** and choose **Manuscript** at the top, then **PDF › Book**.
+Choose the book in a series. Check the scene filter and any limits before
+opening **New print edition…** or a saved edition. Name it, for example
+*Paperback*. The preview follows your changes.
+
+**Save edition** keeps the layout and extra pages in `longhand.toml` for
+this book. **Make a copy** lets you start a large print edition from
+the paperback. Give it its own name and save it. **Export…** writes the
+current PDF, including unsaved changes. Save the edition first if you
+want to keep editing it later. Each edition leaves the prose, other
+editions and submission presets alone. Builds without PDF preserve
+saved editions.
+
+- **Paper** sets the finished page size and margins in inches. Mirror the
+  margins for a bound book. The gutter adds space for the binding.
+- **Type** sets the body font, size in points and space between lines
+  in em. Longhand reports unavailable families and uses Libertinus Serif
+  in their place. Choose right-hand openings, the gap above a title,
+  a dropped initial beside the opening paragraph, first-line indents
+  and whether to keep the first or last two lines of a paragraph together.
+  Chapter titles and scene ornaments follow the book’s templates.
+- **Pages** sets the running heads on even and odd pages. Type a short
+  heading or use `{title}` or `{byline}` alone. Clear a field to omit
+  that head. Choose centered, outside or hidden page numbers (folios).
+  Count from the first page, the start of the body including parts, or
+  the first chapter. Blank pages still count.
+- **Matter** adds pages before and after the manuscript. Use the arrows
+  to reorder them. Contents follows the printed headings and numbers,
+  using binder titles for hidden headings. Extra text is plain text
+  and stays out of word counts and writing goals.
+- **Styles** overrides the family and size of named draft styles for
+  this edition. **Reset** starts with the print defaults. Formatting
+  applied directly to a passage takes precedence. Highlights stay private
+  unless you explicitly include them in Export.
+
+Use **Chapters** to jump to an opening and **Facing** to see a spread.
+The preview labels physical pages, blanks, heads and folios. **Print size**
+uses 96 logical pixels per inch. Actual size on screen depends on your
+display settings. Scroll to inspect a large page. If **Older preview**
+appears, wait for rendering or correct the reported problem. Only the
+finished preview of the current text and settings can be exported.
 
 ### Markdown
 <!-- keywords: plain text -->

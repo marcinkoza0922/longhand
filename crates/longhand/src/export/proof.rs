@@ -23,6 +23,10 @@ pub(crate) struct Proof {
 }
 
 impl Request {
+    fn print_edition(&self) -> Option<&longhand_core::project::edition::Edition> {
+        self.edition.as_ref().ok()?.as_deref()
+    }
+
     pub fn same_selection(&self, other: &Self) -> bool {
         self.book_id == other.book_id
             && self.chapters == other.chapters
@@ -30,6 +34,7 @@ impl Request {
             && self.min_status == other.min_status
             && self.highlights == other.highlights
             && self.standard() == other.standard()
+            && self.print_edition().map(|e| &e.styles) == other.print_edition().map(|e| &e.styles)
     }
 
     pub fn word_limit(&self) -> Result<Option<usize>, String> {
@@ -57,7 +62,13 @@ impl Request {
             highlights: self.highlights,
             standard: self.standard(),
         };
-        Sample::new(project, self.book_id.as_ref(), &selection).map_err(|e| e.to_string())
+        let result = if let Some(edition) = self.edition.as_ref().map_err(Clone::clone)? {
+            let styles = edition.print_styles(&project.manifest.styles);
+            Sample::with_styles(project, self.book_id.as_ref(), &selection, &styles)
+        } else {
+            Sample::new(project, self.book_id.as_ref(), &selection)
+        };
+        result.map_err(|e| e.to_string())
     }
 
     fn cover_data(&self) -> Cover {
@@ -142,9 +153,9 @@ impl Proof {
             language: book.language.clone(),
             preset: r.preset.into(),
             format: r.format.extension().into(),
-            layout: layout.into(),
-            paper: paper.map(str::to_owned),
-            font,
+            layout: r.print_edition().map_or_else(|| layout.into(), |e| format!("Book · {}", e.name)),
+            paper: r.print_edition().map(|e| format!("{} × {} in", e.width, e.height)).or_else(|| paper.map(str::to_owned)),
+            font: r.print_edition().map(|e| format!("{} · {} pt", e.font, e.points)).or(font),
             contact_included: r.manuscript.contact != Default::default(),
             highlights: r.highlights,
             cover_blake3: self.cover.as_ref().as_ref().ok().and_then(Option::as_ref).map(|(data, _)| fingerprint(data)),
