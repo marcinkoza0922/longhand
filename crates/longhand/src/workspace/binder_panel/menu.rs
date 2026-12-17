@@ -9,7 +9,7 @@ use super::super::{
     ChangeTemplate, ChangeItemId, DeleteItem, DismissFinding, EditEntityType, MarkConfirmed, MarkUpToDate, MergeWithNextScene, MoveItemDown, MoveItemUp,
     MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEntity, NewEntityType, NewEvent, NewFact,
     NewFinding, NewThread, OpenCorkboard, OpenFindings, OpenKnowledge, OpenOutline, OpenProgress, OpenReading, OpenStoryView, OpenThreads, OpenTimeline,
-    OpenToSide, RenameItem, ReopenFinding, ResolveFinding, SetNoteTemplate, SetSessionGoal, ToggleEmptyTypes,
+    OpenToSide, RenameItem, ReopenFinding, ResolveFinding, ReviewMentions, SetNoteTemplate, SetSessionGoal, ToggleEmptyTypes,
 };
 use super::adding::{add_items, in_codex, in_manuscript, in_notes};
 use crate::binder::{self, BinderRef};
@@ -37,6 +37,7 @@ pub(super) fn row_menu(menu: PopupMenu, row: &SharedString, levels: &Levels, emp
             .menu("New entry…", Box::new(NewEntity))
             .separator()
             .menu("Rename…", Box::new(RenameItem))
+            .menu("Review mentions…", Box::new(ReviewMentions))
             .menu("Change ID…", Box::new(ChangeItemId))
             .menu("Mark reviewed", Box::new(MarkConfirmed))
             .menu("Move to group…", Box::new(MoveToGroup))

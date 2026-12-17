@@ -313,6 +313,7 @@ pub const MENUS: &[Menu] = &[
             SEP,
             cmd("Edit Type", "workspace::EditEntityType"),
             cmd("Move Entry to Group…", "workspace::MoveToGroup"),
+            cmd("Review Mentions…", "workspace::ReviewMentions"),
             cmd("Mark Reviewed", "workspace::MarkConfirmed"),
             cmd("Mark Up to Date", "workspace::MarkUpToDate"),
             SEP,

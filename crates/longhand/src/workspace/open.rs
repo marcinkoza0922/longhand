@@ -15,6 +15,15 @@ use crate::codex as codex_data;
 use crate::editor::{Links, SceneEditor, SceneEditorEvent};
 
 impl Workspace {
+    /// The open scene's editor, if a scene is open.
+    #[cfg(test)]
+    pub(crate) fn scene_editor(&self) -> Option<&Entity<SceneEditor>> {
+        match &self.pane.open.as_ref()?.doc {
+            Doc::Scene(editor) => Some(editor),
+            _ => None,
+        }
+    }
+
     /// Open a scene, an entity sheet or an entity type in the editor area.
     /// Anything else is shown in the binder.
     pub(super) fn open_item(&mut self, item: BinderRef, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -132,6 +141,12 @@ impl Workspace {
                     }
                 }
                 SceneEditorEvent::Changed => {
+                    // A programmatic edit can reach the other pane without
+                    // moving focus. Don't schedule its save on the lead.
+                    if this.is_doc_beside(editor.entity_id()) {
+                        this.in_other_pane(cx, |ws, cx| ws.save_now(cx));
+                        return;
+                    }
                     this.scene_prose_changed(cx);
                     this.schedule_save(window, cx);
                 }
@@ -256,6 +271,7 @@ impl Workspace {
     /// After entities were added, removed or renamed: refresh links, cards,
     /// the binder and the inspector.
     pub(super) fn codex_changed(&mut self, cx: &mut Context<Self>) {
+        self.remember_renames(cx);
         self.linker = Rc::new(self.project.linker().clone());
         self.language_changed(cx);
         self.cards = codex_data::cards(&self.project);

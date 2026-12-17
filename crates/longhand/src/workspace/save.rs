@@ -14,6 +14,10 @@ impl Workspace {
     pub(super) fn on_save(&mut self, _: &Save, _: &mut Window, cx: &mut Context<Self>) {
         let already_saved = matches!(self.pane.save_state, SaveState::Saved);
         self.save_now(cx);
+        if let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|o| &o.doc) {
+            sheet.update(cx, |sheet, _| sheet.editing_names = false);
+            self.finish_rename(sheet.read(cx).id());
+        }
         if already_saved && matches!(self.pane.save_state, SaveState::Saved)
             && self.history_doc().is_some()
         {

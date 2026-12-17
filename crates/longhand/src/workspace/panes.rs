@@ -205,6 +205,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_new_entity))
             .on_action(cx.listener(Self::on_new_entity_type))
             .on_action(cx.listener(Self::on_move_to_group))
+            .on_action(cx.listener(Self::on_review_mentions))
             .on_action(cx.listener(Self::on_edit_entity_type))
             .on_action(cx.listener(Self::on_mark_confirmed))
             .on_action(cx.listener(Self::on_new_event))
@@ -240,6 +241,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_toggle_typewriter))
             .size_full()
             .child(div().flex_1().min_h_0().child(main))
+            .children(self.rename_offer(cx))
             .when(!self.in_focus_mode(), |this| this.child(self.render_status_bar(&counts, cx)))
     }
 }

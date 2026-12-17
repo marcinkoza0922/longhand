@@ -126,6 +126,7 @@ fn open(
             cx.subscribe(&sheet, move |_, _, event: &EntitySheetEvent, _| {
                 log.borrow_mut().push(match event {
                     EntitySheetEvent::Changed => "changed".into(),
+                    EntitySheetEvent::NamesFinished => "names finished".into(),
                     EntitySheetEvent::SelectionChanged => "selection".into(),
                     EntitySheetEvent::OpenEntity { id, .. } => format!("open {id}"),
                     EntitySheetEvent::AddToDictionary(word) => format!("learn {word}"),

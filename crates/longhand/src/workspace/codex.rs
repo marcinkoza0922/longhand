@@ -55,6 +55,13 @@ impl Workspace {
             }
             match event {
                 EntitySheetEvent::Changed => this.schedule_save(window, cx),
+                EntitySheetEvent::NamesFinished => {
+                    if this.pane.target() == Some(&BinderRef::Entity(sheet.read(cx).id().clone())) {
+                        this.save_now(cx);
+                    }
+                    this.finish_rename(sheet.read(cx).id());
+                    cx.notify();
+                }
                 EntitySheetEvent::SelectionChanged => cx.notify(),
                 EntitySheetEvent::OpenEntity { id, to_side } => this.open_linked(id, *to_side, window, cx),
                 EntitySheetEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),

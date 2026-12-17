@@ -215,3 +215,53 @@ impl Workspace {
         self.review_changed(cx);
     }
 }
+
+impl Workspace {
+    /// A checked selection from Review mentions. A scene beside the sheet
+    /// has a live editor too. Save it in place without changing focus.
+    pub(super) fn replace_mentions(
+        &mut self,
+        edits: Vec<(longhand_core::Slug, Vec<Replacement>)>,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<String, String> {
+        let mut made = 0;
+        let mut scenes = 0;
+        let mut failure = None;
+        for (id, changes) in edits {
+            let mut apply = |ws: &mut Self, cx: &mut Context<Self>| {
+                let doc = DocRef::Scene(id.clone());
+                let n = ws.apply_replacements(&doc, &changes, window, cx)?;
+                if ws.open_is(&doc) && !ws.save_to_leave(cx) {
+                    return Err("couldn't save the edited scene".to_owned());
+                }
+                Ok(n)
+            };
+            let result = if self.is_beside(&BinderRef::Scene(id.clone())) {
+                self.in_other_pane(cx, apply).expect("a scene is open beside the lead")
+            } else {
+                apply(self, cx)
+            };
+            match result {
+                Ok(n) => {
+                    made += n;
+                    scenes += 1;
+                }
+                Err(e) => {
+                    failure = Some(format!("Stopped at “{id}”. {e}"));
+                    break;
+                }
+            }
+        }
+        self.after_replacing(&Changed { scenes: true, ..Changed::default() }, cx);
+        let count = short_count(made, scenes, true);
+        if made > 0 && !self.commit_blocking(Some(format!("Update mentions of “{name}”: {count}")), cx) {
+            return Err(format!("Updated {count}, but the checkpoint failed. Check History before continuing."));
+        }
+        if let Some(e) = failure {
+            return Err(format!("Updated {count}. {e}"));
+        }
+        Ok(count)
+    }
+}

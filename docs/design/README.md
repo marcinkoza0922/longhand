@@ -56,13 +56,12 @@ All interview questions are resolved. Known technical risks are listed under
 
 ## Planned milestones
 
-Milestones 0 to 37 are complete. Start with renaming from the Codex
-in milestone 38. The [order of work](improvements/README.md#order-of-work)
+Milestones 0 to 38 are complete. Start with research and history
+in milestone 39. The [order of work](improvements/README.md#order-of-work)
 shows which later milestones can move independently.
 
 | # | Milestone | What the writer can do |
 |---|---|---|
-| 38 | [Renaming from the Codex](improvements/codex-renaming.md) | Review changes to mentions of a renamed character, place or other entry. |
 | 39 | [Research and history](improvements/research-and-history.md) | Browse research in the binder and follow a document’s history across renames. |
 | 40 | [Fetch and merge](improvements/fetch-and-merge.md) | Preview incoming work and resolve differences before changing the project. |
 | 41 | [Book layout](improvements/book-layout.md) | Design a print edition and preview the PDF produced by Typst. |
@@ -112,3 +111,4 @@ Deferrals describe the position at the time.
 | 35 | Revision progress | Daily goals for scenes reviewed or findings resolved by pass and book, and words added and removed between saves ([Revision progress](improvements/revision-progress.md)) — *done* |
 | 36 | Submissions | Preview a sample by chapter or word limit, save presets and record what went out ([Submissions](improvements/submissions.md)) — *done* |
 | 37 | Returned drafts | Compare a reader’s DOCX with the recorded export and current prose, then select comments and suggestions for Review ([Returned drafts](improvements/returned-drafts.md)) — *done* |
+| 38 | Renaming from the Codex | Review linked names and aliases by book, scene and occurrence ([Renaming from the Codex](improvements/codex-renaming.md)) — *done* |

@@ -240,6 +240,35 @@ the binder:
 An entry's name can change freely: references use its ID, which stays the
 same.
 
+### Reviewing mentions after a rename
+<!-- keywords: review mentions, replace name, change surname, rename character, aliases, find in project -->
+
+When you change a name or an existing alias, press Enter, save or leave
+the field. The Codex saves your change. Choose **Keep prose** to leave
+the manuscript alone, or **Review mentions…** to see where the old
+spellings were linked. You can also open the review from **Story Tools**
+or the entry’s right-click menu. Changes from an agent can offer the
+same review. Only you can apply it.
+
+1. Check the old and new names. If Mara Calder becomes Mara Kader, the
+   full name is ready to review. To change “Calder” on its own, it must
+   have been an alias. Add “Kader” to the entry’s aliases, then choose
+   it on the “Calder” row. Every alias starts at **Leave unchanged**.
+2. Read the passages and check the counts. The active book starts
+   selected. Click a book, scene or occurrence to change the selection.
+   Unplaced scenes are separate. Use ↑ and ↓ to move and Space to
+   choose a spelling or toggle a selection.
+3. Choose **Apply selected** or press Ctrl+Enter. If a passage or its
+   links changed, choose **Review again** to check the fresh list.
+   The manuscript edits have their own checkpoint in History. In an
+   open scene you can also undo them in one step.
+
+Shared names need a manual link to this entry. **Don’t link here**,
+links to other entries and descriptions such as “the captain” stay
+as written. To look for other uses, select an old spelling and press
+**F** for **Find in Project**. Finding or cancelling keeps the offer
+available while the project stays open. Applying finishes the review.
+
 ## Links in the manuscript
 <!-- keywords: mentions, nicknames, references, auto link -->
 

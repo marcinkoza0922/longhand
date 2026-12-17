@@ -194,7 +194,7 @@ pub fn apply(text: &mut String, edits: &[&Replacement]) -> Result<Vec<(Range<usi
 
 /// The line around `range` of `text`, cut to [`BEFORE_CHARS`] before the
 /// match and [`AFTER_CHARS`] after, whitespace runs made single spaces.
-fn snippet(text: &str, range: &Range<usize>) -> Snippet {
+pub(crate) fn snippet(text: &str, range: &Range<usize>) -> Snippet {
     let (Some(before), Some(matched), Some(after)) =
         (text.get(..range.start), text.get(range.clone()), text.get(range.end..))
     else {

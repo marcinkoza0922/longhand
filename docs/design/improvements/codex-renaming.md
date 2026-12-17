@@ -1,4 +1,4 @@
-# Renaming from the Codex (milestone 38, planned)
+# Renaming from the Codex (milestone 38, done)
 
 When Mara Calder becomes Mara Kader, offer **Review mentions…** on saving
 the entry. The writer can keep the new name in the Codex without changing
@@ -37,3 +37,24 @@ checking other uses of the old name.
 link, a linked nickname and a formatted mention in the sequel. Cancel,
 retry, edit a match in the other pane and accept a subset. Verify history,
 annotation positions and the remaining links after reopening.
+
+## Implementation decisions
+
+- Keep each entry’s original spellings and linker in the open workspace.
+  Compare the previous cards with the new Codex on every refresh. This
+  covers the sheet, binder, accepted proposals and changes on disk.
+  Finish a field with Enter, Save or by leaving it. Adding or reordering
+  aliases alone needs no review.
+- Offer **Review mentions…** and **Keep prose** without taking focus.
+  Cancel and Find in Project keep the offer until the project closes.
+  Applying a selection finishes the review. A future rename starts
+  from the spellings then on the sheet.
+- Match with both the original linker and one using the original names
+  alongside the other entries as they are now. The same passage must
+  link to this entry in both. Map aliases by spelling, never by position.
+  The writer can choose any current spelling on the entry.
+- Use the active manuscript, falling back to the other pane, recent
+  documents and then the first book. Unplaced scenes always start clear.
+  Save both panes and check the whole selection before the first edit.
+  A stale selection requires a new review. Change open scenes through
+  their editors and preserve one undo step per scene.

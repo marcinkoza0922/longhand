@@ -4,7 +4,7 @@
 - [Language tools](language-tools.md): spelling and grammar with Harper, and the project dictionary.
 - [Writing aids](writing-aids.md): word counts, goals, sessions and Progress, focus mode, typewriter scrolling, autocorrect.
 - [Splitting and merging scenes](split-and-merge.md): two scenes of one and one of two, with their annotations and what refers to them (milestone 21, done).
-- [Find and replace](find-replace.md) covers searching and replacing across the novel and links to the plan for renaming from the Codex.
+- [Find and replace](find-replace.md) covers searching and replacing across the novel and reviewing mentions after a Codex rename.
 
 [Draft formatting](../improvements/draft-formatting.md) extends the three views below with fonts, colors and
 shared character and paragraph styles.
