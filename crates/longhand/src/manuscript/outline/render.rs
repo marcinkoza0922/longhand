@@ -1,72 +1,30 @@
 //! Drawing the outline: the header with the columns' titles, the chapters'
 //! headings and a row of cells per scene.
 
-use gpui_kit::component::input::Input;
-use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::scroll::{ScrollableElement as _, Scrollbar, ScrollbarMode};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::super::model::{Heading, Line, SceneRow, When};
 use super::{CONTEXT, Column, OutlineView};
-use crate::binder::{BinderRef, ManuscriptView};
-use crate::manuscript::FIELD_CONTEXT;
+use crate::binder::BinderRef;
 use crate::manuscript::cards::{thousands_of, thread_dots, words};
 use crate::manuscript::controls;
+use crate::manuscript::dropdown::{Host, Kind};
 use crate::story::StoryEvent;
-use crate::view_switcher::view_title;
 
 const ROW_H: f32 = 30.;
 
-/// How wide a column is: so many pixels, or a share of what is left.
-enum Width {
-    Fixed(f32),
-    Share(f32),
-}
-
 impl OutlineView {
-    fn width(&self, column: Column) -> Width {
-        if let Some(width) = self.widths.get(column.key(&self.manuscript)) {
-            return Width::Fixed(f32::from(*width));
-        }
-        match column {
-            Column::Title => Width::Share(3.),
-            Column::Synopsis => Width::Share(5.),
-            Column::Status
-            | Column::Pov
-            | Column::Goal
-            | Column::Words
-            | Column::Time
-            | Column::Threads
-            | Column::Custom(_) => Width::Fixed(f32::from(column.initial_width())),
-        }
-    }
-
     fn cell(&self, column: Column) -> Div {
-        let mut cell = h_flex().min_h(px(ROW_H - 1.)).min_w_0().px_2().overflow_hidden();
-        match self.width(column) {
-            Width::Fixed(w) => cell.flex_none().w(px(w)),
-            Width::Share(share) => {
-                let style = cell.style();
-                style.flex_grow = Some(share);
-                style.flex_shrink = Some(1.);
-                cell.flex_basis(px(0.))
-            }
-        }
-        .when(matches!(column, Column::Goal | Column::Words), |this| this.justify_end())
-    }
-
-    /// Shrink the scrolling area along with the visible columns. Leave room
-    /// for the title and synopsis in the same proportions as their cells.
-    fn min_width(&self) -> Pixels {
-        let columns: f32 = self
-            .columns()
-            .map(|c| match self.width(c) {
-                Width::Fixed(w) => w,
-                Width::Share(share) => share * 36.,
-            })
-            .sum();
-        px(columns + 16.)
+        h_flex()
+            .flex_none()
+            .min_h(px(ROW_H - 1.))
+            .px_1p5()
+            .overflow_hidden()
+            .w(self.width(column))
+            .when(matches!(column, Column::Goal | Column::Words), |this| this.justify_end())
     }
 
     fn render_titles(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -76,26 +34,53 @@ impl OutlineView {
             .flex_none()
             .w_full()
             .h(px(ROW_H))
-            .px_2()
             .border_b_1()
             .border_color(theme.border)
             .text_xs()
             .text_color(muted)
-            .children(self.columns().map(|column| {
+            .child(self.cells(muted.opacity(0.35), |column| {
                 let sort = self.sort.filter(|sort| sort.column == column);
                 let key = column.key(&self.manuscript);
                 let label = column.label(&self.manuscript);
                 self.cell(column)
                     .id(SharedString::from(key.to_owned()))
+                    .relative()
+                    .px_1()
                     .debug_selector(move || format!("outline-sort-{key}"))
-                    .gap_1()
+                    .gap_0p5()
                     .cursor_pointer()
                     .hover(|s| s.bg(hover))
                     .when(sort.is_some(), |this| this.text_color(fg).font_medium())
-                    .child(div().min_w_0().truncate().child(label.to_owned()))
+                    .child(div().flex_1().min_w_0().truncate().child(label.to_owned()))
                     .children(sort.map(|sort| {
                         Icon::new(if sort.descending { IconName::ArrowDown } else { IconName::ArrowUp }).xsmall()
                     }))
+                    .child(
+                        h_flex()
+                            .id(SharedString::from(format!("adjust-{key}")))
+                            .debug_selector(move || format!("adjust-column-{key}"))
+                            .flex_none()
+                            .justify_center()
+                            .w(px(16.))
+                            .h(px(22.))
+                            .rounded_sm()
+                            .hover(|s| s.text_color(fg))
+                            .tooltip(crate::keys::tip(format!("Adjust {label}")))
+                            .child(Icon::new(IconName::ChevronDown).xsmall())
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                this.finish(cx);
+                                this.column = column;
+                                this.reveal_column();
+                                this.show(Kind::Heading(column), window, cx);
+                            })),
+                    )
+                    .children(
+                        self.dropdown
+                            .as_ref()
+                            .filter(|menu| menu.kind == Kind::Heading(column))
+                            .map(|menu| self.heading_menu(column, menu, cx)),
+                    )
                     .tooltip(crate::keys::tip(match sort {
                         None => format!("Sort by {}", label.to_lowercase()),
                         Some(sort) if !sort.descending => "Sort the other way".to_owned(),
@@ -128,6 +113,7 @@ impl OutlineView {
     fn render_scene(&self, scene: &SceneRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let selected = self.selected.as_ref() == Some(scene.id());
+        let divider = theme.muted_foreground.opacity(0.35);
         let (border, hover, active, ring) = (theme.border, theme.list_hover, theme.list_active, theme.primary);
         let id = scene.id().clone();
         h_flex()
@@ -135,7 +121,6 @@ impl OutlineView {
             .debug_selector(|| format!("outline-{id}"))
             .w_full()
             .min_h(px(ROW_H))
-            .px_2()
             .border_b_1()
             .border_color(border.opacity(0.5))
             .text_sm()
@@ -144,7 +129,7 @@ impl OutlineView {
             })
             .when(selected, |this| this.bg(active))
             .when(!selected, |this| this.hover(|s| s.bg(hover)))
-            .children(self.columns().map(|column| {
+            .child(self.cells(divider, |column| {
                 let id = scene.id().clone();
                 let here = selected && self.column == column;
                 let editing = self.editing.as_ref().filter(|e| here && e.scene == id && e.column == column);
@@ -160,23 +145,16 @@ impl OutlineView {
                     .rounded_sm()
                     .cursor_pointer()
                     .child(match editing {
-                        Some(editing) => div()
-                            .w_full()
-                            .key_context(FIELD_CONTEXT)
-                            .child(
-                                Input::new(&editing.input)
-                                    .small()
-                                    .aria_label(column.label(&self.manuscript).to_owned()),
-                            )
-                            .into_any_element(),
+                        Some(editing) => editing.render(column.label(&self.manuscript), cx),
                         None => self.render_cell(scene, column, cx),
                     })
                     .when(editing.is_none(), |this| {
                         this.on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                             this.focus.focus(window, cx);
+                            this.finish(cx);
                             let was_here = this.selected.as_ref() == Some(&id) && this.column == column;
-                            this.select(Some(id.clone()), cx);
                             this.column = column;
+                            this.select(Some(id.clone()), cx);
                             let twice = event.click_count() == 2;
                             match column {
                                 Column::Title | Column::Words if twice => this.open(cx),
@@ -206,10 +184,9 @@ impl OutlineView {
         let wrap = self.wrapped.iter().any(|k| k == key);
         let text = |text: String| div().min_w_0().when(!wrap, |cell| cell.truncate()).child(text);
         match column {
-            Column::Title => h_flex()
+            Column::Title => v_flex()
                 .min_w_0()
-                .gap_2()
-                .items_baseline()
+                .w_full()
                 .child(text(scene.label.clone()).font_medium())
                 // Sorted, it isn't under its chapter.
                 .when(self.sort.is_some(), |this| {
@@ -297,41 +274,82 @@ fn render_heading(ix: usize, heading: &Heading, cx: &mut Context<OutlineView>) -
 
 impl Render for OutlineView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let error = self.editing.as_ref().and_then(|editing| editing.error.clone());
+        let error = self.edit_error.clone();
+        let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
+            Kind::Filters => Some((menu.kind, self.manuscript.filter_menu(menu, cx))),
+            Kind::Columns => Some((menu.kind, self.column_menu(menu, cx))),
+            Kind::Heading(_) | Kind::Details => None,
+        });
+        let header = controls::Header { width: self.viewport, compact: None, legend: self.legend, popup };
+        let sort = self.sort.map(|sort| {
+            let arrow = if sort.descending { "↓" } else { "↑" };
+            h_flex()
+                .w_full()
+                .flex_none()
+                .px_3()
+                .py_1()
+                .gap_2()
+                .text_xs()
+                .child(div().min_w_0().truncate().child(sort.column.label(&self.manuscript).to_owned()))
+                .child(arrow)
+                .child(
+                    div()
+                        .id("restore-order")
+                        .debug_selector(|| "restore-order".into())
+                        .flex_none()
+                        .cursor_pointer()
+                        .hover(|s| s.underline())
+                        .text_color(cx.theme().primary)
+                        .child("Restore manuscript order")
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.focus.focus(window, cx);
+                            this.set_sort(None, cx);
+                        })),
+                )
+        });
+        let body = v_flex()
+            .relative()
+            .left(-self.horizontal.offset().x)
+            .h_full()
+            .w(self.viewport)
+            .overflow_hidden()
+            .child(self.render_titles(cx))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .child(list(self.list.clone(), cx.processor(Self::render_row)).size_full())
+                    .vertical_scrollbar(&self.list),
+            );
         let table = div()
             .id("outline")
             .debug_selector(|| "outline".into())
             .track_focus(&self.focus)
-            .when(self.editing.is_none(), |this| this.key_context(CONTEXT))
-            .flex_1()
-            .min_h_0()
-            .w_full()
+            .when(self.editing.is_none() && self.dropdown.is_none(), |this| this.key_context(CONTEXT))
+            .size_full()
+            .relative()
             .overflow_x_scroll()
-            .child(
-                v_flex().size_full().min_w(self.min_width()).child(self.render_titles(cx)).child(
-                    div()
-                        .relative()
-                        .flex_1()
-                        .min_h_0()
-                        .w_full()
-                        .child(list(self.list.clone(), cx.processor(Self::render_row)).size_full())
-                        .vertical_scrollbar(&self.list),
-                ),
-            );
+            .track_scroll(&self.horizontal)
+            .child(self.measure(cx))
+            .child(div().h_full().w(self.content_width().max(self.viewport)).child(body));
         let theme = cx.theme();
         v_flex()
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
-            .child(controls::header(
-                view_title(self.switcher.as_ref(), ManuscriptView::Outline),
-                &self.manuscript,
-                None,
-                self.legend,
-                &self.focus,
-                cx,
-            ))
+            .child(header.render(&self.manuscript, &self.focus, cx))
+            .children(sort)
             .children(error.map(|why| div().px_3().truncate().text_xs().text_color(cx.theme().danger).child(why)))
-            .child(Self::actions(table, cx))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .child(Self::actions(table, cx))
+                    .child(Scrollbar::horizontal(&self.horizontal).mode(ScrollbarMode::Always)),
+            )
     }
 }

@@ -106,7 +106,7 @@ pub(super) const TOOLS: &[Tool] = &[
             approximately. Curly and straight quotes match each other; Markdown emphasis is ignored. With any of \
             `match_case`, `whole_word`, `regex` or `scope` it searches exactly as Find in Project does in the app \
             (every exact match, Markdown markers included, with its byte offset), over `scope` (default \
-            `everything`: scenes, the Codex and notes).",
+            `everything` includes scenes, the Codex, notes and saved editorial guidance).",
         read_only: true,
         properties: || {
             json!({
@@ -118,8 +118,8 @@ pub(super) const TOOLS: &[Tool] = &[
                 "regex": { "type": "boolean", "description": "Exact search: `query` is a regular expression (Rust `regex` syntax)." },
                 "scope": {
                     "type": "string",
-                    "enum": ["manuscript", "codex", "everything", "planning"],
-                    "description": "Exact search: scenes (prose), the Codex, both plus notes (default `everything`), or only planning field labels and displayed answers (`planning`)."
+                    "enum": ["manuscript", "codex", "everything", "planning", "editorial"],
+                    "description": "Search scene prose, the Codex, saved guidance (editorial), all three plus notes (everything), or planning field labels and displayed answers (planning)."
                 },
             })
         },

@@ -1,7 +1,9 @@
 //! Editing the outline's cells in place: text in a field, the status from a
 //! list, the POV and the threads with the inspector's own pickers.
 
-use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::input::{IndentInline, Input, InputEvent, InputState, OutdentInline};
+use gpui_kit::component::select::{Select, SelectState};
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::scene::SceneMeta;
@@ -9,18 +11,53 @@ use longhand_core::story::TimeSpec;
 
 use super::super::edited;
 use super::{Column, OutlineView};
-use crate::inspector::{STATUSES, parse_goal};
-use crate::picker::{Picker, PickerItem};
+use crate::inspector::{STATUSES, StatusItem, parse_goal};
+use crate::manuscript::FIELD_CONTEXT;
 use crate::story::{ScenePicker, StoryEvent, time_text};
+use crate::workspace::Save;
 
 /// The cell being typed in.
 pub(super) struct Editing {
     pub(super) scene: Slug,
     pub(super) column: Column,
-    pub(super) input: Entity<InputState>,
-    /// Why what is typed isn't applied.
-    pub(super) error: Option<SharedString>,
+    field: Field,
     _subscription: Subscription,
+}
+
+enum Field {
+    Text(Entity<InputState>),
+    Status(Entity<SelectState<Vec<StatusItem>>>),
+}
+
+impl Editing {
+    pub(super) fn render(&self, label: &str, cx: &mut Context<OutlineView>) -> AnyElement {
+        match &self.field {
+            Field::Text(input) => div()
+                .debug_selector({
+                    let scene = self.scene.clone();
+                    let column = self.column;
+                    move || format!("outline-edit-{scene}-{column:?}")
+                })
+                .w_full()
+                .key_context(FIELD_CONTEXT)
+                .capture_action(cx.listener(|this, _: &IndentInline, window, cx| this.tab(true, window, cx)))
+                .capture_action(cx.listener(|this, _: &OutdentInline, window, cx| this.tab(false, window, cx)))
+                .on_action(cx.listener(|this, _: &Save, window, cx| {
+                    if this.accept(window, cx) {
+                        // The edit event must reach the workspace before Save.
+                        window.dispatch_action(Box::new(Save), cx);
+                    } else {
+                        cx.propagate();
+                    }
+                }))
+                .child(Input::new(input).small().aria_label(label.to_owned()))
+                .into_any_element(),
+            Field::Status(select) => Select::new(select)
+                .small()
+                .accessibility_label("Status")
+                .into_any_element(),
+        }
+    }
 }
 
 impl OutlineView {
@@ -32,6 +69,8 @@ impl OutlineView {
 
     /// Edit the selected cell.
     pub(super) fn edit_cell(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.finish(cx);
+        self.edit_error = None;
         let Some(scene) = self.selected.as_ref().and_then(|id| self.manuscript.scene(id)) else { return };
         let meta = scene.meta.clone();
         let (text, placeholder) = match self.column {
@@ -59,10 +98,10 @@ impl OutlineView {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder).default_value(text));
         let subscription = cx.subscribe_in(&input, window, |this, _, event: &InputEvent, window, cx| match event {
             InputEvent::Change => this.typed(cx),
-            InputEvent::PressEnter { .. } => this.stop_editing(window, cx),
-            InputEvent::Blur => {
-                this.finish(cx);
+            InputEvent::PressEnter { .. } => {
+                this.accept(window, cx);
             }
+            InputEvent::Blur => this.finish(cx),
             InputEvent::Focus => {}
         });
         input.update(cx, |input, cx| {
@@ -70,20 +109,46 @@ impl OutlineView {
             input.select_all(window, cx);
         });
         self.editing =
-            Some(Editing { scene: meta.id, column: self.column, input, error: None, _subscription: subscription });
+            Some(Editing { scene: meta.id, column: self.column, field: Field::Text(input), _subscription: subscription });
         cx.notify();
     }
 
-    /// The field is left, with what was typed in it kept if it means
-    /// something. The rows can be sorted by it now.
-    fn finish(&mut self, cx: &mut Context<Self>) {
-        if self.editing.take().is_some() {
-            self.rebuild(self.selected_row(), false, cx);
+    fn tab(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        cx.stop_propagation();
+        if self.accept(window, cx) {
+            self.step_column(forward, cx);
         }
     }
 
-    pub(super) fn stop_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn accept(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.typed(cx);
+        if self.edit_error.is_some() {
+            return false;
+        }
         self.finish(cx);
+        self.focus.focus(window, cx);
+        self.scroll_to_selection();
+        true
+    }
+
+    /// Apply the complete draft exactly once. Re-read the current row so
+    /// unrelated metadata changes during editing are preserved.
+    pub(super) fn finish(&mut self, cx: &mut Context<Self>) {
+        let Some(edit) = self.editing.take() else { return };
+        match self.draft(&edit, cx) {
+            Ok(Some(meta)) => self.apply(meta, cx),
+            Ok(None) => {}
+            Err(why) => {
+                self.edit_error = Some(format!("Kept the previous {}. {why}", edit.column.label(&self.manuscript).to_lowercase()).into());
+            }
+        }
+        self.rebuild(self.selected_row(), false, cx);
+    }
+
+    pub(super) fn stop_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.editing = None;
+        self.edit_error = None;
+        self.rebuild(self.selected_row(), false, cx);
         self.focus.focus(window, cx);
         self.scroll_to_selection();
     }
@@ -103,31 +168,24 @@ impl OutlineView {
     }
 
     fn typed(&mut self, cx: &mut Context<Self>) {
-        let Some(editing) = &self.editing else { return };
-        let (scene, column) = (editing.scene.clone(), editing.column);
-        let typed = editing.input.read(cx).value().trim().to_owned();
-        let Some(mut meta) = self.manuscript.scene(&scene).map(|scene| scene.meta.clone()) else { return };
-        let applied = match column {
-            Column::Title => {
-                meta.title = crate::scene_title::stored(&typed).to_owned();
-                Ok(())
-            }
-            Column::Synopsis => {
-                meta.synopsis = typed;
-                Ok(())
-            }
-            Column::Goal => parse_goal(&typed).map_err(str::to_owned).map(|goal| meta.goal_words = goal),
-            Column::Time => self.read_time(&typed, &meta).map(|time| meta.time = time),
-            Column::Status | Column::Pov | Column::Threads | Column::Words | Column::Custom(_) => return,
-        };
-        let error = applied.as_ref().err().map(SharedString::from);
-        if let Some(editing) = &mut self.editing {
-            editing.error = error;
-        }
-        if applied.is_ok() {
-            self.apply(meta, cx);
-        }
+        self.edit_error = self.editing.as_ref().and_then(|edit| self.draft(edit, cx).err()).map(SharedString::from);
         cx.notify();
+    }
+
+    fn draft(&self, edit: &Editing, cx: &App) -> Result<Option<SceneMeta>, String> {
+        let Field::Text(input) = &edit.field else { return Ok(None) };
+        let Some(scene) = self.manuscript.scene(&edit.scene) else { return Ok(None) };
+        let mut meta = scene.meta.clone();
+        let value = input.read(cx).value();
+        let typed = value.trim();
+        match edit.column {
+            Column::Title => meta.title = crate::scene_title::stored(typed).to_owned(),
+            Column::Synopsis => meta.synopsis = typed.to_owned(),
+            Column::Goal => meta.goal_words = parse_goal(typed)?,
+            Column::Time => meta.time = self.read_time(typed, &meta)?,
+            Column::Status | Column::Pov | Column::Threads | Column::Words | Column::Custom(_) => return Ok(None),
+        }
+        Ok(Some(meta))
     }
 
     /// A scene's details as edited here: shown at once, and handed on.
@@ -140,17 +198,30 @@ impl OutlineView {
     }
 
     fn pick_status(&mut self, meta: SceneMeta, window: &mut Window, cx: &mut Context<Self>) {
-        let items = STATUSES
-            .map(|status| {
-                let item = PickerItem::new(status.label());
-                if status == meta.status { item.detail("Now") } else { item }
-            })
-            .to_vec();
-        let this = cx.entity().downgrade();
-        let pick = move |ix: usize, _: &mut Window, cx: &mut App| {
-            let Some(status) = STATUSES.get(ix).copied() else { return };
-            this.update(cx, |this, cx| this.apply(SceneMeta { status, ..meta }, cx)).ok(); // gone with its window
-        };
-        Picker::open("Status…", items, pick, window, cx);
+        let select = cx.new(|cx| SelectState::new(STATUSES.map(StatusItem).to_vec(), None, window, cx));
+        select.update(cx, |state, cx| state.set_selected_value(&meta.status, window, cx));
+        let subscription = cx.subscribe_in(&select, window, move |this, select, _: &DismissEvent, window, cx| {
+            let Some(edit) = this.editing.take() else { return };
+            let state = select.read(cx);
+            let focus = state.focus_handle(cx).is_focused(window);
+            if let Some(&status) = state.selected_value()
+                && status != meta.status
+                && let Some(scene) = this.manuscript.scene(&edit.scene)
+            {
+                this.apply(SceneMeta { status, ..scene.meta.clone() }, cx);
+            }
+            this.rebuild(this.selected_row(), false, cx);
+            if focus {
+                this.focus.focus(window, cx);
+            }
+        });
+        self.editing = Some(Editing {
+            scene: meta.id,
+            column: Column::Status,
+            field: Field::Status(select.clone()),
+            _subscription: subscription,
+        });
+        select.update(cx, |state, cx| state.open(window, cx));
+        cx.notify();
     }
 }

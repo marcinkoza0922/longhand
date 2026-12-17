@@ -36,7 +36,7 @@ fn record() -> RecordInfo {
     }
 }
 
-/// Focus the time field and put `text` in it, as typed.
+/// Focus the time field, type `text` and try to commit it.
 fn type_time(inspector: &Entity<Inspector>, text: &str, cx: &mut VisualTestContext) {
     let time = inspector.read_with(cx, |i, _| i.time.clone());
     cx.update(|window, cx| time.update(cx, |t, cx| t.focus(window, cx)));
@@ -45,6 +45,7 @@ fn type_time(inspector: &Entity<Inspector>, text: &str, cx: &mut VisualTestConte
     if !text.is_empty() {
         cx.simulate_input(text);
     }
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
 }
 
@@ -68,10 +69,10 @@ fn the_time_field_reads_text_and_says_whats_wrong(cx: &mut TestAppContext) {
     // Not a time: shown, not applied.
     let count = events.borrow().len();
     type_time(&inspector, "next tuesday", cx);
-    assert!(events.borrow().len() <= count + 1, "at most the empty field on the way");
+    assert_eq!(events.borrow().len(), count, "clearing and replacing a time is a single edit");
     inspector.read_with(cx, |i, _| {
         assert!(i.time_error.as_ref().is_some_and(|e| e.contains("isn't a time")), "{:?}", i.time_error);
-        assert!(i.scene_meta().unwrap().time.is_none(), "emptied on the way, then not applied");
+        assert_eq!(i.scene_meta().unwrap().time, last_meta(&events).time, "the previous time is intact");
     });
 
     // Empty: undated, no error.

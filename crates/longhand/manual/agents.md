@@ -54,15 +54,21 @@ stay too.
 ## Editorial guidelines
 <!-- keywords: style sheet, editorial, standing instructions, conventions, AGENTS.md -->
 
-Expand **Editorial** in the binder or open **Revise › Editorial**. You
-can also find each document by name in the palette. Use **Preview** to
-read your Markdown and **Edit** to return to the text. **Save** or
-Ctrl+Enter writes the document. Longhand keeps it in project history
-and archives and leaves it out of the manuscript.
+Expand **Editorial** in the binder or open **Revise › Editorial**.
+Each item opens in a pane. To see a convention alongside your prose,
+choose **Split pane › Style sheet**. You can also find these documents
+by name in Go to anything or return to them with Back and Forward.
+
+Use **Preview** to read your Markdown and **Edit** to return to the
+text. **Save**, {workspace::Save} or Ctrl+Enter writes the open document
+in place. Switching panes leaves an unsaved draft intact. Before
+replacing it or closing the project, choose **Save**, **Keep editing**
+or **Discard changes**. Escape keeps the draft. Longhand keeps saved
+guidance in project history and archives and leaves it out of the book.
 
 - Use the **Style sheet** for spellings, punctuation and exceptions. For
   instance, write “Always use harbourmaster as one word.” Use **Save a
-  copy of the style sheet** to share the current text alone. Choose
+  copy…** to share the current text alone. Choose
   `exports/` or a folder outside the project. For spelling and grammar
   settings, choose **Language settings**. Writing a convention here
   leaves the checker and draft unchanged.
@@ -77,7 +83,7 @@ and archives and leaves it out of the manuscript.
   **Retry refresh**. Keep exactly one pair in the order shown above.
 
 If a file changes while you edit it, Longhand stops the save. Copy
-your edits, close the dialog and reopen the document to see the new
+your edits before leaving the document. Reopen it to see the new
 version. You can use these documents without connecting an agent.
 
 ## Editorial checks
@@ -95,12 +101,15 @@ To bring one to another project, choose **Copy check** and then **Paste
 check** in that project. If the same ID is in use, compare the two and
 save the copy with a new ID.
 
-Select one or more checks, then choose the current scene, individual
-scenes, whole sections or books, or the whole project. Confirm the books
-and scene count. **Copy brief** puts the instructions, style sheet,
+Select one or more checks, then choose individual scenes, whole
+sections or books, or the whole project. The scene you came from is
+marked **Current**. In a narrow pane, switch between **Questions**
+and **Scope**. Confirm the books and scene count.
+**Copy brief** puts the saved instructions, style sheet,
 questions and scene list on the clipboard for a reader. To make your own
 finding, select text in the scene before opening Checks, select one check
-and choose **Add finding from selection**.
+and choose **Add finding from selection**. Check the quoted passage
+before adding it. If it changed, select it again and reopen Checks.
 
 For an agent, specify checks and a scope with the `editorial_review`
 prompt. Use IDs from `list_editorial_checks` and `list_structure`. For
@@ -216,6 +225,10 @@ It lists, in order:
 In the panel, `Up` and `Down` (`j` and `k` in Helix and Vim) move through
 the list, `Enter` opens the selected item, `Left` and `Right` (`h` and `l`)
 switch tabs, and `Escape` returns to the editor.
+
+In a narrow panel you see one item at a time. Choose **Back to list**
+or press `Backspace` to browse. Click a row or press `Enter` to read its
+details at full width, then **Open** to visit the item.
 
 To accept the selected proposal, press {workspace::AcceptProposal} or click
 **Accept**; to reject it, {workspace::RejectProposal} or **Reject**. Both

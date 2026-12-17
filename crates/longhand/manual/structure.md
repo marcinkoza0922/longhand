@@ -21,7 +21,9 @@ Or use the pointer: the [**+** on a row](#adding-from-the-binder) adds to it, an
 
 If a move would change what a POV character or the reader knows, [check the preview](planning.md#checking-a-move) before deciding.
 
-These act on the selection in the binder, which follows the open scene. A new scene opens ready to type in. You can leave the title blank. After a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to scene…**. Giving the scene a title replaces that label. Clear the title to show the opening words again.
+In the tree these commands act on the highlighted row. A group such as **Project** or **Editorial** and an empty result list have no scene to move, rename or delete. Right-click commands apply to the row you clicked. In the corkboard and outline, commands follow the selected card or row.
+
+A new scene opens ready to type in. You can leave the title blank. After a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to scene…**. Giving the scene a title replaces that label. Clear the title to show the opening words again.
 
 **Moving.** A scene moved up from the top of its chapter goes to the end of the previous chapter, and moved down from the bottom, to the start of the next. A chapter moves the same way among parts, stopping between two parts on its way if chapters may stand on their own. A part takes everything in it along. Moving and deleting only work from the binder's tree (with the keyboard in it) or from the [corkboard and the outline](planning.md), so they can't happen by accident while you write.
 
@@ -196,7 +198,7 @@ Rest on a collapsed row to open it, or near the top or bottom of the binder to s
 
 ### The right-click menu
 
-Right-click a row for its commands. **Open to the side** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). In the manuscript you can create, rename, change an ID, move, merge with the next scene or delete.
+Right-click a row for its commands. The menu leaves your current page in place. **Open in right pane** or **Open in left pane** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). In the manuscript you can create, rename, change an ID, move, merge with the next scene or delete.
 
 - Entries, events, facts and threads offer **Mark reviewed** and **Mark up to date**. Entries also offer **Edit type** and **Move to group…**.
 - **Codex** offers **New entry…** and **Show empty types**.
@@ -221,7 +223,9 @@ In the Helix and Vim keymaps the leader keys for [pickers](keyboard.md#pickers),
 ### Filtering
 <!-- keywords: search, find scene, narrow down -->
 
-Type in the field at the top of the binder (or press {workspace::FilterBinder} in the tree) to narrow the binder to matching scenes, chapters, parts, entries, events, facts, threads and notes. Matching is fuzzy, so a few letters of a title are enough, and an entry's aliases count. The parts, chapters, types, groups and folders the matches belong to stay in view, expanded. `Enter` moves to the results, `Down` moves into the tree, and `Escape` clears the filter.
+Type in the field at the top of the binder (or press {workspace::FilterBinder} in the tree) to find matching items without leaving the page. You can search for a scene, an entry or an alias, and for views such as **Corkboard** (also “cards”), **Outline** or **Read**. A few letters are enough. Matching rows appear under their expanded parents.
+
+Press `Enter` to reach the results and again to open one, or press `Ctrl+Enter` to open the highlighted result beside the page. With no matches, keep typing or choose **Clear filter**. `Escape` clears the filter. When a filter hides an item restored by Undo, **Reveal** clears the filter and selects that item.
 
 ## The inspector
 <!-- keywords: properties, metadata, details panel, right panel, scene details, more fields, word goal, hidden inspector -->
@@ -230,7 +234,7 @@ The inspector shows the details of what is open. With a story view, the corkboar
 
 **For a scene:**
 
-- **Scene**: a form for the scene's **Title**, **Status**, **POV** (choose from the Codex, [make a character](keyboard.md#making-what-isnt-listed), or open the one it has) and **Synopsis**, and under **More** its **Goal**, **Time** and **Threads**. Changes apply as you make them and are saved with the scene.
+- **Scene** shows the scene's **Title**, **Status**, **POV** (choose from the Codex, [make a character](keyboard.md#making-what-isnt-listed), or open the one it has) and **Synopsis**, and under **More** its **Goal**, **Time** and **Threads**. Press `Enter`, choose **Save** or leave Goal or Time to apply a valid value. `Escape` cancels the edit. If the value is invalid when you leave, Longhand keeps the previous one.
   - The **Goal** is how many words the scene should have, or empty for none; the words it has are shown against it.
   - **Time** is written as text, such as `14 March 1182` or `after the-wedding + 2d`, or [chosen in a panel](story.md#choosing-a-date) with the button beside it. The date it means is shown under the field; see [Story Tools](story.md#times).
   - **Threads** are chips: click one to open the thread, × to take the scene out of it, **Add…** to pick another or make one.

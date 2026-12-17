@@ -29,8 +29,11 @@ pub(super) fn find(items: &[PickerItem], haystacks: &[String], query: &str) -> V
             }
         }
     }
-    // Dimmed items come last, however well they match.
-    matches.sort_by_key(|m| items.get(m.item).is_some_and(|item| item.dimmed));
+    // A named destination beats a fuzzy mention in its documentation.
+    // Preserve the picker's order for ties and keep dimmed entries last.
+    matches.sort_by_key(|m| items.get(m.item).map(|item| {
+        (item.dimmed, !item.label.eq_ignore_ascii_case(query.trim()))
+    }));
     // An exact alias wins, typed with or without a leading `:`; even a dimmed
     // one, or Enter would run something the writer didn't name.
     let typed = query.trim().trim_start_matches(':');

@@ -1,55 +1,81 @@
-//! Drawing the panes: the open document, or two beside each other with a line
-//! between them that can be dragged. With two, each has a header that names
-//! its document, marks the one that leads, and closes it.
+//! Each pane keeps navigation, planning views and its title together.
+//! When only one fits, both documents are reachable by name.
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
-use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, h_flex, v_flex,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use longhand_core::editorial::Guide;
 
 use super::super::panels::MIN_EDITOR_WIDTH;
-use super::super::{ClosePane, Workspace};
+use super::super::{Back, ClosePane, Doc, Forward, Workspace};
 use super::Pane;
+use crate::binder::{BinderRef, Editorial, ManuscriptView};
+use crate::view_switcher::DocumentView as _;
 
 /// How much of the width the left pane can have at most, and the right one.
 const MAX_SPLIT: f32 = 0.85;
 
 impl Workspace {
-    /// The editor area, `width` wide: what is open, in one pane or two.
-    pub(in crate::workspace) fn render_panes(&self, width: Pixels, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(in crate::workspace) fn render_panes(
+        &self,
+        width: Pixels,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let Some(beside) = self.beside.as_deref().filter(|_| self.shows_both()) else {
-            return self.render_pane(&self.pane, None, window, cx);
+            return self.render_pane(&self.pane, "single", width, window, cx);
         };
-        let (left, right) = if self.lead_right { (beside, &self.pane) } else { (&self.pane, beside) };
+        let (left, right) = if self.lead_right {
+            (beside, &self.pane)
+        } else {
+            (&self.pane, beside)
+        };
         let split = self.panels.pane_split().clamp(1. - MAX_SPLIT, MAX_SPLIT);
         let this = cx.entity().downgrade();
         let min = MIN_EDITOR_WIDTH.min(width / 2.);
+        let left_width = (width * split).clamp(min, width - min);
         h_resizable("panes")
             .with_state(self.panels.pane_columns())
-            .child(resizable_panel().size(width * split).size_range(min..Pixels::MAX).child(self.render_pane(
-                left,
-                Some("left"),
-                window,
-                cx,
-            )))
-            .child(resizable_panel().size_range(min..Pixels::MAX).child(self.render_pane(right, Some("right"), window, cx)))
+            .child(
+                resizable_panel()
+                    .size(left_width)
+                    .size_range(min..Pixels::MAX)
+                    .child(self.render_pane(left, "left", left_width, window, cx)),
+            )
+            .child(
+                resizable_panel()
+                    .size_range(min..Pixels::MAX)
+                    .child(self.render_pane(right, "right", width - left_width, window, cx)),
+            )
             .on_resize(move |_, _, cx| {
                 this.update(cx, |this, cx| this.on_panes_dragged(cx)).ok(); // closing
             })
             .into_any_element()
     }
 
-    /// One pane, with a header if it is one of two.
-    fn render_pane(&self, pane: &Pane, side: Option<&'static str>, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    fn render_pane(
+        &self,
+        pane: &Pane,
+        side: &'static str,
+        width: Pixels,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let leads = std::ptr::eq(pane, &self.pane);
         let handle = pane.focus.clone();
         let content = self.render_doc(pane.open.as_ref(), cx);
         let content = self.reading_context(pane, content, window, cx);
+        let bar = !self.in_focus_mode();
         v_flex()
-            .id(side.map_or("pane", |side| if side == "left" { "pane-left" } else { "pane-right" }))
+            .id(SharedString::from(format!("pane-{side}")))
             .size_full()
-            .when_some(side, |this, side| this.debug_selector(move || format!("pane-{side}")))
+            .debug_selector(move || format!("pane-{side}"))
             .track_focus(&pane.focus)
             // Before whatever is clicked acts: it acts in the pane that leads.
             .when(!leads, |this| {
@@ -57,51 +83,291 @@ impl Workspace {
                     this.keyboard_in(&handle, window, cx);
                 }))
             })
-            .children(side.map(|side| self.render_pane_header(pane, side, leads, cx)))
+            .when_some(
+                self.beside.as_deref().filter(|_| bar && !self.shows_both()),
+                |this, beside| this.child(self.pane_tabs(beside, window, cx)),
+            )
+            .when(bar, |this| {
+                this.child(self.render_pane_header(pane, side, width, leads, cx))
+            })
             .child(div().flex_1().min_h_0().w_full().child(content))
             .into_any_element()
+    }
+
+    fn pane_title(&self, pane: &Pane) -> String {
+        match pane.target() {
+            Some(BinderRef::Scene(id)) => self.scene_label(id),
+            Some(BinderRef::Manuscript(view)) => view.label().to_owned(),
+            Some(target) => self.title_of(target).unwrap_or_default(),
+            None => "Project".into(),
+        }
+    }
+
+    fn pane_tabs(&self, beside: &Pane, window: &Window, cx: &mut Context<Self>) -> Div {
+        let sides = if self.lead_right {
+            [beside, &self.pane]
+        } else {
+            [&self.pane, beside]
+        };
+        let active = cx.theme().list_active;
+        let hover = cx.theme().list_hover;
+        h_flex()
+            .flex_none()
+            .w_full()
+            .px_1()
+            .gap_1()
+            .py_1()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .children(sides.into_iter().enumerate().map(|(ix, pane)| {
+                let selected = std::ptr::eq(pane, &self.pane);
+                let title = self.pane_title(pane);
+                div()
+                    .id(("pane-tab", ix))
+                    .debug_selector(move || format!("pane-tab-{ix}"))
+                    .flex_1()
+                    .min_w_0()
+                    .text_xs()
+                    .truncate()
+                    .cursor_pointer()
+                    .px_2()
+                    .py_1()
+                    .rounded_sm()
+                    .tooltip(crate::keys::tip(title.clone()))
+                    .child(title)
+                    .when(selected, |this| this.bg(active))
+                    .when(!selected, |this| this.hover(|s| s.bg(hover)))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        if !selected {
+                            this.switch_pane(window, cx);
+                        }
+                        this.focus_open(window, cx);
+                    }))
+            }))
+            .when(self.can_fit_panes(window), |this| {
+                this.child(
+                    div()
+                        .flex_none()
+                        .debug_selector(|| "show-both".into())
+                        .child(
+                            Button::new("show-both")
+                                .outline()
+                                .xsmall()
+                                .label("Show side by side")
+                                .tooltip("Temporarily collapse sidebars to fit both panes")
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.show_side_by_side(window, cx)
+                                })),
+                        ),
+                )
+            })
     }
 
     fn render_pane_header(
         &self,
         pane: &Pane,
         side: &'static str,
+        width: Pixels,
         leads: bool,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let title = pane.target().and_then(|target| self.title_of(target)).unwrap_or_default();
+    ) -> Div {
         let theme = cx.theme();
-        let (color, line) = match leads {
-            true => (theme.foreground, theme.primary),
-            false => (theme.muted_foreground, theme.border),
+        let (color, line, danger, bg) = (
+            if leads {
+                theme.foreground
+            } else {
+                theme.muted_foreground
+            },
+            if leads && self.beside.is_some() {
+                theme.primary
+            } else {
+                theme.border
+            },
+            theme.danger,
+            theme.sidebar,
+        );
+        let view = pane.open.as_ref().and_then(|open| {
+            let Doc::Manuscript(doc) = &open.doc else {
+                return None;
+            };
+            Some(doc.view())
+        });
+        let title = if matches!(pane.target(), Some(BinderRef::Manuscript(_))) {
+            "Project".to_owned()
+        } else {
+            self.pane_title(pane)
         };
-        h_flex()
+        let compact = width < px(430.);
+        let header = h_flex()
             .debug_selector(move || format!("pane-header-{side}"))
             .flex_none()
             .w_full()
-            .h(px(28.))
-            .pl_3()
-            .pr_1()
-            .gap_2()
-            .bg(theme.sidebar)
+            .h(px(32.))
+            .px_1()
+            .gap_1()
+            .bg(bg)
             .border_b_1()
             .border_color(line)
             .text_sm()
             .text_color(color)
-            .child(div().flex_1().min_w_0().truncate().child(title))
-            .when(!pane.is_saved(), |this| {
-                this.child(div().flex_none().text_xs().text_color(theme.danger).child("● Not saved"))
+            .when(leads, |this| {
+                this.child(self.travel_button(true, cx))
+                    .child(self.travel_button(false, cx))
             })
             .child(
-                div().debug_selector(move || format!("close-pane-{side}")).flex_none().child(
-                    Button::new(if side == "left" { "close-pane-left" } else { "close-pane-right" })
+                div()
+                    .id("pane-title")
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .pl_1()
+                    .tooltip(crate::keys::tip(title.clone()))
+                    .child(title),
+            )
+            .when(!pane.is_saved(), |this| {
+                this.child(
+                    div()
+                        .flex_none()
+                        .text_xs()
+                        .text_color(danger)
+                        .child("● Not saved"),
+                )
+            })
+            .child(self.planning_buttons(pane, view, compact, cx));
+        if self.beside.is_none() {
+            return header.when(pane.open.is_some(), |this| {
+                this.child(self.split_button(cx))
+            });
+        }
+        header.child(
+            div()
+                .debug_selector(move || format!("close-pane-{side}"))
+                .flex_none()
+                .child(
+                    Button::new("close-pane")
                         .ghost()
                         .xsmall()
-                        .icon(IconName::Close)
+                        .icon(IconName::X)
                         .tooltip(crate::keys::tooltip("Close pane", &ClosePane, cx))
-                        // The press made this the pane that leads.
                         .on_click(cx.listener(|this, _, window, cx| this.close_pane(window, cx))),
                 ),
+        )
+    }
+
+    fn travel_button(&self, back: bool, cx: &mut Context<Self>) -> Button {
+        let (id, icon, tip) = if back {
+            (
+                "pane-back",
+                IconName::ArrowLeft,
+                crate::keys::tooltip("Back", &Back, cx),
             )
+        } else {
+            (
+                "pane-forward",
+                IconName::ArrowRight,
+                crate::keys::tooltip("Forward", &Forward, cx),
+            )
+        };
+        Button::new(id)
+            .ghost()
+            .xsmall()
+            .icon(icon)
+            .tooltip(tip)
+            .disabled(!self.can_travel(back, cx))
+            .on_click(cx.listener(move |this, _, window, cx| this.on_side_button(back, window, cx)))
+    }
+
+    fn planning_buttons(
+        &self,
+        pane: &Pane,
+        current: Option<ManuscriptView>,
+        compact: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if compact {
+            let focus = pane.focus.clone();
+            return Button::new("pane-views")
+                .ghost()
+                .xsmall()
+                .label(current.map_or("Views", ManuscriptView::label))
+                .dropdown_caret(true)
+                .dropdown_menu(move |menu, _, _| {
+                    ManuscriptView::ALL.into_iter().fold(
+                        menu.action_context(focus.clone()),
+                        |menu, view| {
+                            menu.menu_with_check(view.label(), current == Some(view), view.open())
+                        },
+                    )
+                })
+                .into_any_element();
+        }
+        h_flex()
+            .flex_none()
+            .gap_1()
+            .children(ManuscriptView::ALL.map(|view| {
+                let tip = crate::keys::tooltip(view.label(), view.open().as_ref(), cx);
+                div()
+                    .debug_selector(move || format!("pane-view-{}", view.key()))
+                    .child(
+                        Button::new(view.key())
+                            .ghost()
+                            .xsmall()
+                            .label(view.label())
+                            .tooltip(tip)
+                            .selected(current == Some(view))
+                            .toggled(current == Some(view))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.switch_manuscript(view, window, cx)
+                            })),
+                    )
+            }))
+            .into_any_element()
+    }
+
+    fn split_button(&self, cx: &mut Context<Self>) -> Div {
+        let workspace = cx.entity().downgrade();
+        let current = self.pane.target().cloned();
+        let choices = [
+            (
+                "Corkboard",
+                BinderRef::Manuscript(ManuscriptView::Corkboard),
+            ),
+            ("Outline", BinderRef::Manuscript(ManuscriptView::Outline)),
+            (
+                "Style sheet",
+                BinderRef::Editorial(Editorial::Guide(Guide::Style)),
+            ),
+        ];
+        let button = Button::new("pane-split")
+            .xsmall()
+            .outline()
+            .icon(IconName::Columns2)
+            .label("Split pane")
+            .dropdown_caret(true)
+            .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
+                menu = menu.label("Open in right pane");
+                for (label, target) in &choices {
+                    if current.as_ref() == Some(target) {
+                        continue;
+                    }
+                    let ws = workspace.clone();
+                    let target = target.clone();
+                    menu = menu.item(PopupMenuItem::new(*label).on_click(move |_, window, cx| {
+                        ws.update(cx, |ws, cx| ws.open_to_side(target.clone(), window, cx))
+                            .ok(); // closing
+                    }));
+                }
+                let ws = workspace.clone();
+                menu.separator()
+                    .item(
+                        PopupMenuItem::new("Choose document…").on_click(move |_, window, cx| {
+                            ws.update(cx, |ws, cx| ws.choose_companion(window, cx)).ok(); // closing
+                        }),
+                    )
+            });
+        div()
+            .flex_none()
+            .debug_selector(|| "pane-split".into())
+            .child(button)
     }
 }

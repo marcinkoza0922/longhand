@@ -17,6 +17,9 @@ manuscript remains the default.
    paragraph that fits, keeping its formatting and footnotes. Show the
    exact last lines and what counted. Flag a partial chapter. A limit
    too small for the first paragraph needs changing before export.
+   Keep totals, counting convention, filters and exclusions together
+   above the preview. Options and preview have independent scrollbars.
+   On narrower screens, formats share a row above Options.
 3. Show the chapters and scenes included, counts, title, byline, contact
    block and cover. Call out exclusions, including comments, suggestions,
    cuts and revision marks. Preview the opening and ending. Use actual

@@ -8,7 +8,7 @@ use gpui_kit::*;
 use longhand_core::export::Format;
 use longhand_core::manuscript::sample::Sample;
 
-use super::{ExportDialog, Request};
+use super::{ExportDialog, Filter, Request};
 use crate::export::Proof;
 use crate::workspace::format_count;
 
@@ -125,10 +125,46 @@ impl ExportDialog {
         let mut column = v_flex().gap_2().text_xs().min_w_0().flex_none();
         if let Some(error) = &self.preview_state.error {
             column = column.child(div().text_color(cx.theme().danger).child(error.clone()));
+        } else if let Some(proof) = &self.preview_state.proof {
+            let (sample, request) = (&proof.sample, &proof.request);
+            let mut choices = vec![Filter::label(request.min_status).to_owned()];
+            if !request.chapters.is_empty() {
+                choices.push(format!("Chapters {}", request.chapters));
+            }
+            if !request.limit.is_empty() {
+                choices.push(format!("Up to {} words", request.limit));
+            }
+            let mut exclusions = Vec::new();
+            let mut excluded = |n, name: &str, why: &str| {
+                if n > 0 {
+                    let suffix = if n == 1 { "" } else { "s" };
+                    exclusions.push(format!("{} {name}{suffix} {why}", format_count(n)));
+                }
+            };
+            excluded(sample.unselected, "chapter", "outside the selection");
+            excluded(sample.filtered, "scene", "below the selected status");
+            excluded(sample.empty, "scene", "without text");
+            column = column
+                .child(div().text_sm().font_semibold().child(sample.book.title.clone()))
+                .child(div().debug_selector(|| "export-summary".into()).text_sm().child(format!("Export · {}", self.summary(cx))))
+                .child(note(choices.join(" · ")))
+                .child(note("This count includes headings within scenes and excludes generated titles, breaks and footnotes. It can differ from the status bar.".into())
+                    .debug_selector(|| "export-count-note".into()));
+            if !exclusions.is_empty() {
+                column = column.child(note(exclusions.join(" · ")));
+            }
+            if sample.stopped {
+                let status = if sample.chapters.last().is_some_and(|c| c.partial) {
+                    "Word limit reached · Partial final chapter"
+                } else {
+                    "Word limit reached · Ends between chapters"
+                };
+                column = column.child(div().text_color(cx.theme().warning).child(status));
+            }
         }
         #[cfg(feature = "pdf")]
         if self.format == Format::Pdf {
-            column = column.child(self.pages(self.preview_state.error.is_some(), _height, cx));
+            column = column.child(self.pages(self.preview_state.error.is_some(), _height - px(110.), cx));
         }
         if self.preview_state.error.is_some() {
             return column;
@@ -148,8 +184,6 @@ impl ExportDialog {
             .collect::<Vec<_>>()
             .join("\n");
         column = column
-            .child(div().text_sm().font_semibold().child(book.title.clone()))
-            .child(div().debug_selector(|| "export-summary".into()).text_sm().child(self.summary(cx)))
             .child(note(format!("Byline · {}", if book.byline.is_empty() { "None" } else { &book.byline })))
             .child(note(if block.is_empty() { "No contact block".into() } else { block }));
         let cover = if request.format == Format::Epub {
@@ -158,14 +192,7 @@ impl ExportDialog {
             "No cover image"
         };
         column = column.child(note(cover.into()));
-        if sample.stopped {
-            let status = if sample.chapters.last().is_some_and(|c| c.partial) {
-                "Word limit reached · Partial final chapter"
-            } else {
-                "Word limit reached · Ends between chapters"
-            };
-            column = column.child(div().text_color(cx.theme().warning).child(status));
-        }
+        column = column.child(note("Comments, suggestions, cuts and revision marks stay private.".into()));
         if self.format != Format::Pdf {
             column = column.child(note("Approximate layout · Line and page breaks depend on the reader.".into()));
         }
@@ -181,10 +208,7 @@ impl ExportDialog {
         } else {
             column = column.child(div().text_color(cx.theme().warning).child("No written scenes in this selection."));
         }
-        column = column
-            .child(note(format!("Counts scene text and headings. Excludes generated titles, breaks and {} footnotes.", book.notes.len())))
-            .child(note(format!("{} chapters outside the selection · {} scenes filtered by status · {} empty. Comments, suggestions, cuts and revision marks stay private.", sample.unselected, sample.filtered, sample.empty)))
-            .child(super::render::heading("Included in reading order", cx));
+        column = column.child(super::render::heading("Included in reading order", cx));
         for (chapter, source) in sample.chapters.iter().zip(&book.chapters) {
             for part in &chapter.divisions {
                 column = column.child(div().font_semibold().child(part.clone()));

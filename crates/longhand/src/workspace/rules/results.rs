@@ -12,6 +12,11 @@ use crate::picker::{Picker, PickerItem};
 
 const PAGE: usize = 12;
 
+fn counted(count: usize, singular: &str, plural: &str) -> String {
+    let unit = if count == 1 { singular } else { plural };
+    format!("{count} {unit}")
+}
+
 impl Results {
     fn count(&self, tab: Tab) -> usize {
         match tab {
@@ -41,13 +46,15 @@ impl Results {
             Tab::Rules | Tab::Matches => None,
             Tab::Sentences => {
                 let s = report.sentences.get(index)?;
-                Some(format!("{} words   ·   {}   ·   {}", s.words, s.location.scene, s.text))
+                Some(format!("{}   ·   {}   ·   {}", counted(s.words, "word", "words"), s.location.scene, s.text))
             }
             Tab::Totals => {
                 let row = |name: &str, stats: &Totals| {
                     format!(
-                        "{name}   ·   {} words   ·   {} sentences   ·   {} matches",
-                        stats.words, stats.sentences, stats.hits
+                        "{name}   ·   {}   ·   {}   ·   {}",
+                        counted(stats.words, "word", "words"),
+                        counted(stats.sentences, "sentence", "sentences"),
+                        counted(stats.hits, "match", "matches"),
                     )
                 };
                 if let Some((id, stats)) = report.chapters.iter().nth(index) {
@@ -69,7 +76,7 @@ impl Results {
             let sentence = report.sentences.get(i)?;
             Some((
                 PickerItem::new(sentence.text.clone())
-                    .detail(format!("{} · {} words", sentence.location.scene, sentence.words)),
+                    .detail(format!("{} · {}", sentence.location.scene, counted(sentence.words, "word", "words"))),
                 sentence.location.clone(),
             ))
         };
@@ -214,12 +221,15 @@ impl Panel {
                 ),
             );
         }
+        let scene_label = |id: &longhand_core::Slug| {
+            self.workspace.upgrade().map_or_else(|| id.to_string(), |ws| ws.read(cx).scene_label(id))
+        };
         let mut page = v_flex()
             .gap_2()
             .child(
                 div()
                     .font_semibold()
-                    .child(format!("{title}   ·   {}", hit.location.scene)),
+                    .child(format!("{title}   ·   {}", scene_label(&hit.location.scene))),
             )
             .when(!message.is_empty(), |p| p.child(message.to_owned()))
             .child(div().font_semibold().child(hit.matched.clone()))
@@ -232,7 +242,7 @@ impl Panel {
                     Button::new(("related", i))
                         .small()
                         .ghost()
-                        .label(format!("{}   ·   {}", at.scene, at.quote))
+                        .label(format!("{}   ·   {}", scene_label(&at.scene), at.quote))
                         .on_click(cx.listener(move |p, _, w, cx| p.go(at.clone(), Action::Open, w, cx))),
                 );
             }
@@ -263,9 +273,10 @@ impl Panel {
             .flex_wrap()
             .gap_2()
             .child(format!(
-                "{} scenes  ·  {words} words  ·  {} matches",
-                report.scenes.len(),
-                report.hits.len()
+                "{}  ·  {}  ·  {}",
+                counted(report.scenes.len(), "scene", "scenes"),
+                counted(words, "word", "words"),
+                counted(report.hits.len(), "match", "matches")
             ))
             .child(div().flex_1())
             .child(label)

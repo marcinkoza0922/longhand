@@ -52,9 +52,10 @@ impl BottomPanel {
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         this.focus(window, cx);
                         this.select_review(ix, cx);
+                        this.browsing = false;
                         // A note or a stale record opens at once; a proposal
                         // is read here first.
-                        if !matches!(click_item, ReviewItem::Proposal(_)) {
+                        if !this.compact && !matches!(click_item, ReviewItem::Proposal(_)) {
                             this.activate(window, cx);
                         }
                     }))
@@ -87,22 +88,7 @@ impl BottomPanel {
             Some(ReviewItem::Stale(s)) => render_stale(&s, c),
             None => empty("", c),
         };
-        h_flex()
-            .size_full()
-            .items_start()
-            .child(div().h_full().w(relative(0.38)).min_w(px(260.)).max_w(px(520.)).border_r_1().border_color(c.border).child(list))
-            .child(
-                div().h_full().flex_1().min_w_0().child(
-                    div()
-                        .id("review-detail")
-                        .size_full()
-                        .overflow_y_scroll()
-                        .track_scroll(&self.detail_scroll)
-                        .child(detail)
-                        .vertical_scrollbar(&self.detail_scroll),
-                ),
-            )
-            .into_any_element()
+        self.comparison(list, detail, (self.review_selected, self.review.len()), c, cx)
     }
 
     fn render_proposal(&self, p: &ProposalItem, c: Colors, cx: &mut Context<Self>) -> AnyElement {
@@ -124,10 +110,11 @@ impl BottomPanel {
         };
         let header = v_flex()
             .gap_1()
+            .child(div().text_sm().font_semibold().child(p.record.clone()))
             .child(
                 h_flex()
+                    .flex_wrap()
                     .gap_2()
-                    .child(div().flex_1().min_w_0().text_sm().font_semibold().truncate().child(p.record.clone()))
                     .when(p.preview,|bar| {
                         let item = ReviewItem::Proposal(p.clone());
                         bar.child(Button::new("plan-preview").small().outline().label("Preview")

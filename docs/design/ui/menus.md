@@ -75,7 +75,8 @@ Break (`Ctrl+Shift+Enter`) · Comment (`Ctrl+Alt+M`), Suggestion
 
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
 (`Ctrl+Alt+J`), [Layout](../improvements/layouts.md) ▸ Writing, Reviewing,
-Switch Layout (`Ctrl+K L`), Line Length and Spacing… · Open to the Side,
+Switch Layout (`Ctrl+K L`), Line Length and Spacing… · Split Pane…,
+Open Selection in Other Pane,
 Close Pane (`Ctrl+W`) · Corkboard
 (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`),
 [Planning](views/manuscript.md#filtering-scenes) ▸ Filter Scenes, Clear Scene Filters,

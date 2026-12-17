@@ -34,6 +34,7 @@ impl Workspace {
             BinderRef::Story => self.open_story(focus, window, cx),
             BinderRef::View(view) => self.open_view(view, focus, window, cx),
             BinderRef::Manuscript(view) => self.open_manuscript(view, focus, window, cx),
+            BinderRef::Editorial(view) => self.open_editorial(view, focus, window, cx),
             BinderRef::Finding(id) => self.open_finding(id, focus, window, cx),
             BinderRef::Event(id) => self.open_record(RecordKind::Event, id, focus, window, cx),
             BinderRef::Fact(id) => self.open_record(RecordKind::Fact, id, focus, window, cx),
@@ -76,7 +77,7 @@ impl Workspace {
             BinderRef::Fact(id) => self.project.record::<Fact>(id).is_some(),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).is_some(),
             BinderRef::Finding(id) => self.project.finding(id).is_some(),
-            BinderRef::Manual | BinderRef::Settings => true,
+            BinderRef::Manual | BinderRef::Settings | BinderRef::Editorial(_) => true,
             // The split view's manuscript isn't kept.
             BinderRef::Import => false,
             BinderRef::Note(path) => self.project.note(path).is_some(),
@@ -310,7 +311,7 @@ impl Workspace {
                 | Doc::Findings(_)
                 | Doc::Record(_)
                 | Doc::Calendar(_)
-                | Doc::Research(_) | Doc::Manual(_)
+                | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
                 | Doc::Settings(_)
                 | Doc::Progress(_)
                 | Doc::Manuscript(_)

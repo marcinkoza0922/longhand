@@ -27,6 +27,20 @@ the dictionary or the draft. Offer a link to the existing
 [language settings](../editor/language-tools.md) and a way to turn a
 convention into an explicit local rule in milestone 47.
 
+### Working beside the manuscript
+
+The five destinations open as documents in the active pane. Use the
+same binder IDs in Go to anything, Recent, Back and Forward and the
+[second pane](../ui/side-by-side.md). Each pane keeps its own draft.
+Changing focus does not publish it. Show the file path and save state
+for guidance. Save in place on Save, Ctrl+S or Ctrl+Enter. An external
+edit blocks the write and leaves the draft available to copy.
+
+Replacing a dirty document, closing its pane or leaving the project asks
+whether to **Save**, **Keep editing** or **Discard changes**. Escape
+always keeps the draft. Continue navigation only after a successful save
+or explicit discard. Check forms and local rules share these protections.
+
 ## What an agent sees
 
 Add **Editorial guidelines** inside the [generated section](../agents/milestone-5.md)

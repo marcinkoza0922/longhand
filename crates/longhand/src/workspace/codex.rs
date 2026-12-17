@@ -143,10 +143,7 @@ impl Workspace {
     pub(super) fn target_entity(&self, cx: &App) -> Option<Slug> {
         match self.target(cx) {
             Some(BinderRef::Entity(id)) => Some(id),
-            _ => match self.pane.open.as_ref().map(|open| &open.target) {
-                Some(BinderRef::Entity(id)) => Some(id.clone()),
-                _ => None,
-            },
+            _ => None,
         }
     }
 
@@ -156,11 +153,7 @@ impl Workspace {
         match self.target(cx) {
             Some(BinderRef::EntityType(id) | BinderRef::EntityGroup { kind: id, .. }) => Some(id),
             Some(BinderRef::Entity(id)) => of_entity(&id),
-            _ => match self.pane.open.as_ref().map(|open| &open.target) {
-                Some(BinderRef::Entity(id)) => of_entity(id),
-                Some(BinderRef::EntityType(id)) => Some(id.clone()),
-                _ => None,
-            },
+            _ => None,
         }
     }
 
@@ -181,7 +174,7 @@ impl Workspace {
     pub(super) fn on_new_entity(&mut self, _: &NewEntity, window: &mut Window, cx: &mut Context<Self>) {
         // On the Codex's own row, any type, whatever is open: that is the way
         // to the types that aren't listed while they are empty.
-        let on_codex = self.binder.read(cx).selected_item().is_some_and(|item| item.id == CODEX.id());
+        let on_codex = self.command_row(cx) == Some(CODEX.id());
         if let Some(kind) = self.target_type(cx).filter(|_| !on_codex) {
             return self.ask_entity_name(kind, self.target_group(cx), window, cx);
         }

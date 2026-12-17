@@ -183,19 +183,15 @@ impl Workspace {
     /// The note or folder the binder has selected, or, with nothing
     /// selected, the open note.
     pub(super) fn selected_in_notes(&self, cx: &App) -> Option<BinderRef> {
-        let item = match self.binder.read(cx).selected_item() {
-            Some(row) => BinderRef::parse(&row.id),
-            None => self.pane.open.as_ref().map(|open| open.target.clone()),
-        };
+        let item = self.target(cx);
         item.filter(|item| matches!(item, BinderRef::Note(_) | BinderRef::NoteFolder(_)))
     }
 
-    /// The note the commands for one apply to: the selected one, or the one
-    /// that is open.
+    /// The note the commands for one apply to.
     pub(super) fn target_note(&self, cx: &App) -> Option<NotePath> {
         match self.selected_in_notes(cx) {
             Some(BinderRef::Note(path)) => Some(path),
-            _ => self.pane.open.as_ref().and_then(|open| open.note_path().cloned()),
+            _ => None,
         }
     }
 

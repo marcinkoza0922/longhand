@@ -165,16 +165,20 @@ fn in_modal_keymap(preset: crate::config::Preset, cx: &mut TestAppContext) {
     keys(cx, "ctrl-i");
     assert_eq!(here(&workspace, cx), Some(scene("harbour")));
 
-    // The two panes' keys are chords after Ctrl+W.
+    // Ctrl+W v on the current document lets the writer choose a companion
+    // without moving the page that already has the keyboard.
     keys(cx, "ctrl-w v");
+    cx.simulate_input("Untitled scene");
+    cx.run_until_parked();
+    keys(cx, "enter");
     let beside = |cx: &mut VisualTestContext| {
         workspace.read_with(cx, |ws, _| ws.beside.as_ref().and_then(|pane| pane.target().cloned()))
     };
-    assert_eq!((here(&workspace, cx), beside(cx)), (Some(scene("harbour")), Some(scene("untitled-scene"))));
-    keys(cx, "ctrl-w w");
     assert_eq!((here(&workspace, cx), beside(cx)), (Some(scene("untitled-scene")), Some(scene("harbour"))));
+    keys(cx, "ctrl-w w");
+    assert_eq!((here(&workspace, cx), beside(cx)), (Some(scene("harbour")), Some(scene("untitled-scene"))));
     keys(cx, "ctrl-w q");
-    assert_eq!((here(&workspace, cx), beside(cx)), (Some(scene("harbour")), None));
+    assert_eq!((here(&workspace, cx), beside(cx)), (Some(scene("untitled-scene")), None));
 }
 
 #[gpui::test]

@@ -98,6 +98,9 @@ pub struct BottomPanel {
     focus: FocusHandle,
     list_scroll: ScrollHandle,
     detail_scroll: ScrollHandle,
+    /// Narrow panels alternate between a full-width comparison and the list.
+    compact: bool,
+    browsing: bool,
     _editor_subscription: Option<Subscription>,
     _search_subscription: Option<Subscription>,
 }
@@ -125,6 +128,8 @@ impl BottomPanel {
             focus: cx.focus_handle(),
             list_scroll: ScrollHandle::new(),
             detail_scroll: ScrollHandle::new(),
+            compact: false,
+            browsing: false,
             _editor_subscription: None,
             _search_subscription: None,
         }
@@ -134,12 +139,22 @@ impl BottomPanel {
         self.tab
     }
 
+    pub fn set_width(&mut self, width: Pixels, cx: &mut Context<Self>) {
+        let compact = width < px(620.);
+        if compact != self.compact {
+            self.compact = compact;
+            self.browsing = false;
+            cx.notify();
+        }
+    }
+
     pub fn set_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
         if self.tab != tab {
             if tab == Tab::History {
                 self.history_changed(cx);
             }
             self.tab = tab;
+            self.browsing = false;
             cx.notify();
         }
     }
@@ -204,6 +219,7 @@ impl BottomPanel {
     /// Move the Review selection by one, wrapping around; returns the item
     /// now selected.
     pub fn step_review(&mut self, forward: bool, cx: &mut Context<Self>) -> Option<ReviewItem> {
+        self.browsing = false;
         let len = self.review.len();
         if len == 0 {
             return None;
@@ -279,6 +295,11 @@ impl BottomPanel {
     }
 
     fn on_activate(&mut self, _: &Activate, window: &mut Window, cx: &mut Context<Self>) {
+        if self.compact && self.browsing {
+            self.browsing = false;
+            cx.notify();
+            return;
+        }
         self.activate(window, cx);
     }
 

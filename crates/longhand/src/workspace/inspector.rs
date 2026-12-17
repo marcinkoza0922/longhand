@@ -13,9 +13,28 @@ use crate::binder::BinderRef;
 use crate::inspector::{EntityInfo, InspectorEvent, MoreFields, SceneInfo, Subject};
 
 impl Workspace {
+    /// Accept a valid goal or time before replacing the inspector, or on an
+    /// explicit save. Background autosaves must leave the draft alone.
+    pub(super) fn accept_inspector_draft(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.aside {
+            return false;
+        }
+        let Some(meta) = self.inspector.update(cx, |inspector, _| inspector.accept_draft()) else { return false };
+        self.pending_meta.insert(meta.id.clone(), meta);
+        self.inspector_dirty = true;
+        true
+    }
+
     /// Show the open item's context in the inspector, or the item selected
     /// in the open story view.
     pub(super) fn refresh_inspector(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A new selection in a planning view can change the subject without
+        // opening a different document.
+        if self.inspected_scene().as_ref() != self.inspector.read(cx).scene_meta().map(|m| &m.id)
+            && self.accept_inspector_draft(cx)
+        {
+            self.schedule_save(window, cx);
+        }
         self.inspector_dirty = false;
         let fields = self.field_rows();
         let subject = match self.inspected() {

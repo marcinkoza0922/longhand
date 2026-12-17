@@ -87,13 +87,13 @@ impl Workspace {
 
     /// The scene the writer comes from: the open one, or where they are in
     /// the manuscript.
-    fn scene_at(&self, cx: &App) -> Option<Slug> {
+    pub(super) fn scene_at(&self, cx: &App) -> Option<Slug> {
         self.open_scene_id().cloned().or_else(|| self.manuscript()?.place(cx))
     }
 
     /// Switching views on a manuscript keeps that section as the pane's
     /// document. The Project row always opens the unscoped views.
-    fn switch_manuscript(&mut self, view: ManuscriptView, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn switch_manuscript(&mut self, view: ManuscriptView, window: &mut Window, cx: &mut Context<Self>) {
         let Some(BinderRef::Section(id)) = self.pane.target() else {
             return self.open_manuscript(view, true, window, cx);
         };
@@ -123,10 +123,6 @@ impl Workspace {
 
     fn new_manuscript_view(&mut self, target: BinderRef, view: ManuscriptView, window: &mut Window, cx: &mut Context<Self>) -> OpenDoc {
         let state = self.view_states.get(view.key()).cloned().unwrap_or_default();
-        let open = |this: &mut Self, view, window: &mut Window, cx: &mut Context<Self>| {
-            this.switch_manuscript(view, window, cx);
-        };
-        let (switcher, picked) = self.new_switcher(view, target.clone(), open, window, cx);
         fn events<V: EventEmitter<StoryEvent>>(
             view: &Entity<V>,
             window: &Window,
@@ -158,8 +154,7 @@ impl Workspace {
                 (ManuscriptDoc::Reading(v), s)
             }
         };
-        doc.set_switcher(switcher, cx);
-        OpenDoc { target, doc: Doc::Manuscript(doc), _subscription: Subscription::join(subscription, picked) }
+        OpenDoc { target, doc: Doc::Manuscript(doc), _subscription: subscription }
     }
 
     /// Open a scene with the cursor at a place in it.

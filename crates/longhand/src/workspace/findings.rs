@@ -186,14 +186,16 @@ impl Workspace {
             | Doc::Threads(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
-            | Doc::Research(_) | Doc::Manual(_)
+            | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)
             | Doc::Import(_) => None,
         };
-        let in_binder =
-            || self.binder.read(cx).selected_item().and_then(|item| BinderRef::parse(&item.id)).and_then(finding_id);
+        let in_binder = || self.command_row(cx).and_then(|id| BinderRef::parse(&id)).and_then(finding_id);
+        if self.context_row.is_some() || self.binder_active {
+            return in_binder();
+        }
         in_open(true).or_else(in_binder).or_else(|| in_open(false))
     }
 

@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::annotation::AUTHOR_HUMAN;
@@ -13,70 +13,126 @@ use longhand_core::editorial::{Check, Evidence};
 use longhand_core::finding::{FindingKind, MAX_SUMMARY};
 use longhand_core::{Project, Slug};
 
-use super::Workspace;
+use super::{Doc, Workspace};
 
 mod form;
 use form::Draft;
 
 actions!(workspace, [OpenEditorialChecks]);
 
-impl Workspace {
-    pub(super) fn open_checks(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let scope = self.open_scene_id().map(|id| format!("scene:{id}")).into_iter().collect();
-        let workspace = cx.entity().downgrade();
-        let panel = cx.new(|cx| {
-            if let Some(ws) = workspace.upgrade() {
-                cx.observe(&ws, |_, _, cx| cx.notify()).detach();
-            }
-            Checks { workspace, scope, selected: BTreeSet::new(), draft: None, message: String::new() }
-        });
-        window.open_dialog(cx, move |dialog, window, _| {
-            let size = window.viewport_size();
-            let panel = panel.clone();
-            let cancel = panel.clone();
-            dialog.title("Editorial checks")
-                .w((size.width - px(46.)).min(px(940.)))
-                .overlay_closable(false)
-                .close_button(false)
-                .on_ok(|_, _, cx| { cx.propagate(); false })
-                .on_cancel(move |_, _, cx| cancel.update(cx, |this, cx| {
-                    if this.draft.is_none() { return true; }
-                    this.message = "Save or cancel the check before closing.".into();
-                    cx.notify();
-                    false
-                }))
-                .child(div().h(size.height * 0.66).child(panel))
-        });
-    }
+#[derive(Clone)]
+struct Passage {
+    scene: Slug,
+    range: std::ops::Range<usize>,
+    quote: String,
+}
 
-    fn note_concern(&mut self, check: Check, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((scene, range, quote)) = self.selected_passage("Select the passage to flag first.", cx) else { return };
-        let title = format!("Finding · {}", check.name);
-        let detail = format!("What concerns you about “{}”?", crate::editor::annotations::excerpt(&quote, 110));
-        self.prompt_text(title, detail, String::new(), "Add finding", move |ws, summary, _, cx| {
-            if summary.trim().is_empty() || summary.chars().count() > MAX_SUMMARY {
-                return Err(format!("Enter a summary up to {MAX_SUMMARY} characters."));
+impl Passage {
+    fn validate(&self, ws: &Workspace, cx: &App) -> Result<(), String> {
+        ws.still_there(&self.scene, &self.range, &self.quote)?;
+        for open in ws.panes().filter_map(|p| p.open.as_ref()) {
+            if open.scene_id() == Some(&self.scene)
+                && let Doc::Scene(editor) = &open.doc
+                && editor.read(cx).text(cx).get(self.range.clone()) != Some(&self.quote)
+            {
+                return Err("The selected passage changed. Select the new text and reopen Checks.".into());
             }
-            ws.still_there(&scene, &range, &quote)?;
-            if ws.project.editorial_checks().get(&check.id) != Some(&check) {
-                return Err("This check changed. Review it before adding a finding.".into());
-            }
-            let passage = (scene.clone(), range.clone(), String::new());
-            let review = Evidence { check: Some(check.id.clone()), ..Default::default() };
-            ws.project.create_review_finding(FindingKind::Other, &summary, AUTHOR_HUMAN, &[passage], Vec::new(), review)
-                .map_err(|e| e.to_string())?;
-            ws.findings_changed(cx);
-            Ok(())
-        }, window, cx);
+        }
+        Ok(())
     }
 }
 
-struct Checks {
+impl Workspace {
+    pub(super) fn checks_view(&self, cx: &mut Context<Self>) -> Entity<Checks> {
+        let source = self.panes().filter_map(|p| p.open.as_ref()).find(|o| o.scene_id().is_some());
+        let current = self.editorial_source(cx);
+        let passage = source.and_then(|o| {
+            let Doc::Scene(editor) = &o.doc else { return None };
+            if o.scene_id() != current.as_ref() {
+                return None;
+            }
+            let range = editor.read(cx).selection(cx);
+            if range.is_empty() {
+                return None;
+            }
+            let quote = editor.read(cx).text(cx).get(range.clone())?.to_owned();
+            Some(Passage { scene: current.clone()?, range, quote })
+        });
+        let scope = current.iter().map(|id| format!("scene:{id}")).collect();
+        let ws = cx.entity();
+        let checks = cx.new(|cx| {
+            cx.observe(&ws, |_, _, cx| cx.notify()).detach();
+            Checks {
+                workspace: ws.downgrade(),
+                scope,
+                current,
+                passage,
+                selected: BTreeSet::new(),
+                draft: None,
+                message: String::new(),
+                focus: cx.focus_handle(),
+                narrow: false,
+                show_scope: false,
+            }
+        });
+        // During session restore the lead document opens before its neighbour.
+        let view = checks.clone();
+        cx.defer(move |cx| {
+            if view.read(cx).current.is_none()
+                && let Some(id) = ws.read(cx).editorial_source(cx)
+            {
+                view.update(cx, |v, cx| {
+                    v.scope.insert(format!("scene:{id}"));
+                    v.current = Some(id);
+                    cx.notify();
+                });
+            }
+        });
+        checks
+    }
+
+    fn note_concern(&mut self, check: Check, source: Passage, window: &mut Window, cx: &mut Context<Self>) {
+        let title = format!("Finding · {}", check.name);
+        let detail = format!("What concerns you about “{}”?", crate::editor::annotations::excerpt(&source.quote, 110));
+        self.prompt_text(
+            title,
+            detail,
+            String::new(),
+            "Add finding",
+            move |ws, summary, window, cx| {
+                if summary.trim().is_empty() || summary.chars().count() > MAX_SUMMARY {
+                    return Err(format!("Enter a summary up to {MAX_SUMMARY} characters."));
+                }
+                ws.refresh_from_disk(window, cx);
+                source.validate(ws, cx)?;
+                if ws.project.editorial_checks().get(&check.id) != Some(&check) {
+                    return Err("This check changed. Review it before adding a finding.".into());
+                }
+                let passage = (source.scene.clone(), source.range.clone(), String::new());
+                let review = Evidence { check: Some(check.id.clone()), ..Default::default() };
+                ws.project
+                    .create_review_finding(FindingKind::Other, &summary, AUTHOR_HUMAN, &[passage], Vec::new(), review)
+                    .map_err(|e| e.to_string())?;
+                ws.findings_changed(cx);
+                Ok(())
+            },
+            window,
+            cx,
+        );
+    }
+}
+
+pub(super) struct Checks {
     workspace: WeakEntity<Workspace>,
+    focus: FocusHandle,
+    current: Option<Slug>,
+    passage: Option<Passage>,
     selected: BTreeSet<Slug>,
     scope: BTreeSet<String>,
     draft: Option<Draft>,
     message: String,
+    narrow: bool,
+    show_scope: bool,
 }
 
 impl Checks {
@@ -106,9 +162,14 @@ impl Checks {
         let project = &ws.read(cx).project;
         let check = project.enabled_check(id).cloned();
         let scenes = project.review_scope(&self.scope()).unwrap_or_default();
-        if let Ok(check) = check && ws.read(cx).open_scene_id().is_some_and(|id| scenes.contains(id)) {
-            window.close_dialog(cx);
-            ws.update(cx, |ws, cx| ws.note_concern(check, window, cx));
+        if let Ok(check) = check
+            && let Some(passage) = self.passage.clone().filter(|p| scenes.contains(&p.scene))
+        {
+            if let Err(error) = passage.validate(ws.read(cx), cx) {
+                self.message = error;
+                return cx.notify();
+            }
+            ws.update(cx, |ws, cx| ws.note_concern(check, passage, window, cx));
         } else {
             self.message = "Select one enabled check and include the open scene in the scope.".into();
             cx.notify();
@@ -121,7 +182,9 @@ impl Checks {
             .label(title)
             .on_click(cx.listener(move |this, checked: &bool, _, cx| {
                 if *checked {
-                    if key == "all" { this.scope.clear(); }
+                    if key == "all" {
+                        this.scope.clear();
+                    }
                     this.scope.remove("all");
                     this.scope.insert(key.clone());
                 } else {
@@ -129,27 +192,40 @@ impl Checks {
                 }
                 this.message.clear();
                 cx.notify();
-            })).into_any_element()
+            }))
+            .into_any_element()
     }
 
     fn targets(&self, ws: &Workspace, cx: &Context<Self>) -> Div {
         let project = &ws.project;
         let mut targets = vec![self.target(0, "all".into(), "Whole project".into(), cx)];
-        if let Some(scene) = ws.open_scene_id() {
-            targets.push(self.target(1, format!("scene:{scene}"), format!("Current · {}", ws.scene_title(scene)), cx));
-        }
+        let name = |id: &Slug| {
+            if self.current.as_ref() == Some(id) {
+                format!("Current · {}", ws.scene_label(id))
+            } else {
+                ws.scene_label(id)
+            }
+        };
         for section in &project.structure.sections {
             let level = if project.manuscript(&section.id).is_some() { "Book" } else { section.level.as_str() };
-            targets.push(self.target(targets.len(), format!("section:{}", section.id),
-                format!("{level} · {}", section.title), cx));
+            targets.push(self.target(
+                targets.len(),
+                format!("section:{}", section.id),
+                format!("{level} · {}", section.title),
+                cx,
+            ));
             for id in &section.scenes {
-                targets.push(self.target(targets.len(), format!("scene:{id}"), format!("    {}", ws.scene_title(id)), cx));
+                targets.push(self.target(targets.len(), format!("scene:{id}"), format!("    {}", name(id)), cx));
             }
         }
         for id in project.unplaced_scenes() {
-            targets.push(self.target(targets.len(), format!("scene:{id}"), format!("Unplaced · {}", ws.scene_title(id)), cx));
+            targets.push(self.target(targets.len(), format!("scene:{id}"), format!("Unplaced · {}", name(id)), cx));
         }
-        v_flex().flex_1().h_full().min_w_0().gap_2()
+        v_flex()
+            .flex_1()
+            .h_full()
+            .min_w_0()
+            .gap_2()
             .child(div().font_semibold().child("Scenes, sections or books"))
             .child(v_flex().id("check-scope").flex_1().min_h_0().gap_1p5().overflow_y_scroll().children(targets))
     }
@@ -160,27 +236,52 @@ impl Checks {
         let duplicate = check.clone();
         let copy = check.text.clone();
         let title = if check.enabled { check.name.clone() } else { format!("{} (disabled)", check.name) };
-        let label = Checkbox::new(("check-choice", ix)).checked(self.selected.contains(&id))
-            .disabled(!check.enabled).label(title).on_click(cx.listener(move |this, checked: &bool, _, cx| {
-                if *checked { this.selected.insert(id.clone()); } else { this.selected.remove(&id); }
+        let label = Checkbox::new(("check-choice", ix))
+            .checked(self.selected.contains(&id))
+            .disabled(!check.enabled)
+            .label(title)
+            .on_click(cx.listener(move |this, checked: &bool, _, cx| {
+                if *checked {
+                    this.selected.insert(id.clone());
+                } else {
+                    this.selected.remove(&id);
+                }
                 this.message.clear();
                 cx.notify();
             }));
-        v_flex().gap_1().pb_2().border_b_1().border_color(cx.theme().border)
+        v_flex()
+            .gap_1()
+            .pb_2()
+            .border_b_1()
+            .border_color(cx.theme().border)
             .child(div().debug_selector(move || format!("check-choice-{ix}")).child(label))
             .child(div().text_xs().text_color(cx.theme().muted_foreground).child(check.id.to_string()))
             .child(div().text_sm().child(check.instructions().trim().to_owned()))
-            .child(h_flex().gap_1().flex_wrap()
-                .child(Button::new(("check-edit", ix)).small().outline().label("Edit")
-                    .on_click(cx.listener(move |this, _, w, cx| this.edit(Some(edit.clone()), true, w, cx))))
-                .child(Button::new(("check-duplicate", ix)).small().ghost().label("Duplicate")
-                    .on_click(cx.listener(move |this, _, w, cx| this.edit(Some(duplicate.clone()), false, w, cx))))
-                .child(Button::new(("check-copy", ix)).small().ghost().label("Copy check")
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
-                        this.message = "Copied. Open Editorial › Checks in another project and choose Paste check.".into();
-                        cx.notify();
-                    }))))
+            .child(
+                h_flex()
+                    .gap_1()
+                    .flex_wrap()
+                    .child(
+                        Button::new(("check-edit", ix))
+                            .small()
+                            .outline()
+                            .label("Edit")
+                            .on_click(cx.listener(move |this, _, w, cx| this.edit(Some(edit.clone()), true, w, cx))),
+                    )
+                    .child(
+                        Button::new(("check-duplicate", ix)).small().ghost().label("Duplicate").on_click(
+                            cx.listener(move |this, _, w, cx| this.edit(Some(duplicate.clone()), false, w, cx)),
+                        ),
+                    )
+                    .child(Button::new(("check-copy", ix)).small().ghost().label("Copy check").on_click(cx.listener(
+                        move |this, _, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
+                            this.message =
+                                "Copied. Open Editorial › Checks in another project and choose Paste check.".into();
+                            cx.notify();
+                        },
+                    ))),
+            )
     }
 
     fn questions(&self, project: &Project, cx: &Context<Self>) -> Div {
@@ -191,16 +292,70 @@ impl Checks {
         for (ix, check) in project.editorial_checks().values().enumerate() {
             rows = rows.child(self.row(ix, check, cx));
         }
-        v_flex().flex_1().h_full().min_w_0().gap_2()
-            .child(h_flex().gap_1().flex_wrap()
-                .child(div().debug_selector(|| "check-new".into()).child(
-                    Button::new("check-new").small().outline().label("New check")
-                        .on_click(cx.listener(|this, _, w, cx| this.edit(None, false, w, cx)))))
-                .child(div().debug_selector(|| "check-paste".into()).child(
-                    Button::new("check-paste").small().ghost().label("Paste check")
-                        .on_click(cx.listener(Self::paste)))))
+        v_flex()
+            .flex_1()
+            .h_full()
+            .min_w_0()
+            .gap_2()
+            .child(
+                h_flex()
+                    .gap_1()
+                    .flex_wrap()
+                    .child(
+                        div().debug_selector(|| "check-new".into()).child(
+                            Button::new("check-new")
+                                .small()
+                                .outline()
+                                .label("New check")
+                                .on_click(cx.listener(|this, _, w, cx| this.edit(None, false, w, cx))),
+                        ),
+                    )
+                    .child(
+                        div().debug_selector(|| "check-paste".into()).child(
+                            Button::new("check-paste")
+                                .small()
+                                .ghost()
+                                .label("Paste check")
+                                .on_click(cx.listener(Self::paste)),
+                        ),
+                    ),
+            )
             .child(rows)
             .child(self.examples(cx))
+    }
+
+    fn choices(&self, ws: &Workspace, cx: &Context<Self>) -> Div {
+        let mut page = v_flex().flex_1().min_h_0().gap_2();
+        if self.narrow {
+            let mut tabs = h_flex().gap_1();
+            for (scope, label) in [(false, "Questions"), (true, "Scope")] {
+                let tab = Button::new(label)
+                    .small()
+                    .label(label)
+                    .when(self.show_scope == scope, |b| b.primary())
+                    .when(self.show_scope != scope, |b| b.ghost())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.show_scope = scope;
+                        cx.notify();
+                    }));
+                tabs = tabs.child(tab);
+            }
+            page = page.child(tabs);
+        }
+        page.child(
+            h_flex()
+                .flex_1()
+                .min_h_0()
+                .gap_5()
+                .when(!self.narrow || !self.show_scope, |row| row.child(self.questions(&ws.project, cx)))
+                .when(!self.narrow || self.show_scope, |row| row.child(self.targets(ws, cx))),
+        )
+    }
+}
+
+impl Focusable for Checks {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
     }
 }
 
@@ -211,23 +366,89 @@ impl Render for Checks {
         let body = if let Some(draft) = &self.draft {
             self.form(draft, cx)
         } else {
-            let summary = ws.project.review_scope(&self.scope()).map(|ids| ws.project.review_summary(&ids))
-                .unwrap_or_else(|e| e.to_string());
-            v_flex().size_full().gap_2()
-                .child(h_flex().flex_1().min_h_0().gap_5().child(self.questions(&ws.project, cx)).child(self.targets(ws, cx)))
+            let summary = ws
+                .project
+                .review_scope(&self.scope())
+                .map(|ids| {
+                    if let [scene] = ids.as_slice() {
+                        format!("{} · {}", ws.project.review_summary(&ids), ws.scene_label(scene))
+                    } else {
+                        ws.project.review_summary(&ids)
+                    }
+                })
+                .unwrap_or_else(|e| {
+                    if self.scope.is_empty() { "Choose a scope for the review.".into() } else { e.to_string() }
+                });
+            v_flex()
+                .size_full()
+                .gap_2()
+                .child(self.choices(ws, cx))
                 .child(div().text_sm().font_semibold().child(summary))
-                .child(div().text_xs().child("The brief includes standing instructions and the style sheet. Nothing is sent."))
-                .child(h_flex().gap_2().flex_wrap()
-                    .child(Button::new("checks-close").small().ghost().label("Close").on_click(|_, window, cx| window.close_dialog(cx)))
-                    .child(div().flex_1())
-                    .child(div().debug_selector(|| "check-finding".into()).child(
-                        Button::new("check-finding").small().outline().label("Add finding from selection…")
-                            .disabled(self.selected.len() != 1).on_click(cx.listener(Self::finding))))
-                    .child(div().debug_selector(|| "copy-brief".into()).child(
-                        Button::new("copy-brief").small().primary().label("Copy brief")
-                            .disabled(self.selected.is_empty() || self.scope.is_empty()).on_click(cx.listener(Self::copy_brief)))))
+                .child(div().text_xs().child("The brief includes saved guidance. Nothing is sent."))
+                .when_some(self.passage.as_ref(), |panel, p| {
+                    panel.child(div().text_sm().child(p.validate(ws, cx).map_or_else(
+                        |error| error,
+                        |()| {
+                            format!(
+                                "{} · “{}”",
+                                ws.scene_label(&p.scene),
+                                crate::editor::annotations::excerpt(&p.quote, 64)
+                            )
+                        },
+                    )))
+                })
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .flex_wrap()
+                        .child(div().flex_1())
+                        .child(
+                            div().debug_selector(|| "check-finding".into()).child(
+                                Button::new("check-finding")
+                                    .small()
+                                    .outline()
+                                    .label(if self.narrow { "Add finding…" } else { "Add finding from selection…" })
+                                    .tooltip("Select a passage in a scene before opening Checks")
+                                    .disabled(self.selected.len() != 1 || self.passage.is_none())
+                                    .on_click(cx.listener(Self::finding)),
+                            ),
+                        )
+                        .child(
+                            div().debug_selector(|| "copy-brief".into()).child(
+                                Button::new("copy-brief")
+                                    .small()
+                                    .primary()
+                                    .label("Copy brief")
+                                    .disabled(self.selected.is_empty() || self.scope.is_empty())
+                                    .on_click(cx.listener(Self::copy_brief)),
+                            ),
+                        ),
+                )
         };
-        v_flex().size_full().gap_2().child(div().flex_1().min_h_0().child(body))
+        let (view, narrow) = (cx.entity().downgrade(), self.narrow);
+        let measure = canvas(
+            move |bounds, _, cx| {
+                let compact = bounds.size.width < px(500.);
+                if compact != narrow {
+                    cx.defer(move |cx| {
+                        // The pane may have closed before its next frame.
+                        view.update(cx, |v, cx| {
+                            v.narrow = compact;
+                            cx.notify();
+                        })
+                        .ok();
+                    });
+                }
+            },
+            |_, (), _, _| (),
+        );
+        v_flex()
+            .track_focus(&self.focus)
+            .relative()
+            .size_full()
+            .gap_2()
+            .child(measure.absolute().size_full())
+            .child(div().flex_1().min_h_0().child(body))
             .when(!self.message.is_empty(), |panel| panel.child(div().text_sm().child(self.message.clone())))
     }
 }

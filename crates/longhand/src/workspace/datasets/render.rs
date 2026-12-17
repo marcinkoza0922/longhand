@@ -41,8 +41,7 @@ impl Browser {
                 .on_click(cx.listener(|view, _, w, cx| view.source(w, cx))))
             .child(Button::new("dataset-scope").small().outline().label(scope.to_owned())
                 .on_click(cx.listener(|view, _, w, cx| view.scope(w, cx))))
-            .child(Button::new("dataset-cols").small().outline().label("Columns")
-                .on_click(cx.listener(|view, _, w, cx| view.columns(w, cx))))
+            .child(self.columns_button(cx))
             .child(Button::new("dataset-filter").small().outline().label("Add filter")
                 .on_click(cx.listener(|view, _, w, cx| view.filter(w, cx))))
             .child(Button::new("dataset-group").small().outline().label("Group by")
@@ -205,7 +204,7 @@ impl Render for Browser {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let controls = self.toolbar(cx);
         let conditions = self.conditions(cx);
-        let mut body = v_flex().size_full().gap_2().text_sm();
+        let mut body = v_flex().track_focus(&self.focus).size_full().gap_2().text_sm();
         if let Some(d) = &self.custom {
             body = body.child(self.design_bar(cx));
             if d.review.is_none() && d.raw.is_none() { body = body.child(controls); }

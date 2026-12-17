@@ -9,11 +9,9 @@ use gpui_kit::*;
 
 use super::blocks::{Block, BlockKind};
 use super::{CONTEXT, ReadingView, Row};
-use crate::binder::ManuscriptView;
 use crate::editor::{paragraph_spacing, prose_column_width, prose_font, prose_size, style_for};
 use crate::manuscript::cards::words;
 use crate::story::toolbar::header;
-use crate::view_switcher::view_title;
 
 /// As wide as the editor's, each side of the text.
 const PADDING: f32 = crate::editor::TEXT_PADDING;
@@ -189,7 +187,6 @@ impl Render for ReadingView {
             .child(
                 header(cx)
                     .items_center()
-                    .child(view_title(self.switcher.as_ref(), ManuscriptView::Reading))
                     .child(Button::new("reader-mode").small().label("Reader mode")
                         .on_click(|_, window, cx| window.dispatch_action(crate::workspace::reader::ReaderMode.boxed_clone(), cx)))
                     .child(div().min_w_0().truncate().text_sm().child(self.title.clone()))

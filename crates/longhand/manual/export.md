@@ -10,6 +10,11 @@ Your novel lives in the project as plain text, one file per scene. When it's tim
 set its options and check the preview. **Export…** in the dialog (or
 `Enter`) asks where to save the file.
 
+The options and preview scroll independently. The top of the preview
+shows the selected book, chapters, scenes, exported word count, filters
+and exclusions. In a smaller window, choose a format by file extension
+above **Options** and scroll down for **Save snapshot**.
+
 - The first time, it opens in the project's `exports/` folder. After that, it opens in the folder you exported to last.
 - The file is named after the novel's title, such as `Harbour.docx`. If you type a name without the extension, Longhand adds it, and asks before replacing a file that already has that name.
 

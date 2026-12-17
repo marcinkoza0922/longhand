@@ -20,7 +20,7 @@ pub use catalogue::{Column, Description, Type, describe};
 
 const MAX_ROWS: usize = 100_000;
 pub const MAX_PAGE: usize = 200;
-const MAX_COLUMNS: usize = 64;
+pub const MAX_COLUMNS: usize = 64;
 
 /// Load in the background without writing a file, even for the first query.
 pub fn preview_saved(root: &std::path::Path, request: &Query, page: &Page)

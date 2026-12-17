@@ -1,20 +1,19 @@
-//! Shared planning controls, the filter picker and the gaps between matches.
-
-use std::collections::BTreeMap;
+//! Shared planning controls, the filter dropdown and the gaps between matches.
 
 use gpui_kit::component::button::Button;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu};
 use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::fields::FieldKind;
 
 use super::cards::{new_scene_button, words};
+use super::dropdown::{Dropdown, Host, Kind, Row};
 use super::model::custom::Condition;
 use super::model::{Filters, Gap, Heading, Manuscript};
 use super::{ClearFilters, FilterScenes, ToggleThreadLegend};
 use crate::binder::BinderRef;
 use crate::inspector::STATUSES;
-use crate::picker::{Picker, PickerItem, Section};
 use crate::story::StoryEvent;
 use crate::story::colors::thread_color;
 
@@ -39,37 +38,28 @@ pub(super) fn gap(gap: Gap, cx: &App) -> Div {
 }
 
 /// What a choice will show, with the other filters left in place.
-#[derive(Default)]
-struct Choices {
-    items: Vec<PickerItem>,
-    filters: Vec<Filters>,
-    sections: Vec<Section>,
-    prompts: BTreeMap<usize, String>,
+#[derive(Clone)]
+enum Filter {
+    Apply(Filters),
+    Prompt(String),
 }
 
+#[derive(Default)]
+struct Choices(Vec<Row<Filter>>);
+
 impl Choices {
-    fn add(&mut self, section: &str, item: PickerItem, filters: Filters, active: bool) {
-        if self.sections.last().is_none_or(|group| group.heading != section) {
-            self.sections.push(Section { heading: section.to_owned().into(), items: Vec::new() });
-        }
-        if let Some(group) = self.sections.last_mut() {
-            group.items.push(self.items.len());
-        }
-        self.items.push(if active { item.keys(Some("✓ Remove".into())) } else { item });
-        self.filters.push(filters);
+    fn add(&mut self, section: &str, name: impl Into<String>, key: &str, filters: Filters, active: bool) {
+        let mut row = Row::new(name, Filter::Apply(filters)).checked(active);
+        row.detail = section.into();
+        row.key = key.into();
+        row.separator = self.0.last().is_some_and(|last| last.detail != row.detail);
+        self.0.push(row);
     }
 }
 
 impl Manuscript {
     fn field_choices(&self, choices: &mut Choices) {
         let current = &self.planning.filters;
-        for (id, condition) in &current.custom {
-            let field = self.fields.iter().find(|f| f.id == *id);
-            let label = field.map_or_else(|| format!("{id} is missing. Clear its filter"), |f| f.label(condition));
-            let mut next = current.clone();
-            next.custom.remove(id);
-            choices.add("Active field filters", PickerItem::new(label), next, true);
-        }
         for field in &self.fields {
             let active = current.custom.get(&field.id);
             let change = |condition: Option<Condition>| {
@@ -82,17 +72,17 @@ impl Manuscript {
                 next
             };
             let missing = active == Some(&Condition::Missing);
-            let item = PickerItem::new("Missing").detail(field.name.clone());
-            choices.add(&field.name, item, change((!missing).then_some(Condition::Missing)), missing);
+            choices.add(&field.name, "Missing", &field.id, change((!missing).then_some(Condition::Missing)), missing);
             let prompt = match field.kind {
                 FieldKind::Number | FieldKind::Date => Some("Range…"),
                 FieldKind::Text | FieldKind::Longtext | FieldKind::List => Some("Contains…"),
                 FieldKind::Enum | FieldKind::Bool | FieldKind::Ref | FieldKind::Scene | FieldKind::Section => None,
             };
             if let Some(prompt) = prompt {
-                choices.prompts.insert(choices.items.len(), field.id.clone());
-                let item = PickerItem::new(prompt).detail(field.name.clone()).keys(Some("Preview".into()));
-                choices.add(&field.name, item, current.clone(), false);
+                let mut row = Row::new(prompt, Filter::Prompt(field.id.clone()));
+                row.detail.clone_from(&field.name);
+                row.hint = "Preview".into();
+                choices.0.push(row);
             }
             for (value, label) in &field.choices {
                 let mut values = match active {
@@ -109,8 +99,7 @@ impl Manuscript {
                     values.push(value.clone());
                 }
                 let next = change((!values.is_empty()).then_some(Condition::Any(values)));
-                let item = PickerItem::new(label.clone()).detail(format!("{} · {value}", field.name));
-                choices.add(&field.name, item, next, selected);
+                choices.add(&field.name, label.clone(), value, next, selected);
             }
         }
     }
@@ -119,12 +108,9 @@ impl Manuscript {
     fn choices(&self) -> Choices {
         let mut choices = Choices::default();
         let current = &self.planning.filters;
-        if current.active() {
-            choices.add("Scenes", PickerItem::new("Clear filters"), Filters::default(), false);
-        }
         let mut next = current.clone();
         next.missing_synopsis = !current.missing_synopsis;
-        choices.add("Scenes", PickerItem::new("Missing synopsis"), next, current.missing_synopsis);
+        choices.add("", "Missing synopsis", "", next, current.missing_synopsis);
         let mut povs = self.povs();
         // After the last scene using this POV or thread changes, the writer
         // can still remove just that filter.
@@ -135,90 +121,100 @@ impl Manuscript {
             let mut next = current.clone();
             let active = current.pov.as_ref() == Some(id);
             next.pov = (!active).then(|| id.clone());
-            choices.add("POV", PickerItem::new(name.to_owned()).detail(format!("POV · {id}")), next, active);
+            choices.add("POV", name, id.as_str(), next, active);
         }
         let threads = self.threads();
         if let Some(id) = &current.thread
             && !threads.contains_key(id)
         {
             let next = Filters { thread: None, ..current.clone() };
-            choices.add("Thread", PickerItem::new(id.to_string()).detail("Thread"), next, true);
+            choices.add("Thread", id.to_string(), "", next, true);
         }
         for (id, thread) in threads {
             let mut next = current.clone();
             next.toggle_thread(id);
-            let item = PickerItem::new(thread.title.clone()).detail(format!("Thread · {id}"));
-            choices.add("Thread", item, next, current.thread.as_ref() == Some(id));
+            choices.add("Thread", thread.title.clone(), id.as_str(), next, current.thread.as_ref() == Some(id));
         }
         for status in STATUSES {
             let mut next = current.clone();
             let active = current.status == Some(status);
             next.status = (!active).then_some(status);
-            choices.add("Status", PickerItem::new(status.label()).detail("Status"), next, active);
+            choices.add("Status", status.label(), "", next, active);
         }
         self.field_choices(&mut choices);
         // Show the result of adding or replacing a filter before it's picked.
-        for (item, filters) in choices.items.iter_mut().zip(&choices.filters) {
-            if item.keys.is_none() {
+        for row in &mut choices.0 {
+            if let Filter::Apply(filters) = &row.action {
                 let count = self.scenes.iter().filter(|scene| filters.matches(scene)).count();
-                item.keys = Some(scene_count(count).into());
+                row.hint = if row.checked == Some(true) { format!("{count} if cleared") } else { scene_count(count) };
             }
         }
         choices
     }
 
-    pub(super) fn pick_filter<V: EventEmitter<StoryEvent>>(&self, window: &mut Window, cx: &mut Context<V>) {
-        let Choices { items, filters, sections, prompts } = self.choices();
-        let view = cx.entity().downgrade();
-        let pick = move |ix: usize, _: &mut Window, cx: &mut App| {
-            let Some(filters) = filters.get(ix).cloned() else { return };
-            // The view may have closed with the window.
-            let event = match prompts.get(&ix) {
-                Some(id) => StoryEvent::FilterField(id.clone()),
-                None => StoryEvent::FilterScenes(filters),
-            };
-            view.update(cx, |_, cx| cx.emit(event)).ok();
-        };
-        Picker::open("Filter scenes by POV, thread, status, synopsis or planning field…", items, pick, window, cx)
-            .update(cx, |picker, _| {
-                picker.set_sections(sections);
-                picker.set_help("planning.md#filtering-scenes");
-            });
+    pub(super) fn filter_menu<V: Host + EventEmitter<StoryEvent>>(
+        &self,
+        menu: &Dropdown,
+        cx: &mut Context<V>,
+    ) -> AnyElement {
+        let n = self.scenes.iter().filter(|scene| self.planning.filters.matches(scene)).count();
+        let title = format!("{} · One POV, thread and status each", scene_count(n));
+        menu.render(
+            Some(title),
+            self.choices().0,
+            |this, choice, window, cx| match choice {
+                Filter::Apply(filters) => cx.emit(StoryEvent::FilterScenes(filters)),
+                Filter::Prompt(id) => {
+                    this.dismiss(window, cx);
+                    cx.emit(StoryEvent::FilterField(id));
+                }
+            },
+            cx,
+        )
     }
 
-    fn summary(&self) -> String {
+    fn active_filters(&self) -> Vec<(String, Filters)> {
         let filters = &self.planning.filters;
         let mut names = Vec::new();
         if let Some(id) = &filters.pov {
             let name = self.povs().get(id).copied().unwrap_or(id.as_str());
-            names.push(format!("POV {name}"));
+            names.push((format!("POV {name}"), Filters { pov: None, ..filters.clone() }));
         }
         if let Some(id) = &filters.thread {
             let title = self.threads().get(id).map_or(id.as_str(), |thread| &thread.title);
-            names.push(format!("Thread “{title}”"));
+            names.push((format!("Thread “{title}”"), Filters { thread: None, ..filters.clone() }));
         }
         if let Some(status) = filters.status {
-            names.push(status.label().to_owned());
+            names.push((status.label().to_owned(), Filters { status: None, ..filters.clone() }));
         }
         if filters.missing_synopsis {
-            names.push("Missing synopsis".to_owned());
+            names.push(("Missing synopsis".to_owned(), Filters { missing_synopsis: false, ..filters.clone() }));
         }
         for (id, condition) in &filters.custom {
             let field = self.fields.iter().find(|f| f.id == *id);
-            names.push(field.map_or_else(|| format!("{id} is missing. Clear its filter"), |f| f.label(condition)));
+            let mut next = filters.clone();
+            next.custom.remove(id);
+            names.push((
+                field.map_or_else(|| format!("{id} is missing. Clear its filter"), |f| f.label(condition)),
+                next,
+            ));
         }
-        names.join(" · ")
+        names
     }
 
     /// Keep the result count and Clear within reach even in a narrow pane.
-    pub(super) fn filter_bar(&self, focus: &FocusHandle, cx: &App) -> Option<AnyElement> {
+    fn filter_bar<V: EventEmitter<StoryEvent> + Focusable>(
+        &self,
+        focus: &FocusHandle,
+        cx: &mut Context<V>,
+    ) -> Option<AnyElement> {
         let filters = &self.planning.filters;
         if !filters.active() {
             return None;
         }
         let n = self.scenes.iter().filter(|scene| filters.matches(scene)).count();
         let count = if n == 0 { "No matches".to_owned() } else { format!("{n} of {}", scene_count(self.scenes.len())) };
-        let summary = self.summary();
+        let hover = cx.theme().list_hover;
         Some(
             h_flex()
                 .debug_selector(move || format!("planning-matches-{n}"))
@@ -232,14 +228,36 @@ impl Manuscript {
                 .text_xs()
                 .child(div().flex_none().child(count))
                 .child(
-                    div()
+                    h_flex()
                         .id("filter-summary")
                         .flex_1()
                         .min_w_0()
-                        .truncate()
-                        .text_color(cx.theme().muted_foreground)
-                        .tooltip(crate::keys::tip(summary.clone()))
-                        .child(summary),
+                        .max_h(px(72.))
+                        .flex_wrap()
+                        .overflow_y_scroll()
+                        .gap_1()
+                        .children(self.active_filters().into_iter().enumerate().map(|(ix, (label, next))| {
+                            let name = label.clone();
+                            h_flex()
+                                .id(("remove-filter", ix))
+                                .debug_selector(move || format!("remove-filter-{name}"))
+                                .flex_none()
+                                .max_w_full()
+                                .gap_1()
+                                .px_1p5()
+                                .py_0p5()
+                                .rounded_sm()
+                                .bg(cx.theme().list_active)
+                                .cursor_pointer()
+                                .hover(|s| s.bg(hover))
+                                .tooltip(crate::keys::tip(format!("Remove filter · {label}")))
+                                .child(div().max_w(px(160.)).truncate().child(label))
+                                .child("×")
+                                .on_click(cx.listener(move |view, _, window, cx| {
+                                    view.focus_handle(cx).focus(window, cx);
+                                    cx.emit(StoryEvent::FilterScenes(next.clone()));
+                                }))
+                        })),
                 )
                 .child(button("clear-filters", "Clear", "Clear all scene filters", ClearFilters, false, focus, cx))
                 .into_any_element(),
@@ -306,6 +324,7 @@ fn button(
         .xsmall()
         .outline()
         .selected(selected)
+        .dropdown_caret(matches!(id, "filter-scenes" | "columns" | "card-details"))
         .label(label)
         .tooltip(crate::keys::tooltip(tip, &action, cx))
         .on_click(move |_, window, cx| {
@@ -315,47 +334,67 @@ fn button(
     div().debug_selector(move || id.into()).flex_none().child(button).into_any_element()
 }
 
-pub(super) fn header<V: EventEmitter<StoryEvent> + Focusable>(
-    title: AnyElement,
-    book: &Manuscript,
-    compact: Option<bool>,
-    legend: bool,
-    focus: &FocusHandle,
-    cx: &mut Context<V>,
-) -> Div {
-    let layout = match compact {
-        Some(on) => button("compact", "Compact", "Toggle compact cards", super::ToggleCompactCards, on, focus, cx),
-        None => button("columns", "Columns…", "Choose outline columns", super::ChooseColumns, false, focus, cx),
-    };
-    v_flex()
-        .flex_none()
-        .w_full()
-        .child(
-            crate::story::toolbar::header(cx)
-                .child(title)
-                .children(
-                    book.scope.clone().map(|scope| div().min_w_0().max_w(px(185.)).truncate().text_sm().child(scope)),
-                )
-                .child(new_scene_button(focus, cx))
-                .child(button(
-                    "filter-scenes",
-                    "Filter…",
-                    "Filter scenes",
-                    FilterScenes,
-                    book.planning.filters.active(),
-                    focus,
-                    cx,
-                ))
-                .child(layout)
-                .when(compact.is_some() && book.fields.iter().any(|f| f.scene), |bar| {
-                    bar.child(button(
-                        "card-details",
-                        "Card details…",
-                        "Choose fields on cards",
-                        super::ChooseCardDetails,
-                        false,
-                        focus,
-                        cx,
+pub(super) struct Header {
+    pub width: Pixels,
+    pub compact: Option<bool>,
+    pub legend: bool,
+    pub popup: Option<(Kind, AnyElement)>,
+}
+
+impl Header {
+    pub(super) fn render<V: EventEmitter<StoryEvent> + Focusable>(
+        self,
+        book: &Manuscript,
+        focus: &FocusHandle,
+        cx: &mut Context<V>,
+    ) -> Div {
+        let Self { width, compact, legend, mut popup } = self;
+        let details = compact.is_some();
+        let narrow = width < px(if details { 500. } else { 380. });
+        let small = width < px(345.);
+        let mut attach = |button: AnyElement, kind: Kind| {
+            let menu = popup.take_if(|(k, _)| *k == kind);
+            div().relative().flex_none().child(button).children(menu.map(|(_, menu)| menu)).into_any_element()
+        };
+        let filter = attach(
+            button("filter-scenes", "Filter", "Filter scenes", FilterScenes, book.planning.filters.active(), focus, cx),
+            Kind::Filters,
+        );
+        let layout = match compact {
+            Some(on) => button("compact", "Compact", "Toggle compact cards", super::ToggleCompactCards, on, focus, cx),
+            None => attach(
+                button("columns", "Columns", "Choose outline columns", super::ChooseColumns, false, focus, cx),
+                Kind::Columns,
+            ),
+        };
+        let extras = if narrow {
+            let context = focus.clone();
+            let more =
+                Button::new("planning-more").xsmall().outline().label("More").dropdown_caret(true).dropdown_menu(
+                    move |menu: PopupMenu, _, _| {
+                        menu.action_context(context.clone())
+                            .when(small, |m| m.menu("New scene", Box::new(crate::workspace::NewScene)))
+                            .when(details, |m| m.menu("Card details", Box::new(super::ChooseCardDetails)))
+                            .menu_with_check("Thread legend", legend, Box::new(ToggleThreadLegend))
+                    },
+                );
+            attach(more.into_any_element(), Kind::Details)
+        } else {
+            h_flex()
+                .flex_none()
+                .gap_2()
+                .when(details, |this| {
+                    this.child(attach(
+                        button(
+                            "card-details",
+                            "Card details",
+                            "Choose fields on cards",
+                            super::ChooseCardDetails,
+                            false,
+                            focus,
+                            cx,
+                        ),
+                        Kind::Details,
                     ))
                 })
                 .child(button(
@@ -366,10 +405,35 @@ pub(super) fn header<V: EventEmitter<StoryEvent> + Focusable>(
                     legend,
                     focus,
                     cx,
-                )),
-        )
-        .children(book.filter_bar(focus, cx))
-        .when(legend, |this| this.child(book.legend(cx)))
+                ))
+                .into_any_element()
+        };
+        v_flex()
+            .flex_none()
+            .w_full()
+            .child(
+                h_flex()
+                    .flex_none()
+                    .flex_wrap()
+                    .w_full()
+                    .px_2()
+                    .py_1p5()
+                    .gap_1p5()
+                    .border_b_1()
+                    .border_color(cx.theme().border)
+                    .children(
+                        book.scope
+                            .clone()
+                            .map(|scope| div().min_w_0().max_w(px(185.)).truncate().text_sm().child(scope)),
+                    )
+                    .when(!small, |this| this.child(new_scene_button(focus, cx)))
+                    .child(filter)
+                    .child(layout)
+                    .child(extras),
+            )
+            .children(book.filter_bar(focus, cx))
+            .when(legend, |this| this.child(book.legend(cx)))
+    }
 }
 
 /// Section answers stay below the heading even when the card grid narrows.

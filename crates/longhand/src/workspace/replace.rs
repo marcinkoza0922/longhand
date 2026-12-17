@@ -32,7 +32,7 @@ impl Changed {
             DocRef::Scene(_) => self.scenes = true,
             DocRef::Entity(_) => self.codex = true,
             DocRef::Event(_) | DocRef::Fact(_) | DocRef::Thread(_) => self.story = true,
-            DocRef::Note(_) | DocRef::Section(_) => {}
+            DocRef::Note(_) | DocRef::Section(_) | DocRef::Guide(_) => {}
         }
     }
 }
@@ -54,6 +54,9 @@ impl Workspace {
         else {
             return;
         };
+        if matches!(doc, DocRef::Guide(_)) {
+            return self.report("Open the editorial document to edit it.".into(), cx);
+        }
         // The match as the document is now (the results may be stale).
         let corpus = self.search_corpus(scope, cx);
         let text = corpus.doc(&doc).and_then(|d| d.text(&field)).unwrap_or_default();
@@ -84,20 +87,24 @@ impl Workspace {
         }
         let Ok(Some(query)) = panel.compiled(cx) else { return };
         let results = panel.results().clone();
-        if results.total == 0 {
-            return self.report("Nothing to replace.".into(), cx);
+        let editable = results.total - results.guide_matches;
+        if editable == 0 || panel.scope() == search::Scope::Editorial {
+            return self.report("No editable matches.".into(), cx);
         }
         let all_scenes = results.docs.iter().all(|d| matches!(d.doc, DocRef::Scene(_)));
-        let count = short_count(results.total, results.total_docs, all_scenes);
-        let matches = if results.total == 1 { "match" } else { "matches" };
+        let count = short_count(editable, results.total_docs - results.guide_docs, all_scenes);
+        let matches = if editable == 1 { "match" } else { "matches" };
         let (count, rest) = count.split_once(" in ").unwrap_or((&count, ""));
         let title = format!("Replace {count} {matches} in {rest}?");
-        let description = format!(
-            "“{}” becomes “{}”. Everything is saved and checkpointed as one commit, which History can show and \
-             restore; in the open document, it is also one step to undo.",
+        let mut description = format!(
+            "“{}” becomes “{}”. Longhand saves the changes together in History. You can also undo the changes \
+             in the open document in one step.",
             query.pattern(),
             panel.replacement(cx)
         );
+        if results.guide_matches > 0 {
+            description.push_str(" Editorial guidance stays unchanged.");
+        }
         let this = cx.entity().downgrade();
         window.open_alert_dialog(cx, move |alert, _, _| {
             let this = this.clone();
@@ -113,6 +120,9 @@ impl Workspace {
     /// Replace every match in the search's scope, save, and commit it as
     /// one checkpoint ("Replace “Calder” with “Kader”: 42 in 17 scenes").
     pub(super) fn replace_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.search.panel.read(cx).scope() == search::Scope::Editorial {
+            return self.report("Open the editorial document to edit it.".into(), cx);
+        }
         if self.search.panel.read(cx).scope() == search::Scope::Planning {
             return self.report("Open a match to edit its planning field.".into(), cx);
         }

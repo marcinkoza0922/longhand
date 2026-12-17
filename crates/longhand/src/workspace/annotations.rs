@@ -82,7 +82,7 @@ impl Workspace {
             | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
-            | Doc::Research(_) | Doc::Manual(_)
+            | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)

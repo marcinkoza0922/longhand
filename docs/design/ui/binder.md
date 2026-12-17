@@ -5,6 +5,17 @@ palette. Milestone 18 added two ways that need none of these to be known:
 a **+** on what can hold something, and dragging. What the binder lists is
 in [its sections](../sections/README.md).
 
+The tree always needs a visible row that supports the command. A group
+or empty result cannot pass a move, rename, ID change or deletion to an
+open document. A right-click menu resolves its own row by ID again when
+the writer chooses a command. Opening the menu leaves navigation alone.
+
+Typing a filter highlights a match without previewing it. Enter takes
+the keyboard to the results when there are any. Ctrl+Enter opens a
+match in the other pane. With no matches, show **Clear filter** and
+leave focus in the filter. If Undo restores a hidden row, offer to
+reveal it by clearing the filter.
+
 ## "+"
 
 - **On a row** that can hold something: Manuscript, its sections, the

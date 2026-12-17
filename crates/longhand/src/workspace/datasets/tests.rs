@@ -105,3 +105,71 @@ fn chart_preview_table_drill_down_and_back(cx: &mut TestAppContext) {
     assert_ne!(reopened.entity_id(), dialog.entity_id());
     reopened.read_with(cx, |b, _| assert_eq!(b.custom.as_ref().unwrap().selected, Some(1)));
 }
+
+#[gpui::test]
+fn grouped_columns_offer_only_group_keys_and_keep_the_measure(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let p = sample::create(dir.path()).unwrap();
+    let (ws, cx) = open_with_root(cx, p.root(), UiStateStore::none());
+    cx.simulate_resize(size(px(1280.), px(900.)));
+    cx.dispatch_action(OpenDatasets);
+    cx.run_until_parked();
+    let dialog = ws.read_with(cx, |ws, _| ws.story_doc.datasets.as_ref().unwrap().upgrade().unwrap());
+    for field in ["POV", "Status"] {
+        press("dataset-group", cx);
+        cx.simulate_input(field);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+    }
+    press("dataset-columns", cx);
+    assert!(cx.debug_bounds("planning-choice-Title").is_none());
+    press("planning-choice-Status", cx);
+    press("planning-choice-POV", cx);
+    dialog.read_with(cx, |d, _| {
+        let table = d.result.as_ref().unwrap().as_ref().unwrap();
+        assert_eq!(d.query.columns, ["pov"], "the last group key stays checked");
+        assert_eq!(table.columns.iter().map(|c| c.key.as_str()).collect::<Vec<_>>(), ["pov", "value"]);
+    });
+    press("planning-choice-Show all columns", cx);
+    dialog.read_with(cx, |d, _| {
+        let table = d.result.as_ref().unwrap().as_ref().unwrap();
+        assert_eq!(table.columns.len(), 3);
+        assert!(d.query.columns.is_empty());
+    });
+}
+
+#[gpui::test]
+fn dataset_columns_change_one_at_a_time_after_show_all(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let p = sample::create(dir.path()).unwrap();
+    let (ws, cx) = open_with_root(cx, p.root(), UiStateStore::none());
+    cx.simulate_resize(size(px(1280.), px(900.)));
+    cx.dispatch_action(OpenDatasets);
+    cx.run_until_parked();
+    let dialog = ws.read_with(cx, |ws, _| ws.story_doc.datasets.as_ref().unwrap().upgrade().unwrap());
+    press("dataset-columns", cx);
+    cx.simulate_input("show all");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("planning-choice-Show all columns").is_some());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let count = dialog.read_with(cx, |d, _| {
+        assert!(d.query.columns.is_empty());
+        d.result.as_ref().unwrap().as_ref().unwrap().columns.len()
+    });
+    cx.simulate_input("pov");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    dialog.read_with(cx, |d, _| {
+        assert!(d.columns_menu.is_some());
+        assert_eq!(d.query.columns.len(), count - 1);
+        assert!(!d.query.columns.iter().any(|key| key == "pov"));
+    });
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("dataset-rows").is_some());
+    assert!(cx.debug_bounds("planning-dropdown").is_none());
+}

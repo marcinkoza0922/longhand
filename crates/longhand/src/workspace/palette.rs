@@ -125,10 +125,8 @@ impl Workspace {
                 (self.pane.reading.is_some(), "while editing a scene in Read")
             }
             "workspace::UndoBinder" => (!self.binder_undo.is_empty(), "after moving or deleting a binder item"),
-            "workspace::RenameItem" | "workspace::DeleteItem" => {
-                let finding = |item: &BinderRef| name == "workspace::DeleteItem" && matches!(item, BinderRef::Finding(_));
-                (target().is_some_and(|item| self.can_be_renamed(&item) || finding(&item)), "on an item of the binder")
-            }
+            "workspace::RenameItem" => (target().is_some_and(|item| self.can_be_renamed(&item)), "on a named binder item"),
+            "workspace::DeleteItem" => (target().is_some_and(|item| self.can_delete(&item)), "on a deletable binder item"),
             "workspace::ChangeTemplate" => (self.template_target(cx).is_some(), "on a chapter or scene"),
             "workspace::ChangeItemId" => {
                 let has_id = |item: &BinderRef| {
@@ -205,6 +203,7 @@ impl Workspace {
                 (self.has_search_results(cx), "after a search in Find in Project")
             }
             "workspace::FocusEditor" => (self.pane.open.is_some(), "with something open"),
+            "workspace::SplitPane" => (self.pane.open.is_some(), "with a document open"),
             "workspace::ClosePane" | "workspace::FocusOtherPane" => {
                 (self.beside.is_some(), "with two panes side by side")
             }
@@ -231,6 +230,11 @@ impl Workspace {
         })
     }
 
+    pub(super) fn can_delete(&self, item: &BinderRef) -> bool {
+        matches!(item, BinderRef::Finding(_))
+            || (self.can_be_renamed(item) && !matches!(item, BinderRef::EntityGroup { .. }))
+    }
+
     /// Whether an item of the binder is the writer's, with a name to change
     /// and a file or a place to delete, rather than one of its fixed rows.
     fn can_be_renamed(&self, item: &BinderRef) -> bool {
@@ -247,6 +251,7 @@ impl Workspace {
             | BinderRef::NoteFolder(_) => true,
             BinderRef::Calendar(id) => self.project.calendar_text(id).is_some(),
             BinderRef::Group(_)
+            | BinderRef::Editorial(_)
             | BinderRef::Research(_)
             | BinderRef::ResearchFolder(_)
             | BinderRef::Story

@@ -76,17 +76,18 @@ Longhand remembers which panels were shown, and their sizes, the next time you o
 ### Two documents side by side
 <!-- keywords: split view, splits, two panes, second pane, beside, tabs, look up a character while writing -->
 
-The editor area can show two documents beside each other: a scene and the character you are writing about, two scenes, the timeline and a scene. There are several ways to open something in the second pane:
+Choose **Split pane** above your first scene. Pick **Corkboard**, **Outline** or **Style sheet** to open it on the right, with the scene still on the left. **Choose document…** searches by name. You can also use **View › Split Pane…**.
 
-- right-click it in the binder and choose **Open to the side**, or press {workspace::OpenToSide} on it;
-- press {picker::PickToSide} instead of `Enter` in a [picker](keyboard.md#pickers), such as **Go to anything…**;
-- with the cursor on a name in your prose, press {scene_editor::GoToEntityToSide}, or hold `Ctrl` as you click its card.
+You can open a particular item directly in the other pane.
 
-**Open to the side** on the document that is open moves it to the other pane, and this one goes back to what you had open before.
+- Right-click the item in the binder and choose **Open in right pane** or **Open in left pane**. Cancelling leaves the current page in place.
+- Press {workspace::OpenToSide} on a binder row. If you're previewing the item with the arrow keys, the previous page comes back beside it. On the current document you can choose what to put beside it.
+- Press {picker::PickToSide} instead of `Enter` in a [picker](keyboard.md#pickers), such as **Go to anything…**.
+- With the cursor on a name in your prose, press {scene_editor::GoToEntityToSide}, or hold `Ctrl` as you click its card.
 
 The pane you are in leads: the binder, the inspector and the status bar are about its document, and whatever you open next opens there. The title of the other one is muted. Go to the other pane with a click or {workspace::FocusOtherPane}, and drag the line between them to give one more room. {workspace::ClosePane}, or the **×** beside a title, closes a pane; its document stays as you left it.
 
-A document is open in one pane at a time, so opening it again takes you to the pane it is in. A window too narrow for two panes, and [focus mode](appearance.md#focus-mode), show the one you are in. Longhand remembers both the next time you open the project.
+A document is open in one pane at a time, so opening it again takes you to its pane. In a narrow window, click either title to switch. **Show side by side** temporarily folds the sidebars away when that makes room for both documents. Widen the window or click a sidebar to bring it back. [Focus mode](appearance.md#focus-mode) shows only the active document. Longhand remembers both documents when you reopen the project.
 
 ### Back and forward
 <!-- keywords: go back, return, previous, history, navigation, mouse buttons, where was I -->

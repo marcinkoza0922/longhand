@@ -7,7 +7,7 @@ use longhand_core::note::NotePath;
 use longhand_core::story::{Event, Fact, Thread};
 
 use super::Workspace;
-use crate::binder::{BinderRef, ManuscriptView, StoryView};
+use crate::binder::{BinderRef, Editorial, ManuscriptView, StoryView};
 use crate::picker::{self, Picker, PickerItem};
 
 /// How many recent commands and items are remembered.
@@ -37,7 +37,7 @@ impl Workspace {
         self.open_go_to("Go to entry…", targets, items, window, cx);
     }
 
-    pub(super) fn on_pick_anything(&mut self, _: &picker::Everything, window: &mut Window, cx: &mut Context<Self>) {
+    fn destinations(&self) -> Vec<(BinderRef, PickerItem)> {
         let mut entries = Vec::new();
         for chapter in &self.project.structure.sections {
             let item = PickerItem::new(chapter.title.clone()).detail(self.project.level_name(chapter));
@@ -57,10 +57,31 @@ impl Workspace {
                 entries.push((BinderRef::Research(path.clone()), PickerItem::new(path.clone()).detail("Research")));
             }
         }
-        let views = ManuscriptView::ALL.map(|v| (v, PickerItem::new(v.path()).detail("Manuscript view")));
+        let views = ManuscriptView::ALL.map(|v| {
+            let item = PickerItem::new(v.label()).detail("Manuscript view");
+            (v, if v == ManuscriptView::Corkboard { item.keywords(["cards"]) } else { item })
+        });
         entries.extend(views.map(|(v, item)| (BinderRef::Manuscript(v), item)));
         entries.extend(StoryView::ALL.map(|v| (BinderRef::View(v), PickerItem::new(v.path()).detail("View"))));
-        let (targets, mut items): (Vec<BinderRef>, Vec<PickerItem>) = entries.into_iter().unzip();
+        entries.extend(Editorial::ALL.map(|v| (BinderRef::Editorial(v), PickerItem::new(v.label()).detail("Editorial"))));
+        entries
+    }
+
+    /// The same project destinations as Go to anything, except the document
+    /// that will stay in place. Enter always opens in the named pane.
+    pub(super) fn choose_companion(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let (targets, items): (Vec<_>, _) = self.destinations().into_iter()
+            .filter(|(item, _)| item.opens() && !self.is_open(item)).unzip();
+        let this = cx.entity().downgrade();
+        Picker::open(self.split_label(), items, move |ix, window, cx| {
+            if let Some(target) = targets.into_iter().nth(ix) {
+                this.update(cx, |ws, cx| ws.go_to(target, true, window, cx)).ok(); // closing
+            }
+        }, window, cx);
+    }
+
+    pub(super) fn on_pick_anything(&mut self, _: &picker::Everything, window: &mut Window, cx: &mut Context<Self>) {
+        let (targets, mut items): (Vec<BinderRef>, Vec<PickerItem>) = self.destinations().into_iter().unzip();
         // Then the manual's sections, after the novel's own items.
         let (sections, manual): (Vec<String>, Vec<PickerItem>) = super::manual::manual_items(false, cx).into_iter().unzip();
         items.extend(manual);
@@ -114,6 +135,7 @@ impl Workspace {
                         PickerItem::new(self.project.entity_type(id)?.name.clone()).detail("Type")
                     }
                     BinderRef::View(view) => PickerItem::new(view.path()).detail("View"),
+                    BinderRef::Editorial(view) => PickerItem::new(view.label()).detail("Editorial"),
                     BinderRef::Manuscript(view) => PickerItem::new(view.path()).detail("Manuscript view"),
                     BinderRef::Research(path) if self.exists(&target) => PickerItem::new(path.clone()).detail("Research"),
                     BinderRef::Note(path) if self.exists(&target) => note_item(path),
@@ -248,6 +270,7 @@ impl Workspace {
             BinderRef::Group(_) | BinderRef::EntityGroup { .. } => None,
             BinderRef::Story => Some(StoryView::DOCUMENT.to_owned()),
             BinderRef::View(view) => Some(view.path()),
+            BinderRef::Editorial(view) => Some(view.label().to_owned()),
             BinderRef::Manuscript(view) => Some(view.path()),
             BinderRef::Calendar(id) => self.project.calendars().get(id).map(|c| format!("{} (calendar)", c.name)),
             BinderRef::Event(id) => self.project.record::<Event>(id).map(|r| r.title.clone()),

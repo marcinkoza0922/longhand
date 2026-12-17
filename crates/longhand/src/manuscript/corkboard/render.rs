@@ -10,13 +10,13 @@ use longhand_core::num::LossyFrom;
 
 use super::dragging::{DraggedCard, Mark};
 use super::{CONTEXT, Corkboard, GAP, PADDING, Row};
-use crate::binder::{BinderRef, ManuscriptView};
+use crate::binder::BinderRef;
 use crate::manuscript::FIELD_CONTEXT;
 use crate::manuscript::cards::{thousands_of, thread_dots, words};
 use crate::manuscript::controls;
+use crate::manuscript::dropdown::Kind;
 use crate::manuscript::model::{Heading, SceneRow};
 use crate::story::StoryEvent;
-use crate::view_switcher::view_title;
 
 const CARD_H: f32 = 164.;
 const COMPACT_H: f32 = 118.;
@@ -24,8 +24,11 @@ const COMPACT_H: f32 = 118.;
 impl Corkboard {
     fn render_row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.rows.get(ix).cloned() {
-            Some(Row::Heading(heading)) => v_flex().w_full().child(self.render_heading(ix, &heading, cx))
-                .children(controls::details(&heading, cx)).into_any_element(),
+            Some(Row::Heading(heading)) => v_flex()
+                .w_full()
+                .child(self.render_heading(ix, &heading, cx))
+                .children(controls::details(&heading, cx))
+                .into_any_element(),
             // A gap may span chapters. Never land on the last card crossed
             // when the pointer is over the gap itself.
             Some(Row::Gap(gap)) => controls::gap(gap, cx)
@@ -304,7 +307,11 @@ impl Render for Corkboard {
                 let width = bounds.size.width;
                 if drawn.replace(width) != width {
                     cx.defer(move |cx| {
-                        this.update(cx, |this, cx| this.set_width(width, cx)).ok(); // gone with its window
+                        this.update(cx, |this, cx| {
+                            this.set_width(width, cx);
+                            cx.notify();
+                        })
+                        .ok(); // gone with its window
                     });
                 }
             },
@@ -324,19 +331,19 @@ impl Render for Corkboard {
             .on_drop(cx.listener(|this, card: &DraggedCard, _, cx| this.drop_card(card, cx)))
             .child(list(self.list.clone(), cx.processor(Self::render_row)).size_full().pt_1())
             .vertical_scrollbar(&self.list);
+        let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
+            Kind::Filters => Some((menu.kind, self.manuscript.filter_menu(menu, cx))),
+            Kind::Details => Some((menu.kind, self.details_menu(menu, cx))),
+            Kind::Heading(_) | Kind::Columns => None,
+        });
+        let header =
+            controls::Header { width: self.width.get(), compact: Some(self.compact), legend: self.legend, popup };
         let theme = cx.theme();
         v_flex()
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
-            .child(controls::header(
-                view_title(self.switcher.as_ref(), ManuscriptView::Corkboard),
-                &self.manuscript,
-                Some(self.compact),
-                self.legend,
-                &self.focus,
-                cx,
-            ))
+            .child(header.render(&self.manuscript, &self.focus, cx))
             .child(Self::actions(board, cx))
     }
 }

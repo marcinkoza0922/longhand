@@ -24,6 +24,7 @@ pub(super) enum Doc {
     Entity(Entity<EntitySheet>),
     Note(NoteDoc),
     Research(Entity<super::research::ResearchView>),
+    Editorial(super::editorial::EditorialDoc),
     Type(Entity<TypeEditor>),
     Timeline(Entity<TimelineView>),
     Knowledge(Entity<KnowledgeView>),
@@ -51,6 +52,7 @@ impl Doc {
             Self::Scene(v) | Self::Note(NoteDoc::Text(v)) => v.entity_id(),
             Self::Entity(v) | Self::Note(NoteDoc::Fields { sheet: v, .. }) => v.entity_id(),
             Self::Research(v) => v.entity_id(),
+            Self::Editorial(doc) => doc.entity_id(),
             Self::Type(v) => v.entity_id(),
             Self::Timeline(v) => v.entity_id(),
             Self::Knowledge(v) => v.entity_id(),
@@ -98,7 +100,7 @@ impl OpenDoc {
             | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
-            | Doc::Research(_) | Doc::Manual(_)
+            | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)

@@ -155,7 +155,7 @@ impl Workspace {
     }
 
     pub(super) fn on_delete(&mut self, _: &DeleteItem, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(item) = self.target(cx) {
+        if let Some(item) = self.target(cx).filter(|item| self.can_delete(item)) {
             // A single scene has an immediate Undo. If edits would have to
             // be discarded, keep the full confirmation path.
             if let BinderRef::Scene(id) = &item && self.save_to_delete(&item, cx) {
@@ -208,7 +208,7 @@ impl Workspace {
             BinderRef::Finding(id) => self.ask_to_delete_finding(id, window, cx),
             BinderRef::Note(path) | BinderRef::NoteFolder(path) => self.ask_to_delete_note(path, window, cx),
             // Nothing that can be deleted.
-            BinderRef::Research(_) | BinderRef::ResearchFolder(_)
+            BinderRef::Research(_) | BinderRef::ResearchFolder(_) | BinderRef::Editorial(_)
             | BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {}
         }
     }

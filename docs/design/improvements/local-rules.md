@@ -15,6 +15,14 @@ preferred form. Preview the matches in context before saving. A
 selection in the style sheet can seed a new rule for the writer to
 complete.
 
+Open Rules in a pane, with the source scene named on the scope button.
+Without a scene, ask the writer to select a scope. The first form takes
+a phrase and an optional preferred spelling. It matches whole words
+regardless of case. Compose the same rule for preview and save, preserving
+the file's comments, exceptions and existing rules. Advanced opens the
+TOML draft for direct editing. Starting from selected words on the style
+sheet keeps the sheet open in its own pane.
+
 Store explicit rules in `editorial/rules.toml`. For example,
 
 ```toml

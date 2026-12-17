@@ -27,13 +27,19 @@ mod adding;
 mod dragging;
 mod landing;
 mod menu;
+mod results;
 
 pub(super) use dragging::Dragging;
 pub(super) use landing::Landing;
-use menu::row_menu;
+use menu::RowMenu;
 
 impl Workspace {
     pub(super) fn on_binder_changed(&mut self, tree: Entity<TreeState>, window: &mut Window, cx: &mut Context<Self>) {
+        // Filtering highlights a possible destination. Opening intermediate
+        // matches would displace the page that Ctrl+Enter should keep.
+        if self.binder_filter.focus_handle(cx).is_focused(window) {
+            return;
+        }
         let selected = tree.read(cx).selected_item().and_then(|item| BinderRef::parse(&item.id));
         // In sight already: in the other pane, or on the corkboard.
         if selected.as_ref().is_some_and(|item| self.is_beside(item) || self.is_manuscript_selection(item)) {
@@ -54,13 +60,13 @@ impl Workspace {
         crate::commands::LowestLevel::set(&self.project.levels().lowest().name, cx);
         self.prune_kept();
         self.beside_dirty = true;
-        let selected = self.target(cx);
+        let selected = self.binder.read(cx).selected_item().map(|item| item.id.clone());
         let filter = self.binder_filter.read(cx).value();
         self.keep_expanded_notes(&filter, cx);
         let items = binder::items(&self.project, &filter, &self.expanded_notes.rows, self.show_empty_types);
         self.binder.update(cx, |tree, cx| tree.set_items(items, cx));
-        if let Some(item) = selected {
-            self.select_in_binder(&item, cx);
+        if let Some(id) = selected {
+            self.select_row(&id, cx);
         }
         // Documents added, removed or moved: Find in Project's results.
         self.search_changed(cx);
@@ -76,12 +82,18 @@ impl Workspace {
     ) {
         match event {
             InputEvent::Change => {
+                self.binder_reveal = None;
                 self.refresh_binder(cx);
                 self.select_first_binder_match(cx);
             }
             // Enter takes the writer to the results.
-            InputEvent::PressEnter { .. } => self.binder.update(cx, |tree, cx| tree.focus(window, cx)),
-            InputEvent::Focus | InputEvent::Blur => {}
+            InputEvent::PressEnter { .. } => {
+                if self.binder.read(cx).entry(0).is_some() {
+                    self.binder.update(cx, |tree, cx| tree.focus(window, cx));
+                }
+            }
+            InputEvent::Focus => self.binder_active = true,
+            InputEvent::Blur => {}
         }
     }
 
@@ -99,6 +111,7 @@ impl Workspace {
 
     pub(super) fn on_filter_binder(&mut self, _: &FilterBinder, window: &mut Window, cx: &mut Context<Self>) {
         self.show_binder = true;
+        self.binder_active = true;
         self.binder_filter.update(cx, |input, cx| {
             let len = input.text().len();
             input.set_selected_range(0..len, cx);
@@ -108,8 +121,15 @@ impl Workspace {
     }
 
     pub(super) fn on_clear_binder_filter(&mut self, _: &ClearBinderFilter, window: &mut Window, cx: &mut Context<Self>) {
+        let reveal = self.binder_reveal.take();
+        let typing = self.binder_filter.focus_handle(cx).is_focused(window);
         self.binder_filter.update(cx, |input, cx| input.set_value("", window, cx));
         self.refresh_binder(cx);
+        if let Some(item) = reveal {
+            self.select_in_binder(&item, cx);
+        } else if typing || self.binder.read(cx).selected_item().is_none() {
+            self.select_open_in_binder(cx);
+        }
         self.binder.update(cx, |tree, cx| tree.focus(window, cx));
     }
 
@@ -120,11 +140,7 @@ impl Workspace {
     }
 
     pub(super) fn on_open_item(&mut self, _: &OpenItem, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(id) = self.binder.read(cx).selected_item().map(|item| item.id.clone())
-            && id.starts_with("editorial:") {
-            return self.open_editorial_row(&id, window, cx);
-        }
-        let row = self.binder.read(cx).selected_item().and_then(|item| BinderRef::of_row(&item.id));
+        let row = self.command_row(cx).and_then(|id| BinderRef::of_row(&id));
         if row == Some(binder::MANUSCRIPT) {
             return self.click_manuscript_row(window, cx);
         }
@@ -133,7 +149,7 @@ impl Workspace {
             return self.open_story_row(row, view, window, cx);
         }
         // Other groups have nothing to open; everything else opens in the editor area.
-        if let Some(item) = self.target(cx).filter(BinderRef::opens) {
+        if let Some(item) = self.command_row(cx).and_then(|id| BinderRef::parse(&id)).filter(BinderRef::opens) {
             self.open_item(item, true, window, cx);
             self.on_focus_editor(&FocusEditor, window, cx);
         }
@@ -160,15 +176,19 @@ impl Workspace {
         // A document's views are one row.
         let id = if matches!(item, BinderRef::View(_)) {
             BinderRef::Story.id()
-        } else if matches!(item, BinderRef::Manuscript(_)) {
+        } else if matches!(item, BinderRef::Manuscript(_)) && self.binder.read(cx).index_of(&item.id()).is_none() {
             binder::MANUSCRIPT.id()
         } else {
             item.id()
         };
+        self.select_row(&id, cx);
+    }
+
+    fn select_row(&self, id: &SharedString, cx: &mut Context<Self>) {
         self.binder.update(cx, |tree, cx| {
             // Expands collapsed groups on the way, for items picked by name.
-            tree.reveal_item(&id, ScrollStrategy::Nearest, cx);
-            let ix = tree.index_of(&id);
+            tree.reveal_item(id, ScrollStrategy::Nearest, cx);
+            let ix = tree.index_of(id);
             if ix != tree.selected_index() {
                 tree.set_selected_index(ix, cx);
             }
@@ -178,11 +198,23 @@ impl Workspace {
         });
     }
 
-    /// What structure actions apply to: the binder's selection, which
-    /// follows the open scene.
+    pub(super) fn command_row(&self, cx: &App) -> Option<SharedString> {
+        self.context_row.clone().or_else(|| self.binder.read(cx).selected_item().map(|item| item.id.clone()))
+    }
+
+    /// A group, disabled row or empty result is never a proxy for a document.
+    /// A focused editor or planning view can work outside a binder filter.
     pub(super) fn target(&self, cx: &App) -> Option<BinderRef> {
-        let selected = self.binder.read(cx).selected_item().and_then(|item| BinderRef::parse(&item.id));
-        selected.or_else(|| self.pane.open.as_ref().map(|open| open.target.clone()))
+        if let Some(row) = self.command_row(cx) {
+            return BinderRef::parse(&row);
+        }
+        if self.binder_active {
+            return None;
+        }
+        if self.manuscript().is_some_and(|doc| doc.has_scenes()) {
+            return self.pane.story_selection.clone();
+        }
+        self.pane.target().cloned()
     }
 
     /// The novel's title, and the gear that opens Project settings (as a
@@ -241,8 +273,8 @@ impl Workspace {
             .map(|s| BinderRef::Section(s.id.clone()).id()).chain([binder::MANUSCRIPT.id()]).collect();
         let stale = self.stale_ids.clone();
         let (muted, warning, border) = (theme.muted_foreground, theme.warning, theme.sidebar_border);
-        let menu_target = self.focus.clone();
-        let binder = self.binder.clone();
+        let menu_target = cx.entity().downgrade();
+        let split = self.split_label();
         let levels = self.project.levels().clone();
         let mistakes = self.misplaced_sections();
         let mut notes = self.finding_notes();
@@ -265,6 +297,7 @@ impl Workspace {
             .on_action(cx.listener(Self::on_binder_first))
             .on_action(cx.listener(Self::on_binder_last))
             .child(div().px_2().pb_2().child(Input::new(&self.binder_filter).small()))
+            .children(self.binder_results(cx))
             .child(self.drag_area(
                 tree(&self.binder, move |ix, entry, selected, _, cx| {
                     let item = entry.item();
@@ -311,15 +344,6 @@ impl Workspace {
                     let name = div().id(("binder-name", ix)).flex_1().min_w_0().text_sm().truncate().child(item.label.clone());
                     let name = name.when(item.id == BinderRef::Story.id(), |name| {
                         name.tooltip(crate::keys::tip("Timeline, Knowledge, Threads, Findings and Progress"))
-                    });
-                    let name = name.when(item.id.starts_with("editorial:"), |name| {
-                        let this = this.clone();
-                        let id = item.id.clone();
-                        name.debug_selector(|| format!("binder-{id}")).on_click(move |_, window, cx| {
-                            cx.stop_propagation();
-                            // The workspace may have closed.
-                            this.update(cx, |ws, cx| ws.open_editorial_row(&id, window, cx)).ok();
-                        })
                     });
                     let opens = BinderRef::of_row(&item.id).filter(|row| row.in_story() || opens_by_name(row, &selected_in_view));
                     let name = match opens {
@@ -375,11 +399,9 @@ impl Workspace {
                             .child(add),
                     )
                 })
-                .context_menu(move |ix, entry, menu, _, cx| {
-                    // Right-clicking a row selects it, so the actions apply to it.
-                    binder.update(cx, |tree, cx| tree.set_selected_index(Some(ix), cx));
-                    let menu = menu.action_context(menu_target.clone());
-                    row_menu(menu, &entry.item().id, &levels, empty_types, &chapters)
+                .context_menu(move |_, entry, menu, _, _| {
+                    let row = RowMenu::new(menu, menu_target.clone(), &entry.item().id);
+                    row.build(&levels, empty_types, &chapters, split)
                 }),
                 cx,
             ))
@@ -391,7 +413,9 @@ impl Workspace {
 /// scene selected on the corkboard is selected in the binder already, so
 /// nothing would open it.
 fn opens_by_name(row: &BinderRef, selected_in_view: &Option<BinderRef>) -> bool {
-    *row == binder::MANUSCRIPT || matches!(row, BinderRef::Section(_)) || selected_in_view.as_ref() == Some(row)
+    *row == binder::MANUSCRIPT
+        || matches!(row, BinderRef::Section(_) | BinderRef::Manuscript(_) | BinderRef::Editorial(_))
+        || selected_in_view.as_ref() == Some(row)
 }
 
 /// How far in a row at this depth of the tree is.

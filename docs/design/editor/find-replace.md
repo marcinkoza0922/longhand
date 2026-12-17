@@ -16,7 +16,13 @@ adds a review of mentions when a name in the Codex changes.
   invalid one says why under the field). Scope: **Manuscript** (scenes, in
   reading order; the default), **Codex** (entity sheets and story
   records, their prose and their fields' text), **Everything** (both,
-  plus notes) or **Planning fields**. The options are kept in the UI state.
+  plus notes and saved editorial guidance), **Planning fields** or
+  **Editorial**. The options are kept in the UI state.
+- **Editorial** searches the saved style sheet, standing instructions
+  and the writer's parts of agent instructions. Skip the generated block
+  and retain file offsets for navigation. These matches are read-only in
+  Search, including in Everything. A hit opens the guide for editing.
+  The MCP exact search accepts `scope = "editorial"` too.
 - **Planning fields** searches the labels and displayed answers of
   [scene and section fields](../improvements/planning-fields.md).
   A hit opens the field's control. Replace and Replace all are disabled
@@ -28,7 +34,8 @@ adds a review of mentions when a name in the Codex changes.
   them: the tab shows the count of matches, and the line under the fields
   the whole of it ("42 matches in 17 scenes"; "documents" when not all are
   scenes). Searching runs as you type, off the UI thread, against the
-  files and the open document's unsaved text. The list stops at 5,000
+  files and the open document's unsaved text. Editorial guidance uses
+  the saved version only. The list stops at 5,000
   matches (the count doesn't); Replace all isn't limited.
 - **What is searched** is the text the writer wrote: a scene's Markdown
   body, without its front matter. Markdown markers count as text in the
@@ -53,7 +60,7 @@ adds a review of mentions when a name in the Codex changes.
 ## Replace
 
 - **Replace** replaces the selected match and moves to the next; **Replace
-  all** replaces every match in the results, after a confirmation that
+  all** replaces every editable match in the results, after a confirmation that
   counts them ("Replace 42 matches in 17 scenes?"). With a regular
   expression, `$1` and `${name}` in the replacement are its groups.
 - **Matching case** (an option, on by default when Match case is off):

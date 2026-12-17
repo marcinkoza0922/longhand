@@ -4,6 +4,7 @@
 use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::radio::{Radio, RadioGroup};
+use gpui_kit::component::scroll::{Scrollbar, ScrollbarMode};
 use gpui_kit::component::select::Select;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::*;
@@ -14,24 +15,30 @@ use super::{ExportDialog, ExportEvent};
 use crate::sheet::form_row;
 
 impl ExportDialog {
-    fn render_formats(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_formats(&self, wide: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
         let selected = self.formats.iter().position(|f| *f == self.format);
         let radios = self.formats.iter().map(|format| {
-            Radio::new(SharedString::from(format!("format-{}", format.extension()))).label(format.label()).child(
-                div().text_xs().text_color(muted).child(format!(".{} · {}", format.extension(), format_note(*format))),
-            )
+            let radio = Radio::new(SharedString::from(format!("format-{}", format.extension())));
+            if wide {
+                radio.label(format.label()).child(
+                    div().text_xs().text_color(muted).child(format!(".{} · {}", format.extension(), format_note(*format))),
+                )
+            } else {
+                radio.label(format.extension().to_uppercase()).accessibility_label(format.label()).tooltip(format.label())
+            }
         });
         let formats = self.formats.clone();
+        let group = if wide { RadioGroup::vertical("export-format") } else { RadioGroup::horizontal("export-format") };
         v_flex().flex_none().gap_2().child(heading("Format", cx)).child(
-            RadioGroup::vertical("export-format").selected_index(selected).children(radios).on_click(cx.listener(
+            group.selected_index(selected).children(radios).on_click(cx.listener(
                 move |this, ix: &usize, _, cx| {
                     if let Some(format) = formats.get(*ix) {
                         this.set_format(*format, cx);
                     }
                 },
             )),
-        )
+        ).children((!wide).then(|| div().text_xs().text_color(muted).child(format_note(self.format))))
     }
 
     fn render_options(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -44,7 +51,8 @@ impl ExportDialog {
                 .gap_1()
                 .child(div().w(px(200.)).child(Select::new(&self.filter).small().menu_width(px(200.)))),
         );
-        let mut column = v_flex().flex_1().min_w_0().gap_3().child(heading("Options", cx));
+        let mut column = v_flex().flex_1().min_w_0().gap_3()
+            .child(heading("Options", cx).debug_selector(|| "export-options-title".into()));
         if self.preview(cx).id.is_some() {
             column = column.child(form_row("Manuscript", cx).child(
                 div().flex_1().min_w_0().child(Select::new(&self.selector).small().menu_width(px(320.)))
@@ -239,16 +247,21 @@ impl Render for ExportDialog {
         let height = (window.viewport_size().height * 0.62).min(px(620.));
         let wide = window.viewport_size().width >= px(1050.);
         let (settings, width, id) = self.settings_panel(wide, cx);
-        let controls = v_flex().id(id).overflow_y_scroll().pr_2().child(settings);
-        let preview = v_flex().id("export-preview").min_w_0().flex_1().gap_2()
-            .overflow_y_scroll().pr_2().child(heading("Preview", cx)).child(self.render_preview(height, cx));
+        let controls = div().relative().min_h_0()
+            .child(v_flex().id(id).size_full().overflow_y_scroll().track_scroll(&self.options_scroll).pr_3().child(settings))
+            .child(Scrollbar::vertical(&self.options_scroll).mode(ScrollbarMode::Always));
+        let preview = div().relative().min_w_0().min_h_0().flex_1()
+            .child(v_flex().id("export-preview").size_full().gap_2()
+                .overflow_y_scroll().track_scroll(&self.preview_scroll).pr_3()
+                .child(heading("Preview", cx)).child(self.render_preview(height, cx)))
+            .child(Scrollbar::vertical(&self.preview_scroll).mode(ScrollbarMode::Always));
         let body = if window.viewport_size().width >= px(800.) {
             h_flex().h(height).items_start().gap_3()
                 .child(controls.h_full().w(px(width)).flex_none())
                 .child(div().w(px(1.)).self_stretch().bg(border))
                 .child(preview.h_full())
         } else {
-            v_flex().h(height).gap_2().child(controls.h(height * 0.55)).child(preview)
+            v_flex().h(height).gap_2().child(controls.h(height * 0.55).flex_none()).child(preview)
         };
         v_flex()
             .id("export-dialog")
@@ -269,8 +282,7 @@ impl ExportDialog {
             return (editor.render(&self.preview(cx).title, cx), 377., "print-options");
         }
         let border = cx.theme().border;
-        let left = v_flex().w(px(232.)).flex_none().gap_3()
-            .child(self.render_formats(cx))
+        let snapshot = v_flex().flex_none().gap_3()
             .child(heading("Save snapshot", cx))
             .child(Input::new(&self.snapshot).small())
             .child(Checkbox::new("record-export").label("Keep a record of this export").checked(self.record)
@@ -282,11 +294,14 @@ impl ExportDialog {
             }));
         let settings = if wide {
             h_flex().items_start().gap_4().flex_none()
-                .child(left)
+                .child(v_flex().w(px(232.)).flex_none().gap_3().child(self.render_formats(true, cx)).child(snapshot))
                 .child(div().w(px(1.)).flex_none().self_stretch().bg(border))
                 .child(self.render_options(cx))
         } else {
-            v_flex().gap_4().flex_none().child(left).child(self.render_options(cx))
+            v_flex().gap_4().flex_none()
+                .child(self.render_formats(false, cx))
+                .child(div().flex_none().child(self.render_options(cx)))
+                .child(snapshot)
         };
         (settings, if wide { 700. } else { 446. }, "export-options")
     }

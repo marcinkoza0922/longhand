@@ -27,6 +27,28 @@ fn select(index: usize, workspace: &Entity<Workspace>, cx: &mut VisualTestContex
 }
 
 #[gpui::test]
+fn narrow_history_shows_a_full_width_comparison(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, px, size};
+
+    let (_dir, _root, workspace, cx) = setup(cx);
+    type_and_commit("Harbour.", &workspace, cx);
+    cx.simulate_resize(size(px(1024.), px(690.)));
+    cx.dispatch_action(ShowHistory);
+    cx.run_until_parked();
+    let comparison = cx.debug_bounds("comparison").unwrap();
+    let controls = cx.debug_bounds("history-compare").unwrap();
+    assert!(controls.size.width >= px(295.) && controls.right() <= comparison.right());
+    let back = cx.debug_bounds("back-to-list").unwrap().center();
+    cx.simulate_click(back, Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("history-row-0").is_some());
+    let first = cx.debug_bounds("history-row-0").unwrap().center();
+    cx.simulate_click(first, Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("history-compare").is_some());
+}
+
+#[gpui::test]
 fn history_lists_the_open_scene_and_the_whole_project(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     workspace.update(cx, |ws, cx| ws.commit_blocking(None, cx));

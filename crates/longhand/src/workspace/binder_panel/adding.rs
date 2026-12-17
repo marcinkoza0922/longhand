@@ -28,7 +28,7 @@ use crate::binder::{self, BinderRef};
 pub(super) const ROW: &str = "binder-row";
 
 /// Something to add: its label in a menu, and the command that makes it.
-type Addition = (SharedString, Box<dyn Action>);
+pub(super) type Addition = (SharedString, Box<dyn Action>);
 
 /// A group of the binder, and what its **+** offers.
 type GroupAdditions = (BinderRef, fn() -> Vec<Addition>);

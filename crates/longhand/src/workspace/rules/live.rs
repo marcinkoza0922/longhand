@@ -105,28 +105,27 @@ impl Workspace {
                 .label(label.clone())
                 .tooltip("Local rules · Current scene only")
                 .on_click(cx.listener(|ws, _, window, cx| {
-                    ws.open_rules(None, window, cx);
+                    let scope = ws.open_scene_id().cloned().map(Scope::Scene);
+                    ws.open_editorial(crate::binder::Editorial::Rules, true, window, cx);
                     if let Some(panel) = ws.local_rules.panel.as_ref().and_then(WeakEntity::upgrade) {
-                        window.defer(cx, move |window, cx| panel.update(cx, |p, cx| p.run(window, cx)));
+                        window.defer(cx, move |window, cx| {
+                            panel.update(cx, |p, cx| {
+                                p.scope = scope;
+                                p.run(window, cx);
+                            })
+                        });
                     }
                 })),
         )
     }
 
     pub(super) fn check_on_pause(&self) -> bool {
-        self.view_states
-            .get(SETTING)
-            .and_then(|t| t.get("on-pause"))
-            .and_then(toml::Value::as_bool)
-            .unwrap_or(false)
+        self.view_states.get(SETTING).and_then(|t| t.get("on-pause")).and_then(toml::Value::as_bool).unwrap_or(false)
     }
 
     pub(super) fn toggle_on_pause(&mut self, cx: &mut Context<Self>) {
         let enabled = !self.check_on_pause();
-        self.view_states
-            .entry(SETTING.into())
-            .or_default()
-            .insert("on-pause".into(), enabled.into());
+        self.view_states.entry(SETTING.into()).or_default().insert("on-pause".into(), enabled.into());
         self.persist_ui_state(cx);
         self.schedule_rules(cx);
         cx.notify();

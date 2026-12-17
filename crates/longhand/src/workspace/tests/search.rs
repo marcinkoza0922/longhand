@@ -273,3 +273,26 @@ fn planning_hit_opens_the_field_editor_and_replacement_leaves_it_untouched(cx: &
     });
     assert_eq!(summary(&workspace, cx), "No matches");
 }
+
+#[gpui::test]
+fn search_opens_guidance_and_excludes_it_from_replace_all(cx: &mut TestAppContext) {
+    use crate::binder::{BinderRef, Editorial};
+    use longhand_core::editorial::Guide;
+    let (_dir, root, workspace, cx) = setup(cx);
+    Guide::Style.save(&root, None, "Calder is a place").unwrap();
+    find(&workspace, "", "Calder", cx);
+    let panel = panel(&workspace, cx);
+    panel.update(cx, |p, cx| p.set_scope(Scope::Everything, cx));
+    settle(cx);
+    assert_eq!(summary(&workspace, cx), "3 matches in 2 documents");
+    cx.update(|w, cx| panel.update(cx, |p, cx| p.set_replacement("Kader", w, cx)));
+    workspace.update_in(cx, |ws, w, cx| ws.replace_all(w, cx));
+    settle(cx);
+    assert_eq!(summary(&workspace, cx), "1 match in 1 document");
+    workspace.update_in(cx, |ws, w, cx| ws.open_search_hit(0, true, w, cx));
+    cx.run_until_parked();
+    let guide = BinderRef::Editorial(Editorial::Guide(Guide::Style));
+    assert!(workspace.read_with(cx, |ws, _| ws.is_open(&guide)));
+    workspace.update_in(cx, |ws, w, cx| ws.replace_one(0, w, cx));
+    assert_eq!(Guide::Style.read(&root).unwrap().unwrap(), "Calder is a place");
+}

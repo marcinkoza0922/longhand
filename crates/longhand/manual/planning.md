@@ -7,7 +7,9 @@ The binder shows your novel as a list of titles. The **Project** document shows 
 
 In a [series](structure.md#writing-a-series), open a manuscript in the binder to read it. Switch to the corkboard or outline to plan just that book. Each pane names its scope. **Project** brings back every book, including any unplaced scenes in the planning views. Find in Project searches across the series.
 
-Click the name of the **Project** row in the binder to open it as you left it. The first time it opens as the corkboard. The dropdown at the top left changes the view, and each view has its key:
+Choose **Corkboard**, **Outline** or **Read** above the page. In a narrow pane use **Views** or the name of the current view. Use the back arrow to return to your sentence. To keep the page in sight, choose [Split pane](getting-started.md#two-documents-side-by-side).
+
+Click the name of the **Project** row in the binder to return to the last project view. The first time it opens as the corkboard. You can also filter the binder for “cards” or a view name.
 
 | View | Key |
 |---|---|
@@ -20,11 +22,11 @@ They are in the **View** menu too. If you plan before you write, Longhand can op
 ## Filtering scenes
 <!-- keywords: POV, point of view, thread, subplot, gaps, distance, status, missing synopsis, legend, colors, planning -->
 
-To see how long a subplot disappears for, choose **Filter…** ({manuscript_view::FilterScenes}) on the corkboard or outline. Type a thread name and press `Enter`. Scenes count if they belong to the thread themselves or show an event in it. **Legend** ({manuscript_view::ToggleThreadLegend}) pairs the colored dots with thread names. Clicking a name filters by that thread too.
+To see how long a subplot disappears for, choose **Filter** ({manuscript_view::FilterScenes}) on the corkboard or outline. Type a thread name and press `Enter`. The list stays open so you can add another filter. Press `Escape` or click outside to return to your plan. Scenes count if they belong to the thread themselves or show an event in it. **Legend** ({manuscript_view::ToggleThreadLegend}) pairs the colored dots with thread names. Clicking a name filters by that thread too. In a narrow pane, look in **More** for the legend, card details or New scene.
 
 Between matches you’ll see how many scenes and words you skipped. The counts cross chapter boundaries. The words beside a chapter title still count the whole chapter. Unplaced scenes have no distance from the rest of the book. If the outline is sorted by a column, return to manuscript order to see gaps.
 
-You can combine a thread, a POV, a status and **Missing synopsis**. The number next to each choice shows how many scenes you’d see. For example, choose Mara and then Draft to see only her scenes still in draft. Choose Mara again to remove that filter, or choose another POV to replace her. **Clear** ({manuscript_view::ClearFilters}) removes all the filters. If you fill in a missing synopsis, the scene stays until you leave the field.
+You can combine a thread, a POV, a status and **Missing synopsis**. The number next to each choice shows how many scenes you’d see after clicking it. Choose Mara and then Draft to see only her scenes still in draft. Choose another POV to replace her. Click **×** beside an active filter to remove it. **Clear** ({manuscript_view::ClearFilters}) removes all the filters. If you fill in a missing synopsis, the scene stays until you leave the field.
 
 Both planning views use the same filters, even side by side. The binder, Read and exports still include the full manuscript. The filters clear when you close the project or when they would hide a scene you just created or brought back with Undo.
 
@@ -44,8 +46,10 @@ A card for each scene, under its chapter's title. A card has the scene's title, 
 
 Choose **Compact** ({manuscript_view::ToggleCompactCards}) to fit more cards on screen. The synopsis takes one line and expands while you edit it. Longhand remembers this choice for the project. When you move a filtered card, it lands directly before or after the card you drop it beside. Keyboard moves still step through the full manuscript.
 
-After adding scene fields, choose **Card details…** ({manuscript_view::ChooseCardDetails})
-to show, hide or move them. Point at a shortened line to see all of it.
+Open **Card details** ({manuscript_view::ChooseCardDetails}). If you have no
+scene fields yet, choose **Open project settings** and add one under **Fields**.
+Check the fields to show. Numbers give their order on the card. Use the
+move commands below the list to change it. Point at a shortened line to see all of it.
 Click the line to edit it. Compact and regular cards each remember their
 own choices on this device. Section fields appear below their headings on
 the corkboard and in the outline. Click one to edit it.
@@ -80,20 +84,23 @@ ahead. You can undo the move in one step. The prose and facts stay intact.
 
 A table with a row for each scene: its title, status, point of view, synopsis, goal, words, time and threads.
 
-Choose **Columns…** ({manuscript_view::ChooseColumns}) and pick **Compact outline** to keep just Scene, Status, POV, Words and Threads. You can also hide or show individual columns. **Scene** always stays visible. Hiding the column you sorted by puts the outline back in manuscript order. Longhand remembers your columns for this project. Choose **Show all columns** to restore the full table.
+Open **Columns** ({manuscript_view::ChooseColumns}) and check the columns to show, including any scene fields. Each change updates the outline immediately. Use the arrows and `Space` or type a name and press `Enter`. Press `Escape` or click outside when you’re done. **Scene** stays in view as you scroll across. Longhand remembers the order, width and wrapping of hidden columns for this project.
 
-Choose a scene field in **Columns…** to add it to the table. In the same
-list, you can move a column left or right, widen or narrow it, or wrap
-long answers. Click a field's heading to sort by its values. Choices use
+**Compact outline** keeps Scene, Status, POV, Words and Threads. **Show all columns** restores the full table. Hiding the column you sorted by puts the outline back in manuscript order.
+
+Click the arrow on a column heading or press {manuscript_view::ColumnOptions}
+in that column to move it left or right, widen or narrow it, or wrap long
+answers. Click the heading itself to sort by its values. Choices use
 their order in Project settings, dates use the project calendar and
 references use names. Blank cells come last in either direction.
-When sorted, click the chapter name next to a scene to open its chapter.
+When sorted, click the chapter name below a scene to open its chapter.
+Choose **Restore manuscript order** above the table to stop sorting.
 
 - **Move** from cell to cell with the arrow keys, or click one.
-- **Change a cell** by clicking it once more, or with {manuscript_view::EditSelected}, which is also the way to change a title: type in it, or pick from a list for the status, the point of view and the threads. `Enter` or `Escape` goes back to the rows. The words are counted, so they can't be changed. A [time](story.md#times) is typed as anywhere else.
+- **Change a cell** with {manuscript_view::EditSelected}. Type a title, synopsis, goal or [time](story.md#times). `Enter` or **Save** accepts it, `Tab` accepts and moves one column, and `Escape` cancels. Leaving a cell applies a valid value. If there’s an error, `Enter` keeps the cell open to fix it and clicking away keeps the old value. Pick a status, point of view or thread from a list. The status list starts on the current status. The word count updates from the prose.
 - **Open the scene** with `Enter`, or a double-click on its title.
 - **Add a scene** with **New scene** at the top: it goes after the selected one, ready for its title.
-- **Sort** by a column with a click on its heading, or {manuscript_view::SortByColumn} for the selected cell's column: once for ascending, again for descending, and a third time for the order of the novel. Sorting only changes what you see, never your manuscript. While the table is sorted, the chapters' titles are hidden.
+- **Sort** by clicking a column heading or pressing {manuscript_view::SortByColumn} in that column. Click once for ascending, again for descending, and a third time for the order of the novel. Sorting leaves the order in your manuscript intact.
 
 Sort by **Status** to see what is still an idea, by **Words** for the longest scenes, or by **Time** for the order things happen in.
 

@@ -8,9 +8,11 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::*;
 
-use super::{SaveState, Workspace};
+use super::{Doc, SaveState, Workspace};
 use crate::binder::BinderRef;
 
 impl Workspace {
@@ -31,6 +33,7 @@ impl Workspace {
     /// Save the open document before it is left. `false` if it has edits
     /// that couldn't be saved; [`Self::ask_to_leave`] then asks about them.
     pub(super) fn save_to_leave(&mut self, cx: &mut Context<Self>) -> bool {
+        self.accept_inspector_draft(cx);
         self.save_now(cx);
         self.pane.open.is_none() || matches!(self.pane.save_state, SaveState::Saved)
     }
@@ -82,11 +85,53 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let name = self.pane.open.as_ref().and_then(|open| self.title_of(&open.target)).unwrap_or_default();
+        if let Some(Doc::Editorial(doc)) = self.pane.open.as_ref().map(|open| &open.doc) {
+            let doc = doc.clone();
+            let this = cx.entity().downgrade();
+            let then = Rc::new(Cell::new(Some(then)));
+            window.defer(cx, move |window, cx| {
+                window.open_dialog(cx, move |dialog, _, _| {
+                    let (discard, save, doc, this) = (then.clone(), then.clone(), doc.clone(), this.clone());
+                    dialog
+                        .title(format!("Save changes to “{name}”?"))
+                        .overlay_closable(false)
+                        .footer(
+                            DialogFooter::new()
+                                .child(DialogAction::new().child(Button::new("save-draft").primary().label("Save")))
+                                .child(DialogClose::new().trigger(|b| b.label("Keep editing")))
+                                .child(div().debug_selector(|| "editorial-discard".into()).child(
+                                    Button::new("discard").ghost().label("Discard changes").on_click(
+                                        move |_, window, cx| {
+                                            let Some(then) = discard.take() else { return };
+                                            window.close_dialog(cx);
+                                            if this.update(cx, |ws, cx| ws.discard_edits(window, cx)).is_ok() {
+                                                window.defer(cx, then);
+                                            }
+                                        },
+                                    ),
+                                )),
+                        )
+                        .on_ok(move |_, window, cx| {
+                            // Close even on failure to show the editor's error. Only a
+                            // successful save should continue the original navigation.
+                            if doc.save(window, cx)
+                                && let Some(then) = save.take()
+                            {
+                                window.defer(cx, then);
+                            }
+                            true
+                        })
+                });
+            });
+            return;
+        }
         let description: SharedString = match &self.pane.save_state {
             SaveState::Conflict => "Its file changed on disk, so Longhand stopped saving it. To keep your edits, \
                                     cancel and choose Keep mine in the status bar."
                 .into(),
-            SaveState::Failed(e) => format!("They couldn't be saved ({e}). To keep them, cancel and fix that first.").into(),
+            SaveState::Failed(e) => {
+                format!("They couldn't be saved ({e}). To keep them, cancel and fix that first.").into()
+            }
             SaveState::Saved | SaveState::Pending => "To keep them, cancel and save first.".into(),
         };
         let this = cx.entity().downgrade();
