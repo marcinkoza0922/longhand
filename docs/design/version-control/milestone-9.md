@@ -18,8 +18,8 @@ badge (an author whose email ends in `@agents.longhand.invalid`, see
   document's file (a scene, an entity sheet, an entity type, a story
   record, a calendar), and **Whole project**, every commit. With nothing
   open that has a file, "This document" says so. The scope is kept in UI
-  state. A renamed file's history starts at the rename; following renames
-  is left for later.
+  state. [Milestone 39](../improvements/research-and-history.md#history-across-names)
+  adds earlier names and checks the current identity before restoring.
 - History is walked from HEAD through all parents, newest first, in the
   background, up to 1,000 commits ("Older commits aren't listed" after
   that). It is reread after each of the app's commits, after the folder
@@ -124,7 +124,8 @@ comes from `image`. A WebP keeps transparency. A converted file gets the
 new extension.
 
 Other files, and SVG and PDF files, are copied as they are. The status
-bar reports what was added. The binder doesn't show `research/` yet.
+bar reports what was added. [Milestone 39](../improvements/research-and-history.md#research-in-the-binder)
+adds the Research section to the binder.
 
 ## Large files
 

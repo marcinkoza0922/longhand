@@ -317,9 +317,10 @@ impl Workspace {
         let folder = self.project.has_note_folder(&path);
         let (title, name) = if folder { ("Rename folder", path.file_name()) } else { ("Rename note", path.name()) };
         self.prompt(title, NAME_DETAIL, name.to_owned(), "Rename", move |this, name, _, cx| {
-            this.save_now(cx);
+            this.before_rename(cx).map_err(|e| e.to_string())?;
             let new = this.project.rename_note(&path, &name).map_err(|e| e.to_string())?;
             this.note_moved(&path, &new, cx);
+            this.commit_move(&path.to_project(), &new.to_project(), cx);
             Ok(())
         }, window, cx);
     }
@@ -345,11 +346,14 @@ impl Workspace {
 
     /// Move a note or a folder into `folder`, or to the top of Notes.
     pub(super) fn move_note_into(&mut self, moving: &NotePath, folder: Option<&NotePath>, cx: &mut Context<Self>) {
-        self.save_now(cx);
+        if let Err(e) = self.before_rename(cx) {
+            return self.report_error(e, cx);
+        }
         match self.project.move_note(moving, folder) {
             Ok(new) => {
                 self.note_moved(moving, &new, cx);
                 self.record_note_move(moving, &new, cx);
+                self.commit_move(&moving.to_project(), &new.to_project(), cx);
             }
             Err(e) => self.report_error(e, cx),
         }

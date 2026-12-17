@@ -160,3 +160,73 @@ fn undo_anchors_annotations_to_the_restored_scene() {
     // context is the evening tide, not the agent's fog.
     assert!(merged.contains("evening") && !merged.contains("morning"), "{merged}");
 }
+
+#[test]
+fn a_reused_path_does_not_revive_history_even_with_identical_content() {
+    let (_dir, root, mut vcs) = setup();
+    fs::create_dir(root.join("research")).unwrap();
+    let path = "research/map.bin";
+    let file = root.join(path);
+    fs::write(&file, [0, 1, 2]).unwrap();
+    let first = commit(&mut vcs, &author());
+    fs::remove_file(&file).unwrap();
+    commit(&mut vcs, &author());
+    fs::write(&file, [0, 1, 2]).unwrap();
+    assert!(history::log(&root, Some(path), 10).unwrap().commits.is_empty());
+    let latest = commit(&mut vcs, &author());
+    let log = history::log(&root, Some(path), 10).unwrap();
+    assert_eq!(log.commits.len(), 1);
+    assert_eq!(log.commits[0].id, latest);
+    assert_eq!(history::restore_document(&root, &first, path).unwrap(), history::Restoration::InspectCopy);
+}
+
+#[test]
+fn identical_files_stop_inference_in_both_directions_but_a_recorded_folder_move_wins() {
+    for (old, new, known) in [(2, 1, false), (1, 2, false), (2, 2, true)] {
+        let (_dir, root, mut vcs) = setup();
+        for i in 0..old {
+            let folder = root.join(format!("notes/old{i}"));
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(folder.join("Plan.md"), "Same text").unwrap();
+        }
+        let initial = commit(&mut vcs, &author());
+        for i in 0..old {
+            fs::remove_file(root.join(format!("notes/old{i}/Plan.md"))).unwrap();
+        }
+        for i in 0..new {
+            let folder = root.join(format!("notes/new{i}"));
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(folder.join("Plan.md"), "Same text").unwrap();
+        }
+        let message = known.then(|| history::move_message("Moved notes", "notes/old1", "notes/new0"));
+        vcs.commit_all(message.as_deref(), &author(), &Default::default()).unwrap();
+        let log = history::log(&root, Some("notes/new0/Plan.md"), 10).unwrap();
+        let version = log.commits[0].version.as_ref().unwrap();
+        assert_eq!(version.ambiguous, !known);
+        if known {
+            assert_eq!(version.moved_from.as_deref(), Some("notes/old1/Plan.md"));
+            assert_eq!(log.commits[1].id, initial);
+        } else {
+            assert_eq!(log.commits.len(), 1);
+        }
+    }
+}
+
+#[test]
+fn a_binary_move_and_restore_keep_the_current_research_path() {
+    let (_dir, root, mut vcs) = setup();
+    fs::create_dir_all(root.join("research/maps")).unwrap();
+    let old = "research/map";
+    let new = "research/maps/chart.bin";
+    fs::write(root.join(old), [0, 255, 100]).unwrap();
+    let first = commit(&mut vcs, &author());
+    fs::rename(root.join(old), root.join(new)).unwrap();
+    commit(&mut vcs, &author());
+    fs::write(root.join(new), [1, 2]).unwrap();
+    commit(&mut vcs, &author());
+    let log = history::log(&root, Some(new), 10).unwrap();
+    assert_eq!(log.commits[1].version.as_ref().unwrap().moved_from.as_deref(), Some(old));
+    assert_eq!(history::restore_document(&root, &first, new).unwrap(), history::Restoration::Restored);
+    assert_eq!(fs::read(root.join(new)).unwrap(), [0, 255, 100]);
+    assert!(!root.join(old).exists());
+}

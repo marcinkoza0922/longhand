@@ -30,7 +30,7 @@ This version opens single novels in **format 4** and [series](structure.md#writi
 | `submissions/` | [Recorded exports](export.md#submissions-and-reader-copies), including the exported passages and the revision they came from. |
 | `exports/` | Files you exported (see [Import and export](export.md#the-exports-folder)). It is in `.gitignore`, so exports aren't versioned. |
 | `notes/` | Your [notes](notes.md), in Markdown or plain text, in folders as you like. |
-| `research/` | Reference material, in any format. Longhand creates this folder and versions what you put in it; **Add research…** copies files there (see [Adding research](#adding-research)). The app doesn't show it yet. |
+| `research/` | Reference material, in any format. Longhand creates this folder and versions what you put in it; **Add research…** copies files there (see [Adding research](#adding-research)). The binder shows Research below Notes once it contains files. |
 | `AGENTS.md`, `CLAUDE.md`, `.mcp.json` | Instructions and settings for AI agents (see [Agents](agents.md#connecting-an-agent)). |
 | `.gitignore` | Files version control leaves out. |
 | `.git/` | The project's history. |
@@ -145,6 +145,8 @@ project works with all the usual tools. The commands for it are under **File
   calendar, and before replacing all, restoring a version or accepting an
   agent's proposal, so what was there stays in the history (if that commit
   fails, nothing is changed and the status bar says so);
+- when you change an ID, rename a note or move a note or folder, so you
+  can follow each change of path in History,
 - whenever you run **Checkpoint…** ({workspace::Checkpoint}), with an
   optional message describing the moment ("Finished the first draft").
 
@@ -168,7 +170,7 @@ the project's commits, newest first: when, who, and what. An agent's
 commits carry an **agent** badge.
 
 - **This document** lists the commits that changed the open scene, entry,
-  type, event, fact, thread or calendar; **Whole project** lists every
+  type, event, fact, thread, calendar, note or research file. **Whole project** lists every
   commit. Switch with the buttons above the list, or `s` in the panel.
 - Beside the list, This document shows what the selected commit changed
   in the document (**Changes in this commit**), or how that version
@@ -179,8 +181,25 @@ commits carry an **agent** badge.
   document back as it was in the selected commit. What it is now is
   committed first, so restoring can always be undone by restoring again.
 - History follows commits made outside the app, such as an agent's, while
-  it is shown. It lists the latest 1,000 commits. A renamed document's
-  history starts at the rename.
+  it is shown. It lists the latest 1,000 commits.
+
+### Finding a version under an earlier name
+<!-- keywords: renamed, moved, earlier ID, restore, ambiguous -->
+
+A title change keeps the same file. After **Change ID…** or a folder move,
+look in **This document** for both paths at the change. **Compared with now**
+uses the current ID. For a research file you can compare sizes and see
+whether the contents are identical.
+
+Longhand remembers moves you make in the app. For older commits or moves in a file
+manager, it looks for a unique match in the same commit. If several
+files match, History marks the last row it could trace. You can check
+**Whole project** for earlier files. Reusing a deleted name starts a
+new history.
+
+Restoring keeps the current path and ID. If Longhand cannot verify the
+document or its references, **Open as a copy…** lets you inspect that
+revision in a [separate project](#snapshots-and-backups).
 
 ### Snapshots and backups
 <!-- keywords: named draft, recover, compare drafts, copy, backup status, previous version -->
@@ -268,9 +287,25 @@ say so.
 ### Adding research
 <!-- keywords: pictures, photos, attachments, references -->
 
-**Add research…** copies files into `research/`; so does dropping files
-on the window. The originals are never moved or changed. A name already
-taken gets `-2`, `-3`… added.
+Choose **Add research…** from File or the command palette for your
+first file. You can also drop files on the window. Longhand copies them
+into `research/`. The originals stay as they are. A name already taken
+gets `-2`, `-3`… added.
+
+**Research** appears below Notes in the binder. Use **+** on a folder to
+add files there. The binder filter finds files and folders, including
+those imported from Scrivener. You can move files in your file manager.
+Longhand refreshes the list and skips symbolic links.
+
+Select a file for its path and size. For a picture you can see the image,
+its dimensions and whether it serves as a cover. If a cover moves outside Longhand, check
+**Project settings → Export** to select it again. Right-click and choose
+**Open to the side** to keep the draft in view. Use **Show in folder**
+to find a PDF or any other file on disk.
+
+The file view tells you whether a new snapshot can recover the file.
+[Held-back](#large-files) and excluded files need a separate backup or
+a [project archive](export.md#project-archives).
 
 For images (PNG, JPEG, WebP, GIF, BMP, TIFF), Longhand asks two separate
 questions, because images make the history large for good:

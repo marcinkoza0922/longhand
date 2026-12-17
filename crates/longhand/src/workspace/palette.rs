@@ -247,6 +247,8 @@ impl Workspace {
             | BinderRef::NoteFolder(_) => true,
             BinderRef::Calendar(id) => self.project.calendar_text(id).is_some(),
             BinderRef::Group(_)
+            | BinderRef::Research(_)
+            | BinderRef::ResearchFolder(_)
             | BinderRef::Story
             | BinderRef::View(_)
             | BinderRef::Manuscript(_)

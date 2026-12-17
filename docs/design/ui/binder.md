@@ -9,6 +9,7 @@ in [its sections](../sections/README.md).
 
 - **On a row** that can hold something: Manuscript, its sections, the
   Codex, its types and groups, Calendars, Story Tools and its groups, Notes and its
+  folders, and [Research](../improvements/research-and-history.md) and its
   folders. It shows with the pointer on the row and on the selected row, at
   the right of the count.
 - It adds to *that* row, whatever was selected: pressing it selects the row

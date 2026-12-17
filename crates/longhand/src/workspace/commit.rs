@@ -53,6 +53,10 @@ impl Workspace {
     /// version control there is nothing to fail.
     pub(super) fn commit_blocking(&mut self, message: Option<String>, cx: &mut Context<Self>) -> bool {
         self.save_now(cx);
+        self.commit_saved(message, cx)
+    }
+
+    fn commit_saved(&mut self, message: Option<String>, cx: &mut Context<Self>) -> bool {
         self.idle_commit = None;
         let Some(vcs) = self.vcs.clone() else { return true };
         let result = {
@@ -63,6 +67,33 @@ impl Workspace {
         let committed = result.is_ok();
         self.commit_finished(result, cx);
         committed
+    }
+
+    /// Save the old name and any edits that haven't reached History yet.
+    pub(super) fn before_rename(&mut self, cx: &mut Context<Self>) -> longhand_core::Result<()> {
+        if !self.save_all_to_leave(cx) || !self.commit_saved(None, cx) {
+            return Err(longhand_core::Error::Invalid("Couldn't save the project before moving the file.".into()));
+        }
+        Ok(())
+    }
+
+    /// Keep each move in its own revision so another move or a subsequent
+    /// edit can't erase the evidence of an intermediate path.
+    pub(super) fn commit_move(&mut self, from: &str, to: &str, cx: &mut Context<Self>) {
+        let message = (from != to).then(|| {
+            let summary = format!("Moved {from} → {to}");
+            longhand_core::vcs::history::move_message(&summary, from, to)
+        });
+        self.commit_saved(message, cx);
+    }
+
+    pub(super) fn commit_id_change(&mut self, old: &longhand_core::Slug, new: &BinderRef, cx: &mut Context<Self>) {
+        if let Some(doc) = self.history_item(new)
+            && let Some((dir, file)) = doc.path.rsplit_once('/')
+            && let Some((_, extension)) = file.rsplit_once('.')
+        {
+            self.commit_move(&format!("{dir}/{old}.{extension}"), &doc.path, cx);
+        }
     }
 
     /// Commit the project as it is, before something is replaced or deleted,
@@ -107,6 +138,7 @@ impl Workspace {
                     eprintln!("longhand: not versioned (too large): {} ({} bytes)", held.path, held.size);
                 }
                 self.held_back = outcome.held_back;
+                self.refresh_research_status(cx);
             }
             Err(e) => self.commit_state = CommitState::Failed(e.to_string().into()),
         }

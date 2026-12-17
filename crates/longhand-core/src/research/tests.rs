@@ -346,3 +346,59 @@ fn manifest_keeps_image_overrides() {
     assert!(again.contains("[images]") && again.contains("future = true"), "{again}");
     assert!(manifest.extra.is_empty());
 }
+
+#[test]
+fn nested_add_keeps_names_in_their_folder_and_follows_external_moves() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("novel");
+    let mut project = crate::Project::create(&root, "Novel").unwrap();
+    let folder = "research/Places/Ports";
+    fs::create_dir_all(root.join(folder)).unwrap();
+    let original = save(dir.path(), "map.png", opaque(80, 120));
+    let converted = convert(&original, &choice(Format::Webp, Some(60)), 80).unwrap();
+    let add = || add_in(&root, folder, &original, Some(&converted)).unwrap();
+    assert_eq!(add(), "research/Places/Ports/map.webp");
+    assert_eq!(add(), "research/Places/Ports/map-2.webp");
+    assert!(project.refresh().research);
+    assert!(!project.refresh().research);
+    fs::rename(root.join(folder), root.join("research/Bays")).unwrap();
+    assert!(project.refresh().research);
+    let file = "research/Bays/map-2.webp";
+    assert!(project.research().contains_key(file));
+    let reopened = crate::Project::open(&root).unwrap();
+    assert_eq!(reopened.research(), project.research());
+    let (w, h, png) = preview(&file_path(&root, file).unwrap()).unwrap();
+    assert_eq!((w, h), (40, 60));
+    assert_eq!(image::guess_format(&png).unwrap(), ImageFormat::Png);
+    assert_eq!(fs::read(root.join(file)).unwrap(), converted.bytes);
+    assert!(add_in(&root, folder, &original, None).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn research_never_descends_into_a_link_even_after_the_binder_was_built() {
+    use std::os::unix::fs::symlink;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("novel");
+    let mut project = crate::Project::create(&root, "Novel").unwrap();
+    let original = save(dir.path(), "map.png", opaque(80, 120));
+    let folder = root.join("research/Ports");
+    fs::create_dir_all(&folder).unwrap();
+    let file = add_in(&root, "research/Ports", &original, None).unwrap();
+    assert!(project.refresh().research);
+    fs::rename(&folder, dir.path().join("moved")).unwrap();
+    symlink(dir.path(), &folder).unwrap();
+    symlink(&original, root.join("research/linked.png")).unwrap();
+    assert!(file_path(&root, &file).is_err());
+    assert!(file_path(&root, "research/linked.png").is_err());
+    assert!(add_in(&root, "research/Ports", &original, None).is_err());
+    assert!(project.refresh().research);
+    assert!(project.research().is_empty());
+    for path in ["research/../map.png", "research//map.png", "research/./map.png", "research/.git/config", "/map.png"] {
+        assert!(!valid_path(path));
+    }
+    fs::rename(root.join("research"), dir.path().join("old")).unwrap();
+    symlink(dir.path(), root.join("research")).unwrap();
+    assert!(add_to_research(&root, &original, None).is_err());
+    assert!(!dir.path().join("map-2.png").exists());
+}

@@ -53,7 +53,8 @@ impl Workspace {
             BinderRef::Finding(id) => (self.project.finding_path(id), DiffKind::Record),
             BinderRef::Note(path) if path.is_plain_text() => (self.project.note_file(path), DiffKind::Lines),
             BinderRef::Note(path) => (self.project.note_file(path), DiffKind::Entity),
-            BinderRef::NoteFolder(_) => return None,
+            BinderRef::Research(path) => (self.project.root().join(path), DiffKind::Research),
+            BinderRef::NoteFolder(_) | BinderRef::ResearchFolder(_) => return None,
             BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {
                 return None;
             }
@@ -69,7 +70,8 @@ impl Workspace {
             BinderRef::Thread(_) => "Thread",
             BinderRef::Finding(_) => "Finding",
             BinderRef::Note(_) => "Note",
-            BinderRef::NoteFolder(_) => "",
+            BinderRef::Research(_) => "Research",
+            BinderRef::NoteFolder(_) | BinderRef::ResearchFolder(_) => "",
             BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => "",
         };
         let title = self.title_of(target).unwrap_or_else(|| path.clone());
@@ -146,16 +148,35 @@ impl Workspace {
     /// Commit, write `doc` as it was in `commit`, reload it, and commit that.
     /// If the first commit fails, nothing is restored.
     pub(super) fn restore_version(&mut self, commit: &str, doc: &HistoryDoc, when: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.save_all_to_leave(cx) || self.history_doc().as_ref() != Some(doc) {
+            return self.report("The document changed or has unsaved edits. Nothing was restored.".into(), cx);
+        }
         if !self.commit_first(&format!("{} wasn't restored", doc.label), cx) {
             return;
         }
-        match history::restore_file(self.project.root(), commit, &doc.path) {
-            Ok(true) => {}
-            Ok(false) => return self.report(format!("{} didn't exist in that version.", doc.label).into(), cx),
+        match history::restore_document(self.project.root(), commit, &doc.path) {
+            Ok(history::Restoration::Restored) => {}
+            Ok(history::Restoration::InspectCopy) => {
+                let this = cx.entity().downgrade();
+                let (revision, name) = (commit.to_owned(), format!("{} at {when}", doc.label));
+                window.open_alert_dialog(cx, move |alert, _, _| {
+                    let (this, revision, name) = (this.clone(), revision.clone(), name.clone());
+                    alert.confirm().title("Inspect this version in a copy?")
+                        .description("Longhand couldn't verify the current ID and references. Nothing was replaced. You can open the whole project as it was then in a new folder.")
+                        .ok_text("Open as a copy…")
+                        .on_ok(move |_, window, cx| {
+                            this.update(cx, |ws, cx| ws.copy_revision(revision.clone(), name.clone(), window, cx)).ok();
+                            true
+                        })
+                });
+                return;
+            }
             Err(e) => return self.report_error(e, cx),
         }
         self.refresh_from_disk(window, cx);
-        self.commit_blocking(Some(format!("Restored {} to {when}", lowercase_first(&doc.label))), cx);
+        if !self.commit_blocking(Some(format!("Restored {} to {when}", lowercase_first(&doc.label))), cx) {
+            return self.report("Restored the file, but the new version couldn't be committed.".into(), cx);
+        }
         self.report_info(format!("Restored {} to {when}.", doc.label).into(), None, cx);
     }
 
@@ -263,6 +284,9 @@ impl Workspace {
             self.project.record::<longhand_core::story::Thread>(&id).map(|_| BinderRef::Thread(id))
         } else if let Some(id) = in_dir(longhand_core::finding::FINDINGS_DIR, ".toml") {
             self.project.finding(&id).map(|_| BinderRef::Finding(id))
+        } else if path.starts_with("research/") {
+            let item = BinderRef::Research(path.to_owned());
+            self.exists(&item).then_some(item)
         } else if let Some(note) = NotePath::from_project(path) {
             self.project.note(&note).map(|_| BinderRef::Note(note))
         } else {

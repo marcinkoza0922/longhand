@@ -115,7 +115,7 @@ impl Workspace {
     }
 
     pub(super) fn change_scene_id(&mut self, id: &Slug, new: &Slug, cx: &mut Context<Self>) -> longhand_core::Result<()> {
-        self.save_now(cx);
+        self.before_rename(cx)?;
         self.project.change_scene_id(id, new)?;
         if let Some(open) = &mut self.pane.open
             && open.target == BinderRef::Scene(id.clone())
@@ -127,6 +127,7 @@ impl Workspace {
         self.persist_ui_state(cx);
         self.structure_changed(cx);
         self.select_in_binder(&BinderRef::Scene(new.clone()), cx);
+        self.commit_id_change(id, &BinderRef::Scene(new.clone()), cx);
         Ok(())
     }
 
@@ -207,7 +208,8 @@ impl Workspace {
             BinderRef::Finding(id) => self.ask_to_delete_finding(id, window, cx),
             BinderRef::Note(path) | BinderRef::NoteFolder(path) => self.ask_to_delete_note(path, window, cx),
             // Nothing that can be deleted.
-            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {}
+            BinderRef::Research(_) | BinderRef::ResearchFolder(_)
+            | BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {}
         }
     }
 

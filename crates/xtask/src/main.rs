@@ -43,6 +43,7 @@ Commands:
   shot [OPTIONS] [ITEM...]   Run Longhand on each ITEM in turn and screenshot it, without
                              opening a window.
                              ITEM is a binder id: scene:<id>, entity:<id>, type:<id>,
+                             note:<path>, research:<path>,
                              event:<id>, fact:<id>, thread:<id>, finding:<id>,
                              calendar:<id>, or view:timeline, view:knowledge,
                              view:threads, view:findings, view:progress,

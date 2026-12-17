@@ -163,7 +163,7 @@ impl Workspace {
             "Change ID",
             move |this, new, window, cx| {
                 let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
-                this.save_now(cx);
+                this.before_rename(cx).map_err(|e| e.to_string())?;
                 let changed = match kind {
                     RecordKind::Event => this.project.change_record_id::<Event>(&id, &new),
                     RecordKind::Fact => this.project.change_record_id::<Fact>(&id, &new),
@@ -172,6 +172,7 @@ impl Workspace {
                 changed.map_err(|e| e.to_string())?;
                 let (old, new) = (BinderRef::story(kind, id.clone()), BinderRef::story(kind, new));
                 this.after_story_id_change(&old, &new, window, cx);
+                this.commit_id_change(&id, &new, cx);
                 Ok(())
             },
             window,
@@ -196,7 +197,6 @@ impl Workspace {
         }
         self.story_changed(cx);
         self.select_in_binder(new, cx);
-        self.schedule_commit(cx);
     }
 
     /// Mark an `agent` record reviewed (`confirmed`).
@@ -331,10 +331,11 @@ impl Workspace {
             "Change ID",
             move |this, new, window, cx| {
                 let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
-                this.save_now(cx);
+                this.before_rename(cx).map_err(|e| e.to_string())?;
                 this.project.change_calendar_id(&id, &new).map_err(|e| e.to_string())?;
                 let (old, new) = (BinderRef::Calendar(id.clone()), BinderRef::Calendar(new));
                 this.after_story_id_change(&old, &new, window, cx);
+                this.commit_id_change(&id, &new, cx);
                 Ok(())
             },
             window,

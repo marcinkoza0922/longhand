@@ -42,10 +42,12 @@ impl Workspace {
             BinderRef::Manual => self.open_manual(None, focus, window, cx),
             BinderRef::Settings => self.open_settings(None, focus, window, cx),
             BinderRef::Import => {}
+            BinderRef::Research(path) => self.open_research(path, focus, window, cx),
             BinderRef::Note(path) => self.open_note(path, focus, window, cx),
             BinderRef::Section(id) => self.open_section(id, focus, window, cx),
             other @ (BinderRef::Group(_)
             | BinderRef::EntityGroup { .. }
+            | BinderRef::ResearchFolder(_)
             | BinderRef::NoteFolder(_)) => {
                 self.show_binder = true;
                 self.select_in_binder(&other, cx);
@@ -78,6 +80,8 @@ impl Workspace {
             // The split view's manuscript isn't kept.
             BinderRef::Import => false,
             BinderRef::Note(path) => self.project.note(path).is_some(),
+            BinderRef::Research(path) => matches!(self.project.research().get(path), Some(longhand_core::research::Entry::File { .. })),
+            BinderRef::ResearchFolder(path) => matches!(self.project.research().get(path), Some(longhand_core::research::Entry::Folder)),
             BinderRef::NoteFolder(path) => self.project.has_note_folder(path),
         }
     }
@@ -305,7 +309,7 @@ impl Workspace {
                 | Doc::Findings(_)
                 | Doc::Record(_)
                 | Doc::Calendar(_)
-                | Doc::Manual(_)
+                | Doc::Research(_) | Doc::Manual(_)
                 | Doc::Settings(_)
                 | Doc::Progress(_)
                 | Doc::Manuscript(_)

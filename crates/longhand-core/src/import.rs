@@ -208,6 +208,9 @@ pub fn apply_into(project: &mut Project, plan: &ImportPlan, source: &str, manusc
         fs::copy(source, &target).map_err(|e| Error::io(source, e))?;
         summary.research += 1;
     }
+    if summary.research > 0 {
+        project.refresh_research();
+    }
     let scenes = if summary.scenes == 1 { "scene" } else { "scenes" };
     summary.message = format!("Imported {} {scenes} from {source}", summary.scenes);
     Ok(summary)

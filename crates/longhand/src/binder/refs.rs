@@ -46,6 +46,9 @@ pub enum BinderRef {
     /// A note, and a folder of notes, by where they are in `notes/`.
     Note(NotePath),
     NoteFolder(NotePath),
+    /// Project-relative paths under research/.
+    Research(String),
+    ResearchFolder(String),
 }
 
 /// The views of the Story Tools document, in the order its dropdown lists them.
@@ -155,6 +158,8 @@ impl BinderRef {
             Self::Manual => "manual:".into(),
             Self::Settings => "settings:".into(),
             Self::Import => "import:".into(),
+            Self::Research(path) => format!("research:{}", path.strip_prefix("research/").unwrap_or(path)).into(),
+            Self::ResearchFolder(path) => format!("research-folder:{}", path.strip_prefix("research/").unwrap_or(path)).into(),
             Self::Note(path) => format!("note:{path}").into(),
             Self::NoteFolder(path) => format!("note-folder:{path}").into(),
         }
@@ -183,6 +188,13 @@ impl BinderRef {
             "manual" => Self::Manual,
             "settings" => Self::Settings,
             "import" => Self::Import,
+            "research" | "research-folder" => {
+                let path = format!("research/{rest}");
+                if !longhand_core::research::valid_path(&path) {
+                    return None;
+                }
+                if kind == "research" { Self::Research(path) } else { Self::ResearchFolder(path) }
+            }
             "note" => Self::Note(NotePath::new(rest)?),
             "note-folder" => Self::NoteFolder(NotePath::new(rest)?),
             _ => return None,
@@ -235,8 +247,9 @@ impl BinderRef {
             | Self::Finding(_)
             | Self::Manual
             | Self::Settings
+            | Self::Research(_)
             | Self::Note(_) => true,
-            Self::Group(_) | Self::EntityGroup { .. } | Self::Import | Self::NoteFolder(_) => false,
+            Self::Group(_) | Self::EntityGroup { .. } | Self::Import | Self::NoteFolder(_) | Self::ResearchFolder(_) => false,
         }
     }
 

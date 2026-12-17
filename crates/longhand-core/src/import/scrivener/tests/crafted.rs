@@ -283,6 +283,9 @@ fn media_and_the_top_folders_keep_their_text_and_notes() {
         ]
     );
     let copied: Vec<&str> = plan.research.iter().map(|f| f.dest.to_str().unwrap()).collect();
+    let (imported, _) = crate::import::new_project(&_tmp.path().join("novel"), "Novel", &plan, "Test.scriv").unwrap();
+    assert!(imported.research().contains_key("research/People/Mara.jpg"));
+    assert!(imported.research().contains_key("research/Draft/Album.jpg"));
     assert_eq!(copied, ["Draft/Map.jpg", "Draft/Album.jpg", "Draft/Inset.jpg", "People/Mara.jpg"]);
     assert!(plan.warnings.contains(&"3 images or other files in the Draft were copied to research/.".to_owned()));
 }

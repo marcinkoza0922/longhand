@@ -56,13 +56,11 @@ All interview questions are resolved. Known technical risks are listed under
 
 ## Planned milestones
 
-Milestones 0 to 38 are complete. Start with research and history
-in milestone 39. The [order of work](improvements/README.md#order-of-work)
-shows which later milestones can move independently.
+Milestones 0 to 39 are complete. Next is milestone 40, fetch and merge.
+See the [order of work](improvements/README.md#order-of-work).
 
 | # | Milestone | What the writer can do |
 |---|---|---|
-| 39 | [Research and history](improvements/research-and-history.md) | Browse research in the binder and follow a document’s history across renames. |
 | 40 | [Fetch and merge](improvements/fetch-and-merge.md) | Preview incoming work and resolve differences before changing the project. |
 | 41 | [Book layout](improvements/book-layout.md) | Design a print edition and preview the PDF produced by Typst. |
 
@@ -112,3 +110,4 @@ Deferrals describe the position at the time.
 | 36 | Submissions | Preview a sample by chapter or word limit, save presets and record what went out ([Submissions](improvements/submissions.md)) — *done* |
 | 37 | Returned drafts | Compare a reader’s DOCX with the recorded export and current prose, then select comments and suggestions for Review ([Returned drafts](improvements/returned-drafts.md)) — *done* |
 | 38 | Renaming from the Codex | Review linked names and aliases by book, scene and occurrence ([Renaming from the Codex](improvements/codex-renaming.md)) — *done* |
+| 39 | Research and history | Browse files beside the draft and trace earlier names ([Research and history](improvements/research-and-history.md)) — *done* |

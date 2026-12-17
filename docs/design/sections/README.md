@@ -26,7 +26,8 @@ binder.
 
 ## The binder
 
-- **Order**: Project, Unplaced scenes (if any), Codex, Story Tools, Notes.
+- **Order**: Project, Unplaced scenes (if any), Codex, Story Tools, Notes,
+  then [Research](../improvements/research-and-history.md) when it has files.
   A [line](notes.md#in-the-binder) sets Notes apart from the rest.
   [Story Tools](../ui/views/story-switcher.md) groups events, facts,
   threads and findings. Calendars live in the Codex.

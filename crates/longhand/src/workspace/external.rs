@@ -120,6 +120,9 @@ pub(crate) fn is_relevant(root: &Path, event: &Event) -> bool {
 
 fn is_project_path(root: &Path, path: &Path) -> bool {
     let relative = path.strip_prefix(root).unwrap_or(path);
+    if relative.file_name().is_some_and(|name| name == ".gitignore") || relative.starts_with("research") {
+        return !relative.components().any(|c| c.as_os_str() == ".git");
+    }
     let hidden = relative.components().any(|c| match c {
         Component::Normal(name) => {
             let name = name.to_string_lossy();
@@ -182,6 +185,7 @@ impl Workspace {
             self.apply_external_changes(&changes, base, window, cx);
             self.search_changed(cx);
         }
+        self.refresh_research_status(cx);
         // A changed file: History's Compared with now, or a commit made
         // along with it.
         self.history_changed(cx);
@@ -208,7 +212,7 @@ impl Workspace {
         if !changes.entities.is_empty() || !changes.entity_types.is_empty() {
             self.codex_changed(cx);
         } else {
-            if !changes.scenes.is_empty() || changes.structure || !changes.notes.is_empty() || changes.note_folders {
+            if !changes.scenes.is_empty() || changes.structure || !changes.notes.is_empty() || changes.note_folders || changes.research {
                 self.refresh_binder(cx);
             }
             if changes.manifest {
@@ -257,9 +261,10 @@ impl Workspace {
             BinderRef::Event(id) => of("event", id, &changes.events),
             BinderRef::Fact(id) => of("fact", id, &changes.facts),
             BinderRef::Thread(id) => of("thread", id, &changes.threads),
+            BinderRef::Research(path) => Some(("research file", path.clone(), changes.research)),
             BinderRef::Note(path) => Some(("note", path.to_string(), changes.notes.contains(path))),
             // Views follow every change (`story_changed`); nothing to reload.
-            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import | BinderRef::NoteFolder(_) => {
+            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => {
                 None
             }
         };
@@ -281,7 +286,7 @@ impl Workspace {
             | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
-            | Doc::Manual(_)
+            | Doc::Research(_) | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)
@@ -298,7 +303,7 @@ impl Workspace {
             let lost = if saved { "" } else { "; its unsaved edits were dropped" };
             self.close_open(cx);
             // A note is known by its path, so moving it looks the same.
-            let gone = if what == "note" { "moved or deleted" } else { "deleted" };
+            let gone = if matches!(what, "note" | "research file") { "moved or deleted" } else { "deleted" };
             self.report(format!("The open {what} {id} was {gone} outside Longhand{lost}.").into(), cx);
         } else if (changed || type_changed) && saved {
             let focus = self.prose_editor(cx).is_some_and(|editor| editor.read(cx).is_focused(window, cx));

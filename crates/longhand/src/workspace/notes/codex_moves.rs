@@ -7,6 +7,7 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::note::NotePath;
 use longhand_core::project::EntityUses;
+use longhand_core::vcs::history::move_message;
 
 use super::{MoveToCodex, MoveToNotes, Workspace};
 use crate::binder::BinderRef;
@@ -48,8 +49,11 @@ impl Workspace {
         self.notice = None;
         self.codex_changed(cx);
         self.open_entity(id.clone(), true, window, cx);
-        self.finish_change(change, Some(&BinderRef::Entity(id)), cx);
-        self.commit_blocking(Some(format!("Moved the note “{}” to the Codex", path.name())), cx);
+        let target = BinderRef::Entity(id);
+        self.finish_change(change, Some(&target), cx);
+        let summary = format!("Moved the note “{}” to the Codex", path.name());
+        let message = self.history_item(&target).map(|to| move_message(&summary, &path.to_project(), &to.path));
+        self.commit_blocking(Some(message.unwrap_or(summary)), cx);
     }
 
     pub(super) fn on_move_to_notes(&mut self, _: &MoveToNotes, window: &mut Window, cx: &mut Context<Self>) {
@@ -118,6 +122,7 @@ impl Workspace {
         }
         let name = self.title_of(&item).unwrap_or_else(|| id.to_string());
         let Some(change) = self.before_removal(&item, true, cx) else { return };
+        let from = self.history_item(&item);
         let path = match self.project.entity_to_note(id, folder) {
             Ok(path) => path,
             Err(e) => return self.report_error(e, cx),
@@ -128,8 +133,10 @@ impl Workspace {
         self.notice = None;
         self.codex_changed(cx);
         self.open_note(path.clone(), true, window, cx);
+        let summary = format!("Moved “{name}” from the Codex to Notes");
+        let message = from.map(|doc| move_message(&summary, &doc.path, &path.to_project()));
         self.finish_change(change, Some(&BinderRef::Note(path)), cx);
-        self.commit_blocking(Some(format!("Moved “{name}” from the Codex to Notes")), cx);
+        self.commit_blocking(Some(message.unwrap_or(summary)), cx);
     }
 
     /// Save and commit what is there, before `item` is moved between Notes

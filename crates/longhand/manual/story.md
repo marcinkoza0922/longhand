@@ -534,7 +534,8 @@ changed.
 
 For a stale fact, choose **Review changes** in the inspector or the fact’s
 form. Lines marked − show the earlier text and + shows the current draft.
-If Longhand can’t find the earlier version in the scene’s history, it says
+Longhand follows [earlier scene IDs](files.md#finding-a-version-under-an-earlier-name).
+If it can’t find the earlier text in the scene’s history, it says
 so. **Open scene** takes you to the draft. **Edit fact** opens the form.
 Both leave the warning in place.
 

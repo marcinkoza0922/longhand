@@ -73,3 +73,27 @@ pub(super) fn sniff_binary(path: &Path) -> bool {
     }
     is_binary(buf.get(..filled).unwrap_or(&buf))
 }
+
+/// What a snapshot made now could recover, before the first commit and
+/// after changes to the limits or ignore rules. This never writes a blob.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Inclusion {
+    Included,
+    HeldBack(HoldReason),
+    Excluded,
+}
+
+impl super::Vcs {
+    /// Apply the same exclusions and limits as a snapshot. Reuse the
+    /// repository's cache to avoid reopening unchanged binaries.
+    pub fn inclusion(&self, path: &str, limits: &Versioning) -> crate::Result<Inclusion> {
+        let repo = gix::open(self.root()).map_err(super::vcs)?;
+        let old = super::head_files(&repo, repo.head_id().ok().map(|id| id.detach()))?;
+        let mut files = self.scan(&repo)?;
+        let held = hold_back(&mut files, &old, limits);
+        if let Some(file) = held.iter().find(|file| file.path == path) {
+            return Ok(Inclusion::HeldBack(file.reason));
+        }
+        Ok(if files.iter().any(|file| file.path == path) { Inclusion::Included } else { Inclusion::Excluded })
+    }
+}

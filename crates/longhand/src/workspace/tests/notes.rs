@@ -467,6 +467,9 @@ fn to_the_codex_and_back(cx: &mut TestAppContext) {
     assert_eq!(open_id(&workspace, cx), "note:Maybe/Tobin.md");
     assert!(!root.join("codex/characters/tobin.md").exists());
     assert_eq!(head_summary(&root), "Moved “Tobin” from the Codex to Notes");
+    let history = longhand_core::vcs::history::log(&root, Some("notes/Maybe/Tobin.md"), 20).unwrap();
+    assert_eq!(history.commits[0].version.as_ref().unwrap().moved_from.as_deref(), Some("codex/characters/tobin.md"));
+    assert!(history.commits.iter().any(|row| row.version.as_ref().unwrap().moved_from.as_deref() == Some("notes/Maybe/Tobin.md")));
 
     run(MoveToCodex, cx);
     workspace.read_with(cx, |ws, _| assert_eq!(ws.project.entity_uses(&slug("tobin")).references, 1, "restored"));

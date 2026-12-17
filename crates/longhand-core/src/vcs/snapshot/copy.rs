@@ -18,18 +18,23 @@ use crate::{Error, Project, Result};
 /// The parent must exist. Only a directory created by this call is ever
 /// written to or cleaned up, including on a failed validation or full disk.
 pub fn open_copy(root: &Path, snapshot: &Snapshot, dest: &Path) -> Result<Project> {
+    open_revision(root, &snapshot.commit, &snapshot.name, dest)
+}
+
+/// Open an arbitrary History revision with the same checks as a snapshot.
+pub fn open_revision(root: &Path, revision: &str, name: &str, dest: &Path) -> Result<Project> {
     let root = root.canonicalize().map_err(|e| Error::io(root, e))?;
-    let name = dest.file_name().ok_or_else(|| Error::Invalid("Choose a new folder for the copy.".into()))?;
+    let folder = dest.file_name().ok_or_else(|| Error::Invalid("Choose a new folder for the copy.".into()))?;
     let parent = dest.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let parent = parent.canonicalize().map_err(|e| Error::io(parent, e))?;
-    if parent.starts_with(&root) || name == MANIFEST_FILE {
+    if parent.starts_with(&root) || folder == MANIFEST_FILE {
         return Err(Error::Invalid("Choose a folder outside the current project.".into()));
     }
-    let dest = parent.join(name);
+    let dest = parent.join(folder);
     let repo = gix::open(&root).map_err(vcs)?;
-    let commit = history::resolve(&repo, &snapshot.commit)?;
+    let commit = history::resolve(&repo, revision)?;
     fs::create_dir(&dest).map_err(|e| Error::io(&dest, e))?;
-    let result = extract(&repo, commit, &dest).and_then(|()| start(&dest, &snapshot.name));
+    let result = extract(&repo, commit, &dest).and_then(|()| start(&dest, name));
     if result.is_err() {
         // Best effort cleanup. Report the underlying recovery error.
         fs::remove_dir_all(&dest).ok();

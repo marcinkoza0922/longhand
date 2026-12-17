@@ -176,7 +176,11 @@ impl Workspace {
         }
         self.select_in_binder(&change.item, cx);
         let message = format!("Undid: {}", change.message);
-        if self.commit_blocking(Some(message.clone()), cx) {
+        let commit = match &change.undo {
+            Undo::NoteMove { from, to, .. } => longhand_core::vcs::history::move_message(&message, &to.to_project(), &from.to_project()),
+            Undo::Files(_) => message.clone(),
+        };
+        if self.commit_blocking(Some(commit), cx) {
             self.report_info(message.into(), None, cx);
         } else {
             self.report("Undone, but the change couldn't be committed.".into(), cx);

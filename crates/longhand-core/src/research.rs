@@ -5,6 +5,8 @@
 //! JPEG and scaled down first ([`probe`], [`convert`]); [`replace_in_place`]
 //! shrinks an image already in the project.
 
+mod browse;
+pub use browse::{Entry, file_path, valid_path};
 mod convert;
 mod settings;
 #[cfg(test)]
@@ -13,7 +15,7 @@ mod tests;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-pub use convert::{Choice, Converted, Format, ImageInfo, convert, probe};
+pub use convert::{Choice, Converted, Format, ImageInfo, convert, preview, probe};
 pub use settings::{Convert, DEFAULT_QUALITY, Downscale, ImageOverrides, ImageSettings};
 
 use crate::fsutil::{copy_atomic, write_atomic};
@@ -38,14 +40,31 @@ pub fn is_image(path: &Path) -> bool {
 /// `-2`, `-3`… before its extension. `source` is never changed. Returns the
 /// new file's path relative to `root`, with `/` separators.
 pub fn add_to_research(root: &Path, source: &Path, converted: Option<&Converted>) -> Result<String> {
+    add_in(root, RESEARCH_DIR, source, converted)
+}
+
+/// Add to an existing folder selected in the binder. Only the top level
+/// can be created here. A moved folder must be selected again.
+pub fn add_in(root: &Path, folder: &str, source: &Path, converted: Option<&Converted>) -> Result<String> {
     let name = source
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .ok_or_else(|| Error::Invalid(format!("{} isn't a file", source.display())))?;
+    if !crate::fsutil::ordinary_name(&name) {
+        return Err(Error::Invalid(format!("Invalid research file name {name:?}")));
+    }
     let (stem, extension) = split_name(&name);
     let extension = converted.map_or(extension, |c| Some(c.extension.as_str()));
-    let dir = root.join(RESEARCH_DIR);
-    fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+    if folder == RESEARCH_DIR {
+        fs::create_dir_all(root).map_err(|e| Error::io(root, e))?;
+        let dir = root.join(RESEARCH_DIR);
+        if let Err(e) = fs::create_dir(&dir) && e.kind() != std::io::ErrorKind::AlreadyExists {
+            return Err(Error::io(&dir, e));
+        }
+    } else if !valid_path(folder) {
+        return Err(Error::Invalid(format!("Invalid research folder {folder}")));
+    }
+    let dir = crate::fsutil::checked_path(root, folder)?;
     let target = reserve_name(&dir, stem, extension)?;
     let path = dir.join(&target);
     let written = match converted {
@@ -57,7 +76,7 @@ pub fn add_to_research(root: &Path, source: &Path, converted: Option<&Converted>
         fs::remove_file(&path).ok();
         return Err(e);
     }
-    Ok(format!("{RESEARCH_DIR}/{target}"))
+    Ok(format!("{folder}/{target}"))
 }
 
 /// Replace the image at `rel_path` (relative to `root`, `/` separators) with
@@ -71,7 +90,7 @@ pub fn replace_in_place(root: &Path, rel_path: &str, converted: &Converted) -> R
     if !inside || rel_path.is_empty() {
         return Err(Error::Invalid(format!("{rel_path} isn't a path inside the project")));
     }
-    let path = root.join(rel);
+    let path = crate::fsutil::checked_path(root, rel_path)?;
     let (dir_rel, name) = rel_path.rsplit_once('/').map_or(("", rel_path), |(dir, name)| (dir, name));
     let (stem, extension) = split_name(name);
     if extension == Some(converted.extension.as_str()) {

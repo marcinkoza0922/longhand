@@ -46,6 +46,8 @@ pub(super) fn row_menu(menu: PopupMenu, row: &SharedString, levels: &Levels, emp
             .separator()
             .menu("Move to Notes…", Box::new(MoveToNotes))
             .menu("Delete…", Box::new(DeleteItem)),
+        Some(BinderRef::ResearchFolder(_)) => menu.menu("Add research…", Box::new(super::super::research::AddResearch)),
+        _ if *row == binder::RESEARCH.id() => menu.menu("Add research…", Box::new(super::super::research::AddResearch)),
         Some(BinderRef::Note(_)) => add_items(menu, &in_notes())
             .separator()
             .menu("Rename…", Box::new(RenameItem))

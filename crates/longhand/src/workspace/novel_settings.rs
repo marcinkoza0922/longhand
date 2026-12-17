@@ -200,6 +200,9 @@ impl Workspace {
     /// Follow a change Project settings made: what reads the setting reads it
     /// again.
     fn novel_setting_changed(&mut self, key: &str, cx: &mut Context<Self>) {
+        if key.ends_with(".cover") || key.starts_with("versioning.") {
+            self.refresh_research_status(cx);
+        }
         let section = key.split_once('.').map_or("", |(section, _)| section);
         match section {
             "language" => self.language_changed(cx),
