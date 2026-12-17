@@ -1,10 +1,10 @@
 //! `structure`: the manuscript's sections, as anyone may have written them
-//! by hand, through what the binder and Novel settings do to them. No
-//! scene is ever lost, changing the levels keeps the scenes of a novel
+//! by hand, through what the binder and Project settings do to them. No
+//! scene is ever lost, changing the levels keeps the scenes of a project
 //! without mistakes in order, and nothing the app does makes a mistake.
 
 use longhand_core::Slug;
-use longhand_core::levels::{Level, Levels, PRESETS};
+use longhand_core::levels::{Levels, ProjectPreset};
 use longhand_core::structure::Structure;
 use longhand_core::structure::schema::LevelChange;
 
@@ -13,31 +13,20 @@ use crate::input::Input;
 /// How many bytes say what is done.
 const OPS: usize = 24;
 
-/// Input: the levels (a preset, then whether each is required), what to do
-/// (24 bytes) and `structure.toml`.
+/// Input: a preset, what to do (24 bytes), and `structure.toml`.
 pub fn run(data: &[u8]) {
     let mut input = Input::new(data);
-    let preset = input.pick(PRESETS).unwrap_or(&["Chapter"]);
-    let required: Vec<bool> = (0..4).map(|_| input.flag()).collect();
+    let preset = input.pick(&ProjectPreset::ALL).unwrap_or(ProjectPreset::PartChapter);
     let mut ops = input.header(OPS);
     let Some(text) = input.text() else { return };
     let Ok(mut structure) = toml::from_str::<Structure>(text) else { return };
     if structure.validate().is_err() {
         return;
     }
-    let Some(mut levels) = made(preset, &required) else { return };
+    let mut levels = preset.levels();
     while !ops.is_empty() {
         step(&mut structure, &mut levels, &mut ops);
     }
-}
-
-fn made(names: &[&str], required: &[bool]) -> Option<Levels> {
-    let levels = names.iter().zip(required).map(|(name, required)| {
-        let mut level = Level::new(Slug::from_title(name)?, *name);
-        level.required = *required;
-        Some(level)
-    });
-    Levels::try_from(levels.collect::<Option<Vec<_>>>()?).ok()
 }
 
 fn step(structure: &mut Structure, levels: &mut Levels, ops: &mut Input) {
@@ -59,7 +48,7 @@ fn step(structure: &mut Structure, levels: &mut Levels, ops: &mut Input) {
             "a move"
         }
         (2, Some(id)) => {
-            // Refused for the last one of a required level.
+            // Refused for the last manuscript while it holds sections.
             let Ok(unplaced) = structure.delete_section(&id, levels) else { return };
             scenes.retain(|scene| !unplaced.contains(scene));
             "a deletion"
@@ -76,9 +65,8 @@ fn step(structure: &mut Structure, levels: &mut Levels, ops: &mut Input) {
         }
         (_, _) => {
             let change = change(levels, ops);
-            // Refused: the only level removed, a fifth added, a name taken.
             let Ok(reshaped) = before.reshaped(levels, &change) else { return };
-            if tidy {
+            if tidy && !matches!(change, LevelChange::Move { .. }) {
                 assert!(reshaped.structure.scenes().eq(before.scenes()), "{change:?} changed the order of the scenes");
             }
             *structure = reshaped.structure;
@@ -98,14 +86,16 @@ fn step(structure: &mut Structure, levels: &mut Levels, ops: &mut Input) {
 
 fn change(levels: &Levels, ops: &mut Input) -> LevelChange {
     let level = nth(ops, levels.iter().map(|l| l.id.clone())).unwrap_or_else(|| levels.lowest().id.clone());
-    match ops.choice(5) {
+    let parent = if ops.flag() { None } else { Some(level.clone()) };
+    match ops.choice(6) {
         0 => LevelChange::Rename { level, name: "Other".into() },
-        1 => LevelChange::Add { at: ops.choice(5), name: "Added".into(), required: ops.flag() },
-        2 => LevelChange::Remove(level),
-        3 => LevelChange::Require { level, required: ops.flag() },
+        1 => LevelChange::Add { parent, name: "Added".into() },
+        2 => LevelChange::Delete(level),
+        3 => LevelChange::Manuscript { level, on: ops.flag() },
+        4 => LevelChange::InBook { level, in_book: ops.flag() },
         _ => {
-            let names = ops.pick(PRESETS).unwrap_or_default();
-            LevelChange::Preset(names.iter().map(|name| (*name).to_owned()).collect())
+            let target = if ops.flag() { None } else { nth(ops, levels.iter().map(|l| l.id.clone())) };
+            LevelChange::Move { level, parent: target, at: None }
         }
     }
 }

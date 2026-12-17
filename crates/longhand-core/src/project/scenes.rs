@@ -198,7 +198,7 @@ impl Project {
     fn scene_holder(&self, id: &Slug) -> Result<&Section> {
         let section = self.structure.section(id).ok_or_else(|| no_section(id))?;
         if !self.levels().is_lowest(&section.level) {
-            let (title, lowest) = (&section.title, self.levels().lowest().lower());
+            let (title, lowest) = (&section.title, self.levels().lowest_under(&section.level).lower());
             return Err(Error::Invalid(format!("“{title}” can't hold scenes itself; they go in a {lowest}")));
         }
         Ok(section)

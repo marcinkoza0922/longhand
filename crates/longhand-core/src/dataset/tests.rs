@@ -2,7 +2,6 @@
 
 use super::*;
 use serde_json::json;
-use crate::structure::schema::LevelChange;
 
 fn slug(id: &str) -> Slug {
     Slug::new(id).unwrap()
@@ -97,7 +96,7 @@ fn unplaced_has_no_coordinates_and_a_series_needs_an_explicit_book() {
     let root = tempfile::tempdir().unwrap();
     let mut p = crate::sample::create(root.path()).unwrap();
     p.place_scene(&slug("the-letter"), None).unwrap();
-    p.change_levels(&LevelChange::Series { title: "Harbour".into() }).unwrap();
+    p.convert_to_series("Harbour").unwrap();
     assert!(query(&p, &mara(), &Page::default()).is_err());
     let book = p.manuscripts().next().unwrap().id.clone();
     assert_eq!(table(&p, &Query { book: Some(book), ..mara() }).matched, 3);

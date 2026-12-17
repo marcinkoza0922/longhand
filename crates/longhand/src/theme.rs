@@ -70,6 +70,8 @@ pub struct ThemeState {
     semantic: [Hsla; 8],
     /// The binder's Manuscript and Codex.
     sections: [Hsla; 2],
+    /// Distinct color for Manuscript-role levels and books.
+    book: Hsla,
     page: PageColors,
 }
 
@@ -124,6 +126,7 @@ pub fn init(config_dir: Option<&Path>, cx: &mut App) {
         active: light.clone(),
         semantic: palette(&light),
         sections: longhand_theme::semantic::sections(&light).map(hsla),
+        book: hsla(longhand_theme::semantic::book(&light)),
         page: PageColors::new(&light),
     });
     reload(cx);
@@ -296,6 +299,7 @@ pub fn apply(theme: &Theme, cx: &mut App) {
     let themes = cx.global_mut::<ThemeState>();
     themes.semantic = palette(theme);
     themes.sections = longhand_theme::semantic::sections(theme).map(hsla);
+    themes.book = hsla(longhand_theme::semantic::book(theme));
     themes.page = PageColors::new(theme);
     themes.active = theme.clone();
     cx.refresh_windows();
@@ -345,6 +349,11 @@ pub fn semantic_color_at(index: usize, cx: &App) -> Hsla {
 /// The colors of the binder's Manuscript and Codex rows.
 pub fn section_colors(cx: &App) -> [Hsla; 2] {
     cx.global::<ThemeState>().sections
+}
+
+/// The distinct color for Manuscript-role levels and book sections.
+pub fn manuscript_color(cx: &App) -> Hsla {
+    cx.global::<ThemeState>().book
 }
 
 /// "Choose theme…": every theme, the one in use first. Moving through the

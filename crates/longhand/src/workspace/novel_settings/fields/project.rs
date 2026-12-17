@@ -1,18 +1,33 @@
 //! Right-pane Project root editor and level management prompts.
 
-use gpui_kit::component::button::Button;
+use gpui_kit::assets::IconName as LucideIcon;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, IconName, Selectable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::levels::{Levels, MAX_LEVELS, PRESETS};
 use longhand_core::structure::schema::LevelChange;
 use longhand_core::{Project, Slug};
 
+use super::tree_rows::{depth_px, manuscript_pill};
 use super::{Page, SchemaNode};
 
-const NEW_UPPER: &[&str] = &["Part", "Book", "Act", "Section", "Volume"];
-const NEW_LOWEST: &[&str] = &["Chapter", "Episode", "Sequence", "Section"];
-pub(super) const FULL: &str = "A project has four levels at most";
+/// Why a Project level cannot currently be deleted, or `None` if it can.
+pub(super) fn level_delete_block_reason(p: &Project, id: &Slug) -> Option<String> {
+    let levels = p.levels();
+    if levels.has_children(id) {
+        return Some("Delete or move its sublevels first".into());
+    }
+    let count = p.structure.sections.iter().filter(|s| &s.level == id).count();
+    if count > 0 {
+        let what = levels.get(id).map_or_else(|| format!("{count} sections"), |l| l.count(count));
+        return Some(format!("Delete or move its {what} first"));
+    }
+    if levels.count() == 1 {
+        return Some("A project needs at least one level".into());
+    }
+    None
+}
 
 impl Page {
     pub(super) fn ensure_level_input(
@@ -60,91 +75,57 @@ impl Page {
         cx.notify();
     }
 
-    pub(super) fn prompt_add_level(&mut self, at: usize, required: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn prompt_add_level(&mut self, parent: Option<Slug>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(ws) = self.workspace.upgrade() else { return };
         let levels = ws.read(cx).project.levels().clone();
-        if levels.count() >= MAX_LEVELS {
-            self.error = Some(FULL.into());
+        if !levels.can_add_child(parent.as_ref()) {
+            self.error = Some("A manuscript has four levels at most.".into());
             cx.notify();
             return;
         }
-        let suggested = if at >= levels.count() {
-            new_level_name(&levels, NEW_LOWEST)
-        } else {
-            new_level_name(&levels, NEW_UPPER)
+        let (title, detail) = match parent.as_ref().and_then(|pid| levels.get(pid)) {
+            Some(parent_level) => (
+                format!("New sublevel of {}", parent_level.name),
+                "Name, singular (for example “Chapter” or “Part”)".to_owned(),
+            ),
+            None => (
+                "New level".to_owned(),
+                "Name, singular (for example “Part”, “Act” or “Book”)".to_owned(),
+            ),
         };
-        let title = if at == 0 {
-            "Add top-level item"
-        } else if at >= levels.count() {
-            "Add level below"
-        } else {
-            "Add level"
-        };
-        let detail = "Name for the new Project level (for example “Act”, “Book” or “Episode”).";
         let page = cx.entity().downgrade();
         ws.update(cx, |ws, cx| {
             ws.prompt(
                 title,
                 detail,
-                suggested,
-                "Add level",
+                String::new(),
+                "Create",
                 move |ws, name, window, cx| {
                     let name = name.trim().to_owned();
-                    let change = LevelChange::Add { at, name: name.clone(), required };
+                    let change = LevelChange::Add { parent: parent.clone(), name: name.clone() };
                     ws.project.plan_levels(&change).map_err(|e| e.to_string())?;
                     let ws_handle = cx.entity().downgrade();
                     let page = page.clone();
+                    let parent_match = parent.clone();
                     window.defer(cx, move |window, cx| {
                         ws_handle
                             .update(cx, |ws, cx| {
                                 if let Err(e) = ws.change_levels(change, window, cx) {
                                     ws.report(e.into(), cx);
-                                } else if let Some(added) =
-                                    ws.project.levels().iter().find(|l| l.name == name).map(|l| l.id.clone())
+                                } else if let Some(added) = ws
+                                    .project
+                                    .levels()
+                                    .iter()
+                                    .find(|l| l.parent == parent_match && l.name == name)
+                                    .map(|l| l.id.clone())
                                 {
-                                    page.update(cx, |page, cx| page.select_node(SchemaNode::Level(added), cx)).ok();
-                                }
-                            })
-                            .ok();
-                    });
-                    Ok(())
-                },
-                window,
-                cx,
-            );
-        });
-    }
-
-    pub(super) fn prompt_replace_level(&mut self, id: Slug, sole: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(ws) = self.workspace.upgrade() else { return };
-        let Some(current) = ws.read(cx).project.levels().get(&id).map(|l| l.name.clone()) else { return };
-        let title = if sole { format!("Replace “{current}”") } else { format!("Replace level “{current}”") };
-        let detail = if sole {
-            format!(
-                "Projects need at least one level above scenes. Enter a new level name to replace {current} \
-                 with a fresh ID; its sections and fields will move to the new level."
-            )
-        } else {
-            format!(
-                "Enter a new level name to replace {current} with a fresh ID; its sections and fields \
-                 will move to the new level."
-            )
-        };
-        ws.update(cx, |ws, cx| {
-            ws.prompt(
-                title,
-                detail,
-                String::new(),
-                "Replace",
-                move |ws, name, window, cx| {
-                    let change = LevelChange::Replace { level: id.clone(), name: name.trim().to_owned() };
-                    ws.project.plan_levels(&change).map_err(|e| e.to_string())?;
-                    let ws_handle = cx.entity().downgrade();
-                    window.defer(cx, move |window, cx| {
-                        ws_handle
-                            .update(cx, |ws, cx| {
-                                if let Err(e) = ws.change_levels(change, window, cx) {
-                                    ws.report(e.into(), cx);
+                                    page.update(cx, |page, cx| {
+                                        if let Some(pid) = &parent_match {
+                                            page.collapsed.remove(&format!("level:{pid}"));
+                                        }
+                                        page.select_node(SchemaNode::Level(added), cx);
+                                    })
+                                    .ok();
                                 }
                             })
                             .ok();
@@ -159,121 +140,69 @@ impl Page {
 
     pub(super) fn render_project_root(&self, p: &Project, cx: &Context<Self>) -> Div {
         let theme = cx.theme();
+        let [project_color, _] = crate::theme::section_colors(cx);
+        let manuscript_color = crate::theme::manuscript_color(cx);
         let levels = p.levels();
-        let full = levels.count() >= MAX_LEVELS;
-        let series = levels.manuscript().is_some();
-        let names: Vec<&str> = levels.iter().map(|l| l.name.as_str()).collect();
 
         let header = h_flex()
             .gap_2()
             .flex_wrap()
             .items_center()
-            .child(div().text_base().font_semibold().child("Project"))
-            .child(
-                div()
-                    .flex_1()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(format!("{} › Scene", names.join(" › "))),
-            )
+            .child(div().flex_1().text_base().font_semibold().child("Project"))
             .child(
                 Button::new("project-add-level")
                     .debug_selector(|| "project-add-level".into())
                     .xsmall()
                     .outline()
                     .icon(IconName::Plus)
-                    .label("Add top-level item")
-                    .disabled(full || series)
-                    .tooltip(if full {
-                        FULL
-                    } else if series {
-                        "Manuscript is already the outermost level"
-                    } else {
-                        "Add a new level above the current outermost level"
-                    })
-                    .on_click(cx.listener(|this, _, w, cx| this.prompt_add_level(0, false, w, cx))),
+                    .label("New level…")
+                    .on_click(cx.listener(|this, _, w, cx| this.prompt_add_level(None, w, cx))),
             );
 
         let intro = div()
             .text_sm()
             .text_color(theme.muted_foreground)
-            .child("Shape the levels above your scenes. Select any level or Scene in the tree to edit its rules and custom fields, or replace every default level with your own.");
+            .child("Organize your project’s structural levels. Use + in the tree to add sublevels, drag levels to rearrange them, or select a level to edit its fields.");
 
-        let presets = h_flex()
-            .flex_wrap()
-            .gap_2()
-            .items_center()
-            .child(div().text_xs().text_color(theme.muted_foreground).child("Presets:"))
-            .children(PRESETS.iter().enumerate().map(|(ix, preset)| {
-                let selector = format!("project-preset-{ix}");
-                Button::new(("project-preset", ix))
-                    .debug_selector(move || selector)
-                    .outline()
-                    .xsmall()
-                    .label(preset.join(" › "))
-                    .selected(!series && names == *preset)
-                    .on_click(cx.listener(move |this, _, w, cx| {
-                        let list = preset.iter().map(|n| (*n).to_owned()).collect();
-                        this.run_level_change(LevelChange::Preset(list), w, cx);
-                    }))
-            }))
-            .child(
-                Button::new("project-series")
-                    .debug_selector(|| "project-series".into())
-                    .outline()
-                    .xsmall()
-                    .label("Series")
-                    .selected(series)
-                    .disabled(series || full)
-                    .tooltip("Wrap the existing project in a Manuscript level for a series")
-                    .on_click(cx.listener(|this, _, w, cx| {
-                        let Some(ws) = this.workspace.upgrade() else { return };
-                        let title = ws.read(cx).project.title().to_owned();
-                        this.run_level_change(LevelChange::Series { title }, w, cx);
-                    })),
-            );
-
-        let mut list = v_flex().gap_1().pt_2().child(
+        let mut list = v_flex().gap_1().pt_1().child(
             div()
                 .text_xs()
                 .font_semibold()
                 .text_color(theme.muted_foreground)
                 .child("LEVELS"),
         );
-        for level in levels.iter() {
-            let lowest = levels.is_lowest(&level.id);
-            let only = levels.count() == 1;
+        for level in levels.tree_order() {
+            let depth = levels.ancestors(&level.id).len();
+            let is_ms = level.role.is_some();
             let count = p.structure.sections.iter().filter(|s| s.level == level.id).count();
             let fields_count = p.manifest.manuscript.fields.iter().filter(|f| f.on_level(&level.id)).count();
             let mut meta = vec![format!("id: {}", level.id)];
-            if level.role.is_some() {
-                meta.push("manuscript".into());
-            } else if lowest {
-                meta.push("holds scenes".into());
-            } else {
-                meta.push(if level.required { "required".into() } else { "optional".into() });
-                if !level.in_book {
-                    meta.push("not in book".into());
-                }
+            if !is_ms && !level.in_book && !levels.has_manuscript_descendant(&level.id) {
+                meta.push("excluded from manuscript".into());
             }
             meta.push(format!("{count} {}", if count == 1 { "section" } else { "sections" }));
             if fields_count > 0 {
                 meta.push(format!("{fields_count} {}", if fields_count == 1 { "field" } else { "fields" }));
             }
             let id_sel = level.id.clone();
-            let id_rep = level.id.clone();
-            let id_rem = level.id.clone();
-            let blocked_series = lowest && levels.count() == 2 && series;
+            let id_del = level.id.clone();
+            let block = level_delete_block_reason(p, &level.id);
+            let icon_path = if is_ms { LucideIcon::BookMarked.path() } else { LucideIcon::Folder.path() };
+            let icon_color = if is_ms { manuscript_color } else { project_color };
+            let del_selector = format!("project-delete-{}", level.id);
             list = list.child(
                 h_flex()
                     .id(SharedString::from(format!("project-level-row-{}", level.id)))
+                    .ml(depth_px(0., depth, 16.))
                     .gap_2()
                     .px_2()
                     .py_1p5()
                     .rounded_sm()
                     .border_1()
-                    .border_color(theme.border)
+                    .border_color(if is_ms { manuscript_color.opacity(0.45) } else { theme.border })
+                    .when(is_ms, |row| row.bg(manuscript_color.opacity(0.06)))
                     .items_center()
+                    .child(Icon::empty().path(icon_path).small().text_color(icon_color))
                     .child(
                         v_flex()
                             .id(SharedString::from(format!("project-level-select-{}", level.id)))
@@ -283,53 +212,37 @@ impl Page {
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.select_node(SchemaNode::Level(id_sel.clone()), cx);
                             }))
-                            .child(div().text_sm().font_semibold().truncate().child(level.name.clone()))
+                            .child(
+                                h_flex()
+                                    .gap_1p5()
+                                    .items_center()
+                                    .child(
+                                        div()
+                                            .text_sm()
+                                            .font_semibold()
+                                            .when(is_ms, |d| d.text_color(manuscript_color))
+                                            .truncate()
+                                            .child(level.name.clone()),
+                                    )
+                                    .children(is_ms.then(|| manuscript_pill(manuscript_color))),
+                            )
                             .child(div().text_xs().text_color(theme.muted_foreground).truncate().child(meta.join(" · "))),
                     )
                     .child(
-                        Button::new(SharedString::from(format!("project-replace-{}", level.id)))
+                        Button::new(SharedString::from(del_selector.clone()))
+                            .debug_selector(move || del_selector)
                             .xsmall()
-                            .outline()
-                            .label("Replace…")
+                            .danger()
+                            .label("Delete")
+                            .disabled(block.is_some())
+                            .tooltip(block.unwrap_or_else(|| "Delete this level".into()))
                             .on_click(cx.listener(move |this, _, w, cx| {
-                                this.prompt_replace_level(id_rep.clone(), only, w, cx);
-                            })),
-                    )
-                    .child(
-                        Button::new(SharedString::from(format!("project-remove-{}", level.id)))
-                            .xsmall()
-                            .outline()
-                            .label(if only { "Delete…" } else { "Remove…" })
-                            .disabled(blocked_series)
-                            .tooltip(if blocked_series {
-                                "Turn off Series on the outer level before removing this level"
-                            } else if only {
-                                "Delete this level by replacing it with a new one"
-                            } else {
-                                "Remove this level"
-                            })
-                            .on_click(cx.listener(move |this, _, w, cx| {
-                                if only {
-                                    this.prompt_replace_level(id_rem.clone(), true, w, cx);
-                                } else {
-                                    this.run_level_change(LevelChange::Remove(id_rem.clone()), w, cx);
-                                }
+                                this.run_level_change(LevelChange::Delete(id_del.clone()), w, cx);
                             })),
                     ),
             );
         }
 
-        v_flex()
-            .gap_3()
-            .child(header)
-            .child(intro)
-            .child(presets)
-            .child(list)
+        v_flex().gap_3().child(header).child(intro).child(list)
     }
-}
-
-fn new_level_name(levels: &Levels, candidates: &[&str]) -> String {
-    let free = |name: &String| !levels.iter().any(|l| l.name.to_lowercase() == name.to_lowercase());
-    let numbered = (2..).map(|n| format!("Level {n}"));
-    candidates.iter().map(|n| (*n).to_owned()).chain(numbered).find(free).unwrap_or_default()
 }

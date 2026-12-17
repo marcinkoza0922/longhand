@@ -89,7 +89,7 @@ fn enter_runs_the_first_item(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(cx.did_prompt_for_new_path(), "New Project asks where");
+    assert!(cx.debug_bounds("new-project-dialog").is_some(), "New Project opens the new project dialog");
 }
 
 #[gpui::test]

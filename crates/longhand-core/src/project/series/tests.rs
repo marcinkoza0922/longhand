@@ -1,4 +1,4 @@
-//! Compatibility, book boundaries, metadata and the saved series.
+//! Compatibility, book boundaries, metadata, multi-branch manuscripts and the saved series.
 
 use std::fs;
 
@@ -15,15 +15,17 @@ fn export(p: &Project, id: Option<&Slug>) -> Book {
     Book::from_project(p, id, &BookOptions::default()).unwrap()
 }
 
-fn series() -> LevelChange {
-    LevelChange::Series { title: "Harbour".into() }
-}
-
 #[test]
 fn old_books_remain_one_work_until_explicitly_converted() {
     let dir = tempfile::tempdir().unwrap();
     let mut p = crate::sample::create(dir.path()).unwrap();
-    p.change_levels(&LevelChange::Add { at: 0, name: "Book".into(), required: true }).unwrap();
+    p.change_levels(&LevelChange::Add { parent: None, name: "Book".into() }).unwrap();
+    p.change_levels(&LevelChange::Move { level: slug("part"), parent: Some(slug("book")), at: None }).unwrap();
+    let b1 = p.create_section(&slug("book"), "Book 1", None).unwrap();
+    let top_sections: Vec<Slug> = p.structure.sections.iter().filter(|s| s.parent.is_none() && s.id != b1).map(|s| s.id.clone()).collect();
+    for s in top_sections {
+        p.move_section(&s, Some(&b1)).unwrap();
+    }
     let path = p.root().join(MANIFEST_FILE);
     let text = fs::read_to_string(&path).unwrap();
     let book = export(&p, None);
@@ -32,10 +34,7 @@ fn old_books_remain_one_work_until_explicitly_converted() {
     assert_eq!(export(&p, None), book);
     assert_eq!(book.divisions[0].title, "Book 1");
     let order = p.structure.clone();
-    p.plan_levels(&series()).unwrap();
-    assert_eq!(fs::read_to_string(&path).unwrap(), text);
-    assert_eq!(p.structure, order);
-    p.change_levels(&LevelChange::Manuscripts(true)).unwrap();
+    p.change_levels(&LevelChange::Manuscript { level: slug("book"), on: true }).unwrap();
     assert_eq!(p.structure, order);
     let text = fs::read_to_string(&path).unwrap();
     assert!(text.contains("format = 5") && text.contains("role = \"manuscript\""), "{text}");
@@ -51,10 +50,48 @@ fn old_books_remain_one_work_until_explicitly_converted() {
             })
             .collect::<Vec<_>>()
     );
-    for invalid in [text.replace("format = 5", "format = 4"), text.replace("required = true", "required = false")] {
-        fs::write(&path, invalid).unwrap();
-        assert!(Project::open(dir.path()).is_err());
-    }
+    fs::write(&path, text.replace("format = 5", "format = 4")).unwrap();
+    assert!(Project::open(dir.path()).is_err());
+}
+
+#[test]
+fn multiple_manuscripts_under_non_manuscript_sublevels_export_cleanly() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut p = Project::create(dir.path().join("World"), "World").unwrap();
+    // Build: Trilogy › Book [Manuscript] › Part › Chapter, and Anthology › Story [Manuscript].
+    p.change_levels(&LevelChange::Add { parent: None, name: "Trilogy".into() }).unwrap();
+    p.change_levels(&LevelChange::Add { parent: Some(slug("trilogy")), name: "Book".into() }).unwrap();
+    p.change_levels(&LevelChange::Move { level: slug("part"), parent: Some(slug("book")), at: None }).unwrap();
+    p.change_levels(&LevelChange::Manuscript { level: slug("book"), on: true }).unwrap();
+    p.change_levels(&LevelChange::Add { parent: None, name: "Anthology".into() }).unwrap();
+    p.change_levels(&LevelChange::Add { parent: Some(slug("anthology")), name: "Story".into() }).unwrap();
+    p.change_levels(&LevelChange::Manuscript { level: slug("story"), on: true }).unwrap();
+
+    // Organize Book 1 under Trilogy 1, and Story 1 under Anthology 1.
+    let trilogy = p.create_section(&slug("trilogy"), "First Trilogy", None).unwrap();
+    let book1 = p.manuscripts().next().unwrap().id.clone();
+    p.move_section(&book1, Some(&trilogy)).unwrap();
+    p.save_scene_prose(&slug("untitled-scene"), "Novel prose.").unwrap();
+
+    let anthology = p.create_section(&slug("anthology"), "Short Tales", None).unwrap();
+    let story1 = p.create_section(&slug("story"), "The Ferry", Some(&anthology)).unwrap();
+    let story_scene = p.create_scene(&story1, "Crossing").unwrap();
+    p.save_scene_prose(&story_scene, "Short story prose.").unwrap();
+
+    let reopened = Project::open(p.root()).unwrap();
+    assert_eq!(reopened.problems, []);
+    assert_eq!(reopened.manuscripts().count(), 2);
+
+    // Exporting Book 1 must NOT include "First Trilogy" as a division inside Book 1!
+    let exported_book = export(&reopened, Some(&book1));
+    assert!(exported_book.divisions.is_empty(), "{:?}", exported_book.divisions);
+    assert_eq!(exported_book.chapters.len(), 1);
+
+    // Exporting Story 1 must NOT include "Short Tales" as a division inside Story 1!
+    let exported_story = export(&reopened, Some(&story1));
+    assert_eq!(exported_story.title, "The Ferry");
+    assert!(exported_story.divisions.is_empty(), "{:?}", exported_story.divisions);
+    assert_eq!(exported_story.chapters.len(), 1);
 }
 
 #[test]
@@ -62,8 +99,7 @@ fn two_books_share_mara_and_keep_their_own_exports_after_a_move_and_id_change() 
     let dir = tempfile::tempdir().unwrap();
     let mut p = crate::sample::create(dir.path()).unwrap();
     let original = export(&p, None);
-    p.change_levels(&series()).unwrap();
-    let first = slug("harbour");
+    let first = p.convert_to_series("Harbour").unwrap();
     let second = p.create_section(&slug("manuscript"), "Open Water", Some(&first)).unwrap();
     let plan = ImportPlan {
         chapters: vec![PlannedChapter {
@@ -132,7 +168,7 @@ words = 12345
     let error = Book::from_project(&p, Some(&first), &BookOptions::default()).unwrap_err();
     assert!(error.to_string().contains("The Admiralty"), "{error}");
     p.structure.section_mut(&chapter).unwrap().parent = Some(new);
-    p.change_levels(&LevelChange::Remove(slug("manuscript"))).unwrap();
+    p.change_levels(&LevelChange::Manuscript { level: slug("manuscript"), on: false }).unwrap();
     let p = Project::open(dir.path()).unwrap();
     assert_eq!(p.manifest.format, 4);
     assert!(p.manifest.manuscript.books.is_empty());

@@ -45,9 +45,9 @@ fn new_section(levels: &Levels, level: &Slug, name: &str) -> Addition {
     (format!("New {name}").into(), action)
 }
 
-/// A section of each level, from the top one down, and a scene.
+/// A section of each level, in tree order, and a scene.
 pub(super) fn in_manuscript(levels: &Levels) -> Vec<Addition> {
-    let sections = levels.iter().map(|level| new_section(levels, &level.id, &level.lower()));
+    let sections = levels.tree_order().into_iter().map(|level| new_section(levels, &level.id, &level.lower()));
     sections.chain([addition("New scene", NewScene)]).collect()
 }
 
@@ -56,7 +56,7 @@ fn in_section(levels: &Levels, level: &Slug) -> Vec<Addition> {
     if levels.is_lowest(level) {
         return vec![addition("New scene", NewScene)];
     }
-    let inside = levels.iter().filter(|inner| levels.allows(Some(level), &inner.id));
+    let inside = levels.tree_order().into_iter().filter(|inner| levels.allows(Some(level), &inner.id));
     inside.map(|inner| new_section(levels, &inner.id, &inner.lower())).collect()
 }
 

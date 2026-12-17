@@ -118,6 +118,14 @@ impl Project {
         let mut outcome = DeleteTypeOutcome::default();
         match entries {
             DeleteTypeEntries::Forbid => {
+                let subtypes = self.entity_type_children(Some(id)).len();
+                if subtypes > 0 {
+                    return Err(Error::Invalid(format!(
+                        "the type {} still has {subtypes} {}; delete or move them first",
+                        old_ty.name,
+                        if subtypes == 1 { "subtype" } else { "subtypes" }
+                    )));
+                }
                 if !sheet_ids.is_empty() {
                     let count = sheet_ids.len();
                     return Err(Error::Invalid(format!(

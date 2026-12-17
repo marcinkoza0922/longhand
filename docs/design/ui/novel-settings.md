@@ -53,20 +53,23 @@ use that selection. Reset removes an override and restores inheritance.
 - **Schemas** merges [Project structure](../sections/manuscript-levels.md#changing-the-schema)
   (milestones 16 and 32) and custom [fields](../improvements/manuscript-fields.md)
   into a full-pane split view: a live **Schema tree** on the left showing
-  **Project** (nested levels down to **Scene**, with their fields) and
+  **Project** (nested directory-like levels and **Scene**) and
   **Codex** (every [Codex type](../sections/codex.md), including hidden empty
-  types, with its nested [subtypes](../sections/codex.md#subtypes); types with
-  no subtypes aren't expandable, and **+** beside a type adds a subtype), and
-  the selected item's editor on the right. Every default Project level and Codex
-  type can be renamed, replaced or deleted (with a red **Delete type…** button,
-  History snapshots and entry reassignment, move-to-Notes or deletion choices
-  for populated Codex types). Type IDs are derived automatically from the type
-  name, so sibling types at the same level cannot share a name.
-  **Type details…** opens a modal dialog to edit a Codex type's name, plural
-  and icon; subtypes show inherited fields with **Disable** / **Enable**
-  toggles alongside their own fields; adding or editing a field opens a modal
-  field editor over the schema tree. **+ New type…** creates a top-level type
-  and selects its schema.
+  types, with its nested [subtypes](../sections/codex.md#subtypes)), and
+  the selected item's editor on the right. In both trees, items with no children
+  aren't expandable, **+** adds a child level or subtype (never a field), and
+  items can be dragged to reparent or reorder. Fields are added, edited,
+  drag-reordered, and deleted in the right-hand pane. Renaming a Project level
+  or Codex type derives its ID automatically, rejecting duplicate sibling names.
+  Red **Delete** buttons are disabled whenever a Project level still has
+  sublevels or sections (or is the sole level), or a Codex type still has
+  subtypes or entries. Project levels have **Include in manuscript** (default
+  on) and **Manuscript** (hidden on sublevels of a manuscript level; manuscript
+  levels have a distinct color and book icon). **Type details…** opens a modal
+  dialog to edit a Codex type's name, plural and icon; subtypes show inherited
+  fields with **Disable** / **Enable** toggles alongside their own fields;
+  adding or editing a field opens a modal field editor over the schema tree.
+  **+ New level…** and **+ New type…** create top-level items.
 - [Templates](../improvements/chapter-and-scene-templates.md) lists shared chapter and scene templates and opens a modal dialog to create or edit a template with a live preview of headings, first-scene choices, marker and POV defaults. Each manuscript can offer a different selection.
 - **Language**: Dialect · Dictionary (a list; the same words as "Add to
   dictionary") · Grammar rules: every Harper rule with a switch, its

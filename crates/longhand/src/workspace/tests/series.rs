@@ -24,7 +24,8 @@ fn series(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Worksp
     let root = dir.path().join("Harbour");
     let mut p = Project::create(&root, "Harbour").unwrap();
     p.save_scene_prose(&slug("untitled-scene"), "The tide turned.").unwrap();
-    p.change_levels(&LevelChange::Series { title: p.title().into() }).unwrap();
+    let title = p.title().to_owned();
+    p.convert_to_series(&title).unwrap();
     let second = p.create_section(&slug("manuscript"), "Open Water", None).unwrap();
     let chapter = p.create_section(&slug("chapter"), "Chapter 1", Some(&second)).unwrap();
     let scene = p.create_scene(&chapter, "Departure").unwrap();
@@ -45,7 +46,7 @@ fn conversion_asks_and_cancel_preserves_both_files(cx: &mut TestAppContext) {
         settings.update_in(cx, |view, window, cx| {
             view.show_page("Schemas", window, cx);
             let setting = registry::find(Scope::Novel, "manuscript.level").unwrap();
-            view.change_levels(setting, LevelChange::Series { title: "Novel".into() }, window, cx);
+            view.change_levels(setting, LevelChange::Manuscript { level: slug("part"), on: true }, window, cx);
         });
         cx.run_until_parked();
         assert_eq!(before, read());
@@ -54,7 +55,7 @@ fn conversion_asks_and_cancel_preserves_both_files(cx: &mut TestAppContext) {
     }
     let saved = Project::open(&root).unwrap();
     assert_eq!(saved.manifest.format, 5);
-    assert_eq!(saved.scene_manuscript(&slug("untitled-scene")).unwrap().title, "Novel");
+    assert_eq!(saved.scene_manuscript(&slug("untitled-scene")).unwrap().title, "Part 1");
 }
 
 #[gpui::test]

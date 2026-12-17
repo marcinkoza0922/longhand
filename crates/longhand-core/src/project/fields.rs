@@ -203,27 +203,7 @@ impl Project {
     }
 
     pub(super) fn level_field_effects(&self, plan: &mut Reshaped) {
-        if let Some((old, new)) = &plan.replaced
-            && old != new
-        {
-            let target_fields = self.manifest.manuscript.fields.iter().filter(|f| f.on_level(old)).count();
-            let ref_fields = self
-                .manifest
-                .manuscript
-                .fields
-                .iter()
-                .filter(|f| f.kind == FieldKind::Section && f.to.as_ref() == Some(old))
-                .count()
-                + self
-                    .entity_types()
-                    .flat_map(|(_, ty)| &ty.fields)
-                    .filter(|f| f.kind == FieldKind::Section && f.to.as_ref() == Some(old))
-                    .count();
-            let total = target_fields + ref_fields;
-            if total > 0 {
-                let what = if total == 1 { "field definition updates" } else { "field definitions update" };
-                plan.effects.push(format!("{total} {what} to the new level ID “{new}”."));
-            }
+        if plan.replaced.is_some() {
             return;
         }
         let missing = |id: &Slug| plan.levels.get(id).is_none() && self.levels().get(id).is_some();

@@ -12,16 +12,26 @@ fn welcome<'a>(projects: &[&Project], cx: &'a mut TestAppContext) -> (Entity<Lon
     cx.update(|cx| {
         gpui_kit::init(cx);
         crate::app::init_with(Config::default(), None, cx);
+        cx.set_reduce_motion(true);
         for project in projects {
             recent_projects::add(project.root(), cx);
             recent_projects::note(project, cx);
         }
     });
-    let (app, cx) = cx.add_window_view(|window, cx| {
-        let mut app = LonghandApp::new(None, window, cx);
-        app.ui_state = |_| crate::ui_state::UiStateStore::none();
-        app
+    let slot = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let (_, cx) = cx.add_window_view({
+        let slot = slot.clone();
+        move |window, cx| {
+            let app = gpui::AppContext::new(cx, |cx| {
+                let mut app = LonghandApp::new(None, window, cx);
+                app.ui_state = |_| crate::ui_state::UiStateStore::none();
+                app
+            });
+            *slot.borrow_mut() = Some(app.clone());
+            gpui_kit::base::Root::new(app, window, cx)
+        }
     });
+    let app = slot.borrow_mut().take().unwrap();
     cx.run_until_parked();
     (app, cx)
 }
@@ -90,6 +100,30 @@ fn the_projects_stay_inside_a_narrow_window(cx: &mut TestAppContext) {
     }
 }
 
+fn create_through_dialog(
+    dir: &std::path::Path,
+    name: &str,
+    preset: Option<&'static str>,
+    cx: &mut VisualTestContext,
+) {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("new-project-dialog").is_some(), "new project dialog is open");
+    cx.simulate_input(name);
+    cx.run_until_parked();
+    click("new-project-choose-location", cx);
+    assert!(cx.did_prompt_for_paths());
+    let folder = dir.to_path_buf();
+    cx.simulate_path_prompt_response(move |options| {
+        assert!(!options.files && options.directories);
+        Some(vec![folder])
+    });
+    cx.run_until_parked();
+    if let Some(sel) = preset {
+        click(sel, cx);
+    }
+    click("confirm-new-project", cx);
+}
+
 #[gpui::test]
 fn start_writing_has_the_keyboard_and_a_rail_for_details(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
@@ -98,9 +132,7 @@ fn start_writing_has_the_keyboard_and_a_rail_for_details(cx: &mut TestAppContext
     cx.update(|_, cx| cx.global_mut::<Config>().startup.open = longhand_core::manifest::StartupOpen::Timeline);
     cx.simulate_keystrokes("ctrl-shift-n");
     cx.run_until_parked();
-    assert!(cx.did_prompt_for_new_path());
-    cx.simulate_new_path_selection(|_| Some(root.clone()));
-    cx.run_until_parked();
+    create_through_dialog(dir.path(), "Quiet", None, cx);
     cx.simulate_input("Mara waited.");
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
@@ -127,9 +159,7 @@ fn plan_on_cards_starts_in_the_synopsis_of_the_first_scene(cx: &mut TestAppConte
     let (_app, cx) = welcome(&[], cx);
     cx.dispatch_action(NewProjectOnCards);
     cx.run_until_parked();
-    assert!(cx.did_prompt_for_new_path());
-    cx.simulate_new_path_selection(|_| Some(root.clone()));
-    cx.run_until_parked();
+    create_through_dialog(dir.path(), "Plans", None, cx);
     assert!(cx.debug_bounds("card-untitled-scene").is_some());
     cx.simulate_input("A letter comes.");
     cx.simulate_keystrokes("escape ctrl-s");
@@ -139,6 +169,23 @@ fn plan_on_cards_starts_in_the_synopsis_of_the_first_scene(cx: &mut TestAppConte
     let first = project.scene(project.structure.scenes().next().unwrap()).unwrap();
     assert_eq!(first.meta().synopsis, "A letter comes.");
     assert_eq!(first.prose(), "");
+}
+
+#[gpui::test]
+fn new_project_dialog_applies_chosen_structure_preset(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("Trilogy");
+    let (_app, cx) = welcome(&[], cx);
+    cx.simulate_keystrokes("ctrl-shift-n");
+    cx.run_until_parked();
+    // Preset 4 is Series (Manuscript › Part › Chapter).
+    create_through_dialog(dir.path(), "Trilogy", Some("new-project-preset-4"), cx);
+    let project = Project::open(&root).unwrap();
+    assert_eq!(project.manifest.format, 5);
+    assert!(project.levels().has_manuscripts());
+    let names: Vec<&str> = project.levels().tree_order().into_iter().map(|l| l.name.as_str()).collect();
+    assert_eq!(names, ["Manuscript", "Part", "Chapter"]);
+    assert_eq!(project.manuscripts().count(), 1);
 }
 
 fn choose_file(path: &std::path::Path, cx: &mut VisualTestContext) {

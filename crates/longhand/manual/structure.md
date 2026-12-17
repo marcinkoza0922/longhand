@@ -41,11 +41,12 @@ The order of parts, chapters and scenes is kept in one file, `manuscript/structu
 <!-- keywords: custom, metadata, planning, choices, location, tension, dramatic question -->
 
 Open **Project settings › Schemas** or run **Manage schemas…**.
-The live **Schema tree** on the left shows **Project** (your levels nested down
-to **Scene**, with their fields) and **Codex** (every [entry type](codex.md#the-type-editor),
-with its groups and fields). Select any item to view its fields and previews on
-the right, and choose **Add field**, **Edit**, or a field in the tree to edit
-it in a modal dialog.
+The live **Schema tree** on the left shows **Project** (your levels nested like
+directories, plus **Scene**) and **Codex** (every [entry type](codex.md#the-type-editor),
+with its subtypes). Select any item to edit its settings and fields in the
+right-hand pane, and choose **Add field** or **Edit** to edit a field in a modal
+dialog. Drag levels or Codex types in the tree to rearrange or reparent them,
+and drag fields up or down in the right-hand list to reorder them.
 Right-click a chapter and choose **Edit chapter schema…** to go straight
 to the fields shared by all chapters.
 
@@ -61,11 +62,11 @@ or sections. For choices and references, **Multiple** lets you pick
 several items. Pick an item again to remove it. **Clear** leaves a
 field unanswered. Zero, No and an empty list count as answers.
 
-**Up** and **Down** set the order in the inspector. Renaming a field
-keeps its key. When you remove a field, Longhand shows the affected
+**Up**, **Down**, or dragging a field row sets the order in the inspector. Renaming a field
+keeps its key. When you **Delete…** a field, Longhand shows the affected
 answers and saves a checkpoint in History. If another field can accept
 some of those answers, you can copy them there. Existing answers stay
-intact. After removing a field, you can show the old answers by
+intact. After deleting a field, you can show the old answers by
 adding it again with the same key and kind on the same level. If an
 answer no longer fits or its target is missing, the inspector shows the
 problem so you can correct it. Planning fields never appear in exports
@@ -136,27 +137,25 @@ Saving templates or explicit assignments switches the project to
 ## Levels
 <!-- keywords: parts, acts, books, volumes, prologue, sequence, hierarchy, manuscript structure, schema -->
 
-What the novel is divided into above its scenes is up to you. A new novel has two levels, **Part** and **Chapter**; one with no parts is simply a list of chapters. Shape the levels under **Project** on the **Schemas** page of [Project settings](settings.md#project-settings):
+What the project is divided into above its scenes is up to you. Choose a starting structure preset when creating a [new project](getting-started.md#creating-or-opening-a-project) (**Part › Chapter** by default), or shape the levels at any time under **Project** on the **Schemas** page of [Project settings](settings.md#project-settings):
 
-- **Choose a preset**: select **Project** in the tree for Chapter; Part › Chapter; Act › Chapter; Book › Part › Chapter; or **Series**. Or build your own, up to four levels.
-- **Rename** a level by typing in its **Name** field. The tree and preview update as you type, and the app uses the name everywhere: rename Chapter to "Sequence" and the binder's menu says **New sequence**.
-- **Replace…** swaps any level — including the sole remaining level — for a new name and fresh ID, moving its sections, fields, section references and saved views automatically.
-- **Add top-level item** (or **+** on **Project**) adds a new outermost level. On any level, **Level above** and **Level below** insert around it, and **Remove…** removes it (or prompts to replace it if it is the only level).
-- **Required**: on, every chapter must be in a part. Off, as it starts, some may stand on their own, as a prologue does.
-- **In the book**: on, the level's titles are printed in [exports](export.md#parts-in-the-book). Turn it off for a level that only helps you plan, such as acts.
+- **Add levels like directories**: click **+** on **Project** (or **New level…**) to add a top-level item, or click **+** on any level to add a sublevel underneath it with any name you like. Any leaf level (one with no sublevels) can hold scenes, and you can build separate branches side by side.
+- **Rearrange by dragging**: drag a level in the schema tree onto **Project** or onto, above or below another level to reparent or reorder it.
+- **Rename** a level by editing its **Name** field. Its ID derives automatically from its name, updating its sections, custom fields, section references and saved views. The app uses the new name everywhere: rename Chapter to "Sequence" and the binder's menu says **New sequence**.
+- **Delete**: delete any level once it has no sublevels and no sections (and is not the only remaining level).
+- **Include in manuscript**: on by default, the level's titles are printed in [exports](export.md#parts-in-the-book). Turn it off for a level that only helps you plan, such as acts.
+- **Manuscript**: marks each section at this level as its own manuscript with a distinct color and book icon in the tree and binder. This option does not appear on sublevels of a manuscript level, though you can organize multiple manuscript levels under different non-manuscript parent levels.
 
-The lowest level holds the scenes, so it is always required and always in the book. Where this manual says "chapter", it means a section of that level, whatever you call it.
+Where this manual says "chapter", it means a section of a leaf level, whatever you call it.
 
-A change that does something to the novel asks first, and says what:
+A change that moves or wraps sections asks first, and says what:
 
 | Change | What happens |
 |---|---|
-| Rename a level, or add an optional one | Nothing moves |
-| Replace a level | Its sections, custom fields, section references and saved views move to the new level ID |
-| Add a required level, or require one | Chapters in none are put in a new one, such as "Part 1" |
-| Remove an upper level | Its titles are lost; what was in it stays, in order |
-| Remove the lowest level | Its titles are lost; its scenes go to the section it was in. One that was in none becomes a section of the level above, with its title |
-| Choose a preset | Levels are matched from the bottom up and renamed; the rest are added or removed |
+| Rename a level, or add a top-level item | Nothing moves; renaming updates the level's ID and references |
+| Add a sublevel under a leaf level | Scenes held by that level's sections move into new sections of the new sublevel |
+| Move a level to another parent | Sections stay in reading order and reattach to valid ancestors |
+| Turn on **Manuscript** | Sections below it that sit outside one are wrapped in a new manuscript section |
 
 Scenes are never lost, and their order never changes. Such a change is one entry in the project's history, after a snapshot of the novel as it was.
 
@@ -165,15 +164,13 @@ Scenes are never lost, and their order never changes. Such a change is one entry
 ## Writing a series
 <!-- keywords: multiple manuscripts, series, volumes, shared codex, sequel, book -->
 
-Open **Project settings › Schemas**, select **Project**, and choose **Series**. Longhand offers to wrap your current levels in one manuscript named for your project. Choose **Change** to save a checkpoint and convert the project, or cancel to leave the files alone. Older versions cannot open a series.
+Choose the **Series** preset when creating a new project, or open **Project settings › Schemas**, select any level that is not inside a manuscript, and check **Manuscript**. You can also nest manuscript levels under non-manuscript organizing levels (for example, *Trilogy › Book* alongside *Anthology › Story*). Longhand saves a checkpoint before wrapping existing chapters. Older versions cannot open a series.
 
-If you already have a level for each book, check **Each section at this level is a manuscript** on the top row instead. Longhand shows how many extra sections it needs to put every chapter in a manuscript. At the four-level limit you can reuse the top level this way. The regular **Book › Part › Chapter** preset still describes a single work.
-
-Use **+** on **Project** to add a manuscript. Give it a title with **Rename…**, then add chapters and scenes from its row. You can rename the level itself to Book or Volume. Each book has its own Chapter 1. Select a book or a scene in it before creating or importing material. If there’s no clear destination Longhand asks you to choose one. Unplaced scenes stay outside all books.
+Manuscript levels and their sections appear in a distinct color with a book icon in both the schema tree and the binder. Use **+** on **Project** (or on a parent organizing level) to add a manuscript. Give it a title with **Rename…**, then add chapters and scenes from its row. Each manuscript has its own Chapter 1. Select a manuscript or a scene in it before creating or importing material. If there’s no clear destination Longhand asks you to choose one. Unplaced scenes stay outside all books.
 
 The Codex, Notes, Story Tools and history are shared. Reader knowledge carries over in binder order. Character knowledge follows story time. Check the preview before moving a chapter or scene between books. **Undo Binder Change** restores the previous order.
 
-To return to one manuscript, clear the checkbox to keep the book titles as section titles, or remove the level to drop its titles. Both choices remove the individual books’ overrides. The combined work uses the project title, byline, cover and goals. You can recover the earlier version from History.
+To return to one manuscript, clear **Manuscript** on that level to keep the titles as ordinary section titles and remove per-manuscript overrides. The combined work uses the project title, byline, cover and goals. You can recover the earlier version from History.
 
 ## The binder
 <!-- keywords: sidebar, outline, navigator, tree, project panel -->

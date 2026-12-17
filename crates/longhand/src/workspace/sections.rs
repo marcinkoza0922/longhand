@@ -69,7 +69,14 @@ impl Workspace {
     /// gets its first, which opens; any other is selected in the binder.
     fn new_section(&mut self, level: &Slug, window: &mut Window, cx: &mut Context<Self>) {
         let near = self.target_section(cx);
-        if self.project.levels().manuscript().is_some_and(|top| &top.id == level) {
+        let in_manuscript = self.project.levels().manuscript_ancestor(level).is_some();
+        if !in_manuscript {
+            if self.project.levels().is_lowest(level) {
+                let level = level.clone();
+                return self.pick_new_template(Kind::Chapter, near.clone().as_ref(), window, cx, move |ws, choice, window, cx| {
+                    ws.new_section_near(&level, near, Some((Kind::Chapter, choice)), window, cx);
+                });
+            }
             return self.new_section_near(level, near, None, window, cx);
         }
         let level = level.clone();

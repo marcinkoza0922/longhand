@@ -215,7 +215,7 @@ fn per_book_availability_import_defaults_and_cross_book_moves() {
     let pov = p.create_entity(&slug("character"), "Emma").unwrap();
     define(&mut p, Kind::Scene, Template { pov: Some(pov.clone()), ..named("emma") });
     define(&mut p, Kind::Chapter, Template { heading: Heading::Number, marker: Some("Sea".into()), ..named("voyage") });
-    p.change_levels(&LevelChange::Series { title: "First".into() }).unwrap();
+    p.convert_to_series("First").unwrap();
     let first = slug("first");
     let second = p.create_section(&slug("manuscript"), "Second", Some(&first)).unwrap();
     p.save_template(Kind::Scene, None, Some(&second), vec![slug("emma")]).unwrap();
@@ -249,7 +249,7 @@ fn per_book_availability_import_defaults_and_cross_book_moves() {
     assert_eq!(p.scene(&scene).unwrap().meta().template, Some(slug("default")));
     p.replace_template(Kind::Scene, &slug("emma"), &slug("default")).unwrap();
     assert_eq!(p.templates(Kind::Scene, Some(&second))[0].id, slug("default"));
-    p.change_levels(&LevelChange::Manuscripts(false)).unwrap();
+    p.change_levels(&LevelChange::Manuscript { level: slug("manuscript"), on: false }).unwrap();
     assert_eq!(p.manifest.format, 7);
 }
 

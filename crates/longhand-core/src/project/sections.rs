@@ -216,19 +216,38 @@ impl Project {
     pub fn plan_levels(&self, change: &LevelChange) -> Result<Reshaped> {
         let mut plan = self.structure.reshaped(self.levels(), change)?;
         self.level_field_effects(&mut plan);
-        match (self.levels().manuscript(), plan.levels.manuscript()) {
-            (None, Some(_)) => plan.effects.push("Older versions of Longhand cannot open a series (format 5).".into()),
-            (Some(level), None) => {
-                if plan.levels.get(&level.id).is_some() {
-                    plan.effects.push("The manuscript titles stay as section titles.".into());
+        let before_ms = self.levels().has_manuscripts();
+        let after_ms = plan.levels.has_manuscripts();
+        match (before_ms, after_ms) {
+            (false, true) => {
+                if self.manifest.format < DRAFT_FORMAT {
+                    plan.effects.push("Older versions of Longhand cannot open a series (format 5).".into());
                 }
+            }
+            (true, false) => {
                 let count = self.manifest.manuscript.books.len();
                 plan.effects.push(format!(
                     "One book uses the project title “{}”, byline, cover and goals. All per-manuscript settings ({count}) are removed.",
                     self.title()
                 ));
             }
-            _ => {}
+            (true, true) => {
+                // Check if any specific manuscript level was un-marked while another remains.
+                let removed_ms_books = self
+                    .structure
+                    .sections
+                    .iter()
+                    .filter(|s| self.levels().is_manuscript(&s.level) && !plan.levels.is_manuscript(&s.level))
+                    .filter(|s| self.manifest.manuscript.books.contains_key(&s.id))
+                    .count();
+                if removed_ms_books > 0 {
+                    plan.effects.push(format!(
+                        "Per-manuscript settings for {removed_ms_books} {} are removed.",
+                        if removed_ms_books == 1 { "section" } else { "sections" }
+                    ));
+                }
+            }
+            (false, false) => {}
         }
         Ok(plan)
     }
@@ -244,7 +263,14 @@ impl Project {
         if disk.manuscript != self.manifest.manuscript {
             return Err(Error::ChangedOnDisk(path));
         }
-        let mut edited = with_levels(&text, &planned.levels, planned.replaced.as_ref())
+        let stale_books: Vec<Slug> = self
+            .structure
+            .sections
+            .iter()
+            .filter(|s| self.levels().is_manuscript(&s.level) && !planned.levels.is_manuscript(&s.level))
+            .map(|s| s.id.clone())
+            .collect();
+        let mut edited = with_levels(&text, &planned.levels, planned.replaced.as_ref(), &stale_books)
             .map_err(|e| Error::parse(&path, e))?;
         let mut view_changes = Vec::new();
         let mut codex_changes = Vec::new();
@@ -326,6 +352,7 @@ fn with_levels(
     text: &str,
     levels: &Levels,
     replaced: Option<&(Slug, Slug)>,
+    stale_books: &[Slug],
 ) -> std::result::Result<String, toml_edit::TomlError> {
     use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
     let mut doc: DocumentMut = text.parse()?;
@@ -338,26 +365,32 @@ fn with_levels(
         };
         let same = |t: &&Table| t.get("id").and_then(Item::as_str) == Some(lookup);
         let mut table = old.iter().find(same).cloned().unwrap_or_default();
-        let mut set = |key: &str, mut now: toml_edit::Value| {
+        let set = |table: &mut Table, key: &str, mut now: toml_edit::Value| {
             // With the comment beside the old value.
             if let Some(old) = table.get(key).and_then(Item::as_value) {
                 *now.decor_mut() = old.decor().clone();
             }
             table.insert(key, Item::Value(now));
         };
-        set("id", level.id.as_str().into());
-        set("name", level.name.as_str().into());
-        if levels.is_lowest(&level.id) {
-            table.remove("required");
+        set(&mut table, "id", level.id.as_str().into());
+        set(&mut table, "name", level.name.as_str().into());
+        if let Some(parent) = &level.parent {
+            set(&mut table, "parent", parent.as_str().into());
+        } else {
+            table.remove("parent");
+        }
+        table.remove("required");
+        if level.role.is_some() {
+            set(&mut table, "role", "manuscript".into());
             table.remove("in_book");
         } else {
-            set("required", level.required.into());
-            if level.role.is_some() {
-                set("role", "manuscript".into());
-                table.remove("in_book");
+            table.remove("role");
+            if level.in_book {
+                if table.contains_key("in_book") {
+                    set(&mut table, "in_book", true.into());
+                }
             } else {
-                set("in_book", level.in_book.into());
-                table.remove("role");
+                set(&mut table, "in_book", false.into());
             }
         }
         table
@@ -368,7 +401,7 @@ fn with_levels(
     let version = if let Some(current) = doc.get("format").and_then(Item::as_integer)
         && current >= i64::from(DRAFT_FORMAT) {
         current
-    } else if levels.manuscript().is_some() {
+    } else if levels.has_manuscripts() {
         i64::from(SERIES_FORMAT)
     } else {
         i64::from(SINGLE_FORMAT)
@@ -382,8 +415,22 @@ fn with_levels(
     }
     let manuscript = doc.entry("manuscript").or_insert(Item::Table(implicit));
     if let Some(manuscript) = manuscript.as_table_like_mut() {
-        if levels.manuscript().is_none() && old.iter().any(|level| level.contains_key("role")) {
+        if !levels.has_manuscripts() && old.iter().any(|level| level.contains_key("role")) {
             manuscript.remove("books");
+        } else if !stale_books.is_empty()
+            && let Some(books) = manuscript.get_mut("books").and_then(Item::as_table_like_mut)
+        {
+            for id in stale_books {
+                books.remove(id.as_str());
+            }
+            if books.is_empty() {
+                manuscript.remove("books");
+            }
+        }
+        if levels.needs_tree_flag() {
+            manuscript.insert("level_tree", Item::Value(true.into()));
+        } else {
+            manuscript.remove("level_tree");
         }
         manuscript.insert("level", Item::ArrayOfTables(tables));
     }

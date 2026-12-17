@@ -13,8 +13,8 @@ use crate::{Error, Project, Result, Slug};
 
 impl Project {
     pub fn manuscripts(&self) -> impl Iterator<Item = &Section> {
-        let level = self.levels().manuscript();
-        self.structure.sections.iter().filter(move |s| level.is_some_and(|l| s.level == l.id))
+        let levels = self.levels();
+        self.structure.sections.iter().filter(|s| levels.is_manuscript(&s.level))
     }
 
     pub fn manuscript(&self, id: &Slug) -> Option<&Section> {
@@ -27,7 +27,9 @@ impl Project {
     }
 
     pub fn scene_manuscript(&self, scene: &Slug) -> Option<&Section> {
-        self.levels().manuscript()?;
+        if !self.levels().has_manuscripts() {
+            return None;
+        }
         self.manuscript_of(&self.structure.section_of(scene)?.id)
     }
 
@@ -38,13 +40,13 @@ impl Project {
                 .manuscript(id)
                 .map(Some)
                 .ok_or_else(|| Error::Invalid(format!("there is no manuscript “{id}” in this project"))),
-            None if self.levels().manuscript().is_none() => Ok(None),
+            None if !self.levels().has_manuscripts() => Ok(None),
             None => Err(Error::Invalid("choose a manuscript in this series first".into())),
         }
     }
 
     pub fn check_book_boundaries(&self) -> Result<()> {
-        if self.levels().manuscript().is_none() {
+        if !self.levels().has_manuscripts() {
             return Ok(());
         }
         if let Some(mistake) = self.structure.mistakes(self.levels()).first() {
@@ -94,6 +96,37 @@ impl Project {
         uuid
     }
 
+    /// Wrap the current top-level structure in a new Manuscript level named
+    /// `"Manuscript"` with one manuscript section titled `title`.
+    pub fn convert_to_series(&mut self, title: &str) -> Result<Slug> {
+        use crate::structure::schema::LevelChange;
+        let roots: Vec<Slug> = self.levels().children(None).into_iter().map(|l| l.id.clone()).collect();
+        self.change_levels(&LevelChange::Add { parent: None, name: "Manuscript".into() })?;
+        let ms = Slug::new("manuscript").expect("valid slug");
+        for root in roots {
+            self.change_levels(&LevelChange::Move {
+                level: root,
+                parent: Some(ms.clone()),
+                at: None,
+            })?;
+        }
+        self.change_levels(&LevelChange::Manuscript { level: ms.clone(), on: true })?;
+        let first = self.manuscripts().next().map(|s| s.id.clone());
+        let book_id = if let Some(first) = first {
+            self.rename_section(&first, title)?;
+            let desired = Slug::from_title(title).unwrap_or_else(|| first.clone());
+            if desired != first && self.structure.section(&desired).is_none() {
+                self.change_section_id(&first, &desired)?;
+                desired
+            } else {
+                first
+            }
+        } else {
+            self.create_section(&ms, title, None)?
+        };
+        Ok(book_id)
+    }
+
     /// Change or remove the book key in the same operation as the section.
     pub(super) fn move_book_settings(&mut self, id: &Slug, new: Option<&Slug>, structure: &Structure) -> Result<()> {
         use toml_edit::{DocumentMut, Item};
@@ -125,11 +158,13 @@ impl Project {
 
 impl Structure {
     pub fn manuscript_of(&self, id: &Slug, levels: &crate::levels::Levels) -> Option<&Section> {
-        let level = levels.manuscript()?;
+        if !levels.has_manuscripts() {
+            return None;
+        }
         let section = self.section(id)?;
-        if section.level == level.id {
+        if levels.is_manuscript(&section.level) {
             return Some(section);
         }
-        self.ancestors(id).into_iter().find(|s| s.level == level.id)
+        self.ancestors(id).into_iter().find(|s| levels.is_manuscript(&s.level))
     }
 }

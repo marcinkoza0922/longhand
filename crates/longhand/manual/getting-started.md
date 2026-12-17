@@ -20,7 +20,7 @@ When Longhand starts without a project, the welcome screen offers four ways to s
 - **Import a manuscript…** ({workspace::ImportManuscript}) lets you [preview a draft](export.md#importing-a-manuscript) from Word, OpenDocument, Markdown or plain text and create a project with just those chapters.
 - **Import from Scrivener…** ({longhand::ImportScrivener}) makes a new project from a Scrivener project (see [Importing a Scrivener project](export.md#importing-a-scrivener-project)).
 
-For writing or planning, choose a new folder. Its name becomes the title. Both choices give you one chapter with an empty scene, the default Codex types and a first commit.
+For writing or planning, enter a project name, choose its folder location and pick a starting structure preset (**Part › Chapter** by default, or **Chapter**, **Act › Chapter**, **Book › Part › Chapter** or **Series**). Both choices give you an initial chapter with an empty scene, the default Codex types and a first commit.
 
 Under **Open** you can return to an existing novel or try the sample.
 

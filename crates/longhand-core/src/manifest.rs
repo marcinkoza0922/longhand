@@ -81,13 +81,13 @@ impl Manifest {
         if !crate::draft::validate(&self.styles) || (!self.styles.is_empty() && self.format < DRAFT_FORMAT) {
             return Err(crate::Error::Invalid("invalid draft styles or missing format 6".into()));
         }
-        let series = self.manuscript.levels.manuscript().is_some();
+        let series = self.manuscript.levels.has_manuscripts();
         let message = match self.format {
             SINGLE_FORMAT if !series => return Ok(()),
             DRAFT_FORMAT | TEMPLATE_FORMAT | FORMAT_VERSION => return Ok(()),
             SERIES_FORMAT if series => return Ok(()),
             SINGLE_FORMAT => "a manuscript role requires project format 5".to_owned(),
-            SERIES_FORMAT => "format 5 needs a manuscript role on the outermost level".to_owned(),
+            SERIES_FORMAT => "format 5 needs at least one manuscript level".to_owned(),
             n if n > FORMAT_VERSION => format!(
                 "this project uses format {n}, but this version of Longhand only understands formats 4, 5, 6, 7 and 8, please update Longhand"
             ),

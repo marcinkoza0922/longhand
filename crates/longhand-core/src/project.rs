@@ -75,8 +75,21 @@ pub struct Project {
 
 impl Project {
     /// Create a new project in `dir`, which must not exist or must be empty.
-    /// The project starts with one chapter containing one empty scene.
+    /// The project starts with the default levels (`Part › Chapter`) and one
+    /// chapter containing one empty scene.
     pub fn create(dir: impl AsRef<Path>, title: impl Into<String>) -> Result<Self> {
+        Self::create_with_levels(dir, title, crate::levels::Levels::default())
+    }
+
+    /// Create a new project in `dir` with the chosen structural [`crate::levels::Levels`].
+    /// Starts with one empty scene in the primary leaf level (and a first
+    /// manuscript named after `title` if the schema has a manuscript level).
+    pub fn create_with_levels(
+        dir: impl AsRef<Path>,
+        title: impl Into<String>,
+        levels: crate::levels::Levels,
+    ) -> Result<Self> {
+        let title = title.into();
         let root = dir.as_ref().to_path_buf();
         if root.exists() {
             let mut entries = fs::read_dir(&root).map_err(|e| Error::io(&root, e))?;
@@ -92,13 +105,28 @@ impl Project {
             write_atomic(&root.join(entity::TYPES_DIR).join(format!("{id}.toml")), text.as_bytes())?;
         }
 
-        let manifest = Manifest::new(title);
+        let mut manifest = Manifest::new(title.clone());
+        if levels.has_manuscripts() {
+            manifest.format = crate::manifest::SERIES_FORMAT;
+        }
+        manifest.manuscript.level_tree = levels.needs_tree_flag();
+        manifest.manuscript.levels = levels;
         write_toml(&root.join(MANIFEST_FILE), &manifest, "manifest")?;
         write_toml(&root.join(STRUCTURE_FILE), &Structure::default(), "structure")?;
 
         let mut project = Self::open(&root)?;
-        let title = format!("{} 1", project.levels().lowest().name);
-        let chapter = project.create_chapter(&title)?;
+        let lowest = project.levels().lowest().clone();
+        let near = if let Some(ms) = project.levels().manuscript_ancestor(&lowest.id).map(|m| m.id.clone()) {
+            Some(project.create_section(&ms, &title, None)?)
+        } else {
+            None
+        };
+        let first_title = if project.levels().is_manuscript(&lowest.id) {
+            title
+        } else {
+            format!("{} 1", lowest.name)
+        };
+        let chapter = project.create_section(&lowest.id, &first_title, near.as_ref())?;
         project.create_scene(&chapter, crate::scene::UNTITLED)?;
 
         let mut vcs = Vcs::open_or_init(&root)?;

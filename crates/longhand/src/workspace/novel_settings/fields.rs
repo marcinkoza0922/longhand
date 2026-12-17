@@ -14,6 +14,8 @@ use super::super::Workspace;
 use crate::workspace::{Doc, doc::NoteDoc};
 
 mod codex;
+pub(in crate::workspace) use codex::codex_delete_block_reason;
+mod dragging;
 mod editor;
 mod field_dialog;
 mod level;
@@ -70,6 +72,10 @@ pub(in crate::workspace) struct Page {
     expand_selected_ancestors: bool,
     /// Live name input for the currently selected Project level.
     level_name: Option<(Slug, Entity<InputState>, Subscription)>,
+    /// Active drop highlight in the left-hand schema tree.
+    tree_drop: Option<dragging::TreeDrop>,
+    /// Active drop highlight in the right-hand field list.
+    field_drop: Option<dragging::FieldDrop>,
     error: Option<String>,
 }
 
@@ -82,6 +88,8 @@ impl Page {
             expanded_types: HashSet::new(),
             expand_selected_ancestors: false,
             level_name: None,
+            tree_drop: None,
+            field_drop: None,
             error: None,
         }
     }
@@ -268,6 +276,10 @@ impl Render for Page {
             for anc in ws.read(cx).project.entity_type_ancestors(id) {
                 self.expanded_types.insert(format!("codex:{anc}"));
             }
+        }
+        if !cx.has_active_drag() && (self.tree_drop.is_some() || self.field_drop.is_some()) {
+            self.tree_drop = None;
+            self.field_drop = None;
         }
         let p = &ws.read(cx).project;
         let tree = self.render_tree(p, cx);

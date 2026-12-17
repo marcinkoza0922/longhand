@@ -1,13 +1,12 @@
 //! Edition isolation, conflict detection and non-destructive print styles.
 use super::*;
 use crate::manuscript::sample::{Sample, Selection};
-use crate::structure::schema::LevelChange;
 
 #[test]
 fn editions_move_with_the_book_and_preserve_other_settings() {
     let dir = tempfile::tempdir().unwrap();
     let mut p = Project::create(dir.path(), "Series").unwrap();
-    p.change_levels(&LevelChange::Series { title: "First".into() }).unwrap();
+    p.convert_to_series("First").unwrap();
     let first = Slug::new("first").unwrap();
     let next = p.create_section(&Slug::new("manuscript").unwrap(), "Second", None).unwrap();
     let edition = Edition {

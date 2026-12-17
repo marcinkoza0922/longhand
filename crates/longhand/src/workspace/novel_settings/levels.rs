@@ -111,17 +111,13 @@ impl Workspace {
 fn question(change: &LevelChange, levels: &Levels) -> String {
     let name = |id: &longhand_core::Slug| levels.get(id).map_or_else(|| id.to_string(), |level| level.name.clone());
     match change {
-        LevelChange::Series { .. } => "Start a series?".into(),
-        LevelChange::Manuscripts(true) => "Use the outer level for manuscripts?".into(),
-        LevelChange::Manuscripts(false) => "Return to a single manuscript?".into(),
+        LevelChange::Manuscript { level, on: true } => format!("Make {} a manuscript level?", name(level)),
+        LevelChange::Manuscript { level, on: false } => format!("Stop treating {} as a manuscript level?", name(level)),
         LevelChange::Rename { level, name: new } => format!("Rename {} to {new}?", name(level)),
-        LevelChange::Replace { level, name: new } => format!("Replace {} with {new}?", name(level)),
         LevelChange::Add { name, .. } => format!("Add the level {name}?"),
-        LevelChange::Remove(level) => format!("Remove {}?", name(level)),
-        LevelChange::Require { level, required: true } => format!("Require {}?", name(level)),
-        LevelChange::Require { level, required: false } => format!("Make {} optional?", name(level)),
-        LevelChange::InBook { level, in_book: true } => format!("Print {} in the book?", name(level)),
-        LevelChange::InBook { level, in_book: false } => format!("Leave {} out of the book?", name(level)),
-        LevelChange::Preset(names) => format!("Change the levels to {}?", names.join(" › ")),
+        LevelChange::Delete(level) => format!("Delete {}?", name(level)),
+        LevelChange::Move { level, .. } => format!("Move {}?", name(level)),
+        LevelChange::InBook { level, in_book: true } => format!("Include {} in manuscript?", name(level)),
+        LevelChange::InBook { level, in_book: false } => format!("Exclude {} from manuscript?", name(level)),
     }
 }

@@ -222,20 +222,20 @@ impl Structure {
             });
         }
         if let Some(parent) = parent
-            && levels.index(&parent.level) >= levels.index(&section.level)
             && let Some(other) = levels.get(&parent.level)
+            && !levels.ancestors(&section.level).iter().any(|a| a.id == other.id)
         {
             return Some(format!("the {name} {id} is in {}, a {}, which isn't a higher level", parent.id, other.lower()));
         }
         // One in an unknown level is marked by that section's own mistake.
         let known = parent.is_none_or(|p| levels.get(&p.level).is_some());
         if known && !levels.allows(parent.map(|p| &p.level), &section.level) {
-            let above = levels.index(&section.level).unwrap_or(0);
-            let missing = levels.iter().take(above).rfind(|l| l.required)?;
+            let missing = levels.manuscript_ancestor(&section.level)?;
             return Some(format!("the {name} {id} must be in a {}", missing.lower()));
         }
         if !section.scenes.is_empty() && !levels.is_lowest(&section.level) {
-            return Some(format!("the {name} {id} holds scenes itself; they belong in a {}", levels.lowest().lower()));
+            let target = levels.lowest_under(&section.level);
+            return Some(format!("the {name} {id} holds scenes itself; they belong in a {}", target.lower()));
         }
         None
     }

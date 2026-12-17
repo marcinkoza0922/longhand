@@ -4,7 +4,6 @@
 use gpui::{TestAppContext, VisualTestContext};
 use longhand_core::annotation::Kind;
 use longhand_core::manuscript::sample::{Sample, Selection};
-use longhand_core::structure::schema::LevelChange;
 use longhand_core::{Project, Slug};
 
 use super::super::tests::{init, open_with_root, setup_with_root};
@@ -140,7 +139,7 @@ fn reads_each_book_from_its_own_place_with_independent_type(cx: &mut TestAppCont
     let a = id("untitled-scene");
     let prose = "Same line.\n\n".repeat(110);
     p.save_scene_prose(&a, &prose).unwrap();
-    p.change_levels(&LevelChange::Series { title: "First".into() }).unwrap();
+    p.convert_to_series("First").unwrap();
     let book = p.create_section(&id("manuscript"), "Second", None).unwrap();
     let chapter = p.create_section(&id("chapter"), "Here", Some(&book)).unwrap();
     let b = p.create_scene(&chapter, "Scene").unwrap();

@@ -4,7 +4,6 @@ use std::io::{Cursor, Read};
 
 use super::*;
 use crate::export::{self, ManuscriptOptions};
-use crate::structure::schema::LevelChange;
 
 fn slug(id: &str) -> Slug {
     Slug::new(id).unwrap()
@@ -22,7 +21,7 @@ fn capped_sequel_filters_before_counting_and_remaps_reachable_notes() {
     let dir = tempfile::tempdir().unwrap();
     let mut p = Project::create(dir.path(), "Series").unwrap();
     p.save_scene_prose(&slug("untitled-scene"), "Other volume.").unwrap();
-    p.change_levels(&LevelChange::Series { title: "First".into() }).unwrap();
+    p.convert_to_series("First").unwrap();
     let book = p.create_section(&slug("manuscript"), "Sequel", None).unwrap();
     let chapter = p.create_section(&slug("chapter"), "Return", Some(&book)).unwrap();
     let first = p.create_scene(&chapter, "Leave out").unwrap();

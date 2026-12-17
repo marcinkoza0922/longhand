@@ -1,13 +1,16 @@
-//! Field list rendering and ordering controls shared by Project levels,
-//! Scene and Codex types (including inherited fields on Codex subtypes).
+//! Field list rendering, drag-and-drop reordering and ordering controls shared
+//! by Project levels, Scene and Codex types (including inherited fields on
+//! Codex subtypes).
 
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::fields::Field;
 use longhand_core::{Project, Slug};
 
 use super::Page;
+use super::dragging::{DraggedField, FieldDrop};
 
 impl Page {
     pub(super) fn order(&mut self, field: &Field, up: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -121,8 +124,9 @@ impl Page {
         )
     }
 
-    fn own_field_row(&self, f: &Field, index: usize, total: usize, cx: &Context<Self>) -> Div {
-        let (up, down, edit, remove) = (f.clone(), f.clone(), f.clone(), f.clone());
+    fn own_field_row(&self, f: &Field, index: usize, total: usize, cx: &Context<Self>) -> Stateful<Div> {
+        let theme = cx.theme();
+        let (up, down, edit, delete) = (f.clone(), f.clone(), f.clone(), f.clone());
         let button = |label: &'static str| {
             let selector = format!("{}-{}-{label}", f.target, f.key);
             Button::new(SharedString::from(selector.clone()))
@@ -131,20 +135,72 @@ impl Page {
                 .outline()
                 .label(label)
         };
+        let row_id = format!("field-row-{}-{}", f.target, f.key);
+        let row_sel = row_id.clone();
+        let drop_here = self.field_drop.as_ref().filter(|d| d.target == f.target && d.key == f.key);
+        let drop_before = drop_here.is_some_and(|d| !d.after);
+        let drop_after = drop_here.is_some_and(|d| d.after);
+        let line_color = theme.drag_border;
+        let line = || div().absolute().left_0().right_0().h(px(2.)).bg(line_color);
+
+        let payload = DraggedField {
+            target: f.target.clone(),
+            key: f.key.clone(),
+            name: SharedString::from(f.name.clone()),
+            grip: Point::default(),
+        };
+        let move_target = f.target.clone();
+        let move_key = f.key.clone();
+        let drop_target = f.target.clone();
+        let drop_key = f.key.clone();
+
         h_flex()
+            .id(SharedString::from(row_id))
+            .debug_selector(move || row_sel)
+            .relative()
             .gap_1()
             .px_2()
             .py_1()
             .rounded_sm()
             .border_1()
-            .border_color(cx.theme().border)
+            .border_color(theme.border)
             .items_center()
+            .cursor_grab()
+            .on_drag(payload, |dragged, grip, _, cx| {
+                cx.new(|_| DraggedField { grip, ..dragged.clone() })
+            })
+            .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedField>, _, cx| {
+                let inside = event.bounds.contains(&event.event.position);
+                if !inside {
+                    if this.field_drop.as_ref().is_some_and(|d| d.target == move_target && d.key == move_key) {
+                        this.set_field_drop(None, cx);
+                    }
+                    return;
+                }
+                let dragged = event.drag(cx);
+                if dragged.target != move_target || dragged.key == move_key {
+                    return;
+                }
+                let after = event.event.position.y >= event.bounds.center().y;
+                this.set_field_drop(Some(FieldDrop { target: move_target.clone(), key: move_key.clone(), after }), cx);
+            }))
+            .on_drop(cx.listener(move |this, dragged: &DraggedField, w, cx| {
+                if dragged.target != drop_target {
+                    return;
+                }
+                let after = this
+                    .field_drop
+                    .as_ref()
+                    .filter(|d| d.target == drop_target && d.key == drop_key)
+                    .is_some_and(|d| d.after);
+                this.handle_field_drop(dragged, &drop_key, after, w, cx);
+            }))
             .child(
                 v_flex()
                     .flex_1()
                     .min_w_0()
                     .child(div().text_sm().truncate().child(f.name.clone()))
-                    .child(div().truncate().text_xs().text_color(cx.theme().muted_foreground).child(format!(
+                    .child(div().truncate().text_xs().text_color(theme.muted_foreground).child(format!(
                         "{} · {}",
                         f.key,
                         f.kind.label()
@@ -163,8 +219,18 @@ impl Page {
             .child(button("Edit").on_click(
                 cx.listener(move |this, _, w, cx| this.edit(edit.target.clone(), Some(edit.clone()), w, cx)),
             ))
-            .child(button("Remove…").on_click(
-                cx.listener(move |this, _, w, cx| this.remove_field(remove.clone(), w, cx)),
-            ))
+            .child(
+                Button::new(SharedString::from(format!("{}-{}-Delete…", f.target, f.key)))
+                    .debug_selector({
+                        let sel = format!("{}-{}-Delete…", f.target, f.key);
+                        move || sel
+                    })
+                    .xsmall()
+                    .danger()
+                    .label("Delete…")
+                    .on_click(cx.listener(move |this, _, w, cx| this.remove_field(delete.clone(), w, cx))),
+            )
+            .when(drop_before, |row| row.child(line().top(px(-2.))))
+            .when(drop_after, |row| row.child(line().bottom(px(-2.))))
     }
 }
