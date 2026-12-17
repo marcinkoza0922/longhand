@@ -30,6 +30,7 @@ impl SceneEditor {
         if self.focus_mode == on {
             return;
         }
+        self.keep_place_on_reflow(cx);
         self.focus_mode = on;
         self.sync_dim(cx);
         cx.notify();

@@ -110,8 +110,8 @@
   (`[focus] fullscreen = true` in `config.toml`). The same command leaves
   it and restores what was shown; panel toggles still work inside it.
   Text outside the cursor's paragraph is dimmed (`[focus] dim =
-  "paragraph"`; `"sentence"` or `"none"`). The column is wider than
-  outside it (`[focus] measure`, 120 characters). Focus mode isn't remembered
+  "paragraph"`; `"sentence"` or `"none"`). The [page](../ui/page-and-panels.md#the-page)
+  widens with the window unless the writer sets `[focus] measure`. Focus mode isn't remembered
   between runs.
 - **Typewriter scrolling** ("Toggle typewriter scrolling"; palette only,
   saved as `[editor] typewriter` in `config.toml`) keeps the cursor's row

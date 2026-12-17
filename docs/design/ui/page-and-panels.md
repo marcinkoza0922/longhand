@@ -38,12 +38,20 @@ especially, the page didn't read as a page.
   on the desk color.
 - **Chrome stays on the desk side.** The formatting toolbar spans the
   pane above the sheet in the panel color.
-- **Focus mode** keeps the sheet on the desk: there is still an edge to
-  the page when everything else is hidden. With the panels gone the sheet
-  uses `[focus] measure`, 120 characters, or the current
-  [layout's](../improvements/layouts.md) line length if that is more. Dimming and typewriter
-  scrolling are unchanged; typewriter scrolling's room after the last line
-  is inside the sheet.
+- **Automatic line length.** A regular window starts at 70 characters.
+  In fullscreen or a maximized window, the sheet aims for 55% of the
+  window width, bounded to 70–140 characters. A number in the current
+  [layout](../improvements/layouts.md) or `[prose] measure` fixes the line
+  length in all three window states. The layout takes precedence.
+- **Focus mode** keeps the sheet on the desk. With the panels hidden it
+  aims for 75% of the window width, bounded to 120–170 characters, even
+  when the window stays out of fullscreen. A number in `[focus] measure`
+  replaces that target. The page always accommodates at least the layout's
+  chosen line length (70 if unset) when there's room.
+- Both automatic widths are calculated at 100% [zoom](#zoom) and then
+  scaled with the text. The pane limits the result, including in a split.
+  [Read](views/manuscript.md#reading) uses the same width as the editor,
+  including the paragraphs on either side of a scene being edited.
 - Each editor pane, when there are splits, has its own sheet.
 
 ### Colors

@@ -108,8 +108,8 @@ pub struct ProseConfig {
     pub size: f32,
     /// A multiple of the size.
     pub line_height: f32,
-    /// Characters per line, of the prose font.
-    pub measure: f32,
+    /// Characters per line. Without a setting the page can widen in fullscreen.
+    pub measure: Option<f32>,
     /// Rows between paragraphs
     /// (`docs/design/editor/README.md#gutter-overview-ruler-and-spacing`).
     pub paragraph_spacing: f32,
@@ -117,7 +117,7 @@ pub struct ProseConfig {
 
 impl Default for ProseConfig {
     fn default() -> Self {
-        Self { font: None, size: 17., line_height: 1.6, measure: 70., paragraph_spacing: 0.5 }
+        Self { font: None, size: 17., line_height: 1.6, measure: None, paragraph_spacing: 0.5 }
     }
 }
 
@@ -147,13 +147,13 @@ pub struct FocusConfig {
     pub clean_page: bool,
     /// What stays undimmed around the cursor.
     pub dim: FocusDim,
-    /// Characters per line in focus mode, if more than `[prose] measure`.
-    pub measure: f32,
+    /// Characters per line in focus mode. Without a setting it follows the window.
+    pub measure: Option<f32>,
 }
 
 impl Default for FocusConfig {
     fn default() -> Self {
-        Self { fullscreen: true, clean_page: true, dim: FocusDim::Paragraph, measure: 120. }
+        Self { fullscreen: true, clean_page: true, dim: FocusDim::Paragraph, measure: None }
     }
 }
 

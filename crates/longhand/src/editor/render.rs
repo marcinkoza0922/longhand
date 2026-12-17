@@ -52,7 +52,7 @@ impl Render for SceneEditor {
         let root = Self::context_menu_actions(root, cx);
         let root = Self::to_codex_actions(root, cx);
         let this = cx.entity().downgrade();
-        let column = prose_column_width(self.focus_mode, cx);
+        let column = prose_column_width(self.focus_mode, window, cx);
         // The title is an ordinary input, outside the prose and modal keys.
         let prose = Self::annotation_actions(Self::modal_actions(root, cx), cx)
             .on_action(cx.listener(Self::on_toggle_italic))

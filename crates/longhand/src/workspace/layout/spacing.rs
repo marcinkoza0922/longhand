@@ -21,12 +21,12 @@ struct Field {
 }
 
 impl Field {
-    fn new(key: &str, value: Option<f32>, inherited: f32, window: &mut Window, cx: &mut App) -> Option<Self> {
+    fn new(key: &str, value: Option<f32>, inherited: Option<f32>, window: &mut Window, cx: &mut App) -> Option<Self> {
         let setting = registry::find(Scope::Config, key)?;
         let Control::Number(range) = &setting.control else { return None };
         let input = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(inherited.to_string())
+                .placeholder(inherited.map_or_else(|| "Auto".to_owned(), |n| n.to_string()))
                 .default_value(value.map(|n| n.to_string()).unwrap_or_default())
         });
         Some(Self { name: setting.name, range, input })
@@ -81,8 +81,8 @@ impl Workspace {
         let prose = cx.global::<Config>().prose.clone();
         let fields = [
             ("prose.measure", spacing.measure, prose.measure),
-            ("prose.line_height", spacing.line_height, prose.line_height),
-            ("prose.paragraph_spacing", spacing.paragraph_spacing, prose.paragraph_spacing),
+            ("prose.line_height", spacing.line_height, Some(prose.line_height)),
+            ("prose.paragraph_spacing", spacing.paragraph_spacing, Some(prose.paragraph_spacing)),
         ]
         .map(|(key, value, inherited)| Field::new(key, value, inherited, window, cx));
         let [Some(width), Some(height), Some(gap)] = fields else {

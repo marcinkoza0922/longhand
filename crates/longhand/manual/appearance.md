@@ -71,9 +71,10 @@ themes the desk is lighter than the page.) Scenes, Codex entries,
 events, facts and threads are all on a page. The timeline and the other story
 views fill the whole area.
 
-The page is as wide as your lines of prose, which `measure` sets (see
-[Prose typography](#prose-typography)). When there's no room for the desk,
-the page fills the editor area.
+By default the page widens when you maximize the window, go fullscreen
+or enter [focus mode](#focus-mode). Read uses the same page width as the
+editor. You can also [set a fixed line length](#prose-typography).
+When there's no room for the desk, the page fills the editor area.
 
 Clicking on the desk puts the keyboard back in the text, with the cursor
 where it was. The mouse wheel scrolls the page from there too.
@@ -180,16 +181,18 @@ How your prose looks in the editor is set apart from the theme, in the
 font = "Source Serif 4"    # bundled with Longhand
 size = 17                  # in pixels
 line_height = 1.6          # times the size
-measure = 70               # line length, in characters
+# measure = 70             # uncomment to fix the line length
 paragraph_spacing = 0.5    # space between paragraphs, in lines
 ```
 
 - **Settings › Appearance › Prose font** lists Source Serif 4 first, then
   **The system's serif** (`font = "system-serif"`) and your installed fonts.
   The default is Source Serif 4. Book PDFs keep their own typeface.
-- `measure` sets how wide the prose column is: about that many characters
-  of the prose font fit on a line. [The page](#the-page) is as wide as the
-  column, and stays in the middle as the window grows.
+- **Settings › Appearance › Line length** starts on **Auto**. About 70
+  characters fit on a line in a regular window. In fullscreen or a
+  maximized window, the page widens to fit up to 140 characters.
+  Enter a number to keep the same line length wherever it fits. Clear
+  the field or remove `measure` from `[prose]` to go back to Auto.
 - `paragraph_spacing` sets the height of the blank line between paragraphs
   as a fraction of a line. The cursor can still stand on it.
 
@@ -224,9 +227,13 @@ good, in every project, set `size` in [Prose typography](#prose-typography).
 
 Focus mode hides everything but your prose: the binder, the inspector, the
 bottom panel, the status bar and the editor's header. The page stays
-in the middle, on its desk, and the window goes fullscreen. With the room
-the panels leave, the page is wider: 120 characters to a line, or your own
-line length if that is longer.
+in the middle, on its desk, and the window goes fullscreen. The page
+uses about three quarters of the window, aiming for 120 to 170 characters
+per line when there's room.
+
+For a fixed width, enter a number in **Settings › Editor › Line length in
+focus mode**. Clear it to restore **Auto**. A longer line length you set
+in Appearance or the current layout takes precedence.
 
 Toggle it with **Toggle focus mode** ({workspace::ToggleFocusMode}). The
 same command brings back what was shown before. You can still show a panel
@@ -247,7 +254,7 @@ focus mode in `config.toml`.
 fullscreen = true      # false keeps the window as it is
 clean_page = true      # hide marks on entering focus mode
 dim = "paragraph"      # "sentence" dims all but the cursor's sentence; "none" dims nothing
-measure = 120          # line length in characters, at least as wide as the current layout
+# measure = 120        # uncomment to fix the line length in focus mode
 ```
 
 <!-- m7: check against implementation -->

@@ -303,6 +303,26 @@ fn reads_a_chapter_and_opens_a_scene_where_it_was_clicked(cx: &mut TestAppContex
 }
 
 #[gpui::test]
+fn reading_and_editing_use_the_same_page_in_focus_mode(cx: &mut TestAppContext) {
+    init(cx);
+    let mut novel = start(cx, &[("untitled-scene", "The ship came in.")]);
+    novel.cx.simulate_resize(size(px(1920.), px(900.)));
+    novel.keys("ctrl-alt-v r");
+    let paragraph = |novel: &mut Novel<'_>| novel.cx.debug_bounds("reading-text-2").unwrap().size.width;
+    let normal = paragraph(&mut novel);
+    novel.keys("ctrl-alt-z");
+    let wide = paragraph(&mut novel);
+    assert!(wide > normal);
+    novel.keys("enter");
+    let sheet = novel.cx.debug_bounds("sheet").unwrap().size.width;
+    assert_eq!(sheet, wide + px(2. * crate::editor::TEXT_PADDING));
+    novel.keys("ctrl-k r");
+    assert_eq!(paragraph(&mut novel), wide);
+    novel.keys("ctrl-alt-z");
+    assert_eq!(paragraph(&mut novel), normal);
+}
+
+#[gpui::test]
 fn reads_the_whole_novel(cx: &mut TestAppContext) {
     init(cx);
     let long = "A line of the story.\n\n".repeat(60);

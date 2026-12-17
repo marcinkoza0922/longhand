@@ -61,8 +61,9 @@ pub struct ReadingView {
     styles: longhand_core::draft::Styles,
     rows: Vec<Row>,
     list: ListState,
-    /// Recompute paragraph heights when switching layouts, even if the
-    /// reading pane itself hasn't changed width.
+    focus_mode: bool,
+    /// A layout or focus change can rewrap paragraphs without resizing the pane.
+    column: Pixels,
     spacing: crate::ui_state::Spacing,
 }
 
@@ -80,6 +81,8 @@ impl ReadingView {
             styles: Default::default(),
             rows: Vec::new(),
             list: ListState::new(0, ListAlignment::Top, px(800.)),
+            focus_mode: false,
+            column: px(0.),
             spacing: crate::ui_state::Spacing::get(cx),
         };
         this.load(project);
@@ -88,6 +91,13 @@ impl ReadingView {
 
     pub fn set_switcher(&mut self, switcher: Entity<ManuscriptSwitcher>) {
         self.switcher = Some(switcher);
+    }
+
+    pub fn set_focus_mode(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.focus_mode != on {
+            self.focus_mode = on;
+            cx.notify();
+        }
     }
 
     /// The section it reads has this id now.

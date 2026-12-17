@@ -106,19 +106,31 @@ pub(crate) fn prose_size(cx: &App) -> (Pixels, f32) {
     (px(prose.size.clamp(8., 72.) * crate::zoom::Zoom::get(cx).factor()), line_height.clamp(1., 3.))
 }
 
-/// Characters a line holds in this layout, or in focus mode `[focus]
-/// measure` if that is more.
-fn measure(focus_mode: bool, cx: &App) -> f32 {
+/// Choose the automatic line length at 100% so zoom scales the page with
+/// the text. Leave room for panels in fullscreen and less desk in focus mode.
+fn measure(focus_mode: bool, average: f32, window: &Window, cx: &App) -> f32 {
     let config = cx.global::<crate::config::Config>();
-    let wide = if focus_mode { config.focus.measure } else { 0. };
-    Spacing::get(cx).measure.unwrap_or(config.prose.measure).max(wide).clamp(20., 200.)
+    let layout = Spacing::get(cx).measure.or(config.prose.measure);
+    let automatic = |share: f32| {
+        let text = f32::from(window.viewport_size().width) * share - 2. * TEXT_PADDING;
+        text * crate::zoom::Zoom::get(cx).factor() / average
+    };
+    let usual = layout.unwrap_or(70.);
+    let length = if focus_mode {
+        config.focus.measure.unwrap_or_else(|| automatic(0.75).clamp(120., 170.)).max(usual)
+    } else if layout.is_none() && (window.is_fullscreen() || window.is_maximized()) {
+        automatic(0.55).clamp(70., 140.)
+    } else {
+        usual
+    };
+    length.clamp(20., 200.)
 }
 
 /// The width of the prose column, padding included: [`measure`] characters
 /// of the prose font at the size it's drawn. A character's width is the
 /// average advance over [`MEASURE_SAMPLE`], as the font draws it; half the
 /// size if the font can't be measured.
-pub(crate) fn prose_column_width(focus_mode: bool, cx: &App) -> Pixels {
+pub(crate) fn prose_column_width(focus_mode: bool, window: &Window, cx: &App) -> Pixels {
     type Cache = std::collections::HashMap<(SharedString, u32), f32>;
     thread_local!(static AVERAGE: std::cell::RefCell<Cache> = Default::default());
     let (size, _) = prose_size(cx);
@@ -136,5 +148,5 @@ pub(crate) fn prose_column_width(focus_mode: bool, cx: &App) -> Pixels {
             if average > 0. { average } else { f32::from(size) * 0.5 }
         })
     });
-    px((measure(focus_mode, cx) * average).round() + 2. * TEXT_PADDING)
+    px((measure(focus_mode, average, window, cx) * average).round() + 2. * TEXT_PADDING)
 }

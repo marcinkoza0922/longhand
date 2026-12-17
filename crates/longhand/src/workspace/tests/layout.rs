@@ -144,7 +144,7 @@ fn layout_spacing_is_optional_checked_and_local(cx: &mut TestAppContext) {
     let (_dir, _root, _ws, cx) = setup_with_root(cx);
     let before = cx.update(|_, cx| cx.global::<Config>().clone());
     let drawn = |cx: &mut VisualTestContext| {
-        cx.update(|_, cx| (prose_column_width(false, cx), prose_size(cx).1, paragraph_spacing(cx)))
+        cx.update(|window, cx| (prose_column_width(false, window, cx), prose_size(cx).1, paragraph_spacing(cx)))
     };
     let normal = drawn(cx);
     cx.dispatch_action(LayoutSpacing);
@@ -250,6 +250,12 @@ fn rewrapping_keeps_the_selection_at_the_same_height(cx: &mut TestAppContext) {
     assert!((top(cx) - before).abs() <= px(1.), "{before:?} to {:?}", top(cx));
     assert!(state.read_with(cx, |s, _| (s.scroll_y_f64() - scroll).abs() > 500.));
     keys(cx, "ctrl-k l");
+    assert!((top(cx) - before).abs() <= px(1.));
+
+    // The selection stays at the same window position as the toolbar disappears.
+    keys(cx, "ctrl-alt-z");
+    assert!((top(cx) - before).abs() <= px(1.), "{before:?} to {:?}", top(cx));
+    keys(cx, "ctrl-alt-z");
     assert!((top(cx) - before).abs() <= px(1.));
 
     // The writer has scrolled away from the selection to read ahead.
