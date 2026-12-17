@@ -82,11 +82,16 @@ impl Project {
 
     /// The notes with a reference to an entity in their fields. They don't
     /// count as something that refers to it, but follow a change of its id.
-    pub(in crate::project) fn notes_naming(&self, id: &Slug) -> Vec<NotePath> {
+    pub(in crate::project) fn notes_naming(&self, kind: FieldKind, id: &Slug) -> Vec<NotePath> {
         let names = |note: &Note| {
             let Some(meta) = note.meta() else { return false };
             let Some(ty) = meta.kind().and_then(|kind| self.entity_type(&kind)) else { return false };
-            meta.as_entity("").refs(ty).iter().any(|(_, target)| target == id)
+            ty.fields.iter().filter(|f| f.kind == kind).any(|f| {
+                meta.extra.get(&f.key).is_some_and(|value| {
+                    value.as_str() == Some(id.as_str())
+                        || value.as_array().is_some_and(|items| items.iter().any(|v| v.as_str() == Some(id.as_str())))
+                })
+            })
         };
         self.notes().filter(|(_, note)| names(note)).map(|(path, _)| path.clone()).collect()
     }
@@ -96,12 +101,18 @@ impl Project {
     }
 
     /// Point the references in the fields of `paths` at `new`.
-    pub(in crate::project) fn retarget_notes(&mut self, paths: &[NotePath], old: &Slug, new: &Slug) -> Result<()> {
+    pub(in crate::project) fn retarget_notes(
+        &mut self,
+        paths: &[NotePath],
+        kind: FieldKind,
+        old: &Slug,
+        new: &Slug,
+    ) -> Result<()> {
         for path in paths {
             let note = self.note(path).ok_or_else(|| no_note(path))?;
             let Some(mut meta) = note.meta().cloned() else { continue };
             let ty = meta.kind().and_then(|kind| self.entity_type(&kind));
-            let refs = ty.into_iter().flat_map(|ty| &ty.fields).filter(|f| f.kind == FieldKind::Ref);
+            let refs = ty.into_iter().flat_map(|ty| &ty.fields).filter(|f| f.kind == kind);
             for field in refs {
                 if let Some(value) = meta.extra.get_mut(&field.key) {
                     *value = retarget_value(value.take(), old, new);

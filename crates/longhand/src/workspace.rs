@@ -46,6 +46,12 @@ pub struct Workspace {
     project: Project,
     binder: Entity<TreeState>,
     binder_filter: Entity<InputState>,
+    /// Retain the command source when a menu temporarily takes focus.
+    binder_active: bool,
+    /// Set only during synchronous dispatch of a row menu action.
+    context_row: Option<SharedString>,
+    /// A binder undo restored a row outside the filtered results.
+    binder_reveal: Option<binder::BinderRef>,
     /// Which rows of Notes are expanded, to stay so (`notes`).
     expanded_notes: notes::ExpandedNotes,
     quick_draft: Option<notes::Draft>,
@@ -208,6 +214,7 @@ impl Workspace {
         });
         let subscriptions = vec![
             cx.observe_in(&binder, window, Self::on_binder_changed),
+            cx.on_focus_in(&binder.focus_handle(cx), window, |this, _, _| this.binder_active = true),
             cx.subscribe_in(&binder_filter, window, Self::on_binder_filter_event),
             cx.subscribe_in(&inspector, window, Self::on_inspector_event),
             cx.subscribe_in(&bottom_panel, window, Self::on_bottom_panel_event),
@@ -231,6 +238,9 @@ impl Workspace {
             project,
             binder,
             binder_filter,
+            binder_active: false,
+            context_row: None,
+            binder_reveal: None,
             expanded_notes: Default::default(),
             quick_draft: None,
             binder_undo: Vec::new(),

@@ -24,16 +24,16 @@ impl Workspace {
         }
     }
 
-    /// Open a scene, an entity sheet or an entity type in the editor area.
-    /// Anything else is shown in the binder.
+    /// Open a document, show a type's schema, or select a group in the binder.
     pub(super) fn open_item(&mut self, item: BinderRef, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         match item {
             BinderRef::Scene(id) => self.open_scene(id, focus, window, cx),
             BinderRef::Entity(id) => self.open_entity(id, focus, window, cx),
-            BinderRef::EntityType(id) => self.open_entity_type(id, focus, window, cx),
+            BinderRef::EntityType(id) => self.open_entity_type(id, false, window, cx),
             BinderRef::Story => self.open_story(focus, window, cx),
             BinderRef::View(view) => self.open_view(view, focus, window, cx),
             BinderRef::Manuscript(view) => self.open_manuscript(view, focus, window, cx),
+            BinderRef::Editorial(view) => self.open_editorial(view, focus, window, cx),
             BinderRef::Finding(id) => self.open_finding(id, focus, window, cx),
             BinderRef::Event(id) => self.open_record(RecordKind::Event, id, focus, window, cx),
             BinderRef::Fact(id) => self.open_record(RecordKind::Fact, id, focus, window, cx),
@@ -76,7 +76,7 @@ impl Workspace {
             BinderRef::Fact(id) => self.project.record::<Fact>(id).is_some(),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).is_some(),
             BinderRef::Finding(id) => self.project.finding(id).is_some(),
-            BinderRef::Manual | BinderRef::Settings => true,
+            BinderRef::Manual | BinderRef::Settings | BinderRef::Editorial(_) => true,
             // The split view's manuscript isn't kept.
             BinderRef::Import => false,
             BinderRef::Note(path) => self.project.note(path).is_some(),
@@ -295,14 +295,6 @@ impl Workspace {
                     });
                 }
                 Doc::Note(note) => self.update_note_links(note, cx),
-                Doc::Type(editor) => {
-                    let types = self.type_names();
-                    let usage = self.type_usage(editor.read(cx).id());
-                    editor.update(cx, |editor, cx| {
-                        editor.set_types(types, cx);
-                        editor.set_usage(usage, cx);
-                    });
-                }
                 // Entity names show in the story views and sheets.
                 Doc::Timeline(_)
                 | Doc::Knowledge(_)
@@ -310,7 +302,7 @@ impl Workspace {
                 | Doc::Findings(_)
                 | Doc::Record(_)
                 | Doc::Calendar(_)
-                | Doc::Research(_) | Doc::Manual(_)
+                | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
                 | Doc::Settings(_)
                 | Doc::Progress(_)
                 | Doc::Manuscript(_)

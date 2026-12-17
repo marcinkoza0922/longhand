@@ -6,7 +6,7 @@ use crate::export::{self, ManuscriptOptions};
 use crate::manuscript::{Book, BookOptions};
 use crate::scene::SceneStatus;
 use crate::structure::schema::LevelChange;
-use crate::templates::{Heading, Kind, Template};
+use crate::templates::{Heading, Kind, NumberStyle, Template};
 
 fn named(name: &str) -> Template {
     Template { id: slug(name), name: name.into(), ..Template::default() }
@@ -22,6 +22,60 @@ fn xml(bytes: Vec<u8>, suffix: &str) -> String {
     let text = std::io::read_to_string(zip.by_name(&path).unwrap()).unwrap();
     roxmltree::Document::parse(&text.replace("<!DOCTYPE html>", "")).unwrap();
     text
+}
+
+#[test]
+fn chapter_numbers_use_the_template_style_without_rewriting_titles() {
+    let mut t = Template { heading: Heading::Number, ..Template::default() };
+    assert_eq!(t.heading_text(4, "Arrival", ""), "4");
+    assert!(!toml::to_string(&t).unwrap().contains("number_style"));
+    t.number_style = NumberStyle::Roman;
+    for (n, expected) in [
+        (1, "I"), (4, "IV"), (9, "IX"), (44, "XLIV"), (99, "XCIX"), (400, "CD"),
+        (1994, "MCMXCIV"), (3999, "MMMCMXCIX"), (4000, "4000"),
+    ] {
+        assert_eq!(t.heading_text(n, "Arrival", ""), expected);
+        assert_eq!(t.chapter_title("Episode", n), format!("Episode {expected}"));
+    }
+    t.heading = Heading::Both;
+    assert_eq!(t.heading_text(11, "Journey 2", ""), "XI\nJourney 2");
+    t.heading = Heading::Title;
+    assert_eq!(t.heading_text(11, "Chapter 3", ""), "Chapter 3");
+    t.heading = Heading::Custom;
+    t.custom = "Chapter {number} · {title} ({pov}, {number})".into();
+    assert_eq!(t.heading_text(11, "{number}", "Emma"), "Chapter XI · {number} (Emma, XI)");
+}
+
+#[test]
+fn roman_headings_follow_book_order_after_reopening_and_moving() {
+    let (_dir, mut p) = temp_project();
+    let scene = p.create_chapter_with_scene("The quay", None, Kind::Chapter, None).unwrap();
+    p.save_scene_prose(&scene, "A ship.").unwrap();
+    let mut meta = p.scene(&scene).unwrap().meta().clone();
+    meta.status = SceneStatus::Final;
+    p.set_scene_meta(meta).unwrap();
+    let t = Template {
+        heading: Heading::Custom,
+        custom: "Chapter {number}".into(),
+        number_style: NumberStyle::Roman,
+        ..Template::default()
+    };
+    define(&mut p, Kind::Chapter, t);
+    let mut p = Project::open(p.root()).unwrap();
+    let options = BookOptions { min_status: Some(SceneStatus::Final) };
+    let book = Book::from_project(&p, None, &options).unwrap();
+    assert_eq!(book.chapters[0].title, "The quay");
+    assert_eq!(book.chapters[0].heading(), "Chapter II", "the first chapter was filtered out");
+    assert!(export::markdown(&book).contains("# Chapter II"));
+    assert!(xml(export::epub(&book, &Default::default()).unwrap(), "nav.xhtml").contains(">Chapter II<"));
+    let draft = ManuscriptOptions { draft: true, ..Default::default() };
+    assert!(xml(export::docx(&book, &draft).unwrap(), "document.xml").contains(">Chapter II<"));
+    assert!(xml(export::odt(&book, &draft).unwrap(), "content.xml").contains(">Chapter II<"));
+    assert!(xml(export::docx(&book, &Default::default()).unwrap(), "document.xml").contains(">The quay<"));
+    p.step_section(&slug("the-quay"), true).unwrap();
+    let book = Book::from_project(&p, None, &options).unwrap();
+    assert_eq!(book.chapters[0].heading(), "Chapter I");
+    assert_eq!(book.chapters[0].title, "The quay");
 }
 
 #[test]

@@ -4,6 +4,7 @@
 use std::fs;
 
 use gpui::TestAppContext;
+use gpui_kit::component::WindowExt as _;
 use longhand_core::{Project, Slug};
 
 use super::{SCENE, editor_text, setup, setup_with_root};
@@ -117,15 +118,31 @@ fn change_id_dialog_rejects_invalid_ids(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn deleting_a_scene_commits_first_and_needs_no_confirmation(cx: &mut TestAppContext) {
+fn deleting_a_scene_waits_for_confirmation_then_commits_before_removal(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup_with_root(cx);
+    let path = "manuscript/scenes/untitled-scene-2.html";
     cx.simulate_keystrokes("ctrl-n");
     cx.simulate_input("Doomed prose.");
     cx.simulate_keystrokes("ctrl-1");
     cx.run_until_parked();
+    let order = fs::read(root.join(longhand_core::structure::STRUCTURE_FILE)).unwrap();
+    let head = longhand_core::vcs::history::head_id(&root).unwrap();
     cx.simulate_keystrokes("delete");
     cx.run_until_parked();
-    assert!(!root.join("manuscript/scenes/untitled-scene-2.html").exists());
+    assert!(cx.update(|window, cx| window.has_active_dialog(cx)));
+    assert!(root.join(path).exists());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!cx.update(|window, cx| window.has_active_dialog(cx)));
+    assert_eq!(editor_text(&workspace, cx), "Doomed prose.");
+    assert_eq!(fs::read(root.join(longhand_core::structure::STRUCTURE_FILE)).unwrap(), order);
+    assert_eq!(longhand_core::vcs::history::head_id(&root).unwrap(), head);
+    workspace.read_with(cx, |ws, _| assert!(ws.binder_undo.is_empty()));
+
+    cx.simulate_keystrokes("delete enter");
+    cx.run_until_parked();
+    assert!(!cx.update(|window, cx| window.has_active_dialog(cx)));
+    assert!(!root.join(path).exists());
     workspace.read_with(cx, |ws, _| {
         assert!(ws.pane.open.is_none());
         assert_eq!(ws.project.structure.sections[0].scenes.len(), 1);
@@ -134,7 +151,7 @@ fn deleting_a_scene_commits_first_and_needs_no_confirmation(cx: &mut TestAppCont
     let repo = gix::open(&root).unwrap();
     let commit = repo.head_commit().unwrap();
     let tree = commit.tree().unwrap();
-    let entry = tree.lookup_entry_by_path("manuscript/scenes/untitled-scene-2.html").unwrap().unwrap();
+    let entry = tree.lookup_entry_by_path(path).unwrap().unwrap();
     let blob = entry.object().unwrap();
     assert!(String::from_utf8_lossy(&blob.data).contains("Doomed prose.</p>"));
 }

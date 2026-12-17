@@ -8,7 +8,7 @@ use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, px
 use longhand_core::{Project, Slug};
 
 use super::{init, open_with_root as open, select};
-use crate::binder::{BinderRef, StoryView};
+use crate::binder::{BinderRef, Editorial, ManuscriptView, StoryView};
 use crate::ui_state::UiStateStore;
 use crate::workspace::{SaveState, Workspace};
 
@@ -196,17 +196,50 @@ fn a_document_is_in_one_pane_at_a_time(cx: &mut TestAppContext) {
     novel.go(scene("untitled-scene"));
     assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(entity("mara")), false), "it goes to its pane");
 
-    // The open document, to the side: this pane goes back.
+    // A second request for the open document offers a choice of companion.
     novel.go(scene("harbour"));
     novel.beside(scene("harbour"));
-    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(scene("harbour")), true));
+    novel.keys("escape");
+    assert_eq!(novel.panes(), (Some(scene("harbour")), Some(entity("mara")), false));
 }
 
 #[gpui::test]
-fn the_open_document_alone_has_nothing_to_go_beside(cx: &mut TestAppContext) {
+fn split_on_the_first_document_needs_no_history(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.beside(scene("untitled-scene"));
+    assert!(crate::picker::testing::rows(novel.cx).iter().any(|name| name == "Outline"));
+    novel.keys("escape");
     assert_eq!(novel.panes(), (Some(scene("untitled-scene")), None, false));
+    novel.keys("ctrl-1 ctrl-enter");
+    novel.type_text("Outline");
+    novel.keys("enter");
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(BinderRef::Manuscript(ManuscriptView::Outline)), true));
+}
+
+#[gpui::test]
+fn planning_buttons_and_split_menu_keep_the_original_scene(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.type_text("Wait.");
+    novel.click("pane-view-corkboard");
+    let board = BinderRef::Manuscript(ManuscriptView::Corkboard);
+    assert_eq!(novel.panes(), (Some(board.clone()), None, false));
+    novel.keys("alt-left");
+    novel.type_text(" Now.");
+    novel.click("pane-split");
+    novel.keys("down enter");
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(board), true));
+    assert_eq!(novel.text_beside(), "Wait. Now.");
+}
+
+#[gpui::test]
+fn go_to_anything_finds_the_guide_before_its_manual(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.keys("ctrl-t");
+    novel.type_text("style sheet");
+    novel.keys("ctrl-enter");
+    let guide = BinderRef::Editorial(Editorial::Guide(longhand_core::editorial::Guide::Style));
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(guide), true));
+    assert!(!novel.root.join("editorial/style.md").exists());
 }
 
 #[gpui::test]
@@ -227,7 +260,8 @@ fn a_pane_closes(cx: &mut TestAppContext) {
     novel.beside(scene("harbour"));
     novel.click("close-pane-left");
     assert_eq!(novel.panes(), (Some(scene("harbour")), None, false));
-    assert!(novel.cx.debug_bounds("pane-header-left").is_none(), "one pane has no header");
+    assert!(novel.cx.debug_bounds("pane-header-single").is_some());
+    assert!(novel.cx.debug_bounds("pane-split").is_some());
 }
 
 #[gpui::test]
@@ -329,6 +363,17 @@ fn focus_mode_and_narrow_windows_show_one(cx: &mut TestAppContext) {
     novel.keys("f6");
     let open = novel.workspace.read_with(novel.cx, |ws, _| ws.open_scene_id().cloned());
     assert_eq!(open, Some(slug("untitled-scene")), "and it shows the one with the keyboard");
+    novel.click("pane-tab-1");
+    assert!(novel.panes().2);
+    novel.cx.simulate_resize(size(px(940.), px(640.)));
+    novel.cx.run_until_parked();
+    novel.click("show-both");
+    assert!(novel.cx.debug_bounds("pane-left").is_some());
+    assert!(novel.cx.debug_bounds("inspector-rail").is_some());
+    novel.cx.simulate_resize(size(px(1280.), px(800.)));
+    novel.cx.run_until_parked();
+    assert!(novel.cx.debug_bounds("pane-left").is_some());
+    assert!(novel.cx.debug_bounds("inspector-rail").is_none());
 }
 
 #[gpui::test]

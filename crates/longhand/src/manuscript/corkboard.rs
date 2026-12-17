@@ -17,6 +17,7 @@ use longhand_core::num::LossyFrom;
 use longhand_core::{Project, Slug};
 
 use self::dragging::Dragging;
+use super::dropdown::{Dropdown, Host, Kind};
 use super::model::{Filters, Gap, Heading, Line, Manuscript, Pending};
 use super::{
     EditSelected, MoveDown, MoveFirst, MoveLast, MoveLeft, MovePageDown, MovePageUp, MoveRight, MoveUp, OpenSelected,
@@ -24,7 +25,6 @@ use super::{
 };
 use crate::binder::BinderRef;
 use crate::story::StoryEvent;
-use crate::view_switcher::ManuscriptSwitcher;
 
 pub const CONTEXT: &str = "Corkboard";
 
@@ -56,7 +56,7 @@ struct Editing {
 
 pub struct Corkboard {
     focus: FocusHandle,
-    switcher: Option<Entity<ManuscriptSwitcher>>,
+    dropdown: Option<Dropdown>,
     manuscript: Manuscript,
     selected: Option<Slug>,
     /// How wide it was last drawn, and how many cards that has in a row.
@@ -76,12 +76,18 @@ pub struct Corkboard {
 
 impl EventEmitter<StoryEvent> for Corkboard {}
 
+impl Host for Corkboard {
+    fn dropdown(&mut self) -> &mut Option<Dropdown> {
+        &mut self.dropdown
+    }
+}
+
 impl Corkboard {
     pub fn new(project: &Project, pending: &Pending, state: &toml::Table, cx: &mut Context<Self>) -> Self {
         let manuscript = Manuscript::of(project, pending);
         let mut this = Self {
             focus: cx.focus_handle(),
-            switcher: None,
+            dropdown: None,
             selected: manuscript.scenes.first().map(|scene| scene.id().clone()),
             manuscript,
             width: Rc::default(),
@@ -98,10 +104,6 @@ impl Corkboard {
         };
         this.lay_out();
         this
-    }
-
-    pub fn set_switcher(&mut self, switcher: Entity<ManuscriptSwitcher>) {
-        self.switcher = Some(switcher);
     }
 
     pub fn selected(&self) -> Option<&Slug> {
@@ -121,7 +123,9 @@ impl Corkboard {
     pub fn project_changed(&mut self, manuscript: Manuscript, cx: &mut Context<Self>) {
         let place = self.selected_index();
         let filtered = self.manuscript.planning.filters != manuscript.planning.filters;
-        if self.manuscript.fields != manuscript.fields { self.list.remeasure(); }
+        if self.manuscript.fields != manuscript.fields {
+            self.list.remeasure();
+        }
         self.manuscript = manuscript;
         if self.editing.as_ref().is_some_and(|editing| self.manuscript.scene(&editing.scene).is_none()) {
             self.editing = None;
@@ -328,8 +332,10 @@ impl Corkboard {
                 this.finish(cx);
                 this.focus.focus(window, cx);
             }))
-            .on_action(cx.listener(|this, _: &super::FilterScenes, window, cx| this.manuscript.pick_filter(window, cx)))
-            .on_action(cx.listener(|this, _: &super::ChooseCardDetails, window, cx| this.pick_details(window, cx)))
+            .on_action(cx.listener(|this, _: &super::FilterScenes, window, cx| this.show(Kind::Filters, window, cx)))
+            .on_action(
+                cx.listener(|this, _: &super::ChooseCardDetails, window, cx| this.show(Kind::Details, window, cx)),
+            )
             .on_action(
                 cx.listener(|_, _: &super::ClearFilters, _, cx| cx.emit(StoryEvent::FilterScenes(Filters::default()))),
             )

@@ -92,6 +92,8 @@ fn emptying_a_field_doesnt_take_it_away(cx: &mut TestAppContext) {
     cx.update(|window, cx| goal.update(cx, |s, cx| s.focus(window, cx)));
     cx.run_until_parked();
     cx.simulate_keystrokes("ctrl-a backspace");
+    assert!(events.borrow().is_empty(), "clearing the input is still a draft");
+    press(cx, "enter");
     assert_eq!(last_meta(&events).goal_words, None);
 
     // The workspace shows the scene again after each change.
@@ -99,6 +101,7 @@ fn emptying_a_field_doesnt_take_it_away(cx: &mut TestAppContext) {
     show(&inspector, Subject::Scene(info.clone()), cx);
     assert_eq!(drawn(cx), [true, false, false]);
     cx.simulate_input("1800");
+    press(cx, "enter");
     info.meta = last_meta(&events);
     assert_eq!(info.meta.goal_words, Some(1800), "the keyboard never left the field");
 

@@ -262,8 +262,8 @@ fn deleting_a_record_asks_and_leaves_references(cx: &mut TestAppContext) {
     });
     assert_eq!(
         super::super::records::delete_description(3, None),
-        "Its file is removed from the project folder. A snapshot is committed first, so it stays in the \
-         project's history and can be restored. 3 references to it are left in place and will point nowhere."
+        "Longhand saves the file in project history before removing it. \
+         3 references to it are left in place and will point nowhere."
     );
 
     // Facts and threads too.

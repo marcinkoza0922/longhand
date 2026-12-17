@@ -3,7 +3,7 @@
 The manuscript is scenes in chapters, and chapters, if you like, in parts. You build and rearrange it in the binder, the panel on the left, and see the details of whatever is open in the inspector, the panel on the right. To see the whole novel at once, as cards or a table, open the [corkboard or the outline](planning.md).
 
 ## Chapters and scenes
-<!-- keywords: outline, reorder, sections -->
+<!-- keywords: outline, reorder, sections, delete, restore, undo -->
 
 | To | Use |
 |---|---|
@@ -21,15 +21,17 @@ Or use the pointer: the [**+** on a row](#adding-from-the-binder) adds to it, an
 
 If a move would change what a POV character or the reader knows, [check the preview](planning.md#checking-a-move) before deciding.
 
-These act on the selection in the binder, which follows the open scene. A new scene opens ready to type in. You can leave the title blank. After a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to scene…**. Giving the scene a title replaces that label. Clear the title to show the opening words again.
+In the tree these commands act on the highlighted row. A group such as **Project** or **Editorial** and an empty result list have no scene to move, rename or delete. Right-click commands apply to the row you clicked. In the corkboard and outline, commands follow the selected card or row.
+
+A new scene opens ready to type in. You can leave the title blank. After a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to scene…**. Giving the scene a title replaces that label. Clear the title to show the opening words again.
 
 **Moving.** A scene moved up from the top of its chapter goes to the end of the previous chapter, and moved down from the bottom, to the start of the next. A chapter moves the same way among parts, stopping between two parts on its way if chapters may stand on their own. A part takes everything in it along. Moving and deleting only work from the binder's tree (with the keyboard in it) or from the [corkboard and the outline](planning.md), so they can't happen by accident while you write.
 
 **IDs.** Every scene, chapter and part has an ID, such as `dockside`, made from its first title. The ID is the scene's file name and is how everything else refers to it, so renaming a scene keeps its ID. **Change ID…** renames the file and updates every reference to the scene in the project. IDs are lowercase letters, digits and hyphens.
 
-**Deleting.** Longhand commits a snapshot before deleting a scene, then deletes it immediately. If edits can't be saved, Longhand asks about them first. Other deletions still ask for confirmation. Deleting a chapter moves its scenes to **Unplaced scenes**. Deleting a part keeps its chapters in their place in the order.
+**Deleting.** Longhand asks you to confirm each deletion. Press `Escape` to cancel. If edits can't be saved, Longhand asks about them first. When you confirm, Longhand saves a snapshot in [History](files.md#history) before removing anything. Deleting a chapter moves its scenes to **Unplaced scenes**. Deleting a part keeps its chapters in their place in the order.
 
-**Undoing a binder change.** After a deletion, a move or a change of group, click **Undo** in the status bar. With the binder tree focused, press {workspace::UndoBinder} repeatedly to go further back. **Edit → Undo Binder Change** works from the page too. Each undo makes its own [commit](files.md#version-control). If a file it would restore has changed or its name is taken, Longhand leaves the change in place and tells you why. Closing the project clears the list of undo steps.
+**Undoing a binder change.** After a deletion, a move or a change of group, click **Undo** in the status bar. A deleted scene returns to its place with its annotations. In the binder tree, corkboard or outline, press {workspace::UndoBinder} repeatedly to go further back. **Edit → Undo Binder Change** works from the page too. Each undo makes its own [commit](files.md#version-control). If a file it would restore has changed or its name is taken, Longhand leaves the change in place and tells you why. Closing the project clears the undo steps. The snapshot stays in History.
 
 **Unplaced scenes** are scene files that belong to no chapter, such as the scenes of a deleted chapter or a scene file added from outside Longhand. They are listed in their own group in the binder. Use **Move scene, section or note to…**, or **Move item up**, to put one back into the manuscript.
 
@@ -38,8 +40,13 @@ The order of parts, chapters and scenes is kept in one file, `manuscript/structu
 ## Planning fields
 <!-- keywords: custom, metadata, planning, choices, location, tension, dramatic question -->
 
-To set a scene’s location, open **Project settings › Fields**.
-Choose **Add field** under Scene, name it *Location*, choose **Codex
+Open **Project settings › Schemas** or run **Manage schemas…**.
+The Manuscript row lists your levels and Scene. The Codex row lists
+[entry types](codex.md#the-type-editor). Each has its own fields.
+Right-click a chapter and choose **Edit chapter schema…** to go straight
+to the fields shared by all chapters.
+
+To set a scene’s location, choose **Scene › Add field**, name it *Location*, choose **Codex
 reference**, and limit it to the Location type. Try an entry ID in
 Preview. **Save field** adds the control to the scene inspector.
 Open a chapter in the binder to see fields defined on the chapter level.
@@ -69,7 +76,7 @@ The first save of a field requires **format 8**. Older versions of
 Longhand cannot open the upgraded project.
 
 ## Templates
-<!-- keywords: heading, numbering, divider, ornament, marker, separator, POV -->
+<!-- keywords: heading, numbering, roman numerals, decimal, divider, ornament, marker, separator, POV -->
 
 To call a chapter *The letter* in the binder and print *Emma · 7* above
 the prose, open **Project settings › Templates**. Edit the chapter
@@ -78,6 +85,13 @@ insert `{pov}`, type the separator, then insert `{number}`. The sample
 updates as you type. Choose a [style](writing.md#draft-formatting) for
 the heading if you like. **Both** puts the number above the title.
 **No heading** keeps the chapter and its navigation label.
+
+Under **Chapter numbers**, choose **Decimal** or **Roman**. This sets the
+number in **Number**, **Both** and custom headings with `{number}`. For
+example, choose **Custom**, enter `Chapter {number}` and select **Roman**
+to print *Chapter IV* above the fourth chapter. The choice also sets the
+number in new binder titles, even with **Title** or **No heading**.
+Existing titles stay as you wrote them.
 
 The number follows the chapter’s position in its manuscript, starting
 at 1 in each book. `{title}` uses the binder title. `{pov}` uses the
@@ -171,7 +185,7 @@ The Project and Codex headings and their icons have a [color each](appearance.md
 
 What an agent wrote from scenes that have changed since is marked "● stale", and a collapsed group says how many it holds. The **Findings** group says how many are open.
 
-Selecting a scene, a Codex entry or a note opens it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens the type's editor. Clicking the name of a chapter or a part opens it [to read as one page](planning.md#reading-a-chapter-or-the-whole-novel), and **Project** opens [the corkboard, the outline or the whole novel](planning.md#the-project-document), whichever you used last. Click [**Story Tools**](story.md#switching-views) to return to the last view you used. A click on the chevron beside any of them shows what is in it instead, and clicking a group or anything in one opens [the view that shows it](story.md#switching-views). Every other group expands wherever you click it.
+Selecting a scene, a Codex entry or a note opens it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens its schema in Project settings. Clicking the name of a chapter or a part opens it [to read as one page](planning.md#reading-a-chapter-or-the-whole-novel), and **Project** opens [the corkboard, the outline or the whole novel](planning.md#the-project-document), whichever you used last. Click [**Story Tools**](story.md#switching-views) to return to the last view you used. A click on the chevron beside any of them shows what is in it instead, and clicking a group or anything in one opens [the view that shows it](story.md#switching-views). Every other group expands wherever you click it.
 
 ### Adding from the binder
 <!-- keywords: plus button, new, create, insert -->
@@ -196,10 +210,11 @@ Rest on a collapsed row to open it, or near the top or bottom of the binder to s
 
 ### The right-click menu
 
-Right-click a row for its commands. **Open to the side** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). In the manuscript you can create, rename, change an ID, move, merge with the next scene or delete.
+Right-click a row for its commands. The menu leaves your current page in place. **Open in right pane** or **Open in left pane** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). In the manuscript you can create, rename, change an ID, move, merge with the next scene or delete.
 
-- Entries, events, facts and threads offer **Mark reviewed** and **Mark up to date**. Entries also offer **Edit type** and **Move to group…**.
-- **Codex** offers **New entry…** and **Show empty types**.
+- **Project** offers **Edit structure…**. A scene, section, entry, group or type offers **Edit … schema…** for its fields.
+- Entries, events, facts and threads offer **Mark reviewed** and **Mark up to date**. Entries also offer **Move to group…**.
+- **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**.
 - **Story Tools** opens each view. Its groups let you create events, facts and threads. Right-click a finding to dismiss, resolve or reopen it.
 - The rows of **Notes** have [their own commands](notes.md#making-and-arranging-notes).
 
@@ -221,7 +236,9 @@ In the Helix and Vim keymaps the leader keys for [pickers](keyboard.md#pickers),
 ### Filtering
 <!-- keywords: search, find scene, narrow down -->
 
-Type in the field at the top of the binder (or press {workspace::FilterBinder} in the tree) to narrow the binder to matching scenes, chapters, parts, entries, events, facts, threads and notes. Matching is fuzzy, so a few letters of a title are enough, and an entry's aliases count. The parts, chapters, types, groups and folders the matches belong to stay in view, expanded. `Enter` moves to the results, `Down` moves into the tree, and `Escape` clears the filter.
+Type in the field at the top of the binder (or press {workspace::FilterBinder} in the tree) to find matching items without leaving the page. You can search for a scene, an entry or an alias, and for views such as **Corkboard** (also “cards”), **Outline** or **Read**. A few letters are enough. Matching rows appear under their expanded parents.
+
+Press `Enter` to reach the results and again to open one, or press `Ctrl+Enter` to open the highlighted result beside the page. With no matches, keep typing or choose **Clear filter**. `Escape` clears the filter. When a filter hides an item restored by Undo, **Reveal** clears the filter and selects that item.
 
 ## The inspector
 <!-- keywords: properties, metadata, details panel, right panel, scene details, more fields, word goal, hidden inspector -->
@@ -230,7 +247,7 @@ The inspector shows the details of what is open. With a story view, the corkboar
 
 **For a scene:**
 
-- **Scene**: a form for the scene's **Title**, **Status**, **POV** (choose from the Codex, [make a character](keyboard.md#making-what-isnt-listed), or open the one it has) and **Synopsis**, and under **More** its **Goal**, **Time** and **Threads**. Changes apply as you make them and are saved with the scene.
+- **Scene** shows the scene's **Title**, **Status**, **POV** (choose from the Codex, [make a character](keyboard.md#making-what-isnt-listed), or open the one it has) and **Synopsis**, and under **More** its **Goal**, **Time** and **Threads**. Press `Enter`, choose **Save** or leave Goal or Time to apply a valid value. `Escape` cancels the edit. If the value is invalid when you leave, Longhand keeps the previous one.
   - The **Goal** is how many words the scene should have, or empty for none; the words it has are shown against it.
   - **Time** is written as text, such as `14 March 1182` or `after the-wedding + 2d`, or [chosen in a panel](story.md#choosing-a-date) with the button beside it. The date it means is shown under the field; see [Story Tools](story.md#times).
   - **Threads** are chips: click one to open the thread, × to take the scene out of it, **Add…** to pick another or make one.

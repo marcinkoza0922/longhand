@@ -279,7 +279,7 @@ impl Workspace {
             BinderRef::Research(path) => Some(("research file", path.clone(), changes.research)),
             BinderRef::Note(path) => Some(("note", path.to_string(), changes.notes.contains(path))),
             // Views follow every change (`story_changed`); nothing to reload.
-            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => {
+            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => {
                 None
             }
         };
@@ -294,14 +294,13 @@ impl Workspace {
                 note.content(cx).0.and_then(|fields| fields.kind()).is_some_and(|kind| changes.entity_types.contains(&kind))
             }
             Doc::Scene(_)
-            | Doc::Type(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)
             | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
-            | Doc::Research(_) | Doc::Manual(_)
+            | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)

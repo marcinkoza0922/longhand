@@ -47,6 +47,23 @@ impl Workspace {
         let first = self.project.structure.scenes().next().cloned().map(BinderRef::Scene);
         match self.startup(cx) {
             StartupOpen::LastPosition => match (last, first) {
+                (Some(BinderRef::EntityType(id)), first) => {
+                    // Older versions kept a type open as a document. Give the
+                    // writer a document underneath and wait for the window's
+                    // dialog layer before showing its schema.
+                    let beside = restored.beside.as_deref().and_then(BinderRef::parse)
+                        .filter(|item| item.opens() && self.exists(item));
+                    if let Some(item) = beside.or(first) {
+                        self.open_item(item, true, window, cx);
+                    } else {
+                        self.focus.focus(window, cx);
+                    }
+                    let workspace = cx.entity().downgrade();
+                    window.defer(cx, move |window, cx| {
+                        // The window may have closed before the callback.
+                        workspace.update(cx, |ws, cx| ws.open_entity_type(id, false, window, cx)).ok();
+                    });
+                }
                 (Some(item), _) => {
                     self.open_item(item, true, window, cx);
                     if let Some(editor) = self.pane.open.as_ref().and_then(|open| open.prose(cx)) {

@@ -28,6 +28,7 @@ mod dates;
 mod edits;
 mod fields;
 mod render;
+mod schema;
 #[cfg(test)]
 mod tests;
 
@@ -57,7 +58,11 @@ pub enum EntitySheetEvent {
     SelectionChanged,
     /// The writer asked to open another entity (a reference field, a link),
     /// here or in the other pane.
-    OpenEntity { id: Slug, to_side: bool },
+    OpenEntity {
+        id: Slug,
+        to_side: bool,
+    },
+    OpenManuscript(crate::binder::BinderRef),
     /// The writer typed the name of something new in a field's picker, or
     /// asked to add a name in the prose to the Codex.
     Create(Create),
@@ -78,6 +83,7 @@ impl EntitySheetEvent {
             Self::Changed | Self::NamesFinished | Self::SelectionChanged => false,
             Self::OpenEntity { .. }
             | Self::Create(_)
+            | Self::OpenManuscript(_)
             | Self::AddAlias(..)
             | Self::AddToDictionary(_)
             | Self::MarkUpToDate(_)
@@ -149,6 +155,7 @@ struct Field {
     /// For a date stored as a map: the map, so its other keys (`calendar`)
     /// survive edits of `at`.
     date_base: Option<Map<String, Value>>,
+    targets: Vec<(String, String)>,
 }
 
 pub struct EntitySheet {
@@ -175,6 +182,7 @@ pub struct EntitySheet {
     /// file has it (`workspace/notes.rs`).
     note: Option<String>,
     _subscriptions: Vec<Subscription>,
+    form_subscriptions: Vec<Subscription>,
 }
 
 impl EventEmitter<EntitySheetEvent> for EntitySheet {}
@@ -192,7 +200,7 @@ impl EntitySheet {
     ) -> Self {
         let body = cx.new(|cx| SceneEditor::new(prose, ProseKind::Formatted, window, cx));
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("Name").default_value(meta.name.clone()));
-        let mut subscriptions = vec![
+        let subscriptions = vec![
             cx.subscribe(&body, |_, _, event: &SceneEditorEvent, cx| {
                 cx.emit(match event {
                     // Findings are about scenes; a sheet's text has none.
@@ -216,125 +224,25 @@ impl EntitySheet {
             }),
         ];
 
-        // A type file may name a reserved key (`name`) as a field; the
-        // header edits those, so they get no row.
-        let defs: Vec<FieldDef> = ty
-            .iter()
-            .flat_map(|t| t.fields.iter())
-            .filter(|f| !RESERVED_KEYS.contains(&f.key.as_str()))
-            .cloned()
-            .collect();
-        let mut fields = Vec::with_capacity(defs.len());
-        for (ix, def) in defs.into_iter().enumerate() {
-            let (field, subscription) = Self::build_field(ix, def, &meta, window, cx);
-            fields.push(field);
-            subscriptions.extend(subscription);
-        }
-        let group = Self::group_choices(&meta, ty.as_ref()).map(|choices| {
-            let select = choice_state(choices, meta.group.clone(), window, cx);
-            subscriptions.push(cx.subscribe(&select, |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
-                let SelectEvent::Confirm(value) = event;
-                this.pick_group(value.clone().flatten(), cx);
-            }));
-            select
-        });
-        let others = fields::other_fields(&meta, ty.as_ref())
-            .into_iter()
-            .map(|(key, text)| (fields::humanize(&key), text))
-            .collect();
-
         let mut this = Self {
             meta,
             ty,
             cards,
             name,
             editing_names: false,
-            group,
+            group: None,
             group_changed: false,
-            fields,
-            others,
+            fields: Vec::new(),
+            others: Vec::new(),
+            form_subscriptions: Vec::new(),
             body,
             stale: Vec::new(),
             form_open: false,
             note: None,
             _subscriptions: subscriptions,
         };
-        // Show why a stored number won't parse, without changing it.
-        for field in &mut this.fields {
-            if field.def.kind == FieldKind::Number
-                && let Control::Line(input) = &field.control
-            {
-                let text = input.read(cx).value();
-                field.error = fields::parse_number(&text).err().map(Into::into);
-            }
-        }
+        this.build_form(window, cx);
         this
-    }
-
-    fn build_field(
-        ix: usize,
-        def: FieldDef,
-        meta: &EntityMeta,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> (Field, Option<Subscription>) {
-        let value = fields::get(meta, &def.key);
-        let mut date_base = None;
-        let placeholder = match def.kind {
-            FieldKind::List => "Comma-separated",
-            FieldKind::Number => "Number",
-            FieldKind::Date => "Date",
-            FieldKind::Text | FieldKind::Longtext | FieldKind::Enum | FieldKind::Ref => "",
-        };
-        let line = |text: String, window: &mut Window, cx: &mut Context<Self>| {
-            let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder).default_value(text));
-            let subscription = cx.subscribe(&input, move |this, _, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
-                    this.field_edited(ix, cx);
-                }
-                if this.fields.get(ix).is_some_and(|f| f.def.key == "aliases") {
-                    this.name_input(event, cx);
-                }
-            });
-            (Control::Line(input), Some(subscription))
-        };
-        let (control, subscription) = match def.kind {
-            FieldKind::Text | FieldKind::Number => line(value.as_ref().map(fields::scalar_text).unwrap_or_default(), window, cx),
-            FieldKind::List => line(value.as_ref().map(fields::list_text).unwrap_or_default(), window, cx),
-            FieldKind::Date => {
-                date_base = fields::date_base(value.as_ref());
-                line(value.as_ref().map(fields::date_text).unwrap_or_default(), window, cx)
-            }
-            FieldKind::Longtext => {
-                let text = value.as_ref().map(fields::scalar_text).unwrap_or_default();
-                let input = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 12).default_value(text));
-                let subscription = cx.subscribe(&input, move |this, _, event: &InputEvent, cx| {
-                    if matches!(event, InputEvent::Change) {
-                        this.field_edited(ix, cx);
-                    }
-                });
-                (Control::Long(input), Some(subscription))
-            }
-            FieldKind::Enum => {
-                let current = value.as_ref().map(fields::scalar_text).filter(|s| !s.is_empty());
-                let mut choices = vec![Choice::new("—", None)];
-                choices.extend(def.options.iter().map(|o| Choice::new(o.clone(), Some(o.clone()))));
-                // A value the type doesn't offer stays selectable, so it isn't lost.
-                if let Some(current) = current.as_ref().filter(|c| !def.options.contains(c)) {
-                    choices.push(Choice::new(format!("{current} (not an option)"), Some(current.clone())));
-                }
-                let select = choice_state(choices, current, window, cx);
-                let subscription = cx.subscribe(&select, move |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
-                    let SelectEvent::Confirm(value) = event;
-                    let value = value.clone().flatten().map(Value::String);
-                    let Some(key) = this.fields.get(ix).map(|f| f.def.key.clone()) else { return };
-                    this.apply(&key, value, cx);
-                });
-                (Control::Choice(select), Some(subscription))
-            }
-            FieldKind::Ref => (Control::Ref, None),
-        };
-        (Field { def, control, error: None, date_base }, subscription)
     }
 
     /// Show the fields of a note with this template: the header says so, and

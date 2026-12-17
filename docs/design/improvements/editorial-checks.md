@@ -41,6 +41,12 @@ book and scene count. Allow copying the brief for an editor or adding
 a finding by hand with the selected check. Keep running an agent under
 the writer's control.
 
+Capture the source scene and selected passage before replacing the
+editor. Mark **Current** on that scene in the scope tree once. Show the
+quote and verify it against the scene again when recording a finding,
+including changes in the other pane or on disk. With no source scene
+start with no selection. The whole project requires an explicit choice.
+
 Add MCP reads `list_editorial_checks` and `read_editorial_check` and the
 prompt `editorial_review(checks, scope)`. Reuse the section and scene
 resolution of [find_problems](../ui/views/findings.md#the-agent). Reject

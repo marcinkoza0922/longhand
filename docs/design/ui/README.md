@@ -84,6 +84,10 @@ behind **More** (milestone 19).
   uses Time and Threads through the events it shows. With all three in use
   there is no More.
 - A field that is shown stays while its scene does, even when emptied.
+- Goal and Time validate while typing. Enter, Save and leaving the
+  field apply a valid value to the scene being edited. Background saves
+  leave the draft alone. Escape cancels. Leaving an invalid field
+  restores the previous value with an explanation.
 - More stays open from scene to scene until **Less**, and is kept in the UI
   state (`show_more_fields`).
 - The scene's words against its goal are under Goal ("1,200 of 2,500

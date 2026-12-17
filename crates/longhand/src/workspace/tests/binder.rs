@@ -8,6 +8,72 @@ use super::{editor_text, open, setup};
 use crate::ui_state::UiStateStore;
 
 #[gpui::test]
+fn a_group_or_empty_filter_cannot_delete_the_open_scene(cx: &mut TestAppContext) {
+    use crate::workspace::{ChangeItemId, DeleteItem, RenameItem};
+
+    let (_dir, root, workspace, cx) = setup(cx);
+    let before = std::fs::read(root.join("manuscript/structure.toml")).unwrap();
+    for keys in ["ctrl-1 home delete", "end up delete", "ctrl-f z z z z z z z z enter delete"] {
+        cx.simulate_keystrokes(keys);
+        cx.run_until_parked();
+        workspace.update_in(cx, |ws, window, cx| {
+            assert!(ws.target(cx).is_none(), "{keys}");
+            ws.on_delete(&DeleteItem, window, cx);
+            ws.on_rename(&RenameItem, window, cx);
+            ws.on_change_id(&ChangeItemId, window, cx);
+            assert!(ws.binder_undo.is_empty());
+            assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene");
+        });
+        assert_eq!(std::fs::read(root.join("manuscript/structure.toml")).unwrap(), before);
+        assert!(root.join(super::SCENE).exists());
+    }
+    assert!(cx.debug_bounds("clear-binder-filter").is_some());
+    cx.simulate_input("y");
+    workspace.read_with(cx, |ws, cx| assert!(ws.binder_filter.read(cx).value().ends_with('y')));
+}
+
+#[gpui::test]
+fn a_filtered_undo_offers_to_reveal_the_restored_scene(cx: &mut TestAppContext) {
+    use crate::workspace::binder_undo::UndoBinder;
+
+    let (_dir, root, workspace, cx) = super::setup_with_root(cx);
+    cx.simulate_keystrokes("ctrl-1 delete enter");
+    cx.run_until_parked();
+    assert!(!root.join(super::SCENE).exists());
+    cx.simulate_keystrokes("ctrl-1 ctrl-f z z z z z z z z");
+    cx.run_until_parked();
+    workspace.update_in(cx, |ws, window, cx| ws.on_undo_binder(&UndoBinder, window, cx));
+    cx.run_until_parked();
+    assert!(root.join(super::SCENE).exists());
+    workspace.read_with(cx, |ws, _| assert!(ws.binder_reveal.is_some()));
+    let button = cx.debug_bounds("clear-binder-filter").unwrap();
+    cx.simulate_click(button.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| {
+        assert!(ws.binder_filter.read(cx).value().is_empty());
+        assert_eq!(ws.binder.read(cx).selected_item().unwrap().id.as_ref(), "scene:untitled-scene");
+    });
+}
+
+#[gpui::test]
+fn filtering_can_open_a_match_beside_the_original_scene(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    workspace.update(cx, |ws, cx| {
+        ws.project.create_scene(&ws.project.structure.sections[0].id.clone(), "Havana").unwrap();
+        ws.refresh_binder(cx);
+    });
+    cx.simulate_keystrokes("ctrl-1 ctrl-f h a v a n a");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene"));
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| {
+        assert_eq!(ws.open_scene_id().unwrap().as_str(), "havana");
+        assert!(ws.is_beside(&crate::binder::BinderRef::Scene(Slug::new("untitled-scene").unwrap())));
+    });
+}
+
+#[gpui::test]
 fn binder_filter_narrows_the_tree(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     workspace.update(cx, |ws, cx| {

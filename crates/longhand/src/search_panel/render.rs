@@ -9,7 +9,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::search::{Field, Hit, Options, Scope};
+use longhand_core::search::{DocRef, Field, Hit, Options, Scope};
 
 use super::{
     CONTEXT, CycleScope, QUERY_CONTEXT, REPLACE_CONTEXT, RESULTS_CONTEXT, Replace, ReplaceAll, SearchEvent,
@@ -74,18 +74,31 @@ impl SearchPanel {
         let Options { match_case, whole_word, regex, preserve_case } = self.options;
         let scopes = Scope::ALL.map(|scope| {
             let selected = scope == self.scope;
+            let contents = match scope {
+                Scope::Manuscript => "Scene prose in reading order, then unplaced scenes",
+                Scope::Codex => "Entries, events, facts and threads",
+                Scope::Everything => "Manuscript, Codex, notes and saved editorial guidance",
+                Scope::Planning => "Scene and section field labels and answers",
+                Scope::Editorial => "Saved style sheet, standing instructions and your agent instructions",
+            };
             Button::new(scope.key())
                 .ghost()
                 .xsmall()
                 .label(scope.label())
                 .selected(selected)
-                .tooltip(crate::keys::tooltip("Where to search", &CycleScope, cx))
+                .tooltip(crate::keys::tooltip(contents, &CycleScope, cx))
                 .on_click(cx.listener(move |this, _, _, cx| this.set_scope(scope, cx)))
         });
-        let no_results = self.results.total == 0;
-        let planning = self.scope() == Scope::Planning;
+        let no_results = self.results.total == self.results.guide_matches;
+        let read_only = match self.scope() {
+            Scope::Planning => Some("Open a match to edit its planning field"),
+            Scope::Editorial => Some("Open an editorial document to edit it"),
+            Scope::Everything | Scope::Codex | Scope::Manuscript => None,
+        };
+        let selected_guide = self.selected().is_some_and(|(_, doc, _)| matches!(doc.doc, DocRef::Guide(_)));
         let replace_all_tip = match no_results {
-            true => "Search for something first: there are no matches".into(),
+            true => "No editable matches".into(),
+            false if self.results.guide_matches > 0 => "Replace editable matches only. Editorial guidance stays unchanged.".into(),
             false => crate::keys::tooltip("Replace every match, after asking", &ReplaceAll, cx),
         };
         let replace_tip = match self.selected() {
@@ -127,8 +140,9 @@ impl SearchPanel {
                         |o| o.regex = !o.regex,
                         cx,
                     ))
-                    .child(div().w(px(8.)))
-                    .children(scopes),
+            )
+            .child(
+                h_flex().gap_1().flex_wrap().children(scopes)
             )
             .child(
                 h_flex()
@@ -154,8 +168,9 @@ impl SearchPanel {
                                 .outline()
                                 .xsmall()
                                 .label("Replace")
-                                .disabled(planning || self.selected().is_none())
-                                .tooltip(if planning { "Open a match to edit its planning field".into() } else { replace_tip })
+                                .disabled(read_only.is_some() || selected_guide || self.selected().is_none())
+                                .tooltip(if selected_guide { "Open the editorial document to edit it".into() }
+                                    else { read_only.map_or(replace_tip, SharedString::from) })
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     if this.selected().is_some() {
                                         cx.emit(SearchEvent::Replace(this.selected));
@@ -169,8 +184,8 @@ impl SearchPanel {
                                 .outline()
                                 .xsmall()
                                 .label("Replace all")
-                                .disabled(planning || no_results)
-                                .tooltip(if planning { "Open a match to edit its planning field".into() } else { replace_all_tip })
+                                .disabled(read_only.is_some() || no_results)
+                                .tooltip(read_only.map_or(replace_all_tip, SharedString::from))
                                 .on_click(cx.listener(|_, _, _, cx| cx.emit(SearchEvent::ReplaceAll))),
                         ),
                     ),

@@ -49,10 +49,9 @@ impl Workspace {
             Doc::Scene(_)
             | Doc::Entity(_)
             | Doc::Note(_)
-            | Doc::Type(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
-            | Doc::Research(_) | Doc::Manual(_)
+            | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Import(_) => Some(open.target.clone()),
@@ -77,7 +76,7 @@ impl Workspace {
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
             | BinderRef::Thread(_)
-            | BinderRef::Manual
+            | BinderRef::Editorial(_) | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::Import
             | BinderRef::Note(_)
@@ -235,7 +234,7 @@ impl Workspace {
             | BinderRef::Manuscript(_)
             | BinderRef::Finding(_)
             | BinderRef::Calendar(_)
-            | BinderRef::Manual
+            | BinderRef::Editorial(_) | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::Import
             | BinderRef::Note(_)
@@ -395,7 +394,10 @@ impl Workspace {
     /// The record Mark up to date applies to: the binder's selection if it's
     /// a record, else what the inspector shows.
     pub(super) fn up_to_date_target(&self, cx: &App) -> Option<RecordRef> {
-        let selected = self.binder.read(cx).selected_item().and_then(|item| BinderRef::parse(&item.id));
+        let selected = self.target(cx);
+        if self.context_row.is_some() || self.binder_active {
+            return selected.as_ref().and_then(record_ref);
+        }
         [selected, self.inspected()].into_iter().flatten().find_map(|item| record_ref(&item))
     }
 
@@ -458,7 +460,7 @@ pub(super) fn record_ref(item: &BinderRef) -> Option<RecordRef> {
         | BinderRef::Manuscript(_)
         | BinderRef::Finding(_)
         | BinderRef::Calendar(_)
-        | BinderRef::Manual
+        | BinderRef::Editorial(_) | BinderRef::Manual
         | BinderRef::Settings
         | BinderRef::Import
         | BinderRef::Note(_)

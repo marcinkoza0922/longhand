@@ -1,5 +1,5 @@
-//! The dropdown between the views of a document with several, Story Tools or the
-//! Manuscript (`docs/design/ui/views/story-switcher.md`): the name of the
+//! The Story Tools dropdown and the commands for manuscript views
+//! (`docs/design/ui/views/story-switcher.md`): the name of the
 //! view shown and a chevron, at the left of every view's header. Its menu
 //! lists the views, each with its key and a count where one helps
 //! ("Findings · 4 open"), filtered as the writer types.
@@ -89,7 +89,6 @@ impl DocumentView for ManuscriptView {
 }
 
 pub type StorySwitcher = ViewSwitcher<StoryView>;
-pub type ManuscriptSwitcher = ViewSwitcher<ManuscriptView>;
 
 /// What the writer did with the dropdown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -12,7 +12,7 @@ use crate::{Error, Problem, Project, Result, Slug, frontmatter, generated};
 mod review;
 pub use review::{Attribution, Brief, Evidence};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Guide {
     Style,
     Standing,

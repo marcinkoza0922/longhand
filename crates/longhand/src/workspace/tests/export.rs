@@ -45,6 +45,21 @@ fn info(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<(St
 }
 
 #[gpui::test]
+fn export_shows_options_and_count_conventions_before_scrolling(cx: &mut TestAppContext) {
+    use gpui::{px, size};
+
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1024.), px(690.)));
+    cx.simulate_input("The ship came in.");
+    let _dialog = open_dialog(&workspace, cx);
+    let options = cx.debug_bounds("export-options-title").unwrap();
+    let summary = cx.debug_bounds("export-summary").unwrap();
+    let convention = cx.debug_bounds("export-count-note").unwrap();
+    assert!(options.top() < px(400.) && options.right() < summary.left(), "{options:?}");
+    assert!(convention.top() > summary.top() && convention.bottom() < px(470.), "{convention:?}");
+}
+
+#[gpui::test]
 fn the_dialog_starts_from_config_and_the_project(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup_with_root(cx);
     cx.update(|_, cx| {

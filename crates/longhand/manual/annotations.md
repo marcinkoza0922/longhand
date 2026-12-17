@@ -243,7 +243,7 @@ any of them back on with `enabled_rules`.
 <!-- keywords: word frequency, repetition limit, phrase count, preferred spelling, repeated neighbours, sentence length -->
 
 For a quick count, open **Editorial → Rules** in the binder or choose
-**Revise → Editorial → Rules and Prose Statistics…**. Choose a scene,
+**Revise → Editorial → Rules and Prose Statistics**. Choose a scene,
 section, book or the whole project and press **Run check**. Project
 includes all placed scenes. An unplaced scene can be checked on its own.
 Checks run on your device and work with unsaved prose.
@@ -260,10 +260,17 @@ markup, metadata, cuts and footnote definitions.
 
 ### Checking your own patterns
 
-Choose **Word or phrase**, **Preferred spelling**, **Regular expression**
-or **Repetition limit** to insert an example. You can also select words
-in the [style sheet](agents.md#editorial-guidelines) and click **New rule…**
-to start with that wording. Edit the example in the Rules tab.
+Type a word or phrase in **New word or phrase**. To suggest a change,
+add the **Preferred spelling**. For instance, enter “harbour master” and
+“harbourmaster”. This matches whole words regardless of case. Press
+**Run check** to preview the matches. Go back to **Rules** to adjust
+the wording. Selecting text in the [style sheet](agents.md#editorial-guidelines)
+and clicking **New rule…** starts a rule in the other pane.
+
+**Advanced · Edit TOML** shows the whole file, including any phrase you
+just entered. You can change an existing rule or insert an example for
+a word or phrase, preferred spelling, regular expression or repetition limit.
+Here is a repetition rule.
 
 ```toml
 [[rule]]
@@ -289,11 +296,11 @@ word, case and regular expression options work as in Find. Empty
 matches are skipped.
 
 **Run check** (`Ctrl+Enter`, or `Cmd+Enter` on Mac) previews your changes.
-**Save rules** writes
+**Save rules** or {workspace::Save} writes
 `editorial/rules.toml`. A broken rule shows its error and leaves the
 saved file intact. Save your changes before jumping to the manuscript.
-If you started in the style sheet, reopen Rules from the binder for
-that step.
+Switching panes keeps a draft. To leave without saving it, choose
+**Discard changes** when asked. Escape keeps your draft.
 
 In **Matches**, use **Previous** and **Next** or the left and right
 arrows. Press **Enter** to open the selected passage. **Ignore this

@@ -3,6 +3,7 @@
 
 use gpui_kit::SharedString;
 use longhand_core::Slug;
+use longhand_core::editorial::Guide;
 use longhand_core::note::NotePath;
 use longhand_core::proposal::Target;
 use longhand_core::story::RecordKind;
@@ -31,6 +32,7 @@ pub enum BinderRef {
     /// The Manuscript document at one of its views: the whole novel, from the
     /// Manuscript row (`docs/design/ui/views/manuscript.md`).
     Manuscript(ManuscriptView),
+    Editorial(Editorial),
     Calendar(Slug),
     Event(Slug),
     Fact(Slug),
@@ -49,6 +51,44 @@ pub enum BinderRef {
     /// Project-relative paths under research/.
     Research(String),
     ResearchFolder(String),
+}
+
+/// Editorial destinations have stable IDs even before the first save.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Editorial {
+    Guide(Guide),
+    Checks,
+    Rules,
+}
+
+impl Editorial {
+    pub const ALL: [Self; 5] = [
+        Self::Guide(Guide::Style),
+        Self::Guide(Guide::Standing),
+        Self::Guide(Guide::Agents),
+        Self::Checks,
+        Self::Rules,
+    ];
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::Guide(Guide::Style) => "style",
+            Self::Guide(Guide::Standing) => "standing",
+            Self::Guide(Guide::Agents) => "agents",
+            Self::Checks => "checks",
+            Self::Rules => "rules",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Guide(Guide::Style) => "Style sheet",
+            Self::Guide(Guide::Standing) => "Standing instructions",
+            Self::Guide(Guide::Agents) => "Agent instructions",
+            Self::Checks => "Checks",
+            Self::Rules => "Rules",
+        }
+    }
 }
 
 /// The views of the Story Tools document, in the order its dropdown lists them.
@@ -128,7 +168,7 @@ impl ManuscriptView {
         match self {
             Self::Corkboard => "Corkboard",
             Self::Outline => "Outline",
-            Self::Reading => "Reading",
+            Self::Reading => "Read",
         }
     }
 
@@ -150,6 +190,7 @@ impl BinderRef {
             Self::Story => "story:".into(),
             Self::View(view) => format!("view:{}", view.key()).into(),
             Self::Manuscript(view) => format!("manuscript:{}", view.key()).into(),
+            Self::Editorial(view) => format!("editorial:{}", view.key()).into(),
             Self::Calendar(id) => format!("calendar:{id}").into(),
             Self::Event(id) => format!("event:{id}").into(),
             Self::Fact(id) => format!("fact:{id}").into(),
@@ -180,6 +221,7 @@ impl BinderRef {
             "story" => Self::Story,
             "view" => Self::View(StoryView::from_key(rest)?),
             "manuscript" => Self::Manuscript(ManuscriptView::from_key(rest)?),
+            "editorial" => Self::Editorial(Editorial::ALL.into_iter().find(|v| v.key() == rest)?),
             "calendar" => Self::Calendar(slug()?),
             "event" => Self::Event(slug()?),
             "fact" => Self::Fact(slug()?),
@@ -235,11 +277,11 @@ impl BinderRef {
         match self {
             Self::Scene(_)
             | Self::Section(_)
-            | Self::EntityType(_)
             | Self::Entity(_)
             | Self::Story
             | Self::View(_)
             | Self::Manuscript(_)
+            | Self::Editorial(_)
             | Self::Calendar(_)
             | Self::Event(_)
             | Self::Fact(_)
@@ -249,7 +291,12 @@ impl BinderRef {
             | Self::Settings
             | Self::Research(_)
             | Self::Note(_) => true,
-            Self::Group(_) | Self::EntityGroup { .. } | Self::Import | Self::NoteFolder(_) | Self::ResearchFolder(_) => false,
+            Self::Group(_)
+            | Self::EntityType(_)
+            | Self::EntityGroup { .. }
+            | Self::Import
+            | Self::NoteFolder(_)
+            | Self::ResearchFolder(_) => false,
         }
     }
 

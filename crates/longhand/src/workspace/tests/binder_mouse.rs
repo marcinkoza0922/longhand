@@ -74,6 +74,76 @@ fn expand(workspace: &Entity<Workspace>, row: &str, cx: &mut VisualTestContext) 
     cx.run_until_parked();
 }
 
+#[gpui::test]
+fn a_row_menu_never_previews_its_document(cx: &mut TestAppContext) {
+    let (_dir, _root, ws, cx) = setup(cx);
+    let menu = |cx: &mut VisualTestContext| {
+        let at = in_row("scene:a2", 0.5, cx);
+        cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
+        cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());
+        cx.run_until_parked();
+    };
+    menu(cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    ws.read_with(cx, |ws, cx| {
+        assert_eq!(ws.open_scene_id(), Some(&slug("a1")));
+        assert_eq!(ws.target(cx), Some(BinderRef::Scene(slug("a1"))));
+    });
+    menu(cx);
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    ws.read_with(cx, |ws, _| {
+        assert_eq!(ws.open_scene_id(), Some(&slug("a2")));
+        assert!(ws.is_beside(&BinderRef::Scene(slug("a1"))));
+    });
+}
+
+#[gpui::test]
+fn deleting_from_a_row_menu_confirms_the_clicked_scene(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup(cx);
+    let file = root.join("manuscript/scenes/a2.html");
+    let at = in_row("scene:a2", 0.5, cx);
+    cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
+    cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());
+    cx.run_until_parked();
+    click("menu-item-Delete…", cx);
+    assert!(file.exists() && cx.debug_bounds("dialog-0").is_some());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(!file.exists());
+    ws.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id(), Some(&slug("a1"))));
+    click("undo-binder", cx);
+    assert!(file.exists());
+}
+
+#[gpui::test]
+fn leaving_an_inspector_draft_with_the_mouse_targets_the_original_scene(cx: &mut TestAppContext) {
+    let (_dir, root, _ws, cx) = setup(cx);
+    cx.update(|window, _| window.activate_window());
+    for field in ["inspector-more", "inspector-goal-input"] {
+        let at = cx.debug_bounds(field).unwrap().center();
+        cx.simulate_click(at, Modifiers::none());
+        cx.run_until_parked();
+    }
+    let goals = || {
+        let project = Project::open(&root).unwrap();
+        ["a1", "a2"].map(|id| project.scene(&slug(id)).unwrap().meta().goal_words)
+    };
+    cx.simulate_keystrokes("2 5 0");
+    cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
+    cx.run_until_parked();
+    assert_eq!(goals(), [None, None], "an incomplete value is still a draft");
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    assert_eq!(goals(), [Some(250), None]);
+    cx.simulate_keystrokes("ctrl-a 4 0 0");
+    let other = in_row("scene:a2", 0.5, cx);
+    cx.simulate_click(other, Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(goals(), [Some(400), None]);
+}
+
 /// A place in the row with this binder id, `down` it from 0 to 1.
 fn in_row(row: &str, down: f32, cx: &mut VisualTestContext) -> Point<Pixels> {
     let name: &'static str = Box::leak(format!("binder-row-{row}").into_boxed_str());

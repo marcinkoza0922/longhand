@@ -35,6 +35,10 @@ same panel.
   the commit fails. A proposal whose record is gone can only be rejected.
 - The diff shows changed fields one per row and the prose line by line,
   with word-level highlights inside changed lines.
+- Below 620 px of panel width, show a full-width comparison with
+  **Back to list** (Backspace). Clicking a row or pressing Enter in
+  the list shows its details. Up and Down move between items in either
+  layout.
 
 ## Planning changes
 

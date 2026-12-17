@@ -78,6 +78,7 @@ impl Project {
                 self.save_record(thread)?;
             }
             DocRef::Note(path) => self.replace_in_note(path, edits)?,
+            DocRef::Guide(_) => return Err(Error::Invalid("Open the editorial document to edit it.".into())),
         }
         Ok(edits.len())
     }

@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::Slug;
 use crate::document::Document;
+use crate::fields::Field;
+pub use crate::fields::FieldKind;
 
 pub const CODEX_DIR: &str = "codex";
 pub const TYPES_DIR: &str = "codex/types";
@@ -30,7 +32,7 @@ pub fn default_groups(id: &Slug) -> Vec<GroupDef> {
 }
 
 /// A user-defined kind of entity, with the fields its sheets carry.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EntityType {
     /// Taken from the file name; not stored in the file.
     #[serde(skip)]
@@ -78,19 +80,24 @@ impl GroupDef {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FieldDef {
     pub key: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
     pub kind: FieldKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<f64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub help: String,
-    /// For `ref` fields: the entity type the reference must point to. Any
-    /// entity if absent.
+    /// Restrict a reference to an entity type or a manuscript level.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<Slug>,
-    /// For `ref` fields: a list of references rather than one.
+    /// For choices and references.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub multiple: bool,
     #[serde(flatten)]
@@ -101,6 +108,9 @@ impl FieldDef {
     pub fn new(key: impl Into<String>, kind: FieldKind) -> Self {
         Self {
             key: key.into(),
+            name: String::new(),
+            min: None,
+            max: None,
             kind,
             options: Vec::new(),
             help: String::new(),
@@ -109,55 +119,54 @@ impl FieldDef {
             extra: toml::Table::new(),
         }
     }
-}
 
-impl FieldKind {
-    pub const ALL: [FieldKind; 7] = [
-        FieldKind::Text,
-        FieldKind::Longtext,
-        FieldKind::Number,
-        FieldKind::Enum,
-        FieldKind::List,
-        FieldKind::Ref,
-        FieldKind::Date,
-    ];
-
-    /// The name used in type files: `text`, `longtext`, …
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Text => "text",
-            Self::Longtext => "longtext",
-            Self::Number => "number",
-            Self::Enum => "enum",
-            Self::List => "list",
-            Self::Ref => "ref",
-            Self::Date => "date",
+    pub fn label(&self) -> String {
+        if !self.name.is_empty() {
+            return self.name.clone();
         }
+        humanize(&self.key)
     }
 
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Text => "Text",
-            Self::Longtext => "Long text",
-            Self::Number => "Number",
-            Self::Enum => "Choice",
-            Self::List => "List",
-            Self::Ref => "Reference",
-            Self::Date => "Date",
+    /// The containing type supplies the target, so it stays out of the file.
+    pub fn field(&self, target: &str) -> Field {
+        Field {
+            target: target.to_owned(),
+            key: self.key.clone(),
+            name: self.label(),
+            kind: self.kind,
+            options: self.options.clone(),
+            help: self.help.clone(),
+            to: self.to.clone(),
+            multiple: self.multiple,
+            min: self.min,
+            max: self.max,
+            extra: self.extra.clone(),
         }
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum FieldKind {
-    Text,
-    Longtext,
-    Number,
-    Enum,
-    List,
-    Ref,
-    Date,
+pub fn humanize(key: &str) -> String {
+    let words = key.replace(['_', '-'], " ");
+    let mut chars = words.trim().chars();
+    chars.next().map(|first| first.to_uppercase().chain(chars).collect()).unwrap_or_default()
+}
+
+impl From<Field> for FieldDef {
+    fn from(f: Field) -> Self {
+        let name = if f.name == humanize(&f.key) { String::new() } else { f.name };
+        Self {
+            key: f.key,
+            name,
+            kind: f.kind,
+            options: f.options,
+            help: f.help,
+            to: f.to,
+            multiple: f.multiple,
+            min: f.min,
+            max: f.max,
+            extra: f.extra,
+        }
+    }
 }
 
 /// Who produced a record, which decides what an agent may do with it.

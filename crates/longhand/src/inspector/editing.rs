@@ -7,12 +7,30 @@ use gpui_kit::component::select::{SelectEvent, SelectState};
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::scene::SceneMeta;
+use longhand_core::story::TimeSpec;
 
 use super::{Inspector, InspectorEvent, StatusItem, Subject};
 use crate::create::{Create, What};
 use crate::picker::{Picked, Picker, PickerItem};
 
+pub(super) enum Draft {
+    Goal(Option<u32>),
+    Time(Option<Box<TimeSpec>>),
+}
+
 impl Inspector {
+    /// A click can switch the inspector to another scene before GPUI reports
+    /// the old input's blur. Navigation and explicit saves accept a valid
+    /// value synchronously, while it still belongs to the original scene.
+    pub(crate) fn accept_draft(&mut self) -> Option<SceneMeta> {
+        let Subject::Scene(info) = &mut self.subject else { return None };
+        match self.draft.take()? {
+            Draft::Goal(goal) => info.meta.goal_words = goal,
+            Draft::Time(time) => info.meta.time = time.map(|spec| *spec),
+        }
+        Some(info.meta.clone())
+    }
+
     /// Change the scene's metadata and report it, if it changed.
     pub(super) fn apply(&mut self, edit: impl FnOnce(&mut SceneMeta), cx: &mut Context<Self>) {
         let Subject::Scene(info) = &mut self.subject else { return };
@@ -53,20 +71,50 @@ impl Inspector {
         self.apply(|meta| meta.synopsis = synopsis, cx);
     }
 
-    pub(super) fn on_goal_event(&mut self, _: &Entity<InputState>, event: &InputEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if !matches!(event, InputEvent::Change) {
+    pub(super) fn on_goal_event(&mut self, _: &Entity<InputState>, event: &InputEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(event, InputEvent::Focus) {
             return;
         }
+        self.draft = None;
         match parse_goal(&self.goal.read(cx).value()) {
             Ok(goal) => {
                 self.goal_error = None;
-                self.apply(|meta| meta.goal_words = goal, cx);
+                if matches!(event, InputEvent::Change) {
+                    if self.scene_meta().is_some_and(|meta| meta.goal_words != goal) {
+                        self.draft = Some(Draft::Goal(goal));
+                    }
+                } else {
+                    self.apply(|meta| meta.goal_words = goal, cx);
+                }
+            }
+            Err(_) if matches!(event, InputEvent::Blur) => {
+                self.reset_goal(window, cx);
+                self.goal_error = Some("Invalid goal. Kept the previous value.".into());
             }
             Err(message) => {
                 self.goal_error = Some(message.into());
-                cx.notify();
             }
         }
+        cx.notify();
+    }
+
+    fn reset_goal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let value = self.scene_meta().and_then(|meta| meta.goal_words).map(|n| n.to_string()).unwrap_or_default();
+        self.goal.update(cx, |input, cx| input.set_value(value, window, cx));
+        self.goal_error = None;
+    }
+
+    /// Restore the committed value before the usual Escape binding returns
+    /// focus to the editor. Blur otherwise applies the current draft.
+    pub(super) fn cancel_field(&mut self, _: &super::CancelValue, window: &mut Window, cx: &mut Context<Self>) {
+        self.draft = None;
+        if self.goal.focus_handle(cx).is_focused(window) {
+            self.reset_goal(window, cx);
+        } else if self.time.focus_handle(cx).is_focused(window) {
+            self.reset_time(window, cx);
+        }
+        window.dispatch_action(Box::new(crate::workspace::FocusEditor), cx);
+        cx.notify();
     }
 
     /// Have something made, and use it in the form of the scene it was

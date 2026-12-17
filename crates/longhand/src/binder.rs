@@ -12,7 +12,7 @@ use longhand_core::{Project, Slug};
 
 mod refs;
 
-pub use refs::{BinderRef, ManuscriptView, StoryView};
+pub use refs::{BinderRef, Editorial, ManuscriptView, StoryView};
 
 pub const MANUSCRIPT: BinderRef = BinderRef::Group("manuscript");
 pub const UNPLACED: BinderRef = BinderRef::Group("unplaced");
@@ -28,13 +28,6 @@ pub const FINDINGS: BinderRef = BinderRef::Group("findings");
 pub const RESEARCH: BinderRef = BinderRef::Group("research");
 pub const NOTES: BinderRef = BinderRef::Group("notes");
 pub const EDITORIAL: BinderRef = BinderRef::Group("editorial");
-pub const EDITORIAL_ROWS: &[(&str, &str)] = &[
-    ("editorial:style", "Style sheet"),
-    ("editorial:standing", "Standing instructions"),
-    ("editorial:agents", "Agent instructions"),
-    ("editorial:checks", "Checks"),
-    ("editorial:rules", "Rules"),
-];
 
 /// The row of the line that sets Notes apart from the sections above it.
 pub const NOTES_DIVIDER: &str = "divider:notes";
@@ -80,7 +73,15 @@ pub fn items(
     let filter = filter.trim();
     let filtering = !filter.is_empty();
     let hit = |text: &str| filtering && crate::fuzzy::matches(filter, text);
-    let sections = section_items(project, filtering, &hit);
+    let mut sections = Vec::new();
+    if filtering {
+        for view in ManuscriptView::ALL {
+            if hit(view.label()) || (view == ManuscriptView::Corkboard && hit("cards")) {
+                sections.push(TreeItem::new(BinderRef::Manuscript(view).id(), view.label()));
+            }
+        }
+    }
+    sections.extend(section_items(project, filtering, &hit));
     let mut roots = Vec::new();
     if !filtering || !sections.is_empty() {
         roots.push(TreeItem::new(MANUSCRIPT.id(), "Project").expanded(true).children(sections));
@@ -96,9 +97,9 @@ pub fn items(
 
     roots.extend(codex_item(project, filtering, &hit, empty_types));
     roots.extend(story_item(project, filtering, &hit));
-    let guides: Vec<_> = EDITORIAL_ROWS.iter()
-        .filter(|(_, title)| !filtering || hit("Editorial") || hit(title))
-        .map(|&(id, title)| TreeItem::new(id, title))
+    let guides: Vec<_> = Editorial::ALL.into_iter()
+        .filter(|view| !filtering || hit("Editorial") || hit(view.label()))
+        .map(|view| TreeItem::new(BinderRef::Editorial(view).id(), view.label()))
         .collect();
     if !guides.is_empty() {
         roots.push(TreeItem::new(EDITORIAL.id(), "Editorial").expanded(filtering).children(guides));

@@ -7,7 +7,7 @@
 //! the records based on it (`story`). For an entity: whether it's stale, the scenes that mention it
 //! and what refers to it. For an event, fact or thread: a summary, whether
 //! it's stale and what refers to it. For a finding: its passages and what
-//! to do about it (`finding`). Every edit in the form is applied at once and
+//! to do about it (`finding`). Every completed edit in the form is
 //! reported to the workspace as the scene's whole new metadata.
 //!
 //! Keyboard: every control, section header and row that leads somewhere is a
@@ -48,6 +48,8 @@ use render::{empty_note, field};
 pub use story::{Link, RecordInfo, StaleScene, TimeShown};
 
 pub const CONTEXT: &str = "Inspector";
+
+actions!(inspector, [CancelValue]);
 
 /// What the inspector shows. Built by the workspace from the project.
 #[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
@@ -137,7 +139,7 @@ pub(crate) const STATUSES: [SceneStatus; 5] =
 
 /// A row in the status select.
 #[derive(Clone)]
-struct StatusItem(SceneStatus);
+pub(crate) struct StatusItem(pub(crate) SceneStatus);
 
 impl SelectItem for StatusItem {
     type Value = SceneStatus;
@@ -311,6 +313,8 @@ pub struct Inspector {
     time_error: Option<SharedString>,
     /// Why the goal field's text isn't applied.
     goal_error: Option<SharedString>,
+    /// A valid edit that hasn't been accepted or cancelled yet.
+    draft: Option<editing::Draft>,
     /// More is open: the form shows every field.
     more: bool,
     /// The fields shown without it.
@@ -357,6 +361,7 @@ impl Inspector {
             time,
             time_error: None,
             goal_error: None,
+            draft: None,
             more,
             needed: MoreFields::default(),
             // Closed annotations are history; shown on request.
@@ -376,6 +381,9 @@ impl Inspector {
             same = matches!(&self.subject, Subject::Scene(old) if old.meta.id == info.meta.id);
             self.load_scene(&info.meta, !same, window, cx);
             self.load_time(info, !same, window, cx);
+        }
+        if !same {
+            self.draft = None;
         }
         self.subject = subject;
         self.update_needed_fields(!same);

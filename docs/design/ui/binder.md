@@ -5,6 +5,23 @@ palette. Milestone 18 added two ways that need none of these to be known:
 a **+** on what can hold something, and dragging. What the binder lists is
 in [its sections](../sections/README.md).
 
+The tree always needs a visible row that supports the command. A group
+or empty result cannot pass a move, rename, ID change or deletion to an
+open document. A right-click menu resolves its own row by ID again when
+the writer chooses a command. Opening the menu leaves navigation alone.
+
+**Edit structure…** on Project opens the hierarchy. **Manage schemas…**
+on Codex opens [Schemas](novel-settings.md#the-pages). Scenes, sections,
+types, groups and entries offer **Edit … schema…** for their specific
+level or type. Enter on a type opens the same dialog above the current
+document. It keeps both panes in place.
+
+Typing a filter highlights a match without previewing it. Enter takes
+the keyboard to the results when there are any. Ctrl+Enter opens a
+match in the other pane. With no matches, show **Clear filter** and
+leave focus in the filter. If Undo restores a hidden row, offer to
+reveal it by clearing the filter.
+
 ## "+"
 
 - **On a row** that can hold something: Manuscript, its sections, the
@@ -71,15 +88,17 @@ section before or after another; the rest was there.
 ## Undo
 
 **Undo** in the status bar follows a move, a change of group or a deletion.
-**Edit → Undo Binder Change** and `Ctrl+Z` with the tree focused reach back
-one step at a time until the project closes. In a text field the same key
-still undoes typing. Dragging, the keyboard, the corkboard and the menus
-use the same stack.
+**Edit → Undo Binder Change** reaches back one step at a time until the
+project closes. `Ctrl+Z` does the same in the tree, on the corkboard and
+in the outline. In a text field the same key still undoes typing. Dragging,
+the keyboard and the menus use the same stack.
 
-- Deleting one scene goes ahead once the scene and any annotations are
-  safe in a snapshot. Unsaved conflicts still ask, as do other deletions.
+- Every deletion asks for confirmation. If edits can't be saved, ask about
+  those first. Identify a scene by its binder label, including its opening
+  words when untitled. Cancelling keeps the item and adds no undo step.
 - A deletion checks that the snapshot holds each file that will go.
-  Undo reads those files from that commit. Empty note folders are
+  Undo reads those files from that commit, including a scene's annotations,
+  and restores the original order. Empty note folders are
   remembered separately because Git doesn't store them.
 - A reorder keeps the previous manuscript order, a group change the
   previous sheet. A move within Notes reverses the rename, including any

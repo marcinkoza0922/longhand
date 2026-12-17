@@ -570,7 +570,9 @@ To find out how many words Mara narrates in each chapter of the sample novel, st
 3. Choose **Calculate** and pick **Sum · Words**. The two totals are 610 and 129. Select a source count to see the scenes behind that total. Choose a scene to open it.
 4. Choose **Calculate › Gap between matches · words**. The 82 words in the flashback still count toward the distance between Mara’s scenes. The gap excludes the scenes at either end.
 
-Use the first two buttons to switch datasets and scope. In a series, select a book or choose **Project** explicitly. Unplaced scenes have no position. For custom chapter fields choose **Sections · Chapter**. Choose a specific Codex type to include its fields. Use **Columns** repeatedly to select columns in order. Choose **Show all columns** to undo the selection. Remove a condition with its ×.
+Use the first two buttons to switch datasets and scope. In a series, select a book or choose **Project** explicitly. Unplaced scenes have no position. For custom chapter fields choose **Sections · Chapter**. Choose a specific Codex type to include its fields. Remove a condition with its ×.
+
+Open **Columns** to see which columns are visible. Check a column to add it at the end, or uncheck one to hide it. Keep at least one selected. **Show all columns** restores the first 64 available columns in their original order. When the table groups rows, you can choose among the grouping columns. The calculation stays visible.
 
 **Expand list** gives each list item a row. An event with two participants then counts twice. **Count present** skips missing answers and counts zero and No. A moving average uses the chosen number of rows in the chosen order. Missing measurements stay missing. Previous and Next change the page while totals use all matches.
 

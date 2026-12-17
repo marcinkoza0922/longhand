@@ -238,18 +238,19 @@ and where to search ({search::CycleScope} switches):
 
 - **Manuscript**: the scenes, chapters first in reading order, then scenes in no chapter. The default.
 - **Codex**: entries, and the story's events, facts and threads: their prose and the text in their fields.
-- **Everything**: both, and your [notes](notes.md).
+- **Everything** includes the manuscript, Codex, [notes](notes.md) and saved editorial guidance.
+- **Editorial** searches the saved style sheet, standing instructions and your part of the agent instructions. Open a match to edit it. Replace and Replace all skip these documents in every scope.
 - **Planning fields** searches the names and displayed answers of
   [scene and section fields](structure.md#planning-fields). Open a match
   to edit that answer. Replace and Replace all are unavailable here.
 
-What is searched is what you wrote: a scene's text without its details, Markdown marks included (`*very*` is found by `very` and by `*very*`). Search skips draft formatting markers and finds phrases across a color or font change. Comments and suggestions are kept beside the scene, not in it, so they aren't searched; **Go to annotation…** ({picker::Annotations}) finds those. Unsaved changes in the open document are searched as they are.
+What is searched is what you wrote: a scene's text without its details, Markdown marks included (`*very*` is found by `very` and by `*very*`). Search skips draft formatting markers and finds phrases across a color or font change. Comments and suggestions are kept beside the scene, not in it, so they aren't searched; **Go to annotation…** ({picker::Annotations}) finds those. Search includes unsaved changes in the open document except for editorial guidance, which uses the last saved version.
 
 In the results, `Up` and `Down` (`j` and `k` in Helix and Vim) move, and `Enter` opens the document with the match selected, leaving the keyboard in the panel so you can go on to the next one. Clicking a row does the same. `Escape` returns to the editor. From anywhere, {workspace::NextSearchResult} and {workspace::PreviousSearchResult} go to the next and previous result. A match in a field opens the entry, event, fact or thread it is in.
 
 ### Replacing
 
-Type the replacement in the second field. **Replace** (`Enter` in that field, or {search::Replace}) replaces the selected match and selects the next. **Replace all** ({search::ReplaceAll}) replaces every match, after asking ("Replace 42 matches in 17 scenes?").
+Type the replacement in the second field. **Replace** (`Enter` in that field, or {search::Replace}) replaces the selected match and selects the next. **Replace all** ({search::ReplaceAll}) counts and replaces editable matches after asking ("Replace 42 matches in 17 scenes?").
 
 - With `AB`, *Matching case* ({search::TogglePreserveCase}, on unless Match case is), the replacement follows the case of each match: replacing `harbour` with `port` makes `Harbour` into `Port` and `HARBOUR` into `PORT`.
 - With a regular expression, `$1` or `${name}` in the replacement is what the group matched: `(\w+) Calder` replaced with `$1 Kader`.

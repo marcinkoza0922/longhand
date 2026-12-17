@@ -1,5 +1,4 @@
-//! Shared manuscript field definitions, ordered within their target level.
-//! The preview uses the same parsing and validation as the inspector.
+//! Edit the fields of one manuscript level, scenes or a Codex type.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -15,9 +14,15 @@ use longhand_core::{Project, Slug};
 
 use super::super::Workspace;
 use crate::sheet::{Choice, ChoiceState, choice_state, form_row};
+use crate::type_editor::TypeEditor;
+use longhand_core::entity::EntityType;
+
+mod targets;
 
 pub(super) struct Page {
     workspace: WeakEntity<Workspace>,
+    target: String,
+    details: Option<(EntityType, Entity<TypeEditor>)>,
     editing: Option<Edit>,
     error: Option<String>,
 }
@@ -77,7 +82,7 @@ impl Edit {
 
 impl Page {
     pub(super) fn new(workspace: WeakEntity<Workspace>) -> Self {
-        Self { workspace, editing: None, error: None }
+        Self { workspace, target: "scene".into(), details: None, editing: None, error: None }
     }
 
     fn edit(&mut self, target: String, original: Option<Field>, window: &mut Window, cx: &mut Context<Self>) {
@@ -88,6 +93,12 @@ impl Page {
         let mut levels = vec![Choice::new("Any section", None)];
         levels.extend(p.levels().iter().map(|l| Choice::new(l.name.clone(), Some(l.id.to_string()))));
         let f = original.clone().unwrap_or_else(|| Field::new(&target, "", "", FieldKind::Text));
+        if let Some(to) = &f.to {
+            let choices = if f.kind == FieldKind::Section { &mut levels } else { &mut types };
+            if !choices.iter().any(|c| c.value.as_deref() == Some(to.as_str())) {
+                choices.push(Choice::new(format!("{to} (missing)"), Some(to.to_string())));
+            }
+        }
         let selected = |kind| (kind == f.kind).then(|| f.to.as_ref().map(Slug::to_string)).flatten();
         let kinds = FieldKind::ALL.map(|k| Choice::new(k.label(), Some(k.label().into()))).to_vec();
         let kind = choice_state(kinds, Some(f.kind.label().into()), window, cx);
@@ -116,28 +127,54 @@ impl Page {
         cx.notify();
     }
 
-    fn apply(&mut self, before: &[Field], fields: Vec<Field>, checkpoint: bool, copies: Option<&FieldCopies>, cx: &mut Context<Self>) {
-        let Some(ws) = self.workspace.upgrade() else { return };
-        self.error = ws.update(cx, |ws, cx| {
-            ws.save_both(cx)?;
-            if ws.project.manifest.manuscript.fields != before {
-                return Err("The fields changed. Reopen this page and try again.".to_owned());
-            }
-            if checkpoint && !ws.commit_first("The fields weren't changed", cx) {
-                return Err("Could not save the previous fields in History.".into());
-            }
-            if let Some(copies) = copies {
-                ws.project.copy_field_answers(copies).map_err(|e| e.to_string())?;
-            }
-            ws.project.set_fields(fields).map_err(|e| e.to_string())?;
-            ws.structure_changed(cx);
-            ws.refresh_planning(cx);
-            ws.search_changed(cx);
-            if checkpoint {
-                ws.commit(Some("Change planning fields".into()), cx);
-            }
-            Ok(())
-        }).err();
+    fn apply(
+        &mut self,
+        before: &[Field],
+        fields: Vec<Field>,
+        checkpoint: bool,
+        copies: Option<&FieldCopies>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(ws) = self.workspace.upgrade() else {
+            return;
+        };
+        self.error = ws
+            .update(cx, |ws, cx| {
+                ws.save_both(cx)?;
+                if self.definitions(&ws.project) != before {
+                    return Err("The fields changed. Reopen this page and try again.".to_owned());
+                }
+                if checkpoint && !ws.commit_first("The fields weren't changed", cx) {
+                    return Err("Could not save the previous fields in History.".into());
+                }
+                if let Some(copies) = copies {
+                    ws.project.copy_field_answers(copies).map_err(|e| e.to_string())?;
+                }
+                if let Some(id) = self.codex_id() {
+                    let mut ty = ws.project.entity_type(&id).ok_or("This type was removed.")?.clone();
+                    ty.fields = fields.into_iter().map(|field| {
+                        // Preserve explicit names even when they match the default label.
+                        if let Some(def) = ty.fields.iter().find(|d| d.key == field.key)
+                            && def.field(&field.target) == field
+                        {
+                            return def.clone();
+                        }
+                        field.into()
+                    }).collect();
+                    ws.save_schema(&id, ty, window, cx)?;
+                } else {
+                    ws.project.set_fields(fields).map_err(|e| e.to_string())?;
+                    ws.structure_changed(cx);
+                    ws.refresh_planning(cx);
+                    ws.search_changed(cx);
+                }
+                if checkpoint {
+                    ws.commit(Some("Change schema fields".into()), cx);
+                }
+                Ok(())
+            })
+            .err();
         if self.error.is_none() {
             self.editing = None;
         }
@@ -155,16 +192,22 @@ impl Page {
     fn change(&mut self, old: Option<Field>, next: Option<Field>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(ws) = self.workspace.upgrade() else { return };
         let p = &ws.read(cx).project;
-        let before = p.manifest.manuscript.fields.clone();
+        let before = self.definitions(p);
         let mut fields = before.clone();
-        if let Some(field) = &next && let Err(e) = field.check_definition(p) {
-            self.error = Some(e.to_string());
-            cx.notify();
-            return;
+        if let Some(field) = &next {
+            let checked = match self.codex_id() {
+                Some(id) => field.check_settings(p, Some(&id)),
+                None => field.check_definition(p),
+            };
+            if let Err(e) = checked {
+                self.error = Some(e.to_string());
+                cx.notify();
+                return;
+            }
         }
         let Some(old) = old else {
             fields.extend(next);
-            return self.apply(&before, fields, false, None, cx);
+            return self.apply(&before, fields, false, None, window, cx);
         };
         let Some(i) = fields.iter().position(|f| f == &old) else {
             self.error = Some("This field has changed. Cancel and reopen it.".into());
@@ -183,7 +226,7 @@ impl Page {
         let field_id = crate::manuscript::model::custom::id(&old);
         let filtered = ws.read(cx).planning.filters.custom.contains_key(&field_id);
         if !review || (uses.is_empty() && views.is_empty() && !removal && !filtered) {
-            return self.apply(&before, fields, false, None, cx);
+            return self.apply(&before, fields, false, None, window, cx);
         }
         let action = if removal { "Remove" } else { "Change" };
         let title = format!("{action} “{}”?", old.name);
@@ -219,50 +262,98 @@ impl Page {
                 .description(v_flex().gap_2()
                     .child(div().id("field-impact").max_h(px(230.)).overflow_y_scroll().child(detail.clone()))
                     .children(destination.as_ref().map(|choice| Select::new(choice).small())))
-                .on_ok(move |_, _, cx| {
+                .on_ok(move |_, window, cx| {
                     let key = destination.as_ref().and_then(|state| state.read(cx).selected_value()).and_then(Option::as_ref);
                     let plan = key.and_then(|key| copies.iter().find(|c| c.destination().key == *key));
-                    this.update(cx, |this, cx| this.apply(&before, fields.clone(), true, plan, cx)).ok(); // window closed
+                    this.update(cx, |this, cx| this.apply(&before, fields.clone(), true, plan, window, cx)).ok(); // window closed
                     true
                 })
         });
     }
 
-    fn order(&mut self, field: &Field, up: bool, cx: &mut Context<Self>) {
+    fn order(&mut self, field: &Field, up: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(ws) = self.workspace.upgrade() else { return };
-        let before = ws.read(cx).project.manifest.manuscript.fields.clone();
+        let before = self.definitions(&ws.read(cx).project);
         let Some(i) = before.iter().position(|f| f == field) else { return };
         let mut matching = before.iter().enumerate().filter(|(_, f)| f.target == field.target);
         let other = if up { matching.rfind(|(j, _)| *j < i) } else { matching.find(|(j, _)| *j > i) };
         if let Some((j, _)) = other {
             let mut fields = before.clone();
             fields.swap(i, j);
-            self.apply(&before, fields, false, None, cx);
+            self.apply(&before, fields, false, None, window, cx);
         }
     }
 
     fn group(&self, target: String, title: String, p: &Project, cx: &Context<Self>) -> Div {
-        let definitions: Vec<_> = p.manifest.manuscript.fields.iter().filter(|f| f.target == target).collect();
+        let fields = self.definitions(p);
+        let definitions: Vec<_> = fields.iter().filter(|f| f.target == target).collect();
         let selector = format!("add-field-{target}");
         let mut group = v_flex().gap_1().pt_2().child(
-            h_flex().gap_2().child(div().font_semibold().child(title))
-                .child(Button::new(SharedString::from(selector.clone())).xsmall().outline().label("Add field")
-                    .debug_selector(move || selector)
-                    .on_click(cx.listener(move |this, _, w, cx| this.edit(target.clone(), None, w, cx)))),
+            h_flex()
+                .gap_2()
+                .flex_wrap()
+                .child(div().font_semibold().child(title))
+                .when(self.codex_id().is_some(), |row| {
+                    row.child(
+                        Button::new("schema-details")
+                            .xsmall()
+                            .outline()
+                            .label("Type details…")
+                            .debug_selector(|| "schema-details".into())
+                            .on_click(cx.listener(|this, _, w, cx| this.edit_details(w, cx))),
+                    )
+                })
+                .child(
+                    Button::new(SharedString::from(selector.clone()))
+                        .xsmall()
+                        .outline()
+                        .label("Add field")
+                        .debug_selector(move || selector)
+                        .on_click(cx.listener(move |this, _, w, cx| this.edit(target.clone(), None, w, cx))),
+                ),
         );
+        if definitions.is_empty() {
+            group = group.child(div().text_sm().text_color(cx.theme().muted_foreground).child("No fields yet."));
+        }
         for (i, f) in definitions.iter().copied().enumerate() {
             let (up, down, edit, remove) = (f.clone(), f.clone(), f.clone(), f.clone());
-            let button = |title: &'static str| Button::new(SharedString::from(format!("{}-{}-{title}", f.target, f.key)))
-                .xsmall().outline().label(title);
-            group = group.child(h_flex().gap_1()
-                .child(v_flex().flex_1().min_w_0()
-                    .child(div().truncate().child(f.name.clone()))
-                    .child(div().truncate().text_xs().text_color(cx.theme().muted_foreground)
-                        .child(format!("{} · {}", f.key, f.kind.label()))))
-                .child(button("Up").disabled(i == 0).on_click(cx.listener(move |this, _, _, cx| this.order(&up, true, cx))))
-                .child(button("Down").disabled(i + 1 == definitions.len()).on_click(cx.listener(move |this, _, _, cx| this.order(&down, false, cx))))
-                .child(button("Edit").on_click(cx.listener(move |this, _, w, cx| this.edit(edit.target.clone(), Some(edit.clone()), w, cx))))
-                .child(button("Remove…").on_click(cx.listener(move |this, _, w, cx| this.change(Some(remove.clone()), None, w, cx)))));
+            let button = |title: &'static str| {
+                let selector = format!("{}-{}-{title}", f.target, f.key);
+                Button::new(SharedString::from(selector.clone()))
+                    .debug_selector(move || selector)
+                    .xsmall()
+                    .outline()
+                    .label(title)
+            };
+            group = group.child(
+                h_flex()
+                    .gap_1()
+                    .child(v_flex().flex_1().min_w_0().child(div().truncate().child(f.name.clone())).child(
+                        div().truncate().text_xs().text_color(cx.theme().muted_foreground).child(format!(
+                            "{} · {}",
+                            f.key,
+                            f.kind.label()
+                        )),
+                    ))
+                    .child(
+                        button("Up")
+                            .disabled(i == 0)
+                            .on_click(cx.listener(move |this, _, w, cx| this.order(&up, true, w, cx))),
+                    )
+                    .child(
+                        button("Down")
+                            .disabled(i + 1 == definitions.len())
+                            .on_click(cx.listener(move |this, _, w, cx| this.order(&down, false, w, cx))),
+                    )
+                    .child(button("Edit").on_click(
+                        cx.listener(move |this, _, w, cx| this.edit(edit.target.clone(), Some(edit.clone()), w, cx)),
+                    ))
+                    .child(
+                        button("Remove…").on_click(
+                            cx.listener(move |this, _, w, cx| this.change(Some(remove.clone()), None, w, cx)),
+                        ),
+                    ),
+            );
         }
         group
     }
@@ -309,29 +400,5 @@ impl Page {
                     .on_click(cx.listener(|this, _, w, cx| this.save(w, cx))))
                 .child(Button::new("cancel-field").debug_selector(|| "cancel-field".into()).small().outline().label("Cancel")
                     .on_click(cx.listener(|this, _, _, cx| { this.editing = None; this.error = None; cx.notify(); }))))
-    }
-}
-
-impl Render for Page {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let Some(ws) = self.workspace.upgrade() else { return v_flex() };
-        let p = &ws.read(cx).project;
-        let page = if let Some(edit) = &self.editing {
-            self.form(edit, p, cx)
-        } else {
-            let mut page = v_flex().gap_2().child(self.group("scene".into(), "Scene".into(), p, cx));
-            for level in p.levels().iter() {
-                page = page.child(self.group(format!("level:{}", level.id), level.name.clone(), p, cx));
-            }
-            for f in &p.manifest.manuscript.fields {
-                if f.target != "scene" && !p.levels().iter().any(|l| f.on_level(&l.id))
-                    && p.manifest.manuscript.fields.iter().find(|o| o.target == f.target) == Some(f)
-                {
-                    page = page.child(self.group(f.target.clone(), format!("Missing {}", f.target), p, cx));
-                }
-            }
-            page
-        };
-        page.children(self.error.clone().map(|e| div().text_color(cx.theme().warning).child(e)))
     }
 }

@@ -74,6 +74,7 @@ impl Inspector {
     pub(super) fn render_form(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let shown = if self.more { MoreFields::ALL } else { self.needed };
         v_flex()
+            .on_action(cx.listener(Self::cancel_field))
             .gap_2()
             .px_1()
             .child(field("Title", Input::new(&self.title).small().aria_label("Title"), None, c))
@@ -83,10 +84,10 @@ impl Inspector {
                 .debug_selector(|| "inspector-synopsis".into()))
             .when(!self.fields.is_empty(), |form| form.child(self.render_fields(c, cx)))
             .when(shown.goal, |this| {
-                this.child(self.render_goal_field(info, c).debug_selector(|| "inspector-goal".into()))
+                this.child(self.render_goal_field(info, c).key_context("InspectorValue").debug_selector(|| "inspector-goal".into()))
             })
             .when(shown.time, |this| {
-                this.child(self.render_time_field(info, c, cx).debug_selector(|| "inspector-time".into()))
+                this.child(self.render_time_field(info, c, cx).key_context("InspectorValue").debug_selector(|| "inspector-time".into()))
             })
             .when(shown.threads, |this| {
                 this.child(self.render_threads_field(info, c, cx).debug_selector(|| "inspector-threads".into()))
@@ -135,6 +136,7 @@ impl Inspector {
             .aria_label("Word goal")
             .suffix(div().text_xs().text_color(c.muted).child("words"));
         let progress = info.meta.goal_words.map(|goal| render_progress(info.words, usize::lossy_from(goal), c));
+        let input = div().debug_selector(|| "inspector-goal-input".into()).child(input);
         field("Goal", v_flex().gap_1().child(input).children(progress), note, c)
     }
 

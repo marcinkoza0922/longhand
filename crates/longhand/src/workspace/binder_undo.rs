@@ -175,6 +175,9 @@ impl Workspace {
             self.pane.story_selection = self.view_selection(cx);
         }
         self.select_in_binder(&change.item, cx);
+        self.binder_reveal = (self.binder.read(cx).selected_item().is_none()
+            && !self.binder_filter.read(cx).value().is_empty())
+            .then_some(change.item);
         let message = format!("Undid: {}", change.message);
         let commit = match &change.undo {
             Undo::NoteMove { from, to, .. } => longhand_core::vcs::history::move_message(&message, &to.to_project(), &from.to_project()),

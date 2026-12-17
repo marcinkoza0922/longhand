@@ -46,6 +46,13 @@ template choice alone.
 ## Rendering and storage
 
 Number chapters in manuscript order within the [book](multiple-manuscripts.md).
+Each chapter template chooses decimal digits (the default) or uppercase
+Roman numerals. Apply the choice to **Number**, **Both**, and `{number}`
+in a custom heading. It also formats the suggested binder title at creation,
+including when a new scene needs a chapter. The title counts existing
+chapters in that book even when inserting in the middle. Changing templates
+or moving a chapter never rewrites a saved title or ID.
+
 Hiding a heading keeps the chapter boundary, binder title and a useful
 navigation label. In a chapter the incoming scene determines the break
 before it. Resolve its override, then the chapter’s choice, then the
@@ -94,6 +101,10 @@ prose, annotations and existing POVs.
   when a status filter omits a chapter. The opening POV comes from the
   first written scene still included. A missing POV expands to empty text.
   A missing marker inherits and an empty string requests blank space.
+- The optional `number_style = "roman"` on a chapter template uses standard
+  subtractive numerals through 3999. Larger numbers use digits. An omitted
+  style or `"decimal"` uses digits throughout. The format stays at 7 for
+  templates alone. Older readers that support templates ignore this key.
 - Read retains the small clickable scene labels for editing. Export
   previews the first opening and distinct breaks for the chosen filter.
   Markdown puts two heading lines on one line and uses an HTML comment

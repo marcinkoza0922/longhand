@@ -165,6 +165,20 @@ impl Project {
 
     /// Include values in unplaced scenes when previewing a definition change.
     pub fn field_uses(&self, field: &Field) -> Vec<String> {
+        if let Some(kind) = field.target.strip_prefix("codex:") {
+            let entries = self.entities().filter_map(|(_, entry)| {
+                let meta = entry.meta();
+                if meta.kind.as_str() != kind {
+                    return None;
+                }
+                Some(format!("{} — {}", meta.name, field.display(self, &meta.field(&field.key)?)))
+            });
+            let notes = self.notes().filter_map(|(path, note)| {
+                let meta = note.meta().filter(|m| m.template == kind)?;
+                Some(format!("{} — {}", path.name(), field.display(self, &meta.as_entity("").field(&field.key)?)))
+            });
+            return entries.chain(notes).collect();
+        }
         let label = |title: &str, values: &Values| {
             let value = values.get(&field.key)?;
             Some(format!("{title} — {}", field.display(self, value)))
@@ -238,9 +252,8 @@ impl Project {
     /// Sections have their own namespace, even when a scene has the same id.
     pub(super) fn rename_section_refs(&mut self, old: &Slug, new: &Slug, next: &mut Structure) -> Result<()> {
         let fields = &self.manifest.manuscript.fields;
-        if !fields.iter().any(|f| f.kind == FieldKind::Section) {
-            return Ok(());
-        }
+        let links = self.sheet_links(None, old, new);
+        self.check_retarget(&links)?;
         self.check_field_structure()?;
         for section in &mut next.sections {
             retarget(fields, Some(&section.level), &mut section.custom, FieldKind::Section, old, new);
@@ -253,6 +266,7 @@ impl Project {
                 changes.push(meta);
             }
         }
+        self.apply_retarget(links)?;
         for meta in changes {
             self.set_scene_meta(meta)?;
         }

@@ -54,22 +54,6 @@ impl Browser {
         });
     }
 
-    pub(super) fn columns(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let mut options = vec![("Show all columns".into(), None)];
-        for col in &self.choices.columns {
-            let label = if self.query.columns.contains(&col.key) { format!("✓ {}", col.label) } else { col.label.clone() };
-            options.push((label, Some(col.key.clone())));
-        }
-        choose("Choose columns in display order", options, window, cx, |view, key, _, cx| {
-            if let Some(key) = key {
-                toggle(&mut view.query.columns, key);
-            } else {
-                view.query.columns.clear();
-            }
-            view.changed(cx);
-        });
-    }
-
     pub(super) fn order(&self, window: &mut Window, cx: &mut Context<Self>) {
         let mut options = vec![("Manuscript order".into(), "manuscript".to_string())];
         for col in self.choices.columns.iter().filter(|c| !c.list) {
@@ -96,8 +80,7 @@ impl Browser {
             match key {
                 Some(key) => {
                     toggle(&mut view.query.group_by, key);
-                    if view.query.measure.is_none() || view.query.window.is_some()
-                        || view.query.measure.as_ref().is_some_and(|m| m.starts_with("distance") || m.starts_with("cumulative")) {
+                    if !view.aggregate() {
                         view.query.measure = Some("count()".into());
                         view.query.window = None;
                     }
@@ -166,6 +149,9 @@ impl Browser {
             (format!("One row per item · {}", c.label), Some(c.key.clone()))));
         choose("Expand a list", options, window, cx, |view, key, _, cx| {
             view.query.expand = key;
+            if view.aggregate() {
+                view.query.columns.clear();
+            }
             view.query.group_by.clear();
             view.changed(cx);
         });

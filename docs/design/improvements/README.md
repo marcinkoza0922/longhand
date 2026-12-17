@@ -1,5 +1,9 @@
 # Improvements
 
+## Workspace usability
+
+- [Working in the manuscript](workspace-review/README.md) records the baseline review, proposed changes and reproducible checks for the binder, panes, planning and Editorial.
+
 ## Order of work
 
 Milestones 42 to 48 cover reading, planning, editorial work and queries.

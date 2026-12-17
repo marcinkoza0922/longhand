@@ -34,14 +34,15 @@ impl Inspector {
         &mut self,
         _: &Entity<InputState>,
         event: &InputEvent,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !matches!(event, InputEvent::Change) {
+        if matches!(event, InputEvent::Focus) {
             return;
         }
         let Subject::Scene(info) = &self.subject else { return };
         let text = self.time.read(cx).value();
+        self.draft = None;
         match parse_time(&text, info) {
             Ok(spec) => {
                 self.time_error = None;
@@ -49,14 +50,31 @@ impl Inspector {
                 let extra = info.meta.time.as_ref().map(|t| t.extra.clone()).unwrap_or_default();
                 let spec = spec.map(|spec| TimeSpec { extra, ..spec });
                 if !same_time(spec.as_ref(), info.meta.time.as_ref()) {
-                    self.apply(|meta| meta.time = spec, cx);
+                    if matches!(event, InputEvent::Change) {
+                        self.draft = Some(super::editing::Draft::Time(spec.map(Box::new)));
+                    } else {
+                        self.apply(|meta| meta.time = spec, cx);
+                    }
                 }
+            }
+            Err(_) if matches!(event, InputEvent::Blur) => {
+                self.reset_time(window, cx);
+                self.time_error = Some("Invalid time. Kept the previous value.".into());
             }
             Err(message) => {
                 self.time_error = Some(message.into());
-                cx.notify();
             }
         }
+        cx.notify();
+    }
+
+    pub(super) fn reset_time(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Subject::Scene(info) = &self.subject else { return };
+        let value = info.meta.time.as_ref()
+            .map(|t| time_text::format(t, |id| is_scene(id, info)))
+            .unwrap_or_default();
+        self.time.update(cx, |input, cx| input.set_value(value, window, cx));
+        self.time_error = None;
     }
 
     /// Put a time in the scene's field, as if it was typed there.
@@ -64,6 +82,7 @@ impl Inspector {
         let Subject::Scene(info) = &self.subject else { return };
         let text = time_text::format(time, |id| is_scene(id, info));
         self.time.update(cx, |input, cx| input.replace_all(text, window, cx));
+        self.on_time_event(&self.time.clone(), &InputEvent::Blur, window, cx);
     }
 
     /// The form's Time field: the text, and under it the resolved date or

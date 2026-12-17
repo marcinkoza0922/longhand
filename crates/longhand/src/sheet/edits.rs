@@ -78,10 +78,11 @@ impl EntitySheet {
         };
         let (kind, key) = (field.def.kind, field.def.key.clone());
         let value = match kind {
-            FieldKind::Number => fields::parse_number(&text),
+            FieldKind::Number => fields::number(&field.def, &text),
             FieldKind::List => Ok(fields::parse_list(&text)),
             FieldKind::Date => Ok(self.read_date(ix, &text)),
-            FieldKind::Text | FieldKind::Longtext | FieldKind::Enum | FieldKind::Ref => Ok(fields::text_value(&text)),
+            FieldKind::Text | FieldKind::Longtext => Ok(fields::text_value(&text)),
+            FieldKind::Enum | FieldKind::Ref | FieldKind::Bool | FieldKind::Scene | FieldKind::Section => return,
         };
         let (error, value) = match value {
             Ok(value) => (None, Some(value)),
@@ -135,8 +136,42 @@ impl EntitySheet {
     /// Ask which entity a reference field should point to. For a list of
     /// references the pick is added; for one it replaces, and "None" clears it.
     pub(super) fn pick_ref(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(def) = self.fields.get(ix).map(|f| &f.def) else { return };
+        let Some(field) = self.fields.get(ix) else {
+            return;
+        };
+        let def = &field.def;
         let current = self.ref_ids(ix);
+        if def.kind != FieldKind::Ref {
+            let multiple = def.multiple;
+            let mut choices = Vec::new();
+            if !multiple {
+                choices.push((None, PickerItem::new("None")));
+            }
+            for (id, label) in &field.targets {
+                if multiple && current.contains(id) {
+                    continue;
+                }
+                let mut item = PickerItem::new(label.clone());
+                if id != label {
+                    item = item.detail(id.clone());
+                }
+                choices.push((Some(id.clone()), item));
+            }
+            let (ids, items): (Vec<_>, Vec<_>) = choices.into_iter().unzip();
+            let sheet = cx.entity().downgrade();
+            Picker::open(
+                def.label(),
+                items,
+                move |index, _, cx| {
+                    if let Some(id) = ids.get(index) {
+                        sheet.update(cx, |s, cx| s.put_ref(ix, id.clone(), multiple, cx)).ok(); // sheet closed
+                    }
+                },
+                window,
+                cx,
+            );
+            return;
+        }
         let mut cards: Vec<_> = self
             .cards
             .values()
@@ -157,8 +192,8 @@ impl EntitySheet {
         }
         let target = def.to.as_ref().and_then(|to| self.type_name(to));
         let placeholder = match target {
-            Some(ty) => format!("{}: choose a {}…", fields::humanize(&def.key), ty.to_lowercase()),
-            None => format!("{}: choose an entry…", fields::humanize(&def.key)),
+            Some(ty) => format!("{}: choose a {}…", def.label(), ty.to_lowercase()),
+            None => format!("{}: choose an entry…", def.label()),
         };
         let multiple = def.multiple;
         let (what, create) = self.cards.types.new_entry(def.to.as_ref().map(Slug::as_str));
@@ -199,6 +234,26 @@ impl EntitySheet {
     /// The display name of a type, from any card of that type.
     pub(super) fn type_name(&self, ty: &Slug) -> Option<String> {
         self.cards.values().find(|c| &c.type_id == ty).map(|c| c.type_name.clone())
+    }
+
+    pub(super) fn open_ref(&mut self, ix: usize, id: &str, cx: &mut Context<Self>) {
+        use crate::binder::BinderRef;
+        let Some(field) = self.fields.get(ix) else {
+            return;
+        };
+        let Ok(target) = Slug::new(id) else { return };
+        match field.def.kind {
+            FieldKind::Scene => cx.emit(EntitySheetEvent::OpenManuscript(BinderRef::Scene(target))),
+            FieldKind::Section => cx.emit(EntitySheetEvent::OpenManuscript(BinderRef::Section(target))),
+            FieldKind::Ref => self.open_entity(id, cx),
+            FieldKind::Enum
+            | FieldKind::List
+            | FieldKind::Text
+            | FieldKind::Longtext
+            | FieldKind::Number
+            | FieldKind::Date
+            | FieldKind::Bool => {}
+        }
     }
 
     pub(super) fn open_entity(&mut self, id: &str, cx: &mut Context<Self>) {

@@ -7,11 +7,13 @@
 //!   type's text and list fields, prose), then events, facts and threads
 //!   by title (titles, summaries, a fact's statement and its changes'
 //!   beliefs and notes).
-//! - **Everything**: both, then the notes in `notes/` (`.md` and `.txt`).
+//! - **Everything**: both, then notes and saved editorial guidance.
+//! - **Editorial**: the writer's text in the three guides.
 //! - **Planning fields**: the labels and displayed answers on sections and scenes.
 
 use serde::{Deserialize, Serialize};
 
+use crate::editorial::Guide;
 use crate::entity::{EntityMeta, EntityType, FieldKind};
 use crate::note::{NoteMeta, NotePath};
 use crate::story::{Event, Fact, Thread};
@@ -25,13 +27,14 @@ pub enum Scope {
     Manuscript,
     /// Entity sheets and story records.
     Codex,
-    /// Both, plus notes.
+    /// Both, plus notes and editorial guidance.
     Everything,
     Planning,
+    Editorial,
 }
 
 impl Scope {
-    pub const ALL: [Scope; 4] = [Self::Manuscript, Self::Codex, Self::Everything, Self::Planning];
+    pub const ALL: [Scope; 5] = [Self::Manuscript, Self::Codex, Self::Everything, Self::Planning, Self::Editorial];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -39,6 +42,7 @@ impl Scope {
             Self::Codex => "codex",
             Self::Everything => "everything",
             Self::Planning => "planning",
+            Self::Editorial => "editorial",
         }
     }
 
@@ -48,6 +52,7 @@ impl Scope {
             Self::Codex => "Codex",
             Self::Everything => "Everything",
             Self::Planning => "Planning fields",
+            Self::Editorial => "Editorial",
         }
     }
 
@@ -67,6 +72,8 @@ pub enum DocRef {
     Thread(Slug),
     /// A note, by its path from the project root (`notes/ideas.md`).
     Note(String),
+    /// Saved guidance is searchable but never a replace target.
+    Guide(Guide),
 }
 
 /// A piece of a document's text.
@@ -216,6 +223,24 @@ impl Corpus {
         if scope == Scope::Everything {
             docs.extend(project.notes().map(|(path, note)| Doc::note(project, path, note.meta(), note.prose())));
         }
+        if matches!(scope, Scope::Everything | Scope::Editorial) {
+            for (guide, title) in [
+                (Guide::Style, "Style sheet"),
+                (Guide::Standing, "Standing instructions"),
+                (Guide::Agents, "Agent instructions"),
+            ] {
+                // Optional guides are independent. An unreadable file should
+                // not block the rest of a search or create a blank guide.
+                if let Ok(Some(text)) = guide.read(project.root()) {
+                    docs.push(Doc {
+                        target: DocRef::Guide(guide),
+                        title: title.into(),
+                        group: "Editorial · Read only in search".into(),
+                        fields: vec![(Field::Prose, text)],
+                    });
+                }
+            }
+        }
         Self { docs }
     }
 
@@ -325,6 +350,9 @@ fn sheet_fields(ty: Option<&EntityType>, meta: &EntityMeta) -> Vec<(Field, Strin
                 | FieldKind::Number
                 | FieldKind::Enum
                 | FieldKind::Ref
+                | FieldKind::Bool
+                | FieldKind::Scene
+                | FieldKind::Section
                 | FieldKind::Date,
                 _,
             ) => {}

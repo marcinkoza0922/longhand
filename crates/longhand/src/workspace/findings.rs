@@ -7,7 +7,6 @@
 //! a scene is open its editor moves their passages with every edit, and
 //! saving the scene gives them back (`Project::save_passages`).
 
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use longhand_core::annotation::AUTHOR_HUMAN;
 use longhand_core::finding::{FindingKind, FindingStatus, MAX_SUMMARY, PlacedFinding, ScenePassage};
@@ -180,20 +179,21 @@ impl Workspace {
             }
             Doc::Entity(_)
             | Doc::Note(_)
-            | Doc::Type(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
-            | Doc::Research(_) | Doc::Manual(_)
+            | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)
             | Doc::Import(_) => None,
         };
-        let in_binder =
-            || self.binder.read(cx).selected_item().and_then(|item| BinderRef::parse(&item.id)).and_then(finding_id);
+        let in_binder = || self.command_row(cx).and_then(|id| BinderRef::parse(&id)).and_then(finding_id);
+        if self.context_row.is_some() || self.binder_active {
+            return in_binder();
+        }
         in_open(true).or_else(in_binder).or_else(|| in_open(false))
     }
 
@@ -264,19 +264,9 @@ impl Workspace {
 
     pub(super) fn ask_to_delete_finding(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
         let Some(summary) = self.project.finding(&id).map(|f| excerpt(&f.finding().summary, QUOTE_CHARS)) else { return };
-        let this = cx.entity().downgrade();
-        window.open_alert_dialog(cx, move |alert, _, _| {
-            let (this, id) = (this.clone(), id.clone());
-            alert
-                .confirm()
-                .title(format!("Delete the finding “{summary}”?"))
-                .description("An agent may raise it again. One you dismiss instead, it won't.")
-                .ok_text("Delete")
-                .on_ok(move |_, _, cx| {
-                    this.update(cx, |this, cx| this.delete_finding(&id, cx)).ok(); // gone with its window
-                    true
-                })
-        });
+        let title = format!("Delete the finding “{summary}”?");
+        let detail = "An agent may raise a deleted finding again. Dismiss it to prevent that.";
+        Self::confirm_delete(title, detail, window, cx, move |ws, _, cx| ws.delete_finding(&id, cx));
     }
 
     fn delete_finding(&mut self, id: &Slug, cx: &mut Context<Self>) {

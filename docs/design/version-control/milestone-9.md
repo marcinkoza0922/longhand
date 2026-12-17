@@ -34,6 +34,9 @@ badge (an author whose email ends in `@agents.longhand.invalid`, see
   → this one) and **Compared with now** (this version → the file as it is
   on disk now). In Whole project: the full message and the files the commit
   added, changed and deleted.
+- A panel under 620 px wide uses the full width for the diff. **Back
+  to list** (Backspace) shows commits and Enter returns to the selected
+  comparison. Snapshot actions share one menu.
 - **Restore this version** (This document; `Ctrl+Alt+R`, `r` in the modal
   keymaps; a button in the detail). It saves and commits first, so nothing
   is lost, then writes the file as it was in that commit and commits it as

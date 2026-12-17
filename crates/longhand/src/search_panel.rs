@@ -360,7 +360,8 @@ impl SearchPanel {
             Scope::Manuscript => Scope::Codex,
             Scope::Codex => Scope::Everything,
             Scope::Everything => Scope::Planning,
-            Scope::Planning => Scope::Manuscript,
+            Scope::Planning => Scope::Editorial,
+            Scope::Editorial => Scope::Manuscript,
         };
         self.set_scope(next, cx);
     }

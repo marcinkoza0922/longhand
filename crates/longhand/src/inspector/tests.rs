@@ -212,19 +212,24 @@ fn editing_fields_emits_the_whole_meta(cx: &mut TestAppContext) {
 
     // Goal: a number, with a separator.
     cx.simulate_input("2,500");
+    assert_eq!(last_meta(&events).goal_words, None);
+    press(cx, "enter");
     assert_eq!(last_meta(&events).goal_words, Some(2500));
 
     // Not a number: shown, not applied.
     let before = events.borrow().len();
-    cx.simulate_input("x");
+    cx.simulate_keystrokes("ctrl-a 2 0 x enter");
     assert_eq!(events.borrow().len(), before);
     inspector.read_with(cx, |i, _| {
         assert!(i.goal_error.is_some());
         assert_eq!(i.scene_meta().unwrap().goal_words, Some(2500));
     });
 
+    press(cx, "tab");
+    assert_eq!(texts(&inspector, cx).2, "2500");
+    assert_eq!(last_meta(&events).goal_words, Some(2500));
     // Empty: no goal.
-    cx.simulate_keystrokes("ctrl-a backspace");
+    cx.simulate_keystrokes("shift-tab ctrl-a backspace enter");
     let meta = last_meta(&events);
     assert_eq!(meta.goal_words, None);
     assert_eq!(meta.synopsis, "Mara arrives.");

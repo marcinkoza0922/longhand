@@ -7,8 +7,8 @@
 //! [`Workspace::beside`]. Going to it swaps the two, so the rest of the
 //! workspace only ever deals with the one that leads.
 //!
-//! A pane is saved before the other takes the lead, so the document beside is
-//! what the project has, unless it couldn't be saved. Whatever changes the
+//! A pane autosaves before the other takes the lead. Editorial drafts wait
+//! for an explicit save and stay in their pane. Whatever changes the
 //! project marks it ([`Workspace::beside_dirty`]), and before the next frame it
 //! is brought up to date, or opened again if its own text or fields changed.
 
@@ -26,6 +26,8 @@ actions!(
     [
         /// Open the item selected in the binder beside the open document.
         OpenToSide,
+        /// Choose what to open beside the current document.
+        SplitPane,
         /// Close the pane with the keyboard, leaving the other.
         ClosePane,
         /// Go to the other of the two panes.
@@ -81,7 +83,7 @@ impl Pane {
         self.open.as_ref().map(|open| &open.target)
     }
 
-    fn is_saved(&self) -> bool {
+    pub(super) fn is_saved(&self) -> bool {
         self.open.is_none() || matches!(self.save_state, SaveState::Saved)
     }
 }
@@ -127,6 +129,9 @@ impl Workspace {
 
     /// The keyboard is in the pane with this handle.
     fn keyboard_in(&mut self, pane: &FocusHandle, window: &mut Window, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.binder_active) {
+            self.select_open_in_binder(cx);
+        }
         if self.beside.as_ref().is_some_and(|beside| &beside.focus == pane) {
             self.switch_pane(window, cx);
         }
@@ -148,6 +153,7 @@ impl Workspace {
         if self.beside.is_none() {
             return;
         }
+        self.accept_inspector_draft(cx);
         self.save_now(cx);
         self.swap_panes();
         self.lead_right = !self.lead_right;
@@ -235,25 +241,31 @@ impl Workspace {
 
     // ---- Opening and closing ----------------------------------------------------
 
-    /// Open `item` in the other pane, making it if there is none. A document
-    /// is in one pane at a time: the open one moves to the side, and this pane
-    /// goes back to where the writer was in it.
+    pub(super) fn split_label(&self) -> &'static str {
+        if self.lead_right && self.beside.is_some() { "Open in left pane" } else { "Open in right pane" }
+    }
+
+    /// Open `item` in the other pane. Keep the current document in place.
+    /// An arrow-key preview in the binder is the exception. In that case
+    /// restore the previous document before putting the preview beside it.
     pub(super) fn open_to_side(&mut self, item: BinderRef, window: &mut Window, cx: &mut Context<Self>) {
         if self.pane.open.is_none() || !item.opens() || self.is_beside(&item) {
             return self.open_item(item, true, window, cx);
         }
         if self.is_open(&item) {
-            if !self.can_travel(true, cx) {
-                let name = self.title_of(&item).unwrap_or_default();
-                let message = format!("“{name}” is open already, and there is nothing to put beside it.");
-                return self.report(message.into(), cx);
+            if self.pane.places.is_visited() || !self.can_travel(true, cx) {
+                return self.choose_companion(window, cx);
             }
             let again = item.clone();
             if !self.may_open(move |this, window, cx| this.open_to_side(again, window, cx), window, cx) {
                 return;
             }
             self.travel(true, false, window, cx);
+            if self.is_open(&item) {
+                return self.choose_companion(window, cx);
+            }
         }
+        let from = self.scene_at(cx);
         if self.beside.is_some() {
             self.switch_pane(window, cx);
         } else {
@@ -262,7 +274,13 @@ impl Workspace {
             self.beside = Some(Box::new(left));
             self.lead_right = true;
         }
-        self.open_item(item, true, window, cx);
+        self.open_item(item.clone(), true, window, cx);
+        if self.is_open(&item) && let (Some(scene), Some(doc)) = (from, self.manuscript()) {
+            doc.reveal(&scene, cx);
+            self.pane.story_selection = self.view_selection(cx);
+            self.select_open_in_binder(cx);
+            self.inspector_dirty = true;
+        }
         self.focus_open(window, cx);
         self.persist_ui_state(cx);
         cx.notify();
@@ -310,6 +328,7 @@ impl Workspace {
 
     pub(super) fn pane_actions(div: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         Self::place_actions(div, cx)
+            .on_action(cx.listener(|this, _: &SplitPane, window, cx| this.choose_companion(window, cx)))
             .on_action(cx.listener(Self::on_open_to_side))
             .on_action(cx.listener(Self::on_close_pane))
             .on_action(cx.listener(Self::on_focus_other_pane))
@@ -320,7 +339,7 @@ impl Workspace {
     /// The second pane, as it was when the app last ran.
     pub(super) fn restore_panes(&mut self, restored: &UiState, window: &mut Window, cx: &mut Context<Self>) {
         let beside = restored.beside.as_deref().and_then(BinderRef::parse);
-        let Some(item) = beside.filter(|item| self.exists(item) && !self.is_open(item)) else { return };
+        let Some(item) = beside.filter(|item| item.opens() && self.exists(item) && !self.is_open(item)) else { return };
         if self.pane.open.is_none() {
             return;
         }

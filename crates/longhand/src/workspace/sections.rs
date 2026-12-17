@@ -2,9 +2,9 @@
 //! else the novel's levels are called (`docs/design/sections/manuscript-levels.md`).
 //! New ones, renaming, moving and deleting.
 
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use longhand_core::Slug;
+use longhand_core::structure::Section;
 use longhand_core::templates::Kind;
 
 use super::{MoveNote, MoveTo, NewSection, NewSectionOfLevel, Workspace};
@@ -88,14 +88,11 @@ impl Workspace {
 
     /// The suggested binder title counts all existing sections, even
     /// when inserting in the middle changes the printed chapter number.
-    pub(super) fn new_section_title(&self, level: &Slug, near: Option<&Slug>) -> Option<String> {
-        let name = &self.project.levels().get(level)?.name;
-        let book = near.and_then(|id| self.project.manuscript_of(id));
+    pub(super) fn new_section_number(&self, level: &Slug, book: Option<&Section>) -> usize {
         let sections = &self.project.structure.sections;
         let inside = book.filter(|s| &s.level != level)
             .and_then(|s| self.project.structure.subtree(&s.id)).and_then(|range| sections.get(range)).unwrap_or(sections);
-        let number = inside.iter().filter(|s| &s.level == level).count() + 1;
-        Some(format!("{name} {number}"))
+        inside.iter().filter(|s| &s.level == level).count() + 1
     }
 
     pub(super) fn new_section_near(
@@ -106,11 +103,22 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(title) = self.new_section_title(level, near.as_ref()) else { return };
+        let Some(name) = self.project.levels().get(level).map(|level| &level.name) else { return };
+        let book = near.as_ref().and_then(|id| self.project.manuscript_of(id));
+        let number = self.new_section_number(level, book);
         if let Some((kind, choice)) = template {
+            // A chapter made to hold a new scene uses the book's default
+            // chapter template, even when the scene has an explicit choice.
+            let explicit = match kind {
+                Kind::Chapter => choice.as_ref(),
+                Kind::Scene => None,
+            };
+            let chapter = self.project.template(Kind::Chapter, book.map(|s| &s.id), explicit);
+            let title = chapter.chapter_title(name, number);
             let result = self.project.create_chapter_with_scene(&title, near.as_ref(), kind, choice);
             return self.created_scene(result, window, cx);
         }
+        let title = format!("{name} {number}");
         match self.project.create_section(level, &title, near.as_ref()) {
             Ok(id) => {
                 self.structure_changed(cx);
@@ -150,23 +158,34 @@ impl Workspace {
     pub(super) fn change_section_id(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
         let heading = format!("Change {} ID", self.level_word(&id));
         let detail = "ID in structure.toml (lowercase letters, digits and hyphens)";
-        self.prompt(heading, detail, id.to_string(), "Change ID", move |this, new, _, cx| {
-            let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
-            this.project.change_section_id(&id, &new).map_err(|e| e.to_string())?;
-            if this.writing.progress.book.as_ref() == Some(&id) {
-                this.writing.progress.book = Some(new.clone());
-            }
-            let moved = |item: &BinderRef| (item == &BinderRef::Section(id.clone())).then(|| BinderRef::Section(new.clone()));
-            if let Some(open) = &mut this.pane.open
-                && let Some(target) = moved(&open.target)
-            {
-                open.target = target;
-            }
-            this.documents_moved(moved);
-            this.structure_changed(cx);
-            this.select_in_binder(&BinderRef::Section(new), cx);
-            Ok(())
-        }, window, cx);
+        self.prompt(
+            heading,
+            detail,
+            id.to_string(),
+            "Change ID",
+            move |this, new, _, cx| {
+                let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
+                this.save_both(cx)?;
+                this.project.change_section_id(&id, &new).map_err(|e| e.to_string())?;
+                if this.writing.progress.book.as_ref() == Some(&id) {
+                    this.writing.progress.book = Some(new.clone());
+                }
+                let moved = |item: &BinderRef| {
+                    (item == &BinderRef::Section(id.clone())).then(|| BinderRef::Section(new.clone()))
+                };
+                if let Some(open) = &mut this.pane.open
+                    && let Some(target) = moved(&open.target)
+                {
+                    open.target = target;
+                }
+                this.documents_moved(moved);
+                this.structure_changed(cx);
+                this.select_in_binder(&BinderRef::Section(new), cx);
+                Ok(())
+            },
+            window,
+            cx,
+        );
     }
 
     /// Ask whether to delete a section, saying what becomes of what it holds.
@@ -203,25 +222,15 @@ impl Workspace {
             }
         }
         let heading = format!("Delete the {word} “{}”?", section.title);
-        let this = cx.entity().downgrade();
-        window.open_alert_dialog(cx, move |alert, _, _| {
-            let (this, id) = (this.clone(), id.clone());
-            alert.confirm().title(heading.clone()).description(description.clone()).ok_text("Delete").on_ok(
-                move |_, _, cx| {
-                    this.update(cx, |this, cx| {
-                        let Some(change) = this.commit_before_deleting(&BinderRef::Section(id.clone()), cx) else { return };
-                        match this.project.delete_section(&id) {
-                            Ok(_) => {
-                                this.structure_changed(cx);
-                                this.record_change(change, cx);
-                            }
-                            Err(e) => this.report_error(e, cx),
-                        }
-                    })
-                    .ok(); // gone with its window
-                    true
-                },
-            )
+        Self::confirm_delete(heading, &description, window, cx, move |ws, _, cx| {
+            let Some(change) = ws.commit_before_deleting(&BinderRef::Section(id.clone()), cx) else { return };
+            match ws.project.delete_section(&id) {
+                Ok(_) => {
+                    ws.structure_changed(cx);
+                    ws.record_change(change, cx);
+                }
+                Err(e) => ws.report_error(e, cx),
+            }
         });
     }
 
@@ -231,7 +240,7 @@ impl Workspace {
         let structure = &self.project.structure;
         let (title, places, current) = match self.target(cx) {
             Some(BinderRef::Scene(id)) => {
-                let lowest = |s: &&longhand_core::structure::Section| self.project.levels().is_lowest(&s.level);
+                let lowest = |s: &&Section| self.project.levels().is_lowest(&s.level);
                 let places = structure.sections.iter().filter(lowest).map(|s| Some(s.id.clone())).collect();
                 (self.scene_title(&id), places, structure.section_of(&id).map(|s| Some(s.id.clone())))
             }

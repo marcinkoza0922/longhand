@@ -2,6 +2,7 @@
 //! `Render` that puts them together.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -49,6 +50,62 @@ impl Colors {
 // ---- Rendering ------------------------------------------------------------
 
 impl BottomPanel {
+    /// The same list and comparison keep their selection and scroll offsets
+    /// when the sidebars leave too little space to show both at once.
+    pub(super) fn comparison(
+        &self,
+        list: impl IntoElement,
+        detail: AnyElement,
+        position: (usize, usize),
+        c: Colors,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let content = div()
+            .id("comparison")
+            .debug_selector(|| "comparison".into())
+            .size_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.detail_scroll)
+            .child(detail)
+            .vertical_scrollbar(&self.detail_scroll);
+        if !self.compact {
+            return h_flex()
+                .size_full()
+                .items_start()
+                .child(div().h_full().w(relative(0.38)).min_w(px(260.)).max_w(px(520.)).border_r_1().border_color(c.border).child(list))
+                .child(div().h_full().flex_1().min_w_0().child(content))
+                .into_any_element();
+        }
+        let (index, len) = position;
+        if self.browsing || len == 0 {
+            return list.into_any_element();
+        }
+        let back = Button::new("back-to-list")
+            .xsmall()
+            .ghost()
+            .label("← Back to list")
+            .tooltip("Show the list (Backspace)")
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.browsing = true;
+                this.focus(window, cx);
+                cx.notify();
+            }));
+        let bar = h_flex()
+            .flex_none()
+            .px_2()
+            .gap_2()
+            .text_xs()
+            .text_color(c.muted)
+            .child(div().debug_selector(|| "back-to-list".into()).child(back))
+            .child(format!("{} of {len}", index + 1))
+            .child(div().flex_1())
+            .when(self.tab == Tab::Review, |bar| {
+                bar.child(Button::new("review-open").xsmall().ghost().label("Open")
+                    .on_click(cx.listener(|this, _, window, cx| this.activate(window, cx))))
+            });
+        v_flex().size_full().child(bar).child(div().flex_1().min_h_0().child(content)).into_any_element()
+    }
+
     fn render_tabs(&self, diagnostics: usize, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let proposals = self.proposal_count();
         let notes = self.review.len() - proposals;
@@ -89,7 +146,7 @@ impl BottomPanel {
             .border_b_1()
             .border_color(c.border)
             .child(tab(Tab::Review, "REVIEW", proposals + notes, cx))
-            .child(tab(Tab::Diagnostics, "SPELLING AND GRAMMAR", diagnostics, cx))
+            .child(tab(Tab::Diagnostics, if self.compact { "SPELLING" } else { "SPELLING AND GRAMMAR" }, diagnostics, cx))
             .child(tab(Tab::History, "HISTORY", 0, cx))
             .child(tab(Tab::Search, "SEARCH", self.search.as_ref().map_or(0, |s| s.read(cx).results().total), cx))
             .child(div().flex_1())
@@ -164,6 +221,15 @@ impl Render for BottomPanel {
             // its fields.
             .when(self.tab != Tab::Search, |this| this.key_context(CONTEXT))
             .track_focus(&self.focus)
+            .when(self.compact && matches!(self.tab, Tab::Review | Tab::History), |panel| {
+                panel.on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                    if event.keystroke.key == "backspace" {
+                        this.browsing = true;
+                        cx.stop_propagation();
+                        cx.notify();
+                    }
+                }))
+            })
             .on_action(cx.listener(Self::on_select_next))
             .on_action(cx.listener(Self::on_select_previous))
             .on_action(cx.listener(Self::on_select_first))

@@ -148,7 +148,7 @@ Pickers find something by name and take you there. They match the same way as th
 |---|---|---|
 | **Go to scene…** | {picker::Scenes} | Scenes, with their chapter |
 | **Go to entry…** | {picker::Entities} | Codex entries, by name or alias ("the Voss girl" finds Mara), with their type |
-| **Go to anything…** | {picker::Everything} | Parts, chapters, scenes, Codex entries and notes |
+| **Go to anything…** | {picker::Everything} | Scenes, sections, Codex entries, notes, research, views, Editorial and manual pages |
 | **Go to recent…** | {picker::Recent} | What you opened recently, most recent first. The item that is open is left out, so pressing it twice goes back and forth between two |
 | **Go to annotation…** | {picker::Annotations} | The open scene's comments and suggestions, open ones first; see [Annotations](annotations.md#comments-and-suggestions) |
 | **Search the manual…** | {picker::Manual} | Every section of this manual, by heading and text; see [Getting help](getting-started.md#getting-help) |
@@ -287,7 +287,8 @@ Every command, with its key in your keymap.
 | **Move scene, section or note to…** | {workspace::MoveTo} |
 | **Split scene here** | {workspace::SplitScene} |
 | **Merge with next scene…** | {workspace::MergeWithNextScene} |
-| **Open to the side** | {workspace::OpenToSide} |
+| **Open selection in other pane** | {workspace::OpenToSide} |
+| **Split pane…** | {workspace::SplitPane} |
 | **Go to the other pane** | {workspace::FocusOtherPane} |
 | **Close pane** | {workspace::ClosePane} |
 | **Back** | {workspace::Back} |
@@ -377,7 +378,7 @@ In a Codex entry, **Go to the fields** ({entity_sheet::FocusFields}) moves from 
 | Command | Key |
 |---|---|
 | **Open item** | {workspace::OpenItem} |
-| **Open to the side** | {workspace::OpenToSide} |
+| **Open selection in other pane** | {workspace::OpenToSide} |
 | **Filter binder** | {workspace::FilterBinder} |
 | **Move item up** | {workspace::MoveItemUp} |
 | **Move item down** | {workspace::MoveItemDown} |
@@ -388,7 +389,7 @@ In a Codex entry, **Go to the fields** ({entity_sheet::FocusFields}) moves from 
 
 ### The corkboard, the outline and the reading page
 
-**Corkboard and outline.** The arrow keys move between the cards or the cells (`h` `j` `k` `l` in Helix and Vim), `Home` and `End` go to the ends (`g g`, and `g e` or `G`), and `Page Up` and `Page Down` move by a page (also `Ctrl+U` and `Ctrl+D`). {workspace::MoveItemUp} and {workspace::MoveItemDown} move the selected scene, and `Delete` deletes it, after asking. `Escape` leaves a field, and from the cards or the rows goes to the binder.
+**Corkboard and outline.** The arrow keys move between the cards or the cells (`h` `j` `k` `l` in Helix and Vim), `Home` and `End` go to the ends (`g g`, and `g e` or `G`), and `Page Up` and `Page Down` move by a page (also `Ctrl+U` and `Ctrl+D`). {workspace::MoveItemUp} and {workspace::MoveItemDown} move the selected scene, and `Delete` deletes it, after asking. {workspace::UndoBinder} undoes the last binder change. In a text field it undoes typing. `Escape` leaves a field, and from the cards or the rows goes to the binder.
 
 **Reading.** The same keys scroll, and in the Standard keymap so does `Space`.
 
@@ -402,6 +403,7 @@ In a Codex entry, **Go to the fields** ({entity_sheet::FocusFields}) moves from 
 | **Toggle compact cards on the corkboard** | {manuscript_view::ToggleCompactCards} |
 | **Choose card details** | {manuscript_view::ChooseCardDetails} |
 | **Choose outline columns** | {manuscript_view::ChooseColumns} |
+| **Outline: adjust the selected column** | {manuscript_view::ColumnOptions} |
 | **Outline: sort by the selected column** | {manuscript_view::SortByColumn} |
 | **Reading: next scene** | {manuscript_view::NextScene} |
 | **Reading: previous scene** | {manuscript_view::PreviousScene} |

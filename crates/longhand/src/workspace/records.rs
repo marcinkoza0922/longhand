@@ -2,7 +2,6 @@
 //! (`docs/design/ui/views/README.md`, "Binder"): new, rename, change id, delete,
 //! mark reviewed and the record sheet's Mark up to date, as for entities.
 
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::Provenance;
@@ -232,38 +231,26 @@ impl Workspace {
             RecordKind::Thread => StoryTarget::Thread(id.clone()),
         };
         let description = delete_description(self.project.story_references_to(&target).len(), None);
-        let this = cx.entity().downgrade();
         let item = BinderRef::story(kind, id.clone());
-        window.open_alert_dialog(cx, move |alert, _, _| {
-            let (this, id, item) = (this.clone(), id.clone(), item.clone());
-            alert
-                .confirm()
-                .title(format!("Delete the {} “{title}”?", noun(kind)))
-                .description(description.clone())
-                .ok_text("Delete")
-                .on_ok(move |_, _, cx| {
-                    this.update(cx, |this, cx| {
-                        let Some(change) = this.commit_before_deleting(&item, cx) else { return };
-                        if this.is_open(&item) {
-                            this.close_open(cx);
-                        }
-                        let deleted = match kind {
-                            RecordKind::Event => this.project.delete_record::<Event>(&id),
-                            RecordKind::Fact => this.project.delete_record::<Fact>(&id),
-                            RecordKind::Thread => this.project.delete_record::<Thread>(&id),
-                        };
-                        match deleted {
-                            Ok(()) => {
-                                this.story_changed(cx);
-                                this.schedule_commit(cx);
-                                this.record_change(change, cx);
-                            }
-                            Err(e) => this.report_error(e, cx),
-                        }
-                    })
-                    .ok();
-                    true
-                })
+        let heading = format!("Delete the {} “{title}”?", noun(kind));
+        Self::confirm_delete(heading, &description, window, cx, move |ws, _, cx| {
+            let Some(change) = ws.commit_before_deleting(&item, cx) else { return };
+            if ws.is_open(&item) {
+                ws.close_open(cx);
+            }
+            let deleted = match kind {
+                RecordKind::Event => ws.project.delete_record::<Event>(&id),
+                RecordKind::Fact => ws.project.delete_record::<Fact>(&id),
+                RecordKind::Thread => ws.project.delete_record::<Thread>(&id),
+            };
+            match deleted {
+                Ok(()) => {
+                    ws.story_changed(cx);
+                    ws.schedule_commit(cx);
+                    ws.record_change(change, cx);
+                }
+                Err(e) => ws.report_error(e, cx),
+            }
         });
     }
 
@@ -356,33 +343,21 @@ impl Workspace {
                 " It's the default calendar: until longhand.toml names another, dates are read as Gregorian.",
             ),
         );
-        let this = cx.entity().downgrade();
-        window.open_alert_dialog(cx, move |alert, _, _| {
-            let (this, id) = (this.clone(), id.clone());
-            alert
-                .confirm()
-                .title(format!("Delete the calendar “{name}”?"))
-                .description(description.clone())
-                .ok_text("Delete")
-                .on_ok(move |_, _, cx| {
-                    this.update(cx, |this, cx| {
-                        let item = BinderRef::Calendar(id.clone());
-                        let Some(change) = this.commit_before_deleting(&item, cx) else { return };
-                        if this.is_open(&item) {
-                            this.close_open(cx);
-                        }
-                        match this.project.delete_calendar(&id) {
-                            Ok(()) => {
-                                this.story_changed(cx);
-                                this.schedule_commit(cx);
-                                this.record_change(change, cx);
-                            }
-                            Err(e) => this.report_error(e, cx),
-                        }
-                    })
-                    .ok();
-                    true
-                })
+        let heading = format!("Delete the calendar “{name}”?");
+        Self::confirm_delete(heading, &description, window, cx, move |ws, _, cx| {
+            let item = BinderRef::Calendar(id.clone());
+            let Some(change) = ws.commit_before_deleting(&item, cx) else { return };
+            if ws.is_open(&item) {
+                ws.close_open(cx);
+            }
+            match ws.project.delete_calendar(&id) {
+                Ok(()) => {
+                    ws.story_changed(cx);
+                    ws.schedule_commit(cx);
+                    ws.record_change(change, cx);
+                }
+                Err(e) => ws.report_error(e, cx),
+            }
         });
     }
 }
@@ -390,9 +365,7 @@ impl Workspace {
 /// What a delete dialog says: the file goes, history keeps it, and how many
 /// references are left pointing nowhere.
 pub(super) fn delete_description(references: usize, extra: Option<&str>) -> String {
-    let mut description = "Its file is removed from the project folder. A snapshot is committed first, \
-                           so it stays in the project's history and can be restored."
-        .to_owned();
+    let mut description = "Longhand saves the file in project history before removing it.".to_owned();
     match references {
         0 => {}
         1 => description.push_str(" One reference to it is left in place and will point nowhere."),

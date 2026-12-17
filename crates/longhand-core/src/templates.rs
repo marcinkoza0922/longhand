@@ -31,6 +31,28 @@ pub enum Heading {
     Hidden,
 }
 
+/// How to print a chapter's position and suggest its initial binder title.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NumberStyle {
+    #[default]
+    Decimal,
+    Roman,
+}
+
+impl NumberStyle {
+    fn is_decimal(&self) -> bool {
+        *self == Self::Decimal
+    }
+
+    pub fn format(self, number: usize) -> String {
+        match self {
+            Self::Decimal => number.to_string(),
+            Self::Roman => crate::text::roman(number).unwrap_or_else(|| number.to_string()),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Template {
@@ -41,6 +63,8 @@ pub struct Template {
     pub marker: Option<String>,
     #[serde(skip_serializing_if = "is_title")]
     pub heading: Heading,
+    #[serde(skip_serializing_if = "NumberStyle::is_decimal")]
+    pub number_style: NumberStyle,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub custom: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -63,6 +87,7 @@ impl Default for Template {
             name: "Default".into(),
             marker: None,
             heading: Heading::Title,
+            number_style: NumberStyle::Decimal,
             custom: String::new(),
             style: None,
             first_scene: None,
@@ -72,21 +97,26 @@ impl Default for Template {
 }
 
 impl Template {
+    pub fn chapter_title(&self, level: &str, number: usize) -> String {
+        format!("{level} {}", self.number_style.format(number))
+    }
+
     /// Expand just the fields in the pattern. A title or name containing
     /// another field is literal text, including in Typst and Markdown.
     pub fn heading_text(&self, number: usize, title: &str, pov: &str) -> String {
         match self.heading {
             Heading::Title => title.to_owned(),
-            Heading::Number => number.to_string(),
-            Heading::Both => format!("{number}\n{title}"),
+            Heading::Number => self.number_style.format(number),
+            Heading::Both => format!("{}\n{title}", self.number_style.format(number)),
             Heading::Hidden => String::new(),
             Heading::Custom => {
+                let number = self.number_style.format(number);
                 let mut out = String::new();
                 let mut rest = self.custom.as_str();
                 while let Some((prefix, tail)) = rest.split_once('{') {
                     out.push_str(prefix);
                     if let Some(end) = tail.strip_prefix("number}") {
-                        out.push_str(&number.to_string());
+                        out.push_str(&number);
                         rest = end;
                     } else if let Some(end) = tail.strip_prefix("title}") {
                         out.push_str(title);

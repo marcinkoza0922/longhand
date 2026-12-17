@@ -144,6 +144,7 @@ context = "Binder > Input"
 [section.bindings]
 "escape" = "workspace::ClearBinderFilter"
 "down" = "workspace::FocusBinder"
+"ctrl-enter" = "workspace::OpenToSide"
 
 [[section]]
 # Open a place to the side, or ask for a new type in the New entry picker.
@@ -234,6 +235,12 @@ context = "Inspector > Input"
 
 [section.bindings]
 "escape" = "workspace::FocusEditor"
+
+[[section]]
+context = "InspectorValue > Input"
+
+[section.bindings]
+"escape" = "inspector::CancelValue"
 
 [[section]]
 # The bottom panel: move through the list, open the selected row, switch
@@ -327,6 +334,7 @@ context = "Corkboard"
 "space" = "manuscript_view::EditSelected"
 "alt-up" = "workspace::MoveItemUp"
 "alt-down" = "workspace::MoveItemDown"
+"ctrl-z" = "workspace::UndoBinder"
 "delete" = "workspace::DeleteItem"
 "escape" = "workspace::FocusBinder"
 
@@ -339,6 +347,7 @@ context = "Outline"
 "f" = "manuscript_view::FilterScenes"
 "shift-f" = "manuscript_view::ClearFilters"
 "c" = "manuscript_view::ChooseColumns"
+"shift-c" = "manuscript_view::ColumnOptions"
 "t" = "manuscript_view::ToggleThreadLegend"
 "up" = "manuscript_view::MoveUp"
 "down" = "manuscript_view::MoveDown"
@@ -353,6 +362,7 @@ context = "Outline"
 "space" = "manuscript_view::EditSelected"
 "alt-up" = "workspace::MoveItemUp"
 "alt-down" = "workspace::MoveItemDown"
+"ctrl-z" = "workspace::UndoBinder"
 "delete" = "workspace::DeleteItem"
 "s" = "manuscript_view::SortByColumn"
 "escape" = "workspace::FocusBinder"

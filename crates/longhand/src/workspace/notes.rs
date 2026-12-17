@@ -96,6 +96,7 @@ impl Workspace {
                 let template = meta.template.clone();
                 let sheet = cx.new(|cx| {
                     let mut sheet = EntitySheet::new(fields, &prose, ty, cards, window, cx);
+                    sheet.update_targets(&self.project, cx);
                     sheet.show_as_note(template);
                     sheet
                 });
@@ -160,6 +161,7 @@ impl Workspace {
             EntitySheetEvent::Changed => self.schedule_save(window, cx),
             EntitySheetEvent::SelectionChanged => cx.notify(),
             EntitySheetEvent::OpenEntity { id, to_side } => self.open_linked(id, *to_side, window, cx),
+            EntitySheetEvent::OpenManuscript(item) => self.go_to(item.clone(), false, window, cx),
             EntitySheetEvent::Create(create) => self.create_for(create, window, cx),
             EntitySheetEvent::AddAlias(id, name) => self.add_alias(id, name, window, cx),
             EntitySheetEvent::AddToDictionary(word) => self.add_to_dictionary(word, cx),
@@ -174,7 +176,10 @@ impl Workspace {
         let (links, cards) = (self.links(None), self.cards.clone());
         note.body(cx).update(cx, |body, cx| body.set_links(Some(links), cx));
         if let NoteDoc::Fields { sheet, .. } = note {
-            sheet.update(cx, |sheet, cx| sheet.set_cards(cards, cx));
+            sheet.update(cx, |sheet, cx| {
+                sheet.set_cards(cards, cx);
+                sheet.update_targets(&self.project, cx);
+            });
         }
     }
 
@@ -183,19 +188,15 @@ impl Workspace {
     /// The note or folder the binder has selected, or, with nothing
     /// selected, the open note.
     pub(super) fn selected_in_notes(&self, cx: &App) -> Option<BinderRef> {
-        let item = match self.binder.read(cx).selected_item() {
-            Some(row) => BinderRef::parse(&row.id),
-            None => self.pane.open.as_ref().map(|open| open.target.clone()),
-        };
+        let item = self.target(cx);
         item.filter(|item| matches!(item, BinderRef::Note(_) | BinderRef::NoteFolder(_)))
     }
 
-    /// The note the commands for one apply to: the selected one, or the one
-    /// that is open.
+    /// The note the commands for one apply to.
     pub(super) fn target_note(&self, cx: &App) -> Option<NotePath> {
         match self.selected_in_notes(cx) {
             Some(BinderRef::Note(path)) => Some(path),
-            _ => self.pane.open.as_ref().and_then(|open| open.note_path().cloned()),
+            _ => None,
         }
     }
 

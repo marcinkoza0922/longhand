@@ -2,10 +2,10 @@
 
 use gpui_kit::*;
 
+use super::super::dropdown::{Dropdown, Host, Row};
 use super::Corkboard;
 use crate::binder::BinderRef;
 use crate::manuscript::model::SceneRow;
-use crate::picker::{Picker, PickerItem};
 use crate::story::StoryEvent;
 
 pub(super) fn stored(state: &toml::Table, key: &str) -> Vec<String> {
@@ -23,65 +23,65 @@ impl Corkboard {
         if self.compact { &self.compact_details } else { &self.details }
     }
 
-    pub(super) fn pick_details(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let mut items = Vec::new();
-        let mut choices = Vec::new();
-        let details = self.details();
-        let compact = self.compact;
+    pub(super) fn details_menu(&self, menu: &Dropdown, cx: &mut Context<Self>) -> AnyElement {
+        let mut rows = Vec::new();
         let field = |id: &str| self.manuscript.fields.iter().find(|f| f.id == id && f.scene);
-        let shown: Vec<_> = details.iter().filter(|id| field(id).is_some()).cloned().collect();
+        let shown: Vec<_> = self.details().iter().filter(|id| field(id).is_some()).cloned().collect();
         for question in self.manuscript.fields.iter().filter(|f| f.scene) {
             let mut next = shown.clone();
-            let action = if shown.contains(&question.id) {
+            let active = shown.contains(&question.id);
+            if active {
                 next.retain(|id| id != &question.id);
-                "Hide"
             } else {
                 next.push(question.id.clone());
-                "Show"
-            };
-            items.push(PickerItem::new(question.name.clone()).detail(action));
-            choices.push(next);
+            }
+            let mut row = Row::new(question.name.clone(), next).checked(active);
+            if let Some(index) = shown.iter().position(|id| id == &question.id) {
+                row.hint = (index + 1).to_string();
+            }
+            rows.push(row);
         }
+        let mut first = true;
         for (index, id) in shown.iter().enumerate() {
             let Some(question) = field(id) else { continue };
             for (direction, dest) in [("up", index.checked_sub(1)), ("down", index.checked_add(1))] {
                 let Some(dest) = dest.filter(|dest| *dest < shown.len()) else { continue };
                 let mut next = shown.clone();
                 next.swap(index, dest);
-                items.push(PickerItem::new(format!("Move {} {direction}", question.name)));
-                choices.push(next);
+                let mut row = Row::new(format!("Move {} {direction}", question.name), next);
+                row.separator = first;
+                first = false;
+                rows.push(row);
             }
         }
-        let title = if items.is_empty() {
-            "Add a scene field in Project settings › Fields"
-        } else if compact {
-            "Choose details for compact cards…"
-        } else {
-            "Choose details for regular cards…"
-        };
-        let view = cx.entity().downgrade();
-        Picker::open(
-            title,
-            items,
-            move |ix, _, cx| {
-                let Some(next) = choices.get(ix) else { return };
-                view.update(cx, |this, cx| {
-                    if compact {
-                        this.compact_details.clone_from(next);
-                    } else {
-                        this.details.clone_from(next);
-                    }
-                    this.list.remeasure();
-                    this.scroll_to_selection();
-                    cx.emit(StoryEvent::StateChanged);
-                    cx.notify();
-                })
-                .ok(); // Window closed.
+        if rows.is_empty() {
+            return menu.render(
+                Some("Add scene fields under Schemas".into()),
+                vec![Row::new("Open project settings", ())],
+                |this, (), window, cx| {
+                    this.dismiss(window, cx);
+                    window.dispatch_action(Box::new(crate::workspace::ManageSchemas), cx);
+                },
+                cx,
+            );
+        }
+        let title = if self.compact { "Compact card details" } else { "Regular card details" };
+        menu.render(
+            Some(title.into()),
+            rows,
+            |this, next, _, cx| {
+                if this.compact {
+                    this.compact_details = next;
+                } else {
+                    this.details = next;
+                }
+                this.list.remeasure();
+                this.scroll_to_selection();
+                cx.emit(StoryEvent::StateChanged);
+                cx.notify();
             },
-            window,
             cx,
         )
-        .update(cx, |picker, _| picker.set_help("planning.md#the-corkboard"));
     }
 
     pub(super) fn render_details(&self, scene: &SceneRow, cx: &mut Context<Self>) -> Vec<AnyElement> {

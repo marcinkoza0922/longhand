@@ -108,6 +108,8 @@ fn editorial_guidance_is_read_only_and_current() {
     assert!(instructions.contains("misremembers dates"));
     assert!(!instructions.contains("harbourmaster"));
     assert_eq!(h.ok("get_style_sheet", json!({})), "**One word** for harbourmaster.");
+    let matches = h.ok("search", json!({ "query": "harbourmaster", "scope": "editorial" }));
+    assert!(matches.contains("editorial `editorial/style.md`"), "{matches}");
     assert!(h.err("get_style_sheet", json!({"path": "AGENTS.md"})).contains("takes no arguments"));
     std::fs::write(dir.join("instructions.md"), "Dates are reliable now.").unwrap();
     assert!(h.ok("project_info", json!({})).contains("Dates are reliable now."));

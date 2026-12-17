@@ -14,6 +14,7 @@ pub const PLACES: &[(&[&str], &str)] = &[
     (&["EntitySheet"], "in an entry"),
     (&["Binder", "Input"], "in the binder's filter"),
     (&["Binder"], "in the binder"),
+    (&["InspectorValue"], "in the inspector's goal and time fields"),
     (&["Inspector", "Input"], "in the inspector's fields"),
     (&["Inspector"], "in the inspector"),
     (&["SearchResults"], "in Find in Project's results"),

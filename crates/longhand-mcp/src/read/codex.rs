@@ -168,7 +168,8 @@ pub fn describe_field(field: &FieldDef) -> String {
     let mut out = format!("`{}` ({}", field.key, field.kind.key());
     match field.kind {
         FieldKind::Enum => {
-            write!(out, ": one of {}", field.options.join(", ")).ok();
+            let count = if field.multiple { "a list from" } else { "one of" };
+            write!(out, ": {count} {}", field.options.join(", ")).ok();
         }
         FieldKind::Ref => {
             match &field.to {
@@ -183,10 +184,28 @@ pub fn describe_field(field: &FieldDef) -> String {
         }
         FieldKind::List => out.push_str(": a list of strings"),
         FieldKind::Date => out.push_str(": a string such as \"1182-03-14\""),
-        FieldKind::Number => out.push_str(": a number"),
+        FieldKind::Number => {
+            out.push_str(": a number");
+            if let Some(min) = field.min {
+                write!(out, ", min {min}").ok();
+            }
+            if let Some(max) = field.max {
+                write!(out, ", max {max}").ok();
+            }
+        }
+        FieldKind::Bool => out.push_str(": true or false"),
+        FieldKind::Scene | FieldKind::Section => {
+            if let Some(level) = &field.to {
+                write!(out, " at level {level}").ok();
+            }
+            out.push_str(if field.multiple { ": a list of ids" } else { ": one id" });
+        }
         FieldKind::Text | FieldKind::Longtext => {}
     }
     out.push(')');
+    if !field.name.is_empty() {
+        write!(out, " {}", one_line(&field.name)).ok();
+    }
     if !field.help.trim().is_empty() {
         write!(out, ": {}", one_line(&field.help)).ok();
     }

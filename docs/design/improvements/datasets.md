@@ -87,6 +87,12 @@ a table over saved files. Choose a section level or Codex type to expose
 its custom columns. A new query or a project change cancels the previous
 preview. A calculation over a list requires an explicit `expand` key.
 
+**Columns** shows the effective selection as checkboxes. An empty list
+in the saved query selects the first 64 available columns, or all grouping
+keys for an aggregate. Turning one off keeps the remaining columns in
+display order. Keep at least one available key checked and always show
+the calculated value. A total without grouping has no keys to choose.
+
 The MCP request uses the same keys as the example. `scope` accepts
 `current-book`, `project` and `unplaced`. Supply `book` for a particular
 manuscript, `level` for a section type or `entry_type` for a Codex type.

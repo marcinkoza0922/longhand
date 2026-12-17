@@ -79,8 +79,8 @@ group: main
   in that group. **Move to group…** moves the selected entry, and can make
   the group; filtering matches group names too.
 - **On the sheet**, the group is a drop-down beside the type, shown when
-  the type has groups. **In the type editor**, Groups is a list above
-  Fields: add, rename, reorder, remove. Removing a group doesn't touch
+  the type has groups. **Project settings › Schemas › Type details…**
+  offers adding, renaming, reordering and removing groups. Removing a group doesn't touch
   the sheets, as removing a field doesn't: its entries are listed without
   one, and are back in it if it returns.
 - **Agents**: `upsert_entity` takes `group` (an id the type has),
@@ -112,7 +112,7 @@ opened with its Codex seemingly empty.
 
 ## Type icons
 
-The type editor's icon button shows the current binder icon and its name.
+The icon button in Type details shows the current binder icon and its name.
 It opens a grid of bundled Lucide icons with a name search. The first row
 offers people, places, ships, swords and books. Enter selects the highlighted
 icon. **Use general icon** removes the choice. An unknown name stays in the

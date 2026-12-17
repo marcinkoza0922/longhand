@@ -49,16 +49,27 @@ Give it a singular name, such as “Ship”. Escape returns to the same search.
 You can also type a new name straight into the search and choose the row
 that creates it. Either way, Longhand then asks for the name of the first entry.
 
-To define a type on its own, choose **Story Tools › New Type…**, run
-**New type…** from the command palette or right-click a type in the binder. The
-new type starts with an **aliases** list and a **summary** field, and opens
-in the type editor.
+To define a type on its own, open **Project settings › Schemas** and choose
+**+ New type…** in the Codex row. You can also use **Story Tools › New Type…**
+or right-click a type in the binder. The new type starts with an **aliases**
+list and a **summary** field. Longhand opens its schema.
 
 ### The type editor
 <!-- keywords: field types, template, schema -->
 
-To change a type, select it in the binder and press Enter, or run **Edit
-type** with one of its entries selected or open. The editor shows:
+Open **Project settings › Schemas** and choose a Codex type, including
+one with no entries. You can also right-click **Characters** or a character
+and choose **Edit character schema…**. Pressing Enter on a type or running
+**Edit type** on an entry opens the same page.
+
+Choose **Add field** or **Edit**, just as for [manuscript fields](structure.md#planning-fields).
+Give the field a **Name** and choose its **Kind**. Leave **Key** blank
+to derive it from the name. For example, *First appearance* gives
+`first_appearance`. Renaming a field keeps its key and answers.
+**Help** appears under the field on each entry. Try an answer in
+**Preview**, then click **Save field**. Use **Up** and **Down** to reorder.
+
+For the type itself, open **Type details…** and finish with **Save type**.
 
 - **Name**: what the type is called ("Character").
 - **Plural**: the folder under `codex/` that holds its entries
@@ -70,11 +81,6 @@ type** with one of its entries selected or open. The editor shows:
   Enter for the highlighted one. **Use general icon** clears the choice.
   An unknown name stays in the file and shows the general shapes icon.
 - **Groups**: see [Groups](#groups).
-- **Fields**, one row each: the field's **key** (lowercase letters, digits
-  and underscores; shown in the entry as a label, so `first_appearance`
-  reads "First appearance"), its **kind**, the kind's settings, and help
-  text shown under the field in every entry. Buttons beside each row move it
-  up or down or remove it; **Add field** adds one at the end.
 
 The kinds of field:
 
@@ -82,24 +88,26 @@ The kinds of field:
 |---|---|---|
 | Text | one line | |
 | Long text | several lines | |
-| Number | one line; anything else is refused | |
-| Choice | a drop-down of options | the options, comma-separated |
+| Number | one line | optional minimum and maximum |
+| Yes / No | yes, no or unanswered | |
+| Choice | a drop-down or several choices | comma-separated options and **Multiple** |
 | List | one line of comma-separated values | |
-| Reference | another entry, picked by name | the type it must be (or any entry), and **Multiple** for a list of them |
+| Codex reference | another entry, picked by name | optional type and **Multiple** |
+| Scene reference | a scene | **Multiple** |
+| Section reference | a chapter, part or other section | optional level and **Multiple** |
 | Date | one line: a date such as `2 March 1158` or `1158-03-02`, or chosen with [the button beside it](story.md#choosing-a-date) | |
 
-A **Reference** with **Multiple** holds several entries, as a faction's
-members do. The key `aliases` is special: its values are other names the
+A **Codex reference** with **Multiple** holds several entries, as a faction's
+members do. The key `aliases` always takes a list. Its values are other names the
 manuscript uses for the entry, and they are linked like the name.
 
 The keys `id`, `type`, `name`, `group`, `provenance` and `source_hashes`
-belong to every entry and can't be used for fields. Changes save after a
-pause, once the type is valid; until then the editor says what is wrong (a
-field with no key, two fields with the same key, a choice with no options).
-The header says how many entries use the type.
+belong to every entry and can't be used for fields. The editor explains
+problems such as a duplicate key or a choice with no options.
 
-Removing a field from a type doesn't remove its values from entries: they
-show under **Other fields** until you put the field back.
+**Remove…** shows which answers are affected. Longhand keeps them
+under **Other fields**. Restore the field with the same key and kind to
+edit those answers again.
 
 ### Groups
 <!-- keywords: main characters, supporting characters, minor characters, subfolders, organise, organize, sort -->
@@ -107,7 +115,7 @@ show under **Other fields** until you put the field back.
 A type's entries can be in groups, which the binder lists under the type.
 In a new novel, characters have three: **Main**, **Supporting** and
 **Minor**. Rename or remove them, or give any type groups of its own, in
-the type editor's **Groups** list: **Add group** adds one, and the buttons
+**Type details… › Groups**. **Add group** adds one, and the buttons
 beside each move it up or down or remove it. The binder shows groups in
 that order. For characters with no groups, **Add the default groups** puts
 the three back.
@@ -223,7 +231,7 @@ the binder:
 
 - **Rename…** ({workspace::RenameItem}) on an entry puts the cursor in its
   name if it is open, and otherwise asks for the new name. On a type, it
-  opens the type editor, where the name is.
+  opens **Type details…**, where the name is.
 - **Change ID…** ({workspace::ChangeItemId}) changes the entry's ID, which
   is also its file name. Everything that refers to it is updated: scenes'
   point-of-view, reference fields of other entries, links in the manuscript,

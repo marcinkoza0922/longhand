@@ -113,6 +113,15 @@ fn the_manuscript_row_opens_the_view_shown_last(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn card_details_leads_to_settings_before_the_first_field(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.keys("ctrl-alt-v c d");
+    assert!(novel.drawn("planning-choice-Open project settings"));
+    novel.keys("enter");
+    assert!(novel.drawn("settings-page-Schemas"));
+}
+
+#[gpui::test]
 fn moves_between_cards_and_opens_one(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.keys("ctrl-alt-v c right");
@@ -213,18 +222,52 @@ fn clearing_the_title_in_the_outline_or_rename_dialog_restores_the_opening(cx: &
 #[gpui::test]
 fn edits_the_outlines_cells(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
+    // GPUI delivers the input's blur event only in an active window.
+    novel.cx.update(|window, _| window.activate_window());
+    novel.cx.run_until_parked();
     novel.keys("ctrl-alt-v o down space");
     novel.type_text("The quay");
-    novel.keys("enter right space down enter");
+    let status = novel.meta("harbour").status;
+    novel.keys("enter right space enter");
     assert_eq!(novel.meta("harbour").title, "The quay");
+    assert_eq!(novel.meta("harbour").status, status, "Enter accepts the current status");
+    novel.keys("space down enter");
     assert_ne!(novel.meta("harbour").status, SceneStatus::default(), "picked from the list");
     novel.keys("right right right space");
     novel.type_text("x12");
     assert!(novel.meta("harbour").goal_words.is_none(), "not a number");
     novel.keys("backspace backspace backspace");
     novel.type_text("1,200");
-    novel.keys("escape");
+    novel.keys("enter");
     assert_eq!(novel.meta("harbour").goal_words, Some(1200));
+    novel.keys("space 2 0");
+    assert_eq!(novel.meta("harbour").goal_words, Some(1200), "a save ignores incomplete edits");
+    novel.keys("x enter");
+    assert_eq!(novel.meta("harbour").goal_words, Some(1200));
+    novel.keys("backspace tab");
+    assert_eq!(novel.meta("harbour").goal_words, Some(20), "Enter kept the invalid draft editable");
+    novel.keys("left space 2 0 x ctrl-1");
+    assert!(!novel.drawn("outline-edit-harbour-Goal"));
+    assert_eq!(novel.meta("harbour").goal_words, Some(20));
+    novel.keys("ctrl-2");
+    assert_eq!(novel.selected(), Some(scene("harbour")));
+    novel.keys("left left left left space");
+    assert!(novel.drawn("outline-edit-harbour-Title"));
+    novel.type_text("An accidental change");
+    novel.keys("escape");
+    assert!(!novel.drawn("outline-edit-harbour-Title"));
+    assert_eq!(novel.meta("harbour").title, "The quay");
+}
+
+#[gpui::test]
+fn explicit_save_commits_an_outline_cell(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.keys("ctrl-alt-v o down space");
+    assert!(novel.drawn("outline-edit-harbour-Title"));
+    novel.type_text("A new title");
+    novel.keys("ctrl-s");
+    assert!(!novel.drawn("outline-edit-harbour-Title"));
+    assert_eq!(novel.meta("harbour").title, "A new title");
     assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Outline)));
 }
 
@@ -258,11 +301,37 @@ fn the_inspector_and_the_views_show_the_same(cx: &mut TestAppContext) {
 fn deleting_a_card_selects_the_next(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.keys("ctrl-alt-v c right delete");
+    assert_eq!(novel.order(), ["untitled-scene", "harbour", "storm"]);
+    novel.keys("enter");
     assert_eq!(novel.order(), ["untitled-scene", "storm"]);
     assert_eq!(novel.selected(), Some(scene("storm")));
     novel.click("undo-binder");
     assert_eq!(novel.order(), ["untitled-scene", "harbour", "storm"]);
     assert_eq!(novel.selected(), Some(scene("harbour")));
+}
+
+#[gpui::test]
+fn planning_views_confirm_and_undo_with_the_keyboard(cx: &mut TestAppContext) {
+    use gpui_kit::component::WindowExt as _;
+
+    let mut novel = setup(cx);
+    let original = novel.order();
+    for keys in ["ctrl-alt-v c right", "ctrl-alt-v o home down"] {
+        novel.keys(keys);
+        assert_eq!(novel.selected(), Some(scene("harbour")));
+        novel.keys("delete");
+        assert!(novel.cx.update(|w, cx| w.has_active_dialog(cx)), "{keys}");
+        novel.keys("escape");
+        assert_eq!(novel.order(), original);
+        assert_eq!(novel.selected(), Some(scene("harbour")));
+        novel.keys("delete");
+        assert!(novel.cx.update(|w, cx| w.has_active_dialog(cx)), "{keys} after cancelling");
+        novel.keys("enter");
+        assert_eq!(novel.order(), ["untitled-scene", "storm"], "{keys}");
+        novel.keys("ctrl-z");
+        assert_eq!(novel.order(), original);
+        assert_eq!(novel.selected(), Some(scene("harbour")));
+    }
 }
 
 #[gpui::test]

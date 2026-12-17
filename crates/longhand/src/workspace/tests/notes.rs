@@ -148,6 +148,9 @@ fn the_section_is_last_under_a_divider(cx: &mut TestAppContext) {
     filter("ship", cx);
     let found = ["group:notes", "note-folder:Act two", "note-folder:Act two/Deep", "note:Act two/Deep/Ship.md"];
     assert_eq!(rows(&workspace, cx), found);
+    assert_ne!(open_id(&workspace, cx), "note:Act two/Deep/Ship.md", "typing filters without navigating");
+    cx.simulate_keystrokes("enter enter");
+    cx.run_until_parked();
     assert_eq!(open_id(&workspace, cx), "note:Act two/Deep/Ship.md", "the first match, not the folders");
     select(&workspace, &note("b.md"), cx);
     cx.simulate_keystrokes("ctrl-1 ctrl-f escape");

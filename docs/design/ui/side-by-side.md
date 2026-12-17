@@ -15,9 +15,10 @@ do their work.
 - **A document is in one pane at a time.** Opening one that is in the other
   pane goes there. Moving through the binder with the arrows doesn't: what is
   in sight already stays where it is, until Enter.
-- With two, each has a header: its document's title (muted in the pane that
-  doesn't lead), "Not saved" if its edits couldn't be, and a button to close
-  it. One pane has no header.
+- Every pane has a header with its title and the three manuscript views.
+  The active pane has Back and Forward. With one pane, **Split pane** opens
+  a menu. With two, each has a close button and the inactive title is muted.
+  Unsaved work is marked in its pane.
 
 ## Ways in and out
 
@@ -28,30 +29,36 @@ do their work.
 | Go to the other pane | `F6` | the same, or `Ctrl+W w` |
 | Close pane | `Ctrl+W` | `Ctrl+W q` or `Ctrl+W c` |
 
-- The binder's menu starts with Open to the side on every row that opens, and
-  the editor's has it on a name. `Ctrl` with a click does it on a name's card
-  and in a picker. Pickers of places to go say so under the list.
-- **Open to the side on the open document** moves it there, and this pane goes
-  back to where the writer was before. That is also what happens from the
-  binder's menu, since a right-click selects the row first. With nowhere to go
-  back to, a message says so.
+- **Split pane** offers Corkboard, Outline, Style sheet and a searchable
+  document list. The original document stays on the left. View › Split
+  Pane and the palette open the list directly. When both panes are in use
+  the list names the destination pane.
+- Right-clicking in the binder leaves the current page alone. **Open in
+  right pane** or **Open in left pane** acts on that row. On the current
+  document, choose a companion. For a binder preview reached with arrow
+  keys, Ctrl+Enter restores the previous page alongside the preview when
+  available. Ctrl-click on a name's card or a picker item opens it beside
+  the page too.
 - Closing a pane keeps its document as it was left, like going to another.
 
 ## Room for both
 
 - The line between them can be dragged; the left one's share is kept.
 - Two panes take 320 px each before the binder and the inspector get more than
-  their least width. A window without room for that shows the pane that leads,
-  and the other is back when there is room.
+  their least width. A narrower window shows the pane that leads and both
+  titles as switch buttons. **Show side by side** temporarily collapses
+  sidebars if that lets both fit. The normal layout returns when the window
+  widens, a pane closes or the writer brings back a sidebar.
 - Focus mode shows the pane that leads.
 - Both panes are in the UI state (`beside`, `lead_right`, `pane_split`).
 
 ## How it works
 
 `workspace/pane.rs`. The rest of the workspace deals with one pane, the one
-that leads (`Workspace::pane`); going to the other swaps them. The document
-beside is always saved, since the lead is saved before it is left, so it
-needs no attention while the writer types. When the project changes it is
+that leads (`Workspace::pane`). Going to the other swaps them. Draft prose
+is saved on switching panes. Editorial drafts stay unsaved through F6 and
+ask to Save, Keep editing or Discard before leaving the document.
+When the project changes the other pane is
 marked, and before the next frame it gets what changed around it (links,
 cards, marks), or opens anew if its own text did.
 

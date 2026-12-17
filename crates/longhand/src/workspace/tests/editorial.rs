@@ -118,3 +118,118 @@ fn checked_concern_uses_the_writers_selection(cx: &mut TestAppContext) {
         assert_eq!(finding.passages[0].quote, "Trojan horse");
     });
 }
+
+fn dialog_open(cx: &mut VisualTestContext) -> bool {
+    cx.update(gpui_kit::component::WindowExt::has_active_dialog)
+}
+
+#[gpui::test]
+fn guidance_opens_as_a_document_and_repeated_escape_keeps_the_draft(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    cx.simulate_input("From the quay.");
+    cx.dispatch_action(OpenStyleSheet);
+    cx.run_until_parked();
+    assert!(!dialog_open(cx));
+    cx.simulate_input("harbourmaster");
+    cx.simulate_keystrokes("escape escape");
+    cx.run_until_parked();
+    assert!(!root.join("editorial").exists());
+    cx.dispatch_action(OpenStandingInstructions);
+    cx.run_until_parked();
+    assert!(dialog_open(cx));
+    cx.simulate_keystrokes("escape escape");
+    cx.run_until_parked();
+    assert!(!dialog_open(cx));
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    let path = root.join("editorial/style.md");
+    assert_eq!(fs::read_to_string(&path).unwrap(), "harbourmaster");
+    assert!(cx.debug_bounds("guide-save").is_some());
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("harbour master");
+    cx.simulate_keystrokes("ctrl-enter alt-left");
+    cx.run_until_parked();
+    assert_eq!(fs::read_to_string(path).unwrap(), "harbour master");
+    assert_eq!(super::editor_text(&ws, cx), "From the quay.");
+    cx.simulate_keystrokes("alt-right");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("guide-save").is_some());
+}
+
+#[gpui::test]
+fn a_draft_in_the_other_pane_blocks_project_close_until_saved(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    let style = crate::binder::BinderRef::parse("editorial:style").unwrap();
+    ws.update_in(cx, |ws, w, cx| ws.open_to_side(style, w, cx));
+    cx.run_until_parked();
+    cx.simulate_input("Style note");
+    cx.simulate_keystrokes("f6");
+    cx.run_until_parked();
+    assert!(!ws.update(cx, |ws, cx| ws.save_all_to_leave(cx)));
+    assert!(!root.join("editorial").exists());
+    cx.dispatch_action(OpenStandingInstructions);
+    cx.run_until_parked();
+    assert!(dialog_open(cx));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(fs::read_to_string(root.join("editorial/style.md")).unwrap(), "Style note");
+    assert!(ws.update(cx, |ws, cx| ws.save_all_to_leave(cx)));
+    ws.read_with(cx, |ws, _| assert_eq!(ws.pane.target().unwrap().id(), "editorial:standing"));
+}
+
+#[gpui::test]
+fn discard_is_explicit_and_leaves_an_absent_file_absent(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    cx.dispatch_action(OpenStyleSheet);
+    cx.run_until_parked();
+    cx.simulate_input("Not ready.");
+    cx.dispatch_action(OpenStandingInstructions);
+    press("editorial-discard", cx);
+    assert!(!root.join("editorial").exists());
+    ws.read_with(cx, |ws, _| assert_eq!(ws.pane.target().unwrap().id(), "editorial:standing"));
+}
+
+#[gpui::test]
+fn a_stale_selection_cannot_become_a_finding(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    cx.simulate_input("The Trojan horse.");
+    super::select(&ws, 4..16, cx);
+    cx.dispatch_action(crate::workspace::checks::OpenEditorialChecks);
+    press("check-example-0", cx);
+    press("check-save", cx);
+    press("check-finding", cx);
+    assert!(dialog_open(cx));
+    let path = root.join(super::SCENE);
+    let text = fs::read_to_string(&path).unwrap();
+    fs::write(path, text.replace("Trojan horse", "wooden horse")).unwrap();
+    cx.simulate_input("An unexpected place name.");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    ws.read_with(cx, |ws, _| {
+        assert!(ws.project.findings().is_empty());
+        assert!(ws.notice.as_deref().is_some_and(|message| message.contains("scene changed")));
+    });
+}
+
+#[gpui::test]
+fn save_failure_cancels_navigation_and_retains_the_unsaved_text(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    cx.dispatch_action(OpenStandingInstructions);
+    cx.run_until_parked();
+    cx.simulate_input("Use a formal tone.");
+    fs::create_dir_all(root.join("editorial")).unwrap();
+    let path = root.join("editorial/instructions.md");
+    fs::write(&path, "Another editor").unwrap();
+    cx.dispatch_action(OpenStyleSheet);
+    cx.run_until_parked();
+    assert!(dialog_open(cx));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("guide-message").is_some());
+    assert_eq!(fs::read_to_string(&path).unwrap(), "Another editor");
+    assert!(!ws.update(cx, |ws, cx| ws.save_all_to_leave(cx)));
+    fs::remove_file(&path).unwrap();
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    assert_eq!(fs::read_to_string(path).unwrap(), "Use a formal tone.");
+}

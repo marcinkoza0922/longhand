@@ -172,6 +172,10 @@ The **History** tab of the bottom panel ({workspace::ShowHistory}) lists
 the project's commits, newest first: when, who, and what. An agent's
 commits carry an **agent** badge.
 
+In a narrow panel the comparison takes the full width. Use **Back to
+list** or `Backspace` to browse and click a commit or press `Enter` to
+see the comparison again. The **Snapshots** menu holds both snapshot commands.
+
 - **This document** lists the commits that changed the open scene, entry,
   type, event, fact, thread, calendar, note or research file. **Whole project** lists every
   commit. Switch with the buttons above the list, or `s` in the panel.
@@ -340,7 +344,7 @@ Longhand refreshes the list and skips symbolic links.
 Select a file for its path and size. For a picture you can see the image,
 its dimensions and whether it serves as a cover. If a cover moves outside Longhand, check
 **Project settings → Export** to select it again. Right-click and choose
-**Open to the side** to keep the draft in view. Use **Show in folder**
+**Open in right pane** or **Open in left pane** to keep the draft in view. Use **Show in folder**
 to find a PDF or any other file on disk.
 
 The file view tells you whether a new snapshot can recover the file.

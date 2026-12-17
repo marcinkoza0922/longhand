@@ -2,11 +2,12 @@
 
 use std::cmp::Ordering;
 
-use gpui_kit::{App, Context, Window};
+use gpui_kit::{AnyElement, Context, Window};
+use longhand_core::num::LossyFrom as _;
 
+use super::super::dropdown::{Dropdown, Host, Row};
 use super::super::model::{Manuscript, SceneRow};
 use super::OutlineView;
-use crate::picker::{Picker, PickerItem};
 use crate::story::StoryEvent;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,10 +35,10 @@ enum Choice {
 
 impl OutlineView {
     pub(super) fn columns(&self) -> impl Iterator<Item = Column> + '_ {
-        self.order.iter().copied()
+        self.order.iter().copied().filter(|c| !self.hidden.contains(c))
     }
 
-    fn all_columns(&self) -> impl Iterator<Item = Column> + '_ {
+    pub(super) fn all_columns(&self) -> impl Iterator<Item = Column> + '_ {
         Column::ALL.into_iter().chain(
             self.manuscript.fields.iter().enumerate().filter_map(|(ix, f)| f.scene.then_some(Column::Custom(ix))),
         )
@@ -45,95 +46,102 @@ impl OutlineView {
 
     /// The current cell and the sorted column must both be visible.
     pub(super) fn check_columns(&mut self) {
-        if !self.order.contains(&Column::Title) {
-            self.order.insert(0, Column::Title);
-        }
-        if !self.order.contains(&self.column) {
+        if self.hidden.contains(&self.column) {
             self.column = Column::Title;
         }
-        if self.sort.is_some_and(|sort| !self.order.contains(&sort.column)) {
+        if self.sort.is_some_and(|sort| self.hidden.contains(&sort.column)) {
             self.sort = None;
         }
     }
 
-    pub(super) fn pick_column(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let book = &self.manuscript;
-        let mut choices = vec![Choice::Compact, Choice::All];
-        choices.extend(self.all_columns().filter(|c| *c != Column::Title).map(Choice::Toggle));
-        for (i, column) in self.columns().enumerate() {
-            if i > 0 {
-                choices.push(Choice::Move(column, -1));
+    pub(super) fn column_menu(&self, menu: &Dropdown, cx: &mut Context<Self>) -> AnyElement {
+        let mut rows = Vec::new();
+        for &column in &self.order {
+            let mut row = Row::new(column.label(&self.manuscript), Choice::Toggle(column))
+                .checked(!self.hidden.contains(&column));
+            if column == Column::Title {
+                row.disabled = true;
+                row.hint = "Always shown".into();
             }
-            if i + 1 < self.order.len() {
-                choices.push(Choice::Move(column, 1));
-            }
-            choices.extend([Choice::Resize(column, 40), Choice::Resize(column, -40), Choice::Wrap(column)]);
+            rows.push(row);
         }
-        let items = choices
-            .iter()
-            .map(|choice| match choice {
-                Choice::Toggle(column) => {
-                    let action = if self.order.contains(column) { "Hide" } else { "Show" };
-                    PickerItem::new(column.label(book).to_owned()).detail(action)
+        let mut compact = Row::new("Compact outline", Choice::Compact);
+        compact.separator = true;
+        rows.push(compact);
+        rows.push(Row::new("Show all columns", Choice::All));
+        menu.render(None, rows, Self::apply_choice, cx)
+    }
+
+    pub(super) fn heading_menu(&self, column: Column, menu: &Dropdown, cx: &mut Context<Self>) -> AnyElement {
+        let mut rows = Vec::new();
+        if self.neighbor(column, -1).is_some() {
+            rows.push(Row::new("Move left", Choice::Move(column, -1)));
+        }
+        if self.neighbor(column, 1).is_some() {
+            rows.push(Row::new("Move right", Choice::Move(column, 1)));
+        }
+        rows.push(Row::new("Widen", Choice::Resize(column, 40)));
+        rows.push(Row::new("Narrow", Choice::Resize(column, -40)));
+        let wrapped = self.wrapped.iter().any(|k| k == column.key(&self.manuscript));
+        rows.push(Row::new("Wrap text", Choice::Wrap(column)).checked(wrapped));
+        if column != Column::Title {
+            rows.push(Row::new("Hide column", Choice::Toggle(column)));
+        }
+        menu.render(Some(column.label(&self.manuscript).into()), rows, Self::apply_choice, cx)
+    }
+
+    /// The scene title is pinned. Move past any hidden columns in one step.
+    fn neighbor(&self, column: Column, delta: isize) -> Option<Column> {
+        let shown: Vec<_> = self.columns().skip(1).collect();
+        let at = shown.iter().position(|c| *c == column)?;
+        shown.get(at.checked_add_signed(delta)?).copied()
+    }
+
+    fn apply_choice(&mut self, choice: Choice, window: &mut Window, cx: &mut Context<Self>) {
+        match choice {
+            Choice::Toggle(Column::Title) => return,
+            Choice::Toggle(column) if self.hidden.contains(&column) => self.hidden.retain(|c| *c != column),
+            Choice::Toggle(column) => {
+                self.hidden.push(column);
+                if self.dropdown.as_ref().is_some_and(|menu| matches!(menu.kind, super::Kind::Heading(_))) {
+                    self.dismiss(window, cx);
                 }
-                Choice::Compact => PickerItem::new("Compact outline").detail("Scene, status, POV, words and threads"),
-                Choice::All => PickerItem::new("Show all columns"),
-                Choice::Move(column, delta) => {
-                    let side = if *delta > 0 { "right" } else { "left" };
-                    PickerItem::new(format!("Move {} {side}", column.label(book)))
+            }
+            Choice::Compact => {
+                let keep = [Column::Title, Column::Status, Column::Pov, Column::Words, Column::Threads];
+                self.hidden = self.order.iter().copied().filter(|c| !keep.contains(c)).collect();
+            }
+            Choice::All => self.hidden.clear(),
+            Choice::Move(column, delta) => {
+                let index = |col| self.order.iter().position(|c| *c == col);
+                if let Some(other) = self.neighbor(column, delta)
+                    && let (Some(from), Some(to)) = (index(column), index(other))
+                {
+                    self.order.swap(from, to);
+                    self.dismiss(window, cx);
                 }
-                Choice::Resize(column, delta) => {
-                    let verb = if *delta > 0 { "Widen" } else { "Narrow" };
-                    PickerItem::new(format!("{verb} {}", column.label(book))).detail("40 px")
+            }
+            Choice::Resize(column, delta) => {
+                let key = column.key(&self.manuscript).to_owned();
+                // Start from the rendered width. Title and Synopsis can have
+                // expanded to fill extra space in a wide or compact table.
+                let width = u16::lossy_from(self.width(column).as_f32().round());
+                self.widths.insert(key, width.saturating_add_signed(delta).clamp(56, 960));
+            }
+            Choice::Wrap(column) => {
+                let key = column.key(&self.manuscript);
+                if self.wrapped.iter().any(|k| k == key) {
+                    self.wrapped.retain(|k| k != key);
+                } else {
+                    self.wrapped.push(key.to_owned());
                 }
-                Choice::Wrap(column) => {
-                    let wrap = self.wrapped.iter().any(|key| key == column.key(book));
-                    let verb = if wrap { "Keep on one line" } else { "Wrap" };
-                    PickerItem::new(format!("{verb} · {}", column.label(book)))
-                }
-            })
-            .collect();
-        let view = cx.entity().downgrade();
-        let pick = move |ix: usize, _: &mut Window, cx: &mut App| {
-            let Some(choice) = choices.get(ix) else { return };
-            view.update(cx, |this, cx| {
-                match choice {
-                    Choice::Toggle(column) if this.order.contains(column) => this.order.retain(|c| c != column),
-                    Choice::Toggle(column) => this.order.push(*column),
-                    Choice::Compact => {
-                        this.order = vec![Column::Title, Column::Status, Column::Pov, Column::Words, Column::Threads]
-                    }
-                    Choice::All => this.order = this.all_columns().collect(),
-                    Choice::Move(column, delta) => {
-                        if let Some(at) = this.order.iter().position(|c| c == column) {
-                            let to = at.saturating_add_signed(*delta).min(this.order.len() - 1);
-                            this.order.swap(at, to);
-                        }
-                    }
-                    Choice::Resize(column, delta) => {
-                        let key = column.key(&this.manuscript).to_owned();
-                        let width = this.widths.entry(key).or_insert_with(|| column.initial_width());
-                        *width = width.saturating_add_signed(*delta).clamp(56, 960);
-                    }
-                    Choice::Wrap(column) => {
-                        let key = column.key(&this.manuscript);
-                        if this.wrapped.iter().any(|k| k == key) {
-                            this.wrapped.retain(|k| k != key);
-                        } else {
-                            this.wrapped.push(key.to_owned());
-                        }
-                    }
-                }
-                this.check_columns();
-                this.relist();
-                this.scroll_to_selection();
-                cx.emit(StoryEvent::StateChanged);
-                cx.notify();
-            })
-            .ok(); // The window may have closed.
-        };
-        Picker::open("Show, hide, move, resize or wrap a column…", items, pick, window, cx)
-            .update(cx, |picker, _| picker.set_help("planning.md#the-outline"));
+            }
+        }
+        self.check_columns();
+        self.relist();
+        self.scroll_to_selection();
+        cx.emit(StoryEvent::StateChanged);
+        cx.notify();
     }
 }
 
@@ -179,13 +187,13 @@ impl Column {
 
     pub(super) fn initial_width(self) -> u16 {
         match self {
-            Self::Title => 176,
-            Self::Synopsis => 288,
-            Self::Status => 72,
+            Self::Title => 156,
+            Self::Synopsis => 184,
+            Self::Status => 82,
             Self::Pov => 112,
-            Self::Goal | Self::Words => 62,
+            Self::Goal | Self::Words => 78,
             Self::Time | Self::Custom(_) => 160,
-            Self::Threads => 84,
+            Self::Threads => 94,
         }
     }
 }

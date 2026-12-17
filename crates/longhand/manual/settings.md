@@ -103,8 +103,9 @@ Every key and where it is in Settings is listed in
 
 **Project settings** ({workspace::OpenNovelSettings}, **File › Project Settings…**, or the gear beside the novel's title, at the top of the
 binder; clicking the title opens them too) are this novel's own
-settings. They are kept in its `longhand.toml`, so they travel with the
-book, are committed with it, and apply whoever opens it.
+settings. Longhand keeps Codex schemas in `codex/types/` and other project
+settings in `longhand.toml`. They travel with the book, are committed
+with it, and apply whoever opens it.
 **Version control settings…** opens them at the Version control page.
 
 They open in a dialog over the window, laid out as Settings are: the
@@ -124,6 +125,9 @@ The pages:
   their names, which are required, which are in the book, and presets. A
   change that moves or removes something asks first. See
   [Levels](structure.md#levels).
+- [Schemas](structure.md#planning-fields) defines fields on scenes, manuscript
+  levels and [Codex types](codex.md#the-type-editor). Choose a type to edit
+  its details and groups or create a new type.
 - [Templates](structure.md#templates) sets chapter headings and breaks
   between scenes. Each book can offer its own choices.
 - **Language**: the dialect, the dictionary (the words **Add word to
@@ -144,9 +148,8 @@ The pages:
 - **Timeline**: the default calendar. See
   [The default calendar](story.md#the-default-calendar).
 
-Changes apply at once and are written at once, one key at a time, keeping
-the file's comments; the next commit takes them, as any change to the
-project. There is no Cancel: **Reset** and [History](files.md#history)
+Fields, type details and templates have their own save and cancel buttons.
+Other settings apply at once. **Reset** and [History](files.md#history)
 undo a change. If an agent or a text editor changes `longhand.toml` while
 the dialog is open, the dialog shows the new values.
 

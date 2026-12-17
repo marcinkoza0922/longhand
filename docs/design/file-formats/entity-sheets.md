@@ -15,7 +15,7 @@ name = "Main"
 
 [[field]]
 key = "aliases"
-kind = "list"            # text | longtext | number | enum | list | ref | date
+kind = "list"            # text | longtext | number | enum | list | ref | date | bool | scene | section
 help = "Other names the manuscript uses for this character; used for auto-linking."
 
 [[field]]
@@ -57,9 +57,24 @@ move, and a group the type doesn't have is kept in the sheet
 form with one control per type field (text, long text, number, a choice for
 `enum`, comma-separated `list`, a picker for `ref`, the `at` of a `date`),
 above the sheet's prose in the same prose editor as scenes. Fields a sheet
-has but its type doesn't are kept and shown read-only. Types are edited in a
-type editor (name, folder, fields), and the binder creates, renames,
+has but its type doesn't are kept and shown read-only. [Schemas](../ui/novel-settings.md#the-pages)
+edits types, and the binder creates, renames,
 re-identifies and deletes entities and types. Changing an entity's id
 updates every reference to it: scene `pov` and `ref` fields of other
 entities (and, once they exist, events, facts and annotations). Deleting
 an entity leaves references to it in place and says how many there are.
+
+## Shared field settings
+
+The same ten kinds apply to sheets, typed notes and manuscript fields.
+A field's optional `name` labels its stable `key`. With no name the label
+comes from the key as before. Numbers accept inclusive `min` and `max`.
+A `bool` stores true or false. For `enum`, `ref`, `scene` and `section`,
+`multiple = true` stores a list. A section's `to` names a level ID.
+Scene and section IDs follow renames in their own namespaces, including
+on notes. The Codex keeps its existing date spellings and aliases list.
+The MCP type and value tools use the same kinds and constraints.
+
+Editing a Codex type writes just its type file, except for a folder rename.
+The project format still changes to 8 on the first manuscript field.
+Old readers that lack a new field kind cannot read that type.

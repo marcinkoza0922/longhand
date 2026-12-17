@@ -16,7 +16,6 @@ use longhand_core::{Project, Slug};
 use self::blocks::Block;
 use super::{MoveDown, MoveFirst, MoveLast, MovePageDown, MovePageUp, MoveUp, NextScene, OpenSelected, PreviousScene};
 use crate::story::StoryEvent;
-use crate::view_switcher::ManuscriptSwitcher;
 
 pub const CONTEXT: &str = "ReadingPage";
 
@@ -52,7 +51,6 @@ struct Scene {
 
 pub struct ReadingView {
     focus: FocusHandle,
-    switcher: Option<Entity<ManuscriptSwitcher>>,
     /// The section read; the whole manuscript if none.
     section: Option<Slug>,
     title: SharedString,
@@ -73,7 +71,6 @@ impl ReadingView {
     pub fn new(project: &Project, section: Option<Slug>, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
             focus: cx.focus_handle(),
-            switcher: None,
             section,
             title: SharedString::default(),
             words: 0,
@@ -89,9 +86,6 @@ impl ReadingView {
         this
     }
 
-    pub fn set_switcher(&mut self, switcher: Entity<ManuscriptSwitcher>) {
-        self.switcher = Some(switcher);
-    }
 
     pub fn set_focus_mode(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.focus_mode != on {

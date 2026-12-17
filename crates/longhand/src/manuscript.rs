@@ -1,14 +1,14 @@
 //! The Manuscript document (`docs/design/ui/views/manuscript.md`): the whole
 //! novel as cards ([`corkboard`]), as a table ([`outline`]) or as pages to
-//! read ([`reading`]), with a dropdown between them.
+//! read ([`reading`]).
 //!
-//! [`model`] works out what the first two show. The views hold no edits of
-//! their own: what the writer changes in one is handed to the workspace at
-//! once ([`StoryEvent::SceneMeta`]), as the inspector does.
+//! [`model`] works out what the first two show. Committed changes go to
+//! the workspace via [`StoryEvent::SceneMeta`], as in the inspector.
 
 mod cards;
 mod controls;
 pub mod corkboard;
+pub(crate) mod dropdown;
 pub mod model;
 pub mod outline;
 pub mod reading;
@@ -18,12 +18,12 @@ use longhand_core::scene::SceneMeta;
 use longhand_core::{Project, Slug};
 
 use self::corkboard::Corkboard;
+use self::dropdown::Host as _;
 use self::model::{Manuscript, Pending, Planning};
 use self::outline::OutlineView;
 use self::reading::ReadingView;
 use crate::binder::{BinderRef, ManuscriptView};
 use crate::story::StoryEvent;
-use crate::view_switcher::ManuscriptSwitcher;
 
 /// The context of a card's or a cell's text field, in place of the view's:
 /// the view's keys are letters too, which are text there.
@@ -44,7 +44,7 @@ actions!(
         OpenSelected,
         /// Edit the selected card's synopsis, or the outline's selected cell.
         EditSelected,
-        /// Keep what was typed and go back to the cards or the rows.
+        /// Leave a live card synopsis or cancel an outline cell draft.
         StopEditing,
         /// While reading: go to the next scene, or the previous.
         NextScene,
@@ -57,6 +57,7 @@ actions!(
         ToggleCompactCards,
         ChooseCardDetails,
         ChooseColumns,
+        ColumnOptions,
         ToggleThreadLegend,
     ]
 );
@@ -96,18 +97,12 @@ impl ManuscriptDoc {
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
+        // A kept view can leave the window before its dropdown sees blur.
+        // Return to the rows or cards even on a very quick round-trip.
         match self {
-            Self::Corkboard(v) => v.read(cx).focus_handle(cx).focus(window, cx),
-            Self::Outline(v) => v.read(cx).focus_handle(cx).focus(window, cx),
+            Self::Corkboard(v) => v.update(cx, |view, cx| view.dismiss(window, cx)),
+            Self::Outline(v) => v.update(cx, |view, cx| view.dismiss(window, cx)),
             Self::Reading(v) => v.read(cx).focus_handle(cx).focus(window, cx),
-        }
-    }
-
-    pub fn set_switcher(&self, switcher: Entity<ManuscriptSwitcher>, cx: &mut App) {
-        match self {
-            Self::Corkboard(v) => v.update(cx, |v, _| v.set_switcher(switcher)),
-            Self::Outline(v) => v.update(cx, |v, _| v.set_switcher(switcher)),
-            Self::Reading(v) => v.update(cx, |v, _| v.set_switcher(switcher)),
         }
     }
 
@@ -166,7 +161,14 @@ impl ManuscriptDoc {
     }
 
     /// Show the project as it is now, with the edits not written yet.
-    pub fn project_changed(&self, project: &Project, pending: &Pending, planning: &Planning, target: &BinderRef, cx: &mut App) {
+    pub fn project_changed(
+        &self,
+        project: &Project,
+        pending: &Pending,
+        planning: &Planning,
+        target: &BinderRef,
+        cx: &mut App,
+    ) {
         let scope = if let BinderRef::Section(id) = target { Some(id) } else { None };
         let book = || Manuscript { planning: planning.clone(), ..Manuscript::in_section(project, pending, scope) };
         match self {

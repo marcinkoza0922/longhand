@@ -1,17 +1,21 @@
 # The Manuscript document
 
 Views of the novel as a whole: a **Corkboard** and an **Outline** to plan
-in, and **Read**, the scenes one after another. They are one document with a
-dropdown between its views, like [Story](story-switcher.md), and show the
-same scenes in the same order as the binder: planning first and writing
-first use the same data.
+in, and **Read**, the scenes one after another. They show the same scenes
+as the binder. The three views share a control in each pane header.
 
 ## Ways in
+
+- **From the page.** Choose Corkboard, Outline or Read in the header. The
+  selected view stays marked. In a narrow pane the same choices are in
+  Views or the current view's dropdown. [Split pane](../side-by-side.md)
+  opens a companion while keeping the original document in place.
 
 - **The binder.** A click on the name of the Project row opens the view
   shown last (the corkboard at first). A click on a part's or a chapter's
   name opens that section to read. The chevron shows or hides what is in
-  them, as on every row.
+  them, as on every row. Filtering finds individual views by name and
+  “cards” finds the corkboard.
 - **Keys**: `Ctrl+Alt+V` then `C`, `O` or `R`; `leader v` and the same
   letters in Helix and Vim. The View menu, the palette, and Go to anything….
 - **Startup**: `corkboard` and `outline` are among [what opens with a
@@ -26,19 +30,20 @@ first use the same data.
 - **The selected scene is selected everywhere**: in the binder, in the
   inspector, and for every command about a scene (rename, delete, move,
   merge). The binder doesn't open it: a click on its name there does.
-- **They hold no edits.** A change is handed to the workspace at once
-  (`StoryEvent::SceneMeta`), as from the inspector, and written after the
-  same pause. The view and the inspector show it before it is written.
+- **Completed edits** go to the workspace (`StoryEvent::SceneMeta`) and
+  are written after the same pause as inspector edits. A card synopsis
+  updates as the writer types. Outline cells keep a local draft.
 - A view that is left keeps its scroll, selection and sorting; the sorting
   is in the UI state too.
 - Scenes in no section are at the end, under **Unplaced**.
 
 ## Filtering scenes
 
-On the corkboard and outline, **Filter…** (`F`) opens a searchable list
+On the corkboard and outline, **Filter** (`F`) opens a searchable dropdown
 of POVs and threads in use, statuses and **Missing synopsis**. Combine
 one of each. Each new choice previews how many scenes would match.
-Pick a checked choice to remove it. The summary shows the
+The dropdown stays open while the writer makes multiple choices. Uncheck
+a choice or remove it with **×** in the summary. The summary shows the
 filters and how many scenes match, with **Clear** (`Shift+F`) even when
 none match. **Legend** (`T`) pairs thread dots with names and a click
 on a name toggles that thread. Matching uses IDs and includes threads
@@ -89,8 +94,9 @@ the goal.
   the page.
 - A click on a section's heading opens it to read.
 
-**Card details…** (`D`) chooses and orders the scene fields on cards,
-separately for compact and regular cards. Point for the full value and
+**Card details** (`D`) shows checked fields, their order and move controls
+for the current card size. **More** holds controls that would overflow a
+narrow pane. Point for the full value and
 click to edit. Both the corkboard and outline show section fields such
 as a chapter synopsis under their heading. A click edits the field.
 
@@ -99,20 +105,28 @@ as a chapter synopsis under their heading. A click edits the field.
 A row per scene under its section's heading, with the columns Scene, Status,
 POV, Synopsis, Goal, Words, Time and Threads.
 
-- **Columns…** (`C`) hides or shows any column except Scene. **Compact
+- **Columns** (`C`) opens a checkbox dropdown at its button. Each choice
+  updates the table and leaves the list open. Type to search or use arrows
+  and Space. Escape or a click outside dismisses it. **Compact
   outline** keeps Scene, Status, POV, Words and Threads. **Show all columns**
   restores the full table. The arrow keys skip hidden columns. Hiding the
   sorted column restores manuscript order. Scene fields start hidden.
-  The picker can move, resize and wrap columns. Choices stay on the device
-  for this project, keyed by the stable field key.
+  The heading arrow (`Shift+C`) opens move, resize and wrap commands.
+  The Scene column stays pinned when scrolling horizontally. The table
+  scrolls to the active cell. Choices stay on the device for this project,
+  including the position and width of hidden fields, keyed by the stable
+  field key.
 - **Cells are edited in place**: a click on the selected one, a double-click,
   or `Space` (`i`). Title, synopsis, goal and [time](README.md#times-as-text)
   are typed; status, POV and threads come from lists, the inspector's own.
-  What doesn't parse isn't applied, and the cell says why. Words are counted,
-  so they aren't edited.
+  Status opens on the current value in the cell. Enter, Tab and Save apply a
+  complete value. Escape cancels. An invalid Enter leaves the draft for
+  correction. Leaving an invalid cell restores the previous value with
+  an explanation. The word count is read-only.
 - **Sorting** is by a click on a column's title or `S`: up, down, then the
   manuscript's order again. It changes the view, never the manuscript.
-  Sorted, there are no headings, and each row names its chapter. Scenes with
+  The sort and **Restore manuscript order** stay visible above the rows.
+  While sorted, each row shows the chapter below the scene title. Scenes with
   nothing in the column come last both ways. The chapter name opens
   the section. Sort scene fields by number, calendar time, choice order
   or display name. Break ties in manuscript order.
@@ -154,5 +168,5 @@ the same shaped lines and source mappings.
 
 `crates/longhand/src/manuscript/`: `model.rs` works out from the project what
 the first two show, without GPUI. Only the rows in sight are drawn.
-`workspace/manuscript_doc.rs` opens the views, and `view_switcher.rs` is the
-dropdown both documents use.
+`workspace/manuscript_doc.rs` opens the views. `workspace/pane/render.rs`
+draws the view buttons and the compact dropdown.

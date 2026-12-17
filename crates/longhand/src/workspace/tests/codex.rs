@@ -85,7 +85,8 @@ fn selecting_an_entity_in_the_binder_opens_its_sheet(cx: &mut TestAppContext) {
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("mara-voss"))));
     cx.simulate_keystrokes("ctrl-1 enter");
     cx.run_until_parked();
-    assert_eq!(open_target(&workspace, cx), Some(BinderRef::EntityType(slug("character"))));
+    assert!(cx.debug_bounds("add-field-codex:character").is_some());
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("mara-voss"))));
 }
 
 #[gpui::test]
@@ -213,20 +214,26 @@ fn marking_an_entity_reviewed(cx: &mut TestAppContext) {
 #[gpui::test]
 fn deleting_an_entity_asks_and_commits_first(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
+    let path = root.join("codex/characters/tobin.md");
+    let original = fs::read(&path).unwrap();
     select(&workspace, BinderRef::Entity(slug("tobin")), cx);
     cx.simulate_keystrokes("ctrl-1");
     cx.run_until_parked();
     cx.simulate_keystrokes("delete");
     cx.run_until_parked();
-    assert!(root.join("codex/characters/tobin.md").is_file(), "deleted without asking");
+    assert!(path.is_file(), "deleted without asking");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(!root.join("codex/characters/tobin.md").exists());
+    assert!(!path.exists());
     assert_ne!(head_summary(&root), "Created project", "a snapshot was committed first");
     workspace.read_with(cx, |ws, _| {
         assert!(ws.pane.open.is_none());
         assert!(ws.project.entity(&slug("tobin")).is_none());
     });
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert_eq!(fs::read(path).unwrap(), original);
+    workspace.read_with(cx, |ws, _| assert!(ws.project.entity(&slug("tobin")).is_some()));
 }
 
 #[gpui::test]
@@ -257,7 +264,7 @@ fn new_entity_type_opens_the_type_editor(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert!(root.join("codex/types/ship.toml").is_file());
-    assert_eq!(open_target(&workspace, cx), Some(BinderRef::EntityType(slug("ship"))));
+    assert!(cx.debug_bounds("add-field-codex:ship").is_some());
 }
 
 #[gpui::test]

@@ -17,7 +17,6 @@ use gpui_kit::*;
 use longhand_core::story::{Event, Fact, Thread};
 
 use super::doc::NoteDoc;
-use super::save::same_type;
 use super::{Doc, OpenDoc, Workspace};
 use crate::binder::BinderRef;
 use crate::editor::SceneEditor;
@@ -197,6 +196,7 @@ impl Workspace {
                 let cards = self.cards.clone();
                 sheet.update(cx, |sheet, cx| {
                     sheet.set_cards(cards, cx);
+                    sheet.update_targets(&self.project, cx);
                     if let Some(provenance) = provenance {
                         sheet.set_provenance(provenance, cx);
                     }
@@ -211,14 +211,6 @@ impl Workspace {
                     sheet.update(cx, |sheet, cx| sheet.set_note_name(name, cx));
                 }
             }
-            Doc::Type(editor) => {
-                let types = self.type_names();
-                let usage = self.type_usage(editor.read(cx).id());
-                editor.update(cx, |editor, cx| {
-                    editor.set_types(types, cx);
-                    editor.set_usage(usage, cx);
-                });
-            }
             Doc::Record(sheet) => {
                 let provenance = self.record_provenance(&sheet.read(cx).record(cx));
                 sheet.update(cx, |sheet, cx| {
@@ -232,7 +224,7 @@ impl Workspace {
             Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Threads(_) | Doc::Findings(_) | Doc::Progress(_) | Doc::Manuscript(_) => {
                 self.refresh_open_view(cx);
             }
-            Doc::Research(_) | Doc::Manual(_) | Doc::Settings(_) | Doc::Import(_) => {}
+            Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_) | Doc::Settings(_) | Doc::Import(_) => {}
         }
         if let Some(body) = self.prose_editor(cx) {
             let checker = self.checker.clone();
@@ -274,11 +266,7 @@ impl Workspace {
                 // Not the writer's to edit in the form; the project's are used.
                 meta.provenance = entity.meta().provenance;
                 meta.source_hashes = entity.meta().source_hashes.clone();
-                let same_form = match (sheet.entity_type(), self.project.entity_type(&meta.kind)) {
-                    (Some(a), Some(b)) => same_type(a, b),
-                    (None, None) => true,
-                    (Some(_), None) | (None, Some(_)) => false,
-                };
+                let same_form = sheet.entity_type() == self.project.entity_type(&meta.kind);
                 same_form && &meta == entity.meta() && entity.prose() == sheet.prose(cx)
             }
             (BinderRef::Note(path), Doc::Note(doc)) => {
@@ -286,18 +274,9 @@ impl Workspace {
                 let (fields, prose) = doc.content(cx);
                 let same_form = match doc {
                     NoteDoc::Text(_) => true,
-                    NoteDoc::Fields { sheet, meta } => match (sheet.read(cx).entity_type(), self.note_type(meta)) {
-                        (Some(a), Some(b)) => same_type(a, &b),
-                        (None, None) => true,
-                        (Some(_), None) | (None, Some(_)) => false,
-                    },
+                    NoteDoc::Fields { sheet, meta } => sheet.read(cx).entity_type() == self.note_type(meta).as_ref(),
                 };
                 same_form && note.meta() == fields.as_ref() && note.prose() == prose
-            }
-            (BinderRef::EntityType(id), Doc::Type(editor)) => {
-                let editor = editor.read(cx);
-                let (Some(ty), Ok(shown)) = (self.project.entity_type(id), editor.entity_type(cx)) else { return false };
-                editor.id() == id && same_type(ty, &shown)
             }
             (_, Doc::Record(sheet)) => match sheet.read(cx).record(cx) {
                 AnyRecord::Event(r) => self.project.record::<Event>(&r.id) == Some(&r),
@@ -308,7 +287,7 @@ impl Workspace {
                 let editor = editor.read(cx);
                 editor.is_read_only() || (editor.id() == id && self.project.calendar_text(id) == Some(&editor.text(cx)))
             }
-            (BinderRef::View(_) | BinderRef::Manuscript(_), _) | (BinderRef::Section(_), Doc::Manuscript(_)) | (BinderRef::Research(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import, _) => true,
+            (BinderRef::View(_) | BinderRef::Manuscript(_), _) | (BinderRef::Section(_), Doc::Manuscript(_)) | (BinderRef::Research(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import, _) => true,
             _ => false,
         }
     }

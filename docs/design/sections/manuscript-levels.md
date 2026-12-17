@@ -165,6 +165,9 @@ What a change does to the novel's sections:
 - **A new upper section starts empty** and is selected in the binder; only
   one of the lowest level gets a first scene. A new scene with a part
   selected goes to its last chapter, and one with no chapter gets one.
+- The [chapter template](../improvements/chapter-and-scene-templates.md#rendering-and-storage)
+  chooses digits or Roman numerals for the new chapter's suggested title.
+  Upper sections keep digits.
 - **The level's name in commands** is in a global (`commands::LowestLevel`)
   that the workspace keeps; the menus are rebuilt when it changes.
 - **"Chapters" in code** are the sections of the lowest level and any other

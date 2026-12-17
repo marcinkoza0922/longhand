@@ -11,6 +11,7 @@ use super::Workspace;
 use crate::binder::{BinderRef, StoryView};
 
 mod controls;
+mod columns;
 mod render;
 mod design;
 mod charts;
@@ -37,6 +38,7 @@ impl Workspace {
         };
         let browser = cx.new(|cx| {
             let mut browser = Browser {
+                focus: cx.focus_handle(), columns_menu: None,
                 workspace, root: self.project.root().into(), choices: Choices::default(),
                 query: Query { book, scope, ..initial(Source::Scenes) }, page: first_page(),
                 result: None, task: None, detail: None, custom,
@@ -153,6 +155,8 @@ impl Choices {
 }
 
 pub(super) struct Browser {
+    focus: FocusHandle,
+    columns_menu: Option<crate::manuscript::dropdown::Dropdown>,
     workspace: WeakEntity<Workspace>,
     root: PathBuf,
     choices: Choices,

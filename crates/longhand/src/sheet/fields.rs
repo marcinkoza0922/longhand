@@ -10,14 +10,14 @@ use serde_json::{Map, Number, Value};
 
 pub const ALIASES: &str = "aliases";
 
-/// `first_appearance` → `First appearance`.
-pub fn humanize(key: &str) -> String {
-    let words = key.replace(['_', '-'], " ");
-    let mut chars = words.trim().chars();
-    match chars.next() {
-        Some(first) => first.to_uppercase().chain(chars).collect(),
-        None => String::new(),
+pub use longhand_core::entity::humanize;
+
+pub fn number(def: &longhand_core::entity::FieldDef, text: &str) -> Result<Option<Value>, String> {
+    let value = parse_number(text)?;
+    if let Some(n) = value.as_ref().and_then(Value::as_f64) {
+        def.field("").check_number(n).map_err(|e| e.to_string())?;
     }
+    Ok(value)
 }
 
 /// The value of a field, `None` if absent.

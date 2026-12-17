@@ -10,7 +10,7 @@ use crate::{Error, Project, Result, Slug};
 
 pub type Values = BTreeMap<String, Value>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum FieldKind {
     Text,
@@ -31,16 +31,30 @@ impl FieldKind {
         Self::Bool, Self::Date, Self::Ref, Self::Scene, Self::Section,
     ];
 
-    pub fn label(self) -> &'static str {
-        use crate::entity::FieldKind as Codex;
+    pub fn key(self) -> &'static str {
         match self {
-            Self::Text => Codex::Text.label(),
-            Self::Longtext => Codex::Longtext.label(),
-            Self::Number => Codex::Number.label(),
-            Self::Enum => Codex::Enum.label(),
-            Self::List => Codex::List.label(),
+            Self::Text => "text",
+            Self::Longtext => "longtext",
+            Self::Number => "number",
+            Self::Enum => "enum",
+            Self::List => "list",
+            Self::Bool => "bool",
+            Self::Date => "date",
+            Self::Ref => "ref",
+            Self::Scene => "scene",
+            Self::Section => "section",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Text => "Text",
+            Self::Longtext => "Long text",
+            Self::Number => "Number",
+            Self::Enum => "Choice",
+            Self::List => "List",
             Self::Bool => "Yes / No",
-            Self::Date => Codex::Date.label(),
+            Self::Date => "Date",
             Self::Ref => "Codex reference",
             Self::Scene => "Scene reference",
             Self::Section => "Section reference",
@@ -54,7 +68,8 @@ impl FieldKind {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Field {
-    /// "scene" or "level:<level id>".
+    /// "scene" or "level:<level id>" in the manifest. The editor also
+    /// uses "codex:<type id>" for fields stored in a Codex type file.
     pub target: String,
     pub key: String,
     pub name: String,
@@ -96,6 +111,12 @@ impl Field {
         if self.target != "scene" && !project.levels().iter().any(|l| self.on_level(&l.id)) {
             return Err(Error::Invalid(format!("Unknown field target “{}”", self.target)));
         }
+        self.check_settings(project, None)
+    }
+
+    /// Validate the shared settings. A new Codex type can refer to itself
+    /// before the project has a file for it.
+    pub fn check_settings(&self, project: &Project, owner: Option<&Slug>) -> Result<()> {
         if self.name.trim().is_empty() {
             return Err(Error::Invalid("Give the field a name".into()));
         }
@@ -111,14 +132,15 @@ impl Field {
                 return Err(Error::Invalid("Enter one or more distinct choices".into()));
             }
         }
-        if [self.min, self.max].into_iter().flatten().any(|v| !v.is_finite())
+        if (self.kind != FieldKind::Number && (self.min.is_some() || self.max.is_some()))
+            || [self.min, self.max].into_iter().flatten().any(|v| !v.is_finite())
             || self.min.zip(self.max).is_some_and(|(a,b)| a > b)
         {
             return Err(Error::Invalid("Check the number bounds".into()));
         }
         if let Some(to) = &self.to {
             let valid = match self.kind {
-                FieldKind::Ref => project.entity_type(to).is_some(),
+                FieldKind::Ref => owner == Some(to) || project.entity_type(to).is_some(),
                 FieldKind::Section => project.levels().get(to).is_some(),
                 FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::List | FieldKind::Bool
                 | FieldKind::Date | FieldKind::Enum | FieldKind::Scene => false,
@@ -126,6 +148,20 @@ impl Field {
             if !valid {
                 return Err(Error::Invalid(format!("Unknown reference type “{to}”")));
             }
+        }
+        Ok(())
+    }
+
+    pub fn check_number(&self, n: f64) -> Result<()> {
+        if let Some(min) = self.min
+            && n < min
+        {
+            return Err(Error::Invalid(format!("Enter a number of at least {min}")));
+        }
+        if let Some(max) = self.max
+            && n > max
+        {
+            return Err(Error::Invalid(format!("Enter a number no greater than {max}")));
         }
         Ok(())
     }
@@ -149,13 +185,7 @@ impl Field {
                 value.as_str().ok_or_else(error)?;
             }
             FieldKind::Number => {
-                let n = value.as_f64().ok_or_else(error)?;
-                if let Some(min) = self.min && n < min {
-                    return Err(Error::Invalid(format!("Enter a number of at least {min}")));
-                }
-                if let Some(max) = self.max && n > max {
-                    return Err(Error::Invalid(format!("Enter a number no greater than {max}")));
-                }
+                self.check_number(value.as_f64().ok_or_else(error)?)?;
             }
             FieldKind::Bool => { value.as_bool().ok_or_else(error)?; }
             FieldKind::Enum => {

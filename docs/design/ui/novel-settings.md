@@ -1,6 +1,6 @@
 # Project settings
 
-This novel's settings (milestone 11), from its `longhand.toml`: they travel
+This novel's settings (milestone 11), from its `longhand.toml` and Codex types, travel
 with the book, are committed with it, and apply whoever opens it. They are
 kept apart from the writer's own [Settings](settings.md), which apply to
 every novel, so it is always clear which one a change affects.
@@ -31,9 +31,10 @@ use that selection. Reset removes an override and restores inheritance.
   controls, the same reset buttons and manual links, built from the same
   registry. The fuzzy search with keywords works the same way, and points
   at Settings when the query matches there instead.
-- **Changes apply at once** and are written to `longhand.toml` with
+- Field and template definitions and Codex type details have explicit save
+  and cancel controls. Other changes apply at once and are written to `longhand.toml` with
   `toml_edit`, keeping its comments and order; the next automatic commit
-  takes them, as any change to the project. There is no Cancel: undo is
+  takes them, as any change to the project. Undo is
   the reset buttons, and History.
 - **Overrides.** A setting that overrides one of the writer's (Startup,
   Images) has "Use my setting (Last position)" as its first choice, which
@@ -51,6 +52,12 @@ use that selection. Reset removes an override and restores inheritance.
   writer's Startup setting).
 - **Structure** (milestones 16 and 32): the levels above the scene, with presets
   ([Manuscript levels](../sections/manuscript-levels.md#changing-the-schema)).
+- **Schemas** lists manuscript levels and Scene together with every
+  [Codex type](../sections/codex.md), including hidden empty types.
+  Both use the same [field editor](../improvements/manuscript-fields.md)
+  with a preview, stable keys, display names, ordering and removal review.
+  **Type details…** edits a Codex type's name, plural, icon and groups.
+  **+ New type…** creates a type and selects its schema.
 - [Templates](../improvements/chapter-and-scene-templates.md) previews and saves shared headings, first-scene choices, marker and POV defaults. Each manuscript can offer a different selection.
 - **Language**: Dialect · Dictionary (a list; the same words as "Add to
   dictionary") · Grammar rules: every Harper rule with a switch, its

@@ -2,6 +2,7 @@
 //! commit's detail with Restore and Undo this agent task.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -54,7 +55,7 @@ impl BottomPanel {
             (HistoryScope::Document, Some(doc)) => Some(doc.label.clone()),
             (HistoryScope::Document, None) | (HistoryScope::Project, _) => None,
         };
-        h_flex()
+        let bar = h_flex()
             .flex_none()
             .px_2()
             .py_1()
@@ -62,7 +63,19 @@ impl BottomPanel {
             .border_b_1()
             .border_color(c.border)
             .child(button("history-scope-document", "This document", HistoryScope::Document, cx))
-            .child(button("history-scope-project", "Whole project", HistoryScope::Project, cx))
+            .child(button("history-scope-project", "Whole project", HistoryScope::Project, cx));
+        if self.compact {
+            let focus = self.focus.clone();
+            return bar.child(Button::new("history-actions").xsmall().ghost().label("Snapshots")
+                .dropdown_caret(true)
+                .dropdown_menu(move |menu, _, _| {
+                    menu.action_context(focus.clone())
+                        .menu("Save snapshot…", SaveSnapshot.boxed_clone())
+                        .menu("Snapshots and backups…", ShowSnapshots.boxed_clone())
+                }))
+                .into_any_element();
+        }
+        bar
             .child(Button::new("history-save-snapshot").xsmall().ghost().label("Save snapshot…")
                 .on_click(|_, window, cx| window.dispatch_action(SaveSnapshot.boxed_clone(), cx)))
             .child(Button::new("history-snapshots").xsmall().ghost().label("Snapshots and backups…")
@@ -86,7 +99,9 @@ impl BottomPanel {
                     .child(commit_row(commit, &now, c))
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         this.focus(window, cx);
+                        this.browsing = false;
                         this.select_history(ix, cx);
+                        cx.notify();
                     }))
                     .into_any_element()
             })
@@ -112,22 +127,7 @@ impl BottomPanel {
             Some(commit) => self.render_commit(&commit, c, cx),
             None => empty("", c),
         };
-        h_flex()
-            .size_full()
-            .items_start()
-            .child(div().h_full().w(relative(0.38)).min_w(px(260.)).max_w(px(520.)).border_r_1().border_color(c.border).child(list))
-            .child(
-                div().h_full().flex_1().min_w_0().child(
-                    div()
-                        .id("history-detail")
-                        .size_full()
-                        .overflow_y_scroll()
-                        .track_scroll(&self.detail_scroll)
-                        .child(detail)
-                        .vertical_scrollbar(&self.detail_scroll),
-                ),
-            )
-            .into_any_element()
+        self.comparison(list, detail, (self.history.selected, self.history.commits().len()), c, cx)
     }
 
     fn render_commit(&self, commit: &CommitInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
@@ -163,10 +163,11 @@ impl BottomPanel {
         });
         let header = v_flex()
             .gap_1()
+            .child(div().text_sm().font_semibold().child(commit.summary.clone()))
             .child(
                 h_flex()
+                    .flex_wrap()
                     .gap_2()
-                    .child(div().flex_1().min_w_0().text_sm().font_semibold().truncate().child(commit.summary.clone()))
                     .children(restore)
                     .children(undo),
             )
@@ -238,6 +239,8 @@ impl BottomPanel {
                 }))
         };
         h_flex()
+            .debug_selector(|| "history-compare".into())
+            .flex_wrap()
             .gap_1()
             .child(button("history-compare-commit", "Changes in this commit", Compare::Commit, cx))
             .child(button("history-compare-now", "Compared with now", Compare::Now, cx))

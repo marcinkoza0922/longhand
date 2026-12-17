@@ -1,21 +1,21 @@
 //! On-demand local rules and prose statistics. Capture live text from
 //! both panes. A report can only act on the revision that was scanned.
 
-use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::TextareaState;
 use gpui_kit::*;
 use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind};
 use longhand_core::rules::{self, Draft, Location, Report, Rules, Scope};
 
 use super::{Doc, Workspace};
+use crate::binder::{BinderRef, Editorial};
 use crate::picker::{Picker, PickerItem};
 
 mod editor;
 mod live;
+mod phrase;
 mod results;
 
 pub(super) use live::Live;
@@ -60,15 +60,7 @@ impl Results {
         }
         let mut neighbours: Vec<_> = report.neighbours.keys().cloned().collect();
         neighbours.sort_by_key(|word| std::cmp::Reverse(report.neighbours.get(word).map_or(0, Vec::len)));
-        Self {
-            report,
-            settings,
-            drafts,
-            input,
-            frequencies,
-            phrases,
-            neighbours,
-        }
+        Self { report, settings, drafts, input, frequencies, phrases, neighbours }
     }
 
     fn current(&self, drafts: &[Draft]) -> bool {
@@ -81,15 +73,15 @@ impl Results {
     }
 }
 
-struct Panel {
+pub(super) struct Panel {
     workspace: WeakEntity<Workspace>,
     root: PathBuf,
     input: Entity<TextareaState>,
     before: Option<String>,
     blocked: bool,
-    nested: bool,
-    discard: Option<String>,
-    scope: Scope,
+    scope: Option<Scope>,
+    phrase: phrase::Phrase,
+    advanced: bool,
     running: Option<Task<()>>,
     focus: FocusHandle,
     results: Option<Rc<Results>>,
@@ -99,36 +91,47 @@ struct Panel {
 }
 
 impl Workspace {
-    pub(super) fn open_rules(&mut self, seed: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn rules_view(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<Panel> {
         let root = self.project.root().to_path_buf();
         let workspace = cx.entity().downgrade();
-        let scope = self
-            .open_scene_id()
-            .cloned()
-            .map(Scope::Scene)
-            .or_else(|| self.active_book(cx).map(Scope::Section))
-            .unwrap_or(Scope::Project);
-        let panel = cx.new(|cx| Panel::new(root, workspace, scope, seed, window, cx));
-        self.local_rules.panel = Some(panel.downgrade());
-        let first = Cell::new(true);
-        window.open_dialog(cx, move |dialog, window, cx| {
-            if first.replace(false) {
-                panel.read(cx).input.read(cx).focus_handle(cx).focus(window, cx);
+        let scope = self.editorial_source(cx).map(Scope::Scene);
+        let panel = cx.new(|cx| Panel::new(root, workspace, scope, window, cx));
+        let restored = panel.clone();
+        let ws = cx.entity();
+        // During session restore the lead document opens before its neighbour.
+        cx.defer(move |cx| {
+            if restored.read(cx).scope.is_none()
+                && let Some(id) = ws.read(cx).editorial_source(cx)
+            {
+                restored.update(cx, |p, cx| {
+                    p.scope = Some(Scope::Scene(id));
+                    cx.notify();
+                });
             }
-            let size = window.viewport_size();
-            let cancel = panel.clone();
-            dialog
-                .title("Rules and prose statistics")
-                .w((size.width - px(48.)).min(px(920.)))
-                .overlay_closable(false)
-                .close_button(false)
-                .on_ok(|_, _, cx| {
-                    cx.propagate();
-                    false
-                })
-                .on_cancel(move |_, _, cx| cancel.update(cx, |panel, cx| panel.can_close(cx)))
-                .child(div().h(size.height * 0.72).child(panel.clone()))
         });
+        self.local_rules.panel = Some(panel.downgrade());
+        panel
+    }
+
+    pub(super) fn rule_from_style(
+        &mut self,
+        selected: String,
+        scene: Option<longhand_core::Slug>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let target = BinderRef::Editorial(Editorial::Rules);
+        self.open_to_side(target.clone(), window, cx);
+        if self.is_open(&target)
+            && let Some(panel) = self.local_rules.panel.as_ref().and_then(WeakEntity::upgrade)
+        {
+            panel.update(cx, |p, cx| {
+                if p.scope.is_none() {
+                    p.scope = scene.map(Scope::Scene);
+                }
+                p.seed(selected, window, cx);
+            });
+        }
     }
 
     fn rule_drafts(&self, scope: &Scope, cx: &App) -> Result<Vec<Draft>, String> {
@@ -172,12 +175,7 @@ impl Workspace {
                 PickerItem::new(section.title.clone()).detail(self.project.level_name(section)),
             ));
         }
-        for scene in self
-            .project
-            .structure
-            .scenes()
-            .cloned()
-            .chain(self.project.unplaced_scenes().into_iter().cloned())
+        for scene in self.project.structure.scenes().cloned().chain(self.project.unplaced_scenes().into_iter().cloned())
         {
             if let Some(file) = self.project.scene(&scene) {
                 items.push((
@@ -204,7 +202,7 @@ impl Panel {
                 let Some(scope) = scopes.get(index) else { return };
                 // The panel may have closed with its picker.
                 this.update(cx, |this, cx| {
-                    this.scope = scope.clone();
+                    this.scope = Some(scope.clone());
                     this.run(window, cx);
                 })
                 .ok();
@@ -215,9 +213,8 @@ impl Panel {
     }
 
     fn drafts(&self, cx: &mut App) -> Result<Vec<Draft>, String> {
-        self.workspace
-            .update(cx, |ws, cx| ws.rule_drafts(&self.scope, cx))
-            .map_err(|e| e.to_string())?
+        let scope = self.scope.as_ref().ok_or("Choose a scope before running the check.")?;
+        self.workspace.update(cx, |ws, cx| ws.rule_drafts(scope, cx)).map_err(|e| e.to_string())?
     }
 
     fn run(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -228,10 +225,16 @@ impl Panel {
         self.tab = Tab::Rules;
         cx.notify();
         if self.blocked {
-            self.message = "Couldn’t read the rules. Reopen the dialog after checking the file.".into();
+            self.message = "Couldn’t read the rules. Reopen Rules after checking the file.".into();
             return;
         }
-        let input = self.input.read(cx).value().to_string();
+        let input = match self.composed(cx) {
+            Ok(text) => text,
+            Err(error) => {
+                self.message = error;
+                return;
+            }
+        };
         let settings = match Rules::parse(&input) {
             Ok(rules) => rules,
             Err(e) => {
@@ -250,17 +253,13 @@ impl Panel {
         self.focus.focus(window, cx);
         self.running = Some(cx.spawn(async move |this, cx| {
             let results = task.await;
-            // Closing the dialog drops the scan.
+            // Leaving the view drops the scan.
             this.update(cx, |this, cx| {
                 this.running = None;
                 if let Err(message) = this.verify(&results, cx) {
                     this.message = message;
                 } else {
-                    this.tab = if results.settings.rules.is_empty() {
-                        Tab::Totals
-                    } else {
-                        Tab::Matches
-                    };
+                    this.tab = if results.settings.rules.is_empty() { Tab::Totals } else { Tab::Matches };
                     this.message = results.report.problems.join("\n");
                     this.results = Some(Rc::new(results));
                 }
@@ -271,7 +270,7 @@ impl Panel {
     }
 
     fn verify(&self, results: &Results, cx: &mut App) -> Result<(), String> {
-        if self.input.read(cx).value().as_ref() != results.input
+        if self.composed(cx)? != results.input
             || !results.current(&self.drafts(cx)?)
             || rules::read(&self.root).map_err(|e| e.to_string())? != self.before
         {
@@ -282,31 +281,22 @@ impl Panel {
 
     /// A file could have changed in the watcher's debounce interval.
     fn verify_action(&self, results: &Results, window: &mut Window, cx: &mut App) -> Result<(), String> {
-        self.workspace
-            .update(cx, |ws, cx| ws.refresh_from_disk(window, cx))
-            .map_err(|e| e.to_string())?;
+        self.workspace.update(cx, |ws, cx| ws.refresh_from_disk(window, cx)).map_err(|e| e.to_string())?;
         self.verify(results, cx)
     }
 
     fn go(&mut self, at: Location, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         let Some(results) = &self.results else { return };
-        if self.nested || self.changed(cx) {
-            self.message = if self.nested {
-                "Save the rule edits and open Rules from Editorial before leaving for a scene.".into()
-            } else {
-                "Save your rule edits before leaving for a scene.".into()
-            };
+        if self.changed(cx) {
+            self.message = "Save your rule edits before leaving for a scene.".into();
             return cx.notify();
         }
         if let Err(e) = self.verify_action(results, window, cx) {
             self.message = e;
             return cx.notify();
         }
-        window.close_dialog(cx);
         // The project may have closed.
-        self.workspace
-            .update(cx, |ws, cx| ws.open_local_match(&at, action, window, cx))
-            .ok();
+        self.workspace.update(cx, |ws, cx| ws.open_local_match(&at, action, window, cx)).ok();
     }
 
     fn ignore(&mut self, window: &mut Window, cx: &mut Context<Self>) {

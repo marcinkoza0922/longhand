@@ -226,10 +226,11 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
                 K::Text | K::Longtext | K::List | K::Enum => Text,
                 K::Number => Number,
                 K::Date => Date,
-                K::Ref => Reference,
+                K::Bool => Boolean,
+                K::Ref | K::Scene | K::Section => Reference,
             };
             let mut col = Column::new(&format!("custom.{}", field.key), kind, field.multiple || field.kind == K::List, true);
-            col.label.clone_from(&field.key);
+            col.label = field.label();
             col.choices.clone_from(&field.options);
             columns.push(col);
         }

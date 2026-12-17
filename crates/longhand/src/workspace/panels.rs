@@ -59,6 +59,8 @@ pub(super) struct Panels {
     pane_split: Option<f32>,
     /// There was room for both when the window was last drawn.
     both_fit: bool,
+    /// Show both panes by borrowing sidebar space until the window grows.
+    prefer_panes: bool,
     /// The sizes the writer dragged the panels to, if they did.
     binder_width: Option<f32>,
     inspector_width: Option<f32>,
@@ -79,6 +81,7 @@ impl Panels {
             panes,
             pane_split: restored.pane_split.filter(|split| split.is_finite()),
             both_fit: true,
+            prefer_panes: false,
             binder_width: restored.current.binder_width,
             inspector_width: restored.current.inspector_width,
             bottom_height: restored.current.bottom_height,
@@ -88,6 +91,7 @@ impl Panels {
     /// Forget the resizable groups' last drag preferences so that the new
     /// layout's sizes take effect even if both layouts show the same panels.
     pub(super) fn restore(&mut self, state: &LayoutState, cx: &mut App) {
+        self.prefer_panes = false;
         self.binder_width = state.binder_width;
         self.inspector_width = state.inspector_width;
         self.bottom_height = state.bottom_height;
@@ -143,6 +147,7 @@ enum Side {
 impl Workspace {
     /// Show or hide the binder. The keyboard doesn't stay in a hidden panel.
     pub(super) fn set_binder_shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.panels.prefer_panes = false;
         self.show_binder = shown;
         let focused = self.binder.focus_handle(cx).contains_focused(window, cx)
             || self.binder_filter.focus_handle(cx).contains_focused(window, cx);
@@ -169,9 +174,8 @@ impl Workspace {
             ) => true,
             Some(
                 Doc::Note(_)
-                | Doc::Type(_)
                 | Doc::Calendar(_)
-                | Doc::Research(_) | Doc::Manual(_)
+                | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
                 | Doc::Settings(_)
                 | Doc::Progress(_)
                 | Doc::Import(_),
@@ -189,6 +193,7 @@ impl Workspace {
     /// Show or hide the inspector, as [`Self::set_binder_shown`]. Where there
     /// is nothing to inspect, that is for this page only, not a choice to keep.
     pub(super) fn set_inspector_shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.panels.prefer_panes = false;
         if self.has_details() {
             self.show_inspector = shown;
         } else {
@@ -207,6 +212,33 @@ impl Workspace {
         if self.in_focus_mode() { px(0.) } else { RAIL }
     }
 
+    /// Collapsing a sidebar to compare documents must not change a saved
+    /// layout. A manual sidebar action always takes precedence.
+    pub(super) fn show_side_by_side(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.panels.prefer_panes = true;
+        self.focus_open(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn can_fit_panes(&self, window: &Window) -> bool {
+        window.viewport_size().width >= (MIN_EDITOR_WIDTH + RAIL) * 2.
+    }
+
+    fn sidebars(&self, window: &Window) -> [bool; 2] {
+        let normal = [self.show_binder, self.inspector_shown()];
+        if !self.panels.prefer_panes || self.beside.is_none() || self.in_focus_mode() || !self.can_fit_panes(window) {
+            return normal;
+        }
+        let space = window.viewport_size().width - MIN_EDITOR_WIDTH * 2.;
+        let binder = if normal[0] { BINDER.min } else { RAIL };
+        let inspector = if normal[1] { INSPECTOR.min } else { RAIL };
+        if space >= binder + inspector {
+            normal
+        } else {
+            [normal[0] && space >= binder + RAIL, false]
+        }
+    }
+
     /// The binder's and the inspector's widths in this window, and how much
     /// wider either could be. A hidden panel's is 0.
     fn column_widths(&self, window: &Window) -> ([Pixels; 2], Pixels) {
@@ -219,8 +251,9 @@ impl Workspace {
                 (px(0.), px(0.))
             }
         };
-        let (binder, min_binder) = column(self.show_binder, &BINDER, self.panels.binder_width);
-        let (inspector, min_inspector) = column(self.inspector_shown(), &INSPECTOR, self.panels.inspector_width);
+        let [left, right] = self.sidebars(window);
+        let (binder, min_binder) = column(left, &BINDER, self.panels.binder_width);
+        let (inspector, min_inspector) = column(right, &INSPECTOR, self.panels.inspector_width);
         // Two panes make the panels give up more, unless the window has no
         // room for both however much they do: then there is one.
         let width = window.viewport_size().width - rails;
@@ -260,13 +293,20 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let [binder_visible, inspector_visible] = self.sidebars(window);
+        if self.beside.is_none() || window.viewport_size().width >= BINDER.min + INSPECTOR.min + MIN_EDITOR_WIDTH * 2.
+            || (!inspector_visible && self.inspector.read(cx).contains_focus(window, cx))
+            || (!binder_visible && (self.binder.focus_handle(cx).contains_focused(window, cx)
+                || self.binder_filter.focus_handle(cx).contains_focused(window, cx))) {
+            self.panels.prefer_panes = false;
+        }
+        let [show_binder, show_inspector] = self.sidebars(window);
         let ([binder_width, inspector_width], spare) = self.column_widths(window);
         let rail = self.rail_width();
-        let rails = [self.show_binder, self.inspector_shown()].map(|shown| if shown { px(0.) } else { rail });
+        let rails = [show_binder, show_inspector].map(|shown| if shown { px(0.) } else { rail });
         let editor_width = window.viewport_size().width - binder_width - inspector_width - rails[0] - rails[1];
         self.panels.both_fit = editor_width >= MIN_EDITOR_WIDTH * 2.;
         let has_rails = !self.in_focus_mode();
-        let show_inspector = self.inspector_shown();
         // Dragged past its threshold, a panel already looks collapsed.
         let collapsing = self.panels.columns.read(cx).collapsing_panel();
         let panel = |limits: &Limits, shown: bool, width: Pixels| {
@@ -277,10 +317,10 @@ impl Workspace {
                 .collapsible(limits.collapse_below(), rail)
                 .visible(shown)
         };
-        let mut binder = panel(&BINDER, self.show_binder, binder_width);
+        let mut binder = panel(&BINDER, show_binder, binder_width);
         if collapsing == Some(BINDER_IX) {
             binder = binder.when(has_rails, |this| this.child(self.render_rail(Side::Left, cx)));
-        } else if self.show_binder {
+        } else if show_binder {
             binder = binder.child(self.render_binder(counts, cx));
         }
         let mut inspector = panel(&INSPECTOR, show_inspector, inspector_width);
@@ -301,7 +341,7 @@ impl Workspace {
         div()
             .flex()
             .size_full()
-            .when(has_rails && !self.show_binder, |this| this.child(self.render_rail(Side::Left, cx)))
+            .when(has_rails && !show_binder, |this| this.child(self.render_rail(Side::Left, cx)))
             .child(div().flex_1().min_w_0().h_full().child(columns))
             .when(has_rails && !show_inspector, |this| this.child(self.render_rail(Side::Right, cx)))
             .into_any_element()
@@ -309,6 +349,7 @@ impl Workspace {
 
     /// The editor, with the bottom panel under it when it's shown.
     fn render_center(&mut self, width: Pixels, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        self.bottom_panel.update(cx, |panel, cx| panel.set_width(width, cx));
         let (height, max) = self.bottom_height(window);
         let collapsing = self.panels.rows.read(cx).collapsing_panel() == Some(BOTTOM_IX);
         let bottom = resizable_panel()
@@ -381,10 +422,11 @@ impl Workspace {
             _ => {
                 let ([binder, inspector], _) = self.column_widths(window);
                 let sizes = self.panels.columns.read(cx).sizes().clone();
-                if self.show_binder {
+                let [show_binder, show_inspector] = self.sidebars(window);
+                if show_binder {
                     self.panels.binder_width = dragged(sizes.get(BINDER_IX), binder).or(self.panels.binder_width);
                 }
-                if self.inspector_shown() {
+                if show_inspector {
                     self.panels.inspector_width =
                         dragged(sizes.get(INSPECTOR_IX), inspector).or(self.panels.inspector_width);
                 }

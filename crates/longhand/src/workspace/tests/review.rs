@@ -141,6 +141,30 @@ fn redraw(cx: &mut VisualTestContext) {
 }
 
 #[gpui::test]
+fn a_narrow_review_keeps_the_diff_and_both_decisions_visible(cx: &mut TestAppContext) {
+    use gpui::{px, size};
+
+    let (_dir, _root, _workspace, cx) = setup(cx);
+    cx.simulate_resize(size(px(940.), px(640.)));
+    run(cx, "ctrl-shift-r");
+    let comparison = cx.debug_bounds("comparison").unwrap();
+    assert!(comparison.size.width >= px(320.));
+    for selector in ["proposal-accept", "proposal-reject", "diff-field-eyes"] {
+        let item = cx.debug_bounds(selector).unwrap();
+        assert!(item.left() >= comparison.left() && item.right() <= comparison.right(), "{selector} {item:?}");
+    }
+    run(cx, "backspace");
+    assert!(cx.debug_bounds("review-row-0").is_some());
+    run(cx, "enter");
+    assert!(cx.debug_bounds("back-to-list").is_some());
+    cx.simulate_resize(size(px(1440.), px(780.)));
+    redraw(cx);
+    assert!(cx.debug_bounds("back-to-list").is_none());
+    assert!(cx.debug_bounds("review-row-0").is_some());
+    assert!(cx.debug_bounds("diff-field-eyes").is_some());
+}
+
+#[gpui::test]
 fn review_lists_proposals_then_agents_notes_in_reading_order(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     assert_eq!(
