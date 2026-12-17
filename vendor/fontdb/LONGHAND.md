@@ -34,6 +34,10 @@ Each is marked with a `// longhand:` comment.
    hundreds of megabytes of unchanged system font files on cold boot.
    Added, modified, or removed files trigger a partial re-parse and
    atomic cache refresh. Files: `src/cache.rs`, `src/lib.rs`.
+3. **Deprecation warning cleanup.**
+   Replaced deprecated `core::u64::MAX` with `u64::MAX` in `ID::dummy`
+   so building `fontdb` as a path dependency produces zero warnings.
+   File: `src/lib.rs`.
 
 ## Upstream
 
