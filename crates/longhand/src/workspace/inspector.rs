@@ -145,7 +145,11 @@ impl Workspace {
         let target = longhand_core::project::StoryTarget::Entity(id.clone());
         referenced_by.extend(self.story_references(&target));
         let stale = self.stale_scenes(&longhand_core::story::RecordRef::Entity(id.clone()));
-        EntityInfo { id: id.clone(), mentioned_in, referenced_by, stale }
+        let provenance = self
+            .project
+            .entity(id)
+            .map_or(longhand_core::entity::Provenance::Human, |e| e.meta().provenance);
+        EntityInfo { id: id.clone(), provenance, mentioned_in, referenced_by, stale }
     }
 
     /// Write scene metadata edited in the inspector. Part of saving. Times
@@ -188,6 +192,10 @@ impl Workspace {
                 } else {
                     self.edit_field(target, key, window, cx);
                 }
+            }
+            InspectorEvent::SetBoolField { key, value } => {
+                let Some(target) = self.inspected() else { return };
+                self.set_bool_field(target, key, *value, cx);
             }
             InspectorEvent::SceneMetaChanged(meta) => {
                 if self.inspected_scene().as_ref() == Some(&meta.id) {

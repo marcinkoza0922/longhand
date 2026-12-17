@@ -74,15 +74,16 @@ impl EntitySheet {
         let text = match &field.control {
             Control::Line(input) => input.read(cx).value().to_string(),
             Control::Long(input) => input.read(cx).value().to_string(),
-            Control::Choice(_) | Control::Ref => return,
+            Control::Choice(_) | Control::Bool | Control::List(_) | Control::Ref => return,
         };
         let (kind, key) = (field.def.kind, field.def.key.clone());
         let value = match kind {
             FieldKind::Number => fields::number(&field.def, &text),
-            FieldKind::List => Ok(fields::parse_list(&text)),
             FieldKind::Date => Ok(self.read_date(ix, &text)),
             FieldKind::Text | FieldKind::Longtext => Ok(fields::text_value(&text)),
-            FieldKind::Enum | FieldKind::Ref | FieldKind::Bool | FieldKind::Scene | FieldKind::Section => return,
+            FieldKind::List | FieldKind::Enum | FieldKind::Ref | FieldKind::Bool | FieldKind::Scene | FieldKind::Section => {
+                return;
+            }
         };
         let (error, value) = match value {
             Ok(value) => (None, Some(value)),
@@ -95,6 +96,51 @@ impl EntitySheet {
             self.apply(&key, value, cx);
         }
         cx.notify();
+    }
+
+    pub(super) fn set_bool(&mut self, ix: usize, checked: bool, cx: &mut Context<Self>) {
+        let Some(key) = self.fields.get(ix).map(|f| f.def.key.clone()) else { return };
+        self.apply(&key, Some(Value::Bool(checked)), cx);
+    }
+
+    pub(super) fn list_edited(&mut self, ix: usize, cx: &mut Context<Self>) {
+        let Some(field) = self.fields.get(ix) else { return };
+        let Control::List(items) = &field.control else { return };
+        let key = field.def.key.clone();
+        let texts: Vec<String> = items.iter().map(|item| item.input.read(cx).value().to_string()).collect();
+        let value = fields::list_value(texts.iter().map(String::as_str));
+        self.apply(&key, value, cx);
+    }
+
+    pub(super) fn add_list_item(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let item = self.build_list_item(ix, String::new(), window, cx);
+        item.input.update(cx, |input, cx| input.focus(window, cx));
+        if let Some(Control::List(items)) = self.fields.get_mut(ix).map(|f| &mut f.control) {
+            items.push(item);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn add_list_item_after(&mut self, ix: usize, after_uid: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let item = self.build_list_item(ix, String::new(), window, cx);
+        item.input.update(cx, |input, cx| input.focus(window, cx));
+        if let Some(Control::List(items)) = self.fields.get_mut(ix).map(|f| &mut f.control) {
+            let pos = items.iter().position(|it| it.uid == after_uid).map_or(items.len(), |p| p + 1);
+            items.insert(pos, item);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn remove_list_item(&mut self, ix: usize, uid: usize, cx: &mut Context<Self>) {
+        let Some(field) = self.fields.get_mut(ix) else { return };
+        let is_aliases = field.def.key == "aliases" && self.note.is_none();
+        if let Control::List(items) = &mut field.control {
+            items.retain(|it| it.uid != uid);
+        }
+        self.list_edited(ix, cx);
+        if is_aliases && std::mem::take(&mut self.editing_names) {
+            cx.emit(EntitySheetEvent::NamesFinished);
+        }
     }
 
     /// Set a field, emitting `Changed` if that changed anything.
@@ -264,6 +310,7 @@ impl EntitySheet {
 
     pub(super) fn on_focus_fields(&mut self, _: &FocusFields, window: &mut Window, cx: &mut Context<Self>) {
         self.form_open = true;
+        self.fields_collapsed = false;
         self.focus_fields(window, cx);
         cx.notify();
     }

@@ -51,10 +51,10 @@ fn a_chapter_answer_belongs_to_the_section(cx: &mut TestAppContext) {
         ws.open_section(chapter.clone(), true, w, cx);
     });
     cx.run_until_parked();
+    // Clicking the boolean checkbox once sets true, clicking again sets false.
     click(cx, "field-clue");
-    cx.simulate_input("No");
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
+    assert_eq!(Project::open(&root).unwrap().structure.section(&chapter).unwrap().custom["clue"], true);
+    click(cx, "field-clue");
     let p = Project::open(&root).unwrap();
     assert_eq!(p.structure.section(&chapter).unwrap().custom["clue"], false);
     assert!(p.scenes().all(|(_, scene)| scene.meta().custom.is_empty()));
@@ -304,4 +304,32 @@ fn type_details_and_field_details_open_as_modals_over_the_schema_page(cx: &mut T
     assert!(cx.debug_bounds("add-field-codex:character").is_some(), "Project settings stay open underneath");
     let ty = Project::open(&root).unwrap().entity_type(&Slug::new("character").unwrap()).unwrap().clone();
     assert!(!ty.fields.iter().any(|f| f.key == "summary"));
+}
+
+#[gpui::test]
+fn choice_field_options_are_edited_as_individual_boxes(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1500.), px(1000.)));
+    ws.update_in(cx, |ws, w, cx| ws.open_schema("codex:character".into(), w, cx));
+    cx.run_until_parked();
+
+    click(cx, "tree-field-codex:character-role");
+    assert!(cx.debug_bounds("field-editor-modal").is_some());
+    click(cx, "allow-many");
+    click(cx, "field-option-add");
+    cx.simulate_input("foil");
+    cx.run_until_parked();
+    click(cx, "save-field");
+    assert!(cx.debug_bounds("field-editor-modal").is_none());
+
+    let p = Project::open(&root).unwrap();
+    let role = p
+        .entity_type(&Slug::new("character").unwrap())
+        .unwrap()
+        .fields
+        .iter()
+        .find(|f| f.key == "role")
+        .unwrap();
+    assert!(role.multiple, "Multiple checkbox toggles field.multiple");
+    assert!(role.options.contains(&"foil".to_owned()), "{:?}", role.options);
 }

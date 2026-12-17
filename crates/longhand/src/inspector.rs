@@ -99,6 +99,7 @@ pub struct SceneInfo {
 #[derive(Clone)]
 pub struct EntityInfo {
     pub id: Slug,
+    pub provenance: longhand_core::entity::Provenance,
     /// Scenes that mention the entity, in reading order: id, title, count.
     pub mentioned_in: Vec<(Slug, String, usize)>,
     /// What refers to the entity: where to go, a label such as "POV of
@@ -113,6 +114,8 @@ pub struct EntityInfo {
 #[derive(Debug, Clone, PartialEq)]
 pub enum InspectorEvent {
     EditField { key: String, clear: bool },
+    /// Toggle a custom boolean field directly from its checkbox.
+    SetBoolField { key: String, value: bool },
     /// The writer edited the scene's metadata in the inspector.
     SceneMetaChanged(SceneMeta),
     /// The writer opened or closed More in the scene's form.

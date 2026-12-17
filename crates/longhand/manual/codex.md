@@ -92,9 +92,9 @@ The kinds of field:
 | Text | one line | |
 | Long text | several lines | |
 | Number | one line | optional minimum and maximum |
-| Yes / No | yes, no or unanswered | |
-| Choice | a drop-down or several choices | comma-separated options and **Multiple** |
-| List | one line of comma-separated values | |
+| Yes / No | a checkbox | |
+| Choice | a drop-down or several choices | a list of options (`+ Add choice`) and **Multiple** |
+| List | a list of text boxes (`+ Add` to add more, `×` to remove) | |
 | Codex reference | another entry, picked by name | optional type and **Multiple** |
 | Scene reference | a scene | **Multiple** |
 | Section reference | a chapter, part or other section | optional level and **Multiple** |
@@ -166,23 +166,27 @@ in notes and in the prose of entries too.
 
 An entry has:
 
-- **The name**, large at the top. Edit it in place.
-- **Its type, its group, its ID and who wrote it** (the group is a
-  drop-down, there if the type has [groups](#groups)): "Written by you", "Generated,
-  reviewed", or "Generated, not reviewed", which stands out (see
-  [Provenance](agents.md#provenance)).
+- **Its type and group** at the top (the group is a drop-down, there if the
+  type has [groups](#groups)), with a **Generated, not reviewed** badge when
+  an agent wrote it. The entry's ID and who wrote it ("Written by you",
+  "Generated, reviewed", or "Generated, not reviewed": see
+  [Provenance](agents.md#provenance)) are in the inspector.
+- **The name**, large below the type. Edit it in place.
 - If it was written from scenes that have changed since, a line naming them
   and a **Mark up to date** button: see [Staleness](story.md#staleness).
-- **The fields** of its type, one per row, with the help text under each.
+- **Details**: the fields of its type, one per row, collapsible when you want
+  more room for prose. Hover a label or focus a field to see its help text.
 - **Other fields**: values the entry has but its type doesn't define, shown
   read-only and kept as they are.
 - **The prose** below: notes, history, voice, anything. It is the same
-  editor as a scene's, with the same views, links and spelling checks.
+  editor as a scene's, with its formatting bar at the top and the same links
+  and spelling checks.
 
-Each field kind has its own control. Text, numbers, lists and dates are
-typed; a list is written comma-separated (`Mara, Miss Voss, the Voss girl`);
+Each field kind has its own control. Text, numbers and dates are
+typed; a list is a stack of text boxes (click **Add** or press Enter in a box
+to add another, and **×** to remove one);
 a number that isn't one is shown in red and the field keeps its last valid
-value. A choice is a drop-down, with **—** for none; a value that isn't one
+value. A choice is a drop-down, with **None** for none; a value that isn't one
 of the options is kept and offered as "(not an option)". A reference is a
 button: click it to pick an entry (or **None**), and the arrow beside it to
 open the entry. A multiple reference shows a chip per entry (click to open,

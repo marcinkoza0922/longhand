@@ -1,34 +1,64 @@
-//! Drawing an entity sheet: the header, the fields (references as chips),
-//! the fields its type doesn't define, and the prose under them.
+//! Drawing an entity sheet: the top formatting toolbar, a calm header and
+//! collapsible properties block on the sheet, and the prose under them.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, Textarea};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::input::Input;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::select::Select;
-use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::Slug;
-use longhand_core::entity::{FieldDef, FieldKind};
+use longhand_core::entity::Provenance;
 
-use super::{
-    CONTEXT, Control, EntitySheet, EntitySheetEvent, FIELDS_CONTEXT, Field, form_row, provenance_badge, tab_moves_focus,
-};
-use crate::date_panel;
+use super::{CONTEXT, EntitySheet, EntitySheetEvent, FIELDS_CONTEXT, fields, provenance_badge, tab_moves_focus};
 
 impl EntitySheet {
+    fn filled_fields_count(&self) -> usize {
+        let defined = self.fields.iter().filter(|f| fields::get(&self.meta, &f.def.key).is_some()).count();
+        defined + self.others.len()
+    }
+
     fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
+        let (muted, hover, warning) = (theme.muted_foreground, theme.list_hover, theme.warning);
         let type_name = match &self.ty {
             Some(ty) => ty.name.clone(),
             None => format!("{} (type not found)", self.note.as_deref().unwrap_or(self.meta.kind.as_str())),
         };
+        let type_icon = Icon::empty()
+            .path(crate::assets::type_icon(self.ty.as_ref().and_then(|t| t.icon.as_deref())))
+            .xsmall()
+            .text_color(muted);
         let group = self.group.as_ref().map(|group| {
-            div()
-                .debug_selector(|| "sheet-group".into())
-                .w(px(150.))
-                .child(Select::new(group).xsmall().menu_width(px(180.)))
+            let selected = group.read(cx).selected_value().cloned().flatten();
+            let title = selected
+                .as_deref()
+                .and_then(|id| self.ty.as_ref()?.groups.iter().find(|g| g.id.as_str() == id).map(|g| g.name.as_str()))
+                .or(selected.as_deref())
+                .unwrap_or("No group");
+            let chars = u16::try_from(title.chars().count()).unwrap_or(18).clamp(4, 18);
+            let width = px(f32::from(chars) * 6.8 + 28.);
+            h_flex()
+                .items_center()
+                .gap_1()
+                .child(div().text_color(muted.opacity(0.5)).child("/"))
+                .child(
+                    div()
+                        .debug_selector(|| "sheet-group".into())
+                        .w(width)
+                        .rounded(px(4.))
+                        .hover(move |s| s.bg(hover))
+                        .child(
+                            Select::new(group)
+                                .xsmall()
+                                .appearance(false)
+                                .px_1()
+                                .menu_width(px(180.))
+                                .text_color(if selected.is_some() { theme.foreground } else { muted }),
+                        ),
+                )
         });
+        let title_font = crate::editor::prose_font(cx);
         if self.note.is_some() {
             let what = match &self.ty {
                 Some(_) => format!("Note · {type_name} fields"),
@@ -36,17 +66,29 @@ impl EntitySheet {
             };
             return v_flex()
                 .gap_1()
-                .child(div().py_1().truncate().text_2xl().font_semibold().child(self.meta.name.clone()))
                 .child(
                     h_flex()
-                        .gap_2()
+                        .items_center()
+                        .gap_1p5()
                         .text_xs()
-                        .text_color(theme.muted_foreground)
+                        .text_color(muted)
+                        .child(type_icon)
                         .child(div().debug_selector(|| "sheet-note".into()).child(what))
                         .children(group),
+                )
+                .child(
+                    div()
+                        .truncate()
+                        .font_family(title_font)
+                        .text_size(px(26.))
+                        .line_height(relative(1.25))
+                        .font_weight(FontWeight::BOLD)
+                        .child(self.meta.name.clone()),
                 );
         }
-        let badge = provenance_badge(self.meta.provenance, cx);
+        // Only unreviewed agent entries need a prominent badge on the sheet;
+        // human/reviewed provenance and the raw ID live quietly in the inspector.
+        let agent_badge = (self.meta.provenance == Provenance::Agent).then(|| provenance_badge(self.meta.provenance, cx));
         let stale = (!self.stale.is_empty()).then(|| {
             let scenes: Vec<String> = (self.stale.iter())
                 .map(|s| if s.missing { format!("{} (deleted)", s.title) } else { s.title.clone() })
@@ -54,9 +96,16 @@ impl EntitySheet {
             let id = self.meta.id.clone();
             h_flex()
                 .debug_selector(|| "sheet-stale".into())
+                .mt_1()
+                .px_2p5()
+                .py_1p5()
                 .gap_2()
+                .rounded(px(4.))
+                .bg(warning.opacity(0.1))
+                .border_1()
+                .border_color(warning.opacity(0.3))
                 .text_xs()
-                .text_color(theme.warning)
+                .text_color(warning)
                 .child(
                     div()
                         .flex_1()
@@ -74,167 +123,61 @@ impl EntitySheet {
         });
         v_flex()
             .gap_1()
-            .child(Input::new(&self.name).appearance(false).large().px_0().text_2xl().font_semibold())
             .child(
                 h_flex()
-                    .gap_2()
+                    .items_center()
+                    .gap_1p5()
                     .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(div().text_color(theme.foreground).child(type_name))
+                    .text_color(muted)
+                    .child(type_icon)
+                    .child(div().font_medium().child(type_name))
                     .children(group)
-                    .child(self.meta.id.to_string())
-                    .child(badge),
+                    .children(agent_badge.map(|b| div().ml_auto().child(b))),
+            )
+            .child(
+                Input::new(&self.name)
+                    .appearance(false)
+                    .bordered(false)
+                    .p_0()
+                    .font_family(title_font)
+                    .text_size(px(26.))
+                    .line_height(relative(1.25))
+                    .font_weight(FontWeight::BOLD),
             )
             .children(stale)
     }
 
-    fn render_field(&self, ix: usize, field: &Field, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_fields_toggle(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let (muted, danger) = (theme.muted_foreground, theme.danger);
-        let control = match &field.control {
-            Control::Line(input) if field.def.kind == FieldKind::Date => {
-                let choose = cx.listener(move |_, _, _, cx| cx.emit(EntitySheetEvent::ChooseDate(ix)));
-                let button = SharedString::from(format!("sheet-choose-{}", field.def.key));
-                date_panel::field(input, field.def.label(), button, choose).into_any_element()
-            }
-            Control::Line(input) => Input::new(input).small().into_any_element(),
-            Control::Long(input) => Textarea::new(input).small().into_any_element(),
-            Control::Choice(select) => {
-                div().w(px(220.)).child(Select::new(select).small().menu_width(px(220.))).into_any_element()
-            }
-            Control::Ref => self.render_ref(ix, &field.def, cx).into_any_element(),
-        };
-        form_row(field.def.label(), cx).child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .gap_0p5()
-                .child(control)
-                .children(self.date_shown(field, cx).map(|shown| match shown {
-                    Ok(date) => div().text_xs().child(date),
-                    Err(why) => div().text_xs().text_color(danger).child(why),
-                }))
-                .children(field.error.clone().map(|e| div().text_xs().text_color(danger).child(e)))
-                .when(!field.def.help.is_empty(), |this| {
-                    this.child(div().text_xs().text_color(muted).child(field.def.help.clone()))
-                }),
-        )
-    }
-
-    /// The name to show for a referenced id, and whether the entity exists.
-    pub(super) fn ref_label(&self, id: &str) -> (SharedString, bool) {
-        match Slug::new(id).ok().and_then(|slug| self.cards.get(&slug)) {
-            Some(card) => (card.name.clone().into(), true),
-            None => (format!("{id} (missing)").into(), false),
-        }
-    }
-
-    fn render_ref(&self, ix: usize, def: &FieldDef, cx: &mut Context<Self>) -> impl IntoElement {
-        let ids = self.ref_ids(ix);
-        let label_for = |id: &str| {
-            if def.kind == FieldKind::Ref {
-                return self.ref_label(id);
-            }
-            let label = self.fields.get(ix).and_then(|f| f.targets.iter().find(|(key, _)| key == id));
-            match label {
-                Some((_, name)) => (name.clone().into(), true),
-                None => (format!("{id} (missing)").into(), false),
-            }
-        };
-        let theme = cx.theme();
-        let (danger, border) = (theme.danger, theme.border);
-        let pick = cx.listener(move |this, _: &ClickEvent, window, cx| this.pick_ref(ix, window, cx));
-        if def.multiple {
-            let chips = ids.into_iter().enumerate().map(|(n, id)| {
-                let (label, found) = label_for(&id);
-                let open = id.clone();
-                let remove = id.clone();
-                h_flex()
-                    .gap_0p5()
-                    .pl_1()
-                    .rounded(px(4.))
-                    .border_1()
-                    .border_color(border)
-                    .when(def.kind == FieldKind::Enum, |chip| {
-                        chip.child(div().text_sm().when(!found, |d| d.text_color(danger)).child(label.clone()))
-                    })
-                    .when(def.kind != FieldKind::Enum, |chip| {
-                        chip.child(
-                            Button::new(SharedString::from(format!("ref-{ix}-open-{n}")))
-                                .ghost()
-                                .xsmall()
-                                .label(label)
-                                .when(!found, |this| this.text_color(danger))
-                                .tooltip("Open")
-                                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open_ref(ix, &open, cx))),
-                        )
-                    })
-                    .child(
-                        Button::new(SharedString::from(format!("ref-{ix}-remove-{n}")))
-                            .ghost()
-                            .xsmall()
-                            .icon(IconName::Close)
-                            .tooltip("Remove")
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.remove_ref(ix, &remove, cx))),
-                    )
-            });
-            h_flex().flex_wrap().gap_1().children(chips).child(
-                Button::new(SharedString::from(format!("ref-{ix}-add")))
-                    .ghost()
-                    .xsmall()
-                    .icon(IconName::Plus)
-                    .label("Add…")
-                    .tooltip("Choose a value to add")
-                    .on_click(pick),
-            )
-        } else {
-            let current = ids.into_iter().next();
-            let (label, found) = match &current {
-                Some(id) => label_for(id),
-                None => ("None".into(), true),
-            };
+        let (muted, hover) = (theme.muted_foreground, theme.list_hover);
+        let total = self.fields.len() + self.others.len();
+        let filled = self.filled_fields_count();
+        let chevron = if self.fields_collapsed { IconName::ChevronRight } else { IconName::ChevronDown };
+        let summary = (self.fields_collapsed && filled > 0).then(|| format!("· {filled} of {total}"));
+        let tip = if self.fields_collapsed { "Show fields" } else { "Hide fields" };
+        h_flex().child(
             h_flex()
+                .id("sheet-fields-toggle")
+                .debug_selector(|| "sheet-fields-toggle".into())
+                .items_center()
                 .gap_1()
-                .child(
-                    Button::new(SharedString::from(format!("ref-{ix}")))
-                        .outline()
-                        .small()
-                        .label(label)
-                        .when(!found, |this| this.text_color(danger))
-                        .tooltip("Choose…")
-                        .on_click(pick),
-                )
-                .children(current.map(|id| {
-                    Button::new(SharedString::from(format!("ref-{ix}-open")))
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::ExternalLink)
-                        .tooltip("Open")
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open_ref(ix, &id, cx)))
+                .px_1()
+                .py_0p5()
+                .ml(px(-4.))
+                .rounded(px(4.))
+                .text_xs()
+                .text_color(muted)
+                .cursor_pointer()
+                .hover(move |s| s.bg(hover))
+                .tooltip(crate::keys::tip(tip))
+                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    this.fields_collapsed = !this.fields_collapsed;
+                    cx.notify();
                 }))
-        }
-    }
-
-    fn render_others(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let muted = cx.theme().muted_foreground;
-        let note = if self.ty.is_some() {
-            "Not part of the type; kept as they are."
-        } else {
-            "There is no such type; fields are kept as they are."
-        };
-        v_flex()
-            .gap_1()
-            .pt_2()
-            .child(
-                h_flex()
-                    .gap_2()
-                    .text_xs()
-                    .child(div().text_color(cx.theme().foreground).font_semibold().child("Other fields"))
-                    .child(div().text_color(muted).child(note)),
-            )
-            .children(self.others.iter().map(|(label, text)| {
-                form_row(label.clone(), cx).child(div().flex_1().min_w_0().py_0p5().text_sm().child(text.clone()))
-            }))
+                .child(Icon::new(chevron).xsmall())
+                .child(div().font_medium().child("Details"))
+                .children(summary.map(|s| div().text_color(muted.opacity(0.8)).child(s))),
+        )
     }
 }
 
@@ -246,7 +189,8 @@ impl Render for EntitySheet {
             let value = self.meta.group.clone();
             select.update(cx, |select, cx| select.set_selected_value(&value, window, cx));
         }
-        let width = crate::editor::prose_column_width(self.body.read(cx).focus_mode(), window, cx);
+        let focus_mode = self.body.read(cx).focus_mode();
+        let width = crate::editor::prose_column_width(focus_mode, window, cx);
         let this = cx.entity().downgrade();
         let desk_side = |id| {
             let this = this.clone();
@@ -254,15 +198,10 @@ impl Render for EntitySheet {
                 this.update(cx, |this, cx| this.focus(window, cx)).ok(); // gone with its window
             })
         };
-        let rows: Vec<_> =
-            self.fields.iter().enumerate().map(|(ix, field)| self.render_field(ix, field, cx).into_any_element()).collect();
-        let column = v_flex()
-            .w_full()
-            .max_w(width)
-            .px_6()
-            .gap_2()
-            .children(rows)
-            .when(!self.others.is_empty(), |this| this.child(self.render_others(cx)));
+        let has_fields = !self.fields.is_empty() || !self.others.is_empty();
+        let show_form = !focus_mode || self.form_open;
+        let toolbar = (!focus_mode).then(|| self.body.update(cx, |body, cx| body.toolbar(cx)));
+
         let header = div()
             .flex()
             .debug_selector(|| "entity-sheet-header".into())
@@ -270,37 +209,84 @@ impl Render for EntitySheet {
             .justify_center()
             .key_context(FIELDS_CONTEXT)
             .child(desk_side("header-desk-left"))
-            .child(div().w_full().max_w(width).px_6().pt_4().pb_2().child(self.render_header(cx)))
+            .child(div().w_full().max_w(width).px_6().pt_5().pb_1().child(self.render_header(cx)))
             .child(desk_side("header-desk-right"));
-        // As tall as the fields, at most 40% of the sheet, so the prose
-        // always has room; the fields scroll inside it. (The scrollbar
-        // wrapper takes this element's height, which would otherwise be
-        // 100%.)
-        let fields = div()
-            .id("entity-sheet-fields")
-            .key_context(FIELDS_CONTEXT)
-            .flex_none()
-            .h_auto()
-            .max_h(relative(0.4))
-            .pb_3()
+
+        let toggle = has_fields.then(|| {
+            div()
+                .flex()
+                .flex_none()
+                .justify_center()
+                .key_context(FIELDS_CONTEXT)
+                .child(desk_side("toggle-desk-left"))
+                .child(div().w_full().max_w(width).px_6().py_1().child(self.render_fields_toggle(cx)))
+                .child(desk_side("toggle-desk-right"))
+        });
+
+        let fields = (has_fields && !self.fields_collapsed).then(|| {
+            let rows: Vec<_> = self
+                .fields
+                .iter()
+                .enumerate()
+                .map(|(ix, field)| self.render_field(ix, field, window, cx).into_any_element())
+                .collect();
+            let column = v_flex()
+                .w_full()
+                .max_w(width)
+                .px_6()
+                .gap_1()
+                .children(rows)
+                .when(!self.others.is_empty(), |this| this.child(self.render_others(cx)));
+            // As tall as the fields, at most 45% of the sheet, so the prose
+            // always has room; the fields scroll inside it.
+            div()
+                .id("entity-sheet-fields")
+                .key_context(FIELDS_CONTEXT)
+                .flex_none()
+                .h_auto()
+                .max_h(relative(0.45))
+                .pb_2()
+                .flex()
+                .justify_center()
+                .child(desk_side("fields-desk-left"))
+                .child(column)
+                .child(desk_side("fields-desk-right"))
+        });
+
+        let divider = div()
             .flex()
+            .flex_none()
             .justify_center()
-            .child(desk_side("fields-desk-left"))
-            .child(column)
-            .child(desk_side("fields-desk-right"));
-        let show_form = !self.body.read(cx).focus_mode() || self.form_open;
+            .child(desk_side("divider-desk-left"))
+            .child(
+                div()
+                    .w_full()
+                    .max_w(width)
+                    .px_6()
+                    .pt_1()
+                    .child(div().w_full().h(px(1.)).bg(cx.theme().border.opacity(0.6))),
+            )
+            .child(desk_side("divider-desk-right"));
+
         v_flex()
             .size_full()
-            .relative()
             .key_context(CONTEXT)
             .on_action(cx.listener(Self::on_focus_fields))
             .on_action(cx.listener(Self::on_focus_prose))
-            .child(crate::page::backdrop(width, cx))
-            .when(show_form, |this| {
-                this.child(tab_moves_focus(header))
-                    .child(tab_moves_focus(fields).overflow_y_scrollbar())
-                    .child(crate::page::rule(width, cx))
-            })
-            .child(div().flex_1().min_h_0().child(self.body.clone()))
+            .children(toolbar)
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .relative()
+                    .child(crate::page::backdrop(width, cx))
+                    .when(show_form, |this| {
+                        this.child(tab_moves_focus(header))
+                            .children(toggle)
+                            .children(fields.map(|f| tab_moves_focus(f).overflow_y_scrollbar()))
+                            .child(divider)
+                    })
+                    .child(div().flex_1().min_h_0().child(self.body.clone())),
+            )
     }
 }

@@ -55,7 +55,7 @@ move, and a group the type doesn't have is kept in the sheet
 
 **In the app** (milestone 3), an entity sheet opens in the editor area: a
 form with one control per type field (text, long text, number, a choice for
-`enum`, comma-separated `list`, a picker for `ref`, the `at` of a `date`),
+`enum`, a list of text boxes for `list`, a picker for `ref`, the `at` of a `date`),
 above the sheet's prose in the same prose editor as scenes. Fields a sheet
 has but its type doesn't are kept and shown read-only. [Schemas](../ui/novel-settings.md#the-pages)
 edits types, and the binder creates, renames,

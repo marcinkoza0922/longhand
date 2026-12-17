@@ -7,6 +7,7 @@
 //! character or a change makes them again.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{Select, SelectEvent};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -24,7 +25,7 @@ mod picks;
 
 pub struct FactForm {
     pub record: Fact,
-    pub truth: Entity<ChoiceState>,
+    pub truth_focus: FocusHandle,
     /// The controls of each character's changes, as `record.states`.
     pub(super) rows: Vec<Vec<ChangeRow>>,
     _rows: Vec<Subscription>,
@@ -46,23 +47,22 @@ enum Text {
 impl FactForm {
     pub fn new(
         record: Fact,
-        subscriptions: &mut Vec<Subscription>,
+        _subscriptions: &mut Vec<Subscription>,
         window: &mut Window,
         cx: &mut Context<RecordSheet>,
     ) -> Self {
-        let choices = vec![Choice::new("True", Some("true".into())), Choice::new("False", Some("false".into()))];
-        let truth = choice_state(choices, Some(record.truth.to_string()), window, cx);
-        subscriptions.push(cx.subscribe(&truth, |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
-            let SelectEvent::Confirm(value) = event;
-            let Some(truth) = value.clone().flatten().map(|v| v == "true") else { return };
-            this.modify(cx, |form| {
-                if let Form::Fact(f) = form {
-                    f.record.truth = truth;
-                }
-            });
-        }));
         let (rows, row_subscriptions) = build_rows(&record, window, cx);
-        Self { record, truth, rows, _rows: row_subscriptions }
+        Self { record, truth_focus: cx.focus_handle(), rows, _rows: row_subscriptions }
+    }
+}
+
+impl RecordSheet {
+    pub(super) fn set_truth(&mut self, truth: bool, cx: &mut Context<Self>) {
+        self.modify(cx, |form| {
+            if let Form::Fact(f) = form {
+                f.record.truth = truth;
+            }
+        });
     }
 }
 
@@ -228,10 +228,15 @@ pub(super) fn render(sheet: &mut RecordSheet, _window: &mut Window, cx: &mut Con
     let theme = cx.theme();
     let (muted, danger, border) = (theme.muted_foreground, theme.danger, theme.border);
     let truth = form_row("Truth", cx).child(
-        h_flex()
-            .gap_2()
-            .child(div().w(px(160.)).child(Select::new(&form.truth).small().menu_width(px(160.))))
-            .child(div().text_xs().text_color(muted).child("Whether the statement is true in the story.")),
+        div().pt(px(4.)).track_focus(&form.truth_focus).child(
+            Checkbox::new("fact-truth")
+                .debug_selector(|| "fact-truth".into())
+                .checked(form.record.truth)
+                .label("True in the story")
+                .on_click(cx.listener(|this, on: &bool, _, cx| {
+                    this.set_truth(*on, cx);
+                })),
+        ),
     );
 
     let people = form.record.states.iter().enumerate().map(|(p, person)| {

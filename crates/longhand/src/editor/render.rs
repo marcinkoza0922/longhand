@@ -63,7 +63,9 @@ impl Render for SceneEditor {
             .on_action(cx.listener(Self::on_go_to_entity_to_side))
             .capture_action(cx.listener(Self::on_backspace));
         v_flex().size_full()
-            .when(!self.focus_mode && self.kind == ProseKind::Formatted, |this| this.child(self.toolbar(cx)))
+            .when(!self.embedded && !self.focus_mode && self.kind == ProseKind::Formatted, |this| {
+                this.child(self.toolbar(cx))
+            })
             .child(
                 div()
                     .id("scene-text")
@@ -78,7 +80,7 @@ impl Render for SceneEditor {
                     .capture_any_mouse_down(cx.listener(Self::on_typewriter_mouse_down))
                     .capture_any_mouse_up(cx.listener(Self::on_typewriter_mouse_up))
                     .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_typewriter_mouse_up))
-                    .child(crate::page::backdrop(column, cx))
+                    .when(!self.embedded, |this| this.child(crate::page::backdrop(column, cx)))
                     .child(self.desk_side("desk-left", cx))
                     .child(
                     div().debug_selector(|| "sheet".into()).relative().h_full().w_full().max_w(column).child(

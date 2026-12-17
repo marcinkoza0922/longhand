@@ -141,6 +141,7 @@ fn a_record_shows_its_details_staleness_and_references(cx: &mut TestAppContext) 
 fn a_stale_entity_can_be_marked_up_to_date(cx: &mut TestAppContext) {
     let info = EntityInfo {
         id: slug("mara-voss"),
+        provenance: Provenance::Human,
         mentioned_in: Vec::new(),
         referenced_by: vec![(BinderRef::Event(slug("arrives")), "Mara arrives".into(), "event · participants".into())],
         stale: vec![StaleScene { id: slug("dockside"), title: "Dockside".into(), missing: false }],

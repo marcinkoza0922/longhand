@@ -46,7 +46,7 @@ fn indicator(color: Hsla) -> Div {
 }
 
 impl SceneEditor {
-    pub(super) fn toolbar(&mut self, cx: &mut Context<Self>) -> Div {
+    pub(crate) fn toolbar(&mut self, cx: &mut Context<Self>) -> Div {
         let focus = self.state.read(cx).focus_handle(cx);
         let scene = self.title.is_some();
         // Avoid parsing the scene again on unrelated redraws (e.g. hover).
@@ -75,14 +75,16 @@ impl SceneEditor {
             });
         let inserts = group(cx)
             .child(button("fmt-quote", IconName::TextQuote, "Block quote", &ToggleQuote, &focus, cx))
-            .child(button(
-                "fmt-break",
-                IconName::SeparatorHorizontal,
-                "Insert a scene break",
-                &InsertSceneBreak,
-                &focus,
-                cx,
-            ));
+            .when(scene, |row| {
+                row.child(button(
+                    "fmt-break",
+                    IconName::SeparatorHorizontal,
+                    "Insert a scene break",
+                    &InsertSceneBreak,
+                    &focus,
+                    cx,
+                ))
+            });
         let bar = h_flex()
             .debug_selector(|| "format-toolbar".into())
             .flex_none()

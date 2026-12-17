@@ -296,7 +296,7 @@ fn sample_control_text(field: &Field) -> String {
             (None, Some(b)) => format!("≤ {b}"),
             (None, None) => "Number…".into(),
         },
-        FieldKind::Bool => "— / Yes / No ▾".into(),
+        FieldKind::Bool => "☐ Checkbox".into(),
         FieldKind::Enum => {
             let suffix = if field.multiple { " (multiple)" } else { " ▾" };
             if field.options.is_empty() {
@@ -306,7 +306,7 @@ fn sample_control_text(field: &Field) -> String {
                 format!("{}{suffix}", first.join(", "))
             }
         }
-        FieldKind::List => "Comma-separated values…".into(),
+        FieldKind::List => "List of items (+ Add)…".into(),
         FieldKind::Date => "Date (e.g. 14 March 1182)…".into(),
         FieldKind::Ref => {
             let target = field.to.as_ref().map_or("any Codex entry", |s| s.as_str());

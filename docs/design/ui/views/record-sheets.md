@@ -38,7 +38,7 @@ Settled while building it (record sheets, calendar editor, commands):
   and Vim) move it, `Delete` (`x`) removes it. **Also in it** lists the
   events that name the thread but aren't in its order (read-only), each
   with + to put it in the order.
-- **Fact sheet**: Truth (True/False), then **Who knows**: per character
+- **Fact sheet**: Truth (checkbox), then **Who knows**: per character
   (or the reader) their changes, each a row with a left border in the
   state's color: the state (icon and word), the anchor as a button (the
   picker of From the start, the scenes and the events), ×, then belief and
