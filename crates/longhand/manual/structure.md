@@ -41,8 +41,10 @@ The order of parts, chapters and scenes is kept in one file, `manuscript/structu
 <!-- keywords: custom, metadata, planning, choices, location, tension, dramatic question -->
 
 Open **Project settings › Schemas** or run **Manage schemas…**.
-The Manuscript row lists your levels and Scene. The Codex row lists
-[entry types](codex.md#the-type-editor). Each has its own fields.
+The live **Schema tree** on the left shows **Project** (your levels nested down
+to **Scene**, with their fields) and **Codex** (every [entry type](codex.md#the-type-editor),
+with its groups and fields). Select any item to edit it on the right while
+watching the tree and binder/inspector previews update live.
 Right-click a chapter and choose **Edit chapter schema…** to go straight
 to the fields shared by all chapters.
 
@@ -133,11 +135,12 @@ Saving templates or explicit assignments switches the project to
 ## Levels
 <!-- keywords: parts, acts, books, volumes, prologue, sequence, hierarchy, manuscript structure, schema -->
 
-What the novel is divided into above its scenes is up to you. A new novel has two levels, **Part** and **Chapter**; one with no parts is simply a list of chapters. Change the levels on the Structure page of [Project settings](settings.md#project-settings):
+What the novel is divided into above its scenes is up to you. A new novel has two levels, **Part** and **Chapter**; one with no parts is simply a list of chapters. Shape the levels under **Project** on the **Schemas** page of [Project settings](settings.md#project-settings):
 
-- **Choose a preset**: Chapter; Part › Chapter; Act › Chapter; or Book › Part › Chapter. Or build your own, up to four levels.
-- **Rename** a level by typing in its name. The app uses the name everywhere: rename Chapter to "Sequence" and the binder's menu says **New sequence**.
-- **+** beside a level adds one above it, and **Add a level below** adds one at the bottom, which then holds the scenes. **×** removes a level.
+- **Choose a preset**: select **Project** in the tree for Chapter; Part › Chapter; Act › Chapter; Book › Part › Chapter; or **Series**. Or build your own, up to four levels.
+- **Rename** a level by typing in its **Name** field. The tree and preview update as you type, and the app uses the name everywhere: rename Chapter to "Sequence" and the binder's menu says **New sequence**.
+- **Replace…** swaps any level — including the sole remaining level — for a new name and fresh ID, moving its sections, fields, section references and saved views automatically.
+- **Add top-level item** (or **+** on **Project**) adds a new outermost level. On any level, **Level above** and **Level below** insert around it, and **Remove…** removes it (or prompts to replace it if it is the only level).
 - **Required**: on, every chapter must be in a part. Off, as it starts, some may stand on their own, as a prologue does.
 - **In the book**: on, the level's titles are printed in [exports](export.md#parts-in-the-book). Turn it off for a level that only helps you plan, such as acts.
 
@@ -148,6 +151,7 @@ A change that does something to the novel asks first, and says what:
 | Change | What happens |
 |---|---|
 | Rename a level, or add an optional one | Nothing moves |
+| Replace a level | Its sections, custom fields, section references and saved views move to the new level ID |
 | Add a required level, or require one | Chapters in none are put in a new one, such as "Part 1" |
 | Remove an upper level | Its titles are lost; what was in it stays, in order |
 | Remove the lowest level | Its titles are lost; its scenes go to the section it was in. One that was in none becomes a section of the level above, with its title |
@@ -160,7 +164,7 @@ Scenes are never lost, and their order never changes. Such a change is one entry
 ## Writing a series
 <!-- keywords: multiple manuscripts, series, volumes, shared codex, sequel, book -->
 
-Open **Project settings › Structure** and choose **Series**. Longhand offers to wrap your current levels in one manuscript named for your project. Choose **Change** to save a checkpoint and convert the project, or cancel to leave the files alone. Older versions cannot open a series.
+Open **Project settings › Schemas**, select **Project**, and choose **Series**. Longhand offers to wrap your current levels in one manuscript named for your project. Choose **Change** to save a checkpoint and convert the project, or cancel to leave the files alone. Older versions cannot open a series.
 
 If you already have a level for each book, check **Each section at this level is a manuscript** on the top row instead. Longhand shows how many extra sections it needs to put every chapter in a manuscript. At the four-level limit you can reuse the top level this way. The regular **Book › Part › Chapter** preset still describes a single work.
 

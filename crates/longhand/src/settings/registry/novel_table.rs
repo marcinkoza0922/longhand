@@ -10,7 +10,7 @@ use super::{Choice, Control, GIT_REMOTE, Lit, NumberRange, Scope, Setting};
 use crate::progress::GoalField;
 
 const NOVEL: &str = "Novel";
-const STRUCTURE: &str = "Structure";
+const SCHEMAS: &str = "Schemas";
 const LANGUAGE: &str = "Language";
 const GOALS: &str = "Goals";
 const EXPORT: &str = "Export";
@@ -71,15 +71,15 @@ pub(super) const SETTINGS: &[Setting] = &[
         default: Lit::Absent,
         manual: "settings.md#startup",
     },
-    // ---- Manuscript ---------------------------------------------------------
+    // ---- Schemas ------------------------------------------------------------
     Setting {
         scope: Scope::Novel,
         key: "manuscript.level",
-        page: STRUCTURE,
-        group: "Structure",
-        name: "Levels",
-        description: "Choose levels above the scenes. Series wraps the current project in one manuscript.",
-        keywords: &["manuscript", "series", "part", "chapter", "act", "book", "volume", "structure", "hierarchy", "sections", "prologue"],
+        page: SCHEMAS,
+        group: "Project",
+        name: "Project structure",
+        description: "Shape the levels above scenes, replace default levels, or start a series.",
+        keywords: &["project", "manuscript", "series", "part", "chapter", "act", "book", "volume", "structure", "hierarchy", "levels", "sections", "prologue"],
         control: Control::Levels,
         default: Lit::Absent,
         manual: "structure.md#levels",
@@ -87,11 +87,12 @@ pub(super) const SETTINGS: &[Setting] = &[
     Setting {
         scope: Scope::Novel,
         key: "manuscript.field",
-        page: "Schemas",
-        group: "Fields",
-        name: "Manuscript and Codex schemas",
-        description: "Saving your first manuscript field upgrades the project to format 8.",
+        page: SCHEMAS,
+        group: "Schemas",
+        name: "Project and Codex schemas",
+        description: "Edit Project levels, Codex types, groups and custom fields in one tree. Saving your first Project field upgrades the project to format 8.",
         keywords: &[
+            "project",
             "codex",
             "entity",
             "type",
@@ -103,6 +104,8 @@ pub(super) const SETTINGS: &[Setting] = &[
             "chapter",
             "location",
             "inspector",
+            "group",
+            "delete type",
         ],
         control: Control::Fields,
         default: Lit::Absent,

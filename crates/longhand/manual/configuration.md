@@ -262,7 +262,7 @@ An omitted marker inherits the break. An empty marker leaves blank space.
 
 ### [[manuscript.field]]
 
-Project settings › Schemas › Manuscript and Codex schemas controls the questions and
+Project settings › Schemas › Project and Codex schemas controls the Project hierarchy, Codex types, custom questions and
 their display order. The target is `scene` or `level:` followed by a
 level ID. Keys stay the same when you edit a name. Each scene or section
 stores its own answers under `custom`. See [Planning fields](structure.md#planning-fields).
@@ -287,7 +287,7 @@ choices and references. Use `to` to limit a `ref` to a Codex type or a
 ### [[manuscript.level]]
 <!-- keywords: parts, acts, levels, structure -->
 
-The [levels](structure.md#levels) above the scene, one table each, from the top down. Change them in Project settings › Structure › Levels rather than here: that changes the sections in `structure.toml` with them. Left out, a novel has parts and chapters:
+The [levels](structure.md#levels) above the scene, one table each, from the top down. Change them in Project settings › Schemas › Project structure rather than here: that changes the sections in `structure.toml` with them. Left out, a novel has parts and chapters:
 
 ```toml
 [[manuscript.level]]

@@ -106,6 +106,40 @@ impl Project {
         Ok(changes)
     }
 
+    pub(crate) fn view_level_changes(&self, old: &Slug, new: &Slug) -> Result<Vec<Change>> {
+        self.view_query_changes(|q| {
+            if q.level.as_ref() == Some(old) {
+                q.level = Some(new.clone());
+            }
+        }, old, new)
+    }
+
+    pub(crate) fn view_entry_type_changes(&self, old: &Slug, new: &Slug) -> Result<Vec<Change>> {
+        self.view_query_changes(|q| {
+            if q.entry_type.as_ref() == Some(old) {
+                q.entry_type = Some(new.clone());
+            }
+        }, old, new)
+    }
+
+    fn view_query_changes(&self, mut edit: impl FnMut(&mut Query), old: &Slug, new: &Slug) -> Result<Vec<Change>> {
+        if old == new {
+            return Ok(Vec::new());
+        }
+        let mut changes = Vec::new();
+        for saved in self.views()? {
+            let Ok(before) = saved.definition else { continue };
+            let mut view = before.clone();
+            for q in std::iter::once(&mut view.query).chain(view.sources.values_mut()) {
+                edit(q);
+            }
+            if before != view {
+                changes.push(Change { id: saved.id, before: saved.text, after: view.text().map_err(Error::Invalid)? });
+            }
+        }
+        Ok(changes)
+    }
+
     pub(crate) fn write_view_changes(&self, changes: &[Change]) -> Result<()> {
         for change in changes {
             let path = self.root().join(format!("views/{}.toml", change.id));

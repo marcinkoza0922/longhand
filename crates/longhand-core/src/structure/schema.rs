@@ -16,6 +16,10 @@ pub enum LevelChange {
     /// Give the outer level the role, or keep it as an ordinary division.
     Manuscripts(bool),
     Rename { level: Slug, name: String },
+    /// Replace a level with a new name and fresh ID derived from it,
+    /// migrating its sections to the new level ID. Works even on the sole
+    /// remaining level so every default level can be replaced.
+    Replace { level: Slug, name: String },
     /// Add a level so that it is the one at `at` from the top. At the very
     /// bottom it holds the scenes, and is required whatever `required` says.
     Add { at: usize, name: String, required: bool },
@@ -35,12 +39,19 @@ pub struct Reshaped {
     /// What happens to the sections, a sentence each, to ask the writer
     /// about first. Empty if nothing happens to them.
     pub effects: Vec<String>,
+    /// When a level was replaced with a new ID: `(old_id, new_id)`.
+    pub replaced: Option<(Slug, Slug)>,
 }
 
 impl Structure {
     /// The novel after `change`.
     pub fn reshaped(&self, levels: &Levels, change: &LevelChange) -> Result<Reshaped> {
-        let mut result = Reshaped { levels: levels.clone(), structure: self.clone(), effects: Vec::new() };
+        let mut result = Reshaped {
+            levels: levels.clone(),
+            structure: self.clone(),
+            effects: Vec::new(),
+            replaced: None,
+        };
         match change {
             LevelChange::Series { title } => result.series(title)?,
             LevelChange::Manuscripts(on) => result.manuscripts(*on)?,
@@ -48,6 +59,7 @@ impl Structure {
                 let name = new_name(levels, name, Some(level))?;
                 result.edit(level, |l| l.name = name)?;
             }
+            LevelChange::Replace { level, name } => result.replace(level, name)?,
             LevelChange::Add { at, name, required } => {
                 result.add(*at, new_name(levels, name, None)?, *required)?;
             }
@@ -95,6 +107,44 @@ impl Reshaped {
                 change(level);
             }
         })?;
+        Ok(())
+    }
+
+    fn replace(&mut self, level: &Slug, name: &str) -> Result<()> {
+        let name = new_name(&self.levels, name, Some(level))?;
+        let index = self.levels.index(level).ok_or_else(|| no_level(level))?;
+        let old = self.levels.get(level).ok_or_else(|| no_level(level))?.clone();
+        let base = Slug::from_title(&name).unwrap_or_else(|| Slug::new("level").expect("a valid id"));
+        let new_id = Slug::unique(base, |id| id != level && self.levels.get(id).is_some());
+        self.levels = self.levels.edit(|levels| {
+            if let Some(slot) = levels.get_mut(index) {
+                slot.id = new_id.clone();
+                slot.name = name.clone();
+            }
+        })?;
+        if new_id != *level {
+            let mut moved = 0;
+            for section in &mut self.structure.sections {
+                if section.level == *level {
+                    section.level = new_id.clone();
+                    moved += 1;
+                }
+            }
+            if moved > 0 {
+                let target = if moved == 1 {
+                    format!("a {}", name.to_lowercase())
+                } else {
+                    crate::levels::plural(&name.to_lowercase())
+                };
+                self.effects.push(format!(
+                    "{} {} {target} (ID “{}” → “{new_id}”).",
+                    old.count(moved),
+                    verb(moved, "becomes", "become"),
+                    old.id,
+                ));
+            }
+            self.replaced = Some((level.clone(), new_id));
+        }
         Ok(())
     }
 

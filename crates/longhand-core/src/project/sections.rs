@@ -3,6 +3,7 @@
 //! them, their word counts, and changing the levels themselves.
 
 use super::{MANIFEST_FILE, Problem, check_file_unchanged, write_toml};
+use crate::fields::FieldKind;
 use crate::levels::{Level, Levels};
 use crate::manifest::{DRAFT_FORMAT, SERIES_FORMAT, SINGLE_FORMAT};
 use crate::structure::moves::no_section;
@@ -243,10 +244,58 @@ impl Project {
         if disk.manuscript != self.manifest.manuscript {
             return Err(Error::ChangedOnDisk(path));
         }
-        let edited = with_levels(&text, &planned.levels).map_err(|e| Error::parse(&path, e))?;
+        let mut edited = with_levels(&text, &planned.levels, planned.replaced.as_ref())
+            .map_err(|e| Error::parse(&path, e))?;
+        let mut view_changes = Vec::new();
+        let mut codex_changes = Vec::new();
+        if let Some((old, new)) = &planned.replaced
+            && old != new
+        {
+            let mut fields = self.manifest.manuscript.fields.clone();
+            let mut fields_changed = false;
+            for field in &mut fields {
+                if field.on_level(old) {
+                    field.target = format!("level:{new}");
+                    fields_changed = true;
+                }
+                if field.kind == FieldKind::Section && field.to.as_ref() == Some(old) {
+                    field.to = Some(new.clone());
+                    fields_changed = true;
+                }
+            }
+            if fields_changed {
+                let table = |data: &crate::levels::ManuscriptSettings| {
+                    toml::Table::try_from(data).map_err(|e| Error::serialize("manuscript fields", e))
+                };
+                let mut before_ms = disk.manuscript.clone();
+                before_ms.levels = planned.levels.clone();
+                let mut after_ms = before_ms.clone();
+                after_ms.fields = fields;
+                edited = crate::manifest::edit::section(&edited, "manuscript", &table(&before_ms)?, &table(&after_ms)?)
+                    .map_err(Error::Invalid)?;
+            }
+            view_changes = self.view_level_changes(old, new)?;
+            for (type_id, ty) in &self.entity_types {
+                let mut next = ty.clone();
+                let mut touched = false;
+                for field in &mut next.fields {
+                    if field.kind == FieldKind::Section && field.to.as_ref() == Some(old) {
+                        field.to = Some(new.clone());
+                        touched = true;
+                    }
+                }
+                if touched {
+                    codex_changes.push((type_id.clone(), next));
+                }
+            }
+        }
         // A longhand.toml that can't be written back must not cost the
         // sections their levels.
         self.write_structure_and_manifest(&planned.structure, &text, &edited)?;
+        for (type_id, next) in codex_changes {
+            self.save_entity_type(&type_id, next)?;
+        }
+        self.write_view_changes(&view_changes)?;
         Ok(planned)
     }
 
@@ -273,13 +322,21 @@ impl Project {
 }
 
 /// `longhand.toml` with these levels, everything else in it kept as it is.
-fn with_levels(text: &str, levels: &Levels) -> std::result::Result<String, toml_edit::TomlError> {
+fn with_levels(
+    text: &str,
+    levels: &Levels,
+    replaced: Option<&(Slug, Slug)>,
+) -> std::result::Result<String, toml_edit::TomlError> {
     use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
     let mut doc: DocumentMut = text.parse()?;
     let old = doc.get("manuscript").and_then(|m| m.get("level")).and_then(Item::as_array_of_tables).cloned();
     let old = old.unwrap_or_default();
     let table = |level: &Level| {
-        let same = |t: &&Table| t.get("id").and_then(Item::as_str) == Some(level.id.as_str());
+        let lookup = match replaced {
+            Some((old_id, new_id)) if new_id == &level.id => old_id.as_str(),
+            _ => level.id.as_str(),
+        };
+        let same = |t: &&Table| t.get("id").and_then(Item::as_str) == Some(lookup);
         let mut table = old.iter().find(same).cloned().unwrap_or_default();
         let mut set = |key: &str, mut now: toml_edit::Value| {
             // With the comment beside the old value.

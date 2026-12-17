@@ -50,12 +50,15 @@ use that selection. Reset removes an override and restores inheritance.
 
 - **Novel**: Title, Author · Startup view (overrides the
   writer's Startup setting).
-- **Structure** (milestones 16 and 32): the levels above the scene, with presets
-  ([Manuscript levels](../sections/manuscript-levels.md#changing-the-schema)).
-- **Schemas** lists manuscript levels and Scene together with every
-  [Codex type](../sections/codex.md), including hidden empty types.
-  Both use the same [field editor](../improvements/manuscript-fields.md)
-  with a preview, stable keys, display names, ordering and removal review.
+- **Schemas** merges [Project structure](../sections/manuscript-levels.md#changing-the-schema)
+  (milestones 16 and 32) and custom [fields](../improvements/manuscript-fields.md)
+  into a full-pane split view: a live **Schema tree** on the left showing
+  **Project** (nested levels down to **Scene**, with their fields) and
+  **Codex** (every [Codex type](../sections/codex.md), including hidden empty
+  types, with its groups and fields), and the selected item's editor plus live
+  binder and form previews on the right. Every default Project level and Codex
+  type can be renamed, replaced or deleted (with History snapshots and
+  entry reassignment, move-to-Notes or deletion choices for populated Codex types).
   **Type details…** edits a Codex type's name, plural, icon and groups.
   **+ New type…** creates a type and selects its schema.
 - [Templates](../improvements/chapter-and-scene-templates.md) previews and saves shared headings, first-scene choices, marker and POV defaults. Each manuscript can offer a different selection.

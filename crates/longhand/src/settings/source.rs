@@ -10,6 +10,7 @@
 use std::path::PathBuf;
 
 use gpui_kit::{App, Global, SharedString, Window};
+#[cfg(test)]
 use longhand_core::structure::schema::LevelChange;
 use longhand_theme::{LONGHAND_DARK_NAME, LONGHAND_LIGHT_NAME};
 
@@ -91,6 +92,7 @@ pub trait SettingsSource {
     /// Change the manuscript's levels, and its sections with them, for a
     /// `Control::Levels` setting. What does something to the sections is
     /// asked about first, so it may not have happened yet on `Ok`.
+    #[cfg(test)]
     fn change_levels(&self, change: LevelChange, window: &mut Window, cx: &mut App) -> Result<(), String> {
         let _ = (change, window, cx);
         Err("These settings have no levels.".into())

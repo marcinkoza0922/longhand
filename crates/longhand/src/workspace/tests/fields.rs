@@ -19,6 +19,7 @@ fn cancel_keeps_format_then_save_defines_a_scene_field(cx: &mut TestAppContext) 
     cx.simulate_resize(size(px(1400.), px(920.)));
     ws.update_in(cx, |ws, w, cx| ws.open_novel_settings(Some("Schemas"), None, w, cx));
     cx.run_until_parked();
+    click(cx, "schema-scene");
     click(cx, "add-field-scene");
     cx.simulate_input("Discard me");
     cx.run_until_parked();
@@ -190,11 +191,11 @@ fn binder_menus_open_the_clicked_schema_without_navigating(cx: &mut TestAppConte
     cx.simulate_resize(size(px(1400.), px(1000.)));
     cx.run_until_parked();
     for (row, action, result) in [
-        ("binder-row-group:manuscript", "menu-item-Edit structure…", "settings-page-Structure"),
+        ("binder-row-group:manuscript", "menu-item-Edit structure…", "project-add-level"),
         ("binder-row-section:chapter-1", "menu-item-Edit chapter schema…", "add-field-level:chapter"),
         ("binder-row-scene:untitled-scene", "menu-item-Edit scene schema…", "add-field-scene"),
         ("binder-row-type:location", "menu-item-Edit location schema…", "add-field-codex:location"),
-        ("binder-row-group:codex", "menu-item-Manage schemas…", "add-field-codex:character"),
+        ("binder-row-group:codex", "menu-item-Manage schemas…", "schema-new"),
     ] {
         let bounds = cx.debug_bounds(row).unwrap_or_else(|| panic!("{row}"));
         let at = gpui::point(bounds.left() + px(60.), bounds.center().y);
@@ -207,4 +208,55 @@ fn binder_menus_open_the_clicked_schema_without_navigating(cx: &mut TestAppConte
         cx.run_until_parked();
         ws.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene"));
     }
+}
+
+#[gpui::test]
+fn schema_tree_replaces_every_default_project_level(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1400.), px(920.)));
+    ws.update_in(cx, |ws, w, cx| ws.open_novel_settings(Some("Schemas"), None, w, cx));
+    cx.run_until_parked();
+
+    // Remove default Part (no sections -> applies at once).
+    click(cx, "schema-level:part");
+    click(cx, "level-remove");
+    assert_eq!(Project::open(&root).unwrap().levels().count(), 1);
+
+    // Delete/replace the sole remaining default level (Chapter -> Episode).
+    click(cx, "schema-level:chapter");
+    click(cx, "level-remove");
+    cx.simulate_input("Episode");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    // Confirm the migration alert dialog (1 chapter becomes an episode).
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+
+    let p = Project::open(&root).unwrap();
+    assert_eq!(p.levels().count(), 1);
+    assert_eq!(p.levels().lowest().id.as_str(), "episode");
+    assert_eq!(p.levels().lowest().name, "Episode");
+    assert_eq!(p.structure.sections[0].level.as_str(), "episode");
+}
+
+#[gpui::test]
+fn schema_tree_deletes_default_codex_type_and_reassigns_its_entries(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1400.), px(920.)));
+    let mara = ws.update(cx, |ws, cx| {
+        let id = ws.project.create_entity(&Slug::new("character").unwrap(), "Mara Voss").unwrap();
+        ws.codex_changed(cx);
+        id
+    });
+    ws.update_in(cx, |ws, w, cx| ws.open_schema("codex:character".into(), w, cx));
+    cx.run_until_parked();
+
+    click(cx, "delete-type-character");
+    assert!(cx.debug_bounds("delete-type-strategy").is_some(), "shows reassignment strategy chooser");
+    // Default choice reassigns entries to the first remaining type (Concept).
+    click(cx, "confirm-delete-type");
+
+    let p = Project::open(&root).unwrap();
+    assert!(p.entity_type(&Slug::new("character").unwrap()).is_none());
+    assert_eq!(p.entity(&mara).unwrap().meta().kind.as_str(), "concept");
 }

@@ -86,14 +86,18 @@ Each level has its own definitions in `[[manuscript.field]]`.
 
 ## Changing the schema
 
-Project settings has a **Structure** page: the levels in order, each with its
-name, **Required** and **In the book**, buttons to add and remove a level,
-and presets (Chapter; Part › Chapter; Act › Chapter; Book › Part › Chapter).
+Project settings has a unified **Schemas** page whose live tree shows **Project**
+(the levels in order down to Scene) alongside **Codex**. Each level has its
+name, **Required**, **In the book**, **Replace…** (to replace even the sole
+remaining level with a new name and fresh ID), buttons to add a level above or
+below and remove it, and presets on the **Project** root (Chapter; Part › Chapter;
+Act › Chapter; Book › Part › Chapter; Series).
 What a change does to the novel's sections:
 
 | Change | Sections |
 |---|---|
 | Rename a level | nothing moves; the id stays |
+| Replace a level | its sections, custom fields, section references and saved views move to the new level ID |
 | Add an optional level | nothing moves |
 | Add a required level, or make one required | each run of neighbours with no parent at that level is put in a new one ("Act 1") |
 | Remove an upper level | its sections go, and what they held takes their place; their titles are lost |

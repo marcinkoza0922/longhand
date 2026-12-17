@@ -49,6 +49,10 @@ disk, so agents see no difference.
 - **Show empty types**, in the Codex's menu and the palette, lists them all,
   and is kept in the UI state (`show_empty_types`).
 - A type the writer made is always listed, and a filter finds every type.
+- Any type, including the five defaults, can be deleted from **Project settings › Schemas**
+  or the binder. When a type has entries, Longhand saves a snapshot in History
+  first and lets the writer reassign them to another type, move them to Notes,
+  or delete them with the type.
 - No row shows a count of zero: not a type, a group, a chapter or a scene.
 
 ## Groups

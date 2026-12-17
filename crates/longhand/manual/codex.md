@@ -50,15 +50,17 @@ You can also type a new name straight into the search and choose the row
 that creates it. Either way, Longhand then asks for the name of the first entry.
 
 To define a type on its own, open **Project settings › Schemas** and choose
-**+ New type…** in the Codex row. You can also use **Story Tools › New Type…**
+**+** on **Codex** (or **New type…** on the Codex overview). You can also use **Story Tools › New Type…**
 or right-click a type in the binder. The new type starts with an **aliases**
-list and a **summary** field. Longhand opens its schema.
+list and a **summary** field. Longhand opens its schema in the tree.
 
 ### The type editor
 <!-- keywords: field types, template, schema -->
 
-Open **Project settings › Schemas** and choose a Codex type, including
-one with no entries. You can also right-click **Characters** or a character
+Open **Project settings › Schemas** and select a Codex type in the tree, including
+one with no entries. Expand a type to see its groups and fields, and click any
+field to edit it while watching the tree and entry preview update live.
+You can also right-click **Characters** or a character
 and choose **Edit character schema…**. Pressing Enter on a type or running
 **Edit type** on an entry opens the same page.
 
@@ -237,10 +239,12 @@ the binder:
   point-of-view, reference fields of other entries, links in the manuscript,
   and events, facts and threads that name it. Changing a type's ID updates
   its entries.
-- **Delete…** ({workspace::DeleteItem}) asks first and commits a snapshot
-  before deleting, so the entry can be restored from the project's history.
-  References to it are left in place and point nowhere; the dialog says how
-  many there are. A type can only be deleted once it has no entries.
+- **Delete…** ({workspace::DeleteItem}, or **Delete type…** in **Project settings › Schemas**) asks first and commits a snapshot
+  before deleting, so anything removed can be restored from the project's history.
+  When deleting an entry, references to it are left in place and point nowhere;
+  the dialog says how many there are. Any Codex type — including the defaults —
+  can be deleted even when it has entries: choose whether to reassign its entries
+  to another type, move them to Notes, or delete them with the type.
 
 **Move to Notes…** takes an entry out of the Codex and keeps it as a
 [note](notes.md#to-the-codex-and-back).
