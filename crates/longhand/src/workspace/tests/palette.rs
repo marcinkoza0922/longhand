@@ -39,23 +39,23 @@ fn the_palette_starts_with_what_fits(cx: &mut TestAppContext) {
     assert_eq!(headings, ["Suggested", "All commands"], "nothing was used yet");
     assert_eq!(
         section(&first, "Suggested"),
-        ["New scene", "Find in project", "Switch editor view", "Toggle focus mode"]
+        ["New scene", "Find in project", "Toggle focus mode"]
     );
     cx.simulate_keystrokes("escape");
     select(&workspace, 1..2, cx);
     assert!(section(&listed(cx), "Suggested").contains(&"Add comment…".to_owned()));
     cx.simulate_keystrokes("escape");
 
-    for title in ["toggle binder", "toggle inspector", "toggle binder", "zoom in", "zoom out", "reset zoom", "switch editor view"] {
+    for title in ["toggle binder", "toggle inspector", "toggle binder", "zoom in", "zoom out", "reset zoom", "toggle focus mode"] {
         run(title, cx);
     }
     let then = listed(cx);
     assert_eq!(
         section(&then, "Recent"),
-        ["Switch editor view", "Reset zoom", "Zoom out", "Zoom in", "Toggle binder"],
+        ["Toggle focus mode", "Reset zoom", "Zoom out", "Zoom in", "Toggle binder"],
         "five, the last used first"
     );
-    assert!(!section(&then, "Suggested").contains(&"Switch editor view".to_owned()), "listed above already");
+    assert!(!section(&then, "Suggested").contains(&"Toggle focus mode".to_owned()), "listed above already");
 }
 
 #[gpui::test]

@@ -180,6 +180,8 @@ fn head_file(root: &Path, path: &str) -> Option<String> {
     Some(String::from_utf8(entry.object().unwrap().data.clone()).unwrap())
 }
 
+mod datasets;
+mod views;
 mod findings;
 mod protocol;
 mod reading;

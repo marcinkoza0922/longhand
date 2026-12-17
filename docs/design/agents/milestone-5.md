@@ -102,3 +102,8 @@
   (`"command": "longhand", "args": ["mcp"]`) added if it lacks one; other
   entries are left alone (a file that isn't valid JSON is reported, not
   touched).
+- [Editorial guidelines](../improvements/editorial-guidelines.md) adds
+  `get_style_sheet` and the writer's standing instructions to the server
+  guidance and `project_info`. The managed section refreshes when the
+  enabled check index changes. Duplicate and reversed markers, like
+  incomplete ones, leave the file untouched.

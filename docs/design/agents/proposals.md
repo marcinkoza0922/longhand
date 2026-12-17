@@ -35,3 +35,21 @@ same panel.
   the commit fails. A proposal whose record is gone can only be rejected.
 - The diff shows changed fields one per row and the prose line by line,
   with word-level highlights inside changed lines.
+
+## Planning changes
+
+[Field and view proposals](../improvements/agent-views.md) can also
+create records. The target identifies a field by target and key, a
+field value by target, item ID and key, or a view by ID. Each assessment
+has its own proposal. A blank base represents a missing answer. A field
+value is a JSON scalar, list or date object. The file never contains a
+replacement copy of a manuscript scene. Field definitions and views use
+TOML. The review data retains the schema, named dependencies, book,
+reading, quotes and hashes of supporting scenes.
+
+Review checks the complete selection on a private snapshot before
+checkpointing. It applies fields before values and views, stopping at
+the first error. A changed supporting scene requires fresh evidence.
+Accepted values retain the proposal under `assessments/` for inspection
+and whole-project History. Rejecting a proposal deletes only its pending
+file. The server exposes no tool for accepting changes.

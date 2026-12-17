@@ -10,6 +10,7 @@ use longhand_core::story::timeline::Timeline;
 use longhand_core::story::{Calendars, Event, Span, Thread};
 use longhand_core::{Project, Slug};
 
+pub mod custom;
 mod filtering;
 pub use filtering::{Filters, Gap, Planning};
 
@@ -61,6 +62,7 @@ pub struct SceneRow {
     pub pov: Option<String>,
     pub when: When,
     pub threads: Vec<ThreadMark>,
+    pub answers: custom::Answers,
 }
 
 impl SceneRow {
@@ -90,6 +92,8 @@ pub struct Heading {
     pub scenes: usize,
     /// Whether scenes can be put in it.
     pub holds_scenes: bool,
+    /// Key, label and displayed answer for each of this level's fields.
+    pub details: Vec<(String, String, String)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -109,6 +113,7 @@ pub struct Manuscript {
     /// The novel's calendars, to read a date as it's typed.
     pub calendars: Calendars,
     pub planning: Planning,
+    pub fields: Vec<custom::Question>,
 }
 
 impl Manuscript {
@@ -125,6 +130,8 @@ impl Manuscript {
             None => None,
         };
         let mut this = Self { scope, calendars: project.calendars().clone(), ..Self::default() };
+        let fields = &project.manifest.manuscript.fields;
+        this.fields = fields.iter().map(|f| custom::Question::new(project, f)).collect();
         let reader = Reader::new(project, pending);
         for (section, depth) in structure.sections.iter().zip(structure.depths()).skip(range.start).take(range.len()) {
             this.lines.push(Line::Heading(Heading {
@@ -134,6 +141,10 @@ impl Manuscript {
                 words: project.section_word_count(&section.id),
                 scenes: section.scenes.len(),
                 holds_scenes: project.levels().is_lowest(&section.level),
+                details: fields.iter().filter(|f| f.on_level(&section.level)).map(|f| {
+                    let display = section.custom.get(&f.key).map_or_else(|| "—".into(), |v| f.display(project, v));
+                    (f.key.clone(), f.name.clone(), display)
+                }).collect(),
             }));
             for id in &section.scenes {
                 this.push(reader.scene(id, Some(section)));
@@ -151,6 +162,7 @@ impl Manuscript {
                 words: unplaced.iter().map(|id| project.scene_word_count(id)).sum(),
                 scenes: unplaced.len(),
                 holds_scenes: false,
+                details: Vec::new(),
             }));
             for id in &unplaced {
                 this.push(reader.scene(id, None));
@@ -213,6 +225,7 @@ impl<'a> Reader<'a> {
             pov,
             when: self.when(&meta, saved, events),
             threads: self.threads(&meta, events),
+            answers: custom::answers(self.project, &meta.custom, section),
             meta,
         })
     }

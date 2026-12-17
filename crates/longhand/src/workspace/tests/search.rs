@@ -244,3 +244,32 @@ fn replacing_in_the_open_entity_sheet(cx: &mut TestAppContext) {
     assert_eq!(shown, "Kader runs the harbour.", "the open sheet shows it");
     assert_eq!(head_summary(&root), "Replace “calder” with “Kader”: 3 in 1 document");
 }
+
+#[gpui::test]
+fn planning_hit_opens_the_field_editor_and_replacement_leaves_it_untouched(cx: &mut TestAppContext) {
+    use longhand_core::fields::{Field, FieldKind};
+    let (_dir, _root, workspace, cx) = setup(cx);
+    workspace.update(cx, |ws, cx| {
+        ws.project.set_fields(vec![Field::new("scene", "cue", "Cue", FieldKind::Text)]).unwrap();
+        ws.project.set_scene_field(&slug("dockside"), "cue", Some("Seagull".into())).unwrap();
+        ws.search.panel.update(cx, |panel, cx| panel.set_scope(Scope::Planning, cx));
+    });
+    find(&workspace, "The gull", "Seagull", cx);
+    assert_eq!(summary(&workspace, cx), "1 match in 1 scene");
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.replace_one(0, window, cx);
+        ws.replace_all(window, cx);
+        assert_eq!(ws.project.scene(&slug("dockside")).unwrap().meta().custom["cue"], "Seagull");
+        ws.open_search_hit(0, true, window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_input("Bell");
+    run(cx, "enter");
+    settle(cx);
+    workspace.read_with(cx, |ws, _| {
+        let scene = ws.project.scene(&slug("dockside")).unwrap();
+        assert_eq!(scene.meta().custom["cue"], "Bell");
+        assert_eq!(scene.prose(), DOCKSIDE);
+    });
+    assert_eq!(summary(&workspace, cx), "No matches");
+}

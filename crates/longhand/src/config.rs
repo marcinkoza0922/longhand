@@ -11,7 +11,6 @@ use gpui_kit::Global;
 use longhand_core::export::{Contact, ManuscriptFont, PageSize};
 use serde::{Deserialize, Serialize};
 
-use crate::editor::ViewMode;
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -109,16 +108,16 @@ pub struct ProseConfig {
     pub size: f32,
     /// A multiple of the size.
     pub line_height: f32,
-    /// Characters per line, of the prose font.
-    pub measure: f32,
-    /// Rows between paragraphs in live preview and rendered
+    /// Characters per line. Without a setting the page can widen in fullscreen.
+    pub measure: Option<f32>,
+    /// Rows between paragraphs
     /// (`docs/design/editor/README.md#gutter-overview-ruler-and-spacing`).
     pub paragraph_spacing: f32,
 }
 
 impl Default for ProseConfig {
     fn default() -> Self {
-        Self { font: None, size: 17., line_height: 1.6, measure: 70., paragraph_spacing: 0.5 }
+        Self { font: None, size: 17., line_height: 1.6, measure: None, paragraph_spacing: 0.5 }
     }
 }
 
@@ -130,13 +129,11 @@ pub struct EditorConfig {
     pub typewriter: bool,
     /// Curly quotes, dashes and ellipses as you type.
     pub autocorrect: bool,
-    /// The view of a novel that none was chosen for (each remembers its own).
-    pub view: ViewMode,
 }
 
 impl Default for EditorConfig {
     fn default() -> Self {
-        Self { typewriter: false, autocorrect: true, view: ViewMode::Rendered }
+        Self { typewriter: false, autocorrect: true }
     }
 }
 
@@ -150,13 +147,13 @@ pub struct FocusConfig {
     pub clean_page: bool,
     /// What stays undimmed around the cursor.
     pub dim: FocusDim,
-    /// Characters per line in focus mode, if more than `[prose] measure`.
-    pub measure: f32,
+    /// Characters per line in focus mode. Without a setting it follows the window.
+    pub measure: Option<f32>,
 }
 
 impl Default for FocusConfig {
     fn default() -> Self {
-        Self { fullscreen: true, clean_page: true, dim: FocusDim::Paragraph, measure: 120. }
+        Self { fullscreen: true, clean_page: true, dim: FocusDim::Paragraph, measure: None }
     }
 }
 
@@ -264,6 +261,9 @@ pub fn load(dir: Option<&Path>) -> (Config, Option<String>) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (Config::default(), None),
         Err(e) => return (Config::default(), Some(format!("{}: {e}", path.display()))),
     };
+    // Retire the old editor preference in memory only, keeping the file and
+    // strict unknown-key validation for every other setting.
+    let text = longhand_core::manifest::set_key(&text, "editor.view", None).unwrap_or(text);
     match toml::from_str(&text) {
         Ok(config) => (config, None),
         Err(e) => (Config::default(), Some(format!("{}: {e}", path.display()))),
@@ -311,6 +311,18 @@ mod tests {
     fn missing_file_means_defaults() {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(load(Some(dir.path())), (Config::default(), None));
+    }
+
+    #[test]
+    fn retired_editor_view_keeps_other_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        let text = "[editor]\nview = 'source'\ntypewriter = true\n";
+        std::fs::write(&path, text).unwrap();
+        let (config, problem) = load(Some(dir.path()));
+        assert_eq!(problem, None);
+        assert!(config.editor.typewriter);
+        assert_eq!(std::fs::read_to_string(path).unwrap(), text);
     }
 
     #[test]

@@ -117,12 +117,11 @@ impl Workspace {
             return;
         }
         let Some(scene) = self.project.scene(&id) else { return };
-        let view_mode = self.view_mode;
         let links = self.links(None);
         let annotations = self.project.annotations(&id);
         let checker = self.checker.clone();
         let editor = cx.new(|cx| {
-            let mut editor = SceneEditor::new(scene.prose(), view_mode, window, cx);
+            let mut editor = SceneEditor::new(scene.prose(), crate::editor::ProseKind::Formatted, window, cx);
             editor.set_styles(&self.project.manifest.styles, cx);
             editor.set_links(Some(links), cx);
             editor.set_annotations(annotations, cx);
@@ -152,6 +151,7 @@ impl Workspace {
                         return;
                     }
                     this.scene_prose_changed(cx);
+                    this.schedule_rules(cx);
                     this.schedule_save(window, cx);
                 }
                 SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
@@ -226,6 +226,7 @@ impl Workspace {
             return cx.notify();
         }
         self.sync_focus_mode(cx);
+        self.schedule_rules(cx);
         self.leave_inspector();
         self.select_in_binder(&target, cx);
         if target == BinderRef::Import {

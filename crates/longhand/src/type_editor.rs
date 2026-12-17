@@ -237,7 +237,7 @@ impl TypeEditor {
             if key.is_empty() {
                 return Err(format!("Field {} needs a key.", n + 1));
             }
-            if !key.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_') {
+            if !longhand_core::fields::valid_key(&key) {
                 return Err(format!("Field key “{key}” can only use lowercase letters, digits and underscores."));
             }
             if RESERVED_KEYS.contains(&key.as_str()) {

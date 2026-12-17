@@ -157,6 +157,12 @@ pub struct Finding {
     /// Records involved, as binder ids: `event:mara-arrives`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub records: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub evidence: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub uncertain: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check: Option<crate::editorial::Attribution>,
     /// At least one; tables, so last.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub passages: Vec<Passage>,
@@ -249,6 +255,9 @@ impl Finding {
             author: author.into(),
             created: now_rfc3339(),
             records: Vec::new(),
+            check: None,
+            evidence: Vec::new(),
+            uncertain: false,
             passages,
             extra: toml::Table::new(),
         }
@@ -468,30 +477,7 @@ impl ScenePassage {
     }
 }
 
-impl RecordRef {
-    /// Its binder id: `event:mara-arrives`, as a finding names it.
-    pub fn key(&self) -> String {
-        let kind = match self {
-            Self::Entity(_) => "entity",
-            Self::Event(_) => "event",
-            Self::Fact(_) => "fact",
-            Self::Thread(_) => "thread",
-        };
-        format!("{kind}:{}", self.id())
-    }
-
-    pub fn parse_key(key: &str) -> Option<Self> {
-        let (kind, id) = key.split_once(':')?;
-        let id = Slug::new(id.trim()).ok()?;
-        match kind.trim() {
-            "entity" => Some(Self::Entity(id)),
-            "event" => Some(Self::Event(id)),
-            "fact" => Some(Self::Fact(id)),
-            "thread" => Some(Self::Thread(id)),
-            _ => None,
-        }
-    }
-}
 
 #[cfg(test)]
 mod tests;
+mod records;

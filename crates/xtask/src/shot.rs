@@ -27,7 +27,6 @@ pub(crate) struct ShotArgs {
     project: Option<PathBuf>,
     /// Start from a new novel with nothing in it, not the sample.
     new_novel: bool,
-    view: String,
     wait: Duration,
     /// Open a real window and screenshot that.
     window: bool,
@@ -138,7 +137,7 @@ pub(crate) fn run(args: ShotArgs) -> Result<()> {
     let themes: Vec<Option<&String>> =
         if args.themes.is_empty() { vec![None] } else { args.themes.iter().map(Some).collect() };
     for (item, theme) in args.items.iter().flat_map(|i| themes.iter().map(move |t| (i, *t))) {
-        let ui_text = ui_state(item, &args.view, args.panel.as_deref());
+        let ui_text = ui_state(item, args.panel.as_deref());
         let mut ui_text = with_layout(&ui_text, item, args.hide_panels, &args.view_state);
         if let Some(pass) = &args.pass {
             let mut table: toml::Table = ui_text.parse()?;

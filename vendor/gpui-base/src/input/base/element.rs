@@ -1350,12 +1350,13 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
     /// Lays out the carets and updates the scroll position for the active one.
     fn resolve_vertical_scroll_f64(
         &self,
-        bounds_size: Size<Pixels>,
+        bounds: Bounds<Pixels>,
         line_height: Pixels,
         window: &Window,
         cx: &App,
     ) -> (f64, bool, bool) {
         let state = self.state.read(cx);
+        let bounds_size = bounds.size;
         let initial_x = state.scroll_handle.offset().x;
         let initial_y_f64 = state.effective_scroll_y_f64();
 
@@ -1434,6 +1435,9 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
             let map = &state.display_map;
             let row = map.offset_to_display_row(offset, affinity);
             let height = f64::from(map.display_row_height(row)) * line_height_f64;
+            // longhand: a wrapping toolbar can move the text viewport itself.
+            // Preserve the row in window coordinates through that move too.
+            let y = y + state.last_bounds.map_or(0., |old| f64::from(old.top() - bounds.top()));
             let top = y.clamp(0.0, (input_height_f64 - height).max(0.0));
             let target = top - map.display_row_top(row) * line_height_f64;
             return (
@@ -4147,7 +4151,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
         // is wrapped to this width and before anything is laid out by row.
         self.ask_for_spacers(cx);
         let (resolved_scroll_y_f64, reveal_on_resize, resize_reveal_owned) =
-            self.resolve_vertical_scroll_f64(bounds.size, line_height, window, cx);
+            self.resolve_vertical_scroll_f64(bounds, line_height, window, cx);
         let state = self.state.read(cx);
 
         let (

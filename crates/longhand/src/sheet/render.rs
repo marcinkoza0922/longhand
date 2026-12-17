@@ -233,7 +233,7 @@ impl Render for EntitySheet {
             let value = self.meta.group.clone();
             select.update(cx, |select, cx| select.set_selected_value(&value, window, cx));
         }
-        let width = crate::editor::prose_column_width(self.body.read(cx).focus_mode(), cx);
+        let width = crate::editor::prose_column_width(self.body.read(cx).focus_mode(), window, cx);
         let this = cx.entity().downgrade();
         let desk_side = |id| {
             let this = this.clone();

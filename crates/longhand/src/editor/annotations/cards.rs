@@ -189,7 +189,7 @@ impl SceneEditor {
                     cx,
                     move |this, _, cx| this.remove_annotation(&id, cx),
                 ))),
-            Kind::Link | Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::Other(_) => return None,
+            Kind::Link | Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Other(_) => return None,
         };
         Some(card.into_any_element())
     }

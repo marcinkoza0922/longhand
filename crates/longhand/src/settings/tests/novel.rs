@@ -45,7 +45,11 @@ fn full_manifest() -> Manifest {
         title: "Harbour".into(),
         author: "Mara Voss".into(),
         versioning: Versioning { max_file_mb: 5., max_binaries_mb: 50., allow_large: vec!["a.png".into()], auto_push: true },
-        manuscript: ManuscriptSettings { levels: levels(), ..ManuscriptSettings::default() },
+        manuscript: ManuscriptSettings {
+            levels: levels(),
+            fields: vec![longhand_core::fields::Field::new("scene", "tags", "Tags", longhand_core::fields::FieldKind::List)],
+            ..ManuscriptSettings::default()
+        },
         language: LanguageSettings {
             dialect: Some("british".into()),
             dictionary: vec!["Calder".into()],
@@ -187,6 +191,11 @@ fn defaults_choices_and_bounds_are_what_longhand_toml_takes() {
                 assert!(with_value(s.key, Some("x".into())).is_ok(), "{}", s.key);
             }
             Control::Switch => assert!(with_value(s.key, Some(true.into())).is_ok(), "{}", s.key),
+            Control::Fields => {
+                let fields = full_manifest().manuscript.fields;
+                let value = toml::Value::try_from(&fields).unwrap();
+                assert_eq!(with_value(s.key, Some(value)).unwrap().manuscript.fields, fields);
+            }
             Control::Templates => {
                 let templates = full_manifest().templates;
                 let value = toml::Value::try_from(&templates).unwrap();

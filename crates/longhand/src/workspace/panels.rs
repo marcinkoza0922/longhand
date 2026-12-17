@@ -157,7 +157,7 @@ impl Workspace {
     /// document. The story views' selection comes and goes, so theirs stays.
     fn has_details(&self) -> bool {
         match self.pane.open.as_ref().map(|open| &open.doc) {
-            Some(Doc::Manuscript(doc)) => doc.has_scenes(),
+            Some(Doc::Manuscript(doc)) => doc.has_scenes() || self.has_section_fields(),
             Some(
                 Doc::Scene(_)
                 | Doc::Entity(_)
@@ -321,7 +321,7 @@ impl Workspace {
         let this = cx.entity().downgrade();
         v_resizable("editor-area")
             .with_state(&self.panels.rows)
-            .child(resizable_panel().child(self.zoomable(self.render_panes(width, cx), cx)))
+            .child(resizable_panel().child(self.zoomable(self.render_panes(width, window, cx), cx)))
             .child(bottom)
             .on_resize(move |_, window, cx| {
                 this.update(cx, |this, cx| this.on_rows_dragged(window, cx)).ok(); // closing

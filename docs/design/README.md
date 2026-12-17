@@ -13,12 +13,12 @@ All interview questions are resolved. Known technical risks are listed under
 - [Sections](sections/README.md): the Manuscript and its levels, the Codex (the story bible, renamed), and Notes (milestones 15 to 17).
 - [File formats](file-formats/README.md): scenes, entity sheets, story records, annotations and provenance.
 - [Agents](agents/README.md): the MCP server, proposals, conflicts with the writer's edits.
-- [Editor](editor/README.md): the three views of a scene, entity links, language tools, writing aids.
+- [Editor](editor/README.md): the formatted writing page, entity links, language tools, writing aids.
 - [Revision tools](revision-tools.md): comments, suggestions, revision passes, snapshots.
 - [Version control](version-control/README.md): automatic commits, remotes, images and large files.
 - [UI](ui/README.md): layout, startup, the views, keymaps, themes and help.
 - [Import and export](import-export/README.md): manuscripts, the project archive, Scrivener, DOCX and ODT import.
-- [Improvements](improvements/README.md) covers milestones 18 to 41, their dependencies and the [novelist’s review](improvements/novelist-review.md).
+- [Improvements](improvements/README.md) covers milestones 18 to 51, their dependencies and the [novelist’s review](improvements/novelist-review.md).
 - [The sample novel](sample-novel.md): a novel under way to look around in, shared with the development tools (milestone 20, done).
 - [Risks](risks.md): technical risks and how each turned out.
 - [Backlog](backlog.md): changes asked for that still need design.
@@ -56,12 +56,10 @@ All interview questions are resolved. Known technical risks are listed under
 
 ## Planned milestones
 
-Milestones 0 to 41 are complete. The next milestone is open.
-See the [order of work](improvements/README.md#order-of-work).
+All 51 numbered milestones and the initial spike are complete.
 
 ## Completed milestones
 
-The original plan and the decisions made as each milestone shipped follow.
 Deferrals describe the position at the time.
 
 | # | Milestone | Contents |
@@ -108,3 +106,4 @@ Deferrals describe the position at the time.
 | 39 | Research and history | Browse files beside the draft and trace earlier names ([Research and history](improvements/research-and-history.md)) — *done* |
 | 40 | Fetch and merge | Compare both computers, resolve conflicting edits and recover the previous draft ([Fetch and merge](improvements/fetch-and-merge.md)) — *done* |
 | 41 | Book layout | Design print editions, check facing pages and save the previewed PDF ([Book layout](improvements/book-layout.md)) — *done* |
+| 42–51 | [Reading, planning and editorial work](improvements/README.md#order-of-work) | Reader mode, custom fields, editorial guidelines and checks, local rules, datasets, saved views, proposals and layered charts |

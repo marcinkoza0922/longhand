@@ -161,7 +161,7 @@ impl Empty {
                 manual: "files.md#when-longhand-commits",
             },
             Self::Search => Content {
-                text: "Type to search the manuscript, the Codex, or everything.",
+                text: "Type to search the manuscript, the Codex, everything or planning fields.",
                 buttons: &[],
                 manual: "writing.md#find-and-replace-in-the-project",
             },

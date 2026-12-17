@@ -59,7 +59,6 @@ Commands:
       --out DIR              Where screenshots go (default: a new temp dir)
       --project DIR          An existing project (default: a fresh copy of the sample)
       --new                  A new novel with nothing in it, instead of the sample
-      --view VIEW            source | preview | rendered (default rendered)
       --wait SECONDS         How long the app gets before the shot (default 4; without a
                              window that is the app's own clock, which runs fast)
       --scale N              Device pixels per pixel (default 1), to see details

@@ -3,7 +3,7 @@
 
 /// The UI state file that makes Longhand open `item` (and the bottom panel
 /// at `panel`).
-pub(super) fn ui_state(item: &str, view: &str, panel: Option<&str>) -> String {
+pub(super) fn ui_state(item: &str, panel: Option<&str>) -> String {
     let mut table = toml::Table::new();
     // The manual and Settings are one binder id each; where they are open
     // is the view's state: `manual:keyboard.md#pickers`, `settings:Key bindings`.
@@ -23,7 +23,6 @@ pub(super) fn ui_state(item: &str, view: &str, panel: Option<&str>) -> String {
         }
     }
     table.insert("cursor".into(), 0.into());
-    table.insert("view".into(), view.into());
     table.insert("hide_binder".into(), false.into());
     table.insert("hide_inspector".into(), false.into());
     if let Some(tab) = panel {

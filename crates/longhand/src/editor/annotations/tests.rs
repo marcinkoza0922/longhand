@@ -14,7 +14,7 @@ use longhand_core::mentions::{Ambiguous, AmbiguousMention, Linker, Mention};
 
 use super::super::links::{Finder, HIDE_DELAY, HOVER_DELAY, Target};
 use super::super::marks::{Mark, MarkKind};
-use super::super::{Links, SceneEditor, SceneEditorEvent, ViewMode};
+use super::super::{Links, SceneEditor, SceneEditorEvent, ProseKind};
 use super::{
     ApplySuggestion, DeleteAnnotation, DontLinkHere, NextAnnotation, PreviousAnnotation, RejectSuggestion,
     RemoveLinkOverride, ResolveComment,
@@ -75,7 +75,7 @@ fn editor<'a>(
         let config = Config { keymap: KeymapConfig { preset: Preset::Standard, ..Default::default() }, ..Default::default() };
         crate::app::init_with(config, None, cx);
     });
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(text, ViewMode::Source, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(text, ProseKind::PlainText, window, cx));
     editor.update_in(cx, |editor, window, cx| {
         editor.focus(window, cx);
         editor.install_links(Some(links()), cx);
@@ -428,7 +428,7 @@ fn an_editor_without_annotations_takes_none(cx: &mut TestAppContext) {
         gpui_kit::init(cx);
         crate::app::init_with(Config::default(), None, cx);
     });
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new("Mara left.", ViewMode::Source, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new("Mara left.", ProseKind::PlainText, window, cx));
     let added = editor.update(cx, |e, cx| e.add_annotation(comment("No"), Some(0..4), cx));
     assert_eq!(added, None, "an entity sheet's prose takes no annotations");
     assert!(editor.read_with(cx, |e, _| e.annotations().is_empty()));

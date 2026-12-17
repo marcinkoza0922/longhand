@@ -104,6 +104,7 @@ impl Setting {
             Control::Templates => vec!["templates.chapters", "templates.scenes", "templates.offer.chapters", "templates.offer.scenes"],
             Control::Switch
             | Control::Cover
+            | Control::Fields
             | Control::Levels
             | Control::Choice(_)
             | Control::Number(_)
@@ -165,6 +166,7 @@ pub enum Control {
     /// `SettingsSource::change_levels` makes it.
     Levels,
     Templates,
+    Fields,
     /// The EPUB image chooser shared with Export.
     Cover,
 }

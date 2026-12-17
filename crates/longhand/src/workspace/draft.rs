@@ -1,4 +1,4 @@
-//! The Format panel and Style picker. The editor owns the selection and undo,
+//! Custom formatting values and project styles. The editor owns the selection and undo,
 //! the workspace owns style definitions and updates both visible panes.
 
 use std::cell::Cell;
@@ -10,7 +10,7 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::draft::{CHARACTER, PARAGRAPH, Properties, Style, Styles, edit::Change};
+use longhand_core::draft::{PARAGRAPH, Properties, Style, Styles, edit::Change};
 
 use super::Workspace;
 use crate::editor::{
@@ -48,33 +48,7 @@ impl Workspace {
             self.report(msg.into(), cx);
             return;
         }
-        let samples = editor.read(cx).samples(cx);
-        let mut initial = BTreeMap::new();
-        for &k in CHARACTER.iter().chain(PARAGRAPH) {
-            let value = samples.first().and_then(|r| r.effective.get(k));
-            let mixed = samples.iter().any(|r| r.effective.get(k) != value);
-            initial.insert(k, if mixed { "Mixed".into() } else { value.unwrap_or("").to_owned() });
-        }
-        let current = samples
-            .first()
-            .map(|r| {
-                let name = |p: &Properties| {
-                    p.get("style").and_then(|id| self.project.manifest.styles.get(id)).map(|s| s.name.clone())
-                };
-                let mut label = name(&r.paragraph).unwrap_or_else(|| "Body".into());
-                if let Some(character) = name(&r.direct) {
-                    label.push_str(&format!(" · {character}"));
-                }
-                if samples.iter().any(|other| {
-                    other.paragraph.get("style") != r.paragraph.get("style")
-                        || other.direct.get("style") != r.direct.get("style")
-                }) {
-                    "Mixed styles".into()
-                } else {
-                    label
-                }
-            })
-            .unwrap_or_default();
+        let draft::Current { values: initial, style: current, .. } = editor.read(cx).current_format(cx);
         let mut styles = self.project.manifest.styles.clone();
         styles.entry("body".into()).or_insert_with(|| Style {
             name: "Body".into(),
@@ -84,6 +58,7 @@ impl Workspace {
         // Include unsaved work in the affected counts for both panes.
         let counts = styles
             .keys()
+            .filter(|_| key == "style")
             .map(|id| {
                 let mut uses = self.project.style_uses(id);
                 for pane in self.panes() {
@@ -126,22 +101,40 @@ impl Workspace {
                 current,
                 editing: None,
                 error: String::new(),
-                picker: key == "style",
+                tab: "Font",
                 mode: key,
             }
         });
         let first = Cell::new(true);
         window.open_dialog(cx, move |dialog, window, cx| {
             if first.replace(false) {
-                panel.update(cx, |p, cx| p.focus(if key == "style" { "name" } else { key }, window, cx));
+                panel.update(cx, |p, cx| {
+                    p.focus(
+                        match key {
+                            "style" => "name",
+                            "character" => "font",
+                            _ => key,
+                        },
+                        window,
+                        cx,
+                    )
+                });
             }
             let content = panel.clone();
-            dialog.title(if key == "style" { "Style" } else { "Format" }).w(px(730.)).child(panel.clone()).on_ok(
-                move |_, w, cx| {
-                    content.update(cx, |p, cx| p.submit(w, cx));
-                    false
-                },
-            )
+            let (title, width) = match key {
+                "style" => ("Styles", 590.),
+                "name" => ("Create style from selection", 490.),
+                "character" => ("Character formatting", 520.),
+                "font" => ("Font family", 430.),
+                "size" => ("Font size", 350.),
+                "color" => ("Text color", 430.),
+                "highlight" => ("Highlight color", 430.),
+                _ => ("Paragraph", 500.),
+            };
+            dialog.title(title).w(px(width)).child(panel.clone()).on_ok(move |_, w, cx| {
+                content.update(cx, |p, cx| p.submit(w, cx));
+                false
+            })
         });
     }
 }
@@ -156,7 +149,7 @@ struct Panel {
     current: String,
     editing: Option<String>,
     error: String,
-    picker: bool,
+    tab: &'static str,
     mode: &'static str,
 }
 
@@ -167,7 +160,10 @@ impl Panel {
 
     fn focus(&self, key: &str, w: &mut Window, cx: &mut App) {
         if let Some(i) = self.fields.get(key) {
-            i.update(cx, |i, cx| i.focus(w, cx));
+            i.update(cx, |i, cx| {
+                i.focus(w, cx);
+                i.select_all(w, cx);
+            });
         }
     }
 
@@ -206,11 +202,15 @@ impl Panel {
             self.save(paragraph, w, cx);
             return;
         }
-        if self.picker {
+        if self.mode == "style" {
             let q = self.value("name", cx).to_lowercase();
             if let Some((id, s)) = self.styles.iter().find(|(_, s)| s.name.to_lowercase().contains(&q)) {
                 self.choose(&id.clone(), s.paragraph, w, cx);
             }
+            return;
+        }
+        if self.mode == "name" {
+            self.save(true, w, cx);
             return;
         }
         match self.read(true, cx) {
@@ -233,22 +233,13 @@ impl Panel {
     }
 
     fn choose(&mut self, id: &str, paragraph: bool, w: &mut Window, cx: &mut Context<Self>) {
-        let mut props = Properties::default();
-        props.set("style", id);
-        let change = if id == "body" {
-            Change::Body
-        } else if paragraph {
-            Change::Paragraph(props)
-        } else {
-            Change::Character(props)
-        };
-        self.apply(change, w, cx);
+        self.apply(draft::style_change(id, paragraph), w, cx);
     }
 
     fn edit_style(&mut self, id: &str, w: &mut Window, cx: &mut Context<Self>) {
         let Some(style) = self.styles.get(id) else { return };
         self.editing = Some(id.into());
-        self.picker = false;
+        self.mode = "edit";
         self.put("name", &style.name, w, cx);
         for key in self.initial.keys() {
             self.put(key, style.properties.get(key).unwrap_or(""), w, cx);

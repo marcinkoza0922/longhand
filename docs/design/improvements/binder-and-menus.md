@@ -46,7 +46,7 @@ selects even a single character.
   Notes needs nonblank prose. Add to Codex and findings retain word
   lookup. Replies and scene breaks still work at the cursor.
 
-Window tests cover the three keymaps and three editor views, a single
+Window tests cover the three keymaps, a single
 character, emphasis, clearing the selection and switching panes.
 
 ## Add to the row in front of you

@@ -61,13 +61,21 @@ impl FindingsView {
             this.focus.focus(window, cx);
             this.toggle_in_scene(cx);
         }));
+        let mut controls = Controls::default()
+            .segmented("Show", Kbd::binding_for_action(&CycleStatus, Some(CONTEXT), window), status, chips)
+            .control(kind);
+        if self.filter.check.is_some() || self.rows.iter().any(|row| row.check.is_some()) {
+            controls = controls.control(
+                Button::new("findings-check").xsmall().outline().dropdown_caret(true)
+                    .label(self.filter.check.as_ref().map_or_else(|| "All checks".to_owned(), ToString::to_string))
+                    .tooltip("Filter by editorial check")
+                    .on_click(cx.listener(|this, _, window, cx| this.pick_check(window, cx)))
+            );
+        }
         header(cx)
             .child(view_title(self.switcher.as_ref(), StoryView::Findings))
             .child(new_button(StoryView::Findings, &self.focus, cx))
-            .child(Controls::default()
-                .segmented("Show", Kbd::binding_for_action(&CycleStatus, Some(CONTEXT), window), status, chips)
-                .control(kind)
-                .control(in_scene))
+            .child(controls.control(in_scene))
             .into_any_element()
     }
 }

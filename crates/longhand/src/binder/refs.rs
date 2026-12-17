@@ -263,13 +263,16 @@ impl BinderRef {
     }
 
     /// The record a proposal changes.
-    pub fn of_proposal(target: &Target) -> Self {
-        match target {
+    pub fn of_proposal(target: &Target) -> Option<Self> {
+        Some(match target {
+            Target::Field { .. } | Target::View(_) => return None,
+            Target::FieldValue {target,item,..} => if target == "scene" { Self::Scene(item.clone()) }
+                else { Self::Section(item.clone()) },
             Target::Entity(id) => Self::Entity(id.clone()),
             Target::EntityType(id) => Self::EntityType(id.clone()),
             Target::Event(id) => Self::Event(id.clone()),
             Target::Fact(id) => Self::Fact(id.clone()),
             Target::Thread(id) => Self::Thread(id.clone()),
-        }
+        })
     }
 }

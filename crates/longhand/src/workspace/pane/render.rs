@@ -17,9 +17,9 @@ const MAX_SPLIT: f32 = 0.85;
 
 impl Workspace {
     /// The editor area, `width` wide: what is open, in one pane or two.
-    pub(in crate::workspace) fn render_panes(&self, width: Pixels, cx: &mut Context<Self>) -> AnyElement {
+    pub(in crate::workspace) fn render_panes(&self, width: Pixels, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(beside) = self.beside.as_deref().filter(|_| self.shows_both()) else {
-            return self.render_pane(&self.pane, None, cx);
+            return self.render_pane(&self.pane, None, window, cx);
         };
         let (left, right) = if self.lead_right { (beside, &self.pane) } else { (&self.pane, beside) };
         let split = self.panels.pane_split().clamp(1. - MAX_SPLIT, MAX_SPLIT);
@@ -30,9 +30,10 @@ impl Workspace {
             .child(resizable_panel().size(width * split).size_range(min..Pixels::MAX).child(self.render_pane(
                 left,
                 Some("left"),
+                window,
                 cx,
             )))
-            .child(resizable_panel().size_range(min..Pixels::MAX).child(self.render_pane(right, Some("right"), cx)))
+            .child(resizable_panel().size_range(min..Pixels::MAX).child(self.render_pane(right, Some("right"), window, cx)))
             .on_resize(move |_, _, cx| {
                 this.update(cx, |this, cx| this.on_panes_dragged(cx)).ok(); // closing
             })
@@ -40,11 +41,11 @@ impl Workspace {
     }
 
     /// One pane, with a header if it is one of two.
-    fn render_pane(&self, pane: &Pane, side: Option<&'static str>, cx: &mut Context<Self>) -> AnyElement {
+    fn render_pane(&self, pane: &Pane, side: Option<&'static str>, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let leads = std::ptr::eq(pane, &self.pane);
         let handle = pane.focus.clone();
         let content = self.render_doc(pane.open.as_ref(), cx);
-        let content = self.reading_context(pane, content, cx);
+        let content = self.reading_context(pane, content, window, cx);
         v_flex()
             .id(side.map_or("pane", |side| if side == "left" { "pane-left" } else { "pane-right" }))
             .size_full()

@@ -109,6 +109,9 @@ impl Project {
                 section.parent = Some(new_id.clone());
             }
         }
+        let views = self.view_changes(None, id, new_id)?;
+        self.rename_section_refs(id, new_id, &mut structure)?;
+        self.write_view_changes(&views)?;
         if self.manuscript(id).is_some() {
             return self.move_book_settings(id, Some(new_id), &structure);
         }
@@ -173,8 +176,10 @@ impl Project {
     /// Write `structure`, and have it in memory once it is written.
     pub(super) fn set_structure(&mut self, structure: Structure) -> Result<()> {
         structure.validate()?;
-        if structure.sections.iter().any(|s| s.template.is_some()) {
+        if structure.sections.iter().any(|s| !s.custom.is_empty()) {
             self.ensure_format(crate::manifest::FORMAT_VERSION)?;
+        } else if structure.sections.iter().any(|s| s.template.is_some()) {
+            self.ensure_format(crate::manifest::TEMPLATE_FORMAT)?;
         }
         let path = self.root.join(STRUCTURE_FILE);
         write_toml(&path, &structure, "structure")?;
@@ -183,6 +188,7 @@ impl Project {
         let mistakes = self.structure_problems();
         self.problems.extend(mistakes);
         self.check_templates();
+        self.check_fields();
         Ok(())
     }
 
@@ -202,11 +208,13 @@ impl Project {
         let now = self.structure_problems();
         self.problems.extend(now);
         self.check_templates();
+        self.check_fields();
     }
 
     /// What `change` to the levels would come to, changing nothing.
     pub fn plan_levels(&self, change: &LevelChange) -> Result<Reshaped> {
         let mut plan = self.structure.reshaped(self.levels(), change)?;
+        self.level_field_effects(&mut plan);
         match (self.levels().manuscript(), plan.levels.manuscript()) {
             (None, Some(_)) => plan.effects.push("Older versions of Longhand cannot open a series (format 5).".into()),
             (Some(level), None) => {

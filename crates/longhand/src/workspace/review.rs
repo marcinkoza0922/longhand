@@ -19,6 +19,8 @@ use crate::binder::BinderRef;
 use crate::bottom_panel::{BottomPanel, BottomPanelEvent, NoteItem, ProposalItem, ReviewItem, Tab};
 use crate::editor::annotations::{author_label, excerpt, time_label};
 
+mod planning;
+
 actions!(
     workspace,
     [
@@ -107,6 +109,9 @@ impl Workspace {
             Target::Event(id) => self.record_target::<Event>(id),
             Target::Fact(id) => self.record_target::<Fact>(id),
             Target::Thread(id) => self.record_target::<Thread>(id),
+            Target::View(id) => (id.to_string(),"Custom view".into(),None),
+            Target::Field {target,key} => (format!("{target} · {key}"),"Planning field".into(),None),
+            Target::FieldValue {target,item,key} => (format!("{target} · {item} · {key}"),"Assessment".into(),BinderRef::of_proposal(&p.target)),
         };
         ProposalItem {
             id: p.id.clone(),
@@ -115,7 +120,9 @@ impl Workspace {
             author: author_label(&p.author),
             created: time_label(&p.created),
             task: p.task.clone(),
-            note: p.note.trim().to_owned(),
+            note: p.explanation(),
+            planning: p.planning(),
+            preview: matches!(p.target,Target::View(_)),
             state: self.project.proposal_state(p),
             is_type: matches!(p.target, Target::EntityType(_)),
             target,
@@ -191,6 +198,7 @@ impl Workspace {
     ) {
         match event {
             BottomPanelEvent::Activate(item) => self.activate_review_item(item, window, cx),
+            BottomPanelEvent::SelectPlans(id) => self.plan_selection(id,window,cx),
             BottomPanelEvent::Accept(id) => self.accept_proposal(id.clone(), window, cx),
             BottomPanelEvent::Reject(id) => self.reject_proposal(id, cx),
             BottomPanelEvent::OpenFile(path) => self.open_history_file(path, window, cx),
@@ -213,6 +221,10 @@ impl Workspace {
                     self.jump_to_annotation(&note.id, window, cx);
                 }
             }
+            ReviewItem::Proposal(p) if p.preview => {
+                if let Ok(proposal) = self.project.proposal(&p.id) { self.preview_proposal(&proposal,window,cx); }
+            }
+            ReviewItem::Proposal(p) if p.planning && p.target.is_none() => self.plan_selection(&p.id,window,cx),
             ReviewItem::Proposal(proposal) => match &proposal.target {
                 Some(target) => self.open_item(target.clone(), false, window, cx),
                 None => self.report("What this proposal changes no longer exists.".into(), cx),
@@ -233,7 +245,8 @@ impl Workspace {
             self.report("That proposal is gone.".into(), cx);
             return self.review_changed(cx);
         };
-        let target = BinderRef::of_proposal(&proposal.target);
+        if proposal.planning() { return self.decide_plans(&[proposal],true,cx); }
+        let Some(target) = BinderRef::of_proposal(&proposal.target) else { return };
         if self.is_open(&target) && !self.save_open_record(cx) {
             return;
         }

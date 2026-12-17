@@ -20,6 +20,10 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
     let mut kinds: Vec<String> = levels.iter().map(|level| plural_name(&level.lower())).collect();
     kinds.push("scenes".into());
     let mut out = format!("# {}: {} in reading order\n", project.title(), list(&kinds));
+    if !project.manifest.manuscript.fields.is_empty() {
+        writeln!(out, "\nPlanning fields (read-only, in display order)\n\n{}",
+            serde_json::json!(project.manifest.manuscript.fields)).ok();
+    }
     if project.structure.sections.is_empty() {
         // Writing to a `String` can't fail, here and throughout this file.
         writeln!(out, "\nNo {} yet.", plural_name(&lowest)).ok();
@@ -43,6 +47,9 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
             section.id,
             project.section_word_count(&section.id)
         ).ok();
+        if !section.custom.is_empty() {
+            writeln!(out, "custom = {}", serde_json::json!(section.custom)).ok();
+        }
         let holds_sections = project.structure.subtree(&section.id).is_some_and(|inside| inside.len() > 1);
         if levels.is_lowest(&section.level) && section.scenes.is_empty() {
             out.push_str("\nNo scenes.\n");
@@ -90,6 +97,9 @@ fn scene_line(out: &mut String, project: &Project, bullet: &str, id: &Slug) {
         write!(out, ", POV `{pov}`").ok();
     }
     out.push(')');
+    if !meta.custom.is_empty() {
+        write!(out, " custom = {}", serde_json::json!(meta.custom)).ok();
+    }
     if !meta.synopsis.trim().is_empty() {
         write!(out, ": {}", one_line(&meta.synopsis)).ok();
     }

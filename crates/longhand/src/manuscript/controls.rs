@@ -1,13 +1,18 @@
 //! Shared planning controls, the filter picker and the gaps between matches.
 
+use std::collections::BTreeMap;
+
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use longhand_core::fields::FieldKind;
 
 use super::cards::{new_scene_button, words};
-use super::model::{Filters, Gap, Manuscript};
+use super::model::custom::Condition;
+use super::model::{Filters, Gap, Heading, Manuscript};
 use super::{ClearFilters, FilterScenes, ToggleThreadLegend};
+use crate::binder::BinderRef;
 use crate::inspector::STATUSES;
 use crate::picker::{Picker, PickerItem, Section};
 use crate::story::StoryEvent;
@@ -39,12 +44,13 @@ struct Choices {
     items: Vec<PickerItem>,
     filters: Vec<Filters>,
     sections: Vec<Section>,
+    prompts: BTreeMap<usize, String>,
 }
 
 impl Choices {
-    fn add(&mut self, section: &'static str, item: PickerItem, filters: Filters, active: bool) {
+    fn add(&mut self, section: &str, item: PickerItem, filters: Filters, active: bool) {
         if self.sections.last().is_none_or(|group| group.heading != section) {
-            self.sections.push(Section { heading: section.into(), items: Vec::new() });
+            self.sections.push(Section { heading: section.to_owned().into(), items: Vec::new() });
         }
         if let Some(group) = self.sections.last_mut() {
             group.items.push(self.items.len());
@@ -55,6 +61,60 @@ impl Choices {
 }
 
 impl Manuscript {
+    fn field_choices(&self, choices: &mut Choices) {
+        let current = &self.planning.filters;
+        for (id, condition) in &current.custom {
+            let field = self.fields.iter().find(|f| f.id == *id);
+            let label = field.map_or_else(|| format!("{id} is missing. Clear its filter"), |f| f.label(condition));
+            let mut next = current.clone();
+            next.custom.remove(id);
+            choices.add("Active field filters", PickerItem::new(label), next, true);
+        }
+        for field in &self.fields {
+            let active = current.custom.get(&field.id);
+            let change = |condition: Option<Condition>| {
+                let mut next = current.clone();
+                if let Some(condition) = condition {
+                    next.custom.insert(field.id.clone(), condition);
+                } else {
+                    next.custom.remove(&field.id);
+                }
+                next
+            };
+            let missing = active == Some(&Condition::Missing);
+            let item = PickerItem::new("Missing").detail(field.name.clone());
+            choices.add(&field.name, item, change((!missing).then_some(Condition::Missing)), missing);
+            let prompt = match field.kind {
+                FieldKind::Number | FieldKind::Date => Some("Range…"),
+                FieldKind::Text | FieldKind::Longtext | FieldKind::List => Some("Contains…"),
+                FieldKind::Enum | FieldKind::Bool | FieldKind::Ref | FieldKind::Scene | FieldKind::Section => None,
+            };
+            if let Some(prompt) = prompt {
+                choices.prompts.insert(choices.items.len(), field.id.clone());
+                let item = PickerItem::new(prompt).detail(field.name.clone()).keys(Some("Preview".into()));
+                choices.add(&field.name, item, current.clone(), false);
+            }
+            for (value, label) in &field.choices {
+                let mut values = match active {
+                    Some(Condition::Any(values)) => values.clone(),
+                    Some(Condition::Missing | Condition::Contains(_) | Condition::Range { .. }) | None => Vec::new(),
+                };
+                let selected = values.contains(value);
+                if selected {
+                    values.retain(|v| v != value);
+                } else {
+                    if field.kind == FieldKind::Bool {
+                        values.clear();
+                    }
+                    values.push(value.clone());
+                }
+                let next = change((!values.is_empty()).then_some(Condition::Any(values)));
+                let item = PickerItem::new(label.clone()).detail(format!("{} · {value}", field.name));
+                choices.add(&field.name, item, next, selected);
+            }
+        }
+    }
+
     /// Include all used POVs and threads, even those with no matches left.
     fn choices(&self) -> Choices {
         let mut choices = Choices::default();
@@ -96,6 +156,7 @@ impl Manuscript {
             next.status = (!active).then_some(status);
             choices.add("Status", PickerItem::new(status.label()).detail("Status"), next, active);
         }
+        self.field_choices(&mut choices);
         // Show the result of adding or replacing a filter before it's picked.
         for (item, filters) in choices.items.iter_mut().zip(&choices.filters) {
             if item.keys.is_none() {
@@ -107,20 +168,22 @@ impl Manuscript {
     }
 
     pub(super) fn pick_filter<V: EventEmitter<StoryEvent>>(&self, window: &mut Window, cx: &mut Context<V>) {
-        let Choices { items, filters, sections } = self.choices();
+        let Choices { items, filters, sections, prompts } = self.choices();
         let view = cx.entity().downgrade();
         let pick = move |ix: usize, _: &mut Window, cx: &mut App| {
             let Some(filters) = filters.get(ix).cloned() else { return };
             // The view may have closed with the window.
-            view.update(cx, |_, cx| cx.emit(StoryEvent::FilterScenes(filters))).ok();
+            let event = match prompts.get(&ix) {
+                Some(id) => StoryEvent::FilterField(id.clone()),
+                None => StoryEvent::FilterScenes(filters),
+            };
+            view.update(cx, |_, cx| cx.emit(event)).ok();
         };
-        Picker::open("Filter scenes by POV, thread, status or missing synopsis…", items, pick, window, cx).update(
-            cx,
-            |picker, _| {
+        Picker::open("Filter scenes by POV, thread, status, synopsis or planning field…", items, pick, window, cx)
+            .update(cx, |picker, _| {
                 picker.set_sections(sections);
                 picker.set_help("planning.md#filtering-scenes");
-            },
-        );
+            });
     }
 
     fn summary(&self) -> String {
@@ -139,6 +202,10 @@ impl Manuscript {
         }
         if filters.missing_synopsis {
             names.push("Missing synopsis".to_owned());
+        }
+        for (id, condition) in &filters.custom {
+            let field = self.fields.iter().find(|f| f.id == *id);
+            names.push(field.map_or_else(|| format!("{id} is missing. Clear its filter"), |f| f.label(condition)));
         }
         names.join(" · ")
     }
@@ -266,7 +333,9 @@ pub(super) fn header<V: EventEmitter<StoryEvent> + Focusable>(
         .child(
             crate::story::toolbar::header(cx)
                 .child(title)
-                .children(book.scope.clone().map(|scope| div().min_w_0().max_w(px(185.)).truncate().text_sm().child(scope)))
+                .children(
+                    book.scope.clone().map(|scope| div().min_w_0().max_w(px(185.)).truncate().text_sm().child(scope)),
+                )
                 .child(new_scene_button(focus, cx))
                 .child(button(
                     "filter-scenes",
@@ -278,6 +347,17 @@ pub(super) fn header<V: EventEmitter<StoryEvent> + Focusable>(
                     cx,
                 ))
                 .child(layout)
+                .when(compact.is_some() && book.fields.iter().any(|f| f.scene), |bar| {
+                    bar.child(button(
+                        "card-details",
+                        "Card details…",
+                        "Choose fields on cards",
+                        super::ChooseCardDetails,
+                        false,
+                        focus,
+                        cx,
+                    ))
+                })
                 .child(button(
                     "toggle-legend",
                     "Legend",
@@ -290,4 +370,35 @@ pub(super) fn header<V: EventEmitter<StoryEvent> + Focusable>(
         )
         .children(book.filter_bar(focus, cx))
         .when(legend, |this| this.child(book.legend(cx)))
+}
+
+/// Section answers stay below the heading even when the card grid narrows.
+pub(super) fn details<V: EventEmitter<StoryEvent>>(heading: &Heading, cx: &mut Context<V>) -> Vec<AnyElement> {
+    let Some(id) = &heading.section else { return Vec::new() };
+    heading
+        .details
+        .iter()
+        .map(|(key, name, value)| {
+            let label = format!("{name} · {value}");
+            let target = BinderRef::Section(id.clone());
+            let key = key.clone();
+            div()
+                .id(SharedString::from(format!("detail-{id}-{key}")))
+                .debug_selector(|| format!("detail-{id}-{key}"))
+                .px_4()
+                .w_full()
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .truncate()
+                .cursor_pointer()
+                .hover(|s| s.underline())
+                .tooltip(crate::keys::tip(label.clone()))
+                .child(label.replace('\n', " "))
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    cx.stop_propagation();
+                    cx.emit(StoryEvent::EditField { target: target.clone(), key: key.clone() });
+                }))
+                .into_any_element()
+        })
+        .collect()
 }

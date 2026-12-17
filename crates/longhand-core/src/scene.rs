@@ -40,6 +40,8 @@ pub struct SceneMeta {
     /// The scene's story time; else the events it depicts give it one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time: Option<crate::story::TimeSpec>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub custom: crate::fields::Values,
     /// Fields this version doesn't model yet, or that the
     /// writer or an agent added. Kept so they survive a save.
     #[serde(flatten)]
@@ -58,6 +60,7 @@ impl SceneMeta {
             threads: Vec::new(),
             goal_words: None,
             time: None,
+            custom: BTreeMap::new(),
             extra: BTreeMap::new(),
         }
     }

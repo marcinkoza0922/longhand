@@ -4,7 +4,7 @@
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
-use super::super::{SceneEditor, ViewMode};
+use super::super::{SceneEditor, ProseKind};
 use crate::config::{Config, KeymapConfig, Preset};
 
 /// A paragraph long enough to wrap onto several rows, then another.
@@ -22,7 +22,7 @@ fn editor<'a>(cx: &'a mut TestAppContext, marked: &str) -> (Entity<SceneEditor>,
     });
     let at = marked.find('|').expect("a | marks the cursor");
     let text = marked.replacen('|', "", 1);
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(&text, ViewMode::Source, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(&text, ProseKind::PlainText, window, cx));
     editor.update_in(cx, |editor, window, cx| {
         editor.focus(window, cx);
         editor.state.update(cx, |s, cx| s.set_selected_range(at..at, cx));

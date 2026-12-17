@@ -21,7 +21,7 @@ use serde_json::{Map, Value};
 
 use crate::codex::Cards;
 use crate::create::Create;
-use crate::editor::{SceneEditor, SceneEditorEvent, ViewMode};
+use crate::editor::{SceneEditor, SceneEditorEvent, ProseKind};
 use crate::inspector::StaleScene;
 
 mod dates;
@@ -187,11 +187,10 @@ impl EntitySheet {
         prose: &str,
         ty: Option<EntityType>,
         cards: Cards,
-        view: ViewMode,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let body = cx.new(|cx| SceneEditor::new(prose, view, window, cx));
+        let body = cx.new(|cx| SceneEditor::new(prose, ProseKind::Formatted, window, cx));
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("Name").default_value(meta.name.clone()));
         let mut subscriptions = vec![
             cx.subscribe(&body, |_, _, event: &SceneEditorEvent, cx| {

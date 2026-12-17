@@ -117,6 +117,7 @@ The app, its messages and the manual say (milestone 19):
 | Mark reviewed | Mark confirmed |
 | Spelling and grammar | Diagnostics |
 
+- **Style sheet** is the writer's [editorial document](../improvements/editorial-guidelines.md) for spellings and conventions. An item in the Codex is still an entry.
 - What can be any of them is named by what happens to it ("What this
   proposal changes no longer exists"), or all are listed.
 - The old words are search keywords in the palette and the manual, so "new

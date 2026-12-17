@@ -359,7 +359,8 @@ impl SearchPanel {
         let next = match self.scope {
             Scope::Manuscript => Scope::Codex,
             Scope::Codex => Scope::Everything,
-            Scope::Everything => Scope::Manuscript,
+            Scope::Everything => Scope::Planning,
+            Scope::Planning => Scope::Manuscript,
         };
         self.set_scope(next, cx);
     }

@@ -184,7 +184,7 @@ impl Workspace {
     /// `.extension` added if it was left out. The system's dialog asks
     /// before replacing a file, but only knows the name as it was typed, so
     /// ask here if adding the extension made it the name of another file.
-    fn ask_for_file(
+    pub(super) fn ask_for_file(
         &mut self,
         name: String,
         extension: &'static str,
@@ -257,7 +257,7 @@ impl Workspace {
     /// Remember the folder of `path` for next time; returns what must run
     /// before the file is written: if it's the project's `exports/`, adding
     /// `exports/` to `.gitignore`, so the export is never committed.
-    fn before_writing_to(&mut self, path: &Path, cx: &mut Context<Self>) -> impl FnOnce() + Send + use<> {
+    pub(super) fn before_writing_to(&mut self, path: &Path, cx: &mut Context<Self>) -> impl FnOnce() + Send + use<> {
         let folder = path.parent().map(Path::to_path_buf);
         let root = self.project.root().to_path_buf();
         let in_exports = folder.as_deref().is_some_and(|f| same_dir(f, &root.join(EXPORTS_DIR)));

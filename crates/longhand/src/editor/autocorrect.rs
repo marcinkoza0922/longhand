@@ -5,8 +5,8 @@
 //! The editor reports what was typed (`InputTypedEvent`, a vendored hook:
 //! keys and IME commits, not pastes, undo or programmatic edits), after the
 //! change. A correction is then made as its own undo step, so Undo puts
-//! back what was typed; so does Backspace right after it. It works in every
-//! view and, in the modal keymaps, in insert mode (normal mode types
+//! back what was typed; so does Backspace right after it. It works in prose
+//! and, in the modal keymaps, in insert mode (normal mode types
 //! nothing). `[editor] autocorrect = false` in `config.toml` turns it off.
 
 use std::hash::{Hash as _, Hasher as _};

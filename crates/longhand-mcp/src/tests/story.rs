@@ -85,6 +85,12 @@ fn check_schema(schema: &Value, at: &str) {
             "type" => {}
             "description" => assert!(value.is_string(), "{at}: description"),
             "minimum" => assert!(value.is_number(), "{at}: minimum"),
+            "maximum" => {
+                let max = value.as_f64().unwrap_or_else(|| panic!("{at}: maximum must be numeric"));
+                if let Some(min) = object.get("minimum").and_then(Value::as_f64) {
+                    assert!(min <= max, "{at}: minimum exceeds maximum");
+                }
+            }
             "properties" => {
                 for (name, sub) in value.as_object().unwrap_or_else(|| panic!("{at}: properties")) {
                     check_schema(sub, &format!("{at}.{name}"));
@@ -100,6 +106,12 @@ fn check_schema(schema: &Value, at: &str) {
                 Value::Bool(_) => {}
                 sub => check_schema(sub, &format!("{at}.*")),
             },
+            "minItems" | "maxItems" => {
+                assert!(types.contains(&"array") && value.is_u64(), "{at}: {key} needs a nonnegative array bound");
+                if let (Some(min), Some(max)) = (object.get("minItems"),object.get("maxItems")) {
+                    assert!(min.as_u64() <= max.as_u64(), "{at}: minItems exceeds maxItems");
+                }
+            }
             "items" => check_schema(value, &format!("{at}[]")),
             "enum" => {
                 let values = value.as_array().unwrap_or_else(|| panic!("{at}: enum"));

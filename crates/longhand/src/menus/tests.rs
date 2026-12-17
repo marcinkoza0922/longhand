@@ -129,6 +129,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
                 "-",
                 "Review",
                 "Spelling and Grammar",
+                "Editorial >",
                 "Proposals >"
             ]
         );

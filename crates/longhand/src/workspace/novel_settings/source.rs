@@ -31,11 +31,15 @@ pub(in crate::workspace) struct NovelSource {
     remote: RefCell<Option<String>>,
     books: Entity<SelectState<Vec<BookChoice>>>,
     templates: Entity<super::templates::Page>,
+    fields: Entity<super::fields::Page>,
 }
 
 impl NovelSource {
-    pub(in crate::workspace) fn new(workspace: WeakEntity<Workspace>, remote: Option<String>, books: Entity<SelectState<Vec<BookChoice>>>, templates: Entity<super::templates::Page>) -> Self {
-        Self { workspace, remote: RefCell::new(remote), books, templates }
+    pub(in crate::workspace) fn new(
+        workspace: WeakEntity<Workspace>, remote: Option<String>, books: Entity<SelectState<Vec<BookChoice>>>,
+        templates: Entity<super::templates::Page>, fields: Entity<super::fields::Page>,
+    ) -> Self {
+        Self { workspace, remote: RefCell::new(remote), books, templates, fields }
     }
 
     fn override_key(&self, key: &str, cx: &App) -> Option<String> {
@@ -67,6 +71,7 @@ impl NovelSource {
 
 impl SettingsSource for NovelSource {
     fn templates(&self) -> Option<AnyElement> { Some(self.templates.clone().into_any_element()) }
+    fn fields(&self) -> Option<AnyElement> { Some(self.fields.clone().into_any_element()) }
     fn project_root(&self, cx: &App) -> Option<std::path::PathBuf> {
         Some(self.workspace.upgrade()?.read(cx).project.root().to_owned())
     }
@@ -103,7 +108,8 @@ impl SettingsSource for NovelSource {
         let ws = self.workspace.upgrade()?;
         let project = &ws.read(cx).project;
         let path = project.root().join(MANIFEST_FILE);
-        project.problems.iter().find(|p| p.path == path && !p.is_template_warning()).map(|p| p.message.clone().into())
+        project.problems.iter().find(|p| p.path == path && !p.is_template_warning() && !p.is_field_warning())
+            .map(|p| p.message.clone().into())
     }
 
     fn write(&self, key: &str, value: Option<toml::Value>, cx: &mut App) -> Result<(), String> {

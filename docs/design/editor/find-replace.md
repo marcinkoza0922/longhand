@@ -15,8 +15,13 @@ adds a review of mentions when a name in the Codex changes.
 - **Options**: Match case, Whole word, Regular expression (Rust `regex`; an
   invalid one says why under the field). Scope: **Manuscript** (scenes, in
   reading order; the default), **Codex** (entity sheets and story
-  records, their prose and their fields' text), or **Everything** (both,
-  plus notes). The options are kept in the UI state.
+  records, their prose and their fields' text), **Everything** (both,
+  plus notes) or **Planning fields**. The options are kept in the UI state.
+- **Planning fields** searches the labels and displayed answers of
+  [scene and section fields](../improvements/planning-fields.md).
+  A hit opens the field's control. Replace and Replace all are disabled
+  for this scope. Agents can pass `scope = "planning"` to exact search.
+  Byte offsets refer to the displayed label and answer.
 - **Results** are grouped by document in the scope's order (scenes in
   reading order under their chapters), each match one row: the line, cut
   around the match, with the match highlighted. The tab's title counts
@@ -26,8 +31,8 @@ adds a review of mentions when a name in the Codex changes.
   files and the open document's unsaved text. The list stops at 5,000
   matches (the count doesn't); Replace all isn't limited.
 - **What is searched** is the text the writer wrote: a scene's Markdown
-  body, without its front matter. Markdown markers count as text in Source
-  view terms (`*very*` is found by `very`, and by `*very*` too).
+  body, without its front matter. Markdown markers count as text in the
+  buffer (`*very*` is found by `very`, and by `*very*` too).
   Annotations live outside the scene file
   ([Annotations](../file-formats/annotations.md)), so comments are not
   searched; the annotation picker finds those.

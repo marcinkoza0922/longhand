@@ -132,6 +132,9 @@ fn proposal_line(out: &mut String, project: &Project, p: &Proposal) {
         Target::Event(id) => format!("event `{id}`"),
         Target::Fact(id) => format!("fact `{id}`"),
         Target::Thread(id) => format!("thread `{id}`"),
+        Target::View(id) => format!("view `{id}`"),
+        Target::Field {target,key} => format!("{target} field `{key}`"),
+        Target::FieldValue {target,item,key} => format!("{target} `{item}` field `{key}`"),
     };
     let state = match project.proposal_state(p) {
         ProposalState::Current => "waiting for the writer",
@@ -144,6 +147,6 @@ fn proposal_line(out: &mut String, project: &Project, p: &Proposal) {
     }
     out.push('\n');
     if !p.note.trim().is_empty() {
-        writeln!(out, "  Note: {}", one_line(&p.note)).ok();
+        writeln!(out, "  Note: {}", one_line(&p.explanation())).ok();
     }
 }

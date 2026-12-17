@@ -6,51 +6,36 @@
 - [Splitting and merging scenes](split-and-merge.md): two scenes of one and one of two, with their annotations and what refers to them (milestone 21, done).
 - [Find and replace](find-replace.md) covers searching and replacing across the novel and reviewing mentions after a Codex rename.
 
-[Draft formatting](../improvements/draft-formatting.md) extends the three views below with fonts, colors and
-shared character and paragraph styles.
+## The formatted page
 
-## Three views of one buffer
+A scene opens from [HTML](../file-formats/scenes.md) into one formatted
+editor. The reversible Markdown representation stays internal. Keep markers
+hidden during editing and count visible characters in motions. Old UI state
+and `[editor] view` settings no longer change the page.
 
-A scene opens from [HTML](../file-formats/scenes.md) into a text buffer
-with reversible Markdown formatting. Switch per pane with a single key.
+Each scene has a [formatting toolbar](../improvements/draft-formatting.md)
+above its page. Codex entries and Markdown notes have the shorter emphasis,
+quote and break toolbar. Plain text notes keep punctuation visible and have
+no toolbar. Focus mode hides the toolbar.
 
-1. **Source**: raw Markdown with syntax styling.
-2. **Live preview**: formatting markers hidden except on the line with the cursor.
-3. **Rendered**: fully formatted text with a minimal formatting toolbar
-   (italic, bold, scene break, quote) and the usual shortcuts.
-
-Editing commands, motions and annotations work on the same buffer in every
-view. In live preview and rendered views, motions count visible characters.
-
-> ⚠ **Technical risk:** GPUI Kit's editor is built for code. Milestone 0
-> includes a spike to work out how far it can be extended for soft-wrapped
-> prose, hidden markers and inline decorations, and whether a custom prose
-> editor component is needed.
-
-A novel starts in Rendered. Longhand keeps the chosen view for each novel.
-`[editor] view` in `config.toml` sets the default (Settings › Editor ›
-**View for new novels**). Plain text notes always open in Source.
-
-In a scene, Enter in Rendered and Live preview inserts a paragraph boundary
-and Shift+Enter inserts an explicit line break. In Source, notes and Codex
-sheets, Enter inserts a single newline. The same keys work in insert mode
-with Vim and Helix.
+In a scene Enter inserts a paragraph boundary and Shift+Enter inserts an
+explicit line break. In notes and Codex sheets Enter inserts a single
+newline. The same keys work in insert mode with Vim and Helix.
 
 ### Editing across formatting
 
-In Rendered, replacing or cutting a selection balances the bold and
+Replacing or cutting a selection balances the bold and
 italic delimiters of the surviving words. A copy carries its own
-delimiters. In both formatted scene views Enter closes and reopens
+delimiters. Enter closes and reopens
 emphasis across a paragraph. The adjustments belong to the edit's own
 undo step. The interactive edit hook in `vendor/gpui-base` runs before
-history and annotations see the edit. Live preview still lets the writer
-edit exposed delimiters directly.
+history and annotations see the edit.
 
 Pasting at a single cursor in a formatted scene uses clipboard HTML
 when its words agree with the plain text. The Office inline renderer
 handles bold, italics, escaped punctuation and line breaks. A plain text
 paste separates consecutive lines into paragraphs and keeps explicit
-hard breaks. Source, notes, Codex entries and multiple cursors keep their
+hard breaks. Notes, Codex entries and multiple cursors keep their
 usual text behavior. A delayed clipboard response requires the same text,
 focus, selection and mode.
 
@@ -83,8 +68,7 @@ ruler and spacers: `gpui-base` is vendored (see `AGENTS.md`) with inline
 tokens allowed in that mode, plus a few small hooks
 (`vendor/gpui-base/LONGHAND.md`). The editor is set up for prose (soft wrap,
 serif font, no line numbers, folding, indent guides, auto-closing or
-active-line band) and still keeps one buffer, selection and undo history
-for all three views.
+active-line band) and still keeps one buffer, selection and undo history.
 
 The editor takes **marks** in layers (annotations, diagnostics), each set
 whole by its owner: a mark is a range and a kind (comment, suggestion,
@@ -102,14 +86,14 @@ closed annotation, spelling, grammar).
   mark, annotations in the left lane and diagnostics in the right.
 - Clicking a gutter icon or a ruler tick puts the cursor at the mark's
   start and focuses the editor.
-- **Spacing**: in live preview and rendered, a scene break always has a
+- **Spacing**: a scene break always has a
   row of space above and below it: the blank lines beside it stay full
   rows, and spacers add the row where the Markdown has no blank line.
   Blank lines between paragraphs are shorter (below).
-- **Paragraph spacing** (milestone 7): in live preview and rendered, a
+- **Paragraph spacing** (milestone 7): a
   blank line between paragraphs uses the [layout's](../improvements/layouts.md)
   paragraph spacing or `[prose] paragraph_spacing` (default 0.5 rows).
-  Source draws a full row. It stays
+  It stays
   a real row of the buffer that the cursor can stand on and type in. The
   vendored engine gets rows of different heights: a height per display row
   (the line height unless the editor's spacing hook says otherwise) and a
@@ -125,7 +109,7 @@ closed annotation, spelling, grammar).
 
 ## Scene heading
 
-In all three views the scene's immediate section appears in small type
+The scene's immediate section appears in small type
 above its title. Unplaced scenes have just the title. A separate input
 edits the same metadata as the inspector. Enter returns to the prose.
 The placeholder for “Untitled scene” is **Title** and an empty body
@@ -143,7 +127,7 @@ The spacer provider reserves whole rows above line zero, allowing for the
 current size, zoom and line height. The input follows the first row's
 position in the frame being drawn, like the gutter. It sits outside the
 prose key context so Helix and Vim keys type normally there. Focus mode
-omits both heading and spacer. In Rendered the toolbar uses icons with
+omits both heading and spacer. The toolbar uses icons with
 each command's name and shortcut in the tooltip.
 
 ## Clean page

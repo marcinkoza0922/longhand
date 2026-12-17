@@ -23,9 +23,16 @@ MyNovel/
   threads/<slug>.toml        # plotlines and subplots
   findings/<slug>.toml       # problems found in the story, with their passages (milestone 14)
   annotations/<scene>.jsonl  # comments, suggestions, overrides, revision marks, reminders and cuts
-  proposals/<id>.toml        # agents' proposed changes to the writer's records
+  proposals/<id>.toml        # changes awaiting the writer's decision
+  assessments/<kind>-<item>-<key>.toml  # evidence for the last accepted assessment
+  views/<slug>.toml          # saved dataset queries, charts and diagrams
   notes/                     # the writer's notes, in folders (.md, .txt)
   research/                  # arbitrary reference material
+  editorial/
+    style.md                 # style sheet and exceptions, on first save
+    instructions.md          # standing instructions, on first save
+    checks/<slug>.md         # review question with ID, name and enabled flag
+    rules.toml               # local prose checks and anchored exceptions
   stats/sessions.jsonl       # writing session history
   stats/reviews/<scene>.jsonl # dated scene reviews by pass
   snapshots.jsonl            # named drafts, their commits and omissions
@@ -39,7 +46,8 @@ writer’s [manuscript levels](sections/manuscript-levels.md) in
 Format 6 allows [draft formatting](file-formats/scenes.md#draft-formatting)
 and a project style table in `longhand.toml` for both novels and series.
 Format 7 adds [chapter and scene templates](improvements/chapter-and-scene-templates.md)
-and their assignments. Longhand opens formats 4 through 7. The first write of a style or formatted
+and their assignments. Format 8 adds [custom manuscript fields](improvements/manuscript-fields.md)
+and section values. Longhand opens formats 4 through 8. The first write of a style or formatted
 prose upgrades the manifest before saving data that older readers cannot
 understand. Opening a project leaves its format alone.
 

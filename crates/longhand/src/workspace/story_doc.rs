@@ -31,11 +31,13 @@ actions!(
 
 pub(super) struct StoryDoc {
     pub(super) views: Views<StoryView>,
+    pub(super) resume_view: Option<(BinderRef, Entity<super::datasets::Browser>)>,
+    pub(super) datasets: Option<WeakEntity<super::datasets::Browser>>,
 }
 
 impl StoryDoc {
     pub(super) fn new(last: Option<&str>) -> Self {
-        Self { views: Views::new(last) }
+        Self { views: Views::new(last), datasets: None, resume_view: None }
     }
 
     /// Tell the dropdowns how many findings are open.
@@ -316,6 +318,9 @@ impl Workspace {
         .on_action(cx.listener(|this, _: &super::OpenProgress, window, cx| {
             this.open_view(StoryView::Progress, true, window, cx);
         }))
+        .on_action(cx.listener(Self::on_datasets))
+        .on_action(cx.listener(Self::on_new_view))
+        .on_action(cx.listener(Self::on_custom_views))
         .on_action(cx.listener(Self::on_open_story_view))
     }
 

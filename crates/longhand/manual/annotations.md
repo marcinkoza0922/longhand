@@ -238,3 +238,73 @@ any of them back on with `enabled_rules`.
 | `RedundantThat` | "He said that that was fine" is grammatical. |
 | `UnclosedQuotes` | Speech running over several paragraphs leaves all but the last open. |
 | `UseEllipsisCharacter` | Three dots or "…" is a matter of typography, not grammar. |
+
+## Local rules and prose statistics
+<!-- keywords: word frequency, repetition limit, phrase count, preferred spelling, repeated neighbours, sentence length -->
+
+For a quick count, open **Editorial → Rules** in the binder or choose
+**Revise → Editorial → Rules and Prose Statistics…**. Choose a scene,
+section, book or the whole project and press **Run check**. Project
+includes all placed scenes. An unplaced scene can be checked on its own.
+Checks run on your device and work with unsaved prose.
+
+You can run a check with no rules. **Totals** lists scenes and chapters.
+**Words** and **Phrases** show the most frequent words and groups of two
+or three words within a sentence. **Repeated neighbours** counts pairs
+like “the the”. **Sentences** gives each sentence's length in words.
+Select a row to follow the count back to the source sentences.
+
+Counts use Unicode word and sentence boundaries and ignore case. They
+include visible prose across italics and other formatting, skipping
+markup, metadata, cuts and footnote definitions.
+
+### Checking your own patterns
+
+Choose **Word or phrase**, **Preferred spelling**, **Regular expression**
+or **Repetition limit** to insert an example. You can also select words
+in the [style sheet](agents.md#editorial-guidelines) and click **New rule…**
+to start with that wording. Edit the example in the Rules tab.
+
+```toml
+[[rule]]
+id = "for-a-moment"
+name = "Repeated pause"
+kind = "repetition"
+pattern = "for a moment"
+whole_word = true
+match_case = false
+window_words = 250
+max_occurrences = 2
+enabled = true
+```
+
+This flags the third use of “for a moment” in 250 words and links to
+the earlier uses. Longhand counts from the start of each match, in
+manuscript order, across scenes and chapters. Each book starts a fresh
+window.
+
+Keep each `id` unique and stable. Set `enabled = false` to pause a rule.
+Use `message` for a reminder and `preferred` for a suggested form. The
+word, case and regular expression options work as in Find. Empty
+matches are skipped.
+
+**Run check** (`Ctrl+Enter`, or `Cmd+Enter` on Mac) previews your changes.
+**Save rules** writes
+`editorial/rules.toml`. A broken rule shows its error and leaves the
+saved file intact. Save your changes before jumping to the manuscript.
+If you started in the style sheet, reopen Rules from the binder for
+that step.
+
+In **Matches**, use **Previous** and **Next** or the left and right
+arrows. Press **Enter** to open the selected passage. **Ignore this
+occurrence** saves an exception for that rule and wording in the rules
+file. If the wording changes, the rule can flag it again. **New finding…**
+keeps a match for later review. **Suggest** adds a suggestion when the
+replacement can preserve formatting. You decide whether to accept it.
+Checks never change your draft or prevent saving or exporting it.
+
+Turn on **Check scene while typing** for a count in the status bar after
+you pause. Click the count to see the matches. This uses saved rules
+and checks only the current scene.
+Longhand remembers this choice on this device. The count disappears
+in Clean Page and when you hide spelling and grammar marks.

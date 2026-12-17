@@ -140,6 +140,9 @@ pub struct Replacement {
 pub fn plan_doc(doc: &Doc, query: &Query, with: &str) -> Vec<Replacement> {
     let mut out = Vec::new();
     for (field, text) in &doc.fields {
+        if matches!(doc.target, DocRef::Scene(_) | DocRef::Section(_)) && field != &Field::Prose {
+            continue;
+        }
         let markers = crate::draft::markers(text);
         for range in query.find(text) {
             let found = text.get(range.clone()).unwrap_or_default().to_owned();

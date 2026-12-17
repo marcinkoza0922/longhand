@@ -26,8 +26,7 @@ especially, the page didn't read as a page.
 - **Narrow panes.** When the pane is narrower than the sheet plus 24 px
   of desk on each side, the sheet fills the pane and its border is
   dropped.
-- **What gets a sheet**: the documents the writer writes, in every one of
-  the three views (Source too): scenes, entity sheets and record sheets
+- **What gets a sheet** includes scenes, entity sheets and record sheets
   (event, fact, thread). Scenes and entity sheets have the prose width
   ([Themes](themes.md), *Measure*), record sheets their own 820 px. An
   entity sheet's header and fields
@@ -37,14 +36,22 @@ especially, the page didn't read as a page.
   color, with no desk. So do the entity type and calendar editors and
   Import manuscript's split view. They are content too; only the chrome is
   on the desk color.
-- **Chrome stays on the desk side.** The rendered view's formatting
-  toolbar spans the pane above the sheet, in the panel color, as today.
-- **Focus mode** keeps the sheet on the desk: there is still an edge to
-  the page when everything else is hidden. With the panels gone the sheet
-  uses `[focus] measure`, 120 characters, or the current
-  [layout's](../improvements/layouts.md) line length if that is more. Dimming and typewriter
-  scrolling are unchanged; typewriter scrolling's room after the last line
-  is inside the sheet.
+- **Chrome stays on the desk side.** The formatting toolbar spans the
+  pane above the sheet in the panel color.
+- **Automatic line length.** A regular window starts at 70 characters.
+  In fullscreen or a maximized window, the sheet aims for 55% of the
+  window width, bounded to 70–140 characters. A number in the current
+  [layout](../improvements/layouts.md) or `[prose] measure` fixes the line
+  length in all three window states. The layout takes precedence.
+- **Focus mode** keeps the sheet on the desk. With the panels hidden it
+  aims for 75% of the window width, bounded to 120–170 characters, even
+  when the window stays out of fullscreen. A number in `[focus] measure`
+  replaces that target. The page always accommodates at least the layout's
+  chosen line length (70 if unset) when there's room.
+- Both automatic widths are calculated at 100% [zoom](#zoom) and then
+  scaled with the text. The pane limits the result, including in a split.
+  [Read](views/manuscript.md#reading) uses the same width as the editor,
+  including the paragraphs on either side of a scene being edited.
 - Each editor pane, when there are splits, has its own sheet.
 
 ### Colors

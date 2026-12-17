@@ -121,7 +121,7 @@ fn edit(text: &str, range: Range<usize>, insert: &str, backward: Option<bool>, r
         Some(direction) if insert.is_empty() => visible_delete(text, &styles, range, direction),
         Some(_) | None => range,
     };
-    // Rendered can report the caret on either side of a hidden prefix.
+    // The editor can report the caret on either side of a hidden prefix.
     // When joining paragraphs the leading paragraph keeps its style.
     if let Some(p) = crate::draft::spans(text).into_iter().find(|s| s.paragraph && s.outer.start == range.end) {
         if range.is_empty() {

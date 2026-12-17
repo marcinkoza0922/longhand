@@ -9,7 +9,7 @@ use gpui_kit::*;
 use longhand_core::num::LossyFrom as _;
 
 use super::{Field, FieldInput, SettingsView};
-use crate::settings::registry::{self, Control, Lit, NumberRange, Setting, number, same};
+use crate::settings::registry::{self, Control, Lit, NumberRange, Scope, Setting, number, same};
 
 impl SettingsView {
     /// Make `setting`'s text field if it has none, and show its value in it
@@ -50,6 +50,8 @@ impl SettingsView {
                     (*placeholder).into()
                 } else if matches!(setting.control, Control::Date) {
                     "YYYY-MM-DD".into()
+                } else if setting.scope == Scope::Config && setting.default == Lit::Absent {
+                    "Auto".into()
                 } else {
                     // A number left empty: the writer's own value, if it overrides one.
                     self.source.inherited(setting.key, cx).map(|v| format!("Yours: {v}").into()).unwrap_or_default()
@@ -72,7 +74,7 @@ impl SettingsView {
             | Control::Font { .. }
             | Control::Options { .. }
             | Control::Cover
-            | Control::Templates | Control::Levels
+            | Control::Fields | Control::Templates | Control::Levels
             | Control::Rules { .. } => return None,
         };
         Some(field)
@@ -143,6 +145,8 @@ impl SettingsView {
         if text.trim().is_empty() && setting.default == Lit::Absent {
             if self.value(setting, cx).is_some() {
                 self.write(setting, None, cx);
+            } else if self.errors.remove(setting.key).is_some() {
+                cx.notify();
             }
             return;
         }
@@ -271,6 +275,7 @@ fn plain(value: &toml::Value) -> String {
 /// The default, as the reset button's tooltip names it.
 pub(super) fn default_label(setting: &Setting) -> String {
     match (setting.default, &setting.control) {
+        (Lit::Absent, Control::Number(_)) if setting.scope == Scope::Config => "Auto".to_owned(),
         (Lit::Str(""), _) | (Lit::List(&[]), _) => "empty".to_owned(),
         (default, _) => {
             let label = value_label(setting, default.to_value().as_ref());

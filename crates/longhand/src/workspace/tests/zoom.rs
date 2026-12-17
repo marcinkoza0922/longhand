@@ -6,7 +6,7 @@ use gpui::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContex
 use super::{open, setup};
 use crate::config::Config;
 use crate::editor::{prose_column_width, prose_size};
-use crate::ui_state::UiStateStore;
+use crate::ui_state::{Spacing, UiStateStore};
 use crate::zoom::Zoom;
 
 fn keys(cx: &mut VisualTestContext, keys: &str) {
@@ -23,7 +23,7 @@ fn zooming_changes_the_size_drawn_and_nothing_written(cx: &mut TestAppContext) {
     let (_dir, _root, _workspace, cx) = setup(cx);
     let config = cx.update(|_, cx| cx.global::<Config>().clone());
     let drawn = |cx: &mut VisualTestContext| {
-        cx.update(|_, cx| (f32::from(prose_size(cx).0), f32::from(prose_column_width(false, cx))))
+        cx.update(|window, cx| (f32::from(prose_size(cx).0), f32::from(prose_column_width(false, window, cx))))
     };
     let (size, width) = drawn(cx);
 
@@ -93,20 +93,68 @@ fn the_zoom_is_kept_with_the_project(cx: &mut TestAppContext) {
     assert_eq!(percent(vcx), 100);
 }
 
+fn sheet(cx: &mut VisualTestContext) -> f32 {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    f32::from(cx.debug_bounds("sheet").unwrap().size.width)
+}
+
 #[gpui::test]
-fn focus_mode_has_a_wider_page(cx: &mut TestAppContext) {
+fn fullscreen_and_focus_widen_the_page_and_restore_it_on_exit(cx: &mut TestAppContext) {
     let (_dir, _root, _workspace, cx) = setup(cx);
     cx.simulate_resize(size(px(2000.), px(1000.)));
-    let sheet = |cx: &mut VisualTestContext| {
-        cx.update(|window, cx| window.draw(cx).clear(cx));
-        f32::from(cx.debug_bounds("sheet").unwrap().size.width)
-    };
     let usual = sheet(cx);
+    cx.update(|window, _| window.toggle_fullscreen());
+    let fullscreen = sheet(cx);
+    assert!(fullscreen > usual * 1.3, "{usual} to {fullscreen}");
     keys(cx, "ctrl-alt-z");
-    assert!(sheet(cx) > usual * 1.3, "wider: {usual} to {}", sheet(cx));
+    let focus = sheet(cx);
+    assert!(focus > fullscreen && focus < 2000., "{fullscreen} to {focus}");
+    keys(cx, "ctrl-alt-z");
+    assert_eq!(sheet(cx), fullscreen);
+    cx.update(|window, _| window.toggle_fullscreen());
+    assert_eq!(sheet(cx), usual);
+}
 
-    // Never narrower than the writer's own line length.
-    cx.update(|_, cx| cx.global_mut::<Config>().prose.measure = 140.);
-    let (in_focus, outside) = cx.update(|_, cx| (prose_column_width(true, cx), prose_column_width(false, cx)));
-    assert_eq!(in_focus, outside);
+#[gpui::test]
+fn windowed_focus_follows_the_window_and_zoom_with_limits(cx: &mut TestAppContext) {
+    let (_dir, _root, _workspace, cx) = setup(cx);
+    cx.update(|_, cx| cx.global_mut::<Config>().focus.fullscreen = false);
+    keys(cx, "ctrl-alt-z");
+    cx.simulate_resize(size(px(600.), px(800.)));
+    assert_eq!(sheet(cx), 600., "a narrow pane is all sheet");
+    cx.simulate_resize(size(px(1600.), px(800.)));
+    let width = sheet(cx);
+    keys(cx, "ctrl-=");
+    assert!(sheet(cx) > width * 1.08, "zoom enlarges the page too");
+    keys(cx, "ctrl-0");
+    assert_eq!(sheet(cx), width);
+    cx.simulate_resize(size(px(3000.), px(1000.)));
+    let capped = sheet(cx);
+    assert!(capped > width, "{width} to {capped}");
+    cx.simulate_resize(size(px(4000.), px(1000.)));
+    assert_eq!(sheet(cx), capped);
+}
+
+#[gpui::test]
+fn explicit_line_lengths_still_control_fullscreen_and_focus(cx: &mut TestAppContext) {
+    let (_dir, _root, _workspace, cx) = setup(cx);
+    cx.simulate_resize(size(px(2200.), px(1000.)));
+    let usual = sheet(cx);
+    cx.update(|window, cx| {
+        let config = cx.global_mut::<Config>();
+        config.prose.measure = Some(70.);
+        config.focus.measure = Some(100.);
+        window.toggle_fullscreen();
+    });
+    assert_eq!(sheet(cx), usual);
+    keys(cx, "ctrl-alt-z");
+    let focus = sheet(cx);
+    assert!(focus > usual);
+    cx.simulate_resize(size(px(2600.), px(1000.)));
+    assert_eq!(sheet(cx), focus);
+    cx.update(|_, cx| cx.set_global(Spacing { measure: Some(130.), ..Spacing::default() }));
+    let longer = sheet(cx);
+    assert!(longer > focus, "the layout sets a lower bound");
+    keys(cx, "ctrl-alt-z");
+    assert_eq!(sheet(cx), longer);
 }

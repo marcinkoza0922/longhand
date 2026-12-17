@@ -1,12 +1,12 @@
 //! Paste into a scene using the clipboard's formatted representation when
-//! available. Source, notes, fields and multiple cursors keep GPUI's rules.
+//! available. Notes, fields and multiple cursors keep GPUI's rules.
 
 use gpui_base::input::{Copy, Cut, Paste};
 use gpui_kit::*;
 use longhand_core::format::prose;
 use longhand_core::import::clipboard;
 
-use super::{SceneEditor, ViewMode};
+use super::SceneEditor;
 
 const INTERNAL: &str = "longhand/markdown";
 
@@ -26,7 +26,7 @@ impl SceneEditor {
     }
 
     fn copy_prose(&mut self, cut: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.clipboard_target(window, cx) || self.view != ViewMode::Rendered {
+        if !self.clipboard_target(window, cx) {
             return;
         }
         let state = self.state.read(cx);
@@ -85,7 +85,7 @@ impl SceneEditor {
         let headless = cx.is_test();
         let mock = item.metadata().and_then(|s| s.strip_prefix("text/html:")).map(str::to_owned);
         let target = self.state.read(cx).selections();
-        let (before, view, mode) = (self.text.clone(), self.view, self.modal.mode);
+        let (before, mode) = (self.text.clone(), self.modal.mode);
         let read = cx.background_spawn(async move {
             // The platform or owner may only provide plain text.
             let html = if headless {
@@ -100,7 +100,7 @@ impl SceneEditor {
             // A slow owner must not paste over newer edits or into a
             // selection the writer has since moved.
             this.update_in(cx, |this, window, cx| {
-                if this.text_focused(window, cx) && this.text == before && this.view == view
+                if this.text_focused(window, cx) && this.text == before
                     && this.modal.mode == mode && target == this.state.read(cx).selections()
                 {
                     paste(this, pasted, window, cx);

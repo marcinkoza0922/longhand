@@ -32,7 +32,7 @@ impl Changed {
             DocRef::Scene(_) => self.scenes = true,
             DocRef::Entity(_) => self.codex = true,
             DocRef::Event(_) | DocRef::Fact(_) | DocRef::Thread(_) => self.story = true,
-            DocRef::Note(_) => {}
+            DocRef::Note(_) | DocRef::Section(_) => {}
         }
     }
 }
@@ -40,6 +40,9 @@ impl Changed {
 impl Workspace {
     /// Replace the listed match at `index`, then select the next.
     pub(super) fn replace_one(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.search.panel.read(cx).scope() == search::Scope::Planning {
+            return self.report("Open a match to edit its planning field.".into(), cx);
+        }
         let panel = self.search.panel.clone();
         let (query, with, scope) = {
             let panel = panel.read(cx);
@@ -76,6 +79,9 @@ impl Workspace {
     /// Ask, then replace every match.
     pub(super) fn confirm_replace_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let panel = self.search.panel.read(cx);
+        if panel.scope() == search::Scope::Planning {
+            return self.report("Open a match to edit its planning field.".into(), cx);
+        }
         let Ok(Some(query)) = panel.compiled(cx) else { return };
         let results = panel.results().clone();
         if results.total == 0 {
@@ -107,6 +113,9 @@ impl Workspace {
     /// Replace every match in the search's scope, save, and commit it as
     /// one checkpoint ("Replace “Calder” with “Kader”: 42 in 17 scenes").
     pub(super) fn replace_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.search.panel.read(cx).scope() == search::Scope::Planning {
+            return self.report("Open a match to edit its planning field.".into(), cx);
+        }
         let panel = self.search.panel.clone();
         let (query, with, scope) = {
             let panel = panel.read(cx);

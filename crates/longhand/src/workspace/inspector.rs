@@ -17,7 +17,11 @@ impl Workspace {
     /// in the open story view.
     pub(super) fn refresh_inspector(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.inspector_dirty = false;
+        let fields = self.field_rows();
         let subject = match self.inspected() {
+            Some(BinderRef::Section(id)) if !fields.is_empty() => {
+                Subject::Section(self.project.structure.section(&id).map(|s| s.title.clone()).unwrap_or_default())
+            }
             Some(BinderRef::Scene(id)) => self.scene_info(&id, cx).map_or(Subject::None, Subject::Scene),
             Some(BinderRef::Entity(id)) if self.project.entity(&id).is_some() => Subject::Entity(self.entity_info(&id)),
             Some(target @ (BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_))) => {
@@ -29,6 +33,7 @@ impl Workspace {
         let cards = self.cards.clone();
         let annotations = self.annotation_list(cx);
         self.inspector.update(cx, |inspector, cx| {
+            inspector.fields = fields;
             inspector.set_subject(subject, cards, window, cx);
             inspector.set_annotations(annotations, cx);
         });
@@ -139,6 +144,14 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         match event {
+            InspectorEvent::EditField { key, clear } => {
+                let Some(target) = self.inspected() else { return };
+                if *clear {
+                    self.clear_field(target, key, cx);
+                } else {
+                    self.edit_field(target, key, window, cx);
+                }
+            }
             InspectorEvent::SceneMetaChanged(meta) => {
                 if self.inspected_scene().as_ref() == Some(&meta.id) {
                     if self.planning.filters.missing_synopsis && self.inspector.read(cx).editing_synopsis(window, cx) {

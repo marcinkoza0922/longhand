@@ -1,14 +1,6 @@
-//! The scene editor: one Markdown buffer shown three ways
-//! (`docs/design/editor/README.md`).
-//!
-//! - **Source**: raw Markdown, formatting markers in a muted color.
-//! - **Live preview**: markers hidden, except in the paragraph with the cursor.
-//! - **Rendered**: markers always hidden, with a formatting toolbar.
-//!
-//! All three use one GPUI Kit `EditorState` (the code-editor mode, set up for
-//! prose: soft wrap, a serif font, no line numbers, folding, indent guides,
-//! auto-closing or active-line band, and word-processor keys, `prose_keys`),
-//! so switching views keeps the text, the selection and the undo history.
+//! The formatted prose editor. HTML scenes use a reversible Markdown buffer
+//! internally. Plain text notes keep literal punctuation.
+//! See `docs/design/editor/README.md`.
 //! Hidden markers are *inline tokens*: atomic ranges drawn by our own (empty)
 //! element, which the cursor steps over in one keypress and backspace
 //! deletes whole (tokens in the code editor are a vendored change,
@@ -58,6 +50,7 @@ pub mod to_codex;
 mod tests;
 mod typewriter;
 mod title;
+mod toolbar;
 mod visibility;
 
 pub use visibility::MarkSettings;
@@ -83,44 +76,11 @@ actions!(
     ]
 );
 
-/// How the prose shows its Markdown. `[editor] view` names one in lowercase.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ViewMode {
-    Source,
-    Preview,
-    Rendered,
-}
-
-impl ViewMode {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Source => "Source",
-            Self::Preview => "Live preview",
-            Self::Rendered => "Rendered",
-        }
-    }
-
-    pub fn next(self) -> Self {
-        match self {
-            Self::Source => Self::Preview,
-            Self::Preview => Self::Rendered,
-            Self::Rendered => Self::Source,
-        }
-    }
-
-    /// Stable name for the UI state file.
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Source => "source",
-            Self::Preview => "preview",
-            Self::Rendered => "rendered",
-        }
-    }
-
-    pub fn from_key(key: &str) -> Option<Self> {
-        [Self::Source, Self::Preview, Self::Rendered].into_iter().find(|v| v.key() == key)
-    }
+/// Fixed by the document type. Only .txt notes use plain text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProseKind {
+    PlainText,
+    Formatted,
 }
 
 pub enum SceneEditorEvent {
@@ -178,16 +138,16 @@ pub struct SceneEditor {
     decorations: TextDecorationCollection,
     styles: longhand_core::draft::Styles,
     style_history: std::collections::BTreeMap<u64, draft::StyleEdit>,
+    resolved_runs: std::cell::OnceCell<Vec<longhand_core::draft::edit::Run>>,
+    toolbar_state: Option<draft::Current>,
     draft_size: (Pixels, u32, SharedString),
-    view: ViewMode,
+    kind: ProseKind,
     /// The text as of the last change, and what was derived from it.
     text: String,
     concealed: Vec<Concealed>,
     words: usize,
     selection: Range<usize>,
     selection_words: usize,
-    /// In live preview: the lines whose markers are shown, as last applied.
-    revealed: Option<Range<usize>>,
     /// The ranges hidden as tokens, which motions skip.
     hidden: Vec<Range<usize>>,
     modal: modal::Modal,
@@ -232,7 +192,7 @@ pub struct SceneEditor {
 impl EventEmitter<SceneEditorEvent> for SceneEditor {}
 
 impl SceneEditor {
-    pub fn new(prose: &str, view: ViewMode, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(prose: &str, kind: ProseKind, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let prose = prose.to_owned();
         let state = cx.new(|cx| {
             let mut state = EditorState::new(window, cx)
@@ -283,14 +243,15 @@ impl SceneEditor {
             decorations,
             styles: Default::default(),
             style_history: Default::default(),
+            resolved_runs: Default::default(),
+            toolbar_state: None,
             draft_size: Default::default(),
-            view,
+            kind,
             text: String::new(),
             concealed: Vec::new(),
             words: 0,
             selection: 0..0,
             selection_words: 0,
-            revealed: None,
             hidden: Vec::new(),
             modal: modal::Modal::new(Self::initial_mode(cx)),
             links: None,
@@ -334,27 +295,17 @@ impl SceneEditor {
         self.selection_words
     }
 
-    pub fn view(&self) -> ViewMode {
-        self.view
-    }
-
-    pub fn set_view(&mut self, view: ViewMode, cx: &mut Context<Self>) {
-        self.view = view;
-        self.sync_prose_edits(cx);
-        self.revealed = None;
-        self.restyle(cx);
-        self.sync_tokens(cx);
-        self.sync_spacing(cx);
-        cx.notify();
-    }
 
     /// Show the editor again after another document took its place: as the
     /// writer left it, but with no hover card, and in the mode a document
     /// opens in. Draws everything anew, since the theme may have changed.
-    pub fn resume(&mut self, view: ViewMode, cx: &mut Context<Self>) {
+    pub fn resume(&mut self, cx: &mut Context<Self>) {
         self.hide_card(cx);
         self.set_mode(Self::initial_mode(cx), cx);
-        self.set_view(view, cx);
+        self.restyle(cx);
+        self.sync_tokens(cx);
+        self.sync_spacing(cx);
+        cx.notify();
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -402,7 +353,6 @@ impl SceneEditor {
             state.replace(edit.text.clone(), window, cx);
             state.set_selected_range(edit.selection.clone(), cx);
         });
-        self.revealed = None;
         self.text_changed(cx);
     }
 

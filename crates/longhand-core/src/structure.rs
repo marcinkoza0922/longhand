@@ -65,6 +65,8 @@ pub struct Section {
     pub template: Option<Slug>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scenes: Vec<Slug>,
+    #[serde(default, skip_serializing_if = "crate::fields::Values::is_empty")]
+    pub custom: crate::fields::Values,
 }
 
 /// Something in `structure.toml` that the schema doesn't allow. The section

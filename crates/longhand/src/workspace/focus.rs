@@ -14,6 +14,7 @@ use gpui_kit::*;
 use super::doc::NoteDoc;
 use super::{Doc, Workspace};
 use crate::config::{self, Config, ConfigDir};
+use crate::manuscript::ManuscriptDoc;
 
 actions!(
     workspace,
@@ -120,6 +121,9 @@ impl Workspace {
                 sheet.update(cx, |sheet, cx| sheet.set_focus_mode(on, cx));
             }
             Some(Doc::Note(NoteDoc::Text(editor))) => editor.update(cx, |editor, cx| editor.set_focus_mode(on, cx)),
+            Some(Doc::Manuscript(ManuscriptDoc::Reading(view))) => {
+                view.update(cx, |view, cx| view.set_focus_mode(on, cx));
+            }
             _ => {}
         }
     }

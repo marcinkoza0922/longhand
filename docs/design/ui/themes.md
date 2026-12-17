@@ -121,7 +121,7 @@
   font = "Source Serif 4"    # bundled default
   size = 17                  # px
   line_height = 1.6
-  measure = 70               # characters per line, of the prose font
+  # measure = 70             # optional fixed length in characters
   paragraph_spacing = 0.5    # rows, between paragraphs (../editor/README.md)
   ```
 
@@ -192,8 +192,9 @@
     reads the themes directory again too.
   - **Measure.** Characters are measured as the average advance of a
     sample of English prose (letters, spaces, punctuation) in the prose
-    font at the prose size, as GPUI's text system shapes it; the column
-    is `measure` of those plus the editor's padding. Entity sheets use
+    font at the prose size, as GPUI's text system shapes it. The column
+    holds `measure` of those plus the editor's padding. Omitting the key
+    selects [automatic width](page-and-panels.md#the-page). Entity sheets use
     the same width; record sheets are 820 px, for a fact's rows. `[prose] font` wins over the
     `LONGHAND_PROSE_FONT` variable, which wins over the bundled default.
     `system-serif` tries installed serif families in order, falling back

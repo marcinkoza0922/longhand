@@ -42,7 +42,7 @@ The commands are in the menu you get by right-clicking a row of Notes, and in th
 
 ## Writing in a note
 
-A note opens in the same editor as a scene, with its [views](writing.md), [spelling and grammar](annotations.md#spelling-and-grammar), find and history. Names of Codex entries are linked, so you can open them from the note. That doesn't count as a mention: an entry's "Mentioned in" lists only scenes.
+A note opens in the same editor as a scene, with [spelling and grammar](annotations.md#spelling-and-grammar), find and history. Names of Codex entries are linked, so you can open them from the note. That doesn't count as a mention: an entry's "Mentioned in" lists only scenes.
 
 [Find in Project](writing.md#find-and-replace-in-the-project) searches notes when its scope is **Everything**, and **Go to anything…** ({picker::Everything}) lists them with their folder.
 
@@ -69,7 +69,7 @@ Each move is a commit of its own, after a snapshot of what was there.
 
 Notes are the Markdown (`.md`) and text (`.txt`) files in the project's `notes/` folder, and its folders are the folders in the binder. You can add, move and edit them with any other program: Longhand [picks up the changes](agents.md#when-files-change-outside-longhand). Other kinds of files are left alone and not listed, and so are hidden files.
 
-A note's name is its file's name, so it can't contain characters that some systems refuse in one, such as `/`, `?` or `:`. If the name is taken, the new file gets a number. `.txt` files open in Source view.
+A note's name is its file's name, so it can't contain characters that some systems refuse in one, such as `/`, `?` or `:`. If the name is taken, the new file gets a number. `.txt` files show punctuation literally.
 
 A note needs nothing but its text. One with a template says so at the top:
 

@@ -121,7 +121,6 @@ From left to right, the status bar shows:
 - the number of spelling and grammar issues in the open scene (click to go to the next one) and of open proposals from agents (click to review them);
 - the latest commit;
 - the [zoom](appearance.md#zoom), when it isn't 100% (click to go back to 100%);
-- the editor view (click to switch, as {workspace::CycleEditorView} does);
 - whether your work is saved.
 
 ## Saving and history

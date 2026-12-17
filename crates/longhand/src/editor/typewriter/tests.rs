@@ -6,7 +6,7 @@ use gpui::{
     px, size,
 };
 
-use super::super::{SceneEditor, ViewMode};
+use super::super::{SceneEditor, ProseKind};
 use crate::config::{Config, EditorConfig, KeymapConfig, Preset};
 
 /// Forty short paragraphs: far more than the window shows.
@@ -29,7 +29,7 @@ fn editor(
         crate::app::init_with(config, None, cx);
     });
     let text = long_text();
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(&text, ViewMode::Source, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(&text, ProseKind::PlainText, window, cx));
     cx.simulate_resize(size(px(900.), px(600.)));
     editor.update_in(cx, |editor, window, cx| {
         editor.focus(window, cx);

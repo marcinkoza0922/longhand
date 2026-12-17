@@ -60,7 +60,7 @@ impl Workspace {
     }
 
     /// After a finding was made, changed or deleted in the app.
-    fn findings_changed(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn findings_changed(&mut self, cx: &mut Context<Self>) {
         self.story_changed(cx);
         self.schedule_commit(cx);
     }
@@ -307,7 +307,7 @@ impl Workspace {
 
     /// The text selected in the open scene, saved so that the project has
     /// it at the same place; else a note in the status bar.
-    fn selected_passage(
+    pub(super) fn selected_passage(
         &mut self,
         nothing_selected: &'static str,
         cx: &mut Context<Self>,
@@ -332,7 +332,7 @@ impl Workspace {
 
     /// Whether the scene still says `quote` at `range` (it can have changed
     /// on disk while a dialog was open).
-    fn still_there(&self, scene: &Slug, range: &std::ops::Range<usize>, quote: &str) -> Result<(), String> {
+    pub(super) fn still_there(&self, scene: &Slug, range: &std::ops::Range<usize>, quote: &str) -> Result<(), String> {
         match self.project.scene(scene).and_then(|s| s.prose().get(range.clone())) == Some(quote) {
             true => Ok(()),
             false => Err("The scene changed meanwhile: select the text again.".into()),
@@ -356,7 +356,7 @@ impl Workspace {
         Picker::open("A finding about which scene?", items, pick, window, cx);
     }
 
-    fn on_new_finding(&mut self, _: &NewFinding, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_new_finding(&mut self, _: &NewFinding, window: &mut Window, cx: &mut Context<Self>) {
         if self.annotated_editor().is_none() {
             return self.pick_scene_for_finding(window, cx);
         }

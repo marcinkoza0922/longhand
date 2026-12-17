@@ -8,6 +8,7 @@
 //!   by title (titles, summaries, a fact's statement and its changes'
 //!   beliefs and notes).
 //! - **Everything**: both, then the notes in `notes/` (`.md` and `.txt`).
+//! - **Planning fields**: the labels and displayed answers on sections and scenes.
 
 use serde::{Deserialize, Serialize};
 
@@ -26,16 +27,18 @@ pub enum Scope {
     Codex,
     /// Both, plus notes.
     Everything,
+    Planning,
 }
 
 impl Scope {
-    pub const ALL: [Scope; 3] = [Self::Manuscript, Self::Codex, Self::Everything];
+    pub const ALL: [Scope; 4] = [Self::Manuscript, Self::Codex, Self::Everything, Self::Planning];
 
     pub fn key(self) -> &'static str {
         match self {
             Self::Manuscript => "manuscript",
             Self::Codex => "codex",
             Self::Everything => "everything",
+            Self::Planning => "planning",
         }
     }
 
@@ -44,6 +47,7 @@ impl Scope {
             Self::Manuscript => "Manuscript",
             Self::Codex => "Codex",
             Self::Everything => "Everything",
+            Self::Planning => "Planning fields",
         }
     }
 
@@ -56,6 +60,7 @@ impl Scope {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum DocRef {
     Scene(Slug),
+    Section(Slug),
     Entity(Slug),
     Event(Slug),
     Fact(Slug),
@@ -73,7 +78,7 @@ pub enum Field {
     Name,
     /// An entity's alias, by index.
     Alias(usize),
-    /// A `text` or `longtext` field of an entity's type, by key.
+    /// A text field on an entry or a displayed planning field, by key.
     Value(String),
     /// An item of a `list` field, by key and index.
     Item(String, usize),
@@ -202,8 +207,8 @@ impl Corpus {
     /// The project's documents in `scope`, as last loaded or saved.
     pub fn build(project: &Project, scope: Scope) -> Self {
         let mut docs = Vec::new();
-        if matches!(scope, Scope::Manuscript | Scope::Everything) {
-            manuscript(project, &mut docs);
+        if matches!(scope, Scope::Manuscript | Scope::Everything | Scope::Planning) {
+            manuscript(project, &mut docs, scope == Scope::Planning);
         }
         if matches!(scope, Scope::Codex | Scope::Everything) {
             codex(project, &mut docs);
@@ -245,21 +250,41 @@ impl Corpus {
     }
 }
 
-fn manuscript(project: &Project, docs: &mut Vec<Doc>) {
-    for chapter in &project.structure.sections {
-        for id in &chapter.scenes {
-            if let Some(scene) = project.scene(id) {
-                docs.push(Doc::scene(id.clone(), scene.meta().title.clone(), chapter.title.clone(), scene.prose()));
+fn manuscript(project: &Project, docs: &mut Vec<Doc>, planning: bool) {
+    let fields = |target: &str, values: &crate::fields::Values| {
+        project.manifest.manuscript.fields.iter().filter(|f| f.target == target).map(|f| {
+            let text = values.get(&f.key).map_or_else(|| f.name.clone(), |v| {
+                format!("{} — {}", f.name, f.display(project, v))
+            });
+            (Field::Value(f.key.clone()), text)
+        }).collect()
+    };
+    let scene_doc = |id: &Slug, group: &str| {
+        let scene = project.scene(id)?;
+        let title = scene.meta().title.clone();
+        Some(if planning {
+            Doc {
+                target: DocRef::Scene(id.clone()), title, group: group.to_owned(),
+                fields: fields("scene", &scene.meta().custom),
             }
+        } else {
+            Doc::scene(id.clone(), title, group, scene.prose())
+        })
+    };
+    for chapter in &project.structure.sections {
+        if planning {
+            docs.push(Doc {
+                target: DocRef::Section(chapter.id.clone()),
+                title: chapter.title.clone(),
+                group: "Sections".into(),
+                fields: fields(&format!("level:{}", chapter.level), &chapter.custom),
+            });
         }
+        docs.extend(chapter.scenes.iter().filter_map(|id| scene_doc(id, &chapter.title)));
     }
     let mut unplaced: Vec<&Slug> = project.unplaced_scenes();
     unplaced.sort();
-    for id in unplaced {
-        if let Some(scene) = project.scene(id) {
-            docs.push(Doc::scene(id.clone(), scene.meta().title.clone(), "Unplaced scenes", scene.prose()));
-        }
-    }
+    docs.extend(unplaced.into_iter().filter_map(|id| scene_doc(id, "Unplaced scenes")));
 }
 
 fn codex(project: &Project, docs: &mut Vec<Doc>) {

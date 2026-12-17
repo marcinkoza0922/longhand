@@ -157,6 +157,8 @@ impl Render for Inspector {
         let c = Colors::new(cx);
         let subject = self.subject.clone();
         let body = match &subject {
+            Subject::Section(title) => v_flex().gap_3().px_1().child(div().font_semibold().child(title.clone()))
+                .child(self.render_fields(c, cx)).into_any_element(),
             Subject::None => div().pt_2().child(Empty::Inspector.render(Room::Section, cx)).into_any_element(),
             Subject::Scene(info) => self.render_scene(info, c, cx),
             Subject::Entity(info) => self.render_entity(info, c, cx),

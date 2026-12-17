@@ -252,7 +252,8 @@ impl Project {
         let mut meta = SceneMeta::new(id.clone(), title);
         fill(&mut meta);
         meta.id = id.clone();
-        if meta.template.is_some() { self.ensure_format(crate::manifest::FORMAT_VERSION)?; }
+        if !meta.custom.is_empty() { self.ensure_format(crate::manifest::FORMAT_VERSION)?; }
+        else if meta.template.is_some() { self.ensure_format(crate::manifest::TEMPLATE_FORMAT)?; }
         let scene = SceneFile::new(meta, prose)?;
         self.ensure_draft_format(prose)?;
         write_atomic(&self.scene_path(&id), scene.to_text().as_bytes())?;
@@ -334,7 +335,8 @@ impl Project {
             return Err(Error::Invalid("a scene needs a title".into()));
         }
         self.check_unchanged_on_disk(&id)?;
-        if meta.template.is_some() { self.ensure_format(crate::manifest::FORMAT_VERSION)?; }
+        if !meta.custom.is_empty() { self.ensure_format(crate::manifest::FORMAT_VERSION)?; }
+        else if meta.template.is_some() { self.ensure_format(crate::manifest::TEMPLATE_FORMAT)?; }
         let path = self.scene_path(&id);
         let scene = self.scenes.get_mut(&id).expect("checked");
         let mut updated = scene.clone();

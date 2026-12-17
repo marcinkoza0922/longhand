@@ -23,7 +23,7 @@ pub fn search(server: &Server, args: &Args, limit: usize) -> ToolResult {
     }
     let key = args.str("scope")?.unwrap_or("everything");
     let scope = Scope::from_key(key)
-        .ok_or_else(|| format!("`scope` must be `manuscript`, `codex` or `everything`, not `{key}`"))?;
+        .ok_or_else(|| format!("`scope` must be `manuscript`, `codex`, `everything` or `planning`, not `{key}`"))?;
     let options = Options {
         match_case: args.bool("match_case")?,
         whole_word: args.bool("whole_word")?,
@@ -51,7 +51,7 @@ pub fn search(server: &Server, args: &Args, limit: usize) -> ToolResult {
     }
     let mut out = format!(
         "{} match{} in {} document{} for \"{pattern}\" ({how}). Offsets are bytes into the field's text \
-         (a scene’s prose in Source view, with Markdown formatting marks).\n\n",
+         (a scene’s internal text, including Markdown formatting marks).\n\n",
         results.total,
         if results.total == 1 { "" } else { "es" },
         results.total_docs,
@@ -85,6 +85,7 @@ pub fn search(server: &Server, args: &Args, limit: usize) -> ToolResult {
 fn place(doc: &DocRef, hit: &Hit, paras: &[std::ops::Range<usize>], project: &longhand_core::Project) -> String {
     let what = match doc {
         DocRef::Scene(id) => format!("scene `{id}`"),
+        DocRef::Section(id) => format!("section `{id}`"),
         DocRef::Entity(id) => {
             let kind = project.entity(id).map(|e| e.meta().kind.to_string()).unwrap_or_default();
             format!("entity `{id}` ({kind})")

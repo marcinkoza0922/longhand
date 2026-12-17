@@ -4,7 +4,7 @@ use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
 use gpui_kit::component::WindowExt as _;
 
 use super::{LonghandApp, Preset, Screen, enabled, novel, open, open_menu};
-use crate::editor::{SceneEditor, ViewMode};
+use crate::editor::SceneEditor;
 
 fn editor(app: &Entity<LonghandApp>, cx: &mut VisualTestContext) -> Entity<SceneEditor> {
     app.read_with(cx, |app, cx| {
@@ -122,31 +122,28 @@ fn shortcuts(preset: Preset, comment: &str, suggestion: &str, cx: &mut TestAppCo
         cx.simulate_keystrokes("escape");
     }
     assert_eq!(editor.read_with(cx, |e, cx| e.text(cx)), "A *red* sail.");
-    for view in [ViewMode::Rendered, ViewMode::Preview, ViewMode::Source] {
-        editor.update(cx, |e, cx| e.set_view(view, cx));
-        for keys in [comment, suggestion] {
-            select(&editor, 4..4, cx);
+    for keys in [comment, suggestion] {
+        select(&editor, 4..4, cx);
+        cx.simulate_keystrokes(keys);
+        assert!(!dialog(cx), "{keys} at the cursor");
+        for (range, text) in [(3..4, "r"), (0..9, "A red s")] {
+            if modal {
+                select(&editor, range.start..range.start, cx);
+                cx.simulate_keystrokes("v");
+                select(&editor, range.start..range.end - 1, cx);
+            } else {
+                select(&editor, range.clone(), cx);
+            }
             cx.simulate_keystrokes(keys);
-            assert!(!dialog(cx), "{view:?} {keys} at the cursor");
-            for (range, text) in [(3..4, "r"), (0..9, if view == ViewMode::Rendered { "A red s" } else { "A *red* s" })] {
-                if modal {
-                    select(&editor, range.start..range.start, cx);
-                    cx.simulate_keystrokes("v");
-                    select(&editor, range.start..range.end - 1, cx);
-                } else {
-                    select(&editor, range.clone(), cx);
-                }
-                cx.simulate_keystrokes(keys);
-                assert!(dialog(cx), "{view:?} {keys} {range:?}");
-                editor.read_with(cx, |e, cx| {
-                    assert_eq!(e.passage_range(cx), range);
-                    assert_eq!(e.quote(range).as_deref(), Some(text));
-                });
+            assert!(dialog(cx), "{keys} {range:?}");
+            editor.read_with(cx, |e, cx| {
+                assert_eq!(e.passage_range(cx), range);
+                assert_eq!(e.quote(range).as_deref(), Some(text));
+            });
+            cx.simulate_keystrokes("escape");
+            cx.run_until_parked();
+            if modal {
                 cx.simulate_keystrokes("escape");
-                cx.run_until_parked();
-                if modal {
-                    cx.simulate_keystrokes("escape");
-                }
             }
         }
     }

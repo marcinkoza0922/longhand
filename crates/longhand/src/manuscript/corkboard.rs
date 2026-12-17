@@ -4,6 +4,7 @@
 //! card; a card is dragged to another place ([`dragging`]), or moved with the
 //! binder's own commands, which act on the selected scene.
 
+mod details;
 mod dragging;
 mod render;
 
@@ -62,6 +63,8 @@ pub struct Corkboard {
     width: Rc<Cell<Pixels>>,
     columns: usize,
     compact: bool,
+    details: Vec<String>,
+    compact_details: Vec<String>,
     legend: bool,
     /// Scene indices in card order, skipping filtered scenes.
     visible: Vec<usize>,
@@ -84,6 +87,8 @@ impl Corkboard {
             width: Rc::default(),
             columns: 3,
             compact: state.get("compact").and_then(toml::Value::as_bool).unwrap_or_default(),
+            details: details::stored(state, "details"),
+            compact_details: details::stored(state, "compact_details"),
             legend: state.get("legend").and_then(toml::Value::as_bool).unwrap_or_default(),
             visible: Vec::new(),
             rows: Vec::new(),
@@ -106,6 +111,9 @@ impl Corkboard {
     pub fn view_state(&self) -> toml::Table {
         let mut state = toml::Table::new();
         state.insert("compact".into(), self.compact.into());
+        for (key, values) in [("details", &self.details), ("compact_details", &self.compact_details)] {
+            state.insert(key.into(), toml::Value::Array(values.iter().cloned().map(Into::into).collect()));
+        }
         state.insert("legend".into(), self.legend.into());
         state
     }
@@ -113,6 +121,7 @@ impl Corkboard {
     pub fn project_changed(&mut self, manuscript: Manuscript, cx: &mut Context<Self>) {
         let place = self.selected_index();
         let filtered = self.manuscript.planning.filters != manuscript.planning.filters;
+        if self.manuscript.fields != manuscript.fields { self.list.remeasure(); }
         self.manuscript = manuscript;
         if self.editing.as_ref().is_some_and(|editing| self.manuscript.scene(&editing.scene).is_none()) {
             self.editing = None;
@@ -320,6 +329,7 @@ impl Corkboard {
                 this.focus.focus(window, cx);
             }))
             .on_action(cx.listener(|this, _: &super::FilterScenes, window, cx| this.manuscript.pick_filter(window, cx)))
+            .on_action(cx.listener(|this, _: &super::ChooseCardDetails, window, cx| this.pick_details(window, cx)))
             .on_action(
                 cx.listener(|_, _: &super::ClearFilters, _, cx| cx.emit(StoryEvent::FilterScenes(Filters::default()))),
             )

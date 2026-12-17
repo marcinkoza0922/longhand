@@ -6,10 +6,11 @@ use longhand_core::{Project, Slug};
 use serde_json::{Value, json};
 
 use crate::findings::kind_arg;
-use crate::read::{find_scene, reading_order};
 use crate::rpc::RpcError;
 
 const FIND_PROBLEMS: &str = "find_problems";
+const EDITORIAL: &str = "editorial_review";
+const REVIEW_ABOUT: &str = "Review selected editorial checks over an explicit scope and record evidence in Findings.";
 const FIND_PROBLEMS_ABOUT: &str =
     "Read the novel and list plot holes, loose ends, contradictions and other problems as findings, without fixing them.";
 
@@ -32,6 +33,14 @@ pub fn definitions() -> Value {
                 "required": false,
             },
         ],
+    }, {
+        "name": EDITORIAL,
+        "title": "Editorial review",
+        "description": REVIEW_ABOUT,
+        "arguments": [
+            { "name": "checks", "description": "Comma-separated enabled IDs from list_editorial_checks.", "required": true },
+            { "name": "scope", "description": "Scene, section or manuscript IDs, separated by commas, or all. Use scene:id or section:id for ambiguous IDs.", "required": true },
+        ]
     }] })
 }
 
@@ -41,7 +50,7 @@ pub fn get(project: &Project, params: &Value) -> Result<Value, RpcError> {
         .get("name")
         .and_then(Value::as_str)
         .ok_or_else(|| RpcError::invalid_params("prompts/get needs a prompt `name`"))?;
-    if name != FIND_PROBLEMS {
+    if name != FIND_PROBLEMS && name != EDITORIAL {
         return Err(RpcError::invalid_params(format!("unknown prompt: {name}")));
     }
     let argument = |key: &str| match params.get("arguments").and_then(|a| a.get(key)) {
@@ -49,6 +58,20 @@ pub fn get(project: &Project, params: &Value) -> Result<Value, RpcError> {
         Some(Value::String(text)) => Ok(text.trim()),
         Some(other) => Err(RpcError::invalid_params(format!("`{key}` must be a string, not {other}"))),
     };
+    if name == EDITORIAL {
+        let brief = project.editorial_brief(argument("checks")?, argument("scope")?)
+            .map_err(|e| RpcError::invalid_params(e.to_string()))?;
+        let text = format!("{}\nBefore reviewing, read project_info, get_style_sheet and each selected read_editorial_check. \
+            Consult list_findings with status all, including the writer’s dismissal reasons. Read only these scenes \
+            for review with read_scene, using the Codex, timeline and surrounding passages for context. \
+            Use one begin_task and end_task. Pass each check ID as check to add_finding, evidence as references \
+            actually consulted and uncertain when appropriate. Extend your own open finding via update_finding. \
+            Never rewrite the prose, propose fixes, dismiss, resolve or reopen. Report by check, including omissions.", brief.text);
+        return Ok(json!({
+            "description": REVIEW_ABOUT,
+            "messages": [{ "role": "user", "content": { "type": "text", "text": text } }]
+        }));
+    }
     let scenes = scope(project, argument("scope")?).map_err(RpcError::invalid_params)?;
     let kinds = kinds(argument("kinds")?).map_err(RpcError::invalid_params)?;
     Ok(json!({
@@ -70,20 +93,7 @@ fn scope(project: &Project, text: &str) -> Result<Option<Vec<Slug>>, String> {
     if text.is_empty() || text.eq_ignore_ascii_case("all") {
         return Ok(None);
     }
-    let mut wanted = Vec::new();
-    for word in words(text) {
-        let id = Slug::new(word).map_err(|e| format!("`scope`: {e}"))?;
-        match project.structure.section(&id) {
-            // With everything in it: a part's chapters' scenes.
-            Some(section) => wanted.extend(project.structure.scenes_in(&section.id).cloned()),
-            None => {
-                find_scene(project, &id)
-                    .map_err(|e| format!("`scope`: {id} is neither a section of the manuscript nor a scene; {e}"))?;
-                wanted.push(id);
-            }
-        }
-    }
-    Ok(Some(reading_order(project).into_iter().filter(|id| wanted.contains(id)).collect()))
+    project.review_scope(text).map(Some).map_err(|error| error.to_string())
 }
 
 fn kinds(text: &str) -> Result<Vec<FindingKind>, String> {

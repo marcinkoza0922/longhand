@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::fs;
 
 use super::{Error, Files, Repository, Result, Uuid, vcs};
-use crate::manifest::{DRAFT_FORMAT, FORMAT_VERSION};
+use crate::manifest::{DRAFT_FORMAT, TEMPLATE_FORMAT};
 use crate::story::TimeSpec;
 use crate::story::records::{Event, Fact, READER, RecordRef, Thread};
 use crate::structure::STRUCTURE_FILE;
@@ -119,7 +119,7 @@ impl Check<'_> {
             for thread in &meta.threads {
                 self.reference(id, RecordRef::Thread(thread.clone()))?;
             }
-            if meta.template.is_some() && p.manifest.format < FORMAT_VERSION {
+            if meta.template.is_some() && p.manifest.format < TEMPLATE_FORMAT {
                 return Err(vcs(format!("Scene template in {id} needs format 7")));
             }
             for span in draft::spans(scene.prose()) {

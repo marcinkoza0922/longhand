@@ -166,7 +166,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Underline", "scene_editor::ToggleUnderline"),
             cmd("Strikethrough", "scene_editor::ToggleStrike"),
             cmd("Small caps", "scene_editor::ToggleSmallCaps"),
-            cmd("Format…", "scene_editor::DraftFormat"),
+            cmd("Character formatting…", "scene_editor::DraftFormat"),
             cmd("Style…", "scene_editor::ChooseStyle"),
             cmd("Create style from selection…", "scene_editor::CreateStyle"),
             Item::Submenu { label: "Characters", items: &[
@@ -226,15 +226,16 @@ pub const MENUS: &[Menu] = &[
                     cmd("Clear Scene Filters", "manuscript_view::ClearFilters"),
                     cmd("Thread Legend", "manuscript_view::ToggleThreadLegend"),
                     cmd("Compact Cards", "manuscript_view::ToggleCompactCards"),
+                    cmd("Card Details…", "manuscript_view::ChooseCardDetails"),
                     cmd("Choose Outline Columns…", "manuscript_view::ChooseColumns"),
                 ],
             },
             cmd("Read the Manuscript", "workspace::OpenReading"),
+            cmd("Reader Mode", "workspace::ReaderMode"),
             cmd("Continue Reading", "workspace::ContinueReading"),
             cmd("Edit Previous Scene in Read", "workspace::EditPreviousScene"),
             cmd("Edit Next Scene in Read", "workspace::EditNextScene"),
             SEP,
-            cmd("Cycle Editor View", "workspace::CycleEditorView"),
             Item::Submenu {
                 label: "Zoom",
                 items: &[
@@ -324,6 +325,9 @@ pub const MENUS: &[Menu] = &[
             cmd("Findings", "workspace::OpenFindings"),
             cmd("Progress", "workspace::OpenProgress"),
             cmd("Open Story Tools View…", "workspace::OpenStoryView"),
+            cmd("Explore Manuscript Datasets…", "workspace::OpenDatasets"),
+            cmd("New View…", "workspace::NewView"),
+            cmd("Custom Views…", "workspace::CustomViews"),
             SEP,
             Item::Submenu {
                 label: "Findings",
@@ -375,6 +379,16 @@ pub const MENUS: &[Menu] = &[
             SEP,
             cmd("Review", "workspace::ShowReview"),
             cmd("Spelling and Grammar", "workspace::ShowDiagnostics"),
+            Item::Submenu {
+                label: "Editorial",
+                items: &[
+                    cmd("Style Sheet…", "workspace::OpenStyleSheet"),
+                    cmd("Standing Instructions…", "workspace::OpenStandingInstructions"),
+                    cmd("Agent Instructions…", "workspace::OpenAgentInstructions"),
+                    cmd("Checks and Review Brief…", "workspace::OpenEditorialChecks"),
+                    cmd("Rules and Prose Statistics…", "workspace::OpenRules"),
+                ],
+            },
             Item::Submenu {
                 label: "Proposals",
                 items: &[

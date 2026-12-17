@@ -4,20 +4,20 @@
 
 use gpui::{Entity, EntityInputHandler as _, TestAppContext, VisualTestContext};
 
-use super::super::{SceneEditor, ViewMode};
+use super::super::{SceneEditor, ProseKind};
 use crate::config::{Config, EditorConfig, KeymapConfig, Preset};
 
 fn editor_with<'a>(
     cx: &'a mut TestAppContext,
     config: Config,
-    view: ViewMode,
+    kind: ProseKind,
     text: &str,
 ) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         crate::app::init_with(config, None, cx);
     });
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(text, view, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(text, kind, window, cx));
     let end = text.len();
     editor.update_in(cx, |editor, window, cx| {
         editor.focus(window, cx);
@@ -33,7 +33,7 @@ fn standard() -> Config {
 
 /// An editor in the Standard keymap with the cursor at the end of `text`.
 fn editor<'a>(cx: &'a mut TestAppContext, text: &str) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
-    editor_with(cx, standard(), ViewMode::Source, text)
+    editor_with(cx, standard(), ProseKind::PlainText, text)
 }
 
 fn text(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> String {
@@ -63,11 +63,11 @@ fn typing_curls_quotes_and_makes_dashes_and_ellipses(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn in_every_view(cx: &mut TestAppContext) {
-    for view in [ViewMode::Preview, ViewMode::Rendered] {
-        let (editor, vcx) = editor_with(cx, standard(), view, "Some *emphasis* here. ");
+fn in_formatted_and_plain_text(cx: &mut TestAppContext) {
+    for kind in [ProseKind::PlainText, ProseKind::Formatted] {
+        let (editor, vcx) = editor_with(cx, standard(), kind, "Some *emphasis* here. ");
         typing(vcx, "\"Yes--*no*...\"");
-        assert_eq!(text(&editor, vcx), "Some *emphasis* here. “Yes—*no*…”", "{view:?}");
+        assert_eq!(text(&editor, vcx), "Some *emphasis* here. “Yes—*no*…”", "{kind:?}");
     }
 }
 
@@ -150,7 +150,7 @@ fn pastes_are_left_as_they_are(cx: &mut TestAppContext) {
 #[gpui::test]
 fn turned_off_it_changes_nothing(cx: &mut TestAppContext) {
     let config = Config { editor: EditorConfig { autocorrect: false, ..Default::default() }, ..standard() };
-    let (editor, cx) = editor_with(cx, config, ViewMode::Source, "");
+    let (editor, cx) = editor_with(cx, config, ProseKind::PlainText, "");
     typing(cx, "\"a--b...\"");
     assert_eq!(text(&editor, cx), "\"a--b...\"");
 }
@@ -159,7 +159,7 @@ fn turned_off_it_changes_nothing(cx: &mut TestAppContext) {
 fn in_modal_insert_mode_only(cx: &mut TestAppContext) {
     for preset in [Preset::Vim, Preset::Helix] {
         let config = Config { keymap: KeymapConfig { preset, ..Default::default() }, ..Default::default() };
-        let (editor, vcx) = editor_with(cx, config, ViewMode::Source, "Go");
+        let (editor, vcx) = editor_with(cx, config, ProseKind::PlainText, "Go");
         editor.update(vcx, |e, cx| e.state.update(cx, |s, cx| s.set_selected_range(0..0, cx)));
         vcx.run_until_parked();
         // `r"` in normal mode replaces a character: a command, not typing.

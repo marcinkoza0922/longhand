@@ -11,8 +11,9 @@
 use std::fs;
 use std::path::Path;
 
-use crate::Problem;
-use crate::fsutil::write_atomic;
+use crate::editorial::{self, Guide};
+use crate::fsutil::write_checked;
+use crate::{Error, Problem};
 
 pub const AGENTS_FILE: &str = "AGENTS.md";
 pub const CLAUDE_FILE: &str = "CLAUDE.md";
@@ -25,22 +26,22 @@ pub const END_MARKER: &str = "<!-- longhand:end -->";
 pub const AGENTS_SECTION: &str = include_str!("defaults/agents.md");
 
 const CLAUDE_TEXT: &str = "@AGENTS.md\n";
-
-/// The name of Longhand's entry in `.mcp.json`'s `mcpServers`.
 pub const MCP_SERVER_NAME: &str = "longhand";
 
-/// A file's new text given its current text (`None`: missing), or `None`
-/// if it needs no change; `Err` if Longhand can't safely change it.
-type Update = fn(Option<&str>) -> Result<Option<String>, String>;
-
-/// Bring the generated files in `root` up to date. Returns problems (a
-/// file that couldn't be read or written, or that Longhand can't safely
-/// change), which never stop a project from opening.
+/// Bring the generated files in `root` up to date. Problems never stop
+/// the project opening or the writer using their editorial documents.
 pub fn update_agent_files(root: &Path) -> Vec<Problem> {
+    let mut problems = update_client_files(root);
+    let checks = editorial::checks(root, &mut problems);
+    if let Err(error) = refresh_agents(root, &editorial::index(&checks)) {
+        problems.push(Problem { path: root.join(AGENTS_FILE), message: error.to_string() });
+    }
+    problems
+}
+
+pub(crate) fn update_client_files(root: &Path) -> Vec<Problem> {
     let mut problems = Vec::new();
-    let files: [(&str, Update); 3] =
-        [(AGENTS_FILE, updated_agents_md), (CLAUDE_FILE, updated_claude_md), (MCP_FILE, updated_mcp_json)];
-    for (name, update) in files {
+    for name in [CLAUDE_FILE, MCP_FILE] {
         let path = root.join(name);
         let existing = match fs::read_to_string(&path) {
             Ok(text) => Some(text),
@@ -50,9 +51,10 @@ pub fn update_agent_files(root: &Path) -> Vec<Problem> {
                 continue;
             }
         };
+        let update = if name == CLAUDE_FILE { updated_claude_md } else { updated_mcp_json };
         match update(existing.as_deref()) {
             Ok(Some(text)) => {
-                if let Err(e) = write_atomic(&path, text.as_bytes()) {
+                if let Err(e) = write_checked(&path, existing.as_deref(), &text) {
                     problems.push(Problem { path, message: e.to_string() });
                 }
             }
@@ -63,37 +65,43 @@ pub fn update_agent_files(root: &Path) -> Vec<Problem> {
     problems
 }
 
-/// `AGENTS.md` with Longhand's part current, or `None` if it already is.
-/// The writer's text outside the markers is kept; a file without markers
-/// gets Longhand's part appended.
+pub(crate) fn refresh_agents(root: &Path, index: &str) -> crate::Result<bool> {
+    let before = Guide::Agents.read(root)?;
+    let block = AGENTS_SECTION.replace("## Layout", &format!("{index}## Layout"));
+    let Some(text) = update_section(before.as_deref(), &block).map_err(Error::Invalid)? else { return Ok(false) };
+    write_checked(&root.join(AGENTS_FILE), before.as_deref(), &text)?;
+    Ok(true)
+}
+
+/// The byte-exact regions of an existing file. The line ending after
+/// the end marker is the writer's, even if it is absent or CRLF.
+pub fn regions(text: &str) -> Result<(&str, &str, &str), String> {
+    let invalid = || format!(
+        "{AGENTS_FILE} needs exactly one {BEGIN_MARKER} followed by one {END_MARKER}. \
+         Check for missing, duplicate or reversed markers. The file was left alone."
+    );
+    if text.matches(BEGIN_MARKER).count() != 1 || text.matches(END_MARKER).count() != 1 {
+        return Err(invalid());
+    }
+    let (head, rest) = text.split_once(BEGIN_MARKER).ok_or_else(invalid)?;
+    let (_, tail) = rest.split_once(END_MARKER).ok_or_else(invalid)?;
+    let block = text.strip_prefix(head).and_then(|s| s.strip_suffix(tail)).ok_or_else(invalid)?;
+    Ok((head, block, tail))
+}
+
 pub fn updated_agents_md(existing: Option<&str>) -> Result<Option<String>, String> {
-    let Some(text) = existing else { return Ok(Some(AGENTS_SECTION.to_owned())) };
-    let begin = text.find(BEGIN_MARKER);
-    let end = text.find(END_MARKER);
-    let incomplete = || {
-        format!(
-            "Longhand's part of {AGENTS_FILE} should be between {BEGIN_MARKER} and {END_MARKER}, \
-             but the markers are incomplete; the file was left alone"
-        )
-    };
-    let updated = match (begin, end) {
-        (Some(begin), Some(end)) if begin < end => {
-            let (Some(head), Some(tail)) = (text.get(..begin), text.get(end + END_MARKER.len()..)) else {
-                return Err(incomplete());
-            };
-            // The section ends with a newline; take the file's along with it.
-            let tail = tail.strip_prefix('\n').unwrap_or(tail);
-            format!("{head}{AGENTS_SECTION}{tail}")
-        }
-        (None, None) => {
-            let mut out = text.trim_end().to_owned();
-            if !out.is_empty() {
-                out.push_str("\n\n");
-            }
-            out.push_str(AGENTS_SECTION);
-            out
-        }
-        _ => return Err(incomplete()),
+    update_section(existing, AGENTS_SECTION)
+}
+
+fn update_section(existing: Option<&str>, block: &str) -> Result<Option<String>, String> {
+    let Some(text) = existing else { return Ok(Some(block.to_owned())) };
+    let updated = if !text.contains(BEGIN_MARKER) && !text.contains(END_MARKER) {
+        let separator = if text.is_empty() || text.ends_with("\n\n") { "" }
+            else if text.ends_with('\n') { "\n" } else { "\n\n" };
+        format!("{text}{separator}{block}")
+    } else {
+        let (head, _, tail) = regions(text)?;
+        format!("{head}{}{tail}", block.trim_end())
     };
     Ok((updated != text).then_some(updated))
 }

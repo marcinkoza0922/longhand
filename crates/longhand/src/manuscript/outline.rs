@@ -7,6 +7,8 @@ mod columns;
 mod editing;
 mod render;
 
+use std::collections::BTreeMap;
+
 use gpui_kit::*;
 use longhand_core::{Project, Slug};
 
@@ -40,7 +42,9 @@ pub struct OutlineView {
     /// What is listed: the manuscript's lines, or its scenes sorted.
     rows: Vec<Line>,
     sort: Option<Sort>,
-    hidden: Vec<Column>,
+    order: Vec<Column>,
+    widths: BTreeMap<String, u16>,
+    wrapped: Vec<String>,
     legend: bool,
     selected: Option<Slug>,
     column: Column,
@@ -60,7 +64,9 @@ impl OutlineView {
             manuscript,
             rows: Vec::new(),
             sort: None,
-            hidden: Vec::new(),
+            order: Column::ALL.into(),
+            widths: BTreeMap::new(),
+            wrapped: Vec::new(),
             legend: false,
             column: Column::Title,
             list: ListState::new(0, ListAlignment::Top, px(400.)),
@@ -81,7 +87,13 @@ impl OutlineView {
     pub fn project_changed(&mut self, manuscript: Manuscript, cx: &mut Context<Self>) {
         let place = self.selected_row();
         let filtered = self.manuscript.planning.filters != manuscript.planning.filters;
+        // The schema may have been reordered or had a field removed.
+        // Rebind visible columns and sort keys by their durable IDs.
+        let state = (self.manuscript.fields != manuscript.fields).then(|| self.view_state());
         self.manuscript = manuscript;
+        if let Some(state) = state {
+            self.restore_view_state(&state, cx);
+        }
         if self.editing.as_ref().is_some_and(|editing| self.manuscript.scene(&editing.scene).is_none()) {
             self.editing = None;
         }
@@ -116,30 +128,54 @@ impl OutlineView {
 
     pub fn view_state(&self) -> toml::Table {
         let mut state = toml::Table::new();
-        state.insert("column".into(), self.column.key().into());
+        state.insert("column".into(), self.column.key(&self.manuscript).into());
         state.insert("legend".into(), self.legend.into());
-        let hidden = self.hidden.iter().map(|c| c.key().into()).collect();
-        state.insert("hidden".into(), toml::Value::Array(hidden));
+        let order = self.columns().map(|c| c.key(&self.manuscript).into()).collect();
+        state.insert("columns".into(), toml::Value::Array(order));
+        let widths = self.widths.iter().map(|(k, v)| (k.clone(), i64::from(*v).into())).collect();
+        state.insert("widths".into(), toml::Value::Table(widths));
+        state.insert("wrap".into(), toml::Value::Array(self.wrapped.iter().cloned().map(Into::into).collect()));
         if let Some(sort) = self.sort {
-            state.insert("sort".into(), sort.column.key().into());
+            state.insert("sort".into(), sort.column.key(&self.manuscript).into());
             state.insert("descending".into(), sort.descending.into());
         }
         state
     }
 
     pub fn restore_view_state(&mut self, state: &toml::Table, cx: &mut Context<Self>) {
-        let column = |key: &str| state.get(key).and_then(|v| v.as_str()).and_then(Column::from_key);
+        let from_key = |key: &str| Column::from_key(key, &self.manuscript);
+        let column = |key: &str| state.get(key).and_then(|v| v.as_str()).and_then(from_key);
         self.column = column("column").unwrap_or(Column::Title);
         let descending = state.get("descending").and_then(toml::Value::as_bool).unwrap_or(false);
         self.sort = column("sort").map(|column| Sort { column, descending });
         self.legend = state.get("legend").and_then(toml::Value::as_bool).unwrap_or_default();
-        self.hidden = state
-            .get("hidden")
+        self.order.clear();
+        if let Some(columns) = state.get("columns").and_then(toml::Value::as_array) {
+            for column in columns.iter().filter_map(|key| from_key(key.as_str()?)) {
+                if !self.order.contains(&column) {
+                    self.order.push(column);
+                }
+            }
+        } else {
+            // Earlier versions stored the built-in columns to hide.
+            let hidden = state.get("hidden").and_then(toml::Value::as_array);
+            self.order.extend(Column::ALL.into_iter().filter(|c| {
+                !hidden.is_some_and(|keys| keys.iter().any(|key| key.as_str() == Some(c.key(&self.manuscript))))
+            }));
+        }
+        self.widths = state
+            .get("widths")
+            .and_then(toml::Value::as_table)
+            .into_iter()
+            .flatten()
+            .filter_map(|(key, width)| Some((key.clone(), u16::try_from(width.as_integer()?).ok()?.clamp(56, 960))))
+            .collect();
+        self.wrapped = state
+            .get("wrap")
             .and_then(toml::Value::as_array)
             .into_iter()
             .flatten()
-            .filter_map(|key| Column::from_key(key.as_str()?))
-            .filter(|c| *c != Column::Title)
+            .filter_map(|v| v.as_str().map(str::to_owned))
             .collect();
         self.check_columns();
         self.relist();
@@ -153,7 +189,7 @@ impl OutlineView {
         self.rows = match self.sort {
             None => self.manuscript.visible_lines(editing),
             Some(sort) => {
-                let mut order = columns::sorted(&self.manuscript.scenes, sort.column, sort.descending);
+                let mut order = columns::sorted(&self.manuscript, sort.column, sort.descending);
                 order.retain(|ix| self.manuscript.scenes.get(*ix).is_some_and(|s| self.manuscript.visible(s, editing)));
                 // Keep the edited row in place until the field is left, even
                 // when its sort key changes.

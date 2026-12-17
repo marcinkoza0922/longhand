@@ -78,7 +78,7 @@ fn defaults_and_choices_are_what_config_toml_takes() {
             | Control::Font { .. }
             | Control::Options { .. }
             | Control::Cover
-            | Control::Templates | Control::Levels
+            | Control::Fields | Control::Templates | Control::Levels
             | Control::Rules { .. } => {}
         }
     }
@@ -187,6 +187,24 @@ fn numbers_out_of_range_are_refused(cx: &mut TestAppContext) {
     view.read_with(cx, |view, _| assert_eq!(view.error("prose.size"), None));
     assert_eq!(config(cx).prose.size, 19.5);
     assert_eq!(file_text(dir.path()), "[prose]\nsize = 19.5\n");
+}
+
+#[gpui::test]
+fn line_length_can_be_fixed_at_the_old_default_and_cleared_to_auto(cx: &mut TestAppContext) {
+    let (dir, view, _, cx) = setup(cx);
+    let length = setting("prose.measure");
+    view.update_in(cx, |view, window, cx| view.activate(length, window, cx));
+    cx.simulate_input("70");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(config(cx).prose.measure, Some(70.));
+    assert!(file_text(dir.path()).contains("measure = 70"));
+
+    view.update_in(cx, |view, window, cx| view.activate(length, window, cx));
+    cx.simulate_keystrokes("ctrl-a backspace enter");
+    cx.run_until_parked();
+    assert_eq!(config(cx).prose.measure, None);
+    assert!(!file_text(dir.path()).contains("measure"));
 }
 
 #[gpui::test]

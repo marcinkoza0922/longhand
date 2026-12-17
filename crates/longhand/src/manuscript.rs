@@ -55,6 +55,7 @@ actions!(
         FilterScenes,
         ClearFilters,
         ToggleCompactCards,
+        ChooseCardDetails,
         ChooseColumns,
         ToggleThreadLegend,
     ]

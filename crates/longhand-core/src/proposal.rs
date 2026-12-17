@@ -24,6 +24,9 @@ pub enum Target {
     Event(Slug),
     Fact(Slug),
     Thread(Slug),
+    Field { target: String, key: String },
+    FieldValue { target: String, item: Slug, key: String },
+    View(Slug),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -65,6 +68,10 @@ pub enum ProposalState {
 }
 
 impl Proposal {
+    pub fn planning(&self) -> bool {
+        matches!(self.target, Target::Field { .. } | Target::FieldValue { .. } | Target::View(_))
+    }
+
     /// The proposal as its file's text.
     pub fn to_toml(&self) -> Result<String> {
         toml::to_string_pretty(self).map_err(|e| Error::serialize("proposal", e))
@@ -105,17 +112,24 @@ impl Project {
 
     /// One proposal, by id.
     pub fn proposal(&self, id: &str) -> Result<Proposal> {
+        Slug::new(id)?;
         let path = self.root().join(Proposal::file_path(id));
         if !path.is_file() {
             return Err(Error::Invalid(format!("no proposal {id}")));
         }
-        read_proposal(&path)
+        let proposal = read_proposal(&crate::fsutil::checked_path(self.root(), &format!("proposals/{id}.toml"))?)?;
+        if proposal.id != id { return Err(Error::Invalid("The proposal id does not match its file.".into())); }
+        Ok(proposal)
     }
 
     /// The target's file now, relative to the project root, if the target
     /// exists. (Not `proposal.path`: a type's folder may have moved since.)
     pub fn proposal_target_path(&self, proposal: &Proposal) -> Option<PathBuf> {
         let abs = match &proposal.target {
+            Target::Field { .. } => self.root().join("longhand.toml"),
+            Target::FieldValue { target, item, .. } => if target == "scene" { self.scene_path(item) }
+                else { self.root().join(crate::structure::STRUCTURE_FILE) },
+            Target::View(id) => self.root().join(format!("views/{id}.toml")),
             Target::Entity(id) => self.entity_path(id)?,
             Target::EntityType(id) => {
                 self.entity_type(id)?;
@@ -139,6 +153,7 @@ impl Project {
 
     /// The text of the proposal's target file now, if it exists.
     pub fn proposal_current_text(&self, proposal: &Proposal) -> Option<String> {
+        if proposal.planning() { return self.planning_base(&proposal.target).ok(); }
         let path = self.root().join(self.proposal_target_path(proposal)?);
         fs::read_to_string(path).ok()
     }
@@ -146,7 +161,10 @@ impl Project {
     pub fn proposal_state(&self, proposal: &Proposal) -> ProposalState {
         match self.proposal_current_text(proposal) {
             None => ProposalState::TargetMissing,
-            Some(text) if text == proposal.base => ProposalState::Current,
+            Some(text) if text == proposal.base => {
+                if proposal.planning() && self.check_evidence(proposal).is_err() { ProposalState::TargetChanged }
+                else { ProposalState::Current }
+            }
             Some(_) => ProposalState::TargetChanged,
         }
     }
@@ -159,6 +177,9 @@ impl Project {
         let proposal = self.proposal(id)?;
         let missing = || Error::Invalid(format!("what proposal {id} changes no longer exists; reject it instead"));
         match &proposal.target {
+            Target::Field { .. } | Target::FieldValue { .. } | Target::View(_) => {
+                return self.accept_planning(&[proposal]);
+            }
             Target::Entity(target) => {
                 let current = self.entity(target).ok_or_else(missing)?;
                 let (kind, provenance) = (current.meta().kind.clone(), current.meta().provenance);
@@ -207,6 +228,7 @@ impl Project {
 
     /// Delete the proposal file.
     pub fn reject_proposal(&mut self, id: &str) -> Result<()> {
+        self.proposal(id)?;
         let path = self.root().join(Proposal::file_path(id));
         fs::remove_file(&path).map_err(|e| Error::io(&path, e))
     }

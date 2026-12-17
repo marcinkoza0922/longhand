@@ -35,6 +35,39 @@ These act on the selection in the binder, which follows the open scene. A new sc
 
 The order of parts, chapters and scenes is kept in one file, `manuscript/structure.toml`, never in file names, so reordering changes only that file. See [Files and version control](files.md#the-manuscripts-structure).
 
+## Planning fields
+<!-- keywords: custom, metadata, planning, choices, location, tension, dramatic question -->
+
+To set a scene’s location, open **Project settings › Fields**.
+Choose **Add field** under Scene, name it *Location*, choose **Codex
+reference**, and limit it to the Location type. Try an entry ID in
+Preview. **Save field** adds the control to the scene inspector.
+Open a chapter in the binder to see fields defined on the chapter level.
+Each part, chapter or manuscript has its own answers.
+
+You can also use short or long text, numbers with optional limits,
+Yes or No, choices, dates, comma-separated lists and references to scenes
+or sections. For choices and references, **Multiple** lets you pick
+several items. Pick an item again to remove it. **Clear** leaves a
+field unanswered. Zero, No and an empty list count as answers.
+
+**Up** and **Down** set the order in the inspector. Renaming a field
+keeps its key. When you remove a field, Longhand shows the affected
+answers and saves a checkpoint in History. If another field can accept
+some of those answers, you can copy them there. Existing answers stay
+intact. After removing a field, you can show the old answers by
+adding it again with the same key and kind on the same level. If an
+answer no longer fits or its target is missing, the inspector shows the
+problem so you can correct it. Planning fields never appear in exports
+or add to your word count.
+
+On a split the first scene keeps the answers. On a merge the second
+fills any gaps. If two answers differ, choose which one to keep, or
+press `Escape` to cancel. [History](files.md#history) keeps the originals.
+
+The first save of a field requires **format 8**. Older versions of
+Longhand cannot open the upgraded project.
+
 ## Templates
 <!-- keywords: heading, numbering, divider, ornament, marker, separator, POV -->
 

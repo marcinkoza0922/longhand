@@ -123,6 +123,7 @@ pub fn project_info(server: &mut Server) -> ToolResult {
         "\nRules: the manuscript is read-only (use add_annotation); records (entities, events, facts, threads) \
          with provenance `human` or `confirmed` only get proposals; see AGENTS.md in the project folder.\n",
     );
+    out.push_str(&crate::server::guidance(project));
     Ok(out)
 }
 

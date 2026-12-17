@@ -9,6 +9,29 @@ use crate::findings;
 
 pub(super) const TOOLS: &[Tool] = &[
     Tool {
+        name: "list_editorial_checks",
+        title: "Available editorial checks",
+        description: "List the writer's enabled checks by name and stable ID. Run only the checks and scope the writer requests with editorial_review.",
+        read_only: true,
+        properties: || json!({}),
+        required: &[],
+        run: |s, _| {
+            let names: Vec<_> = s.project.editorial_checks().values().filter(|c| c.enabled)
+                .map(|c| format!("- `{}` — {}", c.id, c.name)).collect();
+            Ok(if names.is_empty() { "No enabled editorial checks.".into() } else { names.join("\n") })
+        },
+    },
+    Tool {
+        name: "read_editorial_check",
+        title: "Read an editorial check",
+        description: "Read an enabled check's instructions, examples and exceptions before reviewing. Use an ID from list_editorial_checks.",
+        read_only: true,
+        properties: || json!({ "id": check_schema() }),
+        required: &["id"],
+        run: |s, args| s.project.enabled_check(&args.required_slug("id")?)
+            .map(|check| check.text.clone()).map_err(|error| error.to_string()),
+    },
+    Tool {
         name: "list_findings",
         title: "List findings",
         description: "Problems found in the story: plot holes, loose ends, contradictions, unexplained points and \
@@ -21,6 +44,7 @@ pub(super) const TOOLS: &[Tool] = &[
             json!({
                 "status": { "type": "string", "enum": ["open", "dismissed", "resolved", "all"], "description": "Default open." },
                 "scene": { "type": "string", "description": "Only findings with a passage in this scene." },
+                "check": { "type": "string", "description": "Only findings for this editorial check ID, even if removed." },
                 "kind": kind_schema(),
             })
         },
@@ -44,6 +68,9 @@ pub(super) const TOOLS: &[Tool] = &[
                 "kind": kind_schema(),
                 "summary": { "type": "string", "description": "What is wrong, in a sentence or two; at most 400 characters." },
                 "passages": passages_schema("Every passage involved, at least one."),
+                "check": check_schema(),
+                "evidence": evidence_schema(),
+                "uncertain": { "type": "boolean", "description": "True when evidence is inconclusive." },
                 "records": records_schema(),
             })
         },
@@ -64,6 +91,9 @@ pub(super) const TOOLS: &[Tool] = &[
                 "summary": { "type": "string", "description": "Replaces the summary; at most 400 characters." },
                 "kind": kind_schema(),
                 "add_passages": passages_schema("Passages to add."),
+                "check": check_schema(),
+                "evidence": evidence_schema(),
+                "uncertain": { "type": "boolean", "description": "True when evidence is inconclusive." },
                 "remove_passages": {
                     "type": "array",
                     "items": { "type": "integer", "minimum": 1 },
@@ -77,6 +107,14 @@ pub(super) const TOOLS: &[Tool] = &[
         run: findings::update_finding,
     },
 ];
+
+fn check_schema() -> Value {
+    json!({ "type": "string", "description": "Enabled editorial check ID. Longhand records its name and hash." })
+}
+
+fn evidence_schema() -> Value {
+    json!({ "type": "array", "items": { "type": "string" }, "description": "References to evidence actually consulted." })
+}
 
 fn kind_schema() -> Value {
     json!({ "type": "string", "enum": FindingKind::ALL.map(FindingKind::key) })

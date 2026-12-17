@@ -28,6 +28,8 @@ pub struct ProposalItem {
     pub state: ProposalState,
     /// An entity type (a TOML file, diffed by line in a fixed-width font).
     pub is_type: bool,
+    pub planning: bool,
+    pub preview: bool,
     /// The record, if it still exists.
     pub target: Option<BinderRef>,
     /// What accepting would change, against the record as it is now.
@@ -100,6 +102,7 @@ pub enum BottomPanelEvent {
     /// Open what a Review row is about: a note's scene at the note, a
     /// proposal's record.
     Activate(Box<ReviewItem>),
+    SelectPlans(String),
     Accept(String),
     Reject(String),
     /// History: open a file a commit changed (relative to the project root).
@@ -110,4 +113,3 @@ pub enum BottomPanelEvent {
     /// History's scope changed (kept in UI state).
     HistoryScopeChanged(super::HistoryScope),
 }
-

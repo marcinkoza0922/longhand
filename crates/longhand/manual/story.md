@@ -557,3 +557,69 @@ reviewed" until you check them. **Mark reviewed**
 ({workspace::MarkConfirmed}) on the selected event, fact or thread marks it
 as reviewed; editing it marks it as yours. After that, agents can only
 propose changes to it. See [Provenance](agents.md#provenance).
+
+## Exploring manuscript datasets
+<!-- keywords: query, count words by chapter, group rows, moving average, manuscript position -->
+
+Choose **Story Tools › Explore Manuscript Datasets…** or search for “datasets” in the command palette. Longhand saves both panes first. The table uses that saved draft and shows its revision. Changes from another application refresh it. The table leaves your manuscript order and outline filters alone.
+
+To find out how many words Mara narrates in each chapter of the sample novel, start with **Scenes**.
+
+1. Choose **Add filter**, **POV**, then **equals**. Enter the Codex ID `mara-voss`.
+2. Choose **Group by** and pick **Chapter**. The table counts scenes for each chapter.
+3. Choose **Calculate** and pick **Sum · Words**. The two totals are 610 and 129. Select a source count to see the scenes behind that total. Choose a scene to open it.
+4. Choose **Calculate › Gap between matches · words**. The 82 words in the flashback still count toward the distance between Mara’s scenes. The gap excludes the scenes at either end.
+
+Use the first two buttons to switch datasets and scope. In a series, select a book or choose **Project** explicitly. Unplaced scenes have no position. For custom chapter fields choose **Sections · Chapter**. Choose a specific Codex type to include its fields. Use **Columns** repeatedly to select columns in order. Choose **Show all columns** to undo the selection. Remove a condition with its ×.
+
+**Expand list** gives each list item a row. An event with two participants then counts twice. **Count present** skips missing answers and counts zero and No. A moving average uses the chosen number of rows in the chosen order. Missing measurements stay missing. Previous and Next change the page while totals use all matches.
+
+For a date you added to a scene or section, enter the same date or date and calendar you use in the inspector. Comparisons use the start of the date on the project calendar.
+
+An agent can use `list_datasets`, `describe_dataset` and `query_dataset` to read the same saved data. It can follow the source IDs in a result. These tools cannot edit the draft.
+
+## Custom views
+<!-- keywords: charts, bar, scatter, line, tension, plot, distribution, heatmap, matrix, swimlane, network, table, graphics -->
+
+Choose **Story Tools › New View…** ({workspace::NewView}). Start with the same saved data and controls as [Exploring manuscript datasets](#exploring-manuscript-datasets). Choose **Save…** to name the view. Reopen it with **Custom Views…** ({workspace::CustomViews}). Save again to change its name or definition. **Duplicate** makes a separate copy. **Delete** removes just the selected view. Close without saving to discard a preview.
+
+To see how much space each kind of scene takes, add a scene choice field called Purpose in Project settings and fill in a few scenes. In a new view, group by Purpose, calculate **Sum · Words**, then choose **Chart… › Bar**. Choose Purpose horizontally and the sum vertically. Select a bar or use **Inspect mark…** to reach its scenes. For a total, **Highlight in outline** marks the contributing scenes. **Back** ({workspace::Back}) returns to the view. The table gives you the same source links for crowded or overlapping marks.
+
+For a line of tension, use a numeric scene field. Choose **Line**, then **Start words** and **Tension**. A long scene puts more space before the next point. Choose **Position** for equal spacing. Use **Color** for POV. A blank answer leaves a gap. The line follows the row order, so choose manuscript order to follow the draft.
+
+Use a distribution for counts by value, or a heatmap or matrix for counts by two fields. A timeline can use an event's **Tick** for calendar order and **Title** for a lane. Try a swimlane for threads by position. For networks, choose the two ends of each connection. Use **Expand list** first to see a separate link for each participant in an event.
+
+In a series, choose **Follow current book** to reuse the question across books. Choose a book by name to pin the view to it. Check the book ID above the results. Use **Table** to switch from a plot to its rows and **Chart** to return. Use the zoom buttons to spread out crowded marks. The view remembers zoom and the selected source on this device. The project keeps the definition in `views/<id>.toml`. Charts and answers stay out of manuscript exports.
+
+## Drawing with layers
+<!-- keywords: custom view TOML, data sources, scale, arrows, plot payoffs -->
+
+Choose **Expose layers** on a chart, then **Layers…** to add a copy, change a mark, hide, reorder or remove a layer. Use **Edit TOML** for bindings, bounds and additional sources. Preview checks the text. If a field is missing, choose a replacement or edit the key in TOML. A failed preview keeps your input for repair. Keep the file ID when editing a saved view.
+
+For example, add a scene reference field with key `payoff`. Set it on a clue scene to the scene that explains the clue. Paste this definition in a new view and choose **Preview**.
+
+```toml
+version = 1
+name = "Clues and payoffs"
+id = "clues"
+
+[sources.clues]
+source = "scenes"
+filter = [{field = "custom.payoff", op = "present"}]
+
+[scales.place]
+type = "manuscript-words"
+label = "Words"
+
+[scales.lane]
+type = "categorical"
+
+[[layers]]
+source = "clues"
+mark = "arrow"
+x = {field = "scene", scale = "place"}
+x2 = {field = "custom.payoff", scale = "place"}
+y = {field = "title", scale = "lane"}
+```
+
+Select an arrow to open its start or end. Change the place scale to `manuscript-scenes` to space scenes equally. A deleted endpoint produces a warning. The table still shows the stored ID. Each source is a dataset query, and all layers inherit the view's book and scope. Use up to 16 sources, 16 layers, 5,000 result rows and 4,000 marks. For larger results, filter or group the data, or use Explore Manuscript Datasets to page through it.

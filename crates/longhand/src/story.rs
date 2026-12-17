@@ -62,6 +62,8 @@ pub enum StoryEvent {
     PickForScene(ScenePicker),
     /// Show the same subset of scenes in both planning views.
     FilterScenes(crate::manuscript::model::Filters),
+    FilterField(String),
+    EditField { target: BinderRef, key: String },
     /// The view changed a mode worth remembering (order, lanes, scrubber
     /// position): persist the UI state.
     StateChanged,

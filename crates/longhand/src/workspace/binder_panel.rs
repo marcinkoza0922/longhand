@@ -120,6 +120,10 @@ impl Workspace {
     }
 
     pub(super) fn on_open_item(&mut self, _: &OpenItem, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(id) = self.binder.read(cx).selected_item().map(|item| item.id.clone())
+            && id.starts_with("editorial:") {
+            return self.open_editorial_row(&id, window, cx);
+        }
         let row = self.binder.read(cx).selected_item().and_then(|item| BinderRef::of_row(&item.id));
         if row == Some(binder::MANUSCRIPT) {
             return self.click_manuscript_row(window, cx);
@@ -308,6 +312,15 @@ impl Workspace {
                     let name = name.when(item.id == BinderRef::Story.id(), |name| {
                         name.tooltip(crate::keys::tip("Timeline, Knowledge, Threads, Findings and Progress"))
                     });
+                    let name = name.when(item.id.starts_with("editorial:"), |name| {
+                        let this = this.clone();
+                        let id = item.id.clone();
+                        name.debug_selector(|| format!("binder-{id}")).on_click(move |_, window, cx| {
+                            cx.stop_propagation();
+                            // The workspace may have closed.
+                            this.update(cx, |ws, cx| ws.open_editorial_row(&id, window, cx)).ok();
+                        })
+                    });
                     let opens = BinderRef::of_row(&item.id).filter(|row| row.in_story() || opens_by_name(row, &selected_in_view));
                     let name = match opens {
                         Some(row) => {
@@ -397,6 +410,7 @@ impl Workspace {
             (binder::CALENDARS, LucideIcon::CalendarDays),
             (BinderRef::Story, LucideIcon::Route),
             (binder::NOTES, LucideIcon::Notebook),
+            (binder::EDITORIAL, LucideIcon::Book),
             (binder::RESEARCH, LucideIcon::Folder),
         ];
         // So that an empty one doesn't look like a note.

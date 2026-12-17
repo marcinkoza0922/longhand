@@ -122,10 +122,8 @@ fn single_line_breaks_in_pasted_dialogue_are_paragraphs_only_in_formatted_scenes
     cx.dispatch_action(Paste);
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "“Ready?”\n\n“Yes.”");
-    keys(cx, "ctrl-z ctrl-e");
-    cx.dispatch_action(Paste);
-    cx.run_until_parked();
-    assert_eq!(editor_text(&workspace, cx), "“Ready?”\n“Yes.”");
+    keys(cx, "ctrl-z");
+    assert_eq!(editor_text(&workspace, cx), "");
 }
 
 fn draft_keymap(cx: &mut TestAppContext, preset: Preset) {

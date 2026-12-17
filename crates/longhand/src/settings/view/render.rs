@@ -154,6 +154,7 @@ impl SettingsView {
         });
         let under = match setting.control {
             Control::Rules { .. } => Some(self.render_rules(setting, read_only, cx)),
+            Control::Fields => if read_only { None } else { self.source.fields() },
             Control::Templates => if read_only { None } else { self.source.templates() },
             Control::Levels => Some(self.render_levels(setting, read_only, cx)),
             Control::Cover | Control::Switch
@@ -232,7 +233,7 @@ impl SettingsView {
             Control::Choice(_) | Control::Theme { .. } | Control::Font { .. } | Control::Options { .. } => {
                 self.render_dropdown(setting, read_only)
             }
-            Control::Rules { .. } | Control::Templates | Control::Levels => div().into_any_element(),
+            Control::Rules { .. } | Control::Fields | Control::Templates | Control::Levels => div().into_any_element(),
             Control::Cover => {
                 let name = value.and_then(toml::Value::as_str);
                 let file = self.source.project_root(cx).and_then(|root| Some(root.join(name?)));
@@ -366,7 +367,7 @@ impl Render for SettingsView {
                     self.sync_dropdown(setting, window, cx);
                 }
                 Control::Levels => self.sync_levels(setting, window, cx),
-                Control::Templates | Control::Cover | Control::Switch | Control::Key | Control::Rules { .. } => {}
+                Control::Fields | Control::Templates | Control::Cover | Control::Switch | Control::Key | Control::Rules { .. } => {}
             }
         }
         let searching = !self.query.trim().is_empty();

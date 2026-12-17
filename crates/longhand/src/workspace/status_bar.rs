@@ -15,7 +15,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::{Error, Slug};
 
-use super::{CommitState, CycleEditorView, Doc, OpenProgress, SaveState, Workspace};
+use super::{CommitState, Doc, OpenProgress, SaveState, Workspace};
 use crate::binder::BinderRef;
 
 impl Workspace {
@@ -144,6 +144,7 @@ impl Workspace {
             })
             .child(Self::render_word_counts(counts, cx))
             .children(self.render_session_status(cx))
+            .children(self.rule_status(cx).map(|button| div().debug_selector(|| "rule-status".into()).child(button)))
             .children(self.render_revision_status(cx))
             .child(div().flex_1())
             .children(self.notice.clone().map(|n| div().text_color(theme.danger).truncate().child(n)))
@@ -200,14 +201,6 @@ impl Workspace {
             .children(self.render_push_status(cx))
             .children(self.render_zoom(cx))
             .child(self.render_layout(cx))
-            .child(
-                Button::new("view-mode")
-                    .ghost()
-                    .xsmall()
-                    .label(self.view_mode.label())
-                    .tooltip(crate::keys::tooltip("Switch editor view: source, preview or rendered", &CycleEditorView, cx))
-                    .on_click(|_, window, cx| window.dispatch_action(CycleEditorView.boxed_clone(), cx)),
-            )
             .when(matches!(self.pane.save_state, SaveState::Conflict), |this| {
                 this.child(
                     Button::new("conflict-reload")
@@ -282,6 +275,17 @@ impl Workspace {
                 .child(render_problems(&config, &files, cx))
                 .footer(
                     DialogFooter::new()
+                        .when(files.iter().any(|(path, _)| path.as_ref() == "AGENTS.md"), |this| {
+                            this.child(
+                                Button::new("problems-agents")
+                                    .label("Agent instructions…")
+                                    .tooltip("Inspect the markers and retry refresh")
+                                    .on_click(|_, window, cx| {
+                                        window.close_dialog(cx);
+                                        window.dispatch_action(super::editorial::OpenAgentInstructions.boxed_clone(), cx);
+                                    }),
+                            )
+                        })
                         .when(config_file_broken, |this| {
                             this.child(
                                 Button::new("problems-settings")

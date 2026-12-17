@@ -111,3 +111,16 @@ impl Project {
         Ok(true)
     }
 }
+
+impl Project {
+    /// A dataset includes reopened decisions and the last decisions for retired passes.
+    pub(crate) fn latest_reviews(&self, scene: &Slug) -> impl Iterator<Item = (&Slug, Timestamp, Option<&str>)> {
+        self.reviews.get(scene).into_iter().flat_map(|reviews| reviews.0.values()).map(|line| {
+            let hash = match &line.decision {
+                Review::Finished { hash } => Some(hash.as_str()),
+                Review::Reopened => None,
+            };
+            (&line.pass, line.at, hash)
+        })
+    }
+}

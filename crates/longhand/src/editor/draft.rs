@@ -1,6 +1,6 @@
 //! Scene-only formatting commands, typography and personal display choices.
 
-use super::{SceneEditor, ViewMode, prose_font, prose_size};
+use super::{SceneEditor, ProseKind, prose_font, prose_size};
 use gpui_base::input::{LineHeight, ParagraphLayout, RichRun};
 use gpui_kit::component::input::{InputContent, TextDecoration};
 use gpui_kit::*;
@@ -123,13 +123,19 @@ impl SceneEditor {
 
     pub fn set_styles(&mut self, styles: &Styles, cx: &mut Context<Self>) {
         self.styles.clone_from(styles);
+        self.resolved_runs.take();
+        self.toolbar_state = None;
         self.restyle(cx);
         self.sync_spacing(cx);
         cx.notify();
     }
 
-    pub fn samples(&self, cx: &App) -> Vec<Run> {
-        edit::sample(&self.text, self.state.read(cx).selected_range(), &self.styles)
+    fn runs(&self) -> &[Run] {
+        self.resolved_runs.get_or_init(|| edit::runs(&self.text, &self.styles))
+    }
+
+    fn samples(&self, cx: &App) -> std::borrow::Cow<'_, [Run]> {
+        edit::sample_runs(&self.text, self.state.read(cx).selected_range(), &self.styles, self.runs())
     }
 
     pub fn format_draft(&mut self, change: &Change, window: &mut Window, cx: &mut Context<Self>) {
@@ -145,7 +151,6 @@ impl SceneEditor {
             state.replace_ranges(&plan.edits, window, cx);
             state.set_selected_range(plan.selection, cx);
         });
-        self.revealed = None;
         self.text_changed(cx);
     }
 
@@ -173,7 +178,7 @@ impl SceneEditor {
         if self.title.is_none() {
             return root;
         }
-        root.on_action(cx.listener(|this, _: &DraftFormat, w, cx| this.draft_action("font", w, cx)))
+        root.on_action(cx.listener(|this, _: &DraftFormat, w, cx| this.draft_action("character", w, cx)))
             .on_action(cx.listener(|this, _: &ChooseStyle, w, cx| this.draft_action("style", w, cx)))
             .on_action(cx.listener(|this, _: &FontFamily, w, cx| this.draft_action("font", w, cx)))
             .on_action(cx.listener(|this, _: &FontSize, w, cx| this.draft_action("size", w, cx)))
@@ -196,11 +201,11 @@ impl SceneEditor {
             .on_action(cx.listener(|this, _: &PastePlain, w, cx| this.draft_action("paste", w, cx)))
     }
 
-    pub(super) fn draft_runs(&self) -> Vec<Run> {
-        if self.view == ViewMode::Source || (self.styles.is_empty() && !self.text.contains("]{.")) {
+    pub(super) fn draft_runs(&self) -> Vec<&Run> {
+        if self.kind == ProseKind::PlainText || (self.styles.is_empty() && !self.text.contains("]{.")) {
             return Vec::new();
         }
-        edit::runs(&self.text, &self.styles).into_iter().filter(|r| !r.effective.is_empty()).collect()
+        self.runs().iter().filter(|r| !r.effective.is_empty()).collect()
     }
 
     pub(super) fn draft_decorations(&self, cx: &App) -> Vec<TextDecoration> {
@@ -279,5 +284,68 @@ impl SceneEditor {
             heights.sort_by_key(LineHeight::line);
         }
         self.state.update(cx, |state, cx| state.set_rich_runs(rich, cx));
+    }
+}
+
+/// The same selection summary drives the toolbar and the custom value dialogs.
+#[derive(Default)]
+pub(crate) struct Current {
+    pub values: std::collections::BTreeMap<&'static str, String>,
+    pub style: String,
+    pub paragraph: Option<String>,
+    pub character: Option<String>,
+}
+
+impl Current {
+    pub fn value(&self, key: &str) -> &str {
+        self.values.get(key).map(String::as_str).unwrap_or_default()
+    }
+}
+
+impl SceneEditor {
+    pub fn current_format(&self, cx: &App) -> Current {
+        use longhand_core::draft::{CHARACTER, PARAGRAPH};
+        let samples = self.samples(cx);
+        let Some(first) = samples.first() else { return Current::default() };
+        let mut current = Current::default();
+        for &key in CHARACTER.iter().chain(PARAGRAPH) {
+            let value = first.effective.get(key);
+            let mixed = samples.iter().any(|r| r.effective.get(key) != value);
+            current.values.insert(key, if mixed { "Mixed".into() } else { value.unwrap_or("").to_owned() });
+        }
+        fn paragraph(r: &Run) -> &str { r.paragraph.get("style").unwrap_or("body") }
+        let id = paragraph(first);
+        let character = first.direct.get("style");
+        let same_para = samples.iter().all(|r| paragraph(r) == id);
+        let same_run = samples.iter().all(|r| r.direct.get("style") == character);
+        current.style = if same_para && same_run {
+            let mut name = self.styles.get(id).map_or_else(|| "Body".into(), |s| s.name.clone());
+            if let Some(style) = character.and_then(|id| self.styles.get(id)) {
+                name.push_str(&format!(" · {}", style.name));
+            }
+            name
+        } else {
+            "Mixed styles".into()
+        };
+        current.paragraph = same_para.then(|| id.to_owned());
+        current.character = character.filter(|_| same_run).map(str::to_owned);
+        current
+    }
+}
+
+pub const SWATCHES: &[(&str, &str)] = &[
+    ("Ink", "#244989"), ("Wine", "#933354"), ("Violet", "#7846A8"), ("Forest", "#17775C"),
+    ("Gold", "#FFDF75"), ("Mint", "#86D9B2"), ("Sky", "#93CEFF"), ("Rose", "#FFA6BD"),
+];
+
+pub fn style_change(id: &str, paragraph: bool) -> Change {
+    let mut props = Properties::default();
+    props.set("style", id);
+    if id == "body" {
+        Change::Body
+    } else if paragraph {
+        Change::Paragraph(props)
+    } else {
+        Change::Character(props)
     }
 }

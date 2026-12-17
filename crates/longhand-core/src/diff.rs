@@ -95,7 +95,7 @@ pub struct Span {
     pub changed: bool,
 }
 
-/// Compare the scene details and the text seen in Source. A newly created
+/// Compare the scene details and the editor buffer. A newly created
 /// or deleted scene has an empty side. Show malformed files as written.
 pub fn scene(old: &str, new: &str) -> Diff {
     let parts = |text: &str| {
@@ -231,7 +231,7 @@ impl Project {
         let current = self.proposal_current_text(proposal).unwrap_or_else(|| proposal.base.clone());
         match proposal.target {
             Target::Entity(_) => entity(&current, &proposal.proposed),
-            Target::EntityType(_) => lines(&current, &proposal.proposed),
+            Target::EntityType(_) | Target::Field { .. } | Target::FieldValue { .. } | Target::View(_) => lines(&current, &proposal.proposed),
             Target::Event(_) | Target::Fact(_) | Target::Thread(_) => record(&current, &proposal.proposed),
         }
     }

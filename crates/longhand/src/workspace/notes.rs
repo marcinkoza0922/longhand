@@ -11,7 +11,7 @@ use longhand_core::note::{NOTE_KEYS, NoteMeta, NotePath};
 use super::doc::NoteDoc;
 use super::{Doc, FocusEditor, OpenDoc, Workspace};
 use crate::binder::BinderRef;
-use crate::editor::{SceneEditor, SceneEditorEvent, ViewMode};
+use crate::editor::{SceneEditor, SceneEditorEvent, ProseKind};
 use crate::picker::{Picked, Picker, PickerItem};
 use crate::sheet::{EntitySheet, EntitySheetEvent};
 
@@ -85,17 +85,17 @@ impl Workspace {
         let (links, checker) = (self.links(None), self.checker.clone());
         let (doc, subscription) = match note.meta().cloned() {
             None => {
-                let view = self.view_for(&target);
-                let editor = cx.new(|cx| SceneEditor::new(&prose, view, window, cx));
+                let kind = if path.is_plain_text() { ProseKind::PlainText } else { ProseKind::Formatted };
+                let editor = cx.new(|cx| SceneEditor::new(&prose, kind, window, cx));
                 let subscription = cx.subscribe_in(&editor, window, Self::on_note_event);
                 (NoteDoc::Text(editor), subscription)
             }
             Some(meta) => {
                 let ty = self.note_type(&meta);
-                let (fields, cards, view) = (meta.as_entity(path.name()), self.cards.clone(), self.view_mode);
+                let (fields, cards) = (meta.as_entity(path.name()), self.cards.clone());
                 let template = meta.template.clone();
                 let sheet = cx.new(|cx| {
-                    let mut sheet = EntitySheet::new(fields, &prose, ty, cards, view, window, cx);
+                    let mut sheet = EntitySheet::new(fields, &prose, ty, cards, window, cx);
                     sheet.show_as_note(template);
                     sheet
                 });
@@ -123,12 +123,6 @@ impl Workspace {
         Some(ty)
     }
 
-    /// The view a document with prose opens in: a plain text note's is
-    /// Source, whatever the others are in.
-    pub(super) fn view_for(&self, item: &BinderRef) -> ViewMode {
-        let plain = matches!(item, BinderRef::Note(path) if path.is_plain_text());
-        if plain { ViewMode::Source } else { self.view_mode }
-    }
 
     fn on_note_event(
         &mut self,

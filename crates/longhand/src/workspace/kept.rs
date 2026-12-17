@@ -176,8 +176,7 @@ impl Workspace {
             return false;
         }
         let Some(body) = open.prose(cx) else { return false };
-        let view = self.view_for(item);
-        body.update(cx, |body, cx| body.resume(view, cx));
+        body.update(cx, |body, cx| body.resume(cx));
         self.set_open(open, cx);
         self.refresh_open_doc(cx);
         if focus {

@@ -117,24 +117,28 @@ pub fn runs(text: &str, styles: &Styles) -> Vec<Run> {
 }
 
 pub fn sample(text: &str, selection: Range<usize>, styles: &Styles) -> Vec<Run> {
-    let mut selected: Vec<_> = runs(text, styles)
-        .into_iter()
-        .filter(|r| {
-            if selection.is_empty() {
-                r.range.contains(&selection.start) || r.range.end == selection.start
-            } else {
-                r.range.start < selection.end && selection.start < r.range.end
-            }
-        })
-        .collect();
-    if selected.is_empty() {
-        let paragraph =
-            spans(paragraph_prefix(text, selection.start)).first().map(|s| s.props.clone()).unwrap_or_default();
-        let direct = properties(&spans(text), selection.start);
-        let effective = resolve(styles, &paragraph, &direct);
-        selected.push(Run { range: selection, direct, paragraph, effective });
+    sample_runs(text, selection, styles, &runs(text, styles)).into_owned()
+}
+
+/// Sample an already resolved scene as the selection moves. A caret can
+/// touch the end of a run, while a selection must overlap its text.
+pub fn sample_runs<'a>(
+    text: &str,
+    selection: Range<usize>,
+    styles: &Styles,
+    runs: &'a [Run],
+) -> std::borrow::Cow<'a, [Run]> {
+    let caret = selection.is_empty();
+    let start = runs.partition_point(|r| r.range.end < selection.start || !caret && r.range.end == selection.start);
+    let end = runs.partition_point(|r| r.range.start < selection.end || caret && r.range.start == selection.end);
+    if let Some(selected) = runs.get(start..end).filter(|s| !s.is_empty()) {
+        return std::borrow::Cow::Borrowed(selected);
     }
-    selected
+    let paragraph =
+        spans(paragraph_prefix(text, selection.start)).first().map(|s| s.props.clone()).unwrap_or_default();
+    let direct = properties(&spans(text), selection.start);
+    let effective = resolve(styles, &paragraph, &direct);
+    std::borrow::Cow::Owned(vec![Run { range: selection, direct, paragraph, effective }])
 }
 
 #[derive(Clone)]
@@ -216,7 +220,7 @@ pub fn plan(text: &str, selection: Range<usize>, change: &Change) -> Plan {
         && selection.is_empty()
         && !add.is_empty()
     {
-        // Source permits the caret before or inside a paragraph prefix.
+        // The buffer permits the caret before or inside a paragraph prefix.
         // Place the typing position after it, even when also replacing it.
         let at = spans
             .iter()

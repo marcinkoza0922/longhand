@@ -32,6 +32,8 @@ use crate::binder::BinderRef;
 mod annotations;
 pub(crate) mod continuity;
 mod editing;
+mod fields;
+pub(crate) use fields::FieldRow;
 mod finding;
 mod form;
 mod render;
@@ -52,6 +54,7 @@ pub const CONTEXT: &str = "Inspector";
 #[derive(Clone)]
 pub enum Subject {
     None,
+    Section(String),
     Scene(SceneInfo),
     Entity(EntityInfo),
     /// An event, fact or thread.
@@ -107,6 +110,7 @@ pub struct EntityInfo {
 #[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum InspectorEvent {
+    EditField { key: String, clear: bool },
     /// The writer edited the scene's metadata in the inspector.
     SceneMetaChanged(SceneMeta),
     /// The writer opened or closed More in the scene's form.
@@ -289,6 +293,7 @@ impl Colors {
 }
 
 pub struct Inspector {
+    pub(crate) fields: Vec<FieldRow>,
     all_facts: bool,
     subject: Subject,
     cards: Cards,
@@ -339,6 +344,7 @@ impl Inspector {
         ];
         Self {
             subject: Subject::None,
+            fields: Vec::new(),
             all_facts: false,
             cards,
             focus: cx.focus_handle(),
@@ -391,7 +397,7 @@ impl Inspector {
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
         match &self.subject {
             Subject::Scene(_) => self.title.update(cx, |input, cx| input.focus(window, cx)),
-            Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => {
+            Subject::Section(_) | Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => {
                 if let Some(first) = self.stops.first() {
                     first.focus(window, cx);
                 }
@@ -409,7 +415,7 @@ impl Inspector {
     pub fn scene_meta(&self) -> Option<&SceneMeta> {
         match &self.subject {
             Subject::Scene(info) => Some(&info.meta),
-            Subject::None | Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => None,
+            Subject::Section(_) | Subject::None | Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => None,
         }
     }
 

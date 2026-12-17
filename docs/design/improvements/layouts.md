@@ -23,7 +23,7 @@ be bound separately. `Ctrl+K L` switches in all three keymaps.
   still steps aside on a page with nothing to inspect. If the panel with
   the keyboard disappears, the keyboard returns to the document.
 - The [two panes](../ui/side-by-side.md) switch together. Their documents,
-  split, navigation, selections, undo, editor views and zoom stay. The
+  split, navigation, selections, undo and zoom stay. The
   Review tab and the Reviewing layout can be used independently.
 - [Focus mode](../editor/writing-aids.md) stays on across a switch. Leaving
   it reveals the selected layout. Temporary panel visibility and Clean page

@@ -1,9 +1,9 @@
 //! Focus mode in the editor: dimming around the cursor's paragraph or
-//! sentence, in every view, and the toolbar hidden.
+//! sentence, in formatted and plain text, and the toolbar hidden.
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
-use super::super::{SceneEditor, ViewMode};
+use super::super::{SceneEditor, ProseKind};
 use crate::config::{Config, FocusConfig, FocusDim, KeymapConfig, Preset};
 
 const TEXT: &str = "First paragraph. It has *two* sentences.\n\nSecond one. Also two.\n\nThird.";
@@ -11,7 +11,7 @@ const TEXT: &str = "First paragraph. It has *two* sentences.\n\nSecond one. Also
 fn editor(
     cx: &mut TestAppContext,
     dim: FocusDim,
-    view: ViewMode,
+    kind: ProseKind,
     at: usize,
 ) -> (Entity<SceneEditor>, &mut VisualTestContext) {
     cx.update(|cx| {
@@ -23,7 +23,7 @@ fn editor(
         };
         crate::app::init_with(config, None, cx);
     });
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(TEXT, view, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(TEXT, kind, window, cx));
     editor.update_in(cx, |editor, window, cx| {
         editor.focus(window, cx);
         editor.state.update(cx, |s, cx| s.set_selected_range(at..at, cx));
@@ -48,7 +48,7 @@ fn second() -> usize {
 
 #[gpui::test]
 fn dims_outside_the_paragraph_only_in_focus_mode(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(cx, FocusDim::Paragraph, ViewMode::Source, second());
+    let (editor, cx) = editor(cx, FocusDim::Paragraph, ProseKind::PlainText, second());
     assert!(dimmed(&editor, cx).is_empty());
     set_focus_mode(&editor, true, cx);
     assert_eq!(dimmed(&editor, cx), ["First paragraph. It has *two* sentences.\n\n", "\n\nThird."]);
@@ -73,7 +73,7 @@ fn dims_outside_the_paragraph_only_in_focus_mode(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn dims_outside_the_sentence(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(cx, FocusDim::Sentence, ViewMode::Source, second());
+    let (editor, cx) = editor(cx, FocusDim::Sentence, ProseKind::PlainText, second());
     set_focus_mode(&editor, true, cx);
     let dim = dimmed(&editor, cx);
     assert_eq!(dim.len(), 2);
@@ -88,28 +88,28 @@ fn dims_outside_the_sentence(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn dim_none_dims_nothing(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(cx, FocusDim::None, ViewMode::Source, second());
+    let (editor, cx) = editor(cx, FocusDim::None, ProseKind::PlainText, second());
     set_focus_mode(&editor, true, cx);
     assert!(dimmed(&editor, cx).is_empty());
 }
 
 #[gpui::test]
-fn dims_in_every_view_beside_the_styling(cx: &mut TestAppContext) {
-    for view in [ViewMode::Preview, ViewMode::Rendered] {
-        let (editor, vcx) = editor(cx, FocusDim::Paragraph, view, second());
+fn dims_in_formatted_and_plain_text_beside_the_styling(cx: &mut TestAppContext) {
+    for kind in [ProseKind::PlainText, ProseKind::Formatted] {
+        let (editor, vcx) = editor(cx, FocusDim::Paragraph, kind, second());
         set_focus_mode(&editor, true, vcx);
-        assert_eq!(dimmed(&editor, vcx).len(), 2, "{view:?}");
+        assert_eq!(dimmed(&editor, vcx).len(), 2, "{kind:?}");
         // The Markdown styling is untouched: emphasis is still italic.
         let italic = editor.read_with(vcx, |e, cx| {
             e.decorations(cx).iter().any(|d| d.style.font_style == Some(gpui::FontStyle::Italic))
         });
-        assert!(italic, "{view:?}");
+        assert!(italic, "{kind:?}");
     }
 }
 
 #[gpui::test]
-fn the_rendered_toolbar_hides_in_focus_mode(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(cx, FocusDim::Paragraph, ViewMode::Rendered, 0);
+fn the_toolbar_hides_in_focus_mode(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(cx, FocusDim::Paragraph, ProseKind::Formatted, 0);
     let toolbar = |cx: &mut VisualTestContext| {
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.debug_bounds("format-toolbar").is_some()

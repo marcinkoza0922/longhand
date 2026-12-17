@@ -22,6 +22,7 @@ actions!(workspace, [ContinueReading, EditPreviousScene, EditNextScene]);
 impl Workspace {
     pub(super) fn reading_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root.on_action(cx.listener(Self::on_continue_reading))
+            .on_action(cx.listener(Self::on_reader))
             .on_action(cx.listener(|this, _: &EditPreviousScene, window, cx| this.edit_adjacent(false, window, cx)))
             .on_action(cx.listener(|this, _: &EditNextScene, window, cx| this.edit_adjacent(true, window, cx)))
     }
@@ -82,8 +83,11 @@ impl Workspace {
         self.edit_while_reading(&id, at, window, cx);
     }
 
-    pub(super) fn reading_context(&self, pane: &Pane, editor: AnyElement, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn reading_context(
+        &self, pane: &Pane, editor: AnyElement, window: &Window, cx: &mut Context<Self>,
+    ) -> AnyElement {
         let Some(page) = &pane.reading else { return editor };
+        let width = prose_column_width(self.in_focus_mode(), window, cx);
         let (before, after) = self.adjacent(pane).unwrap_or_default();
         let title = if let BinderRef::Section(_) = page {
             self.title_of(page).unwrap_or_default()
@@ -108,21 +112,20 @@ impl Workspace {
         v_flex()
             .size_full()
             .child(header)
-            .children(before.and_then(|id| self.adjoining_paragraph(id, false, cx)))
+            .children(before.and_then(|id| self.adjoining_paragraph(id, false, width, cx)))
             .child(div().flex_1().min_h_0().child(editor))
-            .children(after.and_then(|id| self.adjoining_paragraph(id, true, cx)))
+            .children(after.and_then(|id| self.adjoining_paragraph(id, true, width, cx)))
             .into_any_element()
     }
 
     /// Clip a long paragraph at the far edge, away from the transition.
-    fn adjoining_paragraph(&self, id: &Slug, next: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn adjoining_paragraph(&self, id: &Slug, next: bool, width: Pixels, cx: &mut Context<Self>) -> Option<AnyElement> {
         let scene = self.project.scene(id)?;
         let line = scene_edge(scene.prose(), next).and_then(|range| scene.prose().get(range));
         let block = blocks::formatted(line.unwrap_or_default(), &self.project.manifest.styles).pop();
         let label = if next { "reading-next" } else { "reading-previous" };
         let tip = if next { "Edit opening" } else { "Edit ending" };
         let (size, height) = prose_size(cx);
-        let width = prose_column_width(false, cx);
         let text = match block {
             Some(block) if block.kind == BlockKind::SceneBreak => StyledText::new("⁂"),
             Some(block) => block.styled(cx),
