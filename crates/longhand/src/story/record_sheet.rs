@@ -194,7 +194,7 @@ impl RecordSheet {
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
         match &self.form {
             Form::Event(f) => f.time.read(cx).focus_handle(cx).focus(window, cx),
-            Form::Fact(f) => f.truth.read(cx).focus_handle(cx).focus(window, cx),
+            Form::Fact(f) => f.truth_focus.focus(window, cx),
             Form::Thread(f) => f.kind.read(cx).focus_handle(cx).focus(window, cx),
         }
     }

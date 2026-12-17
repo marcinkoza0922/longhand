@@ -47,19 +47,6 @@ pub(crate) fn backdrop(width: Pixels, cx: &App) -> impl IntoElement + use<> {
     .size_full()
 }
 
-/// A line across the sheet, not the desk: between a sheet's form and its
-/// prose.
-pub(crate) fn rule(width: Pixels, cx: &App) -> impl IntoElement + use<> {
-    let border = cx.theme().border;
-    canvas(
-        |_, _, _| {},
-        move |pane, (), window, _| window.paint_quad(fill(sheet_bounds(pane, width).0, border)),
-    )
-    .flex_none()
-    .w_full()
-    .h(px(1.))
-}
-
 /// The space beside a centred column, to its left or right: a click there
 /// runs `on_click`, which should move the keyboard to the document. In a
 /// flex row, before and after the column.

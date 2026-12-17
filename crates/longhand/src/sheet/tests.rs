@@ -15,6 +15,7 @@ use super::{Control, EntitySheet, EntitySheetEvent, FocusFields, FocusProse};
 use crate::codex::{Cards, EntityCard};
 
 mod dates;
+mod extended;
 
 const CHARACTER: &str = r#"
 name = "Character"
@@ -198,17 +199,26 @@ fn text_fields_update_the_metadata(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn lists_are_comma_separated(cx: &mut TestAppContext) {
+fn lists_add_edit_and_remove_items(cx: &mut TestAppContext) {
     let (sheet, log, cx) = open(cx, mara(), character());
-    sheet.read_with(cx, |s, cx| match &s.fields[ALIASES].control {
-        Control::Line(input) => assert_eq!(input.read(cx).value(), "Mara"),
+    let uid = sheet.read_with(cx, |s, cx| match &s.fields[ALIASES].control {
+        Control::List(items) => {
+            assert_eq!(items.len(), 1);
+            assert_eq!(items[0].input.read(cx).value(), "Mara");
+            items[0].uid
+        }
         _ => panic!(),
     });
-    retype(&sheet, ALIASES, " Mara , ,Miss Voss,", cx);
+    sheet.update_in(cx, |s, window, cx| s.add_list_item(ALIASES, window, cx));
+    cx.run_until_parked();
+    cx.simulate_input("Miss Voss");
+    cx.run_until_parked();
     let m = meta(&sheet, cx);
     assert_eq!(m.aliases, ["Mara", "Miss Voss"]);
     assert!(!m.extra.contains_key("aliases"), "aliases are not an extra field");
     assert!(changes(&log) > 0);
+    sheet.update(cx, |s, cx| s.remove_list_item(ALIASES, uid, cx));
+    assert_eq!(meta(&sheet, cx).aliases, ["Miss Voss"]);
 }
 
 #[gpui::test]
@@ -379,7 +389,10 @@ fn focused_field(sheet: &Entity<EntitySheet>, cx: &mut VisualTestContext) -> Opt
                 Control::Line(i) => i.read(cx).focus_handle(cx),
                 Control::Long(i) => i.read(cx).focus_handle(cx),
                 Control::Choice(c) => c.read(cx).focus_handle(cx),
-                Control::Ref => return false,
+                Control::List(items) => {
+                    return items.iter().any(|item| item.input.read(cx).focus_handle(cx).is_focused(window));
+                }
+                Control::Bool | Control::Ref => return false,
             };
             handle.is_focused(window)
         })
@@ -409,9 +422,10 @@ fn tab_moves_through_the_form(cx: &mut TestAppContext) {
 #[gpui::test]
 fn actions_move_between_form_and_prose(cx: &mut TestAppContext) {
     let (sheet, _log, cx) = open(cx, mara(), character());
-    sheet.update_in(cx, |s, window, cx| s.focus(window, cx));
+    sheet.update_in(cx, |s, window, cx| { s.fields_collapsed = true; s.focus(window, cx); });
     cx.dispatch_action(FocusFields);
     cx.run_until_parked();
+    sheet.read_with(cx, |s, _| assert!(!s.fields_collapsed));
     assert_eq!(focused_field(&sheet, cx), Some(ALIASES));
 
     cx.dispatch_action(FocusProse);
@@ -450,48 +464,4 @@ fn the_group_is_chosen_in_the_header(cx: &mut TestAppContext) {
 fn a_type_without_groups_shows_none(cx: &mut TestAppContext) {
     let (sheet, _, _cx) = open(cx, mara(), character());
     sheet.read_with(_cx, |s, _| assert!(s.group.is_none()));
-}
-
-#[gpui::test]
-fn extended_codex_fields_use_typed_controls(cx: &mut TestAppContext) {
-    let dir = tempfile::tempdir().unwrap();
-    let project = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap();
-    let ty = toml::from_str(
-        r#"
-name = "Character"
-plural = "characters"
-field = [
- {key = "age", kind = "number", min = 1, max = 100},
- {key = "alive", kind = "bool"},
- {key = "roles", kind = "enum", options = ["Leader", "Ally"], multiple = true},
- {key = "intro", kind = "section", to = "chapter"},
- {key = "seen", kind = "scene", multiple = true}
-]
-"#,
-    )
-    .unwrap();
-    let (sheet, log, cx) = open(cx, mara(), Some(ty));
-    sheet.update(cx, |s, cx| s.update_targets(&project, cx));
-    retype(&sheet, 0, "999", cx);
-    assert!(field_error(&sheet, 0, cx).is_some());
-    retype(&sheet, 0, "34", cx);
-    assert_eq!(meta(&sheet, cx).extra["age"], 34);
-    let select = sheet.read_with(cx, |s, _| match &s.fields[1].control {
-        Control::Choice(select) => select.clone(),
-        _ => panic!(),
-    });
-    select.update(cx, |_, cx| cx.emit(SelectEvent::Confirm(Some(Some("false".into())))));
-    for (ix, keys) in [(2, "enter"), (2, "enter"), (3, "down enter"), (4, "enter")] {
-        sheet.update_in(cx, |s, w, cx| s.pick_ref(ix, w, cx));
-        cx.run_until_parked();
-        cx.simulate_keystrokes(keys);
-        cx.run_until_parked();
-    }
-    let values = meta(&sheet, cx).extra;
-    assert_eq!(values["alive"], false);
-    assert_eq!(values["roles"], json!(["Leader", "Ally"]));
-    assert_eq!(values["intro"], "chapter-1");
-    assert_eq!(values["seen"], json!(["untitled-scene"]));
-    sheet.update(cx, |s, cx| s.open_ref(3, "chapter-1", cx));
-    assert!(log.borrow().contains(&"open section:chapter-1".to_owned()));
 }

@@ -309,6 +309,7 @@ fn mention_rows_open_entities(cx: &mut TestAppContext) {
 fn entity_rows_are_reachable_from_the_keyboard(cx: &mut TestAppContext) {
     let info = EntityInfo {
         id: slug("mara-voss"),
+        provenance: longhand_core::entity::Provenance::Human,
         mentioned_in: vec![(slug("dockside"), "Dockside".into(), 3), (slug("night-market"), "Night market".into(), 1)],
         referenced_by: vec![(BinderRef::Entity(slug("brass-key")), "owner of The Brass Key".into(), String::new())],
         stale: Vec::new(),

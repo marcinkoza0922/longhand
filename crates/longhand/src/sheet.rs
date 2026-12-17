@@ -24,6 +24,7 @@ use crate::create::Create;
 use crate::editor::{SceneEditor, SceneEditorEvent, ProseKind};
 use crate::inspector::StaleScene;
 
+mod controls;
 mod dates;
 mod edits;
 mod fields;
@@ -134,14 +135,25 @@ pub(crate) fn choice_state(
     })
 }
 
+/// One editable entry in a `FieldKind::List` control.
+pub(super) struct ListItem {
+    pub(super) uid: usize,
+    pub(super) input: Entity<InputState>,
+    _subscription: Subscription,
+}
+
 /// How a field is edited.
 enum Control {
-    /// Text, number, list and date fields.
+    /// Text, number and date fields.
     Line(Entity<InputState>),
     /// Long text: grows with its content.
     Long(Entity<TextareaState>),
     /// Enum fields.
     Choice(Entity<ChoiceState>),
+    /// Boolean fields: a checkbox.
+    Bool,
+    /// List of text values: one text box per item with add/remove controls.
+    List(Vec<ListItem>),
     /// References: buttons that open a picker. The ids are read from the
     /// metadata when drawn.
     Ref,
@@ -170,6 +182,7 @@ pub struct EntitySheet {
     /// in render, which has a window).
     group_changed: bool,
     fields: Vec<Field>,
+    next_uid: usize,
     /// Fields the type doesn't define, as `(label, text)`.
     others: Vec<(String, String)>,
     body: Entity<SceneEditor>,
@@ -178,6 +191,8 @@ pub struct EntitySheet {
     /// In focus mode the header and the form are hidden, unless the writer
     /// went to the form (`FocusFields`) until they go back (`FocusProse`).
     form_open: bool,
+    /// Whether the writer collapsed the properties block above the prose.
+    fields_collapsed: bool,
     /// For a note with fields, which isn't an entity: its template, as the
     /// file has it (`workspace/notes.rs`).
     note: Option<String>,
@@ -198,7 +213,12 @@ impl EntitySheet {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let body = cx.new(|cx| SceneEditor::new(prose, ProseKind::Formatted, window, cx));
+        let body = cx.new(|cx| {
+            SceneEditor::new_with(prose, ProseKind::Formatted, window, cx, |editor, window, cx| {
+                editor.set_embedded(true);
+                editor.set_placeholder("Write notes…", window, cx);
+            })
+        });
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("Name").default_value(meta.name.clone()));
         let subscriptions = vec![
             cx.subscribe(&body, |_, _, event: &SceneEditorEvent, cx| {
@@ -233,11 +253,13 @@ impl EntitySheet {
             group: None,
             group_changed: false,
             fields: Vec::new(),
+            next_uid: 0,
             others: Vec::new(),
             form_subscriptions: Vec::new(),
             body,
             stale: Vec::new(),
             form_open: false,
+            fields_collapsed: false,
             note: None,
             _subscriptions: subscriptions,
         };
@@ -331,7 +353,8 @@ impl EntitySheet {
             Control::Line(input) => Some(input.read(cx).focus_handle(cx)),
             Control::Long(input) => Some(input.read(cx).focus_handle(cx)),
             Control::Choice(select) => Some(select.read(cx).focus_handle(cx)),
-            Control::Ref => None,
+            Control::List(items) => items.first().map(|item| item.input.read(cx).focus_handle(cx)),
+            Control::Bool | Control::Ref => None,
         });
         match first {
             Some(handle) => handle.focus(window, cx),

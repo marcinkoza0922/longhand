@@ -1,10 +1,11 @@
 //! Modal form view (`FieldEditor`) for adding or editing one custom field.
 
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::DialogId;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{Select, SelectEvent};
-use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, v_flex};
+use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -12,6 +13,12 @@ use longhand_core::fields::{Field, FieldKind};
 
 use crate::sheet::{Choice, ChoiceState, choice_state, form_row, tab_moves_focus};
 use crate::workspace::Workspace;
+
+struct OptionRow {
+    uid: usize,
+    input: Entity<InputState>,
+    _subscription: Subscription,
+}
 
 pub(super) struct FieldEditor {
     workspace: WeakEntity<Workspace>,
@@ -22,7 +29,8 @@ pub(super) struct FieldEditor {
     name: Entity<InputState>,
     key: Entity<InputState>,
     help: Entity<InputState>,
-    options: Entity<InputState>,
+    options: Vec<OptionRow>,
+    next_uid: usize,
     min: Entity<InputState>,
     max: Entity<InputState>,
     codex: Entity<ChoiceState>,
@@ -73,7 +81,8 @@ impl FieldEditor {
             input
         };
         let name = input(f.name, "Field name");
-        Self {
+        let initial_options = f.options;
+        let mut this = Self {
             workspace,
             original,
             target,
@@ -85,13 +94,68 @@ impl FieldEditor {
             name,
             key: input(f.key, "Leave empty to use the name"),
             help: input(f.help, "Optional instructions"),
-            options: input(f.options.join(", "), "Separate choices with commas"),
+            options: Vec::new(),
+            next_uid: 0,
             min: input(f.min.map(|v| v.to_string()).unwrap_or_default(), "Minimum"),
             max: input(f.max.map(|v| v.to_string()).unwrap_or_default(), "Maximum"),
             sample: input(String::new(), "Try an answer here"),
             error: None,
             _subscriptions: subscriptions,
+        };
+        if initial_options.is_empty() {
+            let row = this.build_option(String::new(), window, cx);
+            this.options.push(row);
+        } else {
+            for option in initial_options {
+                let row = this.build_option(option, window, cx);
+                this.options.push(row);
+            }
         }
+        this
+    }
+
+    fn build_option(&mut self, initial: String, window: &mut Window, cx: &mut Context<Self>) -> OptionRow {
+        let uid = self.next_uid;
+        self.next_uid += 1;
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Choice").default_value(initial));
+        let subscription = cx.subscribe_in(&input, window, move |this: &mut Self, input, event: &InputEvent, window, cx| {
+            match event {
+                InputEvent::Change => {
+                    this.error = None;
+                    cx.notify();
+                }
+                InputEvent::PressEnter { .. } => {
+                    if !input.read(cx).value().trim().is_empty() {
+                        this.add_option_after(uid, window, cx);
+                    }
+                }
+                InputEvent::Focus | InputEvent::Blur => {}
+            }
+        });
+        OptionRow { uid, input, _subscription: subscription }
+    }
+
+    fn add_option(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let row = self.build_option(String::new(), window, cx);
+        row.input.update(cx, |input, cx| input.focus(window, cx));
+        self.options.push(row);
+        self.error = None;
+        cx.notify();
+    }
+
+    fn add_option_after(&mut self, after_uid: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let row = self.build_option(String::new(), window, cx);
+        row.input.update(cx, |input, cx| input.focus(window, cx));
+        let pos = self.options.iter().position(|r| r.uid == after_uid).map_or(self.options.len(), |p| p + 1);
+        self.options.insert(pos, row);
+        self.error = None;
+        cx.notify();
+    }
+
+    fn remove_option(&mut self, uid: usize, cx: &mut Context<Self>) {
+        self.options.retain(|r| r.uid != uid);
+        self.error = None;
+        cx.notify();
     }
 
     pub(super) fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -123,11 +187,11 @@ impl FieldEditor {
         field.help = text(&self.help);
         field.multiple = self.multiple && kind.supports_multiple();
         if kind == FieldKind::Enum {
-            field.options = text(&self.options)
-                .split(',')
-                .map(str::trim)
+            field.options = self
+                .options
+                .iter()
+                .map(|row| row.input.read(cx).value().trim().to_owned())
                 .filter(|s| !s.is_empty())
-                .map(str::to_owned)
                 .collect();
         }
         if kind == FieldKind::Number {
@@ -164,7 +228,48 @@ impl Render for FieldEditor {
             .child(row("Help", &self.help));
         match kind {
             FieldKind::Number => form = form.child(row("Minimum", &self.min)).child(row("Maximum", &self.max)),
-            FieldKind::Enum => form = form.child(row("Choices", &self.options)),
+            FieldKind::Enum => {
+                let rows = self.options.iter().map(|row| {
+                    let uid = row.uid;
+                    h_flex()
+                        .items_center()
+                        .gap_1()
+                        .child(div().flex_1().min_w_0().child(Input::new(&row.input).small()))
+                        .child(
+                            Button::new(("field-option-remove", uid))
+                                .debug_selector(move || format!("field-option-remove-{uid}"))
+                                .ghost()
+                                .xsmall()
+                                .tab_stop(false)
+                                .icon(IconName::Close)
+                                .tooltip("Remove choice")
+                                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                    this.remove_option(uid, cx);
+                                })),
+                        )
+                });
+                let choices = v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .gap_1()
+                    .children(rows)
+                    .child(
+                        h_flex().child(
+                            Button::new("field-option-add")
+                                .debug_selector(|| "field-option-add".into())
+                                .ghost()
+                                .xsmall()
+                                .tab_stop(false)
+                                .icon(IconName::Plus)
+                                .label("Add choice")
+                                .tooltip("Add another choice")
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.add_option(window, cx);
+                                })),
+                        ),
+                    );
+                form = form.child(form_row("Choices", cx).child(choices));
+            }
             FieldKind::Ref => {
                 form = form.child(form_row("Type", cx).child(div().flex_1().min_w_0().child(Select::new(&self.codex).small())));
             }
@@ -182,16 +287,17 @@ impl Render for FieldEditor {
         form = form.when(kind.supports_multiple(), |form| {
             form.child(
                 form_row("Multiple", cx).child(
-                    Button::new("allow-many")
-                        .small()
-                        .outline()
-                        .selected(self.multiple)
-                        .label(if self.multiple { "Yes" } else { "No" })
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.multiple = !this.multiple;
-                            this.error = None;
-                            cx.notify();
-                        })),
+                    div().pt(px(4.)).child(
+                        Checkbox::new("allow-many")
+                            .debug_selector(|| "allow-many".into())
+                            .checked(self.multiple)
+                            .label("Allow more than one value")
+                            .on_click(cx.listener(|this, on: &bool, _, cx| {
+                                this.multiple = *on;
+                                this.error = None;
+                                cx.notify();
+                            })),
+                    ),
                 ),
             )
         });

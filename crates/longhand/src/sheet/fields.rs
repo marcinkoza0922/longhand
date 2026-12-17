@@ -88,10 +88,23 @@ pub fn list_text(value: &Value) -> String {
     }
 }
 
-/// Comma-separated values, trimmed, empties dropped.
-pub fn parse_list(text: &str) -> Option<Value> {
+/// A list as individual item strings, trimmed, empties dropped.
+pub fn list_items(value: Option<&Value>) -> Vec<String> {
+    match value {
+        Some(Value::Array(items)) => items.iter().map(scalar_text).map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect(),
+        Some(other) => {
+            let s = scalar_text(other);
+            let s = s.trim();
+            if s.is_empty() { Vec::new() } else { vec![s.to_owned()] }
+        }
+        None => Vec::new(),
+    }
+}
+
+/// Build a list value from item strings, trimmed, empties dropped.
+pub fn list_value<'a>(items: impl IntoIterator<Item = &'a str>) -> Option<Value> {
     let items: Vec<Value> =
-        text.split(',').map(str::trim).filter(|s| !s.is_empty()).map(|s| Value::String(s.to_owned())).collect();
+        items.into_iter().map(str::trim).filter(|s| !s.is_empty()).map(|s| Value::String(s.to_owned())).collect();
     (!items.is_empty()).then_some(Value::Array(items))
 }
 
@@ -208,11 +221,12 @@ mod tests {
     #[test]
     fn aliases_live_in_their_own_field() {
         let mut m = meta();
-        set(&mut m, ALIASES, parse_list(" Mara , , Miss Voss,"));
+        set(&mut m, ALIASES, list_value([" Mara ", "", "Miss Voss"]));
         assert_eq!(m.aliases, ["Mara", "Miss Voss"]);
-        assert!(m.extra.is_empty());
+        assert!(!m.extra.contains_key("aliases"));
         assert_eq!(get(&m, ALIASES), Some(json!(["Mara", "Miss Voss"])));
-        set(&mut m, ALIASES, parse_list(" , "));
+        assert_eq!(list_items(get(&m, ALIASES).as_ref()), ["Mara", "Miss Voss"]);
+        set(&mut m, ALIASES, list_value([" ", ""]));
         assert!(m.aliases.is_empty());
         assert_eq!(get(&m, ALIASES), None);
     }

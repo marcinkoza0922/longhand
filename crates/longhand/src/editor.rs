@@ -178,6 +178,9 @@ pub struct SceneEditor {
     edit_base: Option<String>,
     formatting: bool,
     diagnostics: diagnostics::DiagnosticLayer,
+    /// When embedded inside a document that draws its own sheet backdrop and
+    /// top formatting toolbar (e.g. an entity sheet), skip drawing them here.
+    embedded: bool,
     /// Focus mode (`focus`): the toolbar is hidden and text away from the
     /// cursor dimmed, by its own decoration collection.
     focus_mode: bool,
@@ -289,6 +292,7 @@ impl SceneEditor {
             edit_base: None,
             formatting: false,
             diagnostics: diagnostics::DiagnosticLayer::default(),
+            embedded: false,
             focus_mode: false,
             dim,
             lit: None,
@@ -302,6 +306,18 @@ impl SceneEditor {
         this.text_changed_inner(false, cx);
         this.sync_cursor_shape(cx);
         this
+    }
+
+    /// Embed inside another document view that owns the sheet backdrop and
+    /// top formatting toolbar.
+    pub fn set_embedded(&mut self, embedded: bool) {
+        self.embedded = embedded;
+    }
+
+    /// Placeholder text shown when the prose buffer is empty.
+    pub fn set_placeholder(&mut self, text: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>) {
+        let text = text.into();
+        self.state.update(cx, |state, cx| state.set_placeholder(text, window, cx));
     }
 
     pub fn text(&self, cx: &App) -> String {

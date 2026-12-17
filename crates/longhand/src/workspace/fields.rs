@@ -85,7 +85,9 @@ impl Workspace {
                     }
                     help
                 },
-                value: value.map(|v| f.display(&self.project, v)), error,
+                value: value.map(|v| f.display(&self.project, v)),
+                bool_value: (f.kind == FieldKind::Bool).then(|| value.and_then(Value::as_bool)),
+                error,
             }
         }).collect()
     }
@@ -115,6 +117,14 @@ impl Workspace {
         self.schedule_commit(cx);
         cx.notify();
         Ok(())
+    }
+
+    pub(super) fn set_bool_field(&mut self, target: BinderRef, key: &str, value: bool, cx: &mut Context<Self>) {
+        if let Some(edit) = self.field_edit(target, key)
+            && let Err(e) = self.save_field(&edit, Some(Value::Bool(value)), cx)
+        {
+            self.report(e.into(), cx);
+        }
     }
 
     pub(super) fn clear_field(&mut self, target: BinderRef, key: &str, cx: &mut Context<Self>) {

@@ -48,11 +48,11 @@ impl EntitySheet {
     }
 
     pub(super) fn build_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (meta, ty) = (&self.meta, &self.ty);
         let mut subscriptions = Vec::new();
         // A type file may name a reserved key (`name`) as a field; the
         // header edits those, so they get no row.
-        let defs: Vec<FieldDef> = ty
+        let defs: Vec<FieldDef> = self
+            .ty
             .iter()
             .flat_map(|t| t.fields.iter())
             .filter(|f| !RESERVED_KEYS.contains(&f.key.as_str()))
@@ -60,10 +60,11 @@ impl EntitySheet {
             .collect();
         let mut fields = Vec::with_capacity(defs.len());
         for (ix, def) in defs.into_iter().enumerate() {
-            let (field, subscription) = Self::build_field(ix, def, meta, window, cx);
+            let (field, subscription) = self.build_field(ix, def, window, cx);
             fields.push(field);
             subscriptions.extend(subscription);
         }
+        let (meta, ty) = (&self.meta, &self.ty);
         let group = Self::group_choices(meta, ty.as_ref()).map(|choices| {
             let select = choice_state(choices, meta.group.clone(), window, cx);
             subscriptions.push(cx.subscribe(
@@ -95,40 +96,69 @@ impl EntitySheet {
         }
     }
 
+    pub(super) fn build_list_item(
+        &mut self,
+        ix: usize,
+        initial: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> ListItem {
+        let uid = self.next_uid;
+        self.next_uid += 1;
+        let input = cx.new(|cx| InputState::new(window, cx).default_value(initial));
+        let subscription = cx.subscribe_in(&input, window, move |this, input, event: &InputEvent, window, cx| {
+            match event {
+                InputEvent::Change => this.list_edited(ix, cx),
+                InputEvent::PressEnter { .. } => {
+                    if !input.read(cx).value().trim().is_empty() {
+                        this.add_list_item_after(ix, uid, window, cx);
+                    }
+                }
+                InputEvent::Focus | InputEvent::Blur => cx.notify(),
+            }
+            if this.fields.get(ix).is_some_and(|f| f.def.key == "aliases") {
+                this.name_input(event, cx);
+            }
+        });
+        ListItem { uid, input, _subscription: subscription }
+    }
+
     fn build_field(
+        &mut self,
         ix: usize,
         def: FieldDef,
-        meta: &EntityMeta,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> (Field, Option<Subscription>) {
-        let value = fields::get(meta, &def.key);
+        let value = fields::get(&self.meta, &def.key);
         let mut date_base = None;
-        let placeholder = match def.kind {
-            FieldKind::List => "Comma-separated",
-            FieldKind::Number => "Number",
-            FieldKind::Date => "Date",
-            FieldKind::Text
-            | FieldKind::Longtext
+        let placeholder: SharedString = match def.kind {
+            FieldKind::Number => "Number".into(),
+            FieldKind::Date => "Date".into(),
+            FieldKind::Text | FieldKind::Longtext => {
+                if def.help.is_empty() {
+                    "None".into()
+                } else {
+                    def.help.clone().into()
+                }
+            }
+            FieldKind::List
             | FieldKind::Enum
             | FieldKind::Ref
             | FieldKind::Bool
             | FieldKind::Scene
-            | FieldKind::Section => "",
+            | FieldKind::Section => "".into(),
         };
         let line = |text: String, window: &mut Window, cx: &mut Context<Self>| {
             let input = cx.new(|cx| {
                 InputState::new(window, cx)
-                    .placeholder(placeholder)
+                    .placeholder(placeholder.clone())
                     .default_value(text)
             });
-            let subscription = cx.subscribe(&input, move |this, _, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
-                    this.field_edited(ix, cx);
-                }
-                if this.fields.get(ix).is_some_and(|f| f.def.key == "aliases") {
-                    this.name_input(event, cx);
-                }
+            let subscription = cx.subscribe(&input, move |this, _, event: &InputEvent, cx| match event {
+                InputEvent::Change => this.field_edited(ix, cx),
+                InputEvent::Focus | InputEvent::Blur => cx.notify(),
+                InputEvent::PressEnter { .. } => {}
             });
             (Control::Line(input), Some(subscription))
         };
@@ -138,11 +168,13 @@ impl EntitySheet {
                 window,
                 cx,
             ),
-            FieldKind::List => line(
-                value.as_ref().map(fields::list_text).unwrap_or_default(),
-                window,
-                cx,
-            ),
+            FieldKind::List => {
+                let items = fields::list_items(value.as_ref())
+                    .into_iter()
+                    .map(|text| self.build_list_item(ix, text, window, cx))
+                    .collect();
+                (Control::List(items), None)
+            }
             FieldKind::Date => {
                 date_base = fields::date_base(value.as_ref());
                 line(
@@ -155,34 +187,30 @@ impl EntitySheet {
                 let text = value.as_ref().map(fields::scalar_text).unwrap_or_default();
                 let input = cx.new(|cx| {
                     TextareaState::new(window, cx)
-                        .auto_grow(2, 12)
+                        .auto_grow(1, 10)
+                        .placeholder(placeholder.clone())
                         .default_value(text)
                 });
-                let subscription = cx.subscribe(&input, move |this, _, event: &InputEvent, cx| {
-                    if matches!(event, InputEvent::Change) {
-                        this.field_edited(ix, cx);
-                    }
+                let subscription = cx.subscribe(&input, move |this, _, event: &InputEvent, cx| match event {
+                    InputEvent::Change => this.field_edited(ix, cx),
+                    InputEvent::Focus | InputEvent::Blur => cx.notify(),
+                    InputEvent::PressEnter { .. } => {}
                 });
                 (Control::Long(input), Some(subscription))
             }
             FieldKind::Enum if def.multiple => (Control::Ref, None),
-            FieldKind::Enum | FieldKind::Bool => {
-                let boolean = def.kind == FieldKind::Bool;
+            FieldKind::Bool => (Control::Bool, None),
+            FieldKind::Enum => {
                 let current = value
                     .as_ref()
                     .map(fields::scalar_text)
                     .filter(|s| !s.is_empty());
-                let mut choices = vec![Choice::new("—", None)];
-                if boolean {
-                    choices.push(Choice::new("Yes", Some("true".into())));
-                    choices.push(Choice::new("No", Some("false".into())));
-                } else {
-                    choices.extend(
-                        def.options
-                            .iter()
-                            .map(|o| Choice::new(o.clone(), Some(o.clone()))),
-                    );
-                }
+                let mut choices = vec![Choice::new("None", None)];
+                choices.extend(
+                    def.options
+                        .iter()
+                        .map(|o| Choice::new(o.clone(), Some(o.clone()))),
+                );
                 // A value the type doesn't offer stays selectable, so it isn't lost.
                 if let Some(current) = current
                     .as_ref()
@@ -198,13 +226,7 @@ impl EntitySheet {
                     &select,
                     move |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
                         let SelectEvent::Confirm(value) = event;
-                        let value = value.clone().flatten().map(|v| {
-                            if boolean && matches!(v.as_str(), "true" | "false") {
-                                Value::Bool(v == "true")
-                            } else {
-                                Value::String(v)
-                            }
-                        });
+                        let value = value.clone().flatten().map(Value::String);
                         let Some(key) = this.fields.get(ix).map(|f| f.def.key.clone()) else {
                             return;
                         };

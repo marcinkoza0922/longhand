@@ -10,8 +10,7 @@ use crate::binder::BinderRef;
 #[gpui::test]
 fn a_facts_characters_and_changes(cx: &mut TestAppContext) {
     let mut f = open(cx, BinderRef::Fact(slug("a-secret")));
-    let truth = f.sheet.read_with(f.cx, |s, _| s.fact().unwrap().truth.clone());
-    truth.update(f.cx, |_, cx| cx.emit(SelectEvent::Confirm(Some(Some("false".into())))));
+    f.sheet.update(f.cx, |s, cx| s.set_truth(false, cx));
     f.cx.run_until_parked();
     assert!(!f.fact().truth);
 

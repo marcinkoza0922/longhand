@@ -89,10 +89,26 @@ impl Inspector {
             Some(card) => (card.name.clone(), card.type_name.clone()),
             None => (info.id.to_string(), "Missing entry".into()),
         };
+        let provenance_color = if info.provenance == longhand_core::entity::Provenance::Agent {
+            c.warning
+        } else {
+            c.muted
+        };
         let header = v_flex()
             .px_1()
+            .gap_0p5()
             .child(div().text_base().font_semibold().child(name))
-            .child(div().text_xs().text_color(c.muted).child(type_name));
+            .child(
+                h_flex()
+                    .flex_wrap()
+                    .gap_x_1p5()
+                    .text_xs()
+                    .text_color(c.muted)
+                    .child(type_name)
+                    .child("·")
+                    .child(info.id.to_string()),
+            )
+            .child(div().text_xs().text_color(provenance_color).child(info.provenance.label()));
         let stale = self.render_stale(&BinderRef::Entity(info.id.clone()), &info.stale, c, cx);
 
         let detail = (!info.mentioned_in.is_empty()).then(|| info.mentioned_in.len().to_string());
