@@ -259,9 +259,12 @@ impl Theme {
             }
         }
         for key in self.semantic.keys() {
-            if semantic::slot_index(key).is_none() && !semantic::SECTION_SLOTS.contains(&key.as_str()) {
+            if semantic::slot_index(key).is_none()
+                && !semantic::SECTION_SLOTS.contains(&key.as_str())
+                && key.as_str() != semantic::BOOK_SLOT
+            {
                 problems.push(format!(
-                    "[semantic] “{key}” is not one of thread-1 … thread-8, manuscript or codex; ignored"
+                    "[semantic] “{key}” is not one of thread-1 … thread-8, manuscript, codex or book; ignored"
                 ));
             }
         }

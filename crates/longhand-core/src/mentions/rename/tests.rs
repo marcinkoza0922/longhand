@@ -3,7 +3,6 @@
 use super::*;
 use crate::annotation::{AUTHOR_HUMAN, Annotation, Kind};
 use crate::search::DocRef;
-use crate::structure::schema::LevelChange;
 use std::fs;
 
 fn slug(s: &str) -> Slug {
@@ -87,7 +86,7 @@ fn formatting_book_order_and_unplaced_scenes() {
     p.save_scene_prose(&loose, "Mara Calder").unwrap();
     p.structure.sections[0].scenes.retain(|s| s != &loose);
     p.save_structure().unwrap();
-    p.change_levels(&LevelChange::Series { title: "Harbour".into() }).unwrap();
+    p.convert_to_series("Harbour").unwrap();
     let book = p.create_section(&slug("manuscript"), "Open Water", Some(&slug("harbour"))).unwrap();
     let next = p.create_chapter("Departure").unwrap();
     let sequel = p.create_scene(&next, "Sea").unwrap();

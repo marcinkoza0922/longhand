@@ -5,13 +5,32 @@ use std::cell::Cell;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use longhand_core::entity::EntityType;
 use longhand_core::{Project, Slug};
 
 use super::{Page, SchemaNode};
 use crate::type_editor::TypeEditor;
+
+/// Why a Codex type cannot currently be deleted, or `None` if it can.
+pub(in crate::workspace) fn codex_delete_block_reason(p: &Project, id: &Slug) -> Option<String> {
+    let subtypes = p.entity_type_children(Some(id)).len();
+    if subtypes > 0 {
+        return Some(format!(
+            "Delete or move its {subtypes} {} first",
+            if subtypes == 1 { "subtype" } else { "subtypes" }
+        ));
+    }
+    let entries = p.entities_in_subtree(id).len();
+    if entries > 0 {
+        return Some(format!(
+            "Delete or move its {entries} {} first",
+            if entries == 1 { "entry" } else { "entries" }
+        ));
+    }
+    None
+}
 
 impl Page {
     pub(in crate::workspace) fn edit_details(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -145,7 +164,7 @@ impl Page {
         let intro = div()
             .text_sm()
             .text_color(theme.muted_foreground)
-            .child("Shape the types in your Codex. Add types and subtypes, edit fields, or delete any type — including the defaults.");
+            .child("Shape the types in your Codex. Add types and subtypes, drag types in the tree to reparent them, or select a type to edit its fields.");
 
         let mut list = v_flex().gap_1().child(
             div()
@@ -168,6 +187,7 @@ impl Page {
             let meta = parts.join(" · ");
             let id_sel = (*id).clone();
             let id_del = (*id).clone();
+            let block = codex_delete_block_reason(p, id);
             let icon = crate::assets::type_icon(p.entity_type_effective_icon(id));
             list = list.child(
                 h_flex()
@@ -196,7 +216,9 @@ impl Page {
                         Button::new(SharedString::from(format!("codex-root-delete-{id}")))
                             .xsmall()
                             .danger()
-                            .label("Delete…")
+                            .label("Delete")
+                            .disabled(block.is_some())
+                            .tooltip(block.unwrap_or_else(|| "Delete this type".into()))
                             .on_click(cx.listener(move |this, _, w, cx| {
                                 if let Some(ws) = this.workspace.upgrade() {
                                     ws.update(cx, |ws, cx| ws.delete_entity_type(id_del.clone(), w, cx));
@@ -244,6 +266,7 @@ impl Page {
         };
         let icon = crate::assets::type_icon(p.entity_type_effective_icon(id));
         let id_del = id.clone();
+        let block = codex_delete_block_reason(p, id);
         let del_selector = format!("delete-type-{id}");
         let header = v_flex()
             .gap_1()
@@ -273,7 +296,9 @@ impl Page {
                             .debug_selector(move || del_selector)
                             .xsmall()
                             .danger()
-                            .label("Delete type…")
+                            .label("Delete")
+                            .disabled(block.is_some())
+                            .tooltip(block.unwrap_or_else(|| "Delete this type".into()))
                             .on_click(cx.listener(move |this, _, w, cx| {
                                 if let Some(ws) = this.workspace.upgrade() {
                                     ws.update(cx, |ws, cx| ws.delete_entity_type(id_del.clone(), w, cx));

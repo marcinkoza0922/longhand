@@ -1,6 +1,5 @@
 //! Tests for import plans and writing them into a project.
 use super::*;
-use crate::structure::schema::LevelChange;
 use crate::Slug;
 
 fn temp_project() -> (tempfile::TempDir, Project) {
@@ -271,9 +270,8 @@ fn parts_become_the_level_above() {
         place("B", "Part One"),
         place("C", "Part Two"),
     ]);
-    // Again, after a part: the prologue isn't in it, unless it must be.
-    project.change_levels(&LevelChange::Require { level: slug("part"), required: true }).unwrap();
+    // Again, after a part: the prologue still stands on its own.
     apply(&mut project, &plan, "x.md").unwrap();
     assert_eq!(project.problems, []);
-    assert_eq!(places(&project)[5], place("Prologue", "Part Two"));
+    assert_eq!(places(&project)[5], place("Prologue", ""));
 }

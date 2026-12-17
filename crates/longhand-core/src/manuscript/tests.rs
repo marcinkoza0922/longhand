@@ -220,7 +220,17 @@ fn headings_count_only_the_levels_the_book_uses() {
     let dir = tempfile::tempdir().unwrap();
     let mut project = project(dir.path());
     // Book › Part › Chapter, with no Part made.
-    project.change_levels(&LevelChange::Add { at: 0, name: "Book".into(), required: true }).unwrap();
+    project.change_levels(&LevelChange::Add { parent: None, name: "Book".into() }).unwrap();
+    project.change_levels(&LevelChange::Move {
+        level: slug("part"),
+        parent: Some(slug("book")),
+        at: None,
+    }).unwrap();
+    let book_sec = project.create_section(&slug("book"), "Book 1", None).unwrap();
+    let chapters: Vec<Slug> = project.chapters().map(|c| c.id.clone()).collect();
+    for ch in chapters {
+        project.move_section(&ch, Some(&book_sec)).unwrap();
+    }
     let book = Book::from_project(&project, None, &BookOptions::default()).unwrap();
     assert_eq!(book.divisions.len(), 1);
     assert_eq!((book.divisions[0].level, book.divisions[0].chapters.clone()), (1, 0..2));

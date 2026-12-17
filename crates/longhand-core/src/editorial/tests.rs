@@ -154,10 +154,9 @@ fn ambiguous_review_scope_requires_explicit_ids() {
 
 #[test]
 fn partial_sequel_review_keeps_manuscript_order_and_its_own_book_name() {
-    use crate::structure::schema::LevelChange;
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path(), "Harbour").unwrap();
-    project.change_levels(&LevelChange::Series { title: "Harbour".into() }).unwrap();
+    project.convert_to_series("Harbour").unwrap();
     let sequel = project.create_section(&Slug::new("manuscript").unwrap(), "Open Water", None).unwrap();
     let chapter = project.append_section(&Slug::new("chapter").unwrap(), "Shallows", Some(&sequel)).unwrap();
     let first = project.create_scene(&chapter, "Sandbar").unwrap();

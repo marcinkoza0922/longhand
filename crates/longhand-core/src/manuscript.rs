@@ -270,12 +270,21 @@ impl Book {
                 let opening = project.styled_opening(chapter, first, highlights, styles);
                 book.chapters.push(Chapter { opening, id: chapter.id.clone(), title: chapter.title.clone(), scenes });
                 let end = book.chapters.len();
-                for section in project.structure.ancestors(&chapter.id) {
+                let ancestors = project.structure.ancestors(&chapter.id);
+                let inside = match scope {
+                    Some(book_sec) => match ancestors.iter().position(|s| s.id == book_sec.id) {
+                        Some(pos) => ancestors.get(pos + 1..).unwrap_or_default(),
+                        None => &[],
+                    },
+                    None => ancestors.as_slice(),
+                };
+                for section in inside {
                     let levels = project.levels();
-                    let Some(depth) = levels.index(&section.level) else { continue };
-                    if !levels.get(&section.level).is_some_and(|l| l.role.is_none() && l.in_book) {
+                    let Some(level) = levels.get(&section.level) else { continue };
+                    if !(level.role.is_none() && level.in_book) {
                         continue;
                     }
+                    let depth = levels.ancestors(&section.level).len();
                     if let Some(division) = book.divisions.iter_mut().find(|d| d.id == section.id) {
                         division.chapters.end = end;
                         continue;

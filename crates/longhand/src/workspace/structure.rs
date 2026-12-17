@@ -45,9 +45,12 @@ impl Workspace {
                 let last = inside.iter().rfind(|s| lowest(&s.id));
                 match last {
                     Some(last) => Some((last.id.clone(), last.scenes.len())),
-                    // A part with no chapter yet gets its first.
+                    // An upper section with no leaf section yet gets its first.
                     None => {
-                        let level = self.project.levels().lowest().id.clone();
+                        let level = structure
+                            .section(&id)
+                            .map(|s| self.project.levels().lowest_under(&s.level).id.clone())
+                            .unwrap_or_else(|| self.project.levels().lowest().id.clone());
                         return self.new_section_near(&level, Some(id), Some((Kind::Scene, choice)), window, cx);
                     }
                 }

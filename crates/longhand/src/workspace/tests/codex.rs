@@ -237,15 +237,16 @@ fn deleting_an_entity_asks_and_commits_first(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn entity_types_with_entities_ask_what_to_do_with_them(cx: &mut TestAppContext) {
+fn entity_types_with_children_cannot_be_deleted(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     select(&workspace, BinderRef::EntityType(slug("character")), cx);
     cx.simulate_keystrokes("ctrl-1 delete");
     cx.run_until_parked();
-    assert!(cx.debug_bounds("delete-type-strategy").is_some(), "offers reassignment/move/delete");
-    cx.simulate_keystrokes("escape");
-    cx.run_until_parked();
-    assert!(root.join("codex/types/character.toml").is_file(), "cancel keeps the type");
+    assert!(root.join("codex/types/character.toml").is_file(), "type with children is kept");
+    workspace.read_with(cx, |ws, _| {
+        let notice = ws.notice.as_deref().unwrap_or_default();
+        assert!(notice.contains("Can't delete"), "{notice:?}");
+    });
 
     // An empty one, not listed until asked for.
     workspace.update_in(cx, |ws, window, cx| ws.on_toggle_empty_types(&ToggleEmptyTypes, window, cx));

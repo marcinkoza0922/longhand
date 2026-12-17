@@ -55,12 +55,12 @@ fn an_explicit_role_names_the_manuscripts_and_scopes_findings() {
     use longhand_core::structure::schema::LevelChange;
     let mut h = Harness::new();
     let mut project = Project::open(&h.root).unwrap();
-    project.change_levels(&LevelChange::Series { title: "The Tide".into() }).unwrap();
+    project.convert_to_series("The Tide").unwrap();
     project.change_levels(&LevelChange::Rename { level: slug("manuscript"), name: "Volume".into() }).unwrap();
-    project.create_section(&slug("manuscript"), "Second Tide", None).unwrap();
+    project.create_section(&slug("volume"), "Second Tide", None).unwrap();
     for tool in ["project_info", "list_structure"] {
         let text = h.ok(tool, json!({}));
-        assert!(text.contains("Volume (`manuscript`) has role `manuscript`"), "{text}");
+        assert!(text.contains("Volume (`volume`) has role `manuscript`"), "{text}");
         assert!(text.contains("(`the-tide`)") && text.contains("(`second-tide`)"), "{text}");
     }
     let prompt = json!({ "name": "find_problems", "arguments": { "scope": "the-tide" } });

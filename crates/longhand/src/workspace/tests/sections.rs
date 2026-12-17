@@ -129,13 +129,13 @@ fn deleting_a_part_keeps_its_chapters(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn presets_and_options_change_the_levels(cx: &mut TestAppContext) {
+fn renaming_and_options_change_the_levels(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup_with_root(cx);
     let view = manuscript_page(&workspace, cx);
     view.read_with(cx, |view, _| assert_eq!(view.visible().first().map(|s| s.key), Some(LEVEL)));
 
-    // Nothing happens to the sections: made at once.
-    change(&view, LevelChange::Preset(vec!["Act".into(), "Chapter".into()]), cx);
+    // Renaming Part to Act applies at once and derives the new ID.
+    change(&view, LevelChange::Rename { level: slug("part"), name: "Act".into() }, cx);
     assert_eq!(level_names(&workspace, cx), ["Act", "Chapter"]);
     let saved = fs::read_to_string(root.join("longhand.toml")).unwrap();
     assert!(saved.contains("name = \"Act\""), "{saved}");
@@ -144,8 +144,8 @@ fn presets_and_options_change_the_levels(cx: &mut TestAppContext) {
     change(&view, LevelChange::Rename { level: slug("chapter"), name: "Sequence".into() }, cx);
     cx.update(|_, cx| assert_eq!(crate::commands::new_section(cx).as_ref(), "New sequence"));
 
-    // A name that is taken is refused, in the row.
-    change(&view, LevelChange::Rename { level: slug("chapter"), name: "act".into() }, cx);
+    // A duplicate sibling name is refused, in the row.
+    change(&view, LevelChange::Add { parent: None, name: "act".into() }, cx);
     view.read_with(cx, |view, _| {
         let error = view.error(LEVEL).expect("refused").to_string();
         assert!(error.contains("already a level"), "{error}");
@@ -156,46 +156,43 @@ fn presets_and_options_change_the_levels(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_change_to_the_sections_asks_and_is_one_commit(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup_with_root(cx);
-    new_section("part", cx);
     let view = manuscript_page(&workspace, cx);
 
-    change(&view, LevelChange::Remove(slug("part")), cx);
-    assert_eq!(sections(&workspace, cx).len(), 2, "changed without asking");
+    // Marking Part as Manuscript wraps Chapter 1 into Part 1 (asks first).
+    change(&view, LevelChange::Manuscript { level: slug("part"), on: true }, cx);
+    assert_eq!(sections(&workspace, cx).len(), 1, "changed without asking");
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
-    assert_eq!(level_names(&workspace, cx), ["Part", "Chapter"], "cancelled");
+    assert!(!workspace.read_with(cx, |ws, _| ws.project.levels().has_manuscripts()), "cancelled");
 
-    change(&view, LevelChange::Remove(slug("part")), cx);
+    change(&view, LevelChange::Manuscript { level: slug("part"), on: true }, cx);
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert_eq!(level_names(&workspace, cx), ["Chapter"]);
-    assert_eq!(sections(&workspace, cx), ["chapter-1"]);
-    assert_eq!(head_summary(&root), "Changed the manuscript's levels to Chapter");
-    // The commit before it has the part.
+    assert!(workspace.read_with(cx, |ws, _| ws.project.levels().has_manuscripts()));
+    assert_eq!(sections(&workspace, cx), ["part-1", "chapter-1 in part-1"]);
+    assert_eq!(head_summary(&root), "Changed the manuscript's levels to Part › Chapter");
+    // The commit before it does not have part-1 yet.
     let repo = gix::open(&root).unwrap();
     let head = repo.head_commit().unwrap();
     let before = head.parent_ids().next().unwrap().object().unwrap().into_commit();
     let entry = before.tree().unwrap().lookup_entry_by_path("manuscript/structure.toml").unwrap().unwrap();
-    assert!(String::from_utf8_lossy(&entry.object().unwrap().data).contains("part-1"));
+    assert!(!String::from_utf8_lossy(&entry.object().unwrap().data).contains("part-1"));
 }
 
 #[gpui::test]
 fn the_name_field_renames_its_level(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(920.)));
-    let _view = manuscript_page(&workspace, cx);
+    let view = manuscript_page(&workspace, cx);
     let bounds = cx.debug_bounds("schema-level:part").expect("part row in schema tree").center();
     cx.simulate_mouse_down(bounds, gpui::MouseButton::Left, gpui::Modifiers::none());
     cx.simulate_mouse_up(bounds, gpui::MouseButton::Left, gpui::Modifiers::none());
     cx.run_until_parked();
-    // Rename through the unified schema editor via replace or level change.
-    let replace = cx.debug_bounds("level-replace").expect("replace button").center();
-    cx.simulate_mouse_down(replace, gpui::MouseButton::Left, gpui::Modifiers::none());
-    cx.simulate_mouse_up(replace, gpui::MouseButton::Left, gpui::Modifiers::none());
-    cx.run_until_parked();
-    cx.simulate_input("Book");
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
+    // Level above/below and Replace buttons are gone.
+    assert!(cx.debug_bounds("level-add-above").is_none());
+    assert!(cx.debug_bounds("level-add-below").is_none());
+    assert!(cx.debug_bounds("level-replace").is_none());
+    change(&view, LevelChange::Rename { level: slug("part"), name: "Book".into() }, cx);
     assert_eq!(level_names(&workspace, cx), ["Book", "Chapter"]);
 }
 
@@ -218,7 +215,6 @@ fn a_section_where_the_levels_dont_allow_it_is_marked(cx: &mut TestAppContext) {
 fn the_page_works_from_the_keyboard(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(920.)));
-    new_section("part", cx);
     cx.simulate_keystrokes("ctrl-k ,");
     cx.run_until_parked();
     cx.simulate_input("levels");
@@ -229,18 +225,20 @@ fn the_page_works_from_the_keyboard(cx: &mut TestAppContext) {
     assert!(workspace.read_with(cx, |ws, _| ws.novel_settings_view()).is_some(), "Enter doesn't close the dialog");
     assert!(cx.debug_bounds("schema-level:part").is_some(), "opened the unified Schemas tree");
 
-    let part = cx.debug_bounds("schema-level:part").unwrap().center();
-    cx.simulate_mouse_down(part, gpui::MouseButton::Left, gpui::Modifiers::none());
-    cx.simulate_mouse_up(part, gpui::MouseButton::Left, gpui::Modifiers::none());
+    // Add a new empty leaf level from the tree's + button, then delete it.
+    let add = cx.debug_bounds("tree-add-top-level").unwrap().center();
+    cx.simulate_mouse_down(add, gpui::MouseButton::Left, gpui::Modifiers::none());
+    cx.simulate_mouse_up(add, gpui::MouseButton::Left, gpui::Modifiers::none());
     cx.run_until_parked();
-
-    let remove = cx.debug_bounds("level-remove").unwrap().center();
-    cx.simulate_mouse_down(remove, gpui::MouseButton::Left, gpui::Modifiers::none());
-    cx.simulate_mouse_up(remove, gpui::MouseButton::Left, gpui::Modifiers::none());
-    cx.run_until_parked();
-    assert_eq!(level_names(&workspace, cx), ["Part", "Chapter"], "removed without asking");
+    cx.simulate_input("Appendix");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert_eq!(level_names(&workspace, cx), ["Chapter"]);
+    assert_eq!(level_names(&workspace, cx), ["Part", "Chapter", "Appendix"]);
+
+    let delete = cx.debug_bounds("level-delete").unwrap().center();
+    cx.simulate_mouse_down(delete, gpui::MouseButton::Left, gpui::Modifiers::none());
+    cx.simulate_mouse_up(delete, gpui::MouseButton::Left, gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(level_names(&workspace, cx), ["Part", "Chapter"]);
     assert!(workspace.read_with(cx, |ws, _| ws.novel_settings_view()).is_some(), "the settings stay open");
 }

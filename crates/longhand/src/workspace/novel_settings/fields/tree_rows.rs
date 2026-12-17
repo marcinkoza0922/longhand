@@ -1,4 +1,5 @@
-//! Pure row builders for the left-hand schema tree.
+//! Pure row builders for the left-hand schema tree, with drop marks and
+//! distinct Manuscript styling.
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex};
@@ -13,6 +14,41 @@ pub(super) fn depth_px(base: f32, depth: usize, step: f32) -> Pixels {
     px(base + f32::lossy_from(depth) * step)
 }
 
+/// Visual drop indicator drawn on a tree row during drag-and-drop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum DropMark {
+    None,
+    Before,
+    Into,
+    After,
+}
+
+/// Styling options for a branch row in the schema tree.
+pub(super) struct BranchStyle {
+    pub(super) icon_path: SharedString,
+    pub(super) icon_color: Hsla,
+    pub(super) label_color: Option<Hsla>,
+    pub(super) manuscript_pill: Option<Hsla>,
+    pub(super) count_badge: Option<String>,
+    pub(super) drop_mark: DropMark,
+}
+
+/// Compact pill marking a Manuscript-role level.
+pub(super) fn manuscript_pill(color: Hsla) -> Div {
+    div()
+        .flex_none()
+        .px_1p5()
+        .py(px(1.))
+        .rounded_sm()
+        .border_1()
+        .border_color(color.opacity(0.4))
+        .bg(color.opacity(0.12))
+        .text_xs()
+        .font_medium()
+        .text_color(color)
+        .child("Manuscript")
+}
+
 impl Page {
     #[expect(clippy::too_many_arguments, reason = "root tree row builder")]
     pub(super) fn root_row(
@@ -24,15 +60,17 @@ impl Page {
         color: Hsla,
         expanded: bool,
         selected: bool,
+        drop_into: bool,
         action: Option<Button>,
         on_select: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         cx: &Context<Self>,
-    ) -> AnyElement {
+    ) -> Stateful<Div> {
         let theme = cx.theme();
         let chevron = if expanded { IconName::ChevronDown } else { IconName::ChevronRight };
         h_flex()
             .id(SharedString::from(format!("tree-root-{key}")))
             .debug_selector(move || selector.into())
+            .relative()
             .px_2()
             .py_1()
             .mx_1()
@@ -40,6 +78,7 @@ impl Page {
             .rounded_sm()
             .cursor_pointer()
             .when(selected, |row| row.bg(theme.list_active))
+            .when(drop_into, |row| row.bg(theme.drop_target))
             .hover(|row| row.bg(theme.list_hover))
             .on_click(on_select)
             .child(
@@ -57,7 +96,6 @@ impl Page {
             .child(Icon::empty().path(icon_path).small().text_color(color))
             .child(div().flex_1().min_w_0().text_sm().font_semibold().text_color(color).truncate().child(label))
             .children(action)
-            .into_any_element()
     }
 
     #[expect(clippy::too_many_arguments, reason = "branch tree row builder")]
@@ -67,9 +105,7 @@ impl Page {
         selector: String,
         depth: usize,
         label: &str,
-        badge: Option<&str>,
-        icon_path: SharedString,
-        color: Hsla,
+        style: BranchStyle,
         expandable: bool,
         expanded: bool,
         selected: bool,
@@ -77,7 +113,7 @@ impl Page {
         on_toggle: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         on_select: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         cx: &Context<Self>,
-    ) -> AnyElement {
+    ) -> Stateful<Div> {
         let theme = cx.theme();
         let indent = depth_px(8., depth, 14.);
         let chevron = if expanded { IconName::ChevronDown } else { IconName::ChevronRight };
@@ -95,9 +131,19 @@ impl Page {
         } else {
             div().w(px(16.)).flex_none().into_any_element()
         };
+        let label_el = div()
+            .flex_1()
+            .min_w_0()
+            .text_sm()
+            .truncate()
+            .when_some(style.label_color, |d, c| d.text_color(c).font_semibold())
+            .child(label.to_owned());
+        let line_color = theme.drag_border;
+        let line = || div().absolute().left(indent).right_1().h(px(2.)).bg(line_color);
         h_flex()
             .id(SharedString::from(format!("tree-node-{key}")))
             .debug_selector(move || selector)
+            .relative()
             .pl(indent)
             .pr_2()
             .py_0p5()
@@ -106,47 +152,22 @@ impl Page {
             .rounded_sm()
             .cursor_pointer()
             .when(selected, |row| row.bg(theme.list_active).font_semibold())
+            .when(style.drop_mark == DropMark::Into, |row| row.bg(theme.drop_target))
             .hover(|row| row.bg(theme.list_hover))
             .on_click(on_select)
             .child(toggle)
-            .child(Icon::empty().path(icon_path).xsmall().text_color(color))
-            .child(div().flex_1().min_w_0().text_sm().truncate().child(label.to_owned()))
-            .children(badge.map(|b| {
+            .child(Icon::empty().path(style.icon_path).xsmall().text_color(style.icon_color))
+            .child(label_el)
+            .children(style.manuscript_pill.map(manuscript_pill))
+            .children(style.count_badge.map(|b| {
                 div()
                     .flex_none()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child(b.to_owned())
+                    .child(b)
             }))
             .children(action)
-            .into_any_element()
-    }
-
-    pub(super) fn field_row(
-        &self,
-        id: &str,
-        indent: Pixels,
-        label: &str,
-        kind: &str,
-        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-        theme: &component::Theme,
-    ) -> AnyElement {
-        let selector = id.to_owned();
-        h_flex()
-            .id(SharedString::from(id.to_owned()))
-            .debug_selector(move || selector)
-            .pl(indent)
-            .pr_2()
-            .py_0p5()
-            .mx_1()
-            .gap_1p5()
-            .rounded_sm()
-            .cursor_pointer()
-            .hover(|row| row.bg(theme.list_hover))
-            .on_click(on_click)
-            .child(div().text_xs().text_color(theme.muted_foreground).child("•"))
-            .child(div().flex_1().min_w_0().text_xs().truncate().child(label.to_owned()))
-            .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(kind.to_owned()))
-            .into_any_element()
+            .when(style.drop_mark == DropMark::Before, |row| row.child(line().top(px(-1.))))
+            .when(style.drop_mark == DropMark::After, |row| row.child(line().bottom(px(-1.))))
     }
 }

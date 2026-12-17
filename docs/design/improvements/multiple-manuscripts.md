@@ -29,36 +29,34 @@ There is one folder, window, history, set of settings and agent server.
 ## A role in the schema
 
 Extend [manuscript levels](../sections/manuscript-levels.md) with an
-explicit choice **Each section at this level is a manuscript**. The
-addition to the top of the default schema in `longhand.toml` is
+explicit **Manuscript** checkbox (`role = "manuscript"`):
 
 ```toml
 [[manuscript.level]]
 id = "manuscript"
 name = "Manuscript"
 role = "manuscript"
-required = true
 ```
 
-- Only the outermost level above chapters can take this role. It counts
-  toward the existing four-level limit. The role supplies the book title
-  and takes the place of **In the book** for this level.
-- Without the role, the project is one manuscript as today. The existing
-  Book › Part › Chapter preset still makes divisions of a single work.
+- Any level that is not a sublevel (or ancestor) of another manuscript level
+  can take this role. You can organize multiple manuscript levels under
+  different non-manuscript organizing levels (for example, `Trilogy › Book`
+  alongside `Anthology › Story`). The **Manuscript** toggle does not appear on
+  sublevels of a manuscript level.
+- Manuscript levels and their sections use a distinct semantic color (`book`)
+  and book icon in the schema tree and binder.
+- The role supplies the book title and takes the place of **Include in
+  manuscript** for that level; ancestors above a manuscript are never printed
+  as divisions inside its exports.
+- Without the role, the project is one manuscript as today. The
+  **Book › Part › Chapter** preset still makes divisions of a single work.
   Never infer a role from the spelling of a name or ID.
 - A manuscript is an ordinary section in `manuscript/structure.toml`.
   Keep scene files in place and IDs unique across the project. Membership
   follows ancestry. A move changes one order and carries all references.
-- Offer to wrap an existing novel in one manuscript named for it, or
-  assign the role to an existing required outer level. Preview any extra
-  parents needed. Show what happens to titles and overrides before
-  flattening back to one book. Checkpoint first and preserve reading order.
-  At the level limit offer to reuse a level or cancel.
-- Existing single novels retain format 4. A format 4 reader tested
-  against a file with a role exported both manuscripts together. Choosing
-  the role writes format 5, which that reader refuses. Returning to one
-  book writes format 4 again. Projects with [draft formatting](draft-formatting.md)
-  keep format 6 or the higher template format through either change. Opening a project never converts it.
+- Existing single novels retain format 4. Choosing the role writes format 5
+  (or keeps format 6+ if already upgraded). Returning to no manuscript levels
+  writes format 4 again (or keeps format 6+). Opening a project never converts it.
 
 ## Where book boundaries matter
 

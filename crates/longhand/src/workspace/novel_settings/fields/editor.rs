@@ -57,8 +57,8 @@ impl Page {
                     .child(
                         Button::new("remove-editing-field")
                             .debug_selector(|| "remove-editing-field".into())
-                            .outline()
-                            .label("Remove…")
+                            .danger()
+                            .label("Delete…")
                             .on_click(move |_, window, cx| {
                                 let dialog_id = editor_rm.read(cx).dialog;
                                 let weak_editor = editor_rm.downgrade();
@@ -249,7 +249,7 @@ impl Page {
             self.apply_result(&before, fields, false, None, window, cx)?;
             return Ok(ChangeOutcome::Applied);
         }
-        let action = if removal { "Remove" } else { "Change" };
+        let action = if removal { "Delete" } else { "Change" };
         let title = format!("{action} “{}”?", old.name);
         let copies = if removal {
             fields.iter().filter_map(|f| p.field_copies(&old, f)).collect::<Vec<_>>()

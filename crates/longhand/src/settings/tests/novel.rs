@@ -9,7 +9,7 @@
 //! until it has a registry entry.
 
 use longhand_core::Slug;
-use longhand_core::levels::{Level, Levels, ManuscriptSettings};
+use longhand_core::levels::{Levels, ManuscriptSettings};
 use longhand_core::manifest::{
     ExportSettings, SINGLE_FORMAT, Goals, LanguageSettings, Manifest, RevisionPass, RevisionSettings, StartupOpen,
     StartupSettings, TimelineSettings, Versioning,
@@ -27,8 +27,7 @@ const NOT_SETTINGS: &[&str] = &["format", "id", "revision.passes"];
 
 /// Levels that aren't the default.
 fn levels() -> Levels {
-    let level = |name: &str| Level::new(Slug::from_title(name).unwrap(), name);
-    Levels::try_from(vec![level("Act"), level("Scene group")]).unwrap()
+    Levels::from_chain(&["Act", "Scene group"], None)
 }
 
 /// A manifest with every field set, so that writing it names every key.

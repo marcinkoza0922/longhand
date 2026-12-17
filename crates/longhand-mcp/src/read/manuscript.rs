@@ -28,12 +28,12 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
         // Writing to a `String` can't fail, here and throughout this file.
         writeln!(out, "\nNo {} yet.", plural_name(&lowest)).ok();
     }
-    if let Some(level) = levels.manuscript() {
+    for level in levels.manuscript_levels() {
         writeln!(out, "\n{} (`{}`) has role `manuscript`. Use a section id to scope findings to a book.", level.name, level.id).ok();
     }
     let mut numbers: HashMap<&Slug, usize> = HashMap::new();
     for (section, depth) in project.structure.sections.iter().zip(project.structure.depths()) {
-        if levels.manuscript().is_some_and(|l| l.id == section.level) {
+        if levels.is_manuscript(&section.level) {
             numbers.retain(|level, _| **level == section.level);
         }
         let number = numbers.entry(&section.level).or_default();

@@ -196,7 +196,6 @@ fn the_other_panes_changed_match_invalidates_the_review(cx: &mut TestAppContext)
 
 #[gpui::test]
 fn active_sequel_is_selected_and_unplaced_scenes_are_separate(cx: &mut TestAppContext) {
-    use longhand_core::structure::schema::LevelChange;
 
     init(cx);
     let dir = tempfile::tempdir().unwrap();
@@ -209,7 +208,7 @@ fn active_sequel_is_selected_and_unplaced_scenes_are_separate(cx: &mut TestAppCo
     p.save_scene_prose(&loose, OPEN).unwrap();
     p.structure.sections[0].scenes.retain(|s| s != &loose);
     p.save_structure().unwrap();
-    p.change_levels(&LevelChange::Series { title: "Harbour".into() }).unwrap();
+    p.convert_to_series("Harbour").unwrap();
     let second = p.create_section(&slug("manuscript"), "Open Water", None).unwrap();
     let chapter = p.create_section(&slug("chapter"), "Chapter 1", Some(&second)).unwrap();
     let scene = p.create_scene(&chapter, "Departure").unwrap();

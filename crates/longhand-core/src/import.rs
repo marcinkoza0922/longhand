@@ -165,7 +165,8 @@ pub fn apply_into(project: &mut Project, plan: &ImportPlan, source: &str, manusc
                 inside = Some(id.clone());
                 continue;
             }
-            let Some(level) = levels.divisions().iter().nth_back(section.up.saturating_sub(1)) else { continue };
+            let divisions = levels.divisions();
+            let Some(level) = divisions.iter().nth_back(section.up.saturating_sub(1)) else { continue };
             let title = non_empty(&section.title, "Untitled");
             let id = project.append_section(&level.id, title, inside.as_ref())?;
             made.insert(ix, id.clone());

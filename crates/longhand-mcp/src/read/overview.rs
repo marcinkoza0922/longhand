@@ -43,8 +43,10 @@ pub fn project_info(server: &mut Server) -> ToolResult {
         write!(out, " ({unplaced} scene{} not placed in any {})", plural(unplaced), levels.lowest().lower()).ok();
     }
     out.push('\n');
-    if let Some(level) = levels.manuscript() {
-        writeln!(out, "- {} (`{}`) has role `manuscript`. Shared Codex and story, in binder order.", level.name, level.id).ok();
+    if levels.has_manuscripts() {
+        for level in levels.manuscript_levels() {
+            writeln!(out, "- {} (`{}`) has role `manuscript`. Shared Codex and story, in binder order.", level.name, level.id).ok();
+        }
         for book in project.manuscripts() {
             writeln!(out, "  - {} (`{}`), {} words", book.title, book.id, project.section_word_count(&book.id)).ok();
         }

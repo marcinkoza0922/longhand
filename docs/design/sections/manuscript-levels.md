@@ -12,32 +12,33 @@ Existing levels named Book continue to work as described here.
 
 ## The schema
 
-In `longhand.toml`, from the top level down:
+In `longhand.toml`, levels form a branching tree via `parent` (omitted on top-level items):
 
 ```toml
 [[manuscript.level]]
 id = "part"
 name = "Part"
-required = false     # chapters may stand outside any part
-in_book = true       # its titles are printed in exports
+in_book = true       # its titles are printed in manuscript exports
 
 [[manuscript.level]]
 id = "chapter"
 name = "Chapter"
+parent = "part"
 ```
 
-- **The lowest level holds the scenes.** It is always required and always
-  in the book, so it has neither key. Scenes in none of its sections are
-  Unplaced scenes, as today.
-- **`required`** is the writer's choice for each upper level. Off (the
-  default), a chapter may stand outside any part, as a prologue does. On,
-  every chapter must be in one, and the app doesn't offer anything else.
-- **`in_book`** (on by default) is for levels that only help to plan: many
-  writers think in acts and never print them.
-- **At most four levels**, so that headings inside scenes still fit under
-  them in exports.
-- **No `[manuscript]` table** means the default, the two levels above. A
-  novel with no parts looks exactly as it did.
+- **Any leaf level (one with no sublevels) holds scenes.** Scenes in none of
+  those sections are Unplaced scenes.
+- **No `required` flag.** All non-manuscript levels are optional (e.g. a
+  chapter may stand outside a part, as a prologue does). Legacy `required`
+  keys in older manifests are ignored on load and stripped on save.
+- **`in_book`** (**Include in manuscript**, on by default) is for levels that
+  only help to plan: many writers think in acts and never print them.
+- **At most four levels inside any manuscript**, so that headings inside
+  scenes still fit under them in exports. Multiple branches can sit side by
+  side.
+- **No `[manuscript]` table** means the default, `Part › Chapter`. Existing
+  parentless multi-level lists upgrade automatically to a linear chain on
+  load; multi-root trees write `level_tree = true` when every level is a root.
 
 ## Where the structure lives
 
@@ -86,23 +87,30 @@ Each level has its own definitions in `[[manuscript.field]]`.
 
 ## Changing the schema
 
+Starting presets (**Part › Chapter**, **Chapter**, **Act › Chapter**,
+**Book › Part › Chapter**, **Series**) are chosen in the **New project**
+dialog when creating a project.
+
 Project settings has a unified **Schemas** page whose live tree shows **Project**
-(the levels in order down to Scene) alongside **Codex**. Each level has its
-name, **Required**, **In the book**, **Replace…** (to replace even the sole
-remaining level with a new name and fresh ID), buttons to add a level above or
-below and remove it, and presets on the **Project** root (Chapter; Part › Chapter;
-Act › Chapter; Book › Part › Chapter; Series).
+(nested levels acting like directories, plus **Scene**) alongside **Codex**
+(types and subtypes). In both trees, **+** adds a child level/subtype, fields
+are added and edited in the right-hand pane, tree items can be dragged to
+reparent/reorder, and fields can be dragged to reorder. Each Project level has
+its **Name** (renaming automatically derives its fresh ID and migrates sections,
+custom fields, section references and saved views), **Include in manuscript**
+(default on), **Manuscript** (hidden at sublevels of a manuscript level), and
+a red **Delete** button (disabled while the level has sublevels, sections, or is
+the sole level).
 What a change does to the novel's sections:
 
 | Change | Sections |
 |---|---|
-| Rename a level | nothing moves; the id stays |
-| Replace a level | its sections, custom fields, section references and saved views move to the new level ID |
-| Add an optional level | nothing moves |
-| Add a required level, or make one required | each run of neighbours with no parent at that level is put in a new one ("Act 1") |
-| Remove an upper level | its sections go, and what they held takes their place; their titles are lost |
-| Remove the lowest level | its scenes go to the section above, in order; a section with none above gets one |
-| Choose a preset | levels are matched by position from the bottom: matches are renamed, the rest added or removed |
+| Rename a level | nothing moves; its ID updates and sections, fields, references and views migrate automatically |
+| Add a top-level item | nothing moves |
+| Add a sublevel under a leaf level | scenes in that level's sections move into new sections of the new sublevel |
+| Move a level to another parent | sections stay in reading order and reattach to valid ancestors |
+| Mark a level as **Manuscript** | runs of descendant sections outside one are wrapped in a new manuscript section |
+| Delete an empty leaf level | nothing moves (refused if it has sublevels, sections, or is the sole level) |
 
 - A change that moves or removes sections **asks first**, with counts
   ("Remove Part? Its 3 titles are lost; the 24 chapters stay in order"),

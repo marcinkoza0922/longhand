@@ -95,11 +95,11 @@ impl Structure {
     /// end. If the schema wants it inside a level there is no section of
     /// yet, that is made too, titled after its level. Returns its id.
     pub fn add_section(&mut self, level: &Slug, title: &str, near: Option<&Slug>, levels: &Levels) -> Result<Slug> {
-        let index = levels.index(level).ok_or_else(|| Error::Invalid(format!("no level {level}")))?;
+        let _ = levels.get(level).ok_or_else(|| Error::Invalid(format!("no level {level}")))?;
         let place = match self.place_near(level, near, levels) {
             Some(place) => place,
             None => {
-                let above = levels.iter().take(index).rfind(|l| l.required);
+                let above = levels.manuscript_ancestor(level);
                 let above = above.ok_or_else(|| Error::Invalid(format!("no place for {title}")))?;
                 let number = self.sections.iter().filter(|s| s.level == above.id).count() + 1;
                 let made = self.add_section(&above.id, &format!("{} {number}", above.name), near, levels)?;
@@ -221,7 +221,7 @@ impl Structure {
         let parents = self.parents();
         let section = self.sections.get(index).ok_or_else(|| no_section(id))?;
         let holds = parents.contains(&Some(index));
-        let level = levels.get(&section.level).filter(|l| l.required && !levels.is_lowest(&l.id));
+        let level = levels.get(&section.level).filter(|l| l.role == Some(crate::levels::Role::Manuscript));
         let parent = parents.get(index).copied().flatten().and_then(|ix| self.sections.get(ix));
         let (mut into, mut before) = (parent.map(|s| s.id.clone()), false);
         let inside = self.subtree(id).unwrap_or_default();

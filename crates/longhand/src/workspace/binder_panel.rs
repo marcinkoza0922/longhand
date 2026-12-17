@@ -1,14 +1,11 @@
 //! The binder: following its selection and filter, moving through it, and
 //! drawing it with its context menus.
 
-use std::collections::HashMap;
-
 use gpui_base::actions::{SelectFirst, SelectLast};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::list::ListItem;
 use gpui_kit::component::tree::{TreeEntry, TreeState, tree};
-use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -20,11 +17,11 @@ use super::{
     BINDER_CONTEXT, ClearBinderFilter, FilterBinder, FocusEditor, OpenItem, OpenNovelSettings, ToggleBinder,
     ToggleEmptyTypes, Workspace, format_count,
 };
-use crate::assets::type_icon;
 use crate::binder::{self, BinderRef, Section};
 
 mod adding;
 mod dragging;
+mod labels;
 mod landing;
 mod menu;
 mod results;
@@ -272,8 +269,10 @@ impl Workspace {
         let drag = self.drag_marks(cx);
         let theme = cx.theme();
         let counts = counts.by_item.clone();
-        let books: std::collections::HashSet<_> = self.project.manuscripts()
-            .map(|s| BinderRef::Section(s.id.clone()).id()).chain([binder::MANUSCRIPT.id()]).collect();
+        let manuscript_rows: std::collections::HashSet<_> =
+            self.project.manuscripts().map(|s| BinderRef::Section(s.id.clone()).id()).collect();
+        let books: std::collections::HashSet<_> =
+            manuscript_rows.iter().cloned().chain([binder::MANUSCRIPT.id()]).collect();
         let stale = self.stale_ids.clone();
         let (muted, warning, border) = (theme.muted_foreground, theme.warning, theme.sidebar_border);
         let menu_target = cx.entity().downgrade();
@@ -284,6 +283,7 @@ impl Workspace {
         notes.extend(self.research_labels());
         let icons = self.binder_icons();
         let [manuscript, codex] = crate::theme::section_colors(cx);
+        let book_color = crate::theme::manuscript_color(cx);
         let adding = self.adding();
         let empty_types = self.show_empty_types;
         let chapters: std::collections::HashSet<_> = self.project.chapters().map(|s| s.id.clone()).collect();
@@ -361,16 +361,23 @@ impl Workspace {
                         }
                         None => name,
                     };
-                    let color = Section::of_row(&item.id).map(|section| match section {
-                        Section::Manuscript => manuscript,
-                        Section::Codex => codex,
-                    });
+                    let is_book = manuscript_rows.contains(&item.id);
+                    let color = if is_book {
+                        Some(book_color)
+                    } else {
+                        Section::of_row(&item.id).map(|section| match section {
+                            Section::Manuscript => manuscript,
+                            Section::Codex => codex,
+                        })
+                    };
                     let icon = icons.get(&item.id).map(|path| {
                         Icon::empty().path(path.clone()).small().when_some(color, |icon, color| icon.text_color(color))
                     });
                     let name = name.when_some(color, |name, color| {
                         if item.id == binder::MANUSCRIPT.id() || item.id == binder::CODEX.id() {
                             name.text_color(color).font_weight(FontWeight::BOLD)
+                        } else if is_book {
+                            name.text_color(color).font_weight(FontWeight::SEMIBOLD)
                         } else if entry.depth() <= 1 {
                             name.font_weight(FontWeight::SEMIBOLD)
                         } else {
@@ -379,7 +386,11 @@ impl Workspace {
                     });
                     // The same room in every row, so that the counts line up.
                     let add = h_flex().flex_none().w_5().justify_end().children(adding.button(ix, &item.id, selected));
-                    let row = h_flex().id(("binder-row", ix));
+                    let row = h_flex()
+                        .id(("binder-row", ix))
+                        .when(is_book && !selected, |row| {
+                            row.rounded_sm().bg(book_color.opacity(0.08))
+                        });
                     ListItem::new(ix).selected(selected).py_0p5().child(
                         drag.row(row, &item.id, &item.label, cx)
                             .group(adding::ROW)
@@ -424,74 +435,4 @@ fn opens_by_name(row: &BinderRef, selected_in_view: &Option<BinderRef>) -> bool 
 /// How far in a row at this depth of the tree is.
 fn indent(depth: usize) -> Pixels {
     px(f32::lossy_from(depth) * 14.)
-}
-
-impl Workspace {
-    /// The icons of the sections' rows and the entity types', by row id.
-    fn binder_icons(&self) -> HashMap<SharedString, SharedString> {
-        let types = (self.project.entity_types()).map(|(id, _)| {
-            (BinderRef::EntityType(id.clone()).id(), type_icon(self.project.entity_type_effective_icon(id)))
-        });
-        let sections = [
-            (binder::MANUSCRIPT, LucideIcon::BookOpen),
-            (binder::CODEX, LucideIcon::Library),
-            (binder::CALENDARS, LucideIcon::CalendarDays),
-            (BinderRef::Story, LucideIcon::Route),
-            (binder::NOTES, LucideIcon::Notebook),
-            (binder::EDITORIAL, LucideIcon::Book),
-            (binder::RESEARCH, LucideIcon::Folder),
-        ];
-        // So that an empty one doesn't look like a note.
-        let folders = (self.project.note_folders().into_iter())
-            .map(|folder| (BinderRef::NoteFolder(folder.clone()).id(), LucideIcon::Folder.path()));
-        let research = self.project.research().iter()
-            .filter(|(_, entry)| matches!(entry, longhand_core::research::Entry::Folder))
-            .map(|(path, _)| (BinderRef::ResearchFolder(path.clone()).id(), LucideIcon::Folder.path()));
-        types.chain(research).chain(folders).chain(sections.map(|(row, icon)| (row.id(), icon.path()))).collect()
-    }
-
-    /// Why each section that the novel's levels don't allow where it is isn't
-    /// allowed there, by row id.
-    pub(super) fn misplaced_sections(&self) -> HashMap<SharedString, SharedString> {
-        let mistakes = self.project.structure.mistakes(self.project.levels()).into_iter();
-        mistakes.map(|m| (BinderRef::Section(m.section).id(), m.message.into())).collect()
-    }
-
-    /// Resolve the project and book covers against the inventory. A
-    /// missing file gets a warning on the section, never a phantom row.
-    pub(super) fn research_labels(&self) -> HashMap<SharedString, SharedString> {
-        let manifest = &self.project.manifest;
-        let books = manifest.manuscript.books.values().filter_map(|book| book.cover.as_deref());
-        let covers = manifest.export.cover.as_deref().into_iter().chain(books);
-        let mut labels = HashMap::new();
-        for cover in covers {
-            let file = self.root().join(cover.trim());
-            let Ok(relative) = file.strip_prefix(self.root()) else { continue };
-            let Some(path) = relative.to_str().filter(|path| path.starts_with("research/")) else { continue };
-            let item = BinderRef::Research(path.to_owned());
-            if self.exists(&item) {
-                labels.insert(item.id(), "cover".into());
-            } else {
-                labels.insert(binder::RESEARCH.id(), "missing cover".into());
-            }
-        }
-        labels
-    }
-
-    /// What the binder says beside the Findings group (how many are open)
-    /// and beside the closed findings, by row id.
-    fn finding_notes(&self) -> HashMap<SharedString, SharedString> {
-        let (mut notes, mut open) = (HashMap::new(), 0usize);
-        for finding in self.project.findings_by_id().map(|placed| placed.finding()) {
-            if finding.status.is_open() {
-                open += 1;
-            } else {
-                notes.insert(BinderRef::Finding(finding.id.clone()).id(), finding.status.label().to_lowercase().into());
-            }
-        }
-        if open > 0 {
-            notes.insert(binder::FINDINGS.id(), format!("{open} open").into());
-        }
-        notes
-    }
 }

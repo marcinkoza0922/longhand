@@ -7,7 +7,7 @@
 //! change on disk while it is open (an agent, a text editor) shows in it.
 
 mod levels;
-mod fields;
+pub(super) mod fields;
 mod source;
 mod templates;
 

@@ -101,7 +101,8 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 /// under the names of the project's `levels`, with the parts before them if
 /// the plan has any.
 pub fn totals(plan: &ImportPlan, levels: &Levels) -> String {
-    let parts = levels.divisions().iter().rev().enumerate().rev().filter_map(|(ix, level)| {
+    let divisions = levels.divisions();
+    let parts = divisions.iter().rev().enumerate().rev().filter_map(|(ix, level)| {
         let count = plan.sections.iter().filter(|s| s.up == ix + 1).count();
         (count > 0).then(|| format!("{}, ", level.count(count)))
     });
@@ -283,7 +284,8 @@ pub(crate) fn warning_list(plan: &ImportPlan, cx: &App) -> Vec<Div> {
 /// is, and its title.
 pub(crate) fn part_rows(plan: &ImportPlan, index: usize, levels: &Levels, cx: &App) -> Vec<Div> {
     let (fg, muted) = (cx.theme().foreground, cx.theme().muted_foreground);
-    let level = |up: usize| levels.divisions().iter().rev().nth(up.checked_sub(1)?);
+    let divisions = levels.divisions();
+    let level = |up: usize| divisions.iter().rev().nth(up.checked_sub(1)?);
     (plan.sections_at(index))
         // What there is no level for isn't imported.
         .filter_map(|section| Some((level(section.up)?, section)))

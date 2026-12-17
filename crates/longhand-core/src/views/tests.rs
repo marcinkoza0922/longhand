@@ -144,10 +144,9 @@ fn bars_include_whole_groups_in_reading_order() {
 
 #[test]
 fn relative_scope_pins_and_typed_references_follow_id_changes() {
-    use crate::structure::schema::LevelChange;
     let dir = tempfile::tempdir().unwrap();
     let mut p = crate::sample::create(dir.path()).unwrap();
-    p.change_levels(&LevelChange::Series { title: "Harbour".into() }).unwrap();
+    p.convert_to_series("Harbour").unwrap();
     let book = p.manuscripts().next().unwrap().id.clone();
     let mut v = View::parse(
         r#"

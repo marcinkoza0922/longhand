@@ -95,7 +95,7 @@ fn shared_schema_editor_changes_an_open_sheet_and_preserves_its_body(cx: &mut Te
         assert_eq!(sheet.read(cx).entity_type(), Some(ty));
         assert_eq!(sheet.read(cx).body().entity_id(), body);
     });
-    click(cx, "codex:character-home_town-Remove…");
+    click(cx, "codex:character-home_town-Delete…");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(Project::open(&root).unwrap().entity_type(&kind).unwrap().fields.len(), 4);
@@ -212,54 +212,149 @@ fn binder_menus_open_the_clicked_schema_without_navigating(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn schema_tree_replaces_every_default_project_level(cx: &mut TestAppContext) {
+fn project_schema_tree_behaves_like_directories_with_manuscript_and_delete_guards(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = setup_with_root(cx);
-    cx.simulate_resize(size(px(1400.), px(920.)));
+    cx.simulate_resize(size(px(1500.), px(1000.)));
     ws.update_in(cx, |ws, w, cx| ws.open_novel_settings(Some("Schemas"), None, w, cx));
     cx.run_until_parked();
 
-    // Remove default Part (no sections -> applies at once).
+    // Presets are no longer shown on the Project root schema page.
+    assert!(cx.debug_bounds("project-preset-0").is_none());
+    assert!(cx.debug_bounds("project-series").is_none());
+
+    // Part has child Chapter -> cannot be deleted; Chapter has Chapter 1 -> cannot be deleted.
     click(cx, "schema-level:part");
-    click(cx, "level-remove");
-    assert_eq!(Project::open(&root).unwrap().levels().count(), 1);
+    assert!(cx.debug_bounds("level-add-above").is_none());
+    assert!(cx.debug_bounds("level-add-below").is_none());
+    assert!(cx.debug_bounds("level-replace").is_none());
+    assert!(cx.debug_bounds("schema-level-required").is_none());
+    assert!(cx.debug_bounds("schema-level-in-book").is_some());
+    assert!(cx.debug_bounds("schema-level-manuscripts").is_some());
+    click(cx, "level-delete");
+    assert_eq!(Project::open(&root).unwrap().levels().count(), 2, "disabled while Part has child Chapter");
 
-    // Delete/replace the sole remaining default level (Chapter -> Episode).
-    click(cx, "schema-level:chapter");
-    click(cx, "level-remove");
-    cx.simulate_input("Episode");
+    // Pressing '+' on Project adds a top-level directory; pressing '+' on that adds a sublevel (not a field).
+    click(cx, "tree-add-top-level");
+    cx.simulate_input("Anthology");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    // Confirm the migration alert dialog (1 chapter becomes an episode).
+    click(cx, "tree-add-level:anthology");
+    cx.simulate_input("Story");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-
     let p = Project::open(&root).unwrap();
-    assert_eq!(p.levels().count(), 1);
-    assert_eq!(p.levels().lowest().id.as_str(), "episode");
-    assert_eq!(p.levels().lowest().name, "Episode");
-    assert_eq!(p.structure.sections[0].level.as_str(), "episode");
+    assert_eq!(p.levels().get(&Slug::new("story").unwrap()).unwrap().parent, Some(Slug::new("anthology").unwrap()));
+
+    // Mark Part as Manuscript -> Manuscript checkbox disappears on Chapter (sublevel of a manuscript),
+    // but remains available on Story under Anthology.
+    click(cx, "schema-level:part");
+    click(cx, "schema-level-manuscripts");
+    // Confirm wrapping Chapter 1 into Part 1.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    click(cx, "schema-level:chapter");
+    assert!(cx.debug_bounds("schema-level-manuscripts").is_none(), "hidden on sublevel of manuscript");
+    click(cx, "schema-level:story");
+    assert!(cx.debug_bounds("schema-level-manuscripts").is_some(), "allowed on separate branch");
+
+    // Deleting Story (empty leaf) succeeds, then deleting Anthology (now empty leaf) succeeds.
+    click(cx, "level-delete");
+    assert!(Project::open(&root).unwrap().levels().get(&Slug::new("story").unwrap()).is_none());
+    click(cx, "schema-level:anthology");
+    click(cx, "level-delete");
+    assert!(Project::open(&root).unwrap().levels().get(&Slug::new("anthology").unwrap()).is_none());
 }
 
 #[gpui::test]
-fn schema_tree_deletes_default_codex_type_and_reassigns_its_entries(cx: &mut TestAppContext) {
+fn schema_tree_blocks_deleting_codex_types_with_children_and_allows_empty_types(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = setup_with_root(cx);
     cx.simulate_resize(size(px(1400.), px(920.)));
     let mara = ws.update(cx, |ws, cx| {
-        let id = ws.project.create_entity(&Slug::new("character").unwrap(), "Mara Voss").unwrap();
+        let id = ws.project.create_entity(&Slug::new("location").unwrap(), "Old Pier").unwrap();
         ws.codex_changed(cx);
         id
     });
+    // Character has subtypes -> Delete button is disabled and leaves Character intact.
     ws.update_in(cx, |ws, w, cx| ws.open_schema("codex:character".into(), w, cx));
     cx.run_until_parked();
-
     click(cx, "delete-type-character");
-    assert!(cx.debug_bounds("delete-type-strategy").is_some(), "shows reassignment strategy chooser");
-    // Default choice reassigns entries to the first remaining type (Concept).
-    click(cx, "confirm-delete-type");
+    assert!(Project::open(&root).unwrap().entity_type(&Slug::new("character").unwrap()).is_some());
 
+    // Location has an entry -> Delete button is disabled and leaves Location intact.
+    click(cx, "schema-codex:location");
+    click(cx, "delete-type-location");
+    assert!(Project::open(&root).unwrap().entity_type(&Slug::new("location").unwrap()).is_some());
+
+    // Once its entry is removed, Location can be deleted cleanly.
+    ws.update(cx, |ws, cx| {
+        ws.project.delete_entity(&mara).unwrap();
+        ws.codex_changed(cx);
+    });
+    cx.run_until_parked();
+    click(cx, "delete-type-location");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(Project::open(&root).unwrap().entity_type(&Slug::new("location").unwrap()).is_none());
+}
+
+#[gpui::test]
+fn drag_and_drop_moves_levels_codex_types_and_reorders_fields(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1500.), px(1000.)));
+    ws.update_in(cx, |ws, w, cx| ws.open_novel_settings(Some("Schemas"), None, w, cx));
+    cx.run_until_parked();
+
+    // Drag a Codex type (Item) onto Location to make it a subtype of Location.
+    let drag = |cx: &mut VisualTestContext, from: &'static str, to: gpui::Point<gpui::Pixels>| {
+        let start = cx.debug_bounds(from).unwrap_or_else(|| panic!("missing {from}")).center();
+        cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_move(gpui::point(start.x + px(8.), start.y + px(8.)), Some(MouseButton::Left), Modifiers::none());
+        cx.simulate_mouse_move(to, Some(MouseButton::Left), Modifiers::none());
+        cx.run_until_parked();
+        cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+        cx.run_until_parked();
+    };
+    let loc_center = cx.debug_bounds("schema-codex:location").unwrap().center();
+    drag(cx, "schema-codex:item", loc_center);
     let p = Project::open(&root).unwrap();
-    assert!(p.entity_type(&Slug::new("character").unwrap()).is_none());
-    assert_eq!(p.entity(&mara).unwrap().meta().kind.as_str(), "concept");
+    assert_eq!(
+        p.entity_type(&Slug::new("location-item").unwrap()).unwrap().parent,
+        Some(Slug::new("location").unwrap())
+    );
+    // Drag Location › Item back onto Codex root to promote it to a top-level type.
+    let codex_root = cx.debug_bounds("schema-codex").unwrap().center();
+    drag(cx, "schema-codex:location-item", codex_root);
+    let p = Project::open(&root).unwrap();
+    assert_eq!(p.entity_type(&Slug::new("item").unwrap()).unwrap().parent, None);
+
+    // Drag a Project level (add Series, drag Part onto Series).
+    click(cx, "tree-add-top-level");
+    cx.simulate_input("Series");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let series_center = cx.debug_bounds("schema-level:series").unwrap().center();
+    drag(cx, "schema-level:part", series_center);
+    let p = Project::open(&root).unwrap();
+    assert_eq!(
+        p.levels().get(&Slug::new("part").unwrap()).unwrap().parent,
+        Some(Slug::new("series").unwrap())
+    );
+
+    // Reorder two fields on Scene by dragging the second above the first.
+    click(cx, "schema-scene");
+    for name in ["Alpha", "Beta"] {
+        click(cx, "add-field-scene");
+        cx.simulate_input(name);
+        cx.run_until_parked();
+        click(cx, "save-field");
+    }
+    let alpha_top = {
+        let b = cx.debug_bounds("field-row-scene-alpha").unwrap();
+        gpui::point(b.center().x, b.top() + px(3.))
+    };
+    drag(cx, "field-row-scene-beta", alpha_top);
+    let keys: Vec<String> = Project::open(&root).unwrap().manifest.manuscript.fields.into_iter().map(|f| f.key).collect();
+    assert_eq!(keys, ["beta", "alpha"]);
 }
 
 #[gpui::test]

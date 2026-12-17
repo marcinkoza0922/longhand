@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::finding::FindingKind;
-use crate::structure::schema::LevelChange;
 
 fn at(day: u8) -> Timestamp {
     format!("2026-12-{day:02}T20:00:00Z").parse().unwrap()
@@ -63,7 +62,7 @@ fn reviews_follow_ids_and_flag_edits_and_splits_without_erasing_the_decision() {
 fn a_shared_finding_counts_once_per_scope_and_only_while_closed_in_that_pass() {
     let dir = tempfile::tempdir().unwrap();
     let mut p = Project::create(dir.path(), "Harbour").unwrap();
-    p.change_levels(&LevelChange::Series { title: "Harbour".into() }).unwrap();
+    p.convert_to_series("Harbour").unwrap();
     let first = p.manuscripts().next().unwrap().id.clone();
     let second = p.create_section(&slug("manuscript"), "After", None).unwrap();
     let chapter = p.create_section(&slug("chapter"), "Two", Some(&second)).unwrap();

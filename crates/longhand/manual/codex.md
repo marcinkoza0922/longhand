@@ -59,8 +59,8 @@ list and a **summary** field. Longhand opens its schema in the tree.
 
 Open **Project settings › Schemas** and select a Codex type in the tree, including
 one with no entries. Expand a type that has [subtypes](#subtypes) to see them,
-or click **+** beside a type to add a new subtype. Types with no subtypes have
-nothing to expand.
+click **+** beside a type to add a new subtype, or drag a type onto another type
+or onto **Codex** to reparent it. Types with no subtypes have nothing to expand.
 You can also right-click **Characters** or a character
 and choose **Edit character schema…**. Pressing Enter on a type or running
 **Edit type** on an entry opens the same page.
@@ -71,7 +71,7 @@ Give the field a **Name** and choose its **Kind**. Leave **Key** blank
 to derive it from the name. For example, *First appearance* gives
 `first_appearance`. Renaming a field keeps its key and answers.
 **Help** appears under the field on each entry. Try an answer in
-**Test value**, then click **Save field**. Use **Up** and **Down** to reorder.
+**Test value**, then click **Save field**. Drag fields or use **Up** and **Down** to reorder.
 
 For the type itself, open **Type details…** to edit it in a modal dialog and finish with **Save type**.
 
@@ -110,9 +110,10 @@ The keys `id`, `type`, `name`, `provenance` and `source_hashes`
 belong to every entry and can't be used for fields. The editor explains
 problems such as a duplicate key or a choice with no options.
 
-**Remove…** shows which answers are affected. Longhand keeps them
+**Delete…** on a field shows which answers are affected. Longhand keeps them
 under **Other fields**. Restore the field with the same key and kind to
-edit those answers again.
+edit those answers again. A Codex type can be deleted once it has no subtypes
+and no entries.
 
 ### Subtypes
 <!-- keywords: groups, main characters, supporting characters, minor characters, subfolders, organise, organize, sort -->

@@ -174,13 +174,13 @@ fn cancelled_and_failed_writes_publish_nothing_and_record_retry_never_rewrites(c
 fn both_presets_export_a_filtered_sequel_with_the_same_paragraph_map(cx: &mut TestAppContext) {
     use super::super::{init, open_with_root};
     use crate::ui_state::UiStateStore;
-    use longhand_core::{Project, Slug, structure::schema::LevelChange};
+    use longhand_core::{Project, Slug};
 
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let mut p = Project::create(dir.path().join("series"), "Series").unwrap();
     let root = p.root().to_owned();
-    p.change_levels(&LevelChange::Series { title: "Harbour".into() }).unwrap();
+    p.convert_to_series("Harbour").unwrap();
     let sequel = p.create_section(&Slug::new("manuscript").unwrap(), "Open Water", None).unwrap();
     let chapter = p.create_section(&Slug::new("chapter").unwrap(), "Departure", Some(&sequel)).unwrap();
     let first = p.create_scene(&chapter, "Prelude").unwrap();

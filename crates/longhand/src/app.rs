@@ -18,6 +18,7 @@ use crate::workspace::{Start, Workspace};
 mod import_project;
 mod leave;
 mod menu_bar;
+mod new_project;
 mod projects;
 mod sample;
 mod scrivener;
@@ -259,14 +260,6 @@ impl LonghandApp {
         .detach();
     }
 
-    fn create_project(&mut self, path: &Path, start: Start, window: &mut Window, cx: &mut Context<Self>) {
-        let title = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Untitled".into());
-        match Project::create(path, title) {
-            Ok(project) => self.show_project(project, start, window, cx),
-            Err(e) => self.show_error(e.to_string(), cx),
-        }
-    }
-
     fn show_project(&mut self, project: Project, start: Start, window: &mut Window, cx: &mut Context<Self>) {
         // Opening a second project replaces the first; save what's pending.
         if !self.save_to_leave(cx) {
@@ -346,21 +339,11 @@ impl LonghandApp {
     }
 
     fn on_new_project(&mut self, _: &NewProject, window: &mut Window, cx: &mut Context<Self>) {
-        self.ask_for_folder(Start::Writing, window, cx);
+        self.open_new_project_dialog(Start::Writing, window, cx);
     }
 
     fn on_plan(&mut self, _: &NewProjectOnCards, window: &mut Window, cx: &mut Context<Self>) {
-        self.ask_for_folder(Start::Cards, window, cx);
-    }
-
-    fn ask_for_folder(&mut self, start: Start, window: &mut Window, cx: &mut Context<Self>) {
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
-        let path = cx.prompt_for_new_path(&home, Some("My Novel"));
-        cx.spawn_in(window, async move |this, cx| {
-            let Ok(Ok(Some(path))) = path.await else { return };
-            this.update_in(cx, |this, window, cx| this.create_project(&path, start, window, cx)).ok();
-        })
-        .detach();
+        self.open_new_project_dialog(Start::Cards, window, cx);
     }
 
     // ---- The welcome screen's palette ---------------------------------------

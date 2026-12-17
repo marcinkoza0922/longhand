@@ -34,9 +34,16 @@ pub const OKABE_ITO: [Color; 8] = [
 /// The slots of the binder's sections, in the order [`sections`] has them.
 pub const SECTION_SLOTS: [&str; 2] = ["manuscript", "codex"];
 
+/// Optional `[semantic]` slot for manuscript-role levels and books.
+pub const BOOK_SLOT: &str = "book";
+
 /// Blue and reddish purple. Not orange or yellow, which would read as the
 /// warning color of a stale record beside them.
 const SECTION_COLORS: [Color; 2] = [Color::rgb(0x00, 0x72, 0xb2), Color::rgb(0xcc, 0x79, 0xa7)];
+
+/// Bluish green (Okabe & Ito) for manuscript-role levels and books: distinct
+/// from Project blue, Codex purple, and amber warning/stale indicators.
+const BOOK_COLOR: Color = Color::rgb(0x00, 0x9e, 0x73);
 
 /// The index of a slot name: `thread-3` → 2.
 pub fn slot_index(slot: &str) -> Option<usize> {
@@ -73,6 +80,17 @@ pub fn sections(theme: &Theme) -> [Color; 2] {
         }
     }
     colors
+}
+
+/// The distinct color for Manuscript levels and manuscript rows in the UI:
+/// the theme's own `[semantic] book` if given, or bluish green adjusted for
+/// text contrast on panels.
+pub fn book(theme: &Theme) -> Color {
+    if let Some(given) = theme.semantic.get(BOOK_SLOT) {
+        return *given;
+    }
+    let panel = Surfaces::new(theme).panel;
+    BOOK_COLOR.ensure_contrast(panel, MIN_TEXT_CONTRAST)
 }
 
 #[cfg(test)]

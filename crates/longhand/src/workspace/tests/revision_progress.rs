@@ -3,7 +3,6 @@
 use gpui::{Action, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext};
 use longhand_core::finding::FindingKind;
 use longhand_core::stats::{self, revision::{Counts, ReviewState}};
-use longhand_core::structure::schema::LevelChange;
 use longhand_core::{Project, Slug};
 
 use super::{init, open_with_root};
@@ -175,7 +174,7 @@ fn next_review_and_goal_use_the_selected_book_after_reopening(cx: &mut TestAppCo
     let root = dir.path().join("Series");
     let store = UiStateStore::at(dir.path().join("ui.toml"));
     let mut p = Project::create(&root, "Harbour").unwrap();
-    p.change_levels(&LevelChange::Series { title: "Harbour".into() }).unwrap();
+    p.convert_to_series("Harbour").unwrap();
     let book = p.create_section(&Slug::new("manuscript").unwrap(), "Open Water", None).unwrap();
     let chapter = p.create_section(&Slug::new("chapter").unwrap(), "One", Some(&book)).unwrap();
     let scene = p.create_scene(&chapter, "Storm").unwrap();

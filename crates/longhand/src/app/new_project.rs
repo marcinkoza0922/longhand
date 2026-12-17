@@ -1,0 +1,280 @@
+//! New Project dialog: choose the project name, folder location and initial
+//! structure preset (`Part › Chapter`, `Chapter`, `Act › Chapter`,
+//! `Book › Part › Chapter`, or `Series`).
+
+use std::cell::Cell;
+use std::path::PathBuf;
+
+use gpui_kit::assets::IconName as LucideIcon;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use longhand_core::Project;
+use longhand_core::levels::ProjectPreset;
+
+use super::LonghandApp;
+use crate::workspace::Start;
+
+struct NewProjectForm {
+    name: Entity<InputState>,
+    location: PathBuf,
+    preset: ProjectPreset,
+    error: Option<String>,
+    _sub: Subscription,
+}
+
+impl NewProjectForm {
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let location = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+        let name = cx.new(|cx| InputState::new(window, cx).default_value("My Novel").placeholder("Project name"));
+        let sub = cx.subscribe(&name, |this, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change) {
+                this.error = None;
+                cx.notify();
+            }
+        });
+        Self { name, location, preset: ProjectPreset::PartChapter, error: None, _sub: sub }
+    }
+
+    fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.name.update(cx, |input, cx| {
+            let len = input.text().len();
+            input.set_selected_range(0..len, cx);
+            input.focus(window, cx);
+        });
+    }
+
+    fn choose_location(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Choose folder".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = paths.await else { return };
+            let Some(dir) = paths.into_iter().next() else { return };
+            this.update(cx, |this, cx| {
+                this.location = dir;
+                this.error = None;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn target_path(&self, cx: &App) -> Result<(PathBuf, String), String> {
+        let title = self.name.read(cx).value().trim().to_owned();
+        if title.is_empty() {
+            return Err("Enter a project name.".into());
+        }
+        if title.contains('/') || title.contains('\\') || title == "." || title == ".." {
+            return Err("Project name cannot contain path separators.".into());
+        }
+        Ok((self.location.join(&title), title))
+    }
+}
+
+impl Render for NewProjectForm {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let manuscript_color = crate::theme::manuscript_color(cx);
+        let title = self.name.read(cx).value().trim().to_owned();
+        let preview_path = if title.is_empty() {
+            self.location.display().to_string()
+        } else {
+            self.location.join(&title).display().to_string()
+        };
+
+        let mut presets = v_flex().gap_1p5();
+        for (ix, preset) in ProjectPreset::ALL.into_iter().enumerate() {
+            let selected = self.preset == preset;
+            let is_series = preset == ProjectPreset::Series;
+            let selector = format!("new-project-preset-{ix}");
+            let border = if selected {
+                if is_series { manuscript_color } else { theme.primary }
+            } else {
+                theme.border
+            };
+            let bg = if selected {
+                if is_series { manuscript_color.opacity(0.1) } else { theme.list_active }
+            } else {
+                transparent_black()
+            };
+            presets = presets.child(
+                h_flex()
+                    .id(SharedString::from(selector.clone()))
+                    .debug_selector(move || selector)
+                    .gap_2()
+                    .px_2p5()
+                    .py_1p5()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(border)
+                    .bg(bg)
+                    .cursor_pointer()
+                    .hover(|row| row.bg(theme.list_hover))
+                    .items_center()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.preset = preset;
+                        cx.notify();
+                    }))
+                    .child(
+                        Icon::empty()
+                            .path(if is_series {
+                                LucideIcon::BookMarked.path()
+                            } else {
+                                LucideIcon::BookOpen.path()
+                            })
+                            .small()
+                            .text_color(if is_series { manuscript_color } else { theme.muted_foreground }),
+                    )
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_semibold()
+                                    .when(is_series, |d| d.text_color(manuscript_color))
+                                    .child(preset.label()),
+                            )
+                            .child(div().text_xs().text_color(theme.muted_foreground).child(preset.description())),
+                    ),
+            );
+        }
+
+        v_flex()
+            .debug_selector(|| "new-project-dialog".into())
+            .gap_3()
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(div().text_xs().font_semibold().text_color(theme.muted_foreground).child("NAME"))
+                    .child(Input::new(&self.name).small()),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(div().text_xs().font_semibold().text_color(theme.muted_foreground).child("LOCATION"))
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .px_2()
+                                    .py_1()
+                                    .rounded_sm()
+                                    .border_1()
+                                    .border_color(theme.border)
+                                    .text_sm()
+                                    .truncate()
+                                    .child(self.location.display().to_string()),
+                            )
+                            .child(
+                                Button::new("new-project-choose-location")
+                                    .debug_selector(|| "new-project-choose-location".into())
+                                    .small()
+                                    .outline()
+                                    .label("Choose…")
+                                    .on_click(cx.listener(|this, _, w, cx| this.choose_location(w, cx))),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .truncate()
+                            .child(format!("Creates {preview_path}")),
+                    ),
+            )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(div().text_xs().font_semibold().text_color(theme.muted_foreground).child("STRUCTURE"))
+                    .child(presets),
+            )
+            .children(self.error.clone().map(|e| {
+                div()
+                    .px_2p5()
+                    .py_1p5()
+                    .rounded_sm()
+                    .border_1()
+                    .border_color(theme.danger)
+                    .text_xs()
+                    .text_color(theme.danger)
+                    .child(e)
+            }))
+    }
+}
+
+impl LonghandApp {
+    pub(super) fn open_new_project_dialog(&mut self, start: Start, window: &mut Window, cx: &mut Context<Self>) {
+        let form = cx.new(|cx| NewProjectForm::new(window, cx));
+        let app = cx.entity().downgrade();
+        let first = Cell::new(true);
+        window.open_dialog(cx, move |dialog, window, cx| {
+            if first.replace(false) {
+                form.update(cx, |f, cx| f.focus(window, cx));
+            }
+            let (form_ok, app_ok) = (form.clone(), app.clone());
+            dialog
+                .title("New project")
+                .w(px(480.))
+                .child(form.clone())
+                .footer(
+                    DialogFooter::new()
+                        .child(
+                            DialogClose::new()
+                                .trigger(|button| button.debug_selector(|| "cancel-new-project".into()).label("Cancel")),
+                        )
+                        .child(
+                            DialogAction::new().child(
+                                Button::new("confirm-new-project")
+                                    .debug_selector(|| "confirm-new-project".into())
+                                    .primary()
+                                    .label("Create project"),
+                            ),
+                        ),
+                )
+                .on_ok(move |_, window, cx| {
+                    let (path, title, preset) = match form_ok.read_with(cx, |f, cx| {
+                        f.target_path(cx).map(|(p, t)| (p, t, f.preset))
+                    }) {
+                        Ok(ok) => ok,
+                        Err(e) => {
+                            form_ok.update(cx, |f, cx| {
+                                f.error = Some(e);
+                                cx.notify();
+                            });
+                            return false;
+                        }
+                    };
+                    match Project::create_with_levels(&path, title, preset.levels()) {
+                        Ok(project) => {
+                            let app_show = app_ok.clone();
+                            window.defer(cx, move |window, cx| {
+                                app_show.update(cx, |app, cx| app.show_project(project, start, window, cx)).ok();
+                            });
+                            true
+                        }
+                        Err(e) => {
+                            form_ok.update(cx, |f, cx| {
+                                f.error = Some(e.to_string());
+                                cx.notify();
+                            });
+                            false
+                        }
+                    }
+                })
+        });
+    }
+}
