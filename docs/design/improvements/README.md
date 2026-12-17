@@ -2,6 +2,33 @@
 
 ## Order of work
 
+Milestones 42 to 51 are planned. A writer can read the book, define fields,
+edit a style sheet, run local checks and build views without an agent.
+An agent can interpret a request, report concerns and propose changes.
+Longhand computes the results and the writer decides what to keep.
+
+| # | Milestone | What the writer can do |
+|---|---|---|
+| 42 | [Reader mode](reader-mode.md) | Read the compiled book, mark a passage and return to its source. |
+| 43 | [Custom manuscript fields](manuscript-fields.md) | Define typed fields for scenes and each level of the outline. |
+| 44 | [Planning with custom fields](planning-fields.md) | Edit columns, filter scenes and choose details for cards. |
+| 45 | [Editorial guidelines](editorial-guidelines.md) | Maintain a style sheet and standing instructions, including the project's `AGENTS.md`. |
+| 46 | [Editorial checks](editorial-checks.md) | Ask a person or agent specific questions and review the evidence in Findings. |
+| 47 | [Local rules and prose statistics](local-rules.md) | Check terminology, spot repetitions and count occurrences on the device. |
+| 48 | [Manuscript datasets](datasets.md) | Query project data and trace results back to the book. |
+| 49 | [Custom views](custom-views.md) | Build and save tables and charts that follow the draft. |
+| 50 | [Agent proposals for fields and views](agent-views.md) | Preview an agent's chart and review proposed fields and values. |
+| 51 | [Composable graphics](composable-graphics.md) | Combine marks and scales into diagrams that the standard charts cannot express. |
+
+**42** can ship independently. **43 → 44** extends planning. **45 → 46**
+and **45 → 47** share the Editorial section. Either kind of check can
+ship first. **48** uses the fields from 43 and exposes results from 46
+and 47 as they become available. **48 → 49** gives the app and the MCP
+server the same data. **50** adds proposals to 43 and 49. **51** extends
+49 and uses the same preview and review as 50.
+
+## Earlier order of work
+
 Put recovery (31) in place before changing how a novel is organized (32).
 
 - **32 → 34, 35 and 38.** Decide which scenes belong to each book once.
