@@ -181,7 +181,7 @@ impl Page {
             .child(v_flex().gap_2().children(name_row).child(rules).children(series_toggle))
             .child(self.render_field_list(target, format!("{live_name} fields"), p, cx))
             .child(preview::project_binder_preview(self, p, Some(id), false, cx))
-            .child(preview::form_preview(&format!("Inspector preview — {live_name}"), &[], &fields, None, cx))
+            .child(preview::form_preview(&format!("Inspector preview — {live_name}"), &[], &fields, cx))
     }
 
     pub(super) fn render_scene_detail(&self, p: &Project, cx: &Context<Self>) -> Div {
@@ -208,7 +208,7 @@ impl Page {
             )
             .child(self.render_field_list("scene".into(), "Scene fields".into(), p, cx))
             .child(preview::project_binder_preview(self, p, None, true, cx))
-            .child(preview::form_preview("Inspector preview — Scene", &builtin, &fields, None, cx))
+            .child(preview::form_preview("Inspector preview — Scene", &builtin, &fields, cx))
     }
 
     pub(super) fn render_missing_detail(&self, target: &str, p: &Project, cx: &Context<Self>) -> Div {

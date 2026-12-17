@@ -23,6 +23,9 @@ use crate::{
 };
 
 pub static ANIMATION_DURATION: LazyLock<Duration> = LazyLock::new(|| Duration::from_secs_f64(0.25));
+// longhand: snappy in-place fade timing (110 ms enter, 75 ms exit).
+const FADE_ENTER_DURATION: Duration = Duration::from_millis(110);
+const FADE_EXIT_DURATION: Duration = Duration::from_millis(75);
 pub use gpui_base::actions::{Cancel, Confirm};
 
 type OkHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) -> bool + 'static>;
@@ -598,6 +601,23 @@ impl Dialog {
         self
     }
 
+    /// How long the entrance transition runs; `Duration::ZERO` opens in one frame.
+    // longhand: separate enter/exit durations so in-place fades open quickly and close even faster.
+    pub(crate) fn enter_duration(&self, cx: &App) -> Duration {
+        if cx.reduce_motion() {
+            return Duration::ZERO;
+        }
+
+        match self.props.entrance {
+            DialogEntrance::None => Duration::ZERO,
+            DialogEntrance::SlideDown => *ANIMATION_DURATION,
+            DialogEntrance::Fade => {
+                FADE_ENTER_DURATION.min(cx.theme().motion_tokens().duration_normal)
+            }
+            _ => cx.theme().motion_tokens().duration_normal,
+        }
+    }
+
     /// How long the exit transition runs; `Duration::ZERO` closes in one frame.
     ///
     /// Mirrors the entrance: [`DialogEntrance::None`], reduced motion, and a
@@ -610,12 +630,21 @@ impl Dialog {
         match self.props.entrance {
             DialogEntrance::None => Duration::ZERO,
             DialogEntrance::SlideDown => *ANIMATION_DURATION,
+            // longhand: snappy 75 ms fade-out (still zero when theme motion is disabled).
+            DialogEntrance::Fade => {
+                FADE_EXIT_DURATION.min(cx.theme().motion_tokens().duration_normal)
+            }
             _ => cx.theme().motion_tokens().duration_normal,
         }
     }
 
-    pub(crate) fn motion_transition(&self, cx: &App) -> Transition {
-        let transition = Transition::new(self.exit_duration(cx));
+    pub(crate) fn motion_transition(&self, closing: bool, cx: &App) -> Transition {
+        let duration = if closing {
+            self.exit_duration(cx)
+        } else {
+            self.enter_duration(cx)
+        };
+        let transition = Transition::new(duration);
         // Use the same curve in both directions: changing the curve at the
         // reversal would resample the entrance at a different position.
         if self.props.entrance == DialogEntrance::SlideDown {
@@ -958,7 +987,9 @@ impl RenderOnce for Dialog {
                                         // Base paints its popup in a deferred pass; the
                                         // surface must apply opacity itself.
                                         .opacity(visibility)
-                                        .shadow(dialog_shadow(visibility))
+                                        // longhand: ramp shadow alpha faster so it stays out of
+                                        // sight while the surface is translucent mid-fade.
+                                        .shadow(dialog_shadow(visibility * visibility * visibility))
                                         .text_selection_scope(selection_scope)
                                         .map(|surface| {
                                             if entrance == DialogEntrance::FadeSlide {

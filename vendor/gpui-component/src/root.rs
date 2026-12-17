@@ -1,6 +1,6 @@
 use crate::{
     ActiveTheme, ElementExt, Placement,
-    dialog::{ANIMATION_DURATION, Dialog, DialogId, DialogMotion},
+    dialog::{Dialog, DialogId, DialogMotion},
     input::AnyInputState,
     native_menu::FallbackMenuOverlay,
     notification::{Notification, NotificationList},
@@ -16,7 +16,7 @@ use gpui::{
     canvas, deferred, div, prelude::FluentBuilder as _,
 };
 use gpui_base::{TextSelection, TextSelectionScopeId, motion::Presence};
-use std::{any::TypeId, cell::Cell, rc::Rc};
+use std::{any::TypeId, cell::Cell, rc::Rc, time::Duration};
 
 pub(crate) fn init(cx: &mut App) {
     gpui_base::Root::register_plugin::<WindowState>(cx, WindowState::new);
@@ -62,11 +62,13 @@ pub(crate) struct ActiveDialog {
     previous_focused_handle: Option<WeakFocusHandle>,
     selection_scope: TextSelectionScopeId,
     builder: Rc<dyn Fn(Dialog, &mut Window, &mut App) -> Dialog + 'static>,
-    /// Whether closing plays an exit transition, refreshed on every render.
+    /// How long closing plays its exit transition, refreshed on every render.
     ///
     /// `DialogEntrance::None`, reduced motion, and a zero theme duration all
-    /// close in a single frame.
-    exit_enabled: Rc<Cell<bool>>,
+    /// close in a single frame (`Duration::ZERO`).
+    // longhand: track actual exit duration so deferred focus restoration does
+    // not wait for the legacy 250 ms ANIMATION_DURATION.
+    exit_duration: Rc<Cell<Duration>>,
     /// Set until the first frame that shows the dialog has been drawn, when
     /// focus moves from the dialog container to its first tab stop.
     initial_focus_pending: Rc<Cell<bool>>,
@@ -95,7 +97,7 @@ impl ActiveDialog {
             previous_focused_handle,
             selection_scope,
             builder: Rc::new(builder),
-            exit_enabled: Rc::new(Cell::new(false)),
+            exit_duration: Rc::new(Cell::new(Duration::ZERO)),
             initial_focus_pending: Rc::new(Cell::new(true)),
             closing: false,
         }
@@ -331,11 +333,11 @@ impl WindowState {
             // Refreshed every frame so closing decides in one step whether an
             // exit transition has to play at all.
             let exit_duration = dialog.exit_duration(cx);
-            active_dialog.exit_enabled.set(!exit_duration.is_zero());
+            active_dialog.exit_duration.set(exit_duration);
 
             let sample =
                 Presence::new(dialog_presence_id(active_dialog.id), !active_dialog.closing)
-                    .transition(dialog.motion_transition(cx))
+                    .transition(dialog.motion_transition(active_dialog.closing, cx))
                     .sample(window, cx);
             if active_dialog.closing && !sample.should_render() {
                 Self::schedule_dialog_removal(root, active_dialog.id, window, cx);
@@ -540,7 +542,7 @@ impl WindowState {
             .clone()
             .and_then(|handle| handle.upgrade());
 
-        if self.active_dialogs[ix].exit_enabled.get() {
+        if !self.active_dialogs[ix].exit_duration.get().is_zero() {
             Self::begin_dialog_exit(&mut self.active_dialogs[ix], window, cx);
         } else {
             self.active_dialogs.remove(ix);
@@ -561,8 +563,17 @@ impl WindowState {
     }
 
     pub fn close_dialog(&mut self, window: &mut Window, cx: &mut Context<'_, WindowState>) {
-        if let Some(handle) = self.close_dialog_internal(window, cx) {
-            window.focus(&handle, cx);
+        let handle = self.close_dialog_internal(window, cx);
+        // longhand: fall back to an underlying modal when the previous focus is
+        // missing or unrendered, so Escape keeps reaching a stacked parent dialog.
+        let target = handle
+            .as_ref()
+            .filter(|handle| handle.is_rendered(window))
+            .or_else(|| self.modal_focus_container())
+            .or(handle.as_ref())
+            .cloned();
+        if let Some(target) = target {
+            window.focus(&target, cx);
         }
         gpui_base::TextSelection::clear(window, cx);
         cx.notify();
@@ -613,6 +624,19 @@ impl WindowState {
         window: &mut Window,
         cx: &mut Context<'_, WindowState>,
     ) {
+        // longhand: wait the dialog's actual exit duration (or restore
+        // immediately when it has no exit transition), rather than always
+        // waiting ANIMATION_DURATION.
+        let exit_duration = self
+            .active_dialogs
+            .iter()
+            .rev()
+            .find(|dialog| !dialog.closing)
+            .map_or(Duration::ZERO, |dialog| dialog.exit_duration.get());
+        if exit_duration.is_zero() {
+            self.close_dialog(window, cx);
+            return;
+        }
         if let Some(handle) = self.close_dialog_internal(window, cx) {
             // The dialog left behind for its exit transition must not look
             // like a newly opened dialog later, so compare what stays open.
@@ -626,7 +650,7 @@ impl WindowState {
             self.pending_focus_restore = Some(handle.downgrade());
 
             cx.spawn_in(window, async move |this, cx| {
-                cx.background_executor().timer(*ANIMATION_DURATION).await;
+                cx.background_executor().timer(exit_duration).await;
                 let _ = this.update_in(cx, |this, window, cx| {
                     let current_open_dialogs = this
                         .active_dialogs
@@ -664,7 +688,7 @@ impl WindowState {
 
         // Dialogs with an exit transition leave by animating; the rest go now.
         self.active_dialogs
-            .retain(|dialog| dialog.closing || dialog.exit_enabled.get());
+            .retain(|dialog| dialog.closing || !dialog.exit_duration.get().is_zero());
         for dialog in &mut self.active_dialogs {
             Self::begin_dialog_exit(dialog, window, cx);
         }

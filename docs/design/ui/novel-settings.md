@@ -59,9 +59,11 @@ use that selection. Reset removes an override and restores inheritance.
   binder and form previews on the right. Every default Project level and Codex
   type can be renamed, replaced or deleted (with History snapshots and
   entry reassignment, move-to-Notes or deletion choices for populated Codex types).
-  **Type details…** edits a Codex type's name, plural, icon and groups.
-  **+ New type…** creates a type and selects its schema.
-- [Templates](../improvements/chapter-and-scene-templates.md) previews and saves shared headings, first-scene choices, marker and POV defaults. Each manuscript can offer a different selection.
+  **Type details…** opens a modal dialog to edit a Codex type's name, plural,
+  icon and groups; adding or editing a field opens a modal field editor over
+  the schema tree and previews. **+ New type…** creates a type and selects its
+  schema.
+- [Templates](../improvements/chapter-and-scene-templates.md) lists shared chapter and scene templates and opens a modal dialog to create or edit a template with a live preview of headings, first-scene choices, marker and POV defaults. Each manuscript can offer a different selection.
 - **Language**: Dialect · Dictionary (a list; the same words as "Add to
   dictionary") · Grammar rules: every Harper rule with a switch, its
   description, and whether it is on by default (writes `disabled_rules`

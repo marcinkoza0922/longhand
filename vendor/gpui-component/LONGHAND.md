@@ -71,6 +71,21 @@ Each is marked with a `// longhand:` comment.
    of the fade (`reveal_item`, in place of `ScrollHandle::scroll_to_item`).
    For an application's tests: `is_cut_off` and `selected_is_clear`. Files:
    `src/menu/popup_menu.rs`, `src/menu/app_menu_bar.rs`.
+8. **Immediate focus restore when a dialog has no exit transition.**
+   `WindowState::defer_close_dialog` waited `ANIMATION_DURATION` before
+   restoring focus even when `exit_enabled` was `false` (reduced motion or zero
+   duration) and the dialog was already unmounted, leaving focus blank on a
+   stacked parent dialog. It now delegates to `close_dialog`, which also falls
+   back to `modal_focus_container()` when the previous focus handle is missing
+   or unrendered. File: `src/root.rs`.
+9. **Snappy in-place fade for dialogs.** `DialogEntrance`'s default is now
+   `Fade` instead of `SlideDown`, with asymmetric enter/exit timing (110 ms in,
+   75 ms out, clamped by `motion.duration_normal` so zero-duration themes still
+   disable motion) and cubic shadow-alpha ramping so drop shadows do not bleed
+   through a translucent surface mid-fade. `ActiveDialog` tracks the resolved
+   `exit_duration` so `WindowState::defer_close_dialog` waits only that exit
+   duration before restoring focus rather than `ANIMATION_DURATION` (250 ms).
+   Files: `src/dialog/entrance.rs`, `src/dialog/dialog.rs`, `src/root.rs`.
 
 The crate's own tests were not run here (its dev-dependencies build a second
 GPUI); the test-only `AppMenuBar` literal was given the new field so it

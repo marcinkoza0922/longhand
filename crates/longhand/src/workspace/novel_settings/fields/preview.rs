@@ -84,13 +84,12 @@ pub(super) fn form_preview(
     heading: &str,
     builtin: &[(&str, &str)],
     fields: &[Field],
-    highlight_key: Option<&str>,
     cx: &Context<Page>,
 ) -> Div {
     let theme = cx.theme();
     let mut rows: Vec<AnyElement> = Vec::new();
     for (label, sample) in builtin {
-        rows.push(sample_field_row(label, sample, "", false, theme));
+        rows.push(sample_field_row(label, sample, "", theme));
     }
     if fields.is_empty() && builtin.is_empty() {
         rows.push(
@@ -102,15 +101,14 @@ pub(super) fn form_preview(
         );
     }
     for field in fields {
-        let active = highlight_key == Some(field.key.as_str());
         let sample = sample_control_text(field);
-        rows.push(sample_field_row(&field.name, &sample, &field.help, active, theme));
+        rows.push(sample_field_row(&field.name, &sample, &field.help, theme));
     }
     preview_box(heading, rows, cx)
 }
 
 /// Live miniature preview of all Codex types in the binder.
-pub(super) fn codex_root_preview(page: &Page, p: &Project, cx: &Context<Page>) -> Div {
+pub(super) fn codex_root_preview(p: &Project, cx: &Context<Page>) -> Div {
     let theme = cx.theme();
     let [_, codex_color] = crate::theme::section_colors(cx);
     let mut lines: Vec<AnyElement> = Vec::new();
@@ -123,15 +121,15 @@ pub(super) fn codex_root_preview(page: &Page, p: &Project, cx: &Context<Page>) -
             .child(div().text_xs().font_semibold().text_color(codex_color).child("Codex"))
             .into_any_element(),
     );
-    for (id, ty) in p.entity_types() {
-        let (_name, plural, icon, groups) = page.live_type_snapshot(id, ty, cx);
-        let label = capitalize(&plural);
+    for (_, ty) in p.entity_types() {
+        let label = capitalize(ty.plural.as_str());
+        let groups: Vec<&str> = ty.groups.iter().map(|g| g.name.as_str()).collect();
         lines.push(
             h_flex()
                 .pl(px(14.))
                 .py_0p5()
                 .gap_1p5()
-                .child(Icon::empty().path(crate::assets::type_icon(icon.as_deref())).xsmall().text_color(codex_color))
+                .child(Icon::empty().path(crate::assets::type_icon(ty.icon.as_deref())).xsmall().text_color(codex_color))
                 .child(div().text_xs().font_semibold().child(label))
                 .when(!groups.is_empty(), |row| {
                     row.child(div().text_xs().text_color(theme.muted_foreground).child(groups.join(" · ")))
@@ -154,23 +152,20 @@ pub(super) fn codex_root_preview(page: &Page, p: &Project, cx: &Context<Page>) -
 
 /// Live miniature preview of one Codex type in the binder and as an entry sheet.
 pub(super) fn codex_type_preview(
-    page: &Page,
-    id: &longhand_core::Slug,
     ty: &EntityType,
     fields: &[Field],
-    highlight_key: Option<&str>,
     cx: &Context<Page>,
 ) -> Div {
     let theme = cx.theme();
     let [_, codex_color] = crate::theme::section_colors(cx);
-    let (name, plural, icon, groups) = page.live_type_snapshot(id, ty, cx);
+    let groups: Vec<&str> = ty.groups.iter().map(|g| g.name.as_str()).collect();
     let mut binder_lines: Vec<AnyElement> = Vec::new();
     binder_lines.push(
         h_flex()
             .gap_1p5()
-            .child(Icon::empty().path(crate::assets::type_icon(icon.as_deref())).xsmall().text_color(codex_color))
-            .child(div().text_xs().font_semibold().child(capitalize(&plural)))
-            .child(div().text_xs().text_color(theme.muted_foreground).child(format!("codex/{plural}/")))
+            .child(Icon::empty().path(crate::assets::type_icon(ty.icon.as_deref())).xsmall().text_color(codex_color))
+            .child(div().text_xs().font_semibold().child(capitalize(ty.plural.as_str())))
+            .child(div().text_xs().text_color(theme.muted_foreground).child(format!("codex/{}/", ty.plural)))
             .into_any_element(),
     );
     for group in groups.iter().take(4) {
@@ -190,9 +185,9 @@ pub(super) fn codex_type_preview(
             .pb_1()
             .border_b_1()
             .border_color(theme.border)
-            .child(div().text_sm().font_semibold().child(format!("Sample {name}")))
+            .child(div().text_sm().font_semibold().child(format!("Sample {}", ty.name)))
             .when(!groups.is_empty(), |row| {
-                let first = groups.first().cloned().unwrap_or_default();
+                let first = groups.first().copied().unwrap_or_default();
                 row.child(
                     div()
                         .px_1p5()
@@ -217,8 +212,7 @@ pub(super) fn codex_type_preview(
         );
     } else {
         for field in fields {
-            let active = highlight_key == Some(field.key.as_str());
-            sheet_lines.push(sample_field_row(&field.name, &sample_control_text(field), &field.help, active, theme));
+            sheet_lines.push(sample_field_row(&field.name, &sample_control_text(field), &field.help, theme));
         }
     }
     v_flex()
@@ -251,14 +245,12 @@ fn sample_field_row(
     label: &str,
     sample: &str,
     help: &str,
-    highlight: bool,
     theme: &component::Theme,
 ) -> AnyElement {
     v_flex()
         .px_1p5()
         .py_1()
         .rounded_sm()
-        .when(highlight, |row| row.bg(theme.list_active))
         .child(
             h_flex()
                 .gap_2()

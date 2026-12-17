@@ -94,7 +94,7 @@ impl Page {
                         cx.listener(move |this, _, w, cx| this.edit(edit.target.clone(), Some(edit.clone()), w, cx)),
                     ))
                     .child(button("Remove…").on_click(
-                        cx.listener(move |this, _, w, cx| this.change(Some(remove.clone()), None, w, cx)),
+                        cx.listener(move |this, _, w, cx| this.remove_field(remove.clone(), w, cx)),
                     )),
             );
         }

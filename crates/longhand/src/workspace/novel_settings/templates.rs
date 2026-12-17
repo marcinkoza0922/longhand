@@ -1,11 +1,13 @@
 //! Templates in Project settings. Definitions are shared by all books,
 //! while availability and the default follow the footer's selection.
 
+use std::cell::Cell;
+
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::select::SelectState;
 use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, StyledExt as _, h_flex, v_flex,
+    ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -18,21 +20,12 @@ use crate::picker::{Picker, PickerItem};
 
 mod form;
 
+use form::{TemplateEditor, template_summary};
+
 pub(in crate::workspace) struct Page {
     workspace: WeakEntity<Workspace>,
     books: Entity<SelectState<Vec<BookChoice>>>,
-    editing: Option<Edit>,
     error: Option<String>,
-}
-
-struct Edit {
-    kind: Kind,
-    original: Option<Template>,
-    draft: Template,
-    use_marker: bool,
-    name: Entity<InputState>,
-    custom: Entity<InputState>,
-    marker: Entity<InputState>,
 }
 
 impl Page {
@@ -42,7 +35,7 @@ impl Page {
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe(&books, |_, _, cx| cx.notify()).detach();
-        Self { workspace, books, editing: None, error: None }
+        Self { workspace, books, error: None }
     }
 
     fn book(&self, cx: &App) -> Option<Slug> {
@@ -50,61 +43,123 @@ impl Page {
     }
 
     fn edit(&mut self, kind: Kind, original: Option<Template>, window: &mut Window, cx: &mut Context<Self>) {
-        let draft = original.clone().unwrap_or_default();
-        let mut field = |text: &str, placeholder| {
-            let input =
-                cx.new(|cx| InputState::new(window, cx).placeholder(placeholder).default_value(text.to_owned()));
-            cx.subscribe(&input, |_, _, _: &InputEvent, cx| cx.notify()).detach();
-            input
+        let Some(ws) = self.workspace.upgrade() else { return };
+        let title = if let Some(orig) = &original {
+            format!("Edit template — {}", orig.name)
+        } else if kind == Kind::Chapter {
+            format!("New {} template", ws.read(cx).project.levels().lowest().lower())
+        } else {
+            "New scene template".to_owned()
         };
-        let name = field(original.as_ref().map_or("", |t| &t.name), "Template name");
-        let custom = field(&draft.custom, "Chapter {number} · {title}");
-        let marker = field(draft.marker.as_deref().unwrap_or_default(), "Marker, e.g. ◆ ◆ ◆");
+        let book = self.book(cx);
+        let new = original.is_none();
+        let editor = cx.new(|cx| TemplateEditor::new(self.workspace.clone(), book, kind, original, window, cx));
+        let editor_for_dialog = editor.clone();
+        let page = cx.entity().downgrade();
+        let first = Cell::new(true);
         self.error = None;
-        self.editing = Some(Edit {
-            kind,
-            original,
-            use_marker: draft.marker.as_ref().is_some_and(|s| !s.is_empty()),
-            draft,
-            name: name.clone(),
-            custom,
-            marker,
+        let dialog_id = window.open_dialog(cx, move |dialog, window, cx| {
+            let editor = editor_for_dialog.clone();
+            if first.replace(false) {
+                editor.update(cx, |ed, cx| ed.focus(window, cx));
+            }
+            let max_h = (window.viewport_size().height * 0.72).min(px(580.));
+            let (page_ok, editor_ok) = (page.clone(), editor.clone());
+            let mut footer = DialogFooter::new().child(
+                DialogClose::new()
+                    .trigger(|button| button.debug_selector(|| "cancel-template".into()).label("Cancel")),
+            );
+            if new {
+                let (page_only, editor_only) = (page.clone(), editor.clone());
+                footer = footer.child(
+                    Button::new("use-only")
+                        .debug_selector(|| "use-only-template".into())
+                        .outline()
+                        .label("Use only this")
+                        .on_click(move |_, window, cx| {
+                            let dialog_id = editor_only.read(cx).dialog;
+                            match save_template(&page_only, &editor_only, true, cx) {
+                                Ok(()) => {
+                                    if let Some(id) = dialog_id {
+                                        window.close_dialog_by_id(id, cx);
+                                    }
+                                }
+                                Err(e) => editor_only.update(cx, |ed, cx| ed.set_error(Some(e), cx)),
+                            }
+                        }),
+                );
+            }
+            footer = footer.child(
+                DialogAction::new().child(
+                    Button::new("save-template")
+                        .debug_selector(|| "save-template".into())
+                        .primary()
+                        .label(if new { "Keep both" } else { "Save" }),
+                ),
+            );
+            dialog
+                .title(title.clone())
+                .w(px(560.))
+                .child(
+                    div()
+                        .id("template-editor-scroll")
+                        .debug_selector(|| "template-editor-modal".into())
+                        .max_h(max_h)
+                        .overflow_y_scroll()
+                        .child(editor.clone()),
+                )
+                .footer(footer)
+                .on_ok(move |_, _, cx| match save_template(&page_ok, &editor_ok, false, cx) {
+                    Ok(()) => true,
+                    Err(e) => {
+                        editor_ok.update(cx, |ed, cx| ed.set_error(Some(e), cx));
+                        false
+                    }
+                })
         });
-        name.focus_handle(cx).focus(window, cx);
-        cx.notify();
+        editor.update(cx, |ed, _| ed.dialog = Some(dialog_id));
     }
 
-    fn change(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Project) -> longhand_core::Result<()>) {
-        let Some(ws) = self.workspace.upgrade() else { return };
-        let result = ws.update(cx, |ws, cx| {
+    fn apply_change(
+        &mut self,
+        cx: &mut Context<Self>,
+        change: impl FnOnce(&mut Project) -> longhand_core::Result<()>,
+    ) -> Result<(), String> {
+        let ws = self.workspace.upgrade().ok_or("Project closed.")?;
+        ws.update(cx, |ws, cx| {
             ws.save_both(cx)?;
             change(&mut ws.project).map_err(|e| e.to_string())?;
             ws.structure_changed(cx);
             ws.refresh_styles(cx);
-            Ok(())
-        });
-        self.error = result.err();
-        if self.error.is_none() {
-            self.editing = None;
-        }
+            Ok::<(), String>(())
+        })?;
+        self.error = None;
+        cx.notify();
+        Ok(())
+    }
+
+    fn change(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Project) -> longhand_core::Result<()>) {
+        self.error = self.apply_change(cx, change).err();
         cx.notify();
     }
 
-    fn save(&mut self, only: bool, cx: &mut Context<Self>) {
-        let Some(edit) = &self.editing else { return };
-        let kind = edit.kind;
-        let mut t = edit.value(cx);
+    fn save_from_editor(
+        &mut self,
+        kind: Kind,
+        original: Option<Template>,
+        mut t: Template,
+        use_marker: bool,
+        only: bool,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
         if t.name.is_empty()
             || (t.heading == Heading::Custom && t.custom.trim().is_empty())
-            || (edit.use_marker && t.marker.as_deref() == Some(""))
+            || (use_marker && t.marker.as_deref() == Some(""))
         {
-            self.error = Some("Enter a name and fill in the selected text fields.".into());
-            cx.notify();
-            return;
+            return Err("Enter a name and fill in the selected text fields.".into());
         }
-        let original = edit.original.clone();
         let book = self.book(cx);
-        self.change(cx, move |p| {
+        self.apply_change(cx, move |p| {
             let templates = &p.manifest.templates;
             let mut offer = p.template_offer(kind, book.as_ref()).to_vec();
             if let Some(old) = original {
@@ -124,7 +179,7 @@ impl Page {
                 }
             }
             p.save_template(kind, Some(t), book.as_ref(), offer)
-        });
+        })
     }
 
     fn offer(&mut self, kind: Kind, id: Option<&Slug>, first: bool, cx: &mut Context<Self>) {
@@ -170,7 +225,6 @@ impl Page {
                 let Some((id, name)) = choices.get(ix).zip(names.get(ix)) else { return };
                 let description = format!("Replace with “{name}” and remove the old template? {labels}");
                 let new = id.clone();
-                use gpui_kit::component::WindowExt as _;
                 window.open_alert_dialog(cx, move |alert, _, _| {
                     let (this, old, new, uses) = (this.clone(), old.clone(), new.clone(), uses.clone());
                     alert
@@ -234,9 +288,10 @@ impl Page {
             let first = available.first().is_some_and(|a| a.id == t.id);
             let visible = available.contains(&t);
             let (edit, remove, toggle, default) = (t.clone(), t.clone(), t.id.clone(), t.id.clone());
+            let edit_selector = format!("{word}-edit-{}", t.id);
             let status = if visible { "Offered" } else { "Offer" };
             let label = if first { "Default" } else { "Set default" };
-            let summary = self.summary(t, kind, project, cx);
+            let summary = template_summary(t, kind, &self.workspace, book.as_ref(), project, cx);
             list = list.child(
                 v_flex()
                     .gap_1()
@@ -256,9 +311,13 @@ impl Page {
                             .child(button(&format!("default-{}", t.id), label).disabled(first).on_click(
                                 cx.listener(move |this, _, _, cx| this.offer(kind, Some(&default), true, cx)),
                             ))
-                            .child(button(&format!("edit-{}", t.id), "Edit").on_click(
-                                cx.listener(move |this, _, w, cx| this.edit(kind, Some(edit.clone()), w, cx)),
-                            ))
+                            .child(
+                                button(&format!("edit-{}", t.id), "Edit")
+                                    .debug_selector(move || edit_selector)
+                                    .on_click(
+                                        cx.listener(move |this, _, w, cx| this.edit(kind, Some(edit.clone()), w, cx)),
+                                    ),
+                            )
                             .child(
                                 button(&format!("remove-{}", t.id), "Remove…")
                                     .disabled(templates.list(kind).len() < 2)
@@ -272,15 +331,28 @@ impl Page {
     }
 }
 
+fn save_template(
+    page: &WeakEntity<Page>,
+    editor: &Entity<TemplateEditor>,
+    only: bool,
+    cx: &mut App,
+) -> Result<(), String> {
+    let (kind, original, value, use_marker) =
+        editor.read_with(cx, |ed, cx| (ed.kind, ed.original.clone(), ed.value(cx), ed.use_marker));
+    match page.update(cx, |page, cx| page.save_from_editor(kind, original, value, use_marker, only, cx)) {
+        Ok(res) => res,
+        Err(_) => Ok(()),
+    }
+}
+
 impl Render for Page {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(ws) = self.workspace.upgrade() else { return v_flex() };
         let project = &ws.read(cx).project;
-        let page = if let Some(edit) = &self.editing {
-            self.form(edit, project, cx)
-        } else {
-            v_flex().gap_2().child(self.list(Kind::Chapter, project, cx)).child(self.list(Kind::Scene, project, cx))
-        };
-        page.children(self.error.clone().map(|msg| div().text_sm().text_color(cx.theme().warning).child(msg)))
+        v_flex()
+            .gap_2()
+            .child(self.list(Kind::Chapter, project, cx))
+            .child(self.list(Kind::Scene, project, cx))
+            .children(self.error.clone().map(|msg| div().text_sm().text_color(cx.theme().warning).child(msg)))
     }
 }

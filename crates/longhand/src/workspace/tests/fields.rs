@@ -260,3 +260,48 @@ fn schema_tree_deletes_default_codex_type_and_reassigns_its_entries(cx: &mut Tes
     assert!(p.entity_type(&Slug::new("character").unwrap()).is_none());
     assert_eq!(p.entity(&mara).unwrap().meta().kind.as_str(), "concept");
 }
+
+#[gpui::test]
+fn type_details_and_field_details_open_as_modals_over_the_schema_page(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1500.), px(1000.)));
+    ws.update_in(cx, |ws, w, cx| ws.open_schema("codex:character".into(), w, cx));
+    cx.run_until_parked();
+
+    // Type details opens as a modal; invalid save keeps it open; Escape closes only the modal.
+    click(cx, "schema-details");
+    assert!(cx.debug_bounds("type-details-modal").is_some(), "type details opens in a modal");
+    cx.simulate_keystrokes("ctrl-a backspace");
+    cx.run_until_parked();
+    click(cx, "save-type");
+    assert!(cx.debug_bounds("type-details-modal").is_some(), "validation error keeps modal open");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("type-details-modal").is_none(), "escape closes type details modal");
+    assert!(cx.debug_bounds("schema-details").is_some(), "Project settings stay open underneath");
+
+    // Clicking the Groups row in the tree also opens the Type details modal.
+    click(cx, "tree-groups-character");
+    assert!(cx.debug_bounds("type-details-modal").is_some(), "groups row opens type details modal");
+    click(cx, "cancel-type");
+    assert!(cx.debug_bounds("type-details-modal").is_none(), "cancel closes type details modal");
+
+    // Clicking a field row in the tree opens the Field details modal.
+    click(cx, "tree-field-codex:character-summary");
+    assert!(cx.debug_bounds("field-editor-modal").is_some(), "field row opens field editor modal");
+
+    // Removing from inside the modal stacks a confirmation alert; canceling returns to the modal.
+    click(cx, "remove-editing-field");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("field-editor-modal").is_some(), "canceling impact alert keeps field modal open");
+
+    // Confirming removal closes both the alert and the buried field modal cleanly.
+    click(cx, "remove-editing-field");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("field-editor-modal").is_none(), "confirming removal closes field modal");
+    assert!(cx.debug_bounds("add-field-codex:character").is_some(), "Project settings stay open underneath");
+    let ty = Project::open(&root).unwrap().entity_type(&Slug::new("character").unwrap()).unwrap().clone();
+    assert!(!ty.fields.iter().any(|f| f.key == "summary"));
+}

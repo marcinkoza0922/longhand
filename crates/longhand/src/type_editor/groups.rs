@@ -36,8 +36,9 @@ impl TypeEditor {
         self.next_uid += 1;
         let value = def.as_ref().map(|g| g.name.clone()).unwrap_or_default();
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("Name").default_value(value));
-        let subscription = cx.subscribe(&name, |_, _, event: &InputEvent, cx| {
+        let subscription = cx.subscribe(&name, |this: &mut Self, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
+                this.error = None;
                 cx.notify();
             }
         });
@@ -76,6 +77,7 @@ impl TypeEditor {
         let row = self.build_group(None, window, cx);
         row.name.update(cx, |name, cx| name.focus(window, cx));
         self.groups.push(row);
+        self.error = None;
         cx.notify();
     }
 
@@ -85,11 +87,13 @@ impl TypeEditor {
             let row = self.build_group(Some(def), window, cx);
             self.groups.push(row);
         }
+        self.error = None;
         cx.notify();
     }
 
     pub(super) fn remove_group(&mut self, uid: usize, cx: &mut Context<Self>) {
         self.groups.retain(|r| r.uid != uid);
+        self.error = None;
         cx.notify();
     }
 
@@ -98,15 +102,8 @@ impl TypeEditor {
         let Some(ix) = self.groups.iter().position(|r| r.uid == uid) else { return };
         let Some(to) = ix.checked_add_signed(by).filter(|to| *to < self.groups.len()) else { return };
         self.groups.swap(ix, to);
+        self.error = None;
         cx.notify();
-    }
-
-    pub(super) fn group_names(&self, cx: &App) -> Vec<String> {
-        self.groups
-            .iter()
-            .map(|r| r.name.read(cx).value().trim().to_owned())
-            .filter(|s| !s.is_empty())
-            .collect()
     }
 
     #[cfg(test)]

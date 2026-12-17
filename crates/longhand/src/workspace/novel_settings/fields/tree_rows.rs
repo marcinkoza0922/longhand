@@ -115,20 +115,19 @@ impl Page {
             .into_any_element()
     }
 
-    #[expect(clippy::too_many_arguments, reason = "field tree row builder")]
     pub(super) fn field_row(
         &self,
         id: &str,
         indent: Pixels,
         label: &str,
         kind: &str,
-        selected: bool,
-        is_new: bool,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         theme: &component::Theme,
     ) -> AnyElement {
+        let selector = id.to_owned();
         h_flex()
             .id(SharedString::from(id.to_owned()))
+            .debug_selector(move || selector)
             .pl(indent)
             .pr_2()
             .py_0p5()
@@ -136,15 +135,9 @@ impl Page {
             .gap_1p5()
             .rounded_sm()
             .cursor_pointer()
-            .when(selected, |row| row.bg(theme.list_active).font_semibold())
             .hover(|row| row.bg(theme.list_hover))
             .on_click(on_click)
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(if is_new { theme.blue } else { theme.muted_foreground })
-                    .child(if is_new { "+" } else { "•" }),
-            )
+            .child(div().text_xs().text_color(theme.muted_foreground).child("•"))
             .child(div().flex_1().min_w_0().text_xs().truncate().child(label.to_owned()))
             .child(div().flex_none().text_xs().text_color(theme.muted_foreground).child(kind.to_owned()))
             .into_any_element()

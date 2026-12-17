@@ -133,3 +133,32 @@ fn roman_numbers_apply_to_headings_and_only_new_binder_titles(cx: &mut TestAppCo
     assert_eq!(p.chapter_opening(chapters[0], None, false).unwrap().text, "I");
     assert_eq!(p.chapter_opening(chapters[1], None, false).unwrap().text, "II");
 }
+
+#[gpui::test]
+fn creating_and_editing_templates_open_modal_dialogs(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    ws.update_in(cx, |ws, w, cx| ws.open_novel_settings(Some("Templates"), None, w, cx));
+    cx.run_until_parked();
+
+    // Creating a template opens a modal; blank name stays open; Escape closes only the modal.
+    click(cx, "add-chapter-template");
+    assert!(cx.debug_bounds("template-editor-modal").is_some(), "add template opens in a modal");
+    click(cx, "save-template");
+    assert!(cx.debug_bounds("template-editor-modal").is_some(), "missing name keeps modal open");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("template-editor-modal").is_none(), "escape closes template modal");
+    assert!(cx.debug_bounds("add-chapter-template").is_some(), "Project settings stay open underneath");
+
+    // Editing an existing template opens the modal and saves cleanly.
+    click(cx, "chapter-edit-default");
+    assert!(cx.debug_bounds("template-editor-modal").is_some(), "edit template opens in a modal");
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("Standard");
+    cx.run_until_parked();
+    click(cx, "save-template");
+    assert!(cx.debug_bounds("template-editor-modal").is_none(), "save closes template modal");
+    assert!(cx.debug_bounds("add-chapter-template").is_some(), "Project settings stay open underneath");
+    let p = Project::open(&root).unwrap();
+    assert_eq!(p.templates(Kind::Chapter, None)[0].name, "Standard");
+}

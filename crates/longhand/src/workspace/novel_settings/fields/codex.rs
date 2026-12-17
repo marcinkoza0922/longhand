@@ -1,9 +1,13 @@
 //! Right-pane editors for the Codex root and individual Codex entity types
 //! (type details, groups, ID changes, deletion and live sheet preview).
 
+use std::cell::Cell;
+
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
+use longhand_core::entity::EntityType;
 use longhand_core::{Project, Slug};
 
 use super::{Page, SchemaNode, preview};
@@ -15,31 +19,81 @@ impl Page {
         let Some(id) = self.codex_id() else { return };
         let Some(ty) = ws.read(cx).project.entity_type(&id).cloned() else { return };
         let usage = ws.read(cx).type_usage(&id);
+        let title = format!("Type details — {}", ty.name);
         let editor = cx.new(|cx| TypeEditor::new(id.clone(), ty.clone(), usage, window, cx));
-        let sub = cx.observe(&editor, |_, _, cx| cx.notify());
-        editor.update(cx, |e, cx| e.focus(window, cx));
-        self.details = Some((id, ty, editor, sub));
-        self.editing = None;
+        let page = cx.entity().downgrade();
+        let first = Cell::new(true);
         self.error = None;
-        cx.notify();
+        window.open_dialog(cx, move |dialog, window, cx| {
+            if first.replace(false) {
+                editor.update(cx, |e, cx| e.focus(window, cx));
+            }
+            let max_h = (window.viewport_size().height * 0.72).min(px(560.));
+            let (page_ok, editor_ok, id_ok, before_ok) = (page.clone(), editor.clone(), id.clone(), ty.clone());
+            dialog
+                .title(title.clone())
+                .w(px(560.))
+                .child(
+                    div()
+                        .id("type-details-scroll")
+                        .debug_selector(|| "type-details-modal".into())
+                        .max_h(max_h)
+                        .overflow_y_scroll()
+                        .child(editor.clone()),
+                )
+                .footer(
+                    DialogFooter::new()
+                        .child(
+                            DialogClose::new()
+                                .trigger(|button| button.debug_selector(|| "cancel-type".into()).label("Cancel")),
+                        )
+                        .child(
+                            DialogAction::new().child(
+                                Button::new("save-type")
+                                    .debug_selector(|| "save-type".into())
+                                    .primary()
+                                    .label("Save type"),
+                            ),
+                        ),
+                )
+                .on_ok(move |_, window, cx| {
+                    let next = match editor_ok.read(cx).entity_type(cx) {
+                        Ok(next) => next,
+                        Err(e) => {
+                            editor_ok.update(cx, |ed, cx| ed.set_error(Some(e), cx));
+                            return false;
+                        }
+                    };
+                    match page_ok.update(cx, |page, cx| page.save_details(&id_ok, &before_ok, next, window, cx)) {
+                        Ok(Ok(())) => true,
+                        Ok(Err(e)) => {
+                            editor_ok.update(cx, |ed, cx| ed.set_error(Some(e), cx));
+                            false
+                        }
+                        Err(_) => true,
+                    }
+                })
+        });
     }
 
-    fn save_details(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Result<(), String> {
-        let Some((id, before, editor, _)) = &self.details else {
-            return Ok(());
-        };
-        let id = id.clone();
-        let before = before.clone();
-        let ty = editor.read(cx).entity_type(cx)?;
+    fn save_details(
+        &mut self,
+        id: &Slug,
+        before: &EntityType,
+        ty: EntityType,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
         let ws = self.workspace.upgrade().ok_or("Project closed.")?;
         ws.update(cx, |ws, cx| {
-            if ws.project.entity_type(&id) != Some(&before) {
+            if ws.project.entity_type(id) != Some(before) {
                 return Err("This type changed. Cancel and reopen it.".into());
             }
             ws.save_both(cx)?;
-            ws.save_schema(&id, ty, window, cx)
+            ws.save_schema(id, ty, window, cx)
         })?;
-        self.details = None;
+        self.error = None;
+        cx.notify();
         Ok(())
     }
 
@@ -144,7 +198,7 @@ impl Page {
             .child(header)
             .child(intro)
             .child(list)
-            .child(preview::codex_root_preview(self, p, cx))
+            .child(preview::codex_root_preview(p, cx))
     }
 
     pub(super) fn render_codex_type(&self, id: &Slug, p: &Project, cx: &Context<Self>) -> Div {
@@ -155,70 +209,6 @@ impl Page {
         };
         let target = format!("codex:{id}");
         let fields = self.definitions_for(&target, p);
-
-        if let Some((active, _, editor, _)) = &self.details
-            && active == id
-        {
-            let id_del = id.clone();
-            let id_cid = id.clone();
-            return v_flex()
-                .gap_3()
-                .child(editor.clone())
-                .child(
-                    h_flex()
-                        .gap_2()
-                        .flex_wrap()
-                        .child(
-                            Button::new("save-type")
-                                .debug_selector(|| "save-type".into())
-                                .small()
-                                .primary()
-                                .label("Save type")
-                                .on_click(cx.listener(|this, _, w, cx| {
-                                    this.error = this.save_details(w, cx).err();
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            Button::new("cancel-type")
-                                .small()
-                                .outline()
-                                .label("Cancel")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.details = None;
-                                    this.error = None;
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            Button::new("change-type-id")
-                                .small()
-                                .outline()
-                                .label("Change ID…")
-                                .on_click(cx.listener(move |this, _, w, cx| {
-                                    if let Some(ws) = this.workspace.upgrade() {
-                                        ws.update(cx, |ws, cx| ws.change_entity_type_id(id_cid.clone(), w, cx));
-                                    }
-                                })),
-                        )
-                        .child(
-                            Button::new(SharedString::from(format!("delete-type-{id}")))
-                                .debug_selector({
-                                    let sel = format!("delete-type-{id}");
-                                    move || sel
-                                })
-                                .small()
-                                .outline()
-                                .label("Delete type…")
-                                .on_click(cx.listener(move |this, _, w, cx| {
-                                    if let Some(ws) = this.workspace.upgrade() {
-                                        ws.update(cx, |ws, cx| ws.delete_entity_type(id_del.clone(), w, cx));
-                                    }
-                                })),
-                        ),
-                )
-                .child(preview::codex_type_preview(self, id, ty, &fields, None, cx));
-        }
 
         let entries = p.entities_of(id).len();
         let usage = match entries {
@@ -291,6 +281,6 @@ impl Page {
             .child(header)
             .child(div().text_xs().text_color(theme.muted_foreground).child(groups_summary))
             .child(self.render_field_list(target, format!("{} fields", ty.name), p, cx))
-            .child(preview::codex_type_preview(self, id, ty, &fields, None, cx))
+            .child(preview::codex_type_preview(ty, &fields, cx))
     }
 }

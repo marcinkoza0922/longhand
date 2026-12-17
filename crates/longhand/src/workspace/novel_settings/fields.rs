@@ -11,19 +11,17 @@ use longhand_core::fields::Field;
 use longhand_core::{Project, Slug};
 
 use super::super::Workspace;
-use crate::type_editor::TypeEditor;
 use crate::workspace::{Doc, doc::NoteDoc};
 
 mod codex;
 mod editor;
+mod field_dialog;
 mod level;
 mod list;
 mod preview;
 mod project;
 mod tree;
 mod tree_rows;
-
-use editor::Edit;
 
 /// What is selected in the left-hand schema tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,10 +68,6 @@ pub(in crate::workspace) struct Page {
     expanded_types: HashSet<String>,
     /// Live name input for the currently selected Project level.
     level_name: Option<(Slug, Entity<InputState>, Subscription)>,
-    /// Active Codex type details editor (`TypeEditor`).
-    details: Option<(Slug, EntityType, Entity<TypeEditor>, Subscription)>,
-    /// Active field editor (adding or editing a field on the selected target).
-    editing: Option<Edit>,
     error: Option<String>,
 }
 
@@ -85,8 +79,6 @@ impl Page {
             collapsed: HashSet::new(),
             expanded_types: HashSet::new(),
             level_name: None,
-            details: None,
-            editing: None,
             error: None,
         }
     }
@@ -98,8 +90,6 @@ impl Page {
         }
         self.node = next;
         self.level_name = None;
-        self.editing = None;
-        self.details = None;
         self.error = None;
         cx.notify();
     }
@@ -112,8 +102,6 @@ impl Page {
             self.level_name = None;
         }
         self.node = node;
-        self.editing = None;
-        self.details = None;
         self.error = None;
         cx.notify();
     }
@@ -133,11 +121,6 @@ impl Page {
         {
             self.node = SchemaNode::Level(new.clone());
             self.level_name = None;
-            if let Some(edit) = &mut self.editing
-                && edit.target == format!("level:{old}")
-            {
-                edit.target = format!("level:{new}");
-            }
         }
         self.error = None;
         cx.notify();
@@ -147,8 +130,6 @@ impl Page {
         if self.node == SchemaNode::CodexType(old.clone()) {
             self.node = SchemaNode::CodexType(new.clone());
             self.expanded_types.insert(format!("codex:{new}"));
-            self.details = None;
-            self.editing = None;
         }
         cx.notify();
     }
@@ -164,8 +145,6 @@ impl Page {
             if let SchemaNode::CodexType(next) = &self.node {
                 self.expanded_types.insert(format!("codex:{next}"));
             }
-            self.details = None;
-            self.editing = None;
         }
         self.error = None;
         cx.notify();
@@ -235,26 +214,6 @@ impl Page {
         fallback.to_owned()
     }
 
-    /// Live Codex type snapshot `(name, plural, icon, groups)` including unsaved edits in `TypeEditor`.
-    pub(super) fn live_type_snapshot(
-        &self,
-        id: &Slug,
-        ty: &EntityType,
-        cx: &App,
-    ) -> (String, String, Option<String>, Vec<String>) {
-        if let Some((active, _, editor, _)) = &self.details
-            && active == id
-        {
-            return editor.read(cx).preview_snapshot(cx);
-        }
-        (
-            ty.name.clone(),
-            ty.plural.to_string(),
-            ty.icon.clone(),
-            ty.groups.iter().map(|g| g.name.clone()).collect(),
-        )
-    }
-
     /// Toggle collapse/expand on a tree row.
     pub(super) fn toggle_tree(&mut self, key: String, is_codex_type: bool, cx: &mut Context<Self>) {
         if is_codex_type {
@@ -291,12 +250,9 @@ impl Render for Page {
                 SchemaNode::Level(_) => {
                     self.node = SchemaNode::Project;
                     self.level_name = None;
-                    self.editing = None;
                 }
                 SchemaNode::CodexType(_) => {
                     self.node = SchemaNode::Codex;
-                    self.details = None;
-                    self.editing = None;
                 }
                 SchemaNode::Project | SchemaNode::Scene | SchemaNode::MissingLevel(_) | SchemaNode::Codex => {}
             }
@@ -310,17 +266,13 @@ impl Render for Page {
 
         let p = &ws.read(cx).project;
         let tree = self.render_tree(p, cx);
-        let detail = if let Some(edit) = &self.editing {
-            self.render_field_editor(edit, p, cx)
-        } else {
-            match self.node.clone() {
-                SchemaNode::Project => self.render_project_root(p, cx),
-                SchemaNode::Level(id) => self.render_level_detail(&id, p, cx),
-                SchemaNode::Scene => self.render_scene_detail(p, cx),
-                SchemaNode::MissingLevel(target) => self.render_missing_detail(&target, p, cx),
-                SchemaNode::Codex => self.render_codex_root(p, cx),
-                SchemaNode::CodexType(id) => self.render_codex_type(&id, p, cx),
-            }
+        let detail = match self.node.clone() {
+            SchemaNode::Project => self.render_project_root(p, cx),
+            SchemaNode::Level(id) => self.render_level_detail(&id, p, cx),
+            SchemaNode::Scene => self.render_scene_detail(p, cx),
+            SchemaNode::MissingLevel(target) => self.render_missing_detail(&target, p, cx),
+            SchemaNode::Codex => self.render_codex_root(p, cx),
+            SchemaNode::CodexType(id) => self.render_codex_type(&id, p, cx),
         };
         let error = self.error.clone().map(|e| {
             div()
