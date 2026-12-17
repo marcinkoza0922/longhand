@@ -16,12 +16,21 @@ pub struct EntityCard {
     pub id: Slug,
     pub name: String,
     pub type_id: Slug,
-    /// The type's display name ("Character").
+    /// Ancestor type IDs (parent, grandparent, …) for subtype matching.
+    pub ancestor_types: Vec<Slug>,
+    /// The type's display name ("Character" or "Character › Main").
     pub type_name: String,
     pub aliases: Vec<String>,
     /// The `summary` field if set, else the first paragraph of the sheet's
     /// prose, trimmed to a few sentences. May be empty.
     pub summary: String,
+}
+
+impl EntityCard {
+    /// Whether this entity's type is `target` or a subtype of `target`.
+    pub fn matches_type(&self, target: &Slug) -> bool {
+        &self.type_id == target || self.ancestor_types.iter().any(|a| a == target)
+    }
 }
 
 /// All entities, by id, and the types there are.
@@ -57,7 +66,11 @@ pub fn cards(project: &Project) -> Cards {
     let mut out = BTreeMap::new();
     for (id, entity) in project.entities() {
         let meta = entity.meta();
-        let type_name = project.entity_type(&meta.kind).map(|t| t.name.clone()).unwrap_or_else(|| meta.kind.to_string());
+        let type_name = project
+            .entity_type(&meta.kind)
+            .map(|_| project.entity_type_breadcrumb(&meta.kind))
+            .unwrap_or_else(|| meta.kind.to_string());
+        let ancestor_types = project.entity_type_ancestors(&meta.kind);
         let summary = meta
             .extra
             .get("summary")
@@ -72,6 +85,7 @@ pub fn cards(project: &Project) -> Cards {
                 id: id.clone(),
                 name: meta.name.clone(),
                 type_id: meta.kind.clone(),
+                ancestor_types,
                 type_name,
                 aliases: meta.aliases.clone(),
                 summary,

@@ -1,8 +1,7 @@
 ---
 id: admiral-hale
-type: character
+type: character-main
 name: Admiral Hale
 aliases: [the Admiral, Hale]
-group: main
 role: antagonist
 ---

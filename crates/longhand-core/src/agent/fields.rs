@@ -131,7 +131,7 @@ impl Project {
             )));
         };
         if let Some(to) = &def.to
-            && to != &kind
+            && !self.entity_type_is_or_subtype_of(&kind, to)
         {
             return Err(FieldError::Invalid(format!("{key} takes {to} ids, but {id} is a {kind}")));
         }

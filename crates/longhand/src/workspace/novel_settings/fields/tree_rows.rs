@@ -70,6 +70,7 @@ impl Page {
         badge: Option<&str>,
         icon_path: SharedString,
         color: Hsla,
+        expandable: bool,
         expanded: bool,
         selected: bool,
         action: Option<Button>,
@@ -80,6 +81,20 @@ impl Page {
         let theme = cx.theme();
         let indent = depth_px(8., depth, 14.);
         let chevron = if expanded { IconName::ChevronDown } else { IconName::ChevronRight };
+        let toggle = if expandable {
+            let toggle_sel = format!("tree-toggle-{key}");
+            div()
+                .id(SharedString::from(toggle_sel.clone()))
+                .debug_selector(move || toggle_sel)
+                .p_0p5()
+                .rounded_sm()
+                .hover(|d| d.bg(theme.secondary))
+                .child(Icon::new(chevron).xsmall().text_color(theme.muted_foreground))
+                .on_click(on_toggle)
+                .into_any_element()
+        } else {
+            div().w(px(16.)).flex_none().into_any_element()
+        };
         h_flex()
             .id(SharedString::from(format!("tree-node-{key}")))
             .debug_selector(move || selector)
@@ -93,15 +108,7 @@ impl Page {
             .when(selected, |row| row.bg(theme.list_active).font_semibold())
             .hover(|row| row.bg(theme.list_hover))
             .on_click(on_select)
-            .child(
-                div()
-                    .id(SharedString::from(format!("tree-toggle-{key}")))
-                    .p_0p5()
-                    .rounded_sm()
-                    .hover(|d| d.bg(theme.secondary))
-                    .child(Icon::new(chevron).xsmall().text_color(theme.muted_foreground))
-                    .on_click(on_toggle),
-            )
+            .child(toggle)
             .child(Icon::empty().path(icon_path).xsmall().text_color(color))
             .child(div().flex_1().min_w_0().text_sm().truncate().child(label.to_owned()))
             .children(badge.map(|b| {

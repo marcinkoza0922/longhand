@@ -123,8 +123,6 @@ pub struct NoteMeta {
     pub codex_id: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub aliases: Vec<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub group: Option<String>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }
@@ -141,7 +139,6 @@ impl NoteMeta {
         let stand_in = || Slug::new("note").expect("a valid id");
         let mut meta = EntityMeta::new(stand_in(), self.kind().unwrap_or_else(stand_in), name);
         meta.aliases = self.aliases.clone();
-        meta.group = self.group.clone();
         meta.extra = self.extra.clone();
         meta
     }
@@ -154,7 +151,6 @@ impl NoteMeta {
             template: self.template.clone(),
             codex_id: self.codex_id.clone(),
             aliases: entity.aliases.clone(),
-            group: entity.group.clone(),
             extra,
         }
     }
@@ -174,7 +170,6 @@ impl NoteMeta {
     pub(crate) fn into_entity(self, id: Slug, kind: Slug, name: &str) -> EntityMeta {
         let mut meta = EntityMeta::new(id, kind, name);
         meta.aliases = self.aliases;
-        meta.group = self.group;
         for (key, value) in self.extra {
             let key = if RESERVED_KEYS.contains(&key.as_str()) { format!("note_{key}") } else { key };
             meta.extra.insert(key, value);

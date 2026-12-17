@@ -22,7 +22,7 @@ impl Project {
     /// record, if that was made against the file as it is now, so several
     /// writes in a row add up to one proposal.
     pub fn agent_upsert_entity(&mut self, agent: &Agent, input: EntityInput) -> Result<WriteOutcome> {
-        let ty = self.entity_type(&input.kind).ok_or_else(|| self.no_type_error(&input.kind))?.clone();
+        let ty = self.resolved_entity_type(&input.kind).ok_or_else(|| self.no_type_error(&input.kind))?;
         let Some(current) = input.id.as_ref().and_then(|id| self.entity(id)).cloned() else {
             return self.agent_create_entity(&ty, &input);
         };
@@ -206,12 +206,6 @@ impl Project {
                 name => meta.name = name.to_owned(),
             }
         }
-        match input.group.as_deref().map(str::trim) {
-            None => {}
-            Some("") => meta.group = None,
-            Some(group) if ty.group(group).is_some() => meta.group = Some(group.to_owned()),
-            Some(group) => errors.push(no_group(ty, group)),
-        }
         for (key, value) in &input.fields {
             match self.check_field(ty, &meta, key, value) {
                 Ok(value) => meta.set_field(key, value),
@@ -244,14 +238,6 @@ impl Project {
             }
         }
         Ok(doc)
-    }
-}
-
-fn no_group(ty: &EntityType, group: &str) -> String {
-    let groups: Vec<&str> = ty.groups.iter().map(|g| g.id.as_str()).collect();
-    match groups.as_slice() {
-        [] => format!("{} has no groups, so \"{group}\" can't be one", ty.name),
-        _ => format!("{} has no group \"{group}\"; its groups are: {}", ty.name, groups.join(", ")),
     }
 }
 

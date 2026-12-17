@@ -8,7 +8,7 @@ use longhand_core::levels::{Levels, MAX_LEVELS, PRESETS};
 use longhand_core::structure::schema::LevelChange;
 use longhand_core::{Project, Slug};
 
-use super::{Page, SchemaNode, preview};
+use super::{Page, SchemaNode};
 
 const NEW_UPPER: &[&str] = &["Part", "Book", "Act", "Section", "Volume"];
 const NEW_LOWEST: &[&str] = &["Chapter", "Episode", "Sequence", "Section"];
@@ -325,7 +325,6 @@ impl Page {
             .child(intro)
             .child(presets)
             .child(list)
-            .child(preview::project_binder_preview(self, p, None, false, cx))
     }
 }
 

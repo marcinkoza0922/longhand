@@ -7,11 +7,7 @@ Entity types are **user-defined templates**. A new project comes with
 # codex/types/character.toml
 name = "Character"
 plural = "characters"
-icon = "user"            # a Lucide icon name
-
-[[group]]                # optional; in the order the binder shows them
-id = "main"
-name = "Main"
+icon = "user"            # icon name
 
 [[field]]
 key = "aliases"
@@ -30,16 +26,23 @@ kind = "date"
 [[field]]
 key = "mentor"
 kind = "ref"
-to = "character"         # optional: the type a reference must point to
+to = "character"         # optional: the type (or its subtypes) a reference must point to
 # multiple = true        # a list of references (faction members)
+```
+
+```toml
+# codex/types/character-main.toml (a subtype)
+name = "Main"
+plural = "main-characters"
+parent = "character"
+# disabled_fields = ["born"]
 ```
 
 ```markdown
 ---
 id: mara-voss
-type: character
+type: character-main
 name: Mara Voss
-group: main              # optional: one of the type's groups
 aliases: [Mara, Miss Voss, the Voss girl]
 role: protagonist
 born: { at: "1158-11-02", calendar: calder }
@@ -49,17 +52,16 @@ provenance: human
 Free-form notes, history, voice, and so on.
 ```
 
-**Groups** (milestone 15) sort a type's entities in the binder; files don't
-move, and a group the type doesn't have is kept in the sheet
-([The Codex](../sections/codex.md#groups)).
+**Subtypes** inherit their parent's fields by default and can add their own or
+disable inherited ones ([The Codex](../sections/codex.md#subtypes)).
 
 **In the app** (milestone 3), an entity sheet opens in the editor area: a
-form with one control per type field (text, long text, number, a choice for
+form with one control per effective type field (text, long text, number, a choice for
 `enum`, a list of text boxes for `list`, a picker for `ref`, the `at` of a `date`),
 above the sheet's prose in the same prose editor as scenes. Fields a sheet
 has but its type doesn't are kept and shown read-only. [Schemas](../ui/novel-settings.md#the-pages)
-edits types, and the binder creates, renames,
-re-identifies and deletes entities and types. Changing an entity's id
+edits types (whose IDs derive automatically from their names), and the binder
+creates, renames, re-identifies and deletes entries. Changing an entity's id
 updates every reference to it: scene `pov` and `ref` fields of other
 entities (and, once they exist, events, facts and annotations). Deleting
 an entity leaves references to it in place and says how many there are.

@@ -44,28 +44,18 @@ pub fn list_entities(server: &mut Server, args: &Args) -> ToolResult {
     {
         return Err(format!("there's no entity type `{kind}`; the types are: {}", type_ids(project)));
     }
-    let group = args.str("group")?.map(str::trim).filter(|g| !g.is_empty());
-    if let Some(group) = group {
-        let ty = only.as_ref().and_then(|kind| project.entity_type(kind)).ok_or("to list a `group`, give its `type`")?;
-        if ty.group(group).is_none() {
-            let groups: Vec<String> = ty.groups.iter().map(|g| format!("`{}`", g.id)).collect();
-            let groups = if groups.is_empty() { "it has none".to_owned() } else { groups.join(", ") };
-            return Err(format!("{} has no group `{group}`; its groups: {groups}", ty.name));
-        }
-    }
     let mut out = String::new();
     let mut total = 0;
     for (kind, ty) in project.entity_types() {
-        if only.as_ref().is_some_and(|o| o != kind) {
+        if only.as_ref().is_some_and(|o| !project.entity_type_is_or_subtype_of(kind, o)) {
             continue;
         }
-        let mut entities = project.entities_of(kind);
-        entities.retain(|e| group.is_none() || e.meta().group.as_deref() == group);
+        let entities = project.entities_of(kind);
         total += entities.len();
-        if entities.is_empty() && only.is_none() {
+        if entities.is_empty() && only.as_ref() != Some(kind) {
             continue;
         }
-        writeln!(out, "## {} (type `{kind}`)\n", ty.name).ok();
+        writeln!(out, "## {} (type `{kind}`)\n", project.entity_type_breadcrumb(kind)).ok();
         if entities.is_empty() {
             out.push_str("None yet.\n");
         }
@@ -74,9 +64,6 @@ pub fn list_entities(server: &mut Server, args: &Args) -> ToolResult {
             write!(out, "- `{}`: {}", meta.id, meta.name).ok();
             if !meta.aliases.is_empty() {
                 write!(out, " (aliases: {})", meta.aliases.join(", ")).ok();
-            }
-            if let Some(group) = ty.group_of(meta) {
-                write!(out, "; group `{}`", group.id).ok();
             }
             write!(out, "; provenance `{}`", provenance_key(meta.provenance)).ok();
             if let Some(stale) = project.staleness(&RecordRef::Entity(meta.id.clone())) {
@@ -89,6 +76,7 @@ pub fn list_entities(server: &mut Server, args: &Args) -> ToolResult {
             out.push('\n');
         }
         out.push('\n');
+        let _ = ty;
     }
     let header = match total {
         0 => "No entities yet. Create them with upsert_entity.\n".to_owned(),
@@ -102,8 +90,8 @@ pub fn read_entity(server: &mut Server, args: &Args) -> ToolResult {
     let project = &server.project;
     let entity = find_entity(project, &id)?;
     let meta = entity.meta();
-    let ty = project.entity_type(&meta.kind);
-    let type_name = ty.map_or(meta.kind.as_str(), |t| t.name.as_str()).to_lowercase();
+    let ty = project.resolved_entity_type(&meta.kind);
+    let type_name = ty.as_ref().map_or(meta.kind.as_str(), |t| t.name.as_str()).to_lowercase();
     let mut out = format!("# {} (`{id}`), {}\n\n", meta.name, article(&type_name));
     if let Some(path) = project.entity_path(&id) {
         writeln!(out, "File: {}", relative(project, &path)).ok();
@@ -138,9 +126,8 @@ pub fn read_entity(server: &mut Server, args: &Args) -> ToolResult {
 
     match ty {
         Some(ty) => {
-            if !ty.groups.is_empty() {
-                let groups: Vec<String> = ty.groups.iter().map(|g| format!("`{}` ({})", g.id, g.name)).collect();
-                writeln!(out, "\nGroups of type `{}`: {}.", meta.kind, groups.join(", ")).ok();
+            if let Some(parent) = &ty.parent {
+                writeln!(out, "\nSubtype of `{parent}`.").ok();
             }
             writeln!(out, "\n## Fields of type `{}`\n", meta.kind).ok();
             if ty.fields.is_empty() {

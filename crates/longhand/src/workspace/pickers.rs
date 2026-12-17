@@ -140,7 +140,6 @@ impl Workspace {
                     BinderRef::Research(path) if self.exists(&target) => PickerItem::new(path.clone()).detail("Research"),
                     BinderRef::Note(path) if self.exists(&target) => note_item(path),
                     BinderRef::Group(_)
-                    | BinderRef::EntityGroup { .. }
                     | BinderRef::Story
                     | BinderRef::Finding(_)
                     | BinderRef::Calendar(_)
@@ -267,7 +266,7 @@ impl Workspace {
             BinderRef::Section(id) => self.project.structure.section(id).map(|c| c.title.clone()),
             BinderRef::Entity(id) => self.project.entity(id).map(|e| e.meta().name.clone()),
             BinderRef::EntityType(id) => self.project.entity_type(id).map(|t| format!("{} (type)", t.name)),
-            BinderRef::Group(_) | BinderRef::EntityGroup { .. } => None,
+            BinderRef::Group(_) => None,
             BinderRef::Story => Some(StoryView::DOCUMENT.to_owned()),
             BinderRef::View(view) => Some(view.path()),
             BinderRef::Editorial(view) => Some(view.label().to_owned()),

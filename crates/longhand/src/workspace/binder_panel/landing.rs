@@ -29,8 +29,8 @@ pub(in crate::workspace) enum Landing {
     Beside { section: Slug, after: bool },
     /// A section, at the end of what is in another.
     Into(Slug),
-    /// An entry, in a group of its type or in none.
-    Group(Option<Slug>),
+    /// An entry, moved to another Codex type or subtype.
+    EntityType(Slug),
     /// A note or a folder, in a folder or at the top of Notes.
     Folder(Option<NotePath>),
 }
@@ -146,30 +146,35 @@ impl Workspace {
     }
 
     fn entity_landing(&self, entity: &Slug, at: BinderRef) -> Option<Marked> {
-        let of = |id: &Slug| {
-            let meta = self.project.entity(id)?.meta();
-            let group = self.project.entity_type(&meta.kind)?.group_of(meta).map(|group| group.id.clone());
-            Some((meta.kind.clone(), group))
+        let current = self.project.entity(entity)?.meta().kind.clone();
+        let target = match at {
+            BinderRef::EntityType(kind) => kind,
+            BinderRef::Entity(other) => self.project.entity(&other)?.meta().kind.clone(),
+            BinderRef::Group(_)
+            | BinderRef::Section(_)
+            | BinderRef::Scene(_)
+            | BinderRef::Story
+            | BinderRef::View(_)
+            | BinderRef::Manuscript(_)
+            | BinderRef::Editorial(_)
+            | BinderRef::Calendar(_)
+            | BinderRef::Event(_)
+            | BinderRef::Fact(_)
+            | BinderRef::Thread(_)
+            | BinderRef::Finding(_)
+            | BinderRef::Manual
+            | BinderRef::Settings
+            | BinderRef::Import
+            | BinderRef::Note(_)
+            | BinderRef::NoteFolder(_)
+            | BinderRef::Research(_)
+            | BinderRef::ResearchFolder(_) => return None,
         };
-        let (kind, group) = of(entity)?;
-        // On another entry: in the group that one is in.
-        let (onto, into) = if let BinderRef::EntityGroup { kind, group } = at {
-            (kind, Some(group))
-        } else if let BinderRef::EntityType(kind) = at {
-            (kind, None)
-        } else if let BinderRef::Entity(other) = at {
-            of(&other)?
-        } else {
-            return None;
-        };
-        if onto != kind || into == group {
+        if target == current {
             return None;
         }
-        let row = match &into {
-            Some(group) => BinderRef::EntityGroup { kind, group: group.clone() },
-            None => BinderRef::EntityType(kind),
-        };
-        Some((Landing::Group(into), row.id(), Mark::Into))
+        let row = BinderRef::EntityType(target.clone());
+        Some((Landing::EntityType(target), row.id(), Mark::Into))
     }
 
     fn note_landing(&self, path: &NotePath, at: Option<BinderRef>, over: &Over) -> Option<Marked> {
@@ -200,7 +205,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         match (item, &landing) {
-            (BinderRef::Entity(entity), Landing::Group(group)) => return self.move_to_group(entity, group.clone(), cx),
+            (BinderRef::Entity(entity), Landing::EntityType(kind)) => {
+                return self.move_to_type(entity, kind.clone(), window, cx);
+            }
             (BinderRef::Note(path) | BinderRef::NoteFolder(path), Landing::Folder(folder)) => {
                 return self.move_note_into(path, folder.as_ref(), cx);
             }

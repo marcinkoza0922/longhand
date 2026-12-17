@@ -32,9 +32,9 @@ macro_rules! sample {
 const FILES: &[(&str, &str)] = &[
     sample!("annotations/untitled-scene.jsonl"),
     sample!("codex/calendars/calder.toml"),
-    sample!("codex/characters/admiral-hale.md"),
-    sample!("codex/characters/mara-voss.md"),
-    sample!("codex/characters/tobin-hale.md"),
+    sample!("codex/main-characters/admiral-hale.md"),
+    sample!("codex/main-characters/mara-voss.md"),
+    sample!("codex/supporting-characters/tobin-hale.md"),
     sample!("codex/factions/the-tide-guild.md"),
     sample!("codex/locations/dockside.md"),
     sample!("findings/how-tobin-knew-her.toml"),

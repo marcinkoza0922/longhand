@@ -59,6 +59,7 @@ fn card(id: &str, name: &str, type_name: &str, aliases: &[&str], summary: &str) 
         id: slug(id),
         name: name.into(),
         type_id: slug(&type_name.to_lowercase()),
+        ancestor_types: Vec::new(),
         type_name: type_name.into(),
         aliases: aliases.iter().map(|a| a.to_string()).collect(),
         summary: summary.into(),

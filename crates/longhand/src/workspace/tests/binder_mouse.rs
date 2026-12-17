@@ -50,8 +50,8 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
     std::fs::write(root.join("manuscript/structure.toml"), structure).unwrap();
     let mut project = Project::open(&root).unwrap();
     assert!(project.problems.is_empty(), "{:?}", project.problems);
-    project.create_entity_in(&slug("character"), Some(&slug("main")), "Mara").unwrap();
-    project.create_entity_in(&slug("character"), Some(&slug("minor")), "Tobin").unwrap();
+    project.create_entity(&slug("character-main"), "Mara").unwrap();
+    project.create_entity(&slug("character-minor"), "Tobin").unwrap();
     let folder = project.create_note_folder(None, "Act two").unwrap();
     project.create_note(Some(&folder), "Flood", None).unwrap();
     project.create_note(None, "Ideas", None).unwrap();
@@ -294,21 +294,21 @@ fn with_a_filter_rows_are_only_dropped_into_others(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn entries_and_notes_are_dragged_into_groups_and_folders(cx: &mut TestAppContext) {
+fn entries_and_notes_are_dragged_into_types_and_folders(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     expand(&workspace, "type:character", cx);
-    let group = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
-        workspace.read_with(cx, |ws, _| ws.project.entity(&slug("mara")).unwrap().meta().group.clone())
+    let kind = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
+        workspace.read_with(cx, |ws, _| ws.project.entity(&slug("mara")).unwrap().meta().kind.clone())
     };
-    // On an entry of the group, as on the group's own row.
+    // On an entry of a subtype, as on the subtype's own row.
     drag_and_drop("entity:mara", "entity:tobin", 0.5, cx);
-    assert_eq!(group(&workspace, cx).as_deref(), Some("minor"));
-    drag_and_drop("entity:mara", "entity-group:character/main", 0.5, cx);
-    assert_eq!(group(&workspace, cx).as_deref(), Some("main"));
+    assert_eq!(kind(&workspace, cx), slug("character-minor"));
+    drag_and_drop("entity:mara", "type:character-main", 0.5, cx);
+    assert_eq!(kind(&workspace, cx), slug("character-main"));
     drag_and_drop("entity:mara", "type:character", 0.5, cx);
-    assert_eq!(group(&workspace, cx), None);
+    assert_eq!(kind(&workspace, cx), slug("character"));
     drag_and_drop("entity:mara", "type:location", 0.5, cx);
-    assert_eq!(group(&workspace, cx), None, "another type's row takes nothing");
+    assert_eq!(kind(&workspace, cx), slug("location"));
 
     drag_and_drop("note:Ideas.md", "note-folder:Act two", 0.5, cx);
     assert!(root.join("notes/Act two/Ideas.md").is_file());
@@ -372,14 +372,14 @@ fn the_plus_of_a_row_adds_to_that_row(cx: &mut TestAppContext) {
     let made = "one() one/alpha(a1 a2) one/beta(b1 untitled-scene) one/chapter-4(untitled-scene-2) two() two/gamma(c1)";
     assert_eq!(manuscript(&workspace, cx), made);
 
-    // A group of a type: an entry in it.
+    // A subtype of a type: an entry in it.
     expand(&workspace, "type:character", cx);
-    add_to("entity-group:character/minor", cx);
+    add_to("type:character-minor", cx);
     cx.simulate_input("Hale");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     workspace.read_with(cx, |ws, _| {
-        assert_eq!(ws.project.entity(&slug("hale")).unwrap().meta().group.as_deref(), Some("minor"));
+        assert_eq!(ws.project.entity(&slug("hale")).unwrap().meta().kind, slug("character-minor"));
     });
 
     // A folder: a menu, since there is a choice.
@@ -421,7 +421,6 @@ fn check_entry(ws: &Entity<Workspace>, id: &str, kind: &str, cx: &mut VisualTest
         let id = slug(id);
         let meta = ws.project.entity(&id).unwrap_or_else(|| panic!("missing {id}, {:?}", ws.notice)).meta();
         assert_eq!(meta.kind, slug(kind));
-        assert!(meta.group.is_none());
         assert_eq!(ws.pane.target(), Some(&BinderRef::Entity(id)));
         assert!(ws.prose_editor(cx).unwrap().read(cx).text_focused(window, cx));
     });
@@ -431,7 +430,7 @@ fn check_entry(ws: &Entity<Workspace>, id: &str, kind: &str, cx: &mut VisualTest
 fn codex_plus_offers_all_types_and_calendar_whatever_is_open(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = setup(cx);
     expand(&ws, "type:character", cx);
-    add_to("entity-group:character/minor", cx);
+    add_to("type:character-minor", cx);
     answer("Fox", cx);
     add_to("group:codex", cx);
     let choices = rows(cx);
@@ -484,7 +483,11 @@ fn codex_context_menu_starts_the_same_picker_in_a_blank_novel(cx: &mut TestAppCo
     assert!(cx.debug_bounds("menu-item-New calendar…").is_none());
     assert!(cx.debug_bounds("menu-item-Show empty types").is_some());
     click("menu-item-New entry…", cx);
-    assert_eq!(rows(cx), ["Character", "Concept", "Faction", "Item", "Location", "Calendar"]);
+    let expected = [
+        "Character", "Concept", "Faction", "Item", "Location",
+        "Character › Main", "Character › Minor", "Character › Supporting", "Calendar",
+    ];
+    assert_eq!(rows(cx), expected);
     click("picker-create", cx);
     answer("Spell", cx);
     answer("The Fog", cx);

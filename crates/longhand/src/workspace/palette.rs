@@ -131,7 +131,7 @@ impl Workspace {
             "workspace::ChangeItemId" => {
                 let has_id = |item: &BinderRef| {
                     self.can_be_renamed(item)
-                        && !matches!(item, BinderRef::Note(_) | BinderRef::NoteFolder(_) | BinderRef::EntityGroup { .. })
+                        && !matches!(item, BinderRef::Note(_) | BinderRef::NoteFolder(_) | BinderRef::EntityType(_))
                 };
                 (target().is_some_and(|item| has_id(&item)), "on an item with an ID")
             }
@@ -235,8 +235,7 @@ impl Workspace {
     }
 
     pub(super) fn can_delete(&self, item: &BinderRef) -> bool {
-        matches!(item, BinderRef::Finding(_))
-            || (self.can_be_renamed(item) && !matches!(item, BinderRef::EntityGroup { .. }))
+        matches!(item, BinderRef::Finding(_)) || self.can_be_renamed(item)
     }
 
     /// Whether an item of the binder is the writer's, with a name to change
@@ -247,7 +246,6 @@ impl Workspace {
             | BinderRef::Section(_)
             | BinderRef::Entity(_)
             | BinderRef::EntityType(_)
-            | BinderRef::EntityGroup { .. }
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
             | BinderRef::Thread(_)

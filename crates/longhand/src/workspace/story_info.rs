@@ -64,7 +64,6 @@ impl Workspace {
         match self.inspected()? {
             BinderRef::Scene(id) => Some(id),
             BinderRef::Group(_)
-            | BinderRef::EntityGroup { .. }
             | BinderRef::Section(_)
             | BinderRef::EntityType(_)
             | BinderRef::Entity(_)
@@ -224,7 +223,6 @@ impl Workspace {
                 )
             }
             BinderRef::Group(_)
-            | BinderRef::EntityGroup { .. }
             | BinderRef::Section(_)
             | BinderRef::Scene(_)
             | BinderRef::EntityType(_)
@@ -451,7 +449,6 @@ pub(super) fn record_ref(item: &BinderRef) -> Option<RecordRef> {
         BinderRef::Fact(id) => RecordRef::Fact(id.clone()),
         BinderRef::Thread(id) => RecordRef::Thread(id.clone()),
         BinderRef::Group(_)
-        | BinderRef::EntityGroup { .. }
         | BinderRef::Section(_)
         | BinderRef::Scene(_)
         | BinderRef::EntityType(_)

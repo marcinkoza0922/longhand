@@ -309,23 +309,18 @@ fn proposing_again_replaces_and_builds_on_the_earlier_proposal() {
 }
 
 #[test]
-fn groups_are_the_types() {
+fn subtypes_inherit_parent_fields_for_agents() {
     let (_dir, mut project) = project();
-    let grouped = |id: Option<&str>, name: Option<&str>, group: &str| EntityInput {
-        group: Some(group.into()),
-        ..input("character", id, name, json!({}))
-    };
-    let unknown = message(project.agent_upsert_entity(&claude(), grouped(None, Some("Reyes"), "extras")));
-    assert!(unknown.contains("main, supporting, minor"), "{unknown}");
-    project.agent_upsert_entity(&claude(), grouped(None, Some("Reyes"), "minor")).unwrap();
-    let group = |project: &Project| project.entity(&slug("reyes")).unwrap().meta().group.clone();
-    assert_eq!(group(&project).as_deref(), Some("minor"));
-    // Not given, it stays; empty takes it out.
-    project.agent_upsert_entity(&claude(), input("character", Some("reyes"), Some("Captain Reyes"), json!({}))).unwrap();
-    assert_eq!(group(&project).as_deref(), Some("minor"));
-    project.agent_upsert_entity(&claude(), grouped(Some("reyes"), None, "")).unwrap();
-    assert_eq!(group(&project), None);
-
-    let no_groups = EntityInput { group: Some("main".into()), ..input("item", None, Some("Compass"), json!({})) };
-    assert!(message(project.agent_upsert_entity(&claude(), no_groups)).contains("no groups"));
+    // character-minor inherits role/born/summary/aliases from character.
+    project
+        .agent_upsert_entity(&claude(), input("character-minor", None, Some("Reyes"), json!({ "role": "ally" })))
+        .unwrap();
+    let reyes = project.entity(&slug("reyes")).unwrap();
+    assert_eq!(reyes.meta().kind, slug("character-minor"));
+    assert_eq!(reyes.meta().field("role"), Some(json!("ally")));
+    // A ref targeting `character` accepts subtypes like `character-minor`.
+    project
+        .agent_upsert_entity(&claude(), input("faction", None, Some("Crew"), json!({ "members": ["reyes"] })))
+        .unwrap();
+    assert_eq!(project.entity(&slug("crew")).unwrap().meta().field("members"), Some(json!(["reyes"])));
 }

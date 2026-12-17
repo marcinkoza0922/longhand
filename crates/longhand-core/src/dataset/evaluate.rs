@@ -230,6 +230,20 @@ impl<'a> Plan<'a> {
             if let Some(bound) = date {
                 return Field::date_tick(project, cell).is_ok_and(|at| satisfies(at.cmp(bound), f.op));
             }
+            if f.field == "entry_type"
+                && let Some(actual) = cell.as_str().and_then(|s| crate::Slug::new(s).ok())
+            {
+                let fits = |v: &Value| {
+                    v.as_str()
+                        .and_then(|s| crate::Slug::new(s).ok())
+                        .is_some_and(|want| project.entity_type_is_or_subtype_of(&actual, &want))
+                };
+                match f.op {
+                    Op::Eq => return fits(&f.value),
+                    Op::Ne => return !fits(&f.value),
+                    Op::Lt | Op::Le | Op::Gt | Op::Ge | Op::Contains | Op::Missing | Op::Present => {}
+                }
+            }
             matches(cell, f)
         }));
         if let Some(order) = q.order.as_deref().filter(|s| *s != "manuscript") {

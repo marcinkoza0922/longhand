@@ -166,15 +166,26 @@ impl Project {
     /// Include values in unplaced scenes when previewing a definition change.
     pub fn field_uses(&self, field: &Field) -> Vec<String> {
         if let Some(kind) = field.target.strip_prefix("codex:") {
+            let kind_slug = Slug::new(kind).ok();
+            let applies = |target_kind: &Slug| {
+                kind_slug.as_ref().is_some_and(|root| {
+                    self.entity_type_is_or_subtype_of(target_kind, root)
+                        && self.entity_type_effective_fields(target_kind).iter().any(|f| f.key == field.key)
+                })
+            };
             let entries = self.entities().filter_map(|(_, entry)| {
                 let meta = entry.meta();
-                if meta.kind.as_str() != kind {
+                if !applies(&meta.kind) {
                     return None;
                 }
                 Some(format!("{} — {}", meta.name, field.display(self, &meta.field(&field.key)?)))
             });
             let notes = self.notes().filter_map(|(path, note)| {
-                let meta = note.meta().filter(|m| m.template == kind)?;
+                let meta = note.meta()?;
+                let template_kind = meta.kind()?;
+                if !applies(&template_kind) {
+                    return None;
+                }
                 Some(format!("{} — {}", path.name(), field.display(self, &meta.as_entity("").field(&field.key)?)))
             });
             return entries.chain(notes).collect();

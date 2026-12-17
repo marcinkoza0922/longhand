@@ -23,7 +23,7 @@ type Seeds = Vec<Vec<u8>>;
 
 const SCENE: &str = sample!("manuscript/scenes/the-letter.html");
 const LONG_SCENE: &str = sample!("manuscript/scenes/untitled-scene.html");
-const ENTITY: &str = sample!("codex/characters/mara-voss.md");
+const ENTITY: &str = sample!("codex/main-characters/mara-voss.md");
 const EVENT: &str = sample!("timeline/events/mara-arrives.toml");
 const FACT: &str = sample!("knowledge/tobin-owes-the-guild.toml");
 const THREAD: &str = sample!("threads/smuggling-ring.toml");

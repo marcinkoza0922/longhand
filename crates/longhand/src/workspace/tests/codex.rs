@@ -381,11 +381,11 @@ fn rows_of(workspace: &Entity<Workspace>, kind: &str, filter: &str, cx: &mut Vis
 }
 
 #[gpui::test]
-fn entities_are_listed_and_moved_in_groups(cx: &mut TestAppContext) {
+fn entities_are_listed_and_moved_in_subtypes(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    assert_eq!(rows_of(&workspace, "character", "", cx), ["Main", "Supporting", "Minor", "Mara Voss", "Tobin"]);
+    assert_eq!(rows_of(&workspace, "character", "", cx), ["Main", "Minor", "Supporting", "Mara Voss", "Tobin"]);
 
-    // The command moves the open sheet's entity; the sheet shows it.
+    // The command moves the open sheet's entity to a subtype; the sheet updates.
     select(&workspace, BinderRef::Entity(slug("mara-voss")), cx);
     cx.dispatch_action(crate::workspace::MoveToGroup);
     cx.run_until_parked();
@@ -394,33 +394,29 @@ fn entities_are_listed_and_moved_in_groups(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(
         rows_of(&workspace, "character", "", cx),
-        ["Main (1)", "  Mara Voss", "Supporting", "Minor", "Tobin"]
+        ["Main (1)", "  Mara Voss", "Minor", "Supporting", "Tobin"]
     );
-    let text = fs::read_to_string(root.join(MARA)).unwrap();
-    assert!(text.contains("group: main") && text.contains("provenance: human"), "{text}");
+    let text = fs::read_to_string(root.join("codex/main-characters/mara-voss.md")).unwrap();
+    assert!(text.contains("type: character-main") && text.contains("provenance: human"), "{text}");
     workspace.read_with(cx, |ws, cx| {
         let Some(Doc::Entity(sheet)) = ws.pane.open.as_ref().map(|o| &o.doc) else { panic!("not a sheet") };
-        assert_eq!(sheet.read(cx).meta(cx).group.as_deref(), Some("main"));
+        assert_eq!(sheet.read(cx).meta(cx).kind, slug("character-main"));
     });
 
-    // A new entity goes in the selected group.
-    let group = BinderRef::EntityGroup { kind: slug("character"), group: slug("minor") };
-    select(&workspace, group, cx);
+    // A new entity goes in the selected subtype.
+    let subtype = BinderRef::EntityType(slug("character-minor"));
+    select(&workspace, subtype, cx);
     cx.dispatch_action(crate::workspace::NewEntity);
     cx.run_until_parked();
     cx.simulate_input("Lira Hale");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(rows_of(&workspace, "character", "", cx).ends_with(&["Minor (1)".into(), "  Lira Hale".into(), "Tobin".into()]));
+    assert_eq!(
+        rows_of(&workspace, "character", "", cx),
+        ["Main (1)", "  Mara Voss", "Minor (1)", "  Lira Hale", "Supporting", "Tobin"]
+    );
 
-    // Filtering by an entity keeps its group; by a group, all that's in it.
+    // Filtering by an entity keeps its subtype; by a subtype, all that's in it.
     assert_eq!(rows_of(&workspace, "character", "lira", cx), ["Minor (1)", "  Lira Hale"]);
     assert_eq!(rows_of(&workspace, "character", "minor", cx), ["Minor (1)", "  Lira Hale"]);
-}
-
-#[test]
-fn binder_ids_of_groups_parse_back() {
-    let row = BinderRef::EntityGroup { kind: slug("character"), group: slug("main") };
-    assert_eq!(BinderRef::parse(&row.id()), Some(row));
-    assert_eq!(BinderRef::parse("entity-group:character"), None);
 }

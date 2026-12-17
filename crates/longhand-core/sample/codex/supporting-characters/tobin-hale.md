@@ -1,9 +1,8 @@
 ---
 id: tobin-hale
-type: character
+type: character-supporting
 name: Tobin Hale
 aliases: [Tobin, Hale]
-group: supporting
 role: ally
 ---
 

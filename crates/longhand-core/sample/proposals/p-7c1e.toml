@@ -4,14 +4,13 @@ created = "2026-12-14T09:12:00Z"
 task = "Codex pass over chapter 1"
 note = "Arrival shows Tobin owing the Guild, and Mara calls him “the clerk”."
 target = { kind = "entity", id = "tobin-hale" }
-path = "codex/characters/tobin-hale.md"
+path = "codex/supporting-characters/tobin-hale.md"
 base = '''
 ---
 id: tobin-hale
-type: character
+type: character-supporting
 name: Tobin Hale
 aliases: [Tobin, Hale]
-group: supporting
 role: ally
 ---
 
@@ -20,10 +19,9 @@ Harbourmaster's clerk. Owes money to the wrong people.
 proposed = '''
 ---
 id: tobin-hale
-type: character
+type: character-supporting
 name: Tobin Hale
 aliases: [Tobin, Hale, the clerk]
-group: supporting
 role: ally
 age: 24
 ---

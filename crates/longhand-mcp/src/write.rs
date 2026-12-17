@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use longhand_core::agent::{AnnotationInput, EntityInput, WriteOutcome};
 use longhand_core::annotation::Kind;
-use longhand_core::entity::{EntityType, FieldDef, GroupDef};
+use longhand_core::entity::{EntityType, FieldDef};
 use longhand_core::proposal::Proposal;
 use longhand_core::story::RecordRef;
 use longhand_core::text::paragraphs;
@@ -26,7 +26,6 @@ pub fn upsert_entity(server: &mut Server, args: &Args) -> ToolResult {
     let name = args.str("name")?.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty());
     let fields: BTreeMap<String, Value> =
         args.object("fields")?.map(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default();
-    let group = args.str("group")?.map(str::to_owned);
     let prose = args.str("prose")?.map(str::to_owned);
     let note = args.str("note")?.unwrap_or_default().trim().to_owned();
 
@@ -49,7 +48,7 @@ pub fn upsert_entity(server: &mut Server, args: &Args) -> ToolResult {
     let current = id.as_ref().and_then(|id| server.project.entity(id)).cloned();
     let sources = story::sources_arg(&server.project, args, current.as_ref().map(|e| &e.meta().source_hashes))?;
     let before = own_proposals(server);
-    let input = EntityInput { kind: kind.clone(), id, name, group, fields, prose, sources: sources.clone(), note };
+    let input = EntityInput { kind: kind.clone(), id, name, fields, prose, sources: sources.clone(), note };
     let outcome = server.project.agent_upsert_entity(&server.agent, input).map_err(refused)?;
     let sources_only = match (&outcome, &current) {
         (WriteOutcome::Updated { id, .. }, Some(old)) => {
@@ -91,9 +90,17 @@ pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
         Some(icon) => Some(icon.trim().to_owned()).filter(|i| !i.is_empty()),
         None => existing.as_ref().and_then(|t| t.icon.clone()),
     };
-    let groups = match args.array("groups")? {
-        Some(items) => groups_arg(items, existing.as_ref())?,
-        None => existing.as_ref().map(|t| t.groups.clone()).unwrap_or_default(),
+    let parent = match args.str("parent")? {
+        Some(raw) if raw.trim().is_empty() => None,
+        Some(raw) => Some(Slug::new(raw.trim()).map_err(|e| format!("invalid `parent`: {e}"))?),
+        None => existing.as_ref().and_then(|t| t.parent.clone()),
+    };
+    let disabled_fields = match args.array("disabled_fields")? {
+        Some(items) => items
+            .iter()
+            .map(|v| v.as_str().map(|s| s.trim().to_owned()).ok_or_else(|| "each entry in `disabled_fields` must be a string".to_owned()))
+            .collect::<Result<Vec<_>, _>>()?,
+        None => existing.as_ref().map(|t| t.disabled_fields.clone()).unwrap_or_default(),
     };
     let items = args.array("fields")?.ok_or("`fields` is required: the type's complete list of fields")?;
     let mut fields = Vec::new();
@@ -118,7 +125,8 @@ pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
         name,
         plural,
         icon,
-        groups,
+        parent,
+        disabled_fields,
         fields,
         extra: existing.as_ref().map(|t| t.extra.clone()).unwrap_or_default(),
     };
@@ -126,23 +134,6 @@ pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
     let before = own_proposals(server);
     let outcome = server.project.agent_upsert_entity_type(&server.agent, &id, ty, &note).map_err(refused)?;
     Ok(report(server, outcome, "entity type", before, false))
-}
-
-/// The `groups` of a type; keys only the writer's file has are kept.
-fn groups_arg(items: &[Value], existing: Option<&EntityType>) -> Result<Vec<GroupDef>, String> {
-    let mut groups = Vec::new();
-    for (ix, item) in items.iter().enumerate() {
-        let mut group: GroupDef = serde_json::from_value(item.clone())
-            .map_err(|e| format!("group {} isn't valid: {e}. A group has an `id` (a slug) and a `name`.", ix + 1))?;
-        if let Some(unknown) = group.extra.keys().next() {
-            return Err(format!("group `{}` has an unknown key `{unknown}`; a group has an id and a name", group.id));
-        }
-        if let Some(old) = existing.and_then(|t| t.group(group.id.as_str())) {
-            group.extra = old.extra.clone();
-        }
-        groups.push(group);
-    }
-    Ok(groups)
 }
 
 /// Explain a write's outcome to the model and note it for the commit.

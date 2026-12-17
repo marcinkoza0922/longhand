@@ -159,7 +159,7 @@ A chapter or part picked in **Go to anything…** opens as [one page to read](pl
 ### Making what isn't listed
 <!-- keywords: create from picker, new thread, new character, add missing -->
 
-Where you choose something for a form (a scene's point of view or threads, an event's participants, the group of an entry, a note's folder), the picker can also make it. Type the name of something that isn't there, and the last row offers it: **New thread “Smugglers”**. Press `Enter`, and it is made and chosen, and you are still where you were. Open it later to fill in the rest.
+Where you choose something for a form (a scene's point of view or threads, an event's participants, the subtype of an entry, a note's folder), the picker can also make it. Type the name of something that isn't there, and the last row offers it: **New thread “Smugglers”**. Press `Enter`, and it is made and chosen, and you are still where you were. Open it later to fill in the rest.
 
 If Longhand can't tell what type a new Codex entry should be, it asks after the name, with the type you used last on top.
 

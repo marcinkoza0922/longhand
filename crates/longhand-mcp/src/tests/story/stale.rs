@@ -104,25 +104,25 @@ fn entities_take_sources_and_show_staleness() {
     assert!(file(&h, "codex/locations/the-lantern.md").contains("source_hashes:"));
 
     // Sources alone on the writer's entity are written, not proposed.
-    let human = h.ok("upsert_entity", json!({ "type": "character", "id": "tobin-hale", "sources": ["the-lantern"] }));
-    assert!(human.starts_with("Updated the sources of character `tobin-hale`"), "{human}");
+    let human = h.ok("upsert_entity", json!({ "type": "character-supporting", "id": "tobin-hale", "sources": ["the-lantern"] }));
+    assert!(human.starts_with("Updated the sources of character-supporting `tobin-hale`"), "{human}");
     assert!(h.ok("list_proposals", json!({})).contains("no open proposals"));
 
     revise_scene(&h, "the-lantern", "Tobin paid for the stew.");
     let tobin = h.ok("read_entity", json!({ "id": "tobin-hale" }));
     assert!(tobin.contains("Stale: scene `the-lantern` changed since it was written"), "{tobin}");
     let list = h.ok("list_entities", json!({ "type": "character" }));
-    assert!(list.contains("`tobin-hale`: Tobin Hale (aliases: Tobin, Hale); group `supporting`; provenance `human`; **stale**: scene `the-lantern` changed"), "{list}");
+    assert!(list.contains("`tobin-hale`: Tobin Hale (aliases: Tobin, Hale); provenance `human`; **stale**: scene `the-lantern` changed"), "{list}");
     let stale = h.ok("list_stale", json!({}));
     assert!(
         stale.contains(
-            "- entity `tobin-hale`, \"Tobin Hale\" (character; provenance `human`): upsert_entity with type `character`"
+            "- entity `tobin-hale`, \"Tobin Hale\" (character-supporting; provenance `human`): upsert_entity with type `character-supporting`"
         ),
         "{stale}"
     );
     let proposed = h.ok(
         "upsert_entity",
-        json!({ "type": "character", "id": "tobin-hale", "fields": { "role": "rival" }, "sources": ["the-lantern"] }),
+        json!({ "type": "character-supporting", "id": "tobin-hale", "fields": { "role": "rival" }, "sources": ["the-lantern"] }),
     );
     assert!(proposed.contains("proposal `p-") && proposed.contains("Stamped the proposal's sources"), "{proposed}");
     assert!(!proposed.contains("still stale"), "{proposed}");

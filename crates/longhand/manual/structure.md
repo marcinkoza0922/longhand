@@ -182,7 +182,7 @@ The binder lists, from the top:
 
 - **Project** contains the parts, chapters and scenes, in reading order, each with its word count;
 - **Unplaced scenes**, if there are any;
-- **Codex**: the types (Characters, Locations, …), each with its [groups](codex.md#groups) and entries, then the calendars. A type that came with the novel is listed once it [has an entry](codex.md#types-with-no-entries); see [The Codex](codex.md);
+- **Codex**: the types (Characters, Locations, …), each with its [subtypes](codex.md#subtypes) and entries, then the calendars. A type that came with the novel is listed once it [has an entry](codex.md#types-with-no-entries); see [The Codex](codex.md);
 - [**Story Tools**](story.md) opens Timeline, Knowledge, Threads, Findings and Progress. Expand it to see events, facts, threads and findings in groups.
 - **Notes**, under a line: your own notes and folders, which the story doesn't depend on; see [Notes](notes.md).
 
@@ -208,7 +208,7 @@ Drag a row to move it. A line shows where it will go, or the row it will go into
 |---|---|
 | A scene, also an unplaced one | Between two scenes, or onto a chapter to put it at the end |
 | A chapter or a part | Between others, or onto a part to put a chapter at its end, wherever [the levels](#levels) allow it. Everything in it comes along |
-| A Codex entry | Onto a [group](codex.md#groups) of its type, or onto the type to take it out of its group |
+| A Codex entry | Onto any type or [subtype](codex.md#subtypes) to change its type |
 | A note or a folder | Onto a folder, or onto **Notes** for the top |
 
 Rest on a collapsed row to open it, or near the top or bottom of the binder to scroll. `Escape` cancels. While the binder is filtered you can only drop things *onto* a row, because the rows between may be hidden.

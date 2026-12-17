@@ -18,11 +18,6 @@ pub enum BinderRef {
     Section(Slug),
     Scene(Slug),
     EntityType(Slug),
-    /// A group of an entity type's entities (`docs/design/sections/codex.md`).
-    EntityGroup {
-        kind: Slug,
-        group: Slug,
-    },
     Entity(Slug),
     /// The Story Tools row: the Story Tools document, at the view shown last
     /// (`docs/design/ui/views/story-switcher.md`).
@@ -185,7 +180,6 @@ impl BinderRef {
             Self::Section(id) => format!("section:{id}").into(),
             Self::Scene(id) => format!("scene:{id}").into(),
             Self::EntityType(id) => format!("type:{id}").into(),
-            Self::EntityGroup { kind, group } => format!("entity-group:{kind}/{group}").into(),
             Self::Entity(id) => format!("entity:{id}").into(),
             Self::Story => "story:".into(),
             Self::View(view) => format!("view:{}", view.key()).into(),
@@ -213,10 +207,6 @@ impl BinderRef {
             "section" => Self::Section(slug()?),
             "scene" => Self::Scene(slug()?),
             "type" => Self::EntityType(slug()?),
-            "entity-group" => {
-                let (kind, group) = rest.split_once('/')?;
-                Self::EntityGroup { kind: Slug::new(kind).ok()?, group: Slug::new(group).ok()? }
-            }
             "entity" => Self::Entity(slug()?),
             "story" => Self::Story,
             "view" => Self::View(StoryView::from_key(rest)?),
@@ -293,7 +283,6 @@ impl BinderRef {
             | Self::Note(_) => true,
             Self::Group(_)
             | Self::EntityType(_)
-            | Self::EntityGroup { .. }
             | Self::Import
             | Self::NoteFolder(_)
             | Self::ResearchFolder(_) => false,

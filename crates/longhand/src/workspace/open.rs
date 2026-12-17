@@ -52,7 +52,6 @@ impl Workspace {
             BinderRef::Note(path) => self.open_note(path, focus, window, cx),
             BinderRef::Section(id) => self.open_section(id, focus, window, cx),
             other @ (BinderRef::Group(_)
-            | BinderRef::EntityGroup { .. }
             | BinderRef::ResearchFolder(_)
             | BinderRef::NoteFolder(_)) => {
                 self.show_binder = true;
@@ -73,9 +72,6 @@ impl Workspace {
             BinderRef::EntityType(id) => self.project.entity_type(id).is_some(),
             BinderRef::Section(id) => self.project.structure.section(id).is_some(),
             BinderRef::Group(_) => false,
-            BinderRef::EntityGroup { kind, group } => {
-                self.project.entity_type(kind).is_some_and(|ty| ty.group(group.as_str()).is_some())
-            }
             BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) => true,
             BinderRef::Calendar(id) => self.project.calendars().get(id).is_some(),
             BinderRef::Event(id) => self.project.record::<Event>(id).is_some(),

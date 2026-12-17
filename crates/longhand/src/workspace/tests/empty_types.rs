@@ -37,7 +37,7 @@ fn a_new_novels_codex_is_characters_and_locations() {
     let project = Project::open(&root).unwrap();
     assert_eq!(rows(&project, "", false), ["Characters", "Locations"]);
     let all = rows(&project, "", true);
-    assert_eq!(all.len(), project.entity_types().count() + 1, "{all:?}");
+    assert_eq!(all.len(), project.entity_type_children(None).len() + 1, "{all:?}");
     assert_eq!(all.last().map(String::as_str), Some("Calendars"));
     assert!(all.iter().all(|label| !label.contains("(0)")), "{all:?}");
     // A filter finds what isn't listed.

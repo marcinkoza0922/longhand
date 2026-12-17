@@ -1,6 +1,8 @@
 //! Deleting a Codex type, with choices for existing entries (reassign to
 //! another type, move to Notes, or delete with the type).
 
+use std::collections::HashSet;
+
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::select::Select;
@@ -19,6 +21,11 @@ impl Workspace {
         let Some(impact) = self.project.type_deletion_impact(&id) else { return };
         let title = format!("Delete the type “{name}”?");
         let mut extras = Vec::new();
+        if !impact.subtypes.is_empty() {
+            let n = impact.subtypes.len();
+            let word = if n == 1 { "subtype" } else { "subtypes" };
+            extras.push(format!("This also removes {n} {word} ({}).", impact.subtypes.join(", ")));
+        }
         if impact.template_notes > 0 {
             let word = if impact.template_notes == 1 { "note uses" } else { "notes use" };
             extras.push(format!("{} {word} this type as a template.", impact.template_notes));
@@ -41,12 +48,15 @@ impl Workspace {
         }
         let n = impact.entries;
         let word = if n == 1 { "entry" } else { "entries" };
+        let mut excluded: HashSet<Slug> = self.project.entity_type_descendants(&id).into_iter().collect();
+        excluded.insert(id.clone());
         let mut choices: Vec<Choice> = self
             .project
             .entity_types()
-            .filter(|(other, _)| *other != &id)
-            .map(|(other, ty)| {
-                Choice::new(format!("Reassign {n} {word} to {}", ty.name), Some(format!("reassign:{other}")))
+            .filter(|(other, _)| !excluded.contains(*other))
+            .map(|(other, _)| {
+                let label = self.project.entity_type_breadcrumb(other);
+                Choice::new(format!("Reassign {n} {word} to {label}"), Some(format!("reassign:{other}")))
             })
             .collect();
         let default = choices.first().and_then(|c| c.value.clone()).or_else(|| Some("notes".into()));

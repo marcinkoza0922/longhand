@@ -151,7 +151,7 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
             add("position scene_count words", Number);
         }
         Source::Codex => {
-            add("entry entry_type group?", Reference);
+            add("entry entry_type parent_type?", Reference);
             add("name aliases*", Text);
         }
         Source::Mentions => {
@@ -219,7 +219,7 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
         col.choices.clone_from(&field.options);
         columns.push(col);
     }
-    if let Some(ty) = entry_type.and_then(|id| project.entity_type(id)) {
+    if let Some(ty) = entry_type.and_then(|id| project.resolved_entity_type(id)) {
         use crate::entity::FieldKind as K;
         for field in &ty.fields {
             let kind = match field.kind {

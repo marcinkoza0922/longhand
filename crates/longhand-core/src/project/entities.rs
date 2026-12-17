@@ -38,11 +38,6 @@ impl Project {
     /// Create an entity of type `kind` named `name`, with an id derived from
     /// the name (unique across all entities). Written as `human`.
     pub fn create_entity(&mut self, kind: &Slug, name: &str) -> Result<Slug> {
-        self.create_entity_in(kind, None, name)
-    }
-
-    /// [`Self::create_entity`], in a group of its type.
-    pub fn create_entity_in(&mut self, kind: &Slug, group: Option<&Slug>, name: &str) -> Result<Slug> {
         let name = name.trim();
         if name.is_empty() {
             return Err(Error::Invalid("an entry needs a name".into()));
@@ -50,13 +45,44 @@ impl Project {
         let plural = self.entity_type(kind).ok_or_else(|| no_type(kind))?.plural.clone();
         let base = Slug::from_title(name).unwrap_or_else(|| Slug::new("entity").expect("valid"));
         let id = Slug::unique(base, |s| self.entity_id_taken(s));
-        let mut meta = EntityMeta::new(id.clone(), kind.clone(), name);
-        meta.group = group.map(Slug::to_string);
+        let meta = EntityMeta::new(id.clone(), kind.clone(), name);
         let entity = EntityFile::new(meta, "")?;
+        let dir = self.root.join(entity::CODEX_DIR).join(plural.as_str());
+        std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
         write_atomic(&self.sheet_path(&plural, &id), entity.to_text().as_bytes())?;
         self.entities.insert(id.clone(), entity);
         self.rebuild_mentions();
         Ok(id)
+    }
+
+    /// Move an entity to another Codex type (or subtype), relocating its sheet
+    /// into the new type's folder and keeping all existing field values.
+    pub fn change_entity_type(&mut self, id: &Slug, new_kind: &Slug) -> Result<()> {
+        let old_path = self.entity_path(id).ok_or_else(|| no_entity(id))?;
+        let new_plural = self.entity_type(new_kind).ok_or_else(|| no_type(new_kind))?.plural.clone();
+        let current_kind = self.entities.get(id).ok_or_else(|| no_entity(id))?.meta().kind.clone();
+        if &current_kind == new_kind {
+            return Ok(());
+        }
+        self.check_entity_unchanged_on_disk(id)?;
+        let dir = self.root.join(entity::CODEX_DIR).join(new_plural.as_str());
+        std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+        let new_path = self.sheet_path(&new_plural, id);
+        let entity = self.entities.get_mut(id).expect("entity_path checked");
+        let mut meta = entity.meta().clone();
+        meta.kind = new_kind.clone();
+        if meta.provenance == Provenance::Agent {
+            meta.provenance = Provenance::Human;
+        }
+        let mut updated = entity.clone();
+        updated.set_meta(meta)?;
+        write_atomic(&new_path, updated.to_text().as_bytes())?;
+        if old_path != new_path {
+            remove_file_if_exists(&old_path)?;
+        }
+        *entity = updated;
+        self.check_fields();
+        Ok(())
     }
 
     /// Replace an entity's metadata and prose and write its file; a no-op if
@@ -264,8 +290,8 @@ impl Project {
             }
         }
         for (entity_id, entity) in &self.entities {
-            let Some(ty) = self.entity_type(&entity.meta().kind) else { continue };
-            for (field, target) in entity.meta().refs(ty) {
+            let Some(ty) = self.resolved_entity_type(&entity.meta().kind) else { continue };
+            for (field, target) in entity.meta().refs(&ty) {
                 if &target == id {
                     out.insert(Reference::EntityField { entity: entity_id.clone(), field: field.to_owned() });
                 }
@@ -329,7 +355,6 @@ impl Project {
                         id,
                         kind,
                         aliases: Vec::new(),
-                        group: None,
                         provenance: Default::default(),
                         source_hashes: Default::default(),
                         extra: Default::default(),

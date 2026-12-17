@@ -52,7 +52,7 @@ impl Section {
         }
         match id.split_once(':')?.0 {
             "section" => Some(Self::Manuscript),
-            "type" | "entity-group" => Some(Self::Codex),
+            "type" => Some(Self::Codex),
             _ => None,
         }
     }
@@ -165,42 +165,54 @@ fn counted(name: &str, n: usize) -> String {
     if n == 0 { name.to_owned() } else { format!("{name} ({n})") }
 }
 
-/// The Codex: the entity types with their entities, in the types' groups
-/// (those without one after them), then the calendars. `None` when the
-/// filter leaves nothing of it. A filter also finds the types left out while
-/// they are empty.
-fn codex_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool, empty_types: bool) -> Option<TreeItem> {
+/// Build a binder tree row for a Codex type and recursively its subtypes and
+/// direct entries. Subtypes are shown under their parent type (expanded by
+/// default so entries in them are immediately visible, like the former groups).
+fn codex_type_item(
+    project: &Project,
+    kind: &Slug,
+    is_subtype: bool,
+    parent_matched: bool,
+    filtering: bool,
+    hit: &dyn Fn(&str) -> bool,
+    everything: bool,
+) -> Option<TreeItem> {
+    let ty = project.entity_type(kind)?;
+    let total_entries = project.entities_in_subtree(kind).len();
+    if !is_subtype && total_entries == 0 && !everything && !listed_when_empty(kind) {
+        return None;
+    }
+    let display = if is_subtype { ty.name.clone() } else { capitalize(ty.plural.as_str()) };
+    let label = counted(&display, total_entries);
+    let all = !filtering || parent_matched || hit(&ty.name) || hit(ty.plural.as_str());
+    let shown = |e: &EntityFile| hit(&e.meta().name) || e.meta().aliases.iter().any(|a| hit(a));
     let entity_item = |e: &EntityFile| TreeItem::new(BinderRef::Entity(e.meta().id.clone()).id(), e.meta().name.clone());
+
+    let mut children = Vec::new();
+    for (child_id, _) in project.entity_type_children(Some(kind)) {
+        if let Some(item) = codex_type_item(project, child_id, true, all, filtering, hit, everything) {
+            children.push(item);
+        }
+    }
+    for entity in project.entities_of(kind) {
+        if all || shown(entity) {
+            children.push(entity_item(entity));
+        }
+    }
+    let expanded = if is_subtype { true } else { filtering };
+    (all || !children.is_empty())
+        .then(|| TreeItem::new(BinderRef::EntityType(kind.clone()).id(), label).expanded(expanded).children(children))
+}
+
+/// The Codex: top-level entity types with their subtypes and entities, then
+/// the calendars. `None` when the filter leaves nothing of it. A filter also
+/// finds the types left out while they are empty.
+fn codex_item(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool, empty_types: bool) -> Option<TreeItem> {
     let everything = filtering || empty_types;
     let mut rows: Vec<TreeItem> = project
-        .entity_types()
-        .filter_map(|(kind, ty)| {
-            let entities = project.entities_of(kind);
-            if entities.is_empty() && !everything && !listed_when_empty(kind) {
-                return None;
-            }
-            let label = counted(&capitalize(ty.plural.as_str()), entities.len());
-            let all = !filtering || hit(&ty.name) || hit(ty.plural.as_str());
-            let shown = |e: &EntityFile| hit(&e.meta().name) || e.meta().aliases.iter().any(|a| hit(a));
-            let mut children = Vec::new();
-            for group in &ty.groups {
-                let members: Vec<_> =
-                    entities.iter().filter(|e| ty.group_of(e.meta()).is_some_and(|g| g.id == group.id)).collect();
-                let label = counted(&group.name, members.len());
-                let all = all || hit(&group.name);
-                let members: Vec<_> = members.into_iter().filter(|e| all || shown(e)).map(|e| entity_item(e)).collect();
-                // Without a filter an empty group is a plain row, whose menu
-                // makes the first entity in it.
-                if all || !members.is_empty() {
-                    let row = BinderRef::EntityGroup { kind: kind.clone(), group: group.id.clone() };
-                    children.push(TreeItem::new(row.id(), label).expanded(true).children(members));
-                }
-            }
-            let ungrouped = entities.iter().filter(|e| ty.group_of(e.meta()).is_none());
-            children.extend(ungrouped.filter(|e| all || shown(e)).map(|e| entity_item(e)));
-            (all || !children.is_empty())
-                .then(|| TreeItem::new(BinderRef::EntityType(kind.clone()).id(), label).expanded(filtering).children(children))
-        })
+        .entity_type_children(None)
+        .into_iter()
+        .filter_map(|(kind, _)| codex_type_item(project, kind, false, false, filtering, hit, everything))
         .collect();
 
     // The project's calendars, and the built-in Gregorian when it's the
@@ -358,8 +370,7 @@ mod tests {
         for row in [MANUSCRIPT, UNPLACED, BinderRef::Section(slug("one"))] {
             assert_eq!(section(row.clone()), Some(Section::Manuscript), "{row:?}");
         }
-        let group = BinderRef::EntityGroup { kind: slug("character"), group: slug("main") };
-        for row in [CODEX, CALENDARS, BinderRef::EntityType(slug("character")), group] {
+        for row in [CODEX, CALENDARS, BinderRef::EntityType(slug("character")), BinderRef::EntityType(slug("character-main"))] {
             assert_eq!(section(row.clone()), Some(Section::Codex), "{row:?}");
         }
         for row in [BinderRef::Story, EVENTS, NOTES, BinderRef::Note(NotePath::new("type:a.md").unwrap()), BinderRef::Scene(slug("one")), BinderRef::Entity(slug("mara"))] {

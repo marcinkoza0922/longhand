@@ -18,7 +18,6 @@ mod editor;
 mod field_dialog;
 mod level;
 mod list;
-mod preview;
 mod project;
 mod tree;
 mod tree_rows;
@@ -66,6 +65,9 @@ pub(in crate::workspace) struct Page {
     collapsed: HashSet<String>,
     /// Tree keys of Codex types that the user explicitly expanded.
     expanded_types: HashSet<String>,
+    /// Expand ancestor Codex types of `node` on the next render (avoids
+    /// re-entering `Workspace` when `select` is called during an update).
+    expand_selected_ancestors: bool,
     /// Live name input for the currently selected Project level.
     level_name: Option<(Slug, Entity<InputState>, Subscription)>,
     error: Option<String>,
@@ -78,29 +80,25 @@ impl Page {
             node: SchemaNode::Project,
             collapsed: HashSet::new(),
             expanded_types: HashSet::new(),
+            expand_selected_ancestors: false,
             level_name: None,
             error: None,
         }
     }
 
     pub(in crate::workspace) fn select(&mut self, target: String, cx: &mut Context<Self>) {
-        let next = SchemaNode::from_target(&target);
-        if let SchemaNode::CodexType(id) = &next {
-            self.expanded_types.insert(format!("codex:{id}"));
-        }
-        self.node = next;
+        self.node = SchemaNode::from_target(&target);
+        self.expand_selected_ancestors = matches!(self.node, SchemaNode::CodexType(_));
         self.level_name = None;
         self.error = None;
         cx.notify();
     }
 
     pub(super) fn select_node(&mut self, node: SchemaNode, cx: &mut Context<Self>) {
-        if let SchemaNode::CodexType(id) = &node {
-            self.expanded_types.insert(format!("codex:{id}"));
-        }
         if self.node != node {
             self.level_name = None;
         }
+        self.expand_selected_ancestors = matches!(node, SchemaNode::CodexType(_));
         self.node = node;
         self.error = None;
         cx.notify();
@@ -264,6 +262,13 @@ impl Render for Page {
             }
         }
 
+        if std::mem::take(&mut self.expand_selected_ancestors)
+            && let SchemaNode::CodexType(id) = &self.node
+        {
+            for anc in ws.read(cx).project.entity_type_ancestors(id) {
+                self.expanded_types.insert(format!("codex:{anc}"));
+            }
+        }
         let p = &ws.read(cx).project;
         let tree = self.render_tree(p, cx);
         let detail = match self.node.clone() {
@@ -308,21 +313,47 @@ impl Workspace {
         ty: EntityType,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Result<(), String> {
+    ) -> Result<Slug, String> {
         let old = self
             .project
             .entity_type(id)
             .ok_or("Type removed.")?
             .plural
             .clone();
-        let new = ty.plural.clone();
-        self.project.save_entity_type(id, ty).map_err(|e| e.to_string())?;
+        let new_plural = ty.plural.clone();
+        let new_id = self.project.save_entity_type(id, ty).map_err(|e| e.to_string())?;
+        if new_id != *id {
+            self.documents_moved(|item| {
+                (item == &crate::binder::BinderRef::EntityType(id.clone()))
+                    .then(|| crate::binder::BinderRef::EntityType(new_id.clone()))
+            });
+            // Reload open sheets in case their `type:` frontmatter changed on disk.
+            if let Some(crate::binder::BinderRef::Entity(eid)) = self.pane.target().cloned()
+                && self.project.entity(&eid).is_some()
+            {
+                self.close_open(cx);
+                self.open_entity(eid, false, window, cx);
+            }
+        }
         for pane in self.panes() {
             let (sheet, schema) = match pane.open.as_ref().map(|o| &o.doc) {
-                Some(Doc::Entity(sheet)) if sheet.read(cx).entity_type().and_then(|t| t.id.as_ref()) == Some(id) =>
-                    (sheet, self.project.entity_type(id).cloned()),
-                Some(Doc::Note(NoteDoc::Fields { sheet, meta })) if meta.kind().as_ref() == Some(id) =>
-                    (sheet, self.note_type(meta)),
+                Some(Doc::Entity(sheet))
+                    if sheet
+                        .read(cx)
+                        .entity_type()
+                        .and_then(|t| t.id.as_ref())
+                        .is_some_and(|open_id| self.project.entity_type_is_or_subtype_of(open_id, &new_id)) =>
+                {
+                    let open_id = sheet.read(cx).meta(cx).kind;
+                    (sheet, self.project.resolved_entity_type(&open_id))
+                }
+                Some(Doc::Note(NoteDoc::Fields { sheet, meta }))
+                    if meta
+                        .kind()
+                        .is_some_and(|open_id| self.project.entity_type_is_or_subtype_of(&open_id, &new_id)) =>
+                {
+                    (sheet, self.note_type(meta))
+                }
                 _ => continue,
             };
             if let Some(schema) = schema {
@@ -332,11 +363,11 @@ impl Workspace {
         self.codex_changed(cx);
         self.search_changed(cx);
         self.refresh_planning(cx);
-        if old != new {
-            self.commit_move(&format!("codex/{old}"), &format!("codex/{new}"), cx);
+        if old != new_plural {
+            self.commit_move(&format!("codex/{old}"), &format!("codex/{new_plural}"), cx);
         } else {
             self.schedule_commit(cx);
         }
-        Ok(())
+        Ok(new_id)
     }
 }

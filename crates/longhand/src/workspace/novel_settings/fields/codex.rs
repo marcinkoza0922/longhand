@@ -1,5 +1,5 @@
 //! Right-pane editors for the Codex root and individual Codex entity types
-//! (type details, groups, ID changes, deletion and live sheet preview).
+//! (type details, inherited/own fields and deletion).
 
 use std::cell::Cell;
 
@@ -10,7 +10,7 @@ use gpui_kit::*;
 use longhand_core::entity::EntityType;
 use longhand_core::{Project, Slug};
 
-use super::{Page, SchemaNode, preview};
+use super::{Page, SchemaNode};
 use crate::type_editor::TypeEditor;
 
 impl Page {
@@ -85,16 +85,41 @@ impl Page {
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
         let ws = self.workspace.upgrade().ok_or("Project closed.")?;
-        ws.update(cx, |ws, cx| {
+        let new_id = ws.update(cx, |ws, cx| {
             if ws.project.entity_type(id) != Some(before) {
                 return Err("This type changed. Cancel and reopen it.".into());
             }
             ws.save_both(cx)?;
             ws.save_schema(id, ty, window, cx)
         })?;
+        if new_id != *id {
+            self.on_codex_type_renamed(id, &new_id, cx);
+        }
         self.error = None;
         cx.notify();
         Ok(())
+    }
+
+    pub(super) fn toggle_inherited_field(
+        &mut self,
+        id: &Slug,
+        key: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(ws) = self.workspace.upgrade() else { return };
+        let res = ws.update(cx, |ws, cx| {
+            ws.save_both(cx)?;
+            let mut ty = ws.project.entity_type(id).ok_or("This type was removed.")?.clone();
+            if let Some(pos) = ty.disabled_fields.iter().position(|k| k == key) {
+                ty.disabled_fields.remove(pos);
+            } else {
+                ty.disabled_fields.push(key.to_owned());
+            }
+            ws.save_schema(id, ty, window, cx).map(|_| ())
+        });
+        self.error = res.err();
+        cx.notify();
     }
 
     pub(super) fn render_codex_root(&self, p: &Project, cx: &Context<Self>) -> Div {
@@ -120,7 +145,7 @@ impl Page {
         let intro = div()
             .text_sm()
             .text_color(theme.muted_foreground)
-            .child("Shape the types in your Codex. Add new types, edit fields and groups, or delete any type — including the defaults.");
+            .child("Shape the types in your Codex. Add types and subtypes, edit fields, or delete any type — including the defaults.");
 
         let mut list = v_flex().gap_1().child(
             div()
@@ -129,21 +154,21 @@ impl Page {
                 .text_color(theme.muted_foreground)
                 .child("TYPES"),
         );
-        let mut any = false;
-        for (id, ty) in p.entity_types() {
-            any = true;
-            let entries = p.entities_of(id).len();
+        let roots = p.entity_type_children(None);
+        for (id, ty) in &roots {
+            let entries = p.entities_in_subtree(id).len();
+            let subtypes = p.entity_type_descendants(id).len();
             let fields = ty.fields.len();
-            let meta = format!(
-                "codex/{}/ · {} {} · {} {}",
-                ty.plural,
-                entries,
-                if entries == 1 { "entry" } else { "entries" },
-                fields,
-                if fields == 1 { "field" } else { "fields" },
-            );
-            let id_sel = id.clone();
-            let id_del = id.clone();
+            let mut parts = vec![format!("codex/{}/", ty.plural)];
+            if subtypes > 0 {
+                parts.push(format!("{subtypes} {}", if subtypes == 1 { "subtype" } else { "subtypes" }));
+            }
+            parts.push(format!("{entries} {}", if entries == 1 { "entry" } else { "entries" }));
+            parts.push(format!("{fields} {}", if fields == 1 { "field" } else { "fields" }));
+            let meta = parts.join(" · ");
+            let id_sel = (*id).clone();
+            let id_del = (*id).clone();
+            let icon = crate::assets::type_icon(p.entity_type_effective_icon(id));
             list = list.child(
                 h_flex()
                     .id(SharedString::from(format!("codex-root-row-{id}")))
@@ -154,7 +179,7 @@ impl Page {
                     .border_1()
                     .border_color(theme.border)
                     .items_center()
-                    .child(Icon::empty().path(crate::assets::type_icon(ty.icon.as_deref())).small().text_color(codex_color))
+                    .child(Icon::empty().path(icon).small().text_color(codex_color))
                     .child(
                         v_flex()
                             .id(SharedString::from(format!("codex-root-select-{id}")))
@@ -170,7 +195,7 @@ impl Page {
                     .child(
                         Button::new(SharedString::from(format!("codex-root-delete-{id}")))
                             .xsmall()
-                            .outline()
+                            .danger()
                             .label("Delete…")
                             .on_click(cx.listener(move |this, _, w, cx| {
                                 if let Some(ws) = this.workspace.upgrade() {
@@ -180,7 +205,7 @@ impl Page {
                     ),
             );
         }
-        if !any {
+        if roots.is_empty() {
             list = list.child(
                 div()
                     .p_3()
@@ -198,7 +223,6 @@ impl Page {
             .child(header)
             .child(intro)
             .child(list)
-            .child(preview::codex_root_preview(p, cx))
     }
 
     pub(super) fn render_codex_type(&self, id: &Slug, p: &Project, cx: &Context<Self>) -> Div {
@@ -207,16 +231,18 @@ impl Page {
         let Some(ty) = p.entity_type(id) else {
             return self.render_codex_root(p, cx);
         };
-        let target = format!("codex:{id}");
-        let fields = self.definitions_for(&target, p);
 
-        let entries = p.entities_of(id).len();
+        let entries = p.entities_in_subtree(id).len();
         let usage = match entries {
             0 => "No entries yet".to_owned(),
             1 => "1 entry".to_owned(),
             n => format!("{n} entries"),
         };
-        let id_cid = id.clone();
+        let meta = match ty.parent.as_ref().and_then(|pid| p.entity_type(pid)) {
+            Some(parent) => format!("Subtype of {} · codex/types/{id}.toml · {usage}", parent.name),
+            None => format!("codex/types/{id}.toml · {usage}"),
+        };
+        let icon = crate::assets::type_icon(p.entity_type_effective_icon(id));
         let id_del = id.clone();
         let del_selector = format!("delete-type-{id}");
         let header = v_flex()
@@ -226,11 +252,9 @@ impl Page {
                     .gap_2()
                     .items_center()
                     .flex_wrap()
-                    .child(Icon::empty().path(crate::assets::type_icon(ty.icon.as_deref())).small().text_color(codex_color))
+                    .child(Icon::empty().path(icon).small().text_color(codex_color))
                     .child(div().text_base().font_semibold().child(ty.name.clone()))
-                    .child(div().text_xs().text_color(theme.muted_foreground).child(format!(
-                        "codex/types/{id}.toml · {usage}"
-                    ))),
+                    .child(div().text_xs().text_color(theme.muted_foreground).child(meta)),
             )
             .child(
                 h_flex()
@@ -245,21 +269,10 @@ impl Page {
                             .on_click(cx.listener(|this, _, w, cx| this.edit_details(w, cx))),
                     )
                     .child(
-                        Button::new("schema-change-id")
-                            .xsmall()
-                            .outline()
-                            .label("Change ID…")
-                            .on_click(cx.listener(move |this, _, w, cx| {
-                                if let Some(ws) = this.workspace.upgrade() {
-                                    ws.update(cx, |ws, cx| ws.change_entity_type_id(id_cid.clone(), w, cx));
-                                }
-                            })),
-                    )
-                    .child(
                         Button::new(SharedString::from(del_selector.clone()))
                             .debug_selector(move || del_selector)
                             .xsmall()
-                            .outline()
+                            .danger()
                             .label("Delete type…")
                             .on_click(cx.listener(move |this, _, w, cx| {
                                 if let Some(ws) = this.workspace.upgrade() {
@@ -269,18 +282,9 @@ impl Page {
                     ),
             );
 
-        let groups_summary = if ty.groups.is_empty() {
-            "No groups. Open Type details… to add groups.".to_owned()
-        } else {
-            let names: Vec<&str> = ty.groups.iter().map(|g| g.name.as_str()).collect();
-            format!("Groups: {}", names.join(" · "))
-        };
-
         v_flex()
             .gap_3()
             .child(header)
-            .child(div().text_xs().text_color(theme.muted_foreground).child(groups_summary))
-            .child(self.render_field_list(target, format!("{} fields", ty.name), p, cx))
-            .child(preview::codex_type_preview(ty, &fields, cx))
+            .child(self.render_codex_field_list(id, format!("{} fields", ty.name), p, cx))
     }
 }

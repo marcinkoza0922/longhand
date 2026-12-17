@@ -180,7 +180,8 @@ fn new_type_and_details_from_the_schema_page(cx: &mut TestAppContext) {
     cx.run_until_parked();
     click(cx, "save-type");
     let p = Project::open(&root).unwrap();
-    let ty = p.entity_type(&Slug::new("ship").unwrap()).unwrap();
+    assert!(p.entity_type(&Slug::new("ship").unwrap()).is_none(), "ID derives automatically from name");
+    let ty = p.entity_type(&Slug::new("boat").unwrap()).unwrap();
     assert_eq!(ty.name, "Boat");
     assert_eq!(ty.fields.len(), 2);
 }
@@ -280,15 +281,11 @@ fn type_details_and_field_details_open_as_modals_over_the_schema_page(cx: &mut T
     assert!(cx.debug_bounds("type-details-modal").is_none(), "escape closes type details modal");
     assert!(cx.debug_bounds("schema-details").is_some(), "Project settings stay open underneath");
 
-    // Clicking the Groups row in the tree also opens the Type details modal.
-    click(cx, "tree-groups-character");
-    assert!(cx.debug_bounds("type-details-modal").is_some(), "groups row opens type details modal");
-    click(cx, "cancel-type");
-    assert!(cx.debug_bounds("type-details-modal").is_none(), "cancel closes type details modal");
-
-    // Clicking a field row in the tree opens the Field details modal.
-    click(cx, "tree-field-codex:character-summary");
-    assert!(cx.debug_bounds("field-editor-modal").is_some(), "field row opens field editor modal");
+    // Clicking Edit on a field opens the Field details modal (Codex tree shows subtypes, not fields/groups).
+    assert!(cx.debug_bounds("tree-groups-character").is_none());
+    assert!(cx.debug_bounds("tree-field-codex:character-summary").is_none());
+    click(cx, "codex:character-summary-Edit");
+    assert!(cx.debug_bounds("field-editor-modal").is_some(), "Edit opens field editor modal");
 
     // Removing from inside the modal stacks a confirmation alert; canceling returns to the modal.
     click(cx, "remove-editing-field");
@@ -313,7 +310,7 @@ fn choice_field_options_are_edited_as_individual_boxes(cx: &mut TestAppContext) 
     ws.update_in(cx, |ws, w, cx| ws.open_schema("codex:character".into(), w, cx));
     cx.run_until_parked();
 
-    click(cx, "tree-field-codex:character-role");
+    click(cx, "codex:character-role-Edit");
     assert!(cx.debug_bounds("field-editor-modal").is_some());
     click(cx, "allow-many");
     click(cx, "field-option-add");
@@ -332,4 +329,56 @@ fn choice_field_options_are_edited_as_individual_boxes(cx: &mut TestAppContext) 
         .unwrap();
     assert!(role.multiple, "Multiple checkbox toggles field.multiple");
     assert!(role.options.contains(&"foil".to_owned()), "{:?}", role.options);
+}
+
+#[gpui::test]
+fn subtypes_tree_inheritance_and_sibling_uniqueness(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1500.), px(1000.)));
+    ws.update_in(cx, |ws, w, cx| ws.open_schema("codex:character".into(), w, cx));
+    cx.run_until_parked();
+
+    // Character has subtypes (expand chevron visible), Location has none (no chevron).
+    assert!(cx.debug_bounds("tree-toggle-codex:character").is_some());
+    assert!(cx.debug_bounds("tree-toggle-codex:location").is_none());
+    // Expanding Character reveals its subtypes in the tree.
+    click(cx, "tree-toggle-codex:character");
+    assert!(cx.debug_bounds("schema-codex:character-main").is_some());
+
+    // Clicking + next to Location prompts for a new subtype (not a field).
+    click(cx, "tree-add-codex:location");
+    cx.simulate_input("City");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("schema-codex:location-city").is_some());
+    assert!(cx.debug_bounds("tree-toggle-codex:location").is_some(), "Location now has a subtype");
+
+    // Trying to add a duplicate sibling subtype reports a small error and leaves siblings intact.
+    click(cx, "tree-add-codex:location");
+    cx.simulate_input("city");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    ws.read_with(cx, |ws, _| {
+        assert!(ws.notice.as_ref().is_some_and(|n| n.contains("already exists")), "{:?}", ws.notice);
+    });
+
+    // Disable an inherited field on City, add an own field, and verify effective fields.
+    click(cx, "codex:location-city-within-Disable");
+    assert!(cx.debug_bounds("codex:location-city-within-Enable").is_some());
+    click(cx, "add-field-codex:location-city");
+    cx.simulate_input("Population");
+    cx.run_until_parked();
+    click(cx, "save-field");
+
+    let p = Project::open(&root).unwrap();
+    let city = Slug::new("location-city").unwrap();
+    let keys: Vec<String> = p.entity_type_effective_fields(&city).into_iter().map(|f| f.key).collect();
+    assert_eq!(keys, ["aliases", "summary", "population"]);
+    assert_eq!(p.entity_type_children(Some(&Slug::new("location").unwrap())).len(), 1);
+
+    // Re-enabling brings the inherited field back.
+    click(cx, "codex:location-city-within-Enable");
+    let p = Project::open(&root).unwrap();
+    let keys: Vec<String> = p.entity_type_effective_fields(&city).into_iter().map(|f| f.key).collect();
+    assert_eq!(keys, ["aliases", "within", "summary", "population"]);
 }

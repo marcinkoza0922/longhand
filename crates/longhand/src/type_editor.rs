@@ -1,6 +1,4 @@
-//! Codex-specific details in Project settings: name, folder, icon and groups.
-
-use std::collections::HashMap;
+//! Codex-specific details in Project settings: name, folder and icon.
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
@@ -10,10 +8,7 @@ use longhand_core::entity::{EntityType, RESERVED_FOLDERS};
 
 use crate::sheet::{form_row, tab_moves_focus};
 
-mod groups;
 mod icons;
-
-use groups::GroupRow;
 
 pub const CONTEXT: &str = "TypeEditor";
 
@@ -21,8 +16,6 @@ pub const CONTEXT: &str = "TypeEditor";
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TypeUsage {
     pub entities: usize,
-    /// How many sheets name each group, by id.
-    pub groups: HashMap<String, usize>,
 }
 
 pub struct TypeEditor {
@@ -31,8 +24,6 @@ pub struct TypeEditor {
     usage: TypeUsage,
     name: Entity<InputState>,
     plural: Entity<InputState>,
-    groups: Vec<GroupRow>,
-    next_uid: usize,
     error: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
@@ -52,22 +43,15 @@ impl TypeEditor {
         };
         let (name, s1) = input(ty.name.clone(), "Name", window, cx);
         let (plural, s2) = input(ty.plural.to_string(), "characters", window, cx);
-        let mut this = Self {
+        Self {
             id,
-            ty: ty.clone(),
+            ty,
             usage,
             name,
             plural,
-            groups: Vec::new(),
-            next_uid: 0,
             error: None,
             _subscriptions: vec![s1, s2],
-        };
-        for def in ty.groups {
-            let row = this.build_group(Some(def), window, cx);
-            this.groups.push(row);
         }
-        this
     }
 
     pub fn entity_type(&self, cx: &App) -> Result<EntityType, String> {
@@ -75,6 +59,9 @@ impl TypeEditor {
         let name = text(&self.name);
         if name.is_empty() {
             return Err("The type needs a name.".into());
+        }
+        if Slug::from_title(&name).is_none() {
+            return Err("A type name needs at least one letter or digit.".into());
         }
         let plural = text(&self.plural);
         if plural.is_empty() {
@@ -87,10 +74,16 @@ impl TypeEditor {
             return Err(format!("“{plural}” is a folder of the Codex's own; choose another folder name."));
         }
         let icon = self.ty.icon.clone();
-
-        let groups = self.group_defs(cx)?;
-        let fields = self.ty.fields.clone();
-        Ok(EntityType { id: self.ty.id.clone(), name, plural, icon, groups, fields, extra: self.ty.extra.clone() })
+        Ok(EntityType {
+            id: self.ty.id.clone(),
+            name,
+            plural,
+            icon,
+            parent: self.ty.parent.clone(),
+            disabled_fields: self.ty.disabled_fields.clone(),
+            fields: self.ty.fields.clone(),
+            extra: self.ty.extra.clone(),
+        })
     }
 
     /// Focus the name field.
@@ -129,7 +122,9 @@ impl Render for TypeEditor {
                 form_row("Plural", cx).child(
                     v_flex()
                         .gap_0p5()
-                        .flex_1().min_w_0().child(Input::new(&self.plural).small())
+                        .flex_1()
+                        .min_w_0()
+                        .child(Input::new(&self.plural).small())
                         .child(div().text_xs().text_color(muted).child(
                             "Folder under codex/. Use lowercase letters, digits and dashes.",
                         )),
@@ -140,8 +135,7 @@ impl Render for TypeEditor {
             .w_full()
             .gap_2()
             .child(header)
-            .children(error.map(|e| div().text_sm().text_color(danger).child(e)))
-            .child(self.render_groups(cx));
+            .children(error.map(|e| div().text_sm().text_color(danger).child(e)));
         tab_moves_focus(div().id("type-editor").key_context(CONTEXT).child(column))
     }
 }

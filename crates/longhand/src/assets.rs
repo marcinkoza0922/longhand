@@ -80,6 +80,9 @@ mod tests {
     fn type_icons_are_lucides_by_name() {
         for (id, text) in longhand_core::entity::DEFAULT_TYPES {
             let ty: longhand_core::entity::EntityType = toml::from_str(text).unwrap();
+            if ty.parent.is_some() {
+                continue;
+            }
             let icon = ty.icon.unwrap();
             assert_eq!(type_icon(Some(&icon)).as_ref(), format!("icons/{icon}.svg"), "{id}");
         }

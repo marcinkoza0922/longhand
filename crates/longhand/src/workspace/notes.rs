@@ -117,7 +117,7 @@ impl Workspace {
 
     /// The type whose fields a note with a template shows.
     pub(super) fn note_type(&self, meta: &NoteMeta) -> Option<EntityType> {
-        let mut ty = self.project.entity_type(&meta.kind()?)?.clone();
+        let mut ty = self.project.resolved_entity_type(&meta.kind()?)?;
         // A note needs these keys for itself: such a field shows with the
         // others, read-only.
         ty.fields.retain(|field| !NOTE_KEYS.contains(&field.key.as_str()));
@@ -167,7 +167,7 @@ impl Workspace {
             EntitySheetEvent::AddToDictionary(word) => self.add_to_dictionary(word, cx),
             EntitySheetEvent::ChooseDate(ix) => self.choose_field_date(sheet, *ix, window, cx),
             // A note is based on no scene, so it is never stale.
-            EntitySheetEvent::MarkUpToDate(_) | EntitySheetEvent::NamesFinished => {}
+            EntitySheetEvent::MarkUpToDate(_) | EntitySheetEvent::NamesFinished | EntitySheetEvent::ChangeType(_) => {}
         }
     }
 

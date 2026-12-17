@@ -21,43 +21,36 @@ impl EntitySheet {
     fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let (muted, hover, warning) = (theme.muted_foreground, theme.list_hover, theme.warning);
-        let type_name = match &self.ty {
-            Some(ty) => ty.name.clone(),
-            None => format!("{} (type not found)", self.note.as_deref().unwrap_or(self.meta.kind.as_str())),
+        let type_name = match (&self.type_label, &self.ty) {
+            (Some(label), Some(_)) => label.clone(),
+            (_, Some(ty)) => ty.name.clone(),
+            (_, None) => format!("{} (type not found)", self.note.as_deref().unwrap_or(self.meta.kind.as_str())),
         };
         let type_icon = Icon::empty()
             .path(crate::assets::type_icon(self.ty.as_ref().and_then(|t| t.icon.as_deref())))
             .xsmall()
             .text_color(muted);
-        let group = self.group.as_ref().map(|group| {
-            let selected = group.read(cx).selected_value().cloned().flatten();
-            let title = selected
-                .as_deref()
-                .and_then(|id| self.ty.as_ref()?.groups.iter().find(|g| g.id.as_str() == id).map(|g| g.name.as_str()))
-                .or(selected.as_deref())
-                .unwrap_or("No group");
-            let chars = u16::try_from(title.chars().count()).unwrap_or(18).clamp(4, 18);
-            let width = px(f32::from(chars) * 6.8 + 28.);
-            h_flex()
-                .items_center()
-                .gap_1()
-                .child(div().text_color(muted.opacity(0.5)).child("/"))
-                .child(
-                    div()
-                        .debug_selector(|| "sheet-group".into())
-                        .w(width)
-                        .rounded(px(4.))
-                        .hover(move |s| s.bg(hover))
-                        .child(
-                            Select::new(group)
-                                .xsmall()
-                                .appearance(false)
-                                .px_1()
-                                .menu_width(px(180.))
-                                .text_color(if selected.is_some() { theme.foreground } else { muted }),
-                        ),
-                )
-        });
+        let type_display = match &self.type_picker {
+            Some(picker) => {
+                let chars = u16::try_from(type_name.chars().count()).unwrap_or(24).clamp(6, 28);
+                let width = px(f32::from(chars) * 6.8 + 28.);
+                div()
+                    .debug_selector(|| "sheet-type".into())
+                    .w(width)
+                    .rounded(px(4.))
+                    .hover(move |s| s.bg(hover))
+                    .child(
+                        Select::new(picker)
+                            .xsmall()
+                            .appearance(false)
+                            .px_1()
+                            .menu_width(px(220.))
+                            .text_color(theme.foreground),
+                    )
+                    .into_any_element()
+            }
+            None => div().font_medium().child(type_name.clone()).into_any_element(),
+        };
         let title_font = crate::editor::prose_font(cx);
         if self.note.is_some() {
             let what = match &self.ty {
@@ -73,8 +66,7 @@ impl EntitySheet {
                         .text_xs()
                         .text_color(muted)
                         .child(type_icon)
-                        .child(div().debug_selector(|| "sheet-note".into()).child(what))
-                        .children(group),
+                        .child(div().debug_selector(|| "sheet-note".into()).child(what)),
                 )
                 .child(
                     div()
@@ -130,8 +122,7 @@ impl EntitySheet {
                     .text_xs()
                     .text_color(muted)
                     .child(type_icon)
-                    .child(div().font_medium().child(type_name))
-                    .children(group)
+                    .child(type_display)
                     .children(agent_badge.map(|b| div().ml_auto().child(b))),
             )
             .child(
@@ -183,12 +174,6 @@ impl EntitySheet {
 
 impl Render for EntitySheet {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if std::mem::take(&mut self.group_changed)
-            && let Some(select) = &self.group
-        {
-            let value = self.meta.group.clone();
-            select.update(cx, |select, cx| select.set_selected_value(&value, window, cx));
-        }
         let focus_mode = self.body.read(cx).focus_mode();
         let width = crate::editor::prose_column_width(focus_mode, window, cx);
         let this = cx.entity().downgrade();

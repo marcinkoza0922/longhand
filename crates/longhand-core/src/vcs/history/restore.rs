@@ -71,7 +71,7 @@ fn compatible(path: &str, old: &str, current: &str) -> Option<bool> {
     if path.starts_with("codex/") && path.ends_with(".md") {
         let (a, b) = (entity(old, path)?, entity(current, path)?);
         let (a, b) = (a.meta(), b.meta());
-        return Some(a.kind == b.kind && a.group == b.group && a.extra == b.extra && a.source_hashes == b.source_hashes);
+        return Some(a.kind == b.kind && a.extra == b.extra && a.source_hashes == b.source_hashes);
     }
     let references = |text: &str| {
         let mut fields = text.parse::<toml::Table>().ok()?;

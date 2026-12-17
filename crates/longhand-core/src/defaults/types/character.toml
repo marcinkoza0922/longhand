@@ -2,18 +2,6 @@ name = "Character"
 plural = "characters"
 icon = "user"
 
-[[group]]
-id = "main"
-name = "Main"
-
-[[group]]
-id = "supporting"
-name = "Supporting"
-
-[[group]]
-id = "minor"
-name = "Minor"
-
 [[field]]
 key = "aliases"
 kind = "list"

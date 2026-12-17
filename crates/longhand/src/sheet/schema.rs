@@ -18,6 +18,13 @@ impl EntitySheet {
     }
 
     pub fn update_targets(&mut self, project: &Project, cx: &mut Context<Self>) {
+        if self.note.is_none() && project.entity_type(&self.meta.kind).is_some() {
+            let label = Some(project.entity_type_breadcrumb(&self.meta.kind));
+            if self.type_label != label {
+                self.type_label = label;
+                cx.notify();
+            }
+        }
         for f in &mut self.fields {
             if matches!(f.def.kind, FieldKind::Scene | FieldKind::Section) {
                 let mut choices = f.def.field("").choices(project);
@@ -34,6 +41,37 @@ impl EntitySheet {
         }
     }
 
+    /// Populate the inline type/subtype switcher when the entry's type belongs
+    /// to a hierarchy (has a parent or subtypes).
+    pub fn set_type_family(&mut self, project: &Project, window: &mut Window, cx: &mut Context<Self>) {
+        if self.note.is_some() || project.entity_type(&self.meta.kind).is_none() {
+            self.type_picker = None;
+            return;
+        }
+        self.type_label = Some(project.entity_type_breadcrumb(&self.meta.kind));
+        let family = project.entity_type_family(&self.meta.kind);
+        if family.len() <= 1 {
+            self.type_picker = None;
+            return;
+        }
+        let choices: Vec<Choice> = family
+            .into_iter()
+            .map(|id| Choice::new(project.entity_type_breadcrumb(&id), Some(id.to_string())))
+            .collect();
+        let select = choice_state(choices, Some(self.meta.kind.to_string()), window, cx);
+        let sub = cx.subscribe(&select, |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
+            let SelectEvent::Confirm(value) = event;
+            if let Some(id) = value.as_ref().and_then(|v| v.as_deref()).and_then(|s| Slug::new(s).ok())
+                && id != this.meta.kind
+            {
+                cx.emit(EntitySheetEvent::ChangeType(id));
+            }
+        });
+        self.form_subscriptions.push(sub);
+        self.type_picker = Some(select);
+        cx.notify();
+    }
+
     pub fn set_schema(
         &mut self,
         ty: EntityType,
@@ -44,6 +82,7 @@ impl EntitySheet {
         self.ty = Some(ty);
         self.build_form(window, cx);
         self.update_targets(project, cx);
+        self.set_type_family(project, window, cx);
         cx.notify();
     }
 
@@ -65,23 +104,10 @@ impl EntitySheet {
             subscriptions.extend(subscription);
         }
         let (meta, ty) = (&self.meta, &self.ty);
-        let group = Self::group_choices(meta, ty.as_ref()).map(|choices| {
-            let select = choice_state(choices, meta.group.clone(), window, cx);
-            subscriptions.push(cx.subscribe(
-                &select,
-                |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
-                    let SelectEvent::Confirm(value) = event;
-                    this.pick_group(value.clone().flatten(), cx);
-                },
-            ));
-            select
-        });
         let others = fields::other_fields(meta, ty.as_ref())
             .into_iter()
             .map(|(key, text)| (fields::humanize(&key), text))
             .collect();
-        self.group = group;
-        self.group_changed = false;
         self.others = others;
         self.fields = fields;
         self.form_subscriptions = subscriptions;

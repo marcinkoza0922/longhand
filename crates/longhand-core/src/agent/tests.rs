@@ -29,7 +29,6 @@ fn input(kind: &str, id: Option<&str>, name: Option<&str>, fields: Value) -> Ent
         kind: slug(kind),
         id: id.map(slug),
         name: name.map(str::to_owned),
-        group: None,
         fields: map.into_iter().collect(),
         prose: None,
         sources: Vec::new(),
