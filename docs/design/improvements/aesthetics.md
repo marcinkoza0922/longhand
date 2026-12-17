@@ -35,7 +35,7 @@ keep Libertinus Serif, so existing books keep their pagination.
 
 ## Tidier headers
 
-Rendered has four icons with the commands and keys in tooltips.
+The formatting toolbar has icons with the commands and keys in tooltips.
 [Story headers](../ui/views/story-switcher.md#new-in-the-header) shed key
 hints, then group labels, then move the summary to a tooltip. The sample
 timeline fits the complete counts at the default window size.

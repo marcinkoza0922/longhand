@@ -25,9 +25,12 @@ style definitions before handing the book to a writer.
 
 ## Format while writing
 
-Keep the familiar quick buttons in Rendered. Add a **Style** picker with
-a live sample and a compact **Format** panel. Make each command available
-from the Format menu and keyboard palette in all three editor views.
+Show the active style, font, size, emphasis and alignment on a toolbar
+above each scene. Apply buttons and dropdown choices immediately to the
+selection in that pane, then return the keyboard to the prose. Wrap whole
+groups in narrow panes. Use focused dialogs for custom values, paragraph
+measurements and creating or editing a style. Keep the Format menu and
+command palette available with the toolbar hidden in Focus mode.
 
 | Applies to | Controls |
 |---|---|
@@ -74,8 +77,8 @@ font files into projects or exports.
 1. Extend the [scene format](../file-formats/scenes.md) and the common
    editor buffer together. Store style definitions in the project and
    references and allowed overrides on HTML paragraphs and spans. Use
-   reversible Markdown spans and blocks in Source. Rendered, Live preview
-   and Read show the result. Keep a single copy of the words. Preserve
+   reversible Markdown spans and blocks internally. The editor and Read
+   show the result. Keep a single copy of the words. Preserve
    plain scenes unchanged and check format compatibility before the first
    write that an older reader would reject.
 2. Measure runs with their actual fonts and sizes. Test wrapping, line

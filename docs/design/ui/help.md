@@ -13,7 +13,7 @@
   chapter, embedded in the binary. It is written for writers, not as a
   design record: how to do things, every command and setting, and the
   defaults (Harper's rules that are off, for instance). Chapters: Getting
-  started; Writing (scenes, the three views, the Markdown dialect,
+  started; Writing (scenes, the toolbar, the Markdown dialect,
   autocorrect); Structure and the binder; Keyboard (presets, keymap files,
   pickers, the palette); The Codex; Annotations, spelling and
   grammar; Story Tools records and views; Revision; Goals and progress; Agents

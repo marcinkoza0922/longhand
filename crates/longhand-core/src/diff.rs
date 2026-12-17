@@ -95,7 +95,7 @@ pub struct Span {
     pub changed: bool,
 }
 
-/// Compare the scene details and the text seen in Source. A newly created
+/// Compare the scene details and the editor buffer. A newly created
 /// or deleted scene has an empty side. Show malformed files as written.
 pub fn scene(old: &str, new: &str) -> Diff {
     let parts = |text: &str| {

@@ -110,7 +110,7 @@ POV, Synopsis, Goal, Words, Time and Threads.
 ## Reading
 
 The scenes of a chapter, a part or the whole novel on one page, as in
-Rendered, each under its title in small, quiet letters (parts and chapters
+the scene editor, each under its title in small, quiet letters (parts and chapters
 have proper ones).
 [Chapter and scene templates](../../improvements/chapter-and-scene-templates.md)
 control the heading and the marker before each subsequent written scene.

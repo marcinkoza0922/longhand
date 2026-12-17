@@ -13,7 +13,6 @@ use serde_json::json;
 // `gpui_kit::*`, and `#[gpui::test]` expands to a plain `#[test]`.
 use super::{Control, EntitySheet, EntitySheetEvent, FocusFields, FocusProse};
 use crate::codex::{Cards, EntityCard};
-use crate::editor::ViewMode;
 
 mod dates;
 
@@ -122,7 +121,7 @@ fn open(
     let (_, cx) = cx.add_window_view({
         let (slot, log) = (slot.clone(), log.clone());
         move |window, cx| {
-            let sheet = cx.new(|cx| EntitySheet::new(meta, "Prose.", ty, cards(), ViewMode::Source, window, cx));
+            let sheet = cx.new(|cx| EntitySheet::new(meta, "Prose.", ty, cards(), window, cx));
             cx.subscribe(&sheet, move |_, _, event: &EntitySheetEvent, _| {
                 log.borrow_mut().push(match event {
                     EntitySheetEvent::Changed => "changed".into(),

@@ -63,7 +63,7 @@ See [Themes](appearance.md#themes).
 | `size` | `17` | Font size, in pixels. | Settings › Appearance › Size |
 | `line_height` | `1.6` | Line height, as a multiple of the size. | Settings › Appearance › Line height |
 | `measure` | `70` | Line length, in characters of the prose font. | Settings › Appearance › Line length |
-| `paragraph_spacing` | `0.5` | Space between paragraphs in live preview and rendered, in lines. | Settings › Appearance › Paragraph spacing |
+| `paragraph_spacing` | `0.5` | Space between paragraphs, in lines. | Settings › Appearance › Paragraph spacing |
 
 For one novel, [Writing and Reviewing](appearance.md#writing-and-reviewing-layouts)
 can each override the last three values. See [Prose typography](appearance.md#prose-typography).
@@ -76,7 +76,6 @@ can each override the last three values. See [Prose typography](appearance.md#pr
 |---|---|---|---|
 | `typewriter` | `false` | Typewriter scrolling: keep the cursor's line in the middle of the editor. **Toggle typewriter scrolling** sets it. | Settings › Editor › Typewriter scrolling |
 | `autocorrect` | `true` | Typographic autocorrect: curly quotes, `—` for `--`, `…` for `...` as you type. | Settings › Editor › Autocorrect |
-| `view` | `"rendered"` | The [view](writing.md#the-three-views) of a novel you haven't chosen one for: `"preview"`, `"rendered"` or `"source"`. | Settings › Editor › View for new novels |
 
 <!-- m7: check against implementation -->
 ### [focus]
@@ -146,7 +145,6 @@ paragraph_spacing = 0.5
 [editor]
 typewriter = false
 autocorrect = true
-view = "rendered"
 
 [focus]
 fullscreen = true

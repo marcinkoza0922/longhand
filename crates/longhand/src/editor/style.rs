@@ -65,7 +65,7 @@ pub(crate) fn style_for(kind: SpanKind, theme: &Theme) -> Option<HighlightStyle>
     })
 }
 
-/// Rows between paragraphs in live preview and rendered, kept from a
+/// Rows between paragraphs, kept from a
 /// tenth of a row to three rows.
 pub(crate) fn paragraph_spacing(cx: &App) -> f32 {
     let spacing = Spacing::get(cx).paragraph_spacing

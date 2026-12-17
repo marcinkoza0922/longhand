@@ -13,7 +13,7 @@ All interview questions are resolved. Known technical risks are listed under
 - [Sections](sections/README.md): the Manuscript and its levels, the Codex (the story bible, renamed), and Notes (milestones 15 to 17).
 - [File formats](file-formats/README.md): scenes, entity sheets, story records, annotations and provenance.
 - [Agents](agents/README.md): the MCP server, proposals, conflicts with the writer's edits.
-- [Editor](editor/README.md): the three views of a scene, entity links, language tools, writing aids.
+- [Editor](editor/README.md): the formatted writing page, entity links, language tools, writing aids.
 - [Revision tools](revision-tools.md): comments, suggestions, revision passes, snapshots.
 - [Version control](version-control/README.md): automatic commits, remotes, images and large files.
 - [UI](ui/README.md): layout, startup, the views, keymaps, themes and help.

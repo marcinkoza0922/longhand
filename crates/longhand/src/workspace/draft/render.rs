@@ -74,7 +74,7 @@ impl Panel {
         }
         rows.child(Button::new("new-style").small().label("Create from current formatting…").on_click(cx.listener(
             |this, _, w, cx| {
-                this.picker = false;
+                this.mode = "name";
                 this.put("name", "", w, cx);
                 this.focus("name", w, cx);
                 cx.notify();
@@ -83,40 +83,35 @@ impl Panel {
     }
 
     fn colors(&self, key: &'static str, label: &'static str, cx: &mut Context<Self>) -> Div {
-        let mut row = h_flex().gap_1().child(self.field(key, label)).child(self.choice(key, "auto", "Automatic", cx));
-        for (name, hex) in [("Ink", "#244989"), ("Wine", "#933354"), ("Gold", "#FFDF75"), ("Mint", "#86D9B2")] {
-            row = row.child(
-                h_flex()
-                    .gap_1()
-                    .child(div().size(px(12.)).rounded_sm().bg(draft::color(hex).expect("swatch")))
-                    .child(self.choice(key, hex, name, cx)),
+        let mut swatches = h_flex().flex_wrap().gap_1();
+        for &(name, hex) in draft::SWATCHES {
+            swatches = swatches.child(
+                self.choice(key, hex, name, cx)
+                    .child(div().size(px(12.)).rounded_sm().bg(draft::color(hex).expect("swatch"))),
             );
         }
-        row
+        let mut rows = v_flex()
+            .gap_1()
+            .child(h_flex().gap_2().child(self.field(key, label)).child(self.choice(key, "auto", "Automatic", cx)))
+            .child(swatches);
+        let recent = Screen::current(cx).colors;
+        if !recent.is_empty() {
+            rows = rows.child(
+                h_flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .child(div().text_xs().child("Recent"))
+                    .children(recent.iter().map(|v| self.choice(key, v, v, cx))),
+            );
+        }
+        rows
     }
 
-    fn fields(&self, cx: &mut Context<Self>) -> Div {
-        let screen = Screen::current(cx);
-        let mut rows = v_flex().gap_2();
-        if let Some(id) = &self.editing {
-            let count = self.counts.get(id).copied().unwrap_or_default();
-            rows = rows.child(div().text_sm().child(format!("Saving changes all {count} uses. Empty fields inherit.")));
-        }
-        let mut run = h_flex().gap_1().child(self.field("font", "Font")).child(self.field("size", "Size (pt)"));
-        for (key, label) in [
-            ("bold", "Bold"),
-            ("italic", "Italic"),
-            ("underline", "Underline"),
-            ("strike", "Strike"),
-            ("caps", "Small caps"),
-        ] {
-            run = run.child(self.choice(key, "yes", label, cx));
-        }
-        rows = rows.child(run);
+    fn fonts(&self, cx: &mut Context<Self>) -> Div {
         let query = self.value("font", cx).to_lowercase();
-        let mut fonts = screen.fonts;
+        let mut fonts = Screen::current(cx).fonts;
         fonts.push(crate::assets::BOOK_FONT.into());
-        fonts.extend(cx.text_system().all_font_names().into_iter().map(|s| s.to_string()));
+        fonts.extend(cx.text_system().all_font_names());
         let mut seen = std::collections::BTreeSet::new();
         let mut matches = h_flex().flex_wrap().gap_1();
         for font in fonts
@@ -130,39 +125,98 @@ impl Panel {
         {
             matches = matches.child(self.choice("font", font, font, cx));
         }
-        rows = rows.child(matches).child(self.colors("color", "Text", cx)).child(self.colors(
-            "highlight",
-            "Highlight",
-            cx,
-        ));
-        if !screen.colors.is_empty() {
-            let key = if self.mode == "highlight" { "highlight" } else { "color" };
-            rows = rows.child(
+        v_flex().gap_1().child(h_flex().child(self.field("font", "Font family"))).child(matches)
+    }
+
+    fn paragraph(&self, cx: &mut Context<Self>) -> Div {
+        v_flex()
+            .gap_3()
+            .child(
                 h_flex()
                     .gap_1()
-                    .child(div().text_xs().child(format!("Recent {key}")))
-                    .children(screen.colors.iter().map(|v| self.choice(key, v, v, cx))),
+                    .child(div().text_xs().child("Alignment"))
+                    .children(["left", "center", "right", "justify"].map(|v| self.choice("align", v, v, cx))),
+            )
+            .child(div().text_xs().child("Indents in points · use a negative first line for a hanging indent"))
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(self.field("left", "Left"))
+                    .child(self.field("right", "Right"))
+                    .child(self.field("first", "First line")),
+            )
+            .child(div().text_xs().child("Spacing"))
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(self.field("line", "Lines (1–4)"))
+                    .child(self.field("above", "Above (pt)"))
+                    .child(self.field("below", "Below (pt)")),
+            )
+    }
+
+    fn tabs(&self, cx: &mut Context<Self>) -> Div {
+        let paragraph = self.editing.as_ref().and_then(|id| self.styles.get(id)).is_some_and(|s| s.paragraph);
+        let mut tabs = h_flex().gap_1();
+        for tab in ["Font", "Colors", "Paragraph"] {
+            if tab == "Paragraph" && !paragraph {
+                continue;
+            }
+            tabs = tabs.child(
+                Button::new(tab).small().ghost().label(tab).when(self.tab == tab, |b| b.primary()).on_click(
+                    cx.listener(move |this, _, w, cx| {
+                        this.tab = tab;
+                        this.focus(
+                            match tab {
+                                "Colors" => "color",
+                                "Paragraph" => "first",
+                                _ => "font",
+                            },
+                            w,
+                            cx,
+                        );
+                        cx.notify();
+                    }),
+                ),
             );
         }
-        if !self.editing.as_ref().and_then(|id| self.styles.get(id)).is_some_and(|s| !s.paragraph) {
-            rows = rows
-                .child(
-                    h_flex()
-                        .gap_2()
-                        .child(self.field("align", "Alignment"))
-                        .children(["left", "center", "right", "justify"].map(|v| self.choice("align", v, v, cx)))
-                        .child(self.field("line", "Line spacing")),
-                )
-                .child(
-                    h_flex()
-                        .gap_2()
-                        .child(self.field("left", "Left (pt)"))
-                        .child(self.field("right", "Right"))
-                        .child(self.field("first", "First (±)"))
-                        .child(self.field("above", "Above"))
-                        .child(self.field("below", "Below")),
-                );
+        let rows = v_flex().gap_3().child(tabs);
+        match self.tab {
+            "Colors" => rows.child(self.colors("color", "Text", cx)).child(self.colors("highlight", "Highlight", cx)),
+            "Paragraph" => rows.child(self.paragraph(cx)),
+            _ => rows.child(self.fonts(cx)).child(h_flex().gap_2().child(self.field("size", "Size (pt)"))).child(
+                h_flex().flex_wrap().gap_1().children(
+                    [
+                        ("bold", "Bold"),
+                        ("italic", "Italic"),
+                        ("underline", "Underline"),
+                        ("strike", "Strike"),
+                        ("caps", "Small caps"),
+                    ]
+                    .map(|(key, label)| self.choice(key, "yes", label, cx)),
+                ),
+            ),
         }
+    }
+
+    fn fields(&self, cx: &mut Context<Self>) -> Div {
+        let mut rows = v_flex().gap_3();
+        if let Some(id) = &self.editing {
+            let count = self.counts.get(id).copied().unwrap_or_default();
+            rows = rows.child(div().text_sm().child(format!("Saving changes all {count} uses. Empty fields inherit.")));
+        }
+        if self.editing.is_some() || self.mode == "name" {
+            rows = rows.child(h_flex().child(self.field("name", "Style name")));
+        }
+        rows = match self.mode {
+            "name" => rows,
+            "character" | "edit" => rows.child(self.tabs(cx)),
+            "font" => rows.child(self.fonts(cx)),
+            "size" => rows.child(h_flex().child(self.field("size", "Points (6–144)"))),
+            "color" => rows.child(self.colors("color", "Text", cx)),
+            "highlight" => rows.child(self.colors("highlight", "Highlight", cx)),
+            _ => rows.child(self.paragraph(cx)),
+        };
         if let Ok((mut p, para)) = self.read(false, cx) {
             p.overlay(&para);
             rows = rows.child(div().bg(cx.theme().background).rounded_md().p_2().child(self.preview(
@@ -171,48 +225,46 @@ impl Panel {
                 cx,
             )));
         }
-        let mut footer = h_flex().gap_2().child(self.field("name", "Style name"));
-        if self.editing.is_none() {
+        let mut footer = h_flex().justify_end().gap_2();
+        if self.mode == "name" {
             for (paragraph, label) in [(false, "Save character style"), (true, "Save paragraph style")] {
                 footer = footer.child(
                     div().debug_selector(move || label.to_string()).child(
                         Button::new(label)
                             .small()
                             .label(label)
+                            .when(paragraph, |b| b.primary())
                             .on_click(cx.listener(move |this, _, w, cx| this.save(paragraph, w, cx))),
                     ),
                 );
             }
-        }
-        rows.child(
-            footer.child(
+        } else {
+            footer = footer.child(
                 Button::new("apply-format")
                     .primary()
                     .small()
                     .label(if self.editing.is_some() { "Save changes" } else { "Apply" })
                     .on_click(cx.listener(|this, _, w, cx| this.submit(w, cx))),
-            ),
-        )
+            );
+        }
+        rows.child(footer)
     }
 }
 
 impl Render for Panel {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut root = v_flex().gap_3().text_sm().child(
-            h_flex().justify_between().child(format!("Current · {}", self.current)).child(
-                Button::new("format-tab")
-                    .ghost()
-                    .small()
-                    .label(if self.picker { "Format…" } else { "Styles…" })
-                    .on_click(cx.listener(|this, _, w, cx| {
-                        this.picker = !this.picker;
-                        this.editing = None;
-                        this.put("name", "", w, cx);
-                        cx.notify();
-                    })),
-            ),
-        );
-        root = root.child(if self.picker { self.picker(cx) } else { self.fields(cx) });
+        let mut root = v_flex()
+            .gap_3()
+            .text_sm()
+            .when(self.editing.is_none(), |d| {
+                d.child(
+                    div()
+                        .text_xs()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(format!("Current · {}", self.current)),
+                )
+            })
+            .child(if self.mode == "style" { self.picker(cx) } else { self.fields(cx) });
         if !self.error.is_empty() {
             root = root.child(div().text_color(cx.theme().warning).child(self.error.clone()));
         }

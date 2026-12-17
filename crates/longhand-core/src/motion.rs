@@ -2,7 +2,7 @@
 //!
 //! Everything here works on the Markdown source with UTF-8 byte offsets,
 //! like the editor. A [`Text`] can leave out *hidden* ranges, the formatting
-//! markers live preview and the rendered view don't show, so motions count
+//! markers hidden by the editor, so motions count
 //! only the characters the writer sees.
 //!
 //! Positions follow the modal "character under the cursor" model: a motion

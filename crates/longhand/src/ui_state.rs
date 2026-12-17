@@ -98,8 +98,6 @@ pub struct UiState {
     /// Where the cursor was in each document with prose, by binder id; one
     /// that was at the start isn't listed.
     pub cursors: std::collections::BTreeMap<String, usize>,
-    /// Editor view: `source`, `preview` or `rendered`.
-    pub view: Option<String>,
     pub layout: Layout,
     #[serde(flatten)]
     pub current: LayoutState,

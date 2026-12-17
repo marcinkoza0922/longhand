@@ -14,7 +14,7 @@ use longhand_core::{Project, Slug};
 use crate::codex::{self as codex_data, Cards};
 use crate::{binder, inspector::Inspector};
 use crate::bottom_panel::{self, BottomPanel};
-use crate::editor::{SceneEditor, ViewMode};
+use crate::editor::SceneEditor;
 use crate::ui_state::{Layout, LayoutState, UiStateStore};
 use crate::zoom::Zoom;
 use commit::CommitState;
@@ -37,7 +37,6 @@ actions!(
         Save,
         Checkpoint,
         ToggleBinder,
-        CycleEditorView,
         FocusBinder,
         FocusEditor,
         RenameItem,
@@ -125,7 +124,6 @@ pub struct Workspace {
     /// Something is being done to the pane that doesn't lead, in the lead's
     /// place ([`Self::in_other_pane`]).
     aside: bool,
-    view_mode: ViewMode,
     layout: Layout,
     other_layout: LayoutState,
     show_binder: bool,
@@ -283,7 +281,6 @@ impl Workspace {
         let linker = Rc::new(project.linker().clone());
         cx.set_global(restored.draft.clone());
         cx.set_global(restored.zoom.map(Zoom::from_percent).unwrap_or_default());
-        let default_view = cx.try_global::<crate::config::Config>().map_or(ViewMode::Rendered, |c| c.editor.view);
         let story_doc = story_doc::StoryDoc::new(restored.story_view.as_deref());
         cx.set_global(restored.layout);
         cx.set_global(current.spacing);
@@ -301,7 +298,6 @@ impl Workspace {
             lead_right: false,
             beside_dirty: false,
             aside: false,
-            view_mode: restored.view.as_deref().and_then(ViewMode::from_key).unwrap_or(default_view),
             layout: restored.layout,
             other_layout: restored.other_layout.clone().unwrap_or_else(|| restored.layout.other().initial()),
             show_binder: !current.hide_binder,

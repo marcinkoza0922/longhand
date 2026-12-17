@@ -14,7 +14,7 @@ use super::{CardPassage, FindingCard, FindingRequest};
 use crate::config::Config;
 use crate::editor::links::Target;
 use crate::editor::marks::MarkKind;
-use crate::editor::{SceneEditor, SceneEditorEvent, ViewMode};
+use crate::editor::{SceneEditor, SceneEditorEvent, ProseKind};
 
 const TEXT: &str = "Mara left the harbour. The tide was out.";
 
@@ -40,7 +40,7 @@ fn editor(cx: &mut TestAppContext) -> (Entity<SceneEditor>, &mut VisualTestConte
         gpui_kit::init(cx);
         crate::app::init_with(Config::default(), None, cx);
     });
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(TEXT, ViewMode::Source, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(TEXT, ProseKind::PlainText, window, cx));
     let passages = vec![passage("closed", 0, 0..4), passage("tide", 0, 14..21), passage("loose", 0, 23..39)];
     let cards = BTreeMap::from([
         (slug("tide"), card(FindingKind::Contradiction, &[("Dock", "Low water here"), ("Arrival", "")])),

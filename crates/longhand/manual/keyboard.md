@@ -107,7 +107,7 @@ Motions and text objects follow prose conventions rather than a programmer's:
 - A sentence ends at `.`, `!`, `?` or `…`, after any closing quotes or brackets, followed by a space. It doesn't end after a common abbreviation such as *Mr.* or *Dr.*, or when the next word starts with a lowercase letter, so *“Is she here?” he asked* is one sentence.
 - A paragraph is a run of lines with no blank line between them; paragraph motions go to the start of the next or previous paragraph.
 - Dialogue is a quoted span, in curly or straight quotes. A quote with no closing mark runs to the end of its paragraph, as speech that continues into the next paragraph does.
-- In live preview and rendered, hidden formatting marks are skipped: `w` never lands on a `*`.
+- Hidden formatting marks are skipped: `w` never lands on a `*`.
 
 ## The command palette
 <!-- keywords: run command, all commands, actions -->
@@ -129,7 +129,6 @@ In the Helix and Vim presets, `:` opens the palette too, like a command line. A 
 | `commit` | **Checkpoint…** |
 | `new` | **New scene** |
 | `rename` | **Rename…** |
-| `view` | **Switch editor view** |
 | `entry`, `entity` | **New entry…** |
 | `comment` | **Add comment…** |
 | `review` | **Review proposals, comments and suggestions** |
@@ -293,7 +292,6 @@ Every command, with its key in your keymap.
 | **Close pane** | {workspace::ClosePane} |
 | **Back** | {workspace::Back} |
 | **Forward** | {workspace::Forward} |
-| **Switch editor view** | {workspace::CycleEditorView} |
 | **Toggle binder** | {workspace::ToggleBinder} |
 | **Toggle inspector** | {workspace::ToggleInspector} |
 | **Toggle bottom panel** | {workspace::ToggleBottomPanel} |

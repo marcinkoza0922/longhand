@@ -389,3 +389,16 @@ fn the_document_beside_can_be_in_conflict(cx: &mut TestAppContext) {
     assert!(!may_leave);
     assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(entity("mara")), false), "it is the open one now");
 }
+
+#[gpui::test]
+fn toolbar_targets_the_scene_beside_the_focused_sheet(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.type_text("First.");
+    select(&novel.workspace, 0..5, novel.cx);
+    novel.beside(entity("mara"));
+    assert!(novel.panes().2);
+    novel.click("fmt-underline");
+    assert!(!novel.panes().2);
+    assert_eq!(super::editor_text(&novel.workspace, novel.cx), "[First]{.run underline=yes}.");
+    assert_eq!(novel.text_beside(), "");
+}

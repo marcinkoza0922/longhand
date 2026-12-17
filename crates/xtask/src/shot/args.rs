@@ -19,7 +19,6 @@ impl ShotArgs {
             out: None,
             project: None,
             new_novel: false,
-            view: "rendered".into(),
             wait: Duration::from_secs(4),
             window: false,
             scale: 1.,
@@ -84,13 +83,6 @@ impl ShotArgs {
                         return Err(format!("--panel must be review or diagnostics, not {tab:?}").into());
                     }
                     parsed.panel = Some(tab);
-                }
-                "--view" => {
-                    let view = value("--view")?;
-                    if !["source", "preview", "rendered"].contains(&view.as_str()) {
-                        return Err(format!("--view must be source, preview or rendered, not {view:?}").into());
-                    }
-                    parsed.view = view;
                 }
                 "--wait" => {
                     let seconds: f64 = value("--wait")?.parse().map_err(|_| "--wait takes a number of seconds")?;

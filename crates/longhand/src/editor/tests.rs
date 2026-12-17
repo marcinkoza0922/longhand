@@ -3,16 +3,16 @@
 use gpui::{Bounds, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px};
 
 use super::marks::{Mark, MarkKind, MarkLayer};
-use super::{SceneEditor, ViewMode};
+use super::{SceneEditor, ProseKind};
 use crate::config::{Config, KeymapConfig, Preset};
 
-fn editor<'a>(cx: &'a mut TestAppContext, view: ViewMode, text: &str) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
+fn editor<'a>(cx: &'a mut TestAppContext, kind: ProseKind, text: &str) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         let config = Config { keymap: KeymapConfig { preset: Preset::Standard, ..Default::default() }, ..Default::default() };
         crate::app::init_with(config, None, cx);
     });
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(text, view, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(text, kind, window, cx));
     editor.update_in(cx, |editor, window, cx| editor.focus(window, cx));
     cx.run_until_parked();
     (editor, cx)
@@ -34,7 +34,7 @@ const TEXT: &str = "The ship came in on the evening tide, and nobody was waiting
 
 #[gpui::test]
 fn marks_get_a_gutter_icon_per_row(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(cx, ViewMode::Source, TEXT);
+    let (editor, cx) = editor(cx, ProseKind::PlainText, TEXT);
     let second = TEXT.find("She").unwrap();
     editor.update(cx, |e, cx| {
         e.set_marks(MarkLayer::Annotations, vec![mark(4..8, MarkKind::Comment), mark(second..second + 3, MarkKind::Closed)], cx);
@@ -48,7 +48,7 @@ fn marks_get_a_gutter_icon_per_row(cx: &mut TestAppContext) {
 #[gpui::test]
 fn marks_show_beside_hidden_markers(cx: &mut TestAppContext) {
     let text = "Intro line.\n\nThe ship came in on the evening tide, and *nobody* was waiting. Mara stood on the quay.\n\nShe did not ask which Hale he meant.\n";
-    let (editor, cx) = editor(cx, ViewMode::Preview, text);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, text);
     let on = text.find("on the").unwrap();
     let she = text.find("Hale").unwrap();
     editor.update(cx, |e, cx| e.set_marks(MarkLayer::Annotations, vec![mark(on..on + 2, MarkKind::Comment), mark(she..she + 4, MarkKind::Suggestion)], cx));
@@ -61,7 +61,7 @@ fn marks_show_beside_hidden_markers(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn clicking_a_gutter_icon_moves_the_cursor_to_the_mark(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(cx, ViewMode::Rendered, TEXT);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, TEXT);
     let second = TEXT.find("Hale").unwrap();
     editor.update(cx, |e, cx| e.set_marks(MarkLayer::Diagnostics, vec![mark(second..second + 4, MarkKind::Grammar)], cx));
     draw(cx);
@@ -79,7 +79,7 @@ fn clicking_a_gutter_icon_moves_the_cursor_to_the_mark(cx: &mut TestAppContext) 
 
 #[gpui::test]
 fn marks_on_one_row_collapse_into_one_icon(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(cx, ViewMode::Source, TEXT);
+    let (editor, cx) = editor(cx, ProseKind::PlainText, TEXT);
     editor.update(cx, |e, cx| {
         e.set_marks(MarkLayer::Diagnostics, vec![mark(9..13, MarkKind::Spelling), mark(14..16, MarkKind::Grammar)], cx);
         e.set_marks(MarkLayer::Annotations, vec![mark(20..24, MarkKind::Closed)], cx);
@@ -97,7 +97,7 @@ fn marks_on_one_row_collapse_into_one_icon(cx: &mut TestAppContext) {
 #[gpui::test]
 fn clicking_a_ruler_tick_moves_the_cursor_to_the_mark(cx: &mut TestAppContext) {
     let long: String = (0..80).map(|i| format!("Paragraph {i} of the scene, long enough to read.\n\n")).collect();
-    let (editor, cx) = editor(cx, ViewMode::Preview, &long);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, &long);
     let target = long.find("Paragraph 60").unwrap();
     editor.update(cx, |e, cx| e.set_marks(MarkLayer::Annotations, vec![mark(target..target + 9, MarkKind::Comment)], cx));
     draw(cx);
@@ -117,7 +117,7 @@ fn line_of(text: &str, offset: usize) -> usize {
 #[gpui::test]
 fn tokens_hide_markers_in_editor_mode(cx: &mut TestAppContext) {
     let text = "A *bold* move.\n\n***\n\n> Quoted.[^1]\n\n[^1]: A note.\n";
-    let (editor, cx) = editor(cx, ViewMode::Rendered, text);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, text);
     draw(cx);
     let tokens: Vec<String> =
         editor.read_with(cx, |e, cx| e.state.read(cx).tokens().iter().map(|t| text[t.range()].to_string()).collect());
@@ -127,15 +127,12 @@ fn tokens_hide_markers_in_editor_mode(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("right");
     cx.run_until_parked();
     assert_eq!(cursor(&editor, cx), 3, "past the hidden `*`");
-    // Source shows them all.
-    editor.update(cx, |e, cx| e.set_view(ViewMode::Source, cx));
-    assert!(editor.read_with(cx, |e, cx| e.state.read(cx).tokens().is_empty()));
 }
 
 #[gpui::test]
 fn formatting_is_one_undo_step_in_editor_mode(cx: &mut TestAppContext) {
     let text = "A bold move.\n";
-    let (editor, cx) = editor(cx, ViewMode::Rendered, text);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, text);
     editor.update(cx, |e, cx| e.state.update(cx, |s, cx| s.set_selected_range(2..6, cx)));
     cx.dispatch_action(super::ToggleBold);
     cx.run_until_parked();
@@ -149,7 +146,7 @@ fn formatting_is_one_undo_step_in_editor_mode(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_cursor_moves_through_spaced_lines(cx: &mut TestAppContext) {
     let text = "One line.\n***\nTwo lines.\n\nThree.\n";
-    let (editor, cx) = editor(cx, ViewMode::Rendered, text);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, text);
     draw(cx);
     let spacers = editor.read_with(cx, |e, _| e.spacing.get().len());
     assert_eq!(spacers, 2, "space above and below the scene break");
@@ -171,9 +168,6 @@ fn the_cursor_moves_through_spaced_lines(cx: &mut TestAppContext) {
     cx.simulate_input("New.");
     cx.run_until_parked();
     assert_eq!(editor.read_with(cx, |e, cx| e.text(cx)), "One line.\n***\nTwo lines.\nNew.\nThree.\n");
-    // Source has no spacers.
-    editor.update(cx, |e, cx| e.set_view(ViewMode::Source, cx));
-    assert!(editor.read_with(cx, |e, _| e.spacing.get().is_empty()));
 }
 
 // ---- Paragraph spacing: rows of different heights ----------------------
@@ -205,7 +199,7 @@ fn close(a: f32, b: f32) -> bool {
 
 #[gpui::test]
 fn blank_lines_between_paragraphs_are_short_rows(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(cx, ViewMode::Rendered, SPACED);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, SPACED);
     draw(cx);
     let lh = line_height(&editor, cx);
     let heights = editor.read_with(cx, |e, _| e.spacing.heights());
@@ -224,17 +218,11 @@ fn blank_lines_between_paragraphs_are_short_rows(cx: &mut TestAppContext) {
         let at = |y: f64| map.display_row_at_y(y);
         assert_eq!([at(0.9), at(1.0), at(1.4), at(1.5), at(2.6), at(3.2), at(99.)], [0, 1, 1, 2, 3, 4, 5]);
     });
-    // Source draws every blank line as a full row.
-    editor.update(cx, |e, cx| e.set_view(ViewMode::Source, cx));
-    draw(cx);
-    assert!(editor.read_with(cx, |e, _| e.spacing.heights().is_empty()));
-    assert!(close(f32::from(line_bounds(&editor, cx, 1).size.height), lh));
-    assert!(close(f32::from(line_bounds(&editor, cx, 2).top() - line_bounds(&editor, cx, 0).top()), 2. * lh));
 }
 
 #[gpui::test]
 fn typing_on_a_short_row_makes_it_a_paragraph(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(cx, ViewMode::Preview, SPACED);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, SPACED);
     let blank = SPACED.find("\n\n").unwrap() + 1;
     editor.update(cx, |e, cx| e.state.update(cx, |s, cx| s.set_selected_range(blank..blank, cx)));
     draw(cx);
@@ -259,7 +247,7 @@ fn typing_on_a_short_row_makes_it_a_paragraph(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_cursor_moves_through_short_rows(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(cx, ViewMode::Rendered, SPACED);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, SPACED);
     draw(cx);
     let mut lines = vec![line_of(SPACED, cursor(&editor, cx))];
     for _ in 0..4 {
@@ -279,7 +267,7 @@ fn the_cursor_moves_through_short_rows(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn clicks_land_on_and_beside_a_short_row(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(cx, ViewMode::Rendered, SPACED);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, SPACED);
     draw(cx);
     let blank = SPACED.find("\n\n").unwrap() + 1;
     let two = SPACED.find("Two").unwrap();
@@ -301,7 +289,7 @@ fn clicks_land_on_and_beside_a_short_row(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn dragging_selects_onto_and_across_short_rows(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(cx, ViewMode::Rendered, SPACED);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, SPACED);
     draw(cx);
     let left = text_left(&editor, cx);
     let start = point(left + px(1.), line_bounds(&editor, cx, 0).center().y);
@@ -331,24 +319,22 @@ fn paragraphs(n: usize) -> String {
 #[gpui::test]
 fn short_rows_shorten_the_scroll_height(cx: &mut TestAppContext) {
     let long = paragraphs(80);
-    let (editor, cx) = editor(cx, ViewMode::Source, &long);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, &long);
     draw(cx);
     let lh = f64::from(line_height(&editor, cx));
     let height = |cx: &mut VisualTestContext| editor.read_with(cx, |e, cx| e.state.read(cx).content_height_f64());
-    let source = height(cx);
-    // Live preview: rendered has a toolbar, which takes from the viewport and
-    // so from the empty space kept below the text.
-    editor.update(cx, |e, cx| e.set_view(ViewMode::Preview, cx));
+    let short = height(cx);
+    cx.update(|_, cx| cx.global_mut::<Config>().prose.paragraph_spacing = 1.);
     draw(cx);
-    let preview = height(cx);
+    let full = height(cx);
     // The blank line after each paragraph but the last is half a row.
-    assert!((source - preview - 79. * 0.5 * lh).abs() < 0.5, "{source} - {preview}, line height {lh}");
+    assert!((full - short - 79. * 0.5 * lh).abs() < 0.5, "{full} - {short}, line height {lh}");
 }
 
 #[gpui::test]
 fn revealing_the_cursor_counts_short_rows(cx: &mut TestAppContext) {
     let long = paragraphs(80);
-    let (editor, cx) = editor(cx, ViewMode::Rendered, &long);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, &long);
     draw(cx);
     let visible = |editor: &Entity<SceneEditor>, cx: &mut VisualTestContext| {
         let viewport = editor.read_with(cx, |e, cx| e.state.read(cx).prepaint_caret_geometry().unwrap().input_bounds());
@@ -384,7 +370,7 @@ fn revealing_the_cursor_counts_short_rows(cx: &mut TestAppContext) {
 #[gpui::test]
 fn gutter_icons_line_up_below_short_rows(cx: &mut TestAppContext) {
     let text = paragraphs(6);
-    let (editor, cx) = editor(cx, ViewMode::Rendered, &text);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, &text);
     let targets: Vec<usize> = ["Paragraph 1", "Paragraph 5"].iter().map(|t| text.find(t).unwrap()).collect();
     editor.update(cx, |e, cx| {
         e.set_marks(MarkLayer::Annotations, targets.iter().map(|&t| mark(t..t + 9, MarkKind::Comment)).collect(), cx)
@@ -405,7 +391,7 @@ fn ruler_ticks_stand_where_their_rows_are(cx: &mut TestAppContext) {
     // short rows change where the ticks go.
     let lines: String = (0..40).map(|i| format!("Line {i} of a letter.\n")).collect();
     let text = format!("{lines}\n{}", paragraphs(60));
-    let (editor, cx) = editor(cx, ViewMode::Rendered, &text);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, &text);
     let targets: Vec<usize> =
         ["Line 5 ", "Line 39", "Paragraph 59"].iter().map(|t| text.find(t).unwrap()).collect();
     editor.update(cx, |e, cx| {
@@ -431,7 +417,7 @@ fn draft_mixed_rows_wrap_hit_test_and_scroll(cx: &mut TestAppContext) {
         "A [tall word]{{.run size=38 font=Missing+Face}} then more.\n\n{}\n\nThe end.",
         "[Wide letters and words]{.run size=26} ".repeat(45)
     );
-    let (editor, cx) = editor(cx, ViewMode::Rendered, &t);
+    let (editor, cx) = editor(cx, ProseKind::Formatted, &t);
     draw(cx);
     let row = line_bounds(&editor, cx, 0);
     assert!(f32::from(row.size.height) > line_height(&editor, cx) * 1.8);

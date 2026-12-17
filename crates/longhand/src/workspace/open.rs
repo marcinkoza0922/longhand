@@ -117,12 +117,11 @@ impl Workspace {
             return;
         }
         let Some(scene) = self.project.scene(&id) else { return };
-        let view_mode = self.view_mode;
         let links = self.links(None);
         let annotations = self.project.annotations(&id);
         let checker = self.checker.clone();
         let editor = cx.new(|cx| {
-            let mut editor = SceneEditor::new(scene.prose(), view_mode, window, cx);
+            let mut editor = SceneEditor::new(scene.prose(), crate::editor::ProseKind::Formatted, window, cx);
             editor.set_styles(&self.project.manifest.styles, cx);
             editor.set_links(Some(links), cx);
             editor.set_annotations(annotations, cx);

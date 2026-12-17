@@ -44,7 +44,6 @@ pub(super) const SUGGESTED: &[(&str, &[&str])] = &[
             "scene_editor::AddComment",
             "workspace::NewScene",
             "workspace::FindInProject",
-            "workspace::CycleEditorView",
             "workspace::ToggleFocusMode",
         ],
     ),

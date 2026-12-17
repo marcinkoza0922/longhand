@@ -60,30 +60,18 @@ fn line_end(text: &str, at: usize) -> usize {
 
 impl SceneEditor {
     pub(super) fn formatted_scene(&self) -> bool {
-        self.title.is_some() && self.view != super::ViewMode::Source
+        self.title.is_some()
     }
 
     pub(super) fn sync_prose_edits(&self, cx: &mut Context<Self>) {
         let enabled = self.formatted_scene();
-        let hidden = self.view == super::ViewMode::Rendered;
         self.state.update(cx, |state, _| {
             if !enabled {
                 state.set_interactive_edit(None);
-            } else if hidden {
+            } else {
                 state.set_interactive_edit(Some(|text, range, insert, backward| {
                     let edit = longhand_core::format::prose::replace(text, range, insert, backward);
                     (edit.range, edit.text, edit.selection.start)
-                }));
-            } else {
-                // Live preview exposes delimiters for direct editing.
-                state.set_interactive_edit(Some(|text, range, insert, _| {
-                    if insert.contains("\n\n") {
-                        let edit = longhand_core::format::prose::replace(text, range, insert, None);
-                        (edit.range, edit.text, edit.selection.start)
-                    } else {
-                        let end = range.start + insert.len();
-                        (range, insert.to_owned(), end)
-                    }
                 }));
             }
         });

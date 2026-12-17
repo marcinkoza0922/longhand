@@ -1,6 +1,6 @@
 //! The reading page (`docs/design/ui/views/manuscript.md#reading`): a
 //! chapter, a part or the whole manuscript, one scene after another as in
-//! Rendered, each under a quiet heading. The workspace supplies the editor
+//! the editor, each under a quiet heading. The workspace supplies the editor
 //! when the writer edits one scene in context.
 
 pub mod blocks;

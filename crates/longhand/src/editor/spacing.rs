@@ -3,7 +3,7 @@
 //!
 //! The spacer provider handles three kinds of space:
 //!
-//! - **Scene title.** In all three views, whole rows above the first
+//! - **Scene title.** Whole rows above the first
 //!   line make room for the heading (`title`). Focus mode leaves them out.
 //! - **Paragraph spacing.** A blank line between two paragraphs is drawn
 //!   `[prose] paragraph_spacing` rows tall (a [`LineHeight`]; rows of
@@ -15,7 +15,7 @@
 //!   and where the Markdown has none (`para\n***\npara`) a spacer adds the
 //!   row, which the cursor never stands on.
 //!
-//! Source skips the last two. See `docs/spikes/prose-editor/milestone-4.md` and
+//! Plain text skips the last two. See `docs/spikes/prose-editor/milestone-4.md` and
 //! `docs/spikes/prose-editor/milestone-7.md`.
 
 use std::cell::RefCell;
@@ -26,7 +26,7 @@ use gpui_kit::component::input::{Spacer, SpacerProvider};
 use gpui_kit::*;
 use longhand_core::markdown::{ConcealKind, Concealed};
 
-/// The spacers and line heights of one editor, recomputed from its text and view.
+/// The spacers and line heights of one editor, recomputed from its text and settings.
 #[derive(Default)]
 pub(super) struct Spacing {
     spacers: RefCell<Vec<Spacer>>,
@@ -75,7 +75,7 @@ fn scene_break_lines(text: &str, concealed: &[Concealed]) -> Vec<usize> {
         .collect()
 }
 
-/// The blank lines live preview and rendered draw `spacing` rows tall: each
+/// The blank lines the editor draws `spacing` rows tall: each
 /// run of blank lines with a paragraph (any line of text but a scene break)
 /// on both sides. Blank lines beside a scene break are its space and stay
 /// whole rows, as do those at the start and end of the text. None when
@@ -107,7 +107,7 @@ pub(super) fn paragraph_heights(text: &str, concealed: &[Concealed], spacing: f3
     heights
 }
 
-/// The spacers live preview and rendered show for `text`: a blank row above
+/// The spacers the editor shows for `text`: a blank row above
 /// and below each scene break that has no blank line there already.
 pub(super) fn spacers(text: &str, concealed: &[Concealed]) -> Vec<Spacer> {
     let lines: Vec<&str> = text.split('\n').collect();

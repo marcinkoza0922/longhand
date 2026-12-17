@@ -11,7 +11,7 @@ use longhand_core::markdown::{self, ConcealKind};
 use longhand_core::num::LossyFrom;
 use longhand_core::text::word_count;
 
-use super::{SceneEditor, SceneEditorEvent, ViewMode, spacing};
+use super::{SceneEditor, SceneEditorEvent, ProseKind, spacing};
 use super::style::{TOKEN_BREAK, TOKEN_FOOTNOTE, TOKEN_MARKER, TOKEN_QUOTE, paragraph_spacing, style_for};
 
 impl SceneEditor {
@@ -50,6 +50,9 @@ impl SceneEditor {
 
     pub(super) fn text_changed(&mut self, cx: &mut Context<Self>) {
         self.text = self.text(cx);
+        self.resolved_runs.take();
+        self.toolbar_state = None;
+        cx.notify();
         self.words = word_count(&self.text);
         self.concealed = markdown::concealed(&self.text);
         let overrides = self.link_overrides();
@@ -73,9 +76,6 @@ impl SceneEditor {
         if self.update_selection(cx) {
             self.hide_card(cx);
             self.modal_selection_changed(cx);
-            if self.view == ViewMode::Preview && Some(self.reveal_range()) != self.revealed {
-                self.sync_tokens(cx);
-            }
             self.sync_dim(cx);
             self.autocorrect_selection_changed();
             self.typewriter_selection_changed(cx);
@@ -91,18 +91,11 @@ impl SceneEditor {
         }
         self.selection_words = self.text.get(selection.clone()).map(word_count).unwrap_or(0);
         self.selection = selection;
+        self.toolbar_state = None;
+        cx.notify();
         true
     }
 
-    /// The whole lines the selection touches.
-    fn reveal_range(&self) -> Range<usize> {
-        let text = &self.text;
-        let start = self.selection.start.min(text.len());
-        let end = self.selection.end.min(text.len()).max(start);
-        let line_start = text.get(..start).and_then(|t| t.rfind('\n')).map_or(0, |i| i + 1);
-        let line_end = text.get(end..).and_then(|t| t.find('\n')).map_or(text.len(), |i| end + i);
-        line_start..line_end
-    }
 
     pub(super) fn restyle(&mut self, cx: &mut Context<Self>) {
         let decorations = self.composed_decorations(cx);
@@ -134,12 +127,12 @@ impl SceneEditor {
         decorations
     }
 
-    /// Room for the heading and the view's paragraph and scene-break spacing.
+    /// Room for the heading and the editor's paragraph and scene-break spacing.
     pub(super) fn sync_spacing(&mut self, cx: &mut Context<Self>) {
         self.paragraph_spacing = paragraph_spacing(cx);
-        let (mut spacers, mut heights) = match self.view {
-            ViewMode::Source => (Vec::new(), Vec::new()),
-            ViewMode::Preview | ViewMode::Rendered => (
+        let (mut spacers, mut heights) = match self.kind {
+            ProseKind::PlainText => (Vec::new(), Vec::new()),
+            ProseKind::Formatted => (
                 spacing::spacers(&self.text, &self.concealed),
                 spacing::paragraph_heights(&self.text, &self.concealed, self.paragraph_spacing),
             ),
@@ -154,27 +147,20 @@ impl SceneEditor {
         }
     }
 
-    /// Hide the markers the current view hides.
+    /// Replace formatting markers with inline tokens.
     pub(super) fn sync_tokens(&mut self, cx: &mut Context<Self>) {
-        let revealed = match self.view {
-            ViewMode::Source => None,
-            ViewMode::Preview => Some(self.reveal_range()),
-            ViewMode::Rendered => Some(usize::MAX..usize::MAX),
-        };
-        self.revealed = revealed.clone().filter(|_| self.view == ViewMode::Preview);
         let state_text = self.state.read(cx).value();
         if state_text.as_ref() != self.text {
             return; // A change event is on its way and will call us again.
         }
         let mut content = InputContent::new(state_text);
         self.hidden.clear();
-        if let Some(revealed) = revealed {
+        if self.kind == ProseKind::Formatted {
             let selection = &self.selection;
             let cuts = |r: &Range<usize>, at: usize| r.start < at && at < r.end;
             for concealed in &self.concealed {
                 let r = &concealed.range;
-                let on_cursor_line = r.start <= revealed.end && revealed.start <= r.end;
-                if on_cursor_line || cuts(r, selection.start) || cuts(r, selection.end) {
+                if cuts(r, selection.start) || cuts(r, selection.end) {
                     continue;
                 }
                 let Some(raw) = self.text.get(r.clone()) else { continue };

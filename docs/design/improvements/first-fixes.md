@@ -30,10 +30,8 @@ window shows that it goes on ([Menus](../ui/menus.md#the-menus)).
 **Before.** A novel with no UI state opened in Source, so the first thing a
 writer saw was `*marks*`.
 
-**Now.** It opens in live preview, with a setting for the writer who wants
-another view ([Three views of one
-buffer](../editor/README.md#three-views-of-one-buffer)). A novel whose view
-was chosen keeps it.
+**Later.** The [formatted page](../editor/README.md#the-formatted-page)
+replaced the three editor views and their preference.
 
 ## "+" in the binder
 

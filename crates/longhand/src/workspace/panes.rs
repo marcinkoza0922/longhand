@@ -8,7 +8,7 @@ use gpui_kit::*;
 use super::doc::NoteDoc;
 use super::notes::NOTE_CONTEXT;
 use super::{
-    CONTEXT, CycleEditorView, Doc, FocusBinder, FocusEditor, FocusInspector, OpenDoc, ToggleBinder, ToggleInspector,
+    CONTEXT, Doc, FocusBinder, FocusEditor, FocusInspector, OpenDoc, ToggleBinder, ToggleInspector,
     Workspace,
 };
 use crate::empty_state::{Empty, Room};
@@ -18,18 +18,6 @@ impl Workspace {
         self.set_binder_shown(!self.show_binder, window, cx);
     }
 
-    fn on_cycle_view(&mut self, _: &CycleEditorView, _: &mut Window, cx: &mut Context<Self>) {
-        // From the view shown: a plain text note opens in Source, whatever
-        // the others are in.
-        let editor = self.prose_editor(cx);
-        self.view_mode = editor.as_ref().map_or(self.view_mode, |editor| editor.read(cx).view()).next();
-        if let Some(editor) = editor {
-            let mode = self.view_mode;
-            editor.update(cx, |editor, cx| editor.set_view(mode, cx));
-        }
-        self.persist_ui_state(cx);
-        cx.notify();
-    }
 
     pub(super) fn on_focus_binder(&mut self, _: &FocusBinder, window: &mut Window, cx: &mut Context<Self>) {
         self.show_binder = true;
@@ -176,7 +164,6 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_save_snapshot))
             .on_action(cx.listener(Self::on_show_snapshots))
             .on_action(cx.listener(Self::on_toggle_binder))
-            .on_action(cx.listener(Self::on_cycle_view))
             .on_action(cx.listener(Self::on_focus_binder))
             .on_action(cx.listener(Self::on_focus_editor))
             .on_action(cx.listener(Self::on_rename))

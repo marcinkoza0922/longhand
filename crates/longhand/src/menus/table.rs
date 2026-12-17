@@ -166,7 +166,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Underline", "scene_editor::ToggleUnderline"),
             cmd("Strikethrough", "scene_editor::ToggleStrike"),
             cmd("Small caps", "scene_editor::ToggleSmallCaps"),
-            cmd("Format…", "scene_editor::DraftFormat"),
+            cmd("Character formatting…", "scene_editor::DraftFormat"),
             cmd("Style…", "scene_editor::ChooseStyle"),
             cmd("Create style from selection…", "scene_editor::CreateStyle"),
             Item::Submenu { label: "Characters", items: &[
@@ -234,7 +234,6 @@ pub const MENUS: &[Menu] = &[
             cmd("Edit Previous Scene in Read", "workspace::EditPreviousScene"),
             cmd("Edit Next Scene in Read", "workspace::EditNextScene"),
             SEP,
-            cmd("Cycle Editor View", "workspace::CycleEditorView"),
             Item::Submenu {
                 label: "Zoom",
                 items: &[

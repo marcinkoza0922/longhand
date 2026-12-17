@@ -51,7 +51,7 @@ pub fn search(server: &Server, args: &Args, limit: usize) -> ToolResult {
     }
     let mut out = format!(
         "{} match{} in {} document{} for \"{pattern}\" ({how}). Offsets are bytes into the field's text \
-         (a scene’s prose in Source view, with Markdown formatting marks).\n\n",
+         (a scene’s internal text, including Markdown formatting marks).\n\n",
         results.total,
         if results.total == 1 { "" } else { "es" },
         results.total_docs,

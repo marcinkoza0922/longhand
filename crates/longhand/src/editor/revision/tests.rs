@@ -8,7 +8,7 @@ use longhand_core::annotation::{Annotation, SceneAnnotations};
 use super::super::annotations::{ApplySuggestion, RejectSuggestion};
 use super::super::links::Target;
 use super::super::marks::MarkKind;
-use super::super::{SceneEditor, ToggleItalic, ViewMode};
+use super::super::{SceneEditor, ToggleItalic, ProseKind};
 use super::{NextRevisionMark, PassInfo, PreviousRevisionMark, RevertRevisionMark};
 use crate::config::{Config, KeymapConfig, Preset};
 
@@ -32,7 +32,7 @@ fn editor_with<'a>(
         let config = Config { keymap: KeymapConfig { preset, ..Default::default() }, ..Default::default() };
         crate::app::init_with(config, None, cx);
     });
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(text, ViewMode::Source, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(text, ProseKind::PlainText, window, cx));
     editor.update_in(cx, |editor, window, cx| {
         editor.focus(window, cx);
         editor.set_annotations(annotations, cx);

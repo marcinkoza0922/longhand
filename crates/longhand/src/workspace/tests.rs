@@ -8,7 +8,6 @@ use longhand_core::Project;
 // Not `use super::*`: that would import GPUI's `test` attribute through
 // `gpui_kit::*`, and `#[gpui::test]` expands to a plain `#[test]`.
 use super::{AUTOSAVE_DELAY, IDLE_COMMIT_DELAY, SaveState, Workspace};
-use crate::editor::ViewMode;
 use crate::ui_state::UiStateStore;
 
 const SCENE: &str = "manuscript/scenes/untitled-scene.html";
@@ -80,27 +79,16 @@ fn typing_autosaves_after_a_pause(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn three_views_hide_markers_differently(cx: &mut TestAppContext) {
+fn scenes_keep_markers_hidden_while_editing(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     cx.simulate_input("A *quiet* day.\n\nNext.");
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, cx| {
-        assert_eq!(ws.view_mode, ViewMode::Rendered, "a new novel starts in rendered");
-        assert_eq!(ws.scene_editor().unwrap().read(cx).view(), ViewMode::Rendered);
-    });
     select(&workspace, 3..3, cx);
     assert_eq!(token_count(&workspace, cx), 2, "rendered hides markers everywhere");
 
-    cx.simulate_keystrokes("ctrl-e");
-    cx.run_until_parked();
-    assert_eq!(token_count(&workspace, cx), 0, "source shows every marker");
-
-    cx.simulate_keystrokes("ctrl-e");
-    cx.run_until_parked();
-    assert_eq!(token_count(&workspace, cx), 0, "preview shows markers on the cursor's line");
     select(&workspace, 17..17, cx);
-    assert_eq!(token_count(&workspace, cx), 2, "preview hides markers away from the cursor");
-    assert_eq!(editor_text(&workspace, cx), "A *quiet* day.\n\nNext.", "views never change the text");
+    assert_eq!(token_count(&workspace, cx), 2);
+    assert_eq!(editor_text(&workspace, cx), "A *quiet* day.\n\nNext.");
 }
 
 #[gpui::test]
@@ -202,7 +190,7 @@ fn reload_takes_the_version_on_disk(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn restores_scene_cursor_and_view(cx: &mut TestAppContext) {
+fn restores_scene_cursor(cx: &mut TestAppContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
@@ -211,7 +199,6 @@ fn restores_scene_cursor_and_view(cx: &mut TestAppContext) {
         let (workspace, cx) = open(cx, &root, UiStateStore::at(state.clone()));
         cx.simulate_keystrokes("ctrl-n");
         cx.simulate_input("Hello there, world.");
-        cx.simulate_keystrokes("ctrl-e");
         cx.run_until_parked();
         select(&workspace, 5..5, cx);
         workspace.update(cx, |ws, cx| ws.shutdown(cx));
@@ -220,7 +207,6 @@ fn restores_scene_cursor_and_view(cx: &mut TestAppContext) {
     workspace.read_with(cx, |ws, cx| {
         assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene-2");
         assert_eq!(ws.scene_editor().unwrap().read(cx).cursor(cx), 5);
-        assert_eq!(ws.view_mode, ViewMode::Source);
     });
     // Leaving also ended the writing session and committed.
     assert_eq!(
@@ -349,3 +335,4 @@ mod quality;
 mod writing;
 mod zoom;
 mod templates;
+mod toolbar;

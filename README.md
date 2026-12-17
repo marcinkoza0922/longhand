@@ -16,7 +16,7 @@ Use **Project settings › Structure** to start a series. Saving
 [draft formatting](docs/design/improvements/draft-formatting.md) upgrades
 either kind of project to format 6. Saving [chapter and scene templates](docs/design/improvements/chapter-and-scene-templates.md)
 or explicit assignments uses format 7.
-Write in Rendered, Live preview or Source, with Standard, Helix or Vim
+Write directly on the formatted page with Standard, Helix or Vim
 bindings. Scenes autosave and the project is committed to Git automatically.
 Import and export manuscripts in DOCX and ODT. Design [print editions](docs/design/improvements/book-layout.md)
 and preview the finished PDF in Export.
@@ -27,7 +27,6 @@ See [`docs/design/`](docs/design/README.md) for the design and roadmap.
 | Key | Action |
 |---|---|
 | `Ctrl+N` / `Ctrl+Alt+N` | New scene (after the selected one) / new chapter |
-| `Ctrl+E` | Switch editor view: Source → Live preview → Rendered |
 | `Ctrl+I` / `Ctrl+B` | Italic / bold |
 | `Ctrl+Shift+Enter` / `Ctrl+Alt+Q` | Scene break / block quote |
 | `F2` / `Shift+F2` | Rename / change the ID of the selected scene or chapter |

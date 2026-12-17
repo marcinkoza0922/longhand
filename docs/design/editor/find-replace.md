@@ -26,8 +26,8 @@ adds a review of mentions when a name in the Codex changes.
   files and the open document's unsaved text. The list stops at 5,000
   matches (the count doesn't); Replace all isn't limited.
 - **What is searched** is the text the writer wrote: a scene's Markdown
-  body, without its front matter. Markdown markers count as text in Source
-  view terms (`*very*` is found by `very`, and by `*very*` too).
+  body, without its front matter. Markdown markers count as text in the
+  buffer (`*very*` is found by `very`, and by `*very*` too).
   Annotations live outside the scene file
   ([Annotations](../file-formats/annotations.md)), so comments are not
   searched; the annotation picker finds those.

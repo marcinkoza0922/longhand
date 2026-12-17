@@ -56,7 +56,6 @@ impl SceneEditor {
                 state.set_selected_range(end..end, cx);
             }
         });
-        self.revealed = None;
         self.text_changed(cx);
         true
     }

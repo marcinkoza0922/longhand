@@ -42,16 +42,16 @@ The app reports unsupported elements when it reads the scene.
 
 Go to another scene and come back, and everything is as you left it: the cursor, the scroll position and the undo history, so `Undo` still takes back what you wrote before you left. This works for the last 20 scenes, Codex entries and notes you had open. If the text changed in the meantime, through **Replace all**, an agent or another program, the cursor is kept but the undo history starts anew. After you restart Longhand, the cursor is where you left it in each one.
 
-## The three views
-<!-- keywords: wysiwyg, hide markup, reading mode, markdown preview -->
+## The writing page
+<!-- keywords: wysiwyg, toolbar, rich text, formatting -->
 
-The editor can show a scene in three ways. All three edit the same text, with the same undo history and selection, so you can switch at any moment with {workspace::CycleEditorView} or the view button in the status bar:
+Write directly on the formatted page. Longhand saves scenes as HTML and
+keeps the formatting marks hidden while you edit. The [formatting toolbar](#draft-formatting)
+above each scene works on that scene. Hover over a button for its command
+and shortcut. [Focus mode](appearance.md#focus-mode) hides the toolbar.
 
-- **Source** shows Markdown editing marks (`*`, `**`, `>`) for the formatting in the HTML. You never need to type HTML tags.
-- **Live preview** hides the formatting marks except in the paragraph you are editing, so the page reads cleanly while the marks stay easy to edit.
-- **Rendered** hides Markdown formatting marks. Hover over the **Italic**, **Bold**, **Scene break** and **Quote** icons above the page to see their commands and keys.
-
-A new novel starts in **Rendered**. **Settings › Editor › View for new novels** changes that. The view applies to every scene, Codex entry and note, except `.txt` notes, which always open in Source. Each novel remembers the view you chose for it. In live preview and rendered, motions in the Helix and Vim keymaps skip hidden marks, so a word motion never lands on a `*`.
+Codex entries and Markdown notes have a shorter toolbar for emphasis,
+quotes and scene breaks. Plain text notes keep all punctuation visible.
 
 ## Clean page
 <!-- keywords: marks hidden, hide annotations, underlines, gutter, ruler -->
@@ -71,9 +71,9 @@ remember your choices separately. Writing starts with Clean page on.
 ## Markdown in scenes
 <!-- keywords: markup, syntax, rich text, underline, emphasis -->
 
-In **Rendered** and **Live preview**, press **Enter** to start a new paragraph or **Shift+Enter** to start a new line in the same paragraph. These keys also work in Vim and Helix insert mode.
+Press **Enter** to start a new paragraph or **Shift+Enter** to start a new line in the same paragraph. These keys also work in Vim and Helix insert mode.
 
-You can type these Markdown shortcuts in any view.
+You can type these Markdown shortcuts.
 
 | You write | You get |
 |---|---|
@@ -85,7 +85,7 @@ You can type these Markdown shortcuts in any view.
 | `## Heading` (or `###` and lower) | A heading inside a scene |
 | `text[^1]` and, below, `[^1]: The note.` | A footnote |
 
-In **Source**, leave a blank line between paragraphs. For a line break within a paragraph, type a backslash at the end of the line before pressing Enter. Keep `#` headings for chapter titles.
+Keep `#` headings for chapter titles.
 
 For export, use Pandoc conventions for centered blocks (`::: centered` … `:::`) and small caps (`[The End]{.smallcaps}`). Any other Markdown is kept exactly as written too.
 
@@ -106,45 +106,49 @@ Each is one step to undo.
 ## Draft formatting
 <!-- keywords: styles, font family, color, highlight, paragraph, indents, line spacing -->
 
-Select a passage in a scene and open **Format › Format…**. In Rendered
-you can also choose **Format…** above the page. The command palette
-offers the same commands in all three views. With no selection, character
-formatting applies to what you type next. Paragraph choices apply to
-every paragraph you touch.
+Select a passage and choose a style, font or point size from the toolbar.
+The buttons beside them toggle bold, italic, underline, strikethrough and
+small caps. With no selection, character formatting applies to what you
+type next. Choose an alignment to change the paragraphs you touch. Each
+choice takes effect immediately and undoes in one step.
 
-- Start typing a font name to narrow the list. The sample identifies a
-  missing font and shows its replacement. The draft keeps the requested
-  name. Size is in points, from 6 to 144.
-- Choose a swatch, enter a color such as `#244989` or choose **Automatic**.
-  **Format › Use theme colors on screen** hides your draft colors until
-  you choose it again. Zoom and the editor font are also personal.
-- Indents and space above and below are in points. A negative first-line
-  indent gives a hanging indent. Enter a line spacing multiplier from 1
-  to 4. **Mixed** or **±** means the selection has several values.
-- **Apply** changes the fields you edited. **Clear formatting** removes
-  direct formatting. **Body** returns the current paragraphs to the
-  default paragraph style.
+- The first dropdown shows the current style. **Body** returns the
+  paragraphs to the default style. **Clear formatting** removes direct
+  overrides. A mixed selection shows **Mixed** or a bar under the button.
+- Choose **Find font…** to search by name. The sample identifies a missing
+  font and its replacement. The draft keeps the requested name. Choose
+  **Custom size…** for any size from 6 to 144 points.
+- Open **Text color** or **Highlight color** to pick a swatch, enter a
+  custom color such as `#244989` or choose **Automatic**. **Format › Use
+  theme colors on screen** hides draft colors until you choose it again.
+- The spacing dropdown beside alignment offers common line spacings.
+  Choose **Indents…** for left, right and first-line indents, or
+  **Paragraph spacing…** for space above and below. These are in points.
+  A negative first-line indent gives a hanging indent. **Line spacing…**
+  accepts a multiplier from 1 to 4.
 
-To reuse a look, select the passage, choose **Create style from
-selection…**, give it a name and choose **Save character style** or
+The **Format** menu and command palette also offer these commands.
+Use **Character formatting…** to preview several changes together
+before choosing **Apply**.
+
+To reuse a look, select the passage and choose **Create from selection…**
+in the style dropdown. Name it and choose **Save character style** or
 **Save paragraph style**. For example, save a paragraph style called
-*Letter*, then use **Format › Style…** on each extract. Choose **Edit…**
+*Letter*, then pick it for each extract. Open **Manage styles…** and choose **Edit…**
 beside *Letter* to see how many uses will change. Change its font and
 choose **Save changes**. You can edit **Body** here too. Undoing the
 first application of a new style keeps it available in the picker.
 
-In Source, `[]{.para style=letter}` starts a styled paragraph and
-`[Mára]{.run color=#244989}` colors one name. A font name uses `+` for
-a space. The first save of draft formatting upgrades the
+The first save of draft formatting upgrades the
 [project format](files.md). Reader copies omit highlights unless you
 [include them](export.md#draft-formatting).
 
 ## Typing and editing
 <!-- keywords: cut, copy, paste, clipboard, search in scene -->
 
-In **Rendered** and **Live preview**, pressing Enter inside an italic or
+Pressing Enter inside an italic or
 bold phrase keeps the formatting on both sides of the paragraph break.
-In Rendered you can cut across a style boundary and undo the cut in one
+You can cut across a style boundary and undo the cut in one
 step. The remaining words keep their formatting.
 
 When you paste into a formatted scene, Longhand takes paragraphs, line
@@ -152,12 +156,11 @@ breaks, emphasis and supported fonts, colors and paragraph formatting
 from the clipboard's HTML when available. Choose **Paste as plain text**
 to leave out the formatting. With
 plain text it treats separate lines of dialogue as separate paragraphs.
-Use **Source** to paste Markdown with its original line breaks.
 
 In the Standard keymap the editor behaves like a word processor:
 
 - `Home` and `End` go to the start and end of the paragraph.
-- In formatted scenes, `Enter` starts a paragraph and `Shift+Enter` starts a line. In Source, notes and Codex entries, `Enter` starts a line.
+- In formatted scenes, `Enter` starts a paragraph and `Shift+Enter` starts a line. In notes and Codex entries, `Enter` starts a line.
 - `Tab` does nothing, because indented lines would turn into a code block in Markdown.
 - Undo and redo are `Ctrl+Z` and `Ctrl+Y`.
 - `Ctrl+F` opens a find bar in the scene (`/` in normal mode in the Helix and Vim keymaps).
@@ -201,7 +204,7 @@ As you type, Longhand turns typewriter punctuation into typographic punctuation:
 - `--` becomes an em dash, `—`.
 - `...` becomes an ellipsis, `…`.
 
-It works in every view, but not inside code or in the frontmatter. If you wanted what you typed, press `Backspace` (or undo) right after the replacement to put it back.
+It does not run inside code or in the frontmatter. If you wanted what you typed, press `Backspace` (or undo) right after the replacement to put it back.
 
 Autocorrect is on by default. To turn it off, set `autocorrect = false` under `[editor]` in `config.toml` (see [config.toml](configuration.md#configtoml)).
 
@@ -209,7 +212,7 @@ Autocorrect is on by default. To turn it off, set `autocorrect = false` under `[
 ## Paragraph spacing
 <!-- keywords: space between paragraphs, gap, line spacing, block paragraphs -->
 
-In live preview and rendered, the blank line between two paragraphs is drawn shorter than a full line, so paragraphs are set apart the way a printed page sets them. It is still a real blank line: the cursor can stand on it and you can type there. In Source it shows as a full line.
+The blank line between two paragraphs is drawn shorter than a full line, so paragraphs are set apart the way a printed page sets them. It is still a real blank line: the cursor can stand on it and you can type there.
 
 The default is half a line. Change it in **Settings › Appearance** for all novels or **View › Layout › Line Length and Spacing…** for [one layout](appearance.md#writing-and-reviewing-layouts). See [prose typography](appearance.md#prose-typography).
 

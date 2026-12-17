@@ -142,7 +142,7 @@ pub fn concealed(text: &str) -> Vec<Concealed> {
         .filter(|c| text.get(c.range.clone()).is_some_and(|s| !s.contains('\n')))
         .collect();
     // Office imports escape punctuation such as the asterisks in a
-    // formula. Keep it literal on the page, with escapes visible in Source.
+    // formula. Keep it literal on the page, with escapes in the buffer.
     let mut chars = text.char_indices().peekable();
     while let Some((at, c)) = chars.next() {
         if c == '\\' && chars.next_if(|(_, next)| next.is_ascii_punctuation()).is_some() {

@@ -8,10 +8,9 @@ fn args(list: &[&str]) -> Vec<String> {
 
 #[test]
 fn parses_shot_arguments() {
-    let parsed = ShotArgs::parse(&args(&["entity:mara-voss", "--view", "preview", "--wait", "1.5", "type:faction"]))
+    let parsed = ShotArgs::parse(&args(&["entity:mara-voss", "--wait", "1.5", "type:faction"]))
         .unwrap();
     assert_eq!(parsed.items, vec!["entity:mara-voss", "type:faction"]);
-    assert_eq!(parsed.view, "preview");
     assert_eq!(parsed.wait, Duration::from_millis(1500));
     assert_eq!(ShotArgs::parse(&[]).unwrap().items, vec!["scene:untitled-scene"]);
     let pages = ["manuscript:corkboard", "section:part-one"];
@@ -45,20 +44,19 @@ fn parses_shot_arguments() {
 
 #[test]
 fn ui_state_names_the_item() {
-    let table: toml::Table = toml::from_str(&ui_state("type:faction", "rendered", None)).unwrap();
+    let table: toml::Table = toml::from_str(&ui_state("type:faction", None)).unwrap();
     assert_eq!(table["item"].as_str(), Some("type:faction"));
-    let manual: toml::Table = toml::from_str(&ui_state("manual:keyboard.md#pickers", "source", None)).unwrap();
+    let manual: toml::Table = toml::from_str(&ui_state("manual:keyboard.md#pickers", None)).unwrap();
     assert_eq!(manual["item"].as_str(), Some("manual:"));
     assert_eq!(manual["views"]["manual"]["location"].as_str(), Some("keyboard.md#pickers"));
-    let settings: toml::Table = toml::from_str(&ui_state("settings:Key bindings", "source", None)).unwrap();
+    let settings: toml::Table = toml::from_str(&ui_state("settings:Key bindings", None)).unwrap();
     assert_eq!(settings["item"].as_str(), Some("settings:"));
     assert_eq!(settings["views"]["settings"]["page"].as_str(), Some("Key bindings"));
-    assert_eq!(table["view"].as_str(), Some("rendered"));
     assert!(!table.contains_key("show_bottom_panel"));
-    let table: toml::Table = toml::from_str(&ui_state("scene:a", "source", Some("review"))).unwrap();
+    let table: toml::Table = toml::from_str(&ui_state("scene:a", Some("review"))).unwrap();
     assert_eq!((table["show_bottom_panel"].as_bool(), table["bottom_tab"].as_str()), (Some(true), Some("review")));
     let modes = [("order".to_owned(), "both".to_owned())];
-    let ui = with_layout(&ui_state("view:timeline", "source", None), "view:timeline", false, &modes);
+    let ui = with_layout(&ui_state("view:timeline", None), "view:timeline", false, &modes);
     let table: toml::Table = toml::from_str(&ui).unwrap();
     assert_eq!(table["views"]["timeline"]["order"].as_str(), Some("both"));
     let plain: toml::Table = toml::from_str(&with_layout("item = \"scene:a\"\n", "scene:a", false, &modes)).unwrap();
@@ -67,7 +65,7 @@ fn ui_state_names_the_item() {
 
 #[test]
 fn layout_hides_panels_and_sets_a_views_state() {
-    let state = ui_state("view:threads", "source", None);
+    let state = ui_state("view:threads", None);
     let view_state = [("event".to_owned(), "mara-arrives".to_owned()), ("scroll_x".to_owned(), "300".to_owned())];
     let table: toml::Table = toml::from_str(&with_layout(&state, "view:threads", true, &view_state)).unwrap();
     assert_eq!((table["hide_binder"].as_bool(), table["hide_inspector"].as_bool()), (Some(true), Some(true)));

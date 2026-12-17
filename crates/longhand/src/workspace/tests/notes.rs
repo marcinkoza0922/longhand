@@ -14,7 +14,6 @@ use longhand_core::{Project, Slug};
 
 use super::{head_summary, init, open_with_root};
 use crate::binder::{BinderRef, NOTES, NOTES_DIVIDER};
-use crate::editor::ViewMode;
 use crate::search_panel::SEARCH_DELAY;
 use crate::ui_state::UiStateStore;
 use crate::workspace::doc::NoteDoc;
@@ -257,24 +256,23 @@ fn opening_a_note_never_changes_it(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn plain_text_opens_in_source_and_names_are_linked(cx: &mut TestAppContext) {
+fn plain_text_keeps_literal_markers_and_names_are_linked(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(&[("a.txt", "A *b*."), ("b.md", "Mara *waits*.")], cx);
     workspace.update(cx, |ws, cx| {
         ws.project.create_entity(&slug("character"), "Mara").unwrap();
-        ws.view_mode = ViewMode::Rendered;
         ws.codex_changed(cx);
     });
-    let view = |cx: &mut VisualTestContext| {
-        workspace.read_with(cx, |ws, cx| (ws.prose_editor(cx).unwrap().read(cx).view(), ws.view_mode))
+    let tokens = |cx: &mut VisualTestContext| {
+        workspace.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap().read(cx).state().read(cx).tokens().len())
     };
     open_item(&workspace, note("b.md"), cx);
-    assert_eq!(view(cx), (ViewMode::Rendered, ViewMode::Rendered));
+    assert_eq!(tokens(cx), 2);
     cx.simulate_keystrokes("ctrl-home f12");
     cx.run_until_parked();
     assert_eq!(open_id(&workspace, cx), "entity:mara");
     workspace.read_with(cx, |ws, _| assert!(ws.project.mentions().scenes_mentioning(&slug("mara")).is_empty()));
     open_item(&workspace, note("a.txt"), cx);
-    assert_eq!(view(cx), (ViewMode::Source, ViewMode::Rendered));
+    assert_eq!(tokens(cx), 0);
     assert_eq!(read(&root, "notes/b.md"), "Mara *waits*.");
 }
 

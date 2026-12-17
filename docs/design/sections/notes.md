@@ -49,7 +49,7 @@ by search.
 - **A note opens in the prose editor**, with its views, spelling and
   grammar, history and find. Names of Codex entries are linked in it, to
   open them; that doesn't count as a mention, and the inspector's
-  "Mentioned in" stays about scenes. A `.txt` file opens in Source view.
+  "Mentioned in" stays about scenes. A `.txt` file keeps literal punctuation.
 - **Search results** in notes open the note, where they couldn't before,
   and **Go to anything** lists notes with their folder.
 - **Changes from outside** reload as for scenes. UI state is kept by path

@@ -318,7 +318,6 @@ impl Workspace {
             item,
             cursor,
             cursors: self.kept_cursors(cx),
-            view: Some(self.view_mode.key().to_owned()),
             layout: self.layout,
             current: self.current_layout(cx),
             other_layout: Some(self.other_layout.clone()),

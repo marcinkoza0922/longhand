@@ -49,7 +49,7 @@ leaves unstyled scenes in the same HTML subset as before.
 <p data-format=".para style=letter first=-8">Dear <span data-format=".run color=#2456AB font=Source+Serif+4">Mára</span></p>
 ```
 
-In Source the same paragraph reads
+In the internal editor buffer the same paragraph reads
 
 ```markdown
 []{.para style=letter first=-8}Dear [Mára]{.run color=#2456AB font=Source+Serif+4}
@@ -74,7 +74,7 @@ leaves the ID intact.
 ## Markdown dialect
 
 The editor decodes the HTML into a common text buffer with a small set of
-Markdown conventions. Source shows this buffer. All views, commands, MCP
+Markdown conventions. Editor commands, MCP
 tools, searches, annotations and export readers use its text and offsets.
 Saving turns it back into HTML. Each blank line separating paragraphs is a
 block boundary. A backslash and newline represent a hard line break.
@@ -88,7 +88,7 @@ block boundary. A backslash and newline represent a hard line break.
 - Centered blocks: Pandoc fenced divs, `::: centered` … `:::`
 - Small caps: Pandoc bracketed spans, `[The End]{.smallcaps}`
 
-The syntax for centered blocks and small caps follows Pandoc in Source
+The syntax for centered blocks and small caps follows Pandoc in the buffer
 and in Markdown export.
 
 Other syntax is preserved verbatim, shown as raw text and passed through on

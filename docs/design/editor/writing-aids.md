@@ -119,7 +119,7 @@
   the end of a scene can reach the middle too. It works in and out of
   focus mode.
 - **Typographic autocorrect** (`[editor] autocorrect = true`, the default)
-  applies as you type in prose, in every view, but not in inline code,
+  applies as you type in prose, but not in inline code,
   code blocks or frontmatter: `"` and `'` become curly, opening after a
   space, the start of a line, an opening bracket or a dash, and closing
   otherwise (an apostrophe in or after a word is `’`); `--` becomes `—`;

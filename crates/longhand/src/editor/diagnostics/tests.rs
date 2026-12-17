@@ -13,7 +13,7 @@ use longhand_core::annotation::{AUTHOR_HARPER, Kind};
 use longhand_core::language::{Diagnostic, DiagnosticKind, Fix};
 
 use super::super::marks::{Mark, MarkKind};
-use super::super::{SceneEditor, SceneEditorEvent, ViewMode};
+use super::super::{SceneEditor, SceneEditorEvent, ProseKind};
 use super::{CHECK_DELAY, Lint, TurnDiagnosticsIntoSuggestions};
 use crate::config::{Config, KeymapConfig, Preset};
 use crate::editor::links::Target;
@@ -66,7 +66,7 @@ fn setup<'a>(cx: &'a mut TestAppContext, preset: Preset, text: &str) -> Setup<'a
     let (_, cx) = cx.add_window_view({
         let (slot, text) = (slot.clone(), text.to_owned());
         move |window, cx| {
-            let editor = cx.new(|cx| SceneEditor::new(&text, ViewMode::Source, window, cx));
+            let editor = cx.new(|cx| SceneEditor::new(&text, ProseKind::PlainText, window, cx));
             *slot.borrow_mut() = Some(editor.clone());
             gpui_kit::base::Root::new(editor, window, cx)
         }

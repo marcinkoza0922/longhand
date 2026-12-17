@@ -29,8 +29,8 @@ To give one layout shorter lines or more space between them, choose
 choose **Apply**. A blank field follows **Settings › Appearance** and shows
 that value as a hint. **Use settings** clears all three fields.
 
-Both panes switch together. You keep your selection, undo history, zoom
-and editor view. Longhand remembers both layouts and which one you last
+Both panes switch together. You keep your selection, undo history and zoom.
+Longhand remembers both layouts and which one you last
 used for each novel on this device. Layout changes stay out of exports.
 
 ## Panels
@@ -68,8 +68,7 @@ shown and their sizes.
 What you write is on a page: a sheet in the middle of the editor area, in
 the theme's background color, with the darker desk around it. (In some
 themes the desk is lighter than the page.) Scenes, Codex entries,
-events, facts and threads are all on a page, in each of the
-[three views](writing.md#the-three-views). The timeline and the other story
+events, facts and threads are all on a page. The timeline and the other story
 views fill the whole area.
 
 The page is as wide as your lines of prose, which `measure` sets (see
@@ -191,13 +190,11 @@ paragraph_spacing = 0.5    # space between paragraphs, in lines
 - `measure` sets how wide the prose column is: about that many characters
   of the prose font fit on a line. [The page](#the-page) is as wide as the
   column, and stays in the middle as the window grows.
-- `paragraph_spacing` is the height of the blank line between paragraphs in
-  live preview and rendered views, as a fraction of a line. In the source
-  view a blank line is always a full line. The blank line is still there:
-  the cursor can stand on it.
+- `paragraph_spacing` sets the height of the blank line between paragraphs
+  as a fraction of a line. The cursor can still stand on it.
 
 You can override line length, line height and paragraph spacing in either
-[layout](#writing-and-reviewing-layouts). See also [The three views](writing.md#the-three-views).
+[layout](#writing-and-reviewing-layouts).
 
 ## Zoom
 <!-- keywords: larger text, bigger text, smaller text, magnify, font size, text size, 100% -->

@@ -1,33 +1,15 @@
-//! Drawing the scene editor: the formatting toolbar (rendered view), the
-//! text column and the mark gutter.
+//! Drawing the scene editor, text column and mark gutter.
 
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Editor;
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{
-    GUTTER_RIGHT, InsertSceneBreak, SceneEditor, TEXT_PADDING, ToggleBold, ToggleItalic, ToggleQuote, ViewMode, marks,
+    GUTTER_RIGHT, SceneEditor, TEXT_PADDING, ProseKind, marks,
     paragraph_spacing, prose_column_width, prose_font, prose_size,
 };
 
-fn toolbar_button(
-    id: &'static str,
-    icon: assets::IconName,
-    tooltip: &'static str,
-    action: impl Action + Clone,
-    cx: &App,
-) -> Button {
-    let dispatch = action.boxed_clone();
-    Button::new(id)
-        .ghost()
-        .small()
-        .icon(icon)
-        .tooltip(crate::keys::tooltip(tooltip, &action, cx))
-        .on_click(move |_, window, cx| window.dispatch_action(dispatch.boxed_clone(), cx))
-}
 
 impl SceneEditor {
     /// The desk beside the sheet: a click there puts the keyboard in the
@@ -57,25 +39,6 @@ impl Render for SceneEditor {
         }
         self.sync_typewriter(window, cx);
         let key_context = self.key_context(cx);
-        let theme = cx.theme();
-        let toolbar = h_flex()
-            .debug_selector(|| "format-toolbar".into())
-            .flex_none()
-            .justify_center()
-            .gap_1()
-            .py_1()
-            .border_b_1()
-            .border_color(theme.border)
-            .bg(theme.sidebar)
-            .when(self.title.is_some(), |bar| bar
-                .child(Button::new("fmt-style").ghost().small().label("Style…")
-                    .on_click(|_,w,cx| w.dispatch_action(Box::new(super::draft::ChooseStyle), cx)))
-                .child(Button::new("fmt-panel").ghost().small().label("Format…")
-                    .on_click(|_,w,cx| w.dispatch_action(Box::new(super::draft::DraftFormat), cx))))
-            .child(toolbar_button("fmt-italic", assets::IconName::Italic, "Italic", ToggleItalic, cx))
-            .child(toolbar_button("fmt-bold", assets::IconName::Bold, "Bold", ToggleBold, cx))
-            .child(toolbar_button("fmt-break", assets::IconName::SeparatorHorizontal, "Insert a scene break", InsertSceneBreak, cx))
-            .child(toolbar_button("fmt-quote", assets::IconName::TextQuote, "Block quote", ToggleQuote, cx));
 
         let root = v_flex()
             .size_full()
@@ -100,7 +63,7 @@ impl Render for SceneEditor {
             .on_action(cx.listener(Self::on_go_to_entity_to_side))
             .capture_action(cx.listener(Self::on_backspace));
         v_flex().size_full()
-            .when(self.view == ViewMode::Rendered && !self.focus_mode, |this| this.child(toolbar))
+            .when(!self.focus_mode && self.kind == ProseKind::Formatted, |this| this.child(self.toolbar(cx)))
             .child(
                 div()
                     .id("scene-text")

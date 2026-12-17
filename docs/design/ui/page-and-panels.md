@@ -26,8 +26,7 @@ especially, the page didn't read as a page.
 - **Narrow panes.** When the pane is narrower than the sheet plus 24 px
   of desk on each side, the sheet fills the pane and its border is
   dropped.
-- **What gets a sheet**: the documents the writer writes, in every one of
-  the three views (Source too): scenes, entity sheets and record sheets
+- **What gets a sheet** includes scenes, entity sheets and record sheets
   (event, fact, thread). Scenes and entity sheets have the prose width
   ([Themes](themes.md), *Measure*), record sheets their own 820 px. An
   entity sheet's header and fields
@@ -37,8 +36,8 @@ especially, the page didn't read as a page.
   color, with no desk. So do the entity type and calendar editors and
   Import manuscript's split view. They are content too; only the chrome is
   on the desk color.
-- **Chrome stays on the desk side.** The rendered view's formatting
-  toolbar spans the pane above the sheet, in the panel color, as today.
+- **Chrome stays on the desk side.** The formatting toolbar spans the
+  pane above the sheet in the panel color.
 - **Focus mode** keeps the sheet on the desk: there is still an edge to
   the page when everything else is hidden. With the panels gone the sheet
   uses `[focus] measure`, 120 characters, or the current

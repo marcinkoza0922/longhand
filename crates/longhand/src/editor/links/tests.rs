@@ -10,7 +10,7 @@ use gpui::{Bounds, Entity, Modifiers, Pixels, Point, TestAppContext, VisualTestC
 use longhand_core::Slug;
 use longhand_core::mentions::{Ambiguous, AmbiguousMention, Linker, Mention};
 
-use super::super::{GoToEntity, Links, SceneEditor, SceneEditorEvent, ViewMode};
+use super::super::{GoToEntity, Links, SceneEditor, SceneEditorEvent, ProseKind};
 use super::{Finder, HIDE_DELAY, HOVER_DELAY, Target};
 use crate::codex::EntityCard;
 use crate::config::{Config, KeymapConfig, Preset};
@@ -89,7 +89,7 @@ fn editor<'a>(cx: &'a mut TestAppContext, text: &str) -> (Entity<SceneEditor>, &
         let config = Config { keymap: KeymapConfig { preset: Preset::Standard, ..Default::default() }, ..Default::default() };
         crate::app::init_with(config, None, cx);
     });
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(text, ViewMode::Source, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(text, ProseKind::PlainText, window, cx));
     editor.update_in(cx, |editor, window, cx| {
         editor.focus(window, cx);
         editor.install_links(Some(links(None)), cx);
