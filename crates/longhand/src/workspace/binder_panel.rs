@@ -39,11 +39,12 @@ impl Workspace {
         if selected.as_ref().is_some_and(|item| self.is_beside(item) || self.is_manuscript_selection(item)) {
             return;
         }
-        // Scenes, entities and notes open as the selection moves; entity types
+        // Scenes, entities, notes and research open as the selection moves; entity types
         // open with Enter, since they are folders to move through.
         match selected {
             Some(BinderRef::Scene(id)) => self.open_scene(id, false, window, cx),
             Some(BinderRef::Entity(id)) => self.open_entity(id, false, window, cx),
+            Some(BinderRef::Research(path)) => self.open_research(path, false, window, cx),
             Some(BinderRef::Note(path)) => self.open_note(path, false, window, cx),
             _ => {}
         }
@@ -240,7 +241,8 @@ impl Workspace {
         let binder = self.binder.clone();
         let levels = self.project.levels().clone();
         let mistakes = self.misplaced_sections();
-        let notes = self.finding_notes();
+        let mut notes = self.finding_notes();
+        notes.extend(self.research_labels());
         let icons = self.binder_icons();
         let [manuscript, codex] = crate::theme::section_colors(cx);
         let adding = self.adding();
@@ -395,11 +397,15 @@ impl Workspace {
             (binder::CALENDARS, LucideIcon::CalendarDays),
             (BinderRef::Story, LucideIcon::Route),
             (binder::NOTES, LucideIcon::Notebook),
+            (binder::RESEARCH, LucideIcon::Folder),
         ];
         // So that an empty one doesn't look like a note.
         let folders = (self.project.note_folders().into_iter())
             .map(|folder| (BinderRef::NoteFolder(folder.clone()).id(), LucideIcon::Folder.path()));
-        types.chain(folders).chain(sections.map(|(row, icon)| (row.id(), icon.path()))).collect()
+        let research = self.project.research().iter()
+            .filter(|(_, entry)| matches!(entry, longhand_core::research::Entry::Folder))
+            .map(|(path, _)| (BinderRef::ResearchFolder(path.clone()).id(), LucideIcon::Folder.path()));
+        types.chain(research).chain(folders).chain(sections.map(|(row, icon)| (row.id(), icon.path()))).collect()
     }
 
     /// Why each section that the novel's levels don't allow where it is isn't
@@ -407,6 +413,27 @@ impl Workspace {
     pub(super) fn misplaced_sections(&self) -> HashMap<SharedString, SharedString> {
         let mistakes = self.project.structure.mistakes(self.project.levels()).into_iter();
         mistakes.map(|m| (BinderRef::Section(m.section).id(), m.message.into())).collect()
+    }
+
+    /// Resolve the project and book covers against the inventory. A
+    /// missing file gets a warning on the section, never a phantom row.
+    pub(super) fn research_labels(&self) -> HashMap<SharedString, SharedString> {
+        let manifest = &self.project.manifest;
+        let books = manifest.manuscript.books.values().filter_map(|book| book.cover.as_deref());
+        let covers = manifest.export.cover.as_deref().into_iter().chain(books);
+        let mut labels = HashMap::new();
+        for cover in covers {
+            let file = self.root().join(cover.trim());
+            let Ok(relative) = file.strip_prefix(self.root()) else { continue };
+            let Some(path) = relative.to_str().filter(|path| path.starts_with("research/")) else { continue };
+            let item = BinderRef::Research(path.to_owned());
+            if self.exists(&item) {
+                labels.insert(item.id(), "cover".into());
+            } else {
+                labels.insert(binder::RESEARCH.id(), "missing cover".into());
+            }
+        }
+        labels
     }
 
     /// What the binder says beside the Findings group (how many are open)

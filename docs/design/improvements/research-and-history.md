@@ -1,8 +1,8 @@
-# Research and history (milestone 39, planned)
+# Research and history (milestone 39, done)
 
 Find the harbour map beside the notes and find the chapter as it was
 before its file changed names. These finish two parts of
-[milestone 9](../version-control/milestone-9.md). They can ship separately.
+[milestone 9](../version-control/milestone-9.md).
 
 ## Research in the binder
 
@@ -40,3 +40,37 @@ copy to inspect. Share the lookup with
 **Check** a scene with two ID changes and a tracked fact, a note moved
 through three folders, identical files in different folders and a path
 reused after deletion. Verify diffs and the restored project’s links.
+
+## Decisions in the app
+
+- Research mirrors ordinary files and folders with UTF-8 names. It skips
+  symbolic links, special files, Git metadata and temporary writes. Opening
+  a file, revealing it, restoring it and copying into a selected folder
+  check the path again. Moving or deleting an open file externally closes
+  that view. The binder shows **cover** on the project and book covers and
+  **missing cover** on Research if a file it should contain is gone.
+- Preview the first frame of a supported raster image in its display
+  orientation, at most 2,048 pixels on the longer side. The dimensions
+  describe the original. Unknown files and failed previews still have a
+  size, a path and **Show in folder**. The coverage message uses the same
+  ignore rules and limits as a new snapshot. History compares research
+  files by size and byte equality.
+- A move made in the app gets a commit with a `Longhand-Move` line. Its
+  JSON pair holds project-relative paths, with one pair for a whole
+  folder. No extra catalogue or format change is required. History checks
+  the old file disappeared and the new one appeared. It can follow the
+  recorded conversion between Notes and the Codex.
+- Without a recorded move, match a deletion to an addition in the same
+  commit, within the same kind of document. Accept identical bytes or a
+  file matching exactly after changing its embedded ID. Require a unique
+  match in both directions. An addition without a match starts a new
+  history. Compare the change with its first parent, and walk each
+  parent's own earlier path. Source review uses the same walk without the
+  History panel's limit and still requires the recorded prose hash.
+- Before restoring, save both panes and commit. Recheck the selected
+  revision against the current history and compare the file on disk with
+  the committed one. For a typed document, check IDs and fields that
+  can contain references. If they no longer agree or the document
+  changed between note and entry, offer the same independent project
+  copy as [Snapshots](snapshots-and-backups.md). The copy needs no
+  snapshot name.

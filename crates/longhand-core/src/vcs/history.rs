@@ -8,7 +8,7 @@
 //! without holding the lock its commits take.
 
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet};
+use std::collections::{BTreeMap, BinaryHeap, HashSet};
 use std::path::Path;
 
 use gix::ObjectId;
@@ -17,6 +17,11 @@ use gix::objs::tree::EntryKind;
 use super::tree::tree_files;
 use super::{Author, vcs};
 use crate::Result;
+
+mod trail;
+mod restore;
+pub use trail::{Version, move_message};
+pub use restore::{Restoration, restore_document, under_current_id};
 
 /// One commit, as a row of the history.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,6 +39,8 @@ pub struct CommitInfo {
     pub offset: i32,
     /// The agent's slug, if an agent made it ([`Author::agent`]).
     pub agent: Option<String>,
+    /// Only present in the history of a document.
+    pub version: Option<Version>,
 }
 
 /// Commits, newest first.
@@ -66,54 +73,57 @@ pub struct FileChange {
 pub fn log(root: &Path, path: Option<&str>, limit: usize) -> Result<Log> {
     let repo = gix::open(root).map_err(vcs)?;
     let Ok(head) = repo.head_id() else { return Ok(Log::default()) };
-    let mut walk = Walk::new(&repo, head.detach())?;
-    let mut entries: HashMap<ObjectId, Option<ObjectId>> = HashMap::new();
     let mut out = Log::default();
-    while let Some(id) = walk.next()? {
-        let commit = repo.find_commit(id).map_err(vcs)?;
-        if let Some(path) = path {
-            let mine = entry_in(&repo, id, path, &mut entries)?;
-            let parent = match commit.parent_ids().next() {
-                Some(parent) => entry_in(&repo, parent.detach(), path, &mut entries)?,
-                None => None,
-            };
-            if mine == parent {
-                continue;
-            }
-        }
+    let mut add = |commit: &gix::Commit<'_>, version| {
         if out.commits.len() == limit {
             out.truncated = true;
-            break;
+            return Ok(false);
         }
-        out.commits.push(info(&commit)?);
+        let mut row = info(commit)?;
+        row.version = version;
+        out.commits.push(row);
+        Ok(true)
+    };
+    if let Some(path) = path {
+        trail::visit(&repo, head.detach(), path, !root.join(path).exists(), |commit, version, _| {
+            add(commit, Some(version))
+        })?;
+    } else {
+        let mut walk = Walk::new(&repo, head.detach())?;
+        while let Some(Queued { id, .. }) = walk.queue.pop() {
+            let commit = repo.find_commit(id).map_err(vcs)?;
+            if !add(&commit, None)? {
+                break;
+            }
+            for parent in commit.parent_ids() {
+                walk.push(parent.detach())?;
+            }
+        }
     }
     Ok(out)
 }
 
-/// Recover the exact prose a fact referred to. The hash is of the
-/// editor text, so skip metadata and decode each distinct blob only once.
-/// As in History, a scene's previous IDs aren't followed.
+/// Recover the exact prose a fact referred to. Follow the same identities
+/// as History, including the last incarnation of a deleted scene.
 pub fn source_prose(root: &Path, scene: &crate::Slug, hash: &str) -> Result<Option<String>> {
     let repo = gix::open(root).map_err(vcs)?;
     let Ok(head) = repo.head_id() else { return Ok(None) };
     let path = format!("{}/{scene}.html", crate::scene::SCENES_DIR);
-    let mut walk = Walk::new(&repo, head.detach())?;
     let mut blobs = HashSet::new();
-    while let Some(id) = walk.next()? {
-        let tree = repo.find_commit(id).map_err(vcs)?.tree().map_err(vcs)?;
-        let Some(entry) = tree.lookup_entry_by_path(&path).map_err(vcs)? else { continue };
-        if !entry.mode().is_blob() || !blobs.insert(entry.object_id()) {
-            continue;
+    let mut found = None;
+    trail::visit(&repo, head.detach(), &path, !root.join(&path).exists(), |_, _, blob| {
+        if let Some(id) = blob.filter(|id| blobs.insert(*id)) {
+            let blob = repo.find_blob(id).map_err(vcs)?;
+            if let Ok(text) = std::str::from_utf8(&blob.data)
+                && let Some((_, prose)) = crate::scene::SceneFile::parts(text)
+                && crate::story::stale::prose_hash(&prose) == hash
+            {
+                found = Some(prose);
+            }
         }
-        let blob = entry.object().map_err(vcs)?;
-        if let Ok(text) = std::str::from_utf8(&blob.data)
-            && let Some((_, prose)) = crate::scene::SceneFile::parts(text)
-            && crate::story::stale::prose_hash(&prose) == hash
-        {
-            return Ok(Some(prose));
-        }
-    }
-    Ok(None)
+        Ok(found.is_none())
+    })?;
+    Ok(found)
 }
 
 /// HEAD's commit as a full hex id; `None` before the first commit or if
@@ -214,22 +224,6 @@ pub(super) fn files_of(repo: &gix::Repository, commit: ObjectId) -> Result<BTree
     tree_files(repo, tree)
 }
 
-/// The blob id at `path` in `commit`'s tree, remembered by commit.
-fn entry_in(
-    repo: &gix::Repository,
-    commit: ObjectId,
-    path: &str,
-    seen: &mut HashMap<ObjectId, Option<ObjectId>>,
-) -> Result<Option<ObjectId>> {
-    if let Some(entry) = seen.get(&commit) {
-        return Ok(*entry);
-    }
-    let tree = repo.find_commit(commit).map_err(vcs)?.tree().map_err(vcs)?;
-    let entry = tree.lookup_entry_by_path(path).map_err(vcs)?.filter(|e| !e.mode().is_tree()).map(|e| e.object_id());
-    seen.insert(commit, entry);
-    Ok(entry)
-}
-
 fn info(commit: &gix::Commit<'_>) -> Result<CommitInfo> {
     let raw = commit.message_raw().map_err(vcs)?.to_string();
     let message = raw.trim().to_owned();
@@ -238,7 +232,7 @@ fn info(commit: &gix::Commit<'_>) -> Result<CommitInfo> {
     let author = Author { name: signature.name.to_string(), email: signature.email.to_string() };
     let time = commit.time().map_err(vcs)?;
     let agent = author.agent_slug().map(str::to_owned);
-    Ok(CommitInfo { id: commit.id.to_string(), summary, message, author, time: time.seconds, offset: time.offset, agent })
+    Ok(CommitInfo { id: commit.id.to_string(), summary, message, author, time: time.seconds, offset: time.offset, agent, version: None })
 }
 
 /// Commits reachable from a tip, newest first: a queue ordered by commit
@@ -282,13 +276,4 @@ impl<'r> Walk<'r> {
         Ok(())
     }
 
-    fn next(&mut self) -> Result<Option<ObjectId>> {
-        let Some(Queued { id, .. }) = self.queue.pop() else { return Ok(None) };
-        let parents: Vec<ObjectId> =
-            self.repo.find_commit(id).map_err(vcs)?.parent_ids().map(|p| p.detach()).collect();
-        for parent in parents {
-            self.push(parent)?;
-        }
-        Ok(Some(id))
-    }
 }

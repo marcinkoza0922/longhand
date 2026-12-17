@@ -119,3 +119,105 @@ fn shrinking_the_cover_keeps_it_the_cover(cx: &mut TestAppContext) {
     assert!(text.contains("cover = \"research/cover.webp\""), "{text}");
     assert!(text.starts_with("# My novel\n"), "the rest of the file is kept: {text}");
 }
+
+fn details(ws: &super::Workspace, cx: &gpui::App) -> (String, String, String) {
+    let Some(super::super::Doc::Research(view)) = ws.pane.open.as_ref().map(|o| &o.doc) else { panic!("research") };
+    let (size, cover, coverage) = view.read(cx).details();
+    (size.to_owned(), cover.to_owned(), coverage.to_owned())
+}
+
+#[gpui::test]
+fn research_filters_opens_beside_the_draft_and_refreshes_after_a_move(cx: &mut TestAppContext) {
+    use crate::binder::BinderRef;
+    let (_dir, root, workspace, cx) = setup(cx);
+    cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(900.)));
+    let labels = |cx: &mut gpui::VisualTestContext| workspace.read_with(cx, |ws, cx| {
+        let tree = ws.binder.read(cx);
+        (0..).map_while(|i| tree.entry(i).map(|e| e.item().label.to_string())).collect::<Vec<_>>()
+    });
+    assert!(!labels(cx).iter().any(|name| name == "Research"));
+    let folder = "research/Coast/Ports";
+    let file = "research/Coast/Ports/map.png";
+    fs::create_dir_all(root.join(folder)).unwrap();
+    write_png(&root.join(file), 400, 235);
+    fs::write(root.join(folder).join("Guide.xyz"), [0, 255, 1]).unwrap();
+    let original = fs::read(root.join(file)).unwrap();
+    workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    cx.simulate_keystrokes("ctrl-1 ctrl-f");
+    cx.simulate_input("Coast");
+    cx.run_until_parked();
+    assert_eq!(labels(cx), ["Research", "Coast", "Ports", "Guide.xyz", "map.png"]);
+    cx.simulate_keystrokes("escape ctrl-f");
+    cx.simulate_input("map.png");
+    cx.run_until_parked();
+    assert_eq!(labels(cx), ["Research", "Coast", "Ports", "map.png"]);
+    cx.simulate_keystrokes("escape");
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.write_novel_setting("export.cover", Some(&toml::Value::String(format!("./{file}"))), cx).unwrap();
+        ws.open_to_side(BinderRef::Research(file.into()), window, cx);
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("research-image").is_some());
+    workspace.read_with(cx, |ws, cx| {
+        assert!(matches!(ws.beside.as_ref().unwrap().target(), Some(BinderRef::Scene(_))));
+        let (size, cover, status) = details(ws, cx);
+        assert!(size.contains("400 × 235"), "{size}");
+        assert_eq!(cover, "Project cover");
+        let row = BinderRef::Research(file.to_owned()).id();
+        assert_eq!(ws.research_labels()[&row].as_str(), "cover");
+        assert!(status.contains("can recover"), "{status}");
+        assert_eq!(ws.history_doc().unwrap().path, file);
+    });
+    assert_eq!(fs::read(root.join(file)).unwrap(), original);
+    fs::rename(root.join(folder), root.join("research/Charts")).unwrap();
+    workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| {
+        assert!(!ws.exists(&BinderRef::Research(file.into())));
+        assert_eq!(ws.research_labels()[&crate::binder::RESEARCH.id()].as_str(), "missing cover");
+        assert!(ws.exists(&BinderRef::Research("research/Charts/map.png".into())));
+        assert!(ws.open_scene_id().is_some());
+    });
+    assert_eq!(fs::read(root.join("research/Charts/Guide.xyz")).unwrap(), [0, 255, 1]);
+}
+
+#[gpui::test]
+fn adding_to_the_selected_folder_keeps_both_images_and_reports_snapshot_omissions(cx: &mut TestAppContext) {
+    use crate::binder::BinderRef;
+    let (dir, root, workspace, cx) = setup(cx);
+    let folder = "research/Atlas";
+    fs::create_dir_all(root.join(folder)).unwrap();
+    let source = dir.path().join("map.png");
+    write_png(&source, 30, 15);
+    fs::write(root.join(folder).join("map.webp"), b"original").unwrap();
+    cx.update(|_, cx| {
+        cx.global_mut::<Config>().images =
+            ImageSettings { convert: Convert::Webp, downscale: Downscale::Keep, quality: 80 };
+    });
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.refresh_from_disk(window, cx);
+        ws.select_in_binder(&BinderRef::ResearchFolder(folder.into()), cx);
+    });
+    cx.dispatch_action(super::super::research::AddResearch);
+    cx.run_until_parked();
+    assert!(cx.did_prompt_for_paths());
+    cx.simulate_path_prompt_response(move |_| Some(vec![source]));
+    cx.run_until_parked();
+    assert_eq!(image::image_dimensions(root.join(folder).join("map-2.webp")).unwrap(), (30, 15));
+    assert_eq!(fs::read(root.join(folder).join("map.webp")).unwrap(), b"original");
+    let pdf = "research/Atlas/large.pdf";
+    fs::write(root.join(pdf), vec![0; 6000]).unwrap();
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.project.set_versioning(longhand_core::manifest::Versioning { max_file_mb: 0.002, ..Default::default() }).unwrap();
+        ws.refresh_from_disk(window, cx);
+        ws.open_item(BinderRef::Research(pdf.into()), true, window, cx);
+    });
+    cx.run_until_parked();
+    assert!(workspace.read_with(cx, details).2.contains("Held back"));
+    assert!(cx.debug_bounds("research-image").is_none());
+    longhand_core::vcs::ignore_file(&root, pdf).unwrap();
+    workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    cx.run_until_parked();
+    assert!(workspace.read_with(cx, details).2.contains("Excluded"));
+    assert_eq!(fs::read(root.join(pdf)).unwrap(), vec![0; 6000]);
+}

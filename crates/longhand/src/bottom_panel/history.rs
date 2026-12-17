@@ -41,6 +41,8 @@ pub enum DiffKind {
     Record,
     /// By line, in a fixed-width font: entity types, calendars.
     Lines,
+    /// Binary research gets a byte comparison instead of a text diff.
+    Research,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,6 +80,7 @@ pub(super) enum Detail {
     Diff(Arc<Diff>, Option<&'static str>),
     /// The file doesn't exist on either side.
     Missing(&'static str),
+    File(String),
     Changes(Vec<FileChange>),
     Failed(String),
 }
@@ -264,9 +267,9 @@ impl BottomPanel {
             }));
             return;
         }
-        let Some(commit) = self.history.selected_commit().map(|c| c.id.clone()) else { return };
+        let Some(commit) = self.history.selected_commit().cloned() else { return };
         let doc = self.history.listed_doc().cloned();
-        let detail_key: DetailKey = (commit.clone(), key.0, self.history.compare, doc.as_ref().map(|d| d.path.clone()));
+        let detail_key: DetailKey = (commit.id.clone(), key.0, self.history.compare, doc.as_ref().map(|d| d.path.clone()));
         if self.history.detail.as_ref().is_some_and(|(k, _)| k == &detail_key)
             || self.history.loading_detail.as_ref() == Some(&detail_key)
         {
@@ -296,20 +299,43 @@ impl BottomPanel {
 
 /// The detail of `commit`: with a document, its diff; otherwise the files
 /// the commit changed.
-fn read_detail(root: &Path, commit: &str, doc: Option<&HistoryDoc>, compare: Compare) -> Detail {
+fn read_detail(root: &Path, row: &CommitInfo, doc: Option<&HistoryDoc>, compare: Compare) -> Detail {
+    let commit = &row.id;
     let Some(doc) = doc else {
         return history::changes(root, commit).map_or_else(|e| Detail::Failed(e.to_string()), Detail::Changes);
     };
-    let text = |bytes: Option<Vec<u8>>| bytes.map(|b| String::from_utf8_lossy(&b).into_owned());
+    let Some(version) = &row.version else { return Detail::Missing("No document selected.") };
+    let path = &version.path;
     let sides = match compare {
-        Compare::Commit => history::file_before(root, commit, &doc.path)
-            .and_then(|old| Ok((text(old), text(history::file_at(root, commit, &doc.path)?)))),
-        Compare::Now => history::file_at(root, commit, &doc.path).map(|old| (text(old), text(std::fs::read(root.join(&doc.path)).ok()))),
+        Compare::Commit => {
+            let before = version.moved_from.as_ref().unwrap_or(path);
+            history::file_before(root, commit, before)
+                .and_then(|old| Ok((old, history::file_at(root, commit, path)?)))
+        }
+        Compare::Now => history::file_at(root, commit, path).map(|old| {
+            let now = if doc.kind == DiffKind::Research {
+                longhand_core::research::file_path(root, &doc.path).ok().and_then(|p| std::fs::read(p).ok())
+            } else {
+                std::fs::read(root.join(&doc.path)).ok()
+            };
+            let old = old.map(|bytes| {
+                if path == &doc.path || doc.kind == DiffKind::Research {
+                    return bytes;
+                }
+                history::under_current_id(&bytes, path, &doc.path).map(String::into_bytes).unwrap_or(bytes)
+            });
+            (old, now)
+        }),
     };
     let (old, new) = match sides {
         Err(e) => return Detail::Failed(e.to_string()),
         Ok(sides) => sides,
     };
+    if doc.kind == DiffKind::Research {
+        let size = |file: &Option<Vec<u8>>| file.as_ref().map_or_else(|| "Absent".to_owned(), |b| format!("{} bytes", b.len()));
+        let change = if old == new { "Identical contents" } else { "Different contents" };
+        return Detail::File(format!("{change}   ·   {} → {}", size(&old), size(&new)));
+    }
     let note = match (&old, &new, compare) {
         (None, None, _) => return Detail::Missing("The file doesn't exist in this version."),
         (Some(_), Some(_), _) => None,
@@ -318,12 +344,50 @@ fn read_detail(root: &Path, commit: &str, doc: Option<&HistoryDoc>, compare: Com
         (Some(_), None, Compare::Commit) => Some("This commit deleted the file."),
         (Some(_), None, Compare::Now) => Some("The file no longer exists."),
     };
-    let (old, new) = (old.unwrap_or_default(), new.unwrap_or_default());
+    let text = |bytes: Option<Vec<u8>>| String::from_utf8_lossy(&bytes.unwrap_or_default()).into_owned();
+    let (old, new) = (text(old), text(new));
     let diff = match doc.kind {
         DiffKind::Scene => diff::scene(&old, &new),
         DiffKind::Entity => diff::entity(&old, &new),
         DiffKind::Record => diff::record(&old, &new),
-        DiffKind::Lines => diff::lines(&old, &new),
+        DiffKind::Lines | DiffKind::Research => diff::lines(&old, &new),
     };
     Detail::Diff(Arc::new(diff), note)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Compare, Detail, DiffKind, HistoryDoc, history, read_detail};
+    use longhand_core::{Project, Slug, vcs::Vcs};
+
+    #[test]
+    fn a_move_diffs_the_parent_path_and_compares_the_old_prose_under_the_new_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut p = Project::create(dir.path().join("novel"), "Novel").unwrap();
+        let (old, new) = (Slug::new("untitled-scene").unwrap(), Slug::new("port").unwrap());
+        p.save_scene_prose(&old, "One ship.").unwrap();
+        let mut vcs = Vcs::open_or_init(p.root()).unwrap();
+        let author = vcs.author("Writer");
+        vcs.commit_all(None, &author, &Default::default()).unwrap();
+        p.change_scene_id(&old, &new).unwrap();
+        vcs.commit_all(None, &author, &Default::default()).unwrap();
+        let path = "manuscript/scenes/port.html";
+        let doc = HistoryDoc { path: path.into(), label: "Port".into(), kind: DiffKind::Scene };
+        let rows = history::log(p.root(), Some(path), 10).unwrap().commits;
+        let root = p.root().to_owned();
+        let read = |i: usize, compare| {
+            let Detail::Diff(diff, None) = read_detail(&root, &rows[i], Some(&doc), compare) else {
+                panic!("a diff of two existing files")
+            };
+            diff
+        };
+        let movement = read(0, Compare::Commit);
+        assert!(movement.hunks.is_empty());
+        assert_eq!(movement.fields.len(), 1);
+        assert!(read(1, Compare::Now).is_empty());
+        p.save_scene_prose(&new, "Two ships.").unwrap();
+        let changed = read(1, Compare::Now);
+        assert!(changed.fields.is_empty());
+        assert!(!changed.hunks.is_empty());
+    }
 }

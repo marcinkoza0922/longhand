@@ -233,7 +233,7 @@ impl Workspace {
             Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Threads(_) | Doc::Findings(_) | Doc::Progress(_) | Doc::Manuscript(_) => {
                 self.refresh_open_view(cx);
             }
-            Doc::Manual(_) | Doc::Settings(_) | Doc::Import(_) => {}
+            Doc::Research(_) | Doc::Manual(_) | Doc::Settings(_) | Doc::Import(_) => {}
         }
         if let Some(body) = self.prose_editor(cx) {
             let checker = self.checker.clone();
@@ -309,7 +309,7 @@ impl Workspace {
                 let editor = editor.read(cx);
                 editor.is_read_only() || (editor.id() == id && self.project.calendar_text(id) == Some(&editor.text(cx)))
             }
-            (BinderRef::View(_) | BinderRef::Manuscript(_), _) | (BinderRef::Section(_), Doc::Manuscript(_)) | (BinderRef::Manual | BinderRef::Settings | BinderRef::Import, _) => true,
+            (BinderRef::View(_) | BinderRef::Manuscript(_), _) | (BinderRef::Section(_), Doc::Manuscript(_)) | (BinderRef::Research(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import, _) => true,
             _ => false,
         }
     }

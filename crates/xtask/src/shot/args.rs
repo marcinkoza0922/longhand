@@ -8,7 +8,7 @@ use crate::Result;
 
 /// Binder id prefixes `shot` accepts.
 const ITEM_KINDS: &[&str] = &[
-    "scene:", "entity:", "note:", "type:", "event:", "fact:", "thread:", "finding:", "calendar:", "view:", "manual:",
+    "scene:", "entity:", "note:", "research:", "type:", "event:", "fact:", "thread:", "finding:", "calendar:", "view:", "manual:",
     "settings:", "manuscript:", "section:",
 ];
 

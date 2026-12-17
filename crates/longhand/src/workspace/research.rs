@@ -20,6 +20,9 @@ use crate::config::{Config, ConfigDir};
 use crate::large_files::{LargeFileAction, LargeFilesDialog};
 use crate::research_dialog::{ImageChoice, ResearchDialog};
 
+mod view;
+pub(super) use view::ResearchView;
+
 actions!(
     workspace,
     [
@@ -46,6 +49,10 @@ impl Workspace {
     }
 
     pub(super) fn on_add_research(&mut self, _: &AddResearch, window: &mut Window, cx: &mut Context<Self>) {
+        let folder = match self.target(cx) {
+            Some(crate::binder::BinderRef::ResearchFolder(path)) => path,
+            _ => research::RESEARCH_DIR.to_owned(),
+        };
         let paths = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
@@ -54,7 +61,7 @@ impl Workspace {
         });
         cx.spawn_in(window, async move |this, cx| {
             if let Ok(Ok(Some(paths))) = paths.await {
-                this.update_in(cx, |this, window, cx| this.add_research(paths, window, cx)).ok();
+                this.update_in(cx, |this, window, cx| this.add_research_in(folder, paths, window, cx)).ok();
             }
         })
         .detach();
@@ -64,6 +71,10 @@ impl Workspace {
     /// the image dialog (or the settings, if they answer both questions)
     /// says. Files dropped on the window come here too.
     pub(crate) fn add_research(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+        self.add_research_in(research::RESEARCH_DIR.to_owned(), paths, window, cx);
+    }
+
+    pub(super) fn add_research_in(&mut self, folder: String, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         let paths: Vec<PathBuf> = paths.into_iter().filter(|p| p.is_file()).collect();
         if paths.is_empty() {
             return self.report("Only files can be added to research, not folders.".into(), cx);
@@ -76,10 +87,10 @@ impl Workspace {
                 max_edge: settings.downscale.answer().flatten(),
             };
             let images = images.into_iter().map(|p| (p, None)).collect();
-            return self.copy_research(others, ImageChoice { choice, quality: settings.quality, images, remember_format: false, remember_size: false }, cx);
+            return self.copy_research(folder, others, ImageChoice { choice, quality: settings.quality, images, remember_format: false, remember_size: false }, cx);
         }
         self.open_image_dialog(images, &settings, None, window, cx, move |this, answer, cx| {
-            this.copy_research(others.clone(), answer, cx);
+            this.copy_research(folder.clone(), others.clone(), answer, cx);
         });
     }
 
@@ -168,20 +179,20 @@ impl Workspace {
 
     /// Copy files and images into `research/` in the background, then report
     /// and commit.
-    fn copy_research(&mut self, others: Vec<PathBuf>, answer: ImageChoice, cx: &mut Context<Self>) {
+    fn copy_research(&mut self, folder: String, others: Vec<PathBuf>, answer: ImageChoice, cx: &mut Context<Self>) {
         let root = self.project.root().to_path_buf();
         let task = cx.background_spawn(async move {
             let mut added = Vec::new();
             let mut failed = Vec::new();
             for path in &others {
-                match research::add_to_research(&root, path, None) {
+                match research::add_in(&root, &folder, path, None) {
                     Ok(rel) => added.push(rel),
                     Err(e) => failed.push(e.to_string()),
                 }
             }
             for (path, converted) in &answer.images {
                 let result = converted_for(path, converted.as_ref(), &answer.choice, answer.quality)
-                    .and_then(|converted| research::add_to_research(&root, path, converted.as_deref()));
+                    .and_then(|converted| research::add_in(&root, &folder, path, converted.as_deref()));
                 match result {
                     Ok(rel) => added.push(rel),
                     Err(e) => failed.push(e.to_string()),
@@ -200,6 +211,8 @@ impl Workspace {
                     this.report_info(format!("Added {} to research/.", files(added.len())).into(), Some(detail.into()), cx);
                 }
                 if !added.is_empty() {
+                    this.project.refresh_research();
+                    this.refresh_binder(cx);
                     let names: Vec<&str> = added.iter().map(|p| p.rsplit('/').next().unwrap_or(p)).collect();
                     let message = match names.as_slice() {
                         [one] => format!("Added {one} to research"),
@@ -266,6 +279,7 @@ impl Workspace {
         let root = self.project.root().to_path_buf();
         let rel = path.to_owned();
         let old = root.join(path);
+        let from = rel.clone();
         let task = cx.background_spawn(async move {
             let Some((source, converted)) = answer.images.first().cloned() else { return Ok(rel) };
             match converted_for(&source, converted.as_ref(), &answer.choice, answer.quality)? {
@@ -281,7 +295,10 @@ impl Workspace {
                     if let Err(e) = this.cover_moved(&old, &new, cx) {
                         this.report(format!("The cover is now {new}, but the cover setting wasn't changed: {e}").into(), cx);
                     }
-                    this.commit(None, cx);
+                    let message = (from != new).then(|| {
+                        longhand_core::vcs::history::move_message(&format!("Shrank {from}"), &from, &new)
+                    });
+                    this.commit(message, cx);
                 }
                 Err(e) => this.report_error(e, cx),
             })

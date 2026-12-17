@@ -52,3 +52,29 @@ fn replace_atomic(path: &Path, fill: impl FnOnce(&Path) -> std::io::Result<()>) 
 pub(crate) fn read_to_string(path: &Path) -> Result<String> {
     fs::read_to_string(path).map_err(|e| Error::io(path, e))
 }
+
+/// A single ordinary file name in a slash-separated project path.
+pub(crate) fn ordinary_name(part: &str) -> bool {
+    let mut components = Path::new(part).components();
+    matches!(components.next(), Some(std::path::Component::Normal(name)) if name == part)
+        && components.next().is_none()
+        && !part.contains('\0')
+        && !part.eq_ignore_ascii_case(".git")
+}
+
+/// An existing path reached through ordinary directories inside a project.
+/// Recheck at the point of use, as a cached binder row may now be a link.
+pub(crate) fn checked_path(root: &Path, relative: &str) -> Result<std::path::PathBuf> {
+    let mut path = root.to_path_buf();
+    for part in relative.split('/') {
+        if !ordinary_name(part) {
+            return Err(Error::Invalid(format!("Unsafe project path {relative:?}")));
+        }
+        path.push(part);
+        let meta = fs::symlink_metadata(&path).map_err(|e| Error::io(&path, e))?;
+        if !(meta.is_dir() || meta.is_file()) {
+            return Err(Error::Invalid(format!("Can't follow a link or special file at {relative}")));
+        }
+    }
+    Ok(path)
+}

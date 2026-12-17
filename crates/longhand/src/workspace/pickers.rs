@@ -52,6 +52,11 @@ impl Workspace {
         }
         entries.extend(self.entity_items());
         entries.extend(self.project.notes().map(|(path, _)| (BinderRef::Note(path.clone()), note_item(path))));
+        for (path, entry) in self.project.research() {
+            if matches!(entry, longhand_core::research::Entry::File { .. }) {
+                entries.push((BinderRef::Research(path.clone()), PickerItem::new(path.clone()).detail("Research")));
+            }
+        }
         let views = ManuscriptView::ALL.map(|v| (v, PickerItem::new(v.path()).detail("Manuscript view")));
         entries.extend(views.map(|(v, item)| (BinderRef::Manuscript(v), item)));
         entries.extend(StoryView::ALL.map(|v| (BinderRef::View(v), PickerItem::new(v.path()).detail("View"))));
@@ -110,6 +115,7 @@ impl Workspace {
                     }
                     BinderRef::View(view) => PickerItem::new(view.path()).detail("View"),
                     BinderRef::Manuscript(view) => PickerItem::new(view.path()).detail("Manuscript view"),
+                    BinderRef::Research(path) if self.exists(&target) => PickerItem::new(path.clone()).detail("Research"),
                     BinderRef::Note(path) if self.exists(&target) => note_item(path),
                     BinderRef::Group(_)
                     | BinderRef::EntityGroup { .. }
@@ -123,6 +129,8 @@ impl Workspace {
                     | BinderRef::Settings
                     | BinderRef::Import
                     | BinderRef::Note(_)
+                    | BinderRef::Research(_)
+                    | BinderRef::ResearchFolder(_)
                     | BinderRef::NoteFolder(_) => return None,
                 };
                 Some((target, item))
@@ -250,6 +258,7 @@ impl Workspace {
             BinderRef::Settings => Some("Settings".to_owned()),
             BinderRef::Import => self.import.as_ref().map(|i| format!("Import: {}", i.name)),
             BinderRef::Note(path) => self.project.note(path).map(|_| path.name().to_owned()),
+            BinderRef::Research(path) | BinderRef::ResearchFolder(path) => path.rsplit('/').next().map(str::to_owned),
             BinderRef::NoteFolder(path) => Some(path.file_name().to_owned()),
         }
     }

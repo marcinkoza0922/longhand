@@ -144,6 +144,10 @@ impl Workspace {
     }
 
     fn copy_snapshot(&mut self, draft: Snapshot, window: &mut Window, cx: &mut Context<Self>) {
+        self.copy_revision(draft.commit, draft.name, window, cx);
+    }
+
+    pub(super) fn copy_revision(&mut self, commit: String, label: String, window: &mut Window, cx: &mut Context<Self>) {
         let root = self.project.root().to_path_buf();
         let parent = root.parent().unwrap_or(&root);
         let name = format!("{} copy", root.file_name().unwrap_or_default().display());
@@ -159,7 +163,7 @@ impl Workspace {
             };
             let result = cx
                 .background_spawn(async move {
-                    snapshot::open_copy(&root, &draft, &dest).map(|copy| copy.root().to_owned())
+                    snapshot::open_revision(&root, &commit, &label, &dest).map(|copy| copy.root().to_owned())
                 })
                 .await;
             // Use the normal project switch, including its unsaved-edits check.

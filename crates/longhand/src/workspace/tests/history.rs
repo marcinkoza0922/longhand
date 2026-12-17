@@ -121,3 +121,61 @@ fn undo_keeps_a_file_changed_while_the_dialog_was_open(cx: &mut TestAppContext) 
     cx.run_until_parked();
     assert_eq!(fs::read_to_string(&sheet).unwrap(), rewritten, "the newer edit is kept");
 }
+
+#[gpui::test]
+fn note_history_follows_moves_through_three_folders(cx: &mut TestAppContext) {
+    use longhand_core::note::NotePath;
+    use crate::binder::BinderRef;
+    let (_dir, root, workspace, cx) = setup(cx);
+    let mut note = workspace.update(cx, |ws, cx| {
+        let note = ws.project.create_note(None, "Tide", None).unwrap();
+        ws.project.save_note(&note, None, "Before").unwrap();
+        ws.commit_blocking(Some("Original note".into()), cx);
+        note
+    });
+    workspace.update_in(cx, |ws, window, cx| ws.open_item(BinderRef::Note(note.clone()), true, window, cx));
+    for name in ["Quay", "Wharf", "Docks"] {
+        workspace.update(cx, |ws, cx| {
+            let folder = ws.project.create_note_folder(None, name).unwrap();
+            ws.move_note_into(&note, Some(&folder), cx);
+        });
+        note = NotePath::new(format!("{name}/Tide.md")).unwrap();
+    }
+    cx.run_until_parked();
+    cx.dispatch_action(ShowHistory);
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| {
+        let rows = ws.bottom_panel.read(cx).history_commits();
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows.last().unwrap().summary, "Original note");
+        assert!(rows[0].message.contains("Longhand-Move:"));
+        let paths: Vec<_> = rows.iter().map(|row| row.version.as_ref().unwrap().path.as_str()).collect();
+        assert_eq!(paths, ["notes/Docks/Tide.md", "notes/Wharf/Tide.md", "notes/Quay/Tide.md", "notes/Tide.md"]);
+    });
+    assert_eq!(fs::read_to_string(root.join(note.to_project())).unwrap(), "Before");
+}
+
+#[gpui::test]
+fn restore_across_id_changes_reloads_the_open_scene(cx: &mut TestAppContext) {
+    use longhand_core::Slug;
+    let (_dir, root, workspace, cx) = setup(cx);
+    type_and_commit("The original.", &workspace, cx);
+    let slug = |id: &str| Slug::new(id).unwrap();
+    workspace.update(cx, |ws, cx| {
+        ws.change_scene_id(&slug("untitled-scene"), &slug("port"), cx).unwrap();
+        ws.change_scene_id(&slug("port"), &slug("quay"), cx).unwrap();
+    });
+    type_and_commit(" More text.", &workspace, cx);
+    cx.dispatch_action(ShowHistory);
+    cx.run_until_parked();
+    select(3, &workspace, cx);
+    let (row, doc) = workspace.read_with(cx, |ws, cx| ws.bottom_panel.read(cx).selected_history()).unwrap();
+    assert_eq!(row.version.unwrap().path, SCENE);
+    let doc = doc.unwrap();
+    assert_eq!(doc.path, "manuscript/scenes/quay.html");
+    workspace.update_in(cx, |ws, window, cx| ws.restore_version(&row.id, &doc, "then", window, cx));
+    cx.run_until_parked();
+    assert_eq!(editor_text(&workspace, cx), "The original.");
+    assert!(!root.join(SCENE).exists());
+    assert!(fs::read_to_string(root.join(&doc.path)).unwrap().contains("id: quay"));
+}

@@ -169,7 +169,7 @@ impl Vcs {
         let summary = if head_commit.is_none() { "Created project".to_owned() } else { changes.summary() };
         let summary = message.map(str::trim).filter(|m| !m.is_empty()).map(str::to_owned).unwrap_or(summary);
         let commit = write_commit(&repo, &new, &format!("{summary}\n\n{}\n", changes.details()), author, author, head_commit)?;
-        Ok((commit, CommitOutcome { commit: Some(commit.to_string()), summary: Some(summary), held_back }))
+        Ok((commit, CommitOutcome { commit: Some(commit.to_string()), summary: Some(summary.lines().next().unwrap_or_default().to_owned()), held_back }))
     }
 
     /// Commit only `paths` (relative to the root), as they are in the work
@@ -393,6 +393,7 @@ use large_files::{hold_back, is_binary, sniff_binary};
 use tree::{head_files, relative_slash_path, write_commit};
 
 pub use gitignore::{ensure_ignored, ignore_file};
+pub use large_files::Inclusion;
 
 #[cfg(test)]
 mod tests;

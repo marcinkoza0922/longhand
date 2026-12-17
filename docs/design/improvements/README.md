@@ -1,12 +1,11 @@
 # Improvements
 
-## Planned milestones 39 to 41
+## Planned milestones 40 to 41
 
 These are proposals. Each describes a writer’s task, the changes it needs
 and a way to check the result. The manual describes the released behavior
 and changes with the implementation.
 
-- [39 · Research and history](research-and-history.md) brings reference files into the binder and follows renamed files in History.
 - [40 · Fetch and merge](fetch-and-merge.md) previews incoming changes and handles conflicts with local work.
 - [41 · Book layout](book-layout.md) gives the writer control of the printed page with a live PDF preview.
 
@@ -28,7 +27,7 @@ Try the [novelist’s review](novelist-review.md#how-to-decide-what-to-build)
 again with a new writer, a full draft and a two-book project. Watch where
 the writer hesitates over what will change or which book will go out.
 
-## Completed milestones 24 to 38
+## Completed milestones 24 to 39
 
 - [A novelist’s first week with Longhand](novelist-review.md) collects criticisms, suggested improvements and ways to test them.
 - [Reliability](reliability.md) (milestone 24, done) covers formatted edits, Office handoffs, export checks and project settings.
@@ -46,6 +45,7 @@ the writer hesitates over what will change or which book will go out.
 - [Submissions](submissions.md) (milestone 36, done) selects, previews and records a sample for an agent or reader.
 - [Returned drafts](returned-drafts.md) (milestone 37, done) brings comments and proposed edits from a returned DOCX into Review.
 - [Renaming from the Codex](codex-renaming.md) (milestone 38, done) lets the writer choose which linked mentions to change.
+- [Research and history](research-and-history.md) (milestone 39, done) shows reference files in the binder and follows renamed files in History and changed-source review.
 
 ## Milestones 18 to 23
 

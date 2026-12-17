@@ -293,7 +293,7 @@ impl Workspace {
                       Scenes and entries that refer to it are updated.";
         self.prompt("Change entry ID", detail, id.to_string(), "Change ID", move |this, new, window, cx| {
             let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
-            this.save_now(cx);
+            this.before_rename(cx).map_err(|e| e.to_string())?;
             this.project.change_entity_id(&id, &new).map_err(|e| e.to_string())?;
             if let Some(open) = &mut this.pane.open
                 && open.target == BinderRef::Entity(id.clone())
@@ -304,8 +304,9 @@ impl Workspace {
             // References in the open sheet's form changed on disk.
             this.reopen_sheet(window, cx);
             this.codex_changed(cx);
-            this.select_in_binder(&BinderRef::Entity(new), cx);
-            this.schedule_commit(cx);
+            let target = BinderRef::Entity(new);
+            this.select_in_binder(&target, cx);
+            this.commit_id_change(&id, &target, cx);
             Ok(())
         }, window, cx);
     }
@@ -315,7 +316,7 @@ impl Workspace {
                       Its entries are updated.";
         self.prompt("Change type ID", detail, id.to_string(), "Change ID", move |this, new, window, cx| {
             let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
-            this.save_now(cx);
+            this.before_rename(cx).map_err(|e| e.to_string())?;
             this.project.change_entity_type_id(&id, &new).map_err(|e| e.to_string())?;
             if let Some(open) = &mut this.pane.open
                 && open.target == BinderRef::EntityType(id.clone())
@@ -328,8 +329,9 @@ impl Workspace {
             this.documents_moved(|item| (item == &BinderRef::EntityType(id.clone())).then(|| BinderRef::EntityType(new.clone())));
             this.reopen_sheet(window, cx);
             this.codex_changed(cx);
-            this.select_in_binder(&BinderRef::EntityType(new), cx);
-            this.schedule_commit(cx);
+            let target = BinderRef::EntityType(new);
+            this.select_in_binder(&target, cx);
+            this.commit_id_change(&id, &target, cx);
             Ok(())
         }, window, cx);
     }

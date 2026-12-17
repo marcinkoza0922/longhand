@@ -151,6 +151,16 @@ impl BottomPanel {
                     .on_click(|_, window, cx| window.dispatch_action(UndoAgentTask.boxed_clone(), cx)),
             )
         });
+        let path = commit.version.as_ref().map(|version| {
+            let mut text = match &version.moved_from {
+                Some(from) => format!("{from} → {}", version.path),
+                None => version.path.clone(),
+            };
+            if version.ambiguous {
+                text.push_str("   ·   History stops here because more than one file matched.");
+            }
+            div().text_xs().text_color(c.muted).child(text)
+        });
         let header = v_flex()
             .gap_1()
             .child(
@@ -160,11 +170,13 @@ impl BottomPanel {
                     .children(restore)
                     .children(undo),
             )
-            .child(div().text_xs().text_color(c.muted).child(byline));
+            .child(div().text_xs().text_color(c.muted).child(byline))
+            .children(path);
         let compare = doc.as_ref().map(|_| self.render_compare_switch(c, cx));
         let body = match self.history.detail.as_ref().map(|(_, d)| d) {
             None => empty("Reading…", c),
             Some(Detail::Failed(e)) => div().text_sm().text_color(c.danger).child(e.clone()).into_any_element(),
+            Some(Detail::File(changes)) => div().text_sm().child(changes.clone()).into_any_element(),
             Some(Detail::Missing(message)) => div().text_sm().text_color(c.muted).child(*message).into_any_element(),
             Some(Detail::Diff(diff, note)) => {
                 let is_lines = doc.as_ref().is_some_and(|d| d.kind == DiffKind::Lines);
@@ -261,7 +273,8 @@ fn commit_row(commit: &CommitInfo, now: &Zoned, c: Colors) -> AnyElement {
                 .child(when(commit.time, now))
                 .child("·")
                 .child(div().min_w_0().truncate().child(commit.author.name.clone()))
-                .children(badge),
+                .children(badge)
+                .children(commit.version.as_ref().filter(|v| v.ambiguous).map(|_| "· Ambiguous move")),
         )
         .into_any_element()
 }

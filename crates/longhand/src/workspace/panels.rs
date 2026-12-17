@@ -171,7 +171,7 @@ impl Workspace {
                 Doc::Note(_)
                 | Doc::Type(_)
                 | Doc::Calendar(_)
-                | Doc::Manual(_)
+                | Doc::Research(_) | Doc::Manual(_)
                 | Doc::Settings(_)
                 | Doc::Progress(_)
                 | Doc::Import(_),

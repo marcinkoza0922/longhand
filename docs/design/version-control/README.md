@@ -36,9 +36,9 @@ installed, remotes are disabled and the settings screen explains why.
 
 [Snapshots and backups](../improvements/snapshots-and-backups.md) adds
 named drafts, independent copies and backup status in milestone 31.
-[Research and history](../improvements/research-and-history.md) and
-[Fetch and merge](../improvements/fetch-and-merge.md) are planned for
-milestones 39 and 40 respectively.
+[Research and history](../improvements/research-and-history.md) adds the
+research browser and earlier paths in milestone 39.
+[Fetch and merge](../improvements/fetch-and-merge.md) is planned for milestone 40.
 
 ## Images and large files
 

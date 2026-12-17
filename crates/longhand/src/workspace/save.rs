@@ -47,6 +47,7 @@ impl Workspace {
             return;
         }
         let mut codex_changed = false;
+        let mut moved = None;
         if let Some(result) = self.save_story_doc(cx) {
             let changed = matches!(result, Ok(true));
             self.finish_save(result.map(|_| ()), false, cx);
@@ -132,6 +133,9 @@ impl Workspace {
                             Ok(())
                         } else {
                             codex_changed = true;
+                            if let Some(old) = self.project.entity_type(&id).filter(|old| old.plural != ty.plural) {
+                                moved = Some((format!("codex/{}", old.plural), format!("codex/{}", ty.plural)));
+                            }
                             self.project.save_entity_type(&id, ty).map_err(SaveError::from)
                         }
                     }
@@ -144,13 +148,16 @@ impl Workspace {
             | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
-            | Doc::Manual(_)
+            | Doc::Research(_) | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)
             | Doc::Import(_) => Ok(()),
         };
         self.finish_save(result, codex_changed, cx);
+        if let Some((from, to)) = moved && matches!(self.pane.save_state, SaveState::Saved) {
+            self.commit_move(&from, &to, cx);
+        }
     }
 
     /// Record how a save went, then what follows from it.
@@ -200,7 +207,7 @@ impl Workspace {
             | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::Import
-            | BinderRef::NoteFolder(_) => Ok(()),
+            | BinderRef::Research(_) | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => Ok(()),
         };
         if let Err(e) = result.and_then(|()| self.reload_inspected_scenes()) {
             self.pane.save_state = SaveState::Failed(e.to_string().into());
@@ -284,7 +291,7 @@ impl Workspace {
             | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
-            | Doc::Manual(_)
+            | Doc::Research(_) | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)
@@ -357,6 +364,7 @@ impl Workspace {
                 | Doc::Record(_)
                 | Doc::Calendar(_)
                 | Doc::Progress(_)
+                | Doc::Research(_)
                 | Doc::Import(_) => continue,
             };
             states.insert(key.to_owned(), state);

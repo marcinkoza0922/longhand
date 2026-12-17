@@ -18,7 +18,7 @@ mod compare;
 mod copy;
 pub mod submission;
 pub use compare::{Comparison, SceneChange, compare, uncommitted};
-pub use copy::open_copy;
+pub use copy::{open_copy, open_revision};
 
 #[cfg(test)]
 mod tests;

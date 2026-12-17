@@ -24,7 +24,8 @@ pub const EVENTS: BinderRef = BinderRef::Group("events");
 pub const FACTS: BinderRef = BinderRef::Group("facts");
 pub const THREADS: BinderRef = BinderRef::Group("threads");
 pub const FINDINGS: BinderRef = BinderRef::Group("findings");
-/// The last section: what fits nowhere else, as the writer likes it.
+/// Loose notes: what fits nowhere else, as the writer likes it.
+pub const RESEARCH: BinderRef = BinderRef::Group("research");
 pub const NOTES: BinderRef = BinderRef::Group("notes");
 
 /// The row of the line that sets Notes apart from the sections above it.
@@ -87,12 +88,15 @@ pub fn items(
 
     roots.extend(codex_item(project, filtering, &hit, empty_types));
     roots.extend(story_item(project, filtering, &hit));
-    if let Some(notes) = notes_item(project, filtering, &hit, expanded) {
+    let notes = notes_item(project, filtering, &hit, expanded);
+    let research = research_item(project, filtering, &hit, expanded);
+    if notes.is_some() || research.is_some() {
         if !roots.is_empty() {
             // Nothing to select, open or right-click.
             roots.push(TreeItem::new(NOTES_DIVIDER, "").disabled(true));
         }
-        roots.push(notes);
+        roots.extend(notes);
+        roots.extend(research);
     }
     roots
 }
@@ -277,6 +281,49 @@ fn notes_item(
     }
     let children = inside(project, None, whole, hit, &row);
     (whole || !children.is_empty()).then(|| row(NOTES.id(), "Notes".to_owned(), true).children(children))
+}
+
+/// Build the tree from the bottom up, with folders ahead of files.
+fn research_item(
+    project: &Project,
+    filtering: bool,
+    hit: &dyn Fn(&str) -> bool,
+    expanded: &HashMap<SharedString, bool>,
+) -> Option<TreeItem> {
+    use longhand_core::research::Entry;
+    let files = project.research();
+    if !files.values().any(|e| matches!(e, Entry::File { .. })) {
+        return None;
+    }
+    let whole = !filtering || hit("Research");
+    let mut children = HashMap::<&str, Vec<(bool, TreeItem)>>::new();
+    let mut visible = std::collections::HashSet::new();
+    for path in files.keys() {
+        let Some((parent, name)) = path.rsplit_once('/') else { continue };
+        if whole || visible.contains(parent) || hit(name) {
+            visible.insert(path.as_str());
+        }
+    }
+    let take = |mut rows: Vec<(bool, TreeItem)>| {
+        rows.reverse();
+        rows.sort_by_key(|(file, _)| *file);
+        rows.into_iter().map(|(_, item)| item).collect::<Vec<_>>()
+    };
+    for (path, entry) in files.iter().rev() {
+        let Some((parent, name)) = path.rsplit_once('/') else { continue };
+        let nested = children.remove(path.as_str()).unwrap_or_default();
+        if !visible.contains(path.as_str()) && nested.is_empty() {
+            continue;
+        }
+        let file = matches!(entry, Entry::File { .. });
+        let row = if file { BinderRef::Research(path.clone()) } else { BinderRef::ResearchFolder(path.clone()) };
+        let open = filtering || expanded.get(&row.id()).copied().unwrap_or(false);
+        let item = TreeItem::new(row.id(), name.to_owned()).expanded(open).children(take(nested));
+        children.entry(parent).or_default().push((file, item));
+    }
+    let rows = take(children.remove("research")?);
+    let open = filtering || expanded.get(&RESEARCH.id()).copied().unwrap_or(true);
+    Some(TreeItem::new(RESEARCH.id(), "Research").expanded(open).children(rows))
 }
 
 fn capitalize(s: &str) -> String {

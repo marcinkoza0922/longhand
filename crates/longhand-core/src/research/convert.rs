@@ -266,3 +266,15 @@ fn default_extension(format: ImageFormat) -> String {
 fn unreadable(path: &Path, error: image::ImageError) -> Error {
     Error::image(path, format!("can't read the image ({error})"))
 }
+
+/// An oriented, bounded PNG for the viewer. The original stays on disk
+/// unchanged, even for the formats the window system cannot display.
+pub fn preview(path: &Path) -> Result<(u32, u32, Vec<u8>)> {
+    let data = fs::read(path).map_err(|e| Error::io(path, e))?;
+    let image = decode(path, &data, guess_format(path, &data)?)?;
+    let (width, height) = (image.width(), image.height());
+    let small = if width.max(height) > 2048 { image.thumbnail(2048, 2048) } else { image };
+    let mut png = Cursor::new(Vec::new());
+    small.write_to(&mut png, ImageFormat::Png).map_err(|e| unreadable(path, e))?;
+    Ok((width, height, png.into_inner()))
+}

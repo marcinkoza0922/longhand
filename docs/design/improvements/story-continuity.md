@@ -60,7 +60,8 @@ local commit so History can supply the checked prose later.
 
 **Review changes** compares each changed or deleted scene with the version
 whose prose hash matches, walking the scene’s history in the background.
-If the earlier text was never committed, or predates a rename, the writer
+It follows [earlier IDs](research-and-history.md#history-across-names).
+If the earlier text was never committed or the trail is ambiguous, the writer
 sees that it couldn’t be found and, when available, the current opening.
 The writer can visit a scene or edit the fact without clearing the warning.
 **Still correct** checks that the comparison still applies, then uses

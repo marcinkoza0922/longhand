@@ -69,6 +69,7 @@ pub struct Project {
     findings: findings::FindingStore,
     reviews: BTreeMap<Slug, reviews::SceneReviews>,
     notes: notes::NoteStore,
+    pub(crate) research: BTreeMap<String, crate::research::Entry>,
 }
 
 impl Project {
@@ -147,6 +148,7 @@ impl Project {
             findings: Default::default(),
             reviews: Default::default(),
             notes: Default::default(),
+            research: Default::default(),
         };
         project.load_scenes(&mut problems);
         project.load_codex(&mut problems);
@@ -155,6 +157,7 @@ impl Project {
         project.load_findings(&mut problems);
         project.load_reviews(&mut problems);
         project.load_notes(&mut problems);
+        project.refresh_research();
         for scene in project.structure.scenes() {
             if !project.scenes.contains_key(scene) {
                 problems.push(Problem {

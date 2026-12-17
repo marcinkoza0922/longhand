@@ -81,6 +81,9 @@ fn in_row(row: &SharedString, levels: &Levels, sections: &HashMap<SharedString, 
     if let Some(level) = sections.get(row) {
         return in_section(levels, level);
     }
+    if *row == binder::RESEARCH.id() || matches!(BinderRef::parse(row), Some(BinderRef::ResearchFolder(_))) {
+        return vec![addition("Add research…", super::super::research::AddResearch)];
+    }
     let groups: [GroupAdditions; 7] = [
         (binder::CODEX, in_codex),
         (binder::CALENDARS, || vec![addition("New calendar…", NewCalendar)]),

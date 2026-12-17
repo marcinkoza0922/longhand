@@ -50,7 +50,7 @@ impl Workspace {
             | Doc::Type(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
-            | Doc::Manual(_)
+            | Doc::Research(_) | Doc::Manual(_)
             | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Import(_) => Some(open.target.clone()),
@@ -79,7 +79,7 @@ impl Workspace {
             | BinderRef::Settings
             | BinderRef::Import
             | BinderRef::Note(_)
-            | BinderRef::NoteFolder(_) => None,
+            | BinderRef::Research(_) | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => None,
         }
     }
 
@@ -237,7 +237,7 @@ impl Workspace {
             | BinderRef::Settings
             | BinderRef::Import
             | BinderRef::Note(_)
-            | BinderRef::NoteFolder(_) => return None,
+            | BinderRef::Research(_) | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => return None,
         };
         Some(RecordInfo {
             target: target.clone(),
@@ -459,7 +459,7 @@ pub(super) fn record_ref(item: &BinderRef) -> Option<RecordRef> {
         | BinderRef::Settings
         | BinderRef::Import
         | BinderRef::Note(_)
-        | BinderRef::NoteFolder(_) => return None,
+        | BinderRef::Research(_) | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => return None,
     })
 }
 

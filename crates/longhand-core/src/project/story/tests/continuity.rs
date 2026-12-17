@@ -178,3 +178,90 @@ fn moving_a_chapter_past_a_reveal_respects_story_time_and_hidden_scenes() {
     assert!(changes.iter().all(|c| c.who == READER && c.after == Answer::State(Knows)));
     assert_eq!(changes[1].scene, dock);
 }
+
+#[test]
+fn tracked_prose_and_restore_follow_two_scene_ids_without_resurrecting_them() {
+    let (_dir, mut p) = project();
+    let (old, middle, current) = (slug("dockside"), slug("docks"), slug("arrival"));
+    let fact = p.create_record::<Fact>("The ship arrives").unwrap();
+    p.track_fact_source(&fact, &old, true).unwrap();
+    let hash = p.scene_hash(&old).unwrap();
+    let mut vcs = Vcs::open_or_init(p.root()).unwrap();
+    let author = vcs.author("Writer");
+    let mut commit = || vcs.commit_all(None, &author, &Default::default()).unwrap().commit.unwrap();
+    let first = commit();
+    p.change_scene_id(&old, &middle).unwrap();
+    commit();
+    p.save_scene_prose(&middle, "She missed the ship.").unwrap();
+    commit();
+    p.change_scene_id(&middle, &current).unwrap();
+    commit();
+    let path = "manuscript/scenes/arrival.html";
+    let versions = history::log(p.root(), Some(path), 10).unwrap();
+    assert_eq!(versions.commits.len(), 4);
+    let movement = versions.commits[0].version.as_ref().unwrap();
+    assert_eq!(movement.moved_from.as_deref(), Some("manuscript/scenes/docks.html"));
+    assert_eq!(movement.path, path);
+    assert_eq!(history::source_prose(p.root(), &current, &hash).unwrap().as_deref(), Some("The ship came in."));
+    assert_eq!(history::restore_document(p.root(), &first, path).unwrap(), history::Restoration::Restored);
+    let reopened = Project::open(p.root()).unwrap();
+    let scene = reopened.scene(&current).unwrap();
+    assert_eq!(scene.meta().id, current);
+    assert_eq!(scene.prose(), "The ship came in.");
+    assert!(reopened.structure.position(&current).is_some());
+    assert!(!reopened.scene_path(&old).exists() && !reopened.scene_path(&middle).exists());
+    assert_eq!(reopened.record::<Fact>(&fact).unwrap().source_hashes[&current], hash);
+    assert!(reopened.staleness(&RecordRef::Fact(fact)).is_none());
+    assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
+}
+
+#[test]
+fn changed_references_offer_a_copy_instead_of_overwriting_the_moved_file() {
+    let (_dir, mut p) = project();
+    let (old, now) = (slug("dockside"), slug("arrival"));
+    let mut meta = p.scene(&old).unwrap().meta().clone();
+    meta.pov = Some(slug("mara-voss"));
+    p.set_scene_meta(meta).unwrap();
+    let mut vcs = Vcs::open_or_init(p.root()).unwrap();
+    let author = vcs.author("Writer");
+    let mut commit = || vcs.commit_all(None, &author, &Default::default()).unwrap().commit.unwrap();
+    let first = commit();
+    p.change_scene_id(&old, &now).unwrap();
+    commit();
+    p.change_entity_id(&slug("mara-voss"), &slug("captain")).unwrap();
+    commit();
+    let path = "manuscript/scenes/arrival.html";
+    let before = file(&p, path);
+    assert_eq!(history::restore_document(p.root(), &first, path).unwrap(), history::Restoration::InspectCopy);
+    assert_eq!(file(&p, path), before);
+    let copy = crate::vcs::snapshot::open_revision(p.root(), &first, "Old", &_dir.path().join("copy")).unwrap();
+    assert_eq!(copy.scene(&old).unwrap().meta().pov, Some(slug("mara-voss")));
+}
+
+#[test]
+fn restore_keeps_the_current_entry_and_fact_ids() {
+    let (_dir, mut p) = project();
+    let old = slug("mara-voss");
+    let fact = p.create_record::<Fact>("The tide turns").unwrap();
+    let mut vcs = Vcs::open_or_init(p.root()).unwrap();
+    let author = vcs.author("Writer");
+    let mut commit = || vcs.commit_all(None, &author, &Default::default()).unwrap().commit.unwrap();
+    let first = commit();
+    let (captain, flood) = (slug("captain"), slug("flood"));
+    p.change_entity_id(&old, &captain).unwrap();
+    p.change_record_id::<Fact>(&fact, &flood).unwrap();
+    commit();
+    let mut revised = p.record::<Fact>(&flood).unwrap().clone();
+    revised.statement = "The tide falls".into();
+    p.save_record(revised).unwrap();
+    p.save_entity(p.entity(&captain).unwrap().meta().clone(), "An addition.").unwrap();
+    commit();
+    for path in ["knowledge/flood.toml", "codex/characters/captain.md"] {
+        assert_eq!(history::restore_document(p.root(), &first, path).unwrap(), history::Restoration::Restored);
+        commit();
+    }
+    let reopened = Project::open(p.root()).unwrap();
+    assert!(reopened.problems.is_empty());
+    assert_eq!(reopened.record::<Fact>(&flood).unwrap().statement, "The tide turns");
+    assert_eq!(reopened.entity(&captain).unwrap().prose(), "");
+}
