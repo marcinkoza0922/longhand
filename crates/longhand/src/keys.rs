@@ -12,10 +12,38 @@
 //! last wins, as it would when pressed: the writer's keymap over the preset,
 //! the preset over Standard.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::{Action, AnyView, App, KeyBinding, KeyContext, Modifiers, SharedString, Window};
+use gpui_kit::{Action, AnyView, App, Global, KeyBinding, KeyContext, Modifiers, SharedString, Window};
 
 use crate::config::{Config, Preset};
+
+type KeyLabelEntries = Vec<(Box<dyn Action>, Option<SharedString>)>;
+
+/// Cached formatted key labels per action for the active keymap; cleared on
+/// every [`crate::keymap::reload`].
+#[derive(Default)]
+struct KeyLabelCache(RefCell<HashMap<&'static str, KeyLabelEntries>>);
+
+impl Global for KeyLabelCache {}
+
+/// Drop cached key labels after keymap changes.
+pub(crate) fn clear_cache(cx: &mut App) {
+    cx.set_global(KeyLabelCache::default());
+}
+
+fn places_cached(modal: bool) -> &'static [Vec<KeyContext>] {
+    static STANDARD: OnceLock<Vec<Vec<KeyContext>>> = OnceLock::new();
+    static MODAL: OnceLock<Vec<Vec<KeyContext>>> = OnceLock::new();
+    if modal {
+        MODAL.get_or_init(|| places(true))
+    } else {
+        STANDARD.get_or_init(|| places(false))
+    }
+}
 
 /// The key contexts the places are made of, outermost first. `Input` is the
 /// text field inside the prose editor, sheets and the find field.
@@ -82,23 +110,49 @@ pub fn binding(action: &dyn Action, cx: &App) -> Option<KeyBinding> {
     let modal = cx.try_global::<Config>().is_some_and(|c| c.keymap.preset != Preset::Standard);
     let keymap = cx.key_bindings();
     let keymap = keymap.borrow();
-    places(modal).into_iter().find_map(|stack| {
-        keymap
-            .bindings_for_action(action)
-            .rev()
+    // Skip scanning 27 context stacks when the action isn't bound anywhere.
+    let candidates: Vec<&KeyBinding> = keymap.bindings_for_action(action).rev().collect();
+    if candidates.is_empty() {
+        return None;
+    }
+    places_cached(modal).iter().find_map(|stack| {
+        candidates
+            .iter()
             .find(|binding| {
                 // It must be the binding those keys run there, not one a
                 // deeper or later binding of the same keys hides.
-                let (found, _) = keymap.bindings_for_input(binding.keystrokes(), &stack);
+                let (found, _) = keymap.bindings_for_input(binding.keystrokes(), stack);
                 found.first().is_some_and(|f| f.action().partial_eq(binding.action()))
             })
+            .copied()
             .cloned()
     })
 }
 
+/// The keys for `action`, formatted (`Ctrl+Shift+P`, `Space f`), cached per
+/// active keymap.
+pub fn keys_shared(action: &dyn Action, cx: &App) -> Option<SharedString> {
+    if let Some(cache) = cx.try_global::<KeyLabelCache>() {
+        if let Some(bucket) = cache.0.borrow().get(action.name())
+            && let Some((_, cached)) = bucket.iter().find(|(a, _)| a.partial_eq(action))
+        {
+            return cached.clone();
+        }
+        let computed = binding(action, cx).map(|b| SharedString::from(format_binding(&b)));
+        cache
+            .0
+            .borrow_mut()
+            .entry(action.name())
+            .or_default()
+            .push((action.boxed_clone(), computed.clone()));
+        return computed;
+    }
+    binding(action, cx).map(|b| SharedString::from(format_binding(&b)))
+}
+
 /// The keys for `action`, formatted (`Ctrl+Shift+P`, `Space f`).
 pub fn keys(action: &dyn Action, cx: &App) -> Option<String> {
-    binding(action, cx).map(|b| format_binding(&b))
+    keys_shared(action, cx).map(|s| s.to_string())
 }
 
 /// The keys for the command named `name` (`workspace::Save`). `None` if it
@@ -111,7 +165,7 @@ pub fn keys_for_name(name: &str, cx: &App) -> Option<String> {
 /// A control's tooltip: what it does, and the key that does it in the active
 /// keymap. Built when the control is drawn, so it follows keymap changes.
 pub fn tooltip(label: &str, action: &dyn Action, cx: &App) -> SharedString {
-    match keys(action, cx) {
+    match keys_shared(action, cx) {
         Some(keys) => format!("{label} ({keys})").into(),
         None => label.to_owned().into(),
     }

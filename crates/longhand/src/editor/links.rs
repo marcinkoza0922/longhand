@@ -29,13 +29,16 @@ use gpui_kit::component::{ActiveTheme as _, StyledExt as _, ThemeStyled as _, h_
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::mentions::{Ambiguous, AmbiguousMention, LinkOverride, Linker, Mention};
+use longhand_core::mentions::{Ambiguous, AmbiguousMention, LinkOverride, Mention};
 
 use super::{GoToEntity, Links, SceneEditor};
 
+mod finder;
 mod opening;
 #[cfg(test)]
 mod tests;
+
+pub(super) use finder::Finder;
 
 /// How long the mouse rests on a name before its card shows.
 pub(super) const HOVER_DELAY: Duration = Duration::from_millis(300);
@@ -43,51 +46,6 @@ pub(super) const HOVER_DELAY: Duration = Duration::from_millis(300);
 /// can move onto the card.
 pub(super) const HIDE_DELAY: Duration = Duration::from_millis(150);
 const CARD_WIDTH: f32 = 360.;
-
-/// Finds entity names in text: the [`Linker`], or a stand-in in tests.
-pub(super) trait Finder {
-    fn find(&self, text: &str) -> Vec<Mention>;
-    fn find_ambiguous(&self, text: &str) -> Vec<AmbiguousMention>;
-    fn ambiguous(&self) -> &[Ambiguous];
-
-    /// [`Self::find`] with `link` and `no-link` overrides applied (see
-    /// [`Linker::find_with`]).
-    fn find_with(&self, text: &str, overrides: &[LinkOverride]) -> Vec<Mention> {
-        let covered = |r: &Range<usize>| overrides.iter().any(|o| o.range.start < r.end && r.start < o.range.end);
-        let mut out: Vec<Mention> = self.find(text).into_iter().filter(|m| !covered(&m.range)).collect();
-        out.extend(overrides.iter().filter_map(|o| Some(Mention { range: o.range.clone(), entity: o.target.clone()? })));
-        out.sort_by_key(|m| (m.range.start, m.range.end));
-        out
-    }
-
-    /// [`Self::find_ambiguous`] without the names an override covers.
-    fn find_ambiguous_with(&self, text: &str, overrides: &[LinkOverride]) -> Vec<AmbiguousMention> {
-        let covered = |r: &Range<usize>| overrides.iter().any(|o| o.range.start < r.end && r.start < o.range.end);
-        self.find_ambiguous(text).into_iter().filter(|m| !covered(&m.range)).collect()
-    }
-}
-
-impl Finder for Linker {
-    fn find(&self, text: &str) -> Vec<Mention> {
-        Linker::find(self, text)
-    }
-
-    fn find_ambiguous(&self, text: &str) -> Vec<AmbiguousMention> {
-        Linker::find_ambiguous(self, text)
-    }
-
-    fn ambiguous(&self) -> &[Ambiguous] {
-        Linker::ambiguous(self)
-    }
-
-    fn find_with(&self, text: &str, overrides: &[LinkOverride]) -> Vec<Mention> {
-        Linker::find_with(self, text, overrides)
-    }
-
-    fn find_ambiguous_with(&self, text: &str, overrides: &[LinkOverride]) -> Vec<AmbiguousMention> {
-        Linker::find_ambiguous_with(self, text, overrides)
-    }
-}
 
 /// Something in the text that a hover card can show: a linked or ambiguous
 /// name, an annotation (`super::annotations`), a finding's passage
@@ -138,9 +96,9 @@ impl LinkState {
     /// `no-link` overrides (sorted by start).
     pub(super) fn refresh(&mut self, text: &str, overrides: &[LinkOverride]) {
         let exclude = self.links.exclude.as_ref();
-        let found = self.finder.find_with(text, overrides);
+        let (found, ambiguous) = self.finder.find_all_with(text, overrides);
         self.mentions = found.into_iter().filter(|m| Some(&m.entity) != exclude).collect();
-        self.ambiguous = self.finder.find_ambiguous_with(text, overrides);
+        self.ambiguous = ambiguous;
     }
 
     /// Underlines for the names, to add to the Markdown styles. Decorations
@@ -207,6 +165,16 @@ pub(super) struct Hover {
 impl SceneEditor {
     /// Link entity names from now on; `None` turns links off.
     pub fn set_links(&mut self, links: Option<Links>, cx: &mut Context<Self>) {
+        if let (Some(current), Some(next)) = (&self.links, &links)
+            && Rc::ptr_eq(&current.links.linker, &next.linker)
+            && current.links.cards.ptr_eq(&next.cards)
+            && current.links.exclude == next.exclude
+        {
+            return;
+        }
+        if self.links.is_none() && links.is_none() {
+            return;
+        }
         let links = links.map(|links| {
             let finder: Rc<dyn Finder> = links.linker.clone();
             (links, finder)
@@ -214,12 +182,23 @@ impl SceneEditor {
         self.install_links(links, cx);
     }
 
+    /// Ambiguous names already found in the editor's current text, if links are active.
+    pub fn ambiguous_mentions(&self) -> Option<(&[Ambiguous], &[AmbiguousMention])> {
+        let links = self.links.as_ref()?;
+        Some((links.finder.ambiguous(), &links.ambiguous))
+    }
+
     pub(super) fn install_links(&mut self, links: Option<(Links, Rc<dyn Finder>)>, cx: &mut Context<Self>) {
         self.links = links.map(|(links, finder)| {
             let mut state = LinkState { links, finder, mentions: Vec::new(), ambiguous: Vec::new() };
-            state.refresh(&self.text, &self.link_overrides());
+            if !self.defer_sync {
+                state.refresh(&self.text, &self.link_overrides());
+            }
             state
         });
+        if self.defer_sync {
+            return;
+        }
         self.hide_card(cx);
         self.restyle(cx);
     }

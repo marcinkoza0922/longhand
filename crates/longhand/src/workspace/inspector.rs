@@ -68,15 +68,33 @@ impl Workspace {
         let meta = self.pending_meta.get(id).unwrap_or(scene.meta()).clone();
         let story = self.scene_story(id, &meta);
         // Ambiguous names, grouped by name, in the order they first occur.
-        let linker = self.project.linker();
+        // Reuse the open editor's already-computed mentions when inspecting it.
         let mut ambiguous: Vec<(String, Vec<Slug>, usize)> = Vec::new();
-        let overrides = self.project.annotations(id).link_overrides();
-        for found in linker.find_ambiguous_with(scene.prose(), &overrides) {
-            let Some(name) = linker.ambiguous().get(found.name) else { continue };
-            match ambiguous.iter_mut().find(|(n, _, _)| n == &name.name) {
-                Some((_, _, count)) => *count += 1,
-                None => ambiguous.push((name.name.clone(), name.entities.clone(), 1)),
+        let mut push_ambiguous = |names: &[longhand_core::mentions::Ambiguous], found: &[longhand_core::mentions::AmbiguousMention]| {
+            for item in found {
+                let Some(name) = names.get(item.name) else { continue };
+                match ambiguous.iter_mut().find(|(n, _, _)| n == &name.name) {
+                    Some((_, _, count)) => *count += 1,
+                    None => ambiguous.push((name.name.clone(), name.entities.clone(), 1)),
+                }
             }
+        };
+        let reused = match self.pane.open.as_ref().map(|open| (&open.target, &open.doc)) {
+            Some((BinderRef::Scene(open), Doc::Scene(editor))) if open == id => {
+                if let Some((names, found)) = editor.read(cx).ambiguous_mentions() {
+                    push_ambiguous(names, found);
+                    true
+                } else {
+                    false
+                }
+            }
+            _ => false,
+        };
+        if !reused {
+            let linker = self.project.linker();
+            let overrides = self.project.annotations(id).link_overrides();
+            let found = linker.find_ambiguous_with(scene.prose(), &overrides);
+            push_ambiguous(linker.ambiguous(), &found);
         }
         Some(SceneInfo {
             meta,

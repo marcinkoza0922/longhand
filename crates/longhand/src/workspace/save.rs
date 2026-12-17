@@ -71,7 +71,14 @@ impl Workspace {
             Doc::Editorial(_) => return,
             Doc::Scene(editor) => {
                 let id = open.scene_id().expect("a scene").clone();
-                let text = editor.read(cx).text(cx);
+                if matches!(self.pane.save_state, SaveState::Saved)
+                    && self.pending_meta.is_empty()
+                    && self.project.scene(&id).is_some_and(|s| s.prose() == editor.read(cx).text_str())
+                    && self.project.annotations_match(&id, editor.read(cx).annotations())
+                {
+                    return;
+                }
+                let text = editor.read(cx).text_str().to_owned();
                 let words_before = self.project.scene_word_count(&id);
                 let label = self.project.scene(&id).map(crate::scene_title::label);
                 // The annotations' ranges refer to the editor's text, so they
@@ -141,7 +148,12 @@ impl Workspace {
             | Doc::Settings(_)
             | Doc::Progress(_)
             | Doc::Manuscript(_)
-            | Doc::Import(_) => Ok(()),
+            | Doc::Import(_) => {
+                if matches!(self.pane.save_state, SaveState::Saved) && self.pending_meta.is_empty() {
+                    return;
+                }
+                Ok(())
+            }
         };
         self.finish_save(result, codex_changed, cx);
     }
@@ -245,7 +257,7 @@ impl Workspace {
         match &open.doc {
             Doc::Scene(editor) => {
                 let id = open.scene_id().expect("a scene").clone();
-                let text = editor.read(cx).text(cx);
+                let text = editor.read(cx).text_str().to_owned();
                 let annotations = editor.read(cx).annotations().clone();
                 self.project
                     .overwrite_scene_prose(&id, &text)

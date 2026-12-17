@@ -47,7 +47,7 @@ const MNEMONIC_CONTEXT: &str = "Longhand";
 /// Label the keys beside menu items, in the menu bar and every other menu,
 /// as tooltips and the manual do.
 pub fn init(cx: &mut App) {
-    gpui_kit::component::menu::set_key_labels(cx, |action, cx| crate::keys::keys(action, cx).map(SharedString::from));
+    gpui_kit::component::menu::set_key_labels(cx, crate::keys::keys_shared);
 }
 
 /// A menu's name without its `&` mnemonic marker (`&&` is a literal `&`).

@@ -2,6 +2,8 @@
 //! icons components use, and an entity type's file can name any.
 
 use std::borrow::Cow;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 
 use gpui_kit::*;
 
@@ -36,9 +38,26 @@ impl AssetSource for Assets {
 /// The icon an entity type's file names (`user`, `book-open`), or a general
 /// one if it names none, or one that doesn't exist.
 pub fn type_icon(name: Option<&str>) -> SharedString {
-    name.map(|name| format!("icons/{}.svg", name.trim()))
-        .filter(|path| Assets.load(path).is_ok_and(|icon| icon.is_some()))
-        .map_or_else(|| assets::IconName::Shapes.path(), Into::into)
+    let Some(trimmed) = name.map(str::trim).filter(|s| !s.is_empty()) else {
+        return assets::IconName::Shapes.path();
+    };
+    static CACHE: OnceLock<Mutex<HashMap<String, SharedString>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = cache.lock()
+        && let Some(hit) = guard.get(trimmed)
+    {
+        return hit.clone();
+    }
+    let path = format!("icons/{trimmed}.svg");
+    let resolved: SharedString = if Assets.load(&path).is_ok_and(|icon| icon.is_some()) {
+        path.into()
+    } else {
+        assets::IconName::Shapes.path()
+    };
+    if let Ok(mut guard) = cache.lock() {
+        guard.insert(trimmed.to_owned(), resolved.clone());
+    }
+    resolved
 }
 
 #[cfg(test)]

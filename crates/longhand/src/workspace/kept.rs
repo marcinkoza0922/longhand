@@ -241,9 +241,11 @@ impl Workspace {
         editor.update(cx, |editor, cx| {
             editor.set_styles(&self.project.manifest.styles, cx);
             editor.set_links(Some(links), cx);
-            if let Some(annotations) = annotations {
-                let text = editor.text(cx);
-                if annotations.to_jsonl(&text) != editor.annotations().to_jsonl(&text) {
+            if let Some(annotations) = annotations
+                && !(annotations.is_empty() && editor.annotations().is_empty())
+            {
+                let text = editor.text_str();
+                if annotations.to_jsonl(text) != editor.annotations().to_jsonl(text) {
                     editor.set_annotations(annotations, cx);
                 }
             }
@@ -257,7 +259,7 @@ impl Workspace {
     pub(super) fn is_current(&self, open: &OpenDoc, cx: &App) -> bool {
         match (&open.target, &open.doc) {
             (BinderRef::Scene(id), Doc::Scene(editor)) => {
-                self.project.scene(id).is_some_and(|scene| scene.prose() == editor.read(cx).text(cx))
+                self.project.scene(id).is_some_and(|scene| scene.prose() == editor.read(cx).text_str())
             }
             (BinderRef::Entity(id), Doc::Entity(sheet)) => {
                 let Some(entity) = self.project.entity(id) else { return false };

@@ -37,6 +37,15 @@ impl Project {
         self.annotations.get(scene).cloned().unwrap_or_default()
     }
 
+    /// Whether `other` equals the scene's annotations as last loaded or saved,
+    /// without cloning.
+    pub fn annotations_match(&self, scene: &Slug, other: &SceneAnnotations) -> bool {
+        match self.annotations.get(scene) {
+            Some(saved) => saved == other,
+            None => other.is_empty(),
+        }
+    }
+
     /// Replace a scene's annotations and write them. Their ranges must
     /// refer to the scene's prose as last saved (save the prose first). The
     /// file is written only if its content changes; the anchors are

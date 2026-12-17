@@ -31,6 +31,8 @@ mod export;
 mod fuzzy;
 #[cfg(all(test, target_os = "linux"))]
 mod headless;
+#[cfg(all(test, target_os = "linux"))]
+mod perf_bench;
 mod import;
 mod inspector;
 mod keymap;

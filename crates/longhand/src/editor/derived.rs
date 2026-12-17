@@ -49,12 +49,19 @@ impl SceneEditor {
     }
 
     pub(super) fn text_changed(&mut self, cx: &mut Context<Self>) {
-        self.text = self.text(cx);
+        self.text_changed_inner(true, cx);
+    }
+
+    pub(super) fn text_changed_inner(&mut self, read_state: bool, cx: &mut Context<Self>) {
+        if read_state {
+            self.text = self.text(cx);
+        }
         self.resolved_runs.take();
         self.toolbar_state = None;
         cx.notify();
         self.words = word_count(&self.text);
-        self.concealed = markdown::concealed(&self.text);
+        self.spans = markdown::spans(&self.text);
+        self.concealed = markdown::concealed_from_spans(&self.text, &self.spans);
         let overrides = self.link_overrides();
         if let Some(links) = &mut self.links {
             links.refresh(&self.text, &overrides);
@@ -67,19 +74,25 @@ impl SceneEditor {
         self.sync_tokens(cx);
         self.sync_spacing(cx);
         self.sync_dim(cx);
-        self.diagnostics_text_changed(cx);
+        if read_state {
+            self.diagnostics_text_changed(cx);
+        }
         cx.emit(SceneEditorEvent::Changed);
     }
 
     /// Called whenever the state notifies: cursor moves, selection, focus.
     pub(super) fn state_notified(&mut self, cx: &mut Context<Self>) {
+        let prev_empty = self.selection.is_empty();
+        let prev_words = self.selection_words;
         if self.update_selection(cx) {
             self.hide_card(cx);
             self.modal_selection_changed(cx);
             self.sync_dim(cx);
             self.autocorrect_selection_changed();
             self.typewriter_selection_changed(cx);
-            cx.emit(SceneEditorEvent::SelectionChanged);
+            if self.selection_words != prev_words || self.selection.is_empty() != prev_empty {
+                cx.emit(SceneEditorEvent::SelectionChanged);
+            }
         }
     }
 
@@ -110,9 +123,10 @@ impl SceneEditor {
 
     fn composed_decorations(&self, cx: &App) -> Vec<TextDecoration> {
         let theme = cx.theme();
-        let mut decorations: Vec<_> = markdown::spans(&self.text)
-            .into_iter()
-            .filter_map(|span| style_for(span.kind, theme).map(|style| TextDecoration::new(span.range, style)))
+        let mut decorations: Vec<_> = self
+            .spans
+            .iter()
+            .filter_map(|span| style_for(span.kind, theme).map(|style| TextDecoration::new(span.range.clone(), style)))
             .collect();
         decorations.extend(self.draft_decorations(cx));
         if self.visibility.links() && let Some(links) = &self.links {
@@ -132,10 +146,7 @@ impl SceneEditor {
         self.paragraph_spacing = paragraph_spacing(cx);
         let (mut spacers, mut heights) = match self.kind {
             ProseKind::PlainText => (Vec::new(), Vec::new()),
-            ProseKind::Formatted => (
-                spacing::spacers(&self.text, &self.concealed),
-                spacing::paragraph_heights(&self.text, &self.concealed, self.paragraph_spacing),
-            ),
+            ProseKind::Formatted => spacing::compute(&self.text, &self.concealed, self.paragraph_spacing),
         };
         self.typography(&mut heights, cx);
         self.title_rows = self.title_rows(cx);
@@ -153,9 +164,10 @@ impl SceneEditor {
         if state_text.as_ref() != self.text {
             return; // A change event is on its way and will call us again.
         }
-        let mut content = InputContent::new(state_text);
         self.hidden.clear();
-        if self.kind == ProseKind::Formatted {
+        let mut content = InputContent::new(state_text);
+        if self.kind == ProseKind::Formatted && !self.concealed.is_empty() {
+            content.reserve_tokens(self.concealed.len());
             let selection = &self.selection;
             let cuts = |r: &Range<usize>, at: usize| r.start < at && at < r.end;
             for concealed in &self.concealed {
@@ -170,10 +182,9 @@ impl SceneEditor {
                     ConcealKind::SceneBreak => InlineToken::new(TOKEN_BREAK, raw).with_label("Scene break"),
                     ConcealKind::FootnoteRef(label) => InlineToken::new(TOKEN_FOOTNOTE, raw).with_label(label.as_str()),
                 };
-                content = match content.clone().with_token(r.clone(), token) {
-                    Ok(content) => content,
-                    Err(_) => continue,
-                };
+                if content.try_push_token(r.clone(), token).is_err() {
+                    continue;
+                }
                 self.hidden.push(r.clone());
             }
         }

@@ -192,23 +192,77 @@ impl Linker {
         out
     }
 
+    /// Both linked mentions and ambiguous names in a single Aho-Corasick pass.
+    pub fn find_all_with(&self, text: &str, overrides: &[LinkOverride]) -> (Vec<Mention>, Vec<AmbiguousMention>) {
+        let overrides = resolve(overrides);
+        let mut claimed: Vec<Range<usize>> = overrides.iter().map(|o| o.range.clone()).collect();
+        let Some(matcher) = &self.matcher else {
+            let mut out: Vec<Mention> = overrides
+                .into_iter()
+                .filter_map(|o| {
+                    let entity = o.target.filter(|t| self.entities.contains(t))?;
+                    Some(Mention { range: o.range, entity })
+                })
+                .collect();
+            out.sort_by_key(|m| (m.range.start, m.range.end));
+            return (out, Vec::new());
+        };
+        let projection = crate::draft::projection::Projection::new(text);
+        let projected = projection.text.as_ref();
+        let mut linked_cand: Vec<(Range<usize>, &Slug)> = Vec::new();
+        let mut ambig_cand: Vec<(Range<usize>, usize)> = Vec::new();
+        for m in matcher.find_overlapping_iter(projected) {
+            let Some(target) = self.targets.get(m.pattern().as_usize()) else { continue };
+            if !at_word_boundaries(projected, m.start(), m.end()) {
+                continue;
+            }
+            let range = projection.source(m.range());
+            if overlaps_any(&range, &claimed) {
+                continue;
+            }
+            match target {
+                Target::Entity(slug) => linked_cand.push((range, slug)),
+                Target::Ambiguous(name) if !self.ambiguous.is_empty() => ambig_cand.push((range, *name)),
+                Target::Ambiguous(_) => {}
+            }
+        }
+        linked_cand.sort_by(|a, b| a.0.start.cmp(&b.0.start).then(b.0.end.cmp(&a.0.end)));
+        let mut auto_linked: Vec<Mention> = Vec::new();
+        for (range, slug) in linked_cand {
+            if auto_linked.last().is_none_or(|last| range.start >= last.range.end) {
+                auto_linked.push(Mention { range, entity: slug.clone() });
+            }
+        }
+        let ambiguous = if ambig_cand.is_empty() {
+            Vec::new()
+        } else {
+            claimed.extend(auto_linked.iter().map(|m| m.range.clone()));
+            claimed.sort_by_key(|r| r.start);
+            ambig_cand.retain(|(range, _)| !overlaps_any(range, &claimed));
+            ambig_cand.sort_by(|a, b| a.0.start.cmp(&b.0.start).then(b.0.end.cmp(&a.0.end)));
+            let mut out: Vec<AmbiguousMention> = Vec::new();
+            for (range, name) in ambig_cand {
+                if out.last().is_none_or(|last| range.start >= last.range.end) {
+                    out.push(AmbiguousMention { range, name });
+                }
+            }
+            out
+        };
+        auto_linked.extend(overrides.into_iter().filter_map(|o| {
+            let entity = o.target.filter(|t| self.entities.contains(t))?;
+            Some(Mention { range: o.range, entity })
+        }));
+        auto_linked.sort_by_key(|m| (m.range.start, m.range.end));
+        (auto_linked, ambiguous)
+    }
+
     /// Like [`Self::find_ambiguous`], with overrides applied: an override
     /// (`link` or `no-link`) settles any ambiguous name it overlaps.
     pub fn find_ambiguous_with(&self, text: &str, overrides: &[LinkOverride]) -> Vec<AmbiguousMention> {
         if self.ambiguous.is_empty() {
             return Vec::new();
         }
-        let mut claimed: Vec<Range<usize>> = resolve(overrides).into_iter().map(|o| o.range).collect();
-        let linked = self.linked(text, &claimed);
-        claimed.extend(linked.into_iter().map(|m| m.range));
-        claimed.sort_by_key(|r| r.start);
-        self.select(text, true, &claimed)
-            .into_iter()
-            .map(|(range, target)| match target {
-                Target::Ambiguous(name) => AmbiguousMention { range, name: *name },
-                Target::Entity(_) => unreachable!("only ambiguous targets selected"),
-            })
-            .collect()
+        self.find_all_with(text, overrides).1
     }
 
     /// Whether the linker was built with this entity: a `link` override to
@@ -327,6 +381,14 @@ impl MentionIndex {
             self.by_scene.remove(scene);
         } else {
             self.by_scene.insert(scene.clone(), counts);
+        }
+    }
+
+    pub(crate) fn insert_counts(&mut self, scene: Slug, counts: BTreeMap<Slug, usize>) {
+        if counts.is_empty() {
+            self.by_scene.remove(&scene);
+        } else {
+            self.by_scene.insert(scene, counts);
         }
     }
 

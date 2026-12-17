@@ -66,29 +66,49 @@ impl SpacerProvider for Spacing {
     }
 }
 
-/// The lines of `text` that hold a scene break.
+/// The lines of `text` that hold a scene break, in a single forward scan.
 fn scene_break_lines(text: &str, concealed: &[Concealed]) -> Vec<usize> {
-    concealed
-        .iter()
-        .filter(|c| c.kind == ConcealKind::SceneBreak)
-        .map(|c| text.get(..text.floor_char_boundary(c.range.start)).unwrap_or_default().matches('\n').count())
-        .collect()
+    let mut out = Vec::new();
+    let mut line = 0usize;
+    let mut pos = 0usize;
+    for c in concealed {
+        if c.kind != ConcealKind::SceneBreak {
+            continue;
+        }
+        let target = text.floor_char_boundary(c.range.start);
+        if target > pos {
+            if let Some(chunk) = text.get(pos..target) {
+                line += chunk.as_bytes().iter().filter(|&&b| b == b'\n').count();
+            }
+            pos = target;
+        }
+        out.push(line);
+    }
+    out
 }
 
-/// The blank lines the editor draws `spacing` rows tall: each
-/// run of blank lines with a paragraph (any line of text but a scene break)
-/// on both sides. Blank lines beside a scene break are its space and stay
-/// whole rows, as do those at the start and end of the text. None when
-/// `spacing` is one row.
-pub(super) fn paragraph_heights(text: &str, concealed: &[Concealed], spacing: f32) -> Vec<LineHeight> {
-    #[expect(clippy::float_cmp, reason = "1.0 is the setting's exact default, not a computed value")]
-    if spacing == 1. {
-        return Vec::new();
-    }
+/// Compute scene-break spacers and blank-line paragraph heights in one pass.
+pub(super) fn compute(text: &str, concealed: &[Concealed], spacing: f32) -> (Vec<Spacer>, Vec<LineHeight>) {
     let breaks = scene_break_lines(text, concealed);
     let lines: Vec<&str> = text.split('\n').collect();
     let blank = |line: usize| lines.get(line).is_none_or(|l| l.trim().is_empty());
-    let paragraph = |line: usize| !blank(line) && !breaks.contains(&line);
+
+    let mut spacers = Vec::new();
+    for &line in &breaks {
+        if !line.checked_sub(1).is_some_and(blank) && line > 0 {
+            spacers.push(Spacer::above(line, 1));
+        }
+        if !blank(line + 1) {
+            spacers.push(Spacer::below(line, 1));
+        }
+    }
+
+    #[expect(clippy::float_cmp, reason = "1.0 is the setting's exact default, not a computed value")]
+    if spacing == 1. {
+        return (spacers, Vec::new());
+    }
+
+    let paragraph = |line: usize| !blank(line) && breaks.binary_search(&line).is_err();
     let mut heights = Vec::new();
     let mut line = 0;
     while line < lines.len() {
@@ -104,24 +124,17 @@ pub(super) fn paragraph_heights(text: &str, concealed: &[Concealed], spacing: f3
             heights.extend((start..line).map(|l| LineHeight::new(l, spacing)));
         }
     }
-    heights
+    (spacers, heights)
 }
 
-/// The spacers the editor shows for `text`: a blank row above
-/// and below each scene break that has no blank line there already.
+#[cfg(test)]
+pub(super) fn paragraph_heights(text: &str, concealed: &[Concealed], spacing: f32) -> Vec<LineHeight> {
+    compute(text, concealed, spacing).1
+}
+
+#[cfg(test)]
 pub(super) fn spacers(text: &str, concealed: &[Concealed]) -> Vec<Spacer> {
-    let lines: Vec<&str> = text.split('\n').collect();
-    let blank = |line: Option<&&str>| line.is_none_or(|l| l.trim().is_empty());
-    let mut spacers = Vec::new();
-    for line in scene_break_lines(text, concealed) {
-        if !blank(line.checked_sub(1).and_then(|l| lines.get(l))) {
-            spacers.push(Spacer::above(line, 1));
-        }
-        if !blank(lines.get(line + 1)) {
-            spacers.push(Spacer::below(line, 1));
-        }
-    }
-    spacers
+    compute(text, concealed, 1.).0
 }
 
 #[cfg(test)]

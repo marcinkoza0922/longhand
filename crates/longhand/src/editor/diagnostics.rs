@@ -187,6 +187,14 @@ impl SceneEditor {
     }
 
     pub(super) fn set_lint(&mut self, lint: Option<Arc<dyn Lint>>, cx: &mut Context<Self>) {
+        let same = match (&self.diagnostics.lint, &lint) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        };
+        if same {
+            return;
+        }
         let layer = &mut self.diagnostics;
         layer.generation += 1;
         layer.task = None;
