@@ -9,11 +9,15 @@ use longhand_core::vcs::remote::{self, PushError};
 
 use super::Workspace;
 
+mod update;
+
 actions!(
     workspace,
     [
         /// Push the project to its remote.
         Push,
+        /// Fetch and preview work from the other computer.
+        CheckForChanges,
         /// Project settings at the Version control page: the remote, pushing
         /// after each commit, and the size limits.
         VersionControlSettings,
@@ -42,6 +46,9 @@ impl Workspace {
     /// Push in the background. One asked for while another runs waits for
     /// it (only one waits).
     pub(super) fn push(&mut self, cx: &mut Context<Self>) {
+        if self.update_preview.upgrade().is_some() {
+            return;
+        }
         if matches!(self.push_state, PushState::Running) {
             self.push_again = true;
             return;

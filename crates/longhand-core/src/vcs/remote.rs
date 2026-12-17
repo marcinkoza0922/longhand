@@ -85,8 +85,7 @@ pub enum PushError {
     NoGit,
     /// The project has no `origin`.
     NoRemote,
-    /// The remote has commits the project doesn't; Longhand doesn't fetch
-    /// or merge them.
+    /// The remote has commits the project doesn't.
     Rejected(String),
     /// Anything else (authentication, network…), with git's message.
     Failed(String),
@@ -97,7 +96,7 @@ impl std::fmt::Display for PushError {
         match self {
             Self::NoGit => write!(f, "Remotes need git, which isn't installed"),
             Self::NoRemote => write!(f, "No remote is set up"),
-            Self::Rejected(_) => write!(f, "The remote has changes this project doesn't have; use git to pull them"),
+            Self::Rejected(_) => write!(f, "The remote has new work. Choose Check for changes."),
             Self::Failed(message) => write!(f, "{}", message.lines().last().unwrap_or("git push failed")),
         }
     }
@@ -124,11 +123,7 @@ pub fn push(root: &Path) -> std::result::Result<(), PushError> {
     if remote_url(root).ok().flatten().is_none() {
         return Err(PushError::NoRemote);
     }
-    let mut command = git_command(root, &["push", "--porcelain", "--set-upstream", REMOTE, "HEAD"]);
-    if let Some(ssh) = ssh_command(root) {
-        command.env("GIT_SSH_COMMAND", ssh);
-    }
-    let output = command
+    let output = network_command(root, &["push", "--porcelain", "--set-upstream", REMOTE, "HEAD"])
         .output()
         .map_err(|e| PushError::Failed(format!("couldn't run git: {e}")))?;
     if output.status.success() {
@@ -141,6 +136,28 @@ pub fn push(root: &Path) -> std::result::Result<(), PushError> {
         .lines()
         .any(|line| line.starts_with('!') && (line.contains("non-fast-forward") || line.contains("fetch first")));
     Err(if rejected { PushError::Rejected(message) } else { PushError::Failed(message) })
+}
+
+fn network_command(root: &Path, args: &[&str]) -> Command {
+    let mut command = git_command(root, args);
+    if let Some(ssh) = ssh_command(root) {
+        command.env("GIT_SSH_COMMAND", ssh);
+    }
+    command
+}
+
+/// Plumbing for Check for changes, with the same non-interactive
+/// credentials as Push. No checkout, hooks or working-tree filters.
+pub(super) fn run(root: &Path, args: &[&str]) -> Result<String> {
+    let output = if matches!(args.first(), Some(&"fetch" | &"ls-remote")) {
+        network_command(root, args).output().map_err(vcs)?
+    } else {
+        git(root, args)?
+    };
+    if !output.status.success() {
+        return Err(vcs(git_message(&output)));
+    }
+    String::from_utf8(output.stdout).map_err(vcs)
 }
 
 /// The ssh command for a push: ssh in batch mode, which never asks on the

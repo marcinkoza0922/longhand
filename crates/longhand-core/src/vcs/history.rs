@@ -21,6 +21,7 @@ use crate::Result;
 mod trail;
 mod restore;
 pub use trail::{Version, move_message};
+pub(super) use trail::recorded;
 pub use restore::{Restoration, restore_document, under_current_id};
 
 /// One commit, as a row of the history.
@@ -224,7 +225,7 @@ pub(super) fn files_of(repo: &gix::Repository, commit: ObjectId) -> Result<BTree
     tree_files(repo, tree)
 }
 
-fn info(commit: &gix::Commit<'_>) -> Result<CommitInfo> {
+pub(super) fn info(commit: &gix::Commit<'_>) -> Result<CommitInfo> {
     let raw = commit.message_raw().map_err(vcs)?.to_string();
     let message = raw.trim().to_owned();
     let summary = message.lines().next().unwrap_or_default().trim().to_owned();

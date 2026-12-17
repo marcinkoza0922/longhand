@@ -94,7 +94,7 @@ impl Project {
         Ok(())
     }
 
-    pub(super) fn validate_entity_type(&self, id: &Slug, ty: &EntityType) -> Result<()> {
+    pub(crate) fn validate_entity_type(&self, id: &Slug, ty: &EntityType) -> Result<()> {
         let invalid = |message: String| Err(Error::Invalid(message));
         if ty.name.is_empty() {
             return invalid("a type needs a name".into());

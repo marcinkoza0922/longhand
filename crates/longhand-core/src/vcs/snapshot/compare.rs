@@ -156,7 +156,7 @@ fn structure(text: &str) -> Result<Structure> {
     Ok(structure)
 }
 
-fn place(structure: &Structure, id: &Slug) -> Option<String> {
+pub(in crate::vcs) fn place(structure: &Structure, id: &Slug) -> Option<String> {
     let (chapter, index) = structure.position(id)?;
     let section = structure.sections.get(chapter)?;
     Some(format!("{} · scene {}", section.title, index + 1))
@@ -164,7 +164,7 @@ fn place(structure: &Structure, id: &Slug) -> Option<String> {
 
 /// A simple position comparison would mark every scene after an insertion
 /// as moved. Keep a common subsequence with unchanged containing sections.
-fn stationary(before: &Structure, after: &Structure) -> BTreeSet<Slug> {
+pub(in crate::vcs) fn stationary(before: &Structure, after: &Structure) -> BTreeSet<Slug> {
     fn order(structure: &Structure) -> Vec<(&Slug, Vec<&Slug>)> {
         let mut order = Vec::new();
         for section in &structure.sections {

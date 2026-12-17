@@ -169,7 +169,7 @@ impl Workspace {
                 let panel = self.bottom_panel.read(cx);
                 (matches!(panel.selected_review(), Some(ReviewItem::Proposal(_))), "on a proposal selected in Review")
             }
-            "workspace::Checkpoint" | "workspace::SaveSnapshot" | "workspace::Push" => {
+            "workspace::Checkpoint" | "workspace::SaveSnapshot" | "workspace::Push" | "workspace::CheckForChanges" => {
                 (self.vcs.is_some(), "in a project under version control")
             }
             "workspace::RestoreVersion" => {

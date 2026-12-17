@@ -114,6 +114,7 @@ impl Project {
         } else {
             path.to_path_buf()
         };
+        crate::vcs::merge::recover(&root)?;
         let manifest_path = root.join(MANIFEST_FILE);
         if !manifest_path.is_file() {
             return Err(Error::NotAProject(root));

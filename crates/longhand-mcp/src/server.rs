@@ -106,6 +106,12 @@ impl Server {
     }
 
     fn request(&mut self, method: &str, params: Value) -> Result<Value, RpcError> {
+        let _access = if matches!(method, "tools/call" | "prompts/get") {
+            longhand_core::vcs::merge::agent_access(self.project.root())
+                .map_err(|e| RpcError::new(-32000, e.to_string()))?
+        } else {
+            None
+        };
         match method {
             "initialize" => self.initialize(params),
             "ping" => Ok(json!({})),
