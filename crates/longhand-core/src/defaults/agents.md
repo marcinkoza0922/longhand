@@ -104,14 +104,16 @@ in findings. Never propose fixes during a review.
   It uses Markdown conventions such as `*italic*` for formatting. Tools
   count paragraphs from 1, separated by blank lines.
 - **Entity sheets**: YAML frontmatter (`id`, `type`, `name`, `aliases`,
-  `group`, `provenance`, then the type's fields) and free Markdown prose
+  `provenance`, then the type's effective fields) and free Markdown prose
   below. Together they are the **Codex**: the story bible.
 - **Entity types**: TOML with `name`, `plural` (the sheets' folder),
-  `icon` (a Lucide icon name), optional `[[group]]` entries (`id`, `name`)
-  that sort the type's entities in the app, such as main and minor
-  characters, and `[[field]]` entries: `key`, `kind` (`text`, `longtext`, `number`, `enum`,
-  `list`, `ref`, `date`), `options` (enum), `to` (ref: the type it points
-  to), `multiple` (ref: a list of ids), `help`.
+  optional `icon`, optional `parent` (for a subtype that inherits its
+  parent's fields, such as `character-main` under `character`), optional
+  `disabled_fields` (inherited field keys turned off on a subtype), and
+  `[[field]]` entries: `key`, `kind` (`text`, `longtext`, `number`, `enum`,
+  `list`, `ref`, `date`, `bool`, `scene`, `section`), `options` (enum), `to`
+  (ref: the type it points to — subtypes match too), `multiple` (ref: a list
+  of ids), `help`.
 - Entity **names and `aliases` are linked automatically** wherever they
   appear in the manuscript, so list every name the text uses for an entity
   in `aliases`; `list_mentions` relies on them.

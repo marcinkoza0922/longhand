@@ -55,14 +55,18 @@ use that selection. Reset removes an override and restores inheritance.
   into a full-pane split view: a live **Schema tree** on the left showing
   **Project** (nested levels down to **Scene**, with their fields) and
   **Codex** (every [Codex type](../sections/codex.md), including hidden empty
-  types, with its groups and fields), and the selected item's editor plus live
-  binder and form previews on the right. Every default Project level and Codex
-  type can be renamed, replaced or deleted (with History snapshots and
-  entry reassignment, move-to-Notes or deletion choices for populated Codex types).
-  **Type details…** opens a modal dialog to edit a Codex type's name, plural,
-  icon and groups; adding or editing a field opens a modal field editor over
-  the schema tree and previews. **+ New type…** creates a type and selects its
-  schema.
+  types, with its nested [subtypes](../sections/codex.md#subtypes); types with
+  no subtypes aren't expandable, and **+** beside a type adds a subtype), and
+  the selected item's editor on the right. Every default Project level and Codex
+  type can be renamed, replaced or deleted (with a red **Delete type…** button,
+  History snapshots and entry reassignment, move-to-Notes or deletion choices
+  for populated Codex types). Type IDs are derived automatically from the type
+  name, so sibling types at the same level cannot share a name.
+  **Type details…** opens a modal dialog to edit a Codex type's name, plural
+  and icon; subtypes show inherited fields with **Disable** / **Enable**
+  toggles alongside their own fields; adding or editing a field opens a modal
+  field editor over the schema tree. **+ New type…** creates a top-level type
+  and selects its schema.
 - [Templates](../improvements/chapter-and-scene-templates.md) lists shared chapter and scene templates and opens a modal dialog to create or edit a template with a live preview of headings, first-scene choices, marker and POV defaults. Each manuscript can offer a different selection.
 - **Language**: Dialect · Dictionary (a list; the same words as "Add to
   dictionary") · Grammar rules: every Harper rule with a switch, its

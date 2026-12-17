@@ -280,39 +280,25 @@ fn mismatched_sheets_are_skipped() {
 }
 
 #[test]
-fn entities_are_in_groups_of_their_type() {
+fn entities_move_between_parent_and_subtypes() {
     let (_dir, mut project) = temp_project();
     let character = slug("character");
-    let mara = project.create_entity_in(&character, Some(&slug("main")), "Mara").unwrap();
+    let main = slug("character-main");
+    let supporting = slug("character-supporting");
+    let mara = project.create_entity(&main, "Mara").unwrap();
     let tobin = project.create_entity(&character, "Tobin").unwrap();
-    let text = fs::read_to_string(project.entity_path(&mara).unwrap()).unwrap();
-    assert!(text.contains("\ngroup: main\n"), "{text}");
-    assert!(!fs::read_to_string(project.entity_path(&tobin).unwrap()).unwrap().contains("group"));
+    assert_eq!(project.entity(&mara).unwrap().meta().kind, main);
+    assert_eq!(project.entities_in_subtree(&character).len(), 2);
 
-    let group = |project: &Project, id: &Slug| {
-        let meta = project.entity(id).unwrap().meta();
-        project.entity_type(&meta.kind).unwrap().group_of(meta).map(|g| g.name.clone())
-    };
-    assert_eq!(group(&project, &mara).as_deref(), Some("Main"));
-    assert_eq!(group(&project, &tobin), None);
-
-    // Removing the group leaves the sheet alone; putting it back, the
-    // entity is in it again. Renaming it doesn't touch sheets either.
-    let whole = project.entity_type(&character).unwrap().clone();
-    let mut without = whole.clone();
-    without.groups.retain(|g| g.id != slug("main"));
-    project.save_entity_type(&character, without).unwrap();
-    assert_eq!(group(&project, &mara), None);
-    let mut renamed = whole;
-    renamed.groups[0].name = "Leads".into();
-    project.save_entity_type(&character, renamed).unwrap();
+    project.change_entity_type(&tobin, &supporting).unwrap();
     let reopened = Project::open(project.root()).unwrap();
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
-    assert_eq!(group(&reopened, &mara).as_deref(), Some("Leads"));
+    assert_eq!(reopened.entity(&tobin).unwrap().meta().kind, supporting);
+    assert_eq!(reopened.entities_in_subtree(&character).len(), 2);
 }
 
 #[test]
-fn a_mistyped_group_is_kept() {
+fn unknown_frontmatter_keys_like_legacy_group_are_kept() {
     let (_dir, mut project) = temp_project();
     let mara = project.create_entity(&slug("character"), "Mara").unwrap();
     let path = project.entity_path(&mara).unwrap();
@@ -320,7 +306,6 @@ fn a_mistyped_group_is_kept() {
     let mut reopened = Project::open(project.root()).unwrap();
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
     let mut meta = reopened.entity(&mara).unwrap().meta().clone();
-    assert!(reopened.entity_type(&slug("character")).unwrap().group_of(&meta).is_none());
     meta.name = "Mara Voss".into();
     reopened.save_entity(meta, "").unwrap();
     assert!(fs::read_to_string(&path).unwrap().contains("group: Main Cast!"));

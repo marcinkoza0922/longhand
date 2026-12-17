@@ -116,7 +116,7 @@ fn row_menu(
             .menu("Review mentions…", Box::new(ReviewMentions))
             .menu("Change ID…", Box::new(ChangeItemId))
             .menu("Mark reviewed", Box::new(MarkConfirmed))
-            .menu("Move to group…", Box::new(MoveToGroup))
+            .menu("Change type…", Box::new(MoveToGroup))
             .menu("Mark up to date", Box::new(MarkUpToDate))
             .menu(schema, Box::new(EditEntityType))
             .separator()
@@ -144,12 +144,8 @@ fn row_menu(
             .menu("New type…", Box::new(NewEntityType))
             .separator()
             .menu(schema, Box::new(EditEntityType))
-            .menu("Change ID…", Box::new(ChangeItemId))
             .separator()
             .menu("Delete…", Box::new(DeleteItem)),
-        Some(BinderRef::EntityGroup { .. }) => {
-            menu.menu("New entry…", Box::new(NewEntity)).separator().menu(schema, Box::new(EditEntityType))
-        }
         Some(BinderRef::Event(_)) => story_record_menu(menu, "New event…", Box::new(NewEvent)),
         Some(BinderRef::Fact(_)) => story_record_menu(menu, "New fact…", Box::new(NewFact)),
         Some(BinderRef::Thread(_)) => story_record_menu(menu, "New thread…", Box::new(NewThread)),

@@ -128,13 +128,12 @@ fn notes_return_to_their_exact_paths_including_empty_folders(cx: &mut TestAppCon
 }
 
 #[gpui::test]
-fn undo_restores_a_group_and_a_move_out_of_the_codex(cx: &mut TestAppContext) {
+fn undo_restores_a_subtype_and_a_move_out_of_the_codex(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
-    let id = workspace.update(cx, |ws, cx| {
+    let id = workspace.update_in(cx, |ws, w, cx| {
         let kind = Slug::new("character").unwrap();
         let id = ws.project.create_entity(&kind, "Mara").unwrap();
-        let group = ws.project.entity_type(&kind).unwrap().groups[0].id.clone();
-        ws.move_to_group(&id, Some(group), cx);
+        ws.move_to_type(&id, Slug::new("character-main").unwrap(), w, cx);
         id
     });
     workspace.update_in(cx, |ws, w, cx| ws.move_to_notes(&id, None, w, cx));
@@ -142,9 +141,9 @@ fn undo_restores_a_group_and_a_move_out_of_the_codex(cx: &mut TestAppContext) {
     workspace.update_in(cx, |ws, w, cx| {
         assert!(ws.project.entity(&id).is_none());
         ws.on_undo_binder(&UndoBinder, w, cx);
-        assert!(ws.project.entity(&id).unwrap().meta().group.is_some());
+        assert_eq!(ws.project.entity(&id).unwrap().meta().kind, Slug::new("character-main").unwrap());
         ws.on_undo_binder(&UndoBinder, w, cx);
-        assert!(ws.project.entity(&id).unwrap().meta().group.is_none());
+        assert_eq!(ws.project.entity(&id).unwrap().meta().kind, Slug::new("character").unwrap());
     });
 }
 

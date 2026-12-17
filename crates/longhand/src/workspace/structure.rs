@@ -81,7 +81,7 @@ impl Workspace {
             }
             Some(BinderRef::Section(id)) => self.rename_section(id, window, cx),
             Some(BinderRef::Entity(id)) => self.rename_entity(id, window, cx),
-            Some(BinderRef::EntityType(id) | BinderRef::EntityGroup { kind: id, .. }) => {
+            Some(BinderRef::EntityType(id)) => {
                 // The type editor has the name fields.
                 self.open_entity_type(id, true, window, cx);
             }
@@ -106,7 +106,6 @@ impl Workspace {
             }
             Some(BinderRef::Section(id)) => self.change_section_id(id, window, cx),
             Some(BinderRef::Entity(id)) => self.change_entity_id(id, window, cx),
-            Some(BinderRef::EntityType(id)) => self.change_entity_type_id(id, window, cx),
             Some(BinderRef::Event(id)) => self.change_record_id(RecordKind::Event, id, window, cx),
             Some(BinderRef::Fact(id)) => self.change_record_id(RecordKind::Fact, id, window, cx),
             Some(BinderRef::Thread(id)) => self.change_record_id(RecordKind::Thread, id, window, cx),
@@ -221,7 +220,7 @@ impl Workspace {
             BinderRef::Note(path) | BinderRef::NoteFolder(path) => self.ask_to_delete_note(path, window, cx),
             // Nothing that can be deleted.
             BinderRef::Research(_) | BinderRef::ResearchFolder(_) | BinderRef::Editorial(_)
-            | BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {}
+            | BinderRef::Group(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {}
         }
     }
 

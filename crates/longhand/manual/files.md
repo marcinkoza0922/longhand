@@ -15,7 +15,7 @@ This version opens single novels in **format 4** and [series](structure.md#writi
 | `longhand.toml` | The project's title, author and settings (see [Configuration](configuration.md#longhandtoml)). Opening this file opens the project. |
 | `manuscript/structure.toml` | The order of [parts, chapters and scenes](#the-manuscripts-structure). |
 | `manuscript/scenes/<id>.html` | One scene per file: its details (title, POV, status, …) at the top, then the prose. |
-| `codex/types/<type>.toml` | The Codex's types: the fields and [groups](codex.md#groups) each kind of entry has. |
+| `codex/types/<type>.toml` | The Codex's types and [subtypes](codex.md#subtypes), and the fields each kind of entry has. |
 | `codex/<plural>/<id>.md` | Codex entries, such as `codex/characters/mara-voss.md`. |
 | `codex/calendars/<id>.toml` | Your calendars. |
 | `timeline/events/<id>.toml` | Events. |

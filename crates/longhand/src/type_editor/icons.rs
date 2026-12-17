@@ -76,7 +76,7 @@ struct IconPicker {
 
 impl IconPicker {
     fn new(owner: WeakEntity<TypeEditor>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search Lucide icons"));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search icons"));
         cx.subscribe_in(&search, window, |this, search, event: &InputEvent, window, cx| match event {
             InputEvent::Change => {
                 let query = search.read(cx).value().trim().to_lowercase().replace(' ', "-");

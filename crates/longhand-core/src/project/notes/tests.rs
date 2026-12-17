@@ -211,7 +211,7 @@ fn an_unreadable_note_is_reported_and_left_alone() {
 /// A character with everything a sheet can have, and something that refers
 /// to it in every way.
 fn with_tobin(project: &mut Project) -> Slug {
-    let id = project.create_entity_in(&slug("character"), Some(&slug("minor")), "Tobin").unwrap();
+    let id = project.create_entity(&slug("character-minor"), "Tobin").unwrap();
     let mut meta = project.entity(&id).unwrap().meta().clone();
     meta.aliases = vec!["the ferryman".into()];
     meta.provenance = Provenance::Agent;
@@ -247,7 +247,7 @@ fn to_notes_and_back_restores_the_entry() {
     let project_again = Project::open(project.root()).unwrap();
     assert_eq!(project_again.note(&note).unwrap().meta().unwrap().codex_id.as_deref(), Some("the-ferryman"));
 
-    assert_eq!(project.note_to_codex(&note, &slug("character")).unwrap(), id);
+    assert_eq!(project.note_to_codex(&note, &slug("character-minor")).unwrap(), id);
     assert!(project.note(&note).is_none() && !project.note_file(&note).exists());
     let project = Project::open(project.root()).unwrap();
     let after = project.entity(&id).unwrap();

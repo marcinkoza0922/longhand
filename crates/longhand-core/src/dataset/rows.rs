@@ -119,14 +119,17 @@ pub(super) fn collect(p: &Project, q: &Query) -> Result<Input, String> {
             }
             for (id, entity) in p.entities() {
                 let meta = entity.meta();
-                if (!shared && !ids.contains(id)) || q.entry_type.as_ref().is_some_and(|ty| ty != &meta.kind) {
+                if (!shared && !ids.contains(id))
+                    || q.entry_type.as_ref().is_some_and(|ty| !p.entity_type_is_or_subtype_of(&meta.kind, ty))
+                {
                     continue;
                 }
+                let parent_type = p.entity_type(&meta.kind).and_then(|t| t.parent.as_ref());
                 let mut values = json!({
-                    "entry": id, "entry_type": meta.kind, "name": meta.name,
-                    "aliases": meta.aliases, "group": meta.group,
+                    "entry": id, "entry_type": meta.kind, "parent_type": parent_type, "name": meta.name,
+                    "aliases": meta.aliases,
                 });
-                if let Some(ty) = q.entry_type.as_ref().and_then(|id| p.entity_type(id)) {
+                if let Some(ty) = q.entry_type.as_ref().and_then(|id| p.resolved_entity_type(id)) {
                     for field in &ty.fields {
                         custom(&mut values, &field.key, meta.extra.get(&field.key));
                     }

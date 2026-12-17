@@ -19,17 +19,14 @@ pub const RESERVED_FOLDERS: &[&str] = &["types", "calendars"];
 /// The entity types a new project starts with, as `(id, toml)`.
 pub const DEFAULT_TYPES: &[(&str, &str)] = &[
     ("character", include_str!("defaults/types/character.toml")),
+    ("character-main", include_str!("defaults/types/character-main.toml")),
+    ("character-supporting", include_str!("defaults/types/character-supporting.toml")),
+    ("character-minor", include_str!("defaults/types/character-minor.toml")),
     ("location", include_str!("defaults/types/location.toml")),
     ("item", include_str!("defaults/types/item.toml")),
     ("faction", include_str!("defaults/types/faction.toml")),
     ("concept", include_str!("defaults/types/concept.toml")),
 ];
-
-/// The groups a new project's type `id` starts with.
-pub fn default_groups(id: &Slug) -> Vec<GroupDef> {
-    let text = DEFAULT_TYPES.iter().find(|(default, _)| *default == id.as_str()).map(|(_, text)| *text);
-    text.and_then(|text| toml::from_str::<EntityType>(text).ok()).map(|ty| ty.groups).unwrap_or_default()
-}
 
 /// A user-defined kind of entity, with the fields its sheets carry.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -42,42 +39,28 @@ pub struct EntityType {
     pub plural: Slug,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
-    /// The writer's groups for entities of this type, in their order
-    /// (`docs/design/sections/codex.md`, "Groups").
-    #[serde(default, rename = "group", skip_serializing_if = "Vec::is_empty")]
-    pub groups: Vec<GroupDef>,
+    /// Parent type id when this is a subtype (`docs/design/sections/codex.md`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<Slug>,
+    /// Keys of inherited parent fields disabled on this subtype.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub disabled_fields: Vec<String>,
     #[serde(default, rename = "field", skip_serializing_if = "Vec::is_empty")]
     pub fields: Vec<FieldDef>,
     #[serde(flatten)]
     pub extra: toml::Table,
 }
 
-impl EntityType {
-    pub fn group(&self, id: &str) -> Option<&GroupDef> {
-        self.groups.iter().find(|g| g.id.as_str() == id)
-    }
-
-    /// The group an entity is in: `None` if it names none, or one the type
-    /// doesn't have.
-    pub fn group_of(&self, meta: &EntityMeta) -> Option<&GroupDef> {
-        self.group(meta.group.as_deref()?)
-    }
-}
-
-/// A group of a type's entities ("Main" characters). A sheet names the one
-/// it is in by id, so a group can be renamed without touching sheets.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct GroupDef {
-    pub id: Slug,
-    pub name: String,
-    #[serde(flatten)]
-    pub extra: toml::Table,
-}
-
-impl GroupDef {
-    pub fn new(id: Slug, name: impl Into<String>) -> Self {
-        Self { id, name: name.into(), extra: toml::Table::new() }
-    }
+/// A field on a Codex type, either defined directly on it or inherited from
+/// an ancestor type.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ResolvedField {
+    pub def: FieldDef,
+    /// `None` if defined directly on this type; `Some((ancestor_id, ancestor_name))`
+    /// if inherited from an ancestor.
+    pub inherited_from: Option<(Slug, String)>,
+    /// `true` if inherited and disabled on this type.
+    pub disabled: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -192,10 +175,6 @@ pub struct EntityMeta {
     pub name: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub aliases: Vec<String>,
-    /// The id of the group it is in ([`EntityType::groups`]). Any text is
-    /// kept, so a mistyped group doesn't cost the writer the sheet.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub group: Option<String>,
     #[serde(default)]
     pub provenance: Provenance,
     /// Scenes this sheet was derived from, with their hashes then
@@ -208,7 +187,7 @@ pub struct EntityMeta {
 }
 
 /// Keys of [`EntityMeta`] that aren't type fields.
-pub const RESERVED_KEYS: &[&str] = &["id", "type", "name", "group", "provenance", "source_hashes"];
+pub const RESERVED_KEYS: &[&str] = &["id", "type", "name", "provenance", "source_hashes"];
 
 impl EntityMeta {
     pub fn new(id: Slug, kind: Slug, name: impl Into<String>) -> Self {
@@ -217,7 +196,6 @@ impl EntityMeta {
             kind,
             name: name.into(),
             aliases: Vec::new(),
-            group: None,
             provenance: Provenance::Human,
             source_hashes: BTreeMap::new(),
             extra: BTreeMap::new(),
@@ -342,22 +320,26 @@ mod tests {
     fn default_types_parse() {
         for (id, text) in DEFAULT_TYPES {
             let ty: EntityType = toml::from_str(text).unwrap_or_else(|e| panic!("{id}: {e}"));
-            assert!(!ty.fields.is_empty());
+            if ty.parent.is_none() {
+                assert!(!ty.fields.is_empty(), "{id} should have fields");
+            }
         }
         let character: EntityType = toml::from_str(DEFAULT_TYPES[0].1).unwrap();
-        let groups: Vec<&str> = character.groups.iter().map(|g| g.id.as_str()).collect();
-        assert_eq!(groups, ["main", "supporting", "minor"]);
+        assert!(character.parent.is_none());
+        let main: EntityType = toml::from_str(DEFAULT_TYPES[1].1).unwrap();
+        assert_eq!(main.parent.as_ref().map(Slug::as_str), Some("character"));
+        assert!(main.fields.is_empty());
         let role = character.fields.iter().find(|f| f.key == "role").unwrap();
-        assert!(role.options.iter().all(|o| character.group(o).is_none()), "a role doesn't repeat a group");
-        let faction: EntityType = toml::from_str(DEFAULT_TYPES[3].1).unwrap();
+        assert!(!role.options.is_empty());
+        let faction: EntityType = toml::from_str(DEFAULT_TYPES[6].1).unwrap();
         let members = faction.fields.iter().find(|f| f.key == "members").unwrap();
         assert_eq!(members.kind, FieldKind::Ref);
         assert_eq!(members.to.as_ref().map(Slug::as_str), Some("character"));
         assert!(members.multiple);
-        let location: EntityType = toml::from_str(DEFAULT_TYPES[1].1).unwrap();
+        let location: EntityType = toml::from_str(DEFAULT_TYPES[4].1).unwrap();
         let within = location.fields.iter().find(|f| f.key == "within").unwrap();
         assert_eq!(within.to.as_ref().map(Slug::as_str), Some("location"));
-        let item: EntityType = toml::from_str(DEFAULT_TYPES[2].1).unwrap();
+        let item: EntityType = toml::from_str(DEFAULT_TYPES[5].1).unwrap();
         let owner = item.fields.iter().find(|f| f.key == "owner").unwrap();
         assert_eq!((owner.kind, owner.to.as_ref()), (FieldKind::Ref, None));
     }

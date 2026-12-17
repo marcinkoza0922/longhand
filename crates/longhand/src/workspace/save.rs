@@ -194,7 +194,6 @@ impl Workspace {
             BinderRef::Thread(id) => self.project.reload_record::<Thread>(id),
             BinderRef::Note(path) => self.project.reload_note(path),
             BinderRef::Group(_)
-            | BinderRef::EntityGroup { .. }
             | BinderRef::Section(_)
             | BinderRef::EntityType(_)
             | BinderRef::Story

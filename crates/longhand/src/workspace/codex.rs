@@ -2,8 +2,6 @@
 //! (`docs/design/file-formats/entity-sheets.md`). The inspector, which shows
 //! entities beside the prose, is `inspector`.
 
-use std::collections::HashMap;
-
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::Provenance;
@@ -39,12 +37,13 @@ impl Workspace {
         }
         let Some(entity) = self.project.entity(&id) else { return };
         let (meta, prose) = (entity.meta().clone(), entity.prose().to_owned());
-        let ty = self.project.entity_type(&meta.kind).cloned();
+        let ty = self.project.resolved_entity_type(&meta.kind);
         let (cards, links) = (self.cards.clone(), self.links(Some(id.clone())));
         let checker = self.checker.clone();
         let sheet = cx.new(|cx| {
             let mut sheet = EntitySheet::new(meta, &prose, ty, cards, window, cx);
             sheet.update_targets(&self.project, cx);
+            sheet.set_type_family(&self.project, window, cx);
             sheet.body().update(cx, |body, cx| {
                 body.set_links(Some(links), cx);
                 body.set_checker(checker, cx);
@@ -73,6 +72,10 @@ impl Workspace {
                 EntitySheetEvent::ChooseDate(ix) => this.choose_field_date(sheet, *ix, window, cx),
                 EntitySheetEvent::MarkUpToDate(id) => {
                     this.mark_up_to_date(longhand_core::story::RecordRef::Entity(id.clone()), cx)
+                }
+                EntitySheetEvent::ChangeType(new_kind) => {
+                    let entity_id = sheet.read(cx).id().clone();
+                    this.move_to_type(&entity_id, new_kind.clone(), window, cx);
                 }
             }
         });
@@ -105,14 +108,9 @@ impl Workspace {
         }
     }
 
-    /// How many sheets use a type, and each group they name.
+    /// How many sheets use a type (directly or through subtypes).
     pub(super) fn type_usage(&self, id: &Slug) -> TypeUsage {
-        let entities = self.project.entities_of(id);
-        let mut groups = HashMap::new();
-        for group in entities.iter().filter_map(|e| e.meta().group.clone()) {
-            *groups.entry(group).or_default() += 1;
-        }
-        TypeUsage { entities: entities.len(), groups }
+        TypeUsage { entities: self.project.entities_of(id).len() }
     }
 
     /// Open the entity sheet again from the project, after a change made
@@ -142,22 +140,10 @@ impl Workspace {
     pub(super) fn target_type(&self, cx: &App) -> Option<Slug> {
         let of_entity = |id: &Slug| self.project.entity(id).map(|e| e.meta().kind.clone());
         match self.target(cx) {
-            Some(BinderRef::EntityType(id) | BinderRef::EntityGroup { kind: id, .. }) => Some(id),
+            Some(BinderRef::EntityType(id)) => Some(id),
             Some(BinderRef::Entity(id)) => of_entity(&id),
             _ => None,
         }
-    }
-
-    /// The group a new entity goes in: the binder's selected one, or the
-    /// selected entity's.
-    fn target_group(&self, cx: &App) -> Option<Slug> {
-        let target = self.target(cx)?;
-        if let BinderRef::EntityGroup { group, .. } = target {
-            return Some(group);
-        }
-        let BinderRef::Entity(id) = target else { return None };
-        let meta = self.project.entity(&id)?.meta();
-        Some(self.project.entity_type(&meta.kind)?.group_of(meta)?.id.clone())
     }
 
     // ---- Creating -------------------------------------------------------
@@ -167,19 +153,19 @@ impl Workspace {
         // to the types that aren't listed while they are empty.
         let on_codex = self.command_row(cx) == Some(CODEX.id());
         if let Some(kind) = self.target_type(cx).filter(|_| !on_codex) {
-            return self.ask_entity_name(kind, self.target_group(cx), window, cx);
+            return self.ask_entity_name(kind, window, cx);
         }
         // Nothing says which type: ask.
         self.pick_type("New entry of type…", super::create::Choices::Codex, window, cx, |this, kind, window, cx| {
-            this.ask_entity_name(kind, None, window, cx);
+            this.ask_entity_name(kind, window, cx);
         });
     }
 
-    fn ask_entity_name(&mut self, kind: Slug, group: Option<Slug>, window: &mut Window, cx: &mut Context<Self>) {
+    fn ask_entity_name(&mut self, kind: Slug, window: &mut Window, cx: &mut Context<Self>) {
         let type_name = self.project.entity_type(&kind).map_or(kind.to_string(), |t| t.name.to_lowercase());
         let title = format!("New {type_name}");
         self.prompt(title, "Name", String::new(), "Create", move |this, name, window, cx| {
-            let id = this.project.create_entity_in(&kind, group.as_ref(), name.trim()).map_err(|e| e.to_string())?;
+            let id = this.project.create_entity(&kind, name.trim()).map_err(|e| e.to_string())?;
             this.last_type = Some(kind.clone());
             this.codex_changed(cx);
             this.schedule_commit(cx);
@@ -194,18 +180,49 @@ impl Workspace {
     }
 
     pub(super) fn on_new_entity_type(&mut self, _: &NewEntityType, window: &mut Window, cx: &mut Context<Self>) {
-        self.new_schema_type(window, cx);
+        self.new_schema_subtype(None, window, cx);
     }
 
     pub(super) fn new_schema_type(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let detail = "Name, singular (for example “Ship” or “Spell”)";
+        self.new_schema_subtype(None, window, cx);
+    }
+
+    pub(super) fn new_schema_subtype(
+        &mut self,
+        parent: Option<Slug>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (title, detail) = match parent.as_ref().and_then(|p| self.project.entity_type(p)) {
+            Some(parent_ty) => (
+                format!("New subtype of {}", parent_ty.name),
+                "Name, singular (inherits parent fields by default)".to_owned(),
+            ),
+            None => (
+                "New type".to_owned(),
+                "Name, singular (for example “Ship” or “Spell”)".to_owned(),
+            ),
+        };
         self.prompt(
-            "New type",
+            title,
             detail,
             String::new(),
             "Create",
-            |this, name, window, cx| {
-                let id = this.project.create_entity_type(name.trim()).map_err(|e| e.to_string())?;
+            move |this, name, window, cx| {
+                let id = match this.project.create_entity_subtype(parent.as_ref(), name.trim()) {
+                    Ok(id) => id,
+                    Err(e) => {
+                        let msg = e.to_string();
+                        if let Some(settings) = &this.novel_settings {
+                            let fields = settings.fields.clone();
+                            let err = msg.clone();
+                            cx.defer(move |cx| {
+                                fields.update(cx, |page, cx| page.set_error(Some(err), cx));
+                            });
+                        }
+                        return Err(msg);
+                    }
+                };
                 this.codex_changed(cx);
                 this.schedule_commit(cx);
                 let ws = cx.entity().downgrade();
@@ -300,30 +317,6 @@ impl Workspace {
             this.reopen_sheet(window, cx);
             this.codex_changed(cx);
             let target = BinderRef::Entity(new);
-            this.select_in_binder(&target, cx);
-            this.commit_id_change(&id, &target, cx);
-            Ok(())
-        }, window, cx);
-    }
-
-    pub(super) fn change_entity_type_id(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
-        let detail = "Type ID (lowercase letters, digits and hyphens; also the file name). \
-                      Its entries are updated.";
-        self.prompt("Change type ID", detail, id.to_string(), "Change ID", move |this, new, window, cx| {
-            let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
-            this.before_rename(cx).map_err(|e| e.to_string())?;
-            this.project.change_entity_type_id(&id, &new).map_err(|e| e.to_string())?;
-            this.documents_moved(|item| (item == &BinderRef::EntityType(id.clone())).then(|| BinderRef::EntityType(new.clone())));
-            this.reopen_sheet(window, cx);
-            this.codex_changed(cx);
-            if let Some(settings) = &this.novel_settings {
-                let fields = settings.fields.clone();
-                let (old_id, new_id) = (id.clone(), new.clone());
-                cx.defer(move |cx| {
-                    fields.update(cx, |page, cx| page.on_codex_type_renamed(&old_id, &new_id, cx));
-                });
-            }
-            let target = BinderRef::EntityType(new);
             this.select_in_binder(&target, cx);
             this.commit_id_change(&id, &target, cx);
             Ok(())

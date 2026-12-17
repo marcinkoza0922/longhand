@@ -84,6 +84,20 @@ impl Workspace {
         self.capture_change(item, "Moved", false).map_err(|e| self.report_error(e, cx)).ok()
     }
 
+    /// Capture an item whose file will move to a new path (e.g. changing a
+    /// Codex entry's type/subtype), without requiring a prior git snapshot.
+    pub(super) fn before_file_move(&mut self, item: &BinderRef, cx: &mut Context<Self>) -> Option<Pending> {
+        let root = self.project.root();
+        let name = self.title_of(item).unwrap_or_else(|| item.id().to_string());
+        let message = format!("Moved “{name}”").into();
+        let removed = self
+            .file_of(item)
+            .and_then(|path| Edit::rewriting(root, path))
+            .map_err(|e| self.report_error(e, cx))
+            .ok()?;
+        Some(Pending { item: item.clone(), message, removed: Some(removed), rewriting: None })
+    }
+
     pub(super) fn before_removal(&mut self, item: &BinderRef, moving: bool, cx: &mut Context<Self>) -> Option<Pending> {
         let verb = if moving { "Moved" } else { "Deleted" };
         self.capture_change(item, verb, true)

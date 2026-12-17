@@ -54,6 +54,7 @@ fn links() -> (Links, Rc<dyn Finder>) {
             id: slug(id),
             name: name.into(),
             type_id: slug("character"),
+            ancestor_types: Vec::new(),
             type_name: "Character".into(),
             aliases: Vec::new(),
             summary: String::new(),

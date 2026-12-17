@@ -66,7 +66,7 @@ impl Workspace {
                 let level = &self.project.structure.section(id)?.level;
                 Some((format!("level:{level}"), self.project.levels().get(level)?.name.clone()))
             }
-            BinderRef::EntityType(id) | BinderRef::EntityGroup { kind: id, .. } => codex(id),
+            BinderRef::EntityType(id) => codex(id),
             BinderRef::Entity(id) => codex(&self.project.entity(id)?.meta().kind),
             BinderRef::Group(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_)
             | BinderRef::Editorial(_) | BinderRef::Calendar(_) | BinderRef::Event(_) | BinderRef::Fact(_)

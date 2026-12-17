@@ -100,7 +100,7 @@ fn in_row(row: &SharedString, levels: &Levels, sections: &HashMap<SharedString, 
         return additions();
     }
     match BinderRef::parse(row) {
-        Some(BinderRef::EntityType(_) | BinderRef::EntityGroup { .. }) => vec![addition("New entry…", NewEntity)],
+        Some(BinderRef::EntityType(_)) => vec![addition("New entry…", NewEntity)],
         Some(BinderRef::NoteFolder(_)) => in_notes(),
         _ => Vec::new(),
     }

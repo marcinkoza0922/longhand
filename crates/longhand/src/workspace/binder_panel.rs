@@ -429,8 +429,9 @@ fn indent(depth: usize) -> Pixels {
 impl Workspace {
     /// The icons of the sections' rows and the entity types', by row id.
     fn binder_icons(&self) -> HashMap<SharedString, SharedString> {
-        let types = (self.project.entity_types())
-            .map(|(id, ty)| (BinderRef::EntityType(id.clone()).id(), type_icon(ty.icon.as_deref())));
+        let types = (self.project.entity_types()).map(|(id, _)| {
+            (BinderRef::EntityType(id.clone()).id(), type_icon(self.project.entity_type_effective_icon(id)))
+        });
         let sections = [
             (binder::MANUSCRIPT, LucideIcon::BookOpen),
             (binder::CODEX, LucideIcon::Library),

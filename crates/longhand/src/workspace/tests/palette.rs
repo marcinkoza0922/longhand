@@ -70,7 +70,7 @@ fn commands_that_cannot_run_are_dimmed_and_last(cx: &mut TestAppContext) {
     }
     for elsewhere in [
         "(Timeline: switch order (story, reading, both))",
-        "(Move entry to group…)",
+        "(Change entry type…)",
         "(Add comment…)",
         "(Suggest a replacement…)",
         "(Reply to comment…)",
@@ -89,7 +89,7 @@ fn a_dimmed_command_says_where_it_works(cx: &mut TestAppContext) {
     let said = notice(&workspace, cx).unwrap_or_default();
     assert!(said.ends_with("works in the timeline."), "{said}");
     run("move entry to group", cx);
-    assert_eq!(notice(&workspace, cx).as_deref(), Some("“Move entry to group” works on an entry."));
+    assert_eq!(notice(&workspace, cx).as_deref(), Some("“Change entry type” works on an entry."));
     workspace.read_with(cx, |ws, _| assert!(ws.recent_commands.is_empty(), "they didn't run"));
 }
 

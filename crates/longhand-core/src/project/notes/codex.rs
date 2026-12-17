@@ -85,7 +85,7 @@ impl Project {
     pub(in crate::project) fn notes_naming(&self, kind: FieldKind, id: &Slug) -> Vec<NotePath> {
         let names = |note: &Note| {
             let Some(meta) = note.meta() else { return false };
-            let Some(ty) = meta.kind().and_then(|kind| self.entity_type(&kind)) else { return false };
+            let Some(ty) = meta.kind().and_then(|kind| self.resolved_entity_type(&kind)) else { return false };
             ty.fields.iter().filter(|f| f.kind == kind).any(|f| {
                 meta.extra.get(&f.key).is_some_and(|value| {
                     value.as_str() == Some(id.as_str())
@@ -111,8 +111,8 @@ impl Project {
         for path in paths {
             let note = self.note(path).ok_or_else(|| no_note(path))?;
             let Some(mut meta) = note.meta().cloned() else { continue };
-            let ty = meta.kind().and_then(|kind| self.entity_type(&kind));
-            let refs = ty.into_iter().flat_map(|ty| &ty.fields).filter(|f| f.kind == kind);
+            let ty = meta.kind().and_then(|kind| self.resolved_entity_type(&kind));
+            let refs = ty.as_ref().into_iter().flat_map(|ty| &ty.fields).filter(|f| f.kind == kind);
             for field in refs {
                 if let Some(value) = meta.extra.get_mut(&field.key) {
                     *value = retarget_value(value.take(), old, new);

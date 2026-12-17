@@ -75,6 +75,8 @@ pub enum EntitySheetEvent {
     MarkUpToDate(Slug),
     /// Choose the date in this field in a panel.
     ChooseDate(usize),
+    /// Change this entry's Codex type (or subtype).
+    ChangeType(Slug),
 }
 
 impl EntitySheetEvent {
@@ -88,7 +90,8 @@ impl EntitySheetEvent {
             | Self::AddAlias(..)
             | Self::AddToDictionary(_)
             | Self::MarkUpToDate(_)
-            | Self::ChooseDate(_) => true,
+            | Self::ChooseDate(_)
+            | Self::ChangeType(_) => true,
         }
     }
 }
@@ -176,11 +179,10 @@ pub struct EntitySheet {
     cards: Cards,
     name: Entity<InputState>,
     pub(crate) editing_names: bool,
-    /// The group it is in, if its type has any (or it names one).
-    group: Option<Entity<ChoiceState>>,
-    /// [`Self::set_group`] was called: the select needs the new value (set
-    /// in render, which has a window).
-    group_changed: bool,
+    /// Optional breadcrumb display name for the type (e.g. `"Character › Main"`).
+    type_label: Option<String>,
+    /// Optional family switcher when the entry's type has a parent or subtypes.
+    type_picker: Option<Entity<ChoiceState>>,
     fields: Vec<Field>,
     next_uid: usize,
     /// Fields the type doesn't define, as `(label, text)`.
@@ -250,8 +252,8 @@ impl EntitySheet {
             cards,
             name,
             editing_names: false,
-            group: None,
-            group_changed: false,
+            type_label: None,
+            type_picker: None,
             fields: Vec::new(),
             next_uid: 0,
             others: Vec::new(),

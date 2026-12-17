@@ -5,8 +5,8 @@ The Codex holds what you know about your story's world: its characters,
 places, objects, groups and ideas. Each **entry** has a form of fields at
 the top, and free notes below it in the same editor you write scenes in.
 
-Entries are listed in the binder under **Codex**, by type, and in the
-[groups](#groups) you make in a type. Your [calendars](story.md#calendars)
+Entries are listed in the binder under **Codex**, by type and
+[subtype](#subtypes). Your [calendars](story.md#calendars)
 are there too, after the types. Longhand finds the entries' names in your
 prose and links them, so a character is never more than a key away from a
 scene that mentions them.
@@ -58,13 +58,14 @@ list and a **summary** field. Longhand opens its schema in the tree.
 <!-- keywords: field types, template, schema -->
 
 Open **Project settings › Schemas** and select a Codex type in the tree, including
-one with no entries. Expand a type to see its groups and fields, and click any
-field or group to edit it in a modal dialog.
+one with no entries. Expand a type that has [subtypes](#subtypes) to see them,
+or click **+** beside a type to add a new subtype. Types with no subtypes have
+nothing to expand.
 You can also right-click **Characters** or a character
 and choose **Edit character schema…**. Pressing Enter on a type or running
 **Edit type** on an entry opens the same page.
 
-Choose **Add field** or **Edit** (or click a field in the tree) to open the field
+Choose **Add field** or **Edit** in the right-hand pane to open the field
 editor, just as for [manuscript fields](structure.md#planning-fields).
 Give the field a **Name** and choose its **Kind**. Leave **Key** blank
 to derive it from the name. For example, *First appearance* gives
@@ -74,16 +75,17 @@ to derive it from the name. For example, *First appearance* gives
 
 For the type itself, open **Type details…** to edit it in a modal dialog and finish with **Save type**.
 
-- **Name**: what the type is called ("Character").
+- **Name**: what the type is called ("Character"). The type's ID is derived
+  automatically from its name (and parent, for subtypes), so two sibling types
+  on the same level cannot share a name.
 - **Plural**: the folder under `codex/` that holds its entries
   (`characters`). Lowercase letters, digits and dashes. Changing it renames
   the folder. `types` and `calendars` are folders of the Codex's own and
   can't be used.
 - **Icon** appears beside the type in the binder. Click it to browse the
-  Lucide grid or search for a name like `sailboat`. Click an icon or press
+  icon grid or search for a name like `sailboat`. Click an icon or press
   Enter for the highlighted one. **Use general icon** clears the choice.
   An unknown name stays in the file and shows the general shapes icon.
-- **Groups**: see [Groups](#groups).
 
 The kinds of field:
 
@@ -104,7 +106,7 @@ A **Codex reference** with **Multiple** holds several entries, as a faction's
 members do. The key `aliases` always takes a list. Its values are other names the
 manuscript uses for the entry, and they are linked like the name.
 
-The keys `id`, `type`, `name`, `group`, `provenance` and `source_hashes`
+The keys `id`, `type`, `name`, `provenance` and `source_hashes`
 belong to every entry and can't be used for fields. The editor explains
 problems such as a duplicate key or a choice with no options.
 
@@ -112,40 +114,40 @@ problems such as a duplicate key or a choice with no options.
 under **Other fields**. Restore the field with the same key and kind to
 edit those answers again.
 
-### Groups
-<!-- keywords: main characters, supporting characters, minor characters, subfolders, organise, organize, sort -->
+### Subtypes
+<!-- keywords: groups, main characters, supporting characters, minor characters, subfolders, organise, organize, sort -->
 
-A type's entries can be in groups, which the binder lists under the type.
-In a new novel, characters have three: **Main**, **Supporting** and
-**Minor**. Rename or remove them, or give any type groups of its own, in
-**Type details… › Groups**. **Add group** adds one, and the buttons
-beside each move it up or down or remove it. The binder shows groups in
-that order. For characters with no groups, **Add the default groups** puts
-the three back.
+Any Codex type can have subtypes nested under it. In a new novel,
+**Characters** comes with three subtypes: **Main**, **Supporting** and
+**Minor**. Click **+** next to a type in **Project settings › Schemas** to
+add a subtype.
 
-To put an entry in a group:
+Subtypes inherit their parent's fields by default (and its icon unless you
+choose another). On a subtype's schema page, inherited fields appear with
+**Disable** and **Enable** buttons so you can turn off any parent field you
+don't need, while adding the subtype's own fields below. A reference field
+targeting a parent type (such as Faction's **members**) accepts entries of
+that type and any of its subtypes.
 
-- [drag it](structure.md#dragging) onto the group in the binder;
-- or choose the group beside the type at the top of the entry;
-- or run **Move to group…** from the binder's context menu, or **Move entry
-  to group…** from the command palette (type a new name there to make the
-  group);
-- or make it there: **New entry…** with a group, or an entry in one,
-  selected in the binder.
+To move an entry to a subtype or another type:
 
-An entry doesn't need a group: those without one are listed after the
-groups. Renaming a group keeps its entries. Removing one doesn't change
-them: they are listed without a group, and their forms say "(not a group)".
+- [drag it](structure.md#dragging) onto the type or subtype in the binder;
+- or choose its type from the drop-down at the top of the entry (shown when
+  the type has a parent or subtypes);
+- or run **Change type…** from the binder's context menu, or **Change entry
+  type…** from the command palette (type a new name there to create a subtype);
+- or create it directly in that subtype: **New entry…** with a subtype or an
+  entry in it selected in the binder.
 
-Folders you make yourself inside `codex/` aren't groups, and Longhand
+Folders you make yourself inside `codex/` aren't types, and Longhand
 doesn't show what is in them.
 
 ## Entries
 <!-- keywords: entity sheets, sheet, character sheet, character profile, location -->
 
 To create an entry, run **New entry…** ({workspace::NewEntity}). With a
-type, a group or an entry selected in the binder, the new one is of that
-type and in that group; otherwise Longhand asks which (type a new name there
+type, a subtype or an entry selected in the binder, the new one is of that
+type; otherwise Longhand asks which (type a new name there
 to make a type). Type its name, and it opens.
 
 ### From a name in your prose
@@ -166,8 +168,8 @@ in notes and in the prose of entries too.
 
 An entry has:
 
-- **Its type and group** at the top (the group is a drop-down, there if the
-  type has [groups](#groups)), with a **Generated, not reviewed** badge when
+- **Its type** at the top (a drop-down when the type has a parent or
+  [subtypes](#subtypes)), with a **Generated, not reviewed** badge when
   an agent wrote it. The entry's ID and who wrote it ("Written by you",
   "Generated, reviewed", or "Generated, not reviewed": see
   [Provenance](agents.md#provenance)) are in the inspector.
@@ -213,9 +215,8 @@ frontmatter, then the prose.
 ```markdown
 ---
 id: mara-voss
-type: character
+type: character-main
 name: Mara Voss
-group: main
 aliases: [Mara, Miss Voss, the Voss girl]
 role: protagonist
 born: { at: "1158-11-02", calendar: calder }
@@ -239,11 +240,11 @@ the binder:
 - **Rename…** ({workspace::RenameItem}) on an entry puts the cursor in its
   name if it is open, and otherwise asks for the new name. On a type, it
   opens **Type details…**, where the name is.
-- **Change ID…** ({workspace::ChangeItemId}) changes the entry's ID, which
+- **Change ID…** ({workspace::ChangeItemId}) changes an entry's ID, which
   is also its file name. Everything that refers to it is updated: scenes'
   point-of-view, reference fields of other entries, links in the manuscript,
-  and events, facts and threads that name it. Changing a type's ID updates
-  its entries.
+  and events, facts and threads that name it. (A type's ID is derived
+  automatically when you rename it in **Type details…**.)
 - **Delete…** ({workspace::DeleteItem}, or **Delete type…** in **Project settings › Schemas**) asks first and commits a snapshot
   before deleting, so anything removed can be restored from the project's history.
   When deleting an entry, references to it are left in place and point nowhere;

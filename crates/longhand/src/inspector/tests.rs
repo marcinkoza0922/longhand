@@ -28,6 +28,7 @@ fn cards() -> Cards {
         id: slug(id),
         name: name.into(),
         type_id: slug(ty),
+        ancestor_types: Vec::new(),
         type_name: ty_name.into(),
         aliases: Vec::new(),
         summary: String::new(),

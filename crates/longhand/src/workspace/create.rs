@@ -51,7 +51,7 @@ impl Workspace {
 
     fn create_entry(&mut self, kind: &Slug, create: &Create, window: &mut Window, cx: &mut Context<Self>) {
         let name = create.name.trim();
-        match self.project.create_entity_in(kind, None, name) {
+        match self.project.create_entity(kind, name) {
             Ok(id) => {
                 let type_name = self.project.entity_type(kind).map_or_else(String::new, |ty| ty.name.to_lowercase());
                 self.last_type = Some(kind.clone());
@@ -103,8 +103,10 @@ impl Workspace {
     ) {
         let mut types: Vec<_> = self.project.entity_types().collect();
         types.sort_by_key(|(id, _)| Some(*id) != self.last_type.as_ref());
-        let (types, mut items): (Vec<Slug>, Vec<PickerItem>) =
-            types.into_iter().map(|(id, ty)| (id.clone(), PickerItem::new(ty.name.clone()))).unzip();
+        let (types, mut items): (Vec<Slug>, Vec<PickerItem>) = types
+            .into_iter()
+            .map(|(id, _)| (id.clone(), PickerItem::new(self.project.entity_type_breadcrumb(id))))
+            .unzip();
         if choices == Choices::Codex {
             items.push(PickerItem::new("Calendar").detail("Open the calendar editor"));
         }

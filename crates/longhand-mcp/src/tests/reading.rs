@@ -181,25 +181,41 @@ fn reads_the_codex() {
 }
 
 #[test]
-fn groups_are_read_and_written() {
+fn subtypes_are_read_and_written() {
     let mut h = Harness::new();
-    h.ok("upsert_entity", json!({ "type": "character", "id": "tobin", "group": "minor" }));
-    let minor = h.ok("list_entities", json!({ "type": "character", "group": "minor" }));
-    assert!(minor.contains("- `tobin`: Tobin; group `minor`") && !minor.contains("mara-voss"), "{minor}");
-    assert!(h.ok("read_entity", json!({ "id": "tobin" })).contains("Groups of type `character`: `main` (Main), "));
-    assert!(h.err("upsert_entity", json!({ "type": "character", "id": "tobin", "group": "extras" })).contains("main, supporting, minor"));
-    assert!(h.err("list_entities", json!({ "type": "character", "group": "extras" })).contains("`minor`"));
-    assert!(h.err("list_entities", json!({ "group": "minor" })).contains("give its `type`"));
+    h.ok("upsert_entity", json!({ "type": "character-minor", "name": "Reyes", "fields": { "role": "ally" } }));
+    let minor = h.ok("list_entities", json!({ "type": "character-minor" }));
+    assert!(minor.contains("- `reyes`: Reyes") && !minor.contains("mara-voss"), "{minor}");
+    // Listing the parent type includes subtypes.
+    let chars = h.ok("list_entities", json!({ "type": "character" }));
+    assert!(chars.contains("`reyes`: Reyes") && chars.contains("`mara-voss`: Mara Voss"), "{chars}");
+    let read = h.ok("read_entity", json!({ "id": "reyes" }));
+    assert!(read.contains("Subtype of `character`.") && read.contains("`role`"), "{read}");
 
-    // Types keep their groups when a change doesn't give any.
-    let ship = json!({ "id": "ship", "name": "Ship", "groups": [{ "id": "navy", "name": "The Navy" }], "fields": [] });
+    // Subtypes keep their parent and disabled_fields when omitted in an update.
+    let ship = json!({ "id": "ship", "name": "Ship", "fields": [{ "key": "hull", "kind": "text" }] });
     h.ok("upsert_entity_type", ship);
-    assert!(h.ok("list_entity_types", json!({})).contains("[[group]]\nid = \"navy\"\nname = \"The Navy\""));
-    let rig = json!({ "id": "ship", "fields": [{ "key": "rig", "kind": "text" }] });
+    let navy = json!({
+        "id": "ship-navy",
+        "name": "Navy",
+        "parent": "ship",
+        "disabled_fields": ["hull"],
+        "fields": [],
+    });
+    h.ok("upsert_entity_type", navy);
+    let types = h.ok("list_entity_types", json!({}));
+    assert!(types.contains("parent = \"ship\"") && types.contains("disabled_fields = [\"hull\"]"), "{types}");
+    let rig = json!({ "id": "ship-navy", "fields": [{ "key": "rig", "kind": "text" }] });
     h.ok("upsert_entity_type", rig);
     let proposals = h.server.project.proposals().0;
-    let ship = proposals.iter().find(|p| p.path == "codex/types/ship.toml").unwrap();
-    assert!(ship.proposed.contains("The Navy") && ship.proposed.contains("rig"), "{}", ship.proposed);
+    let navy_prop = proposals.iter().find(|p| p.path == "codex/types/ship-navy.toml").unwrap();
+    assert!(
+        navy_prop.proposed.contains("parent = \"ship\"")
+            && navy_prop.proposed.contains("disabled_fields = [\"hull\"]")
+            && navy_prop.proposed.contains("rig"),
+        "{}",
+        navy_prop.proposed
+    );
 }
 
 #[test]

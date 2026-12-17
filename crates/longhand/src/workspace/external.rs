@@ -279,20 +279,19 @@ impl Workspace {
             BinderRef::Research(path) => Some(("research file", path.clone(), changes.research)),
             BinderRef::Note(path) => Some(("note", path.to_string(), changes.notes.contains(path))),
             // Views follow every change (`story_changed`); nothing to reload.
-            BinderRef::Group(_) | BinderRef::EntityGroup { .. } | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => {
+            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => {
                 None
             }
         };
         let changed = document.as_ref().is_some_and(|(_, _, changed)| *changed);
-        // A sheet's form follows its type.
+        // A sheet's form follows its type (and any ancestor type it inherits from).
         let type_changed = match &open.doc {
-            Doc::Entity(sheet) => self
-                .project
-                .entity(sheet.read(cx).id())
-                .is_some_and(|e| changes.entity_types.contains(&e.meta().kind)),
-            Doc::Note(note) => {
-                note.content(cx).0.and_then(|fields| fields.kind()).is_some_and(|kind| changes.entity_types.contains(&kind))
-            }
+            Doc::Entity(sheet) => self.project.entity(sheet.read(cx).id()).is_some_and(|e| {
+                changes.entity_types.iter().any(|t| self.project.entity_type_is_or_subtype_of(&e.meta().kind, t))
+            }),
+            Doc::Note(note) => note.content(cx).0.and_then(|fields| fields.kind()).is_some_and(|kind| {
+                changes.entity_types.iter().any(|t| self.project.entity_type_is_or_subtype_of(&kind, t))
+            }),
             Doc::Scene(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)

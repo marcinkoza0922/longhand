@@ -77,6 +77,7 @@ fn card(id: &str, name: &str, ty: &str) -> (Slug, EntityCard) {
         id: slug(id),
         name: name.into(),
         type_id: slug(ty),
+        ancestor_types: Vec::new(),
         type_name: if ty == "character" { "Character".into() } else { "Location".into() },
         aliases: Vec::new(),
         summary: String::new(),
@@ -135,6 +136,7 @@ fn open(
                     EntitySheetEvent::Create(create) => format!("create {create:?}"),
                     EntitySheetEvent::ChooseDate(ix) => format!("choose {ix}"),
                     EntitySheetEvent::AddAlias(id, name) => format!("alias of {id} {name}"),
+                    EntitySheetEvent::ChangeType(kind) => format!("type {kind}"),
                 });
             })
             .detach();
@@ -436,32 +438,7 @@ fn actions_move_between_form_and_prose(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_group_is_chosen_in_the_header(cx: &mut TestAppContext) {
-    let mut ty = character().unwrap();
-    ty.groups = longhand_core::entity::default_groups(&slug("character"));
-    let mut entity = mara();
-    entity.group = Some("extras".into());
-    let (sheet, log, cx) = open(cx, entity, Some(ty));
-    let shown = |sheet: &Entity<EntitySheet>, cx: &mut VisualTestContext| {
-        sheet.read_with(cx, |s, cx| s.group.as_ref().unwrap().read(cx).selected_value().cloned().flatten())
-    };
-    assert_eq!(shown(&sheet, cx).as_deref(), Some("extras"), "a group the type doesn't have is kept");
-
-    let select = sheet.read_with(cx, |s, _| s.group.clone().unwrap());
-    select.update(cx, |_, cx| cx.emit(SelectEvent::Confirm(Some(Some("main".to_owned())))));
-    cx.run_until_parked();
-    assert_eq!(meta(&sheet, cx).group.as_deref(), Some("main"));
-    assert_eq!(changes(&log), 1);
-
-    // Moved elsewhere: shown, without counting as an edit.
-    sheet.update(cx, |s, cx| s.set_group(Some("minor".into()), cx));
-    cx.run_until_parked();
-    assert_eq!(shown(&sheet, cx).as_deref(), Some("minor"));
-    assert_eq!(changes(&log), 0);
-}
-
-#[gpui::test]
-fn a_type_without_groups_shows_none(cx: &mut TestAppContext) {
+fn a_standalone_type_shows_no_family_switcher(cx: &mut TestAppContext) {
     let (sheet, _, _cx) = open(cx, mara(), character());
-    sheet.read_with(_cx, |s, _| assert!(s.group.is_none()));
+    sheet.read_with(_cx, |s, _| assert!(s.type_picker.is_none()));
 }

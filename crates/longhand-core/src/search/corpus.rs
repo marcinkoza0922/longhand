@@ -153,11 +153,11 @@ impl Doc {
     /// An entity sheet with this metadata and prose (an open sheet's, not
     /// saved yet, or the project's). Its type gives the fields searched.
     pub fn entity(project: &Project, meta: &EntityMeta, prose: &str) -> Self {
-        let ty = project.entity_type(&meta.kind);
+        let ty = project.resolved_entity_type(&meta.kind);
         let mut fields = vec![(Field::Name, meta.name.clone())];
-        fields.extend(sheet_fields(ty, meta));
+        fields.extend(sheet_fields(ty.as_ref(), meta));
         fields.push((Field::Prose, prose.to_owned()));
-        let group = ty.map_or_else(|| meta.kind.to_string(), |t| t.name.clone());
+        let group = ty.map_or_else(|| meta.kind.to_string(), |t| t.name);
         Self { target: DocRef::Entity(meta.id.clone()), title: meta.name.clone(), group, fields }
     }
 
@@ -191,8 +191,8 @@ impl Doc {
     pub fn note(project: &Project, path: &NotePath, meta: Option<&NoteMeta>, prose: &str) -> Self {
         let mut fields = Vec::new();
         if let Some(meta) = meta {
-            let ty = meta.kind().and_then(|kind| project.entity_type(&kind));
-            fields.extend(sheet_fields(ty, &meta.as_entity(path.name())));
+            let ty = meta.kind().and_then(|kind| project.resolved_entity_type(&kind));
+            fields.extend(sheet_fields(ty.as_ref(), &meta.as_entity(path.name())));
         }
         fields.push((Field::Prose, prose.to_owned()));
         Self { target: DocRef::Note(path.to_project()), title: path.to_string(), group: "Notes".into(), fields }

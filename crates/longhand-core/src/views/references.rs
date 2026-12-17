@@ -17,7 +17,7 @@ pub(crate) struct Change {
 fn field_of(project: &Project, q: &Query, key: &str) -> Option<FieldKind> {
     let key = key.strip_prefix("custom.")?;
     if q.source == Source::Codex {
-        let ty = project.entity_type(q.entry_type.as_ref()?)?;
+        let ty = project.resolved_entity_type(q.entry_type.as_ref()?)?;
         let f = ty.fields.iter().find(|f| f.key == key)?;
         return Some(f.kind);
     }

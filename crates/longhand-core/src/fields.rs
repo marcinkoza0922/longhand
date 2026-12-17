@@ -214,16 +214,18 @@ impl Field {
 
     pub fn reference_name<'a>(&self, project: &'a Project, id: &str) -> Option<&'a str> {
         let id = Slug::new(id).ok()?;
-        let matches = |kind: &Slug| self.to.as_ref().is_none_or(|to| to == kind);
         match self.kind {
             FieldKind::Ref => {
                 let meta = project.entity(&id)?.meta();
-                matches(&meta.kind).then_some(&meta.name)
+                self.to
+                    .as_ref()
+                    .is_none_or(|to| project.entity_type_is_or_subtype_of(&meta.kind, to))
+                    .then_some(&meta.name)
             }
             FieldKind::Scene => Some(&project.scene(&id)?.meta().title),
             FieldKind::Section => {
                 let section = project.structure.section(&id)?;
-                matches(&section.level).then_some(&section.title)
+                self.to.as_ref().is_none_or(|to| to == &section.level).then_some(&section.title)
             }
             FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::List | FieldKind::Bool
             | FieldKind::Date | FieldKind::Enum => None,

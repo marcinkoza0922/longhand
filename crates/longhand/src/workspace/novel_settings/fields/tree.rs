@@ -1,5 +1,5 @@
 //! Left-hand live schema tree showing Project's nested levels and Scene,
-//! every Codex type, its groups and every custom field.
+//! and every Codex type with its nested subtypes.
 
 use std::collections::BTreeSet;
 
@@ -118,12 +118,8 @@ impl Page {
         ));
 
         if codex_open {
-            let mut any_type = false;
-            for (id, ty) in p.entity_types() {
-                any_type = true;
-                self.push_codex_type(&mut rows, id, ty, p, codex_color, cx);
-            }
-            if !any_type {
+            let roots = p.entity_type_children(None);
+            if roots.is_empty() {
                 rows.push(
                     div()
                         .pl(px(28.))
@@ -133,6 +129,10 @@ impl Page {
                         .child("No Codex types yet.")
                         .into_any_element(),
                 );
+            } else {
+                for (id, ty) in roots {
+                    self.push_codex_type(&mut rows, id, ty, 1, p, codex_color, cx);
+                }
             }
         }
 
@@ -191,6 +191,7 @@ impl Page {
                 Some(badge),
                 LucideIcon::Folder.path(),
                 color,
+                true,
                 open,
                 selected,
                 Some(
@@ -232,6 +233,7 @@ impl Page {
             Some("prose"),
             LucideIcon::FileText.path(),
             color,
+            true,
             scene_open,
             scene_selected,
             Some(
@@ -258,45 +260,52 @@ impl Page {
         }
     }
 
+    #[expect(clippy::too_many_arguments, reason = "recursive Codex type tree builder")]
     fn push_codex_type(
         &self,
         rows: &mut Vec<AnyElement>,
         id: &longhand_core::Slug,
         ty: &longhand_core::entity::EntityType,
+        depth: usize,
         p: &Project,
         color: Hsla,
         cx: &Context<Self>,
     ) {
         let key = format!("codex:{id}");
-        let open = self.is_expanded(&key, true);
+        let children = p.entity_type_children(Some(id));
+        let has_children = !children.is_empty();
+        let open = has_children && self.is_expanded(&key, true);
         let selected = self.node == SchemaNode::CodexType(id.clone());
-        let icon_path = crate::assets::type_icon(ty.icon.as_deref());
-        let count = p.entities_of(id).len();
-        let badge = if count > 0 { Some(format!("{count}")) } else { None };
+        let icon_path = crate::assets::type_icon(p.entity_type_effective_icon(id));
+        let count = p.entities_in_subtree(id).len();
+        let badge = (count > 0).then(|| format!("{count}"));
         let id_add = id.clone();
-        let target_add = key.clone();
+        let add_selector = format!("tree-add-{key}");
         let key_toggle = key.clone();
         let id_sel = id.clone();
         rows.push(self.branch_row(
             &key,
             format!("schema-{key}"),
-            1,
+            depth,
             &ty.name,
             badge.as_deref(),
             icon_path,
             color,
+            has_children,
             open,
             selected,
             Some(
-                Button::new(SharedString::from(format!("tree-add-{key}")))
+                Button::new(SharedString::from(add_selector.clone()))
+                    .debug_selector(move || add_selector)
                     .ghost()
                     .xsmall()
                     .icon(IconName::Plus)
-                    .tooltip(format!("Add field to {}", ty.name))
+                    .tooltip(format!("Add subtype to {}", ty.name))
                     .on_click(cx.listener(move |this, _, w, cx| {
                         cx.stop_propagation();
-                        this.select_node(SchemaNode::CodexType(id_add.clone()), cx);
-                        this.edit(target_add.clone(), None, w, cx);
+                        if let Some(ws) = this.workspace.upgrade() {
+                            ws.update(cx, |ws, cx| ws.new_schema_subtype(Some(id_add.clone()), w, cx));
+                        }
                     })),
             ),
             cx.listener(move |this, _, _, cx| {
@@ -307,39 +316,9 @@ impl Page {
             cx,
         ));
         if open {
-            // Groups summary row — clicking opens Type details modal.
-            let theme = cx.theme();
-            let group_text = if ty.groups.is_empty() {
-                "Groups · none".to_owned()
-            } else {
-                let names: Vec<&str> = ty.groups.iter().map(|g| g.name.as_str()).collect();
-                format!("Groups · {}", names.join(", "))
-            };
-            let id_grp = id.clone();
-            rows.push(
-                h_flex()
-                    .id(SharedString::from(format!("tree-groups-{id}")))
-                    .debug_selector({
-                        let sel = format!("tree-groups-{id}");
-                        move || sel
-                    })
-                    .pl(px(40.))
-                    .pr_2()
-                    .py_0p5()
-                    .mx_1()
-                    .gap_1p5()
-                    .rounded_sm()
-                    .cursor_pointer()
-                    .hover(|row| row.bg(theme.list_hover))
-                    .child(div().text_xs().text_color(theme.muted_foreground).child("◦"))
-                    .child(div().flex_1().min_w_0().text_xs().text_color(theme.muted_foreground).truncate().child(group_text))
-                    .on_click(cx.listener(move |this, _, w, cx| {
-                        this.select_node(SchemaNode::CodexType(id_grp.clone()), cx);
-                        this.edit_details(w, cx);
-                    }))
-                    .into_any_element(),
-            );
-            self.push_fields(rows, &key, 2, SchemaNode::CodexType(id.clone()), p, cx);
+            for (child_id, child_ty) in children {
+                self.push_codex_type(rows, child_id, child_ty, depth + 1, p, color, cx);
+            }
         }
     }
 

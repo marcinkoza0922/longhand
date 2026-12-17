@@ -73,14 +73,14 @@ pub(super) const TOOLS: &[Tool] = &[
     Tool {
         name: "list_entities",
         title: "List entities",
-        description: "Entities in the Codex, grouped by type: id, name, aliases, group, provenance, summary, and \
-            whether it is stale (a scene it was based on changed since; see list_stale). Provenance `agent` means \
-            unreviewed agent work you may overwrite; `human` and `confirmed` records only get proposals.",
+        description: "Entities in the Codex, grouped by type: id, name, aliases, provenance, summary, and \
+            whether it is stale (a scene it was based on changed since; see list_stale). Passing a parent \
+            type includes its subtypes. Provenance `agent` means unreviewed agent work you may overwrite; \
+            `human` and `confirmed` records only get proposals.",
         read_only: true,
         properties: || {
             json!({
-                "type": { "type": "string", "description": "Only entities of this type id, e.g. `character`." },
-                "group": { "type": "string", "description": "With `type`: only entities in this group of it, by id, e.g. `main`." },
+                "type": { "type": "string", "description": "Only entities of this type id (or its subtypes), e.g. `character` or `character-main`." },
             })
         },
         required: &[],

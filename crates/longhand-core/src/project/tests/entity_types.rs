@@ -30,16 +30,16 @@ fn create_entity_type() {
     let keys: Vec<_> = ty.fields.iter().map(|f| (f.key.as_str(), f.kind)).collect();
     assert_eq!(keys, vec![("aliases", FieldKind::List), ("summary", FieldKind::Longtext)]);
     assert!(project.root().join("codex/ships").is_dir());
-    let names: Vec<_> = project.entity_types().map(|(_, t)| t.name.as_str()).collect();
+    let names: Vec<_> = project.entity_type_children(None).into_iter().map(|(_, t)| t.name.as_str()).collect();
     assert_eq!(names, vec!["Character", "Concept", "Faction", "Item", "Location", "Ship"]);
 
-    let again = project.create_entity_type("Ship").unwrap();
-    assert_eq!((again.as_str(), project.entity_type(&again).unwrap().plural.as_str()), ("ship-2", "ships-2"));
+    // Duplicate sibling name at top level is refused.
+    assert!(project.create_entity_type("Ship").unwrap_err().to_string().contains("already exists"));
     let city = project.create_entity_type("City").unwrap();
     assert_eq!(project.entity_type(&city).unwrap().plural.as_str(), "cities");
     let ty = project.create_entity_type("Type").unwrap();
     assert_eq!(project.entity_type(&ty).unwrap().plural.as_str(), "types-2", "codex/types is taken");
-    assert_eq!(project.create_entity_type("…").unwrap().as_str(), "type-2");
+    assert!(project.create_entity_type("…").is_err());
     assert!(project.create_entity_type(" ").is_err());
 
     let reopened = Project::open(project.root()).unwrap();
@@ -129,9 +129,10 @@ fn save_entity_type_validates() {
     let mut ty = base.clone();
     ty.name = " People ".into();
     ty.fields.push(FieldDef::new("eye_colour_2", FieldKind::Text));
-    project.save_entity_type(&id, ty).unwrap();
-    assert_eq!(project.entity_type(&id).unwrap().name, "People");
-    let names: Vec<_> = project.entity_types().map(|(_, t)| t.name.as_str()).collect();
+    let people_id = project.save_entity_type(&id, ty).unwrap();
+    assert_eq!(people_id, slug("people"));
+    assert_eq!(project.entity_type(&people_id).unwrap().name, "People");
+    let names: Vec<_> = project.entity_type_children(None).into_iter().map(|(_, t)| t.name.as_str()).collect();
     assert_eq!(names, vec!["Concept", "Faction", "Item", "Location", "People"]);
 }
 
@@ -211,10 +212,23 @@ fn delete_entity_type() {
 }
 
 #[test]
-fn groups_and_folders_are_checked() {
+fn subtypes_folders_and_sibling_uniqueness_are_checked() {
     let (_dir, mut project) = temp_project();
     let ty = project.create_entity_type("Calendar").unwrap();
     assert_eq!(project.entity_type(&ty).unwrap().plural.as_str(), "calendars-2", "codex/calendars is taken");
+
+    // Duplicate sibling names are refused at top level and under the same parent.
+    assert!(project.create_entity_type("character").unwrap_err().to_string().contains("already exists"));
+    assert!(
+        project
+            .create_entity_subtype(Some(&slug("character")), "Main")
+            .unwrap_err()
+            .to_string()
+            .contains("already exists")
+    );
+    // The same name under a different parent is allowed and gets its own derived ID.
+    let loc_main = project.create_entity_subtype(Some(&slug("location")), "Main").unwrap();
+    assert_eq!(loc_main, slug("location-main"));
 
     let character = slug("character");
     let before = project.entity_type(&character).unwrap().clone();
@@ -224,9 +238,46 @@ fn groups_and_folders_are_checked() {
         project.save_entity_type(&character, ty).unwrap_err().to_string()
     };
     assert!(refused(&|ty| ty.plural = slug("calendars")).contains("reserved"));
-    assert!(refused(&|ty| ty.groups[1].id = slug("main")).contains("more than once"));
-    assert!(refused(&|ty| ty.groups[0].name = " ".into()).contains("needs a name"));
-    assert!(refused(&|ty| ty.fields[0].key = "group".into()).contains("built in"));
+    assert!(refused(&|ty| ty.fields[0].key = "id".into()).contains("built in"));
+    assert!(refused(&|ty| ty.parent = Some(slug("character"))).contains("own parent"));
+    assert!(refused(&|ty| ty.parent = Some(slug("character-main"))).contains("own subtypes"));
+}
+
+#[test]
+fn subtypes_inherit_disable_add_fields_and_derive_ids_on_rename() {
+    let (_dir, mut project) = temp_project();
+    let main = slug("character-main");
+    // Inherits all 4 Character fields by default.
+    let inherited: Vec<String> = project.entity_type_effective_fields(&main).into_iter().map(|f| f.key).collect();
+    assert_eq!(inherited, ["aliases", "role", "born", "summary"]);
+
+    // Disable an inherited field and add a subtype-only field.
+    let mut main_ty = project.entity_type(&main).unwrap().clone();
+    main_ty.disabled_fields.push("born".into());
+    main_ty.fields.push(FieldDef::new("arc", FieldKind::Longtext));
+    project.save_entity_type(&main, main_ty.clone()).unwrap();
+    let effective: Vec<String> = project.entity_type_effective_fields(&main).into_iter().map(|f| f.key).collect();
+    assert_eq!(effective, ["aliases", "role", "summary", "arc"]);
+
+    // Adding an own field with the same key as an inherited field is refused.
+    let mut clash = main_ty.clone();
+    clash.fields.push(FieldDef::new("role", FieldKind::Text));
+    assert!(project.save_entity_type(&main, clash).unwrap_err().to_string().contains("inherited"));
+
+    // Create an entry of the subtype and rename the parent type: IDs cascade automatically.
+    let mara = project.create_entity(&main, "Mara Voss").unwrap();
+    let mut char_ty = project.entity_type(&slug("character")).unwrap().clone();
+    char_ty.name = "Person".into();
+    let new_parent = project.save_entity_type(&slug("character"), char_ty).unwrap();
+    assert_eq!(new_parent, slug("person"));
+
+    let reopened = Project::open(project.root()).unwrap();
+    assert!(reopened.entity_type(&slug("character")).is_none());
+    assert!(reopened.entity_type(&slug("character-main")).is_none());
+    assert!(reopened.entity_type(&slug("person-main")).is_some());
+    assert_eq!(reopened.entity(&mara).unwrap().meta().kind, slug("person-main"));
+    let members = reopened.entity_type(&slug("faction")).unwrap().fields.iter().find(|f| f.key == "members").unwrap();
+    assert_eq!(members.to, Some(slug("person")));
 }
 
 #[test]
@@ -297,7 +348,7 @@ fn deleting_codex_types_can_reassign_move_to_notes_or_delete_all_defaults() {
     let character = slug("character");
     let location = slug("location");
     let faction = slug("faction");
-    let mara = p.create_entity_in(&character, Some(&slug("main")), "Mara Voss").unwrap();
+    let mara = p.create_entity(&slug("character-main"), "Mara Voss").unwrap();
     let mut meta = p.entity(&mara).unwrap().meta().clone();
     meta.set_field("role", Some(json!("protagonist")));
     p.save_entity(meta, "Hero of the book.").unwrap();
@@ -305,17 +356,18 @@ fn deleting_codex_types_can_reassign_move_to_notes_or_delete_all_defaults() {
 
     let impact = p.type_deletion_impact(&character).unwrap();
     assert_eq!(impact.entries, 1);
+    assert_eq!(impact.subtypes.len(), 3);
     assert_eq!(impact.template_notes, 1);
     assert!(impact.ref_fields >= 1, "faction.members targets character");
 
-    // Reassign Character -> Location and delete default Character type.
+    // Reassign Character -> Location and delete default Character type (and its subtypes).
     let outcome = p.delete_entity_type_with(&character, DeleteTypeEntries::Reassign(location.clone())).unwrap();
     assert_eq!(outcome.reassigned, std::slice::from_ref(&mara));
     assert!(p.entity_type(&character).is_none());
+    assert!(p.entity_type(&slug("character-main")).is_none());
     let reopened = Project::open(p.root()).unwrap();
     let moved = reopened.entity(&mara).unwrap();
     assert_eq!(moved.meta().kind, location);
-    assert_eq!(moved.meta().group, None, "incompatible group cleared");
     assert_eq!(moved.meta().field("role"), Some(json!("protagonist")));
     assert_eq!(reopened.note(&note).unwrap().meta().unwrap().template, "location");
     let members = reopened.entity_type(&faction).unwrap().fields.iter().find(|f| f.key == "members").unwrap();

@@ -25,10 +25,9 @@ pub(super) const CODEX: &[Tool] = &[
         read_only: false,
         properties: || {
             json!({
-                "type": { "type": "string", "description": "The entity type id, e.g. `character`." },
+                "type": { "type": "string", "description": "The entity type or subtype id, e.g. `character` or `character-main`." },
                 "id": { "type": "string", "description": "The entity's id, to change an existing one. Omit to create: the id is made from the name." },
                 "name": { "type": "string", "description": "The entity's name. Required when creating." },
-                "group": { "type": "string", "description": "The id of one of the type's groups, e.g. `main` (list_entity_types shows them). Empty for none." },
                 "fields": { "type": "object", "additionalProperties": true, "description": "Type fields to set, by key, e.g. {\"aliases\": [\"Mara\", \"Miss Voss\"], \"role\": \"protagonist\"}. null removes a field." },
                 "prose": { "type": "string", "description": "The sheet's free Markdown prose: description, history, notes. Replaces the current prose." },
                 "sources": story::sources_schema(),
@@ -53,18 +52,11 @@ pub(super) const CODEX: &[Tool] = &[
                 "name": { "type": "string", "description": "Display name, e.g. \"Ship\". Required when creating." },
                 "plural": { "type": "string", "description": "The folder under codex/ for its sheets, e.g. `ships`. Defaults to the existing one, or the id made plural." },
                 "icon": { "type": "string", "description": "Optional icon name." },
-                "groups": {
+                "parent": { "type": "string", "description": "Optional parent type id when creating a subtype (e.g. `character`). Empty string clears it." },
+                "disabled_fields": {
                     "type": "array",
-                    "description": "Groups that entities of the type can be in, in order, e.g. main and minor characters. Omit to keep the existing ones.",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "id": { "type": "string", "description": "A slug, e.g. `main`." },
-                            "name": { "type": "string", "description": "Display name, e.g. \"Main\"." },
-                        },
-                        "required": ["id", "name"],
-                        "additionalProperties": false,
-                    },
+                    "items": { "type": "string" },
+                    "description": "Keys of inherited parent fields to disable on this subtype. Omit to keep existing ones.",
                 },
                 "fields": {
                     "type": "array",

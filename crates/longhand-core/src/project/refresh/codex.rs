@@ -106,7 +106,6 @@ impl Project {
                     id,
                     kind,
                     aliases: Vec::new(),
-                    group: None,
                     provenance: Default::default(),
                     source_hashes: Default::default(),
                     extra: Default::default(),
