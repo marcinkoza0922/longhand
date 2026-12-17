@@ -59,6 +59,11 @@ impl Project {
         self.findings.placed.values().filter(|f| f.finding().status.is_open()).count()
     }
 
+    /// Every finding in id order, without computing reading-order positions.
+    pub fn findings_by_id(&self) -> impl Iterator<Item = &PlacedFinding> {
+        self.findings.placed.values()
+    }
+
     /// Every scene's place in reading order, unplaced scenes last.
     fn scene_order(&self) -> HashMap<Slug, usize> {
         let unplaced = self.unplaced_scenes();

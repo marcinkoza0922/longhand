@@ -25,6 +25,12 @@ impl Workspace {
     }
 
     /// Open a document, show a type's schema, or select a group in the binder.
+    #[cfg(test)]
+    pub(crate) fn open_item_for_perf(&mut self, item: BinderRef, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_item(item, focus, window, cx);
+    }
+
+    /// Open a document, show a type's schema, or select a group in the binder.
     pub(super) fn open_item(&mut self, item: BinderRef, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         match item {
             BinderRef::Scene(id) => self.open_scene(id, focus, window, cx),
@@ -120,13 +126,24 @@ impl Workspace {
         let links = self.links(None);
         let annotations = self.project.annotations(&id);
         let checker = self.checker.clone();
+        let passes = self.pass_infos();
+        let active_pass = self.active_pass().map(|p| p.id.to_string());
+        let passages = self.project.scene_passages(&id);
+        let finding_cards = Rc::new(self.finding_cards(&passages));
+        let meta = self.pending_meta.get(&id).unwrap_or(scene.meta());
+        let title = meta.title.clone();
+        let chapter = self.project.structure.section_of(&id).map(|s| s.title.clone());
         let editor = cx.new(|cx| {
-            let mut editor = SceneEditor::new(scene.prose(), crate::editor::ProseKind::Formatted, window, cx);
-            editor.set_styles(&self.project.manifest.styles, cx);
-            editor.set_links(Some(links), cx);
-            editor.set_annotations(annotations, cx);
-            editor.set_checker(checker, cx);
-            editor
+            SceneEditor::new_with(scene.prose(), crate::editor::ProseKind::Formatted, window, cx, |editor, window, cx| {
+                editor.set_styles(&self.project.manifest.styles, cx);
+                editor.set_links(Some(links), cx);
+                editor.set_annotations(annotations, cx);
+                editor.set_revision_passes(passes, cx);
+                editor.set_revision_pass(active_pass, cx);
+                editor.set_findings(passages, finding_cards, cx);
+                editor.sync_title(&title, chapter.as_deref(), window, cx);
+                editor.set_checker(checker, cx);
+            })
         });
         let subscription = cx.subscribe_in(&editor, window, |this, editor, event: &SceneEditorEvent, window, cx| {
             if event.is_request() {
@@ -181,10 +198,9 @@ impl Workspace {
             this.draft_dialog(editor.clone(), event.0, window, cx);
         })
         .detach();
-        self.configure_revision(&editor, cx);
         self.restore_cursor(&target, &editor, window, cx);
         self.set_open(OpenDoc { target, doc: Doc::Scene(editor), _subscription: subscription }, cx);
-        self.sync_findings(cx);
+        self.story_doc.set_open_findings(self.project.open_findings(), cx);
         if focus {
             self.focus_open(window, cx);
         }

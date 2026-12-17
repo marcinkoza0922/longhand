@@ -480,12 +480,17 @@ impl Workspace {
     /// What the binder says beside the Findings group (how many are open)
     /// and beside the closed findings, by row id.
     fn finding_notes(&self) -> HashMap<SharedString, SharedString> {
-        let closed = (self.project.findings().into_iter())
-            .map(|placed| placed.finding())
-            .filter(|finding| !finding.status.is_open())
-            .map(|f| (BinderRef::Finding(f.id.clone()).id(), f.status.label().to_lowercase().into()));
-        let open = self.project.open_findings();
-        let group = (open > 0).then(|| (binder::FINDINGS.id(), format!("{open} open").into()));
-        closed.chain(group).collect()
+        let (mut notes, mut open) = (HashMap::new(), 0usize);
+        for finding in self.project.findings_by_id().map(|placed| placed.finding()) {
+            if finding.status.is_open() {
+                open += 1;
+            } else {
+                notes.insert(BinderRef::Finding(finding.id.clone()).id(), finding.status.label().to_lowercase().into());
+            }
+        }
+        if open > 0 {
+            notes.insert(binder::FINDINGS.id(), format!("{open} open").into());
+        }
+        notes
     }
 }

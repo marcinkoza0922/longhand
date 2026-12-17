@@ -90,6 +90,9 @@ impl SceneEditor {
     pub fn set_annotations(&mut self, annotations: SceneAnnotations, cx: &mut Context<Self>) {
         self.annotations.annotations = annotations;
         self.annotations.enabled = true;
+        if self.defer_sync {
+            return;
+        }
         self.refresh_annotations(cx);
     }
 

@@ -36,8 +36,10 @@ impl SceneEditor {
             self.sync_prose_edits(cx);
             self.state.update(cx, |state, cx| state.set_placeholder("Start writing…", window, cx));
         }
-        self.sync_spacing(cx);
-        cx.notify();
+        if !self.defer_sync {
+            self.sync_spacing(cx);
+            cx.notify();
+        }
     }
 
     fn on_title(&mut self, input: &Entity<InputState>, event: &InputEvent, window: &mut Window, cx: &mut Context<Self>) {

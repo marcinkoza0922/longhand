@@ -117,8 +117,13 @@ pub enum ConcealKind {
 /// Ranges to conceal, sorted and non-overlapping. None of them spans a line
 /// break, so each can be replaced by one inline element.
 pub fn concealed(text: &str) -> Vec<Concealed> {
-    let mut out: Vec<Concealed> = spans(text)
-        .into_iter()
+    concealed_from_spans(text, &spans(text))
+}
+
+/// Like [`concealed`], reusing styling spans already parsed from `text`.
+pub fn concealed_from_spans(text: &str, spans: &[Span]) -> Vec<Concealed> {
+    let mut out: Vec<Concealed> = spans
+        .iter()
         .filter_map(|span| {
             let kind = match span.kind {
                 SpanKind::Marker if text.get(span.range.clone()).is_some_and(|s| s.starts_with('>')) => {
@@ -137,16 +142,18 @@ pub fn concealed(text: &str) -> Vec<Concealed> {
                 | SpanKind::BlockQuote
                 | SpanKind::FootnoteDef => return None,
             };
-            Some(Concealed { range: span.range, kind })
+            Some(Concealed { range: span.range.clone(), kind })
         })
         .filter(|c| text.get(c.range.clone()).is_some_and(|s| !s.contains('\n')))
         .collect();
     // Office imports escape punctuation such as the asterisks in a
     // formula. Keep it literal on the page, with escapes in the buffer.
-    let mut chars = text.char_indices().peekable();
-    while let Some((at, c)) = chars.next() {
-        if c == '\\' && chars.next_if(|(_, next)| next.is_ascii_punctuation()).is_some() {
-            out.push(Concealed { range: at..at + 1, kind: ConcealKind::Marker });
+    if text.as_bytes().contains(&b'\\') {
+        let mut chars = text.char_indices().peekable();
+        while let Some((at, c)) = chars.next() {
+            if c == '\\' && chars.next_if(|(_, next)| next.is_ascii_punctuation()).is_some() {
+                out.push(Concealed { range: at..at + 1, kind: ConcealKind::Marker });
+            }
         }
     }
     out.sort_by_key(|c| c.range.start);

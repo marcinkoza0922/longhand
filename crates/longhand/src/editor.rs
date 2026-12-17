@@ -144,7 +144,11 @@ pub struct SceneEditor {
     kind: ProseKind,
     /// The text as of the last change, and what was derived from it.
     text: String,
+    spans: Vec<longhand_core::markdown::Span>,
     concealed: Vec<Concealed>,
+    /// True while [`Self::new_with`] is configuring initial state before the
+    /// first unified sync pass.
+    defer_sync: bool,
     words: usize,
     selection: Range<usize>,
     selection_words: usize,
@@ -193,7 +197,21 @@ impl EventEmitter<SceneEditorEvent> for SceneEditor {}
 
 impl SceneEditor {
     pub fn new(prose: &str, kind: ProseKind, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let prose = prose.to_owned();
+        Self::new_with(prose, kind, window, cx, |_, _, _| {})
+    }
+
+    /// Create an editor and apply initial configuration (`styles`, `links`,
+    /// `annotations`, `findings`, `revision`, `title`, `checker`) before
+    /// running the initial derived-state, decoration, token and spacing pass
+    /// once.
+    pub fn new_with(
+        prose: &str,
+        kind: ProseKind,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        configure: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>),
+    ) -> Self {
+        let prose_owned = prose.to_owned();
         let state = cx.new(|cx| {
             let mut state = EditorState::new(window, cx)
                 .line_number(false)
@@ -204,7 +222,7 @@ impl SceneEditor {
                 .active_line(false)
                 .soft_wrap(true)
                 .searchable(true)
-                .default_value(prose);
+                .default_value(prose_owned.clone());
             state.set_token_renderer(Some(render_token));
             state
         });
@@ -247,8 +265,10 @@ impl SceneEditor {
             toolbar_state: None,
             draft_size: Default::default(),
             kind,
-            text: String::new(),
+            text: prose_owned,
+            spans: Vec::new(),
             concealed: Vec::new(),
+            defer_sync: true,
             words: 0,
             selection: 0..0,
             selection_words: 0,
@@ -277,13 +297,20 @@ impl SceneEditor {
             autocorrect: autocorrect::Autocorrect::default(),
             _subscriptions: subscriptions,
         };
-        this.text_changed(cx);
+        configure(&mut this, window, cx);
+        this.defer_sync = false;
+        this.text_changed_inner(false, cx);
         this.sync_cursor_shape(cx);
         this
     }
 
     pub fn text(&self, cx: &App) -> String {
         self.state.read(cx).text().to_string()
+    }
+
+    /// Borrow the editor's current text without allocating a copy from the rope.
+    pub fn text_str(&self) -> &str {
+        &self.text
     }
 
     pub fn words(&self) -> usize {
@@ -327,11 +354,14 @@ impl SceneEditor {
         self.state.update(cx, |state, cx| {
             let text = state.text();
             let mut offset = offset.min(text.len());
-            let source = text.to_string();
-            while !source.is_char_boundary(offset) {
-                offset -= 1;
-            }
-            let position = longhand_core_position(&source, offset);
+            let position = if text.len() == self.text.len() {
+                offset = self.text.floor_char_boundary(offset);
+                longhand_core_position(&self.text, offset)
+            } else {
+                let source = text.to_string();
+                offset = source.floor_char_boundary(offset);
+                longhand_core_position(&source, offset)
+            };
             state.set_cursor_position(position, window, cx);
         });
     }

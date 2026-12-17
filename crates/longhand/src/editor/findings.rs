@@ -95,6 +95,9 @@ impl SceneEditor {
         let shown = matches!(self.shown_card(), Some(Target::Finding { .. }));
         self.findings.passages = passages;
         self.findings.cards = cards;
+        if self.defer_sync {
+            return;
+        }
         if shown {
             self.hide_card(cx);
         }

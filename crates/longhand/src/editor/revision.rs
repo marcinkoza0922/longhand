@@ -125,14 +125,20 @@ impl SceneEditor {
     pub fn set_revision_passes(&mut self, passes: Vec<PassInfo>, cx: &mut Context<Self>) {
         if self.revision.passes != passes {
             self.revision.passes = passes;
-            self.refresh_revision(cx);
+            if !self.defer_sync {
+                self.refresh_revision(cx);
+            }
         }
     }
 
     /// The pass edits are marked with from now on; `None` stops marking.
     pub fn set_revision_pass(&mut self, pass: Option<String>, cx: &mut Context<Self>) {
-        self.revision.active = pass;
-        cx.notify();
+        if self.revision.active != pass {
+            self.revision.active = pass;
+            if !self.defer_sync {
+                cx.notify();
+            }
+        }
     }
 
     fn refresh_revision(&mut self, cx: &mut Context<Self>) {

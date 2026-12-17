@@ -122,9 +122,15 @@ impl SceneEditor {
     }
 
     pub fn set_styles(&mut self, styles: &Styles, cx: &mut Context<Self>) {
+        if self.styles == *styles {
+            return;
+        }
         self.styles.clone_from(styles);
         self.resolved_runs.take();
         self.toolbar_state = None;
+        if self.defer_sync {
+            return;
+        }
         self.restyle(cx);
         self.sync_spacing(cx);
         cx.notify();

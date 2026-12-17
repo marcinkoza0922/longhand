@@ -200,6 +200,7 @@ pub fn reload(cx: &mut App) {
     cx.clear_key_bindings();
     cx.bind_keys(base);
     cx.bind_keys(bindings);
+    crate::keys::clear_cache(cx);
     cx.global_mut::<Keymaps>().problems = problems;
 }
 

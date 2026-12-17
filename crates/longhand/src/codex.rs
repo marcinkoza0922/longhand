@@ -37,6 +37,11 @@ impl Cards {
     pub fn new(cards: BTreeMap<Slug, EntityCard>, types: Types) -> Self {
         Self { cards: Rc::new(cards), types, calendars: Rc::default() }
     }
+
+    /// Cheap pointer-identity check for detecting unchanged Codex snapshots.
+    pub fn ptr_eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.cards, &other.cards) && Rc::ptr_eq(&self.calendars, &other.calendars)
+    }
 }
 
 impl Deref for Cards {

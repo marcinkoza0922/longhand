@@ -1,0 +1,371 @@
+//! Release-mode GPUI performance and memory benchmark harness (ignored test):
+//! `LONGHAND_PERF_PROJECT=/path/to/project cargo test --release -p longhand --lib perf_bench -- --ignored --nocapture`.
+#![expect(clippy::unwrap_used, reason = "benchmark harness; a panic is its failure report")]
+
+use std::env;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use gpui::{AppContext as _, Entity, HeadlessAppContext, px, size};
+use gpui_wgpu::CosmicTextSystem;
+use longhand_core::{Project, Slug, sample};
+
+use crate::app::{LonghandApp, WatchFiles};
+use crate::binder::{BinderRef, ManuscriptView, StoryView};
+use crate::ui_state::UiStateStore;
+use crate::workspace::Workspace;
+
+fn read_mem_mb() -> (f64, f64, f64, f64) {
+    let Ok(status) = std::fs::read_to_string("/proc/self/status") else {
+        return (0.0, 0.0, 0.0, 0.0);
+    };
+    let parse_kb = |prefix: &str| -> f64 {
+        status
+            .lines()
+            .find_map(|l| l.strip_prefix(prefix))
+            .and_then(|rest| rest.split_whitespace().next())
+            .and_then(|n| n.parse::<f64>().ok())
+            .unwrap_or(0.0)
+            / 1024.0
+    };
+    (parse_kb("VmRSS:"), parse_kb("RssAnon:"), parse_kb("RssFile:"), parse_kb("VmHWM:"))
+}
+
+fn print_mem(tag: &str) {
+    let (rss, anon, file, hwm) = read_mem_mb();
+    println!("  [MEM] {tag:<34} RSS={rss:6.1} MB (Anon={anon:6.1}, File={file:5.1}, HWM={hwm:6.1})");
+}
+
+fn ms(d: Duration) -> f64 {
+    d.as_secs_f64() * 1000.0
+}
+
+fn stats_ms(samples: &[Duration]) -> (f64, f64, f64) {
+    if samples.is_empty() {
+        return (0.0, 0.0, 0.0);
+    }
+    let mut vals: Vec<f64> = samples.iter().map(|d| ms(*d)).collect();
+    vals.sort_by(|a, b| a.total_cmp(b));
+    let avg = vals.iter().sum::<f64>() / (vals.len() as f64);
+    let p95_ix = ((vals.len() * 95) / 100).min(vals.len() - 1);
+    let p95 = vals.get(p95_ix).copied().unwrap_or(0.0);
+    let max = vals.last().copied().unwrap_or(0.0);
+    (avg, p95, max)
+}
+
+fn draw_frame(cx: &mut HeadlessAppContext, window: gpui::AnyWindowHandle) -> Duration {
+    let t0 = Instant::now();
+    cx.run_until_parked();
+    cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx)).unwrap();
+    t0.elapsed()
+}
+
+fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppContext) {
+    println!("\n================ {label} ================");
+    let t0 = Instant::now();
+    let project = Project::open(project_root).unwrap();
+    let open_dur = t0.elapsed();
+    let scene_ids: Vec<Slug> = project.structure.scenes().cloned().collect();
+    let longest_scene = project
+        .scenes()
+        .max_by_key(|(_, s)| s.prose().len())
+        .map(|(id, _)| id.clone())
+        .unwrap();
+    let normal_scene = scene_ids.first().cloned().unwrap();
+    println!(
+        "  Project::open:                    {:7.2} ms  (scenes={})",
+        ms(open_dur),
+        scene_ids.len()
+    );
+    print_mem("after Project::open");
+
+    let ws_slot: std::rc::Rc<std::cell::RefCell<Option<Entity<Workspace>>>> = Default::default();
+    let t0 = Instant::now();
+    let window = cx
+        .open_window(size(px(1280.), px(820.)), {
+            let ws_slot = ws_slot.clone();
+            move |window, cx| {
+                let ws = cx.new(|cx| Workspace::with_ui_state(project, UiStateStore::none(), window, cx));
+                *ws_slot.borrow_mut() = Some(ws.clone());
+                cx.new(|cx| gpui_kit::base::Root::new(ws, window, cx))
+            }
+        })
+        .unwrap();
+    let ws_new_dur = t0.elapsed();
+    let window: gpui::AnyWindowHandle = window.into();
+    let ws = ws_slot.borrow_mut().take().unwrap();
+    cx.update_window(window, |_, window, _| window.activate_window()).unwrap();
+
+    let first_draw = draw_frame(cx, window);
+    println!("  Workspace::new (open_window):     {:7.2} ms", ms(ws_new_dur));
+    println!("  Workspace first draw:             {:7.2} ms", ms(first_draw));
+    print_mem("after Workspace first draw");
+
+    // Open normal scene (if not already open, open second scene)
+    let second_scene = scene_ids.get(1).cloned().unwrap_or_else(|| normal_scene.clone());
+    let t0 = Instant::now();
+    cx.update_window(window, |_, window, cx| {
+        ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Scene(second_scene.clone()), true, window, cx));
+    })
+    .unwrap();
+    let open_normal_logic = t0.elapsed();
+    let open_normal_draw = draw_frame(cx, window);
+    println!(
+        "  Open normal scene (cold):         {:7.2} ms logic + {:7.2} ms draw = {:7.2} ms",
+        ms(open_normal_logic),
+        ms(open_normal_draw),
+        ms(open_normal_logic + open_normal_draw),
+    );
+
+    // Type 30 chars in normal scene
+    let mut type_normal = Vec::with_capacity(30);
+    for ch in "The tide came in very quickly.".chars() {
+        let key = if ch == ' ' { "space".to_owned() } else { ch.to_lowercase().to_string() };
+        let ks = gpui::Keystroke {
+            key,
+            key_char: Some(ch.to_string()),
+            modifiers: gpui::Modifiers { shift: ch.is_uppercase(), ..Default::default() },
+        };
+        let t0 = Instant::now();
+        cx.update_window(window, |_, window, cx| {
+            window.dispatch_keystroke(ks.clone(), cx);
+        })
+        .unwrap();
+        let _ = draw_frame(cx, window);
+        type_normal.push(t0.elapsed());
+    }
+    let (avg, p95, max) = stats_ms(&type_normal);
+    println!("  Type 30 chars (normal scene):     avg={avg:6.2} ms  p95={p95:6.2} ms  max={max:6.2} ms");
+
+    // Open longest scene (cold)
+    let t0 = Instant::now();
+    cx.update_window(window, |_, window, cx| {
+        ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Scene(longest_scene.clone()), true, window, cx));
+    })
+    .unwrap();
+    let open_long_logic = t0.elapsed();
+    let open_long_draw = draw_frame(cx, window);
+    println!(
+        "  Open longest scene (cold):        {:7.2} ms logic + {:7.2} ms draw = {:7.2} ms",
+        ms(open_long_logic),
+        ms(open_long_draw),
+        ms(open_long_logic + open_long_draw),
+    );
+    print_mem("after longest scene open");
+
+    // Type 30 chars in longest scene
+    let mut type_long_dispatch = Vec::with_capacity(30);
+    let mut type_long_park = Vec::with_capacity(30);
+    let mut type_long_draw = Vec::with_capacity(30);
+    let mut type_long = Vec::with_capacity(30);
+    for ch in "Rain hammered on the wet quay.".chars() {
+        let key = if ch == ' ' { "space".to_owned() } else { ch.to_lowercase().to_string() };
+        let ks = gpui::Keystroke {
+            key,
+            key_char: Some(ch.to_string()),
+            modifiers: gpui::Modifiers { shift: ch.is_uppercase(), ..Default::default() },
+        };
+        let t0 = Instant::now();
+        cx.update_window(window, |_, window, cx| {
+            window.dispatch_keystroke(ks.clone(), cx);
+        })
+        .unwrap();
+        let t1 = Instant::now();
+        cx.run_until_parked();
+        let t2 = Instant::now();
+        cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx)).unwrap();
+        let t3 = Instant::now();
+        type_long_dispatch.push(t1 - t0);
+        type_long_park.push(t2 - t1);
+        type_long_draw.push(t3 - t2);
+        type_long.push(t3 - t0);
+    }
+    let (avg, p95, max) = stats_ms(&type_long);
+    let (d_avg, _, _) = stats_ms(&type_long_dispatch);
+    let (p_avg, _, _) = stats_ms(&type_long_park);
+    let (r_avg, _, _) = stats_ms(&type_long_draw);
+    println!("  Type 30 chars (longest scene):    avg={avg:6.2} ms  p95={p95:6.2} ms  max={max:6.2} ms  (dispatch={d_avg:.2} park={p_avg:.2} draw={r_avg:.2})");
+
+    // Cursor movement 30x in longest scene
+    let mut move_long_dispatch = Vec::with_capacity(30);
+    let mut move_long_draw = Vec::with_capacity(30);
+    let mut move_long = Vec::with_capacity(30);
+    let left_ks = gpui::Keystroke::parse("left").unwrap();
+    for _ in 0..30 {
+        let t0 = Instant::now();
+        cx.update_window(window, |_, window, cx| {
+            window.dispatch_keystroke(left_ks.clone(), cx);
+        })
+        .unwrap();
+        let t1 = Instant::now();
+        cx.run_until_parked();
+        cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx)).unwrap();
+        let t2 = Instant::now();
+        move_long_dispatch.push(t1 - t0);
+        move_long_draw.push(t2 - t1);
+        move_long.push(t2 - t0);
+    }
+    let (avg, p95, max) = stats_ms(&move_long);
+    let (d_avg, _, _) = stats_ms(&move_long_dispatch);
+    let (r_avg, _, _) = stats_ms(&move_long_draw);
+    println!("  Cursor left 30x (longest scene):  avg={avg:6.2} ms  p95={p95:6.2} ms  max={max:6.2} ms  (dispatch={d_avg:.2} draw={r_avg:.2})");
+
+    // Resume normal scene (warm from `kept`)
+    let t0 = Instant::now();
+    cx.update_window(window, |_, window, cx| {
+        ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Scene(second_scene.clone()), true, window, cx));
+    })
+    .unwrap();
+    let resume_logic = t0.elapsed();
+    let resume_draw = draw_frame(cx, window);
+    println!(
+        "  Resume kept scene (warm):         {:7.2} ms logic + {:7.2} ms draw = {:7.2} ms",
+        ms(resume_logic),
+        ms(resume_draw),
+        ms(resume_logic + resume_draw),
+    );
+
+    // Switch through planning & story views
+    let views = [
+        ("Corkboard", BinderRef::Manuscript(ManuscriptView::Corkboard)),
+        ("Outline", BinderRef::Manuscript(ManuscriptView::Outline)),
+        ("Reading", BinderRef::Manuscript(ManuscriptView::Reading)),
+        ("Timeline", BinderRef::View(StoryView::Timeline)),
+        ("Knowledge", BinderRef::View(StoryView::Knowledge)),
+        ("Threads", BinderRef::View(StoryView::Threads)),
+        ("Findings", BinderRef::View(StoryView::Findings)),
+        ("Progress", BinderRef::View(StoryView::Progress)),
+    ];
+    for (name, target) in views {
+        let t0 = Instant::now();
+        cx.update_window(window, |_, window, cx| {
+            ws.update(cx, |ws, cx| ws.open_item_for_perf(target, true, window, cx));
+        })
+        .unwrap();
+        let logic = t0.elapsed();
+        let draw = draw_frame(cx, window);
+        println!("  View {name:<12}                 {:7.2} ms logic + {:7.2} ms draw = {:7.2} ms",
+            ms(logic), ms(draw), ms(logic + draw));
+    }
+    print_mem("after all views");
+
+    // Open 20 distinct scenes to populate `kept`
+    let count = scene_ids.len().min(20);
+    let t0 = Instant::now();
+    for sid in scene_ids.iter().take(count) {
+        cx.update_window(window, |_, window, cx| {
+            ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Scene(sid.clone()), true, window, cx));
+        })
+        .unwrap();
+        let _ = draw_frame(cx, window);
+    }
+    println!(
+        "  Open {count} scenes sequentially:      {:7.2} ms total ({:.2} ms/scene)",
+        ms(t0.elapsed()),
+        ms(t0.elapsed()) / (count as f64)
+    );
+    print_mem("after 20 scenes (kept full)");
+
+    // Clean single-frame typing & cursor movement (no `.clear(cx)` double-draw, no Harper wait)
+    cx.update_window(window, |_, window, cx| {
+        ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Scene(longest_scene.clone()), true, window, cx));
+    })
+    .unwrap();
+    cx.update_window(window, |_, window, cx| drop(window.draw(cx))).unwrap();
+    let mut real_type = Vec::with_capacity(30);
+    for ch in "Rain hammered on the wet quay.".chars() {
+        let key = if ch == ' ' { "space".to_owned() } else { ch.to_lowercase().to_string() };
+        let ks = gpui::Keystroke {
+            key,
+            key_char: Some(ch.to_string()),
+            modifiers: gpui::Modifiers { shift: ch.is_uppercase(), ..Default::default() },
+        };
+        let t0 = Instant::now();
+        cx.update_window(window, |_, window, cx| {
+            window.dispatch_keystroke(ks.clone(), cx);
+            drop(window.draw(cx));
+        })
+        .unwrap();
+        real_type.push(t0.elapsed());
+    }
+    let (avg, p95, max) = stats_ms(&real_type);
+    println!("  [Real 1-draw] Type 30x (longest): avg={avg:6.2} ms  p95={p95:6.2} ms  max={max:6.2} ms");
+    let mut real_move = Vec::with_capacity(30);
+    for _ in 0..30 {
+        let t0 = Instant::now();
+        cx.update_window(window, |_, window, cx| {
+            window.dispatch_keystroke(left_ks.clone(), cx);
+            drop(window.draw(cx));
+        })
+        .unwrap();
+        real_move.push(t0.elapsed());
+    }
+    let (avg, p95, max) = stats_ms(&real_move);
+    println!("  [Real 1-draw] Left 30x (longest): avg={avg:6.2} ms  p95={p95:6.2} ms  max={max:6.2} ms");
+
+    // Close window
+    cx.update_window(window, |_, window, _| window.remove_window()).unwrap();
+    cx.run_until_parked();
+    print_mem("after closing window");
+}
+
+#[test]
+#[ignore = "profiling benchmark; run with --release -- --ignored --nocapture"]
+fn profile_app() {
+    print_mem("process start");
+    let t0 = Instant::now();
+    let text = Arc::new(CosmicTextSystem::new("IBM Plex Sans"));
+    let text_dur = t0.elapsed();
+    println!("  CosmicTextSystem::new:            {:7.2} ms", ms(text_dur));
+
+    let t0 = Instant::now();
+    let renderer = gpui_kit::platform::current_headless_renderer;
+    let mut cx = HeadlessAppContext::with_platform(text, Arc::new(crate::assets::Assets), renderer);
+    cx.allow_parking();
+    let ctx_dur = t0.elapsed();
+    println!("  HeadlessAppContext::new:          {:7.2} ms", ms(ctx_dur));
+    print_mem("after platform init");
+
+    let t0 = Instant::now();
+    cx.update(gpui_kit::init);
+    let kit_dur = t0.elapsed();
+    let t0 = Instant::now();
+    cx.update(|cx| {
+        crate::app::init(cx);
+        cx.set_reduce_motion(true);
+        cx.remove_global::<WatchFiles>();
+    });
+    let app_init_dur = t0.elapsed();
+    println!("  gpui_kit::init:                   {:7.2} ms", ms(kit_dur));
+    println!("  app::init (fonts+theme+keys+menu):{:7.2} ms", ms(app_init_dur));
+    print_mem("after app::init");
+
+    // Welcome screen
+    let t0 = Instant::now();
+    let welcome_win = cx
+        .open_window(size(px(1280.), px(820.)), move |window, cx| {
+            let app = cx.new(|cx| LonghandApp::new(None, window, cx));
+            cx.new(|cx| gpui_kit::base::Root::new(app, window, cx))
+        })
+        .unwrap();
+    let welcome_new = t0.elapsed();
+    let welcome_win: gpui::AnyWindowHandle = welcome_win.into();
+    let welcome_draw = draw_frame(&mut cx, welcome_win);
+    println!("  Welcome window new:               {:7.2} ms", ms(welcome_new));
+    println!("  Welcome first draw:               {:7.2} ms", ms(welcome_draw));
+    print_mem("after Welcome screen");
+    cx.update_window(welcome_win, |_, window, _| window.remove_window()).unwrap();
+    cx.run_until_parked();
+
+    // Sample project
+    let tmp = tempfile::tempdir().unwrap();
+    let sample_dir = tmp.path().join("sample");
+    sample::create_with_problems(&sample_dir).unwrap();
+    run_project_bench("Sample Novel (Harbour)", &sample_dir, &mut cx);
+
+    // Optional large novel from env var
+    if let Some(path) = env::var_os("LONGHAND_PERF_PROJECT").map(PathBuf::from) {
+        run_project_bench("Large Novel", &path, &mut cx);
+    }
+}

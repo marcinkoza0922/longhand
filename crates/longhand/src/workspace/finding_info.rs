@@ -27,15 +27,16 @@ impl Workspace {
         self.story_doc.set_open_findings(open, cx);
         let (Some(editor), Some(id)) = (self.annotated_editor(), self.open_scene_id().cloned()) else { return };
         let mut passages = self.project.scene_passages(&id);
-        let text = editor.read(cx).text(cx);
+        let editor_ref = editor.read(cx);
+        let text = editor_ref.text_str();
         if self.project.scene(&id).is_some_and(|scene| scene.prose() != text) {
             for passage in &mut passages {
-                let live = editor.read(cx).finding_passages().iter().find(|p| p.is_same(passage));
+                let live = editor_ref.finding_passages().iter().find(|p| p.is_same(passage));
                 passage.range = match live {
                     Some(live) => live.range.clone(),
                     None => (self.project.finding(&passage.finding))
                         .and_then(|f| f.finding().passages.get(passage.passage))
-                        .and_then(|p| p.locate(&text)),
+                        .and_then(|p| p.locate(text)),
                 };
             }
         }
@@ -46,7 +47,7 @@ impl Workspace {
     }
 
     /// What the cards over the open findings among these passages say.
-    fn finding_cards(&self, passages: &[ScenePassage]) -> BTreeMap<Slug, FindingCard> {
+    pub(super) fn finding_cards(&self, passages: &[ScenePassage]) -> BTreeMap<Slug, FindingCard> {
         let findings = passages.iter().filter_map(|p| self.project.finding(&p.finding));
         (findings.map(PlacedFinding::finding).filter(|f| f.status.is_open()))
             .map(|finding| {
