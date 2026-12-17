@@ -31,7 +31,7 @@ impl Page {
             LucideIcon::BookOpen.path(),
             project_color,
             project_open,
-            self.node == SchemaNode::Project && self.editing.is_none(),
+            self.node == SchemaNode::Project,
             Some(
                 Button::new("tree-add-top-level")
                     .ghost()
@@ -61,7 +61,7 @@ impl Page {
                     && missing.insert(f.target.clone())
                 {
                     let target = f.target.clone();
-                    let selected = self.node == SchemaNode::MissingLevel(target.clone()) && self.editing.is_none();
+                    let selected = self.node == SchemaNode::MissingLevel(target.clone());
                     let label = format!("Missing {target}");
                     let t_click = target.clone();
                     rows.push(
@@ -99,7 +99,7 @@ impl Page {
             LucideIcon::Library.path(),
             codex_color,
             codex_open,
-            self.node == SchemaNode::Codex && self.editing.is_none(),
+            self.node == SchemaNode::Codex,
             Some(
                 Button::new("schema-new")
                     .debug_selector(|| "schema-new".into())
@@ -164,7 +164,7 @@ impl Page {
             let depth = ix + 1;
             let key = format!("level:{}", level.id);
             let open = self.is_expanded(&key, false);
-            let selected = self.node == SchemaNode::Level(level.id.clone()) && self.editing.is_none();
+            let selected = self.node == SchemaNode::Level(level.id.clone());
             let name = self.live_level_name(&level.id, &level.name, cx);
             let badge = if level.role.is_some() {
                 "book"
@@ -223,7 +223,7 @@ impl Page {
         // Scene leaf nested below the lowest level.
         let scene_depth = levels.count() + 1;
         let scene_open = self.is_expanded("scene", false);
-        let scene_selected = self.node == SchemaNode::Scene && self.editing.is_none();
+        let scene_selected = self.node == SchemaNode::Scene;
         rows.push(self.branch_row(
             "scene",
             "schema-scene".into(),
@@ -269,9 +269,8 @@ impl Page {
     ) {
         let key = format!("codex:{id}");
         let open = self.is_expanded(&key, true);
-        let selected = self.node == SchemaNode::CodexType(id.clone()) && self.editing.is_none() && self.details.is_none();
-        let (name, _plural, icon, groups) = self.live_type_snapshot(id, ty, cx);
-        let icon_path = crate::assets::type_icon(icon.as_deref());
+        let selected = self.node == SchemaNode::CodexType(id.clone());
+        let icon_path = crate::assets::type_icon(ty.icon.as_deref());
         let count = p.entities_of(id).len();
         let badge = if count > 0 { Some(format!("{count}")) } else { None };
         let id_add = id.clone();
@@ -282,7 +281,7 @@ impl Page {
             &key,
             format!("schema-{key}"),
             1,
-            &name,
+            &ty.name,
             badge.as_deref(),
             icon_path,
             color,
@@ -293,7 +292,7 @@ impl Page {
                     .ghost()
                     .xsmall()
                     .icon(IconName::Plus)
-                    .tooltip(format!("Add field to {name}"))
+                    .tooltip(format!("Add field to {}", ty.name))
                     .on_click(cx.listener(move |this, _, w, cx| {
                         cx.stop_propagation();
                         this.select_node(SchemaNode::CodexType(id_add.clone()), cx);
@@ -308,18 +307,22 @@ impl Page {
             cx,
         ));
         if open {
-            // Groups summary row — clicking opens Type details.
+            // Groups summary row — clicking opens Type details modal.
             let theme = cx.theme();
-            let details_active = self.details.as_ref().is_some_and(|(d, _, _, _)| d == id);
-            let group_text = if groups.is_empty() {
+            let group_text = if ty.groups.is_empty() {
                 "Groups · none".to_owned()
             } else {
-                format!("Groups · {}", groups.join(", "))
+                let names: Vec<&str> = ty.groups.iter().map(|g| g.name.as_str()).collect();
+                format!("Groups · {}", names.join(", "))
             };
             let id_grp = id.clone();
             rows.push(
                 h_flex()
                     .id(SharedString::from(format!("tree-groups-{id}")))
+                    .debug_selector({
+                        let sel = format!("tree-groups-{id}");
+                        move || sel
+                    })
                     .pl(px(40.))
                     .pr_2()
                     .py_0p5()
@@ -327,7 +330,6 @@ impl Page {
                     .gap_1p5()
                     .rounded_sm()
                     .cursor_pointer()
-                    .when(details_active, |row| row.bg(theme.list_active).font_semibold())
                     .hover(|row| row.bg(theme.list_hover))
                     .child(div().text_xs().text_color(theme.muted_foreground).child("◦"))
                     .child(div().flex_1().min_w_0().text_xs().text_color(theme.muted_foreground).truncate().child(group_text))
@@ -354,51 +356,18 @@ impl Page {
         let indent = depth_px(12., depth, 14.);
         let defs = self.definitions_for(target, p);
         for field in defs {
-            let active_edit = self
-                .editing
-                .as_ref()
-                .filter(|e| e.target == target && e.original.as_ref() == Some(&field));
-            let (label, kind_label) = match active_edit {
-                Some(edit) => {
-                    let typed = edit.name.read(cx).value().trim().to_owned();
-                    let name = if typed.is_empty() { field.name.clone() } else { typed };
-                    (name, edit.kind(cx).label())
-                }
-                None => (field.name.clone(), field.kind.label()),
-            };
-            let selected = active_edit.is_some();
             let owner_c = owner.clone();
             let target_c = target.to_owned();
             let field_c = field.clone();
             rows.push(self.field_row(
                 &format!("tree-field-{target}-{}", field.key),
                 indent,
-                &label,
-                kind_label,
-                selected,
-                false,
+                &field.name,
+                field.kind.label(),
                 cx.listener(move |this, _, w, cx| {
                     this.select_node(owner_c.clone(), cx);
                     this.edit(target_c.clone(), Some(field_c.clone()), w, cx);
                 }),
-                theme,
-            ));
-        }
-        // Live preview row when adding a brand new field on this target.
-        if let Some(edit) = &self.editing
-            && edit.target == target
-            && edit.original.is_none()
-        {
-            let typed = edit.name.read(cx).value().trim().to_owned();
-            let label = if typed.is_empty() { "New field".to_owned() } else { typed };
-            rows.push(self.field_row(
-                &format!("tree-field-{target}-new"),
-                indent,
-                &label,
-                edit.kind(cx).label(),
-                true,
-                true,
-                |_, _, _| {},
                 theme,
             ));
         }

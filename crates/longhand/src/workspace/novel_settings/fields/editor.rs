@@ -1,141 +1,137 @@
-//! Field list, field editor form, reordering and impact-reviewed removal.
+//! Modal field dialog wiring, saving and impact-reviewed field changes/removal.
+
+use std::cell::Cell;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::select::{Select, SelectEvent};
-use gpui_kit::component::{
-    ActiveTheme as _, Selectable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex,
-};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter, DialogId};
+use gpui_kit::component::select::Select;
+use gpui_kit::component::{Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::*;
-use longhand_core::fields::{Field, FieldKind};
+use longhand_core::fields::Field;
 use longhand_core::project::FieldCopies;
-use longhand_core::{Project, Slug};
 
-use super::{Page, preview};
-use crate::sheet::{Choice, ChoiceState, choice_state, form_row};
+use super::Page;
+use super::field_dialog::FieldEditor;
+use crate::sheet::{Choice, choice_state};
 
-pub(super) struct Edit {
-    pub(super) original: Option<Field>,
-    pub(super) target: String,
-    kind: Entity<ChoiceState>,
-    pub(super) name: Entity<InputState>,
-    key: Entity<InputState>,
-    help: Entity<InputState>,
-    options: Entity<InputState>,
-    min: Entity<InputState>,
-    max: Entity<InputState>,
-    codex: Entity<ChoiceState>,
-    level: Entity<ChoiceState>,
-    multiple: bool,
-    sample: Entity<InputState>,
-}
-
-impl Edit {
-    pub(super) fn kind(&self, cx: &App) -> FieldKind {
-        let label = self.kind.read(cx).selected_value().and_then(Option::as_deref);
-        FieldKind::ALL.into_iter().find(|k| Some(k.label()) == label).unwrap_or(FieldKind::Text)
-    }
-
-    pub(super) fn value(&self, cx: &App) -> Result<Field, String> {
-        let kind = self.kind(cx);
-        let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_owned();
-        let name = text(&self.name);
-        let mut key = text(&self.key);
-        if key.is_empty() {
-            key = Slug::from_title(&name).map(|s| s.as_str().replace('-', "_")).unwrap_or_default();
-        }
-        let mut field = Field::new(&self.target, key, name, kind);
-        if let Some(old) = &self.original {
-            field.extra.clone_from(&old.extra);
-        }
-        field.help = text(&self.help);
-        field.multiple = self.multiple && kind.supports_multiple();
-        if kind == FieldKind::Enum {
-            field.options = text(&self.options)
-                .split(',')
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(str::to_owned)
-                .collect();
-        }
-        if kind == FieldKind::Number {
-            let bound = |s: String| {
-                (!s.is_empty())
-                    .then(|| s.parse::<f64>())
-                    .transpose()
-                    .map_err(|_| format!("“{s}” isn't a number"))
-            };
-            field.min = bound(text(&self.min))?;
-            field.max = bound(text(&self.max))?;
-        }
-        if matches!(kind, FieldKind::Section | FieldKind::Ref) {
-            let choice = if kind == FieldKind::Ref { &self.codex } else { &self.level };
-            field.to = choice.read(cx).selected_value().cloned().flatten().and_then(|id| Slug::new(id).ok());
-        }
-        Ok(field)
-    }
-
-    /// Best-effort draft field for live previews while typing (never fails).
-    fn draft_for_preview(&self, cx: &App) -> Field {
-        self.value(cx).unwrap_or_else(|_| {
-            let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_owned();
-            let name = text(&self.name);
-            let mut f = Field::new(&self.target, text(&self.key), name, self.kind(cx));
-            f.help = text(&self.help);
-            f.multiple = self.multiple && f.kind.supports_multiple();
-            f
-        })
-    }
+pub(super) enum ChangeOutcome {
+    Applied,
+    Confirming,
 }
 
 impl Page {
     pub(super) fn edit(&mut self, target: String, original: Option<Field>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(ws) = self.workspace.upgrade() else { return };
-        let p = &ws.read(cx).project;
-        let mut types = vec![Choice::new("Any entry", None)];
-        types.extend(p.entity_types().map(|(id, t)| Choice::new(t.name.clone(), Some(id.to_string()))));
-        let mut levels = vec![Choice::new("Any section", None)];
-        levels.extend(p.levels().iter().map(|l| Choice::new(l.name.clone(), Some(l.id.to_string()))));
-        let f = original.clone().unwrap_or_else(|| Field::new(&target, "", "", FieldKind::Text));
-        if let Some(to) = &f.to {
-            let choices = if f.kind == FieldKind::Section { &mut levels } else { &mut types };
-            if !choices.iter().any(|c| c.value.as_deref() == Some(to.as_str())) {
-                choices.push(Choice::new(format!("{to} (missing)"), Some(to.to_string())));
-            }
-        }
-        let selected = |kind| (kind == f.kind).then(|| f.to.as_ref().map(Slug::to_string)).flatten();
-        let kinds = FieldKind::ALL.map(|k| Choice::new(k.label(), Some(k.label().into()))).to_vec();
-        let kind = choice_state(kinds, Some(f.kind.label().into()), window, cx);
-        let codex = choice_state(types, selected(FieldKind::Ref), window, cx);
-        let level = choice_state(levels, selected(FieldKind::Section), window, cx);
-        for choice in [&kind, &codex, &level] {
-            cx.subscribe(choice, |_, _, _: &SelectEvent<Vec<Choice>>, cx| cx.notify()).detach();
-        }
-        let mut input = |initial: String, placeholder| {
-            let input = cx.new(|cx| InputState::new(window, cx).default_value(initial).placeholder(placeholder));
-            cx.subscribe(&input, |_, _, _: &InputEvent, cx| cx.notify()).detach();
-            input
+        let (parent_title, types, levels) = {
+            let p = &ws.read(cx).project;
+            let parent_title = self.target_title(&target, p);
+            let mut types = vec![Choice::new("Any entry", None)];
+            types.extend(p.entity_types().map(|(id, t)| Choice::new(t.name.clone(), Some(id.to_string()))));
+            let mut levels = vec![Choice::new("Any section", None)];
+            levels.extend(p.levels().iter().map(|l| Choice::new(l.name.clone(), Some(l.id.to_string()))));
+            (parent_title, types, levels)
         };
-        let name = input(f.name, "Field name");
-        self.editing = Some(Edit {
-            original,
-            target,
-            kind,
-            codex,
-            level,
-            multiple: f.multiple,
-            name: name.clone(),
-            key: input(f.key, "Leave empty to use the name"),
-            help: input(f.help, "Optional instructions"),
-            options: input(f.options.join(", "), "Separate choices with commas"),
-            min: input(f.min.map(|v| v.to_string()).unwrap_or_default(), "Minimum"),
-            max: input(f.max.map(|v| v.to_string()).unwrap_or_default(), "Maximum"),
-            sample: input(String::new(), "Try an answer here"),
+        let title = if original.is_some() {
+            format!("Edit field — {parent_title}")
+        } else {
+            format!("New field — {parent_title}")
+        };
+        let editor = cx.new(|cx| {
+            FieldEditor::new(self.workspace.clone(), target, original.clone(), types, levels, window, cx)
         });
-        self.details = None;
+        let editor_for_dialog = editor.clone();
+        let page = cx.entity().downgrade();
+        let first = Cell::new(true);
         self.error = None;
-        name.focus_handle(cx).focus(window, cx);
+        let dialog_id = window.open_dialog(cx, move |dialog, window, cx| {
+            let editor = editor_for_dialog.clone();
+            if first.replace(false) {
+                editor.update(cx, |ed, cx| ed.focus(window, cx));
+            }
+            let max_h = (window.viewport_size().height * 0.72).min(px(560.));
+            let (page_ok, editor_ok) = (page.clone(), editor.clone());
+            let mut footer = DialogFooter::new();
+            if let Some(orig) = original.clone() {
+                let (page_rm, editor_rm) = (page.clone(), editor.clone());
+                footer = footer
+                    .child(
+                        Button::new("remove-editing-field")
+                            .debug_selector(|| "remove-editing-field".into())
+                            .outline()
+                            .label("Remove…")
+                            .on_click(move |_, window, cx| {
+                                let dialog_id = editor_rm.read(cx).dialog;
+                                let weak_editor = editor_rm.downgrade();
+                                let res = page_rm.update(cx, |page, cx| {
+                                    page.change(Some(orig.clone()), None, dialog_id, Some(weak_editor), window, cx)
+                                });
+                                match res {
+                                    Ok(Ok(ChangeOutcome::Applied)) => {
+                                        if let Some(id) = dialog_id {
+                                            window.close_dialog_by_id(id, cx);
+                                        }
+                                    }
+                                    Ok(Ok(ChangeOutcome::Confirming)) | Err(_) => {}
+                                    Ok(Err(e)) => editor_rm.update(cx, |ed, cx| ed.set_error(Some(e), cx)),
+                                }
+                            }),
+                    )
+                    .child(div().flex_1());
+            }
+            footer = footer
+                .child(
+                    DialogClose::new()
+                        .trigger(|button| button.debug_selector(|| "cancel-field".into()).label("Cancel")),
+                )
+                .child(
+                    DialogAction::new().child(
+                        Button::new("save-field")
+                            .debug_selector(|| "save-field".into())
+                            .primary()
+                            .label("Save field"),
+                    ),
+                );
+            dialog
+                .title(title.clone())
+                .w(px(520.))
+                .child(
+                    div()
+                        .id("field-editor-scroll")
+                        .debug_selector(|| "field-editor-modal".into())
+                        .max_h(max_h)
+                        .overflow_y_scroll()
+                        .child(editor.clone()),
+                )
+                .footer(footer)
+                .on_ok(move |_, window, cx| {
+                    let (orig, parsed, dialog_id) =
+                        editor_ok.read_with(cx, |ed, cx| (ed.original.clone(), ed.value(cx), ed.dialog));
+                    let field = match parsed {
+                        Ok(field) => field,
+                        Err(e) => {
+                            editor_ok.update(cx, |ed, cx| ed.set_error(Some(e), cx));
+                            return false;
+                        }
+                    };
+                    let weak_editor = editor_ok.downgrade();
+                    match page_ok.update(cx, |page, cx| {
+                        page.change(orig, Some(field), dialog_id, Some(weak_editor), window, cx)
+                    }) {
+                        Ok(Ok(ChangeOutcome::Applied)) => true,
+                        Ok(Ok(ChangeOutcome::Confirming)) => false,
+                        Ok(Err(e)) => {
+                            editor_ok.update(cx, |ed, cx| ed.set_error(Some(e), cx));
+                            false
+                        }
+                        Err(_) => true,
+                    }
+                })
+        });
+        editor.update(cx, |ed, _| ed.dialog = Some(dialog_id));
+    }
+
+    pub(super) fn remove_field(&mut self, field: Field, window: &mut Window, cx: &mut Context<Self>) {
+        self.error = self.change(Some(field), None, None, None, window, cx).err();
         cx.notify();
     }
 
@@ -148,65 +144,72 @@ impl Page {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(ws) = self.workspace.upgrade() else { return };
-        self.error = ws
-            .update(cx, |ws, cx| {
-                ws.save_both(cx)?;
-                if self.definitions(&ws.project) != before {
-                    return Err("The fields changed. Reopen this page and try again.".to_owned());
-                }
-                if checkpoint && !ws.commit_first("The fields weren't changed", cx) {
-                    return Err("Could not save the previous fields in History.".into());
-                }
-                if let Some(copies) = copies {
-                    ws.project.copy_field_answers(copies).map_err(|e| e.to_string())?;
-                }
-                if let Some(id) = self.codex_id() {
-                    let mut ty = ws.project.entity_type(&id).ok_or("This type was removed.")?.clone();
-                    ty.fields = fields
-                        .into_iter()
-                        .map(|field| {
-                            // Preserve explicit names even when they match the default label.
-                            if let Some(def) = ty.fields.iter().find(|d| d.key == field.key)
-                                && def.field(&field.target) == field
-                            {
-                                return def.clone();
-                            }
-                            field.into()
-                        })
-                        .collect();
-                    ws.save_schema(&id, ty, window, cx)?;
-                } else {
-                    ws.project.set_fields(fields).map_err(|e| e.to_string())?;
-                    ws.structure_changed(cx);
-                    ws.refresh_planning(cx);
-                    ws.search_changed(cx);
-                }
-                if checkpoint {
-                    ws.commit(Some("Change schema fields".into()), cx);
-                }
-                Ok(())
-            })
-            .err();
-        if self.error.is_none() {
-            self.editing = None;
-        }
+        self.error = self.apply_result(before, fields, checkpoint, copies, window, cx).err();
         cx.notify();
     }
 
-    fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(edit) = &self.editing else { return };
-        match edit.value(cx) {
-            Ok(field) => self.change(edit.original.clone(), Some(field), window, cx),
-            Err(e) => {
-                self.error = Some(e);
-                cx.notify();
+    fn apply_result(
+        &mut self,
+        before: &[Field],
+        fields: Vec<Field>,
+        checkpoint: bool,
+        copies: Option<&FieldCopies>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        let ws = self.workspace.upgrade().ok_or("Project closed.")?;
+        ws.update(cx, |ws, cx| {
+            ws.save_both(cx)?;
+            if self.definitions(&ws.project) != before {
+                return Err("The fields changed. Reopen this page and try again.".to_owned());
             }
-        }
+            if checkpoint && !ws.commit_first("The fields weren't changed", cx) {
+                return Err("Could not save the previous fields in History.".into());
+            }
+            if let Some(copies) = copies {
+                ws.project.copy_field_answers(copies).map_err(|e| e.to_string())?;
+            }
+            if let Some(id) = self.codex_id() {
+                let mut ty = ws.project.entity_type(&id).ok_or("This type was removed.")?.clone();
+                ty.fields = fields
+                    .into_iter()
+                    .map(|field| {
+                        // Preserve explicit names even when they match the default label.
+                        if let Some(def) = ty.fields.iter().find(|d| d.key == field.key)
+                            && def.field(&field.target) == field
+                        {
+                            return def.clone();
+                        }
+                        field.into()
+                    })
+                    .collect();
+                ws.save_schema(&id, ty, window, cx)?;
+            } else {
+                ws.project.set_fields(fields).map_err(|e| e.to_string())?;
+                ws.structure_changed(cx);
+                ws.refresh_planning(cx);
+                ws.search_changed(cx);
+            }
+            if checkpoint {
+                ws.commit(Some("Change schema fields".into()), cx);
+            }
+            Ok(())
+        })?;
+        self.error = None;
+        cx.notify();
+        Ok(())
     }
 
-    pub(super) fn change(&mut self, old: Option<Field>, next: Option<Field>, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(ws) = self.workspace.upgrade() else { return };
+    pub(super) fn change(
+        &mut self,
+        old: Option<Field>,
+        next: Option<Field>,
+        modal: Option<DialogId>,
+        editor: Option<WeakEntity<FieldEditor>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<ChangeOutcome, String> {
+        let ws = self.workspace.upgrade().ok_or("Project closed.")?;
         let p = &ws.read(cx).project;
         let before = self.definitions(p);
         let mut fields = before.clone();
@@ -215,20 +218,15 @@ impl Page {
                 Some(id) => field.check_settings(p, Some(&id)),
                 None => field.check_definition(p),
             };
-            if let Err(e) = checked {
-                self.error = Some(e.to_string());
-                cx.notify();
-                return;
-            }
+            checked.map_err(|e| e.to_string())?;
         }
         let Some(old) = old else {
             fields.extend(next);
-            return self.apply(&before, fields, false, None, window, cx);
+            self.apply_result(&before, fields, false, None, window, cx)?;
+            return Ok(ChangeOutcome::Applied);
         };
         let Some(i) = fields.iter().position(|f| f == &old) else {
-            self.error = Some("This field has changed. Cancel and reopen it.".into());
-            cx.notify();
-            return;
+            return Err("This field has changed. Cancel and reopen it.".into());
         };
         let removal = next.is_none();
         let review = next.as_ref().is_none_or(|f| {
@@ -248,7 +246,8 @@ impl Page {
         let field_id = crate::manuscript::model::custom::id(&old);
         let filtered = ws.read(cx).planning.filters.custom.contains_key(&field_id);
         if !review || (uses.is_empty() && views.is_empty() && !removal && !filtered) {
-            return self.apply(&before, fields, false, None, window, cx);
+            self.apply_result(&before, fields, false, None, window, cx)?;
+            return Ok(ChangeOutcome::Applied);
         }
         let action = if removal { "Remove" } else { "Change" };
         let title = format!("{action} “{}”?", old.name);
@@ -288,7 +287,7 @@ impl Page {
         let this = cx.entity().downgrade();
         window.open_alert_dialog(cx, move |alert, _, _| {
             let (this, before, fields) = (this.clone(), before.clone(), fields.clone());
-            let (copies, destination) = (copies.clone(), destination.clone());
+            let (copies, destination, editor) = (copies.clone(), destination.clone(), editor.clone());
             alert
                 .confirm()
                 .title(title.clone())
@@ -305,160 +304,27 @@ impl Page {
                         .and_then(|state| state.read(cx).selected_value())
                         .and_then(Option::as_ref);
                     let plan = key.and_then(|key| copies.iter().find(|c| c.destination().key == *key));
-                    this.update(cx, |this, cx| this.apply(&before, fields.clone(), true, plan, window, cx)).ok();
+                    let result = this.update(cx, |this, cx| {
+                        this.apply_result(&before, fields.clone(), true, plan, window, cx)
+                    });
+                    match result {
+                        Ok(Ok(())) => {
+                            if let Some(id) = modal {
+                                window.close_dialog_by_id(id, cx);
+                            }
+                        }
+                        Ok(Err(e)) => {
+                            if let Some(ed) = editor.as_ref().and_then(WeakEntity::upgrade) {
+                                ed.update(cx, |ed, cx| ed.set_error(Some(e), cx));
+                            } else {
+                                this.update(cx, |this, cx| this.set_error(Some(e), cx)).ok();
+                            }
+                        }
+                        Err(_) => {}
+                    }
                     true
                 })
         });
-    }
-
-    pub(super) fn render_field_editor(&self, edit: &Edit, p: &Project, cx: &Context<Self>) -> Div {
-        let kind = edit.kind(cx);
-        let parent_title = self.target_title(&edit.target, p);
-        let row = |label, input| form_row(label, cx).child(Input::new(input).small());
-        let heading = h_flex()
-            .gap_2()
-            .items_center()
-            .child(
-                Button::new("field-back")
-                    .xsmall()
-                    .ghost()
-                    .label(format!("← {parent_title}"))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.editing = None;
-                        this.error = None;
-                        cx.notify();
-                    })),
-            )
-            .child(div().text_sm().font_semibold().child(if edit.original.is_some() {
-                "Edit field"
-            } else {
-                "New field"
-            }));
-
-        let mut form = v_flex()
-            .gap_2()
-            .child(row("Name", &edit.name))
-            .child(form_row("Key", cx).child(Input::new(&edit.key).small().disabled(edit.original.is_some())))
-            .child(form_row("Kind", cx).child(Select::new(&edit.kind).small()))
-            .child(row("Help", &edit.help));
-        match kind {
-            FieldKind::Number => form = form.child(row("Minimum", &edit.min)).child(row("Maximum", &edit.max)),
-            FieldKind::Enum => form = form.child(row("Choices", &edit.options)),
-            FieldKind::Ref => form = form.child(form_row("Type", cx).child(Select::new(&edit.codex).small())),
-            FieldKind::Section => form = form.child(form_row("Level", cx).child(Select::new(&edit.level).small())),
-            FieldKind::Text
-            | FieldKind::Longtext
-            | FieldKind::List
-            | FieldKind::Date
-            | FieldKind::Bool
-            | FieldKind::Scene => {}
-        }
-        form = form.when(kind.supports_multiple(), |form| {
-            form.child(
-                form_row("Multiple", cx).child(
-                    Button::new("allow-many")
-                        .small()
-                        .outline()
-                        .selected(edit.multiple)
-                        .label(if edit.multiple { "Yes" } else { "No" })
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if let Some(edit) = &mut this.editing {
-                                edit.multiple = !edit.multiple;
-                            }
-                            cx.notify();
-                        })),
-                ),
-            )
-        });
-        let input = edit.sample.read(cx).value();
-        let test_result = edit.value(cx).and_then(|f| {
-            if input.is_empty() {
-                let options = f.choices(p);
-                if !options.is_empty() {
-                    let ids = options.into_iter().take(4).map(|(v, _)| v).collect::<Vec<_>>().join(", ");
-                    return Ok(format!("Try one of these values — {ids}"));
-                }
-                return Ok("A preview only. This answer won't be saved.".to_owned());
-            }
-            f.parse(p, &input).map(|v| f.display(p, &v)).map_err(|e| e.to_string())
-        });
-        let remove = edit.original.clone().map(|orig| {
-            Button::new("remove-editing-field")
-                .small()
-                .outline()
-                .label("Remove…")
-                .on_click(cx.listener(move |this, _, w, cx| this.change(Some(orig.clone()), None, w, cx)))
-        });
-        let actions = h_flex()
-            .gap_2()
-            .child(
-                Button::new("save-field")
-                    .debug_selector(|| "save-field".into())
-                    .small()
-                    .primary()
-                    .label("Save field")
-                    .on_click(cx.listener(|this, _, w, cx| this.save(w, cx))),
-            )
-            .child(
-                Button::new("cancel-field")
-                    .debug_selector(|| "cancel-field".into())
-                    .small()
-                    .outline()
-                    .label("Cancel")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.editing = None;
-                        this.error = None;
-                        cx.notify();
-                    })),
-            )
-            .children(remove);
-
-        // Live form preview with the unsaved field merged in place.
-        let draft = edit.draft_for_preview(cx);
-        let mut live_fields = self.definitions_for(&edit.target, p);
-        if let Some(orig) = &edit.original
-            && let Some(slot) = live_fields.iter_mut().find(|f| *f == orig)
-        {
-            *slot = draft.clone();
-        } else {
-            live_fields.push(draft.clone());
-        }
-        let live_preview = if let Some(cid) = self.codex_id()
-            && let Some(ty) = p.entity_type(&cid)
-        {
-            preview::codex_type_preview(self, &cid, ty, &live_fields, Some(&draft.key), cx)
-        } else {
-            let builtin: &[(&str, &str)] = if edit.target == "scene" {
-                &[("Title", "Opening scene"), ("Status", "Draft ▾"), ("POV", "Choose entry…")]
-            } else {
-                &[]
-            };
-            preview::form_preview(
-                &format!("Live form preview — {parent_title}"),
-                builtin,
-                &live_fields,
-                Some(&draft.key),
-                cx,
-            )
-        };
-
-        v_flex()
-            .gap_3()
-            .child(heading)
-            .child(
-                form.child(row("Test value", &edit.sample))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(if test_result.is_ok() {
-                                cx.theme().muted_foreground
-                            } else {
-                                cx.theme().warning
-                            })
-                            .child(test_result.unwrap_or_else(|e| e)),
-                    )
-                    .child(actions),
-            )
-            .child(live_preview)
+        Ok(ChangeOutcome::Confirming)
     }
 }

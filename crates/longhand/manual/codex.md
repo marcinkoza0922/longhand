@@ -59,19 +59,20 @@ list and a **summary** field. Longhand opens its schema in the tree.
 
 Open **Project settings › Schemas** and select a Codex type in the tree, including
 one with no entries. Expand a type to see its groups and fields, and click any
-field to edit it while watching the tree and entry preview update live.
+field or group to edit it in a modal dialog.
 You can also right-click **Characters** or a character
 and choose **Edit character schema…**. Pressing Enter on a type or running
 **Edit type** on an entry opens the same page.
 
-Choose **Add field** or **Edit**, just as for [manuscript fields](structure.md#planning-fields).
+Choose **Add field** or **Edit** (or click a field in the tree) to open the field
+editor, just as for [manuscript fields](structure.md#planning-fields).
 Give the field a **Name** and choose its **Kind**. Leave **Key** blank
 to derive it from the name. For example, *First appearance* gives
 `first_appearance`. Renaming a field keeps its key and answers.
 **Help** appears under the field on each entry. Try an answer in
-**Preview**, then click **Save field**. Use **Up** and **Down** to reorder.
+**Test value**, then click **Save field**. Use **Up** and **Down** to reorder.
 
-For the type itself, open **Type details…** and finish with **Save type**.
+For the type itself, open **Type details…** to edit it in a modal dialog and finish with **Save type**.
 
 - **Name**: what the type is called ("Character").
 - **Plural**: the folder under `codex/` that holds its entries

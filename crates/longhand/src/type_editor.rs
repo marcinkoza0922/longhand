@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::{EntityType, RESERVED_FOLDERS};
@@ -33,6 +33,7 @@ pub struct TypeEditor {
     plural: Entity<InputState>,
     groups: Vec<GroupRow>,
     next_uid: usize,
+    error: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -41,8 +42,9 @@ impl TypeEditor {
     pub fn new(id: Slug, ty: EntityType, usage: TypeUsage, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = |value: String, placeholder: &'static str, window: &mut Window, cx: &mut Context<Self>| {
             let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder).default_value(value));
-            let subscription = cx.subscribe(&input, |_, _, event: &InputEvent, cx| {
+            let subscription = cx.subscribe(&input, |this: &mut Self, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {
+                    this.error = None;
                     cx.notify();
                 }
             });
@@ -58,6 +60,7 @@ impl TypeEditor {
             plural,
             groups: Vec::new(),
             next_uid: 0,
+            error: None,
             _subscriptions: vec![s1, s2],
         };
         for def in ty.groups {
@@ -95,23 +98,16 @@ impl TypeEditor {
         self.name.update(cx, |name, cx| name.focus(window, cx));
     }
 
-    /// Live draft `(name, plural, icon, group_names)` for tree and sheet previews.
-    pub fn preview_snapshot(&self, cx: &App) -> (String, String, Option<String>, Vec<String>) {
-        let name = self.name.read(cx).value().trim().to_owned();
-        let plural = self.plural.read(cx).value().trim().to_owned();
-        let groups = self.group_names(cx);
-        (
-            if name.is_empty() { self.ty.name.clone() } else { name },
-            if plural.is_empty() { self.ty.plural.to_string() } else { plural },
-            self.ty.icon.clone(),
-            groups,
-        )
+    /// Show or clear a save-time error inside the modal.
+    pub fn set_error(&mut self, error: Option<String>, cx: &mut Context<Self>) {
+        self.error = error;
+        cx.notify();
     }
 }
 
 impl Render for TypeEditor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let error = self.entity_type(cx).err();
+        let error = self.entity_type(cx).err().or_else(|| self.error.clone());
         let theme = cx.theme();
         let (muted, danger) = (theme.muted_foreground, theme.danger);
         let usage = match self.usage.entities {
@@ -125,7 +121,6 @@ impl Render for TypeEditor {
                 h_flex()
                     .gap_2()
                     .items_baseline()
-                    .child(div().font_semibold().child("Type details"))
                     .child(div().text_xs().text_color(muted).child(format!("codex/types/{}.toml", self.id)))
                     .child(div().text_xs().text_color(muted).child(usage)),
             )

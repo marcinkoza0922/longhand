@@ -43,14 +43,15 @@ The order of parts, chapters and scenes is kept in one file, `manuscript/structu
 Open **Project settings › Schemas** or run **Manage schemas…**.
 The live **Schema tree** on the left shows **Project** (your levels nested down
 to **Scene**, with their fields) and **Codex** (every [entry type](codex.md#the-type-editor),
-with its groups and fields). Select any item to edit it on the right while
-watching the tree and binder/inspector previews update live.
+with its groups and fields). Select any item to view its fields and previews on
+the right, and choose **Add field**, **Edit**, or a field in the tree to edit
+it in a modal dialog.
 Right-click a chapter and choose **Edit chapter schema…** to go straight
 to the fields shared by all chapters.
 
 To set a scene’s location, choose **Scene › Add field**, name it *Location*, choose **Codex
 reference**, and limit it to the Location type. Try an entry ID in
-Preview. **Save field** adds the control to the scene inspector.
+**Test value**. **Save field** adds the control to the scene inspector.
 Open a chapter in the binder to see fields defined on the chapter level.
 Each part, chapter or manuscript has its own answers.
 
@@ -81,8 +82,8 @@ Longhand cannot open the upgraded project.
 <!-- keywords: heading, numbering, roman numerals, decimal, divider, ornament, marker, separator, POV -->
 
 To call a chapter *The letter* in the binder and print *Emma · 7* above
-the prose, open **Project settings › Templates**. Edit the chapter
-default or choose **Add template**. Give it a name, choose **Custom** and
+the prose, open **Project settings › Templates**. Choose **Edit** on the chapter
+default or **Add template** to open the template dialog. Give it a name, choose **Custom** and
 insert `{pov}`, type the separator, then insert `{number}`. The sample
 updates as you type. Choose a [style](writing.md#draft-formatting) for
 the heading if you like. **Both** puts the number above the title.

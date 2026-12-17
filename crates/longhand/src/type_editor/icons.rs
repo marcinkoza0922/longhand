@@ -31,6 +31,7 @@ impl TypeEditor {
     pub(super) fn set_icon(&mut self, icon: Option<String>, cx: &mut Context<Self>) {
         if self.ty.icon != icon {
             self.ty.icon = icon;
+            self.error = None;
             cx.notify();
         }
     }
