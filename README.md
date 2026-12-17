@@ -15,7 +15,8 @@ in format 5. Books in a series share a Codex, story timeline and history.
 Use **Project settings › Structure** to start a series. Saving
 [draft formatting](docs/design/improvements/draft-formatting.md) upgrades
 either kind of project to format 6. Saving [chapter and scene templates](docs/design/improvements/chapter-and-scene-templates.md)
-or explicit assignments uses format 7.
+or explicit assignments uses format 7. Saving [custom manuscript fields](docs/design/improvements/manuscript-fields.md)
+uses format 8. Earlier versions cannot open a project once it uses a newer format.
 Write directly on the formatted page with Standard, Helix or Vim
 bindings. Scenes autosave and the project is committed to Git automatically.
 Import and export manuscripts in DOCX and ODT. Design [print editions](docs/design/improvements/book-layout.md)

@@ -123,7 +123,7 @@ impl Project {
             if key.is_empty() {
                 return invalid(format!("field {} has no key", n + 1));
             }
-            if !key.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_') {
+            if !crate::fields::valid_key(key) {
                 return invalid(format!(
                     "the field key \"{key}\" may only use lowercase letters, digits and underscores"
                 ));
@@ -158,6 +158,15 @@ impl Project {
         }
         let notes = self.notes_of_template(id);
         self.check_notes_on_disk(&notes)?;
+        let mut fields = self.manifest.manuscript.fields.clone();
+        for field in &mut fields {
+            if field.kind == crate::fields::FieldKind::Ref && field.to.as_ref() == Some(id) {
+                field.to = Some(new_id.clone());
+            }
+        }
+        if fields != self.manifest.manuscript.fields && self.read_current_manifest()?.1.manuscript != self.manifest.manuscript {
+            return Err(Error::ChangedOnDisk(self.root.join(crate::manifest::MANIFEST_FILE)));
+        }
 
         let old_path = self.entity_type_path(id);
         ty.id = Some(new_id.clone());
@@ -186,6 +195,7 @@ impl Project {
             }
         }
         self.sort_entity_types();
+        self.set_fields(fields)?;
         notes.iter().try_for_each(|note| self.set_note_template(note, Some(new_id)))
     }
 

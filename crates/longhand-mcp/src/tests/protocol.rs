@@ -55,11 +55,12 @@ fn lists_the_tools() {
     assert_eq!(
         names,
         [
-            "project_info", "list_structure", "read_scene", "list_entity_types", "list_entities", "read_entity",
+            "project_info", "get_style_sheet", "list_structure", "read_scene", "list_entity_types", "list_entities", "read_entity",
             "search", "list_mentions", "list_annotations", "get_timeline", "get_knowledge", "get_threads",
             "list_stale", "upsert_entity", "upsert_entity_type", "upsert_event", "upsert_fact", "upsert_thread",
-            "list_findings", "add_finding", "update_finding",
+            "list_editorial_checks", "read_editorial_check", "list_findings", "add_finding", "update_finding",
             "add_annotation", "resolve_annotation", "list_proposals", "begin_task", "end_task",
+            "list_datasets", "describe_dataset", "query_dataset",
         ]
     );
     for tool in tools {
@@ -91,4 +92,22 @@ fn finds_the_project_above() {
     let deep = root.join("codex/characters");
     assert_eq!(crate::find_project(&deep), Some(root.clone()));
     assert_eq!(crate::find_project(dir.path()), None);
+}
+
+#[test]
+fn editorial_guidance_is_read_only_and_current() {
+    let mut h = Harness::new();
+    assert!(h.ok("get_style_sheet", json!({})).contains("No style sheet"));
+    let dir = h.root.join("editorial");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("instructions.md"), "The narrator misremembers dates.").unwrap();
+    std::fs::write(dir.join("style.md"), "**One word** for harbourmaster.").unwrap();
+    let response = h.request("initialize", json!({}));
+    let instructions = response["result"]["instructions"].as_str().unwrap();
+    assert!(instructions.contains("misremembers dates"));
+    assert!(!instructions.contains("harbourmaster"));
+    assert_eq!(h.ok("get_style_sheet", json!({})), "**One word** for harbourmaster.");
+    assert!(h.err("get_style_sheet", json!({"path": "AGENTS.md"})).contains("takes no arguments"));
+    std::fs::write(dir.join("instructions.md"), "Dates are reliable now.").unwrap();
+    assert!(h.ok("project_info", json!({})).contains("Dates are reliable now."));
 }

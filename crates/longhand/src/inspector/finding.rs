@@ -21,6 +21,9 @@ pub struct FindingInfo {
     pub id: Slug,
     pub kind: FindingKind,
     pub summary: String,
+    pub check: Option<String>,
+    pub evidence: Vec<String>,
+    pub uncertain: bool,
     pub status: FindingStatus,
     /// Why the writer dismissed it.
     pub reason: Option<String>,
@@ -91,6 +94,9 @@ impl Inspector {
                     .child(info.kind.label()),
             )
             .child(div().text_base().child(info.summary.clone()))
+            .children(info.check.as_ref().map(|text| div().text_sm().child(text.clone())))
+            .when(info.uncertain, |header| header.child(div().text_sm().font_semibold().child("Uncertain · Verify the evidence")))
+            .children(info.evidence.iter().map(|source| div().text_sm().child(format!("Evidence · {source}"))))
             .child(div().text_xs().text_color(c.muted).child(format!("Found by {} · {}", info.author, info.created)));
         let status = v_flex()
             .px_1()

@@ -26,68 +26,8 @@ const AUTOSAVE_DELAY: Duration = Duration::from_millis(800);
 /// How long the writer must be idle after editing before Longhand commits.
 const IDLE_COMMIT_DELAY: Duration = Duration::from_secs(5 * 60);
 
-actions!(
-    workspace,
-    [
-        NewScene,
-        /// Make a section of the manuscript's lowest level (a chapter), with a first scene in it.
-        NewSection,
-        /// Make a section of a level you choose, such as a part.
-        NewSectionOfLevel,
-        Save,
-        Checkpoint,
-        ToggleBinder,
-        FocusBinder,
-        FocusEditor,
-        RenameItem,
-        ChangeItemId,
-        ChangeTemplate,
-        MoveItemUp,
-        MoveItemDown,
-        DeleteItem,
-        /// Move the selected scene or section to another section.
-        MoveTo,
-        /// Type to filter the binder.
-        FilterBinder,
-        ClearBinderFilter,
-        /// Open the item selected in the binder.
-        OpenItem,
-        /// Create a Codex entry: a character, a place, …
-        NewEntity,
-        NewEntityType,
-        /// Edit the fields of the selected entity's type.
-        EditEntityType,
-        /// List the Codex's types with no entries in the binder, or leave them out.
-        ToggleEmptyTypes,
-        /// Move the selected entity to another of its type's groups, such as Main or Minor characters.
-        MoveToGroup,
-        ReviewMentions,
-        /// Mark a generated entity as reviewed, so agents only propose changes to it.
-        MarkConfirmed,
-        ToggleInspector,
-        FocusInspector,
-        /// Open the timeline: events and scenes in story or reading order.
-        OpenTimeline,
-        /// Open the knowledge matrix: who knows what, when.
-        OpenKnowledge,
-        /// Open the thread graph.
-        OpenThreads,
-        NewEvent,
-        NewFact,
-        NewThread,
-        NewCalendar,
-        /// Restamp a stale record's sources: it has been checked against the scenes that changed.
-        MarkUpToDate,
-        /// Open the manual at the section about the focused panel.
-        Help,
-        /// Open the user manual.
-        OpenManual,
-        /// Open Progress: the manuscript against its goals, words a day, the streak, sessions.
-        OpenProgress,
-        /// Set the running (or next) writing session's goal, in words.
-        SetSessionGoal,
-    ]
-);
+mod actions;
+pub use actions::*;
 
 pub const CONTEXT: &str = "Workspace";
 const BINDER_CONTEXT: &str = "Binder";
@@ -188,6 +128,7 @@ pub struct Workspace {
     folder_watcher: Option<external::FolderWatcher>,
     /// What each story view remembers (order, lanes…), by view key; kept
     /// in UI state.
+    reader: reader::State,
     view_states: BTreeMap<String, toml::Table>,
     /// The Story document: the dropdown between its views, and the views kept.
     story_doc: story_doc::StoryDoc,
@@ -217,6 +158,7 @@ pub struct Workspace {
     novel_settings: Option<novel_settings::NovelSettings>,
     /// Find in Project's tab and the search waiting to run (`search`).
     search: search::SearchState,
+    local_rules: rules::Live,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -337,6 +279,7 @@ impl Workspace {
             recent_items: restored.recent.clone(),
             focus: cx.focus_handle(),
             folder_watcher: None,
+            reader: Default::default(),
             view_states: restored.views.clone(),
             story_doc,
             manuscript_doc: views::Views::new(restored.manuscript_view.as_deref()),
@@ -351,6 +294,7 @@ impl Workspace {
             focus_mode: None,
             zoom_scrolled: Rc::default(),
             search: search::SearchState::new(&restored.search, window, cx),
+            local_rules: Default::default(),
             _dialog_subscription: None,
             novel_settings: None,
             _subscriptions: subscriptions,
@@ -414,8 +358,12 @@ mod continuity;
 mod doc;
 mod create;
 mod date_panel;
+mod datasets;
 mod diagnostics;
 mod draft;
+mod checks;
+mod editorial;
+mod rules;
 mod export;
 mod external;
 mod fact_review;
@@ -425,10 +373,12 @@ mod focus;
 mod groups;
 mod cuts;
 mod reading;
+pub(crate) mod reader;
 mod reminders;
 mod history;
 mod import;
 mod inspector;
+mod fields;
 mod kept;
 mod layout;
 mod leave;

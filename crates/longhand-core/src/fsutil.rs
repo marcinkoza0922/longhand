@@ -16,6 +16,29 @@ pub(crate) fn write_atomic(path: &Path, contents: &[u8]) -> Result<()> {
     })
 }
 
+/// Only replace the file we edited. Check again after syncing the temporary
+/// file so an editor saving while we write cannot silently lose its changes.
+pub(crate) fn write_checked(path: &Path, before: Option<&str>, text: &str) -> Result<()> {
+    let mut conflict = false;
+    let result = replace_atomic(path, |tmp| {
+        let mut file = fs::File::create(tmp)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        let same = match fs::symlink_metadata(path) {
+            Ok(meta) if meta.is_file() => before == Some(fs::read_to_string(path)?.as_str()),
+            Ok(_) => false,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => before.is_none(),
+            Err(e) => return Err(e),
+        };
+        if !same {
+            conflict = true;
+            return Err(std::io::Error::other("file changed"));
+        }
+        Ok(())
+    });
+    if conflict { Err(Error::ChangedOnDisk(path.into())) } else { result }
+}
+
 /// Copy `source` to `path` atomically, as [`write_atomic`] does, without
 /// reading the whole file into memory. `source` is left as it is. The copy
 /// gets the permissions any new file gets, not `source`'s, so a read-only

@@ -29,6 +29,10 @@ pub enum Kind {
     Cut,
     /// A named copy of a scene's prose.
     SceneVersion,
+    /// A private marker placed in Reader mode.
+    Bookmark,
+    /// Private to Reader mode, independent of any draft formatting.
+    ReaderHighlight,
     /// A kind this version doesn't know; kept as written.
     #[serde(untagged)]
     Other(String),
@@ -167,7 +171,7 @@ impl Annotation {
 
     /// Shown with the scene, outside comment lists and the agent's tools.
     pub fn is_writing_aid(&self) -> bool {
-        matches!(self.kind, Kind::NextTime | Kind::Cut | Kind::SceneVersion)
+        matches!(self.kind, Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight)
     }
 
     pub fn is_cut(&self) -> bool {

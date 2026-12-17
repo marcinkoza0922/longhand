@@ -98,6 +98,7 @@ pub enum StoryReference {
     Thread { thread: Slug, field: &'static str },
     /// A scene's `threads` or `time`.
     Scene { scene: Slug, field: &'static str },
+    Section(Slug),
     /// An entity's `source_hashes`, or a `date` field's calendar.
     Entity { entity: Slug, field: String },
     /// Another calendar's `epoch`.

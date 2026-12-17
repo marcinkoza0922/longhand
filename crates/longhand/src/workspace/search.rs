@@ -226,6 +226,7 @@ impl Workspace {
         };
         let item = match &doc {
             DocRef::Scene(id) => BinderRef::Scene(id.clone()),
+            DocRef::Section(id) => BinderRef::Section(id.clone()),
             DocRef::Entity(id) => BinderRef::Entity(id.clone()),
             DocRef::Event(id) => BinderRef::Event(id.clone()),
             DocRef::Fact(id) => BinderRef::Fact(id.clone()),
@@ -244,6 +245,9 @@ impl Workspace {
         if !self.is_open(&item) {
             // The open document has edits that can't be saved: it asks.
             return;
+        }
+        if matches!(doc, DocRef::Scene(_) | DocRef::Section(_)) && let Field::Value(key) = &field {
+            return self.edit_field(item, key, window, cx);
         }
         if field == Field::Prose
             && let Some(editor) = self.prose_editor(cx)

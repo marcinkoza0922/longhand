@@ -239,6 +239,9 @@ and where to search ({search::CycleScope} switches):
 - **Manuscript**: the scenes, chapters first in reading order, then scenes in no chapter. The default.
 - **Codex**: entries, and the story's events, facts and threads: their prose and the text in their fields.
 - **Everything**: both, and your [notes](notes.md).
+- **Planning fields** searches the names and displayed answers of
+  [scene and section fields](structure.md#planning-fields). Open a match
+  to edit that answer. Replace and Replace all are unavailable here.
 
 What is searched is what you wrote: a scene's text without its details, Markdown marks included (`*very*` is found by `very` and by `*very*`). Search skips draft formatting markers and finds phrases across a color or font change. Comments and suggestions are kept beside the scene, not in it, so they aren't searched; **Go to annotation…** ({picker::Annotations}) finds those. Unsaved changes in the open document are searched as they are.
 

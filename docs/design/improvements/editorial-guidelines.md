@@ -1,4 +1,4 @@
-# Editorial guidelines (milestone 45, planned)
+# Editorial guidelines (milestone 45)
 
 The narrator remembers the summer of 1157 differently each time. The
 writer wants an editor to preserve the inconsistencies and an agent to

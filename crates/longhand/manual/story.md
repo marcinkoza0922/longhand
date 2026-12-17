@@ -557,3 +557,23 @@ reviewed" until you check them. **Mark reviewed**
 ({workspace::MarkConfirmed}) on the selected event, fact or thread marks it
 as reviewed; editing it marks it as yours. After that, agents can only
 propose changes to it. See [Provenance](agents.md#provenance).
+
+## Exploring manuscript datasets
+<!-- keywords: query, count words by chapter, group rows, moving average, manuscript position -->
+
+Choose **Story Tools › Explore Manuscript Datasets…** or search for “datasets” in the command palette. Longhand saves both panes first. The table uses that saved draft and shows its revision. Changes from another application refresh it. The table leaves your manuscript order and outline filters alone.
+
+To find out how many words Mara narrates in each chapter of the sample novel, start with **Scenes**.
+
+1. Choose **Add filter**, **POV**, then **equals**. Enter the Codex ID `mara-voss`.
+2. Choose **Group by** and pick **Chapter**. The table counts scenes for each chapter.
+3. Choose **Calculate** and pick **Sum · Words**. The two totals are 610 and 129. Select a source count to see the scenes behind that total. Choose a scene to open it.
+4. Choose **Calculate › Gap between matches · words**. The 82 words in the flashback still count toward the distance between Mara’s scenes. The gap excludes the scenes at either end.
+
+Use the first two buttons to switch datasets and scope. In a series, select a book or choose **Project** explicitly. Unplaced scenes have no position. For custom chapter fields choose **Sections · Chapter**. Choose a specific Codex type to include its fields. Use **Columns** repeatedly to select columns in order. Choose **Show all columns** to undo the selection. Remove a condition with its ×.
+
+**Expand list** gives each list item a row. An event with two participants then counts twice. **Count present** skips missing answers and counts zero and No. A moving average uses the chosen number of rows in the chosen order. Missing measurements stay missing. Previous and Next change the page while totals use all matches.
+
+For a date you added to a scene or section, enter the same date or date and calendar you use in the inspector. Comparisons use the start of the date on the project calendar.
+
+An agent can use `list_datasets`, `describe_dataset` and `query_dataset` to read the same saved data. It can follow the source IDs in a result. These tools cannot edit the draft.

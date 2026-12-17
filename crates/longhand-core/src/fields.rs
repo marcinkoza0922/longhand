@@ -1,0 +1,326 @@
+//! Project-defined planning fields. Values are kept verbatim as data, even if
+//! their definition disappears or a choice or reference stops being valid.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::{Error, Project, Result, Slug};
+
+pub type Values = BTreeMap<String, Value>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FieldKind {
+    Text,
+    Longtext,
+    Number,
+    Enum,
+    List,
+    Bool,
+    Date,
+    Ref,
+    Scene,
+    Section,
+}
+
+impl FieldKind {
+    pub const ALL: [Self; 10] = [
+        Self::Text, Self::Longtext, Self::Number, Self::Enum, Self::List,
+        Self::Bool, Self::Date, Self::Ref, Self::Scene, Self::Section,
+    ];
+
+    pub fn label(self) -> &'static str {
+        use crate::entity::FieldKind as Codex;
+        match self {
+            Self::Text => Codex::Text.label(),
+            Self::Longtext => Codex::Longtext.label(),
+            Self::Number => Codex::Number.label(),
+            Self::Enum => Codex::Enum.label(),
+            Self::List => Codex::List.label(),
+            Self::Bool => "Yes / No",
+            Self::Date => Codex::Date.label(),
+            Self::Ref => "Codex reference",
+            Self::Scene => "Scene reference",
+            Self::Section => "Section reference",
+        }
+    }
+
+    pub fn supports_multiple(self) -> bool {
+        matches!(self, Self::Enum | Self::Ref | Self::Scene | Self::Section)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Field {
+    /// "scene" or "level:<level id>".
+    pub target: String,
+    pub key: String,
+    pub name: String,
+    pub kind: FieldKind,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub help: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<Slug>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub multiple: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<f64>,
+    #[serde(flatten)]
+    pub extra: toml::Table,
+}
+
+impl Field {
+    pub fn new(target: impl Into<String>, key: impl Into<String>, name: impl Into<String>, kind: FieldKind) -> Self {
+        Self {
+            target: target.into(), key: key.into(), name: name.into(), kind,
+            help: String::new(), options: Vec::new(), to: None, multiple: false, min: None, max: None,
+            extra: toml::Table::new(),
+        }
+    }
+
+    pub fn is_list(&self) -> bool {
+        self.kind == FieldKind::List || (self.multiple && self.kind.supports_multiple())
+    }
+
+    pub fn on_level(&self, level: &Slug) -> bool {
+        self.target.strip_prefix("level:") == Some(level.as_str())
+    }
+
+    pub fn check_definition(&self, project: &Project) -> Result<()> {
+        if self.target != "scene" && !project.levels().iter().any(|l| self.on_level(&l.id)) {
+            return Err(Error::Invalid(format!("Unknown field target “{}”", self.target)));
+        }
+        if self.name.trim().is_empty() {
+            return Err(Error::Invalid("Give the field a name".into()));
+        }
+        if !valid_key(&self.key) {
+            return Err(Error::Invalid("Use lowercase letters, numbers and underscores for the key".into()));
+        }
+        if self.multiple && !self.kind.supports_multiple() {
+            return Err(Error::Invalid("Only choices and references can be multiple".into()));
+        }
+        if self.kind == FieldKind::Enum {
+            let mut keys = BTreeSet::new();
+            if self.options.is_empty() || self.options.iter().any(|o| o.trim().is_empty() || !keys.insert(o.trim())) {
+                return Err(Error::Invalid("Enter one or more distinct choices".into()));
+            }
+        }
+        if [self.min, self.max].into_iter().flatten().any(|v| !v.is_finite())
+            || self.min.zip(self.max).is_some_and(|(a,b)| a > b)
+        {
+            return Err(Error::Invalid("Check the number bounds".into()));
+        }
+        if let Some(to) = &self.to {
+            let valid = match self.kind {
+                FieldKind::Ref => project.entity_type(to).is_some(),
+                FieldKind::Section => project.levels().get(to).is_some(),
+                FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::List | FieldKind::Bool
+                | FieldKind::Date | FieldKind::Enum | FieldKind::Scene => false,
+            };
+            if !valid {
+                return Err(Error::Invalid(format!("Unknown reference type “{to}”")));
+            }
+        }
+        Ok(())
+    }
+
+    /// The same validation for settings previews, value editors and writes.
+    pub fn validate(&self, project: &Project, value: &Value) -> Result<()> {
+        if self.is_list() {
+            let items = value.as_array().ok_or_else(|| Error::Invalid("Expected a list".into()))?;
+            for item in items {
+                self.validate_one(project, item)?;
+            }
+            return Ok(());
+        }
+        self.validate_one(project, value)
+    }
+
+    fn validate_one(&self, project: &Project, value: &Value) -> Result<()> {
+        let error = || Error::Invalid(format!("“{}” needs a {} value", self.name, self.kind.label()));
+        match self.kind {
+            FieldKind::Text | FieldKind::Longtext | FieldKind::List => {
+                value.as_str().ok_or_else(error)?;
+            }
+            FieldKind::Number => {
+                let n = value.as_f64().ok_or_else(error)?;
+                if let Some(min) = self.min && n < min {
+                    return Err(Error::Invalid(format!("Enter a number of at least {min}")));
+                }
+                if let Some(max) = self.max && n > max {
+                    return Err(Error::Invalid(format!("Enter a number no greater than {max}")));
+                }
+            }
+            FieldKind::Bool => { value.as_bool().ok_or_else(error)?; }
+            FieldKind::Enum => {
+                if !self.options.iter().any(|o| o == value) {
+                    return Err(Error::Invalid(format!("Choose from {}", self.options.join(", "))));
+                }
+            }
+            FieldKind::Date => { Self::date_tick(project, value)?; }
+            FieldKind::Ref | FieldKind::Scene | FieldKind::Section => {
+                let id = value.as_str().ok_or_else(error)?;
+                if self.reference_name(project, id).is_none() {
+                    return Err(Error::Invalid(format!("Unknown {} “{id}”", self.kind.label())));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn date_tick(project: &Project, value: &Value) -> Result<i64> {
+        let at = value.get("at").and_then(Value::as_str).ok_or_else(|| Error::Invalid("Missing date".into()))?;
+        let calendar = value.get("calendar").map(|id| {
+            id.as_str().and_then(|s| Slug::new(s).ok()).ok_or_else(|| Error::Invalid("Invalid calendar".into()))
+        }).transpose()?;
+        project.calendars().span(at, calendar.as_ref()).map(|s| s.start).map_err(Error::Invalid)
+    }
+
+    pub fn reference_name<'a>(&self, project: &'a Project, id: &str) -> Option<&'a str> {
+        let id = Slug::new(id).ok()?;
+        let matches = |kind: &Slug| self.to.as_ref().is_none_or(|to| to == kind);
+        match self.kind {
+            FieldKind::Ref => {
+                let meta = project.entity(&id)?.meta();
+                matches(&meta.kind).then_some(&meta.name)
+            }
+            FieldKind::Scene => Some(&project.scene(&id)?.meta().title),
+            FieldKind::Section => {
+                let section = project.structure.section(&id)?;
+                matches(&section.level).then_some(&section.title)
+            }
+            FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::List | FieldKind::Bool
+            | FieldKind::Date | FieldKind::Enum => None,
+        }
+    }
+
+    /// Pairs of (value, label) for a single choice, or an item in a list.
+    pub fn choices(&self, project: &Project) -> Vec<(String, String)> {
+        let refs = |id: &Slug| {
+            self.reference_name(project, id.as_str()).map(|name| (id.to_string(), name.to_owned()))
+        };
+        match self.kind {
+            FieldKind::Ref => project.entities().filter_map(|(id, _)| refs(id)).collect(),
+            FieldKind::Section => project.structure.sections.iter().filter_map(|s| refs(&s.id)).collect(),
+            FieldKind::Scene => project.scenes().filter_map(|(id, _)| refs(id)).collect(),
+            FieldKind::Enum => self.options.iter().map(|s| (s.clone(), s.clone())).collect(),
+            FieldKind::Bool => vec![("true".into(), "Yes".into()), ("false".into(), "No".into())],
+            FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::List | FieldKind::Date => Vec::new(),
+        }
+    }
+
+    /// Absence is explicit in the editor (Clear). Empty lists are real answers.
+    pub fn parse(&self, project: &Project, input: &str) -> Result<Value> {
+        let text = input.trim();
+        let value = if self.is_list() {
+            Value::Array(text.split(',').map(str::trim).filter(|v| !v.is_empty()).map(Value::from).collect())
+        } else {
+            match self.kind {
+                FieldKind::Number => serde_json::from_str::<serde_json::Number>(text)
+                    .map(Value::Number).map_err(|_| Error::Invalid("Enter a finite number".into()))?,
+                FieldKind::Bool => match text.to_lowercase().as_str() {
+                    "true" | "yes" => Value::Bool(true),
+                    "false" | "no" => Value::Bool(false),
+                    _ => return Err(Error::Invalid("Choose Yes or No".into())),
+                },
+                FieldKind::Date => match text.split_once('@') {
+                    Some((at, calendar)) => json!({"at":at.trim(), "calendar":calendar.trim()}),
+                    None => json!({"at":text}),
+                },
+                FieldKind::Text | FieldKind::Longtext => input.into(),
+                FieldKind::Enum | FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::List => text.into(),
+            }
+        };
+        self.validate(project, &value)?;
+        Ok(value)
+    }
+
+    pub fn display(&self, project: &Project, value: &Value) -> String {
+        if let Some(items) = value.as_array() {
+            if items.is_empty() {
+                return "Empty list".into();
+            }
+            return items.iter().map(|v| self.display(project, v)).collect::<Vec<_>>().join(", ");
+        }
+        if matches!(self.kind, FieldKind::Ref | FieldKind::Scene | FieldKind::Section)
+            && let Some(id) = value.as_str()
+        {
+            return self.reference_name(project, id).map_or_else(|| format!("{id} (missing)"), str::to_owned);
+        }
+        Self::input(value)
+    }
+
+    pub fn input(value: &Value) -> String {
+        match value {
+            Value::Array(items) => items.iter().map(Self::input).collect::<Vec<_>>().join(", "),
+            Value::String(s) => s.clone(),
+            Value::Bool(b) => if *b { "Yes" } else { "No" }.into(),
+            Value::Object(_) if let Some(at) = value.get("at").and_then(Value::as_str) => {
+                value.get("calendar").and_then(Value::as_str).map_or_else(|| at.to_owned(), |c| format!("{at} @ {c}"))
+            }
+            Value::Object(_) | Value::Number(_) | Value::Null => value.to_string(),
+        }
+    }
+}
+
+pub fn valid_key(key: &str) -> bool {
+    !key.is_empty() && key.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+}
+
+/// A numeric key compares both encodings of zero equally. JSON numbers are finite.
+#[derive(Debug, Clone, Copy)]
+pub struct Number(f64);
+
+impl Ord for Number {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.0.partial_cmp(&other.0).expect("finite field values")
+    }
+}
+
+impl PartialOrd for Number {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> { Some(self.cmp(other)) }
+}
+
+impl PartialEq for Number {
+    fn eq(&self, other: &Self) -> bool { self.cmp(other).is_eq() }
+}
+
+impl Eq for Number {}
+
+/// The outline and dataset tables use the same sort key. Missing or
+/// unparseable numbers and dates stay at the end in either direction.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Order {
+    Number(Number),
+    Date(i64),
+    Choices(Vec<usize>),
+    Text(String),
+}
+
+impl Field {
+    pub fn order(&self, project: &Project, value: &Value) -> Option<Order> {
+        if value.is_null() { return None; }
+        match self.kind {
+            FieldKind::Date => Self::date_tick(project, value).ok().map(Order::Date),
+            FieldKind::Number => Some(Order::Number(Number(value.as_f64()?))),
+            FieldKind::Enum => {
+                let items = value.as_array().map_or(std::slice::from_ref(value), Vec::as_slice);
+                let mut ranks = items.iter().map(|v| {
+                    self.options.iter().position(|option| option == v).unwrap_or(usize::MAX)
+                }).collect::<Vec<_>>();
+                ranks.sort_unstable();
+                Some(Order::Choices(ranks))
+            }
+            FieldKind::Bool | FieldKind::Text | FieldKind::Longtext | FieldKind::List
+            | FieldKind::Ref | FieldKind::Scene | FieldKind::Section => {
+                Some(Order::Text(self.display(project, value).to_lowercase()))
+            }
+        }
+    }
+}

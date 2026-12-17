@@ -83,6 +83,7 @@ impl SearchPanel {
                 .on_click(cx.listener(move |this, _, _, cx| this.set_scope(scope, cx)))
         });
         let no_results = self.results.total == 0;
+        let planning = self.scope() == Scope::Planning;
         let replace_all_tip = match no_results {
             true => "Search for something first: there are no matches".into(),
             false => crate::keys::tooltip("Replace every match, after asking", &ReplaceAll, cx),
@@ -153,8 +154,8 @@ impl SearchPanel {
                                 .outline()
                                 .xsmall()
                                 .label("Replace")
-                                .disabled(self.selected().is_none())
-                                .tooltip(replace_tip)
+                                .disabled(planning || self.selected().is_none())
+                                .tooltip(if planning { "Open a match to edit its planning field".into() } else { replace_tip })
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     if this.selected().is_some() {
                                         cx.emit(SearchEvent::Replace(this.selected));
@@ -168,8 +169,8 @@ impl SearchPanel {
                                 .outline()
                                 .xsmall()
                                 .label("Replace all")
-                                .disabled(no_results)
-                                .tooltip(replace_all_tip)
+                                .disabled(planning || no_results)
+                                .tooltip(if planning { "Open a match to edit its planning field".into() } else { replace_all_tip })
                                 .on_click(cx.listener(|_, _, _, cx| cx.emit(SearchEvent::ReplaceAll))),
                         ),
                     ),

@@ -54,6 +54,7 @@ pub struct ExternalChanges {
     /// The folders in `notes/`.
     pub note_folders: bool,
     pub research: bool,
+    pub editorial_checks: bool,
 }
 
 impl ExternalChanges {
@@ -218,9 +219,11 @@ impl Project {
         self.refresh_reviews(&mut changes);
         self.refresh_notes(&mut changes);
         changes.research = self.refresh_research();
+        changes.editorial_checks = self.follow_checks();
         changes.proposals = self.disk.proposals_changed(&self.root.join(crate::proposal::PROPOSALS_DIR));
         self.disk.finish();
         self.check_templates();
+        self.check_fields();
         changes
     }
 

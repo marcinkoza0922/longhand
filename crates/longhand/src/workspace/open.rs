@@ -151,6 +151,7 @@ impl Workspace {
                         return;
                     }
                     this.scene_prose_changed(cx);
+                    this.schedule_rules(cx);
                     this.schedule_save(window, cx);
                 }
                 SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
@@ -225,6 +226,7 @@ impl Workspace {
             return cx.notify();
         }
         self.sync_focus_mode(cx);
+        self.schedule_rules(cx);
         self.leave_inspector();
         self.select_in_binder(&target, cx);
         if target == BinderRef::Import {

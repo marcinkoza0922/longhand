@@ -97,6 +97,7 @@ impl LonghandApp {
 
     /// The menu bar, as drawn above the screen.
     pub(super) fn render_menu_bar(&self, cx: &App) -> Option<impl IntoElement + use<>> {
+        if matches!(&self.screen, Screen::Workspace(ws) if ws.read(cx).in_reader()) { return None; }
         IN_WINDOW.then(|| {
             let theme = cx.theme();
             div()

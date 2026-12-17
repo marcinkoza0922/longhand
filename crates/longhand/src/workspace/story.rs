@@ -105,6 +105,8 @@ impl Workspace {
             | StoryEvent::PlaceScene { .. }
             | StoryEvent::PickForScene(_)
             | StoryEvent::FilterScenes(_)
+            | StoryEvent::FilterField(_)
+            | StoryEvent::EditField { .. }
             | StoryEvent::ChooseTime
             | StoryEvent::Create(_) => self.lead_from(from, window, cx),
         }
@@ -144,6 +146,8 @@ impl Workspace {
             StoryEvent::ChooseTime => self.choose_event_time(window, cx),
             StoryEvent::PickForScene(what) => self.pick_for_scene(*what, window, cx),
             StoryEvent::FilterScenes(filters) => self.filter_scenes(filters.clone(), cx),
+            StoryEvent::FilterField(id) => self.filter_field(id, window, cx),
+            StoryEvent::EditField { target, key } => self.edit_field(target.clone(), key, window, cx),
             StoryEvent::StateChanged => self.persist_ui_state(cx),
         }
     }

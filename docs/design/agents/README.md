@@ -28,9 +28,14 @@ Every new project generates:
 | `get_timeline`, `get_knowledge`, `get_threads` | `begin_task` / `end_task` (groups writes into one commit) |
 | `list_stale`, `list_mentions` | |
 | `list_findings` (milestone 14) | `add_finding`, `update_finding` (milestone 14) |
+| [Editorial guidelines](../improvements/editorial-guidelines.md) with `get_style_sheet` and standing instructions in `project_info` | |
+| [Editorial checks](../improvements/editorial-checks.md) with `list_editorial_checks`, `read_editorial_check` | Findings can include a check, evidence and uncertainty. |
+| [Manuscript datasets](../improvements/datasets.md) with `list_datasets`, `describe_dataset`, `query_dataset` | |
 
 Milestone 14 adds the server's first prompt, `find_problems`
 ([Findings](../ui/views/findings.md#the-agent)).
+For a review against specific checks use `editorial_review` with the
+check IDs and an explicit scope. Only `all` requests the entire project.
 
 **Rules the server enforces:**
 - Manuscript prose is read-only.

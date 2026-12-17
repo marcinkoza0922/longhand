@@ -400,6 +400,7 @@ In a Codex entry, **Go to the fields** ({entity_sheet::FocusFields}) moves from 
 | **Clear scene filters** | {manuscript_view::ClearFilters} |
 | **Show or hide the thread legend** | {manuscript_view::ToggleThreadLegend} |
 | **Toggle compact cards on the corkboard** | {manuscript_view::ToggleCompactCards} |
+| **Choose card details** | {manuscript_view::ChooseCardDetails} |
 | **Choose outline columns** | {manuscript_view::ChooseColumns} |
 | **Outline: sort by the selected column** | {manuscript_view::SortByColumn} |
 | **Reading: next scene** | {manuscript_view::NextScene} |
@@ -441,7 +442,7 @@ In the Search tab:
 | Replace all… | {search::ReplaceAll} |
 | Match case, whole word, regular expression | {search::ToggleMatchCase}, {search::ToggleWholeWord}, {search::ToggleRegex} |
 | Matching case in replacements | {search::TogglePreserveCase} |
-| Search the manuscript, the Codex or everything | {search::CycleScope} |
+| Search the manuscript, the Codex, everything or planning fields | {search::CycleScope} |
 | Back to the editor | `Escape` |
 
 See [Find and replace in the project](writing.md#find-and-replace-in-the-project).

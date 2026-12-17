@@ -56,13 +56,10 @@ All interview questions are resolved. Known technical risks are listed under
 
 ## Planned milestones
 
-Milestones 0 to 41 are complete. Next is [42, Reader mode](improvements/reader-mode.md).
-The [plan for 42 to 51](improvements/README.md#order-of-work) covers reading,
-custom fields, editorial guidelines and custom views.
+Next is [49, Custom views](improvements/custom-views.md).
 
 ## Completed milestones
 
-The original plan and the decisions made as each milestone shipped follow.
 Deferrals describe the position at the time.
 
 | # | Milestone | Contents |
@@ -109,3 +106,4 @@ Deferrals describe the position at the time.
 | 39 | Research and history | Browse files beside the draft and trace earlier names ([Research and history](improvements/research-and-history.md)) — *done* |
 | 40 | Fetch and merge | Compare both computers, resolve conflicting edits and recover the previous draft ([Fetch and merge](improvements/fetch-and-merge.md)) — *done* |
 | 41 | Book layout | Design print editions, check facing pages and save the previewed PDF ([Book layout](improvements/book-layout.md)) — *done* |
+| 42–48 | [Reading, planning and editorial work](improvements/README.md#order-of-work) | Reader mode, custom fields, editorial guidelines and checks, local rules, datasets |

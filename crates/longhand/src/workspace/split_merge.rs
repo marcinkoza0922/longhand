@@ -4,6 +4,7 @@
 //! a commit of its own, after one of the project as it was.
 
 use gpui_kit::*;
+use longhand_core::fields::{Field, Values};
 use longhand_core::{Slug, scene::can_split};
 
 use super::Workspace;
@@ -100,11 +101,47 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Err(e) = self.save_both(cx) {
+            return self.report(e.into(), cx);
+        }
+        self.merge_fields(first, second, scene_break, Values::new(), window, cx);
+    }
+
+    fn merge_fields(
+        &mut self, first: &Slug, second: &Slug, scene_break: bool, mut keep: Values,
+        window: &mut Window, cx: &mut Context<Self>,
+    ) {
+        let conflicts = match self.project.merge_field_conflicts(first, second) {
+            Ok(keys) => keys,
+            Err(e) => return self.report_error(e, cx),
+        };
+        if let Some(key) = conflicts.into_iter().find(|k| !keep.contains_key(k)) {
+            let field = self.project.manifest.manuscript.fields.iter().find(|f| f.target == "scene" && f.key == key);
+            let title = format!("Which “{}” should the merged scene keep?", field.map_or(&key, |f| &f.name));
+            let mut choices = Vec::new();
+            let mut items = Vec::new();
+            for id in [first, second] {
+                let Some(value) = self.project.scene(id).and_then(|s| s.meta().custom.get(&key)) else { return };
+                let label = field.map_or_else(|| Field::input(value), |f| f.display(&self.project, value));
+                items.push(PickerItem::new(label).detail(self.scene_title(id)));
+                choices.push(value.clone());
+            }
+            let (first, second) = (first.clone(), second.clone());
+            let this = cx.entity().downgrade();
+            Picker::open(title, items, move |ix, window, cx| {
+                let Some(value) = choices.get(ix) else { return };
+                keep.insert(key, value.clone());
+                this.update(cx, |this, cx| {
+                    this.merge_fields(&first, &second, scene_break, keep, window, cx);
+                }).ok(); // window closed
+            }, window, cx);
+            return;
+        }
         let (name, other) = (self.scene_title(first), self.scene_title(second));
         if !self.commit_before_rearranging(&[first, second], &format!("“{name}” wasn't merged"), cx) {
             return;
         }
-        let merged = self.project.merge_scenes(first, second, scene_break);
+        let merged = self.project.merge_scenes_with_fields(first, second, scene_break, &keep);
         // Editors have the text as it was, which mustn't be saved again.
         if self.open_scene_id().is_some_and(|id| id == first || id == second) {
             self.close_open(cx);

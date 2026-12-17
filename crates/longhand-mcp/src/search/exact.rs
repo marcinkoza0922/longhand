@@ -23,7 +23,7 @@ pub fn search(server: &Server, args: &Args, limit: usize) -> ToolResult {
     }
     let key = args.str("scope")?.unwrap_or("everything");
     let scope = Scope::from_key(key)
-        .ok_or_else(|| format!("`scope` must be `manuscript`, `codex` or `everything`, not `{key}`"))?;
+        .ok_or_else(|| format!("`scope` must be `manuscript`, `codex`, `everything` or `planning`, not `{key}`"))?;
     let options = Options {
         match_case: args.bool("match_case")?,
         whole_word: args.bool("whole_word")?,
@@ -85,6 +85,7 @@ pub fn search(server: &Server, args: &Args, limit: usize) -> ToolResult {
 fn place(doc: &DocRef, hit: &Hit, paras: &[std::ops::Range<usize>], project: &longhand_core::Project) -> String {
     let what = match doc {
         DocRef::Scene(id) => format!("scene `{id}`"),
+        DocRef::Section(id) => format!("section `{id}`"),
         DocRef::Entity(id) => {
             let kind = project.entity(id).map(|e| e.meta().kind.to_string()).unwrap_or_default();
             format!("entity `{id}` ({kind})")

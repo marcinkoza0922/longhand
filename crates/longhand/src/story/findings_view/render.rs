@@ -95,6 +95,15 @@ fn render_heading(status: FindingStatus, count: usize, expanded: bool, c: Colors
 fn render_row(row: &Row, c: Colors) -> Div {
     let open = row.status.is_open();
     let mut details = vec![row.scene_names(), row.author.clone()];
+    if let Some((_, name)) = &row.check {
+        details.push(name.clone());
+    }
+    if row.check_changed {
+        details.push("Check changed or removed".into());
+    }
+    if row.uncertain {
+        details.push("Uncertain".into());
+    }
     if let Some(reason) = &row.reason {
         details.push(format!("“{reason}”"));
     }
@@ -190,6 +199,7 @@ impl Render for FindingsView {
                     .on_action(cx.listener(Self::on_open_selected))
                     .on_action(cx.listener(Self::on_cycle_status))
                     .on_action(cx.listener(Self::on_filter_kind))
+                    .on_action(cx.listener(|this, _: &super::FilterCheck, window, cx| this.pick_check(window, cx)))
                     .on_action(cx.listener(Self::on_toggle_in_scene))
                     .flex_1()
                     .min_h_0()

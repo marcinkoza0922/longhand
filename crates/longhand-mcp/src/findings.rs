@@ -29,6 +29,7 @@ pub fn list_findings(server: &mut Server, args: &Args) -> ToolResult {
         ),
     };
     let kind = args.str("kind")?.map(kind_arg).transpose()?;
+    let check = args.slug("check")?;
     let scene = args.slug("scene")?;
     if let Some(scene) = &scene {
         find_scene(&server.project, scene)?;
@@ -39,6 +40,7 @@ pub fn list_findings(server: &mut Server, args: &Args) -> ToolResult {
         .into_iter()
         .filter(|f| status.is_none_or(|s| f.finding().status == s))
         .filter(|f| kind.is_none_or(|k| f.finding().kind == k))
+        .filter(|f| check.as_ref().is_none_or(|id| f.finding().check.as_ref().is_some_and(|c| &c.id == id)))
         .filter(|f| scene.as_ref().is_none_or(|s| f.finding().passages.iter().any(|p| &p.scene == s)))
         .collect();
     if shown.is_empty() {
@@ -67,6 +69,16 @@ fn describe(server: &Server, placed: &PlacedFinding, out: &mut String) {
         write!(out, " (reason: \"{}\")", one_line(reason)).ok();
     }
     writeln!(out, ": {}", indent(finding.summary.trim(), "  ")).ok();
+    if let Some(check) = &finding.check {
+        let changed = if check.changed(&server.project) { " [check changed or removed]" } else { "" };
+        writeln!(out, "  Check `{}` — {} (hash {}){changed}", check.id, check.name, check.hash).ok();
+    }
+    if finding.uncertain {
+        out.push_str("  Uncertain. Verification needed.\n");
+    }
+    for source in &finding.evidence {
+        writeln!(out, "  Evidence: {}", one_line(source)).ok();
+    }
     for (ix, (passage, range)) in placed.passages().enumerate() {
         let place = match (server.project.scene(&passage.scene), range) {
             (Some(scene), Some(range)) => {
@@ -92,6 +104,11 @@ fn describe(server: &Server, placed: &PlacedFinding, out: &mut String) {
 pub fn add_finding(server: &mut Server, args: &Args) -> ToolResult {
     let kind = kind_arg(args.required_str("kind")?)?;
     let input = FindingInput {
+        review: longhand_core::editorial::Evidence {
+            check: args.slug("check")?,
+            sources: strings_arg(args, "evidence")?.unwrap_or_default(),
+            uncertain: args.bool("uncertain")?,
+        },
         kind,
         summary: args.required_str("summary")?.to_owned(),
         passages: passages_arg(server, args, "passages")?,
@@ -115,6 +132,9 @@ pub fn update_finding(server: &mut Server, args: &Args) -> ToolResult {
         return Ok(format!("Withdrew finding `{id}`: it's deleted."));
     }
     let update = FindingUpdate {
+        check: args.slug("check")?,
+        evidence: strings_arg(args, "evidence")?,
+        uncertain: args.raw().get("uncertain").filter(|v| !v.is_null()).map(|_| args.bool("uncertain")).transpose()?,
         summary: args.str("summary")?.map(str::to_owned),
         kind: args.str("kind")?.map(kind_arg).transpose()?,
         add_passages: passages_arg(server, args, "add_passages")?,

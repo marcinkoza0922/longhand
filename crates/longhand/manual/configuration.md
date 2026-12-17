@@ -255,6 +255,23 @@ is called `chapters` or `scenes`. Put the default ID first. An omitted list
 inherits the project choices, initially all definitions in file order.
 An omitted marker inherits the break. An empty marker leaves blank space.
 
+### [[manuscript.field]]
+
+Project settings › Fields › Planning fields controls the questions and
+their display order. The target is `scene` or `level:` followed by a
+level ID. Keys stay the same when you edit a name. Each scene or section
+stores its own answers under `custom`. See [Planning fields](structure.md#planning-fields).
+
+```toml
+[[manuscript.field]]
+target = "scene"
+key = "tension"
+name = "Tension"
+kind = "number"
+min = 1
+max = 10
+```
+
 ### [[manuscript.level]]
 <!-- keywords: parts, acts, levels, structure -->
 

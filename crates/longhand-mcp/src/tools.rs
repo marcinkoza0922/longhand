@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json};
 use crate::log;
 use crate::server::Server;
 
+mod datasets;
 mod findings;
 mod reading;
 mod story;
@@ -32,7 +33,7 @@ struct Tool {
 }
 
 /// Every tool, in the order `tools/list` gives them.
-const GROUPS: &[&[Tool]] = &[reading::TOOLS, story::READ, writing::CODEX, story::WRITE, findings::TOOLS, writing::REVIEW];
+const GROUPS: &[&[Tool]] = &[reading::TOOLS, story::READ, writing::CODEX, story::WRITE, findings::TOOLS, writing::REVIEW, datasets::TOOLS];
 
 fn all() -> impl Iterator<Item = &'static Tool> {
     GROUPS.iter().flat_map(|group| group.iter())

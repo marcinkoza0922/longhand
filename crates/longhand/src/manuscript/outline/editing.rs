@@ -45,6 +45,14 @@ impl OutlineView {
             Column::Status => return self.pick_status(meta, window, cx),
             Column::Pov => return cx.emit(StoryEvent::PickForScene(ScenePicker::Pov)),
             Column::Threads => return cx.emit(StoryEvent::PickForScene(ScenePicker::Threads)),
+            Column::Custom(ix) => {
+                if let Some(field) = self.manuscript.fields.get(ix) {
+                    cx.emit(StoryEvent::EditField {
+                        target: crate::binder::BinderRef::Scene(meta.id), key: field.key.clone(),
+                    });
+                }
+                return;
+            }
             // Counted, not typed.
             Column::Words => return,
         };
@@ -110,7 +118,7 @@ impl OutlineView {
             }
             Column::Goal => parse_goal(&typed).map_err(str::to_owned).map(|goal| meta.goal_words = goal),
             Column::Time => self.read_time(&typed, &meta).map(|time| meta.time = time),
-            Column::Status | Column::Pov | Column::Threads | Column::Words => return,
+            Column::Status | Column::Pov | Column::Threads | Column::Words | Column::Custom(_) => return,
         };
         let error = applied.as_ref().err().map(SharedString::from);
         if let Some(editing) = &mut self.editing {

@@ -195,12 +195,14 @@ impl Workspace {
             self.search_changed(cx);
         }
         self.refresh_research_status(cx);
+        self.refresh_rules(cx);
         // A changed file: History's Compared with now, or a commit made
         // along with it.
         self.history_changed(cx);
         // `stats/sessions.jsonl` isn't part of the project's model: Progress
         // reads it again (after a merge, say), whatever changed.
         self.read_session_totals();
+        self.refresh_datasets(cx);
         self.refresh_progress(cx);
         // `longhand.toml` may have changed, or broken, or been fixed.
         self.novel_settings_reload(cx);
@@ -215,6 +217,9 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if changes.manifest || changes.structure || !changes.scenes.is_empty() || !changes.entities.is_empty() {
+            self.reader_changed(cx);
+        }
         self.follow_open_document(changes, base, window, cx);
         self.in_other_pane(cx, |this, cx| this.follow_open_document(changes, None, window, cx));
         self.beside_dirty = true;
@@ -241,6 +246,7 @@ impl Workspace {
             || !changes.facts.is_empty()
             || !changes.threads.is_empty()
             || !changes.findings.is_empty()
+            || changes.editorial_checks
             || !changes.scenes.is_empty()
             || changes.structure
             || changes.manifest;

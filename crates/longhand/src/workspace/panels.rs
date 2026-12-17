@@ -157,7 +157,7 @@ impl Workspace {
     /// document. The story views' selection comes and goes, so theirs stays.
     fn has_details(&self) -> bool {
         match self.pane.open.as_ref().map(|open| &open.doc) {
-            Some(Doc::Manuscript(doc)) => doc.has_scenes(),
+            Some(Doc::Manuscript(doc)) => doc.has_scenes() || self.has_section_fields(),
             Some(
                 Doc::Scene(_)
                 | Doc::Entity(_)

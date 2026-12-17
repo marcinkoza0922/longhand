@@ -1,4 +1,4 @@
-# Editorial checks (milestone 46, planned)
+# Editorial checks (milestone 46)
 
 Let the writer ask for a specific reading of a draft. “Look for
 expressions that give this fantasy world a connection to Earth” is

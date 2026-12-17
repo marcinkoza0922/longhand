@@ -24,39 +24,44 @@ enum Width {
     Share(f32),
 }
 
-fn width(column: Column) -> Width {
-    match column {
-        Column::Title => Width::Share(3.),
-        Column::Synopsis => Width::Share(5.),
-        Column::Status => Width::Fixed(72.),
-        Column::Pov => Width::Fixed(112.),
-        Column::Goal | Column::Words => Width::Fixed(62.),
-        Column::Time => Width::Fixed(160.),
-        Column::Threads => Width::Fixed(84.),
-    }
-}
-
-fn cell(column: Column) -> Div {
-    let mut cell = h_flex().h_full().min_w_0().px_2().overflow_hidden();
-    match width(column) {
-        Width::Fixed(w) => cell.flex_none().w(px(w)),
-        Width::Share(share) => {
-            let style = cell.style();
-            style.flex_grow = Some(share);
-            style.flex_shrink = Some(1.);
-            cell.flex_basis(px(0.))
+impl OutlineView {
+    fn width(&self, column: Column) -> Width {
+        if let Some(width) = self.widths.get(column.key(&self.manuscript)) {
+            return Width::Fixed(f32::from(*width));
+        }
+        match column {
+            Column::Title => Width::Share(3.),
+            Column::Synopsis => Width::Share(5.),
+            Column::Status
+            | Column::Pov
+            | Column::Goal
+            | Column::Words
+            | Column::Time
+            | Column::Threads
+            | Column::Custom(_) => Width::Fixed(f32::from(column.initial_width())),
         }
     }
-    .when(matches!(column, Column::Goal | Column::Words), |this| this.justify_end())
-}
 
-impl OutlineView {
+    fn cell(&self, column: Column) -> Div {
+        let mut cell = h_flex().min_h(px(ROW_H - 1.)).min_w_0().px_2().overflow_hidden();
+        match self.width(column) {
+            Width::Fixed(w) => cell.flex_none().w(px(w)),
+            Width::Share(share) => {
+                let style = cell.style();
+                style.flex_grow = Some(share);
+                style.flex_shrink = Some(1.);
+                cell.flex_basis(px(0.))
+            }
+        }
+        .when(matches!(column, Column::Goal | Column::Words), |this| this.justify_end())
+    }
+
     /// Shrink the scrolling area along with the visible columns. Leave room
     /// for the title and synopsis in the same proportions as their cells.
     fn min_width(&self) -> Pixels {
         let columns: f32 = self
             .columns()
-            .map(|c| match width(c) {
+            .map(|c| match self.width(c) {
                 Width::Fixed(w) => w,
                 Width::Share(share) => share * 36.,
             })
@@ -78,19 +83,21 @@ impl OutlineView {
             .text_color(muted)
             .children(self.columns().map(|column| {
                 let sort = self.sort.filter(|sort| sort.column == column);
-                cell(column)
-                    .id(column.key())
-                    .debug_selector(move || format!("outline-sort-{}", column.key()))
+                let key = column.key(&self.manuscript);
+                let label = column.label(&self.manuscript);
+                self.cell(column)
+                    .id(SharedString::from(key.to_owned()))
+                    .debug_selector(move || format!("outline-sort-{key}"))
                     .gap_1()
                     .cursor_pointer()
                     .hover(|s| s.bg(hover))
                     .when(sort.is_some(), |this| this.text_color(fg).font_medium())
-                    .child(column.label())
+                    .child(div().min_w_0().truncate().child(label.to_owned()))
                     .children(sort.map(|sort| {
                         Icon::new(if sort.descending { IconName::ArrowDown } else { IconName::ArrowUp }).xsmall()
                     }))
                     .tooltip(crate::keys::tip(match sort {
-                        None => format!("Sort by {}", column.label().to_lowercase()),
+                        None => format!("Sort by {}", label.to_lowercase()),
                         Some(sort) if !sort.descending => "Sort the other way".to_owned(),
                         Some(_) => "Back to the manuscript's order".to_owned(),
                     }))
@@ -104,7 +111,11 @@ impl OutlineView {
 
     fn render_row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.rows.get(ix).cloned() {
-            Some(Line::Heading(heading)) => render_heading(ix, &heading, cx),
+            Some(Line::Heading(heading)) => v_flex()
+                .w_full()
+                .child(render_heading(ix, &heading, cx))
+                .children(controls::details(&heading, cx))
+                .into_any_element(),
             Some(Line::Gap(gap)) => controls::gap(gap, cx).into_any_element(),
             Some(Line::Scene(scene)) => match self.manuscript.scenes.get(scene).cloned() {
                 Some(scene) => self.render_scene(&scene, self.focus.is_focused(window), cx),
@@ -123,7 +134,7 @@ impl OutlineView {
             .id(SharedString::from(format!("outline-{id}")))
             .debug_selector(|| format!("outline-{id}"))
             .w_full()
-            .h(px(ROW_H))
+            .min_h(px(ROW_H))
             .px_2()
             .border_b_1()
             .border_color(border.opacity(0.5))
@@ -134,11 +145,12 @@ impl OutlineView {
                 let id = scene.id().clone();
                 let here = selected && self.column == column;
                 let editing = self.editing.as_ref().filter(|e| here && e.scene == id && e.column == column);
-                cell(column)
-                    .id(SharedString::from(format!("{id}-{}", column.key())))
+                let key = column.key(&self.manuscript);
+                self.cell(column)
+                    .id(SharedString::from(format!("{id}-{key}")))
                     .debug_selector({
                         let id = id.clone();
-                        move || format!("outline-{id}-{}", column.key())
+                        move || format!("outline-{id}-{key}")
                     })
                     .border_1()
                     .border_color(if here && focused { ring } else { transparent_black() })
@@ -148,7 +160,11 @@ impl OutlineView {
                         Some(editing) => div()
                             .w_full()
                             .key_context(FIELD_CONTEXT)
-                            .child(Input::new(&editing.input).small().aria_label(column.label()))
+                            .child(
+                                Input::new(&editing.input)
+                                    .small()
+                                    .aria_label(column.label(&self.manuscript).to_owned()),
+                            )
                             .into_any_element(),
                         None => self.render_cell(scene, column, cx),
                     })
@@ -167,6 +183,7 @@ impl OutlineView {
                                 | Column::Synopsis
                                 | Column::Goal
                                 | Column::Time
+                                | Column::Custom(_)
                                 | Column::Threads => {
                                     if was_here || twice {
                                         this.edit_cell(window, cx);
@@ -179,10 +196,12 @@ impl OutlineView {
             .into_any_element()
     }
 
-    fn render_cell(&self, scene: &SceneRow, column: Column, cx: &App) -> AnyElement {
+    fn render_cell(&self, scene: &SceneRow, column: Column, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let (muted, danger) = (theme.muted_foreground, theme.danger);
-        let text = |text: String| div().min_w_0().truncate().child(text);
+        let key = column.key(&self.manuscript);
+        let wrap = self.wrapped.iter().any(|k| k == key);
+        let text = |text: String| div().min_w_0().when(!wrap, |cell| cell.truncate()).child(text);
         match column {
             Column::Title => h_flex()
                 .min_w_0()
@@ -190,7 +209,25 @@ impl OutlineView {
                 .items_baseline()
                 .child(text(scene.label.clone()).font_medium())
                 // Sorted, it isn't under its chapter.
-                .when(self.sort.is_some(), |this| this.child(text(scene.chapter.clone()).text_xs().text_color(muted)))
+                .when(self.sort.is_some(), |this| {
+                    this.child(
+                        text(scene.chapter.clone())
+                            .text_xs()
+                            .text_color(muted)
+                            .id(SharedString::from(format!("chapter-{}", scene.id())))
+                            .debug_selector(|| format!("outline-chapter-{}", scene.id()))
+                            .when_some(scene.section.clone(), |chapter, id| {
+                                chapter
+                                    .cursor_pointer()
+                                    .hover(|s| s.underline())
+                                    .tooltip(crate::keys::tip(format!("Open {}", scene.chapter)))
+                                    .on_click(cx.listener(move |_, _, _, cx| {
+                                        cx.stop_propagation();
+                                        cx.emit(StoryEvent::Open(BinderRef::Section(id.clone())));
+                                    }))
+                            }),
+                    )
+                })
                 .into_any_element(),
             Column::Status => text(scene.meta.status.label().to_owned()).into_any_element(),
             Column::Pov => text(scene.pov.clone().unwrap_or_default()).into_any_element(),
@@ -204,6 +241,17 @@ impl OutlineView {
                 When::Wrong(why) => text(why.clone()).text_color(danger).into_any_element(),
             },
             Column::Threads => thread_dots(scene.id(), &scene.threads, cx),
+            Column::Custom(_) => {
+                let display = scene
+                    .answers
+                    .get(key)
+                    .and_then(Option::as_ref)
+                    .map_or_else(|| "—".to_owned(), |answer| answer.display.clone());
+                text(if wrap { display.clone() } else { display.replace('\n', " ") })
+                    .id(SharedString::from(format!("value-{}-{key}", scene.id())))
+                    .tooltip(crate::keys::tip(display))
+                    .into_any_element()
+            }
         }
     }
 }

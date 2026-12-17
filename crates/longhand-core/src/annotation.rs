@@ -330,7 +330,7 @@ impl SceneAnnotations {
                     Kind::Link => Some(LinkOverride { range, target: Some(a.target.clone()?) }),
                     Kind::NoLink => Some(LinkOverride { range, target: None }),
                     Kind::Comment | Kind::Suggestion | Kind::Revision | Kind::NextTime | Kind::Cut
-                    | Kind::SceneVersion | Kind::Other(_) => None,
+                    | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Other(_) => None,
                 }
             })
             .collect();

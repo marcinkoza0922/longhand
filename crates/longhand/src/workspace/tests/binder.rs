@@ -76,7 +76,11 @@ fn vim_keys_move_in_the_binder(cx: &mut TestAppContext) {
     // It steps over the line above Notes, and so does j on the way back.
     cx.simulate_keystrokes("k");
     cx.run_until_parked();
+    assert_eq!(selected(&workspace, cx).as_deref(), Some("group:editorial"));
+    cx.simulate_keystrokes("k");
+    cx.run_until_parked();
     assert_eq!(selected(&workspace, cx).as_deref(), Some("story:"));
+    cx.simulate_keystrokes("j");
     cx.simulate_keystrokes("j");
     cx.run_until_parked();
     assert_eq!(selected(&workspace, cx), last);

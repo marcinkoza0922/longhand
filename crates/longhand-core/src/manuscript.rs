@@ -18,6 +18,7 @@ use crate::{Project, Slug};
 mod parse;
 mod opening;
 pub mod sample;
+pub mod visible;
 pub use opening::Opening;
 
 /// The book to export.

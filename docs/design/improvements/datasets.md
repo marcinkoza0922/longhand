@@ -1,4 +1,4 @@
-# Manuscript datasets (milestone 48, planned)
+# Manuscript datasets (milestone 48)
 
 Ask how many words Mara narrates in each chapter. A writer opening a
 table and an agent asking the same question about the same revision
@@ -79,6 +79,34 @@ Evaluate against a consistent project revision. Identify the revision
 in results. The app may preview unsaved edits if it labels them. MCP
 reads saved files. Refresh after an edit, a reorder or an external
 change. Discard superseded work. Any cache is rebuildable.
+
+## Using the query
+
+**Story Tools › Explore Manuscript Datasets** saves the panes and opens
+a table over saved files. Choose a section level or Codex type to expose
+its custom columns. A new query or a project change cancels the previous
+preview. A calculation over a list requires an explicit `expand` key.
+
+The MCP request uses the same keys as the example. `scope` accepts
+`current-book`, `project` and `unplaced`. Supply `book` for a particular
+manuscript, `level` for a section type or `entry_type` for a Codex type.
+Use `order = "manuscript"` for source order, a column key for ascending
+order or a minus sign before the key for descending order. Group order
+follows the first source row in each group. `count()` counts rows,
+`count(pov)` counts present values and `distance(words)` measures the
+gap between matching scenes within a book. The `window` of a moving
+average includes the current row and up to 999 previous rows.
+Dates on scenes and sections use the project calendar. A condition can
+take the text used in the inspector or the stored date object. Range
+comparisons and sorting use the start of the date.
+
+Results include a content revision and separate counts for matches,
+output rows and each row's contributing records. Pass that revision
+as `page.revision` on subsequent pages. `offset` and `limit` in `page`
+select result rows. `source_offset` and `source_limit` page through the
+links in each row. Both pages have a maximum of 200 items. Queries allow
+up to 100,000 input rows including expansion, 32 conditions, eight
+grouping keys and 64 selected columns.
 
 ## Check
 

@@ -54,11 +54,11 @@ impl Workspace {
         });
     }
 
-    fn date_panel_init(&self, time: Option<TimeSpec>, own: Option<TimeRef>) -> DatePanelInit {
+    pub(super) fn date_panel_init(&self, time: Option<TimeSpec>, own: Option<TimeRef>) -> DatePanelInit {
         DatePanelInit { time, own, only_date: false, lookup: Lookup::new(&self.project, None) }
     }
 
-    fn open_date_panel(
+    pub(super) fn open_date_panel(
         &mut self,
         title: impl Into<SharedString>,
         init: DatePanelInit,

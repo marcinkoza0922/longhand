@@ -85,6 +85,18 @@ pub(super) const SETTINGS: &[Setting] = &[
     },
     Setting {
         scope: Scope::Novel,
+        key: "manuscript.field",
+        page: "Fields",
+        group: "Manuscript",
+        name: "Planning fields",
+        description: "Add fields to scenes or a level of the manuscript. Saving the first field upgrades the project to format 8.",
+        keywords: &["custom", "metadata", "planning", "scene", "chapter", "location", "inspector"],
+        control: Control::Fields,
+        default: Lit::Absent,
+        manual: "structure.md#planning-fields",
+    },
+    Setting {
+        scope: Scope::Novel,
         key: "templates",
         page: "Templates",
         group: "Manuscript",

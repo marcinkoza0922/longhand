@@ -1,0 +1,66 @@
+//! Workspace commands shared by documents, panels and menus.
+
+use gpui_kit::actions;
+
+actions!(
+    workspace,
+    [
+        NewScene,
+        /// Make a section of the manuscript's lowest level (a chapter), with a first scene in it.
+        NewSection,
+        /// Make a section of a level you choose, such as a part.
+        NewSectionOfLevel,
+        Save,
+        Checkpoint,
+        ToggleBinder,
+        FocusBinder,
+        FocusEditor,
+        RenameItem,
+        ChangeItemId,
+        ChangeTemplate,
+        MoveItemUp,
+        MoveItemDown,
+        DeleteItem,
+        /// Move the selected scene or section to another section.
+        MoveTo,
+        /// Type to filter the binder.
+        FilterBinder,
+        ClearBinderFilter,
+        /// Open the item selected in the binder.
+        OpenItem,
+        /// Create a Codex entry: a character, a place, …
+        NewEntity,
+        NewEntityType,
+        /// Edit the fields of the selected entity's type.
+        EditEntityType,
+        /// List the Codex's types with no entries in the binder, or leave them out.
+        ToggleEmptyTypes,
+        /// Move the selected entity to another of its type's groups, such as Main or Minor characters.
+        MoveToGroup,
+        ReviewMentions,
+        /// Mark a generated entity as reviewed, so agents only propose changes to it.
+        MarkConfirmed,
+        ToggleInspector,
+        FocusInspector,
+        /// Open the timeline: events and scenes in story or reading order.
+        OpenTimeline,
+        /// Open the knowledge matrix: who knows what, when.
+        OpenKnowledge,
+        /// Open the thread graph.
+        OpenThreads,
+        NewEvent,
+        NewFact,
+        NewThread,
+        NewCalendar,
+        /// Restamp a stale record's sources: it has been checked against the scenes that changed.
+        MarkUpToDate,
+        /// Open the manual at the section about the focused panel.
+        Help,
+        /// Open the user manual.
+        OpenManual,
+        /// Open Progress: the manuscript against its goals, words a day, the streak, sessions.
+        OpenProgress,
+        /// Set the running (or next) writing session's goal, in words.
+        SetSessionGoal,
+    ]
+);

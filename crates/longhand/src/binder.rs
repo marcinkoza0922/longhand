@@ -27,6 +27,14 @@ pub const FINDINGS: BinderRef = BinderRef::Group("findings");
 /// Loose notes: what fits nowhere else, as the writer likes it.
 pub const RESEARCH: BinderRef = BinderRef::Group("research");
 pub const NOTES: BinderRef = BinderRef::Group("notes");
+pub const EDITORIAL: BinderRef = BinderRef::Group("editorial");
+pub const EDITORIAL_ROWS: &[(&str, &str)] = &[
+    ("editorial:style", "Style sheet"),
+    ("editorial:standing", "Standing instructions"),
+    ("editorial:agents", "Agent instructions"),
+    ("editorial:checks", "Checks"),
+    ("editorial:rules", "Rules"),
+];
 
 /// The row of the line that sets Notes apart from the sections above it.
 pub const NOTES_DIVIDER: &str = "divider:notes";
@@ -88,6 +96,13 @@ pub fn items(
 
     roots.extend(codex_item(project, filtering, &hit, empty_types));
     roots.extend(story_item(project, filtering, &hit));
+    let guides: Vec<_> = EDITORIAL_ROWS.iter()
+        .filter(|(_, title)| !filtering || hit("Editorial") || hit(title))
+        .map(|&(id, title)| TreeItem::new(id, title))
+        .collect();
+    if !guides.is_empty() {
+        roots.push(TreeItem::new(EDITORIAL.id(), "Editorial").expanded(filtering).children(guides));
+    }
     let notes = notes_item(project, filtering, &hit, expanded);
     let research = research_item(project, filtering, &hit, expanded);
     if notes.is_some() || research.is_some() {

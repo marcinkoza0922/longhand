@@ -1,4 +1,4 @@
-# Planning with custom fields (milestone 44, planned)
+# Planning with custom fields (milestone 44)
 
 In *Harbour*, give *The Lantern* and *The Audience* the purpose *Clue*.
 Find both, inspect the distance between them, then change one on its

@@ -1,4 +1,4 @@
-# Reader mode (milestone 42, planned)
+# Reader mode (milestone 42)
 
 Read *Harbour* from the arrival of the ship to the opening of the letter.
 When a line gives away too much, mark it, carry on reading and return to

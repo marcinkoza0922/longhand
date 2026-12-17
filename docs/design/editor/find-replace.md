@@ -15,8 +15,13 @@ adds a review of mentions when a name in the Codex changes.
 - **Options**: Match case, Whole word, Regular expression (Rust `regex`; an
   invalid one says why under the field). Scope: **Manuscript** (scenes, in
   reading order; the default), **Codex** (entity sheets and story
-  records, their prose and their fields' text), or **Everything** (both,
-  plus notes). The options are kept in the UI state.
+  records, their prose and their fields' text), **Everything** (both,
+  plus notes) or **Planning fields**. The options are kept in the UI state.
+- **Planning fields** searches the labels and displayed answers of
+  [scene and section fields](../improvements/planning-fields.md).
+  A hit opens the field's control. Replace and Replace all are disabled
+  for this scope. Agents can pass `scope = "planning"` to exact search.
+  Byte offsets refer to the displayed label and answer.
 - **Results** are grouped by document in the scope's order (scenes in
   reading order under their chapters), each match one row: the line, cut
   around the match, with the match highlighted. The tab's title counts

@@ -61,6 +61,11 @@ note = "Mara reads it on the fourteenth."
   left alone, as for every record.
 - Changing a scene's id updates `scene` in every passage; deleting a scene
   orphans its passages (below).
+- [Editorial checks](../../improvements/editorial-checks.md) can add a
+  `[check]` table with its `id`, original `name` and the BLAKE3 `hash` of
+  the Markdown file. The optional `evidence` list and `uncertain` flag
+  belong to the finding. The inspector distinguishes a changed check
+  from a changed passage.
 
 ## The Findings view
 
@@ -69,8 +74,8 @@ note = "Mara reads it on the fourteenth."
   "● changed since" when one of its passages has changed. Open findings
   first, in the reading order of their first passage; then dismissed and
   resolved, under a heading each, collapsed.
-- **Filters** in the header: status (Open by default), kind, and "In the
-  open scene".
+- **Filters** in the header include status (Open by default), kind,
+  editorial check when used, and "In the open scene".
 - **The selected finding** shows in the inspector: kind, author, summary,
   status (with the reason), each passage as a row (scene title, the quote,
   the note, "changed since" when its text differs from `found`), the
@@ -145,12 +150,13 @@ launches nothing.
   proposing changes while finding problems. The server can't judge prose,
   so this is an instruction, not a check; the writer dismisses what
   overreaches.
-- **A dismissed finding isn't raised again.** `add_finding` refuses a
-  finding of the same kind with a passage that overlaps a passage of a
+- **A dismissed finding isn't raised again.** `add_finding` compares
+  checked findings by check ID and unchecked findings by kind. It refuses
+  a matching finding with a passage that overlaps a passage of a
   dismissed finding whose text hasn't changed since it was dismissed,
   and returns the dismissed finding and the writer's reason. Once the
-  text there changes, it may be raised again. An open finding of the same
-  kind on an overlapping passage is refused too, pointing to it, so the
+  text there changes, it may be raised again. An open matching finding
+  on an overlapping passage is refused too, pointing to it, so the
   agent extends it with `update_finding` instead.
 - **The `find_problems` prompt.** The MCP server's first prompt
   (`prompts/list`, `prompts/get`), which clients offer as a command

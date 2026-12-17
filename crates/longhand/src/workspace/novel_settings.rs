@@ -7,6 +7,7 @@
 //! change on disk while it is open (an agent, a text editor) shows in it.
 
 mod levels;
+mod fields;
 mod source;
 mod templates;
 
@@ -88,7 +89,8 @@ impl Workspace {
         let books = cx.new(|cx| SelectState::new(Vec::<BookChoice>::new(), None, window, cx));
         let workspace = cx.entity().downgrade();
         let templates = cx.new(|cx| templates::Page::new(workspace.clone(), books.clone(), cx));
-        let source = Rc::new(NovelSource::new(workspace, remote, books.clone(), templates));
+        let fields = cx.new(|_| fields::Page::new(workspace.clone()));
+        let source = Rc::new(NovelSource::new(workspace, remote, books.clone(), templates, fields));
         let title = dialog_title(self.project.title());
         let view = cx.new(|cx| {
             cx.observe(&books, |_, _, cx| cx.notify()).detach();

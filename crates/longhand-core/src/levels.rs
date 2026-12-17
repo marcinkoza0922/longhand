@@ -213,6 +213,8 @@ impl Levels {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ManuscriptSettings {
+    #[serde(rename = "field", skip_serializing_if = "Vec::is_empty")]
+    pub fields: Vec<crate::fields::Field>,
     #[serde(rename = "level", skip_serializing_if = "is_default_levels")]
     pub levels: Levels,
     /// Overrides keyed by manuscript section id.

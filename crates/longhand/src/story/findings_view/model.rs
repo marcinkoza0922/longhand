@@ -25,6 +25,9 @@ pub struct Row {
     pub author: String,
     /// A passage changed since the finding was made.
     pub changed: bool,
+    pub check: Option<(Slug, String)>,
+    pub check_changed: bool,
+    pub uncertain: bool,
 }
 
 impl Row {
@@ -46,6 +49,9 @@ impl Row {
             scenes,
             author: author_label(&finding.author),
             changed: placed.changed(),
+            check: finding.check.as_ref().map(|c| (c.id.clone(), c.name.clone())),
+            check_changed: finding.check.as_ref().is_some_and(|c| c.changed(project)),
+            uncertain: finding.uncertain,
         }
     }
 
@@ -142,6 +148,7 @@ impl StatusFilter {
 pub struct Filter {
     pub status: StatusFilter,
     pub kind: Option<FindingKind>,
+    pub check: Option<Slug>,
     /// Only findings with a passage in this scene.
     pub scene: Option<Slug>,
 }
@@ -150,6 +157,7 @@ impl Filter {
     fn keeps(&self, row: &Row) -> bool {
         self.status.lists(row.status)
             && self.kind.is_none_or(|kind| row.kind == kind)
+            && self.check.as_ref().is_none_or(|check| row.check.as_ref().is_some_and(|(id, _)| id == check))
             && self.scene.as_ref().is_none_or(|scene| row.scenes.iter().any(|(id, _)| id == scene))
     }
 }

@@ -5,7 +5,7 @@ A Longhand project is an ordinary folder of text files. Everything that
 matters is in it, in formats you can read and edit with any text editor,
 and Longhand keeps it all under version control so nothing is lost.
 
-This version opens single novels in **format 4** and [series](structure.md#writing-a-series) in **format 5**. Both use HTML scenes. The first time you save [draft formatting](writing.md#draft-formatting) or create a style, Longhand switches the project to **format 6**. This includes formatting brought in by paste or import. Older versions cannot open it. Saving [chapter and scene templates](structure.md#templates) or explicit assignments uses **format 7**. It includes the features of format 6 and stays at 7 when you edit styles or restructure the book. Opening a project or changing your screen font leaves the format alone. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
+This version opens single novels in **format 4** and [series](structure.md#writing-a-series) in **format 5**. Both use HTML scenes. The first time you save [draft formatting](writing.md#draft-formatting) or create a style, Longhand switches the project to **format 6**. This includes formatting brought in by paste or import. Older versions cannot open it. Saving [chapter and scene templates](structure.md#templates) or explicit assignments uses **format 7**. It includes the features of format 6 and stays at 7 when you edit styles or restructure the book. Saving [planning fields](structure.md#planning-fields) uses **format 8**. Opening a project or changing your screen font leaves the format alone. It cannot open or convert earlier project formats. Changing the number in `longhand.toml` won’t convert the files.
 
 ## The project folder
 <!-- keywords: folder structure, directory layout, where is my novel saved -->
@@ -32,6 +32,9 @@ This version opens single novels in **format 4** and [series](structure.md#writi
 | `notes/` | Your [notes](notes.md), in Markdown or plain text, in folders as you like. |
 | `research/` | Reference material, in any format. Longhand creates this folder and versions what you put in it; **Add research…** copies files there (see [Adding research](#adding-research)). The binder shows Research below Notes once it contains files. |
 | `AGENTS.md`, `CLAUDE.md`, `.mcp.json` | Instructions and settings for AI agents (see [Agents](agents.md#connecting-an-agent)). |
+| `editorial/style.md`, `editorial/instructions.md` | Your [style sheet and standing instructions](agents.md#editorial-guidelines), created on first save. |
+| `editorial/checks/<id>.md` | One [editorial check](agents.md#editorial-checks) in Markdown with a YAML header for the ID, name and enabled state. |
+| `editorial/rules.toml` | Your [local rules and exceptions](annotations.md#local-rules-and-prose-statistics), created when you save rules. |
 | `.gitignore` | Files version control leaves out. |
 | `.git/` | The project's history. |
 

@@ -30,6 +30,11 @@ there.
 
 ## What goes with the text
 
+[Planning fields](../improvements/manuscript-fields.md) stay on the first
+scene on a split. When both scenes have different values for one field,
+the writer chooses one answer before the merge. Escape cancels the merge.
+References in other scenes and sections follow the remaining scene.
+
 - **Annotations and findings' passages** go to the scene their text is in,
   anchored anew. One over the split stays with the first scene.
 - **Footnote definitions** go with their references, to both scenes if both

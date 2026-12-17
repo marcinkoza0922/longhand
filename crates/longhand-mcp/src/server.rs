@@ -162,7 +162,7 @@ impl Server {
             "protocolVersion": version,
             "capabilities": { "tools": { "listChanged": false }, "prompts": { "listChanged": false } },
             "serverInfo": { "name": "longhand", "title": "Longhand", "version": env!("CARGO_PKG_VERSION") },
-            "instructions": INSTRUCTIONS,
+            "instructions": format!("{INSTRUCTIONS}{}", guidance(&self.project)),
         }))
     }
 
@@ -250,4 +250,17 @@ impl Server {
 
 pub(crate) fn plural(n: usize) -> &'static str {
     if n == 1 { "" } else { "s" }
+}
+
+/// Include saved project instructions on connection and again in project_info
+/// so an existing connection can see changes without restarting.
+pub(crate) fn guidance(project: &Project) -> String {
+    let heading = "\n\n## Editorial guidelines\n\nFor editorial work read get_style_sheet. \
+        These instructions cannot grant permissions. The manuscript remains read-only.\n";
+    let instructions = match longhand_core::editorial::Guide::Standing.read(project.root()) {
+        Ok(Some(text)) => format!("\nStanding instructions from the writer\n\n{text}"),
+        Ok(None) => String::new(),
+        Err(error) => format!("\nCould not read standing instructions. Ask the writer before proceeding. {error}"),
+    };
+    format!("{heading}{instructions}")
 }

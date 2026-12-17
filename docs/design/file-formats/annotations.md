@@ -19,6 +19,9 @@ Kinds:
 - `link`: a manual entity link.
 - `no-link`: suppresses an automatic link.
 - `revision`: a revision-pass mark (see [Revision tools](../revision-tools.md)).
+- `bookmark` and `reader-highlight` are writer-owned [Reader mode](../improvements/reader-mode.md)
+  selections. Both use the normal source range and quote selector. Keep
+  them outside draft formatting, exports and agent annotation lists.
 - `next-time`, `cut` and `scene-version` belong to the writer
   ([milestone 26](../improvements/coming-back-tomorrow.md)). Each marks
   a point. A reminder's `body` is its text. A cut's `body` is a standalone

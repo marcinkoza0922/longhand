@@ -11,6 +11,8 @@ use std::collections::BTreeSet;
 
 use super::{StoryReference, StoryTarget, Stored};
 use crate::entity::{EntityMeta, EntityType, FieldKind};
+use crate::fields::{FieldKind as PlanningKind, Values};
+use crate::project::fields::retarget;
 use crate::finding::{Finding, PlacedFinding};
 use crate::manifest::{MANIFEST_FILE, TimelineSettings};
 use crate::project::{no_entity, no_scene};
@@ -30,6 +32,7 @@ pub(crate) struct Retarget {
     pub threads: Vec<Thread>,
     /// Scenes' new frontmatter.
     pub scenes: Vec<SceneMeta>,
+    pub sections: Vec<(Slug, Values)>,
     /// Entities' new frontmatter.
     pub entities: Vec<EntityMeta>,
     /// Calendars' new text.
@@ -93,9 +96,32 @@ impl Project {
                 plan.threads.push(thread);
             }
         }
+        let custom = &self.manifest.manuscript.fields;
+        let kind = match target {
+            StoryTarget::Entity(_) => Some(PlanningKind::Ref),
+            StoryTarget::Scene(_) => Some(PlanningKind::Scene),
+            StoryTarget::Calendar(_) => Some(PlanningKind::Date),
+            StoryTarget::Event(_) | StoryTarget::Thread(_) | StoryTarget::Fact(_) => None,
+        };
+        if let Some(kind) = kind {
+            for section in &self.structure.sections {
+                let mut values = section.custom.clone();
+                if retarget(custom, Some(&section.level), &mut values, kind, target.id(), new) {
+                    plan.refs.insert(StoryReference::Section(section.id.clone()));
+                    plan.sections.push((section.id.clone(), values));
+                }
+            }
+        }
         for (id, scene) in &self.scenes {
             let mut meta = scene.meta().clone();
-            let fields = retarget_scene(&mut meta, target, new);
+            let mut fields = retarget_scene(&mut meta, target, new);
+            if kind.is_some_and(|k| retarget(custom, None, &mut meta.custom, k, target.id(), new)) {
+                // The Codex also updates POV separately. Don't restore the old id.
+                if let StoryTarget::Entity(old) = target {
+                    retarget_option(&mut meta.pov, old, new);
+                }
+                fields.push("custom");
+            }
             if !fields.is_empty() {
                 plan.refs.extend(fields.into_iter().map(|field| StoryReference::Scene { scene: id.clone(), field }));
                 plan.scenes.push(meta);
@@ -139,6 +165,9 @@ impl Project {
     /// Fail with [`crate::Error::ChangedOnDisk`] if any file the plan
     /// changes changed on disk since it was read.
     pub(crate) fn check_retarget(&self, plan: &Retarget) -> Result<()> {
+        if !plan.sections.is_empty() {
+            self.check_field_structure()?;
+        }
         if plan.timeline.is_some() && self.read_current_manifest()?.1.timeline.calendar != self.manifest.timeline.calendar {
             return Err(crate::Error::ChangedOnDisk(self.root.join(MANIFEST_FILE)));
         }
@@ -169,6 +198,16 @@ impl Project {
     /// Write what the plan changes. Returns how many files were written.
     pub(crate) fn apply_retarget(&mut self, plan: Retarget) -> Result<usize> {
         let mut written = 0;
+        if !plan.sections.is_empty() {
+            let mut structure = self.structure.clone();
+            for (id, custom) in plan.sections {
+                if let Some(section) = structure.section_mut(&id) {
+                    section.custom = custom;
+                }
+            }
+            self.apply_move(&self.structure.clone(), structure)?;
+            written += 1;
+        }
         for event in plan.events {
             self.put_record(event)?;
             written += 1;

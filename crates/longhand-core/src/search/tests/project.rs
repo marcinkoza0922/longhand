@@ -186,3 +186,26 @@ fn replacing_in_the_codex_and_notes() {
     let edit = Replacement { field: Field::Prose, range: 0..1, found: "x".into(), with: "y".into() };
     assert!(project.replace_text(&DocRef::Note("../escape.md".into()), &[edit], None).is_err());
 }
+
+#[test]
+fn planning_scope_searches_names_and_display_values_but_never_plans_replacements() {
+    use crate::fields::{Field as PlanningField, FieldKind};
+    let (_dir, mut project) = project();
+    let chapter = project.structure.sections[0].id.clone();
+    project.set_fields(vec![
+        PlanningField::new("level:chapter", "arc", "Dramatic goal", FieldKind::Text),
+        PlanningField::new("scene", "clue", "Witness", FieldKind::Ref),
+    ]).unwrap();
+    project.set_section_field(&chapter, "arc", Some("Rescue".into())).unwrap();
+    project.set_scene_field(&slug("a"), "clue", Some("mara-calder".into())).unwrap();
+    let corpus = Corpus::build(&project, Scope::Planning);
+    assert_eq!(search(&corpus, &query("dramatic goal")).total_docs, 2);
+    assert_eq!(search(&corpus, &query("witness")).total_docs, 3);
+    assert_eq!(search(&corpus, &query("rescue")).docs[0].doc, DocRef::Section(chapter));
+    let hit = search(&corpus, &query("Mara Calder"));
+    assert_eq!(hit.docs[0].doc, DocRef::Scene(slug("a")));
+    assert_eq!(hit.docs[0].hits[0].field, Field::Value("clue".into()));
+    assert!(plan(&corpus, &query("Mara"), "Mina").is_empty());
+    assert!(plan(&corpus, &query("Rescue"), "Retreat").is_empty());
+    assert_eq!(search(&Corpus::build(&project, Scope::Everything), &query("rescue")).total_docs, 0);
+}

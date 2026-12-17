@@ -81,13 +81,32 @@ impl Project {
     ///
     /// Fails if a file it changes was changed by someone else.
     pub fn merge_scenes(&mut self, first: &Slug, second: &Slug, scene_break: bool) -> Result<usize> {
+        self.merge_scenes_with_fields(first, second, scene_break, &Default::default())
+    }
+
+    /// Every conflicting field needs the writer's choice of one of the two answers.
+    pub fn merge_scenes_with_fields(
+        &mut self, first: &Slug, second: &Slug, scene_break: bool, choices: &crate::fields::Values,
+    ) -> Result<usize> {
         if first == second {
             return Err(Error::Invalid("a scene can't be merged with itself".into()));
         }
         let mut scene = self.scene(first).ok_or_else(|| no_scene(first))?.clone();
         let other = self.scene(second).ok_or_else(|| no_scene(second))?;
         let joined = compose::join(scene.prose(), other.prose(), scene_break);
-        scene.set_meta(merged_meta(scene.meta(), other.meta()))?;
+        let mut meta = merged_meta(scene.meta(), other.meta());
+        for (key, value) in &other.meta().custom {
+            if let Some(old) = meta.custom.get(key) && old != value {
+                let choice = choices.get(key).filter(|v| *v == old || *v == value)
+                    .ok_or_else(|| Error::Invalid(format!("Choose which value to keep for “{key}”")))?;
+                meta.custom.insert(key.clone(), choice.clone());
+            } else {
+                meta.custom.insert(key.clone(), value.clone());
+            }
+        }
+        super::fields::retarget(&self.manifest.manuscript.fields, None, &mut meta.custom,
+            crate::fields::FieldKind::Scene, second, first);
+        scene.set_meta(meta)?;
         scene.set_prose(joined.text());
         self.check_scene_files(first)?;
         self.check_scene_files(second)?;

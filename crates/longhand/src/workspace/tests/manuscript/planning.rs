@@ -290,3 +290,81 @@ fn layout_survives_reopening_but_filters_start_clear(cx: &mut TestAppContext) {
     book.keys("ctrl-alt-v c");
     assert_eq!(book.cx.debug_bounds("card-untitled-scene").unwrap().size.height, compact_height);
 }
+
+fn with_fields(cx: &mut TestAppContext) -> Novel<'_> {
+    use longhand_core::fields::{Field, FieldKind};
+    let book = novel(cx);
+    book.workspace.update(book.cx, |ws, cx| {
+        let mut purpose = Field::new("scene", "purpose", "Purpose", FieldKind::Enum);
+        purpose.options = vec!["Clue".into(), "Chase".into()];
+        ws.project
+            .set_fields(vec![
+                purpose,
+                Field::new("scene", "pressure", "Pressure", FieldKind::Number),
+                Field::new("level:chapter", "arc", "Chapter synopsis", FieldKind::Longtext),
+            ])
+            .unwrap();
+        for (id, pressure) in [("untitled-scene", 2), ("storm", 10)] {
+            ws.project.set_scene_field(&slug(id), "purpose", Some("Clue".into())).unwrap();
+            ws.project.set_scene_field(&slug(id), "pressure", Some(pressure.into())).unwrap();
+        }
+        ws.story_changed(cx);
+    });
+    book.cx.run_until_parked();
+    book
+}
+
+#[gpui::test]
+fn planning_answers_follow_cards_columns_and_combined_filters(cx: &mut TestAppContext) {
+    let mut book = with_fields(cx);
+    book.keys("ctrl-alt-v c");
+    assert!(!book.drawn("card-storm-purpose"));
+    book.pick("d", "Purpose");
+    assert!(book.drawn("card-storm-purpose"));
+    book.keys("c");
+    assert!(!book.drawn("card-storm-purpose"), "compact has its own setting");
+    book.keys("c");
+    book.pick("f", "Mara");
+    book.pick("f", "Clue");
+    book.keys("f");
+    book.type_text("missing chapter");
+    book.keys("enter");
+    assert!(book.drawn("planning-matches-2"));
+    assert!(book.drawn("planning-gap-1-3"));
+    book.click("card-storm-purpose");
+    book.type_text("Chase");
+    book.keys("enter");
+    assert_eq!(book.meta("storm").custom["purpose"], "Chase");
+    assert!(!book.drawn("card-storm"));
+    book.keys("ctrl-alt-v o");
+    assert!(book.drawn("planning-matches-1"));
+    assert!(!book.drawn("outline-sort-scene.purpose"));
+    book.pick("c", "Compact outline");
+    book.pick("c", "Purpose");
+    assert!(book.drawn("outline-sort-scene.purpose"));
+    book.click("outline-untitled-scene-scene.purpose");
+    book.keys("space");
+    book.type_text("Chase");
+    book.keys("enter");
+    assert!(book.drawn("planning-matches-0"));
+    book.keys("shift-f");
+    assert!(book.drawn("outline-storm"));
+}
+
+#[gpui::test]
+fn number_ranges_preview_the_count_and_columns_stay_visible_between_views(cx: &mut TestAppContext) {
+    let mut book = with_fields(cx);
+    book.keys("ctrl-alt-v o");
+    book.pick("c", "Pressure");
+    book.pick("c", "Move Pressure left");
+    book.pick("c", "Widen Pressure");
+    book.pick("f", "Range…");
+    book.type_text("2..9");
+    book.keys("enter");
+    assert_eq!(rows(book.cx).first().map(String::as_str), Some("Apply filter · 1 of 3 scenes"));
+    book.keys("enter");
+    assert!(book.drawn("planning-matches-1"));
+    assert!(book.drawn("outline-untitled-scene"));
+    book.keys("shift-f ctrl-alt-v c ctrl-alt-v o");
+    assert!(book.drawn("outline-sort-scene.pressure"));
+}

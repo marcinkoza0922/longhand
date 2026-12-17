@@ -1,6 +1,6 @@
 //! Template edits, assignment, and the defaults applied once at creation.
 
-use crate::manifest::{FORMAT_VERSION, MANIFEST_FILE, edit};
+use crate::manifest::{TEMPLATE_FORMAT, MANIFEST_FILE, edit};
 use crate::structure::STRUCTURE_FILE;
 use crate::templates::{Kind, Offers, Template, Templates};
 use crate::{Error, Problem, Project, Result, Slug};
@@ -186,7 +186,7 @@ impl Project {
         let after = definitions(&next.templates)?;
         let edited = edit::section(&text, "templates", &before, &after).map_err(Error::Invalid)?;
         let mut edited =
-            edit::set_key(&edited, "format", Some(&i64::from(FORMAT_VERSION).into())).map_err(Error::Invalid)?;
+            edit::set_key(&edited, "format", Some(&i64::from(disk.format.max(TEMPLATE_FORMAT)).into())).map_err(Error::Invalid)?;
         self.edit_offers(&mut edited, None, &next.templates.offer)?;
         for (book, settings) in &next.manuscript.books {
             self.edit_offers(&mut edited, Some(book), &settings.templates)?;

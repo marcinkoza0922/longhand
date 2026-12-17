@@ -22,6 +22,7 @@ actions!(workspace, [ContinueReading, EditPreviousScene, EditNextScene]);
 impl Workspace {
     pub(super) fn reading_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root.on_action(cx.listener(Self::on_continue_reading))
+            .on_action(cx.listener(Self::on_reader))
             .on_action(cx.listener(|this, _: &EditPreviousScene, window, cx| this.edit_adjacent(false, window, cx)))
             .on_action(cx.listener(|this, _: &EditNextScene, window, cx| this.edit_adjacent(true, window, cx)))
     }

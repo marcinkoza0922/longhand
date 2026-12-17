@@ -85,6 +85,9 @@ pub(super) fn mapped(source: &str, mut cut: Option<&mut super::sample::Cut>) -> 
     };
     let text = String::from_utf8(text).expect("only ASCII bytes were replaced");
     let events: Vec<_> = Parser::new_ext(&text, options()).into_offset_iter().collect();
+    if let Some(visible) = cut.as_mut().and_then(|c| c.visible.as_mut()) {
+        super::visible::collect(visible, &events, !spans.is_empty());
+    }
     let mut builder = Builder {
         source: &blanked,
         events: &events,

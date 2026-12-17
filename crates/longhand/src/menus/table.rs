@@ -226,10 +226,12 @@ pub const MENUS: &[Menu] = &[
                     cmd("Clear Scene Filters", "manuscript_view::ClearFilters"),
                     cmd("Thread Legend", "manuscript_view::ToggleThreadLegend"),
                     cmd("Compact Cards", "manuscript_view::ToggleCompactCards"),
+                    cmd("Card Details…", "manuscript_view::ChooseCardDetails"),
                     cmd("Choose Outline Columns…", "manuscript_view::ChooseColumns"),
                 ],
             },
             cmd("Read the Manuscript", "workspace::OpenReading"),
+            cmd("Reader Mode", "workspace::ReaderMode"),
             cmd("Continue Reading", "workspace::ContinueReading"),
             cmd("Edit Previous Scene in Read", "workspace::EditPreviousScene"),
             cmd("Edit Next Scene in Read", "workspace::EditNextScene"),
@@ -323,6 +325,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Findings", "workspace::OpenFindings"),
             cmd("Progress", "workspace::OpenProgress"),
             cmd("Open Story Tools View…", "workspace::OpenStoryView"),
+            cmd("Explore Manuscript Datasets…", "workspace::OpenDatasets"),
             SEP,
             Item::Submenu {
                 label: "Findings",
@@ -374,6 +377,16 @@ pub const MENUS: &[Menu] = &[
             SEP,
             cmd("Review", "workspace::ShowReview"),
             cmd("Spelling and Grammar", "workspace::ShowDiagnostics"),
+            Item::Submenu {
+                label: "Editorial",
+                items: &[
+                    cmd("Style Sheet…", "workspace::OpenStyleSheet"),
+                    cmd("Standing Instructions…", "workspace::OpenStandingInstructions"),
+                    cmd("Agent Instructions…", "workspace::OpenAgentInstructions"),
+                    cmd("Checks and Review Brief…", "workspace::OpenEditorialChecks"),
+                    cmd("Rules and Prose Statistics…", "workspace::OpenRules"),
+                ],
+            },
             Item::Submenu {
                 label: "Proposals",
                 items: &[

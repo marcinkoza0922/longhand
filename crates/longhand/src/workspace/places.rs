@@ -124,6 +124,7 @@ impl Workspace {
 
     /// Whether Back (or Forward) has somewhere to go.
     pub(super) fn can_travel(&self, back: bool, cx: &App) -> bool {
+        if back && self.can_resume_reader() { return true; }
         let here = self.place(cx);
         let places = if back { &self.pane.places.back } else { &self.pane.places.forward };
         places.iter().any(|place| Some(place) != here.as_ref() && self.can_return_to(place))
@@ -169,6 +170,7 @@ impl Workspace {
     }
 
     fn on_back(&mut self, _: &Back, window: &mut Window, cx: &mut Context<Self>) {
+        if self.back_to_reader(window, cx) { return; }
         if self.travel(true, true, window, cx) == Travel::Nowhere {
             self.report("There is nowhere to go back to.".into(), cx);
         }

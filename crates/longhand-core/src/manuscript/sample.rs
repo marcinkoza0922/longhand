@@ -256,11 +256,12 @@ impl Builder {
 
 #[derive(Default)]
 pub(super) struct Cut {
-    remaining: usize,
-    stopped: bool,
+    pub(super) remaining: usize,
+    pub(super) stopped: bool,
     pub(super) body: Vec<Range<usize>>,
     pub(super) notes: Vec<Vec<Range<usize>>>,
-    offsets: Vec<(usize, usize)>,
+    pub(super) offsets: Vec<(usize, usize)>,
+    pub(super) visible: Option<Vec<super::visible::Fragment>>,
 }
 
 impl Cut {
@@ -297,7 +298,7 @@ pub(crate) fn body_paragraphs(prose: &str) -> Vec<Paragraph> {
     paragraphs(&body.blocks, &cut.body, &[])
 }
 
-fn paragraphs(blocks: &[Block], ranges: &[Range<usize>], offsets: &[(usize, usize)]) -> Vec<Paragraph> {
+pub(super) fn paragraphs(blocks: &[Block], ranges: &[Range<usize>], offsets: &[(usize, usize)]) -> Vec<Paragraph> {
     fn visit(blocks: &[Block], emit: &mut impl FnMut(&Block)) {
         for block in blocks {
             match block {

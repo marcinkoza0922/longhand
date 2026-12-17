@@ -12,7 +12,7 @@ use crate::ui_state::UiStateStore;
 
 const SCENE: &str = "manuscript/scenes/untitled-scene.html";
 
-fn init(cx: &mut TestAppContext) {
+pub(super) fn init(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         crate::app::init_with(crate::config::Config::default(), None, cx);
@@ -234,7 +234,7 @@ fn word_counts_are_live(cx: &mut TestAppContext) {
 }
 
 /// A workspace in a window with GPUI Kit's `Root`, which dialogs need.
-fn setup_with_root(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspace>, &mut VisualTestContext) {
+pub(super) fn setup_with_root(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspace>, &mut VisualTestContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let root = Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
@@ -243,7 +243,7 @@ fn setup_with_root(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Enti
 }
 
 /// Open a project in a window with GPUI Kit's root view, which dialogs need.
-fn open_with_root<'a>(
+pub(super) fn open_with_root<'a>(
     cx: &'a mut TestAppContext,
     root: &Path,
     store: UiStateStore,
@@ -294,6 +294,8 @@ mod external;
 mod findings;
 mod focus;
 mod empty_places;
+mod editorial;
+mod rules;
 mod empty_types;
 mod history;
 mod import;
@@ -335,4 +337,5 @@ mod quality;
 mod writing;
 mod zoom;
 mod templates;
+mod fields;
 mod toolbar;

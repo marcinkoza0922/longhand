@@ -17,7 +17,8 @@ pub const MANIFEST_FILE: &str = "longhand.toml";
 pub const SINGLE_FORMAT: u32 = 4;
 pub const SERIES_FORMAT: u32 = 5;
 pub const DRAFT_FORMAT: u32 = 6;
-pub const FORMAT_VERSION: u32 = 7;
+pub const TEMPLATE_FORMAT: u32 = 7;
+pub const FORMAT_VERSION: u32 = 8;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Manifest {
@@ -70,7 +71,10 @@ pub struct Manifest {
 impl Manifest {
     pub fn check_format(&self) -> crate::Result<()> {
         self.templates.validate()?;
-        if self.format < FORMAT_VERSION && (!self.templates.is_default()
+        if self.format < FORMAT_VERSION && !self.manuscript.fields.is_empty() {
+            return Err(crate::Error::Invalid("custom manuscript fields require format 8".into()));
+        }
+        if self.format < TEMPLATE_FORMAT && (!self.templates.is_default()
             || self.manuscript.books.values().any(|book| !book.templates.is_empty())) {
             return Err(crate::Error::Invalid("templates require format 7".into()));
         }
@@ -80,14 +84,14 @@ impl Manifest {
         let series = self.manuscript.levels.manuscript().is_some();
         let message = match self.format {
             SINGLE_FORMAT if !series => return Ok(()),
-            DRAFT_FORMAT | FORMAT_VERSION => return Ok(()),
+            DRAFT_FORMAT | TEMPLATE_FORMAT | FORMAT_VERSION => return Ok(()),
             SERIES_FORMAT if series => return Ok(()),
             SINGLE_FORMAT => "a manuscript role requires project format 5".to_owned(),
             SERIES_FORMAT => "format 5 needs a manuscript role on the outermost level".to_owned(),
             n if n > FORMAT_VERSION => format!(
-                "this project uses format {n}, but this version of Longhand only understands formats 4, 5, 6 and 7, please update Longhand"
+                "this project uses format {n}, but this version of Longhand only understands formats 4, 5, 6, 7 and 8, please update Longhand"
             ),
-            n => format!("this project was made by an older version of Longhand (format {n}). Longhand opens formats 4, 5, 6 and 7"),
+            n => format!("this project was made by an older version of Longhand (format {n}). Longhand opens formats 4, 5, 6, 7 and 8"),
         };
         Err(crate::Error::Invalid(message))
     }

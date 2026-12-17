@@ -70,6 +70,7 @@ pub struct Project {
     reviews: BTreeMap<Slug, reviews::SceneReviews>,
     notes: notes::NoteStore,
     pub(crate) research: BTreeMap<String, crate::research::Entry>,
+    pub(crate) checks: BTreeMap<Slug, crate::editorial::Check>,
 }
 
 impl Project {
@@ -108,13 +109,24 @@ impl Project {
 
     /// Open a project from its folder or from its `longhand.toml`.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
-        let path = path.as_ref();
+        Self::load(path.as_ref(), true)
+    }
+
+    /// Load saved data for a background reader without touching client
+    /// files or interfering with recovery in the live workspace.
+    pub(crate) fn saved_snapshot(root: &Path) -> Result<Self> {
+        Self::load(root, false)
+    }
+
+    fn load(path: &Path, initialize: bool) -> Result<Self> {
         let root = if path.file_name().is_some_and(|n| n == MANIFEST_FILE) {
             path.parent().unwrap_or(Path::new(".")).to_path_buf()
         } else {
             path.to_path_buf()
         };
-        crate::vcs::merge::recover(&root)?;
+        if initialize {
+            crate::vcs::merge::recover(&root)?;
+        }
         let manifest_path = root.join(MANIFEST_FILE);
         if !manifest_path.is_file() {
             return Err(Error::NotAProject(root));
@@ -150,6 +162,7 @@ impl Project {
             reviews: Default::default(),
             notes: Default::default(),
             research: Default::default(),
+            checks: BTreeMap::new(),
         };
         project.load_scenes(&mut problems);
         project.load_codex(&mut problems);
@@ -170,11 +183,18 @@ impl Project {
         // AGENTS.md, CLAUDE.md and .mcp.json: written if missing or out of
         // date (`docs/design/agents/milestone-5.md`, "Generated files"),
         // so new projects get them too.
-        problems.extend(crate::generated::update_agent_files(&project.root));
+        if initialize {
+            problems.extend(crate::generated::update_client_files(&project.root));
+        }
         problems.extend(project.structure_problems());
         project.problems = problems;
+        // A failed refresh is recorded in problems and can be retried.
+        if initialize {
+            project.refresh_guidance().ok();
+        }
         project.check_templates();
         project.rebuild_calendars();
+        project.check_fields();
         project.rebuild_mentions();
         Ok(project)
     }
@@ -270,6 +290,8 @@ mod agent_writes;
 mod annotations;
 mod entities;
 mod entity_types;
+mod fields;
+pub use fields::FieldCopies;
 pub(crate) mod findings;
 mod mentions;
 pub(crate) mod notes;

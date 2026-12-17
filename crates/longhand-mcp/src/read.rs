@@ -110,6 +110,8 @@ pub fn kind_name(kind: &Kind) -> &str {
         Kind::NextTime => "reminder",
         Kind::Cut => "cut",
         Kind::SceneVersion => "scene version",
+        Kind::Bookmark => "bookmark",
+        Kind::ReaderHighlight => "reader highlight",
         Kind::Other(other) => other,
     }
 }

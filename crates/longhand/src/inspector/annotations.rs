@@ -86,7 +86,7 @@ impl AnnotationList {
                 },
                 Kind::Link => format!("Link to {}", a.target.as_ref().map_or("?", |t| t.as_str())),
                 Kind::NoLink => "Not linked here".to_owned(),
-                Kind::Comment | Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::Other(_) => {
+                Kind::Comment | Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::Bookmark | Kind::ReaderHighlight | Kind::Other(_) => {
                     excerpt(a.body.lines().next().unwrap_or_default(), EXCERPT_CHARS)
                 }
             };
@@ -174,6 +174,8 @@ fn kind_label(row: &AnnotationRow) -> &'static str {
         (Kind::NextTime, _) => "Next time",
         (Kind::Cut, _) => "Cut",
         (Kind::SceneVersion, _) => "Scene version",
+        (Kind::Bookmark, _) => "Bookmark",
+        (Kind::ReaderHighlight, _) => "Reader highlight",
         (Kind::Other(_), _) => "Annotation",
     }
 }

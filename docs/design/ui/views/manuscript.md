@@ -44,6 +44,13 @@ none match. **Legend** (`T`) pairs thread dots with names and a click
 on a name toggles that thread. Matching uses IDs and includes threads
 inherited through events.
 
+[Planning fields](../../improvements/planning-fields.md) add filters
+on a scene or its enclosing sections. Require every condition, matching
+any selected choice or reference within a field. Use case-insensitive
+contains for text, inclusive bounds for dates and numbers, and distinguish
+No and empty lists from Missing. If a definition disappears, name the
+field so its filter can be cleared.
+
 Both views share the filters while the project is open, including when
 they are side by side. Read and the binder keep the whole book. Headings
 above a match keep their full word count. In manuscript order, between
@@ -82,9 +89,10 @@ the goal.
   the page.
 - A click on a section's heading opens it to read.
 
-**Settled.** Chapters and parts have no synopsis. `structure.toml` has no
-place for one, a chapter's own scenes say what is in it, and nobody has
-asked. It would be a key there, shown under the heading.
+**Card details…** (`D`) chooses and orders the scene fields on cards,
+separately for compact and regular cards. Point for the full value and
+click to edit. Both the corkboard and outline show section fields such
+as a chapter synopsis under their heading. A click edits the field.
 
 ## The outline
 
@@ -94,7 +102,9 @@ POV, Synopsis, Goal, Words, Time and Threads.
 - **Columns…** (`C`) hides or shows any column except Scene. **Compact
   outline** keeps Scene, Status, POV, Words and Threads. **Show all columns**
   restores the full table. The arrow keys skip hidden columns. Hiding the
-  sorted column restores manuscript order.
+  sorted column restores manuscript order. Scene fields start hidden.
+  The picker can move, resize and wrap columns. Choices stay on the device
+  for this project, keyed by the stable field key.
 - **Cells are edited in place**: a click on the selected one, a double-click,
   or `Space` (`i`). Title, synopsis, goal and [time](README.md#times-as-text)
   are typed; status, POV and threads come from lists, the inspector's own.
@@ -103,7 +113,9 @@ POV, Synopsis, Goal, Words, Time and Threads.
 - **Sorting** is by a click on a column's title or `S`: up, down, then the
   manuscript's order again. It changes the view, never the manuscript.
   Sorted, there are no headings, and each row names its chapter. Scenes with
-  nothing in the column come last both ways.
+  nothing in the column come last both ways. The chapter name opens
+  the section. Sort scene fields by number, calendar time, choice order
+  or display name. Break ties in manuscript order.
 - A row keeps its place while one of its cells is edited, also when sorted by
   that column.
 
@@ -131,6 +143,12 @@ visible. Clicking either switches the editor to that end of the adjoining
 scene, as do `Ctrl+K [` and `Ctrl+K ]`. **Continue reading** (`Ctrl+K R`)
 returns to the same page, bringing the edited paragraph into view if
 needed. Back still works.
+
+**[Reader mode](../../improvements/reader-mode.md)** opens from the Read
+header, View and the palette. The compiled book temporarily fills the window.
+Escape restores the workspace. Its type, status filter and place are
+device settings stored per book. The page and continuous layouts share
+the same shaped lines and source mappings.
 
 ## How it works
 

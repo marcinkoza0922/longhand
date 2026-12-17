@@ -27,6 +27,7 @@ impl Project {
         }
         match doc {
             DocRef::Scene(id) => self.replace_in_scene(id, edits, pass)?,
+            DocRef::Section(_) => return Err(Error::Invalid("Edit planning fields individually.".into())),
             DocRef::Entity(id) => self.replace_in_entity(id, edits)?,
             DocRef::Event(id) => {
                 let mut event = self.record::<Event>(id).cloned().ok_or_else(|| no_record("event", id))?;

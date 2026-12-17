@@ -1,4 +1,4 @@
-# Custom manuscript fields (milestone 43, planned)
+# Custom manuscript fields (milestone 43)
 
 Give a chapter a *Dramatic question*, a scene a *Location* from the
 Codex and an act a *Turning point*. A writer who adds no fields keeps

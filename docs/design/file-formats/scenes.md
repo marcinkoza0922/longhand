@@ -35,6 +35,15 @@ XML cannot express. A bare `body` or
 `article` uses details from the file name. The reader rejects malformed XML
 and unsupported body elements. It never runs scripts or loads resources.
 
+## Custom fields
+
+Format 8 adds a `custom` mapping in the template YAML. The keys and types
+come from the project's [planning fields](../improvements/manuscript-fields.md).
+For example, `custom: { tension: 0, location: dockside, clue: false }`.
+Dates use `at` and an optional `calendar`. References are IDs with the target
+namespace determined by the field's kind. Multiple choices and references
+are arrays. A missing key means unanswered. Removed fields keep their data.
+
 ## Templates
 
 Format 7 adds an optional `template` key in the YAML metadata. It is the stable ID of a [scene template](../improvements/chapter-and-scene-templates.md). Missing keys follow the current default. Unknown IDs survive subsequent saves.

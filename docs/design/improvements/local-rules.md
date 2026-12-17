@@ -1,4 +1,4 @@
-# Local rules and prose statistics (milestone 47, planned)
+# Local rules and prose statistics (milestone 47)
 
 “How often do I use *for a moment*?” has a countable answer. “Does it
 sound repetitive in this chapter?” is a question for the writer or an

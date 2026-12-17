@@ -2,10 +2,10 @@
 
 ## Order of work
 
-Milestones 42 to 51 are planned. A writer can read the book, define fields,
-edit a style sheet, run local checks and build views without an agent.
-An agent can interpret a request, report concerns and propose changes.
-Longhand computes the results and the writer decides what to keep.
+Milestones 42 to 48 cover reading, planning, editorial work and queries.
+Milestones 49 to 51 will add saved views, proposals and layered graphics.
+Writers can read the book, define fields, edit a style sheet, run local checks
+and explore tables without an agent.
 
 | # | Milestone | What the writer can do |
 |---|---|---|
@@ -20,12 +20,12 @@ Longhand computes the results and the writer decides what to keep.
 | 50 | [Agent proposals for fields and views](agent-views.md) | Preview an agent's chart and review proposed fields and values. |
 | 51 | [Composable graphics](composable-graphics.md) | Combine marks and scales into diagrams that the standard charts cannot express. |
 
-**42** can ship independently. **43 → 44** extends planning. **45 → 46**
-and **45 → 47** share the Editorial section. Either kind of check can
-ship first. **48** uses the fields from 43 and exposes results from 46
-and 47 as they become available. **48 → 49** gives the app and the MCP
-server the same data. **50** adds proposals to 43 and 49. **51** extends
-49 and uses the same preview and review as 50.
+**42** and **47** share the map from visible words to the source prose.
+**43 → 44** extends planning. **45 → 46** and **45 → 47** share the
+Editorial section. **48** uses the fields from 43 and exposes results
+from 46 and 47. **49** will use the same queries that power the app
+and MCP. **50** adds proposals to 43 and 49. **51** extends 49 and uses
+the same preview and review as 50.
 
 ## Earlier order of work
 

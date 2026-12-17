@@ -6,6 +6,7 @@ use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
+use longhand_core::num::LossyFrom;
 
 use super::dragging::{DraggedCard, Mark};
 use super::{CONTEXT, Corkboard, GAP, PADDING, Row};
@@ -23,7 +24,8 @@ const COMPACT_H: f32 = 118.;
 impl Corkboard {
     fn render_row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.rows.get(ix).cloned() {
-            Some(Row::Heading(heading)) => self.render_heading(ix, &heading, cx),
+            Some(Row::Heading(heading)) => v_flex().w_full().child(self.render_heading(ix, &heading, cx))
+                .children(controls::details(&heading, cx)).into_any_element(),
             // A gap may span chapters. Never land on the last card crossed
             // when the pointer is over the gap itself.
             Some(Row::Gap(gap)) => controls::gap(gap, cx)
@@ -130,6 +132,8 @@ impl Corkboard {
     }
 
     fn render_card(&self, scene: &SceneRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
+        let details = self.render_details(scene, cx);
+        let extra = f32::lossy_from(details.len()) * 24.;
         let theme = cx.theme();
         let (muted, radius) = (theme.muted_foreground, theme.radius);
         let id = scene.id().clone();
@@ -165,9 +169,9 @@ impl Corkboard {
                     .debug_selector(|| format!("card-{id}"))
                     .map(|card| {
                         if self.compact && editing.is_none() {
-                            card.h(px(COMPACT_H)).p_2().gap_1()
+                            card.h(px(COMPACT_H + extra)).p_2().gap_1()
                         } else {
-                            card.h(px(CARD_H)).p_3().gap_1p5()
+                            card.h(px(CARD_H + extra)).p_3().gap_1p5()
                         }
                     })
                     .rounded(radius)
@@ -192,6 +196,7 @@ impl Corkboard {
                             .into_any_element(),
                         None => self.render_synopsis(scene, muted, cx),
                     })
+                    .children(details)
                     .child(render_foot(scene, muted, cx))
                     .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                         this.focus.focus(window, cx);

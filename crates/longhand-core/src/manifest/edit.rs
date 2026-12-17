@@ -71,6 +71,7 @@ pub(crate) fn section(text: &str, name: &str, before: &toml::Table, after: &toml
             continue;
         }
         if ((name == "revision" && key == "passes")
+            || (name == "manuscript" && key == "field")
             || (name == "templates" && matches!(key.as_str(), "chapters" | "scenes")))
             && !inline
             && !table.get(key).is_some_and(Item::is_array)
@@ -97,9 +98,15 @@ fn named_tables(
     let mut entries = ArrayOfTables::new();
     for entry in value.as_array().ok_or("expected a list of tables")? {
         let fields = entry.as_table().ok_or("expected a named table")?;
-        let id = fields.get("id").and_then(toml::Value::as_str);
+        let keys = if fields.contains_key("target") && fields.contains_key("key") && !fields.contains_key("id") {
+            &["target", "key"][..]
+        } else {
+            &["id"][..]
+        };
         let mut table = previous
-            .and_then(|old| old.iter().find(|t| t.get("id").and_then(Item::as_str) == id))
+            .and_then(|old| old.iter().find(|t| keys.iter().all(|k| {
+                t.get(k).and_then(Item::as_str) == fields.get(*k).and_then(toml::Value::as_str)
+            })))
             .cloned()
             .unwrap_or_else(Table::new);
         // Keep each definition's comments but take its position from the
@@ -109,7 +116,7 @@ fn named_tables(
             .into_iter()
             .flatten()
             .filter_map(toml::Value::as_table)
-            .find(|p| p.get("id").and_then(toml::Value::as_str) == id);
+            .find(|p| keys.iter().all(|k| p.get(*k) == fields.get(*k)));
         if let Some(original) = original {
             for key in original.keys().filter(|key| !fields.contains_key(*key)) {
                 table.remove(key);

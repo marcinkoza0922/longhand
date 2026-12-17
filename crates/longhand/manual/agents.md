@@ -51,6 +51,70 @@ are kept. Longhand writes `CLAUDE.md` only if it is missing, and adds its
 entry to `.mcp.json` only if there isn't one, so your changes to those files
 stay too.
 
+## Editorial guidelines
+<!-- keywords: style sheet, editorial, standing instructions, conventions, AGENTS.md -->
+
+Expand **Editorial** in the binder or open **Revise › Editorial**. You
+can also find each document by name in the palette. Use **Preview** to
+read your Markdown and **Edit** to return to the text. **Save** or
+Ctrl+Enter writes the document. Longhand keeps it in project history
+and archives and leaves it out of the manuscript.
+
+- Use the **Style sheet** for spellings, punctuation and exceptions. For
+  instance, write “Always use harbourmaster as one word.” Use **Save a
+  copy of the style sheet** to share the current text alone. Choose
+  `exports/` or a folder outside the project. For spelling and grammar
+  settings, choose **Language settings**. Writing a convention here
+  leaves the checker and draft unchanged.
+- **Standing instructions** apply to every task. An example is “The
+  narrator misremembers dates. Keep the inconsistencies.” Agents receive
+  these instructions when connecting and through `project_info`. For
+  editorial work they can read the style sheet with `get_style_sheet`.
+  Neither document can grant an agent permissions.
+- **Agent instructions** shows the complete `AGENTS.md`. Edit your own
+  text in the boxes above and below Longhand’s read-only section. If
+  the markers are broken, correct them in a text editor and choose
+  **Retry refresh**. Keep exactly one pair in the order shown above.
+
+If a file changes while you edit it, Longhand stops the save. Copy
+your edits, close the dialog and reopen the document to see the new
+version. You can use these documents without connecting an agent.
+
+## Editorial checks
+<!-- keywords: review brief, evidence, questions, read_editorial_check -->
+
+Open **Editorial › Checks** in the binder or **Revise › Editorial ›
+Checks and Review Brief**. Each check asks a question of a reader. Use
+**New check** or choose an example, then write your instructions,
+examples and exceptions together. Saving a new enabled check selects it
+for the brief. **Edit** lets you change its name, disable it or delete
+it. Renaming keeps its ID. Its findings remain available after removal.
+
+Use **Duplicate** to start another check from one you already have.
+To bring one to another project, choose **Copy check** and then **Paste
+check** in that project. If the same ID is in use, compare the two and
+save the copy with a new ID.
+
+Select one or more checks, then choose the current scene, individual
+scenes, whole sections or books, or the whole project. Confirm the books
+and scene count. **Copy brief** puts the instructions, style sheet,
+questions and scene list on the clipboard for a reader. To make your own
+finding, select text in the scene before opening Checks, select one check
+and choose **Add finding from selection**.
+
+For an agent, specify checks and a scope with the `editorial_review`
+prompt. Use IDs from `list_editorial_checks` and `list_structure`. For
+example, ask for `voice, earth-references` over `section:chapter-1`.
+Use `scene:` or `section:` to disambiguate a shared ID. Only `all`
+explicitly asks for the whole project. The agent can read the full
+questions with `read_editorial_check`. Listing checks starts no review.
+
+In **Story Tools › Findings**, filter by check. The inspector shows the
+question, evidence references and any uncertainty. A change to the
+check is marked separately from a change in its supporting passages.
+Two checks can flag the same line independently. Dismissing one saves
+your reason and leaves the other alone.
+
 ## What agents can do
 <!-- keywords: permissions, tools, capabilities -->
 

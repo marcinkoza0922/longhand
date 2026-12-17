@@ -2,6 +2,7 @@
 //! the font and at the width of the editor's text.
 
 use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::{Sizable as _, button::Button};
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -188,6 +189,8 @@ impl Render for ReadingView {
                 header(cx)
                     .items_center()
                     .child(view_title(self.switcher.as_ref(), ManuscriptView::Reading))
+                    .child(Button::new("reader-mode").small().label("Reader mode")
+                        .on_click(|_, window, cx| window.dispatch_action(crate::workspace::reader::ReaderMode.boxed_clone(), cx)))
                     .child(div().min_w_0().truncate().text_sm().child(self.title.clone()))
                     .child(div().flex_none().text_xs().text_color(muted).child(words(self.words)))
                     .child(div().flex_1())

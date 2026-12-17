@@ -42,7 +42,9 @@ impl Workspace {
         let open = self.pane.open.as_ref()?;
         match &open.doc {
             Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Threads(_) | Doc::Findings(_) | Doc::Manuscript(_) => {
-                self.pane.story_selection.clone()
+                self.pane.story_selection.clone().or_else(|| {
+                    matches!(open.target, BinderRef::Section(_)).then(|| open.target.clone())
+                })
             }
             Doc::Scene(_)
             | Doc::Entity(_)
@@ -284,6 +286,7 @@ impl Workspace {
                     StoryReference::Thread { thread, field } => (BinderRef::Thread(thread), "thread", field.to_owned()),
                     StoryReference::Finding { finding, field } => (BinderRef::Finding(finding), "finding", field.to_owned()),
                     StoryReference::Scene { scene, field } => (BinderRef::Scene(scene), "scene", field.to_owned()),
+                    StoryReference::Section(id) => (BinderRef::Section(id), "section", "custom".into()),
                     StoryReference::Entity { entity, field } => (BinderRef::Entity(entity), "entry", field),
                     StoryReference::Calendar { calendar, field } => {
                         (BinderRef::Calendar(calendar), "calendar", field.to_owned())

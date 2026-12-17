@@ -80,6 +80,10 @@ scenes = ["dockside", "customs-house"]
 
 Format 7 adds an optional `template` key to a lowest-level section. It selects a [chapter template](../improvements/chapter-and-scene-templates.md) by ID and stays with that section during moves.
 
+Format 8 adds an optional `custom` table under each section, using the same
+typed values as [scene fields](../file-formats/scenes.md#custom-fields).
+Each level has its own definitions in `[[manuscript.field]]`.
+
 ## Changing the schema
 
 Project settings has a **Structure** page: the levels in order, each with its

@@ -19,7 +19,15 @@ const OTHER_SENSES: [&str; 2] = ["a sheet in the middle of the editor area", "Ke
 /// The old words in `text`.
 fn old_words(text: &str) -> Vec<&'static str> {
     let text = text.to_lowercase();
-    let words: Vec<&str> = text.split(|c: char| !c.is_alphanumeric()).collect();
+    // The editorial style sheet is distinct from a Codex entry.
+    let mut previous = "";
+    let mut words = Vec::new();
+    for word in text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()) {
+        if previous != "style" || word != "sheet" {
+            words.push(word);
+        }
+        previous = word;
+    }
     OLD_WORDS.into_iter().filter(|old| words.contains(old)).collect()
 }
 
@@ -44,6 +52,8 @@ fn old_words_are_found() {
     assert_eq!(old_words("Story Records"), ["records"]);
     assert_eq!(old_words("Mark confirmed"), ["confirmed"]);
     assert!(old_words("New entry…").is_empty());
+    assert!(old_words("Editorial · Style Sheet…").is_empty());
+    assert_eq!(old_words("Copy the style sheet to a character sheet"), ["sheet"]);
 }
 
 #[gpui::test]

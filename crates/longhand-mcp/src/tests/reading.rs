@@ -33,6 +33,24 @@ fn project_info_and_structure() {
 }
 
 #[test]
+fn custom_fields_are_typed_and_read_only() {
+    use longhand_core::fields::{Field, FieldKind};
+    let mut h = Harness::new();
+    let mut project = Project::open(&h.root).unwrap();
+    project.set_fields(vec![
+        Field::new("scene", "clue", "Clue", FieldKind::Bool),
+        Field::new("level:chapter", "question", "Dramatic question", FieldKind::Text),
+    ]).unwrap();
+    project.set_scene_field(&slug("dockside"), "clue", Some(json!(false))).unwrap();
+    project.set_section_field(&slug("chapter-1"), "question", Some(json!("Why?"))).unwrap();
+    let structure = h.ok("list_structure", json!({}));
+    assert!(structure.contains("Dramatic question") && structure.contains("\"question\":\"Why?\""), "{structure}");
+    assert!(structure.contains("\"clue\":false"), "{structure}");
+    let scene = h.ok("read_scene", json!({ "scene": "dockside" }));
+    assert!(scene.contains("clue = false"), "{scene}");
+}
+
+#[test]
 fn an_explicit_role_names_the_manuscripts_and_scopes_findings() {
     use longhand_core::structure::schema::LevelChange;
     let mut h = Harness::new();
@@ -283,7 +301,8 @@ fn revision_marks_and_writing_aids_are_not_listed_and_survive_agent_writes() {
     // An empty mark: text the writer deleted.
     let at = PROSE.find(" The harbourmaster").unwrap();
     annotations.add(Annotation::revision("dialogue", " Nobody else."), Some(at..at), PROSE);
-    for kind in [Kind::NextTime, Kind::Cut, Kind::SceneVersion] {
+    let aids = [Kind::NextTime, Kind::Cut, Kind::SceneVersion, Kind::Bookmark, Kind::ReaderHighlight];
+    for kind in aids.iter().cloned() {
         let mut note = Annotation::new(kind, "human");
         note.body = "Alternate ending".into();
         annotations.add(note, Some(at..at), PROSE);
@@ -301,7 +320,7 @@ fn revision_marks_and_writing_aids_are_not_listed_and_survive_agent_writes() {
 
     h.ok("add_annotation", json!({ "scene": "dockside", "kind": "comment", "quote": "quay", "body": "Which quay?" }));
     let file = fs::read_to_string(root.join("annotations/dockside.jsonl")).unwrap();
-    assert_eq!(file.matches("Alternate ending").count(), 3);
+    assert_eq!(file.matches("Alternate ending").count(), aids.len());
     assert_eq!(file.matches(r#""kind":"revision""#).count(), 2, "{file}");
     assert!(file.contains(r#""original":"morning""#) && file.contains(r#""original":" Nobody else.""#), "{file}");
     let id = file.lines().find(|l| l.contains("morning")).and_then(|l| l.split('"').nth(3)).unwrap().to_owned();

@@ -102,6 +102,9 @@ impl Workspace {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.in_reader() {
+            return self.render_reader(window, cx);
+        }
         self.sync_panes(window, cx);
         // A missing synopsis has just been filled in. Keep the selection
         // through autosaves, until the keyboard leaves the actual field.
@@ -139,6 +142,7 @@ impl Render for Workspace {
         let root = Self::finding_actions(Self::story_doc_actions(v_flex().id("workspace"), cx), cx);
         let root = Self::note_actions(self.zoom_actions(root, cx), cx);
         let root = Self::cut_actions(Self::reminder_actions(Self::reading_actions(root, cx), cx), cx);
+        let root = Self::editorial_actions(root, cx);
         let root = Self::split_merge_actions(Self::manuscript_doc_actions(Self::pane_actions(root, cx), cx), cx);
         let root = Self::layout_actions(Self::mark_actions(root, cx), cx);
         Self::search_actions(Self::revision_actions(root, cx), cx)

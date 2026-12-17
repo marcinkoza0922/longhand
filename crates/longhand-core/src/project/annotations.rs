@@ -13,7 +13,7 @@ use crate::{Project, Result, Slug};
 impl Project {
     /// A preview must not recreate a missing scene or overwrite unseen
     /// annotation changes (including another import of the same return).
-    pub(crate) fn check_review_target(&self, id: &Slug) -> Result<()> {
+    pub fn check_review_target(&self, id: &Slug) -> Result<()> {
         let scene = self.scene_path(id);
         if !scene.is_file() {
             return Err(crate::Error::ChangedOnDisk(scene));
