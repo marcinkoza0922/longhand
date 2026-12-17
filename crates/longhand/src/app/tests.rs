@@ -123,3 +123,65 @@ fn closing_with_unsaved_edits_asks_first(cx: &mut TestAppContext) {
     app.read_with(cx, |app, _| assert!(matches!(app.screen, Screen::Welcome), "closed once the edits are given up"));
     assert!(std::fs::read_to_string(&scene).unwrap().contains("Theirs.\n</p>"));
 }
+
+/// Modals default to a snappy in-place fade (no vertical slide from or toward
+/// the top edge) and restore focus once the short exit finishes.
+#[gpui::test]
+fn modals_fade_in_place_and_restore_focus_promptly(cx: &mut TestAppContext) {
+    use gpui::{Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _, Window, div, px, size};
+    use gpui_kit::component::WindowExt as _;
+    use std::time::Duration;
+
+    struct Host {
+        focus: FocusHandle,
+    }
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().track_focus(&self.focus)
+        }
+    }
+
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        cx.set_reduce_motion(false);
+    });
+    let background = cx.update(|cx| cx.focus_handle());
+    let (_, cx) = cx.add_window_view({
+        let focus = background.clone();
+        move |window, cx| {
+            let host = gpui::AppContext::new(cx, |_| Host { focus });
+            gpui_kit::base::Root::new(host, window, cx)
+        }
+    });
+    cx.simulate_resize(size(px(1000.), px(800.)));
+    cx.update(|window, cx| background.focus(window, cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    cx.update(|window, cx| {
+        window.open_dialog(cx, |dialog, _, _| dialog.title("Quick").margin_top(px(120.)).child("Body").on_ok(|_, _, _| true));
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let start_top = cx.debug_bounds("dialog-0").expect("dialog painted on first frame").top();
+    assert!(start_top >= px(120.), "starts in place, not at the top of the window ({start_top:?})");
+
+    cx.background_executor.advance_clock(Duration::from_millis(55));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(cx.debug_bounds("dialog-0").expect("mid-enter").top(), start_top, "does not drift during enter");
+
+    cx.background_executor.advance_clock(Duration::from_millis(65));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(cx.debug_bounds("dialog-0").expect("entered").top(), start_top);
+
+    // Confirm triggers a deferred close; the dialog stays in place while
+    // fading out and gives focus back right after its 75 ms exit.
+    cx.simulate_keystrokes("enter");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(cx.debug_bounds("dialog-0").expect("mid-exit").top(), start_top, "does not slide up on exit");
+
+    cx.background_executor.advance_clock(Duration::from_millis(80));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("dialog-0").is_none(), "unmounted after the 75 ms exit");
+    cx.update(|window, _| assert!(background.is_focused(window), "focus restored right after the 75 ms exit"));
+}
