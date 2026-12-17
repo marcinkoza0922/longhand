@@ -12,11 +12,19 @@ use crate::binder::{BinderRef, StoryView};
 
 mod controls;
 mod render;
+mod design;
+mod charts;
+mod graphic;
+use design::Design;
 
-actions!(workspace, [OpenDatasets]);
+actions!(workspace, [OpenDatasets, NewView, CustomViews]);
 
 impl Workspace {
     pub(super) fn on_datasets(&mut self, _: &OpenDatasets, window: &mut Window, cx: &mut Context<Self>) {
+        self.browse(None, window, cx);
+    }
+
+    fn browse(&mut self, custom: Option<Design>, window: &mut Window, cx: &mut Context<Self>) {
         if let Err(message) = self.save_both(cx) {
             return self.report(message.into(), cx);
         }
@@ -31,15 +39,21 @@ impl Workspace {
             let mut browser = Browser {
                 workspace, root: self.project.root().into(), choices: Choices::default(),
                 query: Query { book, scope, ..initial(Source::Scenes) }, page: first_page(),
-                result: None, task: None, detail: None,
+                result: None, task: None, detail: None, custom,
             };
+            if let Some(custom) = &browser.custom { browser.query = custom.active_query(); }
             browser.refresh(&self.project, cx);
             browser
         });
+        self.show_browser(browser,window,cx);
+    }
+
+    fn show_browser(&mut self, browser: Entity<Browser>, window: &mut Window, cx: &mut Context<Self>) {
         self.story_doc.datasets = Some(browser.downgrade());
+        let title = if browser.read(cx).custom.is_some() { "Custom view" } else { "Manuscript datasets" };
         window.open_dialog(cx, move |dialog, window, _| {
             let size = window.viewport_size();
-            dialog.title("Manuscript datasets").w((size.width - px(48.)).min(px(1120.)))
+            dialog.title(title).w((size.width - px(48.)).min(px(1120.)))
                 .child(div().h(size.height * 0.68).child(browser.clone()))
         });
     }
@@ -147,11 +161,17 @@ pub(super) struct Browser {
     result: Option<Result<Table, String>>,
     task: Option<Task<()>>,
     detail: Option<usize>,
+    custom: Option<Design>,
 }
 
 impl Browser {
     fn refresh(&mut self, project: &Project, cx: &mut Context<Self>) {
         self.choices = Choices::from_project(project);
+        if self.custom.is_some() {
+            self.choices.columns = dataset::describe(project,self.query.source,self.query.level.as_ref(),self.query.entry_type.as_ref())
+                .map(|d| d.columns).unwrap_or_default();
+            return self.preview(cx);
+        }
         self.changed(cx);
     }
 
@@ -162,6 +182,7 @@ impl Browser {
     }
 
     fn run(&mut self, cx: &mut Context<Self>) {
+        if self.custom.is_some() { return self.preview(cx); }
         self.result = None;
         let page = self.page.clone();
         let q = self.query.clone();
@@ -184,7 +205,11 @@ impl Browser {
 
     fn follow(&self, link: &Link, window: &mut Window, cx: &mut Context<Self>) {
         window.close_dialog(cx);
-        self.workspace.update(cx, |ws, cx| ws.dataset_link(self.query.source, link, window, cx)).ok(); // closed
+        let browser = cx.entity();
+        self.workspace.update(cx, |ws, cx| {
+            ws.dataset_link(self.query.source,link,window,cx);
+            if self.custom.is_some() { ws.remember_browser(browser); }
+        }).ok(); // closed
     }
 }
 

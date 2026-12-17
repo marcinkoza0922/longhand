@@ -56,7 +56,7 @@ All interview questions are resolved. Known technical risks are listed under
 
 ## Planned milestones
 
-Next is [49, Custom views](improvements/custom-views.md).
+All 51 numbered milestones and the initial spike are complete.
 
 ## Completed milestones
 
@@ -106,4 +106,4 @@ Deferrals describe the position at the time.
 | 39 | Research and history | Browse files beside the draft and trace earlier names ([Research and history](improvements/research-and-history.md)) — *done* |
 | 40 | Fetch and merge | Compare both computers, resolve conflicting edits and recover the previous draft ([Fetch and merge](improvements/fetch-and-merge.md)) — *done* |
 | 41 | Book layout | Design print editions, check facing pages and save the previewed PDF ([Book layout](improvements/book-layout.md)) — *done* |
-| 42–48 | [Reading, planning and editorial work](improvements/README.md#order-of-work) | Reader mode, custom fields, editorial guidelines and checks, local rules, datasets |
+| 42–51 | [Reading, planning and editorial work](improvements/README.md#order-of-work) | Reader mode, custom fields, editorial guidelines and checks, local rules, datasets, saved views, proposals and layered charts |

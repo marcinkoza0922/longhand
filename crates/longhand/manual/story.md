@@ -577,3 +577,49 @@ Use the first two buttons to switch datasets and scope. In a series, select a bo
 For a date you added to a scene or section, enter the same date or date and calendar you use in the inspector. Comparisons use the start of the date on the project calendar.
 
 An agent can use `list_datasets`, `describe_dataset` and `query_dataset` to read the same saved data. It can follow the source IDs in a result. These tools cannot edit the draft.
+
+## Custom views
+<!-- keywords: charts, bar, scatter, line, tension, plot, distribution, heatmap, matrix, swimlane, network, table, graphics -->
+
+Choose **Story Tools › New View…** ({workspace::NewView}). Start with the same saved data and controls as [Exploring manuscript datasets](#exploring-manuscript-datasets). Choose **Save…** to name the view. Reopen it with **Custom Views…** ({workspace::CustomViews}). Save again to change its name or definition. **Duplicate** makes a separate copy. **Delete** removes just the selected view. Close without saving to discard a preview.
+
+To see how much space each kind of scene takes, add a scene choice field called Purpose in Project settings and fill in a few scenes. In a new view, group by Purpose, calculate **Sum · Words**, then choose **Chart… › Bar**. Choose Purpose horizontally and the sum vertically. Select a bar or use **Inspect mark…** to reach its scenes. For a total, **Highlight in outline** marks the contributing scenes. **Back** ({workspace::Back}) returns to the view. The table gives you the same source links for crowded or overlapping marks.
+
+For a line of tension, use a numeric scene field. Choose **Line**, then **Start words** and **Tension**. A long scene puts more space before the next point. Choose **Position** for equal spacing. Use **Color** for POV. A blank answer leaves a gap. The line follows the row order, so choose manuscript order to follow the draft.
+
+Use a distribution for counts by value, or a heatmap or matrix for counts by two fields. A timeline can use an event's **Tick** for calendar order and **Title** for a lane. Try a swimlane for threads by position. For networks, choose the two ends of each connection. Use **Expand list** first to see a separate link for each participant in an event.
+
+In a series, choose **Follow current book** to reuse the question across books. Choose a book by name to pin the view to it. Check the book ID above the results. Use **Table** to switch from a plot to its rows and **Chart** to return. Use the zoom buttons to spread out crowded marks. The view remembers zoom and the selected source on this device. The project keeps the definition in `views/<id>.toml`. Charts and answers stay out of manuscript exports.
+
+## Drawing with layers
+<!-- keywords: custom view TOML, data sources, scale, arrows, plot payoffs -->
+
+Choose **Expose layers** on a chart, then **Layers…** to add a copy, change a mark, hide, reorder or remove a layer. Use **Edit TOML** for bindings, bounds and additional sources. Preview checks the text. If a field is missing, choose a replacement or edit the key in TOML. A failed preview keeps your input for repair. Keep the file ID when editing a saved view.
+
+For example, add a scene reference field with key `payoff`. Set it on a clue scene to the scene that explains the clue. Paste this definition in a new view and choose **Preview**.
+
+```toml
+version = 1
+name = "Clues and payoffs"
+id = "clues"
+
+[sources.clues]
+source = "scenes"
+filter = [{field = "custom.payoff", op = "present"}]
+
+[scales.place]
+type = "manuscript-words"
+label = "Words"
+
+[scales.lane]
+type = "categorical"
+
+[[layers]]
+source = "clues"
+mark = "arrow"
+x = {field = "scene", scale = "place"}
+x2 = {field = "custom.payoff", scale = "place"}
+y = {field = "title", scale = "lane"}
+```
+
+Select an arrow to open its start or end. Change the place scale to `manuscript-scenes` to space scenes equally. A deleted endpoint produces a warning. The table still shows the stored ID. Each source is a dataset query, and all layers inherit the view's book and scope. Use up to 16 sources, 16 layers, 5,000 result rows and 4,000 marks. For larger results, filter or group the data, or use Explore Manuscript Datasets to page through it.

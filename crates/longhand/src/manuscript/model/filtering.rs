@@ -12,6 +12,7 @@ use super::{Heading, Line, Manuscript, SceneRow, ThreadMark};
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Planning {
     pub filters: Filters,
+    pub highlighted: std::collections::BTreeSet<Slug>,
     /// Keep the scene until the writer leaves the inspector's synopsis field.
     pub editing_synopsis: Option<Slug>,
 }

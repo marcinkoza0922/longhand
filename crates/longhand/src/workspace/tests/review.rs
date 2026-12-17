@@ -404,3 +404,43 @@ fn the_panel_and_its_tab_are_remembered(cx: &mut TestAppContext) {
         assert_eq!(ws.bottom_panel.read(cx).tab(), Tab::Diagnostics);
     });
 }
+
+#[gpui::test]
+fn live_prose_blocks_an_assessment_without_overwriting_the_scene(cx: &mut TestAppContext) {
+    use longhand_core::agent::{Agent, Assessment, Evidence, Reading};
+    use longhand_core::fields::{Field, FieldKind};
+
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let mut p = Project::create(dir.path().join("book"), "Book").unwrap();
+    let id = p.structure.scenes().next().unwrap().clone();
+    p.save_scene_prose(&id, FIRST).unwrap();
+    p.set_fields(vec![Field::new("scene", "agency", "Agency", FieldKind::Bool)]).unwrap();
+    let agent = Agent::from_client_name("Reader");
+    let row = Assessment {
+        target: "scene".into(), item: id.clone(), key: "agency".into(), value: true.into(),
+        reason: "Mara chooses where to go.".into(), reading: Reading::Subjective,
+        passages: vec![Evidence { scene: id.clone(), quote: "Mara walked".into(), paragraph: None, occurrence: None }],
+    };
+    let draft = p.propose_values(&agent, &[row], &[]).unwrap().remove(0);
+    p.submit_plan(&draft).unwrap();
+    let (workspace, cx) = open_with_root(cx, p.root(), UiStateStore::none());
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.open_scene(id.clone(), true, window, cx);
+        ws.prose_editor(cx).unwrap().update(cx, |editor, cx| {
+            editor.focus(window, cx);
+            editor.set_cursor(0, window, cx);
+        });
+    });
+    cx.simulate_input("Yesterday ");
+    cx.run_until_parked();
+    run(cx, "ctrl-shift-r ctrl-alt-a");
+    let reopened = Project::open(p.root()).unwrap();
+    let file = reopened.scene(&id).unwrap();
+    assert!(file.prose().contains("Yesterday"));
+    assert!(file.meta().custom.is_empty());
+    assert!(reopened.proposal(&draft.id).is_ok());
+    let Some(ReviewItem::Proposal(item)) = selected(&workspace, cx) else { panic!() };
+    assert_eq!(item.state, longhand_core::proposal::ProposalState::TargetChanged);
+    assert!(item.note.contains("Mara walked"));
+}

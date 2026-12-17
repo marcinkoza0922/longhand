@@ -1,4 +1,4 @@
-# Custom views (milestone 49, planned)
+# Custom views (milestone 49)
 
 Show where tension falls across a novel. A 5,000-word scene covers
 more of the reader's journey than a 200-word one. Let the writer choose
@@ -82,3 +82,20 @@ new totals, highlighted scenes and table all agree. Switch to the
 tension view, move a long scene and clear a value. Check the horizontal
 distance and missing point. Reopen without an agent, switch themes,
 use only the keyboard and try the view on the sequel.
+
+## In the app
+
+**New View** starts with the scene dataset. **Custom Views** opens
+a searchable list or starts the first definition if the folder is empty.
+The same dialog edits the query and its chart. It clears superseded
+results while updating. The table and chart share a snapshot, with a
+table switch on narrow screens and a side-by-side preview on wide ones.
+The mark picker reaches overlapping records. Back resumes the browser
+and follows the selected source ID. Zoom and the selected source link live in the device’s view state.
+
+Distribution counts distinct values. Heatmap and matrix group pairs and
+count rows by default. For another calculation, group and calculate
+first, then map the resulting columns. The measure key is `value`.
+A timeline can use an event's numeric `tick` with the displayed story
+date for ticks. A network arranges both ends of each link on a circle.
+Each mark keeps a link to the row or group behind it.

@@ -113,6 +113,7 @@ impl BottomPanel {
         }
         let state = match p.state {
             ProposalState::Current => None,
+            ProposalState::TargetChanged if p.planning => Some((c.warning,"The field, evidence or saved view changed. Ask for a new proposal.")),
             ProposalState::TargetChanged => Some((
                 c.warning,
                 "This changed since the proposal was made. The diff is against it as it is now; accepting replaces it, and asks first.",
@@ -127,6 +128,16 @@ impl BottomPanel {
                 h_flex()
                     .gap_2()
                     .child(div().flex_1().min_w_0().text_sm().font_semibold().truncate().child(p.record.clone()))
+                    .when(p.preview,|bar| {
+                        let item = ReviewItem::Proposal(p.clone());
+                        bar.child(Button::new("plan-preview").small().outline().label("Preview")
+                            .on_click(cx.listener(move |_,_,_,cx| cx.emit(BottomPanelEvent::Activate(Box::new(item.clone()))))))
+                    })
+                    .when(p.planning,|bar| {
+                        let id = p.id.clone();
+                        bar.child(Button::new("plan-batch").small().outline().label("Select…")
+                            .on_click(cx.listener(move |_,_,_,cx| cx.emit(BottomPanelEvent::SelectPlans(id.clone())))))
+                    })
                     .child(
                         div().debug_selector(|| "proposal-accept".into()).child(
                             Button::new("proposal-accept")

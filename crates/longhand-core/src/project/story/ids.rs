@@ -27,6 +27,7 @@ use crate::{Project, Result, Slug};
 /// What changing an id does to everything that refers to it.
 #[derive(Debug, Default)]
 pub(crate) struct Retarget {
+    views: Option<Result<Vec<crate::views::references::Change>>>,
     pub events: Vec<Event>,
     pub facts: Vec<Fact>,
     pub threads: Vec<Thread>,
@@ -71,7 +72,7 @@ impl Project {
     /// Work out what every story record, scene, sheet, calendar and the
     /// manifest become when `target`'s id becomes `new`.
     pub(crate) fn plan_retarget(&self, target: &StoryTarget, new: &Slug) -> Retarget {
-        let mut plan = Retarget::default();
+        let mut plan = Retarget { views: Some(self.view_changes(Some(target), target.id(), new)), ..Retarget::default() };
         for (id, event) in &self.story.events {
             let mut event = event.clone();
             let fields = retarget_event(&mut event, target, new);
@@ -165,6 +166,7 @@ impl Project {
     /// Fail with [`crate::Error::ChangedOnDisk`] if any file the plan
     /// changes changed on disk since it was read.
     pub(crate) fn check_retarget(&self, plan: &Retarget) -> Result<()> {
+        if let Some(Err(e)) = &plan.views { return Err(crate::Error::Invalid(e.to_string())); }
         if !plan.sections.is_empty() {
             self.check_field_structure()?;
         }
@@ -197,7 +199,9 @@ impl Project {
 
     /// Write what the plan changes. Returns how many files were written.
     pub(crate) fn apply_retarget(&mut self, plan: Retarget) -> Result<usize> {
-        let mut written = 0;
+        let changes = plan.views.transpose()?.unwrap_or_default();
+        self.write_view_changes(&changes)?;
+        let mut written = changes.len();
         if !plan.sections.is_empty() {
             let mut structure = self.structure.clone();
             for (id, custom) in plan.sections {

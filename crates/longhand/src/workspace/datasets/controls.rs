@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::Browser;
 use crate::picker::{Picker, PickerItem};
 
-fn choose<T: 'static>(
+pub(super) fn choose<T: 'static>(
     title: &str, options: Vec<(String, T)>, window: &mut Window, cx: &mut Context<Browser>,
     then: impl FnOnce(&mut Browser, T, &mut Window, &mut Context<Browser>) + 'static,
 ) {
@@ -37,12 +37,16 @@ impl Browser {
             view.query = Query {
                 level, entry_type, scope: view.query.scope, book: view.query.book.clone(), ..super::initial(source)
             };
+            if let Some(d) = &mut view.custom { d.view.chart = None; }
             view.changed(cx);
         });
     }
 
     pub(super) fn scope(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let choices = self.choices.scopes.iter().map(|(label, s, id)| (label.clone(), (*s, id.clone()))).collect();
+        let mut choices: Vec<_> = self.choices.scopes.iter().map(|(label, s, id)| (label.clone(), (*s, id.clone()))).collect();
+        if let Some(active) = self.custom.as_ref().and_then(|d| d.current.as_ref()) {
+            choices.insert(0,(format!("Follow current book · {active}"),(longhand_core::dataset::Scope::CurrentBook,None)));
+        }
         choose("Which scenes", choices, window, cx, |view, (scope, book), _, cx| {
             view.query.scope = scope;
             view.query.book = book;

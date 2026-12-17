@@ -139,6 +139,9 @@ impl OutlineView {
             .border_b_1()
             .border_color(border.opacity(0.5))
             .text_sm()
+            .when(self.manuscript.planning.highlighted.contains(scene.id()), |row| {
+                row.bg(ring.opacity(0.13)).border_l_2().border_color(ring)
+            })
             .when(selected, |this| this.bg(active))
             .when(!selected, |this| this.hover(|s| s.bg(hover)))
             .children(self.columns().map(|column| {

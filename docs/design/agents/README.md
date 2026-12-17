@@ -30,6 +30,7 @@ Every new project generates:
 | `list_findings` (milestone 14) | `add_finding`, `update_finding` (milestone 14) |
 | [Editorial guidelines](../improvements/editorial-guidelines.md) with `get_style_sheet` and standing instructions in `project_info` | |
 | [Editorial checks](../improvements/editorial-checks.md) with `list_editorial_checks`, `read_editorial_check` | Findings can include a check, evidence and uncertainty. |
+| [Custom views](../improvements/agent-views.md) with `list_views` and `preview_view` | `propose_field`, `propose_field_values`, `propose_view` |
 | [Manuscript datasets](../improvements/datasets.md) with `list_datasets`, `describe_dataset`, `query_dataset` | |
 
 Milestone 14 adds the server's first prompt, `find_problems`

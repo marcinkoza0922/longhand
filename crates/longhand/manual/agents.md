@@ -294,3 +294,16 @@ by other programs and by you in a text editor:
 
 Agents can't change scenes, so a conflict with an agent can only happen in
 the Codex and the story: an entry, a type, an event, a fact or a thread.
+
+## Reviewing fields and views
+<!-- keywords: agency, chart proposals, evidence, planning assessments, custom views -->
+
+An agent can propose a planning field, answers for individual scenes or sections, and a [custom view](story.md#custom-views). These stay in Review until you decide. The agent can preview explicitly named pending changes without saving them to the manuscript.
+
+In **Review**, select a proposed view and choose **Preview**. Check the book, warnings and proposed data. Read the reason and supporting quotations for each answer. A subjective assessment explains how the agent interpreted the passage. A recorded detail reports something stated there.
+
+Use **Select…** to choose changes by task, book, field or item. Toggle individual rows before accepting or rejecting the selection. Include a required field definition or accept it first. You can accept the chart while leaving answers pending or rejecting them. The saved chart uses only accepted values.
+
+Longhand saves the open panes and checks the original field, answer and supporting scenes before accepting. A prose edit anywhere in a supporting scene or a newly filled cell blocks the selection. Ask for a fresh assessment or reject the old one. If a save stops partway through, check the reported count and review the remaining proposals.
+
+The inspector shows the accepted assessment and its evidence under the field. A different current answer is marked as edited since. The project keeps the assessment in `assessments/`. Use whole-project History to see earlier versions.

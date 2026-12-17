@@ -4,7 +4,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::dataset::{Query, Table};
+use longhand_core::dataset::{Query, Scope, Table};
 use serde_json::Value;
 
 use super::{Browser, controls::op_label};
@@ -32,6 +32,9 @@ impl Browser {
             .map_or("Choose dataset", |(name, _, _)| name.as_str());
         let scope = self.choices.scopes.iter().find(|(_, s, id)| *s == q.scope && id == &q.book)
             .map_or("Choose scope", |(name, _, _)| name.as_str());
+        let scope = if q.scope == Scope::CurrentBook && q.book.is_none() && self.custom.is_some() {
+            "Current book"
+        } else { scope };
         h_flex().gap_1().flex_wrap()
             .child(Button::new("dataset-source").small().primary().label(source.to_owned())
                 .debug_selector(|| "dataset-source".into())
@@ -80,7 +83,12 @@ impl Browser {
         let mut bar = h_flex().gap_1().flex_wrap();
         for (ix, condition) in q.filter.iter().enumerate() {
             let val = if condition.value.is_null() { String::new() } else { display(&condition.value) };
-            let name = format!("{} {} {val}  ×", condition.field, op_label(condition.op));
+            let name = format!("{} {} {val}", condition.field, op_label(condition.op));
+            if self.custom.as_ref().is_some_and(|d| d.review.is_some()) {
+                bar = bar.child(div().px_2().child(name));
+                continue;
+            }
+            let name = format!("{name}  ×");
             bar = bar.child(Button::new(("dataset-remove", ix)).small().ghost().label(name)
                 .on_click(cx.listener(move |view, _, _, cx| {
                     if ix < view.query.filter.len() {
@@ -104,11 +112,14 @@ impl Browser {
         let mut content = v_flex().w(px(width)).child(header);
         for (ix, row) in table.rows.iter().enumerate() {
             let n = row.source_count;
-            let label = if n == 1 { "Open".into() } else { format!("{n} sources") };
+            let label = if n == 1 {
+                if self.custom.is_some() && self.query.measure.is_some() { "1 source".into() } else { "Open".into() }
+            } else { format!("{n} sources") };
             let open = Button::new(("dataset-open", ix)).small().ghost().label(label).disabled(n == 0)
                 .debug_selector(move || format!("dataset-open-{ix}"))
                 .on_click(cx.listener(move |view, _, window, cx| view.inspect(ix, window, cx)));
             let mut line = h_flex().border_b_1().border_color(border)
+                .when(self.custom.as_ref().is_some_and(|d| d.selected == Some(self.page.offset+ix)), |line| line.bg(cx.theme().list_active))
                 .child(div().flex_none().w(px(128.)).child(open));
             for col in &table.columns {
                 line = line.child(cell(row.values.get(&col.key).map(display).unwrap_or_default()));
@@ -120,10 +131,15 @@ impl Browser {
             .when(table.total_rows == 0, |v| v.child(div().p_3().child("No matches. Try another scope or clear a filter.")))
     }
 
-    fn inspect(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn inspect(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(Ok(table)) = &self.result else { return };
         let Some(row) = table.rows.get(ix) else { return };
-        if row.source_count == 1 && let Some(link) = row.sources.first() {
+        if let Some(d) = &mut self.custom {
+            d.selected = Some(ix + self.page.offset);
+            self.persist_chart(cx);
+        }
+        let aggregate = self.custom.is_some() && self.query.measure.is_some();
+        if !aggregate && row.source_count == 1 && let Some(link) = row.sources.first() {
             return self.follow(link, window, cx);
         }
         self.detail = Some(ix);
@@ -141,14 +157,26 @@ impl Browser {
                 Button::new(("dataset-link", n)).small().outline().label(link.id.clone())
                     .on_click(cx.listener(move |view, _, window, cx| view.follow(&link, window, cx)))
             });
-            body = body.child(h_flex().gap_2()
+            if self.custom.is_some() {
+                let values = table.columns.iter().filter_map(|c| Some(format!("{} · {}",c.label,display(ix.values.get(&c.key)?))))
+                    .collect::<Vec<_>>().join("   ");
+                body = body.child(div().id("view-values").max_h(px(68.)).overflow_y_scroll().text_xs().child(values));
+            }
+            body = body.child(h_flex().gap_2().flex_wrap()
                 .child(Button::new("dataset-return").small().ghost().label("Back to results")
                     .on_click(cx.listener(|view, _, _, cx| {
                         view.detail = None;
                         view.page.source_offset = 0;
-                        view.run(cx);
+                        if let Some(d) = &mut view.custom { d.endpoint = None; view.show_page(); cx.notify(); }
+                        else { view.run(cx); }
                     })))
-                .child(format!("{} contributing rows", ix.source_count)))
+                .child(format!("{} contributing rows", ix.source_count))
+                .when(self.custom.is_some() && ix.sources.iter().any(|l| l.scene.is_some()), |bar| bar.child(
+                    Button::new("view-highlight").small().outline().label("Highlight in outline")
+                        .on_click(cx.listener(|b,_,w,cx| b.highlight(w,cx)))))
+                .when_some(self.custom.as_ref().and_then(|d| d.endpoint.clone()),|bar,id| bar.child(
+                    Button::new("view-end").small().outline().label(format!("Open end · {id}"))
+                        .on_click(cx.listener(|b,_,w,cx| b.open_endpoint(w,cx))))))
                 .child(v_flex().id("dataset-links").flex_1().min_h_0().gap_1().overflow_y_scroll().children(links));
             (self.page.source_offset, self.page.source_limit, ix.source_count, ix.sources.len())
         } else {
@@ -168,24 +196,49 @@ impl Browser {
 
     fn turn(&mut self, offset: usize, cx: &mut Context<Self>) {
         if self.detail.is_some() { self.page.source_offset = offset; } else { self.page.offset = offset; }
-        self.run(cx);
+        if self.custom.is_some() { self.show_page(); cx.notify(); }
+        else { self.run(cx); }
     }
 }
 
 impl Render for Browser {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let controls = self.toolbar(cx);
         let conditions = self.conditions(cx);
-        let mut body = v_flex().size_full().gap_2().text_sm().child(controls).child(conditions);
+        let mut body = v_flex().size_full().gap_2().text_sm();
+        if let Some(d) = &self.custom {
+            body = body.child(self.design_bar(cx));
+            if d.review.is_none() && d.raw.is_none() { body = body.child(controls); }
+            if let Some(p) = &d.preview {
+                let book = p.tables.get(&d.source).and_then(|t| t.book.as_ref());
+                let scope = match self.query.scope {
+                    Scope::CurrentBook => "Current book",
+                    Scope::Project => "Whole project",
+                    Scope::Unplaced => "Unplaced scenes",
+                };
+                let label = book.map_or_else(|| scope.to_owned(), |id| format!("Book · {id}"));
+                let mut messages = vec![label];
+                messages.extend(p.warnings.iter().cloned());
+                body = body.child(div().id("view-warnings").max_h(px(58.)).overflow_y_scroll()
+                    .text_xs().child(messages.join("   ·   ")));
+            }
+            if !d.message.is_empty() && d.raw.is_none() { body = body.child(div().text_xs().child(d.message.clone())); }
+        } else { body = body.child(controls); }
+        body = body.child(conditions);
         match &self.result {
             None => body = body.child(div().flex_1().child("Updating from the saved draft…")),
-            Some(Err(message)) => body = body.child(div().flex_1().text_color(cx.theme().danger).child(message.clone())),
-            Some(Ok(table)) => body = body.child(self.table(table, cx)),
+            Some(Err(message)) => body = body.child(div().id("view-error").flex_1().min_h_0().overflow_y_scroll()
+                .text_color(cx.theme().danger).child(message.clone())),
+            Some(Ok(table)) => body = body.child(self.graphic(window,self.table(table,cx),cx)),
         }
         body.child(h_flex().gap_2().justify_end()
             .child(Button::new("dataset-refresh").small().ghost().label("Refresh")
                 .on_click(cx.listener(|view, _, _, cx| view.changed(cx))))
+            .when(self.custom.is_some() && self.result.is_none(), |bar| bar.child(
+                Button::new("view-cancel").small().outline().label("Cancel")
+                    .on_click(cx.listener(|b,_,_,cx| b.cancel(cx)))))
             .child(Button::new("dataset-close").small().outline().label("Close")
+                .debug_selector(|| "dataset-close".into())
                 .on_click(|_, w, cx| w.close_dialog(cx))))
     }
 }

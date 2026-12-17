@@ -3,7 +3,7 @@
 ## Order of work
 
 Milestones 42 to 48 cover reading, planning, editorial work and queries.
-Milestones 49 to 51 will add saved views, proposals and layered graphics.
+Milestones 49 to 51 added saved views, proposals and layered graphics.
 Writers can read the book, define fields, edit a style sheet, run local checks
 and explore tables without an agent.
 
@@ -23,7 +23,7 @@ and explore tables without an agent.
 **42** and **47** share the map from visible words to the source prose.
 **43 → 44** extends planning. **45 → 46** and **45 → 47** share the
 Editorial section. **48** uses the fields from 43 and exposes results
-from 46 and 47. **49** will use the same queries that power the app
+from 46 and 47. **49** uses the same queries that power the app
 and MCP. **50** adds proposals to 43 and 49. **51** extends 49 and uses
 the same preview and review as 50.
 

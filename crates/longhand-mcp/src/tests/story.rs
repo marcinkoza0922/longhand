@@ -106,6 +106,12 @@ fn check_schema(schema: &Value, at: &str) {
                 Value::Bool(_) => {}
                 sub => check_schema(sub, &format!("{at}.*")),
             },
+            "minItems" | "maxItems" => {
+                assert!(types.contains(&"array") && value.is_u64(), "{at}: {key} needs a nonnegative array bound");
+                if let (Some(min), Some(max)) = (object.get("minItems"),object.get("maxItems")) {
+                    assert!(min.as_u64() <= max.as_u64(), "{at}: minItems exceeds maxItems");
+                }
+            }
             "items" => check_schema(value, &format!("{at}[]")),
             "enum" => {
                 let values = value.as_array().unwrap_or_else(|| panic!("{at}: enum"));

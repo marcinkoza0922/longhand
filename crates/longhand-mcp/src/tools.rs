@@ -16,6 +16,7 @@ mod findings;
 mod reading;
 mod story;
 mod writing;
+mod views;
 
 /// A tool's text for the model; `Err` is a tool error (`isError`), with a
 /// message saying what to do instead.
@@ -33,7 +34,7 @@ struct Tool {
 }
 
 /// Every tool, in the order `tools/list` gives them.
-const GROUPS: &[&[Tool]] = &[reading::TOOLS, story::READ, writing::CODEX, story::WRITE, findings::TOOLS, writing::REVIEW, datasets::TOOLS];
+const GROUPS: &[&[Tool]] = &[reading::TOOLS, story::READ, writing::CODEX, story::WRITE, findings::TOOLS, writing::REVIEW, datasets::TOOLS, views::TOOLS];
 
 fn all() -> impl Iterator<Item = &'static Tool> {
     GROUPS.iter().flat_map(|group| group.iter())

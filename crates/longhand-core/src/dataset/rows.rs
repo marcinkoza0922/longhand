@@ -218,7 +218,7 @@ fn mentions(p: &Project, places: &[Place], input: &mut Input) -> Result<(), Stri
             let link = Link::scene(id, place.scene, Some((hit.range.clone(), revision)));
             input.add(link, json!({
                 "entry": hit.entity, "entry_type": p.entity(&hit.entity).map(|e| &e.meta().kind),
-                "scene": place.scene, "book": place.book, "word_offset": offset, "passage": prose.get(hit.range),
+                "scene": place.scene, "book": place.book, "word_offset": offset, "position": place.position, "passage": prose.get(hit.range),
             }))?;
         }
     }

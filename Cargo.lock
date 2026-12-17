@@ -7343,6 +7343,7 @@ dependencies = [
  "pulldown-cmark",
  "quick-xml 0.41.0",
  "regex",
+ "resvg 0.49.0",
  "roxmltree",
  "serde",
  "serde-saphyr 3.1.0",
@@ -7381,6 +7382,7 @@ name = "longhand-mcp"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "gix",
  "jiff 1.1.1",
  "longhand-core",

@@ -156,12 +156,13 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
         }
         Source::Mentions => {
             add("entry entry_type? scene book?", Reference);
-            add("word_offset?", Number);
+            add("word_offset? position?", Number);
             add("passage", Text);
         }
         Source::Events => {
             add("event participants* location? depicted_in*", Reference);
             add("title time?", Text);
+            add("tick?", Number);
         }
         Source::Threads => {
             add("thread scene book?", Reference);

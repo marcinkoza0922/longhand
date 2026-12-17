@@ -179,9 +179,10 @@ impl Page {
             fields.insert(i, field);
         }
         let uses = p.field_uses(&old);
+        let views = p.views_using_field(&old);
         let field_id = crate::manuscript::model::custom::id(&old);
         let filtered = ws.read(cx).planning.filters.custom.contains_key(&field_id);
-        if !review || (uses.is_empty() && !removal && !filtered) {
+        if !review || (uses.is_empty() && views.is_empty() && !removal && !filtered) {
             return self.apply(&before, fields, false, None, cx);
         }
         let action = if removal { "Remove" } else { "Change" };
@@ -196,6 +197,7 @@ impl Page {
         } else {
             format!("{} answers. Compatible answers stay available. Others remain under “{}” for recovery.", uses.len(), old.key)
         };
+        if !views.is_empty() { detail.push_str(&format!(" Used in views · {}.", views.join(", "))); }
         if filtered {
             detail.push_str(" This field is in an active filter.");
         }

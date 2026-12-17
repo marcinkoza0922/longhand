@@ -326,6 +326,8 @@ pub const MENUS: &[Menu] = &[
             cmd("Progress", "workspace::OpenProgress"),
             cmd("Open Story Tools View…", "workspace::OpenStoryView"),
             cmd("Explore Manuscript Datasets…", "workspace::OpenDatasets"),
+            cmd("New View…", "workspace::NewView"),
+            cmd("Custom Views…", "workspace::CustomViews"),
             SEP,
             Item::Submenu {
                 label: "Findings",

@@ -137,6 +137,12 @@ impl Server {
                     Ok(text) => (text, false),
                     Err(text) => (text, true),
                 };
+                if name == "preview_view" && !is_error
+                    && let Some((summary, image)) = text.split_once('\n')
+                {
+                    return Ok(json!({"content":[{"type":"text","text":summary},
+                        {"type":"image","mimeType":"image/png","data":image}],"isError":false}));
+                }
                 Ok(json!({ "content": [{ "type": "text", "text": text }], "isError": is_error }))
             }
             "prompts/list" => Ok(prompts::definitions()),

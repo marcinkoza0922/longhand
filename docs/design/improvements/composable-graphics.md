@@ -1,4 +1,4 @@
-# Composable graphics (milestone 51, planned)
+# Composable graphics (milestone 51)
 
 A mystery writer wants a line for each suspect, a dot at every
 appearance and an arrow from the discovery of a clue to its payoff.
@@ -89,3 +89,25 @@ a deleted endpoint, simultaneous events, a very long gap, an empty
 dataset and more marks than the limit. Select an arrow by keyboard and
 follow both passages. Verify a cyclic definition fails locally and a
 different saved view still opens.
+
+## Version 1
+
+A source is a dataset query. Only dataset names can occur on its right
+side, so references to other queries and cycles fail during parsing.
+All sources inherit the top-level book and scope. A position binds one
+`field` or scalar `value` and names a scale. Choose `numeric`, `calendar`,
+`categorical`, `manuscript-words` or `manuscript-scenes`. A manuscript
+scale resolves scene IDs within the effective scope. Use `x2` or `y2`
+for a second endpoint, for example
+`x2 = {field="custom.payoff", scale="position"}`.
+
+Marks are `point`, `line`, `rectangle`, `text`, `arrow`, `path`, `bar`
+and `network`. Bind `label`, `size`, `color` or `group` to a field or
+constant without a position scale. A group separates paths. The
+`hidden` flag removes a layer from the drawing. The renderer escapes
+text and uses a bundled font to rasterize the graphic for both clients.
+
+Limits per view are 256 KiB of TOML, 16 sources, 32 scales, 16 layers,
+5,000 output rows and 4,000 candidate marks. Each source has the dataset
+input limit. Running calculations also bound contributing links per row
+to keep overlapping windows within the source link budget.

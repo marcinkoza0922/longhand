@@ -85,7 +85,7 @@ pub struct Query {
 pub struct Condition {
     pub field: String,
     pub op: Op,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Value::is_null")]
     pub value: Value,
 }
 
@@ -199,6 +199,16 @@ impl Input {
 
 /// Execute against a borrowed saved snapshot. No query can run code or modify the project.
 pub fn query(project: &Project, request: &Query, page: &Page) -> Result<Table, String> {
+    execute(project, request, page, None)
+}
+
+/// Graphics need a complete result, with a separate budget for retained links.
+/// This never changes the public paging limits for ordinary queries.
+pub(crate) fn for_view(project: &Project, request: &Query, limit: usize) -> Result<Table, String> {
+    execute(project, request, &Page::default(), Some(limit))
+}
+
+fn execute(project: &Project, request: &Query, page: &Page, limit: Option<usize>) -> Result<Table, String> {
     let schema = describe(project, request.source, request.level.as_ref(), request.entry_type.as_ref())?;
     let plan = evaluate::Plan::validate(project, request, page, schema)?;
     let input = rows::collect(project, request)?;
@@ -215,6 +225,23 @@ pub fn query(project: &Project, request: &Query, page: &Page) -> Result<Table, S
     let revision = hash.finalize().to_hex().to_string();
     if page.revision.as_ref().is_some_and(|r| r != &revision) {
         return Err("The draft changed. Run the query again from the first page.".into());
+    }
+    if let Some(limit) = limit {
+        let mut page = page.clone();
+        page.limit = limit + 1;
+        // Limit the sum of all source links, including overlapping running windows.
+        page.source_limit = if request.measure.as_ref().is_some_and(|m|
+            m.starts_with("moving_average(") || m.starts_with("cumulative_sum(")) {
+            MAX_ROWS / limit.max(1)
+        } else { MAX_ROWS };
+        let table = plan.run(project, input, request, &page, revision)?;
+        if table.total_rows > limit {
+            return Err(format!("View exceeds {limit} rows. Filter the source or group its rows."));
+        }
+        if table.rows.iter().any(|r| r.source_count != r.sources.len()) {
+            return Err(format!("Running calculation exceeds {} links per row. Use a smaller window or Explore Manuscript Datasets.", page.source_limit));
+        }
+        return Ok(table);
     }
     plan.run(project, input, request, page, revision)
 }

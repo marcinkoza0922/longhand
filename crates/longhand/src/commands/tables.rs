@@ -73,6 +73,8 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("workspace::OpenThreads", "Open the thread graph"),
     ("workspace::OpenFindings", "Open findings"),
     ("workspace::OpenStoryView", "Open Story Tools view…"),
+    ("workspace::NewView", "New view…"),
+    ("workspace::CustomViews", "Custom views…"),
     ("workspace::OpenDatasets", "Explore manuscript datasets…"),
     ("workspace::OpenCorkboard", "Open the corkboard"),
     ("workspace::OpenOutline", "Open the outline"),

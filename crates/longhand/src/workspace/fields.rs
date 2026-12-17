@@ -74,7 +74,17 @@ impl Workspace {
             let value = values.get(&f.key);
             let error = value.and_then(|v| f.validate(&self.project, v).err()).map(|e| e.to_string());
             FieldRow {
-                key: f.key.clone(), name: f.name.clone(), help: f.help.clone(),
+                key: f.key.clone(), name: f.name.clone(), help: {
+                    let mut help = f.help.clone();
+                    if let BinderRef::Scene(id) | BinderRef::Section(id) = &target
+                        && let Some(p) = self.project.assessment(&kind,id,&f.key) {
+                        let label = if value.map(Value::to_string).as_deref() == Some(&p.proposed) {
+                            "Accepted assessment"
+                        } else { "Earlier assessment · edited since" };
+                        help.push_str(&format!("\n{label} · {} · {} · {}\n{}",p.author,p.proposed,p.task.as_deref().unwrap_or(&p.created),p.explanation()));
+                    }
+                    help
+                },
                 value: value.map(|v| f.display(&self.project, v)), error,
             }
         }).collect()

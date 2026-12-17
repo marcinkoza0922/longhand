@@ -109,7 +109,9 @@ impl Project {
                 section.parent = Some(new_id.clone());
             }
         }
+        let views = self.view_changes(None, id, new_id)?;
         self.rename_section_refs(id, new_id, &mut structure)?;
+        self.write_view_changes(&views)?;
         if self.manuscript(id).is_some() {
             return self.move_book_settings(id, Some(new_id), &structure);
         }

@@ -1,4 +1,4 @@
-# Agent proposals for fields and views (milestone 50, planned)
+# Agent proposals for fields and views (milestone 50)
 
 “Does my protagonist stop making decisions halfway through the book?”
 An agent can propose a way to track the question, read the scenes and
@@ -66,3 +66,20 @@ reject another assessment and accept the third. Verify the conflict,
 gaps, attribution and drill-down after reopening. Reject a second
 batch entirely. Check the manuscript prose, ordering and earlier views
 are unchanged. Repeat with a headless agent using only existing fields.
+
+## MCP requests
+
+`list_views` includes example definitions, limits and planning fields.
+For `propose_field` pass a complete `field` and a `reason`. Send up to
+200 rows in `propose_field_values.values`. Each row has a `target`,
+`item`, `key`, typed `value`, `reason`, `reading` (subjective or recorded)
+and `passages`. Each passage gives a scene ID and quote, with optional
+paragraph and occurrence numbers. Supply pending definition IDs in
+`pending`. The result lists proposal IDs in input order.
+
+Both view tools take a TOML string in `definition`, an optional `book`
+for relative scope and explicit proposal IDs in `pending`. A proposal
+also needs a `reason`. The preview returns a JSON summary with up to ten
+rows per source and five links per row. A graphic adds an MCP image
+block with the PNG. Review can omit conflicting values from its preview,
+with a warning, while still showing the saved data.

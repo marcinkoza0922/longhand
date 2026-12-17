@@ -14,9 +14,10 @@ pub(super) fn events(p: &Project, selected: &BTreeSet<&Slug>, shared: bool, inpu
         if !shared && !event.depicted_in.iter().any(|scene| selected.contains(scene)) {
             continue;
         }
-        let time = timeline.span(&TimeRef::Event(id.clone())).map(|span| p.calendars().format(&span, None));
+        let span = timeline.span(&TimeRef::Event(id.clone()));
+        let time = span.as_ref().map(|span| p.calendars().format(span, None));
         input.add(Link::record(id), json!({
-            "event": id, "title": event.title, "time": time, "participants": event.participants,
+            "event": id, "title": event.title, "time": time, "tick": span.map(|s| s.start), "participants": event.participants,
             "location": event.location, "depicted_in": event.depicted_in,
         }))?;
     }

@@ -15,6 +15,16 @@ and `query_dataset`. Supply the manuscript ID for current-book queries
 in a series. Follow the source IDs behind a total before drawing a
 conclusion. Use the same revision when requesting additional pages.
 
+For custom views, read the editorial guidelines and use `list_views`
+to discover saved questions, fields and drawing instructions. Reuse
+compatible fields. Group new work with `begin_task` and `end_task`.
+Use `propose_field` and `propose_field_values` with exact quotes and
+reasons. Distinguish subjective readings from recorded details. Skip
+unanswered cells. Use `preview_view` with explicit pending IDs and a
+book ID for a series. Check gaps and warnings before `propose_view`.
+Only the writer can accept proposals. Never edit views, manuscript
+fields or the writer's instructions directly.
+
 The writer writes the manuscripts. Agents help build and maintain the Codex (characters,
 places, items, …) and the story records (timeline, who knows what, plot
 threads), leave comments and suggestions, and find problems in the story.

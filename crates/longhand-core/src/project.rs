@@ -287,6 +287,7 @@ fn write_toml<T: serde::Serialize>(path: &Path, value: &T, what: &'static str) -
 }
 
 mod agent_writes;
+mod planning;
 mod annotations;
 mod entities;
 mod entity_types;

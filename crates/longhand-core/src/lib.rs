@@ -59,6 +59,7 @@ pub mod structure;
 pub mod templates;
 pub mod text;
 pub mod vcs;
+pub mod views;
 
 pub use error::{Error, Result};
 pub use id::Slug;

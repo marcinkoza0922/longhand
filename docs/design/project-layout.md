@@ -23,7 +23,9 @@ MyNovel/
   threads/<slug>.toml        # plotlines and subplots
   findings/<slug>.toml       # problems found in the story, with their passages (milestone 14)
   annotations/<scene>.jsonl  # comments, suggestions, overrides, revision marks, reminders and cuts
-  proposals/<id>.toml        # agents' proposed changes to the writer's records
+  proposals/<id>.toml        # changes awaiting the writer's decision
+  assessments/<kind>-<item>-<key>.toml  # evidence for the last accepted assessment
+  views/<slug>.toml          # saved dataset queries, charts and diagrams
   notes/                     # the writer's notes, in folders (.md, .txt)
   research/                  # arbitrary reference material
   editorial/
