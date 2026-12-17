@@ -182,6 +182,15 @@ Each is marked with a `// longhand:` comment.
     line-height provider supplies vertical geometry. Plain inputs keep
     their original layout path.
 
+18. **O(1) inline token validation and in-place building.** Upstream's
+    `validate_range` scanned `text.grapheme_indices(true)` from byte 0 for
+    both endpoints of every token, making `sync_tokens` O(N * M) on every
+    keystroke. Replaced with an O(1) ASCII fast-path plus
+    `GraphemeCursor::is_boundary`, and added `InputContent::reserve_tokens`
+    and `InputContent::try_push_token` (with an O(1) sorted-append fast path)
+    so hosts do not clone `InputContent` per token. File:
+    `src/input/base/inline_tokens.rs`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal

@@ -5,6 +5,7 @@ use std::{
 
 use hashbrown::{DefaultHashBuilder, HashMap};
 use indexmap::IndexMap;
+use smallvec::{SmallVec, smallvec};
 
 use crate::{
     DictWordMetadata,
@@ -38,7 +39,9 @@ pub struct WordMap {
     canonical: CanonicalStorage,
     /// A map containing indices into `canonical` for a specific `CaseFoldedWordId`. This is used for
     /// case-folded lookups in the word map.
-    case_folded: HashMap<CaseFoldedWordId, Vec<usize>>,
+    // longhand: use `SmallVec<[usize; 1]>` instead of `Vec<usize>` to avoid ~150k heap allocations
+    // for single-entry case-folded words in the curated dictionary.
+    case_folded: HashMap<CaseFoldedWordId, SmallVec<[usize; 1]>>,
 }
 
 impl WordMap {
@@ -125,7 +128,7 @@ impl WordMap {
                 }
             } else {
                 // `case_folded` does NOT have a canonical ID list for this word; initialize one.
-                self.case_folded.insert(case_folded_id, vec![canonical_idx]);
+                self.case_folded.insert(case_folded_id, smallvec![canonical_idx]);
             }
         }
     }
@@ -165,8 +168,19 @@ impl WordMap {
         let mut word_map = WordMap::default();
 
         attr_list.expand_annotated_words(word_list, &mut word_map);
+        // longhand: release hash-table growth slack after bulk loading.
+        word_map.shrink_to_fit();
 
         Ok(word_map)
+    }
+
+    // longhand: reclaim unused capacity after bulk construction.
+    pub fn shrink_to_fit(&mut self) {
+        self.canonical.shrink_to_fit();
+        self.case_folded.shrink_to_fit();
+        for indices in self.case_folded.values_mut() {
+            indices.shrink_to_fit();
+        }
     }
 
     /// Get indices into [`Self::canonical`] using the provided [`CaseFoldedWordId`].

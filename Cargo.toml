@@ -94,6 +94,8 @@ mod_module_files = "warn"
 gpui-base = { path = "vendor/gpui-base" }
 docx-rs = { path = "vendor/docx-rs" }
 gpui-component = { path = "vendor/gpui-component" }
+fontdb = { path = "vendor/fontdb" }
+harper-core = { path = "vendor/harper-core" }
 
 # Harper (spelling and grammar) is ~10x slower unoptimized: seconds to build
 # a checker and to check a long scene. Optimize it and its hot dependencies
@@ -122,3 +124,9 @@ ruzstd.opt-level = 3
 zip.opt-level = 3
 miniz_oxide.opt-level = 3
 regex-automata.opt-level = 3
+
+# Thin LTO improves cross-crate inlining and codegen without full-LTO link
+# times; stripping symbols shrinks the release binary and file-backed RSS.
+[profile.release]
+lto = "thin"
+strip = "symbols"

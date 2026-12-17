@@ -72,6 +72,10 @@ use alloc::{
 pub use ttf_parser::Language;
 pub use ttf_parser::Width as Stretch;
 
+// longhand: mtime- and size-validated disk cache for system font metadata.
+#[cfg(feature = "fs")]
+mod cache;
+
 use slotmap::SlotMap;
 use tinyvec::TinyVec;
 
@@ -351,12 +355,46 @@ impl Database {
         Some((canon, stat.file_type()))
     }
 
-    // A non-generic version.
+    // longhand: helper that parses a single font file into `FaceInfo` entries
+    // without mutating `Database`, so directory loading can run in parallel.
     #[cfg(feature = "fs")]
-    fn load_fonts_dir_impl(
-        &mut self,
+    fn parse_font_file(path: &std::path::Path) -> Result<Vec<FaceInfo>, std::io::Error> {
+        let mut faces = Vec::new();
+        #[cfg(feature = "memmap")]
+        let data_guard = {
+            let file = std::fs::File::open(path)?;
+            unsafe { memmap2::MmapOptions::new().map(&file)? }
+        };
+        #[cfg(not(feature = "memmap"))]
+        let data_guard = std::fs::read(path)?;
+        let data: &[u8] = &data_guard;
+
+        let source = Source::File(path.into());
+        let n = ttf_parser::fonts_in_collection(data).unwrap_or(1);
+        for index in 0..n {
+            match parse_face_info(source.clone(), data, index) {
+                Ok(info) => faces.push(info),
+                Err(e) => {
+                    log::warn!(
+                        "Failed to load a font face {} from '{}' cause {}.",
+                        index,
+                        path.display(),
+                        e
+                    )
+                }
+            }
+        }
+        Ok(faces)
+    }
+
+    // longhand: collect candidate font file paths under `dir` recursively,
+    // deduplicating symlinks, so files can be parsed in parallel.
+    #[cfg(feature = "fs")]
+    fn collect_font_files(
+        &self,
         dir: &std::path::Path,
         seen: &mut std::collections::HashSet<std::path::PathBuf>,
+        out: &mut Vec<std::path::PathBuf>,
     ) {
         let fonts_dir = match std::fs::read_dir(dir) {
             Ok(dir) => dir,
@@ -374,16 +412,187 @@ impl Database {
                     #[rustfmt::skip] // keep extensions match as is
                     Some("ttf") | Some("ttc") | Some("TTF") | Some("TTC") |
                     Some("otf") | Some("otc") | Some("OTF") | Some("OTC") => {
-                        if let Err(e) = self.load_font_file(&path) {
-                            log::warn!("Failed to load '{}' cause {}.", path.display(), e);
-                        }
+                        out.push(path);
                     },
                     _ => {}
                 }
             } else if file_type.is_dir() {
-                self.load_fonts_dir_impl(&path, seen);
+                self.collect_font_files(&path, seen, out);
             }
         }
+    }
+
+    // longhand: parse collected font files across CPU cores when there are
+    // enough files, preserving deterministic insertion order.
+    #[cfg(feature = "fs")]
+    fn load_font_files(&mut self, files: Vec<std::path::PathBuf>) {
+        let threads = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1)
+            .min(8);
+        if files.len() < 16 || threads <= 1 {
+            for path in files {
+                if let Err(e) = self.load_font_file(&path) {
+                    log::warn!("Failed to load '{}' cause {}.", path.display(), e);
+                }
+            }
+            return;
+        }
+        let chunk_size = (files.len() + threads - 1) / threads;
+        let chunks: Vec<Vec<FaceInfo>> = std::thread::scope(|scope| {
+            let handles: Vec<_> = files
+                .chunks(chunk_size)
+                .map(|chunk| {
+                    scope.spawn(move || {
+                        let mut out = Vec::with_capacity(chunk.len());
+                        for path in chunk {
+                            match Self::parse_font_file(path) {
+                                Ok(faces) => out.extend(faces),
+                                Err(e) => {
+                                    log::warn!("Failed to load '{}' cause {}.", path.display(), e);
+                                }
+                            }
+                        }
+                        out
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .filter_map(|h| h.join().ok())
+                .collect()
+        });
+        for chunk in chunks {
+            for info in chunk {
+                self.push_face_info(info);
+            }
+        }
+    }
+
+    // longhand: load system font files using the mtime- and size-validated
+    // disk cache, falling back to parallel parsing only for uncached or
+    // modified files.
+    #[cfg(feature = "fs")]
+    fn load_system_font_files(&mut self, files: Vec<std::path::PathBuf>) {
+        let cache_path = match cache::cache_path() {
+            Some(p) if !files.is_empty() => p,
+            _ => {
+                self.load_font_files(files);
+                return;
+            }
+        };
+
+        let existing = cache::read_cache(&cache_path);
+        let had_cache = existing.is_some();
+        let mut cached_map = existing.unwrap_or_default();
+
+        let process_chunk = |chunk: &[std::path::PathBuf],
+                             map: &std::collections::HashMap<std::path::PathBuf, cache::CachedFile>| {
+            let mut faces_out = Vec::with_capacity(chunk.len());
+            let mut parsed_out = Vec::new();
+            let mut hits: usize = 0;
+            let mut any_miss = false;
+
+            for path in chunk {
+                let stamp = cache::file_stamp(path);
+                if let (Some((len, sec, nsec)), Some(entry)) = (stamp, map.get(path)) {
+                    if entry.len == len && entry.mtime_sec == sec && entry.mtime_nsec == nsec {
+                        let source = Source::File(path.clone());
+                        for face in &entry.faces {
+                            faces_out.push(face.to_face_info(source.clone()));
+                        }
+                        hits += 1;
+                        continue;
+                    }
+                }
+                any_miss = true;
+                match Self::parse_font_file(path) {
+                    Ok(faces) => {
+                        if let Some((len, mtime_sec, mtime_nsec)) = stamp {
+                            let cached_faces = faces
+                                .iter()
+                                .map(cache::CachedFace::from_face_info)
+                                .collect();
+                            parsed_out.push((
+                                path.clone(),
+                                cache::CachedFile {
+                                    len,
+                                    mtime_sec,
+                                    mtime_nsec,
+                                    faces: cached_faces,
+                                },
+                            ));
+                        }
+                        faces_out.extend(faces);
+                    }
+                    Err(e) => {
+                        log::warn!("Failed to load '{}' cause {}.", path.display(), e);
+                    }
+                }
+            }
+            (faces_out, parsed_out, hits, any_miss)
+        };
+
+        let threads = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1)
+            .min(8);
+
+        let chunks = if files.len() < 16 || threads <= 1 {
+            vec![process_chunk(&files, &cached_map)]
+        } else {
+            let chunk_size = (files.len() + threads - 1) / threads;
+            let map_ref = &cached_map;
+            std::thread::scope(|scope| {
+                let handles: Vec<_> = files
+                    .chunks(chunk_size)
+                    .map(|chunk| scope.spawn(move || process_chunk(chunk, map_ref)))
+                    .collect();
+                handles
+                    .into_iter()
+                    .filter_map(|h| h.join().ok())
+                    .collect()
+            })
+        };
+
+        let mut total_hits: usize = 0;
+        let mut any_miss = false;
+        let mut parsed_entries = Vec::new();
+        for (faces, parsed, hits, miss) in chunks {
+            for info in faces {
+                self.push_face_info(info);
+            }
+            total_hits += hits;
+            any_miss |= miss;
+            parsed_entries.extend(parsed);
+        }
+
+        let total_cached = total_hits + parsed_entries.len();
+        if !had_cache || any_miss || total_cached != cached_map.len() {
+            let mut merged = Vec::with_capacity(total_cached);
+            let mut parsed_map: std::collections::HashMap<std::path::PathBuf, cache::CachedFile> =
+                parsed_entries.into_iter().collect();
+            for path in files {
+                if let Some(entry) = parsed_map.remove(&path) {
+                    merged.push((path, entry));
+                } else if let Some(entry) = cached_map.remove(&path) {
+                    merged.push((path, entry));
+                }
+            }
+            cache::write_cache(&cache_path, &merged);
+        }
+    }
+
+    // A non-generic version.
+    #[cfg(feature = "fs")]
+    fn load_fonts_dir_impl(
+        &mut self,
+        dir: &std::path::Path,
+        seen: &mut std::collections::HashSet<std::path::PathBuf>,
+    ) {
+        let mut files = Vec::new();
+        self.collect_font_files(dir, seen, &mut files);
+        self.load_font_files(files);
     }
 
     /// Attempts to load system fonts.
@@ -401,31 +610,36 @@ impl Database {
         #[cfg(target_os = "windows")]
         {
             let mut seen = Default::default();
+            let mut files = Vec::new();
             if let Some(ref system_root) = std::env::var_os("SYSTEMROOT") {
                 let system_root_path = std::path::Path::new(system_root);
-                self.load_fonts_dir_impl(&system_root_path.join("Fonts"), &mut seen);
+                self.collect_font_files(&system_root_path.join("Fonts"), &mut seen, &mut files);
             } else {
-                self.load_fonts_dir_impl("C:\\Windows\\Fonts\\".as_ref(), &mut seen);
+                self.collect_font_files("C:\\Windows\\Fonts\\".as_ref(), &mut seen, &mut files);
             }
 
             if let Ok(ref home) = std::env::var("USERPROFILE") {
                 let home_path = std::path::Path::new(home);
-                self.load_fonts_dir_impl(
+                self.collect_font_files(
                     &home_path.join("AppData\\Local\\Microsoft\\Windows\\Fonts"),
                     &mut seen,
+                    &mut files,
                 );
-                self.load_fonts_dir_impl(
+                self.collect_font_files(
                     &home_path.join("AppData\\Roaming\\Microsoft\\Windows\\Fonts"),
                     &mut seen,
+                    &mut files,
                 );
             }
+            self.load_system_font_files(files);
         }
 
         #[cfg(target_os = "macos")]
         {
             let mut seen = Default::default();
-            self.load_fonts_dir_impl("/Library/Fonts".as_ref(), &mut seen);
-            self.load_fonts_dir_impl("/System/Library/Fonts".as_ref(), &mut seen);
+            let mut files = Vec::new();
+            self.collect_font_files("/Library/Fonts".as_ref(), &mut seen, &mut files);
+            self.collect_font_files("/System/Library/Fonts".as_ref(), &mut seen, &mut files);
             // Downloadable fonts, location varies on major macOS releases
             if let Ok(dir) = std::fs::read_dir("/System/Library/AssetsV2") {
                 for entry in dir {
@@ -438,23 +652,26 @@ impl Database {
                         .to_string_lossy()
                         .starts_with("com_apple_MobileAsset_Font")
                     {
-                        self.load_fonts_dir_impl(&entry.path(), &mut seen);
+                        self.collect_font_files(&entry.path(), &mut seen, &mut files);
                     }
                 }
             }
-            self.load_fonts_dir_impl("/Network/Library/Fonts".as_ref(), &mut seen);
+            self.collect_font_files("/Network/Library/Fonts".as_ref(), &mut seen, &mut files);
 
             if let Ok(ref home) = std::env::var("HOME") {
                 let home_path = std::path::Path::new(home);
-                self.load_fonts_dir_impl(&home_path.join("Library/Fonts"), &mut seen);
+                self.collect_font_files(&home_path.join("Library/Fonts"), &mut seen, &mut files);
             }
+            self.load_system_font_files(files);
         }
 
         // Redox OS.
         #[cfg(target_os = "redox")]
         {
             let mut seen = Default::default();
-            self.load_fonts_dir_impl("/ui/fonts".as_ref(), &mut seen);
+            let mut files = Vec::new();
+            self.collect_font_files("/ui/fonts".as_ref(), &mut seen, &mut files);
+            self.load_system_font_files(files);
         }
 
         // Linux.
@@ -484,14 +701,16 @@ impl Database {
     ))]
     fn load_no_fontconfig(&mut self) {
         let mut seen = Default::default();
-        self.load_fonts_dir_impl("/usr/share/fonts/".as_ref(), &mut seen);
-        self.load_fonts_dir_impl("/usr/local/share/fonts/".as_ref(), &mut seen);
+        let mut files = Vec::new();
+        self.collect_font_files("/usr/share/fonts/".as_ref(), &mut seen, &mut files);
+        self.collect_font_files("/usr/local/share/fonts/".as_ref(), &mut seen, &mut files);
 
         if let Ok(ref home) = std::env::var("HOME") {
             let home_path = std::path::Path::new(home);
-            self.load_fonts_dir_impl(&home_path.join(".fonts"), &mut seen);
-            self.load_fonts_dir_impl(&home_path.join(".local/share/fonts"), &mut seen);
+            self.collect_font_files(&home_path.join(".fonts"), &mut seen, &mut files);
+            self.collect_font_files(&home_path.join(".local/share/fonts"), &mut seen, &mut files);
         }
+        self.load_system_font_files(files);
     }
 
     // Linux.
@@ -562,6 +781,10 @@ impl Database {
         }
 
         let mut seen = Default::default();
+        // longhand: deduplicate fontconfig directories and batch-parse all
+        // collected files in one parallel pass.
+        let mut visited_dirs = std::collections::HashSet::new();
+        let mut files = Vec::new();
         for dir in fontconfig.dirs {
             let path = if dir.path.starts_with("~") {
                 if let Ok(ref home) = home {
@@ -572,8 +795,11 @@ impl Database {
             } else {
                 dir.path
             };
-            self.load_fonts_dir_impl(&path, &mut seen);
+            if visited_dirs.insert(path.clone()) {
+                self.collect_font_files(&path, &mut seen, &mut files);
+            }
         }
+        self.load_system_font_files(files);
 
         true
     }

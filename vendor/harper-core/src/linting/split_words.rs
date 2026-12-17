@@ -10,18 +10,20 @@ use crate::{
         expr_linter::{Chunk, at_start_of_sentence, preceded_by_word},
         informal_laughter::is_informal_laughter,
     },
-    spell::{Dictionary, FstDictionary, TrieDictionary},
+    spell::{Dictionary, FstDictionary},
 };
 
 pub struct SplitWords {
-    dict: Arc<TrieDictionary<Arc<FstDictionary>>>,
+    // longhand: query `FstDictionary::curated()` directly for prefixes instead
+    // of building a separate ~28 MB `TrieDictionary` solely for `SplitWords`.
+    dict: Arc<FstDictionary>,
     expr: Box<dyn Expr>,
 }
 
 impl SplitWords {
     pub fn new() -> Self {
         Self {
-            dict: TrieDictionary::curated(),
+            dict: FstDictionary::curated(),
             expr: Box::new(|tok: &Token, _: &[char]| tok.kind.is_word()),
         }
     }
@@ -62,16 +64,14 @@ impl ExprLinter for SplitWords {
             return None;
         }
 
-        // Get all possible prefix candidates from trie and extract valid split positions
-        let candidates = self.dict.find_words_with_common_prefix(chars);
+        // longhand: check prefixes directly against `FstDictionary` instead of
+        // materializing a separate ~28 MB `TrieDictionary`.
         let len = chars.len();
         let mut valid_positions: HashSet<usize> = HashSet::new();
-
-        for candidate in candidates {
-            if candidate.len() >= len {
-                continue;
+        for split in 1..len {
+            if self.dict.contains_exact_word(&chars[..split]) {
+                valid_positions.insert(split);
             }
-            valid_positions.insert(candidate.len());
         }
 
         // Generate middle-outward position order based on heuristic from PR #885:
@@ -180,7 +180,7 @@ fn is_anchor_split(meta: &crate::DictWordMetadata) -> bool {
 }
 
 fn should_defer_to_spellcheck(
-    dict: &TrieDictionary<Arc<FstDictionary>>,
+    dict: &FstDictionary,
     chars: &[char],
     has_anchor_split: bool,
     context: Option<(&[Token], &[Token])>,

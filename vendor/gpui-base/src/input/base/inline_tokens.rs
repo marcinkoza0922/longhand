@@ -2,7 +2,7 @@
 use std::ops::Range;
 
 use gpui::{Context, EntityInputHandler as _, SharedString, Window};
-use unicode_segmentation::UnicodeSegmentation as _;
+use unicode_segmentation::GraphemeCursor;
 
 use super::{InputBaseState, InputModeKind, undo_manager::EditIntent};
 
@@ -98,14 +98,17 @@ impl InputContent {
             tokens: vec![],
         }
     }
-    /// Attach a token to a half-open UTF-8 byte range of the text. The range
-    /// must be nonempty, sit on grapheme boundaries, contain exactly the
-    /// token's text and not overlap another token.
-    pub fn with_token(
-        mut self,
+    // longhand: reserve capacity and push tokens in-place without cloning `InputContent` on every token.
+    pub fn reserve_tokens(&mut self, additional: usize) {
+        self.tokens.reserve(additional);
+    }
+    /// Attach a token in-place to a half-open UTF-8 byte range of the text.
+    /// Equivalent to [`Self::with_token`] without consuming or cloning `self`.
+    pub fn try_push_token(
+        &mut self,
         range: Range<usize>,
         token: InlineToken,
-    ) -> Result<Self, InlineTokenError> {
+    ) -> Result<(), InlineTokenError> {
         token.validate()?;
         validate_range(&self.text, &range)?;
         if range.is_empty() {
@@ -113,6 +116,14 @@ impl InputContent {
         }
         if &self.text[range.clone()] != token.text.as_ref() {
             return Err(InlineTokenError::TextMismatch);
+        }
+        if self
+            .tokens
+            .last()
+            .is_none_or(|span| span.range.end <= range.start)
+        {
+            self.tokens.push(InlineTokenSpan { range, token });
+            return Ok(());
         }
         let ix = self
             .tokens
@@ -125,6 +136,17 @@ impl InputContent {
             return Err(InlineTokenError::OverlappingTokens);
         }
         self.tokens.insert(ix, InlineTokenSpan { range, token });
+        Ok(())
+    }
+    /// Attach a token to a half-open UTF-8 byte range of the text. The range
+    /// must be nonempty, sit on grapheme boundaries, contain exactly the
+    /// token's text and not overlap another token.
+    pub fn with_token(
+        mut self,
+        range: Range<usize>,
+        token: InlineToken,
+    ) -> Result<Self, InlineTokenError> {
+        self.try_push_token(range, token)?;
         Ok(self)
     }
     pub fn text(&self) -> &SharedString {
@@ -193,13 +215,31 @@ impl std::fmt::Display for InlineTokenError {
     }
 }
 
+// longhand: O(1) grapheme boundary check (ASCII fast-path + GraphemeCursor)
+// instead of O(N) `text.grapheme_indices(true).any(...)` per token endpoint.
+fn is_grapheme_boundary(text: &str, offset: usize) -> bool {
+    if offset == 0 || offset == text.len() {
+        return true;
+    }
+    if !text.is_char_boundary(offset) {
+        return false;
+    }
+    let bytes = text.as_bytes();
+    let prev = bytes[offset - 1];
+    let curr = bytes[offset];
+    if prev.is_ascii() && curr.is_ascii() && !(prev == b'\r' && curr == b'\n') {
+        return true;
+    }
+    GraphemeCursor::new(offset, text.len(), true)
+        .is_boundary(text, 0)
+        .unwrap_or(false)
+}
+
 fn validate_range(text: &str, range: &Range<usize>) -> Result<(), InlineTokenError> {
     if range.start > range.end || range.end > text.len() {
         return Err(InlineTokenError::InvalidRange);
     }
-    let boundary =
-        |offset| offset == text.len() || text.grapheme_indices(true).any(|(ix, _)| ix == offset);
-    if !boundary(range.start) || !boundary(range.end) {
+    if !is_grapheme_boundary(text, range.start) || !is_grapheme_boundary(text, range.end) {
         return Err(InlineTokenError::InvalidBoundary);
     }
     Ok(())

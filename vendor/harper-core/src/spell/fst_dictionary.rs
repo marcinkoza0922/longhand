@@ -25,8 +25,10 @@ pub struct FstDictionary {
 const EXPECTED_DISTANCE: u8 = 3;
 const TRANSPOSITION_COST_ONE: bool = true;
 
+// longhand: share `MutableDictionary::curated()`'s `Arc` directly instead of
+// deep-cloning the entire curated `WordMap` (~65 MB) into a second copy.
 static DICT: LazyLock<Arc<FstDictionary>> =
-    LazyLock::new(|| Arc::new((*MutableDictionary::curated()).clone().into()));
+    LazyLock::new(|| Arc::new(FstDictionary::from_mutable(MutableDictionary::curated())));
 
 thread_local! {
     // Builders are computationally expensive and do not depend on the word, so we store a
@@ -50,6 +52,37 @@ impl FstDictionary {
     /// in the Harper binary.
     pub fn curated() -> Arc<Self> {
         (*DICT).clone()
+    }
+
+    /// Construct a new [`FstDictionary`] wrapping an existing shared
+    /// [`MutableDictionary`] without cloning its word map.
+    // longhand: avoids duplicating `MutableDictionary::curated()` in RAM.
+    pub fn from_mutable(mutable_dict: Arc<MutableDictionary>) -> Self {
+        let mut entries: Vec<(String, u64)> = mutable_dict
+            .words_iter()
+            .map(|word_chars| {
+                let word = word_chars.iter().collect::<String>();
+                let id: u64 = CanonicalWordId::from_word_chars(word_chars).into();
+                (word, id)
+            })
+            .collect();
+        entries.sort_unstable_by(|(a, _), (b, _)| a.cmp(b));
+        entries.dedup_by(|(a, _), (b, _)| a == b);
+
+        let mut builder = fst::MapBuilder::memory();
+        for (word, id) in entries {
+            builder
+                .insert(word, id)
+                .expect("Insertion not in lexicographical order!");
+        }
+
+        let fst_bytes = builder.into_inner().unwrap();
+        let word_map = FstMap::new(fst_bytes).expect("Unable to build FST map.");
+
+        FstDictionary {
+            mutable_dict,
+            word_map,
+        }
     }
 
     /// Construct a new [`FstDictionary`] using a wordlist as a source.
