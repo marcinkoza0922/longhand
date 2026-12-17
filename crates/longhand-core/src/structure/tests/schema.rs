@@ -5,7 +5,7 @@ use crate::structure::schema::{LevelChange, Reshaped};
 
 fn change(text: &str, names: &str, change: LevelChange) -> (String, String, Vec<String>) {
     let before = read(text);
-    let Reshaped { levels, structure, effects } = before.reshaped(&levels(names), &change).unwrap();
+    let Reshaped { levels, structure, effects, replaced: _ } = before.reshaped(&levels(names), &change).unwrap();
     assert!(structure.scenes().eq(before.scenes()), "the reading order changed: {}", show(&structure));
     structure.validate().unwrap();
     assert_eq!(structure.mistakes(&levels), [], "{}", show(&structure));

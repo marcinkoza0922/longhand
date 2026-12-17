@@ -47,7 +47,7 @@ When you return to a novel, Longhand opens the item you had open, with the curso
 
 To see what a novel looks like in Longhand before you have one of your own, choose **Open the sample novel** on the welcome screen or in the **Help** menu. It opens "Harbour": five scenes with their characters and places, a timeline in a calendar of its own, threads, facts and findings, comments and suggestions, and some weeks of writing sessions.
 
-The copy is yours. Write in it, delete things, try commands: your own novels aren't touched, and it stays as you leave it. To start over, run **Put the sample novel back as it was…** from the [command palette](keyboard.md#the-command-palette); everything you changed in it is lost.
+Try commands and edit the sample freely. Longhand keeps your changes between visits. To start over, run **Reset sample novel…** from the [command palette](keyboard.md#the-command-palette). Resetting permanently deletes your changes and the sample’s history. Your other projects are unaffected.
 
 ## The window
 <!-- keywords: layout, panes, sidebar, interface -->

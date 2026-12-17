@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::Path;
 
-use gpui::{Entity, KeyDownEvent, KeyUpEvent, Keystroke, SharedString, TestAppContext, VisualTestContext};
+use gpui::{Entity, SharedString, TestAppContext, VisualTestContext};
 use longhand_core::Slug;
 use longhand_core::structure::schema::LevelChange;
 
@@ -47,12 +47,12 @@ fn new_section(level: &str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-/// Project settings at the Manuscript page.
+/// Project settings at the Schemas page.
 fn manuscript_page(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Entity<SettingsView> {
     cx.simulate_keystrokes("ctrl-k ,");
     cx.run_until_parked();
     let view = workspace.read_with(cx, |ws, _| ws.novel_settings_view()).expect("Project settings are open");
-    view.update_in(cx, |view, window, cx| view.show_page("Structure", window, cx));
+    view.update_in(cx, |view, window, cx| view.show_page("Schemas", window, cx));
     cx.run_until_parked();
     view
 }
@@ -182,11 +182,17 @@ fn a_change_to_the_sections_asks_and_is_one_commit(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_name_field_renames_its_level(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
-    let view = manuscript_page(&workspace, cx);
-    let setting = registry::find(Scope::Novel, LEVEL).unwrap();
-    view.update_in(cx, |view, window, cx| view.activate(setting, window, cx));
+    cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(920.)));
+    let _view = manuscript_page(&workspace, cx);
+    let bounds = cx.debug_bounds("schema-level:part").expect("part row in schema tree").center();
+    cx.simulate_mouse_down(bounds, gpui::MouseButton::Left, gpui::Modifiers::none());
+    cx.simulate_mouse_up(bounds, gpui::MouseButton::Left, gpui::Modifiers::none());
     cx.run_until_parked();
-    cx.simulate_keystrokes("ctrl-a");
+    // Rename through the unified schema editor via replace or level change.
+    let replace = cx.debug_bounds("level-replace").expect("replace button").center();
+    cx.simulate_mouse_down(replace, gpui::MouseButton::Left, gpui::Modifiers::none());
+    cx.simulate_mouse_up(replace, gpui::MouseButton::Left, gpui::Modifiers::none());
+    cx.run_until_parked();
     cx.simulate_input("Book");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
@@ -211,31 +217,28 @@ fn a_section_where_the_levels_dont_allow_it_is_marked(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_page_works_from_the_keyboard(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(920.)));
     new_section("part", cx);
     cx.simulate_keystrokes("ctrl-k ,");
     cx.run_until_parked();
     cx.simulate_input("levels");
-    // Enter: to the match, then into the first level's name.
+    // Enter moves to the search hit; Enter again opens the unified Schemas page.
     cx.simulate_keystrokes("enter");
-    cx.simulate_keystrokes("enter");
-    cx.simulate_keystrokes("ctrl-a");
-    cx.simulate_input("Act");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert!(workspace.read_with(cx, |ws, _| ws.novel_settings_view()).is_some(), "Enter doesn't close the dialog");
-    assert_eq!(level_names(&workspace, cx), ["Act", "Chapter"]);
+    assert!(cx.debug_bounds("schema-level:part").is_some(), "opened the unified Schemas tree");
 
-    // Required, In the book, manuscript role, add, remove.
-    for _ in 0..5 {
-        cx.simulate_keystrokes("tab");
-        cx.run_until_parked();
-    }
-    // A button is clicked when the key comes up.
-    let keystroke = Keystroke::parse("enter").unwrap();
-    cx.simulate_event(KeyDownEvent { keystroke: keystroke.clone(), is_held: false, prefer_character_input: false });
-    cx.simulate_event(KeyUpEvent { keystroke });
+    let part = cx.debug_bounds("schema-level:part").unwrap().center();
+    cx.simulate_mouse_down(part, gpui::MouseButton::Left, gpui::Modifiers::none());
+    cx.simulate_mouse_up(part, gpui::MouseButton::Left, gpui::Modifiers::none());
     cx.run_until_parked();
-    assert_eq!(level_names(&workspace, cx), ["Act", "Chapter"], "removed without asking");
+
+    let remove = cx.debug_bounds("level-remove").unwrap().center();
+    cx.simulate_mouse_down(remove, gpui::MouseButton::Left, gpui::Modifiers::none());
+    cx.simulate_mouse_up(remove, gpui::MouseButton::Left, gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(level_names(&workspace, cx), ["Part", "Chapter"], "removed without asking");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(level_names(&workspace, cx), ["Chapter"]);

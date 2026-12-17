@@ -15,6 +15,26 @@ novel projects.
   change alters what the writer sees or does (a command, a key, a setting,
   a file format), update the manual in the same change.
 
+## Writing for the app
+
+Use the [shared vocabulary](docs/design/ui/README.md#one-word-per-thing)
+in the interface and manual. Read each message next to the controls the
+writer will see.
+
+- Lead with the action. In an empty view, give the next useful step.
+  Use the exact control names and mention hidden steps such as **More**.
+- Let headings and labels do their work. Skip descriptions that repeat
+  them. Keep commands short and put synonyms in search keywords.
+- Name the thing that changes. Prefer “the current draft” to “what it
+  is now”. For destructive actions, say what will be lost, what can be
+  undone and which items are affected. Name the action on the button.
+- Make optional fields consistent. Use a placeholder such as “None”
+  or explain the effect of leaving a field blank, especially when it
+  inherits a default.
+- Save technical details for settings, the manual and messages where
+  they help the writer decide or fix a problem. For everyday tasks,
+  describe the result in the writer's terms.
+
 ## Layout
 
 | Path | Contents |

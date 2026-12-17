@@ -363,7 +363,7 @@ impl Header {
         let layout = match compact {
             Some(on) => button("compact", "Compact", "Toggle compact cards", super::ToggleCompactCards, on, focus, cx),
             None => attach(
-                button("columns", "Columns", "Choose outline columns", super::ChooseColumns, false, focus, cx),
+                button("columns", "Columns", "Outline columns", super::ChooseColumns, false, focus, cx),
                 Kind::Columns,
             ),
         };

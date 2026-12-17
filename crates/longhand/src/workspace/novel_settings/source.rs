@@ -14,6 +14,7 @@ use gpui_kit::component::select::SelectState;
 use gpui_kit::*;
 use crate::export::BookChoice;
 use longhand_core::manifest::MANIFEST_FILE;
+#[cfg(test)]
 use longhand_core::structure::schema::LevelChange;
 use longhand_core::vcs::remote;
 
@@ -146,6 +147,7 @@ impl SettingsSource for NovelSource {
         Some(value_label(mine, file::get(&config, key)))
     }
 
+    #[cfg(test)]
     fn change_levels(&self, change: LevelChange, window: &mut Window, cx: &mut App) -> Result<(), String> {
         if let Some(problem) = self.problem(cx) {
             return Err(format!("longhand.toml can't be changed until it's fixed: {problem}"));

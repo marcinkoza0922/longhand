@@ -201,7 +201,7 @@ impl Inspector {
                     div()
                         .text_xs()
                         .text_color(c.muted)
-                        .child(format!("Also, through the events it shows: {}", through_events.join(", "))),
+                        .child(format!("From events · {}", through_events.join(", "))),
                 )
             },
         );

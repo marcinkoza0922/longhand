@@ -213,7 +213,7 @@ fn defaults_choices_and_bounds_are_what_longhand_toml_takes() {
 
 #[test]
 fn overrides_have_the_writers_key() {
-    // "Use my setting" names the writer's value by finding the same key.
+    // "My default" names the writer's value by finding the same key.
     for key in ["startup.open", "images.convert", "images.downscale", "images.quality"] {
         assert!(registry::find(Scope::Novel, key).is_some(), "{key}");
         assert!(registry::find(Scope::Config, key).is_some(), "{key}");

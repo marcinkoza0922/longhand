@@ -338,7 +338,7 @@ impl Inspector {
         let status = cx.new(|cx| SelectState::new(STATUSES.map(StatusItem).to_vec(), None, window, cx));
         let synopsis = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 10).placeholder("What happens"));
         let goal = cx.new(|cx| InputState::new(window, cx).placeholder("None"));
-        let time = cx.new(|cx| InputState::new(window, cx).placeholder("Undated, or 1182-01-14T18:00, after …"));
+        let time = cx.new(|cx| InputState::new(window, cx).placeholder("Date, range or relative time"));
         let subscriptions = vec![
             cx.subscribe_in(&title, window, Self::on_title_event),
             cx.subscribe_in(&status, window, Self::on_status_event),

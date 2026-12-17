@@ -154,10 +154,11 @@ impl SettingsView {
         });
         let under = match setting.control {
             Control::Rules { .. } => Some(self.render_rules(setting, read_only, cx)),
-            Control::Fields => if read_only { None } else { self.source.fields() },
             Control::Templates => if read_only { None } else { self.source.templates() },
-            Control::Levels => Some(self.render_levels(setting, read_only, cx)),
-            Control::Cover | Control::Switch
+            Control::Fields
+            | Control::Levels
+            | Control::Cover
+            | Control::Switch
             | Control::Choice(_)
             | Control::Number(_)
             | Control::Text { .. }
@@ -198,7 +199,9 @@ impl SettingsView {
                             .min_w_0()
                             .gap_0p5()
                             .child(title)
-                            .child(div().text_sm().text_color(muted).child(setting.description))
+                            .when(!setting.description.is_empty(), |column| {
+                                column.child(div().text_sm().text_color(muted).child(setting.description))
+                            })
                             .children(overridden)
                             .children(error.map(|e| div().text_sm().text_color(theme.danger).child(e)))
                             .children(manual),
@@ -233,7 +236,14 @@ impl SettingsView {
             Control::Choice(_) | Control::Theme { .. } | Control::Font { .. } | Control::Options { .. } => {
                 self.render_dropdown(setting, read_only)
             }
-            Control::Rules { .. } | Control::Fields | Control::Templates | Control::Levels => div().into_any_element(),
+            Control::Rules { .. } | Control::Templates => div().into_any_element(),
+            Control::Fields | Control::Levels => Button::new(("settings-open-schemas", ix))
+                .outline()
+                .small()
+                .label("Open Schemas")
+                .disabled(read_only)
+                .on_click(cx.listener(|this, _, window, cx| this.show_page("Schemas", window, cx)))
+                .into_any_element(),
             Control::Cover => {
                 let name = value.and_then(toml::Value::as_str);
                 let file = self.source.project_root(cx).and_then(|root| Some(root.join(name?)));
@@ -366,8 +376,7 @@ impl Render for SettingsView {
                 Control::Choice(_) | Control::Options { .. } | Control::Theme { .. } | Control::Font { .. } => {
                     self.sync_dropdown(setting, window, cx);
                 }
-                Control::Levels => self.sync_levels(setting, window, cx),
-                Control::Fields | Control::Templates | Control::Cover | Control::Switch | Control::Key | Control::Rules { .. } => {}
+                Control::Levels | Control::Fields | Control::Templates | Control::Cover | Control::Switch | Control::Key | Control::Rules { .. } => {}
             }
         }
         let searching = !self.query.trim().is_empty();
@@ -410,6 +419,10 @@ impl Render for SettingsView {
         // The rows are the list's own children, so it can scroll to one.
         let pane = if self.showing_bindings() {
             self.bindings_view(window, cx).into_any_element()
+        } else if self.showing_schemas(cx)
+            && let Some(schemas) = self.source.fields()
+        {
+            schemas
         } else {
             v_flex()
             .id("settings-list")

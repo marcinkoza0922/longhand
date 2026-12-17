@@ -61,7 +61,7 @@ pub struct Setting {
     /// The group within the page.
     pub group: &'static str,
     pub name: &'static str,
-    /// A sentence saying what it does.
+    /// Additional guidance, empty when the label and control suffice.
     pub description: &'static str,
     /// Words a writer might search for that appear in none of the above.
     pub keywords: &'static [&'static str],

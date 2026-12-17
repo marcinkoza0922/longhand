@@ -50,8 +50,9 @@ daily = 1000             # words a day
 session = 500            # the goal each new writing session starts with
 ```
 
-With a deadline, Longhand works out how many words a day you need to make
-it.
+Set a **Manuscript target** and **Deadline** to see how many words you need
+to write each day. Your **Daily goal** determines your streak. **Session goal**
+sets the default for new writing sessions.
 
 In a series, Progress shows the project totals and each book’s word count,
 target and deadline. Edit the project defaults in Progress. To give a book
@@ -112,7 +113,8 @@ status bar. Progress shows the following information.
 
 Choose **Words** to edit these goals. Longhand saves them to
 `longhand.toml`. Click **Streak** or **Projected finish** in the header
-to hide or show each one.
+to hide or show each one. The same commands are under **Story Tools ›
+Progress Options** as **Toggle Writing Streak** and **Toggle Projected Finish Date**.
 
 ## Revision progress
 <!-- keywords: rewrite, revision goal, scenes reviewed, findings resolved, words cut, daily target -->

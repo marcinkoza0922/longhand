@@ -27,7 +27,6 @@ use super::source::SettingsSource;
 mod bindings_page;
 mod choices;
 mod controls;
-mod levels;
 mod render;
 mod rules;
 
@@ -96,8 +95,6 @@ pub struct SettingsView {
     other_hits: Vec<Hit>,
     show_other: bool,
     fields: HashMap<&'static str, Field>,
-    /// The manuscript's levels: their names.
-    level_fields: levels::LevelFields,
     /// Choices, options, themes and fonts: each one's dropdown.
     dropdowns: HashMap<&'static str, choices::Dropdown>,
     /// Each row's focus handle, made when it is first drawn.
@@ -142,7 +139,6 @@ impl SettingsView {
             other_hits: Vec::new(),
             show_other: false,
             fields: HashMap::new(),
-            level_fields: HashMap::new(),
             dropdowns: HashMap::new(),
             rows: HashMap::new(),
             key_fields: HashMap::new(),
@@ -344,8 +340,8 @@ impl SettingsView {
                 self.open_dropdown(setting, window, cx);
             }
             // Its switches are reached with Tab.
-            Control::Fields | Control::Templates | Control::Rules { .. } => {}
-            Control::Levels => self.focus_levels(setting, window, cx),
+            Control::Templates | Control::Rules { .. } => {}
+            Control::Levels | Control::Fields => self.show_page("Schemas", window, cx),
             Control::Cover => self.choose_cover(setting, cx),
             Control::Number(_) | Control::Text { .. } | Control::Line { .. } | Control::Lines { .. } | Control::Date => {
                 if let Some(focus) = self.fields.get(setting.key).map(|f| f.focus_handle(cx)) {
@@ -366,6 +362,27 @@ impl SettingsView {
             Ok(path) => this.write(setting, Some(toml::Value::String(path)), cx),
             Err(e) => this.set_error(setting.key, Some(e), cx),
         });
+    }
+
+    /// Change `setting`'s project levels through the settings source.
+    #[cfg(test)]
+    pub fn change_levels(
+        &mut self,
+        setting: &'static Setting,
+        change: longhand_core::structure::schema::LevelChange,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.read_only(cx) {
+            return;
+        }
+        let changed = self.source.clone().change_levels(change, window, cx);
+        self.set_error(setting.key, changed.err(), cx);
+    }
+
+    /// Whether the unified Schemas tree editor occupies the right pane.
+    pub(super) fn showing_schemas(&self, cx: &App) -> bool {
+        self.scope == Scope::Novel && self.page == "Schemas" && self.query.trim().is_empty() && !self.read_only(cx)
     }
 
     /// While the file can't be used, nothing changes.

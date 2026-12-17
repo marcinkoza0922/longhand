@@ -64,23 +64,24 @@ key you want, with any modifiers. Escape leaves it as it was.
 
 ## Startup
 
-**Startup › What opens with a project** chooses what you see when a
-project opens: **Where you left off** (the item you had open, with the
-cursor where you left it; the default), **Progress**, **The timeline**,
-**Findings**, the [**Corkboard**](planning.md#the-corkboard), the
-[**Outline**](planning.md#the-outline), or **Nothing**. A novel can choose its own in Project settings (**Novel › What
-opens with this novel**), which wins over yours; its first choice, **Use
-my setting**, names yours. Where the open novel chooses its own, the row
-in Settings says so ("This novel uses Progress"); click that to go to the
-novel's setting.
+Choose **Startup › Startup view** to set how projects open. **Resume**
+reopens your last document with the cursor where you left it. This is
+the default. You can also choose **Progress**, **Timeline**, **Findings**,
+[**Corkboard**](planning.md#the-corkboard), [**Outline**](planning.md#the-outline)
+or **Nothing**.
+
+To override the default for one project, open **Project settings › Novel ›
+Startup view**. Choose **My default** to follow your setting again.
+If a project has its own view, click the message in Settings, such as
+“This novel uses Progress”, to change it.
 
 When you create a novel with **Start writing…** or **Plan on cards…**, your
 choice sets the first page for that visit. Your Startup setting applies
 when you open the novel again.
 
-**Startup › When Longhand starts** chooses what Longhand does when you
-start it without a project to open: **Show the welcome screen**, with your
-recent projects (the default), or **Open the last project**.
+Under **Startup › When Longhand starts**, choose **Welcome screen** (the
+default) or **Last project**. This applies when you start Longhand
+without opening a specific project.
 
 ## When the settings file has a mistake
 
@@ -120,7 +121,7 @@ In a [series](structure.md#writing-a-series), use the selector beside **Byline, 
 
 The pages:
 
-- **Novel**: the title and author, and what opens with this novel.
+- **Novel** sets the title, author and startup view.
 - **Structure** covers the levels above the scene, such as parts and chapters:
   their names, which are required, which are in the book, and presets. A
   change that moves or removes something asks first. See
@@ -135,16 +136,18 @@ The pages:
   with a switch, what it looks for, and whether it is on by default (some
   are off because they misfire on fiction). See
   [Spelling and grammar](annotations.md#spelling-and-grammar).
-- **Goals**: the manuscript's words, the deadline, words a day and a
-  session's words, the same goals [Progress](goals.md#project-goals)
-  edits. Leave one empty for none.
-- **Export**: the byline, the scene break, the lowest status exported, and
-  the EPUB's cover. See [Export settings](export.md#export-settings).
-- **Version control**: the remote, pushing after each commit, the size
-  limits and the files allowed past them. See
+- **Goals** sets the same four values as [Progress](goals.md#project-goals).
+  **Manuscript target**, **Deadline**, **Daily goal** and **Session goal**
+  are all optional. Leave a book’s goal blank to use the project default.
+- **Export** sets the byline, scene break, minimum scene status and EPUB
+  cover. See [Export settings](export.md#export-settings).
+- **Version control** sets the remote, automatic pushes, size limits
+  and file size exceptions. See
   [Remotes and pushing](files.md#remotes-and-pushing).
-- **Images**: this novel's answers to the image questions, each starting
-  with **Use my setting**. See [Adding research](files.md#adding-research).
+- **Images** controls how research images are saved. **My default** uses
+  your setting. **Ask me** prompts you each time. Choose **Original** to
+  keep the format or **Full size** to keep the dimensions.
+  See [Adding research](files.md#adding-research).
 - **Timeline**: the default calendar. See
   [The default calendar](story.md#the-default-calendar).
 

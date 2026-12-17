@@ -35,7 +35,7 @@ a finding saves the active pass in its file, even on a day with no edits.
 | [Threads](#the-thread-graph) | {workspace::OpenThreads} |
 | [Findings](#findings) | {workspace::OpenFindings} |
 | [Progress](goals.md#the-progress-view) | {workspace::OpenProgress} |
-| The menu itself: type part of a view's name, then Enter | {workspace::OpenStoryView} |
+| **Choose story view…** opens the menu. Type part of a view’s name and press Enter. | {workspace::OpenStoryView} |
 
 Each view stays as you left it (its order, filters, scroll and selection)
 while you are in another one or in a scene, and the Story Tools row opens the
@@ -287,7 +287,9 @@ event, fact or thread selected:
 ## The timeline
 <!-- keywords: chronology, order of events, flashbacks -->
 
-Open it with **Open the timeline** ({workspace::OpenTimeline}). Time runs
+Choose **Open the timeline** ({workspace::OpenTimeline}). To date a scene,
+select it and set **Time** in the inspector. If the field is hidden,
+choose **More**. Time runs
 down the page, one row per event or dated scene, with the date, the gap
 since the row before ("3 days later") and, for a scene, its place in the
 book ("Ch 2, sc 1").

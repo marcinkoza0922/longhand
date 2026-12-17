@@ -43,7 +43,7 @@ fn conversion_asks_and_cancel_preserves_both_files(cx: &mut TestAppContext) {
     let settings = ws.read_with(cx, |ws, _| ws.novel_settings_view().unwrap());
     for key in ["escape", "enter"] {
         settings.update_in(cx, |view, window, cx| {
-            view.show_page("Structure", window, cx);
+            view.show_page("Schemas", window, cx);
             let setting = registry::find(Scope::Novel, "manuscript.level").unwrap();
             view.change_levels(setting, LevelChange::Series { title: "Novel".into() }, window, cx);
         });

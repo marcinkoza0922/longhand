@@ -48,13 +48,13 @@ const RESTORE_DEPTH: usize = 200;
 /// to it.
 pub(super) struct NovelSettings {
     view: WeakEntity<SettingsView>,
-    fields: Entity<fields::Page>,
+    pub(super) fields: Entity<fields::Page>,
     _subscription: Subscription,
 }
 
 impl Workspace {
     pub(super) fn on_edit_structure(&mut self, _: &EditStructure, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_novel_settings(Some("Structure"), None, window, cx);
+        self.open_schema("project".into(), window, cx);
     }
 
     pub(super) fn schema_for(&self, item: &BinderRef) -> Option<(String, String)> {
@@ -78,8 +78,7 @@ impl Workspace {
 
     pub(super) fn on_manage_schemas(&mut self, _: &ManageSchemas, window: &mut Window, cx: &mut Context<Self>) {
         let codex = self.command_row(cx) == Some(binder::CODEX.id());
-        let first = self.project.entity_types().next().map(|(id, _)| format!("codex:{id}"));
-        self.open_schema(first.filter(|_| codex).unwrap_or_else(|| "scene".into()), window, cx);
+        self.open_schema(if codex { "codex".into() } else { "project".into() }, window, cx);
     }
 
     pub(super) fn on_edit_schema(&mut self, _: &EditSchema, window: &mut Window, cx: &mut Context<Self>) {
@@ -207,12 +206,14 @@ impl Workspace {
             });
             let size = window.viewport_size();
             let this = this.clone();
+            let width = (size.width * 0.78).max(px(900.)).min((size.width - px(40.)).max(px(760.)));
+            let height = (size.height * 0.75).max(px(520.)).min((size.height - px(80.)).max(px(420.)));
             dialog
-                .w((size.width * (2. / 3.)).max(px(760.)))
+                .w(width)
                 .p_0()
                 .pb_3()
                 .close_button(false)
-                .child(div().h((size.height * (2. / 3.)).max(px(420.))).child(view.clone()))
+                .child(div().h(height).child(view.clone()))
                 .footer(DialogFooter::new().px_4().children(scope).child(DialogClose::new().trigger(|button| button.label("Close"))))
                 // Enter doesn't close the dialog: it is the fields' and the
                 // rows', or the focused button's, which needs it passed on.

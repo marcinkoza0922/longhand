@@ -102,10 +102,10 @@ impl BottomPanel {
             ProposalState::TargetChanged if p.planning => Some((c.warning,"The field, evidence or saved view changed. Ask for a new proposal.")),
             ProposalState::TargetChanged => Some((
                 c.warning,
-                "This changed since the proposal was made. The diff is against it as it is now; accepting replaces it, and asks first.",
+                "The original has changed since this proposal was made. Review the differences before replacing the current version.",
             )),
             ProposalState::TargetMissing => {
-                Some((c.danger, "What this would change no longer exists. The proposal can only be rejected."))
+                Some((c.danger, "The original was deleted. You can only reject this proposal."))
             }
         };
         let header = v_flex()
@@ -133,7 +133,7 @@ impl BottomPanel {
                                 .label("Accept")
                                 .disabled(p.state == ProposalState::TargetMissing)
                                 .tooltip(match p.state {
-                                    ProposalState::TargetMissing => "What it changes is gone from the novel".into(),
+                                    ProposalState::TargetMissing => "The original was deleted".into(),
                                     ProposalState::Current | ProposalState::TargetChanged => crate::keys::tooltip("Replace the current version with the proposed one", &AcceptProposal, cx),
                                 })
                                 .on_click(cx.listener(move |_, _, _, cx| cx.emit(BottomPanelEvent::Accept(accept_id.clone())))),
@@ -191,11 +191,6 @@ impl BottomPanel {
                 .child(diff_view::marked_line("−", &n.quote, c.removed, c, &mono))
                 .child(diff_view::marked_line("+", replacement, c.added, c, &mono))
         });
-        let hint = if n.placed {
-            "Enter opens it in the scene, where Apply and Reject work as usual (with undo)."
-        } else {
-            "Its text is gone: open the scene to place it again or delete it."
-        };
         v_flex()
             .px_3()
             .py_2()
@@ -209,7 +204,7 @@ impl BottomPanel {
                     _ => div().child(line.trim_end().to_owned()),
                 })))
             })
-            .child(div().text_xs().text_color(c.muted).child(hint))
+            .child(div().text_xs().text_color(c.muted).child(n.hint()))
             .into_any_element()
     }
 
@@ -268,7 +263,7 @@ fn stale_row(s: &StaleItem, c: Colors) -> AnyElement {
                 .text_xs()
                 .text_color(c.warning)
                 .truncate()
-                .child(format!("Changed since: {}", scenes.join(", "))),
+                .child(format!("Source scenes · {}", scenes.join(", "))),
         )
         .into_any_element()
 }
@@ -288,11 +283,10 @@ fn render_stale(s: &StaleItem, c: Colors) -> AnyElement {
         .gap_2()
         .child(div().text_sm().font_semibold().child(s.name.clone()))
         .child(div().text_xs().text_color(c.muted).child(format!("{} · stale", s.kind)))
-        .child(div().text_sm().child("It was derived from these scenes, which changed since:"))
+        .child(div().text_sm().child("These source scenes have changed or been deleted."))
         .child(v_flex().gap_0p5().children(scenes))
         .child(div().text_xs().text_color(c.muted).child(
-            "Enter opens it. Once it's checked against the scenes (or an agent has updated it), \
-             Mark up to date clears this.",
+            "Press Enter to review the item. After checking the sources, choose Mark up to date.",
         ))
         .into_any_element()
 }

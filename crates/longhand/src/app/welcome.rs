@@ -206,7 +206,6 @@ fn render_recent(cx: &App) -> Div {
             .gap_1()
             .text_color(theme.muted_foreground)
             .child("No recent projects")
-            .child(div().text_sm().child("The projects you open are listed here."))
     } else {
         let now = Timestamp::now();
         let tz = TimeZone::system();

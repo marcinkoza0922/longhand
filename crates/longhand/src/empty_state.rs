@@ -95,88 +95,83 @@ impl Empty {
     fn content(self) -> Content {
         match self {
             Self::Editor => Content {
-                text: "Nothing is open. Pick something in the binder to read and edit it here.",
+                text: "Select an item in the binder to get started.",
                 buttons: &[NEW_SCENE, ("Go to anything…", "picker::Everything")],
                 manual: "getting-started.md#the-window",
             },
             Self::Timeline => Content {
-                text: "The timeline shows when things happen: your scenes, and the events behind them, in the order \
-                       of the story.",
+                text: "Add a scene or event to start your timeline.",
                 buttons: &[NEW_EVENT, NEW_SCENE],
                 manual: "story.md#the-timeline",
             },
             Self::NothingDated => Content {
-                text: "The timeline shows when things happen. Nothing here has a time yet: add an event, or select \
-                       a scene below and fill in When in the inspector.",
+                text: "Add an event or select a scene below and set its Time in the inspector. \
+                       If Time is hidden, choose More.",
                 buttons: &[NEW_EVENT],
                 manual: "story.md#the-timeline",
             },
             Self::NoScenes => Content {
-                text: "Both sets the scenes as they happen beside the same scenes as they are read. There are no \
-                       scenes yet.",
+                text: "Add scenes to compare story order with reading order.",
                 buttons: &[NEW_SCENE],
                 manual: "story.md#the-timeline",
             },
             Self::Knowledge => Content {
-                text: "The knowledge matrix shows who knows what, and when they learn it. It starts with a fact: \
-                       something true in the story that not everyone knows.",
+                text: "Add a fact to track who knows it and when they learn it.",
                 buttons: &[("New fact…", "workspace::NewFact")],
                 manual: "story.md#the-knowledge-matrix",
             },
             Self::Threads => Content {
-                text: "The thread graph shows each plot line as a row of its events, and where the lines meet.",
+                text: "Create a thread to trace a plotline and see where it intersects with others.",
                 buttons: &[("New thread…", "workspace::NewThread"), NEW_EVENT],
                 manual: "story.md#the-thread-graph",
             },
             Self::Findings => Content {
-                text: "Findings are problems in the story to come back to: a contradiction, a loose end, something \
-                       unexplained. Note one about a passage yourself, or ask an agent to look for them.",
+                text: "Select a passage to flag a contradiction or loose end, or ask an agent to look for problems.",
                 buttons: &[("New finding…", "workspace::NewFinding")],
                 manual: "story.md#findings",
             },
             Self::Sessions => Content {
-                text: "Your writing sessions are listed here. One starts when you change a scene.",
+                text: "Edit a scene to start a writing session.",
                 buttons: &[GO_TO_SCENE],
                 manual: "goals.md",
             },
             Self::Review => Content {
-                text: "Nothing to review. Reader comments, suggestions, agent proposals and items based on changed scenes appear here.",
+                text: "No comments, suggestions, proposals or stale items to review.",
                 buttons: &[],
                 manual: "agents.md#review",
             },
             Self::Issues => Content {
-                text: "Spelling and grammar issues of what is open show here. Open a scene, an entry or a note.",
+                text: "Open a scene, entry or note to check spelling and grammar.",
                 buttons: &[GO_TO_SCENE],
                 manual: "annotations.md#spelling-and-grammar",
             },
             Self::History => Content {
-                text: "The earlier versions of what is open show here, to compare and restore. Nothing with a \
-                       history is open.",
+                text: "Open a document to compare or restore earlier versions.",
                 buttons: &[("Go to anything…", "picker::Everything")],
                 manual: "files.md#history",
             },
             Self::Commits => Content {
-                text: "No versions yet. Longhand keeps one after every pause in your writing, and whenever you ask.",
+                text: "No versions yet. Longhand saves a version when you pause writing or create a checkpoint.",
                 buttons: &[("Checkpoint…", "workspace::Checkpoint")],
                 manual: "files.md#when-longhand-commits",
             },
             Self::Search => Content {
-                text: "Type to search the manuscript, the Codex, everything or planning fields.",
+                text: "Enter a search term.",
                 buttons: &[],
                 manual: "writing.md#find-and-replace-in-the-project",
             },
             Self::Inspector => Content {
-                text: "The details of what is open show here. Open a scene or an entry.",
+                text: "Select a scene or entry to see its details.",
                 buttons: &[GO_TO_SCENE],
                 manual: "structure.md#the-inspector",
             },
             Self::Mentions => Content {
-                text: "The entries this scene names are listed here. None yet.",
+                text: "No Codex entries mentioned yet.",
                 buttons: &[NEW_ENTRY],
                 manual: "codex.md#links-in-the-manuscript",
             },
             Self::MentionedIn => Content {
-                text: "The scenes that name this entry are listed here. None yet.",
+                text: "No scenes mention this entry yet.",
                 buttons: &[],
                 manual: "codex.md#links-in-the-manuscript",
             },

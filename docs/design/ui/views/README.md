@@ -138,7 +138,7 @@ Settled while building it (inspector, binder, Review, staleness):
 - **Entity sheet header**: "● Scenes changed since this was written: …"
   and a Mark up to date button, under the type and provenance.
 - **Review's Stale section** comes after the notes: a row per stale
-  record (name, kind, "Changed since: …"), entities first, then events,
+  record (name, kind, “Source scenes · …”), entities first, then events,
   facts and threads, each by id; the detail lists the scenes, changed or
   deleted. Activating a row opens the record with the keyboard left in
   Review (as for a proposal); `F7`/`]r` opens it with the keyboard in it

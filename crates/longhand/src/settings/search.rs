@@ -97,7 +97,8 @@ mod tests {
     #[test]
     fn pages_groups_and_keys_match() {
         assert!(names("prose.size").contains(&"Size"));
-        assert!(names("focus mode").contains(&"What stays bright"));
+        assert!(names("focus mode").contains(&"Undimmed text"));
+        assert!(names("what stays bright").contains(&"Undimmed text"));
         let images = names("images");
         assert!(["Format", "Downscaling", "Quality"].iter().all(|n| images.contains(n)), "{images:?}");
     }

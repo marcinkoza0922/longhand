@@ -287,3 +287,53 @@ fn saving_a_schema_does_not_overwrite_an_external_edit() {
     assert!(matches!(project.save_entity_type(&id, ty), Err(Error::ChangedOnDisk(_))));
     assert_eq!(fs::read_to_string(path).unwrap(), changed);
 }
+
+#[test]
+fn deleting_codex_types_can_reassign_move_to_notes_or_delete_all_defaults() {
+    use crate::project::DeleteTypeEntries;
+    use serde_json::json;
+
+    let (_dir, mut p) = temp_project();
+    let character = slug("character");
+    let location = slug("location");
+    let faction = slug("faction");
+    let mara = p.create_entity_in(&character, Some(&slug("main")), "Mara Voss").unwrap();
+    let mut meta = p.entity(&mara).unwrap().meta().clone();
+    meta.set_field("role", Some(json!("protagonist")));
+    p.save_entity(meta, "Hero of the book.").unwrap();
+    let note = p.create_note(None, "Draft bio", Some(&character)).unwrap();
+
+    let impact = p.type_deletion_impact(&character).unwrap();
+    assert_eq!(impact.entries, 1);
+    assert_eq!(impact.template_notes, 1);
+    assert!(impact.ref_fields >= 1, "faction.members targets character");
+
+    // Reassign Character -> Location and delete default Character type.
+    let outcome = p.delete_entity_type_with(&character, DeleteTypeEntries::Reassign(location.clone())).unwrap();
+    assert_eq!(outcome.reassigned, std::slice::from_ref(&mara));
+    assert!(p.entity_type(&character).is_none());
+    let reopened = Project::open(p.root()).unwrap();
+    let moved = reopened.entity(&mara).unwrap();
+    assert_eq!(moved.meta().kind, location);
+    assert_eq!(moved.meta().group, None, "incompatible group cleared");
+    assert_eq!(moved.meta().field("role"), Some(json!("protagonist")));
+    assert_eq!(reopened.note(&note).unwrap().meta().unwrap().template, "location");
+    let members = reopened.entity_type(&faction).unwrap().fields.iter().find(|f| f.key == "members").unwrap();
+    assert_eq!(members.to, Some(location.clone()));
+
+    // Move Location entries to Notes and delete Location.
+    let outcome = p.delete_entity_type_with(&location, DeleteTypeEntries::MoveToNotes).unwrap();
+    assert_eq!(outcome.moved_to_notes.len(), 1);
+    assert!(p.entity(&mara).is_none());
+    assert!(p.entity_type(&location).is_none());
+    assert!(p.note(&outcome.moved_to_notes[0].1).is_some());
+
+    // Delete remaining default types even when one has entries.
+    let sword = p.create_entity(&slug("item"), "Harbour Blade").unwrap();
+    let outcome = p.delete_entity_type_with(&slug("item"), DeleteTypeEntries::Delete).unwrap();
+    assert_eq!(outcome.deleted, [sword]);
+    p.delete_entity_type_with(&faction, DeleteTypeEntries::Forbid).unwrap();
+    p.delete_entity_type_with(&slug("concept"), DeleteTypeEntries::Forbid).unwrap();
+    let reopened = Project::open(p.root()).unwrap();
+    assert_eq!(reopened.entity_types().count(), 0);
+}

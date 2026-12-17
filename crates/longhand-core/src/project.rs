@@ -291,6 +291,7 @@ mod planning;
 mod annotations;
 mod entities;
 mod entity_types;
+pub use entity_types::{DeleteTypeEntries, DeleteTypeOutcome, TypeDeletionImpact};
 mod fields;
 pub use fields::FieldCopies;
 pub(crate) mod findings;

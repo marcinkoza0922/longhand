@@ -74,9 +74,13 @@ impl Workspace {
     }
 
     fn edit_adjacent(&mut self, next: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pane.reading.is_none() {
+            return self.report("Open a scene from Read first.".into(), cx);
+        }
         let adjacent = self.adjacent(&self.pane).and_then(|(before, after)| if next { after } else { before });
         let Some(id) = adjacent.cloned() else {
-            return self.report("There is no adjoining scene here in Read.".into(), cx);
+            let message = if next { "No next scene." } else { "No previous scene." };
+            return self.report(message.into(), cx);
         };
         let Some(scene) = self.project.scene(&id) else { return };
         let at = scene_edge(scene.prose(), next).map_or(0, |range| if next { range.start } else { range.end });

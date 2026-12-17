@@ -172,6 +172,10 @@ mod tests {
             ("next diagnostic", "scene_editor::NextDiagnostic"),
             ("sheet fields", "entity_sheet::FocusFields"),
             ("record fields", "record_sheet::FocusForm"),
+            ("move section", "workspace::MoveTo"),
+            ("open story tools view", "workspace::OpenStoryView"),
+            ("choose outline columns", "manuscript_view::ChooseColumns"),
+            ("calendar problem", "calendar_editor::GoToProblem"),
         ] {
             let keywords = KEYWORDS.iter().find(|(n, _)| *n == name).map_or(&[][..], |(_, k)| *k);
             assert!(keywords.iter().any(|k| crate::fuzzy::matches(old, k)), "{old:?} doesn't find {name}");

@@ -101,6 +101,14 @@ impl TypeEditor {
         cx.notify();
     }
 
+    pub(super) fn group_names(&self, cx: &App) -> Vec<String> {
+        self.groups
+            .iter()
+            .map(|r| r.name.read(cx).value().trim().to_owned())
+            .filter(|s| !s.is_empty())
+            .collect()
+    }
+
     #[cfg(test)]
     pub(super) fn group_rows(&self) -> Vec<(usize, Entity<InputState>)> {
         self.groups.iter().map(|r| (r.uid, r.name.clone())).collect()

@@ -172,7 +172,7 @@ If Longhand can't tell what type a new Codex entry should be, it asks after the 
 - **Add keys** on a command waits for new ones. Press them, chords and sequences included: `Ctrl+K P`, `g f`, or your leader key and a letter (saved as `leader w`, so it follows the leader key if you change it). Enter, or a pause, ends the recording; Escape cancels it.
 - Then choose **where the keys work**: the command's usual place is chosen for you, and the button beside the keys offers the others. Before you save, Longhand says what the keys would take: "Takes Ctrl+N from “New scene” in a project", or that a binding in a more specific place keeps them there. **Save** (or Enter) writes them; Escape doesn't.
 - The pencil on a binding changes its keys; the × removes it. Removing one of the keymap's bindings unbinds it (it stays listed, struck through, as *removed*); removing one of yours deletes it. A binding whose keys you gave to another command says so.
-- A command whose keys you changed is marked **Changed**; **Reset** puts its keys back as the keymap has them, taking back keys you gave to other commands. **Reset all** does that for every command, after asking.
+- **Changed** marks commands you customized. **Reset** restores the command’s default bindings, including keys you gave to other commands. **Reset all** asks before removing custom bindings for this keymap and bindings shared by all keymaps.
 
 **Each keymap is edited on its own.** The button on the left chooses which (the one in use, at first). Helix and Vim are built on Standard, so a change to Standard reaches them too, unless they bind those keys themselves; a change to Helix or Vim stays in that keymap. Changes apply at once: menus, tooltips and this manual show the new keys.
 
@@ -261,7 +261,7 @@ Every command, with its key in your keymap.
 | **Search the manual…** | {picker::Manual} |
 | **Open the keyboard reference** | {workspace::KeyboardReference} |
 | **Open the sample novel** | {longhand::OpenSampleNovel} |
-| **Put the sample novel back as it was…** | {longhand::ResetSampleNovel} |
+| **Reset sample novel…** | {longhand::ResetSampleNovel} |
 | **New project…** | {longhand::NewProject} |
 | **New project on cards…** | {longhand::NewProjectOnCards} |
 | **Open project…** | {longhand::OpenProject} |
@@ -284,7 +284,7 @@ Every command, with its key in your keymap.
 | **Mark reviewed** | {workspace::MarkConfirmed} |
 | **Rename…** | {workspace::RenameItem} |
 | **Change ID…** | {workspace::ChangeItemId} |
-| **Move scene, section or note to…** | {workspace::MoveTo} |
+| **Move to…** | {workspace::MoveTo} |
 | **Split scene here** | {workspace::SplitScene} |
 | **Merge with next scene…** | {workspace::MergeWithNextScene} |
 | **Open selection in other pane** | {workspace::OpenToSide} |
@@ -316,7 +316,7 @@ Every command, with its key in your keymap.
 | **Open the knowledge matrix** | {workspace::OpenKnowledge} |
 | **Open the thread graph** | {workspace::OpenThreads} |
 | **Open findings** | {workspace::OpenFindings} |
-| **Open Story Tools view…** | {workspace::OpenStoryView} |
+| **Choose story view…** | {workspace::OpenStoryView} |
 | **Go to scene…** | {picker::Scenes} |
 | **Go to entry…** | {picker::Entities} |
 | **Go to anything…** | {picker::Everything} |
@@ -329,7 +329,7 @@ Every command, with its key in your keymap.
 | **Zoom in** | {workspace::ZoomIn} |
 | **Zoom out** | {workspace::ZoomOut} |
 | **Reset zoom** | {workspace::ResetZoom} |
-| **Switch between Writing and Reviewing layouts** | {workspace::SwitchLayout} |
+| **Switch layout** | {workspace::SwitchLayout} |
 | **Toggle focus mode** | {workspace::ToggleFocusMode} |
 | **Clean page** | {workspace::ToggleCleanPage} |
 | **Toggle typewriter scrolling** | {workspace::ToggleTypewriterScrolling} |
@@ -339,7 +339,7 @@ Every command, with its key in your keymap.
 | **Set session goal…** | {workspace::SetSessionGoal} |
 | **Start revision pass…** | {workspace::StartRevisionPass} |
 | **Stop revision pass** | {workspace::StopRevisionPass} |
-| **Accept all marks of pass…** | {workspace::AcceptAllMarksOfPass} |
+| **Accept all marks in a pass…** | {workspace::AcceptAllMarksOfPass} |
 
 ### The editor
 
@@ -402,8 +402,8 @@ In a Codex entry, **Go to the fields** ({entity_sheet::FocusFields}) moves from 
 | **Show or hide the thread legend** | {manuscript_view::ToggleThreadLegend} |
 | **Toggle compact cards on the corkboard** | {manuscript_view::ToggleCompactCards} |
 | **Choose card details** | {manuscript_view::ChooseCardDetails} |
-| **Choose outline columns** | {manuscript_view::ChooseColumns} |
-| **Outline: adjust the selected column** | {manuscript_view::ColumnOptions} |
+| **Outline columns…** | {manuscript_view::ChooseColumns} |
+| **Column settings…** | {manuscript_view::ColumnOptions} |
 | **Outline: sort by the selected column** | {manuscript_view::SortByColumn} |
 | **Reading: next scene** | {manuscript_view::NextScene} |
 | **Reading: previous scene** | {manuscript_view::PreviousScene} |
@@ -464,11 +464,11 @@ See [Find and replace in the project](writing.md#find-and-replace-in-the-project
 | Command | Key |
 |---|---|
 | **Knowledge: set state here…** | {knowledge_view::Activate} |
-| **Knowledge: set unaware here** | {knowledge_view::SetUnaware} |
-| **Knowledge: set suspects here** | {knowledge_view::SetSuspects} |
-| **Knowledge: set knows here** | {knowledge_view::SetKnows} |
-| **Knowledge: set believes otherwise here** | {knowledge_view::SetBelievesFalse} |
-| **Knowledge: set forgot here** | {knowledge_view::SetForgot} |
+| **Knowledge · Set to “Unaware”** | {knowledge_view::SetUnaware} |
+| **Knowledge · Set to “Suspects”** | {knowledge_view::SetSuspects} |
+| **Knowledge · Set to “Knows”** | {knowledge_view::SetKnows} |
+| **Knowledge · Set to “Believes otherwise”** | {knowledge_view::SetBelievesFalse} |
+| **Knowledge · Set to “Forgot”** | {knowledge_view::SetForgot} |
 | **Knowledge: remove the change here** | {knowledge_view::RemoveChange} |
 | **Knowledge: step back** | {knowledge_view::StepBack} |
 | **Knowledge: step forward** | {knowledge_view::StepForward} |
@@ -510,7 +510,7 @@ See [Story Tools](story.md).
 | **Move list item up** | {record_sheet::MoveItemUp} |
 | **Move list item down** | {record_sheet::MoveItemDown} |
 | **Remove list item** | {record_sheet::RemoveItem} |
-| **Go to the calendar's problem** | {calendar_editor::GoToProblem} |
+| **Go to calendar error** | {calendar_editor::GoToProblem} |
 
 In the form, `Tab` and `Shift+Tab` move between controls, `Escape` leaves a field for the form, and from the form goes to the binder. See [their forms](story.md#event-fact-and-thread-forms).
 

@@ -62,9 +62,9 @@ impl LonghandApp {
             let (this, dir) = (this.clone(), dir.clone());
             alert
                 .confirm()
-                .title("Put the sample novel back as it was?")
-                .description("Everything you changed or wrote in it is lost, with its history. Your own novels aren't touched.")
-                .ok_text("Put it back")
+                .title("Reset the sample novel?")
+                .description("This permanently deletes all changes and history in the sample novel. Your other projects are unaffected.")
+                .ok_text("Reset sample novel")
                 .on_ok(move |_, window, cx| {
                     let reset = this.update(cx, |this, cx| {
                         this.close_sample(&dir, window, cx);

@@ -144,3 +144,44 @@ fn a_mistake_is_a_problem_until_it_is_put_right() {
     project.step_section(&slug("two"), true).unwrap();
     assert_eq!(project.problems, []);
 }
+
+#[test]
+fn replacing_a_level_migrates_sections_fields_and_codex_references() {
+    use crate::entity::FieldDef;
+    use crate::fields::{Field, FieldKind};
+    let (_dir, mut project) = project();
+    // Remove Part so Chapter is the sole remaining level, then replace it.
+    project.change_levels(&LevelChange::Remove(slug("part"))).unwrap();
+    assert_eq!(project.levels().count(), 1);
+
+    let mut chapter_q = Field::new("level:chapter", "question", "Dramatic question", FieldKind::Text);
+    chapter_q.help = "Core tension".into();
+    let mut scene_ref = Field::new("scene", "arc_chapter", "Arc chapter", FieldKind::Section);
+    scene_ref.to = Some(slug("chapter"));
+    project.set_fields(vec![chapter_q, scene_ref]).unwrap();
+
+    let char_id = slug("character");
+    let mut char_ty = project.entity_type(&char_id).unwrap().clone();
+    let mut intro = FieldDef::new("intro", FieldKind::Section);
+    intro.to = Some(slug("chapter"));
+    char_ty.fields.push(intro);
+    project.save_entity_type(&char_id, char_ty).unwrap();
+
+    let replace = LevelChange::Replace { level: slug("chapter"), name: "Episode".into() };
+    let planned = project.plan_levels(&replace).unwrap();
+    assert_eq!(planned.replaced, Some((slug("chapter"), slug("episode"))));
+    assert!(planned.effects.iter().any(|e| e.contains("episodes")), "{:?}", planned.effects);
+    assert!(planned.effects.iter().any(|e| e.contains("field definitions update")), "{:?}", planned.effects);
+
+    project.change_levels(&replace).unwrap();
+    let reopened = Project::open(project.root()).unwrap();
+    assert_eq!(reopened.problems, []);
+    assert_eq!(reopened.levels().count(), 1);
+    assert_eq!(reopened.levels().lowest().id, slug("episode"));
+    assert_eq!(reopened.levels().lowest().name, "Episode");
+    assert!(reopened.structure.sections.iter().all(|s| s.level == slug("episode")));
+    assert_eq!(reopened.manifest.manuscript.fields[0].target, "level:episode");
+    assert_eq!(reopened.manifest.manuscript.fields[1].to, Some(slug("episode")));
+    let intro = reopened.entity_type(&char_id).unwrap().fields.iter().find(|f| f.key == "intro").unwrap();
+    assert_eq!(intro.to, Some(slug("episode")));
+}

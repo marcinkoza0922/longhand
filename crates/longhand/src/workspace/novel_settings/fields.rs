@@ -1,404 +1,390 @@
-//! Edit the fields of one manuscript level, scenes or a Codex type.
+//! Split tree-based schema editor for Project structure, planning fields and
+//! Codex types (`docs/design/ui/novel-settings.md`).
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::select::{Select, SelectEvent};
-use gpui_kit::component::{
-    ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex,
-};
-use gpui_kit::prelude::FluentBuilder as _;
+use std::collections::HashSet;
+
+use gpui_kit::component::input::InputState;
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
-use longhand_core::fields::{Field, FieldKind};
-use longhand_core::project::FieldCopies;
+use longhand_core::entity::EntityType;
+use longhand_core::fields::Field;
 use longhand_core::{Project, Slug};
 
 use super::super::Workspace;
-use crate::sheet::{Choice, ChoiceState, choice_state, form_row};
 use crate::type_editor::TypeEditor;
-use longhand_core::entity::EntityType;
+use crate::workspace::{Doc, doc::NoteDoc};
 
-mod targets;
+mod codex;
+mod editor;
+mod level;
+mod list;
+mod preview;
+mod project;
+mod tree;
+mod tree_rows;
 
-pub(super) struct Page {
+use editor::Edit;
+
+/// What is selected in the left-hand schema tree.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum SchemaNode {
+    Project,
+    Level(Slug),
+    Scene,
+    MissingLevel(String),
+    Codex,
+    CodexType(Slug),
+}
+
+impl SchemaNode {
+    pub(super) fn from_target(target: &str) -> Self {
+        if target == "project" {
+            return Self::Project;
+        }
+        if target == "codex" {
+            return Self::Codex;
+        }
+        if target == "scene" {
+            return Self::Scene;
+        }
+        if let Some(id) = target.strip_prefix("level:")
+            && let Ok(slug) = Slug::new(id)
+        {
+            return Self::Level(slug);
+        }
+        if let Some(id) = target.strip_prefix("codex:")
+            && let Ok(slug) = Slug::new(id)
+        {
+            return Self::CodexType(slug);
+        }
+        Self::MissingLevel(target.to_owned())
+    }
+}
+
+pub(in crate::workspace) struct Page {
     workspace: WeakEntity<Workspace>,
-    target: String,
-    details: Option<(EntityType, Entity<TypeEditor>)>,
+    node: SchemaNode,
+    /// Tree keys that the user explicitly collapsed.
+    collapsed: HashSet<String>,
+    /// Tree keys of Codex types that the user explicitly expanded.
+    expanded_types: HashSet<String>,
+    /// Live name input for the currently selected Project level.
+    level_name: Option<(Slug, Entity<InputState>, Subscription)>,
+    /// Active Codex type details editor (`TypeEditor`).
+    details: Option<(Slug, EntityType, Entity<TypeEditor>, Subscription)>,
+    /// Active field editor (adding or editing a field on the selected target).
     editing: Option<Edit>,
     error: Option<String>,
 }
 
-struct Edit {
-    original: Option<Field>,
-    target: String,
-    kind: Entity<ChoiceState>,
-    name: Entity<InputState>,
-    key: Entity<InputState>,
-    help: Entity<InputState>,
-    options: Entity<InputState>,
-    min: Entity<InputState>,
-    max: Entity<InputState>,
-    codex: Entity<ChoiceState>,
-    level: Entity<ChoiceState>,
-    multiple: bool,
-    sample: Entity<InputState>,
-}
-
-impl Edit {
-    fn kind(&self, cx: &App) -> FieldKind {
-        let label = self.kind.read(cx).selected_value().and_then(Option::as_deref);
-        FieldKind::ALL.into_iter().find(|k| Some(k.label()) == label).unwrap_or(FieldKind::Text)
-    }
-
-    fn value(&self, cx: &App) -> Result<Field, String> {
-        let kind = self.kind(cx);
-        let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_owned();
-        let name = text(&self.name);
-        let mut key = text(&self.key);
-        if key.is_empty() {
-            key = Slug::from_title(&name).map(|s| s.as_str().replace('-', "_")).unwrap_or_default();
-        }
-        let mut field = Field::new(&self.target, key, name, kind);
-        if let Some(old) = &self.original {
-            field.extra.clone_from(&old.extra);
-        }
-        field.help = text(&self.help);
-        field.multiple = self.multiple && kind.supports_multiple();
-        if kind == FieldKind::Enum {
-            field.options = text(&self.options).split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect();
-        }
-        if kind == FieldKind::Number {
-            let bound = |s: String| (!s.is_empty()).then(|| s.parse::<f64>()).transpose()
-                .map_err(|_| format!("“{s}” isn't a number"));
-            field.min = bound(text(&self.min))?;
-            field.max = bound(text(&self.max))?;
-        }
-        if matches!(kind, FieldKind::Section | FieldKind::Ref) {
-            let choice = if kind == FieldKind::Ref { &self.codex } else { &self.level };
-            field.to = choice.read(cx).selected_value().cloned().flatten().and_then(|id| Slug::new(id).ok());
-        }
-        Ok(field)
-    }
-}
-
 impl Page {
     pub(super) fn new(workspace: WeakEntity<Workspace>) -> Self {
-        Self { workspace, target: "scene".into(), details: None, editing: None, error: None }
+        Self {
+            workspace,
+            node: SchemaNode::Project,
+            collapsed: HashSet::new(),
+            expanded_types: HashSet::new(),
+            level_name: None,
+            details: None,
+            editing: None,
+            error: None,
+        }
     }
 
-    fn edit(&mut self, target: String, original: Option<Field>, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(ws) = self.workspace.upgrade() else { return };
-        let p = &ws.read(cx).project;
-        let mut types = vec![Choice::new("Any entry", None)];
-        types.extend(p.entity_types().map(|(id, t)| Choice::new(t.name.clone(), Some(id.to_string()))));
-        let mut levels = vec![Choice::new("Any section", None)];
-        levels.extend(p.levels().iter().map(|l| Choice::new(l.name.clone(), Some(l.id.to_string()))));
-        let f = original.clone().unwrap_or_else(|| Field::new(&target, "", "", FieldKind::Text));
-        if let Some(to) = &f.to {
-            let choices = if f.kind == FieldKind::Section { &mut levels } else { &mut types };
-            if !choices.iter().any(|c| c.value.as_deref() == Some(to.as_str())) {
-                choices.push(Choice::new(format!("{to} (missing)"), Some(to.to_string())));
-            }
+    pub(in crate::workspace) fn select(&mut self, target: String, cx: &mut Context<Self>) {
+        let next = SchemaNode::from_target(&target);
+        if let SchemaNode::CodexType(id) = &next {
+            self.expanded_types.insert(format!("codex:{id}"));
         }
-        let selected = |kind| (kind == f.kind).then(|| f.to.as_ref().map(Slug::to_string)).flatten();
-        let kinds = FieldKind::ALL.map(|k| Choice::new(k.label(), Some(k.label().into()))).to_vec();
-        let kind = choice_state(kinds, Some(f.kind.label().into()), window, cx);
-        let codex = choice_state(types, selected(FieldKind::Ref), window, cx);
-        let level = choice_state(levels, selected(FieldKind::Section), window, cx);
-        for choice in [&kind, &codex, &level] {
-            cx.subscribe(choice, |_, _, _: &SelectEvent<Vec<Choice>>, cx| cx.notify()).detach();
-        }
-        let mut input = |initial: String, placeholder| {
-            let input = cx.new(|cx| InputState::new(window, cx).default_value(initial).placeholder(placeholder));
-            cx.subscribe(&input, |_, _, _: &InputEvent, cx| cx.notify()).detach();
-            input
-        };
-        let name = input(f.name, "Field name");
-        self.editing = Some(Edit {
-            original, target, kind, codex, level, multiple: f.multiple, name: name.clone(),
-            key: input(f.key, "Leave empty to use the name"),
-            help: input(f.help, "Optional instructions"),
-            options: input(f.options.join(", "), "Separate choices with commas"),
-            min: input(f.min.map(|v| v.to_string()).unwrap_or_default(), "Minimum"),
-            max: input(f.max.map(|v| v.to_string()).unwrap_or_default(), "Maximum"),
-            sample: input(String::new(), "Try an answer here"),
-        });
+        self.node = next;
+        self.level_name = None;
+        self.editing = None;
+        self.details = None;
         self.error = None;
-        name.focus_handle(cx).focus(window, cx);
         cx.notify();
     }
 
-    fn apply(
+    pub(super) fn select_node(&mut self, node: SchemaNode, cx: &mut Context<Self>) {
+        if let SchemaNode::CodexType(id) = &node {
+            self.expanded_types.insert(format!("codex:{id}"));
+        }
+        if self.node != node {
+            self.level_name = None;
+        }
+        self.node = node;
+        self.editing = None;
+        self.details = None;
+        self.error = None;
+        cx.notify();
+    }
+
+    pub(in crate::workspace) fn set_error(&mut self, error: Option<String>, cx: &mut Context<Self>) {
+        self.error = error;
+        cx.notify();
+    }
+
+    pub(in crate::workspace) fn on_levels_changed(
         &mut self,
-        before: &[Field],
-        fields: Vec<Field>,
-        checkpoint: bool,
-        copies: Option<&FieldCopies>,
-        window: &mut Window,
+        replaced: Option<&(Slug, Slug)>,
         cx: &mut Context<Self>,
     ) {
-        let Some(ws) = self.workspace.upgrade() else {
-            return;
-        };
-        self.error = ws
-            .update(cx, |ws, cx| {
-                ws.save_both(cx)?;
-                if self.definitions(&ws.project) != before {
-                    return Err("The fields changed. Reopen this page and try again.".to_owned());
-                }
-                if checkpoint && !ws.commit_first("The fields weren't changed", cx) {
-                    return Err("Could not save the previous fields in History.".into());
-                }
-                if let Some(copies) = copies {
-                    ws.project.copy_field_answers(copies).map_err(|e| e.to_string())?;
-                }
-                if let Some(id) = self.codex_id() {
-                    let mut ty = ws.project.entity_type(&id).ok_or("This type was removed.")?.clone();
-                    ty.fields = fields.into_iter().map(|field| {
-                        // Preserve explicit names even when they match the default label.
-                        if let Some(def) = ty.fields.iter().find(|d| d.key == field.key)
-                            && def.field(&field.target) == field
-                        {
-                            return def.clone();
-                        }
-                        field.into()
-                    }).collect();
-                    ws.save_schema(&id, ty, window, cx)?;
-                } else {
-                    ws.project.set_fields(fields).map_err(|e| e.to_string())?;
-                    ws.structure_changed(cx);
-                    ws.refresh_planning(cx);
-                    ws.search_changed(cx);
-                }
-                if checkpoint {
-                    ws.commit(Some("Change schema fields".into()), cx);
-                }
-                Ok(())
-            })
-            .err();
-        if self.error.is_none() {
+        if let Some((old, new)) = replaced
+            && self.node == SchemaNode::Level(old.clone())
+        {
+            self.node = SchemaNode::Level(new.clone());
+            self.level_name = None;
+            if let Some(edit) = &mut self.editing
+                && edit.target == format!("level:{old}")
+            {
+                edit.target = format!("level:{new}");
+            }
+        }
+        self.error = None;
+        cx.notify();
+    }
+
+    pub(in crate::workspace) fn on_codex_type_renamed(&mut self, old: &Slug, new: &Slug, cx: &mut Context<Self>) {
+        if self.node == SchemaNode::CodexType(old.clone()) {
+            self.node = SchemaNode::CodexType(new.clone());
+            self.expanded_types.insert(format!("codex:{new}"));
+            self.details = None;
             self.editing = None;
         }
         cx.notify();
     }
 
-    fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(edit) = &self.editing else { return };
-        match edit.value(cx) {
-            Ok(field) => self.change(edit.original.clone(), Some(field), window, cx),
-            Err(e) => { self.error = Some(e); cx.notify(); }
+    pub(in crate::workspace) fn on_codex_type_deleted(
+        &mut self,
+        id: &Slug,
+        reassigned_to: Option<&Slug>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.node == SchemaNode::CodexType(id.clone()) {
+            self.node = reassigned_to.cloned().map_or(SchemaNode::Codex, SchemaNode::CodexType);
+            if let SchemaNode::CodexType(next) = &self.node {
+                self.expanded_types.insert(format!("codex:{next}"));
+            }
+            self.details = None;
+            self.editing = None;
+        }
+        self.error = None;
+        cx.notify();
+    }
+
+    pub(super) fn codex_id(&self) -> Option<Slug> {
+        match &self.node {
+            SchemaNode::CodexType(id) => Some(id.clone()),
+            SchemaNode::Project
+            | SchemaNode::Level(_)
+            | SchemaNode::Scene
+            | SchemaNode::MissingLevel(_)
+            | SchemaNode::Codex => None,
         }
     }
 
-    fn change(&mut self, old: Option<Field>, next: Option<Field>, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(ws) = self.workspace.upgrade() else { return };
-        let p = &ws.read(cx).project;
-        let before = self.definitions(p);
-        let mut fields = before.clone();
-        if let Some(field) = &next {
-            let checked = match self.codex_id() {
-                Some(id) => field.check_settings(p, Some(&id)),
-                None => field.check_definition(p),
-            };
-            if let Err(e) = checked {
-                self.error = Some(e.to_string());
-                cx.notify();
-                return;
+    pub(super) fn definitions(&self, p: &Project) -> Vec<Field> {
+        if let Some(id) = self.codex_id() {
+            let target = format!("codex:{id}");
+            return p
+                .entity_type(&id)
+                .into_iter()
+                .flat_map(|ty| &ty.fields)
+                .map(|def| def.field(&target))
+                .collect();
+        }
+        p.manifest.manuscript.fields.clone()
+    }
+
+    pub(super) fn definitions_for(&self, target: &str, p: &Project) -> Vec<Field> {
+        if let Some(id) = target.strip_prefix("codex:").and_then(|s| Slug::new(s).ok()) {
+            return p
+                .entity_type(&id)
+                .into_iter()
+                .flat_map(|ty| &ty.fields)
+                .map(|def| def.field(target))
+                .collect();
+        }
+        p.manifest.manuscript.fields.iter().filter(|f| f.target == target).cloned().collect()
+    }
+
+    pub(super) fn target_title(&self, target: &str, p: &Project) -> String {
+        if target == "scene" {
+            return "Scene".into();
+        }
+        if let Some(id) = target.strip_prefix("codex:").and_then(|s| Slug::new(s).ok())
+            && let Some(ty) = p.entity_type(&id)
+        {
+            return ty.name.clone();
+        }
+        p.levels()
+            .iter()
+            .find(|level| target.strip_prefix("level:") == Some(level.id.as_str()))
+            .map_or_else(|| format!("Missing {target}"), |l| l.name.clone())
+    }
+
+    /// Live display name for a level (including unsaved edits in `level_name`).
+    pub(super) fn live_level_name(&self, id: &Slug, fallback: &str, cx: &App) -> String {
+        if let Some((active, input, _)) = &self.level_name
+            && active == id
+        {
+            let typed = input.read(cx).value().trim().to_owned();
+            if !typed.is_empty() {
+                return typed;
             }
         }
-        let Some(old) = old else {
-            fields.extend(next);
-            return self.apply(&before, fields, false, None, window, cx);
-        };
-        let Some(i) = fields.iter().position(|f| f == &old) else {
-            self.error = Some("This field has changed. Cancel and reopen it.".into());
-            cx.notify();
-            return;
-        };
-        let removal = next.is_none();
-        let review = next.as_ref().is_none_or(|f| f.kind != old.kind || f.to != old.to || f.multiple != old.multiple
-            || f.min != old.min || f.max != old.max || old.options.iter().any(|o| !f.options.contains(o)));
-        fields.remove(i);
-        if let Some(field) = next {
-            fields.insert(i, field);
+        fallback.to_owned()
+    }
+
+    /// Live Codex type snapshot `(name, plural, icon, groups)` including unsaved edits in `TypeEditor`.
+    pub(super) fn live_type_snapshot(
+        &self,
+        id: &Slug,
+        ty: &EntityType,
+        cx: &App,
+    ) -> (String, String, Option<String>, Vec<String>) {
+        if let Some((active, _, editor, _)) = &self.details
+            && active == id
+        {
+            return editor.read(cx).preview_snapshot(cx);
         }
-        let uses = p.field_uses(&old);
-        let views = p.views_using_field(&old);
-        let field_id = crate::manuscript::model::custom::id(&old);
-        let filtered = ws.read(cx).planning.filters.custom.contains_key(&field_id);
-        if !review || (uses.is_empty() && views.is_empty() && !removal && !filtered) {
-            return self.apply(&before, fields, false, None, window, cx);
+        (
+            ty.name.clone(),
+            ty.plural.to_string(),
+            ty.icon.clone(),
+            ty.groups.iter().map(|g| g.name.clone()).collect(),
+        )
+    }
+
+    /// Toggle collapse/expand on a tree row.
+    pub(super) fn toggle_tree(&mut self, key: String, is_codex_type: bool, cx: &mut Context<Self>) {
+        if is_codex_type {
+            if !self.expanded_types.remove(&key) {
+                self.expanded_types.insert(key);
+            }
+        } else if !self.collapsed.remove(&key) {
+            self.collapsed.insert(key);
         }
-        let action = if removal { "Remove" } else { "Change" };
-        let title = format!("{action} “{}”?", old.name);
-        let copies = if removal {
-            fields.iter().filter_map(|f| p.field_copies(&old, f)).collect::<Vec<_>>()
+        cx.notify();
+    }
+
+    pub(super) fn is_expanded(&self, key: &str, is_codex_type: bool) -> bool {
+        if is_codex_type {
+            self.expanded_types.contains(key)
         } else {
-            Vec::new()
+            !self.collapsed.contains(key)
+        }
+    }
+}
+
+impl Render for Page {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let Some(ws) = self.workspace.upgrade() else {
+            return v_flex().size_full();
         };
-        let mut detail = if removal {
-            format!("{} answers remain in the files under “{}” for recovery.", uses.len(), old.key)
-        } else {
-            format!("{} answers. Compatible answers stay available. Others remain under “{}” for recovery.", uses.len(), old.key)
+        let project_levels_missing = match &self.node {
+            SchemaNode::Level(id) => ws.read(cx).project.levels().get(id).is_none(),
+            SchemaNode::CodexType(id) => ws.read(cx).project.entity_type(id).is_none(),
+            SchemaNode::Project | SchemaNode::Scene | SchemaNode::MissingLevel(_) | SchemaNode::Codex => false,
         };
-        if !views.is_empty() { detail.push_str(&format!(" Used in views · {}.", views.join(", "))); }
-        if filtered {
-            detail.push_str(" This field is in an active filter.");
-        }
-        let destination = (!copies.is_empty()).then(|| {
-            detail.push_str(" You can also copy compatible answers to an empty field on the same item.");
-            let mut choices = vec![Choice::new("Keep for recovery only", None)];
-            choices.extend(copies.iter().map(|plan| {
-                let field = plan.destination();
-                Choice::new(format!("Copy {} to {} · {}", plan.count(), field.name, field.key), Some(field.key.clone()))
-            }));
-            choice_state(choices, None, window, cx)
-        });
-        detail.push_str(&format!(" The current project will be saved in History first.\n\n{}", uses.join("\n")));
-        let this = cx.entity().downgrade();
-        window.open_alert_dialog(cx, move |alert, _, _| {
-            let (this, before, fields) = (this.clone(), before.clone(), fields.clone());
-            let (copies, destination) = (copies.clone(), destination.clone());
-            alert.confirm().title(title.clone()).ok_text(action)
-                .description(v_flex().gap_2()
-                    .child(div().id("field-impact").max_h(px(230.)).overflow_y_scroll().child(detail.clone()))
-                    .children(destination.as_ref().map(|choice| Select::new(choice).small())))
-                .on_ok(move |_, window, cx| {
-                    let key = destination.as_ref().and_then(|state| state.read(cx).selected_value()).and_then(Option::as_ref);
-                    let plan = key.and_then(|key| copies.iter().find(|c| c.destination().key == *key));
-                    this.update(cx, |this, cx| this.apply(&before, fields.clone(), true, plan, window, cx)).ok(); // window closed
-                    true
-                })
-        });
-    }
-
-    fn order(&mut self, field: &Field, up: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(ws) = self.workspace.upgrade() else { return };
-        let before = self.definitions(&ws.read(cx).project);
-        let Some(i) = before.iter().position(|f| f == field) else { return };
-        let mut matching = before.iter().enumerate().filter(|(_, f)| f.target == field.target);
-        let other = if up { matching.rfind(|(j, _)| *j < i) } else { matching.find(|(j, _)| *j > i) };
-        if let Some((j, _)) = other {
-            let mut fields = before.clone();
-            fields.swap(i, j);
-            self.apply(&before, fields, false, None, window, cx);
-        }
-    }
-
-    fn group(&self, target: String, title: String, p: &Project, cx: &Context<Self>) -> Div {
-        let fields = self.definitions(p);
-        let definitions: Vec<_> = fields.iter().filter(|f| f.target == target).collect();
-        let selector = format!("add-field-{target}");
-        let mut group = v_flex().gap_1().pt_2().child(
-            h_flex()
-                .gap_2()
-                .flex_wrap()
-                .child(div().font_semibold().child(title))
-                .when(self.codex_id().is_some(), |row| {
-                    row.child(
-                        Button::new("schema-details")
-                            .xsmall()
-                            .outline()
-                            .label("Type details…")
-                            .debug_selector(|| "schema-details".into())
-                            .on_click(cx.listener(|this, _, w, cx| this.edit_details(w, cx))),
-                    )
-                })
-                .child(
-                    Button::new(SharedString::from(selector.clone()))
-                        .xsmall()
-                        .outline()
-                        .label("Add field")
-                        .debug_selector(move || selector)
-                        .on_click(cx.listener(move |this, _, w, cx| this.edit(target.clone(), None, w, cx))),
-                ),
-        );
-        if definitions.is_empty() {
-            group = group.child(div().text_sm().text_color(cx.theme().muted_foreground).child("No fields yet."));
-        }
-        for (i, f) in definitions.iter().copied().enumerate() {
-            let (up, down, edit, remove) = (f.clone(), f.clone(), f.clone(), f.clone());
-            let button = |title: &'static str| {
-                let selector = format!("{}-{}-{title}", f.target, f.key);
-                Button::new(SharedString::from(selector.clone()))
-                    .debug_selector(move || selector)
-                    .xsmall()
-                    .outline()
-                    .label(title)
-            };
-            group = group.child(
-                h_flex()
-                    .gap_1()
-                    .child(v_flex().flex_1().min_w_0().child(div().truncate().child(f.name.clone())).child(
-                        div().truncate().text_xs().text_color(cx.theme().muted_foreground).child(format!(
-                            "{} · {}",
-                            f.key,
-                            f.kind.label()
-                        )),
-                    ))
-                    .child(
-                        button("Up")
-                            .disabled(i == 0)
-                            .on_click(cx.listener(move |this, _, w, cx| this.order(&up, true, w, cx))),
-                    )
-                    .child(
-                        button("Down")
-                            .disabled(i + 1 == definitions.len())
-                            .on_click(cx.listener(move |this, _, w, cx| this.order(&down, false, w, cx))),
-                    )
-                    .child(button("Edit").on_click(
-                        cx.listener(move |this, _, w, cx| this.edit(edit.target.clone(), Some(edit.clone()), w, cx)),
-                    ))
-                    .child(
-                        button("Remove…").on_click(
-                            cx.listener(move |this, _, w, cx| this.change(Some(remove.clone()), None, w, cx)),
-                        ),
-                    ),
-            );
-        }
-        group
-    }
-
-    fn form(&self, edit: &Edit, p: &Project, cx: &Context<Self>) -> Div {
-        let kind = edit.kind(cx);
-        let row = |label, input| form_row(label, cx).child(Input::new(input).small());
-        let mut form = v_flex().gap_2().pt_2().child(row("Name", &edit.name))
-            .child(form_row("Key", cx).child(Input::new(&edit.key).small().disabled(edit.original.is_some())))
-            .child(form_row("Kind", cx).child(Select::new(&edit.kind).small()))
-            .child(row("Help", &edit.help));
-        match kind {
-            FieldKind::Number => form = form.child(row("Minimum", &edit.min)).child(row("Maximum", &edit.max)),
-            FieldKind::Enum => form = form.child(row("Choices", &edit.options)),
-            FieldKind::Ref => form = form.child(form_row("Type", cx).child(Select::new(&edit.codex).small())),
-            FieldKind::Section => form = form.child(form_row("Level", cx).child(Select::new(&edit.level).small())),
-            FieldKind::Text | FieldKind::Longtext | FieldKind::List | FieldKind::Date | FieldKind::Bool | FieldKind::Scene => {}
-        }
-        form = form.when(kind.supports_multiple(), |form| {
-            form.child(form_row("Multiple", cx).child(Button::new("allow-many").small().outline()
-                .selected(edit.multiple).label(if edit.multiple { "Yes" } else { "No" })
-                .on_click(cx.listener(|this, _, _, cx| {
-                    if let Some(edit) = &mut this.editing { edit.multiple = !edit.multiple; }
-                    cx.notify();
-                }))))
-        });
-        let input = edit.sample.read(cx).value();
-        let preview = edit.value(cx).and_then(|f| {
-            if input.is_empty() {
-                let options = f.choices(p);
-                if !options.is_empty() {
-                    let ids = options.into_iter().take(4).map(|(v, _)| v).collect::<Vec<_>>().join(", ");
-                    return Ok(format!("Try one of these values — {ids}"));
+        if project_levels_missing {
+            match &self.node {
+                SchemaNode::Level(_) => {
+                    self.node = SchemaNode::Project;
+                    self.level_name = None;
+                    self.editing = None;
                 }
-                return Ok("A preview only. This answer won't be saved.".to_owned());
+                SchemaNode::CodexType(_) => {
+                    self.node = SchemaNode::Codex;
+                    self.details = None;
+                    self.editing = None;
+                }
+                SchemaNode::Project | SchemaNode::Scene | SchemaNode::MissingLevel(_) | SchemaNode::Codex => {}
             }
-            f.parse(p, &input).map(|v| f.display(p, &v)).map_err(|e| e.to_string())
+        }
+        if let SchemaNode::Level(id) = self.node.clone() {
+            let current_name = ws.read(cx).project.levels().get(&id).map(|l| l.name.clone());
+            if let Some(name) = current_name {
+                self.ensure_level_input(id, name, window, cx);
+            }
+        }
+
+        let p = &ws.read(cx).project;
+        let tree = self.render_tree(p, cx);
+        let detail = if let Some(edit) = &self.editing {
+            self.render_field_editor(edit, p, cx)
+        } else {
+            match self.node.clone() {
+                SchemaNode::Project => self.render_project_root(p, cx),
+                SchemaNode::Level(id) => self.render_level_detail(&id, p, cx),
+                SchemaNode::Scene => self.render_scene_detail(p, cx),
+                SchemaNode::MissingLevel(target) => self.render_missing_detail(&target, p, cx),
+                SchemaNode::Codex => self.render_codex_root(p, cx),
+                SchemaNode::CodexType(id) => self.render_codex_type(&id, p, cx),
+            }
+        };
+        let error = self.error.clone().map(|e| {
+            div()
+                .mt_2()
+                .px_3()
+                .py_2()
+                .rounded_md()
+                .border_1()
+                .border_color(cx.theme().danger)
+                .text_sm()
+                .text_color(cx.theme().danger)
+                .child(e)
         });
-        form.child(row("Preview", &edit.sample))
-            .child(div().text_xs().text_color(if preview.is_ok() { cx.theme().muted_foreground } else { cx.theme().warning })
-                .child(preview.unwrap_or_else(|e| e)))
-            .child(h_flex().gap_2()
-                .child(Button::new("save-field").debug_selector(|| "save-field".into()).small().primary().label("Save field")
-                    .on_click(cx.listener(|this, _, w, cx| this.save(w, cx))))
-                .child(Button::new("cancel-field").debug_selector(|| "cancel-field".into()).small().outline().label("Cancel")
-                    .on_click(cx.listener(|this, _, _, cx| { this.editing = None; this.error = None; cx.notify(); }))))
+        let right = v_flex()
+            .id("schema-detail-scroll")
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .overflow_y_scroll()
+            .px_5()
+            .py_4()
+            .gap_3()
+            .child(detail)
+            .children(error);
+        h_flex().size_full().items_start().child(tree).child(right)
+    }
+}
+
+impl Workspace {
+    pub(super) fn save_schema(
+        &mut self,
+        id: &Slug,
+        ty: EntityType,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        let old = self
+            .project
+            .entity_type(id)
+            .ok_or("Type removed.")?
+            .plural
+            .clone();
+        let new = ty.plural.clone();
+        self.project.save_entity_type(id, ty).map_err(|e| e.to_string())?;
+        for pane in self.panes() {
+            let (sheet, schema) = match pane.open.as_ref().map(|o| &o.doc) {
+                Some(Doc::Entity(sheet)) if sheet.read(cx).entity_type().and_then(|t| t.id.as_ref()) == Some(id) =>
+                    (sheet, self.project.entity_type(id).cloned()),
+                Some(Doc::Note(NoteDoc::Fields { sheet, meta })) if meta.kind().as_ref() == Some(id) =>
+                    (sheet, self.note_type(meta)),
+                _ => continue,
+            };
+            if let Some(schema) = schema {
+                sheet.update(cx, |sheet, cx| sheet.set_schema(schema, &self.project, window, cx));
+            }
+        }
+        self.codex_changed(cx);
+        self.search_changed(cx);
+        self.refresh_planning(cx);
+        if old != new {
+            self.commit_move(&format!("codex/{old}"), &format!("codex/{new}"), cx);
+        } else {
+            self.schedule_commit(cx);
+        }
+        Ok(())
     }
 }

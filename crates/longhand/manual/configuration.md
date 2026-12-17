@@ -85,7 +85,7 @@ can each override the last three values. See [Prose typography](appearance.md#pr
 |---|---|---|---|
 | `fullscreen` | `true` | Make the window fullscreen in focus mode. | Settings › Editor › Fullscreen |
 | `clean_page` | `true` | Hide marks on entering focus mode. | Settings › Editor › Clean page in focus mode |
-| `dim` | `"paragraph"` | What stays undimmed in focus mode: `"paragraph"`, `"sentence"` (the cursor's sentence), or `"none"` (nothing is dimmed). | Settings › Editor › What stays bright |
+| `dim` | `"paragraph"` | Keep the current `"paragraph"` or `"sentence"` bright in focus mode. Use `"none"` for all text. | Settings › Editor › Undimmed text |
 | `measure` | Auto (key omitted) | Auto aims for 120 to 170 characters per line, depending on window width. A longer line length set for the current layout takes precedence. | Settings › Editor › Line length in focus mode |
 
 See [Focus mode](appearance.md#focus-mode).
@@ -97,7 +97,7 @@ Your details for a standard manuscript's cover, and how you like it laid out. Th
 
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
-| `legal_name` | empty | The name you write under, top left of a manuscript's cover. | Settings › Export › Legal name |
+| `legal_name` | empty | The name above your contact details on the manuscript cover. | Settings › Export › Legal name |
 | `contact` | empty | The lines under it, such as your address, email and phone: a list, `["1 Quay Street", "Calder", "mh@example.com"]`. | Settings › Export › Contact lines |
 | `page` | from your locale | A manuscript's paper: `"letter"` or `"a4"`. Without it, Letter in the United States, Canada and much of Latin America, A4 elsewhere. | Settings › Export › Page size |
 | `font` | `"times"` | A manuscript's font: `"times"` (Times New Roman) or `"courier"` (Courier New, or Courier Prime in a PDF). | Settings › Export › Font |
@@ -119,7 +119,7 @@ What to do with an image you add to `research/` (see [Adding research](files.md#
 
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
-| `open` | `"last-position"` | What opens with a project: `"last-position"` (the item open last, with the cursor where it was), `"progress"`, `"timeline"`, `"findings"`, `"corkboard"`, `"outline"` or `"none"`. A novel can choose its own (Project settings › Novel). | Settings › Startup › What opens with a project |
+| `open` | `"last-position"` | Choose `"last-position"` to resume where you left off, or use `"progress"`, `"timeline"`, `"findings"`, `"corkboard"`, `"outline"` or `"none"`. Projects can override this setting. | Settings › Startup › Startup view |
 | `launch` | `"welcome"` | What Longhand does when started without a project to open: `"welcome"` (the welcome screen, with your recent projects) or `"last-project"` (open the project you had open last). | Settings › Startup › When Longhand starts |
 
 See [Startup](settings.md#startup).
@@ -262,7 +262,7 @@ An omitted marker inherits the break. An empty marker leaves blank space.
 
 ### [[manuscript.field]]
 
-Project settings › Schemas › Manuscript and Codex schemas controls the questions and
+Project settings › Schemas › Project and Codex schemas controls the Project hierarchy, Codex types, custom questions and
 their display order. The target is `scene` or `level:` followed by a
 level ID. Keys stay the same when you edit a name. Each scene or section
 stores its own answers under `custom`. See [Planning fields](structure.md#planning-fields).
@@ -287,7 +287,7 @@ choices and references. Use `to` to limit a `ref` to a Codex type or a
 ### [[manuscript.level]]
 <!-- keywords: parts, acts, levels, structure -->
 
-The [levels](structure.md#levels) above the scene, one table each, from the top down. Change them in Project settings › Structure › Levels rather than here: that changes the sections in `structure.toml` with them. Left out, a novel has parts and chapters:
+The [levels](structure.md#levels) above the scene, one table each, from the top down. Change them in Project settings › Schemas › Project structure rather than here: that changes the sections in `structure.toml` with them. Left out, a novel has parts and chapters:
 
 ```toml
 [[manuscript.level]]
@@ -325,7 +325,7 @@ session = 400
 
 | Key | Default | Meaning | In Project settings |
 |---|---|---|---|
-| `open` | yours | What opens with this novel, whatever your own [`[startup] open`](#startup) says: `"last-position"`, `"progress"`, `"timeline"`, `"findings"`, `"corkboard"`, `"outline"` or `"none"`. Left out, your setting applies. | Project settings › Novel › What opens with this novel |
+| `open` | yours | Choose a startup view for this project. Use the same values as [`[startup] open`](#startup). Omit the key to use your setting. | Project settings › Novel › Startup view |
 
 ### [language]
 <!-- keywords: locale -->
@@ -363,7 +363,7 @@ See [Calendars](story.md#calendars).
 |---|---|---|---|
 | `max_file_mb` | `10` | Files larger than this, in MB, are held back from commits. | Project settings › Version control › Largest file |
 | `max_binaries_mb` | `200` | Binary files beyond this total, in MB, are held back from commits. | Project settings › Version control › All binary files |
-| `allow_large` | empty | Paths, relative to the project folder, committed even though they exceed a limit. **Commit anyway** in Large files adds to it. | Project settings › Version control › Files allowed past the limits |
+| `allow_large` | empty | Files to commit even when they exceed a size limit. Paths are relative to the project folder. **Commit anyway** adds files to this list. | Project settings › Version control › File size exceptions |
 | `auto_push` | `false` | Push to the remote after each commit Longhand makes. | Project settings › Version control › Push after each commit |
 
 The remote itself isn't here: it is the repository's `origin`, in its git config (Project settings › Version control › Remote sets it). See [Large files](files.md#large-files) and [Remotes and pushing](files.md#remotes-and-pushing).
@@ -374,10 +374,10 @@ The remote itself isn't here: it is the repository's `origin`, in its git config
 
 | Key | Default | Meaning | In Project settings |
 |---|---|---|---|
-| `words` | none | The manuscript's word target. | Project settings › Goals › Manuscript words |
+| `words` | none | Target word count for the manuscript. | Project settings › Goals › Manuscript target |
 | `deadline` | none | The date you want to finish, as `"2027-06-30"`. | Project settings › Goals › Deadline |
-| `daily` | none | Words a day. | Project settings › Goals › Words a day |
-| `session` | none | The goal each new writing session starts with. | Project settings › Goals › Session words |
+| `daily` | none | Words per day. | Project settings › Goals › Daily goal |
+| `session` | none | Default word goal for each new writing session. | Project settings › Goals › Session goal |
 
 See [Goals and progress](goals.md#project-goals).
 
@@ -414,7 +414,7 @@ How the novel is exported (see [Import and export](export.md#export-settings)).
 |---|---|---|---|
 | `byline` | the `author` | The name on the cover of a manuscript or e-book. | Project settings › Export › Byline |
 | `scene_break` | `"* * *"` | Default break inherited by templates. A standard manuscript always uses `#`. | Project settings › Export › Scene break |
-| `include` | all scenes | The lowest status exported: `"idea"`, `"outline"`, `"draft"`, `"revised"` or `"final"`. The Export dialog starts with it and can change it for one export. | Project settings › Export › Include scenes from status |
+| `include` | all scenes | Export scenes at or above `"idea"`, `"outline"`, `"draft"`, `"revised"` or `"final"`. You can change the minimum for each export. | Project settings › Export › Minimum scene status |
 | `cover` | none | The EPUB's cover picture, a path in the project such as `"research/cover.jpg"`. | Project settings › Export › Cover |
 
 ```toml

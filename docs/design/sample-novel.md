@@ -11,7 +11,7 @@ have anything of their own (milestone 20).
 - **The copy is the writer's to change.** It is an ordinary project in
   `$XDG_DATA_HOME/longhand/Harbour` (`~/.local/share`), so nothing asks where
   to put it, and it is listed in Open Recent like any other.
-- **Put the sample novel back as it was…** (`longhand::ResetSampleNovel`, in
+- **Reset sample novel…** (`longhand::ResetSampleNovel`, in
   the palette) asks, then replaces the copy with a new one, with a new
   history. The old copy is removed only once the new one is complete.
 - **It looks current.** When a copy is made, its sessions are moved by whole

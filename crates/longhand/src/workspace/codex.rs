@@ -17,6 +17,8 @@ use crate::binder::{BinderRef, CODEX};
 use crate::sheet::{EntitySheet, EntitySheetEvent};
 use crate::type_editor::TypeUsage;
 
+mod delete_type;
+
 impl Workspace {
     // ---- Opening --------------------------------------------------------
 
@@ -314,6 +316,13 @@ impl Workspace {
             this.documents_moved(|item| (item == &BinderRef::EntityType(id.clone())).then(|| BinderRef::EntityType(new.clone())));
             this.reopen_sheet(window, cx);
             this.codex_changed(cx);
+            if let Some(settings) = &this.novel_settings {
+                let fields = settings.fields.clone();
+                let (old_id, new_id) = (id.clone(), new.clone());
+                cx.defer(move |cx| {
+                    fields.update(cx, |page, cx| page.on_codex_type_renamed(&old_id, &new_id, cx));
+                });
+            }
             let target = BinderRef::EntityType(new);
             this.select_in_binder(&target, cx);
             this.commit_id_change(&id, &target, cx);
@@ -338,32 +347,6 @@ impl Workspace {
             match ws.project.delete_entity(&id) {
                 Ok(()) => {
                     ws.reopen_sheet(window, cx);
-                    ws.codex_changed(cx);
-                    ws.schedule_commit(cx);
-                    ws.record_change(change, cx);
-                }
-                Err(e) => ws.report_error(e, cx),
-            }
-        });
-    }
-
-    pub(super) fn delete_entity_type(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(name) = self.project.entity_type(&id).map(|t| t.name.clone()) else { return };
-        let count = self.project.entities_of(&id).len();
-        if count > 0 {
-            let plural = if count == 1 { "entry" } else { "entries" };
-            return self.report(format!("“{name}” still has {count} {plural}; delete them first.").into(), cx);
-        }
-        let title = format!("Delete the type “{name}”?");
-        let detail = "It has no entries. Longhand saves a snapshot in project history first.";
-        Self::confirm_delete(title, detail, window, cx, move |ws, _, cx| {
-            let item = BinderRef::EntityType(id.clone());
-            let Some(change) = ws.commit_before_deleting(&item, cx) else { return };
-            if ws.is_open(&item) {
-                ws.close_open(cx);
-            }
-            match ws.project.delete_entity_type(&id) {
-                Ok(()) => {
                     ws.codex_changed(cx);
                     ws.schedule_commit(cx);
                     ws.record_change(change, cx);

@@ -91,14 +91,14 @@ impl Inspector {
         let note = self.time_error.clone().map(|e| (e, c.danger));
         let shown = match (&self.time_error, &info.time) {
             (Some(_), _) => None,
-            (None, TimeShown::Undated) => Some(h_flex().text_color(c.muted).child("Undated: not on the timeline")),
+            (None, TimeShown::Undated) => Some(h_flex().text_color(c.muted).child("Undated")),
             (None, TimeShown::Own(date)) => Some(h_flex().child(date.clone())),
             (None, TimeShown::FromEvents(date)) => Some(
                 h_flex()
                     .flex_wrap()
                     .gap_x_1()
                     .child(date.clone())
-                    .child(div().text_color(c.muted).child("(from the events it shows)")),
+                    .child(div().text_color(c.muted).child("(from events)")),
             ),
             (None, TimeShown::Wrong(why)) => Some(
                 h_flex()

@@ -216,11 +216,11 @@ It lists, in order:
 2. **Notes**: open comments and suggestions on your scenes that someone
    else wrote (a [reader](export.md#comparing-a-returned-draft), an agent
    or the spelling and grammar checker), by scene in
-   reading order. Activating one opens the scene at it, where you apply,
-   reject, reply or resolve as usual (see
-   [Annotations](annotations.md#comments-and-suggestions)).
-3. **Stale**: what was based on scenes that changed since (see [When
-   something is stale](#when-something-is-stale)). Activating one opens it.
+   reading order. Open the passage to **Reply** to or **Resolve** a
+   comment, or **Apply** or **Reject** a suggestion. See
+   [Annotations](annotations.md#comments-and-suggestions).
+3. **Stale** lists items whose source scenes changed or were deleted.
+   Open an item to [check it against its sources](#when-something-is-stale).
 
 In the panel, `Up` and `Down` (`j` and `k` in Helix and Vim) move through
 the list, `Enter` opens the selected item, `Left` and `Right` (`h` and `l`)
@@ -236,11 +236,10 @@ are also under **Revise › Proposals**.
 
 - **Accept** replaces the current version with the proposed one and keeps
   its provenance. If it is open with unsaved edits, they are saved first.
-- If it changed since the agent proposed, Review says so and the changes are
-  shown against the current version. Accepting then asks first, since your
-  later changes would be replaced.
-- Before anything is replaced, the current version is committed, so it stays
-  in the project's history. If that fails, nothing is accepted.
+- If the original has changed, Review compares the proposal with the
+  current version. Choose **Replace current version** to overwrite later edits.
+- With version control, Longhand saves the current version in History
+  first. If that fails, nothing is accepted.
 - If it no longer exists, the proposal can only be rejected.
 - **Reject** discards the proposal; nothing else changes.
 

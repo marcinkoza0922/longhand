@@ -37,7 +37,7 @@ use that selection. Reset removes an override and restores inheritance.
   takes them, as any change to the project. Undo is
   the reset buttons, and History.
 - **Overrides.** A setting that overrides one of the writer's (Startup,
-  Images) has "Use my setting (Last position)" as its first choice, which
+  Images) has “My default” with the inherited value as its first choice, which
   removes the key from `longhand.toml`.
 - **A broken `longhand.toml`** makes the dialog read-only, with the problem
   at the top, as Settings does for `config.toml`. It has no Start over
@@ -48,14 +48,17 @@ use that selection. Reset removes an override and restores inheritance.
 
 ## The pages
 
-- **Novel**: Title, Author · What opens with this novel (overrides the
+- **Novel**: Title, Author · Startup view (overrides the
   writer's Startup setting).
-- **Structure** (milestones 16 and 32): the levels above the scene, with presets
-  ([Manuscript levels](../sections/manuscript-levels.md#changing-the-schema)).
-- **Schemas** lists manuscript levels and Scene together with every
-  [Codex type](../sections/codex.md), including hidden empty types.
-  Both use the same [field editor](../improvements/manuscript-fields.md)
-  with a preview, stable keys, display names, ordering and removal review.
+- **Schemas** merges [Project structure](../sections/manuscript-levels.md#changing-the-schema)
+  (milestones 16 and 32) and custom [fields](../improvements/manuscript-fields.md)
+  into a full-pane split view: a live **Schema tree** on the left showing
+  **Project** (nested levels down to **Scene**, with their fields) and
+  **Codex** (every [Codex type](../sections/codex.md), including hidden empty
+  types, with its groups and fields), and the selected item's editor plus live
+  binder and form previews on the right. Every default Project level and Codex
+  type can be renamed, replaced or deleted (with History snapshots and
+  entry reassignment, move-to-Notes or deletion choices for populated Codex types).
   **Type details…** edits a Codex type's name, plural, icon and groups.
   **+ New type…** creates a type and selects its schema.
 - [Templates](../improvements/chapter-and-scene-templates.md) previews and saves shared headings, first-scene choices, marker and POV defaults. Each manuscript can offer a different selection.
@@ -63,11 +66,11 @@ use that selection. Reset removes an override and restores inheritance.
   dictionary") · Grammar rules: every Harper rule with a switch, its
   description, and whether it is on by default (writes `disabled_rules`
   and `enabled_rules`).
-- **Goals**: Manuscript words, Deadline, Words a day, Session words (the
-  same values Progress edits).
-- **Export**: Byline, Scene break, Include scenes from status…, Cover.
+- **Goals** shares the labels and descriptions for Manuscript target,
+  Deadline, Daily goal and Session goal with Progress.
+- **Export**: Byline, Scene break, Minimum scene status, Cover.
 - **Version control**: the remote, pushing after each commit, the size
-  limits, files allowed past them.
+  limits, File size exceptions.
 - **Images**: this novel's overrides of the image settings.
 - **Timeline**: the default calendar.
 
@@ -97,8 +100,8 @@ Revision passes are not settings: their commands (Revise menu) manage them.
   the file when its field is emptied. A deadline that isn't a date is
   refused, as Progress refuses it. The title has no default: it is never
   marked Changed or reset.
-- **Overrides** name the writer's value in their first choice ("Use my
-  setting (Where you left off)"), and an image quality left empty shows
+- **Overrides** name the writer's value in their first choice
+  (“My default (Resume)”), and an image quality left empty shows
   it ("Yours: 85"). On the Settings page, the "This novel uses …" note is
   a link that opens Project settings searching for that key.
 - **The default calendar** offers the novel's calendars, with Gregorian

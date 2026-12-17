@@ -184,9 +184,9 @@ see the comparison again. The **Snapshots** menu holds both snapshot commands.
   differs from the document now (**Compared with now**); `d` switches.
   Whole project lists the files the commit added, changed and deleted;
   click one to open it.
-- **Restore this version** ({workspace::RestoreVersion}) puts the open
-  document back as it was in the selected commit. What it is now is
-  committed first, so restoring can always be undone by restoring again.
+- **Restore this version** ({workspace::RestoreVersion}) restores the open
+  document from the selected commit. Longhand saves the current version
+  in History first so you can restore it later.
 - History follows commits made outside the app, such as an agent's, while
   it is shown. It lists the latest 1,000 commits.
 
@@ -386,8 +386,8 @@ largest first, and choose for each:
 - **Leave out** adds it to `.gitignore`. It stays in the folder and in
   project archives. Commits, snapshots and pushes leave it out.
 
-The limits, and the files allowed past them, are on the Version control
-page of [Project settings](settings.md#project-settings), and in `longhand.toml`:
+Set size limits and **File size exceptions** under [Project settings](settings.md#project-settings)
+› **Version control** or in `longhand.toml`.
 
 ```toml
 [versioning]

@@ -7,7 +7,40 @@ use std::path::PathBuf;
 use super::{no_type, remove_file_if_exists, write_toml};
 use crate::entity::{self, EntityType, FieldDef, FieldKind};
 use crate::fsutil::write_atomic;
+use crate::note::NotePath;
 use crate::{Error, Project, Result, Slug};
+
+/// What becomes of a Codex type's entries when the type is deleted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DeleteTypeEntries {
+    /// Refuse if the type still has entries.
+    Forbid,
+    /// Reassign every entry of this type to `target`, moving its sheet into
+    /// `target`'s folder and preserving all its field values.
+    Reassign(Slug),
+    /// Move every entry of this type to Notes, preserving its fields and prose.
+    MoveToNotes,
+    /// Delete every entry of this type along with the type itself.
+    Delete,
+}
+
+/// Summary of what deleting a Codex type affects, for confirmation dialogs.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TypeDeletionImpact {
+    pub entries: usize,
+    pub references: usize,
+    pub links: usize,
+    pub template_notes: usize,
+    pub ref_fields: usize,
+}
+
+/// What [`Project::delete_entity_type_with`] did to the type's entries.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DeleteTypeOutcome {
+    pub reassigned: Vec<Slug>,
+    pub moved_to_notes: Vec<(Slug, NotePath)>,
+    pub deleted: Vec<Slug>,
+}
 
 impl Project {
     /// Entity types, sorted by name.
@@ -210,27 +243,157 @@ impl Project {
         }
         self.sort_entity_types();
         self.set_fields(fields)?;
+        let views = self.view_entry_type_changes(id, new_id)?;
+        self.write_view_changes(&views)?;
         notes.iter().try_for_each(|note| self.set_note_template(note, Some(new_id)))
+    }
+
+    /// Count entries, references, templated notes and reference fields affected
+    /// by deleting Codex type `id`.
+    pub fn type_deletion_impact(&self, id: &Slug) -> Option<TypeDeletionImpact> {
+        self.entity_type(id)?;
+        let mut impact = TypeDeletionImpact::default();
+        for (eid, entity) in &self.entities {
+            if &entity.meta().kind == id {
+                impact.entries += 1;
+                let uses = self.entity_uses(eid);
+                impact.references += uses.references;
+                impact.links += uses.links;
+            }
+        }
+        impact.template_notes = self.notes_of_template(id).len();
+        impact.ref_fields = self
+            .entity_types
+            .iter()
+            .filter(|(other, _)| other != id)
+            .flat_map(|(_, ty)| &ty.fields)
+            .filter(|f| f.kind == FieldKind::Ref && f.to.as_ref() == Some(id))
+            .count()
+            + self
+                .manifest
+                .manuscript
+                .fields
+                .iter()
+                .filter(|f| f.kind == FieldKind::Ref && f.to.as_ref() == Some(id))
+                .count();
+        Some(impact)
     }
 
     /// Delete an entity type. Refused while it has entities.
     pub fn delete_entity_type(&mut self, id: &Slug) -> Result<()> {
+        self.delete_entity_type_with(id, DeleteTypeEntries::Forbid).map(|_| ())
+    }
+
+    /// Delete an entity type, handling any existing entries according to `entries`.
+    pub fn delete_entity_type_with(
+        &mut self,
+        id: &Slug,
+        entries: DeleteTypeEntries,
+    ) -> Result<DeleteTypeOutcome> {
         let ix = self.entity_types.iter().position(|(t, _)| t == id).ok_or_else(|| no_type(id))?;
-        let count = self.entities.values().filter(|e| &e.meta().kind == id).count();
-        if count > 0 && let Some((_, ty)) = self.entity_types.get(ix) {
-            return Err(Error::Invalid(format!(
-                "the type {} still has {count} {}; delete or move them first",
-                ty.name,
-                if count == 1 { "entry" } else { "entries" }
-            )));
+        let old_ty = self.entity_types.get(ix).ok_or_else(|| no_type(id))?.1.clone();
+        let mut sheet_ids: Vec<Slug> = self
+            .entities
+            .iter()
+            .filter(|(_, e)| &e.meta().kind == id)
+            .map(|(s, _)| s.clone())
+            .collect();
+        sheet_ids.sort();
+        let mut outcome = DeleteTypeOutcome::default();
+        match entries {
+            DeleteTypeEntries::Forbid => {
+                if !sheet_ids.is_empty() {
+                    let count = sheet_ids.len();
+                    return Err(Error::Invalid(format!(
+                        "the type {} still has {count} {}; delete or move them first",
+                        old_ty.name,
+                        if count == 1 { "entry" } else { "entries" }
+                    )));
+                }
+            }
+            DeleteTypeEntries::Reassign(target) => {
+                if &target == id {
+                    return Err(Error::Invalid("choose a different type to reassign entries to".into()));
+                }
+                let target_ty = self.entity_type(&target).ok_or_else(|| no_type(&target))?.clone();
+                for sheet in &sheet_ids {
+                    self.check_entity_unchanged_on_disk(sheet)?;
+                }
+                let notes = self.notes_of_template(id);
+                self.check_notes_on_disk(&notes)?;
+                let mut fields = self.manifest.manuscript.fields.clone();
+                for field in &mut fields {
+                    if field.kind == FieldKind::Ref && field.to.as_ref() == Some(id) {
+                        field.to = Some(target.clone());
+                    }
+                }
+                if fields != self.manifest.manuscript.fields
+                    && self.read_current_manifest()?.1.manuscript != self.manifest.manuscript
+                {
+                    return Err(Error::ChangedOnDisk(self.root.join(crate::manifest::MANIFEST_FILE)));
+                }
+                let views = self.view_entry_type_changes(id, &target)?;
+                let target_dir = self.root.join(entity::CODEX_DIR).join(target_ty.plural.as_str());
+                fs::create_dir_all(&target_dir).map_err(|e| Error::io(&target_dir, e))?;
+                for sheet in &sheet_ids {
+                    let old_path = self.sheet_path(&old_ty.plural, sheet);
+                    let new_path = self.sheet_path(&target_ty.plural, sheet);
+                    let file = self.entities.get_mut(sheet).expect("listed above");
+                    let mut meta = file.meta().clone();
+                    meta.kind = target.clone();
+                    if let Some(group) = &meta.group
+                        && target_ty.group(group).is_none()
+                    {
+                        meta.group = None;
+                    }
+                    file.set_meta(meta)?;
+                    write_atomic(&new_path, file.to_text().as_bytes())?;
+                    if old_path != new_path {
+                        remove_file_if_exists(&old_path)?;
+                    }
+                    outcome.reassigned.push(sheet.clone());
+                }
+                let others: Vec<Slug> = self.entity_types.iter().map(|(t, _)| t.clone()).filter(|t| t != id).collect();
+                for other_id in others {
+                    let Ok((_, other)) = self.entity_type_slot(&other_id) else { continue };
+                    if retarget_fields(other, id, &target) {
+                        let other = other.clone();
+                        write_toml(&self.entity_type_path(&other_id), &other, "entity type")?;
+                    }
+                }
+                self.set_fields(fields)?;
+                self.write_view_changes(&views)?;
+                notes.iter().try_for_each(|note| self.set_note_template(note, Some(&target)))?;
+            }
+            DeleteTypeEntries::MoveToNotes => {
+                for sheet in &sheet_ids {
+                    self.check_entity_unchanged_on_disk(sheet)?;
+                }
+                for sheet in sheet_ids {
+                    let path = self.entity_to_note(&sheet, None)?;
+                    outcome.moved_to_notes.push((sheet, path));
+                }
+            }
+            DeleteTypeEntries::Delete => {
+                for sheet in &sheet_ids {
+                    self.check_entity_unchanged_on_disk(sheet)?;
+                }
+                for sheet in sheet_ids {
+                    self.delete_entity(&sheet)?;
+                    outcome.deleted.push(sheet);
+                }
+            }
         }
         remove_file_if_exists(&self.entity_type_path(id))?;
-        let (_, ty) = self.entity_types.remove(ix);
-        let dir = self.root.join(entity::CODEX_DIR).join(ty.plural.as_str());
+        let ix = self.entity_types.iter().position(|(t, _)| t == id).ok_or_else(|| no_type(id))?;
+        self.entity_types.remove(ix);
+        let dir = self.root.join(entity::CODEX_DIR).join(old_ty.plural.as_str());
         if fs::read_dir(&dir).is_ok_and(|mut entries| entries.next().is_none()) {
             fs::remove_dir(&dir).map_err(|e| Error::io(&dir, e))?;
         }
-        Ok(())
+        self.rebuild_mentions();
+        self.check_fields();
+        Ok(outcome)
     }
 
     /// The `(id, type)` entry for `id`, to replace in place.

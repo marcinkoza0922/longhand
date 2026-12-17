@@ -94,6 +94,19 @@ impl TypeEditor {
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
         self.name.update(cx, |name, cx| name.focus(window, cx));
     }
+
+    /// Live draft `(name, plural, icon, group_names)` for tree and sheet previews.
+    pub fn preview_snapshot(&self, cx: &App) -> (String, String, Option<String>, Vec<String>) {
+        let name = self.name.read(cx).value().trim().to_owned();
+        let plural = self.plural.read(cx).value().trim().to_owned();
+        let groups = self.group_names(cx);
+        (
+            if name.is_empty() { self.ty.name.clone() } else { name },
+            if plural.is_empty() { self.ty.plural.to_string() } else { plural },
+            self.ty.icon.clone(),
+            groups,
+        )
+    }
 }
 
 impl Render for TypeEditor {

@@ -135,7 +135,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         );
         assert_eq!(
             labels(submenu(revise, "Manage Passes")),
-            ["Accept All Marks of Pass…", "Rename Pass…", "Recolor Pass…", "Delete Pass…"]
+            ["Accept All Marks in a Pass…", "Rename Pass…", "Recolor Pass…", "Delete Pass…"]
         );
         assert_eq!(
             labels(submenu(revise, "Proposals")),
@@ -145,7 +145,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         assert_eq!(
             labels(submenu(find(&menus, "Story Tools"), "Progress Options")),
             ["Switch Word and Revision Progress", "Set Daily Revision Goal…", "Choose Revision Scope…",
-                "Show or Hide Writing Streak", "Show or Hide Projected Finish"],
+                "Toggle Writing Streak", "Toggle Projected Finish Date"],
         );
         let help = labels(find(&menus, "Help"));
         assert_eq!(help, ["Manual", "Search the Manual…", "Keyboard Reference", "-", "Open the Sample Novel", "-", "About Longhand"]);
