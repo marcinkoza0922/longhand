@@ -82,15 +82,17 @@ section before or after another; the rest was there.
 ## Undo
 
 **Undo** in the status bar follows a move, a change of group or a deletion.
-**Edit → Undo Binder Change** and `Ctrl+Z` with the tree focused reach back
-one step at a time until the project closes. In a text field the same key
-still undoes typing. Dragging, the keyboard, the corkboard and the menus
-use the same stack.
+**Edit → Undo Binder Change** reaches back one step at a time until the
+project closes. `Ctrl+Z` does the same in the tree, on the corkboard and
+in the outline. In a text field the same key still undoes typing. Dragging,
+the keyboard and the menus use the same stack.
 
-- Deleting one scene goes ahead once the scene and any annotations are
-  safe in a snapshot. Unsaved conflicts still ask, as do other deletions.
+- Every deletion asks for confirmation. If edits can't be saved, ask about
+  those first. Identify a scene by its binder label, including its opening
+  words when untitled. Cancelling keeps the item and adds no undo step.
 - A deletion checks that the snapshot holds each file that will go.
-  Undo reads those files from that commit. Empty note folders are
+  Undo reads those files from that commit, including a scene's annotations,
+  and restores the original order. Empty note folders are
   remembered separately because Git doesn't store them.
 - A reorder keeps the previous manuscript order, a group change the
   previous sheet. A move within Notes reverses the rename, including any

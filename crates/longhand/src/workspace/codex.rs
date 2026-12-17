@@ -4,7 +4,6 @@
 
 use std::collections::HashMap;
 
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::Provenance;
@@ -333,40 +332,25 @@ impl Workspace {
 
     pub(super) fn delete_entity(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
         let Some(name) = self.project.entity(&id).map(|e| e.meta().name.clone()) else { return };
-        let mut description = "Its file is removed from the project folder. A snapshot is committed first, \
-                               so it stays in the project's history and can be restored."
-            .to_owned();
+        let mut description = "Longhand saves the entry in project history before removing its file.".to_owned();
         if let Some(left) = left_behind(self.project.entity_uses(&id)) {
             description = format!("{description} {left}");
         }
-        let this = cx.entity().downgrade();
-        window.open_alert_dialog(cx, move |alert, _, _| {
-            let (this, id) = (this.clone(), id.clone());
-            alert
-                .confirm()
-                .title(format!("Delete “{name}”?"))
-                .description(description.clone())
-                .ok_text("Delete")
-                .on_ok(move |_, window, cx| {
-                    this.update(cx, |this, cx| {
-                        let item = BinderRef::Entity(id.clone());
-                        let Some(change) = this.commit_before_deleting(&item, cx) else { return };
-                        if this.is_open(&item) {
-                            this.close_open(cx);
-                        }
-                        match this.project.delete_entity(&id) {
-                            Ok(()) => {
-                                this.reopen_sheet(window, cx);
-                                this.codex_changed(cx);
-                                this.schedule_commit(cx);
-                                this.record_change(change, cx);
-                            }
-                            Err(e) => this.report_error(e, cx),
-                        }
-                    })
-                    .ok();
-                    true
-                })
+        Self::confirm_delete(format!("Delete “{name}”?"), &description, window, cx, move |ws, window, cx| {
+            let item = BinderRef::Entity(id.clone());
+            let Some(change) = ws.commit_before_deleting(&item, cx) else { return };
+            if ws.is_open(&item) {
+                ws.close_open(cx);
+            }
+            match ws.project.delete_entity(&id) {
+                Ok(()) => {
+                    ws.reopen_sheet(window, cx);
+                    ws.codex_changed(cx);
+                    ws.schedule_commit(cx);
+                    ws.record_change(change, cx);
+                }
+                Err(e) => ws.report_error(e, cx),
+            }
         });
     }
 
@@ -377,33 +361,22 @@ impl Workspace {
             let plural = if count == 1 { "entry" } else { "entries" };
             return self.report(format!("“{name}” still has {count} {plural}; delete them first.").into(), cx);
         }
-        let this = cx.entity().downgrade();
-        window.open_alert_dialog(cx, move |alert, _, _| {
-            let (this, id) = (this.clone(), id.clone());
-            alert
-                .confirm()
-                .title(format!("Delete the type “{name}”?"))
-                .description("It has no entries. A snapshot is committed first, so it can be restored.")
-                .ok_text("Delete")
-                .on_ok(move |_, _, cx| {
-                    this.update(cx, |this, cx| {
-                        let item = BinderRef::EntityType(id.clone());
-                        let Some(change) = this.commit_before_deleting(&item, cx) else { return };
-                        if this.is_open(&item) {
-                            this.close_open(cx);
-                        }
-                        match this.project.delete_entity_type(&id) {
-                            Ok(()) => {
-                                this.codex_changed(cx);
-                                this.schedule_commit(cx);
-                                this.record_change(change, cx);
-                            }
-                            Err(e) => this.report_error(e, cx),
-                        }
-                    })
-                    .ok();
-                    true
-                })
+        let title = format!("Delete the type “{name}”?");
+        let detail = "It has no entries. Longhand saves a snapshot in project history first.";
+        Self::confirm_delete(title, detail, window, cx, move |ws, _, cx| {
+            let item = BinderRef::EntityType(id.clone());
+            let Some(change) = ws.commit_before_deleting(&item, cx) else { return };
+            if ws.is_open(&item) {
+                ws.close_open(cx);
+            }
+            match ws.project.delete_entity_type(&id) {
+                Ok(()) => {
+                    ws.codex_changed(cx);
+                    ws.schedule_commit(cx);
+                    ws.record_change(change, cx);
+                }
+                Err(e) => ws.report_error(e, cx),
+            }
         });
     }
 }

@@ -1,7 +1,7 @@
 //! The actual keyboard and settings paths to shared templates.
 
 use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext};
-use longhand_core::templates::{Heading, Kind, Template};
+use longhand_core::templates::{Heading, Kind, NumberStyle, Template};
 use longhand_core::{Project, Slug};
 
 use super::setup_with_root;
@@ -18,6 +18,7 @@ fn both(p: &mut Project) {
         id: slug("sky"),
         name: "Sky".into(),
         heading: Heading::Both,
+        number_style: NumberStyle::Roman,
         first_scene: Some(scene.id.clone()),
         ..Default::default()
     };
@@ -45,6 +46,7 @@ fn escape_cancels_both_commands_and_a_chapter_asks_only_once(cx: &mut TestAppCon
     let p = Project::open(&root).unwrap();
     let chapter = p.structure.sections.last().unwrap();
     assert_eq!(chapter.template, Some(slug("sky")));
+    assert_eq!(chapter.title, "Chapter II");
     assert_eq!(p.scene(&chapter.scenes[0]).unwrap().meta().template, Some(slug("star")));
     cx.simulate_input("Visible.");
     cx.simulate_keystrokes("ctrl-s");
@@ -73,6 +75,7 @@ fn a_single_scene_choice_skips_the_picker_even_with_several_chapters(cx: &mut Te
     ws.update(cx, |ws, _| {
         both(&mut ws.project);
         ws.project.save_template(Kind::Scene, None, None, vec![slug("star")]).unwrap();
+        ws.project.save_template(Kind::Chapter, None, None, vec![slug("sky"), slug("default")]).unwrap();
         let id = ws.project.structure.sections[0].id.clone();
         ws.project.delete_section(&id).unwrap();
     });
@@ -82,6 +85,7 @@ fn a_single_scene_choice_skips_the_picker_even_with_several_chapters(cx: &mut Te
     assert_eq!(saved.structure.sections.len(), 1);
     assert_eq!(saved.structure.sections[0].scenes.len(), 1);
     assert_eq!(saved.structure.sections[0].template, None);
+    assert_eq!(saved.structure.sections[0].title, "Chapter I");
 }
 
 fn click(cx: &mut VisualTestContext, selector: &'static str) {
@@ -103,4 +107,29 @@ fn project_settings_adds_a_named_template(cx: &mut TestAppContext) {
     let p = Project::open(&root).unwrap();
     assert_eq!(p.templates(Kind::Chapter, None).len(), 2);
     assert_eq!(p.templates(Kind::Chapter, None)[1].name, "Letters");
+    assert_eq!(p.templates(Kind::Chapter, None)[1].number_style, NumberStyle::Decimal);
+}
+
+#[gpui::test]
+fn roman_numbers_apply_to_headings_and_only_new_binder_titles(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    ws.update_in(cx, |ws, w, cx| ws.open_novel_settings(Some("Templates"), None, w, cx));
+    cx.run_until_parked();
+    click(cx, "add-chapter-template");
+    cx.simulate_input("Roman");
+    cx.run_until_parked();
+    click(cx, "template-heading-Number");
+    click(cx, "number-style-Roman");
+    click(cx, "use-only-template");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-alt-n");
+    cx.run_until_parked();
+    let p = Project::open(&root).unwrap();
+    let chapters = p.chapters().collect::<Vec<_>>();
+    assert_eq!(chapters.len(), 2);
+    assert_eq!(chapters[0].title, "Chapter 1");
+    assert_eq!(chapters[1].title, "Chapter II");
+    assert_eq!(p.chapter_opening(chapters[0], None, false).unwrap().text, "I");
+    assert_eq!(p.chapter_opening(chapters[1], None, false).unwrap().text, "II");
 }

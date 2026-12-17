@@ -213,20 +213,26 @@ fn marking_an_entity_reviewed(cx: &mut TestAppContext) {
 #[gpui::test]
 fn deleting_an_entity_asks_and_commits_first(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
+    let path = root.join("codex/characters/tobin.md");
+    let original = fs::read(&path).unwrap();
     select(&workspace, BinderRef::Entity(slug("tobin")), cx);
     cx.simulate_keystrokes("ctrl-1");
     cx.run_until_parked();
     cx.simulate_keystrokes("delete");
     cx.run_until_parked();
-    assert!(root.join("codex/characters/tobin.md").is_file(), "deleted without asking");
+    assert!(path.is_file(), "deleted without asking");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert!(!root.join("codex/characters/tobin.md").exists());
+    assert!(!path.exists());
     assert_ne!(head_summary(&root), "Created project", "a snapshot was committed first");
     workspace.read_with(cx, |ws, _| {
         assert!(ws.pane.open.is_none());
         assert!(ws.project.entity(&slug("tobin")).is_none());
     });
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert_eq!(fs::read(path).unwrap(), original);
+    workspace.read_with(cx, |ws, _| assert!(ws.project.entity(&slug("tobin")).is_some()));
 }
 
 #[gpui::test]

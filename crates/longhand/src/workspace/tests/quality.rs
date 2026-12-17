@@ -75,7 +75,9 @@ fn binder_undo_walks_moves_and_deletion_in_order(cx: &mut TestAppContext) {
     let moved = fs::read(&order).unwrap();
     assert_ne!(first, moved);
     keys(cx, "delete");
-    assert!(!cx.update(|window, cx| window.has_active_dialog(cx)));
+    assert!(cx.update(|window, cx| window.has_active_dialog(cx)));
+    assert!(scene.exists());
+    keys(cx, "enter");
     assert!(!scene.exists());
     keys(cx, "ctrl-z");
     workspace.read_with(cx, |ws, _| assert_eq!(ws.binder_undo.len(), 1, "{:?}", ws.notice));
@@ -159,6 +161,8 @@ fn the_undo_button_brings_back_the_scene_with_its_annotations(cx: &mut TestAppCo
     let saved = fs::read(&file).unwrap();
     keys(cx, "ctrl-1");
     keys(cx, "delete");
+    assert_eq!(fs::read(&file).unwrap(), saved);
+    keys(cx, "enter");
     assert!(!file.exists());
     let button = cx.debug_bounds("undo-binder").unwrap();
     cx.simulate_click(button.center(), gpui::Modifiers::none());
@@ -174,7 +178,10 @@ fn an_ignored_scene_cannot_be_deleted_without_a_snapshot(cx: &mut TestAppContext
     fs::write(root.join(".gitignore"), format!("{SCENE}\n")).unwrap();
     cx.simulate_input("This must survive.");
     keys(cx, "ctrl-1");
-    keys(cx, "delete");
+    keys(cx, "delete enter");
     assert!(fs::read_to_string(root.join(SCENE)).unwrap().contains("This must survive.</p>"));
-    assert!(ws.read_with(cx, |ws, _| ws.binder_undo.is_empty()));
+    ws.read_with(cx, |ws, _| {
+        assert!(ws.binder_undo.is_empty());
+        assert!(ws.notice.as_deref().unwrap().contains("snapshot"));
+    });
 }

@@ -10,11 +10,11 @@ notes** copies the passage immediately, leaving the writer free to cut it.
 
 ## Undo in the binder
 
-[Undo](../ui/binder.md#undo) in the status bar and `Ctrl+Z` in the tree
-reverse deletes, moves and group changes, several steps back. A scene
-with saved edits goes immediately. Deleting still asks about edits that
-can't be saved, and still asks for confirmation on other items. Each
-undo checks for conflicts across the whole change before writing.
+[Undo](../ui/binder.md#undo) in the status bar reverses the last deletion,
+move or group change. `Ctrl+Z` in the tree, corkboard or outline reaches
+several steps back. Deleting asks about edits that can't be saved, then
+asks for confirmation even for a single scene. Each undo checks for
+conflicts across the whole change before writing.
 
 ## Today's words
 

@@ -389,7 +389,7 @@ In a Codex entry, **Go to the fields** ({entity_sheet::FocusFields}) moves from 
 
 ### The corkboard, the outline and the reading page
 
-**Corkboard and outline.** The arrow keys move between the cards or the cells (`h` `j` `k` `l` in Helix and Vim), `Home` and `End` go to the ends (`g g`, and `g e` or `G`), and `Page Up` and `Page Down` move by a page (also `Ctrl+U` and `Ctrl+D`). {workspace::MoveItemUp} and {workspace::MoveItemDown} move the selected scene, and `Delete` deletes it, after asking. `Escape` leaves a field, and from the cards or the rows goes to the binder.
+**Corkboard and outline.** The arrow keys move between the cards or the cells (`h` `j` `k` `l` in Helix and Vim), `Home` and `End` go to the ends (`g g`, and `g e` or `G`), and `Page Up` and `Page Down` move by a page (also `Ctrl+U` and `Ctrl+D`). {workspace::MoveItemUp} and {workspace::MoveItemDown} move the selected scene, and `Delete` deletes it, after asking. {workspace::UndoBinder} undoes the last binder change. In a text field it undoes typing. `Escape` leaves a field, and from the cards or the rows goes to the binder.
 
 **Reading.** The same keys scroll, and in the Standard keymap so does `Space`.
 

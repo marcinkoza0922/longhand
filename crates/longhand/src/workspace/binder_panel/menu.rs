@@ -86,7 +86,7 @@ fn row_menu(menu: RowMenu, row: &SharedString, levels: &Levels, empty_types: boo
             .menu("Change template…", Box::new(ChangeTemplate))
             .menu("Merge with next scene…", Box::new(MergeWithNextScene))
             .separator()
-            .menu("Delete", Box::new(DeleteItem)),
+            .menu("Delete…", Box::new(DeleteItem)),
         Some(BinderRef::Section(id)) => {
             let menu = manuscript_menu(menu, levels);
             let menu = if chapters.contains(&id) { menu.menu("Change template…", Box::new(ChangeTemplate)) } else { menu };

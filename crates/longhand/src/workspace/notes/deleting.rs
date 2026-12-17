@@ -30,7 +30,7 @@ impl Workspace {
             });
             return;
         }
-        let kept = "A snapshot is committed first, so it stays in the project's history and can be restored.";
+        let kept = "Longhand saves a snapshot in project history first.";
         let description = if folder {
             let notes = self.project.notes().filter(|(note, _)| note.is_in(&path)).count();
             match files.len() {
@@ -40,19 +40,8 @@ impl Workspace {
         } else {
             format!("Its file is removed from the project folder. {kept}")
         };
-        let this = cx.entity().downgrade();
-        window.open_alert_dialog(cx, move |alert, _, _| {
-            let (this, path) = (this.clone(), path.clone());
-            alert
-                .confirm()
-                .title(format!("Delete the {what} “{name}”?"))
-                .description(description.clone())
-                .ok_text("Delete")
-                .on_ok(move |_, _, cx| {
-                    this.update(cx, |this, cx| this.delete_note(&path, cx)).ok(); // gone with its window
-                    true
-                })
-        });
+        let title = format!("Delete the {what} “{name}”?");
+        Self::confirm_delete(title, &description, window, cx, move |ws, _, cx| ws.delete_note(&path, cx));
     }
 
     /// The files that deleting `path` takes away, and those of them that

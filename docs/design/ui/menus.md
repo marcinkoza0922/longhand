@@ -59,14 +59,14 @@ Research… · Export ▸ Manuscript… (`Ctrl+Shift+X`), Project Archive… ·
 Settings… (`Ctrl+,`) *(new)*, Novel Settings… (`Ctrl+K ,`) *(new)* · Quit
 (`Ctrl+Q`).
 
-**Edit.** Undo, Redo, Undo Binder Change (`Ctrl+Z` in the tree), Cut, Copy,
+**Edit.** Undo, Redo, Undo Binder Change (`Ctrl+Z` in the tree, corkboard or outline), Cut, Copy,
 Paste, Select All, Quick Note… (`Ctrl+Shift+J`), Next Time ▸ Leave a
 Reminder… (`Ctrl+K J`), Jump to Reminder, Dismiss Reminder · Send Selection to Notes ·
 Find (`Ctrl+F`), Find in Project (`Ctrl+Shift+F`) *(new)*,
 Replace in Project *(new)* · Rename (`F2`),
 Change ID (`Shift+F2`), Move to… (`Ctrl+Shift+M`), Split Scene Here, Merge
 with Next Scene…, Note
-Template…, Move Note to Codex…, Move Entry to Notes…, Delete.
+Template…, Move Note to Codex…, Move Entry to Notes…, Delete…
 
 **Format.** Bold (`Ctrl+B`), Italic (`Ctrl+I`), Quote (`Ctrl+Alt+Q`), Scene
 Break (`Ctrl+Shift+Enter`) · Comment (`Ctrl+Alt+M`), Suggestion

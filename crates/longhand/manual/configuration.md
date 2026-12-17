@@ -241,6 +241,7 @@ id = "letter"
 name = "Letter"
 heading = "custom"
 custom = "{pov} · {number}"
+number_style = "roman"
 first_scene = "emma"
 
 [[templates.scenes]]
@@ -249,6 +250,10 @@ name = "Emma"
 marker = "◆ ◆ ◆"
 pov = "emma"
 ```
+
+On a chapter template, `number_style = "roman"` uses I, II, III and so on
+through 3999 for heading numbers and new binder titles. Larger numbers
+use digits. Leave it out or set it to `"decimal"` for digits throughout.
 
 Each list in `[templates.offer]` or `[manuscript.books.open-water.templates]`
 is called `chapters` or `scenes`. Put the default ID first. An omitted list

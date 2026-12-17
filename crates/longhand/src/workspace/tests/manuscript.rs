@@ -301,11 +301,37 @@ fn the_inspector_and_the_views_show_the_same(cx: &mut TestAppContext) {
 fn deleting_a_card_selects_the_next(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.keys("ctrl-alt-v c right delete");
+    assert_eq!(novel.order(), ["untitled-scene", "harbour", "storm"]);
+    novel.keys("enter");
     assert_eq!(novel.order(), ["untitled-scene", "storm"]);
     assert_eq!(novel.selected(), Some(scene("storm")));
     novel.click("undo-binder");
     assert_eq!(novel.order(), ["untitled-scene", "harbour", "storm"]);
     assert_eq!(novel.selected(), Some(scene("harbour")));
+}
+
+#[gpui::test]
+fn planning_views_confirm_and_undo_with_the_keyboard(cx: &mut TestAppContext) {
+    use gpui_kit::component::WindowExt as _;
+
+    let mut novel = setup(cx);
+    let original = novel.order();
+    for keys in ["ctrl-alt-v c right", "ctrl-alt-v o home down"] {
+        novel.keys(keys);
+        assert_eq!(novel.selected(), Some(scene("harbour")));
+        novel.keys("delete");
+        assert!(novel.cx.update(|w, cx| w.has_active_dialog(cx)), "{keys}");
+        novel.keys("escape");
+        assert_eq!(novel.order(), original);
+        assert_eq!(novel.selected(), Some(scene("harbour")));
+        novel.keys("delete");
+        assert!(novel.cx.update(|w, cx| w.has_active_dialog(cx)), "{keys} after cancelling");
+        novel.keys("enter");
+        assert_eq!(novel.order(), ["untitled-scene", "storm"], "{keys}");
+        novel.keys("ctrl-z");
+        assert_eq!(novel.order(), original);
+        assert_eq!(novel.selected(), Some(scene("harbour")));
+    }
 }
 
 #[gpui::test]

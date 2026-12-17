@@ -177,7 +177,7 @@ fn word_number_ends(text: &[char], pos: usize) -> Vec<usize> {
 /// The value of a Roman numeral from 1 to 399, written the usual way
 /// ("xii", not "iiiiiiiiiiii"). Larger ones (with `d` or `m`) are left out:
 /// chapters don't run that high, and words like "mix" or "dim" would match.
-fn roman_value(s: &[char]) -> Option<u32> {
+fn roman_value(s: &[char]) -> Option<usize> {
     let digit = |c: char| match c {
         'i' => Some(1),
         'v' => Some(5),
@@ -195,21 +195,9 @@ fn roman_value(s: &[char]) -> Option<u32> {
             total += i64::from(v);
         }
     }
-    let total = u32::try_from(total).ok().filter(|t| (1..400).contains(t))?;
-    (to_roman(total).chars().eq(s.iter().copied())).then_some(total)
-}
-
-fn to_roman(mut n: u32) -> String {
-    const TABLE: &[(u32, &str)] =
-        &[(100, "c"), (90, "xc"), (50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i")];
-    let mut out = String::new();
-    for &(value, s) in TABLE {
-        while n >= value {
-            out.push_str(s);
-            n -= value;
-        }
-    }
-    out
+    let total = usize::try_from(total).ok().filter(|t| (1..400).contains(t))?;
+    let numeral = crate::text::roman(total)?;
+    numeral.chars().eq(s.iter().map(char::to_ascii_uppercase)).then_some(total)
 }
 
 #[cfg(test)]

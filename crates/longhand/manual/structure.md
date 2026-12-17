@@ -3,7 +3,7 @@
 The manuscript is scenes in chapters, and chapters, if you like, in parts. You build and rearrange it in the binder, the panel on the left, and see the details of whatever is open in the inspector, the panel on the right. To see the whole novel at once, as cards or a table, open the [corkboard or the outline](planning.md).
 
 ## Chapters and scenes
-<!-- keywords: outline, reorder, sections -->
+<!-- keywords: outline, reorder, sections, delete, restore, undo -->
 
 | To | Use |
 |---|---|
@@ -29,9 +29,9 @@ A new scene opens ready to type in. You can leave the title blank. After a save,
 
 **IDs.** Every scene, chapter and part has an ID, such as `dockside`, made from its first title. The ID is the scene's file name and is how everything else refers to it, so renaming a scene keeps its ID. **Change ID…** renames the file and updates every reference to the scene in the project. IDs are lowercase letters, digits and hyphens.
 
-**Deleting.** Longhand commits a snapshot before deleting a scene, then deletes it immediately. If edits can't be saved, Longhand asks about them first. Other deletions still ask for confirmation. Deleting a chapter moves its scenes to **Unplaced scenes**. Deleting a part keeps its chapters in their place in the order.
+**Deleting.** Longhand asks you to confirm each deletion. Press `Escape` to cancel. If edits can't be saved, Longhand asks about them first. When you confirm, Longhand saves a snapshot in [History](files.md#history) before removing anything. Deleting a chapter moves its scenes to **Unplaced scenes**. Deleting a part keeps its chapters in their place in the order.
 
-**Undoing a binder change.** After a deletion, a move or a change of group, click **Undo** in the status bar. With the binder tree focused, press {workspace::UndoBinder} repeatedly to go further back. **Edit → Undo Binder Change** works from the page too. Each undo makes its own [commit](files.md#version-control). If a file it would restore has changed or its name is taken, Longhand leaves the change in place and tells you why. Closing the project clears the list of undo steps.
+**Undoing a binder change.** After a deletion, a move or a change of group, click **Undo** in the status bar. A deleted scene returns to its place with its annotations. In the binder tree, corkboard or outline, press {workspace::UndoBinder} repeatedly to go further back. **Edit → Undo Binder Change** works from the page too. Each undo makes its own [commit](files.md#version-control). If a file it would restore has changed or its name is taken, Longhand leaves the change in place and tells you why. Closing the project clears the undo steps. The snapshot stays in History.
 
 **Unplaced scenes** are scene files that belong to no chapter, such as the scenes of a deleted chapter or a scene file added from outside Longhand. They are listed in their own group in the binder. Use **Move scene, section or note to…**, or **Move item up**, to put one back into the manuscript.
 
@@ -71,7 +71,7 @@ The first save of a field requires **format 8**. Older versions of
 Longhand cannot open the upgraded project.
 
 ## Templates
-<!-- keywords: heading, numbering, divider, ornament, marker, separator, POV -->
+<!-- keywords: heading, numbering, roman numerals, decimal, divider, ornament, marker, separator, POV -->
 
 To call a chapter *The letter* in the binder and print *Emma · 7* above
 the prose, open **Project settings › Templates**. Edit the chapter
@@ -80,6 +80,13 @@ insert `{pov}`, type the separator, then insert `{number}`. The sample
 updates as you type. Choose a [style](writing.md#draft-formatting) for
 the heading if you like. **Both** puts the number above the title.
 **No heading** keeps the chapter and its navigation label.
+
+Under **Chapter numbers**, choose **Decimal** or **Roman**. This sets the
+number in **Number**, **Both** and custom headings with `{number}`. For
+example, choose **Custom**, enter `Chapter {number}` and select **Roman**
+to print *Chapter IV* above the fourth chapter. The choice also sets the
+number in new binder titles, even with **Title** or **No heading**.
+Existing titles stay as you wrote them.
 
 The number follows the chapter’s position in its manuscript, starting
 at 1 in each book. `{title}` uses the binder title. `{pov}` uses the

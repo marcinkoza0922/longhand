@@ -100,6 +100,24 @@ fn a_row_menu_never_previews_its_document(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn deleting_from_a_row_menu_confirms_the_clicked_scene(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup(cx);
+    let file = root.join("manuscript/scenes/a2.html");
+    let at = in_row("scene:a2", 0.5, cx);
+    cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
+    cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());
+    cx.run_until_parked();
+    click("menu-item-Delete…", cx);
+    assert!(file.exists() && cx.debug_bounds("dialog-0").is_some());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(!file.exists());
+    ws.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id(), Some(&slug("a1"))));
+    click("undo-binder", cx);
+    assert!(file.exists());
+}
+
+#[gpui::test]
 fn leaving_an_inspector_draft_with_the_mouse_targets_the_original_scene(cx: &mut TestAppContext) {
     let (_dir, root, _ws, cx) = setup(cx);
     cx.update(|window, _| window.activate_window());

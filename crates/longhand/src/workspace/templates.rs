@@ -28,7 +28,8 @@ impl Workspace {
         then: impl FnOnce(&mut Self, Option<Slug>, &mut Window, &mut Context<Self>) + 'static,
     ) {
         let p = &self.project;
-        let book = near.and_then(|id| p.manuscript_of(id)).map(|s| &s.id);
+        let manuscript = near.and_then(|id| p.manuscript_of(id));
+        let book = manuscript.map(|s| &s.id);
         let choices = p.templates(kind, book);
         if choices.len() == 1 {
             return then(self, None, window, cx);
@@ -41,8 +42,8 @@ impl Workspace {
             range.start = book.and_then(|id| p.structure.section_index(id)).unwrap_or_default();
         }
         let chapter = sections.get(range).and_then(|ss| ss.iter().rfind(|s| p.levels().is_lowest(&s.level)));
-        let title = self.new_section_title(&p.levels().lowest().id, near);
-        let example = Example { project: p, book, chapter, new_title: title.as_deref() };
+        let number = self.new_section_number(&p.levels().lowest().id, manuscript);
+        let example = Example { project: p, book, chapter, new_number: Some(number) };
         let (ids, items): (Vec<_>, Vec<_>) = choices
             .into_iter()
             .enumerate()
@@ -87,7 +88,7 @@ impl Workspace {
             }
         };
         let book = chapter.and_then(|s| p.manuscript_of(&s.id)).map(|b| &b.id);
-        let example = Example { project: p, book, chapter, new_title: None };
+        let example = Example { project: p, book, chapter, new_number: None };
         let default = p.template(kind, book, None);
         let mut choices = p.templates(kind, book);
         if let Some(t) = current.and_then(|key| p.manifest.templates.find(kind, key))
@@ -133,7 +134,8 @@ struct Example<'a> {
     project: &'a Project,
     book: Option<&'a Slug>,
     chapter: Option<&'a Section>,
-    new_title: Option<&'a str>,
+    /// The number in a suggested title may differ from the printed position.
+    new_number: Option<usize>,
 }
 
 impl Example<'_> {
@@ -157,16 +159,17 @@ impl Example<'_> {
         };
         if kind == Kind::Scene {
             let name = p.pov_name(scene.pov.as_ref());
-            return if self.new_title.is_some() && !name.is_empty() { format!("{name} · {marker}") } else { marker };
+            return if self.new_number.is_some() && !name.is_empty() { format!("{name} · {marker}") } else { marker };
         }
-        let number = self.chapter.map_or(1, |s| p.chapter_number(s) + usize::from(self.new_title.is_some()));
-        let (title, pov) = if self.new_title.is_none()
+        let number = self.chapter.map_or(1, |s| p.chapter_number(s) + usize::from(self.new_number.is_some()));
+        let new_title = self.new_number.map(|n| chapter.chapter_title(&p.levels().lowest().name, n));
+        let (title, pov) = if new_title.is_none()
             && let Some(s) = self.chapter
         {
             let first = s.scenes.iter().filter_map(|id| p.scene(id)).find(|file| !file.prose().trim().is_empty());
             (s.title.as_str(), first.and_then(|file| file.meta().pov.as_ref()))
         } else {
-            (self.new_title.unwrap_or_default(), scene.pov.as_ref())
+            (new_title.as_deref().unwrap_or_default(), scene.pov.as_ref())
         };
         let text = chapter.heading_text(number, title, p.pov_name(pov)).replace('\n', " / ");
         let heading = if text.is_empty() { "No heading" } else { &text };

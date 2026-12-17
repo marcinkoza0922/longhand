@@ -3,6 +3,7 @@
 //! in [`super::sections`].
 
 use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::button::ButtonVariant;
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::templates::Kind;
@@ -156,20 +157,44 @@ impl Workspace {
 
     pub(super) fn on_delete(&mut self, _: &DeleteItem, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(item) = self.target(cx).filter(|item| self.can_delete(item)) {
-            // A single scene has an immediate Undo. If edits would have to
-            // be discarded, keep the full confirmation path.
-            if let BinderRef::Scene(id) = &item && self.save_to_delete(&item, cx) {
-                return self.delete_scene(id, cx);
-            }
             self.ask_to_delete(item, window, cx);
         }
+    }
+
+    /// All binder deletions offer the same way back. Keep the target in the
+    /// callback because the selection can change while the dialog is open.
+    pub(super) fn confirm_delete(
+        title: String,
+        description: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        delete: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + Clone + 'static,
+    ) {
+        let this = cx.entity().downgrade();
+        let description = format!("{description} Use Undo in the status bar to restore it.");
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let (this, delete) = (this.clone(), delete.clone());
+            alert
+                .confirm()
+                .title(title.clone())
+                .description(description.clone())
+                .ok_text("Delete")
+                .ok_variant(ButtonVariant::Danger)
+                .on_ok(move |_, window, cx| {
+                    // Return focus immediately so Ctrl+Z works even during
+                    // the dialog's exit animation. Don't close it twice.
+                    window.close_dialog(cx);
+                    this.update(cx, |ws, cx| delete(ws, window, cx)).ok(); // gone with its window
+                    false
+                })
+        });
     }
 
     /// Ask whether to delete `item`, then delete it. If it has edits that
     /// can't be saved, which the history wouldn't have, ask about those first.
     pub(super) fn ask_to_delete(&mut self, item: BinderRef, window: &mut Window, cx: &mut Context<Self>) {
-        let this = cx.entity().downgrade();
         if !self.save_to_delete(&item, cx) {
+            let this = cx.entity().downgrade();
             // Once the dialog that asks has closed: closing it closes
             // whichever is on top.
             let then = move |window: &mut Window, cx: &mut App| {
@@ -181,22 +206,9 @@ impl Workspace {
         }
         match item {
             BinderRef::Scene(id) => {
-                let title = self.project.scene(&id).map(|s| s.meta().title.clone()).unwrap_or_else(|| id.to_string());
-                window.open_alert_dialog(cx, move |alert, _, _| {
-                    let (this, id) = (this.clone(), id.clone());
-                    alert
-                        .confirm()
-                        .title(format!("Delete the scene “{title}”?"))
-                        .description(
-                            "Its file is removed from the project folder. A snapshot is committed first, \
-                             so the scene stays in the project's history and can be restored.",
-                        )
-                        .ok_text("Delete")
-                        .on_ok(move |_, _, cx| {
-                            this.update(cx, |this, cx| this.delete_scene(&id, cx)).ok();
-                            true
-                        })
-                });
+                let title = format!("Delete the scene “{}”?", self.scene_label(&id));
+                let detail = "Longhand saves the scene and its annotations in project history before removing them.";
+                Self::confirm_delete(title, detail, window, cx, move |ws, _, cx| ws.delete_scene(&id, cx));
             }
             BinderRef::Section(id) => self.ask_to_delete_section(id, window, cx),
             BinderRef::Entity(id) => self.delete_entity(id, window, cx),

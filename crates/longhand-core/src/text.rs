@@ -1,5 +1,25 @@
 //! Prose utilities.
 
+/// Conventional Roman numerals for chapter headings and import patterns.
+/// Larger values would need a convention for marking thousands.
+pub(crate) fn roman(mut number: usize) -> Option<String> {
+    if !(1..=3999).contains(&number) {
+        return None;
+    }
+    let mut out = String::new();
+    for (value, letters) in [
+        (1000, "M"), (900, "CM"), (500, "D"), (400, "CD"),
+        (100, "C"), (90, "XC"), (50, "L"), (40, "XL"),
+        (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I"),
+    ] {
+        while number >= value {
+            out.push_str(letters);
+            number -= value;
+        }
+    }
+    Some(out)
+}
+
 /// Count words the way manuscript word counts usually do: whitespace-separated
 /// runs that contain at least one letter or digit. Markdown emphasis markers
 /// and punctuation-only tokens (`***`, `—`) don't count; hyphenated and

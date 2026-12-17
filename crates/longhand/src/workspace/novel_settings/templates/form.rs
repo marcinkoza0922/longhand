@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::editor::draft;
+use longhand_core::templates::NumberStyle;
 
 impl Edit {
     pub(super) fn value(&self, cx: &App) -> Template {
@@ -106,6 +107,31 @@ impl Page {
             .child(div().text_xs().text_color(cx.theme().muted_foreground).child(self.summary(t, kind, p, cx)))
     }
 
+    fn number_style(&self, t: &Template, p: &Project, cx: &Context<Self>) -> Div {
+        let choices = [(NumberStyle::Decimal, "Decimal (1, 2, 3)"), (NumberStyle::Roman, "Roman (I, II, III)")];
+        let example = t.chapter_title(&p.levels().lowest().name, 4);
+        h_flex()
+            .gap_2()
+            .flex_wrap()
+            .text_sm()
+            .child("Chapter numbers")
+            .children(choices.into_iter().map(|(style, label)| {
+                Button::new(label)
+                    .outline()
+                    .xsmall()
+                    .label(label)
+                    .selected(t.number_style == style)
+                    .debug_selector(move || format!("number-style-{style:?}"))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(edit) = &mut this.editing {
+                            edit.draft.number_style = style;
+                        }
+                        cx.notify();
+                    }))
+            }))
+            .child(div().text_xs().text_color(cx.theme().muted_foreground).child(format!("New titles like “{example}”")))
+    }
+
     pub(super) fn form(&self, edit: &Edit, p: &Project, cx: &Context<Self>) -> Div {
         let kind = edit.kind;
         let t = edit.value(cx);
@@ -119,15 +145,20 @@ impl Page {
                 (Heading::Hidden, "No heading"),
             ];
             form = form.child(h_flex().gap_1().flex_wrap().children(options.into_iter().map(|(option, label)| {
-                Button::new(label).outline().xsmall().label(label).selected(option == t.heading).on_click(cx.listener(
-                    move |this, _, _, cx| {
+                Button::new(label)
+                    .outline()
+                    .xsmall()
+                    .label(label)
+                    .selected(option == t.heading)
+                    .debug_selector(move || format!("template-heading-{option:?}"))
+                    .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(edit) = &mut this.editing {
                             edit.draft.heading = option;
                         }
                         cx.notify();
-                    },
-                ))
+                    }))
             })));
+            form = form.child(self.number_style(&t, p, cx));
             if t.heading == Heading::Custom {
                 form = form.child(Input::new(&edit.custom).small()).child(h_flex().gap_1().child("Insert").children(
                     ["{number}", "{title}", "{pov}"].into_iter().map(|key| {
@@ -201,6 +232,7 @@ impl Page {
                 .when(new, |row| {
                     row.child(
                         Button::new("use-only")
+                            .debug_selector(|| "use-only-template".into())
                             .outline()
                             .small()
                             .label("Use only this")

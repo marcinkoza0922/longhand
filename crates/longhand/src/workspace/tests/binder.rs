@@ -36,8 +36,8 @@ fn a_group_or_empty_filter_cannot_delete_the_open_scene(cx: &mut TestAppContext)
 fn a_filtered_undo_offers_to_reveal_the_restored_scene(cx: &mut TestAppContext) {
     use crate::workspace::binder_undo::UndoBinder;
 
-    let (_dir, root, workspace, cx) = setup(cx);
-    cx.simulate_keystrokes("ctrl-1 delete");
+    let (_dir, root, workspace, cx) = super::setup_with_root(cx);
+    cx.simulate_keystrokes("ctrl-1 delete enter");
     cx.run_until_parked();
     assert!(!root.join(super::SCENE).exists());
     cx.simulate_keystrokes("ctrl-1 ctrl-f z z z z z z z z");
