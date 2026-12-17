@@ -51,7 +51,7 @@
   the annotation picker includes them.
 - Accepted and reverted marks are removed from the file, not kept closed
   like comments: a pass can leave hundreds, and git has the history.
-  "Accept all marks of pass…" does a whole pass across the manuscript.
+  "Accept all marks in a pass…" applies across the manuscript.
 - **Keys.** Accept and Revert are the suggestion keys (`Ctrl+Alt+A` and
   `Ctrl+Alt+X`; `leader c a`, `leader c x`) on a mark. `]v`/`[v` (Helix,
   Vim) and `Ctrl+Alt+]`/`Ctrl+Alt+[` go to the next and previous mark. In
@@ -88,7 +88,7 @@ Settled while building it:
   snapshot of the marks it touched, from before and after it; undoing or
   redoing the step restores them. Accepting a mark is an undo step of its
   own (an empty step marker); reverting is an edit that isn't marked and
-  drops the mark in the same step. "Accept all marks of pass…" is one undo
+  drops the mark in the same step. "Accept all marks in a pass…" is one undo
   step in the open scene; other scenes' marks are accepted on disk, which
   undo doesn't reach (the dialog says so).
 - **Hidden marks** are still made while a pass is active; hiding only stops

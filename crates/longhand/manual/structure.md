@@ -13,7 +13,7 @@ The manuscript is scenes in chapters, and chapters, if you like, in parts. You b
 | Rename the selected scene, chapter or part | **Rename…** ({workspace::RenameItem}) |
 | Change its ID | **Change ID…** ({workspace::ChangeItemId}) |
 | Move it earlier or later | **Move item up** ({workspace::MoveItemUp}) and **Move item down** ({workspace::MoveItemDown}) |
-| Move a scene to another chapter, or a chapter to another part | **Move scene, section or note to…** ({workspace::MoveTo}): pick where; it goes to the end there |
+| Move a scene to another chapter, or a chapter to another part | Choose **Move to…** ({workspace::MoveTo}) and select a destination. The item goes at the end. |
 | Make two scenes of one, or one of two | **Split scene here** ({workspace::SplitScene}) and **Merge with next scene…** ({workspace::MergeWithNextScene}); see [Splitting and merging scenes](planning.md#splitting-and-merging-scenes) |
 | Delete the selected scene, chapter or part | **Delete…** ({workspace::DeleteItem}) |
 
@@ -33,7 +33,7 @@ A new scene opens ready to type in. You can leave the title blank. After a save,
 
 **Undoing a binder change.** After a deletion, a move or a change of group, click **Undo** in the status bar. A deleted scene returns to its place with its annotations. In the binder tree, corkboard or outline, press {workspace::UndoBinder} repeatedly to go further back. **Edit → Undo Binder Change** works from the page too. Each undo makes its own [commit](files.md#version-control). If a file it would restore has changed or its name is taken, Longhand leaves the change in place and tells you why. Closing the project clears the undo steps. The snapshot stays in History.
 
-**Unplaced scenes** are scene files that belong to no chapter, such as the scenes of a deleted chapter or a scene file added from outside Longhand. They are listed in their own group in the binder. Use **Move scene, section or note to…**, or **Move item up**, to put one back into the manuscript.
+**Unplaced scenes** belong to no chapter. Deleting a chapter or adding a scene file outside Longhand can leave scenes in this binder group. Use **Move to…** or **Move item up** to put a scene back in the manuscript.
 
 The order of parts, chapters and scenes is kept in one file, `manuscript/structure.toml`, never in file names, so reordering changes only that file. See [Files and version control](files.md#the-manuscripts-structure).
 

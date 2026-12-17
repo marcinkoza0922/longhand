@@ -136,16 +136,16 @@ fn overrides_offer_the_writers_setting_first(cx: &mut TestAppContext) {
     cx.update(|_, cx| cx.global_mut::<crate::config::Config>().startup.open = StartupOpen::Progress);
     let view = open(&workspace, cx);
     let startup = setting("startup.open");
-    view.read_with(cx, |view, cx| assert_eq!(view.label(startup, None, cx), "Use my setting (Progress)"));
+    view.read_with(cx, |view, cx| assert_eq!(view.label(startup, None, cx), "My default (Progress)"));
 
     write(&view, "startup.open", Some("timeline".into()), cx);
     workspace.read_with(cx, |ws, _| assert_eq!(ws.project.manifest.startup.open, Some(StartupOpen::Timeline)));
     let mine = ProjectConfigSource { workspace: workspace.downgrade() };
     let note = cx.update(|_, cx| mine.overridden("startup.open", cx));
-    assert_eq!(note.as_deref(), Some("This novel uses The timeline"));
+    assert_eq!(note.as_deref(), Some("This novel uses Timeline"));
     assert_eq!(cx.update(|_, cx| mine.overridden("prose.size", cx)), None);
 
-    // "Use my setting" takes the key out.
+    // "My default" takes the key out.
     write(&view, "startup.open", None, cx);
     assert!(!manifest_text(&root).contains("open ="), "{}", manifest_text(&root));
     assert_eq!(cx.update(|_, cx| mine.overridden("startup.open", cx)), None);

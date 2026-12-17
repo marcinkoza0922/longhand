@@ -132,11 +132,11 @@ impl Workspace {
         };
         let when = full_time(commit.time);
         let title = format!("Restore {} to {when}?", doc.label);
-        let description = "What it is now is committed first, so you can come back to it in History.".to_owned();
+        let description = "Longhand saves the current version in History before restoring.";
         let this = cx.entity().downgrade();
         window.open_alert_dialog(cx, move |alert, _, _| {
             let (this, commit, doc, when) = (this.clone(), commit.id.clone(), doc.clone(), when.clone());
-            alert.confirm().title(title.clone()).description(description.clone()).ok_text("Restore").on_ok(
+            alert.confirm().title(title.clone()).description(description).ok_text("Restore").on_ok(
                 move |_, window, cx| {
                     this.update(cx, |this, cx| this.restore_version(&commit, &doc, &when, window, cx)).ok();
                     true

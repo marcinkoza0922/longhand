@@ -52,9 +52,12 @@ impl SettingsView {
                     "YYYY-MM-DD".into()
                 } else if setting.scope == Scope::Config && setting.default == Lit::Absent {
                     "Auto".into()
+                } else if let Some(value) = self.source.inherited(setting.key, cx) {
+                    format!("Yours: {value}").into()
+                } else if setting.default == Lit::Absent {
+                    "Optional".into()
                 } else {
-                    // A number left empty: the writer's own value, if it overrides one.
-                    self.source.inherited(setting.key, cx).map(|v| format!("Yours: {v}").into()).unwrap_or_default()
+                    SharedString::default()
                 };
                 let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder).default_value(text.to_owned()));
                 let subscription = cx.subscribe_in(&input, window, move |this, _, event, window, cx| on_event(this, event, window, cx));
@@ -170,7 +173,7 @@ impl SettingsView {
     }
 
     /// What a dropdown says for `value`: its value's label, the writer's
-    /// own value beside "Use my setting", an option's label.
+    /// own value beside "My default", an option's label.
     pub fn label(&self, setting: &Setting, value: Option<&toml::Value>, cx: &App) -> String {
         match (&setting.control, value) {
             (Control::Choice(choices), value) => match choices.iter().find(|c| c.value.is(value)) {
@@ -185,7 +188,7 @@ impl SettingsView {
         }
     }
 
-    /// A choice's label; "Use my setting (Where you left off)" for no value
+    /// A choice's label; "My default (Resume)" for no value
     /// where that is the writer's own setting.
     pub(super) fn choice_label(&self, setting: &Setting, label: &str, value: Lit, cx: &App) -> String {
         match (value, self.source.inherited(setting.key, cx)) {

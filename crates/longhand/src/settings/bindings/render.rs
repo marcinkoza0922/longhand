@@ -101,14 +101,17 @@ impl KeyBindingsView {
                         Button::new("bindings-reset-all-confirm")
                             .small()
                             .danger()
-                            .label(format!("Reset {changed} changed"))
+                            .label(match changed {
+                                1 => "Reset 1 command".to_owned(),
+                                n => format!("Reset {n} commands"),
+                            })
                             .tooltip(format!(
-                                "Remove your bindings for the {} keymap, and those for every keymap, from keymap.toml",
+                                "Remove custom bindings for {} and bindings shared by all keymaps",
                                 preset_name(self.preset)
                             ))
                             .on_click(cx.listener(|this, _, _, cx| this.reset_all(cx))),
                     )
-                    .child(Button::new("bindings-reset-all-cancel").small().ghost().label("Keep them").on_click(
+                    .child(Button::new("bindings-reset-all-cancel").small().ghost().label("Cancel").on_click(
                         cx.listener(|this, _, _, cx| {
                             this.confirm_reset_all = false;
                             cx.notify();
@@ -120,7 +123,7 @@ impl KeyBindingsView {
                     .small()
                     .ghost()
                     .label("Reset all")
-                    .tooltip(format!("Put every key of the {} keymap back as it was", preset_name(self.preset)))
+                    .tooltip(format!("Reset {} and shared bindings to their defaults", preset_name(self.preset)))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.confirm_reset_all = true;
                         cx.notify();
@@ -141,7 +144,7 @@ impl KeyBindingsView {
                             .small()
                             .label(preset_label)
                             .dropdown_caret(true)
-                            .tooltip("The keymap whose keys you change here")
+                            .tooltip("Choose a keymap to edit")
                             .on_click(cx.listener(|this, _, window, cx| this.open_presets(window, cx))),
                     )
                     .child(div().flex_1().key_context(FILTER_CONTEXT).child(Input::new(&self.filter).small().cleanable(true)))
@@ -174,9 +177,9 @@ impl KeyBindingsView {
                     .text_xs()
                     .text_color(theme.muted_foreground)
                     .child(match changed {
-                        0 => "No keys changed.".to_owned(),
-                        1 => "1 command's keys changed.".to_owned(),
-                        n => format!("{n} commands' keys changed."),
+                        0 => "No custom bindings.".to_owned(),
+                        1 => "1 command customized.".to_owned(),
+                        n => format!("{n} commands customized."),
                     })
                     .child(
                         div()
@@ -404,7 +407,7 @@ impl KeyBindingsView {
                                     .xsmall()
                                     .icon(IconName::RotateCcw)
                                     .label("Reset")
-                                    .tooltip("Put this command's keys back as the keymap has them")
+                                    .tooltip("Restore this command's default bindings")
                                     .on_click(cx.listener(move |this, _, _, cx| this.reset(name, cx))),
                             )
                         }),

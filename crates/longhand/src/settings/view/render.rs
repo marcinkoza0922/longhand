@@ -198,7 +198,9 @@ impl SettingsView {
                             .min_w_0()
                             .gap_0p5()
                             .child(title)
-                            .child(div().text_sm().text_color(muted).child(setting.description))
+                            .when(!setting.description.is_empty(), |column| {
+                                column.child(div().text_sm().text_color(muted).child(setting.description))
+                            })
                             .children(overridden)
                             .children(error.map(|e| div().text_sm().text_color(theme.danger).child(e)))
                             .children(manual),

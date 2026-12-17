@@ -246,8 +246,10 @@ visible. You can still toggle Clean page while writing. Leaving focus mode
 restores the current layout's Clean page choice. If you switch layouts
 while in focus mode, the new layout's panels appear when you leave it.
 
-Text outside the paragraph you're writing in is dimmed. You can adjust
-focus mode in `config.toml`.
+By default, focus mode dims text outside the current paragraph.
+In **Settings › Editor › Undimmed text**, choose **The sentence** for a
+narrower focus or **All text** to turn off dimming. You can also edit
+`config.toml`.
 
 ```toml
 [focus]

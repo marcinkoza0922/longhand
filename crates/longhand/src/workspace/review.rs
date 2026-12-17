@@ -227,7 +227,7 @@ impl Workspace {
             ReviewItem::Proposal(p) if p.planning && p.target.is_none() => self.plan_selection(&p.id,window,cx),
             ReviewItem::Proposal(proposal) => match &proposal.target {
                 Some(target) => self.open_item(target.clone(), false, window, cx),
-                None => self.report("What this proposal changes no longer exists.".into(), cx),
+                None => self.report("The original was deleted.".into(), cx),
             },
             // Like a proposal: the keyboard stays in Review, to step on.
             ReviewItem::Stale(stale) => match &stale.target {
@@ -252,20 +252,17 @@ impl Workspace {
         }
         match self.project.proposal_state(&proposal) {
             ProposalState::TargetMissing => {
-                self.report("What this proposal changes no longer exists; reject it instead.".into(), cx)
+                self.report("The original was deleted. You can only reject this proposal.".into(), cx)
             }
             ProposalState::Current => self.finish_accept(&id, &target, window, cx),
             ProposalState::TargetChanged => {
                 let name = self.title_of(&target).unwrap_or_else(|| target.id().to_string());
                 let history = if self.vcs.is_some() {
-                    "The current version is committed first, so it stays in the project's history."
+                    "Longhand saves the current version in History first."
                 } else {
-                    "This project isn't under version control, so they can't be restored."
+                    "This project has no version history. You cannot recover those edits."
                 };
-                let description = format!(
-                    "Accepting replaces it with the proposed version, so changes made to it since the \
-                     proposal are lost. {history}"
-                );
+                let description = format!("Accepting this proposal replaces any edits made since it was submitted. {history}");
                 let this = cx.entity().downgrade();
                 window.open_alert_dialog(cx, move |alert, _, _| {
                     let (this, id, target) = (this.clone(), id.clone(), target.clone());
@@ -273,7 +270,7 @@ impl Workspace {
                         .confirm()
                         .title(format!("“{name}” changed since this was proposed"))
                         .description(description.clone())
-                        .ok_text("Accept anyway")
+                        .ok_text("Replace current version")
                         .on_ok(move |_, window, cx| {
                             this.update(cx, |this, cx| this.finish_accept(&id, &target, window, cx)).ok();
                             true

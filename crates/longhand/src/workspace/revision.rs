@@ -190,7 +190,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         self.pick_pass(
-            "Accept all marks of pass…",
+            "Accept all marks in a pass…",
             |this, id, window, cx| this.confirm_accept_pass(id, window, cx),
             window,
             cx,
@@ -215,14 +215,16 @@ impl Workspace {
         if n == 0 {
             return self.report(format!("“{name}” has no marks to accept.").into(), cx);
         }
-        let title = format!("Accept all {n} mark{} of “{name}”?", if n == 1 { "" } else { "s" });
-        let description = "The text stays as it is now and the marks go, in every scene. Only the open \
-                           scene's can be undone."
-            .to_owned();
+        let title = match n {
+            1 => format!("Accept the mark in “{name}”?"),
+            _ => format!("Accept all {n} marks in “{name}”?"),
+        };
+        let description = "This removes the pass’s marks from all scenes without changing the text. \
+                           Undo works only in the open scene.";
         let this = cx.entity().downgrade();
         window.open_alert_dialog(cx, move |alert, _, _| {
             let (this, pass) = (this.clone(), pass.clone());
-            alert.confirm().title(title.clone()).description(description.clone()).ok_text("Accept all").on_ok(
+            alert.confirm().title(title.clone()).description(description).ok_text("Accept all").on_ok(
                 move |_, _, cx| {
                     this.update(cx, |this, cx| this.accept_pass(&pass, cx)).ok();
                     true
@@ -265,7 +267,7 @@ impl Workspace {
                 let name = this.project.revision_pass(&id).map(|p| p.name.clone()).unwrap_or_default();
                 this.prompt(
                     "Rename revision pass",
-                    "Its marks keep pointing at it.",
+                    "Existing marks stay with this pass.",
                     name,
                     "Rename",
                     move |this, name, _, cx| {
@@ -343,9 +345,9 @@ impl Workspace {
                 let name = this.project.revision_pass(&id).map_or(id.clone(), |p| p.name.clone());
                 let n = this.mark_count(&id, cx);
                 let description = match n {
-                    0 => "It has no marks.".to_owned(),
-                    1 => "Its mark is accepted: the text stays as it is now.".to_owned(),
-                    n => format!("Its {n} marks are accepted: the text stays as it is now."),
+                    0 => "This pass has no marks.".to_owned(),
+                    1 => "This removes the mark and keeps the text.".to_owned(),
+                    n => format!("This removes all {n} marks and keeps the text."),
                 };
                 let entity = cx.entity().downgrade();
                 window.open_alert_dialog(cx, move |alert, _, _| {
@@ -354,7 +356,7 @@ impl Workspace {
                         .confirm()
                         .title(format!("Delete the revision pass “{name}”?"))
                         .description(description.clone())
-                        .ok_text("Delete")
+                        .ok_text("Delete pass")
                         .ok_variant(ButtonVariant::Danger)
                         .on_ok(move |_, _, cx| {
                             entity.update(cx, |this, cx| this.delete_pass(&id, cx)).ok();

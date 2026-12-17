@@ -172,7 +172,7 @@ fn row_menu(
             .menu("Threads", Box::new(OpenThreads))
             .menu("Findings", Box::new(OpenFindings))
             .menu("Progress", Box::new(OpenProgress))
-            .menu("Open Story Tools view…", Box::new(OpenStoryView))
+            .menu("Choose story view…", Box::new(OpenStoryView))
             .separator()
             .menu("Set session goal…", Box::new(SetSessionGoal)),
         _ if *row == binder::EVENTS.id() => menu.menu("New event…", Box::new(NewEvent)),

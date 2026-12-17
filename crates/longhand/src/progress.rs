@@ -154,7 +154,7 @@ pub enum GoalField {
 impl GoalField {
     pub const ALL: [GoalField; 4] = [Self::Words, Self::Deadline, Self::Daily, Self::Session];
 
-    fn label(self) -> &'static str {
+    pub(crate) const fn label(self) -> &'static str {
         match self {
             Self::Words => "Manuscript target",
             Self::Deadline => "Deadline",
@@ -170,12 +170,12 @@ impl GoalField {
         }
     }
 
-    fn hint(self) -> &'static str {
+    pub(crate) const fn hint(self) -> &'static str {
         match self {
-            Self::Words => "Words in the finished manuscript.",
-            Self::Deadline => "The day it should be done, for the words a day needed.",
-            Self::Daily => "Words a day; the streak counts days that meet it.",
-            Self::Session => "The goal a new writing session starts with (Set session goal… changes one).",
+            Self::Words => "Total words you aim to write.",
+            Self::Deadline => "Used to calculate how many words you need to write each day.",
+            Self::Daily => "Reach this word count to extend your writing streak.",
+            Self::Session => "Default word goal for each new writing session.",
         }
     }
 

@@ -41,8 +41,8 @@ remember different panels, marks, line length and spacing for each novel.
   In milestone 5 the bottom panel has two tabs. **Review** lists open
   proposals (author, record, note; the diff below the selected one; Accept,
   Reject), then open suggestions and comments not written by the writer,
-  across all scenes in reading order (activating one opens the scene at it,
-  where Apply and Reject work as in the editor, with undo). **Spelling and
+  across all scenes in reading order. Opening the passage offers Reply and
+  Resolve for comments, Apply and Reject for suggestions. **Spelling and
   grammar** lists the open scene's diagnostics; activating one moves the cursor
   there. The status bar counts open proposals. Milestone 9 adds a third
   tab, **History** ([Version control in the app](../version-control/milestone-9.md#history)),
@@ -95,9 +95,10 @@ behind **More** (milestone 19).
 
 ## Empty places
 
-Wherever nothing is listed yet, the place says what it is for (milestone 20):
-a sentence or two, one or two buttons that do the first thing, and **Learn
-more**, which opens its section of the manual. It names no files.
+An empty view gives the next useful step or says what is missing. Keep
+the message to a sentence or two and let the heading supply the context.
+Offer up to two relevant actions and **Learn more**, which opens the
+manual. Keep filenames out of these messages.
 
 - It is one component, `crates/longhand/src/empty_state.rs`, with every
   text in one table. The story views, the bottom panel's tabs, the
@@ -105,8 +106,8 @@ more**, which opens its section of the manual. It names no files.
   open use it, at three sizes.
 - A button runs a command, so its tooltip teaches the key. A place the
   writer can't fill (Review, which agents do) has only the link.
-- **The timeline** shows its own above the Undated list while nothing is
-  dated, since a new novel always has an undated scene.
+- **The timeline** shows guidance above the Undated list while nothing is
+  dated. It points to **Time** in the inspector and **More** if the field is hidden.
 - Tests check that each button names a command and each link a section.
 
 ## One word per thing
@@ -122,8 +123,8 @@ The app, its messages and the manual say (milestone 19):
 | Spelling and grammar | Diagnostics |
 
 - **Style sheet** is the writer's [editorial document](../improvements/editorial-guidelines.md) for spellings and conventions. An item in the Codex is still an entry.
-- What can be any of them is named by what happens to it ("What this
-  proposal changes no longer exists"), or all are listed.
+- For several possible kinds, use a name that fits the action (“The
+  original was deleted” in a proposal) or list the kinds.
 - The old words are search keywords in the palette and the manual, so "new
   entity" still finds **New entry…**, and `:entity` still runs it.
 - Command names (`workspace::NewEntity`), key contexts (`EntitySheet`), files

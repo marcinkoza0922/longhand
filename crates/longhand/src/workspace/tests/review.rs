@@ -315,7 +315,7 @@ fn a_proposal_for_a_deleted_record_can_only_be_rejected(cx: &mut TestAppContext)
     assert_eq!(p.record, "mara-voss");
     run(cx, "ctrl-alt-a");
     assert!(root.join(Proposal::file_path("p-1a2b")).exists());
-    assert!(notice(&workspace, cx).unwrap().contains("reject it instead"));
+    assert!(notice(&workspace, cx).unwrap().contains("only reject"));
     run(cx, "ctrl-alt-x");
     assert!(!root.join(Proposal::file_path("p-1a2b")).exists());
 }
@@ -327,12 +327,16 @@ fn activating_a_note_opens_its_scene_at_it(cx: &mut TestAppContext) {
     run(cx, "ctrl-shift-r down down down");
     let Some(ReviewItem::Note(n)) = selected(&workspace, cx) else { panic!() };
     assert_eq!((n.scene.as_str(), n.id.as_str(), n.quote.as_str()), ("harbour", "c2", "Nobody waited"));
+    assert!(n.hint().contains("comment") && !n.hint().contains("Reject"));
     run(cx, "enter");
     assert_eq!(workspace.read_with(cx, |ws, _| ws.open_scene_id().cloned()), Some(slug("harbour")));
     assert_eq!(cursor(&workspace, cx), (18, true), "at the note, with the keyboard in the editor");
 
     // Applying a suggestion in the editor (with undo) takes it off the list.
-    run(cx, "ctrl-4 up enter");
+    run(cx, "ctrl-4 up");
+    let Some(ReviewItem::Note(n)) = selected(&workspace, cx) else { panic!() };
+    assert!(n.hint().contains("suggestion") && n.hint().contains("Apply or Reject"));
+    run(cx, "enter");
     assert_eq!(cursor(&workspace, cx), (0, true));
     run(cx, "ctrl-alt-a");
     let text = workspace.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap().read(cx).text(cx));

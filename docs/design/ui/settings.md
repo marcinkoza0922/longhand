@@ -22,9 +22,9 @@ of the two, and that is how the app presents them.
 - **Layout**: the search field on top; on the left, the list of pages; on
   the right, the selected page's settings in groups. The title is
   "Settings".
-- **A setting** is a row: its name, a sentence saying what it does, a link
-  to the manual section that explains it, and its control (switch, select,
-  number, text, list). A setting that differs from its default is marked,
+- **A setting** has a name, a control and a manual link. Include a short
+  description when it adds information beyond the label and control.
+  A setting that differs from its default is marked,
   with a reset button that removes it from the file. A row's tooltip names
   the file and key (`config.toml: prose.size`), for writers who keep their
   config by hand.
@@ -93,7 +93,7 @@ Both places, their search and the reset buttons are built from it.
   picker does) · Prose font (Source Serif 4 by default, then The system's
   serif and installed families), Size, Line height, Line length (`measure`), Paragraph spacing.
 - **Editor**: Autocorrect, Typewriter scrolling · Focus mode: Fullscreen,
-  Clean page in focus mode (`clean_page`), What stays bright (`dim`: paragraph, sentence, nothing), Line length in
+  Clean page in focus mode (`clean_page`), Undimmed text (`dim` controls paragraph, sentence or all text), Line length in
   focus mode (`measure`). Both line length fields show Auto when blank.
   Clearing either field restores [automatic width](page-and-panels.md#the-page).
 - **Keyboard**: Keymap (Standard, Helix, Vim), Leader key (a key field:
@@ -101,14 +101,11 @@ Both places, their search and the reset buttons are built from it.
 - **Key bindings** (milestone 12): every command and its keys, to change;
   a page of its own, not built from the registry
   ([Keymaps](keymaps.md#the-key-binding-editor-milestone-12)).
-- **Startup**: What opens with a project (`[startup] open`: last position,
-  Progress, the timeline, findings, nothing; and since milestone 21 the
-  corkboard and the outline). Already designed ([UI](README.md#startup)) but never built;
-  this milestone builds it, with the per-novel override in Novel settings
-  (`[startup] open` in `longhand.toml`, read today; its control comes with
-  Novel settings). And When Longhand starts (`[startup] launch`: show the
-  welcome screen, the default, or open the last project), for starting
-  without a project to open.
+- **Startup** has two settings. **Startup view** (`[startup] open`) offers
+  Resume, Progress, Timeline, Findings, Corkboard, Outline or Nothing.
+  [Project settings](novel-settings.md) can override the choice.
+  **When Longhand starts** (`[startup] launch`) offers Welcome screen
+  (the default) or Last project when [starting without a project](README.md#startup).
 - **Export**: Legal name, Contact lines (a list), Page size (Letter, A4,
   from the locale), Font (Times, Courier).
 - **Images**: what to do with images added to research (format, quality,

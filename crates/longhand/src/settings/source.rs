@@ -82,7 +82,7 @@ pub trait SettingsSource {
     }
 
     /// Where no value for `key` means the writer's own setting, what that
-    /// is ("Where you left off"), to say beside "Use my setting".
+    /// is ("Resume"), to say beside "My default".
     fn inherited(&self, key: &str, cx: &App) -> Option<String> {
         let _ = (key, cx);
         None

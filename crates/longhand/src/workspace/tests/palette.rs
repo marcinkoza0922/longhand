@@ -65,7 +65,7 @@ fn commands_that_cannot_run_are_dimmed_and_last(cx: &mut TestAppContext) {
     let all = section(&listed(cx), "All commands");
     let dimmed = all.iter().position(|row| row.starts_with('(')).unwrap();
     assert!(all[dimmed..].iter().all(|row| row.starts_with('(')), "after everything that runs: {all:?}");
-    for here in ["Bold", "New scene", "Move scene, section or note to…"] {
+    for here in ["Bold", "New scene", "Move to…"] {
         assert!(all[..dimmed].contains(&here.to_owned()), "{here} runs in a scene");
     }
     for elsewhere in [

@@ -81,7 +81,7 @@ Open Selection in Other Pane,
 Close Pane (`Ctrl+W`) · Corkboard
 (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`),
 [Planning](views/manuscript.md#filtering-scenes) ▸ Filter Scenes, Clear Scene Filters,
-Thread Legend, Compact Cards, Choose Outline Columns · Read the Manuscript (`Ctrl+Alt+V R`),
+Thread Legend, Compact Cards, Outline Columns…, Column Settings… · Read the Manuscript (`Ctrl+Alt+V R`),
 Continue Reading (`Ctrl+K R`), Edit Previous and Next Scene in Read
 (`Ctrl+K [`, `Ctrl+K ]`) · Zoom ▸ Zoom In
 (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom (`Ctrl+0`), Focus Mode (`Ctrl+Alt+Z`),
@@ -102,16 +102,16 @@ Binder, Editor, Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`), Other Pane
 Thread, New Calendar · Edit Type, Move Entry to Group…, Mark Reviewed
 (`Ctrl+Alt+Enter`), Mark Up to Date · Timeline (`Ctrl+Alt+V T`), Knowledge
 (`Ctrl+Alt+V K`), Threads (`Ctrl+Alt+V G`), Findings (`Ctrl+Alt+V F`), Progress
-(`Ctrl+Alt+V P`), Open Story Tools View… · Findings ▸ New Finding from
+(`Ctrl+Alt+V P`), Choose Story View… · Findings ▸ New Finding from
 Selection…, Add Selection to Finding…, Dismiss…, Resolve, Reopen, Delete… ·
 Set Session Goal… · Progress Options ▸ Switch Word and Revision Progress,
-Set Daily Revision Goal…, Choose Revision Scope…, Show or Hide Writing
-Streak, Show or Hide Projected Finish.
+Set Daily Revision Goal…, Choose Revision Scope…, Toggle Writing
+Streak, Toggle Projected Finish Date.
 
 **Revise.** Move Selection to Cuts, Save Scene Version…, Scene Cuts…
 (`Ctrl+K C`) · Start Revision Pass (`Ctrl+K P`), Stop Revision Pass, Finish
 Scene Review, Reopen Scene Review, Next Scene to Review, Manage
-Passes ▸ Accept All Marks of Pass…, Rename Pass…, Recolor Pass…, Delete
+Passes ▸ Accept All Marks in a Pass…, Rename Pass…, Recolor Pass…, Delete
 Pass… · Review (`Ctrl+Shift+R`), Spelling and Grammar (`Ctrl+Shift+D`),
 Proposals ▸ Accept (`Ctrl+Alt+A`), Reject (`Ctrl+Alt+X`), Undo Agent Task….
 

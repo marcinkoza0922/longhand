@@ -138,7 +138,7 @@ impl BottomPanel {
                 Button::new("history-restore")
                     .xsmall()
                     .label("Restore this version")
-                    .tooltip(crate::keys::tooltip("Write this version over the document, after committing it as it is", &RestoreVersion, cx))
+                    .tooltip(crate::keys::tooltip("Save the current version in History and restore this one", &RestoreVersion, cx))
                     .on_click(|_, window, cx| window.dispatch_action(RestoreVersion.boxed_clone(), cx)),
             )
         });

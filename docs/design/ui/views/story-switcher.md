@@ -54,7 +54,7 @@ way in and a dropdown between them. Designed 2026-12-14, from the
   view. `Ctrl+Alt+V V` (`leader v v`) opens the dropdown itself, focused,
   filtered as you type; Escape closes it.
 - **Menus.** The Story Tools menu lists all five views.
-  Open Story Tools View… opens the dropdown.
+  Choose Story View… opens the dropdown.
 - **Startup.** `[startup] open = "timeline"` and `"progress"` open the
   Story Tools document at that view; `"findings"` joins them
   ([Startup](../README.md#startup)).

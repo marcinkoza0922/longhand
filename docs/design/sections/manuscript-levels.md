@@ -114,11 +114,9 @@ What a change does to the novel's sections:
   key it had) makes a section of the lowest level, and its label uses that
   level's name ("New chapter"). **New section…**
   (`workspace::NewSectionOfLevel`) asks which level. The binder's context
-  menu lists every level ("New part", "New chapter", "New scene"). **Move
-  scene to chapter…** becomes **Move scene or section to…** (with notes, **Move scene, section or
-  note to…**)
-  (`workspace::MoveTo`; "Move to…" in the menus), for scenes and for
-  sections, and lists only the places the schema allows.
+  menu lists every level ("New part", "New chapter", "New scene").
+  **Move to…** (`workspace::MoveTo`) works on scenes, sections and notes.
+  For manuscript items it lists only the places the schema allows.
 - **Moving** up or down goes among a section's neighbours and, at the edge,
   into the next parent, as scenes do now. With an optional level it also
   stops between two parents.

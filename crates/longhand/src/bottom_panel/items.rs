@@ -55,6 +55,17 @@ pub struct NoteItem {
     pub placed: bool,
 }
 
+impl NoteItem {
+    pub(crate) fn hint(&self) -> &'static str {
+        match (self.placed, self.suggestion) {
+            (true, false) => "Press Enter to open this comment in the scene.",
+            (true, true) => "Press Enter to open this suggestion, then choose Apply or Reject.",
+            (false, false) => "The passage is gone. Open the scene to reattach or delete this comment.",
+            (false, true) => "The passage is gone. Open the scene to reattach or delete this suggestion.",
+        }
+    }
+}
+
 /// A stale record: derived from scenes that changed (or were deleted) since.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StaleItem {

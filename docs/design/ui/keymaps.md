@@ -78,7 +78,7 @@ context = "SceneEditor && mode == normal > Input"
     editing primitives (`modal::NextWordStart`) and GPUI Kit's own actions
     can be bound but aren't listed. The palette, the keymap files and the menus all use
     the same command names.
-  - Commands that need an argument (such as "Move scene, section or note to…") ask for
+  - Commands that need an argument (such as "Move to…") ask for
     it in the palette itself, with a second fuzzy list.
 - The binder has a filter field (`Ctrl+F` or `/` in the tree): it narrows
   the tree to matching scenes and entities, keeping the chapters and types
