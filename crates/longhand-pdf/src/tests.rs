@@ -11,6 +11,7 @@ use super::*;
 
 mod files;
 mod parts;
+mod editions;
 
 fn text(s: &str) -> Inline {
     Inline::Text(s.to_owned())

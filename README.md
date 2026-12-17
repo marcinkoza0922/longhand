@@ -18,7 +18,8 @@ either kind of project to format 6. Saving [chapter and scene templates](docs/de
 or explicit assignments uses format 7.
 Write in Rendered, Live preview or Source, with Standard, Helix or Vim
 bindings. Scenes autosave and the project is committed to Git automatically.
-Import and export manuscripts in DOCX and ODT.
+Import and export manuscripts in DOCX and ODT. Design [print editions](docs/design/improvements/book-layout.md)
+and preview the finished PDF in Export.
 See [`docs/design/`](docs/design/README.md) for the design and roadmap.
 
 ### Keys (Standard keymap)

@@ -183,6 +183,15 @@ impl Workspace {
         }
         if !changes.is_empty() {
             self.apply_external_changes(&changes, base, window, cx);
+            if (changes.manifest || changes.structure || !changes.scenes.is_empty() || !changes.entities.is_empty())
+                && let Some(dialog) = self.export_dialog.as_ref().and_then(WeakEntity::upgrade)
+            {
+                dialog.update(cx, |d, cx| {
+                    #[cfg(feature = "pdf")]
+                    d.refresh_edition(&self.project, window, cx);
+                    d.source_changed(cx);
+                });
+            }
             self.search_changed(cx);
         }
         self.refresh_research_status(cx);

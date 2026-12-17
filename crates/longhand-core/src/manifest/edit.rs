@@ -51,7 +51,16 @@ fn set(table: &mut dyn TableLike, key: &str, value: Option<&toml::Value>) -> Res
 /// with the default value might be absent on disk or spelled out by hand.
 pub(crate) fn section(text: &str, name: &str, before: &toml::Table, after: &toml::Table) -> Result<String, String> {
     let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
-    let item = doc.entry(name).or_insert(toml_edit::table());
+    let mut parent: &mut dyn TableLike = doc.as_table_mut();
+    let mut leaf = name;
+    while let Some((part, rest)) = leaf.split_once('.') {
+        let mut table = Table::new();
+        table.set_implicit(true);
+        parent = parent.entry(part).or_insert(Item::Table(table))
+            .as_table_like_mut().ok_or_else(|| format!("`{part}` isn't a table"))?;
+        leaf = rest;
+    }
+    let item = parent.entry(leaf).or_insert(toml_edit::table());
     let inline = item.is_inline_table();
     let table = item.as_table_like_mut().ok_or_else(|| format!("`{name}` isn't a table"))?;
     for key in before.keys().filter(|key| !after.contains_key(*key)) {
@@ -73,7 +82,7 @@ pub(crate) fn section(text: &str, name: &str, before: &toml::Table, after: &toml
         }
     }
     if table.is_empty() && !item.to_string().contains('#') {
-        doc.remove(name);
+        parent.remove(leaf);
     }
     Ok(doc.to_string())
 }

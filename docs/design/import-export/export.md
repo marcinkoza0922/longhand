@@ -2,6 +2,8 @@
 
 [Submissions](../improvements/submissions.md) adds presets, paragraph
 limits, a preview and optional export records to this dialog.
+[Book layout](../improvements/book-layout.md) adds named print editions
+to the Book PDF and page navigation to both PDF layouts.
 
 ## Chapter and scene templates
 

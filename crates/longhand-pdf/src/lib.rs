@@ -23,6 +23,8 @@
 )]
 
 mod markup;
+mod pages;
+pub use pages::PageInfo;
 mod world;
 
 use longhand_core::export::ManuscriptOptions;
@@ -36,6 +38,7 @@ pub enum Layout {
     /// A reading copy: Libertinus Serif, running heads, chapters on a new
     /// page.
     Book { trim: Trim },
+    Edition(Box<longhand_core::project::edition::Edition>),
     /// Standard Manuscript Format, in Courier Prime (bundled, OFL).
     Manuscript(ManuscriptOptions),
 }
@@ -63,6 +66,10 @@ pub fn pdf(book: &Book, layout: &Layout) -> Result<Vec<u8>, String> {
 /// The preview and saved PDF share a single Typst layout.
 pub struct Preview {
     pub bytes: Vec<u8>,
+    pub pages: Vec<PageInfo>,
+    /// Zero-based physical page indices, in chapter order.
+    pub chapters: Vec<usize>,
+    pub substitutions: Vec<String>,
     document: PagedDocument,
 }
 
@@ -77,9 +84,11 @@ impl Preview {
 }
 
 pub fn preview(book: &Book, layout: &Layout) -> Result<Preview, String> {
-    let document = compile(book, layout)?;
+    let (source, substitutions) = markup::render(book, layout);
+    let document = compile_source(source, layout)?;
     let bytes = encode(book, &document)?;
-    Ok(Preview { bytes, document })
+    let (pages, chapters) = pages::describe(&document);
+    Ok(Preview { bytes, document, pages, chapters, substitutions })
 }
 
 fn encode(book: &Book, document: &PagedDocument) -> Result<Vec<u8>, String> {
@@ -94,7 +103,14 @@ fn encode(book: &Book, document: &PagedDocument) -> Result<Vec<u8>, String> {
 
 /// The laid-out pages, before PDF export.
 fn compile(book: &Book, layout: &Layout) -> Result<PagedDocument, String> {
-    world::compile(typst_source(book, layout))
+    compile_source(typst_source(book, layout), layout)
+}
+
+fn compile_source(source: String, layout: &Layout) -> Result<PagedDocument, String> {
+    if let Layout::Edition(edition) = layout {
+        edition.validate().map_err(|e| e.to_string())?;
+    }
+    world::compile(source)
 }
 
 #[cfg(test)]

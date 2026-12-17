@@ -283,6 +283,7 @@ pub use revision::next_pass_color;
 mod scenes;
 mod templates;
 mod series;
+pub mod edition;
 pub(crate) mod sections;
 pub use sections::ChapterPlace;
 mod settings;

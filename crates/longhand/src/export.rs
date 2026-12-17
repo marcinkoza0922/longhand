@@ -108,6 +108,7 @@ impl Trim {
 /// What to export: everything chosen in the dialog.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Request {
+    pub edition: Result<Option<Box<longhand_core::project::edition::Edition>>, String>,
     pub preset: &'static str,
     pub chapters: String,
     pub limit: String,
@@ -130,6 +131,9 @@ pub struct Request {
 impl Request {
     #[cfg(feature = "pdf")]
     fn pdf_layout(&self) -> longhand_pdf::Layout {
+        if let Ok(Some(edition)) = &self.edition {
+            return longhand_pdf::Layout::Edition(edition.clone());
+        }
         match self.pdf_layout {
             PdfLayout::Manuscript => longhand_pdf::Layout::Manuscript(self.manuscript.clone()),
             PdfLayout::Book => longhand_pdf::Layout::Book {

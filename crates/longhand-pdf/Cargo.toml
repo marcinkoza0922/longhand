@@ -13,6 +13,7 @@ workspace = true
 [dependencies]
 longhand-core.workspace = true
 jiff.workspace = true
+unicode-segmentation = "1"
 # Typst 0.15, embedded; its embedding API changes with every minor release
 # (docs/design/risks.md, risk 5), so the versions move together. Fonts are
 # bundled only (Libertinus Serif from typst-assets, Courier Prime from

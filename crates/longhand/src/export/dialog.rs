@@ -19,6 +19,10 @@ use crate::ui_state::ExportState;
 mod render;
 mod presets;
 mod preview;
+#[cfg(feature = "pdf")]
+mod edition;
+#[cfg(feature = "pdf")]
+mod pages;
 use presets::Preset;
 use preview::PreviewState;
 
@@ -96,6 +100,10 @@ pub struct DialogInit {
 }
 
 pub struct ExportDialog {
+    #[cfg(feature = "pdf")]
+    designer: Option<edition::Designer>,
+    #[cfg(feature = "pdf")]
+    page_view: pages::PageView,
     workspace: WeakEntity<crate::workspace::Workspace>,
     state: ExportState,
     include: Option<SceneStatus>,
@@ -128,6 +136,8 @@ pub struct ExportDialog {
 }
 
 pub(crate) enum ExportEvent {
+    #[cfg(feature = "pdf")]
+    SaveEdition,
     Cover(Option<String>),
     ContactSettings,
     SavePreset,
@@ -173,6 +183,10 @@ impl ExportDialog {
         cx.observe(&contact, |_, _, cx| cx.notify()).detach();
         Self {
             workspace,
+            #[cfg(feature = "pdf")]
+            designer: None,
+            #[cfg(feature = "pdf")]
+            page_view: Default::default(),
             include,
             preset: Preset::General,
             include_contact: true,
@@ -330,7 +344,12 @@ impl ExportDialog {
     pub fn request(&self, cx: &App) -> Request {
         let config = self.config(cx);
         let name = self.snapshot.read(cx).value();
+        #[cfg(feature = "pdf")]
+        let edition = self.designer(cx).map(|d| d.read(cx).map(Box::new)).transpose();
+        #[cfg(not(feature = "pdf"))]
+        let edition = Ok(None);
         Request {
+            edition,
             preset: self.preset.label(),
             chapters: self.chapters.read(cx).value().trim().to_owned(),
             limit: self.limit.read(cx).value().trim().to_owned(),
@@ -360,6 +379,10 @@ impl ExportDialog {
 
     /// F1: close the dialog and open the manual at its section.
     fn on_help(&mut self, _: &crate::workspace::Help, window: &mut Window, cx: &mut Context<Self>) {
+        #[cfg(feature = "pdf")]
+        if self.designer(cx).is_some() {
+            return help("export.md#print-editions", window, cx);
+        }
         help(HELP, window, cx);
     }
 }

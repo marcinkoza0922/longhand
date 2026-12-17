@@ -124,6 +124,8 @@ impl ExportDialog {
         );
         let mut rows = v_flex().gap_3().child(layout);
         if self.pdf_layout == PdfLayout::Book {
+            #[cfg(feature = "pdf")]
+            { rows = rows.child(self.edition_list(cx)); }
             let trims = [Trim::Digest, Trim::A5];
             rows = rows.child(
                 form_row("Page", cx).child(
@@ -235,32 +237,14 @@ impl Render for ExportDialog {
         self.refresh_preview(cx);
         let border = cx.theme().border;
         let height = (window.viewport_size().height * 0.62).min(px(620.));
-        let left = v_flex().w(px(232.)).flex_none().gap_3()
-            .child(self.render_formats(cx))
-            .child(heading("Save snapshot", cx))
-            .child(Input::new(&self.snapshot).small())
-            .child(Checkbox::new("record-export").label("Keep a record of this export").checked(self.record)
-                .on_click(cx.listener(|this, value: &bool, _, cx| { this.record = *value; cx.notify(); })))
-            .child(div().text_xs().text_color(cx.theme().muted_foreground).child(if self.record {
-                "Saves the sample and a snapshot in History. Mark it sent there after you send the file."
-            } else {
-                "A name saves the whole project in History if this export succeeds."
-            }));
         let wide = window.viewport_size().width >= px(1050.);
-        let settings = if wide {
-            h_flex().items_start().gap_4().flex_none()
-                .child(left)
-                .child(div().w(px(1.)).flex_none().self_stretch().bg(border))
-                .child(self.render_options(cx))
-        } else {
-            v_flex().gap_4().flex_none().child(left).child(self.render_options(cx))
-        };
-        let controls = v_flex().id("export-options").overflow_y_scroll().pr_2().child(settings);
+        let (settings, width, id) = self.settings_panel(wide, cx);
+        let controls = v_flex().id(id).overflow_y_scroll().pr_2().child(settings);
         let preview = v_flex().id("export-preview").min_w_0().flex_1().gap_2()
-            .overflow_y_scroll().pr_2().child(heading("Preview", cx)).child(self.render_preview(cx));
+            .overflow_y_scroll().pr_2().child(heading("Preview", cx)).child(self.render_preview(height, cx));
         let body = if window.viewport_size().width >= px(800.) {
             h_flex().h(height).items_start().gap_3()
-                .child(controls.h_full().w(px(if wide { 700. } else { 446. })).flex_none())
+                .child(controls.h_full().w(px(width)).flex_none())
                 .child(div().w(px(1.)).self_stretch().bg(border))
                 .child(preview.h_full())
         } else {
@@ -275,5 +259,35 @@ impl Render for ExportDialog {
             .child(self.render_presets(cx))
             .children(self.message.clone().map(|m| div().text_sm().text_color(cx.theme().warning).child(m)))
             .child(body)
+    }
+}
+
+impl ExportDialog {
+    fn settings_panel(&self, wide: bool, cx: &mut Context<Self>) -> (Div, f32, &'static str) {
+        #[cfg(feature = "pdf")]
+        if let Some(editor) = self.designer(cx) {
+            return (editor.render(&self.preview(cx).title, cx), 377., "print-options");
+        }
+        let border = cx.theme().border;
+        let left = v_flex().w(px(232.)).flex_none().gap_3()
+            .child(self.render_formats(cx))
+            .child(heading("Save snapshot", cx))
+            .child(Input::new(&self.snapshot).small())
+            .child(Checkbox::new("record-export").label("Keep a record of this export").checked(self.record)
+                .on_click(cx.listener(|this, value: &bool, _, cx| { this.record = *value; cx.notify(); })))
+            .child(div().text_xs().text_color(cx.theme().muted_foreground).child(if self.record {
+                "Saves the sample and a snapshot in History. Mark it sent there after you send the file."
+            } else {
+                "A name saves the whole project in History if this export succeeds."
+            }));
+        let settings = if wide {
+            h_flex().items_start().gap_4().flex_none()
+                .child(left)
+                .child(div().w(px(1.)).flex_none().self_stretch().bg(border))
+                .child(self.render_options(cx))
+        } else {
+            v_flex().gap_4().flex_none().child(left).child(self.render_options(cx))
+        };
+        (settings, if wide { 700. } else { 446. }, "export-options")
     }
 }

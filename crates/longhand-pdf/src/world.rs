@@ -42,6 +42,10 @@ fn library() -> &'static LazyHash<Library> {
     LIBRARY.get_or_init(|| LazyHash::new(Library::default()))
 }
 
+pub(crate) fn available(family: &str) -> bool {
+    fonts().book.contains_family(&family.to_lowercase())
+}
+
 /// The main file's id (interned once; ids are global in Typst).
 static MAIN: LazyLock<FileId> = LazyLock::new(|| {
     RootedPath::new(VirtualRoot::Project, VirtualPath::new("main.typ").expect("a valid path")).intern()
