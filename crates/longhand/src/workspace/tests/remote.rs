@@ -73,3 +73,104 @@ fn settings_set_the_remote_and_pushing_follows_commits(cx: &mut TestAppContext) 
 fn fs_text(path: &std::path::Path) -> String {
     std::fs::read_to_string(path).unwrap()
 }
+
+fn pair(root: &std::path::Path) -> std::path::PathBuf {
+    let bare = root.with_file_name("remote.git");
+    let other = root.with_file_name("second");
+    assert!(Command::new("git").args(["init", "--bare", "-q"]).arg(&bare).status().unwrap().success());
+    remote::set_remote_url(root, bare.to_str()).unwrap();
+    remote::push(root).unwrap();
+    let name = Command::new("git").arg("-C").arg(root).args(["branch", "--show-current"]).output().unwrap();
+    let branch = String::from_utf8(name.stdout).unwrap();
+    assert!(Command::new("git").args(["clone", "-q", "-b", branch.trim()]).arg(bare).arg(&other).status().unwrap().success());
+    other
+}
+
+fn send(root: &std::path::Path) {
+    let mut repo = longhand_core::vcs::Vcs::open_or_init(root).unwrap();
+    let author = repo.author("Me");
+    repo.commit_all(None, &author, &Default::default()).unwrap();
+    remote::push(root).unwrap();
+}
+
+#[gpui::test]
+fn preview_cancel_and_fast_forward_delete_the_open_scene_and_refresh_the_other(cx: &mut TestAppContext) {
+    use crate::binder::BinderRef;
+    use crate::workspace::remote::CheckForChanges;
+    use longhand_core::{Project, Slug};
+
+    if !remote::git_available() { return }
+    let (_dir, root, ws, cx) = setup(cx);
+    let first = Slug::new("untitled-scene").unwrap();
+    let second = ws.update_in(cx, |ws, window, cx| {
+        let chapter = ws.project.structure.sections.first().unwrap().id.clone();
+        let second = ws.project.create_scene(&chapter, "Two").unwrap();
+        ws.commit_blocking(None, cx);
+        ws.open_to_side(BinderRef::Scene(second.clone()), window, cx);
+        second
+    });
+    cx.run_until_parked();
+    let other = pair(&root);
+    let mut project = Project::open(&other).unwrap();
+    project.delete_scene(&first).unwrap();
+    project.save_scene_prose(&second, "Back on the quay.").unwrap();
+    send(&other);
+    cx.dispatch_action(CheckForChanges);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("update-preview").is_some());
+    ws.update(cx, |ws, cx| {
+        assert!(ws.update_preview.upgrade().is_some());
+        ws.push(cx);
+        assert!(matches!(ws.push_state, PushState::Idle));
+        assert!(ws.project.scene(&first).is_some());
+    });
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(root.join(super::SCENE).is_file());
+    assert!(ws.read_with(cx, |ws, _| ws.update_preview.upgrade().is_none()));
+    cx.dispatch_action(CheckForChanges);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("update-preview").is_none());
+    assert!(!root.join(super::SCENE).exists());
+    assert_eq!(super::editor_text(&ws, cx), "Back on the quay.");
+    ws.read_with(cx, |ws, _| {
+        assert!(ws.beside.is_none());
+        assert_eq!(ws.open_scene_id(), Some(&second));
+        assert!(ws.project.scene(&first).is_none());
+    });
+}
+
+#[gpui::test]
+fn merge_from_the_palette_requires_a_choice_and_resumes_automatic_push(cx: &mut TestAppContext) {
+    if !remote::git_available() { return }
+    let (_dir, root, ws, cx) = setup(cx);
+    let other = pair(&root);
+    let mut project = longhand_core::Project::open(&other).unwrap();
+    let scene = project.structure.scenes().next().unwrap().clone();
+    project.save_scene_prose(&scene, "Incoming.").unwrap();
+    send(&other);
+    cx.simulate_input("Home.");
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    ws.update(cx, |ws, cx| {
+        ws.commit_blocking(None, cx);
+        let mut settings = ws.project.manifest.versioning.clone();
+        settings.auto_push = true;
+        ws.project.set_versioning(settings).unwrap();
+    });
+    cx.simulate_keystrokes("ctrl-shift-p");
+    cx.simulate_input("check for changes");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("update-preview").is_some());
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    assert_eq!(super::editor_text(&ws, cx), "Home.");
+    assert!(cx.debug_bounds("update-preview").is_some());
+    cx.simulate_keystrokes("i ctrl-enter");
+    cx.run_until_parked();
+    assert_eq!(super::editor_text(&ws, cx), "Incoming.");
+    ws.read_with(cx, |ws, _| assert!(matches!(ws.push_state, PushState::Done), "{:?}", ws.push_state));
+}

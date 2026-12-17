@@ -56,12 +56,11 @@ All interview questions are resolved. Known technical risks are listed under
 
 ## Planned milestones
 
-Milestones 0 to 39 are complete. Next is milestone 40, fetch and merge.
+Milestones 0 to 40 are complete. Next is milestone 41, book layout.
 See the [order of work](improvements/README.md#order-of-work).
 
 | # | Milestone | What the writer can do |
 |---|---|---|
-| 40 | [Fetch and merge](improvements/fetch-and-merge.md) | Preview incoming work and resolve differences before changing the project. |
 | 41 | [Book layout](improvements/book-layout.md) | Design a print edition and preview the PDF produced by Typst. |
 
 ## Completed milestones
@@ -111,3 +110,4 @@ Deferrals describe the position at the time.
 | 37 | Returned drafts | Compare a reader’s DOCX with the recorded export and current prose, then select comments and suggestions for Review ([Returned drafts](improvements/returned-drafts.md)) — *done* |
 | 38 | Renaming from the Codex | Review linked names and aliases by book, scene and occurrence ([Renaming from the Codex](improvements/codex-renaming.md)) — *done* |
 | 39 | Research and history | Browse files beside the draft and trace earlier names ([Research and history](improvements/research-and-history.md)) — *done* |
+| 40 | Fetch and merge | Compare both computers, resolve conflicting edits and recover the previous draft ([Fetch and merge](improvements/fetch-and-merge.md)) — *done* |

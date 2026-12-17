@@ -29,8 +29,8 @@ task".
 configured, Longhand can push on demand and, if enabled, automatically after
 commits. Push failures are reported without interrupting your writing.
 
-Push **runs the system `git` binary**. Local operations use
-`gix`. This way push uses exactly the user's own SSH config, SSH agent and
+Push and Check for changes **run the system `git` binary**. Local saves and
+history use `gix`. This way remotes use the writer's own SSH config, SSH agent and
 credential helpers, with no authentication code of Longhand's own. If `git` isn't
 installed, remotes are disabled and the settings screen explains why.
 
@@ -38,7 +38,7 @@ installed, remotes are disabled and the settings screen explains why.
 named drafts, independent copies and backup status in milestone 31.
 [Research and history](../improvements/research-and-history.md) adds the
 research browser and earlier paths in milestone 39.
-[Fetch and merge](../improvements/fetch-and-merge.md) is planned for milestone 40.
+[Fetch and merge](../improvements/fetch-and-merge.md) adds Check for changes in milestone 40.
 
 ## Images and large files
 

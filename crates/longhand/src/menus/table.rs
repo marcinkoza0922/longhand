@@ -92,6 +92,7 @@ pub const MENUS: &[Menu] = &[
                     cmd("Snapshots and Backups…", "workspace::ShowSnapshots"),
                     cmd("Restore Version…", "workspace::RestoreVersion"),
                     SEP,
+                    cmd("Check for Changes", "workspace::CheckForChanges"),
                     cmd("Push", "workspace::Push"),
                     cmd("Large Files…", "workspace::LargeFiles"),
                     // Version Control Settings… isn't here: it opens the

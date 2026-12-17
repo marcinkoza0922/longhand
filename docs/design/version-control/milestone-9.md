@@ -88,8 +88,7 @@ credential, a passphrase or an unknown host fails instead of waiting: ssh
 asks on `/dev/tty`, which closing stdin doesn't stop. The status bar says "Pushing…", then "Pushed to origin" or "Push
 failed", with git's message in the tooltip; writing is never interrupted.
 A push asked for while one runs waits for it, and only one waits. A
-rejected push (the remote has commits the project doesn't) says so:
-Longhand doesn't fetch or merge, which is left to git.
+rejected push directs the writer to [Check for changes](../improvements/fetch-and-merge.md).
 
 With `auto_push`, the app pushes after each of its own commits that
 created one. Agents' commits go with the writer's next push.

@@ -162,6 +162,7 @@ pub struct Workspace {
     /// The last push, and whether another is asked for (`remote`).
     push_state: remote::PushState,
     push_again: bool,
+    update_preview: std::sync::Weak<()>,
     backups: snapshots::Backups,
     /// The last error from a binder action, shown in the status bar.
     notice: Option<SharedString>,
@@ -324,6 +325,7 @@ impl Workspace {
             head_watch: None,
             push_state: remote::PushState::default(),
             push_again: false,
+            update_preview: Default::default(),
             backups: snapshots::Backups::load(ui_state.backup_path()),
             notice: None,
             info: None,

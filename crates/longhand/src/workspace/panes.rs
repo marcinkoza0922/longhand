@@ -226,6 +226,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_restore_version))
             .on_action(cx.listener(Self::on_undo_agent_task))
             .on_action(cx.listener(Self::on_push))
+            .on_action(cx.listener(Self::on_check_for_changes))
             .on_action(cx.listener(Self::on_version_control_settings))
             .on_action(cx.listener(Self::on_add_research))
             .on_action(cx.listener(Self::on_large_files))

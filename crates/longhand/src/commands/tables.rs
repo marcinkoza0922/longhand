@@ -342,6 +342,7 @@ pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
     ("workspace::RestoreVersion", &["revert", "undo", "roll back", "backup"]),
     ("workspace::UndoAgentTask", &["revert", "roll back"]),
     ("workspace::Push", &["sync", "upload", "backup", "remote", "github"]),
+    ("workspace::CheckForChanges", &["sync", "pull", "fetch", "merge", "remote", "download", "git"]),
     ("workspace::VersionControlSettings", &["git", "remote", "sync", "backup"]),
     (
         "workspace::OpenNovelSettings",

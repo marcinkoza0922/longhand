@@ -28,7 +28,7 @@ pub fn move_message(summary: &str, from: &str, to: &str) -> String {
     format!("{summary}\n\n{MOVE}{pair}")
 }
 
-fn recorded(message: &str, path: &str) -> Option<String> {
+pub(in crate::vcs) fn recorded(message: &str, path: &str) -> Option<String> {
     let line = message.lines().nth(2)?.strip_prefix(MOVE)?;
     let [from, to]: [String; 2] = serde_json::from_str(line).ok()?;
     let rest = path.strip_prefix(&to)?;

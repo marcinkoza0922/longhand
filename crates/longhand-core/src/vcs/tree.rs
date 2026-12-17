@@ -28,11 +28,7 @@ pub(super) fn write_commit(
     committer: &Author,
     parent: Option<ObjectId>,
 ) -> Result<ObjectId> {
-    let mut editor = repo.empty_tree().edit().map_err(vcs)?;
-    for (path, (kind, id)) in files {
-        editor.upsert(path.as_str(), *kind, *id).map_err(vcs)?;
-    }
-    let tree = editor.write().map_err(vcs)?.detach();
+    let tree = write_tree(repo, files)?;
 
     let now = gix::date::Time::now_local_or_utc();
     let signature = |who: &Author| gix::actor::Signature {
@@ -49,9 +45,21 @@ pub(super) fn write_commit(
 
     // Keep the index in step with HEAD, so `git status` in the folder
     // shows a clean tree instead of every file as staged for deletion.
-    let mut index = repo.index_from_tree(&tree).map_err(vcs)?;
-    index.write(Default::default(), Default::default()).map_err(vcs)?;
+    reset_index(repo, tree)?;
     Ok(commit)
+}
+
+pub(super) fn write_tree(repo: &gix::Repository, files: &BTreeMap<String, (EntryKind, ObjectId)>) -> Result<ObjectId> {
+    let mut editor = repo.empty_tree().edit().map_err(vcs)?;
+    for (path, (kind, id)) in files {
+        editor.upsert(path.as_str(), *kind, *id).map_err(vcs)?;
+    }
+    Ok(editor.write().map_err(vcs)?.detach())
+}
+
+pub(super) fn reset_index(repo: &gix::Repository, tree: ObjectId) -> Result<()> {
+    let mut index = repo.index_from_tree(&tree).map_err(vcs)?;
+    index.write(Default::default(), Default::default()).map_err(vcs)
 }
 
 /// A relative path as git spells it (`/`-separated, no `.` parts); `None`
@@ -74,10 +82,10 @@ pub(super) fn tree_files(repo: &gix::Repository, tree: ObjectId) -> Result<BTree
     let tree = repo.find_tree(tree).map_err(vcs)?;
     let mut recorder = gix::traverse::tree::Recorder::default();
     tree.traverse().breadthfirst(&mut recorder).map_err(vcs)?;
-    Ok(recorder
+    recorder
         .records
         .into_iter()
         .filter(|e| !e.mode.is_tree())
-        .map(|e| (e.filepath.to_string(), (e.mode.kind(), e.oid)))
-        .collect())
+        .map(|e| Ok((std::str::from_utf8(&e.filepath).map_err(vcs)?.to_owned(), (e.mode.kind(), e.oid))))
+        .collect()
 }

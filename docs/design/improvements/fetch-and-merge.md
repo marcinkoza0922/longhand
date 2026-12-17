@@ -1,4 +1,4 @@
-# Fetch and merge (milestone 40, planned)
+# Fetch and merge (milestone 40, done)
 
 After editing on a second computer, a writer sees a rejected
 [push](../version-control/milestone-9.md#remotes). Offer **Check for
@@ -33,3 +33,47 @@ update, independent changes, edits to the same paragraph, an incoming
 deletion of an open scene, cancellation, a failed write and an interrupted
 apply. Verify that retrying preserves both sets of work and that ordinary
 offline writing still works.
+
+## Decisions in the app
+
+- **File › Version Control › Check for Changes** fetches the current
+  branch of `origin` with the same credentials and terminal restrictions
+  as Push. It requires a single common ancestor and matching project
+  UUIDs. Show commits reachable from only one tip and compare each side
+  with that ancestor. Include saved work between commits. Fetch leaves
+  HEAD, the index and the open documents alone.
+- The preview lists conflicts first. It shows each side's changes,
+  the diff and the full text of the two versions and the result.
+  The four tabs have keys 1 to 4. Scenes show the details and prose.
+  Binary files show size and blob ID. Either version can be saved to
+  a new file outside the project for inspection.
+  Use arrows to move, L or I to choose local or incoming for the disputed
+  changes in that document, and Ctrl+Enter to confirm. Closing the
+  preview drops the choices and releases the pause on automatic pushes.
+- Combine independent lines of text, including separate paragraphs in
+  scene HTML. Compare annotations and named snapshots by ID. Keep the
+  two computers' appended session and review records. Compare manuscript
+  sections by ID and treat a chapter's reading order as a unit. Preserve
+  separate additions even when choosing which group comes first. Show
+  scene moves with the snapshot comparison's reading-order rules. Follow
+  unambiguous moves of notes and research when the other side edited
+  the old path.
+- Before installing, open the proposed tree in a temporary folder and
+  check the combined structure, IDs, references, templates and styles.
+  Check the remote tip again, save both panes, and verify the local
+  branch, tracking ref, index and working files. Refuse occupied or
+  linked destinations. A merge has both parents, with the writer's
+  saved draft first. A fast-forward ends exactly at the incoming commit.
+- Record **Before update from origin** in `.git/longhand-recovery.jsonl`.
+  These automatic names appear with the project snapshots locally. They
+  avoid an extra catalogue commit after every fast-forward, which would
+  leave the other computer behind again. The pre-update revision remains
+  an ancestor in both cases.
+- While applying, exclude MCP calls and ordinary commits. Write the two
+  revision IDs and branch to `.git/longhand-update.json` before replacing
+  files. Atomically advance the branch only from the expected parent.
+  On failure or reopening, roll back partial file writes if the branch
+  did not advance, otherwise finish the index. Refuse to overwrite an
+  intervening edit. Recovery works offline. Both panes and the binder
+  use the folder watcher's refresh path. The next agent call refreshes
+  the same project.

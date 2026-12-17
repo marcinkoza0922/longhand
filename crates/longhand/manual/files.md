@@ -279,10 +279,47 @@ Pushing runs `git` itself, so it uses your own SSH keys, agent and
 credential helpers. It never asks for a password, a key's passphrase or
 whether to trust a new host: set up a key (loaded in your SSH agent, if it
 has a passphrase) or a credential helper first, and connect once with git
-or ssh to accept a new host. Longhand doesn't fetch or merge: if the remote
-has commits the project doesn't, the push fails and says so, and you pull
-them with git. Without git installed, remotes are off, and the settings
-say so.
+or ssh to accept a new host. Remotes need Git. You can always write and
+save locally while offline.
+
+### Check for changes
+<!-- keywords: git, fetch, pull, merge, rejected push, conflict, sync, origin -->
+
+If a push fails because you worked on another computer, choose **File ›
+Version Control › Check for Changes**. This fetches the same branch you
+push to. It leaves the open documents alone. The preview includes local
+edits already saved to disk, even between commits.
+
+- **Local** is this computer. **Incoming** is the copy on the remote.
+  The list shows what each changed and the commits on each side. Select
+  a document or use the arrow keys to compare versions. Press `1` for
+  the differences, `2` for the proposed result, `3` for the local version
+  or `4` for the incoming version. On either version, **Save a copy…**
+  writes a new file outside the project so you can inspect it separately.
+- **Fast-forward** updates to the incoming revision when you have no
+  changes of your own. If only this computer has new work, use
+  **Checkpoint…** for any outstanding edits and **Push**.
+- If both changed, read the **Proposed result**. Where changes overlap,
+  choose **Keep local** (`L`) or **Take incoming** (`I`) for that
+  document. Check the resulting text and scene order. The choice covers
+  all disputed passages in the document. Separate edits to other
+  paragraphs and separate comments are kept. If both computers added
+  scenes in the same place, choose which group comes first.
+- Choose **Apply merge** or **Fast-forward** (`Ctrl+Enter`) to confirm.
+  **Close** or `Escape` cancels the preview. Automatic pushes pause
+  during review. After merging, push the result if automatic pushes
+  are off.
+
+Longhand checks the combined project and saves both panes before applying.
+If the files or either revision changed, close the preview and check
+again. Move aside any untracked file occupying an incoming name. A
+different project or unrelated history needs a different remote.
+
+Find **Before update from origin** in **Snapshots and backups** on this
+computer. This automatic snapshot stays with local Git history. You can
+compare it or open a copy. If the app closed mid-update, reopen the
+project to recover. If a file changed again during recovery, keep a
+separate copy of that edit before restoring the expected version.
 
 ### Adding research
 <!-- keywords: pictures, photos, attachments, references -->

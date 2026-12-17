@@ -18,6 +18,7 @@ mod compare;
 mod copy;
 pub mod submission;
 pub use compare::{Comparison, SceneChange, compare, uncommitted};
+pub(super) use compare::{stationary, place};
 pub use copy::{open_copy, open_revision};
 
 #[cfg(test)]
@@ -43,6 +44,9 @@ pub struct Snapshot {
 /// the folder (for example, in a history-free archive).
 pub fn list(root: &Path) -> Result<Vec<(Snapshot, bool)>> {
     let (_, mut drafts) = catalogue(root)?;
+    if root.join(".git").is_dir() {
+        drafts.extend(read_catalogue(&root.join(RECOVERY))?.1);
+    }
     drafts.extend(submission::list(root)?);
     drafts.sort_by_key(|draft| draft.time);
     if drafts.is_empty() {
@@ -63,20 +67,35 @@ pub fn list(root: &Path) -> Result<Vec<(Snapshot, bool)>> {
 }
 
 fn catalogue(root: &Path) -> Result<(Option<String>, Vec<Snapshot>)> {
-    let path = root.join(CATALOGUE);
-    let text = match fs::symlink_metadata(&path) {
+    read_catalogue(&root.join(CATALOGUE))
+}
+
+// A fast-forward must end at the fetched tip. Committing a new catalogue
+// line on each computer after every update would keep them out of sync.
+const RECOVERY: &str = ".git/longhand-recovery.jsonl";
+
+pub(super) fn record_recovery(root: &Path, draft: &Snapshot) -> Result<()> {
+    let path = root.join(RECOVERY);
+    let mut text = read_catalogue(&path)?.0.unwrap_or_default();
+    text.push_str(&serde_json::to_string(draft).map_err(|e| Error::serialize("snapshot", e))?);
+    text.push('\n');
+    write_atomic(&path, text.as_bytes())
+}
+
+fn read_catalogue(path: &Path) -> Result<(Option<String>, Vec<Snapshot>)> {
+    let text = match fs::symlink_metadata(path) {
         Ok(meta) if !meta.is_file() => return Err(Error::Invalid(format!("{CATALOGUE} must be a regular file"))),
-        Ok(_) => crate::fsutil::read_to_string(&path)?,
+        Ok(_) => crate::fsutil::read_to_string(path)?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((None, Vec::new())),
-        Err(e) => return Err(Error::io(&path, e)),
+        Err(e) => return Err(Error::io(path, e)),
     };
     let mut drafts = Vec::new();
     let mut ids = BTreeSet::new();
     for (ix, line) in text.lines().enumerate().filter(|(_, l)| !l.trim().is_empty()) {
         let draft: Snapshot =
-            serde_json::from_str(line).map_err(|e| Error::parse(&path, format!("line {}: {e}", ix + 1)))?;
+            serde_json::from_str(line).map_err(|e| Error::parse(path, format!("line {}: {e}", ix + 1)))?;
         if !ids.insert(draft.id) {
-            return Err(Error::parse(&path, format!("duplicate snapshot ID {}", draft.id)));
+            return Err(Error::parse(path, format!("duplicate snapshot ID {}", draft.id)));
         }
         drafts.push(draft);
     }

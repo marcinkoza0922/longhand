@@ -151,6 +151,7 @@ impl Vcs {
         limits: &Versioning,
         ignored: Option<&mut Vec<String>>,
     ) -> Result<(ObjectId, CommitOutcome)> {
+        let _access = merge::agent_access(&self.root)?;
         let repo = gix::open(&self.root).map_err(vcs)?;
         let head_commit = repo.head_id().ok().map(|id| id.detach());
         let old = head_files(&repo, head_commit)?;
@@ -191,6 +192,7 @@ impl Vcs {
         committer: Option<&Author>,
         limits: &Versioning,
     ) -> Result<CommitOutcome> {
+        let _access = merge::agent_access(&self.root)?;
         let repo = gix::open(&self.root).map_err(vcs)?;
         let head_commit = repo.head_id().ok().map(|id| id.detach());
         let old = head_files(&repo, head_commit)?;
@@ -382,6 +384,7 @@ mod changes;
 mod gitignore;
 pub mod binder;
 pub mod history;
+pub mod merge;
 mod large_files;
 pub mod remote;
 pub mod snapshot;

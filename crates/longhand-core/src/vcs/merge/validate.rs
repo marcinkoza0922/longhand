@@ -1,0 +1,215 @@
+//! Validate the combined project, including links across documents that
+//! were individually valid on their respective computers.
+
+use std::collections::BTreeSet;
+use std::fs;
+
+use super::{Error, Files, Repository, Result, Uuid, vcs};
+use crate::manifest::{DRAFT_FORMAT, FORMAT_VERSION};
+use crate::story::TimeSpec;
+use crate::story::records::{Event, Fact, READER, RecordRef, Thread};
+use crate::structure::STRUCTURE_FILE;
+use crate::vcs::snapshot;
+use crate::{Project, Slug, draft};
+
+pub(super) fn project(repo: &Repository, files: &Files, id: Uuid) -> Result<()> {
+    if !files.contains_key(STRUCTURE_FILE) {
+        return Err(vcs("Missing manuscript structure"));
+    }
+    let dir = tempfile::tempdir().map_err(vcs)?;
+    let root = dir.path();
+    for (path, (_, blob)) in files {
+        if !path.split('/').all(crate::fsutil::ordinary_name) || path.contains('\\') {
+            return Err(vcs(format!("Unsafe file name {path:?}")));
+        }
+        let target = root.join(path);
+        let parent = target.parent().ok_or_else(|| vcs(path))?;
+        fs::create_dir_all(parent).map_err(|e| Error::io(parent, e))?;
+        let data = repo.find_blob(*blob).map_err(vcs)?;
+        fs::write(&target, &data.data).map_err(|e| Error::io(target, e))?;
+    }
+    let project = Project::open(root)?;
+    if project.manifest.id != id {
+        return Err(vcs("The result would change the project's ID."));
+    }
+    if let Some(issue) = project.problems.first() {
+        return Err(Error::parse(issue.path.strip_prefix(root).unwrap_or(&issue.path), &issue.message));
+    }
+    snapshot::list(root)?;
+    project.check_book_boundaries()?;
+    for book in project.manifest.manuscript.books.keys() {
+        if project.manuscript(book).is_none() {
+            return Err(vcs(format!("Settings refer to missing manuscript {book}")));
+        }
+    }
+    let check = Check(&project);
+    check.manuscript()?;
+    check.story()
+}
+
+struct Check<'a>(&'a Project);
+
+impl Check<'_> {
+    fn reference(&self, owner: &Slug, target: RecordRef) -> Result<()> {
+        let found = match &target {
+            RecordRef::Entity(id) => self.0.entity(id).is_some(),
+            RecordRef::Event(id) => self.0.record::<Event>(id).is_some(),
+            RecordRef::Fact(id) => self.0.record::<Fact>(id).is_some(),
+            RecordRef::Thread(id) => self.0.record::<Thread>(id).is_some(),
+        };
+        if !found {
+            return Err(vcs(format!("{owner} refers to missing {}", target.key())));
+        }
+        Ok(())
+    }
+
+    fn scene(&self, owner: &Slug, id: &Slug) -> Result<()> {
+        if self.0.scene(id).is_none() {
+            return Err(vcs(format!("{owner} refers to missing scene {id}")));
+        }
+        Ok(())
+    }
+
+    fn time(&self, owner: &Slug, time: &TimeSpec) -> Result<()> {
+        if let Some(id) = &time.calendar
+            && self.0.calendars().get(id).is_none()
+        {
+            return Err(vcs(format!("{owner} refers to missing calendar {id}")));
+        }
+        for relative in time.after.iter().chain(&time.before) {
+            if let Some(scene) = &relative.scene {
+                self.scene(owner, scene)?;
+            }
+            if let Some(event) = &relative.event {
+                self.reference(owner, RecordRef::Event(event.clone()))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn style(&self, owner: &Slug, id: &str, paragraph: bool) -> Result<()> {
+        if self.0.manifest.styles.get(id).is_none_or(|s| s.paragraph != paragraph) {
+            return Err(vcs(format!("Missing or incompatible style {id} in {owner}")));
+        }
+        Ok(())
+    }
+
+    fn manuscript(&self) -> Result<()> {
+        let p = self.0;
+        let templates = &p.manifest.templates;
+        for t in templates.chapters.iter().chain(&templates.scenes) {
+            // Headings can use either kind of style.
+            if let Some(id) = &t.style
+                && !p.manifest.styles.contains_key(id)
+            {
+                return Err(vcs(format!("Missing heading style {id} in {}", t.name)));
+            }
+            if let Some(id) = &t.pov {
+                self.reference(&t.id, RecordRef::Entity(id.clone()))?;
+            }
+        }
+        for (id, scene) in p.scenes() {
+            let meta = scene.meta();
+            if let Some(pov) = &meta.pov {
+                self.reference(id, RecordRef::Entity(pov.clone()))?;
+            }
+            if let Some(time) = &meta.time {
+                self.time(id, time)?;
+            }
+            for thread in &meta.threads {
+                self.reference(id, RecordRef::Thread(thread.clone()))?;
+            }
+            if meta.template.is_some() && p.manifest.format < FORMAT_VERSION {
+                return Err(vcs(format!("Scene template in {id} needs format 7")));
+            }
+            for span in draft::spans(scene.prose()) {
+                if p.manifest.format < DRAFT_FORMAT {
+                    return Err(vcs(format!("Formatting in {id} needs format 6")));
+                }
+                if let Some(style) = span.props.get("style") {
+                    self.style(id, style, span.paragraph)?;
+                }
+            }
+            let notes = p.annotations(id);
+            let mut seen = BTreeSet::new();
+            for (note, _) in notes.iter() {
+                if note.id.is_empty() || !seen.insert(&note.id) {
+                    return Err(vcs(format!("Missing or duplicate annotation ID in {id}")));
+                }
+                if let Some(parent) = &note.reply_to
+                    && notes.get(parent).is_none()
+                {
+                    return Err(vcs(format!("Missing comment {parent} in {id}")));
+                }
+                if let Some(target) = &note.target {
+                    self.reference(id, RecordRef::Entity(target.clone()))?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn story(&self) -> Result<()> {
+        let p = self.0;
+        for (id, ty) in p.entity_types() {
+            p.validate_entity_type(id, ty)?;
+        }
+        for (id, entry) in p.entities() {
+            let meta = entry.meta();
+            let ty = p.entity_type(&meta.kind).ok_or_else(|| vcs(format!("Missing type {}", meta.kind)))?;
+            for (_, target) in meta.refs(ty) {
+                self.reference(id, RecordRef::Entity(target))?;
+            }
+        }
+        for (id, event) in p.records::<Event>() {
+            if let Some(time) = &event.time {
+                self.time(id, time)?;
+            }
+            for person in event.participants.iter().chain(&event.location) {
+                self.reference(id, RecordRef::Entity(person.clone()))?;
+            }
+            for thread in &event.threads {
+                self.reference(id, RecordRef::Thread(thread.clone()))?;
+            }
+            for scene in &event.depicted_in {
+                self.scene(id, scene)?;
+            }
+            for event in &event.leads_to {
+                self.reference(id, RecordRef::Event(event.clone()))?;
+            }
+        }
+        for (id, thread) in p.records::<Thread>() {
+            for event in &thread.events {
+                self.reference(id, RecordRef::Event(event.clone()))?;
+            }
+        }
+        for (id, fact) in p.records::<Fact>() {
+            for state in &fact.states {
+                if state.who != READER {
+                    self.reference(id, RecordRef::Entity(Slug::new(&state.who)?))?;
+                }
+                for change in &state.changes {
+                    if change.anchor().is_none() {
+                        return Err(vcs(format!("Missing or ambiguous time in {id}")));
+                    }
+                    if let Some(scene) = &change.at_scene {
+                        self.scene(id, scene)?;
+                    }
+                    if let Some(event) = &change.at_event {
+                        self.reference(id, RecordRef::Event(event.clone()))?;
+                    }
+                }
+            }
+        }
+        for placed in p.findings() {
+            let finding = placed.finding();
+            for passage in &finding.passages {
+                self.scene(&finding.id, &passage.scene)?;
+            }
+            for record in finding.record_refs() {
+                self.reference(&finding.id, record)?;
+            }
+        }
+        Ok(())
+    }
+}
