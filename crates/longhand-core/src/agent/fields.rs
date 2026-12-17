@@ -47,6 +47,8 @@ impl Project {
                 Value::String(s) => parse_number(s).ok_or_else(|| wrong("a number"))?,
                 Value::Null | Value::Bool(_) | Value::Array(_) | Value::Object(_) => return Err(wrong("a number")),
             },
+            FieldKind::Bool | FieldKind::Scene | FieldKind::Section => value.clone(),
+            FieldKind::Enum if def.multiple => value.clone(),
             FieldKind::Enum => {
                 let text = scalar_string(value).ok_or_else(|| wrong("one of its options"))?;
                 let text = text.trim();
@@ -99,6 +101,11 @@ impl Project {
             }
             FieldKind::Date => check_date(key, value, meta.extra.get(key))?,
         };
+        if matches!(def.kind, FieldKind::Number | FieldKind::Bool | FieldKind::Scene | FieldKind::Section)
+            || (def.kind == FieldKind::Enum && def.multiple)
+        {
+            def.field("").validate(self, &value).map_err(|e| FieldError::Invalid(e.to_string()))?;
+        }
         Ok(Some(value))
     }
 
@@ -215,7 +222,9 @@ pub(super) fn field_list(ty: &EntityType) -> String {
     }
     for f in &ty.fields {
         fields.push(match f.kind {
-            FieldKind::Enum => format!("{} (enum: {})", f.key, f.options.join(", ")),
+            FieldKind::Enum => {
+                format!("{} ({}enum: {})", f.key, if f.multiple { "multiple " } else { "" }, f.options.join(", "))
+            }
             FieldKind::Ref => {
                 let to = f.to.as_ref().map_or_else(|| "any entity".to_owned(), |t| format!("{t}"));
                 if f.multiple {
@@ -225,7 +234,13 @@ pub(super) fn field_list(ty: &EntityType) -> String {
                 }
             }
             FieldKind::Date => format!("{} (date)", f.key),
-            kind @ (FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::List) => {
+            kind @ (FieldKind::Text
+            | FieldKind::Longtext
+            | FieldKind::Number
+            | FieldKind::List
+            | FieldKind::Bool
+            | FieldKind::Scene
+            | FieldKind::Section) => {
                 format!("{} ({})", f.key, kind.key())
             }
         });

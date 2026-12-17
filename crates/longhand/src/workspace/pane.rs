@@ -83,7 +83,7 @@ impl Pane {
         self.open.as_ref().map(|open| &open.target)
     }
 
-    fn is_saved(&self) -> bool {
+    pub(super) fn is_saved(&self) -> bool {
         self.open.is_none() || matches!(self.save_state, SaveState::Saved)
     }
 }
@@ -339,7 +339,7 @@ impl Workspace {
     /// The second pane, as it was when the app last ran.
     pub(super) fn restore_panes(&mut self, restored: &UiState, window: &mut Window, cx: &mut Context<Self>) {
         let beside = restored.beside.as_deref().and_then(BinderRef::parse);
-        let Some(item) = beside.filter(|item| self.exists(item) && !self.is_open(item)) else { return };
+        let Some(item) = beside.filter(|item| item.opens() && self.exists(item) && !self.is_open(item)) else { return };
         if self.pane.open.is_none() {
             return;
         }

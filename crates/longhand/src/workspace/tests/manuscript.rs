@@ -118,7 +118,7 @@ fn card_details_leads_to_settings_before_the_first_field(cx: &mut TestAppContext
     novel.keys("ctrl-alt-v c d");
     assert!(novel.drawn("planning-choice-Open project settings"));
     novel.keys("enter");
-    assert!(novel.drawn("settings-page-Fields"));
+    assert!(novel.drawn("settings-page-Schemas"));
 }
 
 #[gpui::test]

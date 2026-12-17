@@ -85,7 +85,8 @@ fn selecting_an_entity_in_the_binder_opens_its_sheet(cx: &mut TestAppContext) {
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("mara-voss"))));
     cx.simulate_keystrokes("ctrl-1 enter");
     cx.run_until_parked();
-    assert_eq!(open_target(&workspace, cx), Some(BinderRef::EntityType(slug("character"))));
+    assert!(cx.debug_bounds("add-field-codex:character").is_some());
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("mara-voss"))));
 }
 
 #[gpui::test]
@@ -263,7 +264,7 @@ fn new_entity_type_opens_the_type_editor(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert!(root.join("codex/types/ship.toml").is_file());
-    assert_eq!(open_target(&workspace, cx), Some(BinderRef::EntityType(slug("ship"))));
+    assert!(cx.debug_bounds("add-field-codex:ship").is_some());
 }
 
 #[gpui::test]

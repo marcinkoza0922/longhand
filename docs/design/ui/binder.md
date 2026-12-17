@@ -10,6 +10,12 @@ or empty result cannot pass a move, rename, ID change or deletion to an
 open document. A right-click menu resolves its own row by ID again when
 the writer chooses a command. Opening the menu leaves navigation alone.
 
+**Edit structure…** on Project opens the hierarchy. **Manage schemas…**
+on Codex opens [Schemas](novel-settings.md#the-pages). Scenes, sections,
+types, groups and entries offer **Edit … schema…** for their specific
+level or type. Enter on a type opens the same dialog above the current
+document. It keeps both panes in place.
+
 Typing a filter highlights a match without previewing it. Enter takes
 the keyboard to the results when there are any. Ctrl+Enter opens a
 match in the other pane. With no matches, show **Clear filter** and

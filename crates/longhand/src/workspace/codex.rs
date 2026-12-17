@@ -15,7 +15,7 @@ use super::{
 };
 use crate::binder::{BinderRef, CODEX};
 use crate::sheet::{EntitySheet, EntitySheetEvent};
-use crate::type_editor::{TypeEditor, TypeEditorEvent, TypeUsage};
+use crate::type_editor::TypeUsage;
 
 impl Workspace {
     // ---- Opening --------------------------------------------------------
@@ -41,7 +41,8 @@ impl Workspace {
         let (cards, links) = (self.cards.clone(), self.links(Some(id.clone())));
         let checker = self.checker.clone();
         let sheet = cx.new(|cx| {
-            let sheet = EntitySheet::new(meta, &prose, ty, cards, window, cx);
+            let mut sheet = EntitySheet::new(meta, &prose, ty, cards, window, cx);
+            sheet.update_targets(&self.project, cx);
             sheet.body().update(cx, |body, cx| {
                 body.set_links(Some(links), cx);
                 body.set_checker(checker, cx);
@@ -63,6 +64,7 @@ impl Workspace {
                 }
                 EntitySheetEvent::SelectionChanged => cx.notify(),
                 EntitySheetEvent::OpenEntity { id, to_side } => this.open_linked(id, *to_side, window, cx),
+                EntitySheetEvent::OpenManuscript(item) => this.go_to(item.clone(), false, window, cx),
                 EntitySheetEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
                 EntitySheetEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
                 EntitySheetEvent::Create(create) => this.create_for(create, window, cx),
@@ -79,32 +81,25 @@ impl Workspace {
         }
     }
 
-    pub(super) fn open_entity_type(&mut self, id: Slug, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let target = BinderRef::EntityType(id.clone());
-        if self.show_open(&target, window, cx) {
-            if focus {
-                self.focus_open(window, cx);
-            }
-            return;
-        }
-        let again = id.clone();
-        if !self.may_open(move |this, window, cx| this.open_entity_type(again, focus, window, cx), window, cx) {
-            return;
-        }
-        let Some(ty) = self.project.entity_type(&id).cloned() else { return };
-        let usage = self.type_usage(&id);
-        let types = self.type_names();
-        let editor = cx.new(|cx| {
-            let mut editor = TypeEditor::new(id, ty, usage, window, cx);
-            editor.set_types(types, cx);
-            editor
-        });
-        let subscription = cx.subscribe_in(&editor, window, |this, _, event, window, cx| match event {
-            TypeEditorEvent::Changed => this.schedule_save(window, cx),
-        });
-        self.set_open(OpenDoc { target, doc: Doc::Type(editor), _subscription: subscription }, cx);
-        if focus {
-            self.focus_open(window, cx);
+    /// A scene or section may have moved, gone or changed its ID. Update
+    /// pickers in both panes and follow rewritten IDs on saved sheets.
+    pub(super) fn refresh_sheet_targets(&self, cx: &mut Context<Self>) {
+        use super::doc::NoteDoc;
+        for pane in self.panes() {
+            let Some(open) = &pane.open else { continue };
+            let (sheet, values) = match (&open.target, &open.doc) {
+                (BinderRef::Entity(id), Doc::Entity(s)) => (s, self.project.entity(id).map(|e| &e.meta().extra)),
+                (BinderRef::Note(path), Doc::Note(NoteDoc::Fields { sheet, .. })) => {
+                    (sheet, self.project.note(path).and_then(|n| n.meta()).map(|m| &m.extra))
+                }
+                _ => continue,
+            };
+            sheet.update(cx, |sheet, cx| {
+                if let Some(values) = values.filter(|_| pane.is_saved()) {
+                    sheet.sync_links(values, cx);
+                }
+                sheet.update_targets(&self.project, cx);
+            });
         }
     }
 
@@ -116,11 +111,6 @@ impl Workspace {
             *groups.entry(group).or_default() += 1;
         }
         TypeUsage { entities: entities.len(), groups }
-    }
-
-    /// Entity types as `(id, name)`, for reference targets.
-    pub(super) fn type_names(&self) -> Vec<(Slug, String)> {
-        self.project.entity_types().map(|(id, ty)| (id.clone(), ty.name.clone())).collect()
     }
 
     /// Open the entity sheet again from the project, after a change made
@@ -202,23 +192,34 @@ impl Workspace {
     }
 
     pub(super) fn on_new_entity_type(&mut self, _: &NewEntityType, window: &mut Window, cx: &mut Context<Self>) {
+        self.new_schema_type(window, cx);
+    }
+
+    pub(super) fn new_schema_type(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let detail = "Name, singular (for example “Ship” or “Spell”)";
-        self.prompt("New type", detail, String::new(), "Create", |this, name, window, cx| {
-            let id = this.project.create_entity_type(name.trim()).map_err(|e| e.to_string())?;
-            this.codex_changed(cx);
-            this.schedule_commit(cx);
-            this.open_entity_type(id, false, window, cx);
-            cx.spawn_in(window, async move |this, cx| {
-                this.update_in(cx, |this, window, cx| this.on_focus_editor(&super::FocusEditor, window, cx)).ok();
-            })
-            .detach();
-            Ok(())
-        }, window, cx);
+        self.prompt(
+            "New type",
+            detail,
+            String::new(),
+            "Create",
+            |this, name, window, cx| {
+                let id = this.project.create_entity_type(name.trim()).map_err(|e| e.to_string())?;
+                this.codex_changed(cx);
+                this.schedule_commit(cx);
+                let ws = cx.entity().downgrade();
+                window.defer(cx, move |w, cx| {
+                    ws.update(cx, |ws, cx| ws.open_entity_type(id, false, w, cx)).ok(); // closed with the window
+                });
+                Ok(())
+            },
+            window,
+            cx,
+        );
     }
 
     pub(super) fn on_edit_entity_type(&mut self, _: &EditEntityType, window: &mut Window, cx: &mut Context<Self>) {
         match self.target_type(cx) {
-            Some(kind) => self.open_entity_type(kind, true, window, cx),
+            Some(kind) => self.open_entity_type(kind, false, window, cx),
             None => self.report("Select an entry or a type in the Codex.".into(), cx),
         }
     }
@@ -310,14 +311,6 @@ impl Workspace {
             let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
             this.before_rename(cx).map_err(|e| e.to_string())?;
             this.project.change_entity_type_id(&id, &new).map_err(|e| e.to_string())?;
-            if let Some(open) = &mut this.pane.open
-                && open.target == BinderRef::EntityType(id.clone())
-            {
-                open.target = BinderRef::EntityType(new.clone());
-                if let Doc::Type(editor) = &open.doc {
-                    editor.update(cx, |editor, cx| editor.set_id(new.clone(), cx));
-                }
-            }
             this.documents_moved(|item| (item == &BinderRef::EntityType(id.clone())).then(|| BinderRef::EntityType(new.clone())));
             this.reopen_sheet(window, cx);
             this.codex_changed(cx);

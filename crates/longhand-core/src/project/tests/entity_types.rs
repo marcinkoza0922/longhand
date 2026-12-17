@@ -228,3 +228,62 @@ fn groups_and_folders_are_checked() {
     assert!(refused(&|ty| ty.groups[0].name = " ".into()).contains("needs a name"));
     assert!(refused(&|ty| ty.fields[0].key = "group".into()).contains("built in"));
 }
+
+#[test]
+fn codex_fields_and_notes_keep_typed_manuscript_links_across_id_changes() {
+    use serde_json::json;
+    let (_dir, mut p) = temp_project();
+    let kind = slug("character");
+    let mut ty = p.entity_type(&kind).unwrap().clone();
+    let mut seen = FieldDef::new("seen", FieldKind::Scene);
+    seen.name = "Appears in".into();
+    seen.multiple = true;
+    let mut introduction = FieldDef::new("intro", FieldKind::Section);
+    introduction.to = Some(slug("chapter"));
+    let mut rank = FieldDef::new("rank", FieldKind::Number);
+    rank.min = Some(0.);
+    rank.max = Some(5.);
+    let old = slug("chapter-1");
+    p.change_scene_id(&first_scene(&p), &old).unwrap();
+    assert!(seen.field("").validate(&p, &json!([old])).is_ok());
+    assert!(introduction.field("").validate(&p, &json!(old)).is_ok());
+    assert!(rank.field("").validate(&p, &json!(6)).is_err());
+    ty.fields.extend([seen.clone(), introduction, rank, FieldDef::new("missing", FieldKind::Bool)]);
+    p.save_entity_type(&kind, ty.clone()).unwrap();
+
+    let id = p.create_entity(&kind, "Mara").unwrap();
+    let mut meta = p.entity(&id).unwrap().meta().clone();
+    meta.set_field("seen", Some(json!([old, "missing"])));
+    meta.set_field("intro", Some(json!(old)));
+    meta.set_field("missing", Some(json!(false)));
+    meta.set_field("summary", Some(json!(old)));
+    p.save_entity(meta.clone(), "Details").unwrap();
+    let note = p.create_note(None, "Draft", Some(&kind)).unwrap();
+    let mut draft = p.note(&note).unwrap().meta().unwrap().clone();
+    draft.extra = meta.extra;
+    p.save_note(&note, Some(&draft), "Text").unwrap();
+    assert_eq!(p.field_uses(&seen.field("codex:character")).len(), 2);
+    p.change_scene_id(&old, &slug("harbour")).unwrap();
+    p.change_section_id(&old, &slug("opening")).unwrap();
+    let p = Project::open(p.root()).unwrap();
+    assert_eq!(p.entity_type(&kind), Some(&ty));
+    for values in [&p.entity(&id).unwrap().meta().extra, &p.note(&note).unwrap().meta().unwrap().extra] {
+        assert_eq!(values["seen"], json!(["harbour", "missing"]));
+        assert_eq!(values["intro"], "opening");
+        assert_eq!(values["summary"], "chapter-1");
+        assert_eq!(values["missing"], false);
+    }
+}
+
+#[test]
+fn saving_a_schema_does_not_overwrite_an_external_edit() {
+    let (_dir, mut project) = temp_project();
+    let id = slug("character");
+    let mut ty = project.entity_type(&id).unwrap().clone();
+    let path = project.entity_type_path(&id);
+    let changed = fs::read_to_string(&path).unwrap().replace("Character", "Person");
+    fs::write(&path, &changed).unwrap();
+    ty.fields.swap(0, 1);
+    assert!(matches!(project.save_entity_type(&id, ty), Err(Error::ChangedOnDisk(_))));
+    assert_eq!(fs::read_to_string(path).unwrap(), changed);
+}

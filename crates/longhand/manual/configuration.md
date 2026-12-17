@@ -262,7 +262,7 @@ An omitted marker inherits the break. An empty marker leaves blank space.
 
 ### [[manuscript.field]]
 
-Project settings › Fields › Planning fields controls the questions and
+Project settings › Schemas › Manuscript and Codex schemas controls the questions and
 their display order. The target is `scene` or `level:` followed by a
 level ID. Keys stay the same when you edit a name. Each scene or section
 stores its own answers under `custom`. See [Planning fields](structure.md#planning-fields).
@@ -276,6 +276,13 @@ kind = "number"
 min = 1
 max = 10
 ```
+
+The same page edits [Codex types](codex.md#the-type-editor). Each type has
+its own `codex/types/<id>.toml` file. Its fields use `[[field]]` and omit
+`target`. If you omit `name`, Longhand displays a label made from the key.
+Both formats support `min` and `max` for numbers and `multiple = true` for
+choices and references. Use `to` to limit a `ref` to a Codex type or a
+`section` to a manuscript level.
 
 ### [[manuscript.level]]
 <!-- keywords: parts, acts, levels, structure -->

@@ -180,7 +180,7 @@ impl Project {
         for scene in &linking {
             self.check_annotations_unchanged_on_disk(scene)?;
         }
-        let notes = self.notes_naming(id);
+        let notes = self.notes_naming(crate::fields::FieldKind::Ref, id);
         self.check_notes_on_disk(&notes)?;
         let plan = self.plan_retarget(&StoryTarget::Entity(id.clone()), new_id);
         self.check_retarget(&plan)?;
@@ -202,7 +202,7 @@ impl Project {
             .retarget_references(&refs, id, new_id)
             .and_then(|()| self.change_section("templates", |m| &m.templates, &templates))
             .and_then(|()| self.retarget_links(&linking, id, new_id))
-            .and_then(|()| self.retarget_notes(&notes, id, new_id))
+            .and_then(|()| self.retarget_notes(&notes, crate::fields::FieldKind::Ref, id, new_id))
             .and_then(|()| self.apply_retarget(plan));
         self.rebuild_mentions();
         result.map(|_| refs.len() + story_refs + initial_povs)

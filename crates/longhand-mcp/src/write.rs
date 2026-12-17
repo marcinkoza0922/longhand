@@ -99,9 +99,12 @@ pub fn upsert_entity_type(server: &mut Server, args: &Args) -> ToolResult {
     let mut fields = Vec::new();
     for (ix, item) in items.iter().enumerate() {
         let mut field: FieldDef = serde_json::from_value(item.clone())
-            .map_err(|e| format!("field {} isn't valid: {e}. A field has `key` and `kind`, and may have `options`, `help`, `to` and `multiple`.", ix + 1))?;
+            .map_err(|e| format!("field {} isn't valid: {e}. A field has `key` and `kind`, and may have name, options, help, to, multiple, min and max.", ix + 1))?;
         if let Some(unknown) = field.extra.keys().next() {
-            return Err(format!("field `{}` has an unknown key `{unknown}`; a field may have key, kind, options, help, to and multiple", field.key));
+            return Err(format!(
+                "field `{}` has an unknown key `{unknown}`; a field may have key, kind, name, options, help, to, multiple, min and max",
+                field.key
+            ));
         }
         // Keys only the writer's tools know about survive the agent's rewrite.
         if let Some(old) = existing.as_ref().and_then(|t| t.fields.iter().find(|f| f.key == field.key)) {

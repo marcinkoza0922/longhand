@@ -158,23 +158,34 @@ impl Workspace {
     pub(super) fn change_section_id(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
         let heading = format!("Change {} ID", self.level_word(&id));
         let detail = "ID in structure.toml (lowercase letters, digits and hyphens)";
-        self.prompt(heading, detail, id.to_string(), "Change ID", move |this, new, _, cx| {
-            let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
-            this.project.change_section_id(&id, &new).map_err(|e| e.to_string())?;
-            if this.writing.progress.book.as_ref() == Some(&id) {
-                this.writing.progress.book = Some(new.clone());
-            }
-            let moved = |item: &BinderRef| (item == &BinderRef::Section(id.clone())).then(|| BinderRef::Section(new.clone()));
-            if let Some(open) = &mut this.pane.open
-                && let Some(target) = moved(&open.target)
-            {
-                open.target = target;
-            }
-            this.documents_moved(moved);
-            this.structure_changed(cx);
-            this.select_in_binder(&BinderRef::Section(new), cx);
-            Ok(())
-        }, window, cx);
+        self.prompt(
+            heading,
+            detail,
+            id.to_string(),
+            "Change ID",
+            move |this, new, _, cx| {
+                let new = Slug::new(new.trim()).map_err(|e| e.to_string())?;
+                this.save_both(cx)?;
+                this.project.change_section_id(&id, &new).map_err(|e| e.to_string())?;
+                if this.writing.progress.book.as_ref() == Some(&id) {
+                    this.writing.progress.book = Some(new.clone());
+                }
+                let moved = |item: &BinderRef| {
+                    (item == &BinderRef::Section(id.clone())).then(|| BinderRef::Section(new.clone()))
+                };
+                if let Some(open) = &mut this.pane.open
+                    && let Some(target) = moved(&open.target)
+                {
+                    open.target = target;
+                }
+                this.documents_moved(moved);
+                this.structure_changed(cx);
+                this.select_in_binder(&BinderRef::Section(new), cx);
+                Ok(())
+            },
+            window,
+            cx,
+        );
     }
 
     /// Ask whether to delete a section, saying what becomes of what it holds.

@@ -40,8 +40,13 @@ The order of parts, chapters and scenes is kept in one file, `manuscript/structu
 ## Planning fields
 <!-- keywords: custom, metadata, planning, choices, location, tension, dramatic question -->
 
-To set a scene’s location, open **Project settings › Fields**.
-Choose **Add field** under Scene, name it *Location*, choose **Codex
+Open **Project settings › Schemas** or run **Manage schemas…**.
+The Manuscript row lists your levels and Scene. The Codex row lists
+[entry types](codex.md#the-type-editor). Each has its own fields.
+Right-click a chapter and choose **Edit chapter schema…** to go straight
+to the fields shared by all chapters.
+
+To set a scene’s location, choose **Scene › Add field**, name it *Location*, choose **Codex
 reference**, and limit it to the Location type. Try an entry ID in
 Preview. **Save field** adds the control to the scene inspector.
 Open a chapter in the binder to see fields defined on the chapter level.
@@ -180,7 +185,7 @@ The Project and Codex headings and their icons have a [color each](appearance.md
 
 What an agent wrote from scenes that have changed since is marked "● stale", and a collapsed group says how many it holds. The **Findings** group says how many are open.
 
-Selecting a scene, a Codex entry or a note opens it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens the type's editor. Clicking the name of a chapter or a part opens it [to read as one page](planning.md#reading-a-chapter-or-the-whole-novel), and **Project** opens [the corkboard, the outline or the whole novel](planning.md#the-project-document), whichever you used last. Click [**Story Tools**](story.md#switching-views) to return to the last view you used. A click on the chevron beside any of them shows what is in it instead, and clicking a group or anything in one opens [the view that shows it](story.md#switching-views). Every other group expands wherever you click it.
+Selecting a scene, a Codex entry or a note opens it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens its schema in Project settings. Clicking the name of a chapter or a part opens it [to read as one page](planning.md#reading-a-chapter-or-the-whole-novel), and **Project** opens [the corkboard, the outline or the whole novel](planning.md#the-project-document), whichever you used last. Click [**Story Tools**](story.md#switching-views) to return to the last view you used. A click on the chevron beside any of them shows what is in it instead, and clicking a group or anything in one opens [the view that shows it](story.md#switching-views). Every other group expands wherever you click it.
 
 ### Adding from the binder
 <!-- keywords: plus button, new, create, insert -->
@@ -207,8 +212,9 @@ Rest on a collapsed row to open it, or near the top or bottom of the binder to s
 
 Right-click a row for its commands. The menu leaves your current page in place. **Open in right pane** or **Open in left pane** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). In the manuscript you can create, rename, change an ID, move, merge with the next scene or delete.
 
-- Entries, events, facts and threads offer **Mark reviewed** and **Mark up to date**. Entries also offer **Edit type** and **Move to group…**.
-- **Codex** offers **New entry…** and **Show empty types**.
+- **Project** offers **Edit structure…**. A scene, section, entry, group or type offers **Edit … schema…** for its fields.
+- Entries, events, facts and threads offer **Mark reviewed** and **Mark up to date**. Entries also offer **Move to group…**.
+- **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**.
 - **Story Tools** opens each view. Its groups let you create events, facts and threads. Right-click a finding to dismiss, resolve or reopen it.
 - The rows of **Notes** have [their own commands](notes.md#making-and-arranging-notes).
 

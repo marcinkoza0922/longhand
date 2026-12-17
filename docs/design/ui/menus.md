@@ -56,7 +56,8 @@ Template…, Folder… · Save (`Ctrl+S`), Version Control ▸ Checkpoint…
 (`Ctrl+Alt+S`), History (`Ctrl+Shift+H`), Restore Version…, Push, Large
 Files… · Import ▸ Manuscript…, Compare Returned Draft…, Scrivener Project…, Theme… · Add
 Research… · Export ▸ Manuscript… (`Ctrl+Shift+X`), Project Archive… ·
-Settings… (`Ctrl+,`) *(new)*, Novel Settings… (`Ctrl+K ,`) *(new)* · Quit
+Settings… (`Ctrl+,`), Project Settings… (`Ctrl+K ,`), Edit Structure…,
+Manage Schemas… · Quit
 (`Ctrl+Q`).
 
 **Edit.** Undo, Redo, Undo Binder Change (`Ctrl+Z` in the tree, corkboard or outline), Cut, Copy,
@@ -64,7 +65,7 @@ Paste, Select All, Quick Note… (`Ctrl+Shift+J`), Next Time ▸ Leave a
 Reminder… (`Ctrl+K J`), Jump to Reminder, Dismiss Reminder · Send Selection to Notes ·
 Find (`Ctrl+F`), Find in Project (`Ctrl+Shift+F`) *(new)*,
 Replace in Project *(new)* · Rename (`F2`),
-Change ID (`Shift+F2`), Move to… (`Ctrl+Shift+M`), Split Scene Here, Merge
+Change ID (`Shift+F2`), Change Template…, Edit Schema…, Move to… (`Ctrl+Shift+M`), Split Scene Here, Merge
 with Next Scene…, Note
 Template…, Move Note to Codex…, Move Entry to Notes…, Delete…
 

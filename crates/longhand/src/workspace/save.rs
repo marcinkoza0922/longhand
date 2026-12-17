@@ -53,7 +53,6 @@ impl Workspace {
             return;
         }
         let mut codex_changed = false;
-        let mut moved = None;
         if let Some(result) = self.save_story_doc(cx) {
             let changed = matches!(result, Ok(true));
             self.finish_save(result.map(|_| ()), false, cx);
@@ -132,25 +131,6 @@ impl Workspace {
                     self.project.save_note(path, fields.as_ref(), &prose).map_err(SaveError::from)
                 })
             }
-            Doc::Type(editor) => {
-                let editor = editor.read(cx);
-                let id = editor.id().clone();
-                match editor.entity_type(cx) {
-                    Ok(ty) => {
-                        let unchanged = self.project.entity_type(&id).is_some_and(|old| same_type(old, &ty));
-                        if unchanged {
-                            Ok(())
-                        } else {
-                            codex_changed = true;
-                            if let Some(old) = self.project.entity_type(&id).filter(|old| old.plural != ty.plural) {
-                                moved = Some((format!("codex/{}", old.plural), format!("codex/{}", ty.plural)));
-                            }
-                            self.project.save_entity_type(&id, ty).map_err(SaveError::from)
-                        }
-                    }
-                    Err(message) => Err(SaveError::Invalid(message)),
-                }
-            }
             Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)
@@ -164,9 +144,6 @@ impl Workspace {
             | Doc::Import(_) => Ok(()),
         };
         self.finish_save(result, codex_changed, cx);
-        if let Some((from, to)) = moved && matches!(self.pane.save_state, SaveState::Saved) {
-            self.commit_move(&from, &to, cx);
-        }
     }
 
     /// Record how a save went, then what follows from it.
@@ -286,14 +263,6 @@ impl Workspace {
                 let (fields, prose) = note.content(cx);
                 open.note_path().map_or(Ok(()), |path| self.project.overwrite_note(path, fields.as_ref(), &prose))
             }
-            Doc::Type(editor) => {
-                let editor = editor.read(cx);
-                let id = editor.id().clone();
-                match editor.entity_type(cx) {
-                    Ok(ty) => self.project.save_entity_type(&id, ty),
-                    Err(message) => Err(Error::Invalid(message)),
-                }
-            }
             Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)
@@ -369,7 +338,6 @@ impl Workspace {
                 Doc::Scene(_)
                 | Doc::Entity(_)
                 | Doc::Note(_)
-                | Doc::Type(_)
                 | Doc::Record(_)
                 | Doc::Calendar(_)
                 | Doc::Progress(_)
@@ -386,7 +354,7 @@ impl Workspace {
 /// Why the open document couldn't be saved.
 pub(super) enum SaveError {
     Core(Error),
-    /// The type editor's definition, or the calendar's text, isn't valid yet.
+    /// The edited record or calendar is not valid yet.
     Invalid(String),
 }
 
@@ -394,9 +362,4 @@ impl From<Error> for SaveError {
     fn from(e: Error) -> Self {
         Self::Core(e)
     }
-}
-
-/// Whether two type definitions would write the same file.
-pub(super) fn same_type(a: &longhand_core::entity::EntityType, b: &longhand_core::entity::EntityType) -> bool {
-    toml::to_string(a).ok() == toml::to_string(b).ok()
 }

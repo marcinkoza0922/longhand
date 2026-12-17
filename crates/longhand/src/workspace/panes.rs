@@ -31,7 +31,6 @@ impl Workspace {
             Some(Doc::Scene(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
             Some(Doc::Entity(sheet)) => sheet.update(cx, |sheet, cx| sheet.focus(window, cx)),
             Some(Doc::Note(note)) => note.focus(window, cx),
-            Some(Doc::Type(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
             Some(Doc::Timeline(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Knowledge(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Threads(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
@@ -77,7 +76,6 @@ impl Workspace {
                 };
                 div().size_full().key_context(NOTE_CONTEXT).child(note).into_any_element()
             }
-            Some(Doc::Type(editor)) => editor.clone().into_any_element(),
             Some(Doc::Timeline(v)) => v.clone().into_any_element(),
             Some(Doc::Knowledge(v)) => v.clone().into_any_element(),
             Some(Doc::Threads(v)) => v.clone().into_any_element(),
@@ -202,6 +200,9 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_move_to_group))
             .on_action(cx.listener(Self::on_review_mentions))
             .on_action(cx.listener(Self::on_edit_entity_type))
+            .on_action(cx.listener(Self::on_edit_structure))
+            .on_action(cx.listener(Self::on_edit_schema))
+            .on_action(cx.listener(Self::on_manage_schemas))
             .on_action(cx.listener(Self::on_mark_confirmed))
             .on_action(cx.listener(Self::on_new_event))
             .on_action(cx.listener(Self::on_new_fact))

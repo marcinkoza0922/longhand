@@ -141,6 +141,9 @@ impl Workspace {
 
     pub(super) fn on_open_item(&mut self, _: &OpenItem, window: &mut Window, cx: &mut Context<Self>) {
         let row = self.command_row(cx).and_then(|id| BinderRef::of_row(&id));
+        if let Some(BinderRef::EntityType(id)) = &row {
+            return self.open_entity_type(id.clone(), false, window, cx);
+        }
         if row == Some(binder::MANUSCRIPT) {
             return self.click_manuscript_row(window, cx);
         }
@@ -399,9 +402,9 @@ impl Workspace {
                             .child(add),
                     )
                 })
-                .context_menu(move |_, entry, menu, _, _| {
+                .context_menu(move |_, entry, menu, _, cx| {
                     let row = RowMenu::new(menu, menu_target.clone(), &entry.item().id);
-                    row.build(&levels, empty_types, &chapters, split)
+                    row.build(&levels, empty_types, &chapters, split, cx)
                 }),
                 cx,
             ))

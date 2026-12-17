@@ -49,12 +49,7 @@ impl Workspace {
     }
 
     /// Add a group to an entry type, after its others.
-    fn create_group(&mut self, kind: &Slug, name: &str, window: &mut Window, cx: &mut Context<Self>) -> Option<Slug> {
-        let editing = self.is_open(&BinderRef::EntityType(kind.clone()));
-        if editing && !self.save_to_leave(cx) {
-            self.report("The type has edits that can't be saved.".into(), cx);
-            return None;
-        }
+    fn create_group(&mut self, kind: &Slug, name: &str, _window: &mut Window, cx: &mut Context<Self>) -> Option<Slug> {
         let mut ty = self.project.entity_type(kind)?.clone();
         // The group it has now is left out of the list.
         if let Some(group) = ty.groups.iter().find(|g| g.name.to_lowercase() == name.to_lowercase()) {
@@ -66,9 +61,6 @@ impl Workspace {
         if let Err(e) = self.project.save_entity_type(kind, ty) {
             self.report_error(e, cx);
             return None;
-        }
-        if editing {
-            self.reopen(false, window, cx);
         }
         Some(id)
     }

@@ -1,6 +1,6 @@
 //! Project settings in the workspace (`docs/design/ui/novel-settings.md`): a
-//! dialog over the window with the settings view on the novel's
-//! `longhand.toml` ([`source::NovelSource`]), opened from the binder's gear,
+//! dialog over the window for the novel's `longhand.toml` and Codex types
+//! ([`source::NovelSource`]), opened from the binder's gear,
 //! the File menu, `workspace::OpenNovelSettings`, and at its Version control
 //! page by `workspace::VersionControlSettings`. A change is written at once
 //! and followed at once (the checker, Progress, the commit's limits); a
@@ -27,6 +27,8 @@ use source::NovelSource;
 
 use super::Workspace;
 use super::remote::VersionControlSettings;
+use super::{EditSchema, EditStructure, ManageSchemas};
+use crate::binder::{self, BinderRef};
 use crate::settings::registry::{self, Scope, VERSION_CONTROL_PAGE};
 use crate::settings::{SettingsEvent, SettingsView, file};
 
@@ -46,10 +48,70 @@ const RESTORE_DEPTH: usize = 200;
 /// to it.
 pub(super) struct NovelSettings {
     view: WeakEntity<SettingsView>,
+    fields: Entity<fields::Page>,
     _subscription: Subscription,
 }
 
 impl Workspace {
+    pub(super) fn on_edit_structure(&mut self, _: &EditStructure, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_novel_settings(Some("Structure"), None, window, cx);
+    }
+
+    pub(super) fn schema_for(&self, item: &BinderRef) -> Option<(String, String)> {
+        let codex =
+            |id: &longhand_core::Slug| Some((format!("codex:{id}"), self.project.entity_type(id)?.name.clone()));
+        match item {
+            BinderRef::Scene(_) => Some(("scene".into(), "Scene".into())),
+            BinderRef::Section(id) => {
+                let level = &self.project.structure.section(id)?.level;
+                Some((format!("level:{level}"), self.project.levels().get(level)?.name.clone()))
+            }
+            BinderRef::EntityType(id) | BinderRef::EntityGroup { kind: id, .. } => codex(id),
+            BinderRef::Entity(id) => codex(&self.project.entity(id)?.meta().kind),
+            BinderRef::Group(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_)
+            | BinderRef::Editorial(_) | BinderRef::Calendar(_) | BinderRef::Event(_) | BinderRef::Fact(_)
+            | BinderRef::Thread(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings
+            | BinderRef::Import | BinderRef::Note(_) | BinderRef::NoteFolder(_) | BinderRef::Research(_)
+            | BinderRef::ResearchFolder(_) => None,
+        }
+    }
+
+    pub(super) fn on_manage_schemas(&mut self, _: &ManageSchemas, window: &mut Window, cx: &mut Context<Self>) {
+        let codex = self.command_row(cx) == Some(binder::CODEX.id());
+        let first = self.project.entity_types().next().map(|(id, _)| format!("codex:{id}"));
+        self.open_schema(first.filter(|_| codex).unwrap_or_else(|| "scene".into()), window, cx);
+    }
+
+    pub(super) fn on_edit_schema(&mut self, _: &EditSchema, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some((target, _)) = self.target(cx).and_then(|item| self.schema_for(&item)) {
+            self.open_schema(target, window, cx);
+        } else {
+            self.report("Select a scene, section, Codex type or entry.".into(), cx);
+        }
+    }
+
+    pub(super) fn open_schema(&mut self, target: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_novel_settings(Some("Schemas"), None, window, cx);
+        if let Some(settings) = &self.novel_settings {
+            settings.fields.update(cx, |page, cx| page.select(target, cx));
+        }
+    }
+
+    pub(super) fn open_entity_type(
+        &mut self,
+        id: longhand_core::Slug,
+        details: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_schema(format!("codex:{id}"), window, cx);
+        if details && let Some(settings) = &self.novel_settings {
+            // The workspace is borrowed here. Read the type after this action.
+            let page = settings.fields.clone();
+            window.defer(cx, move |window, cx| page.update(cx, |page, cx| page.edit_details(window, cx)));
+        }
+    }
+
     pub(super) fn on_open_novel_settings(&mut self, _: &OpenNovelSettings, window: &mut Window, cx: &mut Context<Self>) {
         self.open_novel_settings(None, None, window, cx);
     }
@@ -90,7 +152,7 @@ impl Workspace {
         let workspace = cx.entity().downgrade();
         let templates = cx.new(|cx| templates::Page::new(workspace.clone(), books.clone(), cx));
         let fields = cx.new(|_| fields::Page::new(workspace.clone()));
-        let source = Rc::new(NovelSource::new(workspace, remote, books.clone(), templates, fields));
+        let source = Rc::new(NovelSource::new(workspace, remote, books.clone(), templates, fields.clone()));
         let title = dialog_title(self.project.title());
         let view = cx.new(|cx| {
             cx.observe(&books, |_, _, cx| cx.notify()).detach();
@@ -103,7 +165,7 @@ impl Workspace {
             view
         });
         let subscription = cx.subscribe_in(&view, window, Self::on_novel_settings_event);
-        self.novel_settings = Some(NovelSettings { view: view.downgrade(), _subscription: subscription });
+        self.novel_settings = Some(NovelSettings { view: view.downgrade(), fields, _subscription: subscription });
         let this = cx.entity().downgrade();
         let first = Cell::new(true);
         let options = RefCell::new(Vec::<BookChoice>::new());

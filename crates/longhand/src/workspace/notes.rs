@@ -96,6 +96,7 @@ impl Workspace {
                 let template = meta.template.clone();
                 let sheet = cx.new(|cx| {
                     let mut sheet = EntitySheet::new(fields, &prose, ty, cards, window, cx);
+                    sheet.update_targets(&self.project, cx);
                     sheet.show_as_note(template);
                     sheet
                 });
@@ -160,6 +161,7 @@ impl Workspace {
             EntitySheetEvent::Changed => self.schedule_save(window, cx),
             EntitySheetEvent::SelectionChanged => cx.notify(),
             EntitySheetEvent::OpenEntity { id, to_side } => self.open_linked(id, *to_side, window, cx),
+            EntitySheetEvent::OpenManuscript(item) => self.go_to(item.clone(), false, window, cx),
             EntitySheetEvent::Create(create) => self.create_for(create, window, cx),
             EntitySheetEvent::AddAlias(id, name) => self.add_alias(id, name, window, cx),
             EntitySheetEvent::AddToDictionary(word) => self.add_to_dictionary(word, cx),
@@ -174,7 +176,10 @@ impl Workspace {
         let (links, cards) = (self.links(None), self.cards.clone());
         note.body(cx).update(cx, |body, cx| body.set_links(Some(links), cx));
         if let NoteDoc::Fields { sheet, .. } = note {
-            sheet.update(cx, |sheet, cx| sheet.set_cards(cards, cx));
+            sheet.update(cx, |sheet, cx| {
+                sheet.set_cards(cards, cx);
+                sheet.update_targets(&self.project, cx);
+            });
         }
     }
 

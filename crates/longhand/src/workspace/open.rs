@@ -24,13 +24,12 @@ impl Workspace {
         }
     }
 
-    /// Open a scene, an entity sheet or an entity type in the editor area.
-    /// Anything else is shown in the binder.
+    /// Open a document, show a type's schema, or select a group in the binder.
     pub(super) fn open_item(&mut self, item: BinderRef, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         match item {
             BinderRef::Scene(id) => self.open_scene(id, focus, window, cx),
             BinderRef::Entity(id) => self.open_entity(id, focus, window, cx),
-            BinderRef::EntityType(id) => self.open_entity_type(id, focus, window, cx),
+            BinderRef::EntityType(id) => self.open_entity_type(id, false, window, cx),
             BinderRef::Story => self.open_story(focus, window, cx),
             BinderRef::View(view) => self.open_view(view, focus, window, cx),
             BinderRef::Manuscript(view) => self.open_manuscript(view, focus, window, cx),
@@ -296,14 +295,6 @@ impl Workspace {
                     });
                 }
                 Doc::Note(note) => self.update_note_links(note, cx),
-                Doc::Type(editor) => {
-                    let types = self.type_names();
-                    let usage = self.type_usage(editor.read(cx).id());
-                    editor.update(cx, |editor, cx| {
-                        editor.set_types(types, cx);
-                        editor.set_usage(usage, cx);
-                    });
-                }
                 // Entity names show in the story views and sheets.
                 Doc::Timeline(_)
                 | Doc::Knowledge(_)

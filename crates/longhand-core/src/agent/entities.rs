@@ -57,9 +57,9 @@ impl Project {
     ) -> Result<WriteOutcome> {
         ty.name = ty.name.trim().to_owned();
         ty.id = Some(id.clone());
-        self.check_entity_type(id, &ty)?;
         for field in &ty.fields {
             if let Some(to) = &field.to
+                && field.kind == crate::fields::FieldKind::Ref
                 && to != id
                 && self.entity_type(to).is_none()
             {
@@ -70,6 +70,7 @@ impl Project {
                 )));
             }
         }
+        self.check_entity_type(id, &ty)?;
         let proposed = toml::to_string_pretty(&ty).map_err(|e| Error::serialize("entity type", e))?;
         let Some(current) = self.entity_type(id) else {
             let path = self.add_entity_type(id, ty)?;

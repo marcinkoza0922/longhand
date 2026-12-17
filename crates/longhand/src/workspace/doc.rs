@@ -16,7 +16,6 @@ use crate::story::knowledge_view::KnowledgeView;
 use crate::story::record_sheet::RecordSheet;
 use crate::story::thread_graph::ThreadGraph;
 use crate::story::timeline_view::TimelineView;
-use crate::type_editor::TypeEditor;
 
 /// What the editor area shows.
 pub(super) enum Doc {
@@ -25,7 +24,6 @@ pub(super) enum Doc {
     Note(NoteDoc),
     Research(Entity<super::research::ResearchView>),
     Editorial(super::editorial::EditorialDoc),
-    Type(Entity<TypeEditor>),
     Timeline(Entity<TimelineView>),
     Knowledge(Entity<KnowledgeView>),
     Threads(Entity<ThreadGraph>),
@@ -53,7 +51,6 @@ impl Doc {
             Self::Entity(v) | Self::Note(NoteDoc::Fields { sheet: v, .. }) => v.entity_id(),
             Self::Research(v) => v.entity_id(),
             Self::Editorial(doc) => doc.entity_id(),
-            Self::Type(v) => v.entity_id(),
             Self::Timeline(v) => v.entity_id(),
             Self::Knowledge(v) => v.entity_id(),
             Self::Threads(v) => v.entity_id(),
@@ -93,8 +90,7 @@ impl OpenDoc {
             Doc::Scene(editor) => Some(editor.clone()),
             Doc::Entity(sheet) => Some(sheet.read(cx).body().clone()),
             Doc::Note(note) => Some(note.body(cx)),
-            Doc::Type(_)
-            | Doc::Timeline(_)
+            Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)
             | Doc::Findings(_)

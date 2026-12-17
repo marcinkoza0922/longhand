@@ -294,7 +294,6 @@ impl Workspace {
                 note.content(cx).0.and_then(|fields| fields.kind()).is_some_and(|kind| changes.entity_types.contains(&kind))
             }
             Doc::Scene(_)
-            | Doc::Type(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)

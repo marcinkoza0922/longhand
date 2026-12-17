@@ -54,7 +54,7 @@ impl EntitySheet {
     /// A date field's name and date, for the panel.
     pub fn date_field(&self, ix: usize) -> Option<(String, Option<TimeSpec>)> {
         let field = self.fields.get(ix)?;
-        Some((fields::humanize(&field.def.key), self.date_in(field)))
+        Some((field.def.label(), self.date_in(field)))
     }
 
     /// Put a date in a field, as if it was typed there.

@@ -277,7 +277,6 @@ impl BinderRef {
         match self {
             Self::Scene(_)
             | Self::Section(_)
-            | Self::EntityType(_)
             | Self::Entity(_)
             | Self::Story
             | Self::View(_)
@@ -292,7 +291,12 @@ impl BinderRef {
             | Self::Settings
             | Self::Research(_)
             | Self::Note(_) => true,
-            Self::Group(_) | Self::EntityGroup { .. } | Self::Import | Self::NoteFolder(_) | Self::ResearchFolder(_) => false,
+            Self::Group(_)
+            | Self::EntityType(_)
+            | Self::EntityGroup { .. }
+            | Self::Import
+            | Self::NoteFolder(_)
+            | Self::ResearchFolder(_) => false,
         }
     }
 

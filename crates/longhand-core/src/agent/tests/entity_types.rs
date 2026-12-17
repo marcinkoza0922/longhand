@@ -83,3 +83,41 @@ fn checks_types() {
         )
         .unwrap();
 }
+
+#[test]
+fn extended_field_kinds_check_agent_writes() {
+    let (_dir, mut p) = project();
+    let kind = slug("ship");
+    let ty: EntityType = toml::from_str(
+        r#"
+name = "Ship"
+plural = "ships"
+[[field]]
+key = "rank"
+kind = "number"
+min = 1
+max = 3
+[[field]]
+key = "sunk"
+kind = "bool"
+[[field]]
+key = "sails"
+kind = "enum"
+options = ["red", "blue"]
+multiple = true
+[[field]]
+key = "intro"
+kind = "section"
+to = "chapter"
+"#,
+    )
+    .unwrap();
+    p.agent_upsert_entity_type(&claude(), &kind, ty, "").unwrap();
+    for invalid in [json!({"rank": 4}), json!({"sunk": "no"}), json!({"sails": ["green"]}), json!({"intro": "absent"})]
+    {
+        assert!(p.agent_upsert_entity(&claude(), input("ship", None, Some("Gull"), invalid)).is_err());
+    }
+    let values = json!({"rank": 1, "sunk": false, "sails": ["red", "blue"], "intro": "chapter-1"});
+    p.agent_upsert_entity(&claude(), input("ship", None, Some("Gull"), values)).unwrap();
+    assert_eq!(p.entity(&slug("gull")).unwrap().meta().extra["sunk"], false);
+}

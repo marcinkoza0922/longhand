@@ -7,7 +7,7 @@ brings the same values to cards, columns and filters.
 
 ## Define and fill in a field
 
-In **Project settings › Fields**, choose Scene or one of the project's
+In **Project settings › Schemas**, choose Scene or one of the project's
 [manuscript levels](../sections/manuscript-levels.md), including the
 manuscript level in a series. Define a name, stable key, kind, optional
 help and display order. Show a sample control while editing. The

@@ -174,7 +174,6 @@ impl Workspace {
             ) => true,
             Some(
                 Doc::Note(_)
-                | Doc::Type(_)
                 | Doc::Calendar(_)
                 | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
                 | Doc::Settings(_)

@@ -11,6 +11,7 @@ use super::super::{
     NewFinding, NewThread, OpenCorkboard, OpenFindings, OpenKnowledge, OpenOutline, OpenProgress, OpenReading, OpenStoryView, OpenThreads, OpenTimeline,
     OpenItem, OpenToSide, RenameItem, ReopenFinding, ResolveFinding, ReviewMentions, SetNoteTemplate, SetSessionGoal, ToggleEmptyTypes, Workspace,
 };
+use super::super::{EditSchema, EditStructure, ManageSchemas};
 use super::adding::{Addition, in_codex, in_manuscript, in_notes};
 use crate::binder::{self, BinderRef};
 
@@ -31,9 +32,16 @@ impl RowMenu {
         empty_types: bool,
         chapters: &std::collections::HashSet<longhand_core::Slug>,
         split: &'static str,
+        cx: &App,
     ) -> PopupMenu {
         let row = self.row.clone();
-        row_menu(self, &row, levels, empty_types, chapters, split).menu
+        let schema = self
+            .workspace
+            .upgrade()
+            .and_then(|ws| ws.read(cx).schema_for(&BinderRef::parse(&row)?))
+            .map(|(_, name)| format!("Edit {} schema…", name.to_lowercase()))
+            .unwrap_or_else(|| "Edit schema…".into());
+        row_menu(self, &row, levels, empty_types, chapters, split, schema).menu
     }
 
     fn menu(mut self, label: impl Into<SharedString>, action: Box<dyn Action>) -> Self {
@@ -73,7 +81,15 @@ fn add_items(menu: RowMenu, items: &[Addition]) -> RowMenu {
 
 /// The menu of the row with this id. `empty_types`: the Codex's empty types
 /// are listed.
-fn row_menu(menu: RowMenu, row: &SharedString, levels: &Levels, empty_types: bool, chapters: &std::collections::HashSet<longhand_core::Slug>, split: &'static str) -> RowMenu {
+fn row_menu(
+    menu: RowMenu,
+    row: &SharedString,
+    levels: &Levels,
+    empty_types: bool,
+    chapters: &std::collections::HashSet<longhand_core::Slug>,
+    split: &'static str,
+    schema: String,
+) -> RowMenu {
     let item = BinderRef::parse(row);
     let menu = match item.as_ref().is_some_and(BinderRef::opens) {
         true => menu.menu(split, Box::new(OpenToSide)).separator(),
@@ -83,12 +99,13 @@ fn row_menu(menu: RowMenu, row: &SharedString, levels: &Levels, empty_types: boo
         Some(BinderRef::Editorial(_) | BinderRef::Manuscript(_) | BinderRef::Research(_)) =>
             menu.menu("Open", Box::new(OpenItem)),
         Some(BinderRef::Scene(_)) => manuscript_menu(menu, levels)
+            .menu(schema, Box::new(EditSchema))
             .menu("Change template…", Box::new(ChangeTemplate))
             .menu("Merge with next scene…", Box::new(MergeWithNextScene))
             .separator()
             .menu("Delete…", Box::new(DeleteItem)),
         Some(BinderRef::Section(id)) => {
-            let menu = manuscript_menu(menu, levels);
+            let menu = manuscript_menu(menu, levels).menu(schema, Box::new(EditSchema));
             let menu = if chapters.contains(&id) { menu.menu("Change template…", Box::new(ChangeTemplate)) } else { menu };
             menu.separator().menu("Delete…", Box::new(DeleteItem))
         }
@@ -101,7 +118,7 @@ fn row_menu(menu: RowMenu, row: &SharedString, levels: &Levels, empty_types: boo
             .menu("Mark reviewed", Box::new(MarkConfirmed))
             .menu("Move to group…", Box::new(MoveToGroup))
             .menu("Mark up to date", Box::new(MarkUpToDate))
-            .menu("Edit type", Box::new(EditEntityType))
+            .menu(schema, Box::new(EditEntityType))
             .separator()
             .menu("Move to Notes…", Box::new(MoveToNotes))
             .menu("Delete…", Box::new(DeleteItem)),
@@ -126,12 +143,12 @@ fn row_menu(menu: RowMenu, row: &SharedString, levels: &Levels, empty_types: boo
             .menu("New entry…", Box::new(NewEntity))
             .menu("New type…", Box::new(NewEntityType))
             .separator()
-            .menu("Edit type", Box::new(EditEntityType))
+            .menu(schema, Box::new(EditEntityType))
             .menu("Change ID…", Box::new(ChangeItemId))
             .separator()
             .menu("Delete…", Box::new(DeleteItem)),
         Some(BinderRef::EntityGroup { .. }) => {
-            menu.menu("New entry…", Box::new(NewEntity)).separator().menu("Edit type", Box::new(EditEntityType))
+            menu.menu("New entry…", Box::new(NewEntity)).separator().menu(schema, Box::new(EditEntityType))
         }
         Some(BinderRef::Event(_)) => story_record_menu(menu, "New event…", Box::new(NewEvent)),
         Some(BinderRef::Fact(_)) => story_record_menu(menu, "New fact…", Box::new(NewFact)),
@@ -167,11 +184,12 @@ fn row_menu(menu: RowMenu, row: &SharedString, levels: &Levels, empty_types: boo
             .menu("New finding from selection…", Box::new(NewFinding)),
         _ if *row == binder::CALENDARS.id() => menu.menu("New calendar…", Box::new(NewCalendar)),
         _ if *row == binder::CODEX.id() => {
-            let mut menu = add_items(menu, &in_codex()).separator();
+            let mut menu = add_items(menu, &in_codex()).menu("Manage schemas…", Box::new(ManageSchemas)).separator();
             menu.menu = menu.menu.menu_with_check("Show empty types", empty_types, Box::new(ToggleEmptyTypes));
             menu
         }
         _ if *row == binder::MANUSCRIPT.id() => add_items(menu, &in_manuscript(levels))
+            .menu("Edit structure…", Box::new(EditStructure))
             .separator()
             .menu("Corkboard", Box::new(OpenCorkboard))
             .menu("Outline", Box::new(OpenOutline))

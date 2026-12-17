@@ -37,15 +37,11 @@ fn scene() -> BinderRef {
     BinderRef::Scene(Slug::new("untitled-scene").unwrap())
 }
 
-fn character_type() -> BinderRef {
-    BinderRef::EntityType(Slug::new("character").unwrap())
-}
-
 #[gpui::test]
 fn it_hides_where_there_is_nothing_to_inspect(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     assert!(shown(&workspace, cx));
-    for page in [BinderRef::Settings, character_type(), BinderRef::Manual] {
+    for page in [BinderRef::Settings, BinderRef::Manual] {
         go(&workspace, page.clone(), cx);
         assert!(!shown(&workspace, cx), "{page:?}");
         assert!(cx.debug_bounds("inspector-rail").is_some(), "{page:?}");
@@ -62,7 +58,7 @@ fn it_hides_where_there_is_nothing_to_inspect(cx: &mut TestAppContext) {
 #[gpui::test]
 fn opened_anyway_it_stays_until_the_page_is_left(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
-    go(&workspace, character_type(), cx);
+    go(&workspace, BinderRef::Manual, cx);
     keys(cx, "ctrl-alt-i");
     assert!(shown(&workspace, cx));
     keys(cx, "ctrl-alt-i");
@@ -73,7 +69,7 @@ fn opened_anyway_it_stays_until_the_page_is_left(cx: &mut TestAppContext) {
 
     go(&workspace, scene(), cx);
     assert!(shown(&workspace, cx));
-    go(&workspace, character_type(), cx);
+    go(&workspace, BinderRef::Manual, cx);
     assert!(!shown(&workspace, cx), "the page was left");
 }
 
@@ -85,7 +81,7 @@ fn the_writers_choice_is_not_touched(cx: &mut TestAppContext) {
     let state = dir.path().join("ui.toml");
     let (workspace, vcx) = open(cx, &root, UiStateStore::at(state.clone()));
     go(&workspace, scene(), vcx);
-    go(&workspace, character_type(), vcx);
+    go(&workspace, BinderRef::Manual, vcx);
     keys(vcx, "ctrl-alt-i ctrl-alt-i");
     assert!(!shown(&workspace, vcx));
     workspace.update(vcx, |ws, cx| ws.shutdown(cx));
@@ -95,7 +91,7 @@ fn the_writers_choice_is_not_touched(cx: &mut TestAppContext) {
     // inspect, and opening it on a page without is for that page.
     go(&workspace, scene(), vcx);
     keys(vcx, "ctrl-alt-i");
-    go(&workspace, character_type(), vcx);
+    go(&workspace, BinderRef::Manual, vcx);
     keys(vcx, "ctrl-alt-i");
     assert!(shown(&workspace, vcx));
     go(&workspace, scene(), vcx);
@@ -107,7 +103,7 @@ fn the_writers_choice_is_not_touched(cx: &mut TestAppContext) {
 #[gpui::test]
 fn focus_mode_hides_it_and_brings_it_back(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
-    go(&workspace, character_type(), cx);
+    go(&workspace, BinderRef::Manual, cx);
     keys(cx, "ctrl-alt-i");
     keys(cx, "ctrl-alt-z");
     assert!(!shown(&workspace, cx));
@@ -117,7 +113,7 @@ fn focus_mode_hides_it_and_brings_it_back(cx: &mut TestAppContext) {
     // Another document while in focus mode: the page was left.
     keys(cx, "ctrl-alt-z");
     go(&workspace, scene(), cx);
-    go(&workspace, character_type(), cx);
+    go(&workspace, BinderRef::Manual, cx);
     keys(cx, "ctrl-alt-z");
     assert!(!shown(&workspace, cx));
 }
@@ -129,7 +125,7 @@ fn the_keyboard_doesnt_stay_in_it(cx: &mut TestAppContext) {
     let inspector = workspace.read_with(cx, |ws, _| ws.inspector.clone());
     let focused = |cx: &mut VisualTestContext| cx.update(|window, cx| inspector.read(cx).contains_focus(window, cx));
     assert!(focused(cx));
-    workspace.update_in(cx, |ws, window, cx| ws.open_item(character_type(), false, window, cx));
+    workspace.update_in(cx, |ws, window, cx| ws.open_item(BinderRef::Manual, false, window, cx));
     draw(cx);
     assert!(!shown(&workspace, cx));
     assert!(!focused(cx));

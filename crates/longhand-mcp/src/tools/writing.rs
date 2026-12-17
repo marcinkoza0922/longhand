@@ -44,8 +44,8 @@ pub(super) const CODEX: &[Tool] = &[
         description: "Create an entity type (a template for entity sheets), or propose a change to an existing one; \
             types are the writer's, so changing one is always a proposal. Give the complete list of fields: for an \
             existing type, start from list_entity_types, since fields left out are removed in the proposal. Field \
-            kinds: text, longtext, number, enum (with `options`), list, ref (optional `to`: the type it points \
-            to; `multiple` for a list of ids), date. Check that no existing type already fits.",
+            kinds: text, longtext, number, enum (with `options`), list, bool, ref, scene, section, date. \
+            Check that no existing type already fits.",
         read_only: false,
         properties: || {
             json!({
@@ -73,11 +73,14 @@ pub(super) const CODEX: &[Tool] = &[
                         "type": "object",
                         "properties": {
                             "key": { "type": "string", "description": "Field key, lowercase with underscores, e.g. `home_port`." },
-                            "kind": { "type": "string", "enum": ["text", "longtext", "number", "enum", "list", "ref", "date"] },
+                            "name": { "type": "string", "description": "Display label, derived from key if omitted." },
+                            "kind": { "type": "string", "enum": ["text", "longtext", "number", "enum", "list", "ref", "date", "bool", "scene", "section"] },
+                            "min": { "type": "number" },
+                            "max": { "type": "number" },
                             "options": { "type": "array", "items": { "type": "string" }, "description": "For enum: the allowed values." },
                             "help": { "type": "string", "description": "What the field is for." },
-                            "to": { "type": "string", "description": "For ref: the entity type it must point to." },
-                            "multiple": { "type": "boolean", "description": "For ref: a list of ids." },
+                            "to": { "type": "string", "description": "Entity type for ref, level for section." },
+                            "multiple": { "type": "boolean", "description": "For enum or references: a list of choices or ids." },
                         },
                         "required": ["key", "kind"],
                         "additionalProperties": false,

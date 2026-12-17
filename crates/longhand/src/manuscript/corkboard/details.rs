@@ -56,11 +56,11 @@ impl Corkboard {
         }
         if rows.is_empty() {
             return menu.render(
-                Some("Add scene fields under Fields".into()),
+                Some("Add scene fields under Schemas".into()),
                 vec![Row::new("Open project settings", ())],
                 |this, (), window, cx| {
                     this.dismiss(window, cx);
-                    window.dispatch_action(Box::new(crate::workspace::OpenNovelSettings), cx);
+                    window.dispatch_action(Box::new(crate::workspace::ManageSchemas), cx);
                 },
                 cx,
             );

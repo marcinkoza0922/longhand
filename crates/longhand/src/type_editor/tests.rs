@@ -4,13 +4,12 @@ use std::rc::Rc;
 
 use gpui::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::select::SelectEvent;
 use longhand_core::Slug;
-use longhand_core::entity::{EntityType, FieldKind};
+use longhand_core::entity::EntityType;
 
 // Not `use super::*`: that would import GPUI's `test` attribute through
 // `gpui_kit::*`, and `#[gpui::test]` expands to a plain `#[test]`.
-use super::{TypeEditor, TypeEditorEvent, TypeUsage};
+use super::{TypeEditor, TypeUsage};
 
 const ITEM: &str = r#"
 name = "Item"
@@ -54,7 +53,7 @@ fn open(cx: &mut TestAppContext) -> (Entity<TypeEditor>, Rc<RefCell<usize>>, &mu
             ty.id = Some(slug("item"));
             let usage = TypeUsage { entities: 3, ..Default::default() };
             let editor = cx.new(|cx| TypeEditor::new(slug("item"), ty, usage, window, cx));
-            cx.subscribe(&editor, move |_, _, _: &TypeEditorEvent, _| *changes.borrow_mut() += 1).detach();
+            cx.observe(&editor, move |_, _, _| *changes.borrow_mut() += 1).detach();
             *slot.borrow_mut() = Some(editor.clone());
             gpui_kit::base::Root::new(editor, window, cx)
         }
@@ -78,10 +77,6 @@ fn set(input: impl Fn(&TypeEditor) -> Entity<InputState>, value: &str, editor: &
     cx.update(|window, cx| input.update(cx, |i, cx| i.set_value(value, window, cx)));
 }
 
-fn uid(editor: &Entity<TypeEditor>, ix: usize, cx: &mut VisualTestContext) -> usize {
-    editor.read_with(cx, |e, _| e.rows[ix].uid)
-}
-
 #[gpui::test]
 fn loads_and_keeps_what_it_does_not_edit(cx: &mut TestAppContext) {
     let (editor, changes, cx) = open(cx);
@@ -98,69 +93,10 @@ fn loads_and_keeps_what_it_does_not_edit(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn fields_can_be_added_reordered_and_removed(cx: &mut TestAppContext) {
-    let (editor, changes, cx) = open(cx);
-    editor.update_in(cx, |e, window, cx| e.add_field(window, cx));
-    cx.run_until_parked();
-    assert_eq!(result(&editor, cx).unwrap_err(), "Field 4 needs a key.");
-    // The new key field has focus.
-    cx.simulate_input("weight");
-    cx.run_until_parked();
-    assert_eq!(keys(&editor, cx), ["aliases", "owner", "state", "weight"]);
-    assert!(*changes.borrow() >= 2);
-
-    let weight = uid(&editor, 3, cx);
-    editor.update(cx, |e, cx| e.move_field(weight, -1, cx));
-    assert_eq!(keys(&editor, cx), ["aliases", "owner", "weight", "state"]);
-    let aliases = uid(&editor, 0, cx);
-    editor.update(cx, |e, cx| e.move_field(aliases, -1, cx));
-    assert_eq!(keys(&editor, cx), ["aliases", "owner", "weight", "state"], "the first field can't move up");
-    editor.update(cx, |e, cx| e.move_field(aliases, 1, cx));
-    assert_eq!(keys(&editor, cx), ["owner", "aliases", "weight", "state"]);
-
-    *changes.borrow_mut() = 0;
-    editor.update(cx, |e, cx| e.remove_field(weight, cx));
-    assert_eq!(keys(&editor, cx), ["owner", "aliases", "state"]);
-    assert_eq!(*changes.borrow(), 1);
-}
-
-#[gpui::test]
-fn kinds_and_reference_settings(cx: &mut TestAppContext) {
-    let (editor, changes, cx) = open(cx);
-    editor.update(cx, |e, cx| e.set_types(vec![(slug("character"), "Character".into()), (slug("location"), "Location".into())], cx));
-    cx.run_until_parked();
-
-    // Owner: point it at locations, and allow several.
-    let owner = uid(&editor, 1, cx);
-    let to = editor.read_with(cx, |e, _| e.rows[1].to.clone());
-    to.update(cx, |_, cx| cx.emit(SelectEvent::Confirm(Some(Some("location".into())))));
-    editor.update(cx, |e, cx| e.set_multiple(owner, true, cx));
-    cx.run_until_parked();
-    let field = &result(&editor, cx).unwrap().fields[1];
-    assert_eq!((field.to.clone(), field.multiple), (Some(slug("location")), true));
-    assert_eq!(*changes.borrow(), 2);
-
-    // As text, the reference settings go.
-    let kind = editor.read_with(cx, |e, _| e.rows[1].kind.clone());
-    kind.update(cx, |_, cx| cx.emit(SelectEvent::Confirm(Some(Some("text".into())))));
-    cx.run_until_parked();
-    let field = &result(&editor, cx).unwrap().fields[1];
-    assert_eq!((field.kind, field.to.clone(), field.multiple), (FieldKind::Text, None, false));
-
-    // A choice needs options.
-    kind.update(cx, |_, cx| cx.emit(SelectEvent::Confirm(Some(Some("enum".into())))));
-    cx.run_until_parked();
-    assert_eq!(result(&editor, cx).unwrap_err(), "Field “owner” is a choice and needs at least one option.");
-    set(|e| e.rows[1].options.clone(), " gold, , silver ", &editor, cx);
-    assert_eq!(result(&editor, cx).unwrap().fields[1].options, ["gold", "silver"]);
-}
-
-#[gpui::test]
 fn invalid_definitions_explain_why(cx: &mut TestAppContext) {
     let (editor, _changes, cx) = open(cx);
     let name = |e: &TypeEditor| e.name.clone();
     let plural = |e: &TypeEditor| e.plural.clone();
-    let key = |e: &TypeEditor| e.rows[2].key.clone();
 
     set(name, "  ", &editor, cx);
     assert_eq!(result(&editor, cx).unwrap_err(), "The type needs a name.");
@@ -174,15 +110,6 @@ fn invalid_definitions_explain_why(cx: &mut TestAppContext) {
     assert!(result(&editor, cx).unwrap_err().contains("“types”"));
     set(plural, "things", &editor, cx);
     assert_eq!(result(&editor, cx).unwrap().plural, slug("things"));
-
-    set(key, "owner", &editor, cx);
-    assert_eq!(result(&editor, cx).unwrap_err(), "Two fields use the key “owner”.");
-    set(key, "name", &editor, cx);
-    assert!(result(&editor, cx).unwrap_err().contains("“name” is used by every entry"));
-    set(key, "Worn-State", &editor, cx);
-    assert!(result(&editor, cx).unwrap_err().contains("lowercase letters, digits and underscores"));
-    set(key, "worn_state2", &editor, cx);
-    assert!(result(&editor, cx).is_ok());
 
     editor.update(cx, |e, cx| e.set_icon(None, cx));
     assert_eq!(result(&editor, cx).unwrap().icon, None);
@@ -220,11 +147,12 @@ fn groups_can_be_added_renamed_reordered_and_removed(cx: &mut TestAppContext) {
     assert_eq!(result(&editor, cx).unwrap_err(), "Group 1 needs a name.");
     set(name(0), "Heir", &editor, cx);
     assert_eq!(groups(&editor, cx), [pair("heir", "Heir")]);
-    // Its id follows the name while nothing uses it, and then stays.
+    // Its id follows the name until saved. Reopen the saved type with two entries in the group.
     set(name(0), "Heirlooms", &editor, cx);
     assert_eq!(groups(&editor, cx), [pair("heirlooms", "Heirlooms")]);
     let usage = TypeUsage { entities: 3, groups: [("heirlooms".to_owned(), 2)].into() };
-    editor.update(cx, |e, cx| e.set_usage(usage, cx));
+    let ty = result(&editor, cx).unwrap();
+    editor.update_in(cx, |e, window, cx| *e = TypeEditor::new(slug("item"), ty, usage, window, cx));
     set(name(0), "Keepsakes", &editor, cx);
     assert_eq!(groups(&editor, cx), [pair("heirlooms", "Keepsakes")]);
 

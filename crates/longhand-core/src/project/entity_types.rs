@@ -61,7 +61,14 @@ impl Project {
     /// Replace an entity type's definition and write it. If `plural` changed,
     /// its sheets' folder is renamed.
     pub fn save_entity_type(&mut self, id: &Slug, mut ty: EntityType) -> Result<()> {
-        let old_plural = self.entity_type(id).ok_or_else(|| no_type(id))?.plural.clone();
+        let current = self.entity_type(id).ok_or_else(|| no_type(id))?;
+        let path = self.entity_type_path(id);
+        let mut saved: EntityType = super::read_toml(&path)?;
+        saved.id.clone_from(&current.id);
+        if &saved != current {
+            return Err(Error::ChangedOnDisk(path));
+        }
+        let old_plural = current.plural.clone();
         ty.name = ty.name.trim().to_owned();
         self.validate_entity_type(id, &ty)?;
         ty.id = Some(id.clone());
@@ -137,6 +144,13 @@ impl Project {
             if field.kind == FieldKind::Enum && field.options.is_empty() {
                 return invalid(format!("the choice field \"{key}\" needs at least one option"));
             }
+            if self.entity_type(id).is_some_and(|existing| existing.fields.contains(field)) {
+                continue;
+            }
+            if key == "aliases" && field.kind != FieldKind::List {
+                return invalid("The aliases field must be a list".into());
+            }
+            field.field("").check_settings(self, Some(id))?;
         }
         Ok(())
     }
@@ -160,7 +174,7 @@ impl Project {
         self.check_notes_on_disk(&notes)?;
         let mut fields = self.manifest.manuscript.fields.clone();
         for field in &mut fields {
-            if field.kind == crate::fields::FieldKind::Ref && field.to.as_ref() == Some(id) {
+            if field.kind == FieldKind::Ref && field.to.as_ref() == Some(id) {
                 field.to = Some(new_id.clone());
             }
         }
@@ -249,7 +263,7 @@ pub(super) fn english_plural(word: &str) -> String {
 fn retarget_fields(ty: &mut EntityType, old: &Slug, new: &Slug) -> bool {
     let mut changed = false;
     for field in &mut ty.fields {
-        if field.to.as_ref() == Some(old) {
+        if field.kind == FieldKind::Ref && field.to.as_ref() == Some(old) {
             field.to = Some(new.clone());
             changed = true;
         }

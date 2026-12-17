@@ -179,7 +179,6 @@ impl Workspace {
             }
             Doc::Entity(_)
             | Doc::Note(_)
-            | Doc::Type(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Threads(_)

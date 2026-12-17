@@ -11,10 +11,11 @@ use std::collections::BTreeSet;
 
 use super::{StoryReference, StoryTarget, Stored};
 use crate::entity::{EntityMeta, EntityType, FieldKind};
-use crate::fields::{FieldKind as PlanningKind, Values};
+use crate::fields::Values;
 use crate::project::fields::retarget;
 use crate::finding::{Finding, PlacedFinding};
 use crate::manifest::{MANIFEST_FILE, TimelineSettings};
+use crate::note::NotePath;
 use crate::project::{no_entity, no_scene};
 use crate::scene::SceneMeta;
 use crate::story::records::{
@@ -27,6 +28,7 @@ use crate::{Project, Result, Slug};
 /// What changing an id does to everything that refers to it.
 #[derive(Debug, Default)]
 pub(crate) struct Retarget {
+    notes: Option<(Vec<NotePath>, FieldKind, Slug, Slug)>,
     views: Option<Result<Vec<crate::views::references::Change>>>,
     pub events: Vec<Event>,
     pub facts: Vec<Fact>,
@@ -69,10 +71,51 @@ impl Retarget {
 }
 
 impl Project {
+    /// A section has its own namespace, represented here by no story target.
+    pub(in crate::project) fn sheet_links(&self, target: Option<&StoryTarget>, old: &Slug, new: &Slug) -> Retarget {
+        let mut plan = Retarget::default();
+        let kind = match target {
+            None => Some(FieldKind::Section),
+            Some(StoryTarget::Scene(_)) => Some(FieldKind::Scene),
+            Some(
+                StoryTarget::Entity(_)
+                | StoryTarget::Calendar(_)
+                | StoryTarget::Event(_)
+                | StoryTarget::Fact(_)
+                | StoryTarget::Thread(_),
+            ) => None,
+        };
+        if let Some(kind) = kind {
+            plan.notes = Some((self.notes_naming(kind, old), kind, old.clone(), new.clone()));
+        }
+        for (id, entity) in &self.entities {
+            let mut meta = entity.meta().clone();
+            let ty = self.entity_type(&meta.kind);
+            let mut fields = target.map(|t| retarget_entity(&mut meta, ty, t, new)).unwrap_or_default();
+            for f in ty.into_iter().flat_map(|t| &t.fields).filter(|f| Some(f.kind) == kind) {
+                let Some(value) = meta.extra.get_mut(&f.key) else {
+                    continue;
+                };
+                let hit = value.as_str() == Some(old.as_str())
+                    || value.as_array().is_some_and(|items| items.iter().any(|v| v.as_str() == Some(old.as_str())));
+                if hit {
+                    *value = crate::project::entities::retarget_value(value.take(), old, new);
+                    fields.push(f.key.clone());
+                }
+            }
+            if !fields.is_empty() {
+                plan.refs.extend(fields.into_iter().map(|field| StoryReference::Entity { entity: id.clone(), field }));
+                plan.entities.push(meta);
+            }
+        }
+        plan
+    }
+
     /// Work out what every story record, scene, sheet, calendar and the
     /// manifest become when `target`'s id becomes `new`.
     pub(crate) fn plan_retarget(&self, target: &StoryTarget, new: &Slug) -> Retarget {
-        let mut plan = Retarget { views: Some(self.view_changes(Some(target), target.id(), new)), ..Retarget::default() };
+        let mut plan = self.sheet_links(Some(target), target.id(), new);
+        plan.views = Some(self.view_changes(Some(target), target.id(), new));
         for (id, event) in &self.story.events {
             let mut event = event.clone();
             let fields = retarget_event(&mut event, target, new);
@@ -99,9 +142,9 @@ impl Project {
         }
         let custom = &self.manifest.manuscript.fields;
         let kind = match target {
-            StoryTarget::Entity(_) => Some(PlanningKind::Ref),
-            StoryTarget::Scene(_) => Some(PlanningKind::Scene),
-            StoryTarget::Calendar(_) => Some(PlanningKind::Date),
+            StoryTarget::Entity(_) => Some(FieldKind::Ref),
+            StoryTarget::Scene(_) => Some(FieldKind::Scene),
+            StoryTarget::Calendar(_) => Some(FieldKind::Date),
             StoryTarget::Event(_) | StoryTarget::Thread(_) | StoryTarget::Fact(_) => None,
         };
         if let Some(kind) = kind {
@@ -126,15 +169,6 @@ impl Project {
             if !fields.is_empty() {
                 plan.refs.extend(fields.into_iter().map(|field| StoryReference::Scene { scene: id.clone(), field }));
                 plan.scenes.push(meta);
-            }
-        }
-        for (id, entity) in &self.entities {
-            let mut meta = entity.meta().clone();
-            let ty = self.entity_type(&entity.meta().kind);
-            let fields = retarget_entity(&mut meta, ty, target, new);
-            if !fields.is_empty() {
-                plan.refs.extend(fields.into_iter().map(|field| StoryReference::Entity { entity: id.clone(), field }));
-                plan.entities.push(meta);
             }
         }
         for (id, placed) in self.placed_findings() {
@@ -166,6 +200,9 @@ impl Project {
     /// Fail with [`crate::Error::ChangedOnDisk`] if any file the plan
     /// changes changed on disk since it was read.
     pub(crate) fn check_retarget(&self, plan: &Retarget) -> Result<()> {
+        if let Some((notes, ..)) = &plan.notes {
+            self.check_notes_on_disk(notes)?;
+        }
         if let Some(Err(e)) = &plan.views { return Err(crate::Error::Invalid(e.to_string())); }
         if !plan.sections.is_empty() {
             self.check_field_structure()?;
@@ -202,6 +239,10 @@ impl Project {
         let changes = plan.views.transpose()?.unwrap_or_default();
         self.write_view_changes(&changes)?;
         let mut written = changes.len();
+        if let Some((notes, kind, old, new)) = plan.notes {
+            self.retarget_notes(&notes, kind, &old, &new)?;
+            written += notes.len();
+        }
         if !plan.sections.is_empty() {
             let mut structure = self.structure.clone();
             for (id, custom) in plan.sections {

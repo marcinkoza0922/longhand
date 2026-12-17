@@ -19,7 +19,7 @@ fn field_of(project: &Project, q: &Query, key: &str) -> Option<FieldKind> {
     if q.source == Source::Codex {
         let ty = project.entity_type(q.entry_type.as_ref()?)?;
         let f = ty.fields.iter().find(|f| f.key == key)?;
-        return (f.kind == crate::entity::FieldKind::Ref).then_some(FieldKind::Ref);
+        return Some(f.kind);
     }
     let target = match q.source {
         Source::Scenes => "scene".into(),
@@ -126,6 +126,10 @@ impl Project {
                 let v: View = s.definition.ok()?;
                 let applicable = v.queries(None).values().any(|q| {
                     (q.source == Source::Scenes && field.target == "scene")
+                        || (q.source == Source::Codex
+                            && q.entry_type
+                                .as_ref()
+                                .is_some_and(|id| field.target.strip_prefix("codex:") == Some(id.as_str())))
                         || q.level.as_ref().is_some_and(|l| field.on_level(l))
                 });
                 (applicable && s.text.contains(&key)).then_some(v.name)

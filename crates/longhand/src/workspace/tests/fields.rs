@@ -17,7 +17,7 @@ fn click(cx: &mut VisualTestContext, selector: &'static str) {
 fn cancel_keeps_format_then_save_defines_a_scene_field(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = setup_with_root(cx);
     cx.simulate_resize(size(px(1400.), px(920.)));
-    ws.update_in(cx, |ws, w, cx| ws.open_novel_settings(Some("Fields"), None, w, cx));
+    ws.update_in(cx, |ws, w, cx| ws.open_novel_settings(Some("Schemas"), None, w, cx));
     cx.run_until_parked();
     click(cx, "add-field-scene");
     cx.simulate_input("Discard me");
@@ -57,4 +57,154 @@ fn a_chapter_answer_belongs_to_the_section(cx: &mut TestAppContext) {
     let p = Project::open(&root).unwrap();
     assert_eq!(p.structure.section(&chapter).unwrap().custom["clue"], false);
     assert!(p.scenes().all(|(_, scene)| scene.meta().custom.is_empty()));
+}
+
+#[gpui::test]
+fn shared_schema_editor_changes_an_open_sheet_and_preserves_its_body(cx: &mut TestAppContext) {
+    use crate::workspace::Doc;
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1500.), px(1150.)));
+    let kind = Slug::new("character").unwrap();
+    let body = ws.update_in(cx, |ws, window, cx| {
+        let id = ws.project.create_entity(&kind, "Wren").unwrap();
+        ws.codex_changed(cx);
+        ws.open_entity(id, true, window, cx);
+        let Some(Doc::Entity(sheet)) = ws.pane.open.as_ref().map(|o| &o.doc) else { panic!() };
+        sheet.read(cx).body().entity_id()
+    });
+    cx.run_until_parked();
+    cx.dispatch_action(crate::workspace::EditSchema);
+    cx.run_until_parked();
+    click(cx, "add-field-codex:character");
+    cx.simulate_input("Home town");
+    cx.run_until_parked();
+    click(cx, "save-field");
+    click(cx, "codex:character-home_town-Up");
+    click(cx, "codex:character-home_town-Edit");
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("Birthplace");
+    cx.run_until_parked();
+    click(cx, "save-field");
+    let p = Project::open(&root).unwrap();
+    assert_eq!(p.manifest.format, 4);
+    let ty = p.entity_type(&kind).unwrap();
+    assert_eq!((&*ty.fields[3].key, ty.fields[3].label()), ("home_town", "Birthplace".into()));
+    ws.read_with(cx, |ws, cx| {
+        let Some(Doc::Entity(sheet)) = ws.pane.open.as_ref().map(|o| &o.doc) else { panic!() };
+        assert_eq!(sheet.read(cx).entity_type(), Some(ty));
+        assert_eq!(sheet.read(cx).body().entity_id(), body);
+    });
+    click(cx, "codex:character-home_town-Remove…");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(Project::open(&root).unwrap().entity_type(&kind).unwrap().fields.len(), 4);
+    click(cx, "schema-level:chapter");
+    click(cx, "add-field-level:chapter");
+    cx.simulate_input("Goal");
+    cx.run_until_parked();
+    click(cx, "save-field");
+    assert_eq!(Project::open(&root).unwrap().manifest.manuscript.fields[0].target, "level:chapter");
+}
+
+#[gpui::test]
+fn a_template_refresh_keeps_the_notes_own_keys_and_undo_history(cx: &mut TestAppContext) {
+    use crate::workspace::{Doc, doc::NoteDoc};
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1500.), px(1150.)));
+    let kind = Slug::new("character").unwrap();
+    let sheet = ws.update_in(cx, |ws, window, cx| {
+        let path = ws.project.create_note(None, "Draft", Some(&kind)).unwrap();
+        ws.open_note(path, true, window, cx);
+        let Some(Doc::Note(NoteDoc::Fields { sheet, .. })) = ws.pane.open.as_ref().map(|o| &o.doc) else { panic!() };
+        sheet.clone()
+    });
+    cx.run_until_parked();
+    cx.simulate_input("A possible ending.");
+    cx.run_until_parked();
+    ws.update_in(cx, |ws, w, cx| ws.open_schema("codex:character".into(), w, cx));
+    cx.run_until_parked();
+    for name in ["Template", "Secret"] {
+        click(cx, "add-field-codex:character");
+        cx.simulate_input(name);
+        cx.run_until_parked();
+        click(cx, "save-field");
+    }
+    let p = Project::open(&root).unwrap();
+    assert!(p.entity_type(&kind).unwrap().fields.iter().any(|f| f.key == "template"));
+    let body = sheet.read_with(cx, |sheet, _| {
+        let fields = &sheet.entity_type().unwrap().fields;
+        assert!(fields.iter().any(|f| f.key == "secret"));
+        assert!(!fields.iter().any(|f| f.key == "template"));
+        sheet.body().clone()
+    });
+    assert_eq!(body.read_with(cx, |body, cx| body.text(cx)), "A possible ending.");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    cx.dispatch_action(crate::workspace::FocusEditor);
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert!(body.read_with(cx, |body, cx| body.text(cx)).is_empty());
+}
+
+#[gpui::test]
+fn a_previous_type_document_reopens_in_settings_over_the_other_pane(cx: &mut TestAppContext) {
+    use crate::ui_state::UiStateStore;
+    super::init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let file = dir.path().join("ui.toml");
+    std::fs::write(&file, "item = 'type:character'\nbeside = 'manual:'\n").unwrap();
+    let (ws, cx) = super::open_with_root(cx, project.root(), UiStateStore::at(file));
+    assert!(cx.debug_bounds("add-field-codex:character").is_some());
+    ws.read_with(cx, |ws, _| {
+        assert_eq!(ws.pane.target(), Some(&crate::binder::BinderRef::Manual));
+        assert!(ws.beside.is_none());
+    });
+}
+
+#[gpui::test]
+fn new_type_and_details_from_the_schema_page(cx: &mut TestAppContext) {
+    let (_dir, root, _ws, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1500.), px(1150.)));
+    cx.dispatch_action(crate::workspace::ManageSchemas);
+    cx.run_until_parked();
+    click(cx, "schema-new");
+    cx.simulate_input("Ship");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("add-field-codex:ship").is_some());
+    click(cx, "schema-details");
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("Boat");
+    cx.run_until_parked();
+    click(cx, "save-type");
+    let p = Project::open(&root).unwrap();
+    let ty = p.entity_type(&Slug::new("ship").unwrap()).unwrap();
+    assert_eq!(ty.name, "Boat");
+    assert_eq!(ty.fields.len(), 2);
+}
+
+#[gpui::test]
+fn binder_menus_open_the_clicked_schema_without_navigating(cx: &mut TestAppContext) {
+    let (_dir, _root, ws, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(1400.), px(1000.)));
+    cx.run_until_parked();
+    for (row, action, result) in [
+        ("binder-row-group:manuscript", "menu-item-Edit structure…", "settings-page-Structure"),
+        ("binder-row-section:chapter-1", "menu-item-Edit chapter schema…", "add-field-level:chapter"),
+        ("binder-row-scene:untitled-scene", "menu-item-Edit scene schema…", "add-field-scene"),
+        ("binder-row-type:location", "menu-item-Edit location schema…", "add-field-codex:location"),
+        ("binder-row-group:codex", "menu-item-Manage schemas…", "add-field-codex:character"),
+    ] {
+        let bounds = cx.debug_bounds(row).unwrap_or_else(|| panic!("{row}"));
+        let at = gpui::point(bounds.left() + px(60.), bounds.center().y);
+        cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
+        cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());
+        cx.run_until_parked();
+        click(cx, action);
+        assert!(cx.debug_bounds(result).is_some(), "{action}");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        ws.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene"));
+    }
 }

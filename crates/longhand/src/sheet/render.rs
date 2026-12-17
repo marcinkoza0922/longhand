@@ -12,8 +12,7 @@ use longhand_core::Slug;
 use longhand_core::entity::{FieldDef, FieldKind};
 
 use super::{
-    CONTEXT, Control, EntitySheet, EntitySheetEvent, FIELDS_CONTEXT, Field, fields, form_row, provenance_badge,
-    tab_moves_focus,
+    CONTEXT, Control, EntitySheet, EntitySheetEvent, FIELDS_CONTEXT, Field, form_row, provenance_badge, tab_moves_focus,
 };
 use crate::date_panel;
 
@@ -96,7 +95,7 @@ impl EntitySheet {
             Control::Line(input) if field.def.kind == FieldKind::Date => {
                 let choose = cx.listener(move |_, _, _, cx| cx.emit(EntitySheetEvent::ChooseDate(ix)));
                 let button = SharedString::from(format!("sheet-choose-{}", field.def.key));
-                date_panel::field(input, fields::humanize(&field.def.key), button, choose).into_any_element()
+                date_panel::field(input, field.def.label(), button, choose).into_any_element()
             }
             Control::Line(input) => Input::new(input).small().into_any_element(),
             Control::Long(input) => Textarea::new(input).small().into_any_element(),
@@ -105,22 +104,21 @@ impl EntitySheet {
             }
             Control::Ref => self.render_ref(ix, &field.def, cx).into_any_element(),
         };
-        form_row(fields::humanize(&field.def.key), cx)
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .gap_0p5()
-                    .child(control)
-                    .children(self.date_shown(field, cx).map(|shown| match shown {
-                        Ok(date) => div().text_xs().child(date),
-                        Err(why) => div().text_xs().text_color(danger).child(why),
-                    }))
-                    .children(field.error.clone().map(|e| div().text_xs().text_color(danger).child(e)))
-                    .when(!field.def.help.is_empty(), |this| {
-                        this.child(div().text_xs().text_color(muted).child(field.def.help.clone()))
-                    }),
-            )
+        form_row(field.def.label(), cx).child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .gap_0p5()
+                .child(control)
+                .children(self.date_shown(field, cx).map(|shown| match shown {
+                    Ok(date) => div().text_xs().child(date),
+                    Err(why) => div().text_xs().text_color(danger).child(why),
+                }))
+                .children(field.error.clone().map(|e| div().text_xs().text_color(danger).child(e)))
+                .when(!field.def.help.is_empty(), |this| {
+                    this.child(div().text_xs().text_color(muted).child(field.def.help.clone()))
+                }),
+        )
     }
 
     /// The name to show for a referenced id, and whether the entity exists.
@@ -133,12 +131,22 @@ impl EntitySheet {
 
     fn render_ref(&self, ix: usize, def: &FieldDef, cx: &mut Context<Self>) -> impl IntoElement {
         let ids = self.ref_ids(ix);
+        let label_for = |id: &str| {
+            if def.kind == FieldKind::Ref {
+                return self.ref_label(id);
+            }
+            let label = self.fields.get(ix).and_then(|f| f.targets.iter().find(|(key, _)| key == id));
+            match label {
+                Some((_, name)) => (name.clone().into(), true),
+                None => (format!("{id} (missing)").into(), false),
+            }
+        };
         let theme = cx.theme();
         let (danger, border) = (theme.danger, theme.border);
         let pick = cx.listener(move |this, _: &ClickEvent, window, cx| this.pick_ref(ix, window, cx));
         if def.multiple {
             let chips = ids.into_iter().enumerate().map(|(n, id)| {
-                let (label, found) = self.ref_label(&id);
+                let (label, found) = label_for(&id);
                 let open = id.clone();
                 let remove = id.clone();
                 h_flex()
@@ -147,15 +155,20 @@ impl EntitySheet {
                     .rounded(px(4.))
                     .border_1()
                     .border_color(border)
-                    .child(
-                        Button::new(SharedString::from(format!("ref-{ix}-open-{n}")))
-                            .ghost()
-                            .xsmall()
-                            .label(label)
-                            .when(!found, |this| this.text_color(danger))
-                            .tooltip("Open")
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open_entity(&open, cx))),
-                    )
+                    .when(def.kind == FieldKind::Enum, |chip| {
+                        chip.child(div().text_sm().when(!found, |d| d.text_color(danger)).child(label.clone()))
+                    })
+                    .when(def.kind != FieldKind::Enum, |chip| {
+                        chip.child(
+                            Button::new(SharedString::from(format!("ref-{ix}-open-{n}")))
+                                .ghost()
+                                .xsmall()
+                                .label(label)
+                                .when(!found, |this| this.text_color(danger))
+                                .tooltip("Open")
+                                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open_ref(ix, &open, cx))),
+                        )
+                    })
                     .child(
                         Button::new(SharedString::from(format!("ref-{ix}-remove-{n}")))
                             .ghost()
@@ -171,13 +184,13 @@ impl EntitySheet {
                     .xsmall()
                     .icon(IconName::Plus)
                     .label("Add…")
-                    .tooltip("Choose an entry to add")
+                    .tooltip("Choose a value to add")
                     .on_click(pick),
             )
         } else {
             let current = ids.into_iter().next();
             let (label, found) = match &current {
-                Some(id) => self.ref_label(id),
+                Some(id) => label_for(id),
                 None => ("None".into(), true),
             };
             h_flex()
@@ -197,7 +210,7 @@ impl EntitySheet {
                         .xsmall()
                         .icon(IconName::ExternalLink)
                         .tooltip("Open")
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open_entity(&id, cx)))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.open_ref(ix, &id, cx)))
                 }))
         }
     }

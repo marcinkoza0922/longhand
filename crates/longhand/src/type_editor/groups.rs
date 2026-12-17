@@ -2,8 +2,8 @@
 //! the binder shows them (`docs/design/sections/codex.md`, "Groups").
 //!
 //! Sheets name a group by its id, which the writer doesn't see here: it is
-//! made from the name, and stays as it is once the group has been saved and
-//! has entries, so renaming a group doesn't touch them.
+//! made from the name, and stays as it is once the group has been saved,
+//! so renaming a group doesn't touch its entries.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -19,7 +19,7 @@ use super::TypeEditor;
 pub(super) struct GroupRow {
     uid: usize,
     /// The group as loaded; `None` for one added here, whose id follows its
-    /// name until entries use it.
+    /// name until saved.
     def: Option<GroupDef>,
     name: Entity<InputState>,
     _subscription: Subscription,
@@ -38,7 +38,7 @@ impl TypeEditor {
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("Name").default_value(value));
         let subscription = cx.subscribe(&name, |_, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
-                Self::changed(cx);
+                cx.notify();
             }
         });
         GroupRow { uid, def, name, _subscription: subscription }
@@ -72,21 +72,11 @@ impl TypeEditor {
         Ok(groups)
     }
 
-    /// Entries have been put in a group added here: its id stays from now on.
-    pub(super) fn keep_used_group_ids(&mut self, cx: &App) {
-        let Ok(defs) = self.group_defs(cx) else { return };
-        for (row, def) in self.groups.iter_mut().zip(defs) {
-            if row.def.is_none() && self.usage.groups.contains_key(def.id.as_str()) {
-                row.def = Some(def);
-            }
-        }
-    }
-
     pub(super) fn add_group(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let row = self.build_group(None, window, cx);
         row.name.update(cx, |name, cx| name.focus(window, cx));
         self.groups.push(row);
-        Self::changed(cx);
+        cx.notify();
     }
 
     /// The groups a new novel's type has, for one that has none.
@@ -95,12 +85,12 @@ impl TypeEditor {
             let row = self.build_group(Some(def), window, cx);
             self.groups.push(row);
         }
-        Self::changed(cx);
+        cx.notify();
     }
 
     pub(super) fn remove_group(&mut self, uid: usize, cx: &mut Context<Self>) {
         self.groups.retain(|r| r.uid != uid);
-        Self::changed(cx);
+        cx.notify();
     }
 
     /// Move a group up (`-1`) or down (`1`).
@@ -108,7 +98,7 @@ impl TypeEditor {
         let Some(ix) = self.groups.iter().position(|r| r.uid == uid) else { return };
         let Some(to) = ix.checked_add_signed(by).filter(|to| *to < self.groups.len()) else { return };
         self.groups.swap(ix, to);
-        Self::changed(cx);
+        cx.notify();
     }
 
     #[cfg(test)]
@@ -127,7 +117,7 @@ impl TypeEditor {
         h_flex()
             .gap_2()
             .py_0p5()
-            .child(div().w(px(320.)).flex_none().child(Input::new(&row.name).small()))
+            .child(div().flex_1().min_w_0().child(Input::new(&row.name).small()))
             .child(div().flex_1().text_xs().text_color(cx.theme().muted_foreground).child(usage))
             .child(
                 Button::new(("group-up", uid))

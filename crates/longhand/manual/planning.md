@@ -47,7 +47,7 @@ A card for each scene, under its chapter's title. A card has the scene's title, 
 Choose **Compact** ({manuscript_view::ToggleCompactCards}) to fit more cards on screen. The synopsis takes one line and expands while you edit it. Longhand remembers this choice for the project. When you move a filtered card, it lands directly before or after the card you drop it beside. Keyboard moves still step through the full manuscript.
 
 Open **Card details** ({manuscript_view::ChooseCardDetails}). If you have no
-scene fields yet, choose **Open project settings** and add one under **Fields**.
+scene fields yet, choose **Open project settings** and add one under **Schemas › Scene**.
 Check the fields to show. Numbers give their order on the card. Use the
 move commands below the list to change it. Point at a shortened line to see all of it.
 Click the line to edit it. Compact and regular cards each remember their
