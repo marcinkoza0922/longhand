@@ -7,6 +7,7 @@ use std::rc::Rc;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -120,12 +121,13 @@ impl Workspace {
                         .gap_2()
                         .child(
                             div()
-                                .id("prompt-detail")
                                 .max_h(px(120.))
-                                .overflow_y_scroll()
+                                .pr_3()
                                 .text_sm()
                                 .text_color(muted)
-                                .child(detail.clone()),
+                                .child(detail.clone())
+                                .overflow_y_scrollbar()
+                                .id("prompt-detail"),
                         )
                         .child(input.element()),
                 )

@@ -5,6 +5,7 @@
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -188,11 +189,12 @@ impl Checks {
                 .child(div().font_semibold().child(format!("Existing · {} ({})", check.name, check.id)))
                 .child(
                     div()
-                        .id("existing-check")
                         .flex_1()
                         .min_h_0()
-                        .overflow_y_scroll()
-                        .child(check.instructions().to_owned()),
+                        .pr_3()
+                        .child(check.instructions().to_owned())
+                        .overflow_y_scrollbar()
+                        .id("existing-check"),
                 )
         });
         let save = if existing.is_some() { "Save with new ID" } else { "Save check" };

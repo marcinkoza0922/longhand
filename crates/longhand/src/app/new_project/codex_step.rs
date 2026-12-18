@@ -4,6 +4,7 @@
 use gpui_kit::component::button::Button;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Input;
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -158,6 +159,7 @@ impl NewProjectForm {
             };
             let is_subtype = choice.ty.parent.is_some();
             h_flex()
+                .debug_selector(move || format!("new-project-codex-row-{ix}"))
                 .items_center()
                 .gap_2()
                 .px_2()
@@ -189,7 +191,15 @@ impl NewProjectForm {
                     .text_color(muted)
                     .child("Events and Facts are always included under Codex. Choose the entry types to start with:"),
             )
-            .child(v_flex().id("new-project-codex-list").gap_1().max_h(px(260.)).overflow_y_scroll().children(rows))
+            .child(
+                v_flex()
+                    .gap_1()
+                    .max_h(px(260.))
+                    .pr_3()
+                    .children(rows)
+                    .overflow_y_scrollbar()
+                    .id("new-project-codex-list"),
+            )
             .child(
                 h_flex()
                     .gap_1p5()

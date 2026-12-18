@@ -288,3 +288,29 @@ fn cancelling_or_failing_to_read_a_manuscript_leaves_no_project(cx: &mut TestApp
     assert!(cx.update(|_, cx| recent_projects::list(cx)).is_empty());
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
 }
+
+#[gpui::test]
+fn new_project_codex_list_shows_scrollbar_and_scrolls(cx: &mut TestAppContext) {
+    let (_, cx) = welcome(&[], cx);
+    cx.simulate_keystrokes("ctrl-shift-n");
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    click("new-project-step-1", cx);
+    click("new-project-genre-1", cx);
+    click("new-project-world-1", cx);
+    click("new-project-step-2", cx);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    assert!(cx.debug_bounds("scrollbar-overlay").is_some(), "codex list renders a scrollbar");
+    let first = cx.debug_bounds("new-project-codex-row-0").expect("first codex type is drawn");
+    let last_before = cx.debug_bounds("new-project-codex-row-10").expect("eleventh codex type is laid out");
+    cx.simulate_event(gpui::ScrollEvent {
+        position: first.center(),
+        delta: gpui::ScrollDelta::Pixels(gpui::point(gpui::px(0.), gpui::px(-200.))),
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let last_after = cx.debug_bounds("new-project-codex-row-10").expect("eleventh codex type is laid out");
+    assert!(last_after.origin.y < last_before.origin.y, "codex list scrolls vertically");
+}

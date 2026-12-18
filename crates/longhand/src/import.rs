@@ -232,8 +232,7 @@ impl Render for ScrivenerPreview {
             .child(
                 div()
                     .id("scrivener-preview-scroll")
-                    // Framed, so a list that runs on reads as scrolling (the
-                    // scrollbar shows only while it moves).
+                    // Framed, so a list that runs on reads as scrolling.
                     .max_h(px(460.))
                     .py_2()
                     .border_y_1()

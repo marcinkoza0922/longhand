@@ -2,6 +2,7 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogClose, DialogFooter};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex,
 };
@@ -46,10 +47,9 @@ impl Workspace {
             let muted = cx.theme().muted_foreground;
             let danger = cx.theme().danger;
             let mut content = v_flex()
-                .id("snapshots")
                 .debug_selector(|| "snapshots".into())
                 .max_h(window.viewport_size().height * 0.62)
-                .overflow_y_scroll()
+                .pr_3()
                 .text_sm()
                 .gap_3()
                 .child(div().font_semibold().child("Backup status on this device"))
@@ -89,7 +89,7 @@ impl Workspace {
                     }
                 }
             }
-            dialog.title("Snapshots and backups").w(px(780.)).child(content).footer(
+            dialog.title("Snapshots and backups").w(px(780.)).child(content.overflow_y_scrollbar().id("snapshots")).footer(
                 DialogFooter::new()
                     .child(div().w(px(90.)).child(DialogClose::new().trigger(|button| button.label("Close"))))
                     .child(Button::new("save-draft").primary().label("Save snapshot…").on_click(|_, window, cx| {

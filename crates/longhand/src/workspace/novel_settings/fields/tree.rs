@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -197,13 +198,14 @@ impl Page {
             )
             .child(
                 v_flex()
-                    .id("schema-tree-scroll")
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
                     .py_1p5()
+                    .pr_3()
                     .gap_0p5()
-                    .children(rows),
+                    .children(rows)
+                    .overflow_y_scrollbar()
+                    .id("schema-tree-scroll"),
             )
     }
 

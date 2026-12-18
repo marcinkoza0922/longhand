@@ -6,6 +6,7 @@ use std::rc::Rc;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogClose, DialogFooter};
 use gpui_kit::component::input::{Textarea, TextareaState};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -220,10 +221,11 @@ impl Workspace {
                             )
                             .child(
                                 div()
-                                    .id("cut-diff")
                                     .max_h(px(210.))
-                                    .overflow_y_scroll()
-                                    .child(diff_view::prose(diff, cx)),
+                                    .pr_3()
+                                    .child(diff_view::prose(diff, cx))
+                                    .overflow_y_scrollbar()
+                                    .id("cut-diff"),
                             )
                         }),
                 )

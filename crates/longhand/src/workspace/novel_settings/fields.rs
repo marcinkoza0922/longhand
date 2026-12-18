@@ -4,6 +4,7 @@
 use std::collections::HashSet;
 
 use gpui_kit::component::input::InputState;
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::*;
 use longhand_core::entity::EntityType;
@@ -309,16 +310,16 @@ impl Render for Page {
                 .child(e)
         });
         let right = v_flex()
-            .id("schema-detail-scroll")
             .flex_1()
             .min_w_0()
             .h_full()
-            .overflow_y_scroll()
             .px_5()
             .py_4()
             .gap_3()
             .child(detail)
-            .children(error);
+            .children(error)
+            .overflow_y_scrollbar()
+            .id("schema-detail-scroll");
         h_flex().size_full().items_start().child(tree).child(right)
     }
 }

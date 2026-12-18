@@ -4,6 +4,7 @@ mod header;
 pub(super) use header::{Header, delete_button, details, drill_button, section_add_button};
 
 use gpui_kit::component::button::Button;
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -236,12 +237,11 @@ impl Manuscript {
                 .child(div().flex_none().child(count))
                 .child(
                     h_flex()
-                        .id("filter-summary")
                         .flex_1()
                         .min_w_0()
                         .max_h(px(72.))
                         .flex_wrap()
-                        .overflow_y_scroll()
+                        .pr_3()
                         .gap_1()
                         .children(self.active_filters().into_iter().enumerate().map(|(ix, (label, next))| {
                             let name = label.clone();
@@ -264,7 +264,9 @@ impl Manuscript {
                                     view.focus_handle(cx).focus(window, cx);
                                     cx.emit(StoryEvent::FilterScenes(next.clone()));
                                 }))
-                        })),
+                        }))
+                        .overflow_y_scrollbar()
+                        .id("filter-summary"),
                 )
                 .child(button("clear-filters", "Clear", "Clear all scene filters", ClearFilters, false, focus, cx))
                 .into_any_element(),
@@ -275,10 +277,8 @@ impl Manuscript {
         let threads = self.threads();
         let hover = cx.theme().list_hover;
         h_flex()
-            .id("thread-legend")
             .debug_selector(|| "thread-legend".into())
             .flex_none()
-            .overflow_x_scroll()
             .w_full()
             .gap_2()
             .px_3()
@@ -313,6 +313,8 @@ impl Manuscript {
                         cx.emit(StoryEvent::FilterScenes(next.clone()));
                     }))
             }))
+            .overflow_x_scrollbar()
+            .id("thread-legend")
             .into_any_element()
     }
 }

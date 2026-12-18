@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::text::{TextView, TextViewState};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -210,10 +211,11 @@ impl GuideEditor {
     fn body(&self, cx: &App) -> AnyElement {
         if let Some(state) = &self.preview {
             return div()
-                .id("guide-preview-text")
                 .h_full()
-                .overflow_y_scroll()
+                .pr_3()
                 .child(TextView::new(state).on_link_click(|_, _, _, _| {}))
+                .overflow_y_scrollbar()
+                .id("guide-preview-text")
                 .into_any_element();
         }
         if let (Some(block), Some(tail)) = (&self.managed, &self.tail) {
@@ -358,12 +360,13 @@ impl Render for GuideEditor {
             .when(!self.message.is_empty(), |panel| {
                 panel.child(
                     div()
-                        .id("guide-message")
                         .max_h(px(80.))
-                        .overflow_y_scroll()
+                        .pr_3()
                         .text_sm()
                         .debug_selector(|| "guide-message".into())
-                        .child(self.message.clone()),
+                        .child(self.message.clone())
+                        .overflow_y_scrollbar()
+                        .id("guide-message"),
                 )
             })
             .child(bar)

@@ -7,6 +7,7 @@ use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::link::Link;
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -48,19 +49,25 @@ impl LonghandApp {
             .child(render_recent(cx).when(columns, |this| this.w(RECENT_WIDTH)))
             .child(render_help(cx).when(columns, |this| this.w(HELP_WIDTH)));
         // Centred, and scrolled in a window too small for it.
-        div().id("welcome").size_full().overflow_y_scroll().flex().flex_col().child(
-            v_flex()
-                .m_auto()
-                .max_w_full()
-                .p_6()
-                .gap_8()
-                .items_center()
-                .child(render_heading(cx))
-                .children(self.info.clone().map(|i| div().max_w(px(640.)).text_color(muted).child(i)))
-                .children(self.error.clone().map(|e| div().max_w(px(640.)).text_color(danger).child(e)))
-                .child(body)
-                .child(self.render_launch(cx)),
-        )
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(
+                v_flex()
+                    .m_auto()
+                    .max_w_full()
+                    .p_6()
+                    .gap_8()
+                    .items_center()
+                    .child(render_heading(cx))
+                    .children(self.info.clone().map(|i| div().max_w(px(640.)).text_color(muted).child(i)))
+                    .children(self.error.clone().map(|e| div().max_w(px(640.)).text_color(danger).child(e)))
+                    .child(body)
+                    .child(self.render_launch(cx)),
+            )
+            .overflow_y_scrollbar()
+            .id("welcome")
     }
 
     /// Whether this screen shows when Longhand starts: `[startup] launch`.
@@ -199,15 +206,7 @@ fn render_recent(cx: &App) -> Div {
             )
         },
     );
-    let list = v_flex()
-        .id("recent-projects")
-        .min_h(px(220.))
-        .max_h(px(380.))
-        .overflow_y_scroll()
-        .p_1()
-        .border_1()
-        .border_color(theme.border)
-        .rounded_lg();
+    let list = v_flex().min_h(px(220.)).max_h(px(380.)).p_1().pr_3();
     let list = if empty {
         list.items_center()
             .justify_center()
@@ -219,6 +218,12 @@ fn render_recent(cx: &App) -> Div {
         let tz = TimeZone::system();
         list.children(projects.into_iter().enumerate().map(|(ix, recent)| render_project(ix, recent, now, &tz, cx)))
     };
+    let list = div()
+        .border_1()
+        .border_color(theme.border)
+        .rounded_lg()
+        .overflow_hidden()
+        .child(list.overflow_y_scrollbar().id("recent-projects"));
     v_flex().min_w_0().gap_2().child(heading).child(list)
 }
 

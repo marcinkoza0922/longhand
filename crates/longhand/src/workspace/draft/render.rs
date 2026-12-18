@@ -1,4 +1,6 @@
 //! A searchable list of live samples and a compact formatting form.
+use gpui_kit::component::scroll::ScrollableElement as _;
+
 use super::*;
 
 impl Panel {
@@ -274,8 +276,9 @@ impl Render for Panel {
                 .text_color(cx.theme().muted_foreground)
                 .child("Draft formatting requires project format 6. Older Longhand versions cannot open it."),
         )
-        .id("draft-format")
         .max_h((w.viewport_size().height - px(180.)).max(px(140.)))
-        .overflow_y_scroll()
+        .pr_3()
+        .overflow_y_scrollbar()
+        .id("draft-format")
     }
 }

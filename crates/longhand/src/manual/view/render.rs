@@ -3,6 +3,7 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::text::TextView;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -18,7 +19,7 @@ impl ManualView {
         let theme = cx.theme();
         let (muted, accent, selected_bg) = (theme.muted_foreground, theme.foreground, theme.list_active);
         let top = self.current_section();
-        let mut list = v_flex().id("manual-chapters").py_2().gap_0p5().overflow_y_scroll();
+        let mut list = v_flex().size_full().py_2().gap_0p5();
         for (ix, chapter) in chapters().iter().enumerate() {
             let current = ix == self.chapter;
             list = list.child(
@@ -68,7 +69,7 @@ impl ManualView {
             .border_color(theme.border)
             .bg(theme.sidebar)
             .child(div().px_3().pt_2().text_xs().text_color(muted).child("MANUAL"))
-            .child(div().flex_1().min_h_0().child(list))
+            .child(div().flex_1().min_h_0().child(list.overflow_y_scrollbar().id("manual-chapters")))
     }
 
     fn render_toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -159,22 +160,28 @@ impl ManualView {
                     .on_reveal(move |line, window, _| reveal_line(&scroll, line, window)),
             )
         });
-        v_flex()
-            .id("manual-page")
+        div()
+            .relative()
             .flex_1()
             .min_w_0()
             .h_full()
-            .items_center()
-            .pt_4()
-            .pb(px(240.))
-            .overflow_y_scroll()
-            .track_scroll(&self.scroll)
-            .on_scroll(cx.listener(|this, _, _, cx| {
-                // Scrolled by hand: the page is where its top is now.
-                this.anchored = None;
-                cx.notify();
-            }))
-            .children(parts)
+            .child(
+                v_flex()
+                    .id("manual-page")
+                    .size_full()
+                    .items_center()
+                    .pt_4()
+                    .pb(px(240.))
+                    .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
+                    .on_scroll(cx.listener(|this, _, _, cx| {
+                        // Scrolled by hand: the page is where its top is now.
+                        this.anchored = None;
+                        cx.notify();
+                    }))
+                    .children(parts),
+            )
+            .vertical_scrollbar(&self.scroll)
     }
 }
 

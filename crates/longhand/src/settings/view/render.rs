@@ -4,6 +4,7 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, Textarea};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -22,7 +23,7 @@ impl SettingsView {
     fn render_pages(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let searching = !self.query.trim().is_empty();
-        let mut list = v_flex().id("settings-pages").py_2().gap_0p5().overflow_y_scroll();
+        let mut list = v_flex().flex_1().min_h_0().py_2().gap_0p5();
         for (ix, page) in super::bindings_page::pages(self.scope).into_iter().enumerate() {
             let current = !searching && page == self.page;
             list = list.child(
@@ -47,7 +48,14 @@ impl SettingsView {
                     })),
             );
         }
-        v_flex().flex_none().w(px(200.)).h_full().border_r_1().border_color(theme.border).bg(theme.sidebar).child(list)
+        v_flex()
+            .flex_none()
+            .w(px(200.))
+            .h_full()
+            .border_r_1()
+            .border_color(theme.border)
+            .bg(theme.sidebar)
+            .child(list.overflow_y_scrollbar().id("settings-pages"))
     }
 
     fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -424,16 +432,22 @@ impl Render for SettingsView {
         {
             schemas
         } else {
-            v_flex()
-            .id("settings-list")
-            .size_full()
-            .overflow_y_scroll()
-            .track_scroll(&self.scroll)
-            .px_4()
-            .py_3()
-            .gap_1()
-            .children(items.into_iter().map(|item| div().w_full().max_w(px(MEASURE)).child(item)))
-            .into_any_element()
+            div()
+                .relative()
+                .size_full()
+                .child(
+                    v_flex()
+                        .id("settings-list")
+                        .size_full()
+                        .overflow_y_scroll()
+                        .track_scroll(&self.scroll)
+                        .px_4()
+                        .py_3()
+                        .gap_1()
+                        .children(items.into_iter().map(|item| div().w_full().max_w(px(MEASURE)).child(item))),
+                )
+                .vertical_scrollbar(&self.scroll)
+                .into_any_element()
         };
         let theme = cx.theme();
         v_flex()

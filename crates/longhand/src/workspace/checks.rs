@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -227,7 +228,16 @@ impl Checks {
             .min_w_0()
             .gap_2()
             .child(div().font_semibold().child("Scenes, sections or books"))
-            .child(v_flex().id("check-scope").flex_1().min_h_0().gap_1p5().overflow_y_scroll().children(targets))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .gap_1p5()
+                    .pr_3()
+                    .children(targets)
+                    .overflow_y_scrollbar()
+                    .id("check-scope"),
+            )
     }
 
     fn row(&self, ix: usize, check: &Check, cx: &Context<Self>) -> Div {
@@ -285,7 +295,7 @@ impl Checks {
     }
 
     fn questions(&self, project: &Project, cx: &Context<Self>) -> Div {
-        let mut rows = v_flex().id("check-rows").flex_1().min_h_0().gap_2().overflow_y_scroll();
+        let mut rows = v_flex().flex_1().min_h_0().gap_2().pr_3();
         if project.editorial_checks().is_empty() {
             rows = rows.child("Create a question or start with an example. Select checks and scenes to share a brief.");
         }
@@ -320,7 +330,7 @@ impl Checks {
                         ),
                     ),
             )
-            .child(rows)
+            .child(rows.overflow_y_scrollbar().id("check-rows"))
             .child(self.examples(cx))
     }
 

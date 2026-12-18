@@ -1,6 +1,7 @@
 //! Inspect the compiled pages of a PDF. The old images can outlive
 //! their proof for comparison, but can never supply bytes to Export.
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use longhand_core::num::LossyFrom as _;
@@ -168,7 +169,9 @@ impl ExportDialog {
                     .label(format!("{} · {}  —  p. {}", c.number, c.title, index + 1))
                     .on_click(cx.listener(move |d, _, _, cx| d.set_page(index, cx)))
             });
-            pane = pane.child(v_flex().id("jump-to").max_h(px(165.)).overflow_y_scroll().children(links));
+            pane = pane.child(
+                v_flex().max_h(px(165.)).pr_3().children(links).overflow_y_scrollbar().id("jump-to"),
+            );
         }
         for face in &pdf.substitutions {
             pane = pane.child(
@@ -197,13 +200,16 @@ impl ExportDialog {
             // Reserve room for the navigation, caption and gaps.
             let fit_height = (height - px(120.)).max(px(180.));
             let sheets = h_flex()
-                .id("pdf-sheets")
                 .items_start()
                 .gap_2()
                 .w_full()
                 .flex_none()
                 .children(view.images.iter().map(|s| s.draw(view.print_size, fit_height)));
-            pane = pane.child(if view.print_size { sheets.overflow_x_scroll() } else { sheets });
+            pane = pane.child(if view.print_size {
+                sheets.overflow_x_scrollbar().id("pdf-sheets").into_any_element()
+            } else {
+                sheets.id("pdf-sheets").into_any_element()
+            });
         }
         pane
     }

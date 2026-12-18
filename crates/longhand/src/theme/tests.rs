@@ -291,3 +291,20 @@ fn importing_needs_somewhere_to_keep_themes(cx: &mut TestAppContext) {
     let err = cx.update(|cx| import(Path::new("/nonexistent/theme.conf"), cx)).unwrap_err();
     assert!(err.contains("configuration directory"), "{err}");
 }
+
+#[gpui::test]
+fn scrollbars_are_always_shown_and_survive_theme_changes(cx: &mut TestAppContext) {
+    use gpui_kit::component::scroll::ScrollbarMode;
+
+    init(cx);
+    cx.read(|cx| {
+        assert_eq!(cx.theme().scrollbar_mode, ScrollbarMode::Always);
+        assert_eq!(gpui_kit::base::Theme::global(cx).scrollbar.mode(), ScrollbarMode::Always);
+    });
+    let dark = cx.read(|cx| find(LONGHAND_DARK_NAME, cx)).expect("Longhand Dark");
+    cx.update(|cx| apply(&dark, cx));
+    cx.read(|cx| {
+        assert_eq!(cx.theme().scrollbar_mode, ScrollbarMode::Always);
+        assert_eq!(gpui_kit::base::Theme::global(cx).scrollbar.mode(), ScrollbarMode::Always);
+    });
+}

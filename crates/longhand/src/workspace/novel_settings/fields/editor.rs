@@ -4,6 +4,7 @@ use std::cell::Cell;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter, DialogId};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::select::Select;
 use gpui_kit::component::{Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::*;
@@ -96,11 +97,12 @@ impl Page {
                 .w(px(520.))
                 .child(
                     div()
-                        .id("field-editor-scroll")
                         .debug_selector(|| "field-editor-modal".into())
                         .max_h(max_h)
-                        .overflow_y_scroll()
-                        .child(editor.clone()),
+                        .pr_3()
+                        .child(editor.clone())
+                        .overflow_y_scrollbar()
+                        .id("field-editor-scroll"),
                 )
                 .footer(footer)
                 .on_ok(move |_, window, cx| {
@@ -295,7 +297,14 @@ impl Page {
                 .description(
                     v_flex()
                         .gap_2()
-                        .child(div().id("field-impact").max_h(px(230.)).overflow_y_scroll().child(detail.clone()))
+                        .child(
+                            div()
+                                .max_h(px(230.))
+                                .pr_3()
+                                .child(detail.clone())
+                                .overflow_y_scrollbar()
+                                .id("field-impact"),
+                        )
                         .children(destination.as_ref().map(|choice| Select::new(choice).small())),
                 )
                 .on_ok(move |_, window, cx| {

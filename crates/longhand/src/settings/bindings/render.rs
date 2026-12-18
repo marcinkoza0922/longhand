@@ -6,6 +6,7 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -462,17 +463,23 @@ impl Render for KeyBindingsView {
             .size_full()
             .child(div().flex_none().px_4().pt_3().w_full().max_w(px(MEASURE)).child(header).children(problem).children(error))
             .child(
-                v_flex()
-                    .id("key-bindings-list")
+                div()
+                    .relative()
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
-                    .px_4()
-                    .pb_3()
-                    .gap_0p5()
-                    .children(rows.into_iter().map(|row| div().w_full().max_w(px(MEASURE)).child(row)))
-                    .children(empty),
+                    .child(
+                        v_flex()
+                            .id("key-bindings-list")
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.scroll)
+                            .px_4()
+                            .pb_3()
+                            .gap_0p5()
+                            .children(rows.into_iter().map(|row| div().w_full().max_w(px(MEASURE)).child(row)))
+                            .children(empty),
+                    )
+                    .vertical_scrollbar(&self.scroll),
             )
     }
 }

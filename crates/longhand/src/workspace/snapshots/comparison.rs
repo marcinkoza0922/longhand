@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::dialog::{DialogClose, DialogFooter};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -38,10 +39,9 @@ impl Workspace {
         let selected = Rc::new(RefCell::new(None));
         window.open_dialog(cx, move |dialog, window, cx| {
             let mut body = v_flex()
-                .id("draft-comparison")
                 .debug_selector(|| "draft-comparison".into())
                 .max_h(window.viewport_size().height * 0.62)
-                .overflow_y_scroll()
+                .pr_3()
                 .gap_3()
                 .text_sm();
             body = match result.read(cx) {
@@ -49,7 +49,7 @@ impl Workspace {
                 Some(Err(error)) => body.child(div().text_color(cx.theme().danger).child(error.to_string())),
                 Some(Ok(changes)) => body.child(groups(changes, &selected, cx)),
             };
-            dialog.title(title.clone()).w(px(760.)).child(body).footer(
+            dialog.title(title.clone()).w(px(760.)).child(body.overflow_y_scrollbar().id("draft-comparison")).footer(
                 DialogFooter::new()
                     .child(div().w(px(90.)).child(DialogClose::new().trigger(|button| button.label("Back")))),
             )

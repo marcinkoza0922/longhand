@@ -3,6 +3,7 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use longhand_core::rules::{Kind, Rule, Rules};
@@ -152,7 +153,7 @@ impl Panel {
                 )
                 .into_any_element();
         }
-        let mut list = v_flex().gap_2().id("phrase-rules").flex_1().min_h_0().overflow_y_scroll();
+        let mut list = v_flex().gap_2().flex_1().min_h_0().pr_3();
         match Rules::parse(&self.input.read(cx).value()) {
             Ok(rules) => {
                 if rules.rules.is_empty() {
@@ -185,7 +186,7 @@ impl Panel {
                     .text_color(cx.theme().muted_foreground)
                     .child("Matches whole words regardless of case. Choose Run check to preview matches."),
             )
-            .child(list)
+            .child(list.overflow_y_scrollbar().id("phrase-rules"))
             .into_any_element()
     }
 }

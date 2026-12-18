@@ -5,6 +5,7 @@ use std::cell::Cell;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::select::SelectState;
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex,
@@ -102,11 +103,12 @@ impl Page {
                 .w(px(560.))
                 .child(
                     div()
-                        .id("template-editor-scroll")
                         .debug_selector(|| "template-editor-modal".into())
                         .max_h(max_h)
-                        .overflow_y_scroll()
-                        .child(editor.clone()),
+                        .pr_3()
+                        .child(editor.clone())
+                        .overflow_y_scrollbar()
+                        .id("template-editor-scroll"),
                 )
                 .footer(footer)
                 .on_ok(move |_, _, cx| match save_template(&page_ok, &editor_ok, false, cx) {
@@ -231,7 +233,12 @@ impl Page {
                         .confirm()
                         .title(heading.clone())
                         .description(
-                            div().id("template-uses").max_h(px(220.)).overflow_y_scroll().child(description.clone()),
+                            div()
+                                .max_h(px(220.))
+                                .pr_3()
+                                .child(description.clone())
+                                .overflow_y_scrollbar()
+                                .id("template-uses"),
                         )
                         .ok_text("Replace and remove")
                         .on_ok(move |_, _, cx| {
