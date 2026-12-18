@@ -57,6 +57,7 @@ fn read(text: &str) -> Structure {
                 title: id.to_owned(),
                 synopsis: String::new(),
                 scenes: Vec::new(),
+                threads: Vec::new(),
             }),
         }
     }

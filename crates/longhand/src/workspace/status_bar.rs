@@ -59,7 +59,9 @@ impl Workspace {
                     live.extend(counts);
                 }
                 Doc::Manuscript(
-                    crate::manuscript::ManuscriptDoc::Corkboard(_) | crate::manuscript::ManuscriptDoc::Outline(_),
+                    crate::manuscript::ManuscriptDoc::Corkboard(_)
+                    | crate::manuscript::ManuscriptDoc::Outline(_)
+                    | crate::manuscript::ManuscriptDoc::Threads(_),
                 )
                 | Doc::Entity(_)
                 | Doc::Note(_)
@@ -67,7 +69,6 @@ impl Workspace {
                 | Doc::Editorial(_)
                 | Doc::Timeline(_)
                 | Doc::Knowledge(_)
-                | Doc::Threads(_)
                 | Doc::Findings(_)
                 | Doc::Record(_)
                 | Doc::Calendar(_)
@@ -107,7 +108,9 @@ impl Workspace {
                     reading.read(cx).active_scene().cloned()
                 }
                 Doc::Manuscript(
-                    crate::manuscript::ManuscriptDoc::Corkboard(_) | crate::manuscript::ManuscriptDoc::Outline(_),
+                    crate::manuscript::ManuscriptDoc::Corkboard(_)
+                    | crate::manuscript::ManuscriptDoc::Outline(_)
+                    | crate::manuscript::ManuscriptDoc::Threads(_),
                 )
                 | Doc::Scene(_)
                 | Doc::Entity(_)
@@ -116,7 +119,6 @@ impl Workspace {
                 | Doc::Editorial(_)
                 | Doc::Timeline(_)
                 | Doc::Knowledge(_)
-                | Doc::Threads(_)
                 | Doc::Findings(_)
                 | Doc::Record(_)
                 | Doc::Calendar(_)

@@ -6,9 +6,11 @@ places, objects, groups and ideas. Each **entry** has a form of fields at
 the top, and free notes below it in the same editor you write scenes in.
 
 Entries are listed in the binder under **Codex**, by type and
-[subtype](#subtypes). Your [calendars](story.md#calendars)
-are there too, after the types. Longhand finds the entries' names in your
-prose and links them, so a character is never more than a key away from a
+[subtype](#subtypes). Under a **World** divider below your types sit
+**Events**, **Facts** (with optional [Fact Groups](story.md#fact-groups)), and
+your [calendars](story.md#calendars). **Events** and **Facts** are always
+visible under **Codex**, even when empty. Longhand finds the entries' names in
+your prose and links them, so a character is never more than a key away from a
 scene that mentions them.
 
 ## Types
@@ -52,7 +54,7 @@ You can also type a new name straight into the search and choose the row
 that creates it. Either way, Longhand then asks for the name of the first entry.
 
 To define a type on its own, open **Project settings › Schemas** and choose
-**+** on **Codex** (or **New type…** on the Codex overview). You can also use **Story Tools › New Type…**
+**+** on **Codex** (or **New type…** on the Codex overview). You can also use **Codex › New Type…**
 or right-click a type in the binder. The new type starts with an **aliases**
 list and a **summary** field. Longhand opens its schema in the tree.
 
@@ -82,8 +84,8 @@ For the type itself, open **Type details…** to edit it in a modal dialog and f
   on the same level cannot share a name.
 - **Plural**: the folder under `codex/` that holds its entries
   (`characters`). Lowercase letters, digits and dashes. Changing it renames
-  the folder. `types` and `calendars` are folders of the Codex's own and
-  can't be used.
+  the folder. `types`, `calendars`, `events` and `facts` are folders of the
+  Codex's own and can't be used.
 - **Icon** appears beside the type in the binder. Click it to browse the
   icon grid or search for a name like `sailboat`. Click an icon or press
   Enter for the highlighted one. **Use general icon** clears the choice.
@@ -103,6 +105,13 @@ The kinds of field:
 | Scene reference | a scene | **Multiple** |
 | Section reference | a chapter, part or other section | optional level and **Multiple** |
 | Date | one line: a date such as `2 March 1158` or `1158-03-02`, or chosen with [the button beside it](story.md#choosing-a-date) | |
+| Facts | live list of [facts](story.md#events-facts-and-threads) linked to this entry (`Add fact…`, `New fact group…`) | Codex types only |
+| Knowledge | what this entry knows over time across facts and fact groups, color-coded by completeness | Codex types only (at most one per type) |
+
+**Facts** and **Knowledge** fields do not duplicate data into the entry's
+frontmatter: they read and edit the shared knowledge base in `codex/facts/`,
+and **Knowledge** follows the entry's **View as of…** preview point. Characters
+start with both fields enabled.
 
 A **Codex reference** with **Multiple** holds several entries, as a faction's
 members do. The key `aliases` always takes a list. Its values are other names the
@@ -311,7 +320,7 @@ same.
 When you change a name or an existing alias, press Enter, save or leave
 the field. The Codex saves your change. Choose **Keep prose** to leave
 the manuscript alone, or **Review mentions…** to see where the old
-spellings were linked. You can also open the review from **Story Tools**
+spellings were linked. You can also open the review from **Codex**
 or the entry’s right-click menu. Changes from an agent can offer the
 same review. Only you can apply it.
 

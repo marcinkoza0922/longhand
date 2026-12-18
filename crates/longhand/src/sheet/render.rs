@@ -14,7 +14,26 @@ use super::{CONTEXT, EntitySheet, EntitySheetEvent, FIELDS_CONTEXT, fields, prov
 
 impl EntitySheet {
     fn filled_fields_count(&self) -> usize {
-        let defined = self.fields.iter().filter(|f| fields::get(&self.meta, &f.def.key).is_some()).count();
+        let defined = self
+            .fields
+            .iter()
+            .filter(|f| match f.def.kind {
+                longhand_core::entity::FieldKind::Facts => !self.knowledge.subject_facts.is_empty(),
+                longhand_core::entity::FieldKind::Knowledge => {
+                    !self.knowledge.knowledge_groups.is_empty() || !self.knowledge.ungrouped_knowledge.is_empty()
+                }
+                longhand_core::entity::FieldKind::Text
+                | longhand_core::entity::FieldKind::Longtext
+                | longhand_core::entity::FieldKind::List
+                | longhand_core::entity::FieldKind::Number
+                | longhand_core::entity::FieldKind::Enum
+                | longhand_core::entity::FieldKind::Ref
+                | longhand_core::entity::FieldKind::Date
+                | longhand_core::entity::FieldKind::Bool
+                | longhand_core::entity::FieldKind::Scene
+                | longhand_core::entity::FieldKind::Section => fields::get(&self.meta, &f.def.key).is_some(),
+            })
+            .count();
         defined + self.others.len()
     }
 

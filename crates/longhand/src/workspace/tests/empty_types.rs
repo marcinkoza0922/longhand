@@ -35,9 +35,9 @@ fn a_new_novels_codex_is_characters_and_locations() {
     let dir = tempfile::tempdir().unwrap();
     let root = new_novel(dir.path());
     let project = Project::open(&root).unwrap();
-    assert_eq!(rows(&project, "", false), ["Characters", "Locations"]);
+    assert_eq!(rows(&project, "", false), ["Characters", "Locations", "World", "Events", "Facts"]);
     let all = rows(&project, "", true);
-    assert_eq!(all.len(), project.entity_type_children(None).len() + 1, "{all:?}");
+    assert_eq!(all.len(), project.entity_type_children(None).len() + 4, "{all:?}");
     assert_eq!(all.last().map(String::as_str), Some("Calendars"));
     assert!(all.iter().all(|label| !label.contains("(0)")), "{all:?}");
     // A filter finds what isn't listed.
@@ -51,7 +51,7 @@ fn an_entry_a_type_of_ones_own_and_a_calendar_are_listed() {
     let root = new_novel(dir.path());
     let mut project = Project::open(&root).unwrap();
     project.create_entity(&slug("concept"), "The Tide").unwrap();
-    assert_eq!(rows(&project, "", false), ["Characters", "Concepts (1)", "Locations"]);
+    assert_eq!(rows(&project, "", false), ["Characters", "Concepts (1)", "Locations", "World", "Events", "Facts"]);
 
     project.create_entity_type("Ship").unwrap();
     assert!(rows(&project, "", false).contains(&"Ships".to_owned()), "{:?}", rows(&project, "", false));
@@ -68,17 +68,17 @@ fn show_empty_types_is_kept(cx: &mut TestAppContext) {
     let root = new_novel(dir.path());
     let state = dir.path().join("ui.toml");
     let (workspace, vcx) = open(cx, &root, UiStateStore::at(state.clone()));
-    assert_eq!(listed(&workspace, vcx), ["Characters", "Locations"]);
+    assert_eq!(listed(&workspace, vcx), ["Characters", "Locations", "World", "Events", "Facts"]);
     vcx.update(|window, cx| window.dispatch_action(Box::new(ToggleEmptyTypes), cx));
     vcx.run_until_parked();
-    assert!(listed(&workspace, vcx).len() > 2);
+    assert!(listed(&workspace, vcx).len() > 5);
     assert!(UiStateStore::at(state.clone()).load().show_empty_types);
 
     let (workspace, vcx) = open(cx, &root, UiStateStore::at(state.clone()));
-    assert!(listed(&workspace, vcx).len() > 2);
+    assert!(listed(&workspace, vcx).len() > 5);
     vcx.update(|window, cx| window.dispatch_action(Box::new(ToggleEmptyTypes), cx));
     vcx.run_until_parked();
-    assert_eq!(listed(&workspace, vcx), ["Characters", "Locations"]);
+    assert_eq!(listed(&workspace, vcx), ["Characters", "Locations", "World", "Events", "Facts"]);
     assert!(!UiStateStore::at(state).load().show_empty_types);
 }
 
@@ -107,7 +107,7 @@ fn new_entry_on_the_codex_offers_every_type(cx: &mut TestAppContext) {
     cx.simulate_input("The Tide");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert_eq!(listed(&workspace, cx), ["Characters (1)", "Concepts (1)", "Locations"]);
+    assert_eq!(listed(&workspace, cx), ["Characters (1)", "Concepts (1)", "Locations", "World", "Events", "Facts"]);
     let selected = workspace.read_with(cx, |ws, cx| ws.target(cx));
     assert!(matches!(selected, Some(BinderRef::Entity(id)) if id.as_str() == "the-tide"), "its row is in the list");
 }

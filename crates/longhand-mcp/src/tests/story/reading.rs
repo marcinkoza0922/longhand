@@ -141,7 +141,7 @@ fn reads_knowledge() {
     assert!(!mara.contains("`tobin-hale`"), "{mara}");
 
     let one = h.ok("get_knowledge", json!({ "fact": "tobin-owes-the-guild" }));
-    assert!(one.contains("1 of 2 facts") && one.contains("File: knowledge/tobin-owes-the-guild.toml"), "{one}");
+    assert!(one.contains("1 of 2 facts") && one.contains("File: codex/facts/tobin-owes-the-guild.toml"), "{one}");
     assert!(
         one.contains("[[state]]\nwho = \"tobin-hale\"\nchanges = [ { state = \"knows\", from = \"start\" } ]"),
         "{one}"

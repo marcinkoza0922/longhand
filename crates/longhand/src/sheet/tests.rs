@@ -140,6 +140,13 @@ fn open(
                     EntitySheetEvent::AddAlias(id, name) => format!("alias of {id} {name}"),
                     EntitySheetEvent::ChangeType(kind) => format!("type {kind}"),
                     EntitySheetEvent::PreviewAt(pt) => format!("preview {pt:?}"),
+                    EntitySheetEvent::OpenFact(id) => format!("open fact {id}"),
+                    EntitySheetEvent::AddSubjectFact(id) => format!("add subject fact {id}"),
+                    EntitySheetEvent::RemoveSubjectFact { entity, fact } => format!("remove subject {entity} {fact}"),
+                    EntitySheetEvent::SetKnowledge { entity, fact } => format!("set knowledge {entity} {fact:?}"),
+                    EntitySheetEvent::CreateFactGroupForEntity { entity, as_knowledge } => {
+                        format!("create fact group {entity} {as_knowledge}")
+                    }
                 });
             })
             .detach();

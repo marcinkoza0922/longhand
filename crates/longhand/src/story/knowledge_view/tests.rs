@@ -58,16 +58,16 @@ fn fixture(dir: &Path) -> std::path::PathBuf {
     write(&root, "manuscript/scenes/three.html", &scene("three", "Three", None));
     write(
         &root,
-        "timeline/events/party.toml",
+        "codex/events/party.toml",
         "id = \"party\"\ntitle = \"Party\"\ntime = { at = \"1200-06-01\" }\ndepicted_in = [\"three\"]\n",
     );
-    write(&root, "timeline/events/secret.toml", "id = \"secret\"\ntitle = \"Secret\"\ntime = { at = \"1199-06\" }\n");
-    write(&root, "timeline/events/rumour.toml", "id = \"rumour\"\ntitle = \"Rumour\"\n");
+    write(&root, "codex/events/secret.toml", "id = \"secret\"\ntitle = \"Secret\"\ntime = { at = \"1199-06\" }\n");
+    write(&root, "codex/events/rumour.toml", "id = \"rumour\"\ntitle = \"Rumour\"\n");
     write(&root, "codex/characters/ana.md", "---\nid: ana\ntype: character\nname: Ana\n---\n");
     write(&root, "codex/characters/ben.md", "---\nid: ben\ntype: character\nname: Ben\n---\n");
     write(
         &root,
-        &format!("knowledge/{RING}.toml"),
+        &format!("codex/facts/{RING}.toml"),
         &format!(
             r#"id = "{RING}"
 statement = "Ben stole the ring."
@@ -93,7 +93,7 @@ changes = [ {{ state = "knows", at_scene = "two" }} ]
     );
     write(
         &root,
-        &format!("knowledge/{CURSE}.toml"),
+        &format!("codex/facts/{CURSE}.toml"),
         &format!(
             r#"id = "{CURSE}"
 statement = "The ring is cursed."

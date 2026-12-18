@@ -30,3 +30,15 @@ kind = "date"
 key = "summary"
 kind = "longtext"
 help = "One or two sentences: who they are and what they want."
+
+[[field]]
+key = "facts"
+name = "Facts"
+kind = "facts"
+help = "Canonical facts about this character."
+
+[[field]]
+key = "knowledge"
+name = "Knowledge"
+kind = "knowledge"
+help = "What this character knows, suspects or misunderstands over time."

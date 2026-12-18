@@ -71,6 +71,8 @@ fn step_key(step: &Step) -> String {
         Step::Start => "start".into(),
         Step::Scene(id) => format!("scene:{id}"),
         Step::Event(id) => format!("event:{id}"),
+        Step::Date { at, calendar: Some(cal) } => format!("date:{at}@{cal}"),
+        Step::Date { at, calendar: None } => format!("date:{at}"),
     }
 }
 
@@ -78,11 +80,14 @@ fn parse_step(key: &str) -> Option<Step> {
     if key == "start" {
         return Some(Step::Start);
     }
-    let (kind, id) = key.split_once(':')?;
-    let id = Slug::new(id).ok()?;
+    let (kind, rest) = key.split_once(':')?;
     match kind {
-        "scene" => Some(Step::Scene(id)),
-        "event" => Some(Step::Event(id)),
+        "scene" => Some(Step::Scene(Slug::new(rest).ok()?)),
+        "event" => Some(Step::Event(Slug::new(rest).ok()?)),
+        "date" => match rest.split_once('@') {
+            Some((at, cal)) => Some(Step::Date { at: at.to_owned(), calendar: Some(Slug::new(cal).ok()?) }),
+            None => Some(Step::Date { at: rest.to_owned(), calendar: None }),
+        },
         _ => None,
     }
 }

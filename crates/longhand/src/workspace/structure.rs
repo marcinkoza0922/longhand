@@ -219,6 +219,21 @@ impl Workspace {
             }
             Some(BinderRef::Event(id)) => self.rename_record(RecordKind::Event, id, window, cx),
             Some(BinderRef::Fact(id)) => self.rename_record(RecordKind::Fact, id, window, cx),
+            Some(BinderRef::FactGroup(id)) => {
+                let Some(current) = self.project.fact_group(&id).map(|g| g.name.clone()) else { return };
+                self.prompt("Rename fact group", "Group name", current, "Rename", move |this, name, _, cx| {
+                    let mut group = this
+                        .project
+                        .fact_group(&id)
+                        .cloned()
+                        .ok_or_else(|| format!("no fact group {id}"))?;
+                    group.name = name.trim().to_owned();
+                    this.project.save_fact_group(group).map_err(|e| e.to_string())?;
+                    this.story_changed(cx);
+                    this.schedule_commit(cx);
+                    Ok(())
+                }, window, cx);
+            }
             Some(BinderRef::Thread(id)) => self.rename_record(RecordKind::Thread, id, window, cx),
             Some(BinderRef::Calendar(id)) => self.rename_calendar(id, window, cx),
             Some(BinderRef::Note(path) | BinderRef::NoteFolder(path)) => self.rename_note(path, window, cx),
@@ -240,6 +255,17 @@ impl Workspace {
             Some(BinderRef::Entity(id)) => self.change_entity_id(id, window, cx),
             Some(BinderRef::Event(id)) => self.change_record_id(RecordKind::Event, id, window, cx),
             Some(BinderRef::Fact(id)) => self.change_record_id(RecordKind::Fact, id, window, cx),
+            Some(BinderRef::FactGroup(id)) => {
+                let detail = "Fact group ID (lowercase letters, digits and hyphens; also the file name)";
+                self.prompt("Change fact group ID", detail, id.to_string(), "Change ID", move |this, new, _, cx| {
+                    let new = parse(&new)?;
+                    this.project.change_fact_group_id(&id, &new).map_err(|e| e.to_string())?;
+                    this.story_changed(cx);
+                    this.schedule_commit(cx);
+                    this.select_in_binder(&BinderRef::FactGroup(new), cx);
+                    Ok(())
+                }, window, cx);
+            }
             Some(BinderRef::Thread(id)) => self.change_record_id(RecordKind::Thread, id, window, cx),
             Some(BinderRef::Calendar(id)) => self.change_calendar_id(id, window, cx),
             _ => {}
@@ -362,9 +388,10 @@ impl Workspace {
             BinderRef::Calendar(id) => self.delete_calendar(id, window, cx),
             BinderRef::Finding(id) => self.ask_to_delete_finding(id, window, cx),
             BinderRef::Note(path) | BinderRef::NoteFolder(path) => self.ask_to_delete_note(path, window, cx),
+            BinderRef::FactGroup(id) => self.delete_fact_group(id, window, cx),
             // Nothing that can be deleted.
             BinderRef::Research(_) | BinderRef::ResearchFolder(_) | BinderRef::Editorial(_)
-            | BinderRef::Group(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {}
+            | BinderRef::Group(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::Import => {}
         }
     }
 

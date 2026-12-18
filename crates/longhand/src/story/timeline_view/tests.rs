@@ -73,7 +73,7 @@ fn novel(root: &Path) {
         ("someday", "Someday", ""),
     ];
     for (id, title, rest) in events {
-        write(root, &format!("timeline/events/{id}.toml"), &format!("id = \"{id}\"\ntitle = \"{title}\"\n{rest}"));
+        write(root, &format!("codex/events/{id}.toml"), &format!("id = \"{id}\"\ntitle = \"{title}\"\n{rest}"));
     }
     write(root, "threads/main.toml", "id = \"main\"\ntitle = \"Main\"\nkind = \"main\"\ncolor = \"thread-1\"\n");
     for (id, name) in [("alice", "Alice Ames"), ("bob", "Bob Brand")] {

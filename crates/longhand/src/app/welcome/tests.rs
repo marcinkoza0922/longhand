@@ -171,8 +171,8 @@ fn new_project_dialog_uses_documents_dir_and_supports_presets_and_special_leaves
     cx.simulate_keystrokes("ctrl-shift-n");
     cx.run_until_parked();
     cx.update(|window, cx| window.draw(cx).clear(cx));
-    assert!(cx.debug_bounds("new-project-preset-3").is_some(), "4 presets (0..=3)");
-    assert!(cx.debug_bounds("new-project-preset-4").is_none(), "redundant preset removed");
+    assert!(cx.debug_bounds("new-project-preset-5").is_some(), "6 presets (0..=5)");
+    assert!(cx.debug_bounds("new-project-preset-6").is_none(), "no extra preset");
 
     // Preset 3 is Series (Volume › Act › Chapter › Scene), plus Foreword, Preface and Afterword.
     create_through_dialog(

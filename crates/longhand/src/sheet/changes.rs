@@ -53,6 +53,11 @@ pub(super) struct ChangeDraft {
 type ChangeValueControls = (Option<Entity<InputState>>, Option<Entity<ChoiceState>>, Option<Entity<ChoiceState>>);
 
 impl EntitySheet {
+    /// Active "View as of…" story point, if any.
+    pub fn preview_point(&self) -> Option<&StoryPoint> {
+        self.preview.as_ref().map(|p| &p.point)
+    }
+
     /// Set or clear the "View as of…" preview resolved by the workspace.
     pub fn set_preview(&mut self, preview: Option<(String, StoryPoint, ResolvedEntity)>, cx: &mut Context<Self>) {
         self.preview = preview.map(|(label, point, resolved)| PreviewState { label, point, resolved });
@@ -305,7 +310,9 @@ impl EntitySheet {
             | FieldKind::Enum
             | FieldKind::Ref
             | FieldKind::Scene
-            | FieldKind::Section => {
+            | FieldKind::Section
+            | FieldKind::Facts
+            | FieldKind::Knowledge => {
                 let text = match existing {
                     None | Some(Value::Null) => String::new(),
                     Some(v @ Value::Array(_)) => fields::list_text(v),

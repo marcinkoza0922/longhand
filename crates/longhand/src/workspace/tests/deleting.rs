@@ -16,7 +16,7 @@ use crate::ui_state::UiStateStore;
 use crate::workspace::{SaveState, Workspace};
 
 const TOBIN: &str = "codex/characters/tobin.md";
-const WEDDING: &str = "timeline/events/the-wedding.toml";
+const WEDDING: &str = "codex/events/the-wedding.toml";
 const CALDER: &str = "codex/calendars/calder.toml";
 
 fn slug(s: &str) -> Slug {

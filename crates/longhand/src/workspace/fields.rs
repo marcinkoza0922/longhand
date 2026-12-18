@@ -169,6 +169,7 @@ impl Workspace {
                     }).ok(); // window closed
                 });
             }
+            FieldKind::Facts | FieldKind::Knowledge => {}
             FieldKind::Text | FieldKind::Longtext | FieldKind::List | FieldKind::Number => {
                 let long = field.kind == FieldKind::Longtext;
                 let mut hint = field.help.clone();

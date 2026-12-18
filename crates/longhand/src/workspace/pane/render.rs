@@ -317,7 +317,10 @@ impl Workspace {
             .children(ManuscriptView::ALL.map(|view| {
                 let tip = crate::keys::tooltip(view.label(), view.open().as_ref(), cx);
                 let active = current == Some(view);
-                let prominent = matches!(view, ManuscriptView::Corkboard | ManuscriptView::Outline);
+                let prominent = matches!(
+                    view,
+                    ManuscriptView::Corkboard | ManuscriptView::Outline | ManuscriptView::Threads
+                );
                 let button = Button::new(view.key())
                     .small()
                     .icon(view.icon())

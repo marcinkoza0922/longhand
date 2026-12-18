@@ -99,7 +99,7 @@ fn in_the_workspace(cx: &mut TestAppContext) {
     keys(cx, "ctrl-alt-v k");
     // Ana knows at One, saved at once.
     keys(cx, "home ] 3");
-    let file = fs::read_to_string(root.join(format!("knowledge/{RING}.toml"))).unwrap();
+    let file = fs::read_to_string(root.join(format!("codex/facts/{RING}.toml"))).unwrap();
     assert!(file.contains(r#"{ state = "knows", at_scene = "one" }"#), "{file}");
     // The view follows: stepping on shows it.
     keys(cx, "enter");

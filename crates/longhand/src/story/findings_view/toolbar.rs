@@ -73,7 +73,7 @@ impl FindingsView {
             );
         }
         header(cx)
-            .child(view_title(self.switcher.as_ref(), StoryView::Findings))
+            .child(view_title(StoryView::Findings))
             .child(new_button(StoryView::Findings, &self.focus, cx))
             .child(controls.control(in_scene))
             .into_any_element()

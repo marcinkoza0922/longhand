@@ -11,7 +11,7 @@ use longhand_core::story::calendar::GREGORIAN_TOML;
 use longhand_core::story::{Event, Fact, RecordKind, Thread};
 
 use super::{
-    Doc, MarkUpToDate, NewCalendar, NewEvent, NewFact, NewThread, OpenDoc, Workspace,
+    Doc, MarkUpToDate, NewCalendar, NewEvent, NewFact, NewFactGroup, NewThread, OpenDoc, Workspace,
 };
 use super::binder_panel::Landing;
 use crate::binder::BinderRef;
@@ -107,6 +107,8 @@ impl Workspace {
             | StoryEvent::DeleteItem(_)
             | StoryEvent::SetDefaultCalendar(_)
             | StoryEvent::CustomizeBuiltinCalendar(_)
+            | StoryEvent::SplitFactIntoGroup(_)
+            | StoryEvent::NewFactGroupForFact(_)
             | StoryEvent::SaveFact(_)
             | StoryEvent::MarkUpToDate(_)
             | StoryEvent::ReviewFact(_)
@@ -179,6 +181,8 @@ impl Workspace {
                     }
                 }
             }
+            StoryEvent::SplitFactIntoGroup(id) => self.split_fact_into_group(id, window, cx),
+            StoryEvent::NewFactGroupForFact(id) => self.open_fact_group_dialog(None, Some(id.clone()), window, cx),
             StoryEvent::Selected(selection) => {
                 if self.pane.story_selection != *selection {
                     // Edits to the scene shown before are written first.
@@ -213,7 +217,12 @@ impl Workspace {
             StoryEvent::FilterScenes(filters) => self.filter_scenes(filters.clone(), cx),
             StoryEvent::FilterField(id) => self.filter_field(id, window, cx),
             StoryEvent::EditField { target, key } => self.edit_field(target.clone(), key, window, cx),
-            StoryEvent::StateChanged => self.persist_ui_state(cx),
+            StoryEvent::StateChanged => {
+                if matches!(self.manuscript(), Some(crate::manuscript::ManuscriptDoc::Threads(_))) {
+                    self.refresh_open_view(cx);
+                }
+                self.persist_ui_state(cx);
+            }
         }
     }
 
@@ -230,6 +239,7 @@ impl Workspace {
             Some(Doc::Calendar(editor)) => editor.update(cx, |editor, cx| editor.project_changed(&self.project, cx)),
             _ => self.refresh_open_view(cx),
         }
+        self.refresh_sheet_knowledge(cx);
         self.sync_findings(cx);
         self.inspector_dirty = true;
         self.review_dirty = true;
@@ -248,7 +258,6 @@ impl Workspace {
             | Doc::Note(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
-            | Doc::Threads(_)
             | Doc::Findings(_)
             | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
@@ -313,7 +322,6 @@ impl Workspace {
             | Doc::Note(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
-            | Doc::Threads(_)
             | Doc::Findings(_)
             | Doc::Research(_) | Doc::Editorial(_) | Doc::Manual(_)
             | Doc::Settings(_)
@@ -343,7 +351,57 @@ impl Workspace {
     }
 
     pub(super) fn on_new_fact(&mut self, _: &NewFact, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(BinderRef::FactGroup(gid)) = self.target(cx) {
+            let group_name = self.project.fact_group(&gid).map(|g| g.name.clone()).unwrap_or_else(|| gid.to_string());
+            self.prompt(
+                format!("New fact in {group_name}"),
+                "One atomic statement (e.g. “Mara is Tobin’s sister.”)",
+                String::new(),
+                "Create",
+                move |this, text, window, cx| {
+                    let id = this.project.create_record::<Fact>(&text).map_err(|e| e.to_string())?;
+                    this.project.move_fact_to_group(&id, Some(gid.clone())).map_err(|e| e.to_string())?;
+                    this.story_changed(cx);
+                    this.schedule_commit(cx);
+                    this.open_record(RecordKind::Fact, id, true, window, cx);
+                    Ok(())
+                },
+                window,
+                cx,
+            );
+            return;
+        }
         self.new_record(RecordKind::Fact, window, cx);
+    }
+
+    pub(super) fn on_new_fact_group(&mut self, _: &NewFactGroup, window: &mut Window, cx: &mut Context<Self>) {
+        self.new_fact_group(window, cx);
+    }
+
+    pub(super) fn new_fact_group(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_fact_group_dialog(None, None, window, cx);
+    }
+
+    pub(super) fn delete_fact_group(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(group) = self.project.fact_group(&id) else { return };
+        let count = self.project.facts_in_group(Some(&id)).len();
+        let heading = format!("Delete the fact group “{}”?", group.name);
+        let detail = if count == 0 {
+            "It holds no facts.".to_owned()
+        } else {
+            format!(
+                "Its {count} {} will remain as ungrouped facts.",
+                if count == 1 { "fact" } else { "facts" }
+            )
+        };
+        Self::confirm_delete(heading, &detail, window, cx, move |ws, _, cx| {
+            if let Err(e) = ws.project.delete_fact_group(&id) {
+                ws.report_error(e, cx);
+            } else {
+                ws.story_changed(cx);
+                ws.schedule_commit(cx);
+            }
+        });
     }
 
     pub(super) fn on_new_thread(&mut self, _: &NewThread, window: &mut Window, cx: &mut Context<Self>) {

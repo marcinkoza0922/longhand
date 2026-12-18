@@ -22,7 +22,7 @@ You can also edit the title and other details in the [inspector](structure.md#th
 | POV | The point-of-view character, an entry in the [Codex](codex.md). |
 | Synopsis | A line or two on what happens. |
 | Goal | A word goal for the scene. This and the next two are under **More** until a scene of the novel uses them. |
-| Time | When the scene happens in the story. See [Story Tools](story.md). |
+| Time | When the scene happens in the story. See [Times](story.md#times). |
 | Threads | The plotlines it belongs to. |
 
 Longhand keeps the details and the prose together in `manuscript/scenes/<id>.html`.

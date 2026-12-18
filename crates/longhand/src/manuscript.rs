@@ -24,6 +24,7 @@ use self::outline::OutlineView;
 use self::reading::ReadingView;
 use crate::binder::{BinderRef, ManuscriptView};
 use crate::story::StoryEvent;
+use crate::story::thread_graph::ThreadGraph;
 
 /// The context of a card's or a cell's text field, in place of the view's:
 /// the view's keys are letters too, which are text there.
@@ -89,6 +90,7 @@ impl ItemRef {
 pub enum ManuscriptDoc {
     Corkboard(Entity<Corkboard>),
     Outline(Entity<OutlineView>),
+    Threads(Entity<ThreadGraph>),
     /// The whole manuscript or one section of it.
     Reading(Entity<ReadingView>),
 }
@@ -98,6 +100,7 @@ impl ManuscriptDoc {
         match self {
             Self::Corkboard(_) => ManuscriptView::Corkboard,
             Self::Outline(_) => ManuscriptView::Outline,
+            Self::Threads(_) => ManuscriptView::Threads,
             Self::Reading(_) => ManuscriptView::Reading,
         }
     }
@@ -106,6 +109,7 @@ impl ManuscriptDoc {
         match self {
             Self::Corkboard(v) => v.entity_id(),
             Self::Outline(v) => v.entity_id(),
+            Self::Threads(v) => v.entity_id(),
             Self::Reading(v) => v.entity_id(),
         }
     }
@@ -114,16 +118,16 @@ impl ManuscriptDoc {
         match self {
             Self::Corkboard(v) => v.clone().into_any_element(),
             Self::Outline(v) => v.clone().into_any_element(),
+            Self::Threads(v) => v.clone().into_any_element(),
             Self::Reading(v) => v.clone().into_any_element(),
         }
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
-        // A kept view can leave the window before its dropdown sees blur.
-        // Return to the rows or cards even on a very quick round-trip.
         match self {
             Self::Corkboard(v) => v.update(cx, |view, cx| view.dismiss(window, cx)),
             Self::Outline(v) => v.update(cx, |view, cx| view.dismiss(window, cx)),
+            Self::Threads(v) => v.read(cx).focus_handle(cx).focus(window, cx),
             Self::Reading(v) => {
                 if let Some(editor) = v.read(cx).active_editor() {
                     editor.update(cx, |ed, cx| ed.focus(window, cx));
@@ -134,11 +138,12 @@ impl ManuscriptDoc {
         }
     }
 
-    /// The selected scene or section, for the inspector and the binder.
+    /// The selected scene, section, event, or thread, for the inspector and the binder.
     pub fn selected(&self, cx: &App) -> Option<BinderRef> {
         match self {
             Self::Corkboard(v) => v.read(cx).selected_item(),
             Self::Outline(v) => v.read(cx).selected_item(),
+            Self::Threads(v) => v.read(cx).selected(),
             Self::Reading(v) => v.read(cx).active_scene().cloned().map(BinderRef::Scene),
         }
     }
@@ -149,6 +154,10 @@ impl ManuscriptDoc {
         match self {
             Self::Corkboard(v) => v.read(cx).selected().cloned(),
             Self::Outline(v) => v.read(cx).selected().cloned(),
+            Self::Threads(v) => match v.read(cx).selected() {
+                Some(BinderRef::Scene(id)) => Some(id),
+                _ => None,
+            },
             Self::Reading(v) => v.read(cx).top_scene().cloned(),
         }
     }
@@ -157,7 +166,7 @@ impl ManuscriptDoc {
     pub fn has_scenes(&self) -> bool {
         match self {
             Self::Corkboard(_) | Self::Outline(_) => true,
-            Self::Reading(_) => false,
+            Self::Threads(_) | Self::Reading(_) => false,
         }
     }
 
@@ -166,6 +175,7 @@ impl ManuscriptDoc {
         match self {
             Self::Corkboard(v) => v.update(cx, |v, cx| v.reveal(scene, cx)),
             Self::Outline(v) => v.update(cx, |v, cx| v.reveal(scene, cx)),
+            Self::Threads(_) => {}
             Self::Reading(v) => v.update(cx, |v, cx| v.reveal(scene, cx)),
         }
     }
@@ -175,7 +185,7 @@ impl ManuscriptDoc {
         match self {
             Self::Corkboard(v) => v.update(cx, |v, cx| v.reveal_section(section, cx)),
             Self::Outline(v) => v.update(cx, |v, cx| v.reveal_section(section, cx)),
-            Self::Reading(_) => {}
+            Self::Threads(_) | Self::Reading(_) => {}
         }
     }
 
@@ -183,7 +193,7 @@ impl ManuscriptDoc {
         match self {
             Self::Corkboard(v) => v.read(cx).shows(scene),
             Self::Outline(v) => v.read(cx).shows(scene),
-            Self::Reading(_) => false,
+            Self::Threads(_) | Self::Reading(_) => false,
         }
     }
 
@@ -193,7 +203,7 @@ impl ManuscriptDoc {
         match self {
             Self::Corkboard(v) => v.update(cx, |v, cx| v.edit_synopsis(window, cx)),
             Self::Outline(v) => v.update(cx, |v, cx| v.edit_title(window, cx)),
-            Self::Reading(_) => {}
+            Self::Threads(_) | Self::Reading(_) => {}
         }
     }
 
@@ -211,6 +221,7 @@ impl ManuscriptDoc {
         match self {
             Self::Corkboard(v) => v.update(cx, |v, cx| v.project_changed(book(), cx)),
             Self::Outline(v) => v.update(cx, |v, cx| v.project_changed(book(), cx)),
+            Self::Threads(v) => v.update(cx, |v, cx| v.project_changed_scoped(project, scope, &planning.filters, cx)),
             Self::Reading(v) => v.update(cx, |v, cx| v.project_changed(project, cx)),
         }
     }
@@ -221,6 +232,7 @@ impl ManuscriptDoc {
             Self::Corkboard(v) => v.read(cx).view_state(),
             Self::Reading(_) => toml::Table::new(),
             Self::Outline(v) => v.read(cx).view_state(),
+            Self::Threads(v) => v.read(cx).view_state(),
         }
     }
 }

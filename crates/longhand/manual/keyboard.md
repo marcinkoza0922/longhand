@@ -448,7 +448,7 @@ In the Search tab:
 
 See [Find and replace in the project](writing.md#find-and-replace-in-the-project).
 
-### Story Tools
+### Events, facts, threads and views
 
 **Timeline.** `Up` and `Down` select a row (`j` and `k`), `Home` and `End` go to the ends (`g g`, and `g e` or `G`), `Page Up` and `Page Down` move by a page (also `Ctrl+U` and `Ctrl+D` in Helix and Vim). In the Both layout, `Left` and `Right` choose the column. `Escape` goes to the binder.
 
@@ -499,7 +499,7 @@ See [Find and replace in the project](writing.md#find-and-replace-in-the-project
 
 These have no key until you [give them one](#changing-keys): **Next finding passage**, **Previous finding passage**, **New finding from selection…**, **Add selection to finding…**, **Dismiss finding…**, **Resolve finding**, **Reopen finding** and **Show or hide findings in the prose**.
 
-See [Story Tools](story.md).
+See [Events, facts, threads and views](story.md).
 
 ### Events, facts, threads and calendars
 

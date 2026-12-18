@@ -33,7 +33,6 @@ impl Workspace {
             Some(Doc::Note(note)) => note.focus(window, cx),
             Some(Doc::Timeline(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Knowledge(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
-            Some(Doc::Threads(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Findings(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
             Some(Doc::Record(sheet)) => sheet.update(cx, |sheet, cx| sheet.focus(window, cx)),
             Some(Doc::Calendar(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
@@ -78,7 +77,6 @@ impl Workspace {
             }
             Some(Doc::Timeline(v)) => v.clone().into_any_element(),
             Some(Doc::Knowledge(v)) => v.clone().into_any_element(),
-            Some(Doc::Threads(v)) => v.clone().into_any_element(),
             Some(Doc::Findings(v)) => v.clone().into_any_element(),
             Some(Doc::Record(sheet)) => sheet.clone().into_any_element(),
             Some(Doc::Calendar(editor)) => editor.clone().into_any_element(),
@@ -206,6 +204,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_mark_confirmed))
             .on_action(cx.listener(Self::on_new_event))
             .on_action(cx.listener(Self::on_new_fact))
+            .on_action(cx.listener(Self::on_new_fact_group))
             .on_action(cx.listener(Self::on_new_thread))
             .on_action(cx.listener(Self::on_new_calendar))
             .on_action(cx.listener(Self::on_mark_up_to_date))

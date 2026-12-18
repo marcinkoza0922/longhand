@@ -372,7 +372,9 @@ fn sheet_fields(ty: Option<&EntityType>, meta: &EntityMeta) -> Vec<(Field, Strin
                 | FieldKind::Bool
                 | FieldKind::Scene
                 | FieldKind::Section
-                | FieldKind::Date,
+                | FieldKind::Date
+                | FieldKind::Facts
+                | FieldKind::Knowledge,
                 _,
             ) => {}
         }

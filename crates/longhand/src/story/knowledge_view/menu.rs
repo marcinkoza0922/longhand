@@ -45,11 +45,8 @@ impl KnowledgeView {
     }
 
     pub(super) fn open_menu(&mut self, cx: &mut Context<Self>) {
-        let (Some(row), Some(col)) = (Some(self.selection.row), self.selection.col) else { return };
-        if row >= self.matrix.facts.len() {
-            return;
-        }
-        let state = self.matrix.cell(self.order, row, col, self.step).state;
+        let (Some(fact_ix), Some(col)) = (self.selected_fact_index(), self.selection.col) else { return };
+        let state = self.matrix.cell(self.order, fact_ix, col, self.step).state;
         self.menu = Some(KnowledgeState::ALL.iter().position(|s| *s == state).unwrap_or(0));
         self.scroll_to_selection();
         cx.notify();
@@ -65,13 +62,13 @@ impl KnowledgeView {
     /// The menu of states, under the selected cell.
     pub(super) fn render_menu(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let highlighted = self.menu.unwrap_or(0);
-        let (Some(row), Some(col)) = (Some(self.selection.row), self.selection.col) else {
+        let (Some(fact_ix), Some(col)) = (self.selected_fact_index(), self.selection.col) else {
             return div().into_any_element();
         };
         let Some(who) = self.matrix.characters.get(col).map(|c| c.name.clone()) else {
             return div().into_any_element();
         };
-        let current = self.matrix.cell(self.order, row, col, self.step).state;
+        let current = self.matrix.cell(self.order, fact_ix, col, self.step).state;
         let at = match (self.current_step(), self.matrix.order(self.order).steps.get(self.step)) {
             (Some(Step::Start) | None, _) | (_, None) => "from the start".to_owned(),
             (Some(_), Some(info)) => format!("at {}", info.title),

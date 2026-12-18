@@ -178,7 +178,7 @@ fn stale_events_are_marked() {
     // An event based on Opening as it was before an edit.
     write(
         &root,
-        "timeline/events/the-war.toml",
+        "codex/events/the-war.toml",
         "id = \"the-war\"\ntitle = \"Stale\"\nsource_hashes = { opening = \"b3:0000000000000000\" }\n",
     );
     let data = Data::build(&Project::open(&root).unwrap());

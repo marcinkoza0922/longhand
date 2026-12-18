@@ -198,6 +198,7 @@ fn hand_made_lists_keep_everything() {
                 title: "X".into(),
                 synopsis: String::new(),
                 scenes: if random.below(2) == 0 { vec![slug(&format!("s{ix}"))] } else { vec![] },
+                threads: Vec::new(),
             });
         }
         let text = toml::to_string(&s).unwrap();

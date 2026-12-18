@@ -44,6 +44,7 @@ impl Workspace {
             let mut sheet = EntitySheet::new(meta, &prose, ty, cards, window, cx);
             sheet.update_targets(&self.project, cx);
             sheet.set_type_family(&self.project, window, cx);
+            sheet.set_knowledge(crate::sheet::SheetKnowledge::build(&self.project, &id, None), cx);
             sheet.body().update(cx, |body, cx| {
                 body.set_links(Some(links), cx);
                 body.set_checker(checker, cx);
@@ -78,6 +79,15 @@ impl Workspace {
                     this.move_to_type(&entity_id, new_kind.clone(), window, cx);
                 }
                 EntitySheetEvent::PreviewAt(point) => this.preview_sheet_at(sheet, point.clone(), cx),
+                EntitySheetEvent::OpenFact(fact_id) => this.open_record(RecordKind::Fact, fact_id.clone(), true, window, cx),
+                EntitySheetEvent::AddSubjectFact(entity_id) => this.add_subject_fact(entity_id.clone(), window, cx),
+                EntitySheetEvent::RemoveSubjectFact { entity, fact } => this.remove_subject_fact(entity, fact, cx),
+                EntitySheetEvent::SetKnowledge { entity, fact } => {
+                    this.set_entity_knowledge(entity.clone(), fact.clone(), window, cx);
+                }
+                EntitySheetEvent::CreateFactGroupForEntity { entity, as_knowledge } => {
+                    this.open_fact_group_dialog(Some((entity.clone(), *as_knowledge)), None, window, cx);
+                }
             }
         });
         self.restore_cursor(&target, &sheet.read(cx).body().clone(), window, cx);
@@ -137,7 +147,12 @@ impl Workspace {
             };
             (label, pt, resolved)
         });
-        sheet.update(cx, |sheet, cx| sheet.set_preview(preview, cx));
+        let point_ref = preview.as_ref().map(|(_, pt, _)| pt.clone());
+        sheet.update(cx, |sheet, cx| {
+            sheet.set_preview(preview, cx);
+            let knowledge = crate::sheet::SheetKnowledge::build(&self.project, sheet.id(), point_ref.as_ref());
+            sheet.set_knowledge(knowledge, cx);
+        });
     }
 
     /// How many sheets use a type (directly or through subtypes).

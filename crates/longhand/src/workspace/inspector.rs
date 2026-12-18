@@ -39,12 +39,29 @@ impl Workspace {
         let fields = self.field_rows();
         let subject = match self.inspected() {
             Some(BinderRef::Section(id)) => self.project.structure.section(&id).map_or(Subject::None, |sec| {
+                let mut inherited_threads = Vec::new();
+                for ancestor in self.project.structure.ancestors(&sec.id) {
+                    for t in &ancestor.threads {
+                        if !sec.threads.contains(t) && !inherited_threads.contains(t) {
+                            inherited_threads.push(t.clone());
+                        }
+                    }
+                }
+                let all_threads = self
+                    .project
+                    .records::<longhand_core::story::Thread>()
+                    .values()
+                    .map(|t| (t.id.clone(), t.title.clone()))
+                    .collect();
                 Subject::Section(SectionInfo {
                     id: sec.id.clone(),
                     title: sec.title.clone(),
                     level: self.project.level_name(sec),
                     words: self.project.section_word_count(&sec.id),
                     synopsis: sec.synopsis.clone(),
+                    threads: sec.threads.clone(),
+                    inherited_threads,
+                    all_threads,
                 })
             }),
             Some(BinderRef::Scene(id)) => self.scene_info(&id, cx).map_or(Subject::None, Subject::Scene),
@@ -117,6 +134,7 @@ impl Workspace {
             ambiguous,
             time: story.time,
             threads: story.threads,
+            inherited_threads: story.inherited_threads,
             event_threads: story.event_threads,
             depicted: story.depicted,
             based_on: story.based_on,
@@ -220,6 +238,14 @@ impl Workspace {
             }
             InspectorEvent::SectionSynopsisChanged { section, synopsis } => {
                 self.section_synopsis_edited(section, synopsis, cx);
+            }
+            InspectorEvent::SectionThreadsChanged { section, threads } => {
+                if let Err(e) = self.project.set_section_threads(section, threads.clone()) {
+                    self.report_error(e, cx);
+                } else {
+                    self.story_changed(cx);
+                    self.schedule_commit(cx);
+                }
             }
             InspectorEvent::MoreToggled => self.persist_ui_state(cx),
             InspectorEvent::ChooseTime => self.choose_scene_time(window, cx),

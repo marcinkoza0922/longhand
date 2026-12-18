@@ -10,13 +10,12 @@ use gpui_kit::*;
 use longhand_core::Slug;
 
 use super::views::Views;
-use super::{Doc, OpenDoc, OpenKnowledge, OpenThreads, OpenTimeline, Workspace};
+use super::{Doc, OpenDoc, OpenKnowledge, OpenTimeline, Workspace};
 use crate::binder::{self, BinderRef, StoryView};
 use crate::manuscript::ManuscriptDoc;
 use crate::story::StoryEvent;
 use crate::story::findings_view::FindingsView;
 use crate::story::knowledge_view::KnowledgeView;
-use crate::story::thread_graph::ThreadGraph;
 use crate::story::timeline_view::TimelineView;
 
 actions!(
@@ -40,11 +39,8 @@ impl StoryDoc {
         Self { views: Views::new(last), datasets: None, resume_view: None }
     }
 
-    /// Tell the dropdowns how many findings are open.
-    pub(super) fn set_open_findings(&self, count: usize, cx: &mut App) {
-        let count = (count > 0).then(|| (StoryView::Findings, format!("{count} open").into()));
-        self.views.set_count(count.as_ref(), cx);
-    }
+    /// No-op hook kept for callers that update the open findings count.
+    pub(super) fn set_open_findings(&self, _count: usize, _cx: &mut App) {}
 }
 
 impl Workspace {
@@ -74,12 +70,6 @@ impl Workspace {
 
     fn new_view(&mut self, view: StoryView, window: &mut Window, cx: &mut Context<Self>) -> OpenDoc {
         let state = self.view_states.get(view.key()).cloned().unwrap_or_default();
-        let open = |this: &mut Self, view, window: &mut Window, cx: &mut Context<Self>| {
-            this.open_view(view, true, window, cx);
-        };
-        let (switcher, picked) = self.new_switcher(view, BinderRef::View(view), open, window, cx);
-        self.story_doc.views.add_switcher(view, switcher.clone());
-        self.story_doc.set_open_findings(self.project.open_findings(), cx);
         fn events<V: EventEmitter<StoryEvent>>(
             view: &Entity<V>,
             window: &Window,
@@ -93,7 +83,6 @@ impl Workspace {
             StoryView::Timeline => {
                 let v = cx.new(|cx| {
                     let mut v = TimelineView::new(&self.project, window, cx);
-                    v.set_switcher(switcher);
                     v.restore_view_state(&state, cx);
                     v
                 });
@@ -103,28 +92,16 @@ impl Workspace {
             StoryView::Knowledge => {
                 let v = cx.new(|cx| {
                     let mut v = KnowledgeView::new(&self.project, window, cx);
-                    v.set_switcher(switcher);
                     v.restore_view_state(&state, cx);
                     v
                 });
                 let s = events(&v, window, cx);
                 (Doc::Knowledge(v), s)
             }
-            StoryView::Threads => {
-                let v = cx.new(|cx| {
-                    let mut v = ThreadGraph::new(&self.project, window, cx);
-                    v.set_switcher(switcher);
-                    v.restore_view_state(&state, cx);
-                    v
-                });
-                let s = events(&v, window, cx);
-                (Doc::Threads(v), s)
-            }
             StoryView::Findings => {
                 let scene = self.last_scene();
                 let v = cx.new(|cx| {
                     let mut v = FindingsView::new(&self.project, cx);
-                    v.set_switcher(switcher);
                     v.set_open_scene(scene, cx);
                     v.restore_view_state(&state, cx);
                     v
@@ -134,12 +111,11 @@ impl Workspace {
             }
             StoryView::Progress => {
                 let v = self.new_progress_view(window, cx);
-                v.update(cx, |v, _| v.set_switcher(switcher));
                 let s = events(&v, window, cx);
                 (Doc::Progress(v), s)
             }
         };
-        OpenDoc { target: BinderRef::View(view), doc, _subscription: Subscription::join(subscription, picked) }
+        OpenDoc { target: BinderRef::View(view), doc, _subscription: subscription }
     }
 
     /// Give the open document what the project is now, if it's a view.
@@ -149,7 +125,6 @@ impl Workspace {
         match &open.doc {
             Doc::Timeline(v) => v.update(cx, |v, cx| v.project_changed(&self.project, cx)),
             Doc::Knowledge(v) => v.update(cx, |v, cx| v.project_changed(&self.project, cx)),
-            Doc::Threads(v) => v.update(cx, |v, cx| v.project_changed(&self.project, cx)),
             Doc::Findings(v) => v.update(cx, |v, cx| {
                 v.set_open_scene(last_scene, cx);
                 v.project_changed(&self.project, cx);
@@ -188,7 +163,6 @@ impl Workspace {
         match &self.pane.open.as_ref()?.doc {
             Doc::Timeline(v) => v.read(cx).selected(),
             Doc::Knowledge(v) => v.read(cx).selected(),
-            Doc::Threads(v) => v.read(cx).selected(),
             Doc::Findings(v) => v.read(cx).selected(),
             Doc::Manuscript(doc) => doc.selected(cx),
             Doc::Scene(_)
@@ -203,29 +177,12 @@ impl Workspace {
         }
     }
 
-    /// Open the Story document at the view shown last.
-    pub(super) fn open_story(&mut self, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
-        // Already open: whichever view it shows.
-        if self.beside.as_ref().is_some_and(|pane| matches!(pane.target(), Some(BinderRef::View(_))))
-            && !matches!(self.pane.target(), Some(BinderRef::View(_)))
-        {
-            self.switch_pane(window, cx);
-        }
-        if let Some(BinderRef::View(_)) = self.pane.target() {
-            if focus {
-                self.focus_open(window, cx);
-            }
-            return;
-        }
-        self.open_view(self.story_doc.views.last, focus, window, cx);
-    }
-
     /// A click on a binder row that opens a document in the last-focused pane.
-    pub(super) fn click_row_name(&mut self, row: BinderRef, twice: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn click_row_name(&mut self, row: BinderRef, _twice: bool, window: &mut Window, cx: &mut Context<Self>) {
         if row == binder::MANUSCRIPT {
             self.click_manuscript_row(window, cx);
-        } else if row.in_story() {
-            self.click_story_row(row, twice, window, cx);
+        } else if let Some(view) = row.codex_view() {
+            self.open_codex_view_row(row, view, window, cx);
         } else {
             self.open_item(row.clone(), true, window, cx);
             if self.is_open(&row) {
@@ -234,39 +191,23 @@ impl Workspace {
         }
     }
 
-    /// A click on the name of the Story row or a row under it: the view that
-    /// shows it, with the record selected in it. `twice` (a double-click)
-    /// opens the record's own sheet.
-    pub(super) fn click_story_row(&mut self, row: BinderRef, twice: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if twice && matches!(row, BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_)) {
-            self.open_item(row, true, window, cx);
-        } else if let Some(view) = row.story_view() {
-            self.open_story_row(row, view, window, cx);
-        } else {
-            self.open_story(true, window, cx);
-        }
-    }
-
-    /// Open the `view` of a row under the Story row: a group, or a record,
-    /// which is selected in the view.
-    pub(super) fn open_story_row(
+    /// Open Timeline or Knowledge from a Codex world-record group (`Events`,
+    /// `Facts`, or a `FactGroup`). Individual Events and Facts open their
+    /// sheets directly, consistent with Codex entries and Calendars.
+    pub(super) fn open_codex_view_row(
         &mut self,
         row: BinderRef,
         view: StoryView,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let BinderRef::Finding(id) = row {
-            return self.open_finding(id, true, window, cx);
-        }
         self.open_view(view, true, window, cx);
-        // Not if the open document couldn't be left.
         let Some(open) = self.pane.open.as_ref().filter(|open| open.target == BinderRef::View(view)) else { return };
-        match (&open.doc, &row) {
-            (Doc::Timeline(v), BinderRef::Event(id)) => v.update(cx, |v, cx| v.reveal(id, cx)),
-            (Doc::Knowledge(v), BinderRef::Fact(id)) => v.update(cx, |v, cx| v.reveal(id, cx)),
-            (Doc::Threads(v), BinderRef::Thread(id)) => v.update(cx, |v, cx| v.reveal_thread(id, cx)),
-            _ => {}
+        if let (Doc::Knowledge(v), BinderRef::FactGroup(id)) = (&open.doc, &row)
+            && let Some(first) = self.project.facts_in_group(Some(id)).first()
+        {
+            let fid = first.id.clone();
+            v.update(cx, |v, cx| v.reveal(&fid, cx));
         }
         self.pane.story_selection = self.view_selection(cx);
         self.inspector_dirty = true;
@@ -274,21 +215,20 @@ impl Workspace {
         cx.notify();
     }
 
-    /// The selection moved in the open view: if the binder has a record
-    /// selected, it goes along, so a command there (Rename, Delete) is about
-    /// what the view shows. In the Manuscript document it always does.
+    /// The selection moved in the open view: keep the binder selection in step
+    /// for Manuscript views and matching Codex records.
     pub(super) fn follow_in_binder(&mut self, selection: Option<&BinderRef>, cx: &mut Context<Self>) {
         if self.manuscript().is_some() {
             return self.select_open_in_binder(cx);
         }
-        let (Some(selection), Some(target)) = (selection, self.target(cx)) else { return };
-        if target.story_view().is_none() || matches!(target, BinderRef::Group(_)) {
-            return;
+        let Some(selection) = selection else { return };
+        if matches!(
+            (self.pane.target(), selection),
+            (Some(BinderRef::View(StoryView::Timeline)), BinderRef::Event(_))
+                | (Some(BinderRef::View(StoryView::Knowledge)), BinderRef::Fact(_))
+        ) {
+            self.select_in_binder(selection, cx);
         }
-        // Another kind of record, or a scene: the Story row, rather than
-        // opening a group the writer didn't, or the scene.
-        let same_kind = std::mem::discriminant(selection) == std::mem::discriminant(&target);
-        self.select_in_binder(if same_kind { selection } else { &BinderRef::Story }, cx);
     }
 
     /// Open the findings with one selected.
@@ -298,7 +238,7 @@ impl Workspace {
         view.update(cx, |view, cx| view.reveal(&id, cx));
         self.pane.story_selection = self.view_selection(cx);
         self.inspector_dirty = true;
-        self.select_in_binder(&BinderRef::Finding(id), cx);
+        self.select_in_binder(&BinderRef::View(StoryView::Findings), cx);
     }
 
     // ---- Commands -----------------------------------------------------------
@@ -309,9 +249,6 @@ impl Workspace {
         }))
         .on_action(cx.listener(|this, _: &OpenKnowledge, window, cx| {
             this.open_view(StoryView::Knowledge, true, window, cx);
-        }))
-        .on_action(cx.listener(|this, _: &OpenThreads, window, cx| {
-            this.open_view(StoryView::Threads, true, window, cx);
         }))
         .on_action(cx.listener(|this, _: &OpenFindings, window, cx| {
             this.open_view(StoryView::Findings, true, window, cx);
@@ -325,13 +262,39 @@ impl Workspace {
         .on_action(cx.listener(Self::on_open_story_view))
     }
 
-    /// Drop the dropdown down, in the Story document.
+    /// Choose a view (Timeline, Knowledge, Threads, Findings, Progress) from a picker.
     fn on_open_story_view(&mut self, _: &OpenStoryView, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_story(true, window, cx);
-        // Not if the open document couldn't be left.
-        let Some(BinderRef::View(view)) = self.pane.target() else { return };
-        if let Some(switcher) = self.story_doc.views.switcher(*view).cloned() {
-            switcher.update(cx, |switcher, cx| switcher.open(window, cx));
-        }
+        use crate::binder::ManuscriptView;
+        use crate::picker::{Picker, PickerItem};
+        let open_findings = self.project.open_findings();
+        let targets = [
+            BinderRef::View(StoryView::Timeline),
+            BinderRef::View(StoryView::Knowledge),
+            BinderRef::Manuscript(ManuscriptView::Threads),
+            BinderRef::View(StoryView::Findings),
+            BinderRef::View(StoryView::Progress),
+        ];
+        let items = vec![
+            PickerItem::new("Timeline").detail("Codex › Events"),
+            PickerItem::new("Knowledge").detail("Codex › Facts"),
+            PickerItem::new("Threads").detail("Project › Threads"),
+            PickerItem::new("Findings").detail(if open_findings > 0 {
+                format!("Editorial · {open_findings} open")
+            } else {
+                "Editorial".into()
+            }),
+            PickerItem::new("Progress").detail("View › Progress"),
+        ];
+        let this = cx.entity().downgrade();
+        Picker::open(
+            "Choose view…",
+            items,
+            move |ix, window, cx| {
+                let Some(target) = targets.get(ix).cloned() else { return };
+                this.update(cx, |ws, cx| ws.open_item(target, true, window, cx)).ok();
+            },
+            window,
+            cx,
+        );
     }
 }

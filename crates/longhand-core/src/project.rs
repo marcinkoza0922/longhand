@@ -19,8 +19,9 @@ const SCAFFOLD_DIRS: &[&str] = &[
     SCENES_DIR,
     entity::TYPES_DIR,
     "codex/calendars",
-    "timeline/events",
-    "knowledge",
+    "codex/events",
+    "codex/facts",
+    "codex/facts/groups",
     "threads",
     ANNOTATIONS_DIR,
     crate::finding::FINDINGS_DIR,
@@ -91,7 +92,7 @@ impl Project {
         title: impl Into<String>,
         levels: crate::levels::Levels,
     ) -> Result<Self> {
-        Self::create_with_levels_and_specials(dir, title, levels, &[])
+        Self::create_with_levels_and_specials(dir, title, levels, &[], None)
     }
 
     /// Create a new project in `dir` from a [`crate::levels::ProjectPreset`]
@@ -104,7 +105,19 @@ impl Project {
         preset: crate::levels::ProjectPreset,
         specials: &[crate::levels::SpecialLeaf],
     ) -> Result<Self> {
-        Self::create_with_levels_and_specials(dir, title, preset.levels_with(specials), specials)
+        Self::create_with_levels_and_specials(dir, title, preset.levels_with(specials), specials, None)
+    }
+
+    /// Create a project with a chosen structure preset, optional special leaf
+    /// sections, and an explicit list of initial Codex entity types.
+    pub fn create_with_setup(
+        dir: impl AsRef<Path>,
+        title: impl Into<String>,
+        preset: crate::levels::ProjectPreset,
+        specials: &[crate::levels::SpecialLeaf],
+        entity_types: &[(Slug, EntityType)],
+    ) -> Result<Self> {
+        Self::create_with_levels_and_specials(dir, title, preset.levels_with(specials), specials, Some(entity_types))
     }
 
     fn create_with_levels_and_specials(
@@ -112,6 +125,7 @@ impl Project {
         title: impl Into<String>,
         levels: crate::levels::Levels,
         specials: &[crate::levels::SpecialLeaf],
+        entity_types: Option<&[(Slug, EntityType)]>,
     ) -> Result<Self> {
         let title = title.into();
         let root = dir.as_ref().to_path_buf();
@@ -125,13 +139,22 @@ impl Project {
             let path = root.join(sub);
             fs::create_dir_all(&path).map_err(|e| Error::io(&path, e))?;
         }
-        for (id, text) in entity::DEFAULT_TYPES {
-            write_atomic(&root.join(entity::TYPES_DIR).join(format!("{id}.toml")), text.as_bytes())?;
+        match entity_types {
+            Some(types) => {
+                for (id, ty) in types {
+                    write_toml(&root.join(entity::TYPES_DIR).join(format!("{id}.toml")), ty, "entity type")?;
+                }
+            }
+            None => {
+                for (id, text) in entity::DEFAULT_TYPES {
+                    write_atomic(&root.join(entity::TYPES_DIR).join(format!("{id}.toml")), text.as_bytes())?;
+                }
+            }
         }
 
         let mut manifest = Manifest::new(title.clone());
         if levels.has_manuscripts() {
-            manifest.format = crate::manifest::SERIES_FORMAT;
+            manifest.format = manifest.format.max(crate::manifest::SERIES_FORMAT);
         }
         manifest.manuscript.level_tree = levels.needs_tree_flag();
         manifest.manuscript.levels = levels;

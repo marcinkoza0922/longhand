@@ -5,6 +5,7 @@
 /// when the command asks for something before it acts.
 pub(super) const TITLES: &[(&str, &str)] = &[
     ("longhand::NewProject", "New project…"),
+    ("longhand::QuickStartProject", "Quick start"),
     ("longhand::OpenProject", "Open project…"),
     ("longhand::OpenArchive", "Open project archive…"),
     ("longhand::ImportScrivener", "Import Scrivener project…"),
@@ -90,6 +91,7 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("workspace::ToggleFindingMarks", "Show or hide findings in the prose"),
     ("workspace::NewEvent", "New event…"),
     ("workspace::NewFact", "New fact…"),
+    ("workspace::NewFactGroup", "New fact group…"),
     ("workspace::NewThread", "New thread…"),
     ("workspace::NewCalendar", "New calendar…"),
     ("workspace::MarkUpToDate", "Mark up to date"),

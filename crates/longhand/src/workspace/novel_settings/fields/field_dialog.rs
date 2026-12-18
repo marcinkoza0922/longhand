@@ -59,7 +59,12 @@ impl FieldEditor {
             }
         }
         let selected = |kind| (kind == f.kind).then(|| f.to.as_ref().map(Slug::to_string)).flatten();
-        let kinds = FieldKind::ALL.map(|k| Choice::new(k.label(), Some(k.label().into()))).to_vec();
+        let is_codex = target.starts_with("codex:");
+        let kinds: Vec<Choice> = FieldKind::ALL
+            .into_iter()
+            .filter(|k| is_codex || !k.is_codex_only())
+            .map(|k| Choice::new(k.label(), Some(k.label().into())))
+            .collect();
         let kind = choice_state(kinds, Some(f.kind.label().into()), window, cx);
         let codex = choice_state(types, selected(FieldKind::Ref), window, cx);
         let level = choice_state(levels, selected(FieldKind::Section), window, cx);
@@ -282,7 +287,9 @@ impl Render for FieldEditor {
             | FieldKind::List
             | FieldKind::Date
             | FieldKind::Bool
-            | FieldKind::Scene => {}
+            | FieldKind::Scene
+            | FieldKind::Facts
+            | FieldKind::Knowledge => {}
         }
         form = form.when(kind.supports_multiple(), |form| {
             form.child(

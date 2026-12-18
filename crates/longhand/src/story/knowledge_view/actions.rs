@@ -64,6 +64,10 @@ impl KnowledgeView {
     }
 
     pub(super) fn on_activate(&mut self, _: &Activate, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(group_ix) = self.selected_group_index() {
+            self.toggle_group(group_ix, cx);
+            return;
+        }
         match (self.menu, self.selection.col) {
             (Some(item), _) => self.pick_menu_item(item, cx),
             (None, None) => self.open_fact(cx),

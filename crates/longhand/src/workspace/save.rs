@@ -150,7 +150,6 @@ impl Workspace {
             }
             Doc::Timeline(_)
             | Doc::Knowledge(_)
-            | Doc::Threads(_)
             | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
@@ -206,11 +205,11 @@ impl Workspace {
             BinderRef::Group(_)
             | BinderRef::Section(_)
             | BinderRef::EntityType(_)
-            | BinderRef::Story
             | BinderRef::View(_)
             | BinderRef::Manuscript(_)
             | BinderRef::Finding(_)
             | BinderRef::Calendar(_)
+            | BinderRef::FactGroup(_)
             | BinderRef::Editorial(_) | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::Import
@@ -286,7 +285,6 @@ impl Workspace {
             }
             Doc::Timeline(_)
             | Doc::Knowledge(_)
-            | Doc::Threads(_)
             | Doc::Findings(_)
             | Doc::Record(_)
             | Doc::Calendar(_)
@@ -351,7 +349,6 @@ impl Workspace {
             let (key, state) = match &open.doc {
                 Doc::Timeline(v) => (StoryView::Timeline.key(), v.read(cx).view_state()),
                 Doc::Knowledge(v) => (StoryView::Knowledge.key(), v.read(cx).view_state()),
-                Doc::Threads(v) => (StoryView::Threads.key(), v.read(cx).view_state()),
                 Doc::Findings(v) => (StoryView::Findings.key(), v.read(cx).view_state()),
                 Doc::Manuscript(doc) => (doc.view().key(), doc.view_state(cx)),
                 Doc::Manual(v) => (manual::VIEW_KEY, manual::view_state(&v.read(cx).location())),

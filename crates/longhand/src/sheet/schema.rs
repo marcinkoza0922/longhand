@@ -201,7 +201,9 @@ impl EntitySheet {
             | FieldKind::Ref
             | FieldKind::Bool
             | FieldKind::Scene
-            | FieldKind::Section => "".into(),
+            | FieldKind::Section
+            | FieldKind::Facts
+            | FieldKind::Knowledge => "".into(),
         };
         let line = |text: String, window: &mut Window, cx: &mut Context<Self>| {
             let input = cx.new(|cx| {
@@ -311,7 +313,9 @@ impl EntitySheet {
                 );
                 (Control::Choice(select), vec![subscription])
             }
-            FieldKind::Ref | FieldKind::Scene | FieldKind::Section => (Control::Ref, Vec::new()),
+            FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Facts | FieldKind::Knowledge => {
+                (Control::Ref, Vec::new())
+            }
         };
         let targets = if def.kind == FieldKind::Enum && def.multiple {
             def.options.iter().map(|o| (o.clone(), o.clone())).collect()

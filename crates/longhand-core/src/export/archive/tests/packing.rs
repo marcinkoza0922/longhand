@@ -33,7 +33,7 @@ fn round_trip_without_history() {
     assert!(names.iter().all(|n| n.starts_with("Harbour/")), "{names:?}");
     assert!(names.contains(&"Harbour/longhand.toml".to_owned()));
     assert!(names.contains(&"Harbour/research/map.txt".to_owned()));
-    assert!(names.contains(&"Harbour/timeline/events/".to_owned()), "empty folders are kept");
+    assert!(names.contains(&"Harbour/codex/events/".to_owned()), "empty folders are kept");
     assert!(!names.iter().any(|n| n.starts_with("Harbour/.git/") || n == "Harbour/.git/"), "{names:?}");
     assert!(!names.iter().any(|n| n.starts_with("Harbour/exports")), "{names:?}");
     assert_eq!(summary.files, names.iter().filter(|n| !n.ends_with('/')).count());
@@ -55,7 +55,7 @@ fn round_trip_without_history() {
     let copy = Project::open(&dest).unwrap();
     assert_eq!(copy.manifest.id, original.manifest.id, "the same book");
     assert_eq!(fs::read_to_string(dest.join("research/map.txt")).unwrap(), "The harbour, drawn by hand.");
-    assert!(dest.join("timeline/events").is_dir());
+    assert!(dest.join("codex/events").is_dir());
     assert!(!dest.join("exports").exists());
     assert!(fs::read_to_string(dest.join(".gitignore")).unwrap().lines().any(|l| l == "exports/"));
 

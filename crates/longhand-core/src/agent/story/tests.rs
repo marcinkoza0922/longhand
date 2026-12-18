@@ -84,7 +84,7 @@ fn creates_an_event_as_agent() {
     new.sources = vec![slug("dockside"), slug("nowhere")];
     let outcome = project.agent_upsert_record(&claude(), new).unwrap();
     let id = slug("mara-arrives");
-    let path = PathBuf::from("timeline/events/mara-arrives.toml");
+    let path = PathBuf::from("codex/events/mara-arrives.toml");
     assert_eq!(outcome, WriteOutcome::Created { id: id.clone(), path: path.clone() });
 
     let event = project.record::<Event>(&id).unwrap();
@@ -161,7 +161,7 @@ fn ids_come_from_titles_and_duplicates_are_refused() {
     let error = message(project.agent_upsert_record(&claude(), input(RecordKind::Fact, None, json!({ "title": "x" }))));
     assert!(error.contains("needs a statement"), "{error}");
 
-    fs::write(project.root().join("timeline/events/broken.toml"), "nope = [").unwrap();
+    fs::write(project.root().join("codex/events/broken.toml"), "nope = [").unwrap();
     let error = message(project.agent_upsert_record(&claude(), event(Some("broken"), json!({ "title": "B" }))));
     assert!(error.contains("didn't load"), "{error}");
 }
@@ -302,7 +302,7 @@ fn merges_into_the_agents_own_record() {
     project.agent_upsert_record(&claude(), new).unwrap();
     let change = event(Some("arrival"), json!({ "participants": ["tobin"], "location": null, "summary": "" }));
     let outcome = project.agent_upsert_record(&claude(), change).unwrap();
-    let path = PathBuf::from("timeline/events/arrival.toml");
+    let path = PathBuf::from("codex/events/arrival.toml");
     assert_eq!(outcome, WriteOutcome::Updated { id: slug("arrival"), path });
     let event_now = project.record::<Event>(&slug("arrival")).unwrap();
     assert_eq!(event_now.participants, [slug("tobin")]);
@@ -341,15 +341,15 @@ fn merges_into_the_agents_own_record() {
 fn the_writers_records_get_proposals_that_add_up() {
     let (_dir, mut project) = project();
     let id = project.create_record::<Event>("Arrival").unwrap();
-    let before = file(&project, "timeline/events/arrival.toml");
+    let before = file(&project, "codex/events/arrival.toml");
     let mut change = event(Some("arrival"), json!({ "summary": "At dusk." }));
     change.note = "Scene 1 says dusk.".into();
     let outcome = project.agent_upsert_record(&claude(), change).unwrap();
     let WriteOutcome::Proposed { proposal, path, .. } = outcome else { panic!("{outcome:?}") };
     assert_eq!(path, PathBuf::from(format!("proposals/{proposal}.toml")));
-    assert_eq!(file(&project, "timeline/events/arrival.toml"), before, "the record is untouched");
+    assert_eq!(file(&project, "codex/events/arrival.toml"), before, "the record is untouched");
     let p = project.proposal(&proposal).unwrap();
-    assert_eq!((p.target.clone(), p.path.as_str(), p.note.as_str()), (Target::Event(id.clone()), "timeline/events/arrival.toml", "Scene 1 says dusk."));
+    assert_eq!((p.target.clone(), p.path.as_str(), p.note.as_str()), (Target::Event(id.clone()), "codex/events/arrival.toml", "Scene 1 says dusk."));
     assert_eq!(p.author, "agent:claude");
     assert_eq!(p.task.as_deref(), Some("Timeline pass"));
     assert_eq!(project.proposal_state(&p), ProposalState::Current);
@@ -423,7 +423,7 @@ fn sources_alone_are_written_in_place_on_the_writers_records() {
     let mut sourced = event(Some("arrival"), json!({ "title": "Arrival" }));
     sourced.sources = vec![dockside.clone(), letter.clone()];
     let outcome = project.agent_upsert_record(&claude(), sourced.clone()).unwrap();
-    assert_eq!(outcome, WriteOutcome::Updated { id: id.clone(), path: PathBuf::from("timeline/events/arrival.toml") });
+    assert_eq!(outcome, WriteOutcome::Updated { id: id.clone(), path: PathBuf::from("codex/events/arrival.toml") });
     let record = project.record::<Event>(&id).unwrap();
     assert_eq!(record.provenance, Provenance::Confirmed, "provenance stays");
     assert_eq!(record.source_hashes.len(), 2);

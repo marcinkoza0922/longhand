@@ -31,13 +31,13 @@ reveal it by clearing the filter.
 ## "+"
 
 - **On a row** that can hold something: Manuscript, its sections, the
-  Codex, its types and groups, Calendars, Story Tools and its groups, Notes and its
+  Codex, its types and groups, Events, Facts, Fact Groups, Calendars, Notes and its
   folders, and [Research](../improvements/research-and-history.md) and its
   folders. It shows with the pointer on the row and on the selected row, at
   the right of the count.
 - It adds to *that* row, whatever was selected: pressing it selects the row
   first, then runs the row's own "New…" command. Where there is a choice
-  (Manuscript, Story Tools, Notes and its folders, and a section with two
+  (Manuscript, Facts, Notes and its folders, and a section with two
   or more levels under it) it opens a short menu. A part gets a chapter, a
   chapter a scene.
 - **Codex** opens [New entry…](../sections/codex.md#types-with-no-entries)
@@ -56,6 +56,7 @@ reveal it by clearing the filter.
 | A scene, also an unplaced one | Before or after a scene, by the half of the row the pointer is on; at the end of a chapter, on the chapter's row |
 | A section | Beside another, or at the end of one that can hold it, where the novel's [levels](../sections/manuscript-levels.md) allow |
 | An entry | In a group of its type, or in none, on the type's row |
+| A fact | Into a Fact Group, or onto **Facts** to ungroup it |
 | A note or a folder | In a folder, or at the top of Notes |
 
 - Entries and notes are sorted by name, so they go *into* something and

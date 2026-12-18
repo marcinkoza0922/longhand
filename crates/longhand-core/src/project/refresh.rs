@@ -46,6 +46,7 @@ pub struct ExternalChanges {
     pub calendars: BTreeSet<Slug>,
     pub events: BTreeSet<Slug>,
     pub facts: BTreeSet<Slug>,
+    pub fact_groups: BTreeSet<Slug>,
     pub threads: BTreeSet<Slug>,
     /// Findings, or the places of their passages.
     pub findings: BTreeSet<Slug>,
@@ -214,6 +215,7 @@ impl Project {
         }
         changes.events = self.refresh_records::<Event>();
         changes.facts = self.refresh_records::<Fact>();
+        changes.fact_groups = self.refresh_fact_groups();
         changes.threads = self.refresh_records::<Thread>();
         self.refresh_findings(&mut changes);
         self.refresh_reviews(&mut changes);

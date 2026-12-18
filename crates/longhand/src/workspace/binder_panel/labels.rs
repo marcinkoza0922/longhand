@@ -19,12 +19,19 @@ impl Workspace {
         let sections = [
             (binder::MANUSCRIPT, LucideIcon::BookOpen),
             (binder::CODEX, LucideIcon::Library),
+            (binder::EVENTS, LucideIcon::Clock),
+            (binder::FACTS, LucideIcon::Lightbulb),
             (binder::CALENDARS, LucideIcon::CalendarDays),
-            (BinderRef::Story, LucideIcon::Route),
             (binder::NOTES, LucideIcon::Notebook),
             (binder::EDITORIAL, LucideIcon::Book),
+            (BinderRef::View(binder::StoryView::Findings), LucideIcon::Flag),
             (binder::RESEARCH, LucideIcon::Folder),
         ];
+        let fact_groups = self
+            .project
+            .fact_groups()
+            .keys()
+            .map(|id| (BinderRef::FactGroup(id.clone()).id(), LucideIcon::Folder.path()));
         // So that an empty one doesn't look like a note.
         let folders = (self.project.note_folders().into_iter())
             .map(|folder| (BinderRef::NoteFolder(folder.clone()).id(), LucideIcon::Folder.path()));
@@ -53,6 +60,7 @@ impl Workspace {
             (row.id(), LucideIcon::BookMarked.path())
         });
         types
+            .chain(fact_groups)
             .chain(container_sections)
             .chain(manuscripts)
             .chain(research)
@@ -89,19 +97,15 @@ impl Workspace {
         labels
     }
 
-    /// What the binder says beside the Findings group (how many are open)
-    /// and beside the closed findings, by row id.
+    /// What the binder says beside Editorial › Findings (how many are open),
+    /// bubbled up onto Editorial so open findings aren't hidden when collapsed.
     pub(super) fn finding_notes(&self) -> HashMap<SharedString, SharedString> {
-        let (mut notes, mut open) = (HashMap::new(), 0usize);
-        for finding in self.project.findings_by_id().map(|placed| placed.finding()) {
-            if finding.status.is_open() {
-                open += 1;
-            } else {
-                notes.insert(BinderRef::Finding(finding.id.clone()).id(), finding.status.label().to_lowercase().into());
-            }
-        }
+        let mut notes = HashMap::new();
+        let open = self.project.open_findings();
         if open > 0 {
-            notes.insert(binder::FINDINGS.id(), format!("{open} open").into());
+            let label: SharedString = format!("{open} open").into();
+            notes.insert(BinderRef::View(binder::StoryView::Findings).id(), label.clone());
+            notes.insert(binder::EDITORIAL.id(), label);
         }
         notes
     }

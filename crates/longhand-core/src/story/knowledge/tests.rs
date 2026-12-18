@@ -48,7 +48,7 @@ fn story() -> Story {
 
 fn build(story: &Story, order: Order, facts: &[&Fact]) -> Knowledge {
     let facts: BTreeMap<Slug, Fact> = facts.iter().map(|f| (f.id.clone(), (*f).clone())).collect();
-    Knowledge::build(order, &story.timeline, &facts, &story.events, &story.reading)
+    Knowledge::build(order, &story.timeline, &facts, &story.events, &story.reading, &Calendars::default())
 }
 
 /// Each step's state key and change index, for one character.

@@ -168,11 +168,11 @@ fn keys_come_from_the_active_keymap(cx: &mut TestAppContext) {
     let (app, cx) = open(Preset::Helix, Some(&root), cx);
     cx.simulate_keystrokes("f10");
     cx.run_until_parked();
-    for _ in 0..5 {
+    for _ in 0..6 {
         cx.simulate_keystrokes("right");
     }
     let items = open_menu(&app, cx).unwrap();
-    assert_eq!(items.first().map(|(l, ..)| l.as_ref()), Some("New Entry…"), "the Story Tools menu");
+    assert_eq!(items.first().map(|(l, ..)| l.as_ref()), Some("New Entry…"), "the Codex menu");
     assert!(cx.debug_bounds("kbd:Space v t").is_some(), "Timeline shows Helix's keys");
 }
 

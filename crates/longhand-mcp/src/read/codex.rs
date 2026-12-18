@@ -233,6 +233,8 @@ pub fn describe_field(field: &FieldDef) -> String {
             }
             out.push_str(if field.multiple { ": a list of ids" } else { ": one id" });
         }
+        FieldKind::Facts => out.push_str(": facts about this entry (stored in codex/facts/)"),
+        FieldKind::Knowledge => out.push_str(": what this entry knows over time (stored in codex/facts/)"),
         FieldKind::Text | FieldKind::Longtext => {}
     }
     out.push(')');

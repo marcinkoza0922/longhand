@@ -199,7 +199,8 @@ impl OutlineView {
                 .text_color(muted)
                 .child(crate::inspector::thousands(section.words))
                 .into_any_element(),
-            Column::Pov | Column::Goal | Column::Time | Column::Threads | Column::Custom(_) => {
+            Column::Threads => super::super::cards::thread_dots(&section.id, &section.threads, cx),
+            Column::Pov | Column::Goal | Column::Time | Column::Custom(_) => {
                 div().into_any_element()
             }
         }

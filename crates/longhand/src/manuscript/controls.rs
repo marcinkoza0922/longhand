@@ -77,7 +77,13 @@ impl Manuscript {
             let prompt = match field.kind {
                 FieldKind::Number | FieldKind::Date => Some("Range…"),
                 FieldKind::Text | FieldKind::Longtext | FieldKind::List => Some("Contains…"),
-                FieldKind::Enum | FieldKind::Bool | FieldKind::Ref | FieldKind::Scene | FieldKind::Section => None,
+                FieldKind::Enum
+                | FieldKind::Bool
+                | FieldKind::Ref
+                | FieldKind::Scene
+                | FieldKind::Section
+                | FieldKind::Facts
+                | FieldKind::Knowledge => None,
             };
             if let Some(prompt) = prompt {
                 let mut row = Row::new(prompt, Filter::Prompt(field.id.clone()));

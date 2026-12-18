@@ -218,11 +218,22 @@ impl Project {
         self.set_structure(after)
     }
 
+    /// Set the thread tags on a manuscript section (part, chapter, etc.).
+    pub fn set_section_threads(&mut self, id: &Slug, threads: Vec<Slug>) -> Result<()> {
+        let mut next = self.structure.clone();
+        let section = next.section_mut(id).ok_or_else(|| Error::Invalid(format!("Unknown section “{id}”")))?;
+        if section.threads == threads {
+            return Ok(());
+        }
+        section.threads = threads;
+        self.apply_move(&self.structure.clone(), next)
+    }
+
     /// Write `structure`, and have it in memory once it is written.
     pub(super) fn set_structure(&mut self, structure: Structure) -> Result<()> {
         structure.validate()?;
         if structure.sections.iter().any(|s| !s.custom.is_empty()) {
-            self.ensure_format(crate::manifest::FORMAT_VERSION)?;
+            self.ensure_format(crate::manifest::FIELDS_FORMAT)?;
         } else if structure.sections.iter().any(|s| s.template.is_some()) {
             self.ensure_format(crate::manifest::TEMPLATE_FORMAT)?;
         }

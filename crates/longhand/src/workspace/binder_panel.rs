@@ -144,9 +144,12 @@ impl Workspace {
         if row == Some(binder::MANUSCRIPT) {
             return self.click_manuscript_row(window, cx);
         }
-        // The Story row's groups open their views.
-        if let Some((row, view)) = row.filter(|row| matches!(row, BinderRef::Group(_))).and_then(|r| Some((r.clone(), r.story_view()?))) {
-            return self.open_story_row(row, view, window, cx);
+        // The Codex world-record groups (Events, Facts) open Timeline / Knowledge.
+        if let Some((row, view)) =
+            row.filter(|row| matches!(row, BinderRef::Group(_) | BinderRef::FactGroup(_)))
+                .and_then(|r| Some((r.clone(), r.codex_view()?)))
+        {
+            return self.open_codex_view_row(row, view, window, cx);
         }
         // Other groups have nothing to open; everything else opens in the editor area.
         if let Some(item) = self.command_row(cx).and_then(|id| BinderRef::parse(&id)).filter(BinderRef::opens) {
@@ -173,13 +176,22 @@ impl Workspace {
     }
 
     pub(super) fn select_in_binder(&self, item: &BinderRef, cx: &mut Context<Self>) {
-        // A document's views are one row.
-        let id = if matches!(item, BinderRef::View(_)) {
-            BinderRef::Story.id()
-        } else if matches!(item, BinderRef::Manuscript(_)) && self.binder.read(cx).index_of(&item.id()).is_none() {
-            binder::MANUSCRIPT.id()
-        } else {
-            item.id()
+        // Map standalone Codex views to their Codex binder rows; Findings is
+        // its own leaf row under Editorial.
+        let id = match item {
+            BinderRef::View(binder::StoryView::Timeline) => binder::EVENTS.id(),
+            BinderRef::View(binder::StoryView::Knowledge) => binder::FACTS.id(),
+            BinderRef::View(binder::StoryView::Progress) => {
+                self.binder.update(cx, |tree, cx| tree.set_selected_index(None, cx));
+                return;
+            }
+            BinderRef::Manuscript(_) if self.binder.read(cx).index_of(&item.id()).is_none() => binder::MANUSCRIPT.id(),
+            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
+            | BinderRef::Entity(_) | BinderRef::View(binder::StoryView::Findings) | BinderRef::Manuscript(_)
+            | BinderRef::Editorial(_) | BinderRef::Calendar(_) | BinderRef::Event(_) | BinderRef::Fact(_)
+            | BinderRef::FactGroup(_) | BinderRef::Thread(_) | BinderRef::Finding(_) | BinderRef::Manual
+            | BinderRef::Settings | BinderRef::Import | BinderRef::Note(_) | BinderRef::NoteFolder(_)
+            | BinderRef::Research(_) | BinderRef::ResearchFolder(_) => item.id(),
         };
         self.select_row(&id, cx);
     }
@@ -318,6 +330,18 @@ impl Workspace {
                     if item.id == binder::NOTES_DIVIDER {
                         return divider(ix, border);
                     }
+                    if item.id == binder::CODEX_RECORDS_DIVIDER {
+                        return ListItem::new(ix).disabled(true).py_0p5().child(
+                            h_flex()
+                                .w_full()
+                                .pl(indent(entry.depth()))
+                                .pr_2()
+                                .gap_2()
+                                .items_center()
+                                .child(div().text_size(px(10.)).text_color(muted).child("WORLD"))
+                                .child(div().flex_1().h(px(1.)).bg(border)),
+                        );
+                    }
                     let chevron = if entry.is_folder() {
                         let icon = if entry.is_expanded() { IconName::ChevronDown } else { IconName::ChevronRight };
                         Icon::new(icon).xsmall().into_any_element()
@@ -354,9 +378,6 @@ impl Workspace {
                     // name so the chevron expands or collapses them; leaf rows
                     // open from anywhere on the row.
                     let name = div().id(("binder-name", ix)).flex_1().min_w_0().text_sm().truncate().child(item.label.clone());
-                    let name = name.when(item.id == BinderRef::Story.id(), |name| {
-                        name.tooltip(crate::keys::tip("Timeline, Knowledge, Threads, Findings and Progress"))
-                    });
                     let opens = BinderRef::of_row(&item.id).filter(opens_on_click);
                     let add_button = adding.button(ix, &item.id, selected);
                     let click_whole_row = !entry.is_folder() && add_button.is_none();
@@ -449,10 +470,11 @@ impl Workspace {
 }
 
 /// Whether a click on this binder row opens a document in the last-focused
-/// pane: every openable item (scenes, sections, entries, calendars, notes,
-/// research, editorial pages, Story Tools rows and views) plus Project.
+/// pane: every openable item (scenes, sections, entries, events, facts,
+/// calendars, notes, research, editorial pages, views) plus Project and
+/// Codex's Events / Facts view rows.
 fn opens_on_click(row: &BinderRef) -> bool {
-    *row == binder::MANUSCRIPT || row.in_story() || row.opens()
+    *row == binder::MANUSCRIPT || row.codex_view().is_some() || row.opens()
 }
 
 /// How far in a row at this depth of the tree is.

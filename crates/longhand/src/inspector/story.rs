@@ -192,19 +192,24 @@ impl Inspector {
                 .tooltip("Add to a thread, or make one")
                 .on_click(cx.listener(|this, _, window, cx| this.pick_thread(window, cx))),
         );
+        let inherited: Vec<String> =
+            info.inherited_threads.iter().map(|id| name(id).unwrap_or_else(|| id.to_string())).collect();
         let through_events: Vec<String> =
             info.event_threads.iter().map(|id| name(id).unwrap_or_else(|| id.to_string())).collect();
-        let control = v_flex().gap_0p5().child(h_flex().flex_wrap().gap_1().children(chips).child(add)).when(
-            !through_events.is_empty(),
-            |this| {
+        let control = v_flex()
+            .gap_0p5()
+            .child(h_flex().flex_wrap().gap_1().children(chips).child(add))
+            .when(!inherited.is_empty(), |this| {
+                this.child(div().text_xs().text_color(c.muted).child(format!("Inherited · {}", inherited.join(", "))))
+            })
+            .when(!through_events.is_empty(), |this| {
                 this.child(
                     div()
                         .text_xs()
                         .text_color(c.muted)
                         .child(format!("From events · {}", through_events.join(", "))),
                 )
-            },
-        );
+            });
         field("Threads", control, None, c)
     }
 

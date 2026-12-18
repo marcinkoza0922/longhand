@@ -33,6 +33,8 @@ pub(in crate::workspace) enum Landing {
     EntityType(Slug),
     /// A note or a folder, in a folder or at the top of Notes.
     Folder(Option<NotePath>),
+    /// A fact, moved into a Fact Group or ungrouped (`None`).
+    FactGroup(Option<Slug>),
 }
 
 /// A landing, the row its mark is on, and the mark.
@@ -45,6 +47,7 @@ impl Workspace {
             BinderRef::Scene(_)
                 | BinderRef::Section(_)
                 | BinderRef::Entity(_)
+                | BinderRef::Fact(_)
                 | BinderRef::Note(_)
                 | BinderRef::NoteFolder(_)
         )
@@ -61,6 +64,8 @@ impl Workspace {
             self.section_landing(section, &at?, over, cx)
         } else if let BinderRef::Entity(entity) = item {
             self.entity_landing(entity, at?)
+        } else if let BinderRef::Fact(fact) = item {
+            self.fact_landing(fact, at, over)
         } else if let BinderRef::Note(path) | BinderRef::NoteFolder(path) = item {
             self.note_landing(path, at, over)
         } else {
@@ -195,13 +200,13 @@ impl Workspace {
             BinderRef::Group(_)
             | BinderRef::Section(_)
             | BinderRef::Scene(_)
-            | BinderRef::Story
             | BinderRef::View(_)
             | BinderRef::Manuscript(_)
             | BinderRef::Editorial(_)
             | BinderRef::Calendar(_)
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
+            | BinderRef::FactGroup(_)
             | BinderRef::Thread(_)
             | BinderRef::Finding(_)
             | BinderRef::Manual
@@ -238,6 +243,24 @@ impl Workspace {
         Some((Landing::Folder(into), row.id(), Mark::Into))
     }
 
+    fn fact_landing(&self, fact_id: &Slug, at: Option<BinderRef>, over: &Over) -> Option<Marked> {
+        let current = self.project.record::<longhand_core::story::Fact>(fact_id)?.group.clone();
+        let into = if let Some(BinderRef::FactGroup(gid)) = at {
+            Some(gid)
+        } else if let Some(BinderRef::Fact(other)) = at {
+            self.project.record::<longhand_core::story::Fact>(&other)?.group.clone()
+        } else if over.row == binder::FACTS.id() {
+            None
+        } else {
+            return None;
+        };
+        if into == current {
+            return None;
+        }
+        let row = into.clone().map_or(binder::FACTS, BinderRef::FactGroup);
+        Some((Landing::FactGroup(into), row.id(), Mark::Into))
+    }
+
     /// Put `item` where it was dropped.
     pub(in crate::workspace) fn land(
         &mut self,
@@ -249,6 +272,15 @@ impl Workspace {
         match (item, &landing) {
             (BinderRef::Entity(entity), Landing::EntityType(kind)) => {
                 return self.move_to_type(entity, kind.clone(), window, cx);
+            }
+            (BinderRef::Fact(fact), Landing::FactGroup(group)) => {
+                if let Err(e) = self.project.move_fact_to_group(fact, group.clone()) {
+                    self.report_error(e, cx);
+                } else {
+                    self.story_changed(cx);
+                    self.schedule_commit(cx);
+                }
+                return;
             }
             (BinderRef::Note(path) | BinderRef::NoteFolder(path), Landing::Folder(folder)) => {
                 return self.move_note_into(path, folder.as_ref(), cx);

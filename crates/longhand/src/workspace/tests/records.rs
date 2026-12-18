@@ -19,10 +19,10 @@ use crate::workspace::Workspace;
 
 mod calendars;
 
-const WEDDING: &str = "timeline/events/the-wedding.toml";
-const LETTER: &str = "timeline/events/the-letter.toml";
+const WEDDING: &str = "codex/events/the-wedding.toml";
+const LETTER: &str = "codex/events/the-letter.toml";
 const THREAD: &str = "threads/the-inheritance.toml";
-const FACT: &str = "knowledge/a-secret.toml";
+const FACT: &str = "codex/facts/a-secret.toml";
 const CALDER: &str = "codex/calendars/calder.toml";
 
 fn slug(s: &str) -> Slug {
@@ -126,13 +126,13 @@ fn new_records_ask_for_a_title_and_open_their_sheet(cx: &mut TestAppContext) {
         (
             Box::new(super::super::NewEvent) as Box<dyn gpui::Action>,
             "Tobin leaves",
-            "timeline/events/tobin-leaves.toml",
+            "codex/events/tobin-leaves.toml",
             BinderRef::Event(slug("tobin-leaves")),
         ),
         (
             Box::new(super::super::NewFact),
             "Tobin owes money.",
-            "knowledge/tobin-owes-money.toml",
+            "codex/facts/tobin-owes-money.toml",
             BinderRef::Fact(slug("tobin-owes-money")),
         ),
         (Box::new(super::super::NewThread), "The Debt", "threads/the-debt.toml", BinderRef::Thread(slug("the-debt"))),
@@ -159,7 +159,7 @@ fn new_records_ask_for_a_title_and_open_their_sheet(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.simulate_input("1182-01-14");
     pause(cx);
-    assert!(read(&root, "timeline/events/supper.toml").contains("time = { at = \"1182-01-14\" }"));
+    assert!(read(&root, "codex/events/supper.toml").contains("time = { at = \"1182-01-14\" }"));
 }
 
 fn sheet_focused(ws: &Workspace, window: &gpui::Window, cx: &gpui::App) -> bool {
@@ -227,7 +227,7 @@ fn changing_a_record_id_updates_references(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(notice(&workspace, cx), None);
     assert!(!root.join(WEDDING).exists());
-    assert!(read(&root, "timeline/events/wedding.toml").contains("id = \"wedding\""));
+    assert!(read(&root, "codex/events/wedding.toml").contains("id = \"wedding\""));
     assert!(read(&root, LETTER).contains("event = \"wedding\""));
     assert!(read(&root, THREAD).contains("events = [\"wedding\", \"the-letter\"]"));
     assert!(read(&root, FACT).contains("at_event = \"wedding\""));
@@ -268,17 +268,21 @@ fn deleting_a_record_asks_and_leaves_references(cx: &mut TestAppContext) {
          3 references to it are left in place and will point nowhere."
     );
 
-    // Facts and threads too.
-    for (item, path) in
-        [(BinderRef::Fact(slug("a-secret")), FACT), (BinderRef::Thread(slug("the-inheritance")), THREAD)]
-    {
-        select(&workspace, item, cx);
-        cx.simulate_keystrokes("delete");
-        cx.run_until_parked();
-        cx.simulate_keystrokes("enter");
-        cx.run_until_parked();
-        assert!(!root.join(path).exists(), "{path}");
-    }
+    // Facts (from the binder) and threads (from the Threads view / delete command) too.
+    select(&workspace, BinderRef::Fact(slug("a-secret")), cx);
+    cx.simulate_keystrokes("delete");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(!root.join(FACT).exists(), "{FACT}");
+
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.ask_to_delete(BinderRef::Thread(slug("the-inheritance")), window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(!root.join(THREAD).exists(), "{THREAD}");
 }
 
 #[gpui::test]

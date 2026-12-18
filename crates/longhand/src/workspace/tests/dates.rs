@@ -30,7 +30,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
     let root = project.root().to_path_buf();
     drop(project);
     for (path, text) in [
-        ("timeline/events/trial.toml", "id = \"trial\"\ntitle = \"The trial\"\n"),
+        ("codex/events/trial.toml", "id = \"trial\"\ntitle = \"The trial\"\n"),
         (
             "codex/types/person.toml",
             "name = \"Person\"\nplural = \"people\"\n[[field]]\nkey = \"born\"\nkind = \"date\"\n",
@@ -99,7 +99,7 @@ fn an_events_time(cx: &mut TestAppContext) {
     let ok = cx.debug_bounds("date-ok").expect("the panel's button");
     cx.simulate_click(ok.center(), Modifiers::default());
     cx.run_until_parked();
-    let text = saved(&root, "timeline/events/trial.toml", cx);
+    let text = saved(&root, "codex/events/trial.toml", cx);
     assert!(text.contains("scene = \"untitled-scene\""), "{text}");
 }
 

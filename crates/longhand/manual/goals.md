@@ -97,8 +97,7 @@ when a session started.
 ## The progress view
 <!-- keywords: statistics, stats, dashboard, word count history -->
 
-Choose [**Story Tools**](story.md#switching-views) **› Progress**
-({workspace::OpenProgress}) or click the daily or session count in the
+Choose **View › Progress** ({workspace::OpenProgress}) or click the daily or session count in the
 status bar. Progress shows the following information.
 
 - the manuscript against your word target, as a bar, with the words left;
@@ -113,7 +112,7 @@ status bar. Progress shows the following information.
 
 Choose **Words** to edit these goals. Longhand saves them to
 `longhand.toml`. Click **Streak** or **Projected finish** in the header
-to hide or show each one. The same commands are under **Story Tools ›
+to hide or show each one. The same commands are under **View ›
 Progress Options** as **Toggle Writing Streak** and **Toggle Projected Finish Date**.
 
 ## Revision progress

@@ -339,12 +339,8 @@ fn two_story_views_side_by_side(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     let view = |view| BinderRef::View(view);
     novel.go(view(StoryView::Timeline));
-    novel.beside(view(StoryView::Threads));
-    assert_eq!(novel.panes(), (Some(view(StoryView::Timeline)), Some(view(StoryView::Threads)), true));
-    let switchers = novel.workspace.read_with(novel.cx, |ws, _| {
-        [StoryView::Timeline, StoryView::Threads].map(|view| ws.story_doc.views.switcher(view).unwrap().entity_id())
-    });
-    assert_ne!(switchers[0], switchers[1], "each has its own");
+    novel.beside(view(StoryView::Knowledge));
+    assert_eq!(novel.panes(), (Some(view(StoryView::Timeline)), Some(view(StoryView::Knowledge)), true));
 }
 
 #[gpui::test]

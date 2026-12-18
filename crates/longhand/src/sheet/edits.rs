@@ -53,7 +53,14 @@ impl EntitySheet {
             FieldKind::Number => fields::number(&field.def, &text),
             FieldKind::Date => Ok(self.read_date(ix, &text, window, cx)),
             FieldKind::Text | FieldKind::Longtext => Ok(fields::text_value(&text)),
-            FieldKind::List | FieldKind::Enum | FieldKind::Ref | FieldKind::Bool | FieldKind::Scene | FieldKind::Section => {
+            FieldKind::List
+            | FieldKind::Enum
+            | FieldKind::Ref
+            | FieldKind::Bool
+            | FieldKind::Scene
+            | FieldKind::Section
+            | FieldKind::Facts
+            | FieldKind::Knowledge => {
                 return;
             }
         };
@@ -289,7 +296,9 @@ impl EntitySheet {
             | FieldKind::Longtext
             | FieldKind::Number
             | FieldKind::Date
-            | FieldKind::Bool => {}
+            | FieldKind::Bool
+            | FieldKind::Facts
+            | FieldKind::Knowledge => {}
         }
     }
 

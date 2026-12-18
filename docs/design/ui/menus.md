@@ -97,22 +97,27 @@ Keymap ▸ Standard, Helix, Vim (checked: the active one).
 Binder, Editor, Inspector, Bottom Panel (`Ctrl+1`–`Ctrl+4`), Other Pane
 (`F6`).
 
-**Story Tools.** New Entry (`Ctrl+Alt+E`), New Type, New Event, New Fact, New
-Thread, New Calendar · Edit Type, Move Entry to Group…, Mark Reviewed
-(`Ctrl+Alt+Enter`), Mark Up to Date · Timeline (`Ctrl+Alt+V T`), Knowledge
-(`Ctrl+Alt+V K`), Threads (`Ctrl+Alt+V G`), Findings (`Ctrl+Alt+V F`), Progress
-(`Ctrl+Alt+V P`), Choose Story View… · Findings ▸ New Finding from
-Selection…, Add Selection to Finding…, Dismiss…, Resolve, Reopen, Delete… ·
-Set Session Goal… · Progress Options ▸ Switch Word and Revision Progress,
-Set Daily Revision Goal…, Choose Revision Scope…, Toggle Writing
-Streak, Toggle Projected Finish Date.
+**Project.** Corkboard (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Threads
+(`Ctrl+Alt+V G`), Read (`Ctrl+Alt+V R`) · New Thread… · Explore Manuscript
+Datasets…, New View…, Custom Views… · Project Settings… (`Ctrl+K ,`), Edit
+Structure…, Manage Schemas….
+
+**Codex.** New Entry (`Ctrl+Alt+E`), New Type, New Event, New Fact, New Fact
+Group…, New Calendar · Edit Type, Change Entry Type…, Mark Reviewed
+(`Ctrl+Alt+Enter`), Mark Up to Date, Review Mentions… · Timeline
+(`Ctrl+Alt+V T`), Knowledge (`Ctrl+Alt+V K`).
 
 **Revise.** Move Selection to Cuts, Save Scene Version…, Scene Cuts…
 (`Ctrl+K C`) · Start Revision Pass (`Ctrl+K P`), Stop Revision Pass, Finish
 Scene Review, Reopen Scene Review, Next Scene to Review, Manage
 Passes ▸ Accept All Marks in a Pass…, Rename Pass…, Recolor Pass…, Delete
 Pass… · Review (`Ctrl+Shift+R`), Spelling and Grammar (`Ctrl+Shift+D`),
+Findings (`Ctrl+Alt+V F`), Findings Actions ▸ New Finding from Selection…, Add
+Selection to Finding…, Dismiss…, Resolve, Reopen, Delete…, Editorial ▸ …,
 Proposals ▸ Accept (`Ctrl+Alt+A`), Reject (`Ctrl+Alt+X`), Undo Agent Task….
+
+Progress (`Ctrl+Alt+V P`), Set Session Goal…, and Progress Options ▸ live under
+**View**.
 
 **Help.** Manual (`F1`), Search the Manual (`Shift+F1`), Keyboard Reference
 (the manual's Keyboard chapter) · Open the Sample Novel · About Longhand

@@ -71,7 +71,7 @@ impl Workspace {
             }
             BinderRef::EntityType(id) => codex(id),
             BinderRef::Entity(id) => codex(&self.project.entity(id)?.meta().kind),
-            BinderRef::Group(_) | BinderRef::Story | BinderRef::View(_) | BinderRef::Manuscript(_)
+            BinderRef::Group(_) | BinderRef::FactGroup(_) | BinderRef::View(_) | BinderRef::Manuscript(_)
             | BinderRef::Editorial(_) | BinderRef::Calendar(_) | BinderRef::Event(_) | BinderRef::Fact(_)
             | BinderRef::Thread(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings
             | BinderRef::Import | BinderRef::Note(_) | BinderRef::NoteFolder(_) | BinderRef::Research(_)

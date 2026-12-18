@@ -57,7 +57,7 @@ fn lists_the_tools() {
         [
             "project_info", "get_style_sheet", "list_structure", "read_scene", "list_entity_types", "list_entities", "read_entity",
             "search", "list_mentions", "list_annotations", "get_timeline", "get_knowledge", "get_threads",
-            "list_stale", "upsert_entity", "upsert_entity_type", "upsert_event", "upsert_fact", "upsert_thread",
+            "list_stale", "upsert_entity", "upsert_entity_type", "upsert_event", "upsert_fact", "upsert_fact_group", "upsert_thread",
             "list_editorial_checks", "read_editorial_check", "list_findings", "add_finding", "update_finding",
             "add_annotation", "resolve_annotation", "list_proposals", "begin_task", "end_task",
             "list_datasets", "describe_dataset", "query_dataset",

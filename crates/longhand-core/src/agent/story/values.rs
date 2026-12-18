@@ -68,6 +68,7 @@ impl Project {
             Ref::Scene => self.scene(id).is_some(),
             Ref::Event => self.record::<Event>(id).is_some(),
             Ref::Thread => self.record::<Thread>(id).is_some(),
+            Ref::FactGroup => self.fact_group(id).is_some(),
         }
     }
 
@@ -190,21 +191,40 @@ impl Project {
         let state = KnowledgeState::ALL.into_iter().find(|s| s.key() == key).ok_or_else(|| {
             format!("there's no state \"{state}\"; the states are {}", state_list())
         })?;
-        let anchors: Vec<&str> = ["from", "at_scene", "at_event"].into_iter().filter(|k| text(k).ok().flatten().is_some()).collect();
+        let anchors: Vec<&str> = ["from", "at_scene", "at_event", "at_date"]
+            .into_iter()
+            .filter(|k| text(k).ok().flatten().is_some())
+            .collect();
         let anchor = match anchors.as_slice() {
             [one] => *one,
-            [] => return Err(format!("a change needs one of from = \"start\", at_scene or at_event. {CHANGE_HELP}")),
+            [] => return Err(format!("a change needs one of from = \"start\", at_scene, at_event or at_date. {CHANGE_HELP}")),
             _ => return Err(format!("a change takes only one of {}", anchors.join(", "))),
         };
         let value = text(anchor)?.expect("checked");
         let anchor = match anchor {
             "from" if value == "start" => records::Anchor::Start,
-            "from" => return Err(format!("from takes only \"start\", not \"{value}\"; use at_scene or at_event")),
+            "from" => return Err(format!("from takes only \"start\", not \"{value}\"; use at_scene, at_event or at_date")),
             "at_scene" => {
                 let id = Slug::new(&value).ok().filter(|id| self.scene(id).is_some());
                 records::Anchor::Scene(id.ok_or_else(|| {
                     format!("at_scene: there's no scene {value} (list_structure shows the scene ids)")
                 })?)
+            }
+            "at_date" => {
+                let cal = match text("calendar")? {
+                    Some(c) => {
+                        let id = Slug::new(&c)
+                            .ok()
+                            .filter(|id| self.calendars().get(id).is_some())
+                            .ok_or_else(|| format!("calendar: there's no calendar {c}"))?;
+                        Some(id)
+                    }
+                    None => None,
+                };
+                self.calendars()
+                    .span(&value, cal.as_ref())
+                    .map_err(|e| format!("at_date: {e}"))?;
+                records::Anchor::Date { at: value, calendar: cal }
             }
             _ => {
                 let id = Slug::new(&value).ok().filter(|id| self.record::<Event>(id).is_some());
@@ -228,6 +248,7 @@ pub(super) enum Ref {
     Scene,
     Event,
     Thread,
+    FactGroup,
 }
 
 impl Ref {
@@ -237,6 +258,7 @@ impl Ref {
             Self::Scene => "scene",
             Self::Event => "event",
             Self::Thread => "thread",
+            Self::FactGroup => "fact group",
         }
     }
 
@@ -246,6 +268,7 @@ impl Ref {
             Self::Event => "an event",
             Self::Scene => "a scene",
             Self::Thread => "a thread",
+            Self::FactGroup => "a fact group",
         }
     }
 
@@ -255,6 +278,7 @@ impl Ref {
             Self::Scene => "dockside",
             Self::Event => "the-wedding",
             Self::Thread => "the-inheritance",
+            Self::FactGroup => "villains-true-nature",
         }
     }
 
@@ -264,6 +288,7 @@ impl Ref {
             Self::Scene => "list_structure shows the scene ids",
             Self::Event => "get_timeline shows them",
             Self::Thread => "get_threads shows them",
+            Self::FactGroup => "get_knowledge shows them",
         }
     }
 }
@@ -275,11 +300,11 @@ const TIME_HELP: &str = "A time is {\"at\": \"1182-03-14\"} (a year \"1182\", a 
      \"offset\": \"2d\"}} (or before, and scene instead of event; offsets in w, d, h, m, s); add \"calendar\" for a \
      calendar other than the default and \"label\" for words to show instead";
 
-const CHANGE_KEYS: &[&str] = &["state", "from", "at_scene", "at_event", "belief", "source", "note"];
+const CHANGE_KEYS: &[&str] = &["state", "from", "at_scene", "at_event", "at_date", "calendar", "belief", "source", "note"];
 
 const CHANGE_HELP: &str = "A change is {\"state\": \"knows\", \"at_scene\": \"<scene id>\"}: a state, and one of \
-     from = \"start\", at_scene or at_event; optionally belief (what they believe instead, or suspect), source (who \
-     or what they learned it from) and note";
+     from = \"start\", at_scene, at_event or at_date (with optional calendar); optionally belief (what they believe \
+     instead, or suspect), source (who or what they learned it from) and note";
 
 const STATES_HELP: &str = "states maps each character's id (or \"@reader\") to their complete list of changes, e.g. \
      {\"mara-voss\": [{\"state\": \"unaware\", \"from\": \"start\"}, {\"state\": \"knows\", \"at_scene\": \

@@ -17,13 +17,13 @@ fn upserts_events() {
     );
     assert!(
         created.contains(
-            "Created event `the-kestrel-sails` (timeline/events/the-kestrel-sails.toml), with provenance `agent`."
+            "Created event `the-kestrel-sails` (codex/events/the-kestrel-sails.toml), with provenance `agent`."
         ),
         "{created}"
     );
     assert!(created.contains("Its time shows as: 10 Thaw 1182 AC."), "{created}");
     assert!(created.contains("Stamped its sources with the current text of `untitled-scene`."), "{created}");
-    let text = file(&h, "timeline/events/the-kestrel-sails.toml");
+    let text = file(&h, "codex/events/the-kestrel-sails.toml");
     assert!(text.contains("time = { at = \"1182-01-10\" }") && text.contains("provenance = \"agent\""), "{text}");
     assert!(text.contains("source_hashes = { untitled-scene = \"b3:"), "{text}");
     let duplicate = h.err("upsert_event", json!({ "title": "the kestrel sails" }));
@@ -39,7 +39,7 @@ fn upserts_events() {
         "{updated}"
     );
     assert!(updated.contains("It is still stale: scene `untitled-scene` changed"), "no sources given: {updated}");
-    let text = file(&h, "timeline/events/mara-arrives.toml");
+    let text = file(&h, "codex/events/mara-arrives.toml");
     assert!(!text.contains("summary") && text.contains("provenance = \"agent\""), "{text}");
     let same = h.ok("upsert_event", json!({ "id": "mara-arrives", "location": "dockside" }));
     assert!(same.starts_with("No change: event `mara-arrives` already says that."), "{same}");
@@ -52,19 +52,19 @@ fn upserts_events() {
     assert!(gregorian.contains("[in `gregorian`: 1 January 1985]"), "{gregorian}");
 
     // The writer's event gets a proposal; the file is untouched.
-    let before = file(&h, "timeline/events/mara-is-born.toml");
+    let before = file(&h, "codex/events/mara-is-born.toml");
     let proposed =
         h.ok("upsert_event", json!({ "id": "mara-is-born", "location": "dockside", "note": "Scene 3 says so." }));
     assert!(
         proposed.contains("event `mara-is-born` is the writer's") && proposed.contains("proposal `p-"),
         "{proposed}"
     );
-    assert_eq!(file(&h, "timeline/events/mara-is-born.toml"), before);
+    assert_eq!(file(&h, "codex/events/mara-is-born.toml"), before);
     let id = proposal_id(&proposed);
     let listed = h.ok("list_proposals", json!({}));
     assert!(
         listed.contains(&format!("- `{id}` by agent:test-client"))
-            && listed.contains("event `mara-is-born` (timeline/events/mara-is-born.toml)"),
+            && listed.contains("event `mara-is-born` (codex/events/mara-is-born.toml)"),
         "{listed}"
     );
     assert!(h.ok("list_proposals", json!({ "id": id })).contains("location = \"dockside\""));
@@ -100,7 +100,7 @@ fn upserts_events() {
     assert!(
         h.err("upsert_event", json!({ "id": "mara-arrives", "colour": "red" })).contains("has no argument `colour`")
     );
-    assert_eq!(file(&h, "timeline/events/mara-is-born.toml"), before);
+    assert_eq!(file(&h, "codex/events/mara-is-born.toml"), before);
 }
 
 #[test]
@@ -116,7 +116,7 @@ fn upserts_facts() {
         "sources": ["the-lantern"],
     }));
     assert!(created.contains("Created fact `the-guild-owns-the-lantern`"), "{created}");
-    let text = file(&h, "knowledge/the-guild-owns-the-lantern.toml");
+    let text = file(&h, "codex/facts/the-guild-owns-the-lantern.toml");
     assert!(text.contains("truth = false"), "{text}");
     assert!(text.contains("changes = [ { state = \"believes_false\", at_scene = \"the-lantern\", belief = \"Tobin owns it.\", source = \"tobin-hale\" } ]"), "{text}");
     let read = h.ok("get_knowledge", json!({ "fact": "the-guild-owns-the-lantern" }));
@@ -127,7 +127,7 @@ fn upserts_facts() {
         "id": "the-guild-owns-the-lantern",
         "states": { "@reader": null, "mara-voss": [{ "state": "unaware", "from": "start" }, { "state": "knows", "at_scene": "the-letter" }] },
     }));
-    let text = file(&h, "knowledge/the-guild-owns-the-lantern.toml");
+    let text = file(&h, "codex/facts/the-guild-owns-the-lantern.toml");
     assert!(!text.contains("@reader") && text.contains("who = \"tobin-hale\""), "{text}");
     assert!(text.contains("changes = [\n  { state = \"unaware\", from = \"start\" },\n  { state = \"knows\", at_scene = \"the-letter\" },\n]"), "{text}");
 
@@ -137,7 +137,7 @@ fn upserts_facts() {
     assert!(proposed.contains("fact `admiral-is-maras-father` is the writer's"), "{proposed}");
     assert!(
         h.ok("list_proposals", json!({}))
-            .contains("fact `admiral-is-maras-father` (knowledge/admiral-is-maras-father.toml)")
+            .contains("fact `admiral-is-maras-father` (codex/facts/admiral-is-maras-father.toml)")
     );
 
     let refusals = [

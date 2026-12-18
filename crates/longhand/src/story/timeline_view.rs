@@ -35,7 +35,6 @@ use longhand_core::story::time::TimeRef;
 
 pub use self::model::{Data, Lanes, Order, Side};
 use super::StoryEvent;
-use crate::view_switcher::StorySwitcher;
 use crate::binder::BinderRef;
 
 pub const CONTEXT: &str = "TimelineView";
@@ -176,7 +175,6 @@ impl Colors {
 
 pub struct TimelineView {
     focus: FocusHandle,
-    switcher: Option<Entity<StorySwitcher>>,
     data: Rc<Data>,
     order: Order,
     lanes: Lanes,
@@ -194,7 +192,6 @@ impl TimelineView {
         let _ = window;
         let mut view = Self {
             focus: cx.focus_handle(),
-            switcher: None,
             data: Rc::new(Data::build(project)),
             order: Order::default(),
             lanes: Lanes::default(),
@@ -204,11 +201,6 @@ impl TimelineView {
         };
         view.selected = view.first_selectable().and_then(|row| view.item_at(row));
         view
-    }
-
-    /// The dropdown between the story views, drawn first in the header.
-    pub fn set_switcher(&mut self, switcher: Entity<StorySwitcher>) {
-        self.switcher = Some(switcher);
     }
 
     /// The project changed (a record, a scene, the Codex, an external

@@ -172,7 +172,6 @@ impl Workspace {
                 | Doc::Record(_)
                 | Doc::Timeline(_)
                 | Doc::Knowledge(_)
-                | Doc::Threads(_)
                 | Doc::Findings(_),
             ) => true,
             Some(

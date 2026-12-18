@@ -119,6 +119,8 @@ pub struct SectionRow {
     pub holds_scenes: bool,
     /// Direct child levels allowed inside this section.
     pub child_levels: Vec<ChildLevel>,
+    /// Threads tagged directly on this section (inherited by child scenes).
+    pub threads: Vec<ThreadMark>,
     /// Key, label and displayed answer for each of this level's custom fields.
     pub details: Vec<(String, String, String)>,
 }
@@ -255,6 +257,7 @@ impl Manuscript {
                 child_summary,
                 holds_scenes: levels.has_leaf_child(&sec.level),
                 child_levels,
+                threads: reader.thread_marks(&sec.threads),
                 details: fields
                     .iter()
                     .filter(|f| f.on_level(&sec.level))
@@ -389,7 +392,7 @@ impl<'a> Reader<'a> {
             chapter: section.map_or_else(|| "Unplaced".to_owned(), |s| s.title.clone()),
             pov,
             when: self.when(&meta, saved, events),
-            threads: self.threads(&meta, events),
+            threads: self.threads(&meta, section, events),
             answers: custom::answers(self.project, &meta.custom, section),
             meta,
         })
@@ -417,16 +420,39 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// Its own threads, then those its events put it in.
-    fn threads(&self, meta: &SceneMeta, events: &[&Event]) -> Vec<ThreadMark> {
-        let mut ids: Vec<&Slug> = Vec::new();
-        for id in meta.threads.iter().chain(events.iter().flat_map(|event| &event.threads)) {
-            if !ids.contains(&id) {
-                ids.push(id);
+    /// Its own threads, those inherited from enclosing sections, and those its events put it in.
+    fn threads(
+        &self,
+        meta: &SceneMeta,
+        section: Option<&longhand_core::structure::Section>,
+        events: &[&Event],
+    ) -> Vec<ThreadMark> {
+        let mut ids: Vec<Slug> = Vec::new();
+        for id in &meta.threads {
+            if !ids.contains(id) {
+                ids.push(id.clone());
             }
         }
+        if let Some(sec) = section {
+            for ancestor in self.project.structure.ancestors(&sec.id).into_iter().chain([sec]) {
+                for id in &ancestor.threads {
+                    if !ids.contains(id) {
+                        ids.push(id.clone());
+                    }
+                }
+            }
+        }
+        for id in events.iter().flat_map(|event| &event.threads) {
+            if !ids.contains(id) {
+                ids.push(id.clone());
+            }
+        }
+        self.thread_marks(&ids)
+    }
+
+    fn thread_marks(&self, ids: &[Slug]) -> Vec<ThreadMark> {
         let threads = self.project.records::<Thread>();
-        (ids.into_iter())
+        ids.iter()
             .filter_map(|id| {
                 let thread = threads.get(id)?;
                 let index = threads.keys().position(|key| key == id)?;

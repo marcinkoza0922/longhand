@@ -230,10 +230,10 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
     let views = [
         ("Corkboard", BinderRef::Manuscript(ManuscriptView::Corkboard)),
         ("Outline", BinderRef::Manuscript(ManuscriptView::Outline)),
+        ("Threads", BinderRef::Manuscript(ManuscriptView::Threads)),
         ("Reading", BinderRef::Manuscript(ManuscriptView::Reading)),
         ("Timeline", BinderRef::View(StoryView::Timeline)),
         ("Knowledge", BinderRef::View(StoryView::Knowledge)),
-        ("Threads", BinderRef::View(StoryView::Threads)),
         ("Findings", BinderRef::View(StoryView::Findings)),
         ("Progress", BinderRef::View(StoryView::Progress)),
     ];

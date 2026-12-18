@@ -4,7 +4,7 @@
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
 use super::{select, setup_with_root};
-use crate::binder::{BinderRef, StoryView};
+use crate::binder::{BinderRef, ManuscriptView, StoryView};
 use crate::picker::testing;
 use crate::workspace::{Doc, Workspace};
 
@@ -15,9 +15,13 @@ fn press(selector: &'static str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-fn open_view(workspace: &Entity<Workspace>, view: StoryView, cx: &mut VisualTestContext) {
-    workspace.update_in(cx, |ws, window, cx| ws.open_item(BinderRef::View(view), true, window, cx));
+fn open_target(workspace: &Entity<Workspace>, target: BinderRef, cx: &mut VisualTestContext) {
+    workspace.update_in(cx, |ws, window, cx| ws.open_item(target, true, window, cx));
     cx.run_until_parked();
+}
+
+fn open_view(workspace: &Entity<Workspace>, view: StoryView, cx: &mut VisualTestContext) {
+    open_target(workspace, BinderRef::View(view), cx);
 }
 
 fn answer(text: &str, cx: &mut VisualTestContext) {
@@ -28,13 +32,18 @@ fn answer(text: &str, cx: &mut VisualTestContext) {
 
 #[gpui::test]
 fn an_empty_view_makes_its_first_record(cx: &mut TestAppContext) {
-    for (view, button, name, made) in [
-        (StoryView::Timeline, "empty-workspace::NewEvent", "Arrival", "event:arrival"),
-        (StoryView::Knowledge, "empty-workspace::NewFact", "Hale is Mara's father", "fact:hale-is-maras-father"),
-        (StoryView::Threads, "empty-workspace::NewThread", "Smugglers", "thread:smugglers"),
+    for (target, button, name, made) in [
+        (BinderRef::View(StoryView::Timeline), "empty-workspace::NewEvent", "Arrival", "event:arrival"),
+        (
+            BinderRef::View(StoryView::Knowledge),
+            "empty-workspace::NewFact",
+            "Hale is Mara's father",
+            "fact:hale-is-maras-father",
+        ),
+        (BinderRef::Manuscript(ManuscriptView::Threads), "empty-workspace::NewThread", "Smugglers", "thread:smugglers"),
     ] {
         let (_dir, _root, workspace, cx) = setup_with_root(cx);
-        open_view(&workspace, view, cx);
+        open_target(&workspace, target, cx);
         press(button, cx);
         answer(name, cx);
         let open = workspace.read_with(cx, |ws, _| ws.pane.open.as_ref().unwrap().target.id().to_string());
@@ -45,8 +54,8 @@ fn an_empty_view_makes_its_first_record(cx: &mut TestAppContext) {
 #[gpui::test]
 fn an_empty_place_leads_to_its_part_of_the_manual(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
-    open_view(&workspace, StoryView::Threads, cx);
-    press("empty-manual-story.md#the-thread-graph", cx);
+    open_target(&workspace, BinderRef::View(StoryView::Timeline), cx);
+    press("empty-manual-story.md#the-timeline", cx);
     workspace.read_with(cx, |ws, _| {
         assert!(matches!(ws.pane.open.as_ref().map(|open| &open.doc), Some(Doc::Manual(_))));
     });
