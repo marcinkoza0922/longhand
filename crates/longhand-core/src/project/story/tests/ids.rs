@@ -135,7 +135,6 @@ fn changing_an_entity_id_updates_story_records() {
     assert_eq!(
         refs,
         [
-            StoryReference::Event { event: slug("arrival"), field: "participants" },
             StoryReference::Fact { fact: slug("a-secret"), field: "source" },
             StoryReference::Fact { fact: slug("a-secret"), field: "who" },
         ]
@@ -178,8 +177,8 @@ fn changing_a_calendar_id_updates_every_calendar_key() {
     assert_eq!(
         refs,
         [
-            StoryReference::Event { event: slug("arrival"), field: "time" },
             StoryReference::Scene { scene: slug("dockside"), field: "time" },
+            StoryReference::Entity { entity: slug("arrival"), field: "time".into() },
             StoryReference::Entity { entity: mara.clone(), field: "born".into() },
             StoryReference::Calendar { calendar: slug("old"), field: "epoch" },
             StoryReference::Manifest,
@@ -224,7 +223,7 @@ fn an_id_change_checks_every_file_first() {
     assert!(matches!(error, Error::ChangedOnDisk(ref p) if p == &path), "{error}");
     assert!(project.record::<Thread>(&thread).is_some(), "nothing changed");
     assert!(project.record_path::<Thread>(&thread).exists());
-    assert!(file(&project, "codex/events/arrival.toml").contains("threads = [\"main\"]"));
+    assert!(file(&project, "codex/events/arrival.md").contains("main"));
 
     // Scenes and sheets too.
     let dockside = slug("dockside");

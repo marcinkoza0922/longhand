@@ -8,6 +8,7 @@ use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::entity::NAME_KEY;
+use longhand_core::story::field_facts::{change_anchor_to_span, is_canonical_field};
 
 use super::ChangeDraft;
 use crate::sheet::{EntitySheet, form_row, form_row_required};
@@ -155,6 +156,12 @@ impl EntitySheet {
             let value_text = self.format_change_value(&change.field, &change.value);
             let field_owned = change.field.clone();
             let note = (!change.note.is_empty()).then(|| format!("— {}", change.note));
+            let canonical = field_key == NAME_KEY || self.field_def(field_key).is_none_or(is_canonical_field);
+            let track_btn = canonical
+                .then(|| {
+                    self.render_track_fact_button(field_key, Some(change_anchor_to_span(&change.from)), true, cx)
+                })
+                .flatten();
 
             let row = h_flex()
                 .debug_selector(move || format!("sheet-change-row-{ix}"))
@@ -170,6 +177,7 @@ impl EntitySheet {
                 .child(div().font_medium().child(value_text))
                 .children(note.map(|n| div().text_color(muted).truncate().child(n)))
                 .child(div().flex_1())
+                .children(track_btn)
                 .child(
                     Button::new(SharedString::from(format!("sheet-change-edit-{ix}")))
                         .ghost()

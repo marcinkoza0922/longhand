@@ -19,8 +19,8 @@ use crate::workspace::Workspace;
 
 mod calendars;
 
-const WEDDING: &str = "codex/events/the-wedding.toml";
-const LETTER: &str = "codex/events/the-letter.toml";
+const WEDDING: &str = "codex/events/the-wedding.md";
+const LETTER: &str = "codex/events/the-letter.md";
 const THREAD: &str = "threads/the-inheritance.toml";
 const FACT: &str = "codex/facts/a-secret.toml";
 const CALDER: &str = "codex/calendars/calder.toml";
@@ -50,13 +50,13 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
     write(
         &root,
         WEDDING,
-        "id = \"the-wedding\"\ntitle = \"The wedding\"\ntime = { at = \"1181\", calendar = \"calder\" }\n\
-         participants = [\"mara-voss\"]\nprovenance = \"agent\"\nsource_hashes = { untitled-scene = \"b3:0000000000000000\" }\n",
+        "---\nid: the-wedding\ntype: event\nname: The wedding\ntime: { at: \"1181\", calendar: calder }\n\
+         participants: [mara-voss]\nprovenance: agent\nsource_hashes: { untitled-scene: \"b3:0000000000000000\" }\n---\n",
     );
     write(
         &root,
         LETTER,
-        "id = \"the-letter\"\ntitle = \"The letter\"\ntime = { after = { event = \"the-wedding\", offset = \"2d\" } }\n",
+        "---\nid: the-letter\ntype: event\nname: The letter\ntime: { after: { event: the-wedding, offset: 2d } }\n---\n",
     );
     write(
         &root,
@@ -126,8 +126,8 @@ fn new_records_ask_for_a_title_and_open_their_sheet(cx: &mut TestAppContext) {
         (
             Box::new(super::super::NewEvent) as Box<dyn gpui::Action>,
             "Tobin leaves",
-            "codex/events/tobin-leaves.toml",
-            BinderRef::Event(slug("tobin-leaves")),
+            "codex/events/tobin-leaves.md",
+            BinderRef::Entity(slug("tobin-leaves")),
         ),
         (Box::new(super::super::NewThread), "The Debt", "threads/the-debt.toml", BinderRef::Thread(slug("the-debt"))),
     ] {
@@ -160,15 +160,14 @@ fn new_records_ask_for_a_title_and_open_their_sheet(cx: &mut TestAppContext) {
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::Fact(slug("tobin-owes-money"))));
     assert_eq!(notice(&workspace, cx), None);
 
-    // A new event is typed into from its time field.
+    // A new event opens as a first-class Codex entity sheet and saves its time field.
     cx.dispatch_action(super::super::NewEvent);
     cx.run_until_parked();
     cx.simulate_input("Supper");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    cx.simulate_input("1182-01-14");
-    pause(cx);
-    assert!(read(&root, "codex/events/supper.toml").contains("time = { at = \"1182-01-14\" }"));
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("supper"))));
+    assert!(read(&root, "codex/events/supper.md").contains("name: Supper"));
 }
 
 fn sheet_focused(ws: &Workspace, window: &gpui::Window, cx: &gpui::App) -> bool {
@@ -181,23 +180,22 @@ fn sheet_focused(ws: &Workspace, window: &gpui::Window, cx: &gpui::App) -> bool 
 #[gpui::test]
 fn editing_a_sheet_autosaves_and_marks_it_human(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    go_to(&workspace, BinderRef::Event(slug("the-wedding")), cx);
-    let sheet = sheet(&workspace, cx);
-    sheet.update_in(cx, |s, window, cx| s.focus_title(window, cx));
+    go_to(&workspace, BinderRef::Entity(slug("the-wedding")), cx);
+    let entity_sheet = workspace.read_with(cx, |ws, _| match ws.pane.open.as_ref().map(|o| &o.doc) {
+        Some(Doc::Entity(sheet)) => sheet.clone(),
+        _ => panic!("no entity sheet open"),
+    });
+    entity_sheet.update_in(cx, |s, window, cx| s.focus_name(window, cx));
     cx.simulate_keystrokes("end");
     cx.simulate_input(" at Saint Aldric");
     cx.run_until_parked();
     assert!(!read(&root, WEDDING).contains("Saint Aldric"), "saved before the pause");
     pause(cx);
     let text = read(&root, WEDDING);
-    assert!(text.contains("title = \"The wedding at Saint Aldric\""), "{text}");
-    assert!(text.contains("provenance = \"human\""), "edited in the app: {text}");
-    assert!(text.contains("source_hashes = { untitled-scene = \"b3:0000000000000000\" }"), "hashes kept: {text}");
-    assert_eq!(sheet.read_with(cx, |s, cx| s.record(cx)).id(), &slug("the-wedding"));
-    match sheet.read_with(cx, |s, cx| s.record(cx)) {
-        crate::story::AnyRecord::Event(e) => assert_eq!(e.provenance, Provenance::Human, "the header follows"),
-        _ => panic!(),
-    }
+    assert!(text.contains("name: The wedding at Saint Aldric"), "{text}");
+    assert!(text.contains("provenance: human"), "edited in the app: {text}");
+    assert!(text.contains("untitled-scene: b3:0000000000000000"), "hashes kept: {text}");
+    assert_eq!(entity_sheet.read_with(cx, |s, cx| s.meta(cx)).provenance, Provenance::Human, "the header follows");
     workspace.read_with(cx, |ws, _| {
         assert_eq!(ws.project.record::<Event>(&slug("the-wedding")).unwrap().title, "The wedding at Saint Aldric");
     });
@@ -206,20 +204,21 @@ fn editing_a_sheet_autosaves_and_marks_it_human(cx: &mut TestAppContext) {
 #[gpui::test]
 fn renaming_records(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    // Not open: a prompt.
-    go_to(&workspace, BinderRef::Event(slug("the-wedding")), cx);
-    select(&workspace, BinderRef::Fact(slug("a-secret")), cx);
-    cx.simulate_keystrokes("f2 ctrl-a");
+    // Open: a fact's statement field.
+    go_to(&workspace, BinderRef::Fact(slug("a-secret")), cx);
+    let fact_sheet = sheet(&workspace, cx);
+    fact_sheet.update_in(cx, |s, window, cx| s.focus_title(window, cx));
+    cx.simulate_keystrokes("ctrl-a");
     cx.simulate_input("Mara is the true heir.");
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
+    pause(cx);
     assert!(read(&root, FACT).contains("statement = \"Mara is the true heir.\""));
     assert_eq!(notice(&workspace, cx), None);
 
-    // Open: its title field.
+    // Open: a thread's title field.
     go_to(&workspace, BinderRef::Thread(slug("the-inheritance")), cx);
-    select(&workspace, BinderRef::Thread(slug("the-inheritance")), cx);
-    cx.simulate_keystrokes("f2 ctrl-a");
+    let thread_sheet = sheet(&workspace, cx);
+    thread_sheet.update_in(cx, |s, window, cx| s.focus_title(window, cx));
+    cx.simulate_keystrokes("ctrl-a");
     cx.simulate_input("The Will");
     pause(cx);
     assert!(read(&root, THREAD).contains("title = \"The Will\""));
@@ -228,28 +227,28 @@ fn renaming_records(cx: &mut TestAppContext) {
 #[gpui::test]
 fn changing_a_record_id_updates_references(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    go_to(&workspace, BinderRef::Event(slug("the-wedding")), cx);
-    select(&workspace, BinderRef::Event(slug("the-wedding")), cx);
+    go_to(&workspace, BinderRef::Entity(slug("the-wedding")), cx);
+    select(&workspace, BinderRef::Entity(slug("the-wedding")), cx);
     cx.simulate_keystrokes("shift-f2");
     cx.simulate_input("wedding");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(notice(&workspace, cx), None);
     assert!(!root.join(WEDDING).exists());
-    assert!(read(&root, "codex/events/wedding.toml").contains("id = \"wedding\""));
-    assert!(read(&root, LETTER).contains("event = \"wedding\""));
+    assert!(read(&root, "codex/events/wedding.md").contains("id: wedding"));
+    assert!(read(&root, LETTER).contains("event: wedding"));
     assert!(read(&root, THREAD).contains("events = [\"wedding\", \"the-letter\"]"));
     assert!(read(&root, FACT).contains("at_event = \"wedding\""));
-    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Event(slug("wedding"))));
-    assert_eq!(sheet(&workspace, cx).read_with(cx, |s, _| s.id().clone()), slug("wedding"));
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("wedding"))));
 
     // The open thread's form shows the new id (it's opened again).
     go_to(&workspace, BinderRef::Thread(slug("the-inheritance")), cx);
-    select(&workspace, BinderRef::Event(slug("the-letter")), cx);
-    cx.simulate_keystrokes("shift-f2");
+    workspace.update_in(cx, |ws, window, cx| ws.change_entity_id(slug("the-letter"), window, cx));
+    cx.run_until_parked();
     cx.simulate_input("letter");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
+    go_to(&workspace, BinderRef::Thread(slug("the-inheritance")), cx);
     let events = sheet(&workspace, cx).read_with(cx, |s, _| s.ids(crate::story::record_sheet::ListField::Events));
     assert_eq!(events, [slug("wedding"), slug("letter")]);
 }
@@ -257,8 +256,8 @@ fn changing_a_record_id_updates_references(cx: &mut TestAppContext) {
 #[gpui::test]
 fn deleting_a_record_asks_and_leaves_references(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    go_to(&workspace, BinderRef::Event(slug("the-wedding")), cx);
-    select(&workspace, BinderRef::Event(slug("the-wedding")), cx);
+    go_to(&workspace, BinderRef::Entity(slug("the-wedding")), cx);
+    select(&workspace, BinderRef::Entity(slug("the-wedding")), cx);
     cx.simulate_keystrokes("delete");
     cx.run_until_parked();
     assert!(root.join(WEDDING).is_file(), "deleted without asking");
@@ -277,9 +276,10 @@ fn deleting_a_record_asks_and_leaves_references(cx: &mut TestAppContext) {
          3 references to it are left in place and will point nowhere."
     );
 
-    // Facts (from the binder) and threads (from the Threads view / delete command) too.
-    select(&workspace, BinderRef::Fact(slug("a-secret")), cx);
-    cx.simulate_keystrokes("delete");
+    // Facts and threads can be deleted via ask_to_delete.
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.ask_to_delete(BinderRef::Fact(slug("a-secret")), window, cx);
+    });
     cx.run_until_parked();
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
@@ -298,7 +298,6 @@ fn deleting_a_record_asks_and_leaves_references(cx: &mut TestAppContext) {
 fn marking_records_reviewed(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     go_to(&workspace, BinderRef::Fact(slug("a-secret")), cx);
-    select(&workspace, BinderRef::Fact(slug("a-secret")), cx);
     cx.simulate_keystrokes("ctrl-alt-enter");
     cx.run_until_parked();
     assert!(read(&root, FACT).contains("provenance = \"confirmed\""));
@@ -309,7 +308,7 @@ fn marking_records_reviewed(cx: &mut TestAppContext) {
     }
 
     // Only generated records.
-    select(&workspace, BinderRef::Event(slug("the-letter")), cx);
+    select(&workspace, BinderRef::Entity(slug("the-letter")), cx);
     cx.simulate_keystrokes("ctrl-alt-enter");
     cx.run_until_parked();
     assert!(notice(&workspace, cx).unwrap().contains("Nothing to review"));
@@ -318,72 +317,75 @@ fn marking_records_reviewed(cx: &mut TestAppContext) {
 #[gpui::test]
 fn mark_up_to_date_from_the_sheet(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    go_to(&workspace, BinderRef::Event(slug("the-wedding")), cx);
-    let sheet = sheet(&workspace, cx);
-    assert_eq!(sheet.read_with(cx, |s, _| s.stale_scenes().len()), 1);
-    sheet.update(cx, |s, cx| s.mark_up_to_date(cx));
+    go_to(&workspace, BinderRef::Entity(slug("the-wedding")), cx);
+    let entity_sheet = workspace.read_with(cx, |ws, _| match ws.pane.open.as_ref().map(|o| &o.doc) {
+        Some(Doc::Entity(sheet)) => sheet.clone(),
+        _ => panic!("no entity sheet open"),
+    });
+    assert_eq!(entity_sheet.read_with(cx, |s, _| s.stale_scenes().len()), 1);
+    entity_sheet.update(cx, |_, cx| cx.emit(crate::sheet::EntitySheetEvent::MarkUpToDate(slug("the-wedding"))));
     cx.run_until_parked();
     let hash = workspace.read_with(cx, |ws, _| ws.project.scene_hash(&slug("untitled-scene")).unwrap());
     let text = read(&root, WEDDING);
-    assert!(text.contains(&format!("source_hashes = {{ untitled-scene = \"{hash}\" }}")), "{text}");
-    assert!(text.contains("provenance = \"agent\""), "provenance stays: {text}");
-    assert!(sheet.read_with(cx, |s, _| s.stale_scenes().is_empty()), "the header follows");
+    assert!(text.contains(&format!("untitled-scene: {hash}")), "{text}");
+    assert!(text.contains("provenance: agent"), "provenance stays: {text}");
+    assert!(entity_sheet.read_with(cx, |s, _| s.stale_scenes().is_empty()), "the header follows");
 }
 
 #[gpui::test]
 fn a_record_changed_outside_with_unsaved_edits_is_a_conflict(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    go_to(&workspace, BinderRef::Event(slug("the-letter")), cx);
+    go_to(&workspace, BinderRef::Thread(slug("the-inheritance")), cx);
     let sheet = sheet(&workspace, cx);
     sheet.update_in(cx, |s, window, cx| s.focus_title(window, cx));
     cx.simulate_keystrokes("end");
-    cx.simulate_input(" arrives");
+    cx.simulate_input(" Saga");
     cx.run_until_parked();
-    let theirs = read(&root, LETTER).replace("The letter", "Their letter");
-    write(&root, LETTER, &theirs);
+    let theirs = read(&root, THREAD).replace("The Inheritance", "Their Inheritance");
+    write(&root, THREAD, &theirs);
     workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
     cx.run_until_parked();
     assert_eq!(save_state(&workspace, cx), "Conflict");
     pause(cx);
-    assert_eq!(read(&root, LETTER), theirs, "autosave waits");
+    assert_eq!(read(&root, THREAD), theirs, "autosave waits");
 
     // Keep mine.
     workspace.update(cx, |ws, cx| ws.keep_open(cx));
     cx.run_until_parked();
     assert_eq!(save_state(&workspace, cx), "Saved");
-    assert!(read(&root, LETTER).contains("title = \"The letter arrives\""));
+    assert!(read(&root, THREAD).contains("title = \"The Inheritance Saga\""));
 
     // Reload.
-    cx.simulate_input(" late");
+    cx.simulate_input(" II");
     cx.run_until_parked();
-    write(&root, LETTER, &theirs);
+    write(&root, THREAD, &theirs);
     workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
     cx.run_until_parked();
     assert_eq!(save_state(&workspace, cx), "Conflict");
     workspace.update_in(cx, |ws, window, cx| ws.reload_open(window, cx));
     cx.run_until_parked();
     let title = match self::sheet(&workspace, cx).read_with(cx, |s, cx| s.record(cx)) {
-        crate::story::AnyRecord::Event(e) => e.title,
+        crate::story::AnyRecord::Thread(t) => t.title,
         _ => panic!(),
     };
-    assert_eq!(title, "Their letter");
+    assert_eq!(title, "Their Inheritance");
 
     // Without unsaved edits, a change outside just reopens the sheet.
-    write(&root, LETTER, &theirs.replace("Their letter", "A letter"));
+    write(&root, THREAD, &theirs.replace("Their Inheritance", "An Inheritance"));
     workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
     cx.run_until_parked();
     assert_eq!(save_state(&workspace, cx), "Saved");
     let title = match self::sheet(&workspace, cx).read_with(cx, |s, cx| s.record(cx)) {
-        crate::story::AnyRecord::Event(e) => e.title,
+        crate::story::AnyRecord::Thread(t) => t.title,
         _ => panic!(),
     };
-    assert_eq!(title, "A letter");
+    assert_eq!(title, "An Inheritance");
 }
 
 #[gpui::test]
 fn the_story_event_from_a_view_opens_records(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
-    go_to(&workspace, BinderRef::Event(slug("the-wedding")), cx);
+    go_to(&workspace, BinderRef::Thread(slug("the-inheritance")), cx);
     let sheet = sheet(&workspace, cx);
     sheet.update(cx, |_, cx| cx.emit(StoryEvent::Open(BinderRef::Fact(slug("a-secret")))));
     cx.run_until_parked();

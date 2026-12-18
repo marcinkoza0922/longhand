@@ -91,7 +91,6 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("workspace::ToggleFindingMarks", "Show or hide findings in the prose"),
     ("workspace::NewEvent", "New event…"),
     ("workspace::NewFact", "New fact…"),
-    ("workspace::NewFactGroup", "New fact group…"),
     ("workspace::NewThread", "New thread…"),
     ("workspace::NewCalendar", "New calendar…"),
     ("workspace::MarkUpToDate", "Mark up to date"),

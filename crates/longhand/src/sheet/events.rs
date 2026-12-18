@@ -47,10 +47,12 @@ pub enum EntitySheetEvent {
         entity: Slug,
         fact: Option<Slug>,
     },
-    /// Create a Fact Group with atomic facts linked to this entry.
-    CreateFactGroupForEntity {
+    /// Lazily promote a canonical Codex field value (or timed change) into a
+    /// tracked fact in the Knowledge Matrix.
+    TrackFieldFact {
         entity: Slug,
-        as_knowledge: bool,
+        key: String,
+        change_from: Option<longhand_core::story::SpanAnchor>,
     },
     /// Create a structured fact inline from a categorized Codex section.
     QuickAddStructuredFact {
@@ -104,7 +106,7 @@ impl EntitySheetEvent {
             | Self::AddSubjectFact(_)
             | Self::RemoveSubjectFact { .. }
             | Self::SetKnowledge { .. }
-            | Self::CreateFactGroupForEntity { .. }
+            | Self::TrackFieldFact { .. }
             | Self::QuickAddStructuredFact { .. }
             | Self::OpenFactBuilder { .. }
             | Self::EndOrChangeFact { .. }

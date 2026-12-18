@@ -7,7 +7,7 @@ impl EntitySheet {
     pub fn sync_links(&mut self, values: &longhand_core::fields::Values, cx: &mut Context<Self>) {
         for field in &self.fields {
             let key = &field.def.key;
-            if matches!(field.def.kind, FieldKind::Scene | FieldKind::Section)
+            if matches!(field.def.kind, FieldKind::Scene | FieldKind::Section | FieldKind::Thread)
                 && let Some(value) = values.get(key)
                 && self.meta.extra.get(key) != Some(value)
             {
@@ -53,7 +53,7 @@ impl EntitySheet {
             cx.notify();
         }
         for f in &mut self.fields {
-            if matches!(f.def.kind, FieldKind::Scene | FieldKind::Section) {
+            if matches!(f.def.kind, FieldKind::Scene | FieldKind::Section | FieldKind::Thread) {
                 let mut choices = f.def.field("").choices(project);
                 for (id, title) in &mut choices {
                     if title.trim().is_empty() {
@@ -197,6 +197,7 @@ impl EntitySheet {
                 _ => "Number and unit (e.g. 12 km)".into(),
             },
             FieldKind::Date => "Date".into(),
+            FieldKind::Time => "Date, range, or after/before an event or scene".into(),
             FieldKind::Text | FieldKind::Longtext => {
                 if def.help.is_empty() {
                     "None".into()
@@ -210,6 +211,7 @@ impl EntitySheet {
             | FieldKind::Bool
             | FieldKind::Scene
             | FieldKind::Section
+            | FieldKind::Thread
             | FieldKind::Facts
             | FieldKind::Knowledge => "".into(),
         };
@@ -274,6 +276,15 @@ impl EntitySheet {
                 subs.push(cal_sub);
                 (ctrl, subs)
             }
+            FieldKind::Time => {
+                let is_scene = |id: &str| self.story.scenes.iter().any(|(s, _)| s == id);
+                let text = value
+                    .as_ref()
+                    .and_then(|v| serde_json::from_value::<longhand_core::story::TimeSpec>(v.clone()).ok())
+                    .map(|spec| crate::story::time_text::format(&spec, is_scene))
+                    .unwrap_or_default();
+                line(text, window, cx)
+            }
             FieldKind::Longtext => {
                 let text = value.as_ref().map(fields::scalar_text).unwrap_or_default();
                 let input = cx.new(|cx| {
@@ -336,9 +347,12 @@ impl EntitySheet {
                 );
                 (Control::Choice(select), vec![subscription])
             }
-            FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Facts | FieldKind::Knowledge => {
-                (Control::Ref, Vec::new())
-            }
+            FieldKind::Ref
+            | FieldKind::Scene
+            | FieldKind::Section
+            | FieldKind::Thread
+            | FieldKind::Facts
+            | FieldKind::Knowledge => (Control::Ref, Vec::new()),
         };
         let targets = if def.kind == FieldKind::Enum && def.multiple {
             def.options.iter().map(|o| (o.clone(), o.clone())).collect()

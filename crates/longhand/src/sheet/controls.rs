@@ -53,7 +53,7 @@ impl EntitySheet {
                 .into_any_element()
         };
         let control = match &field.control {
-            Control::Line(input) if field.def.kind == FieldKind::Date => {
+            Control::Line(input) if matches!(field.def.kind, FieldKind::Date | FieldKind::Time) => {
                 let choose = cx.listener(move |_, _, _, cx| cx.emit(EntitySheetEvent::ChooseDate(ix)));
                 let button = SharedString::from(format!("sheet-choose-{}", field.def.key));
                 let selector = button.to_string();
@@ -168,6 +168,9 @@ impl EntitySheet {
             .when(!field.def.help.is_empty(), |d| d.tooltip(crate::keys::tip(field.def.help.clone())))
             .child(field.def.label());
         let timed = !field.def.kind.is_codex_only();
+        let canonical = longhand_core::story::is_canonical_field(&field.def);
+        let has_value = fields::get(&self.meta, &field.def.key).is_some();
+        let track_btn = canonical.then(|| self.render_track_fact_button(&field.def.key, None, has_value, cx)).flatten();
         h_flex().items_start().gap_2().child(label).child(
             v_flex()
                 .flex_1()
@@ -178,6 +181,7 @@ impl EntitySheet {
                         .items_start()
                         .gap_1()
                         .child(div().flex_1().min_w_0().child(control))
+                        .children(track_btn)
                         .when(timed, |el| el.child(self.render_time_button(&field.def.key, cx))),
                 )
                 .children(self.render_field_preview_badge(&field.def.key, cx))

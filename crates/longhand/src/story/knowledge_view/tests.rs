@@ -58,11 +58,11 @@ fn fixture(dir: &Path) -> std::path::PathBuf {
     write(&root, "manuscript/scenes/three.html", &scene("three", "Three", None));
     write(
         &root,
-        "codex/events/party.toml",
-        "id = \"party\"\ntitle = \"Party\"\ntime = { at = \"1200-06-01\" }\ndepicted_in = [\"three\"]\n",
+        "codex/events/party.md",
+        "---\nid: party\ntype: event\nname: Party\ntime: { at: \"1200-06-01\" }\ndepicted_in: [three]\n---\n",
     );
-    write(&root, "codex/events/secret.toml", "id = \"secret\"\ntitle = \"Secret\"\ntime = { at = \"1199-06\" }\n");
-    write(&root, "codex/events/rumour.toml", "id = \"rumour\"\ntitle = \"Rumour\"\n");
+    write(&root, "codex/events/secret.md", "---\nid: secret\ntype: event\nname: Secret\ntime: { at: \"1199-06\" }\n---\n");
+    write(&root, "codex/events/rumour.md", "---\nid: rumour\ntype: event\nname: Rumour\n---\n");
     write(&root, "codex/characters/ana.md", "---\nid: ana\ntype: character\nname: Ana\n---\n");
     write(&root, "codex/characters/ben.md", "---\nid: ben\ntype: character\nname: Ben\n---\n");
     write(

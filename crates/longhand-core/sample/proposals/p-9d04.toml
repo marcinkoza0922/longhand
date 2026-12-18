@@ -17,6 +17,7 @@ help = "Other names for this group. Used for automatic links."
 [[field]]
 key = "summary"
 kind = "longtext"
+metadata = true
 
 [[field]]
 key = "affiliations"
@@ -57,6 +58,7 @@ help = "Where this faction is based."
 [[field]]
 key = "summary"
 kind = "longtext"
+metadata = true
 
 [[field]]
 key = "affiliations"

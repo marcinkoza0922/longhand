@@ -8,9 +8,56 @@ use gpui_kit::*;
 
 use super::KnowledgeEntry;
 use crate::sheet::{EntitySheet, EntitySheetEvent};
-use crate::story::colors::{group_status_color, state_color, state_icon};
+use crate::story::colors::{state_color, state_icon};
 
 impl EntitySheet {
+    /// Subtle "Track knowledge" button shown beside populated canonical Codex
+    /// fields (and `Name`) to lazily promote or open the field's tracked fact.
+    pub(in crate::sheet) fn render_track_fact_button(
+        &self,
+        key: &str,
+        change_from: Option<longhand_core::story::SpanAnchor>,
+        has_value: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if self.note.is_some() {
+            return None;
+        }
+        let lookup_key = (key.to_owned(), change_from.clone());
+        let existing = self.knowledge.tracked_fields.get(&lookup_key).cloned();
+        if !has_value && existing.is_none() {
+            return None;
+        }
+        let theme = cx.theme();
+        let entity = self.meta.id.clone();
+        let field_key = key.to_owned();
+        let btn_id = SharedString::from(format!("sheet-track-fact-{key}-{}", change_from.is_some()));
+        let (color, tip) = match &existing {
+            Some((_, 0)) => (theme.primary, "Tracked in Knowledge Matrix — click to set who knows".to_owned()),
+            Some((_, n)) => {
+                let noun = if *n == 1 { "character" } else { "characters" };
+                (theme.primary, format!("Tracked in Knowledge Matrix ({n} {noun}) — click to open"))
+            }
+            None => (theme.muted_foreground, "Track who knows this in Knowledge Matrix".to_owned()),
+        };
+        let btn = Button::new(btn_id)
+            .ghost()
+            .xsmall()
+            .tab_stop(false)
+            .icon(IconName::Eye)
+            .text_color(color)
+            .tooltip(tip)
+            .on_click(cx.listener(move |_, _, _, cx| match &existing {
+                Some((fact_id, _)) => cx.emit(EntitySheetEvent::OpenFact(fact_id.clone())),
+                None => cx.emit(EntitySheetEvent::TrackFieldFact {
+                    entity: entity.clone(),
+                    key: field_key.clone(),
+                    change_from: change_from.clone(),
+                }),
+            }));
+        Some(btn.into_any_element())
+    }
+
     pub(in crate::sheet) fn render_facts_field(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let (muted, border, hover) = (theme.muted_foreground, theme.border, theme.list_hover);
@@ -44,10 +91,7 @@ impl EntitySheet {
                         .when(!fact.truth, |el| {
                             el.child(div().text_size(px(10.)).text_color(theme.danger).child("FALSE"))
                         })
-                        .child(div().flex_1().min_w_0().text_xs().truncate().child(fact.statement.clone()))
-                        .when_some(fact.group_name.clone(), |el, group| {
-                            el.child(div().flex_none().text_size(px(10.)).text_color(muted).child(group))
-                        }),
+                        .child(div().flex_1().min_w_0().text_xs().truncate().child(fact.statement.clone())),
                 )
                 .child(
                     Button::new(("sheet-subject-fact-remove", ix))
@@ -67,7 +111,6 @@ impl EntitySheet {
 
         let add_entity = entity.clone();
         let builder_entity = entity.clone();
-        let group_entity = entity.clone();
         v_flex()
             .w_full()
             .gap_1()
@@ -100,19 +143,6 @@ impl EntitySheet {
                                 cx.emit(EntitySheetEvent::OpenFactBuilder {
                                     entity: Some(builder_entity.clone()),
                                     category: None,
-                                    as_knowledge: false,
-                                });
-                            })),
-                    )
-                    .child(
-                        Button::new("sheet-new-fact-group-subject")
-                            .ghost()
-                            .xsmall()
-                            .tab_stop(false)
-                            .label("New fact group…")
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.emit(EntitySheetEvent::CreateFactGroupForEntity {
-                                    entity: group_entity.clone(),
                                     as_knowledge: false,
                                 });
                             })),
@@ -193,58 +223,16 @@ impl EntitySheet {
                 )
         };
 
-        let group_blocks: Vec<_> = self.knowledge.knowledge_groups.iter().enumerate().map(|(gix, group)| {
-            let color = group_status_color(group.summary.status, cx);
-            let pill = h_flex()
-                .flex_none()
-                .gap_1()
-                .px_1p5()
-                .py_0p5()
-                .rounded(px(4.))
-                .bg(color.opacity(0.14))
-                .border_1()
-                .border_color(color.opacity(0.35))
-                .text_size(px(10.))
-                .font_medium()
-                .text_color(color)
-                .child(group.summary.status.icon())
-                .child(group.summary.status.label())
-                .child(div().text_color(muted).child(format!("· {}", group.summary.detail())));
-
-            let member_rows: Vec<_> = group
-                .entries
-                .iter()
-                .enumerate()
-                .map(|(eix, entry)| render_entry("sheet-kg-entry", gix * 1000 + eix, entry, cx))
-                .collect();
-
-            v_flex()
-                .gap_1()
-                .p_1p5()
-                .rounded(px(6.))
-                .border_1()
-                .border_color(border)
-                .child(
-                    h_flex()
-                        .items_center()
-                        .gap_2()
-                        .child(div().flex_1().min_w_0().text_xs().font_semibold().truncate().child(group.name.clone()))
-                        .child(pill),
-                )
-                .children(member_rows)
-        }).collect();
-
-        let ungrouped_rows: Vec<_> = self
+        let rows: Vec<_> = self
             .knowledge
-            .ungrouped_knowledge
+            .knowledge
             .iter()
             .enumerate()
             .map(|(ix, entry)| render_entry("sheet-k-entry", ix, entry, cx))
             .collect();
 
-        let empty = self.knowledge.knowledge_groups.is_empty() && self.knowledge.ungrouped_knowledge.is_empty();
+        let empty = self.knowledge.knowledge.is_empty();
         let add_who = entity.clone();
-        let group_who = entity.clone();
 
         v_flex()
             .w_full()
@@ -252,36 +240,20 @@ impl EntitySheet {
             .when(empty, |el| {
                 el.child(div().text_xs().text_color(muted).px_1().child("No knowledge recorded yet."))
             })
-            .children(group_blocks)
-            .children(ungrouped_rows)
+            .children(rows)
             .child(
-                h_flex()
-                    .gap_1()
-                    .child(
-                        Button::new("sheet-add-knowledge")
-                            .debug_selector(|| "sheet-add-knowledge".into())
-                            .ghost()
-                            .xsmall()
-                            .tab_stop(false)
-                            .icon(IconName::Plus)
-                            .label("Add / update knowledge…")
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.emit(EntitySheetEvent::SetKnowledge { entity: add_who.clone(), fact: None });
-                            })),
-                    )
-                    .child(
-                        Button::new("sheet-new-fact-group-knowledge")
-                            .ghost()
-                            .xsmall()
-                            .tab_stop(false)
-                            .label("New fact group…")
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.emit(EntitySheetEvent::CreateFactGroupForEntity {
-                                    entity: group_who.clone(),
-                                    as_knowledge: true,
-                                });
-                            })),
-                    ),
+                h_flex().gap_1().child(
+                    Button::new("sheet-add-knowledge")
+                        .debug_selector(|| "sheet-add-knowledge".into())
+                        .ghost()
+                        .xsmall()
+                        .tab_stop(false)
+                        .icon(IconName::Plus)
+                        .label("Add / update knowledge…")
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.emit(EntitySheetEvent::SetKnowledge { entity: add_who.clone(), fact: None });
+                        })),
+                ),
             )
             .into_any_element()
     }

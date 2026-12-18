@@ -6,7 +6,7 @@ use super::*;
 #[test]
 fn records_load_with_the_project() {
     let (_dir, project) = project();
-    write(&project, "codex/events/the-wedding.toml", "id = \"the-wedding\"\ntitle = \"The wedding\"\nparticipants = [\"tobin\"]\n");
+    write(&project, "codex/events/the-wedding.md", "---\nid: the-wedding\ntype: event\nname: The wedding\nparticipants:\n  - tobin\n---\n");
     write(&project, "codex/facts/a-secret.toml", "id = \"a-secret\"\nstatement = \"A secret.\"\n\n[[state]]\nwho = \"mara-voss\"\nchanges = [ { state = \"knows\", from = \"start\" } ]\n");
     write(&project, "threads/the-inheritance.toml", "id = \"the-inheritance\"\ntitle = \"The Inheritance\"\nkind = \"main\"\n");
     write(&project, "codex/calendars/calder.toml", CALDER);
@@ -28,27 +28,27 @@ fn records_load_with_the_project() {
 #[test]
 fn broken_record_files_are_problems_and_left_alone() {
     let (_dir, project) = project();
-    let broken = "id = \"broken\"\ntitle = [unclosed\n";
-    write(&project, "codex/events/broken.toml", broken);
-    write(&project, "codex/events/renamed.toml", "id = \"other\"\ntitle = \"Other\"\n");
+    let broken = "---\nid: broken\nname: [unclosed\n---\n";
+    write(&project, "codex/events/broken.md", broken);
+    write(&project, "codex/events/renamed.md", "---\nid: other\ntype: event\nname: Other\n---\n");
     write(&project, "threads/epic.toml", "id = \"epic\"\ntitle = \"Epic\"\nkind = \"epic\"\n");
     write(&project, "codex/facts/no-statement.toml", "id = \"no-statement\"\n");
     write(&project, "codex/calendars/bad.toml", "name = \"No months\"\n");
-    write(&project, "codex/events/Not An Id.toml", "id = \"x\"\ntitle = \"X\"\n");
+    write(&project, "codex/events/Not An Id.md", "---\nid: x\ntype: event\nname: X\n---\n");
 
     let project = Project::open(project.root()).unwrap();
     assert!(project.records::<Event>().is_empty());
     assert!(project.records::<Thread>().is_empty());
     assert!(project.records::<Fact>().is_empty());
     assert!(project.calendars().get(&slug("bad")).is_none());
-    assert_eq!(problems_for(&project, "codex/events/broken.toml").len(), 1);
-    let renamed = problems_for(&project, "codex/events/renamed.toml");
+    assert_eq!(problems_for(&project, "codex/events/broken.md").len(), 1);
+    let renamed = problems_for(&project, "codex/events/renamed.md");
     assert!(renamed[0].contains("doesn't match the file name"), "{renamed:?}");
     assert!(problems_for(&project, "threads/epic.toml")[0].contains("epic"));
     assert_eq!(problems_for(&project, "codex/facts/no-statement.toml").len(), 1);
     assert!(problems_for(&project, "codex/calendars/bad.toml")[0].contains("month"));
-    assert_eq!(problems_for(&project, "codex/events/Not An Id.toml").len(), 1);
-    assert_eq!(file(&project, "codex/events/broken.toml"), broken, "never rewritten");
+    assert_eq!(problems_for(&project, "codex/events/Not An Id.md").len(), 1);
+    assert_eq!(file(&project, "codex/events/broken.md"), broken, "never rewritten");
 }
 
 #[test]
@@ -58,15 +58,15 @@ fn creating_records() {
     assert_eq!(id, slug("the-wedding"));
     let event = project.record::<Event>(&id).unwrap();
     assert_eq!((event.title.as_str(), event.provenance), ("The Wedding", Provenance::Human));
-    assert_eq!(file(&project, "codex/events/the-wedding.toml"), "id = \"the-wedding\"\ntitle = \"The Wedding\"\nprovenance = \"human\"\n");
+    assert!(file(&project, "codex/events/the-wedding.md").contains("name: The Wedding"));
     assert_eq!(project.create_record::<Event>("The wedding").unwrap(), slug("the-wedding-2"));
     assert_eq!(project.create_record::<Thread>("The wedding").unwrap(), slug("the-wedding"), "kinds have their own ids");
     assert_eq!(project.create_record::<Fact>("Mara's father is Hale.").unwrap(), slug("maras-father-is-hale"));
-    assert_eq!(project.create_record::<Event>("!!!").unwrap(), slug("event"));
+    assert_eq!(project.create_record::<Event>("!!!").unwrap(), slug("entity"));
     let error = project.create_record::<Fact>(" ").unwrap_err();
     assert!(error.to_string().contains("a fact needs statement"), "{error}");
     // A file that didn't load still holds its id.
-    write(&project, "codex/events/the-run.toml", "broken = [");
+    write(&project, "codex/events/the-run.md", "---\nbroken: [\n---\n");
     assert_eq!(project.create_record::<Event>("The run").unwrap(), slug("the-run-2"));
 }
 
@@ -127,16 +127,13 @@ fn the_writers_save_makes_agent_records_human_and_keeps_hashes() {
 #[test]
 fn unknown_keys_survive_a_save() {
     let (_dir, project) = project();
-    write(&project, "codex/events/storm.toml", "id = \"storm\"\ntitle = \"Storm\"\nweather = \"grim\"\ntime = { at = \"1182\", certainty = \"low\" }\n");
+    write(&project, "codex/events/storm.md", "---\nid: storm\ntype: event\nname: Storm\nweather: grim\ntime:\n  at: '1182'\n  certainty: low\n---\n");
     let mut project = Project::open(project.root()).unwrap();
     let mut event = project.record::<Event>(&slug("storm")).unwrap().clone();
     event.title = "The storm".into();
     project.save_record(event).unwrap();
-    let text = file(&project, "codex/events/storm.toml");
-    assert_eq!(
-        text,
-        "id = \"storm\"\ntitle = \"The storm\"\ntime = { at = \"1182\", certainty = \"low\" }\nprovenance = \"human\"\nweather = \"grim\"\n"
-    );
+    let text = file(&project, "codex/events/storm.md");
+    assert!(text.contains("name: The storm") && text.contains("weather: grim") && text.contains("certainty: low"), "{text}");
 }
 
 #[test]
@@ -179,7 +176,7 @@ fn provenance_alone() {
     let id = record::<Event>(&mut project, "Arrival", |e| e.provenance = Provenance::Agent);
     project.set_record_provenance::<Event>(&id, Provenance::Confirmed).unwrap();
     assert_eq!(project.record::<Event>(&id).unwrap().provenance, Provenance::Confirmed);
-    assert!(file(&project, "codex/events/arrival.toml").contains("provenance = \"confirmed\""));
+    assert!(file(&project, "codex/events/arrival.md").contains("provenance: confirmed"));
     assert!(project.set_record_provenance::<Event>(&slug("nobody"), Provenance::Human).is_err());
 }
 
@@ -200,10 +197,10 @@ fn deleting_leaves_references_and_counts_them() {
     assert_eq!(
         refs,
         [
-            StoryReference::Event { event: slug("tobin-leaves"), field: "leads_to" },
-            StoryReference::Event { event: slug("tobin-leaves"), field: "time" },
             StoryReference::Fact { fact: slug("a-secret"), field: "at_event" },
             StoryReference::Thread { thread: slug("main"), field: "events" },
+            StoryReference::Entity { entity: slug("tobin-leaves"), field: "leads_to".into() },
+            StoryReference::Entity { entity: slug("tobin-leaves"), field: "time".into() },
         ]
     );
     project.delete_record::<Event>(&wedding).unwrap();

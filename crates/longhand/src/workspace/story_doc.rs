@@ -181,38 +181,12 @@ impl Workspace {
     pub(super) fn click_row_name(&mut self, row: BinderRef, _twice: bool, window: &mut Window, cx: &mut Context<Self>) {
         if row == binder::MANUSCRIPT {
             self.click_manuscript_row(window, cx);
-        } else if let Some(view) = row.codex_view() {
-            self.open_codex_view_row(row, view, window, cx);
         } else {
             self.open_item(row.clone(), true, window, cx);
             if self.is_open(&row) {
                 self.select_open_in_binder(cx);
             }
         }
-    }
-
-    /// Open Timeline or Knowledge from a Codex world-record group (`Events`,
-    /// `Facts`, or a `FactGroup`). Individual Events and Facts open their
-    /// sheets directly, consistent with Codex entries and Calendars.
-    pub(super) fn open_codex_view_row(
-        &mut self,
-        row: BinderRef,
-        view: StoryView,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.open_view(view, true, window, cx);
-        let Some(open) = self.pane.open.as_ref().filter(|open| open.target == BinderRef::View(view)) else { return };
-        if let (Doc::Knowledge(v), BinderRef::FactGroup(id)) = (&open.doc, &row)
-            && let Some(first) = self.project.facts_in_group(Some(id)).first()
-        {
-            let fid = first.id.clone();
-            v.update(cx, |v, cx| v.reveal(&fid, cx));
-        }
-        self.pane.story_selection = self.view_selection(cx);
-        self.inspector_dirty = true;
-        self.select_in_binder(&row, cx);
-        cx.notify();
     }
 
     /// The selection moved in the open view: keep the binder selection in step
@@ -225,7 +199,6 @@ impl Workspace {
         if matches!(
             (self.pane.target(), selection),
             (Some(BinderRef::View(StoryView::Timeline)), BinderRef::Event(_))
-                | (Some(BinderRef::View(StoryView::Knowledge)), BinderRef::Fact(_))
         ) {
             self.select_in_binder(selection, cx);
         }
@@ -275,8 +248,8 @@ impl Workspace {
             BinderRef::View(StoryView::Progress),
         ];
         let items = vec![
-            PickerItem::new("Timeline").detail("Codex › Events"),
-            PickerItem::new("Knowledge").detail("Codex › Facts"),
+            PickerItem::new("Timeline").detail("Codex › Timeline"),
+            PickerItem::new("Knowledge Matrix").detail("Codex › Knowledge Matrix"),
             PickerItem::new("Threads").detail("Project › Threads"),
             PickerItem::new("Findings").detail(if open_findings > 0 {
                 format!("Editorial · {open_findings} open")

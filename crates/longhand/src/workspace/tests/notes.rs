@@ -120,8 +120,8 @@ fn the_section_is_last_under_a_divider(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(&[], cx);
     assert_eq!(rows(&workspace, cx), [NOTES_DIVIDER, "group:notes"], "shown even when empty");
     let divider = cx.debug_bounds("binder-notes-divider").expect("drawn");
-    let facts = cx.debug_bounds("binder-group:facts").unwrap();
-    assert!(divider.top() >= facts.bottom() && divider.size.width > gpui::px(100.), "{divider:?}");
+    let knowledge = cx.debug_bounds("binder-view:knowledge").unwrap();
+    assert!(divider.top() >= knowledge.bottom() && divider.size.width > gpui::px(100.), "{divider:?}");
 
     write(&root, "b.md", "");
     write(&root, "Act two/Sea.md", "");
@@ -168,7 +168,7 @@ fn a_filter_never_selects_the_divider(cx: &mut TestAppContext) {
         let tree = ws.binder.read(cx);
         (0..).map_while(|ix| tree.entry(ix).map(|e| e.item().id.to_string())).collect::<Vec<_>>()
     });
-    assert!(all.contains(&"group:events".to_owned()) && all.contains(&NOTES_DIVIDER.to_owned()), "{all:?}");
+    assert!(all.contains(&"type:event".to_owned()) && all.contains(&NOTES_DIVIDER.to_owned()), "{all:?}");
     let selected = workspace.read_with(cx, |ws, cx| ws.binder.read(cx).selected_item().map(|i| i.id.to_string()));
     assert_ne!(selected.as_deref(), Some(NOTES_DIVIDER));
 }

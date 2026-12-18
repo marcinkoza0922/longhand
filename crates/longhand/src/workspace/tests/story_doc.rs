@@ -62,14 +62,24 @@ fn every_view_has_its_key(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn events_and_facts_live_under_codex_and_findings_under_editorial(cx: &mut TestAppContext) {
+fn events_timeline_and_knowledge_live_under_codex_and_findings_under_editorial(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     workspace.read_with(cx, |ws, _| {
         let roots = binder::items(&ws.project, "", &Default::default(), false);
         assert!(roots.iter().all(|r| r.id.as_ref() != "story:"), "Story Tools is removed");
         let codex = roots.iter().find(|r| r.id == binder::CODEX.id()).expect("Codex row");
-        assert!(codex.children.iter().any(|c| c.id == binder::EVENTS.id()), "Events always shown under Codex");
-        assert!(codex.children.iter().any(|c| c.id == binder::FACTS.id()), "Facts always shown under Codex");
+        assert!(
+            codex.children.iter().any(|c| c.id == BinderRef::EntityType(slug("event")).id()),
+            "Events Codex type always shown under Codex"
+        );
+        assert!(
+            codex.children.iter().any(|c| c.id == BinderRef::View(StoryView::Timeline).id()),
+            "Timeline always shown under Codex"
+        );
+        assert!(
+            codex.children.iter().any(|c| c.id == BinderRef::View(StoryView::Knowledge).id()),
+            "Knowledge Matrix always shown under Codex"
+        );
         let editorial = roots.iter().find(|r| r.id == binder::EDITORIAL.id()).expect("Editorial row");
         assert!(
             editorial.children.iter().any(|c| c.id == BinderRef::View(StoryView::Findings).id()),

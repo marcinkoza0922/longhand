@@ -56,7 +56,16 @@ fn load() -> Sample {
     // `cargo xtask` writes the sample's longhand.toml with Calder as the default.
     let (calendars, problems) = Calendars::new(Some(&slug("calder")), calendars.collect());
     assert_eq!(problems, []);
-    let events = records("codex/events");
+    let events: BTreeMap<Slug, Event> = files("codex/events", "md")
+        .into_iter()
+        .map(|(id, (path, text))| {
+            let entity = crate::entity::EntityFile::parse(&path, &text, || {
+                crate::entity::EntityMeta::new(id.clone(), slug("event"), id.to_string())
+            })
+            .unwrap();
+            (id, crate::project::story::events::event_from_entity(&entity))
+        })
+        .collect();
     let structure: Structure =
         toml::from_str(&fs::read_to_string(sample("manuscript/structure.toml")).unwrap()).unwrap();
     let reading: Vec<Slug> = structure.scenes().cloned().collect();

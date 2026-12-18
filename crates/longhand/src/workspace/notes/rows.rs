@@ -29,16 +29,9 @@ impl Workspace {
                 let id = &entry.item().id;
                 if *id == binder::NOTES.id()
                     || *id == binder::RESEARCH.id()
-                    || *id == binder::FACTS.id()
                     || matches!(
                         BinderRef::parse(id),
-                        Some(
-                            BinderRef::NoteFolder(_)
-                                | BinderRef::ResearchFolder(_)
-                                | BinderRef::FactType(_)
-                                | BinderRef::FactEntity(_)
-                                | BinderRef::FactGroup(_)
-                        )
+                        Some(BinderRef::NoteFolder(_) | BinderRef::ResearchFolder(_))
                     )
                 {
                     self.expanded_notes.rows.insert(id.clone(), entry.is_expanded());

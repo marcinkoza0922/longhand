@@ -58,3 +58,46 @@ field = [
     sheet.update(cx, |s, cx| s.open_ref(3, "chapter-1", cx));
     assert!(log.borrow().contains(&"open section:chapter-1".to_owned()));
 }
+
+#[gpui::test]
+fn sheet_scrolls_fields_and_prose_as_one_document(cx: &mut TestAppContext) {
+    // Give the sheet many fields so they exceed half the viewport height.
+    let mut spec = String::from("name = \"Character\"\nplural = \"characters\"\n");
+    for i in 0..14 {
+        spec.push_str(&format!("[[field]]\nkey = \"f{i}\"\nkind = \"text\"\n"));
+    }
+    let ty: longhand_core::entity::EntityType = toml::from_str(&spec).unwrap();
+    let (sheet, _log, cx) = open(cx, mara(), Some(ty));
+    cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(500.)));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.run_until_parked();
+
+    let scroll = cx.debug_bounds("entity-sheet-scroll").expect("single document scroll container");
+    let fields = cx.debug_bounds("entity-sheet-fields").expect("fields block");
+    let prose = cx.debug_bounds("sheet").expect("prose block");
+    assert!(
+        fields.size.height > scroll.size.height * 0.5,
+        "fields are not capped at 45% of the sheet: fields={fields:?}, scroll={scroll:?}"
+    );
+    assert!(prose.top() >= fields.bottom(), "prose sits directly below the full fields block");
+
+    // Scrolling the single container moves both the header and prose together.
+    let header_before = cx.debug_bounds("entity-sheet-header").unwrap().top();
+    let prose_before = prose.top();
+    sheet.update(cx, |s, cx| {
+        s.scroll.set_offset(gpui::point(gpui::px(0.), gpui::px(-200.)));
+        cx.notify();
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.run_until_parked();
+    let header_after = cx.debug_bounds("entity-sheet-header").unwrap().top();
+    let prose_after = cx.debug_bounds("sheet").unwrap().top();
+    assert!(header_after < header_before - gpui::px(50.), "header scrolled up");
+    assert!(prose_after < prose_before - gpui::px(50.), "prose scrolled up with header");
+
+    // FocusFields scrolls back to the top.
+    sheet.update_in(cx, |s, w, cx| s.on_focus_fields(&super::FocusFields, w, cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    cx.run_until_parked();
+    assert_eq!(sheet.read_with(cx, |s, _| s.scroll.offset().y), gpui::px(0.));
+}

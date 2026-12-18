@@ -172,19 +172,55 @@ impl Project {
         Ok((!span.is_empty()).then_some(span))
     }
 
+    pub(super) fn check_field_source(
+        &self,
+        value: &Value,
+    ) -> Result<Option<crate::story::field_facts::FieldFactSource>, FieldError> {
+        let map = match value {
+            Value::Null => return Ok(None),
+            Value::Object(map) => map,
+            other @ (Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_)) => {
+                return Err(FieldError::Invalid(format!(
+                    "field takes an object {{entity, key}}, not {}",
+                    value_kind(other)
+                )));
+            }
+        };
+        let entity = self.ref_one(
+            "field.entity",
+            map.get("entity").ok_or_else(|| FieldError::Invalid("field needs an entity id".into()))?,
+            Ref::Entity,
+            None,
+        )?;
+        let key = map
+            .get("key")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| FieldError::Invalid("field needs a field key".into()))?
+            .to_owned();
+        let change_from = if let Some(cf) = map.get("change_from") {
+            let span = self.check_fact_span(&serde_json::json!({ "from": cf }))?;
+            span.and_then(|s| s.from)
+        } else {
+            None
+        };
+        let custom_statement = map.get("custom_statement").and_then(Value::as_bool).unwrap_or(false);
+        Ok(Some(crate::story::field_facts::FieldFactSource { entity, key, change_from, custom_statement }))
+    }
+
     fn ref_exists(&self, to: Ref, id: &Slug) -> bool {
         match to {
             Ref::Entity => self.entity(id).is_some(),
             Ref::Scene => self.scene(id).is_some(),
             Ref::Event => self.record::<Event>(id).is_some(),
             Ref::Thread => self.record::<Thread>(id).is_some(),
-            Ref::FactGroup => self.fact_group(id).is_some(),
         }
     }
 
     /// A time, checked: its shape, its references and calendar, and that it
     /// resolves now.
-    pub(super) fn check_time(&self, value: &Value, own: &Slug) -> Result<Option<TimeSpec>, FieldError> {
+    pub(in crate::agent) fn check_time(&self, value: &Value, own: &Slug) -> Result<Option<TimeSpec>, FieldError> {
         let wrong = |why: String| FieldError::Invalid(format!("time: {why}. {TIME_HELP}"));
         let spec = match value {
             Value::Null => return Ok(None),
@@ -358,7 +394,6 @@ pub(super) enum Ref {
     Scene,
     Event,
     Thread,
-    FactGroup,
 }
 
 impl Ref {
@@ -368,7 +403,6 @@ impl Ref {
             Self::Scene => "scene",
             Self::Event => "event",
             Self::Thread => "thread",
-            Self::FactGroup => "fact group",
         }
     }
 
@@ -378,7 +412,6 @@ impl Ref {
             Self::Event => "an event",
             Self::Scene => "a scene",
             Self::Thread => "a thread",
-            Self::FactGroup => "a fact group",
         }
     }
 
@@ -388,7 +421,6 @@ impl Ref {
             Self::Scene => "dockside",
             Self::Event => "the-wedding",
             Self::Thread => "the-inheritance",
-            Self::FactGroup => "villains-true-nature",
         }
     }
 
@@ -398,7 +430,6 @@ impl Ref {
             Self::Scene => "list_structure shows the scene ids",
             Self::Event => "get_timeline shows them",
             Self::Thread => "get_threads shows them",
-            Self::FactGroup => "get_knowledge shows them",
         }
     }
 }

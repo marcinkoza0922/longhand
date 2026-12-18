@@ -207,9 +207,9 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
         let kind = match field.kind {
             K::Text | K::Longtext | K::List | K::Enum | K::Quantity => Text,
             K::Number => Number,
-            K::Date => Date,
+            K::Date | K::Time => Date,
             K::Bool => Boolean,
-            K::Ref | K::Scene | K::Section | K::Facts | K::Knowledge => Reference,
+            K::Ref | K::Scene | K::Section | K::Thread | K::Facts | K::Knowledge => Reference,
         };
         let mut col = Column::new(&format!("custom.{}", field.key), kind, field.is_list(), true);
         if kind == Date && !col.list {
@@ -225,9 +225,9 @@ pub fn describe(project: &Project, source: Source, level: Option<&Slug>, entry_t
             let kind = match field.kind {
                 K::Text | K::Longtext | K::List | K::Enum | K::Quantity => Text,
                 K::Number => Number,
-                K::Date => Date,
+                K::Date | K::Time => Date,
                 K::Bool => Boolean,
-                K::Ref | K::Scene | K::Section | K::Facts | K::Knowledge => Reference,
+                K::Ref | K::Scene | K::Section | K::Thread | K::Facts | K::Knowledge => Reference,
             };
             let mut col = Column::new(&format!("custom.{}", field.key), kind, field.multiple || field.kind == K::List, true);
             col.label = field.label();

@@ -52,8 +52,6 @@ pub struct Lookup {
     pub events: Vec<Named>,
     /// By title.
     pub threads: Vec<Named>,
-    /// Fact groups by name.
-    pub fact_groups: Vec<Named>,
     pub predicates: PredicateCatalog,
     pub types: Types,
     calendars: Calendars,
@@ -71,6 +69,7 @@ impl Lookup {
         let calendars = project.calendars().clone();
 
         let mut entities: Vec<Named> = (project.entities())
+            .filter(|(_, entity)| !project.is_event_entity(entity))
             .map(|(id, entity)| {
                 let meta = entity.meta();
                 let ty = project.entity_type(&meta.kind).map_or(meta.kind.to_string(), |t| t.name.clone());
@@ -117,13 +116,6 @@ impl Lookup {
             .collect();
         threads.sort_by_key(|t| t.name.to_lowercase());
 
-        let mut fact_groups: Vec<Named> = project
-            .fact_groups()
-            .values()
-            .map(|g| Named { id: g.id.clone(), name: g.name.clone(), detail: g.description.clone() })
-            .collect();
-        fact_groups.sort_by_key(|g| g.name.to_lowercase());
-
         let stale = record
             .and_then(|record| project.staleness(record))
             .map(|stale| stale.scenes)
@@ -146,7 +138,7 @@ impl Lookup {
 
         let predicates = project.predicates().clone();
         let types = Types::of(project);
-        Self { entities, scenes, events, threads, fact_groups, predicates, types, calendars, timeline, stale, naming }
+        Self { entities, scenes, events, threads, predicates, types, calendars, timeline, stale, naming }
     }
 
     pub fn list(&self, target: Target) -> &[Named] {
@@ -159,7 +151,9 @@ impl Lookup {
     }
 
     pub fn get(&self, target: Target, id: &str) -> Option<&Named> {
-        self.list(target).iter().find(|n| n.id.as_str() == id)
+        self.list(target).iter().find(|n| n.id.as_str() == id).or_else(|| {
+            (target == Target::Entity).then(|| self.events.iter().find(|n| n.id.as_str() == id)).flatten()
+        })
     }
 
     /// The name to show for a reference, and whether it exists.

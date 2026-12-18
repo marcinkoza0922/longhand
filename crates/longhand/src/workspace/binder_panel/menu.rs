@@ -7,7 +7,7 @@ use longhand_core::levels::Levels;
 
 use super::super::{
     DeleteItem, DismissFinding, EditEntityType, EditSchema, EditStructure, ManageSchemas, MergeWithNextScene,
-    MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEvent, NewFact, NewFactGroup, NewFinding,
+    MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEvent, NewFact, NewFinding,
     OpenCorkboard, OpenFindings, OpenItem, OpenKnowledge, OpenOutline, OpenReading, OpenThreads, OpenTimeline,
     OpenToSide, RenameItem, ReopenFinding, ResolveFinding, SetNoteTemplate, ToggleEmptyTypes, Workspace,
 };
@@ -25,6 +25,7 @@ struct RowContext {
     section_level: Option<longhand_core::Slug>,
     scene_level_name: String,
     codex_type_name: Option<String>,
+    is_event_type: bool,
     calendar_renamable: bool,
     calendar_deletable: bool,
 }
@@ -55,9 +56,11 @@ impl RowMenu {
                     .map_or_else(|| levels.lowest().lower(), |l| l.lower()),
                 _ => levels.lowest().lower(),
             };
-            let codex_type_name = match &parsed {
-                Some(BinderRef::EntityType(id)) => ws.project.entity_type(id).map(|t| t.name.clone()),
-                _ => None,
+            let (codex_type_name, is_event_type) = match &parsed {
+                Some(BinderRef::EntityType(id)) => {
+                    (ws.project.entity_type(id).map(|t| t.name.clone()), ws.project.is_event_type(id))
+                }
+                _ => (None, false),
             };
             let (calendar_renamable, calendar_deletable) = match &parsed {
                 Some(item @ BinderRef::Calendar(_)) => (ws.can_be_renamed(item), ws.can_delete(item)),
@@ -68,6 +71,7 @@ impl RowMenu {
                 section_level,
                 scene_level_name,
                 codex_type_name,
+                is_event_type,
                 calendar_renamable,
                 calendar_deletable,
             }
@@ -77,6 +81,7 @@ impl RowMenu {
             section_level: None,
             scene_level_name: levels.lowest().lower(),
             codex_type_name: None,
+            is_event_type: false,
             calendar_renamable: false,
             calendar_deletable: false,
         });
@@ -161,11 +166,9 @@ fn row_menu(
             .menu("Delete…", Box::new(DeleteItem)),
         Some(BinderRef::EntityType(_)) => {
             let additions = ctx.codex_type_name.as_deref().map_or_else(in_codex, in_entity_type);
-            add_items(menu, &additions)
-                .separator()
-                .menu(ctx.schema, Box::new(EditEntityType))
-                .separator()
-                .menu("Delete…", Box::new(DeleteItem))
+            let menu = add_items(menu, &additions);
+            let menu = if ctx.is_event_type { menu.menu("Open timeline", Box::new(OpenTimeline)) } else { menu };
+            menu.separator().menu(ctx.schema, Box::new(EditEntityType)).separator().menu("Delete…", Box::new(DeleteItem))
         }
         Some(BinderRef::ResearchFolder(_)) => menu.menu("Add research…", Box::new(super::super::research::AddResearch)),
         _ if *row == binder::RESEARCH.id() => menu.menu("Add research…", Box::new(super::super::research::AddResearch)),
@@ -186,16 +189,12 @@ fn row_menu(
         Some(BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_)) => {
             menu.menu("Rename…", Box::new(RenameItem)).separator().menu("Delete…", Box::new(DeleteItem))
         }
-        Some(BinderRef::FactGroup(_)) => menu
-            .menu("New fact…", Box::new(NewFact))
-            .separator()
-            .menu("Rename…", Box::new(RenameItem))
-            .menu("Delete…", Box::new(DeleteItem)),
-        Some(BinderRef::FactEntity(_)) => menu
-            .menu("New fact…", Box::new(NewFact))
-            .menu("New fact group…", Box::new(NewFactGroup))
-            .separator()
-            .menu("Open entry", Box::new(OpenItem)),
+        Some(BinderRef::View(binder::StoryView::Timeline)) => {
+            menu.menu("Open timeline", Box::new(OpenTimeline)).separator().menu("New event…", Box::new(NewEvent))
+        }
+        Some(BinderRef::View(binder::StoryView::Knowledge)) => {
+            menu.menu("Open knowledge matrix", Box::new(OpenKnowledge)).separator().menu("New fact…", Box::new(NewFact))
+        }
         Some(BinderRef::View(binder::StoryView::Findings)) => menu
             .menu("Open findings", Box::new(OpenFindings))
             .separator()
@@ -214,15 +213,6 @@ fn row_menu(
             .menu("Reopen", Box::new(ReopenFinding))
             .separator()
             .menu("Delete…", Box::new(DeleteItem)),
-        _ if *row == binder::EVENTS.id() => menu
-            .menu("Open timeline", Box::new(OpenTimeline))
-            .separator()
-            .menu("New event…", Box::new(NewEvent)),
-        _ if *row == binder::FACTS.id() => menu
-            .menu("Open knowledge", Box::new(OpenKnowledge))
-            .separator()
-            .menu("New fact…", Box::new(NewFact))
-            .menu("New fact group…", Box::new(NewFactGroup)),
         _ if *row == binder::CALENDARS.id() => menu.menu("New calendar…", Box::new(NewCalendar)),
         _ if *row == binder::CODEX.id() => {
             let mut menu = add_items(menu, &in_codex()).menu("Manage schemas…", Box::new(ManageSchemas)).separator();

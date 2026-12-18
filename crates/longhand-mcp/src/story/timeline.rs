@@ -63,7 +63,7 @@ pub fn get_timeline(server: &mut Server, args: &Args) -> ToolResult {
     let events = shown.iter().filter(|i| matches!(i.item, TimeRef::Event(_))).count();
     let scenes = shown.len() - events;
     let stale = (shown.iter())
-        .filter(|i| matches!(&i.item, TimeRef::Event(id) if story.stale.contains_key(&RecordRef::Event(id.clone()))))
+        .filter(|i| matches!(&i.item, TimeRef::Event(id) if story.stale_of(&RecordRef::Event(id.clone())).is_some()))
         .count();
     let mut narrowed = Vec::new();
     if let Some(thread) = &thread {

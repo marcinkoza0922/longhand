@@ -118,7 +118,7 @@ impl EntitySheet {
                 let items: Vec<&str> = trimmed.split(',').collect();
                 Ok(fields::list_value(items).unwrap_or(Value::Null))
             }
-            FieldKind::Enum | FieldKind::Ref | FieldKind::Scene | FieldKind::Section if multiple => {
+            FieldKind::Enum | FieldKind::Ref | FieldKind::Scene | FieldKind::Section | FieldKind::Thread if multiple => {
                 let items: Vec<&str> = trimmed.split(',').collect();
                 Ok(fields::list_value(items).unwrap_or(Value::Null))
             }
@@ -146,6 +146,8 @@ impl EntitySheet {
             | FieldKind::Ref
             | FieldKind::Scene
             | FieldKind::Section
+            | FieldKind::Thread
+            | FieldKind::Time
             | FieldKind::Facts
             | FieldKind::Knowledge => Ok(Value::String(trimmed.to_owned())),
         }
@@ -206,7 +208,7 @@ impl EntitySheet {
                     .collect::<Vec<_>>()
                     .join(", ")
             }
-            FieldKind::Scene | FieldKind::Section => {
+            FieldKind::Scene | FieldKind::Section | FieldKind::Thread => {
                 let ids = fields::ref_ids(Some(value));
                 let targets = self.fields.iter().find(|f| f.def.key == field_key).map(|f| f.targets.as_slice());
                 ids.into_iter()
@@ -225,6 +227,10 @@ impl EntitySheet {
                     self.cards.calendars.format(&span, cal.as_ref())
                 })
             }
+            FieldKind::Time => serde_json::from_value::<longhand_core::story::time::TimeSpec>(value.clone())
+                .map_or_else(|_| fields::scalar_text(value), |spec| {
+                    crate::story::time_text::format(&spec, |_| false)
+                }),
             FieldKind::Quantity => fields::quantity_text(value),
             FieldKind::List => fields::list_text(value),
             FieldKind::Text

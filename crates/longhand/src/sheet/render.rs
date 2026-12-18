@@ -22,9 +22,7 @@ impl EntitySheet {
                     Some(cat) => self.knowledge.structured_sections.get(cat).is_some_and(|v| !v.is_empty()),
                     None => !self.knowledge.subject_facts.is_empty(),
                 },
-                longhand_core::entity::FieldKind::Knowledge => {
-                    !self.knowledge.knowledge_groups.is_empty() || !self.knowledge.ungrouped_knowledge.is_empty()
-                }
+                longhand_core::entity::FieldKind::Knowledge => !self.knowledge.knowledge.is_empty(),
                 longhand_core::entity::FieldKind::Text
                 | longhand_core::entity::FieldKind::Longtext
                 | longhand_core::entity::FieldKind::List
@@ -33,9 +31,11 @@ impl EntitySheet {
                 | longhand_core::entity::FieldKind::Enum
                 | longhand_core::entity::FieldKind::Ref
                 | longhand_core::entity::FieldKind::Date
+                | longhand_core::entity::FieldKind::Time
                 | longhand_core::entity::FieldKind::Bool
                 | longhand_core::entity::FieldKind::Scene
-                | longhand_core::entity::FieldKind::Section => fields::get(&self.meta, &f.def.key).is_some(),
+                | longhand_core::entity::FieldKind::Section
+                | longhand_core::entity::FieldKind::Thread => fields::get(&self.meta, &f.def.key).is_some(),
             })
             .count();
         defined + self.others.len()
@@ -165,6 +165,12 @@ impl EntitySheet {
                                 .font_weight(FontWeight::BOLD),
                         ),
                     )
+                    .children(self.render_track_fact_button(
+                        longhand_core::entity::NAME_KEY,
+                        None,
+                        !self.meta.name.trim().is_empty(),
+                        cx,
+                    ))
                     .child(self.render_time_button(longhand_core::entity::NAME_KEY, cx)),
             )
             .children(self.render_field_changes(longhand_core::entity::NAME_KEY, cx))
@@ -261,14 +267,12 @@ impl Render for EntitySheet {
                 .children(rows)
                 .children(self.render_distances_section(cx))
                 .when(!self.others.is_empty(), |this| this.child(self.render_others(cx)));
-            // As tall as the fields, at most 45% of the sheet, so the prose
-            // always has room; the fields scroll inside it.
             div()
                 .id("entity-sheet-fields")
+                .debug_selector(|| "entity-sheet-fields".into())
                 .key_context(FIELDS_CONTEXT)
                 .flex_none()
                 .h_auto()
-                .max_h(relative(0.45))
                 .pb_2()
                 .flex()
                 .justify_center()
@@ -292,25 +296,89 @@ impl Render for EntitySheet {
             )
             .child(desk_side("divider-desk-right"));
 
+        if std::mem::take(&mut self.scroll_to_caret) && !focus_mode {
+            let this = cx.entity().downgrade();
+            window.defer(cx, move |_, cx| {
+                this.update(cx, |sheet, cx| {
+                    sheet.scroll_caret_into_view(cx);
+                    cx.notify();
+                })
+                .ok();
+            });
+        }
+
+        let body_area = if focus_mode && !self.form_open {
+            v_flex()
+                .flex_1()
+                .min_h_0()
+                .relative()
+                .child(crate::page::backdrop(width, cx))
+                .child(div().flex_1().min_h_0().child(self.body.clone()))
+                .into_any_element()
+        } else {
+            let prose_row = div()
+                .flex()
+                .flex_none()
+                .justify_center()
+                .child(desk_side("prose-desk-left"))
+                .child(div().debug_selector(|| "sheet".into()).w_full().max_w(width).child(self.body.clone()))
+                .child(desk_side("prose-desk-right"));
+
+            let prose_tail = div()
+                .id("entity-sheet-prose-tail")
+                .debug_selector(|| "entity-sheet-prose-tail".into())
+                .flex_1()
+                .min_h(px(180.))
+                .w_full()
+                .flex()
+                .justify_center()
+                .cursor_text()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, window, cx| {
+                        this.body.update(cx, |body, cx| body.focus_at_end(window, cx));
+                    }),
+                )
+                .child(desk_side("tail-desk-left"))
+                .child(div().w_full().max_w(width))
+                .child(desk_side("tail-desk-right"));
+
+            v_flex()
+                .flex_1()
+                .min_h_0()
+                .relative()
+                .child(crate::page::backdrop(width, cx))
+                .child(
+                    div()
+                        .id("entity-sheet-scroll")
+                        .debug_selector(|| "entity-sheet-scroll".into())
+                        .size_full()
+                        .overflow_y_scroll()
+                        .track_scroll(&self.scroll)
+                        .child(
+                            v_flex()
+                                .w_full()
+                                .min_h_full()
+                                .when(show_form, |this| {
+                                    this.child(tab_moves_focus(header))
+                                        .children(toggle)
+                                        .children(fields.map(tab_moves_focus))
+                                        .child(divider)
+                                })
+                                .child(prose_row)
+                                .child(prose_tail),
+                        )
+                        .vertical_scrollbar(&self.scroll),
+                )
+                .into_any_element()
+        };
+
         v_flex()
             .size_full()
             .key_context(CONTEXT)
             .on_action(cx.listener(Self::on_focus_fields))
             .on_action(cx.listener(Self::on_focus_prose))
             .children(toolbar)
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_h_0()
-                    .relative()
-                    .child(crate::page::backdrop(width, cx))
-                    .when(show_form, |this| {
-                        this.child(tab_moves_focus(header))
-                            .children(toggle)
-                            .children(fields.map(|f| tab_moves_focus(f).overflow_y_scrollbar()))
-                            .child(divider)
-                    })
-                    .child(div().flex_1().min_h_0().child(self.body.clone())),
-            )
+            .child(body_area)
     }
 }

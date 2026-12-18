@@ -92,6 +92,7 @@ impl Project {
                 updated.set_meta(meta)?;
                 write_atomic(&path, updated.to_text().as_bytes())?;
                 *entity = updated;
+                self.rebuild_events();
                 Ok(())
             }
             RecordRef::Event(id) => self.restamp::<Event>(id, fresh),
@@ -136,7 +137,6 @@ impl Project {
         }
         let entities = self.entities.iter().map(|(id, e)| (RecordRef::Entity(id.clone()), &e.meta().source_hashes));
         entities
-            .chain(of(&self.story.events, RecordRef::Event))
             .chain(of(&self.story.facts, RecordRef::Fact))
             .chain(of(&self.story.threads, RecordRef::Thread))
             .filter(|(_, hashes)| !hashes.is_empty())

@@ -24,7 +24,7 @@ type Seeds = Vec<Vec<u8>>;
 const SCENE: &str = sample!("manuscript/scenes/the-letter.html");
 const LONG_SCENE: &str = sample!("manuscript/scenes/untitled-scene.html");
 const ENTITY: &str = sample!("codex/main-characters/mara-voss.md");
-const EVENT: &str = sample!("codex/events/mara-arrives.toml");
+const EVENT: &str = "id = \"mara-arrives\"\ntitle = \"Mara arrives\"\ntime = { at = \"1182-01-14T18:00\" }\n";
 const FACT: &str = sample!("codex/facts/tobin-owes-the-guild.toml");
 const THREAD: &str = sample!("threads/smuggling-ring.toml");
 const CALENDAR: &str = sample!("codex/calendars/calder.toml");

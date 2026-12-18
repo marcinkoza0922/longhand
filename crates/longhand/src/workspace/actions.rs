@@ -53,7 +53,6 @@ actions!(
         OpenThreads,
         NewEvent,
         NewFact,
-        NewFactGroup,
         NewThread,
         NewCalendar,
         /// Restamp a stale record's sources: it has been checked against the scenes that changed.

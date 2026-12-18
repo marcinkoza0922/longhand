@@ -198,6 +198,9 @@ pub struct SceneEditor {
     /// When stacked inline inside a parent combined view:
     /// auto-sizes to its wrapped content height so the outer page scrolls.
     inline: bool,
+    /// Whether Up/Down at the first/last line in inline mode emit boundary
+    /// events instead of staying inside the editor (used by `ReadingView`).
+    inline_boundaries: bool,
     /// Last measured height in inline mode, to notify the parent when it grows.
     inline_height: f32,
     /// Focus mode (`focus`): the toolbar is hidden and text away from the
@@ -313,6 +316,7 @@ impl SceneEditor {
             diagnostics: diagnostics::DiagnosticLayer::default(),
             embedded: false,
             inline: false,
+            inline_boundaries: false,
             inline_height: 0.,
             focus_mode: false,
             dim,
@@ -327,12 +331,6 @@ impl SceneEditor {
         this.text_changed_inner(false, cx);
         this.sync_cursor_shape(cx);
         this
-    }
-
-    /// Embed inside another document view that owns the sheet backdrop and
-    /// top formatting toolbar.
-    pub fn set_embedded(&mut self, embedded: bool) {
-        self.embedded = embedded;
     }
 
     /// Placeholder text shown when the prose buffer is empty.

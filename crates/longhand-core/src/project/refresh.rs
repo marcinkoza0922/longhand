@@ -24,7 +24,7 @@ use std::time::{Duration, SystemTime};
 
 use super::Problem;
 use crate::note::NotePath;
-use crate::story::records::{Event, Fact, Thread};
+use crate::story::records::{Fact, Thread};
 use crate::{Error, Project, Slug};
 
 /// What [`Project::refresh`] found changed on disk. Each set holds ids that
@@ -46,7 +46,6 @@ pub struct ExternalChanges {
     pub calendars: BTreeSet<Slug>,
     pub events: BTreeSet<Slug>,
     pub facts: BTreeSet<Slug>,
-    pub fact_groups: BTreeSet<Slug>,
     pub threads: BTreeSet<Slug>,
     /// Findings, or the places of their passages.
     pub findings: BTreeSet<Slug>,
@@ -210,19 +209,29 @@ impl Project {
         let touched = self.refresh_scenes(&mut changes);
         self.refresh_annotation_files(&touched, &mut changes);
         let types = self.refresh_entity_types(&mut changes);
+        let prev_events = self.story.events.clone();
         if self.refresh_entities(&types, &mut changes) {
             self.rebuild_mentions();
+        }
+        self.rebuild_events();
+        for (id, ev) in &self.story.events {
+            if prev_events.get(id) != Some(ev) {
+                changes.events.insert(id.clone());
+            }
+        }
+        for id in prev_events.keys() {
+            if !self.story.events.contains_key(id) {
+                changes.events.insert(id.clone());
+            }
         }
         self.refresh_calendars(&mut changes);
         if !changes.calendars.is_empty() || self.manifest.timeline.calendar != default_calendar {
             self.rebuild_calendars();
         }
-        changes.events = self.refresh_records::<Event>();
         if self.refresh_predicates() {
             changes.facts.extend(self.story.facts.keys().cloned());
         }
         changes.facts.extend(self.refresh_records::<Fact>());
-        changes.fact_groups = self.refresh_fact_groups();
         changes.threads = self.refresh_records::<Thread>();
         self.refresh_world(&mut changes);
         self.refresh_findings(&mut changes);

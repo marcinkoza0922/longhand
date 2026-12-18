@@ -74,7 +74,7 @@ impl FactStructure {
 }
 
 /// One end of a [`FactSpan`]: when a fact becomes true or stops being true.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SpanAnchor {
     Start,

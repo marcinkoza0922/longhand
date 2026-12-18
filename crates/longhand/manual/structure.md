@@ -180,7 +180,7 @@ The binder lists, from the top:
 
 - **Project** contains the parts, chapters and scenes, in reading order, each with its word count;
 - **Unplaced scenes**, if there are any;
-- **Codex**: the types (Characters, Locations, …), each with its [subtypes](codex.md#subtypes) and entries, followed under a **World** divider by **Events**, **Facts** (with optional [Fact Groups](story.md#fact-groups)), and calendars. **Events** and **Facts** are always shown even when empty; see [The Codex](codex.md);
+- **Codex**: the types (Characters, Events, Locations, …), each with its [subtypes](codex.md#subtypes) and entries, followed under a **World** divider by **Timeline**, **Knowledge Matrix**, and calendars. **Timeline** and **Knowledge Matrix** are always shown even when empty; see [The Codex](codex.md);
 - **Editorial**: your style sheet, instructions, checks, rules and **Findings**;
 - **Notes**, under a line: your own notes and folders, which the story doesn't depend on; see [Notes](notes.md).
 
@@ -188,12 +188,12 @@ The Project and Codex headings and their icons have a [color each](appearance.md
 
 What an agent wrote from scenes that have changed since is marked "● stale", and a collapsed group says how many it holds. The **Findings** group says how many are open.
 
-Clicking any item in the binder — a scene, Codex entry, event, fact, calendar, note, research file or editorial page — opens it in the active pane (the pane you were focused on last). Selecting a scene, a Codex entry or a note with the arrow keys also previews it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens its schema in Project settings. Clicking the name of a chapter or a part opens it [to read as one page](planning.md#reading-a-chapter-or-the-whole-novel), and **Project** opens [the corkboard, the outline, threads or the whole novel](planning.md#the-project-document), whichever you used last. Clicking **Events** opens the timeline, **Facts** opens the knowledge matrix, and **Findings** (under **Editorial**) opens the findings view. A click on the chevron beside any group shows what is in it instead. Every other group expands wherever you click it.
+Clicking any item in the binder — a scene, Codex entry, event, fact, calendar, note, research file or editorial page — opens it in the active pane (the pane you were focused on last). Selecting a scene, a Codex entry or a note with the arrow keys also previews it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens its schema in Project settings. Clicking the name of a chapter or a part opens it [to read as one page](planning.md#reading-a-chapter-or-the-whole-novel), and **Project** opens [the corkboard, the outline, threads or the whole novel](planning.md#the-project-document), whichever you used last. Clicking **Timeline** opens the timeline, **Knowledge Matrix** opens the knowledge matrix, and **Findings** (under **Editorial**) opens the findings view. A click on the chevron beside any group shows what is in it instead. Every other group expands wherever you click it.
 
 ### Adding from the binder
 <!-- keywords: plus button, new, create, insert -->
 
-Point at a row that can hold something to see its **+**. A selected row that can hold something always shows it. Click **+** to add to that row, even if a different one is selected. A chapter gets a scene, a part gets a chapter and a character group gets a character. On Project, Facts, Notes and note folders you can choose what to add from a short menu.
+Point at a row that can hold something to see its **+**. A selected row that can hold something always shows it. Click **+** to add to that row, even if a different one is selected. A chapter gets a scene, a part gets a chapter, a character group gets a character, and **Events** gets a new event. On Project, Notes and note folders you can choose what to add from a short menu.
 
 On **Codex**, **+** opens [New entry…](codex.md#entries) directly. Pick a type, make one or choose **Calendar**.
 
@@ -207,7 +207,6 @@ Drag a row to move it. A line shows where it will go, or the row it will go into
 | A scene, also an unplaced one | Between two scenes, or onto a chapter to put it at the end |
 | A chapter or a part | Between others, or onto a part to put a chapter at its end, wherever [the levels](#levels) allow it. Everything in it comes along |
 | A Codex entry | Onto any type or [subtype](codex.md#subtypes) to change its type |
-| A fact | Onto a fact group to move it there, or onto **Facts** to ungroup it |
 | A note or a folder | Onto a folder, or onto **Notes** for the top |
 
 Rest on a collapsed row to open it, or near the top or bottom of the binder to scroll. `Escape` cancels. While the binder is filtered you can only drop things *onto* a row, because the rows between may be hidden.
@@ -218,7 +217,7 @@ Right-click a row for its commands. The menu leaves your current page in place. 
 
 - **Project** offers its top-level **New** items, **Edit structure…**, and links to **Corkboard**, **Outline**, **Threads** and **Read**.
 - A text file offers **Rename…**, **Move to…**, **Merge with next …**, **Edit … schema…** and **Delete…**.
-- **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**. A Codex type or subtype offers **New \<type\>…**, **Edit … schema…** and **Delete…**. An entry offers **Rename…**, **Change type…**, **Edit … schema…**, **Move to Notes…** and **Delete…**. **Events**, **Facts** and **Fact Groups** let you create, rename, move and delete events, facts and groups.
+- **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**. A Codex type or subtype offers **New \<type\>…**, **Edit … schema…** and **Delete…** (and **Events** also offers **Open timeline**). An entry offers **Rename…**, **Change type…**, **Edit … schema…**, **Move to Notes…** and **Delete…**. **Timeline** and **Knowledge Matrix** offer quick shortcuts to open their view or create an event or fact.
 - **Editorial** includes **Findings** (showing the open findings count).
 - The rows of **Notes** have [their own commands](notes.md#making-and-arranging-notes).
 

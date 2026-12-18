@@ -4,7 +4,7 @@ use super::super::StoryTarget;
 use crate::entity::{EntityMeta, EntityType, FieldKind};
 use crate::finding::Finding;
 use crate::scene::SceneMeta;
-use crate::story::records::{Change, CharacterStates, Event, Fact, RecordRef, SourceHashes, Thread};
+use crate::story::records::{Change, CharacterStates, Fact, RecordRef, SourceHashes, Thread};
 use crate::story::structured::{FactObject, SpanAnchor};
 use crate::story::time::TimeSpec;
 use crate::Slug;
@@ -45,7 +45,7 @@ fn retarget_time(spec: &mut Option<TimeSpec>, target: &StoryTarget, new: &Slug) 
         StoryTarget::Calendar(old) => retarget_option(&mut spec.calendar, old, new),
         StoryTarget::Event(old) => relatives.fold(false, |hit, r| retarget_option(&mut r.event, old, new) | hit),
         StoryTarget::Scene(old) => relatives.fold(false, |hit, r| retarget_option(&mut r.scene, old, new) | hit),
-        StoryTarget::Entity(_) | StoryTarget::Fact(_) | StoryTarget::FactGroup(_) | StoryTarget::Thread(_) => false,
+        StoryTarget::Entity(_) | StoryTarget::Fact(_) | StoryTarget::Thread(_) => false,
     }
 }
 
@@ -58,29 +58,6 @@ impl<T> Fields<T> {
             self.0.push(field.into());
         }
     }
-}
-
-pub(super) fn retarget_event(event: &mut Event, target: &StoryTarget, new: &Slug) -> Vec<&'static str> {
-    let mut fields = Fields(Vec::new());
-    match target {
-        StoryTarget::Scene(old) => {
-            fields.hit("depicted_in", retarget_slugs(&mut event.depicted_in, old, new));
-            fields.hit("time", retarget_time(&mut event.time, target, new));
-            fields.hit("source_hashes", retarget_hashes(&mut event.source_hashes, old, new));
-        }
-        StoryTarget::Entity(old) => {
-            fields.hit("participants", retarget_slugs(&mut event.participants, old, new));
-            fields.hit("location", retarget_option(&mut event.location, old, new));
-        }
-        StoryTarget::Event(old) => {
-            fields.hit("leads_to", retarget_slugs(&mut event.leads_to, old, new));
-            fields.hit("time", retarget_time(&mut event.time, target, new));
-        }
-        StoryTarget::Thread(old) => fields.hit("threads", retarget_slugs(&mut event.threads, old, new)),
-        StoryTarget::Calendar(_) => fields.hit("time", retarget_time(&mut event.time, target, new)),
-        StoryTarget::Fact(_) | StoryTarget::FactGroup(_) => {}
-    }
-    fields.0
 }
 
 pub(super) fn retarget_fact(fact: &mut Fact, target: &StoryTarget, new: &Slug) -> Vec<&'static str> {
@@ -97,7 +74,6 @@ pub(super) fn retarget_fact(fact: &mut Fact, target: &StoryTarget, new: &Slug) -
                 StoryTarget::Entity(_)
                 | StoryTarget::Event(_)
                 | StoryTarget::Fact(_)
-                | StoryTarget::FactGroup(_)
                 | StoryTarget::Thread(_)
                 | StoryTarget::Calendar(_) => false,
             },
@@ -106,7 +82,6 @@ pub(super) fn retarget_fact(fact: &mut Fact, target: &StoryTarget, new: &Slug) -
                 StoryTarget::Scene(_)
                 | StoryTarget::Entity(_)
                 | StoryTarget::Fact(_)
-                | StoryTarget::FactGroup(_)
                 | StoryTarget::Thread(_)
                 | StoryTarget::Calendar(_) => false,
             },
@@ -116,7 +91,6 @@ pub(super) fn retarget_fact(fact: &mut Fact, target: &StoryTarget, new: &Slug) -
                 | StoryTarget::Entity(_)
                 | StoryTarget::Event(_)
                 | StoryTarget::Fact(_)
-                | StoryTarget::FactGroup(_)
                 | StoryTarget::Thread(_) => false,
             },
         }
@@ -130,6 +104,9 @@ pub(super) fn retarget_fact(fact: &mut Fact, target: &StoryTarget, new: &Slug) -
                     | retarget_span_anchor(&mut valid.until, target, new);
                 fields.hit("valid", vh);
             }
+            if let Some(src) = &mut fact.field {
+                fields.hit("field", retarget_span_anchor(&mut src.change_from, target, new));
+            }
             fields.hit("source_hashes", retarget_hashes(&mut fact.source_hashes, old, new));
         }
         StoryTarget::Entity(old) => {
@@ -140,6 +117,9 @@ pub(super) fn retarget_fact(fact: &mut Fact, target: &StoryTarget, new: &Slug) -
                     sh |= retarget_slug(obj, old, new);
                 }
                 fields.hit("structure", sh);
+            }
+            if let Some(src) = &mut fact.field {
+                fields.hit("field", retarget_slug(&mut src.entity, old, new));
             }
             let mut who = false;
             for states in &mut fact.states {
@@ -168,9 +148,9 @@ pub(super) fn retarget_fact(fact: &mut Fact, target: &StoryTarget, new: &Slug) -
                     | retarget_span_anchor(&mut valid.until, target, new);
                 fields.hit("valid", vh);
             }
-        }
-        StoryTarget::FactGroup(old) => {
-            fields.hit("group", retarget_option(&mut fact.group, old, new));
+            if let Some(src) = &mut fact.field {
+                fields.hit("field", retarget_span_anchor(&mut src.change_from, target, new));
+            }
         }
         StoryTarget::Calendar(old) => {
             let hit = changes(&mut fact.states).fold(false, |hit, c| retarget_option(&mut c.calendar, old, new) | hit);
@@ -179,6 +159,9 @@ pub(super) fn retarget_fact(fact: &mut Fact, target: &StoryTarget, new: &Slug) -
                 let vh = retarget_span_anchor(&mut valid.from, target, new)
                     | retarget_span_anchor(&mut valid.until, target, new);
                 fields.hit("valid", vh);
+            }
+            if let Some(src) = &mut fact.field {
+                fields.hit("field", retarget_span_anchor(&mut src.change_from, target, new));
             }
         }
         StoryTarget::Fact(_) | StoryTarget::Thread(_) => {}
@@ -193,7 +176,6 @@ pub(super) fn retarget_thread(thread: &mut Thread, target: &StoryTarget, new: &S
         StoryTarget::Scene(old) => fields.hit("source_hashes", retarget_hashes(&mut thread.source_hashes, old, new)),
         StoryTarget::Entity(_)
         | StoryTarget::Fact(_)
-        | StoryTarget::FactGroup(_)
         | StoryTarget::Thread(_)
         | StoryTarget::Calendar(_) => {}
     }
@@ -207,7 +189,7 @@ pub(super) fn retarget_scene(meta: &mut SceneMeta, target: &StoryTarget, new: &S
         StoryTarget::Event(_) | StoryTarget::Scene(_) | StoryTarget::Calendar(_) => {
             fields.hit("time", retarget_time(&mut meta.time, target, new));
         }
-        StoryTarget::Entity(_) | StoryTarget::Fact(_) | StoryTarget::FactGroup(_) => {}
+        StoryTarget::Entity(_) | StoryTarget::Fact(_) => {}
     }
     fields.0
 }
@@ -221,7 +203,7 @@ pub(super) fn retarget_finding(finding: &mut Finding, target: &StoryTarget, new:
             fields.hit("passages", hit);
             return fields.0;
         }
-        StoryTarget::Calendar(_) | StoryTarget::FactGroup(_) => return fields.0,
+        StoryTarget::Calendar(_) => return fields.0,
         StoryTarget::Entity(old) => (old, RecordRef::Entity),
         StoryTarget::Event(old) => (old, RecordRef::Event),
         StoryTarget::Fact(old) => (old, RecordRef::Fact),
@@ -237,7 +219,7 @@ pub(super) fn retarget_finding(finding: &mut Finding, target: &StoryTarget, new:
     fields.0
 }
 
-/// An entity's `source_hashes`, `date` field calendars, and timed `changes`.
+/// An entity's `source_hashes`, `date` field calendars, `time` fields, and timed `changes`.
 pub(super) fn retarget_entity(
     meta: &mut EntityMeta,
     ty: Option<&EntityType>,
@@ -245,6 +227,20 @@ pub(super) fn retarget_entity(
     new: &Slug,
 ) -> Vec<String> {
     let mut fields = Fields(Vec::new());
+    for field in ty.into_iter().flat_map(|t| &t.fields).filter(|f| f.kind == FieldKind::Time) {
+        if let Some(val) = meta.extra.get_mut(&field.key)
+            && let Ok(mut spec) = serde_json::from_value::<TimeSpec>(val.clone())
+        {
+            let mut opt = Some(spec);
+            if retarget_time(&mut opt, target, new) {
+                spec = opt.expect("was Some");
+                if let Ok(updated) = serde_json::to_value(spec) {
+                    *val = updated;
+                    fields.hit(field.key.clone(), true);
+                }
+            }
+        }
+    }
     let (old_cal, old_ev, old_sc) = match target {
         StoryTarget::Scene(old) => {
             fields.hit("source_hashes", retarget_hashes(&mut meta.source_hashes, old, new));
@@ -266,8 +262,18 @@ pub(super) fn retarget_entity(
             }
             (Some(old), None, None)
         }
-        StoryTarget::Event(old) => (None, Some(old), None),
-        StoryTarget::Entity(_) | StoryTarget::Fact(_) | StoryTarget::FactGroup(_) | StoryTarget::Thread(_) => {
+        StoryTarget::Event(old) => {
+            for field in ty.into_iter().flat_map(|t| &t.fields).filter(|f| f.kind == FieldKind::Ref) {
+                if let Some(value) = meta.extra.get_mut(&field.key)
+                    && crate::entity::changes::value_mentions_id(value, old)
+                {
+                    *value = crate::project::entities::retarget_value(value.take(), old, new);
+                    fields.hit(field.key.clone(), true);
+                }
+            }
+            (None, Some(old), None)
+        }
+        StoryTarget::Entity(_) | StoryTarget::Fact(_) | StoryTarget::Thread(_) => {
             (None, None, None)
         }
     };

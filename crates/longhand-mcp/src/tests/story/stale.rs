@@ -28,7 +28,7 @@ fn the_staleness_loop() {
     let marked = h.ok("upsert_event", json!({ "id": "mara-arrives", "sources": ["untitled-scene"] }));
     assert!(
         marked.starts_with(
-            "Updated the sources of event `mara-arrives` (codex/events/mara-arrives.toml); nothing else changed."
+            "Updated the sources of event `mara-arrives` (codex/events/mara-arrives.md); nothing else changed."
         ),
         "{marked}"
     );
@@ -46,9 +46,9 @@ fn the_staleness_loop() {
     // The writer's record takes new sources directly, keeping its provenance.
     let human = h.ok("upsert_event", json!({ "id": "the-audience-held", "sources": ["the-audience"] }));
     assert!(human.starts_with("Updated the sources of event `the-audience-held`"), "{human}");
-    let text = file(&h, "codex/events/the-audience-held.toml");
+    let text = file(&h, "codex/events/the-audience-held.md");
     assert!(
-        text.contains("provenance = \"confirmed\"") && text.contains("source_hashes = { the-audience = \"b3:"),
+        text.contains("provenance: confirmed") && text.contains("source_hashes:") && text.contains("the-audience: b3:"),
         "{text}"
     );
     assert!(h.ok("list_proposals", json!({})).contains("no open proposals"));
@@ -149,12 +149,9 @@ fn story_writes_are_committed() {
         )),
         "{message}"
     );
-    assert!(head_file(&h.root, "codex/events/the-kestrel-sails.toml").is_some());
+    assert!(head_file(&h.root, "codex/events/the-kestrel-sails.md").is_some());
     assert!(head_file(&h.root, &format!("proposals/{id}.toml")).is_some());
     assert!(head_file(&h.root, "threads/smuggling-ring.toml").unwrap().contains("kind = \"main\""));
-    assert!(
-        head_file(&h.root, "codex/events/mara-arrives.toml")
-            .unwrap()
-            .contains("source_hashes = { untitled-scene = \"b3:")
-    );
+    let mara_arrives = head_file(&h.root, "codex/events/mara-arrives.md").unwrap();
+    assert!(mara_arrives.contains("source_hashes:") && mara_arrives.contains("untitled-scene: b3:"));
 }

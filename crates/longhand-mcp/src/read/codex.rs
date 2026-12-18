@@ -271,6 +271,7 @@ pub fn describe_field(field: &FieldDef) -> String {
         }
         FieldKind::List => out.push_str(": a list of strings"),
         FieldKind::Date => out.push_str(": a string such as \"1182-03-14\""),
+        FieldKind::Time => out.push_str(": a story time such as {\"at\": \"1182-03-14\"}"),
         FieldKind::Number => {
             out.push_str(": a number");
             if let Some(min) = field.min {
@@ -286,6 +287,9 @@ pub fn describe_field(field: &FieldDef) -> String {
                 write!(out, " at level {level}").ok();
             }
             out.push_str(if field.multiple { ": a list of ids" } else { ": one id" });
+        }
+        FieldKind::Thread => {
+            out.push_str(if field.multiple { ": a list of thread ids" } else { ": one thread id" });
         }
         FieldKind::Facts => out.push_str(": facts about this entry (stored in codex/facts/)"),
         FieldKind::Knowledge => out.push_str(": what this entry knows over time (stored in codex/facts/)"),

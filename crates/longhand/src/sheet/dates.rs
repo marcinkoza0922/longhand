@@ -83,8 +83,31 @@ impl EntitySheet {
         }
     }
 
-    /// A date field's date, if what it says is one.
+    /// Parse a `FieldKind::Time` value (story time: exact date, range, or relative).
+    pub(super) fn read_time(&self, ix: usize, text: &str) -> Result<Option<Value>, String> {
+        let trimmed = text.trim();
+        if trimmed.is_empty() {
+            return Ok(None);
+        }
+        let existing = self
+            .fields
+            .get(ix)
+            .and_then(|f| fields::get(&self.meta, &f.def.key))
+            .and_then(|v| serde_json::from_value::<TimeSpec>(v).ok());
+        let is_scene = |id: &str| self.story.scenes.iter().any(|(s, _)| s == id);
+        let mut spec = crate::story::time_text::parse(trimmed, &self.cards.calendars, is_scene)?;
+        if let Some(prev) = existing {
+            spec.extra = prev.extra;
+        }
+        serde_json::to_value(spec).map(Some).map_err(|e| e.to_string())
+    }
+
+    /// A date or time field's spec, if present.
     fn date_in(&self, field: &Field) -> Option<TimeSpec> {
+        if field.def.kind == FieldKind::Time {
+            let value = fields::get(&self.meta, &field.def.key)?;
+            return serde_json::from_value::<TimeSpec>(value).ok();
+        }
         let text = fields::date_text(&fields::get(&self.meta, &field.def.key)?);
         Date::parse(&text).ok()?;
         let calendar = calendar(field.date_base.as_ref());
@@ -94,14 +117,20 @@ impl EntitySheet {
     /// The date in a field as the app shows it, unless the field has it in
     /// those words, and whether it is one: the calendar may not have it.
     pub(super) fn date_shown(&self, field: &Field, cx: &App) -> Option<Result<String, String>> {
-        let (FieldKind::Date, Control::Line(input)) = (field.def.kind, &field.control) else { return None };
+        let Control::Line(input) = &field.control else { return None };
+        if !matches!(field.def.kind, FieldKind::Date | FieldKind::Time) {
+            return None;
+        }
         let date = self.date_in(field)?;
         let calendars = &self.cards.calendars;
+        if date.reference().is_some() {
+            return None;
+        }
         let shown = date.resolve(calendars, None).map(|span| calendars.format(&span, date.calendar.as_ref()));
         Some(shown).filter(|shown| shown.as_deref() != Ok(input.read(cx).value().trim()))
     }
 
-    /// A date field's name and date (or chosen calendar), for the panel.
+    /// A date or story-time field's name, spec, and whether it supports full story time.
     pub fn date_field(&self, ix: usize) -> Option<(String, Option<TimeSpec>)> {
         let field = self.fields.get(ix)?;
         let time = self.date_in(field).or_else(|| {
@@ -111,8 +140,20 @@ impl EntitySheet {
         Some((field.def.label(), time))
     }
 
-    /// Put a date in a field, as if it was typed there.
+    pub fn is_time_field(&self, ix: usize) -> bool {
+        self.fields.get(ix).is_some_and(|f| f.def.kind == FieldKind::Time)
+    }
+
+    /// Put a date or story time in a field, as if it was typed there.
     pub fn set_date(&mut self, ix: usize, time: &TimeSpec, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_time_field(ix) {
+            let Some(field) = self.fields.get(ix) else { return };
+            let Control::Line(input) = &field.control else { return };
+            let is_scene = |id: &str| self.story.scenes.iter().any(|(s, _)| s == id);
+            let (input, text) = (input.clone(), crate::story::time_text::format(time, is_scene));
+            input.update(cx, |input, cx| input.replace_all(text, window, cx));
+            return;
+        }
         let default_id = self.cards.calendars.default_id().clone();
         let (Some(field), Some(at)) = (self.fields.get_mut(ix), &time.at) else { return };
         field.date_base = with_calendar(field.date_base.take(), time.calendar.as_ref());

@@ -31,7 +31,7 @@ fn create_entity_type() {
     assert_eq!(keys, vec![("aliases", FieldKind::List), ("summary", FieldKind::Longtext)]);
     assert!(project.root().join("codex/ships").is_dir());
     let names: Vec<_> = project.entity_type_children(None).into_iter().map(|(_, t)| t.name.as_str()).collect();
-    assert_eq!(names, vec!["Character", "Concept", "Faction", "Institution", "Item", "Location", "Polity", "Ship", "Species", "Vehicle"]);
+    assert_eq!(names, vec!["Character", "Concept", "Event", "Faction", "Institution", "Item", "Location", "Polity", "Ship", "Species", "Vehicle"]);
 
     // Duplicate sibling name at top level is refused.
     assert!(project.create_entity_type("Ship").unwrap_err().to_string().contains("already exists"));
@@ -133,7 +133,7 @@ fn save_entity_type_validates() {
     assert_eq!(people_id, slug("people"));
     assert_eq!(project.entity_type(&people_id).unwrap().name, "People");
     let names: Vec<_> = project.entity_type_children(None).into_iter().map(|(_, t)| t.name.as_str()).collect();
-    assert_eq!(names, vec!["Concept", "Faction", "Institution", "Item", "Location", "People", "Polity", "Species", "Vehicle"]);
+    assert_eq!(names, vec!["Concept", "Event", "Faction", "Institution", "Item", "Location", "People", "Polity", "Species", "Vehicle"]);
 }
 
 #[test]
@@ -443,6 +443,7 @@ fn deleting_codex_types_can_reassign_move_to_notes_or_delete_all_defaults() {
     p.delete_entity_type_with(&slug("species"), DeleteTypeEntries::Forbid).unwrap();
     p.delete_entity_type_with(&slug("vehicle"), DeleteTypeEntries::Forbid).unwrap();
     p.delete_entity_type_with(&slug("concept"), DeleteTypeEntries::Forbid).unwrap();
+    p.delete_entity_type_with(&slug("event"), DeleteTypeEntries::Forbid).unwrap();
     let reopened = Project::open(p.root()).unwrap();
     assert_eq!(reopened.entity_types().count(), 0);
 }

@@ -10,7 +10,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::binder::StoryView;
-use crate::workspace::{NewEvent, NewFact, NewFactGroup, NewFinding, NewScene, NewThread};
+use crate::workspace::{NewEvent, NewFact, NewFinding, NewScene, NewThread};
 
 /// The colors chips are drawn in.
 #[derive(Clone, Copy)]
@@ -87,7 +87,6 @@ fn makes(view: StoryView) -> Vec<(&'static str, Box<dyn Action>)> {
         StoryView::Timeline => vec![("New event…", Box::new(NewEvent)), ("New scene", Box::new(NewScene))],
         StoryView::Knowledge => vec![
             ("New fact…", Box::new(NewFact)),
-            ("New fact group…", Box::new(NewFactGroup)),
             ("New event…", Box::new(NewEvent)),
         ],
         StoryView::Findings => vec![("New finding…", Box::new(NewFinding))],

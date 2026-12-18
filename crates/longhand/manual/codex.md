@@ -2,40 +2,46 @@
 <!-- keywords: story bible, series bible, wiki, worldbuilding, encyclopedia, entity, entities -->
 
 The Codex holds what you know about your story's world: its characters,
-places, objects, groups and ideas. Each **entry** has a form of fields at
-the top, and free notes below it in the same editor you write scenes in.
+places, events, objects, groups and ideas. Each **entry** scrolls as a single
+document: its fields at the top, followed directly by free notes in the same
+editor you write scenes in.
 
 Entries are listed in the binder under **Codex**, by type and
-[subtype](#subtypes). Under a **World** divider below your types sit
-**Events**, **Facts** (which mirrors your Codex types, subtypes, and entries
-for entry-specific facts and [Fact Groups](story.md#fact-groups)), and
-your [calendars](story.md#calendars). **Events** and **Facts** are always
-visible under **Codex**, even when empty. Longhand finds the entries' names in
-your prose and links them, so a character is never more than a key away from a
-scene that mentions them.
+[subtype](#subtypes) — including **Events** in story order. Under a **World**
+divider below your types sit **Timeline**, **Knowledge Matrix**, and your
+[calendars](story.md#calendars). **Timeline** and **Knowledge Matrix** are
+always visible under **Codex**, even when empty. Longhand finds the entries'
+names in your prose and links them, so a character is never more than a key
+away from a scene that mentions them.
 
 ## Types
 <!-- keywords: entity types, categories, character template, custom fields, kinds -->
 
 Every entry has a type, and the type decides which fields it has. A new
-novel comes with six:
+novel comes with these built-in types (Characters, Events and Locations are
+listed immediately; the rest appear once you add an entry):
 
 | Type | Fields |
 |---|---|
 | Character | first name, last name, aliases, role, born, summary, Relationships, Likes & dislikes, Places & affiliations, Other facts, Knowledge |
-| Location | aliases, within (the larger location it is part of), summary, Residents & places, Other facts |
+| Event | aliases, When (story time), Location, Participants, Leads to, Depicted in, Threads, summary, Facts |
+| Location | aliases, type, climate, sovereignty, coordinates, summary, Geography & borders, Polity & rule, Residents & places, Other facts |
 | Institution | aliases, kind (school, university, company, government, guild, hospital, religious, military, other), summary, People & places, Relationships, Other facts |
 | Item | aliases, summary, Ownership, Other facts |
 | Faction | aliases, summary, Members & leaders, Relationships, Other facts |
-| Concept | aliases, kind (theme, motif, magic, technology, custom, other), summary |
+| Polity | aliases, kind, summary, Polity & rule, Relationships, Other facts |
+| Species | aliases, summary, Other facts |
+| Vehicle | aliases, mode, speed, summary, Ownership, Other facts |
+| Concept | aliases, kind (theme, motif, magic, technology, custom, other), summary, Other facts |
 
 You can change these and add your own: a ship, a spell, a family.
 
 ### Types with no entries
 <!-- keywords: empty types, hidden types, where are items, factions, concepts, missing type -->
 
-Until a novel has institutions, items, factions or concepts, the binder doesn't list those
-types; Characters and Locations, and the types you made, are always there.
+Until a novel has institutions, items, factions, polities, species, vehicles or
+concepts, the binder doesn't list those types; Characters, Events and Locations,
+and the types you made, are always there.
 Click **+** on **Codex** or right-click it and choose **New entry…**.
 Search all types (shown with their icons, parent types always above their
 subtypes), including hidden ones. Making the first entry brings its type into
@@ -86,7 +92,7 @@ For the type itself, open **Type details…** to edit it in a modal dialog and f
   on the same level cannot share a name.
 - **Plural**: the folder under `codex/` that holds its entries
   (`characters`). Lowercase letters, digits and dashes. Changing it renames
-  the folder. `types`, `calendars`, `events` and `facts` are folders of the
+  the folder. `types`, `calendars` and `facts` are folders of the
   Codex's own and can't be used.
 - **Icon** appears beside the type in the binder. Click it to browse the
   icon grid or search for a name like `sailboat`. Click an icon or press
@@ -107,16 +113,27 @@ The kinds of field:
 | Scene reference | a scene | **Multiple** |
 | Section reference | a chapter, part or other section | optional level and **Multiple** |
 | Date | one line: a date such as `2 March 1158` or `1158-03-02`, or chosen with [the button beside it](story.md#choosing-a-date) | |
-| Facts | live list of [facts](story.md#events-facts-and-threads) about this entry — either a viewpoint-projected structured section (**Relationships**, **Likes & dislikes**, **Places & affiliations**) with inline **Add…** / **Detailed…**, or **Other facts** (`Link fact…`, `New fact…`, `New fact group…`) | Codex types only; optional Category |
-| Knowledge | what this entry knows over time across facts and fact groups, color-coded by completeness (self-known structured facts stay out unless tracked as a secret) | Codex types only (at most one per type) |
+| Story time | exact date, range, or relative time (`after the-wedding + 2d`), with the full [date & time panel](story.md#choosing-a-date) | Codex types only |
+| Thread reference | plot thread chips, picked or created inline | Codex types only; **Multiple** |
+| Facts | live list of [facts](story.md#events-facts-and-threads) about this entry — either a viewpoint-projected structured section (**Relationships**, **Likes & dislikes**, **Places & affiliations**) with inline **Add…** / **Detailed…**, or **Other facts** (`Link fact…`, `New fact…`) | Codex types only; optional Category |
+| Knowledge | what this entry knows over time across tracked facts and lazily promoted Codex fields (self-known structured facts stay out unless tracked as a secret) | Codex types only (at most one per type) |
+
+Every canonical Codex field (anything not marked **Author metadata** in the
+field editor — fields such as **Role**, **Summary**, **Depicted in**, and
+**Threads** are author metadata by default) can be tracked directly as a fact:
+click the **eye** icon beside **Name**, any populated canonical field, or any
+timed field change to lazily promote it into a tracked fact and note who knows
+it when. Editing the entry later keeps that fact's statement in sync
+automatically.
 
 **Facts** and **Knowledge** fields do not duplicate data into the entry's
 frontmatter: they project directly from the shared knowledge base in
 `codex/facts/`, and both follow the entry's **View as of…** preview point.
-Structured facts appear automatically on both sides of a link (for example,
-adding *Works at Harbour Watch* on a character also shows them under **People &
-places** on that institution), while appearing as third-person statements
-elsewhere (such as another character's **Knowledge** picker).
+Structured facts and multi-subject facts appear automatically on every entry
+they are about (for example, adding *Works at Harbour Watch* on a character also
+shows them under **People & places** on that institution), while appearing as
+third-person statements elsewhere (such as another character's **Knowledge**
+picker).
 
 A **Codex reference** with **Multiple** holds several entries, as a faction's
 members do. The key `aliases` always takes a list. Its values are other names the
@@ -309,7 +326,9 @@ the binder:
 - **Delete…** ({workspace::DeleteItem}, or **Delete type…** in **Project settings › Schemas**) asks first and commits a snapshot
   before deleting, so anything removed can be restored from the project's history.
   When deleting an entry, references to it are left in place and point nowhere;
-  the dialog says how many there are. Any Codex type — including the defaults —
+  the dialog says how many there are, and if any tracked facts are solely about
+  that entry, lets you delete them or leave them unlinked in the Knowledge
+  Matrix. Any Codex type — including the defaults —
   can be deleted even when it has entries: choose whether to reassign its entries
   to another type, move them to Notes, or delete them with the type.
 

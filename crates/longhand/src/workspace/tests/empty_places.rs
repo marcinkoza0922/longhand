@@ -33,7 +33,7 @@ fn answer(text: &str, cx: &mut VisualTestContext) {
 #[gpui::test]
 fn an_empty_view_makes_its_first_record(cx: &mut TestAppContext) {
     for (target, button, name, made) in [
-        (BinderRef::View(StoryView::Timeline), "empty-workspace::NewEvent", "Arrival", "event:arrival"),
+        (BinderRef::View(StoryView::Timeline), "empty-workspace::NewEvent", "Arrival", "entity:arrival"),
         (
             BinderRef::View(StoryView::Knowledge),
             "empty-workspace::NewFact",

@@ -1,11 +1,10 @@
 # Knowledge (who knows what, when)
 
 One file per atomic **fact** in `codex/facts/<slug>.toml`, with optional
-**Fact Groups** in `codex/facts/groups/<slug>.toml` and optional project-defined
-predicates in `codex/predicates.toml`. Each fact belongs to at most one group
-(`group = "<group-slug>"`), can list the Codex entries it is about
-(`subjects = [...]`), can carry a **structured Subject–Predicate–Target form**
-(`[structure]`) and optional **validity span** (`[valid]`), and records how
+project-defined predicates in `codex/predicates.toml`. Each fact is about one
+or more Codex entries (`subjects = [...]`), can carry either a **structured
+Subject–Predicate–Target form** (`[structure]`) or a **Codex field link**
+(`[field]`) plus an optional **validity span** (`[valid]`), and records how
 every character's relationship to that fact changes over the story.
 
 ```toml
@@ -13,7 +12,6 @@ every character's relationship to that fact changes over the story.
 id = "admiral-is-maras-father"
 statement = "Admiral Hale is Mara's father."
 truth = true
-group = "maras-parentage"
 subjects = ["admiral-hale", "mara-voss"]
 provenance = "agent"
 
@@ -83,7 +81,34 @@ each `"start"`, `{ scene = "..." }`, `{ event = "..." }`, or
 earlier and later facts stays independent, and Codex sheets' **View as of…**
 scrubber filters structured sections to facts active at that story point.
 
-## Knowledge states and Fact Groups
+## Codex fields as facts (lazy promotion)
+
+Every canonical Codex field value (anything whose type field does not set
+`metadata = true` — excluding authorial notes such as `role`, `summary`,
+`depicted_in`, and `threads`, plus `name`, `aliases`, and each time-spanned
+field change) represents an in-world fact. Longhand does not clutter
+`codex/facts/` with a file for every field up front; instead, a canonical field
+value is **lazily promoted** into a tracked `Fact` file on demand — via the
+eye icon beside the field on a Codex sheet, by choosing the field in a
+character's Knowledge picker, or from **Track field…** in the Knowledge Matrix.
+
+```toml
+# codex/facts/mara-voss-born.toml
+id = "mara-voss-born"
+statement = "Mara Voss's Born is 2 November 1158."
+subjects = ["mara-voss"]
+
+[field]
+entity = "mara-voss"
+key = "born"
+# change_from = { event = "the-wedding" }  # optional: links a specific timed change
+# custom_statement = false                 # auto-syncs statement when the sheet is edited
+```
+
+When the owning Codex entry is edited or renamed, Longhand automatically
+synchronizes the linked fact's `statement`, `subjects`, and `valid` span.
+
+## Knowledge states
 
 States: `unaware`, `suspects`, `knows`, `believes_false`, `forgot`.
 
@@ -91,17 +116,10 @@ A change can be anchored to the start (`from = "start"`), a scene (reading
 order), an event (story time), or a calendar date (`at_date`, optional
 `calendar`). Codex `Facts` (categorized or uncategorized) and `Knowledge`
 fields project directly over this canonical store without duplicating fact data
-into entity frontmatter.
+into entity frontmatter. Multi-subject facts appear automatically on every
+subject entry's sheet.
 
-Fact Groups roll up atomic member facts per character into color + icon + label
-completeness states: Green (`Full`), Yellow (`Incomplete`), Orange (`Mixed`),
-Red (`Wrong`), plus `Forgot` and `Unaware`. Every state has a **color plus an
-icon**; color is never the only signal.
-
-A Fact Group can set an optional `subject = "<entity-id>"` when created for a
-specific Codex entry. In the binder, **Facts** live-mirrors the Codex
-`Type › Subtype › Entry` hierarchy (hiding empty folders and following renames
-or type changes automatically): each fact appears under its primary Codex entry
-(`structure.subject`, falling back to the first live entry in `subjects`), each
-Fact Group appears under its `subject` (or its members' unanimous primary
-entry), and world-level or cross-entity items stay directly under **Facts**.
+In the binder, **Knowledge Matrix** is a single visualizer row under
+**Codex › World** rather than a separate mirrored tree of fact files. Facts
+whose subjects have all been removed remain visible in the Knowledge Matrix
+marked **Unlinked** so knowledge histories are never silently lost.

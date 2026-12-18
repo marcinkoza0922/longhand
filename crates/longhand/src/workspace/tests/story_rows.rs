@@ -31,7 +31,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, Entity<Workspace>, &mut
     drop(project);
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     workspace.update(cx, |ws, cx| {
-        for row in [event("one"), BinderRef::Fact(slug("fact-one")), BinderRef::View(StoryView::Findings)] {
+        for row in [event("one"), BinderRef::View(StoryView::Knowledge), BinderRef::View(StoryView::Findings)] {
             ws.select_in_binder(&row, cx);
         }
         ws.select_in_binder(&binder::MANUSCRIPT, cx);
@@ -42,7 +42,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, Entity<Workspace>, &mut
 }
 
 fn event(n: &str) -> BinderRef {
-    BinderRef::Event(slug(&format!("event-{n}")))
+    BinderRef::Entity(slug(&format!("event-{n}")))
 }
 
 /// Click a row's name, `count` times in a row.
@@ -72,42 +72,41 @@ fn selected(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> (Optio
 #[gpui::test]
 fn a_group_opens_its_view(cx: &mut TestAppContext) {
     let (_dir, workspace, cx) = setup(cx);
-    for (group, view) in [
-        (binder::EVENTS, StoryView::Timeline),
-        (binder::FACTS, StoryView::Knowledge),
+    for (row, view) in [
+        (BinderRef::View(StoryView::Timeline), StoryView::Timeline),
+        (BinderRef::View(StoryView::Knowledge), StoryView::Knowledge),
         (BinderRef::View(StoryView::Findings), StoryView::Findings),
     ] {
-        click(&group, 1, cx);
-        assert_eq!(open_target(&workspace, cx), Some(BinderRef::View(view)), "{group:?}");
-        assert_eq!(selected(&workspace, cx).0, Some(group.id().to_string()), "the row clicked stays selected");
+        click(&row, 1, cx);
+        assert_eq!(open_target(&workspace, cx), Some(BinderRef::View(view)), "{row:?}");
+        assert_eq!(selected(&workspace, cx).0, Some(row.id().to_string()), "the row clicked stays selected");
     }
     // With the keyboard too.
-    workspace.update(cx, |ws, cx| ws.select_in_binder(&binder::FACTS, cx));
+    workspace.update(cx, |ws, cx| ws.select_in_binder(&BinderRef::View(StoryView::Knowledge), cx));
     cx.simulate_keystrokes("ctrl-1 enter");
     cx.run_until_parked();
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::View(StoryView::Knowledge)));
 }
 
 #[gpui::test]
-fn clicking_a_record_opens_its_sheet(cx: &mut TestAppContext) {
+fn clicking_an_event_opens_its_codex_sheet(cx: &mut TestAppContext) {
     let (_dir, workspace, cx) = setup(cx);
-    for row in [event("two"), BinderRef::Fact(slug("fact-two"))] {
-        click(&row, 1, cx);
-        assert_eq!(open_target(&workspace, cx), Some(row));
-    }
+    let row = event("two");
+    click(&row, 1, cx);
+    assert_eq!(open_target(&workspace, cx), Some(row));
 }
 
 #[gpui::test]
 fn the_binder_follows_the_selection_in_the_view(cx: &mut TestAppContext) {
     let (_dir, workspace, cx) = setup(cx);
-    click(&binder::FACTS, 1, cx);
+    click(&BinderRef::View(StoryView::Knowledge), 1, cx);
     cx.simulate_keystrokes("down");
     cx.run_until_parked();
     let two = BinderRef::Fact(slug("fact-two"));
-    assert_eq!(selected(&workspace, cx), (Some(two.id().to_string()), Some(two)));
+    assert_eq!(selected(&workspace, cx).1, Some(two));
 
     // A scene in the timeline isn't opened by it.
-    click(&binder::EVENTS, 1, cx);
+    click(&BinderRef::View(StoryView::Timeline), 1, cx);
     cx.simulate_keystrokes("home");
     cx.run_until_parked();
     cx.simulate_keystrokes("end");

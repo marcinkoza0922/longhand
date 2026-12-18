@@ -39,17 +39,17 @@ fn project(dir: &tempfile::TempDir) -> Project {
         "name = \"Calder\"\nepoch_label = \"AC\"\n[[month]]\nname = \"Thaw\"\ndays = 100\n[[month]]\nname = \"Frost\"\ndays = 265\n",
     );
     write(
-        "codex/events/the-wedding.toml",
-        "id = \"the-wedding\"\ntitle = \"The wedding\"\ntime = { at = \"1181-09-01\", mood = \"grim\" }\n\
-         participants = [\"mara-voss\"]\nthreads = [\"the-inheritance\"]\nprovenance = \"agent\"\n\
-         source_hashes = { untitled-scene = \"b3:0000000000000000\" }\nweather = \"rain\"\n",
+        "codex/events/the-wedding.md",
+        "---\nid: the-wedding\ntype: event\nname: The wedding\ntime: { at: \"1181-09-01\", mood: grim }\n\
+         participants: [mara-voss]\nthreads: [the-inheritance]\nprovenance: agent\n\
+         source_hashes: { untitled-scene: \"b3:0000000000000000\" }\nweather: rain\n---\n",
     );
     write(
-        "codex/events/the-letter.toml",
-        "id = \"the-letter\"\ntitle = \"The letter\"\ntime = { after = { event = \"the-wedding\", offset = \"2d\" } }\n\
-         threads = [\"the-inheritance\"]\n",
+        "codex/events/the-letter.md",
+        "---\nid: the-letter\ntype: event\nname: The letter\ntime: { after: { event: the-wedding, offset: 2d } }\n\
+         threads: [the-inheritance]\n---\n",
     );
-    write("codex/events/tobin-leaves.toml", "id = \"tobin-leaves\"\ntitle = \"Tobin leaves\"\n");
+    write("codex/events/tobin-leaves.md", "---\nid: tobin-leaves\ntype: event\nname: Tobin leaves\n---\n");
     write(
         "threads/the-inheritance.toml",
         "id = \"the-inheritance\"\ntitle = \"The Inheritance\"\nkind = \"main\"\ncolor = \"thread-1\"\n\

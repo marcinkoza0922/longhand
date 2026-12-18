@@ -1,6 +1,7 @@
 //! The knowledge matrix's header, with its scrubber: the view dropdown, the
 //! order, the step arrows, the current scene or event, and a tick per step.
 
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -9,7 +10,7 @@ use longhand_core::story::knowledge::Order;
 
 use super::model::StepKind;
 use super::view_state::order_key;
-use super::{Colors, KnowledgeView, StepForward, StepBack, SwitchOrder};
+use super::{Colors, KnowledgeView, StepBack, StepForward, StoryEvent, SwitchOrder};
 use crate::binder::StoryView;
 use crate::view_switcher::view_title;
 use crate::story::toolbar::{Controls, header, new_button};
@@ -96,6 +97,16 @@ impl KnowledgeView {
             .border_b_0()
             .child(view_title(StoryView::Knowledge))
             .child(new_button(StoryView::Knowledge, &self.focus, cx))
+            .child(
+                Button::new("knowledge-track-field")
+                    .debug_selector(|| "knowledge-track-field".into())
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Eye)
+                    .label("Track field…")
+                    .tooltip("Track who knows a canonical Codex field value")
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(StoryEvent::PromoteFieldFact))),
+            )
             .child(
                 h_flex()
                     .flex_none()

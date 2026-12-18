@@ -73,9 +73,6 @@ impl Workspace {
             | BinderRef::Calendar(_)
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
-            | BinderRef::FactGroup(_)
-            | BinderRef::FactType(_)
-            | BinderRef::FactEntity(_)
             | BinderRef::Thread(_)
             | BinderRef::Editorial(_) | BinderRef::Manual
             | BinderRef::Settings
@@ -235,8 +232,7 @@ impl Workspace {
             }
             BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
             | BinderRef::Entity(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_)
-            | BinderRef::Calendar(_) | BinderRef::FactGroup(_) | BinderRef::FactType(_) | BinderRef::FactEntity(_)
-            | BinderRef::Editorial(_) | BinderRef::Manual
+            | BinderRef::Calendar(_) | BinderRef::Editorial(_) | BinderRef::Manual
             | BinderRef::Settings | BinderRef::Import | BinderRef::Note(_) | BinderRef::Research(_)
             | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => return None,
         };
@@ -282,9 +278,6 @@ impl Workspace {
                 let (item, kind, field) = match reference {
                     StoryReference::Event { event, field } => (BinderRef::Event(event), "event", field.to_owned()),
                     StoryReference::Fact { fact, field } => (BinderRef::Fact(fact), "fact", field.to_owned()),
-                    StoryReference::FactGroup { group, field } => {
-                        (BinderRef::FactGroup(group), "fact group", field.to_owned())
-                    }
                     StoryReference::Thread { thread, field } => (BinderRef::Thread(thread), "thread", field.to_owned()),
                     StoryReference::Finding { finding, field } => (BinderRef::Finding(finding), "finding", field.to_owned()),
                     StoryReference::Scene { scene, field } => (BinderRef::Scene(scene), "scene", field.to_owned()),
@@ -321,7 +314,6 @@ pub(super) fn record_ref(item: &BinderRef) -> Option<RecordRef> {
         BinderRef::Thread(id) => RecordRef::Thread(id.clone()),
         BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
         | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Calendar(_)
-        | BinderRef::FactGroup(_) | BinderRef::FactType(_) | BinderRef::FactEntity(_)
         | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings
         | BinderRef::Import | BinderRef::Note(_) | BinderRef::Research(_)
         | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => return None,

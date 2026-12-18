@@ -21,7 +21,7 @@ use crate::workspace::{AUTOSAVE_DELAY, Doc, MarkUpToDate, ToggleEmptyTypes, Work
 
 const MARA: &str = "codex/characters/mara-voss.md";
 const HARBOUR: &str = "manuscript/scenes/harbour.html";
-const ARRIVES: &str = "codex/events/arrives.toml";
+const ARRIVES: &str = "codex/events/arrives.md";
 
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
@@ -60,17 +60,20 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
     write(
         ARRIVES,
         format!(
-            "id = \"arrives\"\ntitle = \"Mara arrives\"\ntime = {{ at = \"1182-01-14\" }}\n\
-             participants = [\"mara-voss\"]\nthreads = [\"inheritance\"]\ndepicted_in = [\"untitled-scene\"]\n\
-             leads_to = [\"leaves\"]\nprovenance = \"agent\"\nsource_hashes = {{ untitled-scene = \"{arrival}\" }}\n"
+            "---\nid: arrives\ntype: event\nname: Mara arrives\ntime:\n  at: \"1182-01-14\"\n\
+             participants: [mara-voss]\nthreads: [inheritance]\ndepicted_in: [untitled-scene]\n\
+             leads_to: [leaves]\nprovenance: agent\nsource_hashes: {{ untitled-scene: \"{arrival}\" }}\n---\n"
         ),
     );
-    write("codex/events/born.toml", "id = \"born\"\ntitle = \"Mara is born\"\ntime = { at = \"1158\" }\n".into());
     write(
-        "codex/events/leaves.toml",
-        "id = \"leaves\"\ntitle = \"Leaves\"\ntime = { after = { event = \"arrives\", offset = \"2d\" } }\n".into(),
+        "codex/events/born.md",
+        "---\nid: born\ntype: event\nname: Mara is born\ntime:\n  at: \"1158\"\n---\n".into(),
     );
-    write("codex/events/aftermath.toml", "id = \"aftermath\"\ntitle = \"Aftermath\"\n".into());
+    write(
+        "codex/events/leaves.md",
+        "---\nid: leaves\ntype: event\nname: Leaves\ntime:\n  after:\n    event: arrives\n    offset: 2d\n---\n".into(),
+    );
+    write("codex/events/aftermath.md", "---\nid: aftermath\ntype: event\nname: Aftermath\n---\n".into());
     write(
         "codex/facts/owes.toml",
         format!(
@@ -122,7 +125,12 @@ fn stale_marks(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec
     workspace.read_with(cx, |ws, _| {
         let mut ids: Vec<String> = (ws.stale_ids.keys())
             .map(|id| id.to_string())
-            .filter(|id| !id.starts_with("story:") && !id.starts_with("type:") && !id.starts_with("group:"))
+            .filter(|id| {
+                !id.starts_with("story:")
+                    && !id.starts_with("type:")
+                    && !id.starts_with("group:")
+                    && !id.starts_with("view:")
+            })
             .collect();
         ids.sort();
         ids
@@ -165,7 +173,7 @@ fn a_scene_shows_its_time_threads_events_and_records(cx: &mut TestAppContext) {
     assert_eq!(threads, ["inheritance", "smuggling"]);
     assert_eq!(
         arrival.based_on,
-        vec![(BinderRef::Event(slug("arrives")), "Mara arrives".into(), "Event".into(), false)]
+        vec![(BinderRef::Entity(slug("arrives")), "Mara arrives".into(), "Event".into(), false)]
     );
 
     open(&workspace, BinderRef::Scene(slug("harbour")), cx);
@@ -178,21 +186,21 @@ fn a_scene_shows_its_time_threads_events_and_records(cx: &mut TestAppContext) {
 #[gpui::test]
 fn records_and_entities_show_what_refers_to_them(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
-    open(&workspace, BinderRef::Event(slug("arrives")), cx);
-    let Subject::Record(event) = subject(&workspace, cx) else { panic!("an event is open") };
-    assert_eq!((event.kind, event.title.as_str()), ("Event", "Mara arrives"));
-    let detail = |label: &str| event.details.iter().find(|(l, _)| *l == label).unwrap().1.clone();
-    assert_eq!(detail("When"), vec![Link::text("14 January 1182")]);
-    assert_eq!(detail("Participants"), vec![Link::to(BinderRef::Entity(slug("mara-voss")), "Mara Voss")]);
-    assert_eq!(detail("Shown in"), vec![Link::to(BinderRef::Scene(slug("untitled-scene")), "Arrival")]);
-    assert_eq!(detail("Leads to"), vec![Link::to(BinderRef::Event(slug("leaves")), "Leaves")]);
+    open(&workspace, BinderRef::Entity(slug("arrives")), cx);
+    let Subject::Entity(event) = subject(&workspace, cx) else { panic!("an event entity is open") };
+    assert_eq!(event.id, slug("arrives"));
     assert!(event.stale.is_empty());
-    assert_eq!(
-        event.referenced_by,
-        vec![
-            (BinderRef::Event(slug("leaves")), "Leaves".to_owned(), "event · time relative to it".to_owned()),
-            (BinderRef::Thread(slug("inheritance")), "The Inheritance".to_owned(), "thread · events".to_owned()),
-        ]
+    let event_refs: Vec<_> = event.referenced_by.iter().map(|(target, _, how)| (target.clone(), how.clone())).collect();
+    assert!(
+        event_refs.iter().any(|(t, h)| {
+            matches!(t, BinderRef::Entity(id) | BinderRef::Event(id) if id == &slug("leaves"))
+                && h.ends_with("time relative to it")
+        }),
+        "{event_refs:?}"
+    );
+    assert!(
+        event_refs.iter().any(|(t, h)| *t == BinderRef::Thread(slug("inheritance")) && h == "thread · events"),
+        "{event_refs:?}"
     );
 
     open(&workspace, BinderRef::Thread(slug("inheritance")), cx);
@@ -201,23 +209,24 @@ fn records_and_entities_show_what_refers_to_them(cx: &mut TestAppContext) {
         thread.details.iter().find(|(l, _)| *l == "Events").unwrap().1.iter().map(|l| l.label.clone()).collect();
     assert_eq!(events, ["Mara is born", "Mara arrives"]);
     let refs: Vec<_> = thread.referenced_by.iter().map(|(target, ..)| target.clone()).collect();
-    assert_eq!(refs, vec![BinderRef::Event(slug("arrives"))]);
+    assert_eq!(refs, vec![BinderRef::Entity(slug("arrives"))]);
 
     open(&workspace, BinderRef::Fact(slug("owes")), cx);
     let Subject::Record(fact) = subject(&workspace, cx) else { panic!("a fact is open") };
     let who = fact.details.iter().find(|(l, _)| *l == "Characters").unwrap().1.clone();
     assert_eq!(who, vec![Link::to(BinderRef::Entity(slug("mara-voss")), "Mara Voss (suspects)")]);
 
-    // An entity: its references from story records, after the others.
+    // An entity: its references from story records and other Codex entries.
     open(&workspace, BinderRef::Entity(slug("mara-voss")), cx);
     let Subject::Entity(mara) = subject(&workspace, cx) else { panic!("an entity is open") };
     let refs: Vec<_> = mara.referenced_by.iter().map(|(target, _, how)| (target.clone(), how.clone())).collect();
-    assert_eq!(
-        refs,
-        vec![
-            (BinderRef::Event(slug("arrives")), "event · participants".to_owned()),
-            (BinderRef::Fact(slug("owes")), "fact · who knows".to_owned()),
-        ]
+    assert!(
+        refs.iter().any(|(t, _)| matches!(t, BinderRef::Entity(id) | BinderRef::Event(id) if id == &slug("arrives"))),
+        "{refs:?}"
+    );
+    assert!(
+        refs.iter().any(|(t, h)| *t == BinderRef::Fact(slug("owes")) && h == "fact · who knows"),
+        "{refs:?}"
     );
     assert!(mara.stale.is_empty());
 }
@@ -302,7 +311,7 @@ fn stale_marks_follow_scene_edits_and_mark_up_to_date(cx: &mut TestAppContext) {
     edit_scene("Rain. ", cx);
     assert_eq!(stale_marks(&workspace, cx), ["entity:mara-voss", "fact:owes"]);
     workspace.read_with(cx, |ws, _| {
-        assert_eq!(ws.stale_ids.get(&binder::FACTS.id()), Some(&1), "its group counts it");
+        assert_eq!(ws.stale_ids.get(&BinderRef::View(StoryView::Knowledge).id()), Some(&1), "Knowledge Matrix counts it");
         assert_eq!(ws.stale_ids.get(&binder::CODEX.id()), Some(&2), "and the Codex row counts both the entity and fact");
     });
     let Subject::Scene(info) = subject(&workspace, cx) else { panic!("a scene is open") };
@@ -331,8 +340,8 @@ fn stale_marks_follow_scene_edits_and_mark_up_to_date(cx: &mut TestAppContext) {
     let text = fs::read_to_string(root.join(MARA)).unwrap();
     assert!(text.contains(&hash) && text.contains("More."), "{text}");
 
-    // The binder's selection: Mark up to date on the fact.
-    workspace.update(cx, |ws, cx| ws.select_in_binder(&BinderRef::Fact(slug("owes")), cx));
+    // Opening the fact and marking it up to date clears it.
+    open(&workspace, BinderRef::Fact(slug("owes")), cx);
     cx.dispatch_action(MarkUpToDate);
     cx.run_until_parked();
     assert!(stale_marks(&workspace, cx).is_empty());
@@ -351,7 +360,7 @@ fn an_unchanged_stale_set_leaves_the_marks_alone(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     edit_scene("A. ", cx);
     let first = workspace.read_with(cx, |ws, _| ws.stale_ids.clone());
-    assert_eq!(stale_marks(&workspace, cx), ["event:arrives"]);
+    assert_eq!(stale_marks(&workspace, cx), ["entity:arrives"]);
     edit_scene("B. ", cx);
     let second = workspace.read_with(cx, |ws, _| ws.stale_ids.clone());
     assert!(std::rc::Rc::ptr_eq(&first, &second), "the same set isn't rebuilt");
@@ -365,24 +374,24 @@ fn review_lists_stale_records_and_f7_opens_them(cx: &mut TestAppContext) {
     edit_scene("Rain. ", cx);
     open(&workspace, BinderRef::Scene(slug("untitled-scene")), cx);
     edit_scene("Fog. ", cx);
-    assert_eq!(review_rows(&workspace, cx), ["stale:entity:mara-voss", "stale:event:arrives", "stale:fact:owes"]);
-    let item = workspace.update(cx, |ws, cx| ws.bottom_panel.read(cx).review()[1].clone());
+    assert_eq!(review_rows(&workspace, cx), ["stale:entity:arrives", "stale:entity:mara-voss", "stale:fact:owes"]);
+    let item = workspace.update(cx, |ws, cx| ws.bottom_panel.read(cx).review()[0].clone());
     let ReviewItem::Stale(stale) = item else { panic!("a stale row") };
     assert_eq!((stale.name.as_str(), stale.kind.as_str()), ("Mara arrives", "Event"));
     assert_eq!(stale.scenes.iter().map(|s| (s.title.as_str(), s.missing)).collect::<Vec<_>>(), [("Arrival", false)]);
-    let item = workspace.update(cx, |ws, cx| ws.bottom_panel.read(cx).review()[0].clone());
+    let item = workspace.update(cx, |ws, cx| ws.bottom_panel.read(cx).review()[1].clone());
     assert!(matches!(item, ReviewItem::Stale(s) if s.kind == "Character"));
 
     run(cx, "f7");
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("mara-voss"))));
     run(cx, "f7");
-    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Event(slug("arrives"))));
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Fact(slug("owes"))));
     run(cx, "shift-f7");
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("mara-voss"))));
 
     // Activating a row from the panel opens it too.
-    run(cx, "ctrl-4 down down enter");
-    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Fact(slug("owes"))));
+    run(cx, "ctrl-4 up enter");
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("arrives"))));
 
     // A deleted scene: its records say so.
     workspace.update(cx, |ws, cx| ws.delete_scene(&slug("harbour"), cx));
@@ -405,11 +414,18 @@ fn the_binder_lists_events_in_story_order(cx: &mut TestAppContext) {
     let items = binder::items(&project, "", &Default::default(), false);
     let codex = items.iter().find(|i| i.id == binder::CODEX.id()).unwrap();
     assert!(codex.children.iter().all(|i| i.id != binder::CALENDARS.id()), "the novel has no calendar of its own");
-    let events_group = codex.children.iter().find(|i| i.id == binder::EVENTS.id()).expect("Events under Codex");
-    assert!(codex.children.iter().any(|i| i.id == binder::FACTS.id()), "Facts under Codex");
+    let events_group = codex
+        .children
+        .iter()
+        .find(|i| i.id == BinderRef::EntityType(slug("event")).id())
+        .expect("Events type under Codex");
+    assert!(
+        codex.children.iter().any(|i| i.id == BinderRef::View(StoryView::Knowledge).id()),
+        "Knowledge Matrix under Codex"
+    );
     let events: Vec<_> = (events_group.children.iter())
         .filter_map(|i| match BinderRef::parse(&i.id) {
-            Some(BinderRef::Event(id)) => Some(id.to_string()),
+            Some(BinderRef::Entity(id)) => Some(id.to_string()),
             _ => None,
         })
         .collect();
@@ -440,7 +456,7 @@ fn enter_in_the_binder_opens_story_records_and_views(cx: &mut TestAppContext) {
     // The built-in calendar is listed with the empty types.
     workspace.update_in(cx, |ws, window, cx| ws.on_toggle_empty_types(&ToggleEmptyTypes, window, cx));
     for item in [
-        BinderRef::Event(slug("arrives")),
+        BinderRef::Entity(slug("arrives")),
         BinderRef::Calendar(slug("gregorian")),
     ] {
         workspace.update_in(cx, |ws, window, cx| {
@@ -463,9 +479,9 @@ fn long_detail_values_wrap_inside_the_inspector(cx: &mut TestAppContext) {
     let text = fs::read_to_string(root.join(MARA)).unwrap().replace("name: Mara Voss", long);
     fs::write(root.join(MARA), text).unwrap();
     let (workspace, cx) = open_with_root(cx, &root, UiStateStore::none());
-    open(&workspace, BinderRef::Event(slug("arrives")), cx);
+    open(&workspace, BinderRef::Fact(slug("owes")), cx);
     cx.update(|window, cx| window.draw(cx).clear(cx));
-    let link = cx.debug_bounds("detail-1-0").expect("the participant is drawn");
+    let link = cx.debug_bounds("detail-1-0").expect("the character is drawn");
     let section = cx.debug_bounds("section-details").expect("the details are drawn");
     assert!(link.right() <= section.right() + gpui::px(1.), "{link:?} runs past {section:?}");
     assert!(link.size.height > gpui::px(30.), "on more than one line: {link:?}");

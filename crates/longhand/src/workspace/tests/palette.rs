@@ -4,7 +4,7 @@
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
 use super::{select, setup_with_root};
-use crate::workspace::{NewEvent, Workspace};
+use crate::workspace::Workspace;
 
 /// Open the palette and read what it lists: each heading and its rows, a
 /// dimmed one in brackets.
@@ -101,9 +101,9 @@ fn suggestions_follow_the_keyboard(cx: &mut TestAppContext) {
     let binder = section(&listed(cx), "Suggested");
     assert!(binder.contains(&"New entry…".to_owned()) && !binder.contains(&"Add comment…".to_owned()), "{binder:?}");
     cx.simulate_keystrokes("escape");
-    cx.dispatch_action(NewEvent);
+    cx.dispatch_action(crate::workspace::NewThread);
     cx.run_until_parked();
-    cx.simulate_input("Arrival");
+    cx.simulate_input("Inheritance");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let record = section(&listed(cx), "Suggested");

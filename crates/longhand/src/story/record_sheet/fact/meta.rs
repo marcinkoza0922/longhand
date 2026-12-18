@@ -1,26 +1,16 @@
-//! Group, subjects (`About`), and compound-fact hint sections of a Fact sheet.
+//! Source field, structure, active span, and subjects (`About`) sections of a Fact sheet.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, StyledExt as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::story::fact_groups::compound_fact_hint;
 use longhand_core::story::{FactObject, SpanAnchor, render_third_person};
 
 use super::super::{Form, RecordSheet, Target};
 use crate::sheet::form_row;
-use crate::story::StoryEvent;
 
 impl RecordSheet {
-    pub(super) fn set_fact_group(&mut self, group: Option<Slug>, cx: &mut Context<Self>) {
-        self.modify(cx, |form| {
-            if let Form::Fact(f) = form {
-                f.record.group = group;
-            }
-        });
-    }
-
     pub(super) fn add_fact_subject(&mut self, entity: Slug, cx: &mut Context<Self>) {
         self.modify(cx, |form| {
             if let Form::Fact(f) = form
@@ -39,50 +29,30 @@ impl RecordSheet {
         });
     }
 
-    pub(super) fn dismiss_split_hint(&mut self, cx: &mut Context<Self>) {
-        if let Form::Fact(f) = &mut self.form {
-            f.dismissed_split_hint = true;
-            cx.notify();
-        }
-    }
-
-    pub(super) fn render_split_hint(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn render_field_source_row(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let form = self.fact()?;
-        if form.dismissed_split_hint {
-            return None;
-        }
-        let hint = compound_fact_hint(&form.record.statement)?;
+        let src = form.record.field.as_ref()?;
         let theme = cx.theme();
-        let fact_id = form.record.id.clone();
+        let (name, found) = self.lookup.label(Target::Entity, src.entity.as_str());
+        let entity_id = src.entity.clone();
+        let key_label = longhand_core::entity::humanize(&src.key);
         Some(
-            h_flex()
-                .debug_selector(|| "fact-split-hint".into())
-                .items_center()
-                .gap_2()
-                .px_2p5()
-                .py_1p5()
-                .rounded(px(4.))
-                .bg(theme.warning.opacity(0.08))
-                .border_1()
-                .border_color(theme.warning.opacity(0.28))
-                .text_xs()
-                .child(div().flex_1().min_w_0().text_color(theme.muted_foreground).child(hint))
+            form_row("Codex field", cx)
                 .child(
-                    Button::new("fact-split-into-group")
-                        .outline()
-                        .xsmall()
-                        .label("Split into fact group…")
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(StoryEvent::SplitFactIntoGroup(fact_id.clone()));
-                        })),
-                )
-                .child(
-                    Button::new("fact-split-dismiss")
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::Close)
-                        .tooltip("Dismiss")
-                        .on_click(cx.listener(|this, _, _, cx| this.dismiss_split_hint(cx))),
+                    h_flex()
+                        .items_center()
+                        .gap_1p5()
+                        .child(
+                            Button::new("fact-field-entity")
+                                .ghost()
+                                .xsmall()
+                                .label(name)
+                                .when(!found, |b| b.text_color(theme.danger))
+                                .tooltip("Open Codex entry")
+                                .on_click(cx.listener(move |this, _, _, cx| this.open(Target::Entity, &entity_id, cx))),
+                        )
+                        .child(div().text_xs().text_color(theme.muted_foreground).child("›"))
+                        .child(div().text_xs().font_medium().child(key_label)),
                 )
                 .into_any_element(),
         )
@@ -236,31 +206,6 @@ impl RecordSheet {
                 )
                 .into_any_element(),
         )
-    }
-
-    pub(super) fn render_group_row(&self, cx: &mut Context<Self>) -> AnyElement {
-        let Some(form) = self.fact() else { return div().into_any_element() };
-        let theme = cx.theme();
-        let (group_label, is_none, found) = match &form.record.group {
-            None => ("None".to_owned(), true, true),
-            Some(gid) => match self.lookup.fact_groups.iter().find(|g| &g.id == gid) {
-                Some(g) => (g.name.clone(), false, true),
-                None => (format!("{gid} (missing)"), false, false),
-            },
-        };
-        form_row("Group", cx)
-            .child(
-                Button::new("fact-group-pick")
-                    .debug_selector(|| "fact-group-pick".into())
-                    .outline()
-                    .small()
-                    .label(group_label)
-                    .when(is_none, |b| b.text_color(theme.muted_foreground))
-                    .when(!found, |b| b.text_color(theme.danger))
-                    .tooltip("Move this fact to a fact group")
-                    .on_click(cx.listener(|this, _, window, cx| this.pick_group(window, cx))),
-            )
-            .into_any_element()
     }
 
     pub(super) fn render_subjects_row(&self, cx: &mut Context<Self>) -> AnyElement {

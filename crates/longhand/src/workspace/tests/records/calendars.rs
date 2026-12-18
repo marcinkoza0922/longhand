@@ -117,7 +117,7 @@ fn calendar_commands(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(notice(&workspace, cx), None);
-    assert!(read(&root, WEDDING).contains("calendar = \"port\""));
+    assert!(read(&root, WEDDING).contains("calendar: port"));
     assert!(root.join("codex/calendars/port.toml").is_file());
 
     select(&workspace, BinderRef::Calendar(slug("port")), cx);

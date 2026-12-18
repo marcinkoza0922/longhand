@@ -57,7 +57,6 @@ fn update(project: &Project, query: &mut Query, target: Option<&StoryTarget>, ol
             Some(StoryTarget::Event(_)) => key == "event",
             Some(StoryTarget::Thread(_)) => key == "thread",
             Some(StoryTarget::Fact(_)) => key == "fact",
-            Some(StoryTarget::FactGroup(_)) => false,
             Some(StoryTarget::Calendar(_)) => {
                 if kind == Some(FieldKind::Date)
                     && let Some(id) = f.value.get_mut("calendar")

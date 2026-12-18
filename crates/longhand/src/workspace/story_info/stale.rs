@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui_kit::*;
+use longhand_core::story::RecordKind;
 use longhand_core::story::records::RecordRef;
 use longhand_core::story::stale::StaleReason;
-use longhand_core::story::{Fact, RecordKind};
 
 use super::{Doc, Workspace, binder_ref, record_ref};
 use crate::binder::BinderRef;
@@ -33,28 +33,12 @@ impl Workspace {
                     Some(e) => Some(BinderRef::EntityType(e.meta().kind.clone())),
                     None => continue,
                 },
-                RecordRef::Event(_) => Some(crate::binder::EVENTS),
-                RecordRef::Fact(id) => {
-                    if let Some(fact) = self.project.record::<Fact>(id) {
-                        let entity = if let Some(gid) = &fact.group {
-                            *ids.entry(BinderRef::FactGroup(gid.clone()).id()).or_default() += 1;
-                            self.project.fact_group_primary_entity(gid)
-                        } else {
-                            self.project.fact_primary_entity(fact).cloned()
-                        };
-                        if let Some(eid) = entity {
-                            *ids.entry(BinderRef::FactEntity(eid.clone()).id()).or_default() += 1;
-                            if let Some(e) = self.project.entity(&eid) {
-                                let kind = e.meta().kind.clone();
-                                *ids.entry(BinderRef::FactType(kind.clone()).id()).or_default() += 1;
-                                for ancestor in self.project.entity_type_ancestors(&kind) {
-                                    *ids.entry(BinderRef::FactType(ancestor).id()).or_default() += 1;
-                                }
-                            }
-                        }
-                    }
-                    Some(crate::binder::FACTS)
-                }
+                RecordRef::Event(id) => self
+                    .project
+                    .entity(id)
+                    .map(|e| BinderRef::EntityType(e.meta().kind.clone()))
+                    .or(Some(BinderRef::View(crate::binder::StoryView::Timeline))),
+                RecordRef::Fact(_) => Some(BinderRef::View(crate::binder::StoryView::Knowledge)),
                 RecordRef::Thread(_) => None,
             };
             if let Some(group) = group {

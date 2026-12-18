@@ -36,10 +36,11 @@ story, so it belongs here.
 
 ## Types with no entries
 
-A new novel's Codex is Characters and Locations (milestone 19). The other
-types it comes with (Institutions, Items, Factions, Concepts) are listed once
-they have an entry, and Calendars once the novel has one of its own. The types
-stay on disk, so agents see no difference.
+A new novel's Codex is Characters, Events and Locations (with Timeline and
+Knowledge Matrix under the World divider). The other types it comes with
+(Institutions, Items, Factions, Polities, Species, Vehicles, Concepts) are
+listed once they have an entry, and Calendars once the novel has one of its
+own. The types stay on disk, so agents see no difference.
 
 - **New entry…** is the only creation command on the Codex row. Its **+**
   opens the picker directly, showing each type's icon with parent types always

@@ -7,7 +7,6 @@ use longhand_core::Slug;
 use longhand_core::entity::Provenance;
 use longhand_core::story::RecordKind;
 
-use super::notes::left_behind;
 use super::{
     Doc, EditEntityType, MarkConfirmed, NewEntity, NewEntityType, OpenDoc, Workspace,
 };
@@ -15,6 +14,7 @@ use crate::binder::{BinderRef, CODEX};
 use crate::sheet::{EntitySheet, EntitySheetEvent};
 use crate::type_editor::TypeUsage;
 
+mod delete_entity;
 mod delete_type;
 
 impl Workspace {
@@ -86,8 +86,8 @@ impl Workspace {
                 EntitySheetEvent::SetKnowledge { entity, fact } => {
                     this.set_entity_knowledge(entity.clone(), fact.clone(), window, cx);
                 }
-                EntitySheetEvent::CreateFactGroupForEntity { entity, as_knowledge } => {
-                    this.open_fact_group_dialog(Some((entity.clone(), *as_knowledge)), None, window, cx);
+                EntitySheetEvent::TrackFieldFact { entity, key, change_from } => {
+                    this.promote_field_fact(entity.clone(), key.clone(), change_from.clone(), window, cx);
                 }
                 EntitySheetEvent::QuickAddStructuredFact { subject, predicate, object, qualifier } => {
                     this.quick_add_structured_fact(
@@ -414,39 +414,19 @@ impl Workspace {
                 open.target = BinderRef::Entity(new.clone());
             }
             this.documents_moved(|item| (item == &BinderRef::Entity(id.clone())).then(|| BinderRef::Entity(new.clone())));
-            // References in the open sheet's form changed on disk.
-            this.reopen_sheet(window, cx);
+            // References in the open sheet or record form changed on disk.
+            if matches!(this.pane.open.as_ref().map(|open| &open.doc), Some(Doc::Record(_))) {
+                this.reopen(false, window, cx);
+            } else {
+                this.reopen_sheet(window, cx);
+            }
             this.codex_changed(cx);
             let target = BinderRef::Entity(new);
-            this.select_in_binder(&target, cx);
+            if matches!(this.pane.open.as_ref().map(|open| &open.target), Some(t) if t == &target) {
+                this.select_in_binder(&target, cx);
+            }
             this.commit_id_change(&id, &target, cx);
             Ok(())
         }, window, cx);
-    }
-
-    // ---- Deleting -------------------------------------------------------
-
-    pub(super) fn delete_entity(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(name) = self.project.entity(&id).map(|e| e.meta().name.clone()) else { return };
-        let mut description = "Longhand saves the entry in project history before removing its file.".to_owned();
-        if let Some(left) = left_behind(self.project.entity_uses(&id)) {
-            description = format!("{description} {left}");
-        }
-        Self::confirm_delete(format!("Delete “{name}”?"), &description, window, cx, move |ws, window, cx| {
-            let item = BinderRef::Entity(id.clone());
-            let Some(change) = ws.commit_before_deleting(&item, cx) else { return };
-            if ws.is_open(&item) {
-                ws.close_open(cx);
-            }
-            match ws.project.delete_entity(&id) {
-                Ok(()) => {
-                    ws.reopen_sheet(window, cx);
-                    ws.codex_changed(cx);
-                    ws.schedule_commit(cx);
-                    ws.record_change(change, cx);
-                }
-                Err(e) => ws.report_error(e, cx),
-            }
-        });
     }
 }

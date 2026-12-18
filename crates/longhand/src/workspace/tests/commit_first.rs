@@ -7,7 +7,6 @@ use std::path::{Path, PathBuf};
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use gpui_kit::component::WindowExt as _;
 use longhand_core::Slug;
-use longhand_core::story::RecordKind;
 use longhand_core::vcs::{Author, Vcs};
 
 use super::{SCENE, init, open_with_root as open};
@@ -16,7 +15,7 @@ use crate::ui_state::UiStateStore;
 use crate::workspace::{ShowHistory, UndoAgentTask, Workspace};
 
 const TOBIN: &str = "codex/characters/tobin.md";
-const WEDDING: &str = "codex/events/the-wedding.toml";
+const WEDDING: &str = "codex/events/the-wedding.md";
 const CALDER: &str = "codex/calendars/calder.toml";
 const LOCATION: &str = "codex/types/location.toml";
 
@@ -32,7 +31,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
     let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
     for (path, text) in [
         (TOBIN, "---\nid: tobin\ntype: character\nname: Tobin\n---\n\nA boatman.\n"),
-        (WEDDING, "id = \"the-wedding\"\ntitle = \"The wedding\"\n"),
+        (WEDDING, "---\nid: the-wedding\ntype: event\nname: The wedding\n---\n"),
         (CALDER, "name = \"Calder\"\n\n[[month]]\nname = \"Thaw\"\ndays = 365\n"),
     ] {
         fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
@@ -84,7 +83,7 @@ fn nothing_is_deleted_if_the_commit_before_fails(cx: &mut TestAppContext) {
         (SCENE, |ws, _, cx| ws.delete_scene(&slug("untitled-scene"), cx)),
         (TOBIN, |ws, window, cx| ws.delete_entity(slug("tobin"), window, cx)),
         (LOCATION, |ws, window, cx| ws.delete_entity_type(slug("location"), window, cx)),
-        (WEDDING, |ws, window, cx| ws.delete_record(RecordKind::Event, slug("the-wedding"), window, cx)),
+        (WEDDING, |ws, window, cx| ws.delete_entity(slug("the-wedding"), window, cx)),
         (CALDER, |ws, window, cx| ws.delete_calendar(slug("calder"), window, cx)),
     ];
     for (path, delete) in deletes {

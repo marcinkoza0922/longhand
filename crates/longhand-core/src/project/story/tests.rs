@@ -82,7 +82,7 @@ const CALDER: &str = "# The reckoning of Port Calder.\nname = \"Calder Reckoning
 
 mod calendars;
 mod continuity;
-mod fact_groups;
+mod facts;
 mod ids;
 mod records;
 mod staleness;

@@ -253,7 +253,7 @@ fn a_split_leaves_references_with_the_first_and_makes_nothing_stale() {
 #[test]
 fn a_merge_changes_nothing_when_a_file_it_needs_changed_on_disk() {
     let (_dir, mut project) = with_story();
-    let path = project.root().join("codex/events/landing.toml");
+    let path = project.root().join("codex/events/landing.md");
     let text = fs::read_to_string(&path).unwrap().replace("Landing", "Theirs");
     fs::write(&path, text).unwrap();
     assert!(matches!(project.merge_scenes(&slug("arrival"), &slug("lantern"), false), Err(Error::ChangedOnDisk(_))));

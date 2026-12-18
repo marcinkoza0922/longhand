@@ -91,7 +91,7 @@ fn the_tools_copy_opens_cleanly() {
     assert!(timeline.unresolved.is_empty(), "{:?}", timeline.unresolved);
     let stale: Vec<RecordRef> = project.stale_records().into_iter().map(|s| s.record).collect();
     let slug = |s: &str| Slug::new(s).unwrap();
-    assert_eq!(stale, [RecordRef::Event(slug("mara-arrives")), RecordRef::Fact(slug("tobin-owes-the-guild"))]);
+    assert_eq!(stale, [RecordRef::Entity(slug("mara-arrives")), RecordRef::Fact(slug("tobin-owes-the-guild"))]);
     // Goals, and sessions up to today.
     assert_eq!(project.manifest.goals.words, Some(60_000));
     assert!(project.manifest.goals.deadline.is_some());

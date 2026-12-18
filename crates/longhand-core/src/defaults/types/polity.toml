@@ -36,6 +36,7 @@ help = "Currency name or unit dimension defined in Units."
 [[field]]
 key = "summary"
 kind = "longtext"
+metadata = true
 
 [[field]]
 key = "geography"

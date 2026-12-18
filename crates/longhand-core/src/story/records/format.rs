@@ -35,6 +35,14 @@ pub fn to_toml<R: StoryRecord>(record: &R) -> crate::Result<String> {
             key.fmt();
         }
     }
+    if let Some(field) = table.get_mut("field").and_then(Item::as_table_mut)
+        && let Some(cf) = field.get_mut("change_from")
+    {
+        make_inline(cf);
+        if let Some(mut key) = field.key_mut("change_from") {
+            key.fmt();
+        }
+    }
     if let Some(valid) = table.get_mut("valid").and_then(Item::as_table_mut) {
         for key in ["from", "until"] {
             if let Some(item) = valid.get_mut(key) {
@@ -101,9 +109,9 @@ pub(super) fn key_order(kind: RecordKind) -> &'static [&'static str] {
             "id",
             "statement",
             "truth",
-            "group",
             "subjects",
             "structure",
+            "field",
             "valid",
             "provenance",
             "source_hashes",

@@ -56,6 +56,7 @@ impl Project {
         std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
         write_atomic(&self.sheet_path(&plural, &id), entity.to_text().as_bytes())?;
         self.entities.insert(id.clone(), entity);
+        self.rebuild_events();
         self.rebuild_mentions();
         Ok(id)
     }
@@ -86,6 +87,7 @@ impl Project {
             remove_file_if_exists(&old_path)?;
         }
         *entity = updated;
+        self.rebuild_events();
         self.check_fields();
         Ok(())
     }
@@ -126,11 +128,15 @@ impl Project {
         updated.set_prose(prose);
         write_atomic(&path, updated.to_text().as_bytes())?;
         *entity = updated;
+        self.rebuild_events();
         if names_changed {
             self.rebuild_mentions();
         }
         if display_name_changed {
             self.refresh_structured_fact_statements(&id)?;
+        }
+        if changed {
+            self.sync_field_facts_for_entity(&id)?;
         }
         Ok(())
     }
@@ -153,6 +159,7 @@ impl Project {
             .get(id)
             .is_none_or(|old| link_names(old.meta()) != link_names(new));
         self.entities.insert(id.clone(), entity);
+        self.rebuild_events();
         if names_changed {
             self.rebuild_mentions();
         }
@@ -174,6 +181,7 @@ impl Project {
         updated.set_meta(meta)?;
         write_atomic(&path, updated.to_text().as_bytes())?;
         *entity = updated;
+        self.rebuild_events();
         Ok(())
     }
 
@@ -217,12 +225,43 @@ impl Project {
         }
         let notes = self.notes_naming(crate::fields::FieldKind::Ref, id);
         self.check_notes_on_disk(&notes)?;
-        let plan = self.plan_retarget(&StoryTarget::Entity(id.clone()), new_id);
+        let is_event = self.entities.get(id).is_some_and(|e| self.is_event_entity(e));
+        let mut plan = self.plan_retarget(&StoryTarget::Entity(id.clone()), new_id);
+        let event_plan = is_event.then(|| self.plan_retarget(&StoryTarget::Event(id.clone()), new_id));
         self.check_retarget(&plan)?;
-        let story_refs = plan.refs.len();
+        if let Some(ep) = &event_plan {
+            self.check_retarget(ep)?;
+        }
+        let extra_event_refs = event_plan.as_ref().map_or(0, |ep| {
+            ep.refs
+                .iter()
+                .filter(|r| {
+                    !matches!(
+                        r,
+                        super::StoryReference::Entity { entity, field }
+                            if refs.contains(&Reference::EntityField { entity: entity.clone(), field: field.clone() })
+                    )
+                })
+                .count()
+        });
+        let story_refs = plan.refs.len() + extra_event_refs;
 
         let mut entity = self.entities.remove(id).expect("entity_path checked");
         let mut meta = entity.meta().clone();
+        if let Some(own) = plan.take_entity(id) {
+            meta = own;
+        }
+        if let Some(ep) = &event_plan
+            && let Some(own_ev) = ep.entities.iter().find(|m| &m.id == id)
+        {
+            // Merge event-target self-references (e.g. an event leading to itself) if any.
+            if let Some(t) = own_ev.extra.get("time") {
+                meta.extra.insert("time".into(), t.clone());
+            }
+            if let Some(l) = own_ev.extra.get("leads_to") {
+                meta.extra.insert("leads_to".into(), l.clone());
+            }
+        }
         meta.id = new_id.clone();
         entity.set_meta(meta)?;
         let new_path = old_path.with_file_name(format!("{new_id}.md"));
@@ -239,7 +278,15 @@ impl Project {
             .and_then(|()| self.retarget_links(&linking, id, new_id))
             .and_then(|()| self.retarget_notes(&notes, crate::fields::FieldKind::Ref, id, new_id))
             .and_then(|()| self.apply_retarget(plan))
+            .and_then(|_| match event_plan {
+                Some(mut ep) => {
+                    ep.entities.retain(|m| &m.id != id);
+                    self.apply_retarget(ep).map(|_| ())
+                }
+                None => Ok(()),
+            })
             .and_then(|_| self.rename_entity_in_routes(id, new_id));
+        self.rebuild_events();
         self.rebuild_mentions();
         result.map(|route_refs| refs.len() + story_refs + initial_povs + route_refs)
     }
@@ -336,6 +383,7 @@ impl Project {
         let path = self.entity_path(id).ok_or_else(|| no_entity(id))?;
         remove_file_if_exists(&path)?;
         self.entities.remove(id);
+        self.rebuild_events();
         self.rebuild_mentions();
         Ok(())
     }

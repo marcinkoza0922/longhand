@@ -27,7 +27,6 @@ mod picks;
 pub struct FactForm {
     pub record: Fact,
     pub truth_focus: FocusHandle,
-    pub(super) dismissed_split_hint: bool,
     /// The controls of each character's changes, as `record.states`.
     pub(super) rows: Vec<Vec<ChangeRow>>,
     _rows: Vec<Subscription>,
@@ -56,7 +55,7 @@ impl FactForm {
         cx: &mut Context<RecordSheet>,
     ) -> Self {
         let (rows, row_subscriptions) = build_rows(&record, window, cx);
-        Self { record, truth_focus: cx.focus_handle(), dismissed_split_hint: false, rows, _rows: row_subscriptions }
+        Self { record, truth_focus: cx.focus_handle(), rows, _rows: row_subscriptions }
     }
 }
 
@@ -391,18 +390,16 @@ pub(super) fn render(sheet: &mut RecordSheet, _window: &mut Window, cx: &mut Con
     });
     let people: Vec<AnyElement> = people.map(IntoElement::into_any_element).collect();
     let empty = people.is_empty();
-    let split_hint = sheet.render_split_hint(cx);
+    let field_row = sheet.render_field_source_row(cx);
     let structure_row = sheet.render_structure_row(cx);
     let valid_row = sheet.render_valid_span_row(cx);
-    let group_row = sheet.render_group_row(cx);
     let subjects_row = sheet.render_subjects_row(cx);
     v_flex()
         .gap_2()
-        .children(split_hint)
+        .children(field_row)
         .children(structure_row)
         .children(valid_row)
         .child(truth)
-        .child(group_row)
         .child(subjects_row)
         .child(
             v_flex()

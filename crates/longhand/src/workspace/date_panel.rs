@@ -38,7 +38,7 @@ impl Workspace {
         });
     }
 
-    /// Choose the date in field `ix` of a Codex entry or a note.
+    /// Choose the date or story time in field `ix` of a Codex entry or a note.
     pub(super) fn choose_field_date(
         &mut self,
         sheet: &Entity<EntitySheet>,
@@ -46,8 +46,15 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some((name, time)) = sheet.read(cx).date_field(ix) else { return };
-        let init = DatePanelInit { only_date: true, ..self.date_panel_init(time, None) };
+        let (name, time, is_time, own) = {
+            let s = sheet.read(cx);
+            let Some((name, time)) = s.date_field(ix) else { return };
+            let is_time = s.is_time_field(ix);
+            let own = (is_time && self.project.entity(s.id()).is_some_and(|e| self.project.is_event_entity(e)))
+                .then(|| TimeRef::Event(s.id().clone()));
+            (name, time, is_time, own)
+        };
+        let init = DatePanelInit { only_date: !is_time, ..self.date_panel_init(time, own) };
         let sheet = sheet.clone();
         self.open_date_panel(name, init, window, cx, move |time, window, cx| {
             sheet.update(cx, |sheet, cx| sheet.set_date(ix, time, window, cx));

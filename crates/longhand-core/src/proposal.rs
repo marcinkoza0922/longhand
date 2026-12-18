@@ -201,7 +201,25 @@ impl Project {
                     .map_err(|e| Error::Invalid(format!("proposal {id} isn't a valid entity type: {e}")))?;
                 self.save_entity_type(target, ty)?;
             }
-            Target::Event(target) => self.accept_record_proposal::<crate::story::Event>(&proposal, target)?,
+            Target::Event(target) => {
+                if proposal.proposed.trim_start().starts_with("---") {
+                    let current = self.entity(target).ok_or_else(missing)?;
+                    let (kind, provenance) = (current.meta().kind.clone(), current.meta().provenance);
+                    let path = self.entity_path(target).ok_or_else(missing)?;
+                    let fallback = || EntityMeta::new(target.clone(), kind.clone(), target.to_string());
+                    let doc = EntityFile::parse(&path, &proposal.proposed, fallback)?;
+                    let mut meta = doc.meta().clone();
+                    if &meta.id != target || meta.kind != kind {
+                        return Err(Error::Invalid(format!(
+                            "proposal {id} changes the id or type of {target}; only the writer can do that"
+                        )));
+                    }
+                    meta.provenance = provenance;
+                    self.overwrite_entity(meta, doc.prose())?;
+                } else {
+                    self.accept_record_proposal::<crate::story::Event>(&proposal, target)?;
+                }
+            }
             Target::Fact(target) => self.accept_record_proposal::<crate::story::Fact>(&proposal, target)?,
             Target::Thread(target) => self.accept_record_proposal::<crate::story::Thread>(&proposal, target)?,
         }

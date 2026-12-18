@@ -21,6 +21,7 @@ help = "Other names the manuscript uses for this character. Used for automatic l
 key = "role"
 kind = "enum"
 options = ["protagonist", "antagonist", "ally", "rival", "mentor", "other"]
+metadata = true
 
 [[field]]
 key = "born"
@@ -35,6 +36,7 @@ to = "species"
 [[field]]
 key = "summary"
 kind = "longtext"
+metadata = true
 help = "One or two sentences: who they are and what they want."
 
 [[field]]

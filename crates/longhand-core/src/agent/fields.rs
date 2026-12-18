@@ -54,7 +54,7 @@ impl Project {
                     .map_err(|e| FieldError::Invalid(e.to_string()))?;
                 qty.to_json()
             }
-            FieldKind::Bool | FieldKind::Scene | FieldKind::Section => value.clone(),
+            FieldKind::Bool | FieldKind::Scene | FieldKind::Section | FieldKind::Thread => value.clone(),
             FieldKind::Enum if def.multiple => value.clone(),
             FieldKind::Enum => {
                 let text = scalar_string(value).ok_or_else(|| wrong("one of its options"))?;
@@ -108,14 +108,23 @@ impl Project {
                 Value::String(self.check_ref(&def, meta, value)?)
             }
             FieldKind::Date => check_date(key, value, meta.extra.get(key))?,
+            FieldKind::Time => {
+                let spec = self.check_time(value, &meta.id)?;
+                match spec {
+                    Some(spec) => serde_json::to_value(spec).map_err(|e| FieldError::Invalid(e.to_string()))?,
+                    None => return Ok(None),
+                }
+            }
             FieldKind::Facts | FieldKind::Knowledge => {
                 return Err(FieldError::Invalid(format!(
                     "{key} is backed by the knowledge base (codex/facts/); use upsert_fact instead"
                 )));
             }
         };
-        if matches!(def.kind, FieldKind::Number | FieldKind::Bool | FieldKind::Scene | FieldKind::Section)
-            || (def.kind == FieldKind::Enum && def.multiple)
+        if matches!(
+            def.kind,
+            FieldKind::Number | FieldKind::Bool | FieldKind::Scene | FieldKind::Section | FieldKind::Thread
+        ) || (def.kind == FieldKind::Enum && def.multiple)
         {
             def.field("").validate(self, &value).map_err(|e| FieldError::Invalid(e.to_string()))?;
         }
@@ -326,6 +335,7 @@ pub(super) fn field_list(ty: &EntityType) -> String {
                 }
             }
             FieldKind::Date => format!("{} (date)", f.key),
+            FieldKind::Time => format!("{} (story time)", f.key),
             FieldKind::Quantity => match &f.dimension {
                 Some(dim) => format!("{} (quantity: {dim})", f.key),
                 None => format!("{} (quantity)", f.key),
@@ -337,6 +347,7 @@ pub(super) fn field_list(ty: &EntityType) -> String {
             | FieldKind::Bool
             | FieldKind::Scene
             | FieldKind::Section
+            | FieldKind::Thread
             | FieldKind::Facts
             | FieldKind::Knowledge) => {
                 format!("{} ({})", f.key, kind.key())

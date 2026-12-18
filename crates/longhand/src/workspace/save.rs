@@ -209,9 +209,6 @@ impl Workspace {
             | BinderRef::Manuscript(_)
             | BinderRef::Finding(_)
             | BinderRef::Calendar(_)
-            | BinderRef::FactGroup(_)
-            | BinderRef::FactType(_)
-            | BinderRef::FactEntity(_)
             | BinderRef::Editorial(_) | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::Import

@@ -43,6 +43,7 @@ help = "Optional coordinates (for example, 42.5, -71.2 or 120, 45 @ calder-map o
 [[field]]
 key = "summary"
 kind = "longtext"
+metadata = true
 
 [[field]]
 key = "geography"

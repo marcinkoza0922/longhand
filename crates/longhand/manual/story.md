@@ -1,26 +1,25 @@
 # Events, facts, threads and views
-<!-- keywords: story, the story, story records, views, plot, plotting, chronology, worldbuilding, timeline, progress, fact groups, knowledge -->
+<!-- keywords: story, the story, story records, views, plot, plotting, chronology, worldbuilding, timeline, progress, knowledge, knowledge matrix -->
 
-Beyond scenes and Codex entries, Longhand keeps four kinds of story information,
-each a small TOML file in the project:
+Alongside your scenes and other Codex entries, Longhand keeps four kinds of
+story information:
 
-- **Events** (`codex/events/`): things that happen in the story's world, with a
-  time, the people involved, a place, and the scenes that show them.
-- **Facts** (`codex/facts/`) and **Fact Groups** (`codex/facts/groups/`):
-  atomic things that are true (or believed), who knows them when, and optional
-  groups that roll up how completely a character knows a topic.
-- **Threads** (`threads/`): plotlines and subplots across scenes, sections, and
-  events.
-- **Findings** (`findings/`): problems noticed in the story, such as a
+- **Events** (`codex/events/*.md`): first-class Codex entries for things that
+  happen in the story's world, with a story time, location, participants,
+  threads, depicting scenes, and full prose notes.
+- **Facts** (`codex/facts/*.toml`): atomic canonical claims (including lazily
+  promoted Codex field values) and who knows them when.
+- **Threads** (`threads/*.toml`): plotlines and subplots across scenes,
+  sections, and events.
+- **Findings** (`findings/*.toml`): problems noticed in the story, such as a
   contradiction or a loose end (see [Findings](#findings)).
 
 Dates are counted in a [calendar](#calendars), which is part of the Codex.
 
-In the binder, **Events**, **Facts** (automatically mirroring your Codex types,
-subtypes, and entries for entry-specific facts and **Fact Groups**, with
-world-level facts and groups directly under **Facts**), and
-**Calendars** sit under **Codex** below a **World** divider; **Events**
-and **Facts** are always visible even when empty. **Findings** sits under
+In the binder, **Events** sits right alongside **Characters** and **Locations**
+under **Codex** (sorted in story order). Below a **World** divider sit
+**Timeline**, **Knowledge Matrix**, and **Calendars**; **Timeline** and
+**Knowledge Matrix** are always visible even when empty. **Findings** sits under
 **Editorial**, and **Threads** is a Project view alongside **Corkboard**,
 **Outline**, and **Read**. Items written from scenes that have changed since
 are marked "● stale".
@@ -33,8 +32,8 @@ menus, or with their keys:
 
 | View | Where | Key |
 |---|---|---|
-| [Timeline](#the-timeline) | **Codex › Events** (or **Codex** menu) | {workspace::OpenTimeline} |
-| [Knowledge](#the-knowledge-matrix) | **Codex › Facts** (or **Codex** menu) | {workspace::OpenKnowledge} |
+| [Timeline](#the-timeline) | **Codex › Timeline** (or **Codex** menu) | {workspace::OpenTimeline} |
+| [Knowledge Matrix](#the-knowledge-matrix) | **Codex › Knowledge Matrix** (or **Codex** menu) | {workspace::OpenKnowledge} |
 | [Threads](#the-thread-graph) | Project header (**Threads**) or **Project** menu | {workspace::OpenThreads} |
 | [Findings](#findings) | **Editorial › Findings** (or **Revise** menu) | {workspace::OpenFindings} |
 | [Progress](goals.md#the-progress-view) | **View › Progress** | {workspace::OpenProgress} |
@@ -52,17 +51,10 @@ In the binder:
 
 | Click | Opens |
 |---|---|
-| **Events** | The timeline |
-| **Facts** | The knowledge matrix |
-| An individual event or fact | Its [form](#event-fact-and-thread-forms) directly |
+| **Timeline** | The timeline |
+| **Knowledge Matrix** | The knowledge matrix |
+| An event under **Codex › Events** | Its Codex entry (fields + prose notes) |
 | **Findings** (under **Editorial**) | The findings view |
-
-A group's or mirrored folder's chevron shows what is in it without opening
-anything; empty mirrored folders stay hidden, and renaming an entry or moving
-it to another subtype updates **Facts** automatically. Click **+** (or
-right-click) on an entry folder under **Facts** to add a fact or fact group for
-that entry, or press Enter to open the entry. Drag a fact onto a fact
-group, its entry folder, or **Facts** in the binder to group or ungroup it.
 
 ## Calendars
 <!-- keywords: dates, fantasy calendar, custom calendar, weekdays, julian, chinese, hebrew, islamic, persian, holidays, festivals -->
@@ -248,26 +240,32 @@ date is always on a date.
 <!-- keywords: plot points, secrets, clues, subplots, storylines -->
 
 Make them with **New ▾** at the top of a view, with **New event…**, **New
-fact…** and **New thread…** from the command palette, or from the binder's context menu on **Events**, **Facts**
-or **Threads**. **New fact…** opens the visual structured fact builder (or
-switch to **Freeform** for a single custom sentence). You can also add
+fact…** and **New thread…** from the command palette, or with **+** on
+**Events** in the binder. **New fact…** opens the visual structured fact builder
+(or switch to **Freeform** for a single custom sentence). You can also add
 structured facts inline directly inside a Codex entry's **Relationships**,
-**Likes & dislikes**, or **Places & affiliations** sections.
+**Likes & dislikes**, or **Places & affiliations** sections, or click the
+**eye** icon beside any canonical Codex field to lazily promote it into a
+tracked fact.
 
-Open one from a view (select it and press Enter), from the inspector, from
-Review, or by clicking a reference to it.
+Open an event from **Codex › Events**, the Timeline, or the Thread Graph; open a
+fact from any Codex entry's **Facts** / **Knowledge** section or from the
+Knowledge Matrix; open a thread from the Thread Graph or inspector.
 
 ### Event, fact and thread forms
 <!-- keywords: record sheets -->
 
-Each opens as a form, saved after a pause like a Codex entry. At the top:
-its title, its kind and ID, and who wrote it; if it is stale, the scenes
-that changed and **Mark up to date** (see [Staleness](#staleness)).
+**Event** entries open as full Codex entries (fields at the top, free-form prose
+notes below, scrolling as one document): **When** (see [Times](#times)),
+**Location** and **Participants** (Codex entries), **Leads to** (events it
+causes), **Depicted in** (scenes that show it on the page), **Threads**,
+**Summary**, and **Facts** about the event. Event titles do not auto-link in
+manuscript prose by default, though any explicit **Aliases** do.
 
-**Event**: Title; **Time** (see [Times](#times)); Summary; **Participants**
-and **Location** (entries of the Codex); **Threads**; **Depicted in** (the
-scenes that show it on the page); **Leads to** (events it causes, in any
-thread).
+**Threads** and **Facts** open in their own form, saved after a pause like
+a Codex entry. At the top: its title, its kind and ID, and who wrote it; if it
+is stale, the scenes that changed and **Mark up to date** (see
+[Staleness](#staleness)).
 
 **Thread**: Title; **Kind** (Main plot, Subplot or Arc; a new thread is a
 subplot); **Color** (Automatic, or one of eight colors); Summary; **Events**,
@@ -277,16 +275,17 @@ or remove it; **Add event…**. Under **Also in it** are events that name the
 thread in their own **Threads** but aren't in its order yet; **+** puts one
 at the end.
 
-**Fact**: the statement (auto-generated from live entry names for structured
-facts, or custom phrasing); optional **Structure** (`Subject → Relation →
-Target` with an optional qualifier such as *father* or *older sister*);
-optional **Active during** span (`From` / `Until` a scene, event or date — when
-a fact changes over time, click the calendar icon on a Codex row to end the old
-fact and optionally start a replacement at the same story point); **Truth**
-(True or False: a fact can be a lie that characters believe); **Group**
-(optional [Fact Group](#fact-groups)); **About** (Codex entries this fact
-describes); and **Who knows**: for each character (or **The reader**, for
-dramatic irony), the changes in what they know:
+**Fact**: the statement (auto-generated from live entry names for structured or
+field-backed facts, or custom phrasing); optional **Codex field** link when
+lazily promoted from a canonical Codex field; optional **Structure** (`Subject →
+Relation → Target` with an optional qualifier such as *father* or *older
+sister*); optional **Active during** span (`From` / `Until` a scene, event or
+date — when a fact changes over time, click the calendar icon on a Codex row to
+end the old fact and optionally start a replacement at the same story point);
+**Truth** (True or False: a fact can be a lie that characters believe);
+**About** (Codex entries this fact describes — multi-subject facts appear
+automatically on every listed entry); and **Who knows**: for each character (or
+**The reader**, for dramatic irony), the changes in what they know:
 
 - the **state**: Unaware, Suspects, Knows, Believes otherwise or Forgot;
 - **when**: from the start, on a calendar date, at a scene, or at an event (click to choose);
@@ -294,30 +293,7 @@ dramatic irony), the changes in what they know:
   (typed, or **Entry…** to pick one), and an optional **Note**.
 
 Project-specific relations can be added inline via **Custom relation…** in the
-fact builder and are stored in `codex/predicates.toml`. Keep freeform facts
-short and atomic; if a statement joins multiple claims or sentences, Longhand
-shows a quiet, dismissible nudge to split it into a **Fact Group**.
-
-### Fact Groups
-<!-- keywords: completeness, rollup, red, yellow, orange, green -->
-
-A **Fact Group** gathers related atomic facts (for example, *True nature of the
-villain*). Create one from **Codex › New Fact Group…**, the **+** menu on
-**Facts** or a mirrored entry folder, or a Codex entry's **Facts** / **Knowledge**
-field; you can type several atomic facts (one per line) at once. Fact groups
-created from a Codex entry's **Facts** section appear under that entry's
-mirrored folder in **Facts**, while general or multi-entry groups sit directly
-under **Facts**. Each fact belongs to at most one group, and you can move facts
-between groups by dragging in the binder or picking **Group** on the fact's form.
-
-In the [knowledge matrix](#the-knowledge-matrix) and on Codex **Knowledge**
-fields, each group shows a color-coded completeness summary computed from its
-member facts:
-
-- **Green (Full)**: knows every fact in the group.
-- **Yellow (Incomplete)**: knows or suspects some facts, with no false beliefs.
-- **Orange (Mixed)**: holds a mix of true knowledge and false beliefs.
-- **Red (Wrong)**: holds only false beliefs about the group.
+fact builder and are stored in `codex/predicates.toml`.
 
 **Change…** adds a change to a character, **Add character…** adds someone
 (unaware from the start), and × removes a change or a character. A
@@ -433,13 +409,16 @@ An agent is optional.
 ## The knowledge matrix
 <!-- keywords: who knows what, secrets, reveals, clues -->
 
-Open it with **Open the knowledge matrix** ({workspace::OpenKnowledge}). It
-is a grid of facts (rows) and characters (columns), with the reader's
-column at the right. Each cell shows what that character knows of the fact
-at the current point in the story, as an icon and a word: unaware,
-suspects, knows, mistaken (believes otherwise) or forgot. A cell where the
-reader knows more than the character has a dashed outline: dramatic irony.
-A legend under the grid explains the marks.
+Open it from **Codex › Knowledge Matrix** or with **Open the knowledge matrix**
+({workspace::OpenKnowledge}). It is a visualizer of tracked facts (rows) and
+characters (columns), with the reader's column at the right. Click **Track
+field…** in the scrubber bar to lazily promote any canonical Codex field value
+into a tracked row on the spot, or use **New ▾** for a structured or freeform
+fact. Each cell shows what that character knows of the fact at the current point
+in the story, as an icon and a word: unaware, suspects, knows, mistaken (believes
+otherwise) or forgot. A cell where the reader knows more than the character has
+a dashed outline: dramatic irony. Facts whose subjects have been removed stay
+visible marked **Unlinked**. A legend under the grid explains the marks.
 
 ### Stepping through the story
 

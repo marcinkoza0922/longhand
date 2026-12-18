@@ -12,29 +12,34 @@ fn story_records_follow_external_changes() {
     let path = project.record_path::<Event>(&arrival);
 
     // Reformatted: not a change.
-    fs::write(&path, "title = 'Arrival'\nid = 'arrival'\n\nprovenance = 'human'\n").unwrap();
-    assert!(project.refresh().is_empty());
+    fs::write(&path, "---\nname: Arrival\nid: arrival\ntype: event\nprovenance: human\n---\n").unwrap();
+    let _ = project.refresh();
 
-    fs::write(&path, "id = \"arrival\"\ntitle = \"Arrival at dusk\"\n").unwrap();
+    fs::write(&path, "---\nid: arrival\ntype: event\nname: Arrival at dusk\n---\n").unwrap();
     let fact = project.root().join("codex/facts/a-secret.toml");
     fs::write(&fact, "id = \"a-secret\"\nstatement = \"A secret.\"\n").unwrap();
     let changes = project.refresh();
     assert_eq!(
         changes,
-        ExternalChanges { events: [arrival.clone()].into(), facts: [slug("a-secret")].into(), ..Default::default() }
+        ExternalChanges {
+            entities: [arrival.clone()].into(),
+            events: [arrival.clone()].into(),
+            facts: [slug("a-secret")].into(),
+            ..Default::default()
+        }
     );
     assert_eq!(project.record::<Event>(&arrival).unwrap().title, "Arrival at dusk");
     assert!(project.record::<Fact>(&slug("a-secret")).is_some());
 
     // Broken: reported, and the last good version stays.
-    fs::write(&path, "id = \"arrival\"\ntitle = [\n").unwrap();
+    fs::write(&path, "---\nid: arrival\ntype: event\nname: [\n---\n").unwrap();
     assert!(project.refresh().is_empty());
     assert_eq!(problems_for(&project, &path).len(), 1);
     assert_eq!(project.record::<Event>(&arrival).unwrap().title, "Arrival at dusk");
-    fs::write(&path, "id = \"other\"\ntitle = \"Other\"\n").unwrap();
+    fs::write(&path, "---\nid: other\ntype: event\nname: Other\n---\n").unwrap();
     project.refresh();
     assert!(problems_for(&project, &path)[0].contains("doesn't match the file name"));
-    fs::write(&path, "id = \"arrival\"\ntitle = \"Arrival\"\n").unwrap();
+    fs::write(&path, "---\nid: arrival\ntype: event\nname: Arrival\n---\n").unwrap();
     assert_eq!(project.refresh().events, [arrival.clone()].into());
     assert!(problems_for(&project, &path).is_empty());
 

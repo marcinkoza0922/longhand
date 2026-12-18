@@ -252,14 +252,7 @@ impl FactBuilderView {
             ws.update(cx, |ws, cx| {
                 let id = ws
                     .project
-                    .create_structured_fact(
-                        structure,
-                        custom,
-                        valid,
-                        self.truth,
-                        self.init.group.clone(),
-                        &unaware,
-                    )
+                    .create_structured_fact(structure, custom, valid, self.truth, &unaware)
                     .map_err(|e| e.to_string())?;
                 ws.story_changed(cx);
                 ws.schedule_commit(cx);
@@ -276,7 +269,6 @@ impl FactBuilderView {
                 let id = ws.project.create_record::<Fact>(&statement).map_err(|e| e.to_string())?;
                 if let Some(mut fact) = ws.project.record::<Fact>(&id).cloned() {
                     fact.truth = self.truth;
-                    fact.group = self.init.group.clone();
                     fact.valid = valid;
                     if let Some(subject) = &self.init.subject
                         && !fact.subjects.contains(subject)

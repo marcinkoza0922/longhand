@@ -14,11 +14,10 @@ MyNovel/
     structure.toml           # the order of parts, chapters and scenes
     scenes/<slug>.html       # one scene per file, including its details
   codex/
-    types/<type>.toml        # entity type templates (character, location, …)
+    types/<type>.toml        # entity type templates (character, location, event, …)
     calendars/<slug>.toml    # calendar definitions
-    events/<slug>.toml       # timeline events
+    events/<slug>.md         # event Codex sheets (frontmatter + prose notes)
     facts/<slug>.toml        # atomic facts, holding each character's state over time
-    facts/groups/<slug>.toml # optional fact groups for topic completeness rollups
     <type-plural>/<slug>.md  # entity sheets: frontmatter fields + free prose
   threads/<slug>.toml        # plotlines and subplots
   findings/<slug>.toml       # problems found in the story, with their passages (milestone 14)
@@ -47,9 +46,10 @@ Format 6 allows [draft formatting](file-formats/scenes.md#draft-formatting)
 and a project style table in `longhand.toml` for both novels and series.
 Format 7 adds [chapter and scene templates](improvements/chapter-and-scene-templates.md)
 and their assignments. Format 8 adds [custom manuscript fields](improvements/manuscript-fields.md)
-and section values. Format 9 moves events and facts under `codex/events/` and `codex/facts/`
-(including `codex/facts/groups/`), adds Codex `Facts` and `Knowledge` field kinds, and adds
-section-level `threads` in `structure.toml`. Longhand opens formats 4 through 9. The first write of a style or formatted
+and section values. Format 9 moves events and facts under `codex/events/` (as
+first-class Codex Markdown sheets) and `codex/facts/`, adds Codex `Facts`,
+`Knowledge`, `Time`, and `Thread` field kinds plus `metadata` field flags, and
+adds section-level `threads` in `structure.toml`. Longhand opens formats 4 through 9. The first write of a style or formatted
 prose upgrades the manifest before saving data that older readers cannot
 understand. Opening a project leaves its format alone.
 

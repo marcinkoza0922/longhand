@@ -169,16 +169,6 @@ pub(super) const WRITE: &[Tool] = &[
         run: story::upsert_fact,
     },
     Tool {
-        name: "upsert_fact_group",
-        title: "Create or update a fact group",
-        description: "Create or update a fact group (`codex/facts/groups/<id>.toml`) to organize related atomic facts. \
-            Assign facts to a group via `upsert_fact` (`group: \"<id>\"`).",
-        read_only: false,
-        properties: story::fact_group_properties,
-        required: &[],
-        run: story::upsert_fact_group,
-    },
-    Tool {
         name: "upsert_thread",
         title: "Create or update a plot thread",
         description: concat!(

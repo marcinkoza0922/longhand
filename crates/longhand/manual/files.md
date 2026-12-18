@@ -18,9 +18,8 @@ This version opens single novels in **format 4** and [series](structure.md#writi
 | `codex/types/<type>.toml` | The Codex's types and [subtypes](codex.md#subtypes), and the fields each kind of entry has. |
 | `codex/<plural>/<id>.md` | Codex entries, such as `codex/characters/mara-voss.md`. |
 | `codex/calendars/<id>.toml` | Your calendars. |
-| `codex/events/<id>.toml` | Events. |
-| `codex/facts/<id>.toml` | Facts: who knows what, and from when. |
-| `codex/facts/groups/<id>.toml` | Fact groups: topic rollups over atomic facts. |
+| `codex/events/<id>.md` | Events (first-class Codex entries: YAML frontmatter + prose notes). |
+| `codex/facts/<id>.toml` | Tracked facts: who knows what, and from when. |
 | `threads/<id>.toml` | Plot threads. |
 | `findings/<id>.toml` | Problems found in the story: contradictions, plot holes, loose ends (see [Findings](story.md#findings)). |
 | `annotations/<scene>.jsonl` | Comments, suggestions, link overrides, revision marks, reminders, cuts and scene versions, one per line. |
@@ -44,7 +43,8 @@ This version opens single novels in **format 4** and [series](structure.md#writi
 [Writing sessions](goals.md#writing-sessions).
 
 A new project starts with one chapter holding one scene, the Codex's default
-types (character, location, item, faction and concept) and its first commit.
+types (character, event, location, item, faction, institution, polity, species,
+vehicle and concept) and its first commit.
 
 Order is kept in `manuscript/structure.toml`, never in file names, so
 moving a scene changes one file.

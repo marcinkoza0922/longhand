@@ -17,15 +17,15 @@ fn upserts_events() {
     );
     assert!(
         created.contains(
-            "Created event `the-kestrel-sails` (codex/events/the-kestrel-sails.toml), with provenance `agent`."
+            "Created event `the-kestrel-sails` (codex/events/the-kestrel-sails.md), with provenance `agent`."
         ),
         "{created}"
     );
     assert!(created.contains("Its time shows as: 10 Thaw 1182 AC."), "{created}");
     assert!(created.contains("Stamped its sources with the current text of `untitled-scene`."), "{created}");
-    let text = file(&h, "codex/events/the-kestrel-sails.toml");
-    assert!(text.contains("time = { at = \"1182-01-10\" }") && text.contains("provenance = \"agent\""), "{text}");
-    assert!(text.contains("source_hashes = { untitled-scene = \"b3:"), "{text}");
+    let text = file(&h, "codex/events/the-kestrel-sails.md");
+    assert!(text.contains("1182-01-10") && text.contains("provenance: agent"), "{text}");
+    assert!(text.contains("source_hashes:") && text.contains("untitled-scene: b3:"), "{text}");
     let duplicate = h.err("upsert_event", json!({ "title": "the kestrel sails" }));
     assert!(duplicate.contains("the-kestrel-sails") && duplicate.contains("Nothing was written"), "{duplicate}");
 
@@ -39,8 +39,8 @@ fn upserts_events() {
         "{updated}"
     );
     assert!(updated.contains("It is still stale: scene `untitled-scene` changed"), "no sources given: {updated}");
-    let text = file(&h, "codex/events/mara-arrives.toml");
-    assert!(!text.contains("summary") && text.contains("provenance = \"agent\""), "{text}");
+    let text = file(&h, "codex/events/mara-arrives.md");
+    assert!(!text.contains("summary") && text.contains("provenance: agent"), "{text}");
     let same = h.ok("upsert_event", json!({ "id": "mara-arrives", "location": "dockside" }));
     assert!(same.starts_with("No change: event `mara-arrives` already says that."), "{same}");
 
@@ -52,22 +52,22 @@ fn upserts_events() {
     assert!(gregorian.contains("[in `gregorian`: 1 January 1985]"), "{gregorian}");
 
     // The writer's event gets a proposal; the file is untouched.
-    let before = file(&h, "codex/events/mara-is-born.toml");
+    let before = file(&h, "codex/events/mara-is-born.md");
     let proposed =
         h.ok("upsert_event", json!({ "id": "mara-is-born", "location": "dockside", "note": "Scene 3 says so." }));
     assert!(
         proposed.contains("event `mara-is-born` is the writer's") && proposed.contains("proposal `p-"),
         "{proposed}"
     );
-    assert_eq!(file(&h, "codex/events/mara-is-born.toml"), before);
+    assert_eq!(file(&h, "codex/events/mara-is-born.md"), before);
     let id = proposal_id(&proposed);
     let listed = h.ok("list_proposals", json!({}));
     assert!(
         listed.contains(&format!("- `{id}` by agent:test-client"))
-            && listed.contains("event `mara-is-born` (codex/events/mara-is-born.toml)"),
+            && listed.contains("event `mara-is-born` (codex/events/mara-is-born.md)"),
         "{listed}"
     );
-    assert!(h.ok("list_proposals", json!({ "id": id })).contains("location = \"dockside\""));
+    assert!(h.ok("list_proposals", json!({ "id": id })).contains("location: dockside"));
     assert!(
         h.ok("get_timeline", json!({ "id": "mara-is-born" }))
             .contains(&format!("Open proposal `{id}` by agent:test-client: Scene 3 says so."))
@@ -100,7 +100,7 @@ fn upserts_events() {
     assert!(
         h.err("upsert_event", json!({ "id": "mara-arrives", "colour": "red" })).contains("has no argument `colour`")
     );
-    assert_eq!(file(&h, "codex/events/mara-is-born.toml"), before);
+    assert_eq!(file(&h, "codex/events/mara-is-born.md"), before);
 }
 
 #[test]

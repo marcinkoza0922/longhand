@@ -70,9 +70,10 @@ impl AgentRecord for Event {
 }
 
 impl AgentRecord for Fact {
-    const KEYS: &'static str = "statement (text), truth (true or false), group (fact group id), subjects (list of \
-         entity ids), structure ({predicate, subject, object_entity or object_text, optional qualifier}), valid \
-         ({from, until}), states (each character's id, or \"@reader\", mapped to their complete list of changes)";
+    const KEYS: &'static str = "statement (text), truth (true or false), subjects (list of \
+         entity ids), structure ({predicate, subject, object_entity or object_text, optional qualifier}), field \
+         ({entity, key, optional change_from}), valid ({from, until}), states (each character's id, or \"@reader\", \
+         mapped to their complete list of changes)";
 
     fn merge(project: &Project, fact: &mut Self, key: &str, value: &Value) -> Result<(), FieldError> {
         match key {
@@ -91,14 +92,6 @@ impl AgentRecord for Fact {
                     }
                 }
             }
-            "group" => {
-                fact.group = match value {
-                    Value::Null => None,
-                    Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) | Value::Object(_) => {
-                        Some(project.ref_one(key, value, Ref::FactGroup, None)?)
-                    }
-                }
-            }
             "subjects" => {
                 fact.subjects = match value {
                     Value::Null => Vec::new(),
@@ -109,6 +102,9 @@ impl AgentRecord for Fact {
             }
             "structure" => {
                 fact.structure = project.check_structure(value)?;
+            }
+            "field" => {
+                fact.field = project.check_field_source(value)?;
             }
             "valid" => {
                 fact.valid = project.check_fact_span(value)?;

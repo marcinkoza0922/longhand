@@ -51,6 +51,7 @@ help = "Travel mode ID used by default (for example, walking)."
 [[field]]
 key = "summary"
 kind = "longtext"
+metadata = true
 
 [[field]]
 key = "facts"

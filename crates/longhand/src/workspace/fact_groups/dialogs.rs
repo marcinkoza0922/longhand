@@ -1,197 +1,24 @@
-//! Modal dialogs for creating a Fact Group (with multiple atomic facts) and
-//! adding/updating a character's knowledge state on a Codex sheet.
+//! Modal dialog for adding or updating a character's knowledge state on a Codex sheet.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
-use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
+use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::select::{Select, SelectEvent};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::story::fact_groups::compound_fact_hint;
-use longhand_core::story::records::{Anchor, Change, CharacterStates, KnowledgeState};
+use longhand_core::story::records::{Anchor, Change, KnowledgeState};
 use longhand_core::story::{Event, Fact};
 
 use super::Workspace;
-use crate::binder::BinderRef;
-use crate::sheet::{Choice, choice_state, form_row, form_row_required};
+use crate::sheet::{Choice, choice_state, form_row};
 use crate::story::colors::state_icon;
 
 impl Workspace {
-    /// Open the batch **New Fact Group** dialog.
-    ///
-    /// - `entity_link`: if set, each newly created fact is linked to this Codex
-    ///   entry either as `subjects` (`false`) or initial `Knows` state (`true`).
-    /// - `assign_existing`: if set, moves this existing fact into the created group.
-    pub(in crate::workspace) fn open_fact_group_dialog(
-        &mut self,
-        entity_link: Option<(Slug, bool)>,
-        assign_existing: Option<Slug>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.open_fact_group_dialog_with(entity_link, assign_existing, String::new(), String::new(), window, cx);
-    }
-
-    pub(super) fn open_fact_group_dialog_with(
-        &mut self,
-        entity_link: Option<(Slug, bool)>,
-        assign_existing: Option<Slug>,
-        initial_name: String,
-        initial_facts: String,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let name_input = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("e.g. True nature of the villain")
-                .default_value(initial_name)
-        });
-        let desc_input = cx.new(|cx| InputState::new(window, cx).placeholder("None"));
-        let facts_input = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .auto_grow(4, 10)
-                .placeholder("One atomic fact per line (optional)")
-                .default_value(initial_facts)
-        });
-        let error: Rc<RefCell<Option<SharedString>>> = Rc::new(RefCell::new(None));
-        let focus_once = Rc::new(std::cell::Cell::new(true));
-        let this = cx.entity().downgrade();
-
-        window.open_dialog(cx, move |dialog, window, cx| {
-            if focus_once.replace(false) {
-                name_input.read(cx).focus_handle(cx).focus(window, cx);
-            }
-            let theme = cx.theme();
-            let (muted, warning, danger) = (theme.muted_foreground, theme.warning, theme.danger);
-            let lines_text = facts_input.read(cx).value().to_string();
-            let compound_count = lines_text
-                .lines()
-                .map(str::trim)
-                .filter(|l| !l.is_empty() && compound_fact_hint(l).is_some())
-                .count();
-            let err_msg = error.borrow().clone();
-
-            let (name_ok, desc_ok, facts_ok) = (name_input.clone(), desc_input.clone(), facts_input.clone());
-            let (this_ok, err_ok) = (this.clone(), error.clone());
-            let (entity_link_ok, assign_ok) = (entity_link.clone(), assign_existing.clone());
-
-            dialog
-                .title("New fact group")
-                .w(px(520.))
-                .child(
-                    v_flex()
-                        .gap_3()
-                        .child(
-                            form_row_required("Name", cx)
-                                .child(div().flex_1().min_w_0().child(Input::new(&name_input).small())),
-                        )
-                        .child(
-                            form_row("Description", cx)
-                                .child(div().flex_1().min_w_0().child(Input::new(&desc_input).small())),
-                        )
-                        .child(
-                            form_row("Facts", cx).child(
-                                v_flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .gap_1()
-                                    .child(Textarea::new(&facts_input).small())
-                                    .child(
-                                        div().text_xs().text_color(muted).child(
-                                            "Enter one atomic fact per line. You can also add or move facts later.",
-                                        ),
-                                    )
-                                    .when(compound_count > 0, |el| {
-                                        let noun = if compound_count == 1 { "line looks" } else { "lines look" };
-                                        el.child(div().text_xs().text_color(warning).child(format!(
-                                            "{compound_count} {noun} compound — consider splitting into shorter single facts.",
-                                        )))
-                                    }),
-                            ),
-                        )
-                        .when_some(err_msg, |el, msg| el.child(div().text_xs().text_color(danger).child(msg))),
-                )
-                .footer(
-                    DialogFooter::new()
-                        .child(DialogClose::new().trigger(|b| b.label("Cancel")))
-                        .child(DialogAction::new().child(Button::new("fact-group-create").primary().label("Create group"))),
-                )
-                .on_ok(move |_, window, cx| {
-                    let name = name_ok.read(cx).value().trim().to_owned();
-                    if name.is_empty() {
-                        *err_ok.borrow_mut() = Some("Enter a name for the fact group.".into());
-                        return false;
-                    }
-                    let desc = desc_ok.read(cx).value().trim().to_owned();
-                    let lines: Vec<String> = facts_ok
-                        .read(cx)
-                        .value()
-                        .lines()
-                        .map(str::trim)
-                        .filter(|l| !l.is_empty())
-                        .map(ToOwned::to_owned)
-                        .collect();
-                    let result = this_ok.update(cx, |ws, cx| -> Result<(), String> {
-                        let group_subject = match (&entity_link_ok, &assign_ok) {
-                            (Some((entity_id, false)), _) => Some(entity_id.clone()),
-                            (_, Some(existing_id)) => ws
-                                .project
-                                .record::<Fact>(existing_id)
-                                .and_then(|f| ws.project.fact_primary_entity(f).cloned()),
-                            _ => None,
-                        };
-                        let gid = ws
-                            .project
-                            .create_fact_group_for(&name, &desc, group_subject)
-                            .map_err(|e| e.to_string())?;
-                        if let Some(existing_id) = &assign_ok {
-                            ws.project.move_fact_to_group(existing_id, Some(gid.clone())).map_err(|e| e.to_string())?;
-                        }
-                        for line in lines {
-                            let fid = ws.project.create_record::<Fact>(&line).map_err(|e| e.to_string())?;
-                            if let Some(mut fact) = ws.project.record::<Fact>(&fid).cloned() {
-                                fact.group = Some(gid.clone());
-                                if let Some((entity_id, as_knowledge)) = &entity_link_ok {
-                                    if *as_knowledge {
-                                        fact.states.push(CharacterStates {
-                                            who: entity_id.to_string(),
-                                            changes: vec![Change::new(KnowledgeState::Knows, Anchor::Start)],
-                                            extra: toml::Table::new(),
-                                        });
-                                    } else if !fact.subjects.contains(entity_id) {
-                                        fact.subjects.push(entity_id.clone());
-                                    }
-                                }
-                                ws.project.save_record(fact).map_err(|e| e.to_string())?;
-                            }
-                        }
-                        ws.story_changed(cx);
-                        ws.schedule_commit(cx);
-                        if entity_link_ok.is_none() && assign_ok.is_none() {
-                            ws.select_in_binder(&BinderRef::FactGroup(gid), cx);
-                        }
-                        Ok(())
-                    });
-                    match result {
-                        Ok(Ok(())) => {
-                            window.close_dialog(cx);
-                            false
-                        }
-                        Ok(Err(msg)) => {
-                            *err_ok.borrow_mut() = Some(msg.into());
-                            false
-                        }
-                        Err(_) => true,
-                    }
-                })
-        });
-    }
-
     /// Open a modal to add or update a character's knowledge state for `fact_id`.
     pub(super) fn open_knowledge_change_dialog(
         &mut self,

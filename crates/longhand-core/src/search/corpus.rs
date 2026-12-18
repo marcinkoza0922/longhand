@@ -341,7 +341,6 @@ fn codex(project: &Project, docs: &mut Vec<Doc>) {
         list.sort_by_key(|d| d.title.to_lowercase());
         list
     };
-    docs.extend(by_title(project.records::<Event>().values().map(Doc::event).collect()));
     docs.extend(by_title(project.records::<Fact>().values().map(Doc::fact).collect()));
     docs.extend(by_title(project.records::<Thread>().values().map(Doc::thread).collect()));
 }
@@ -374,6 +373,8 @@ fn sheet_fields(ty: Option<&EntityType>, meta: &EntityMeta) -> Vec<(Field, Strin
                 | FieldKind::Scene
                 | FieldKind::Section
                 | FieldKind::Date
+                | FieldKind::Time
+                | FieldKind::Thread
                 | FieldKind::Facts
                 | FieldKind::Knowledge,
                 _,

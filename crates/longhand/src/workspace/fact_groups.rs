@@ -1,11 +1,11 @@
 //! Workspace handlers for Codex `Facts` & `Knowledge` sheet controls,
-//! batch Fact Group creation, and splitting compound facts into groups.
+//! lazy Codex field-to-fact promotion, and structured fact creation.
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::story::records::{Change, CharacterStates};
-use longhand_core::story::{Fact, FactObject, FactStructure, is_self_known_for};
+use longhand_core::story::{Fact, FactObject, FactStructure, RecordKind, SpanAnchor, is_self_known_for};
 
 use super::{Doc, Workspace};
 use crate::picker::{Picked, Picker, PickerItem};
@@ -36,21 +36,98 @@ impl Workspace {
         }
     }
 
-    /// Secondary label for a fact in pickers: its primary Codex entry and/or
-    /// Fact Group name so short statements like "Likes Burgers" stay clear.
+    /// Secondary label for a fact in pickers: its primary Codex entry so short
+    /// statements stay clear.
     fn fact_picker_detail(&self, fact: &Fact) -> String {
-        let entity = self
-            .project
+        self.project
             .fact_primary_entity(fact)
             .and_then(|id| self.project.entity(id))
-            .map(|e| e.meta().name.as_str());
-        let group = fact.group.as_ref().and_then(|g| self.project.fact_group(g)).map(|g| g.name.as_str());
-        match (entity, group) {
-            (Some(e), Some(g)) => format!("{e} · {g}"),
-            (Some(e), None) => e.to_owned(),
-            (None, Some(g)) => g.to_owned(),
-            (None, None) => "Fact".to_owned(),
+            .map_or_else(|| "Fact".to_owned(), |e| e.meta().name.clone())
+    }
+
+    /// Lazily promote a canonical Codex field value into a tracked [`Fact`]
+    /// and open its fact sheet (or jump to the existing fact if already tracked).
+    pub(super) fn promote_field_fact(
+        &mut self,
+        entity: Slug,
+        key: String,
+        change_from: Option<SpanAnchor>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let already_exists = self.project.field_fact_for(&entity, &key, change_from.as_ref()).is_some();
+        match self.project.find_or_create_field_fact(&entity, &key, change_from) {
+            Ok(fact_id) => {
+                if !already_exists {
+                    self.story_changed(cx);
+                    self.schedule_commit(cx);
+                }
+                self.open_record(RecordKind::Fact, fact_id, true, window, cx);
+            }
+            Err(e) => self.report_error(e, cx),
         }
+    }
+
+    /// Open a picker of untracked canonical Codex field values so the writer can
+    /// lazily promote one into a tracked fact from the Knowledge Matrix.
+    pub(super) fn open_promote_field_fact_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut candidates: Vec<_> = self
+            .project
+            .all_canonical_field_facts()
+            .into_iter()
+            .filter(|c| c.fact_id.is_none())
+            .collect();
+        candidates.sort_by_key(|c| c.statement.to_lowercase());
+        let items: Vec<PickerItem> = candidates
+            .iter()
+            .map(|c| PickerItem::new(c.statement.clone()).detail(format!("{} · {}", c.entity_name, c.label)))
+            .collect();
+        let this = cx.entity().downgrade();
+        let this_builder = cx.entity().downgrade();
+        let picker = Picker::open_or_create(
+            "Track a Codex field in the Knowledge Matrix…",
+            items,
+            "New fact",
+            move |picked, window, cx| {
+                this.update(cx, |ws, cx| match picked {
+                    Picked::Item(ix) => {
+                        let Some(cand) = candidates.get(ix) else { return };
+                        let already = ws.project.field_fact_for(&cand.entity, &cand.key, cand.change_from.as_ref()).is_some();
+                        match ws.project.find_or_create_field_fact(&cand.entity, &cand.key, cand.change_from.clone()) {
+                            Ok(_) => {
+                                if !already {
+                                    ws.story_changed(cx);
+                                    ws.schedule_commit(cx);
+                                }
+                            }
+                            Err(e) => ws.report_error(e, cx),
+                        }
+                    }
+                    Picked::New(statement) => match ws.project.create_record::<Fact>(&statement) {
+                        Ok(fact_id) => {
+                            ws.story_changed(cx);
+                            ws.schedule_commit(cx);
+                            ws.open_record(RecordKind::Fact, fact_id, true, window, cx);
+                        }
+                        Err(e) => ws.report_error(e, cx),
+                    },
+                })
+                .ok(); // gone with its window
+            },
+            window,
+            cx,
+        );
+        picker.update(cx, |picker, _| {
+            picker.set_create_hint("All canonical Codex fields appear above. Type a statement to create a custom fact.");
+            picker.set_create_prompt(move |query, window, cx| {
+                window.close_dialog(cx);
+                let ws_defer = this_builder.clone();
+                let init = FactBuilderInit { initial_text: query, open_after_create: true, ..FactBuilderInit::default() };
+                window.defer(cx, move |window, cx| {
+                    ws_defer.update(cx, |ws, cx| ws.open_fact_builder(init, window, cx)).ok();
+                });
+            });
+        });
     }
 
     /// Link an existing or newly created fact to `entity` via `Fact.subjects`.
@@ -117,7 +194,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let structure = FactStructure { predicate, subject, object, qualifier, quantity: None, custom_statement: false };
-        match self.project.create_structured_fact(structure, None, None, true, None, &[]) {
+        match self.project.create_structured_fact(structure, None, None, true, &[]) {
             Ok(_) => {
                 self.story_changed(cx);
                 self.schedule_commit(cx);
@@ -182,16 +259,30 @@ impl Workspace {
             self.open_knowledge_change_dialog(entity, fact_id, window, cx);
             return;
         }
+        enum KnowledgePick {
+            Existing(Slug),
+            Field { entity: Slug, key: String, change_from: Option<SpanAnchor> },
+        }
         let catalog = self.project.predicates();
-        let mut facts: Vec<(Slug, String, String)> = self
+        let mut choices: Vec<(KnowledgePick, String, String)> = self
             .project
             .records::<Fact>()
             .values()
             .filter(|f| !is_self_known_for(f, &entity, catalog))
-            .map(|f| (f.id.clone(), f.statement.clone(), self.fact_picker_detail(f)))
+            .map(|f| (KnowledgePick::Existing(f.id.clone()), f.statement.clone(), self.fact_picker_detail(f)))
             .collect();
-        facts.sort_by_key(|(_, s, _)| s.to_lowercase());
-        let items: Vec<PickerItem> = facts
+        for cand in self.project.all_canonical_field_facts() {
+            if cand.fact_id.is_some() {
+                continue;
+            }
+            choices.push((
+                KnowledgePick::Field { entity: cand.entity, key: cand.key, change_from: cand.change_from },
+                cand.statement,
+                format!("{} · {}", cand.entity_name, cand.label),
+            ));
+        }
+        choices.sort_by_key(|(_, s, _)| s.to_lowercase());
+        let items: Vec<PickerItem> = choices
             .iter()
             .map(|(_, statement, detail)| PickerItem::new(statement.clone()).detail(detail.clone()))
             .collect();
@@ -199,14 +290,33 @@ impl Workspace {
         let this_builder = cx.entity().downgrade();
         let entity_for_builder = entity.clone();
         let picker = Picker::open_or_create(
-            "Choose or create a fact…",
+            "Choose a fact or Codex field…",
             items,
             "New fact",
             move |picked, window, cx| {
                 this.update(cx, |ws, cx| match picked {
                     Picked::Item(ix) => {
-                        let Some((fact_id, _, _)) = facts.get(ix) else { return };
-                        ws.open_knowledge_change_dialog(entity.clone(), fact_id.clone(), window, cx);
+                        let Some((pick, _, _)) = choices.get(ix) else { return };
+                        let fact_id = match pick {
+                            KnowledgePick::Existing(id) => id.clone(),
+                            KnowledgePick::Field { entity: src, key, change_from } => {
+                                let already = ws.project.field_fact_for(src, key, change_from.as_ref()).is_some();
+                                match ws.project.find_or_create_field_fact(src, key, change_from.clone()) {
+                                    Ok(id) => {
+                                        if !already {
+                                            ws.story_changed(cx);
+                                            ws.schedule_commit(cx);
+                                        }
+                                        id
+                                    }
+                                    Err(e) => {
+                                        ws.report_error(e, cx);
+                                        return;
+                                    }
+                                }
+                            }
+                        };
+                        ws.open_knowledge_change_dialog(entity.clone(), fact_id, window, cx);
                     }
                     Picked::New(statement) => match ws.project.create_record::<Fact>(&statement) {
                         Ok(fact_id) => {
@@ -236,20 +346,6 @@ impl Workspace {
                 });
             });
         });
-    }
-
-    /// Open the Fact Group dialog pre-filled with a compound fact's clauses.
-    pub(super) fn split_fact_into_group(&mut self, fact_id: &Slug, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(fact) = self.project.record::<Fact>(fact_id).cloned() else { return };
-        let initial_lines = suggest_split_lines(&fact.statement);
-        self.open_fact_group_dialog_with(
-            None,
-            Some(fact.id.clone()),
-            String::new(),
-            initial_lines.join("\n"),
-            window,
-            cx,
-        );
     }
 
     pub(super) fn apply_knowledge_change(
@@ -284,35 +380,4 @@ impl Workspace {
         self.schedule_commit(cx);
         Ok(())
     }
-}
-
-/// Split a compound fact statement on sentence boundaries or semicolons as a
-/// starting suggestion for a Fact Group.
-fn suggest_split_lines(statement: &str) -> Vec<String> {
-    let mut parts = Vec::new();
-    let mut current = String::new();
-    let chars: Vec<char> = statement.chars().collect();
-    for (i, &ch) in chars.iter().enumerate() {
-        if ch == ';' {
-            let trimmed = current.trim();
-            if !trimmed.is_empty() {
-                parts.push(trimmed.to_owned());
-            }
-            current.clear();
-            continue;
-        }
-        current.push(ch);
-        if matches!(ch, '.' | '!' | '?') && chars.get(i + 1).is_some_and(|n| n.is_whitespace()) {
-            let trimmed = current.trim();
-            if !trimmed.is_empty() {
-                parts.push(trimmed.to_owned());
-            }
-            current.clear();
-        }
-    }
-    let trimmed = current.trim();
-    if !trimmed.is_empty() {
-        parts.push(trimmed.to_owned());
-    }
-    if parts.is_empty() { vec![statement.trim().to_owned()] } else { parts }
 }

@@ -40,6 +40,9 @@ impl Workspace {
                     RecordKind::Thread => this.project.create_record::<Thread>(&text),
                 };
                 let id = created.map_err(|e| e.to_string())?;
+                if kind == RecordKind::Event {
+                    this.codex_changed(cx);
+                }
                 this.story_changed(cx);
                 this.schedule_commit(cx);
                 this.open_record(kind, id, false, window, cx);

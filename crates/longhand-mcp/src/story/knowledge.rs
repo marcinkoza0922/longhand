@@ -63,23 +63,11 @@ pub fn get_knowledge(server: &mut Server, args: &Args) -> ToolResult {
     if facts.is_empty() {
         out.push_str(if total == 0 { "\nNo facts yet. Create them with upsert_fact.\n" } else { "\nNone.\n" });
     }
-    if !project.fact_groups().is_empty() && only_fact.is_none() {
-        out.push_str("\n### Fact groups\n\n");
-        for group in project.fact_groups().values() {
-            let count = project.facts_in_group(Some(&group.id)).len();
-            write!(out, "- `{}` ({}, {} fact{})", group.id, group.name, count, plural(count)).ok();
-            if !group.description.is_empty() {
-                write!(out, ": {}", one_line(&group.description)).ok();
-            }
-            out.push('\n');
-        }
-    }
     for fact in facts {
         writeln!(out, "\n## `{}`: {}\n", fact.id, fact.statement.trim()).ok();
         let mut about = vec![if fact.truth { "True".to_owned() } else { "**Not true** (`truth = false`)".to_owned() }];
-        if let Some(gid) = &fact.group {
-            let label = project.fact_group(gid).map_or_else(|| gid.to_string(), |g| format!("{} (`{gid}`)", g.name));
-            about.push(format!("group {label}"));
+        if let Some(src) = &fact.field {
+            about.push(format!("field `{}` on `{}`", src.key, src.entity));
         }
         if let Some(structure) = &fact.structure {
             let obj = match &structure.object {

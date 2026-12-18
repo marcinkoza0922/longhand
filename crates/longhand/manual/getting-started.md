@@ -54,7 +54,7 @@ Try commands and edit the sample freely. Longhand keeps your changes between vis
 
 The project window has five parts:
 
-- **The binder**, on the left: the manuscript's chapters and scenes, the Codex grouped by type with **Events**, **Facts** and **Calendars** below them, **Editorial** (including **Findings**), and your [notes](notes.md). Add to it with the **+** on a row, and drag rows to rearrange them. See [the binder](structure.md#the-binder).
+- **The binder**, on the left: the manuscript's chapters and scenes, the Codex grouped by type (including **Events**) with **Timeline**, **Knowledge Matrix** and **Calendars** below them, **Editorial** (including **Findings**), and your [notes](notes.md). Add to it with the **+** on a row, and drag rows to rearrange them. See [the binder](structure.md#the-binder).
 - **The editor area**, in the middle: the open scene, Codex entry, story view, event, fact or thread. What you write is on [a page](appearance.md#the-page), with the desk around it. See [Writing](writing.md).
 - **The inspector**, on the right: details of what is open, such as a scene's title, status and point of view, the characters it mentions and its comments. See [the inspector](structure.md#the-inspector).
 - **The bottom panel**, under the editor, hidden at first: **Review** (agents' proposals and notes), **Spelling and grammar**, **History** and **Search**. See [Review](agents.md#review) and [spelling and grammar](annotations.md#spelling-and-grammar).

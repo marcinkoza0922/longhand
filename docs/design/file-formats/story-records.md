@@ -13,10 +13,14 @@ the text the writer typed.
 
 **Calendars** and **times**: see [Calendars and times](calendars-and-times.md).
 
-**Events.** `timeline/events/<id>.toml`: `id`, `title`, `time`
-(optional), `summary` (optional text), `participants` (entity ids),
-`location` (an entity id), `threads`, `depicted_in` (scene ids),
-`leads_to` (event ids), `provenance`, `source_hashes`.
+**Events.** First-class Codex entries (`codex/types/event.toml`,
+`codex/events/<id>.md` with YAML frontmatter and free-form Markdown prose
+notes). Standard fields: `id`, `type: event`, `name`, `aliases`, `time`
+(optional `FieldKind::Time`), `summary` (author metadata), `participants`
+(entity refs), `location` (location ref), `threads` (`FieldKind::Thread`,
+metadata), `depicted_in` (scene refs, metadata), `leads_to` (event refs),
+`facts`, `provenance`, `source_hashes`. `event.toml` sets `no_auto_link = true`
+so event names do not auto-link in prose while explicit `aliases` still do.
 
 **Story order.** An event's story time is its `time`. A scene's is its
 own `time`, or else the smallest span covering the events that depict it
