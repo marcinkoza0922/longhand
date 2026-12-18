@@ -238,9 +238,10 @@ impl Project {
             .and_then(|()| self.change_section("templates", |m| &m.templates, &templates))
             .and_then(|()| self.retarget_links(&linking, id, new_id))
             .and_then(|()| self.retarget_notes(&notes, crate::fields::FieldKind::Ref, id, new_id))
-            .and_then(|()| self.apply_retarget(plan));
+            .and_then(|()| self.apply_retarget(plan))
+            .and_then(|_| self.rename_entity_in_routes(id, new_id));
         self.rebuild_mentions();
-        result.map(|_| refs.len() + story_refs + initial_povs)
+        result.map(|route_refs| refs.len() + story_refs + initial_povs + route_refs)
     }
 
     /// Scenes with a `link` annotation to an entity.

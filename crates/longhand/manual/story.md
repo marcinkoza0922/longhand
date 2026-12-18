@@ -16,7 +16,9 @@ each a small TOML file in the project:
 
 Dates are counted in a [calendar](#calendars), which is part of the Codex.
 
-In the binder, **Events**, **Facts** (nesting any **Fact Groups**), and
+In the binder, **Events**, **Facts** (automatically mirroring your Codex types,
+subtypes, and entries for entry-specific facts and **Fact Groups**, with
+world-level facts and groups directly under **Facts**), and
 **Calendars** sit under **Codex** below a **World** divider; **Events**
 and **Facts** are always visible even when empty. **Findings** sits under
 **Editorial**, and **Threads** is a Project view alongside **Corkboard**,
@@ -55,8 +57,12 @@ In the binder:
 | An individual event or fact | Its [form](#event-fact-and-thread-forms) directly |
 | **Findings** (under **Editorial**) | The findings view |
 
-A group's chevron shows what is in it without opening anything. Drag a fact
-onto a fact group (or onto **Facts**) in the binder to move or ungroup it.
+A group's or mirrored folder's chevron shows what is in it without opening
+anything; empty mirrored folders stay hidden, and renaming an entry or moving
+it to another subtype updates **Facts** automatically. Click **+** (or
+right-click) on an entry folder under **Facts** to add a fact or fact group for
+that entry, or press Enter to open the entry. Drag a fact onto a fact
+group, its entry folder, or **Facts** in the binder to group or ungroup it.
 
 ## Calendars
 <!-- keywords: dates, fantasy calendar, custom calendar, weekdays, julian, chinese, hebrew, islamic, persian, holidays, festivals -->
@@ -297,10 +303,12 @@ shows a quiet, dismissible nudge to split it into a **Fact Group**.
 
 A **Fact Group** gathers related atomic facts (for example, *True nature of the
 villain*). Create one from **Codex › New Fact Group…**, the **+** menu on
-**Facts**, or a Codex entry's **Facts** / **Knowledge** field; you can type
-several atomic facts (one per line) at once. Each fact belongs to at most one
-group, and you can move facts between groups by dragging in the binder or
-picking **Group** on the fact's form.
+**Facts** or a mirrored entry folder, or a Codex entry's **Facts** / **Knowledge**
+field; you can type several atomic facts (one per line) at once. Fact groups
+created from a Codex entry's **Facts** section appear under that entry's
+mirrored folder in **Facts**, while general or multi-entry groups sit directly
+under **Facts**. Each fact belongs to at most one group, and you can move facts
+between groups by dragging in the binder or picking **Group** on the fact's form.
 
 In the [knowledge matrix](#the-knowledge-matrix) and on Codex **Knowledge**
 fields, each group shows a color-coded completeness summary computed from its

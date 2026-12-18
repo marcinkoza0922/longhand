@@ -27,6 +27,12 @@ key = "born"
 kind = "date"
 
 [[field]]
+key = "species"
+name = "Species"
+kind = "ref"
+to = "species"
+
+[[field]]
 key = "summary"
 kind = "longtext"
 help = "One or two sentences: who they are and what they want."
@@ -51,6 +57,20 @@ name = "Places & affiliations"
 kind = "facts"
 category = "affiliations"
 help = "Where they live, who they live with, where they work or attend, and what they belong to or own."
+
+[[field]]
+key = "politics"
+name = "Citizenship & rule"
+kind = "facts"
+category = "politics"
+help = "Polities they are a citizen of or rule."
+
+[[field]]
+key = "possessions"
+name = "Inventory"
+kind = "facts"
+category = "possessions"
+help = "Items this character carries."
 
 [[field]]
 key = "facts"

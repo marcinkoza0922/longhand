@@ -33,11 +33,13 @@ mod knowledge;
 mod render;
 mod schema;
 mod structured;
+mod travel;
 #[cfg(test)]
 mod tests;
 
 pub use events::EntitySheetEvent;
 pub use knowledge::SheetKnowledge;
+pub use travel::SheetTravel;
 
 pub const CONTEXT: &str = "EntitySheet";
 /// The form above the prose, for bindings that apply only there.
@@ -158,8 +160,12 @@ pub struct EntitySheet {
     next_uid: usize,
     /// Precomputed facts & knowledge snapshot for `Facts`/`Knowledge` fields.
     knowledge: SheetKnowledge,
+    /// Precomputed geography, polity, and travel routes snapshot.
+    travel: SheetTravel,
     /// Expanded inline quick-add draft for a categorized `Facts` section.
     quick_fact: Option<structured::InlineFactDraft>,
+    /// Expanded inline quick-add draft for a Location's Distances & Travel section.
+    route_draft: Option<travel::RouteDraft>,
     /// Fields the type doesn't define, as `(label, text)`.
     others: Vec<(String, String)>,
     body: Entity<SceneEditor>,
@@ -243,7 +249,9 @@ impl EntitySheet {
             fields: Vec::new(),
             next_uid: 0,
             knowledge: SheetKnowledge::default(),
+            travel: SheetTravel::default(),
             quick_fact: None,
+            route_draft: None,
             others: Vec::new(),
             form_subscriptions: Vec::new(),
             body,

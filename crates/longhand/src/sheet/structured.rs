@@ -266,6 +266,17 @@ impl EntitySheet {
                         })),
                 )
                 .child(target_el)
+                .when_some(view.quantity.clone(), |el, qty| {
+                    el.child(
+                        div()
+                            .px_1p5()
+                            .rounded(px(3.))
+                            .bg(accent.opacity(0.14))
+                            .text_size(px(10.))
+                            .text_color(accent)
+                            .child(qty),
+                    )
+                })
                 .when_some(view.qualifier.clone(), |el, q| {
                     el.child(
                         div()
@@ -398,6 +409,9 @@ impl EntitySheet {
             "relationships" => "No relationships recorded yet.",
             "preferences" => "No likes or dislikes recorded yet.",
             "affiliations" => "No places or affiliations recorded yet.",
+            "geography" => "No geographic containment or borders recorded yet.",
+            "politics" => "No polity or rule links recorded yet.",
+            "possessions" => "No carried or stored items recorded yet.",
             _ => "None recorded yet.",
         };
         let is_open = self.quick_fact.as_ref().is_some_and(|d| d.category == category);

@@ -18,12 +18,18 @@ pub const PREDICATES_FILE: &str = "codex/predicates.toml";
 pub const CAT_RELATIONSHIPS: &str = "relationships";
 pub const CAT_PREFERENCES: &str = "preferences";
 pub const CAT_AFFILIATIONS: &str = "affiliations";
+pub const CAT_GEOGRAPHY: &str = "geography";
+pub const CAT_POLITICS: &str = "politics";
+pub const CAT_POSSESSIONS: &str = "possessions";
 
 /// Ordered built-in categories as `(key, label)`.
-pub const BUILTIN_CATEGORIES: [(&str, &str); 3] = [
+pub const BUILTIN_CATEGORIES: [(&str, &str); 6] = [
     (CAT_RELATIONSHIPS, "Relationships"),
     (CAT_PREFERENCES, "Likes & dislikes"),
     (CAT_AFFILIATIONS, "Places & affiliations"),
+    (CAT_GEOGRAPHY, "Geography & borders"),
+    (CAT_POLITICS, "Polity & rule"),
+    (CAT_POSSESSIONS, "Inventory & possessions"),
 ];
 
 /// Display label for a structured-fact category key.
@@ -210,7 +216,7 @@ fn pred(
 
 /// Starter predicates shipped with Longhand.
 pub fn builtin_predicates() -> Vec<PredicateDef> {
-    use SelfAwareness::{Both, SubjectOnly};
+    use SelfAwareness::{Both, Neither, SubjectOnly};
     use TargetMode::{EntityOnly, EntityOrText};
     vec![
         // ---- Relationships -------------------------------------------------
@@ -219,9 +225,10 @@ pub fn builtin_predicates() -> Vec<PredicateDef> {
         pred("parent-of", CAT_RELATIONSHIPS, "Parent of", Some("Child of"), false, SubjectOnly, EntityOnly, &["character"], "{subject} is {object}'s parent"),
         pred("partner-of", CAT_RELATIONSHIPS, "Partner of", None, true, Both, EntityOnly, &["character"], "{subject} and {object} are partners"),
         pred("married-to", CAT_RELATIONSHIPS, "Married to", None, true, Both, EntityOnly, &["character"], "{subject} and {object} are married"),
-        pred("enemies-with", CAT_RELATIONSHIPS, "Enemies with", None, true, Both, EntityOnly, &["character", "faction", "institution"], "{subject} and {object} are enemies"),
-        pred("rival-of", CAT_RELATIONSHIPS, "Rival of", None, true, Both, EntityOnly, &["character", "faction", "institution"], "{subject} and {object} are rivals"),
-        pred("ally-of", CAT_RELATIONSHIPS, "Ally of", None, true, Both, EntityOnly, &["character", "faction", "institution"], "{subject} and {object} are allies"),
+        pred("enemies-with", CAT_RELATIONSHIPS, "Enemies with", None, true, Both, EntityOnly, &["character", "faction", "institution", "polity"], "{subject} and {object} are enemies"),
+        pred("rival-of", CAT_RELATIONSHIPS, "Rival of", None, true, Both, EntityOnly, &["character", "faction", "institution", "polity"], "{subject} and {object} are rivals"),
+        pred("ally-of", CAT_RELATIONSHIPS, "Ally of", None, true, Both, EntityOnly, &["character", "faction", "institution", "polity"], "{subject} and {object} are allies"),
+        pred("at-war-with", CAT_RELATIONSHIPS, "At war with", None, true, Both, EntityOnly, &["polity", "faction"], "{subject} and {object} are at war"),
         pred("colleague-of", CAT_RELATIONSHIPS, "Colleague of", None, true, Both, EntityOnly, &["character"], "{subject} and {object} are colleagues"),
         pred("mentor-of", CAT_RELATIONSHIPS, "Mentor of", Some("Student of"), false, Both, EntityOnly, &["character"], "{subject} mentors {object}"),
         pred("admires", CAT_RELATIONSHIPS, "Admires", Some("Admired by"), false, SubjectOnly, EntityOnly, &["character"], "{subject} admires {object}"),
@@ -235,11 +242,23 @@ pub fn builtin_predicates() -> Vec<PredicateDef> {
         // ---- Places & affiliations -----------------------------------------
         pred("lives-in", CAT_AFFILIATIONS, "Lives in", Some("Resident"), false, SubjectOnly, EntityOrText, &["location"], "{subject} lives in {object}"),
         pred("lives-with", CAT_AFFILIATIONS, "Lives with", None, true, Both, EntityOnly, &["character"], "{subject} lives with {object}"),
-        pred("works-at", CAT_AFFILIATIONS, "Works at", Some("Works here"), false, SubjectOnly, EntityOrText, &["institution", "faction", "location"], "{subject} works at {object}"),
+        pred("works-at", CAT_AFFILIATIONS, "Works at", Some("Works here"), false, SubjectOnly, EntityOrText, &["institution", "faction", "location", "vehicle"], "{subject} works at {object}"),
         pred("attends", CAT_AFFILIATIONS, "Attends", Some("Attends"), false, SubjectOnly, EntityOrText, &["institution"], "{subject} attends {object}"),
         pred("member-of", CAT_AFFILIATIONS, "Member of", Some("Member"), false, SubjectOnly, EntityOrText, &["faction", "institution"], "{subject} is a member of {object}"),
-        pred("leads", CAT_AFFILIATIONS, "Leads", Some("Leader"), false, SubjectOnly, EntityOrText, &["faction", "institution"], "{subject} leads {object}"),
-        pred("owns", CAT_AFFILIATIONS, "Owns", Some("Owner"), false, SubjectOnly, EntityOrText, &["item", "location"], "{subject} owns {object}"),
-        pred("located-in", CAT_AFFILIATIONS, "Located in", Some("Contains"), false, Both, EntityOnly, &["location"], "{subject} is located in {object}"),
+        pred("leads", CAT_AFFILIATIONS, "Leads", Some("Leader"), false, SubjectOnly, EntityOrText, &["faction", "institution", "polity", "vehicle"], "{subject} leads {object}"),
+        pred("owns", CAT_AFFILIATIONS, "Owns", Some("Owner"), false, SubjectOnly, EntityOrText, &["item", "location", "vehicle"], "{subject} owns {object}"),
+        // ---- Geography & borders -------------------------------------------
+        pred("located-in", CAT_GEOGRAPHY, "Located in", Some("Contains"), false, Both, EntityOnly, &["location"], "{subject} is located in {object}"),
+        pred("borders", CAT_GEOGRAPHY, "Borders", None, true, Both, EntityOnly, &["location", "polity"], "{subject} borders {object}"),
+        // ---- Polity & rule -------------------------------------------------
+        pred("part-of-polity", CAT_POLITICS, "Part of", Some("Governs"), false, Both, EntityOnly, &["polity"], "{subject} is part of {object}"),
+        pred("ruled-by", CAT_POLITICS, "Ruled by", Some("Rules"), false, Both, EntityOnly, &["character", "faction", "institution", "polity"], "{subject} is ruled by {object}"),
+        pred("capital-of", CAT_POLITICS, "Capital of", Some("Capital"), false, Both, EntityOnly, &["polity"], "{subject} is the capital of {object}"),
+        pred("citizen-of", CAT_POLITICS, "Citizen of", Some("Citizen"), false, Both, EntityOnly, &["polity"], "{subject} is a citizen of {object}"),
+        pred("operates-in", CAT_POLITICS, "Operates in", Some("Hosts"), false, Both, EntityOnly, &["polity", "location"], "{subject} operates in {object}"),
+        pred("vassal-of", CAT_POLITICS, "Vassal of", Some("Overlord of"), false, Both, EntityOnly, &["polity"], "{subject} is a vassal of {object}"),
+        // ---- Inventory & possessions ---------------------------------------
+        pred("carries", CAT_POSSESSIONS, "Carries", Some("Carried by"), false, SubjectOnly, EntityOrText, &["item"], "{subject} carries {object}"),
+        pred("stored-in", CAT_POSSESSIONS, "Stored in", Some("Stores"), false, Neither, EntityOnly, &["location", "vehicle", "item"], "{subject} is stored in {object}"),
     ]
 }

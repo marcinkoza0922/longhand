@@ -47,6 +47,13 @@ impl Project {
                 Value::String(s) => parse_number(s).ok_or_else(|| wrong("a number"))?,
                 Value::Null | Value::Bool(_) | Value::Array(_) | Value::Object(_) => return Err(wrong("a number")),
             },
+            FieldKind::Quantity => {
+                let qty = crate::world::Quantity::from_json(value).map_err(|e| FieldError::Invalid(e.to_string()))?;
+                self.units()
+                    .to_base(&qty, def.dimension.as_deref(), self.default_hours_per_day())
+                    .map_err(|e| FieldError::Invalid(e.to_string()))?;
+                qty.to_json()
+            }
             FieldKind::Bool | FieldKind::Scene | FieldKind::Section => value.clone(),
             FieldKind::Enum if def.multiple => value.clone(),
             FieldKind::Enum => {
@@ -58,6 +65,7 @@ impl Project {
                 match option {
                     Some(option) => Value::String(option.clone()),
                     None if text.is_empty() => return Ok(None),
+                    None if def.allow_custom => Value::String(text.to_owned()),
                     None => {
                         return Err(FieldError::Invalid(format!(
                             "{key} can't be \"{text}\"; its options are {}",
@@ -318,6 +326,10 @@ pub(super) fn field_list(ty: &EntityType) -> String {
                 }
             }
             FieldKind::Date => format!("{} (date)", f.key),
+            FieldKind::Quantity => match &f.dimension {
+                Some(dim) => format!("{} (quantity: {dim})", f.key),
+                None => format!("{} (quantity)", f.key),
+            },
             kind @ (FieldKind::Text
             | FieldKind::Longtext
             | FieldKind::Number

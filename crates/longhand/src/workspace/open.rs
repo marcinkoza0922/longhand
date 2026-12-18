@@ -52,6 +52,8 @@ impl Workspace {
             BinderRef::Note(path) => self.open_note(path, focus, window, cx),
             BinderRef::Section(id) => self.open_section(id, focus, window, cx),
             other @ (BinderRef::Group(_)
+            | BinderRef::FactType(_)
+            | BinderRef::FactEntity(_)
             | BinderRef::ResearchFolder(_)
             | BinderRef::NoteFolder(_)) => {
                 self.show_binder = true;
@@ -77,6 +79,8 @@ impl Workspace {
             BinderRef::Event(id) => self.project.record::<Event>(id).is_some(),
             BinderRef::Fact(id) => self.project.record::<Fact>(id).is_some(),
             BinderRef::FactGroup(id) => self.project.fact_group(id).is_some(),
+            BinderRef::FactType(id) => self.project.entity_type(id).is_some(),
+            BinderRef::FactEntity(id) => self.project.entity(id).is_some(),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).is_some(),
             BinderRef::Finding(id) => self.project.finding(id).is_some(),
             BinderRef::Manual | BinderRef::Settings | BinderRef::Editorial(_) => true,

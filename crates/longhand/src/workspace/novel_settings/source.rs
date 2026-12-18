@@ -33,14 +33,16 @@ pub(in crate::workspace) struct NovelSource {
     books: Entity<SelectState<Vec<BookChoice>>>,
     templates: Entity<super::templates::Page>,
     fields: Entity<super::fields::Page>,
+    world: Entity<super::world::Page>,
 }
 
 impl NovelSource {
     pub(in crate::workspace) fn new(
         workspace: WeakEntity<Workspace>, remote: Option<String>, books: Entity<SelectState<Vec<BookChoice>>>,
         templates: Entity<super::templates::Page>, fields: Entity<super::fields::Page>,
+        world: Entity<super::world::Page>,
     ) -> Self {
-        Self { workspace, remote: RefCell::new(remote), books, templates, fields }
+        Self { workspace, remote: RefCell::new(remote), books, templates, fields, world }
     }
 
     fn override_key(&self, key: &str, cx: &App) -> Option<String> {
@@ -73,6 +75,7 @@ impl NovelSource {
 impl SettingsSource for NovelSource {
     fn templates(&self) -> Option<AnyElement> { Some(self.templates.clone().into_any_element()) }
     fn fields(&self) -> Option<AnyElement> { Some(self.fields.clone().into_any_element()) }
+    fn world(&self) -> Option<AnyElement> { Some(self.world.clone().into_any_element()) }
     fn project_root(&self, cx: &App) -> Option<std::path::PathBuf> {
         Some(self.workspace.upgrade()?.read(cx).project.root().to_owned())
     }

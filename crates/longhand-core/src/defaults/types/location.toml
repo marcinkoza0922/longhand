@@ -8,21 +8,69 @@ kind = "list"
 help = "Other names for this place. Used for automatic links."
 
 [[field]]
+key = "kind"
+name = "Type"
+kind = "enum"
+allow_custom = true
+options = ["building", "district", "village", "town", "city", "region", "mountain", "river", "forest", "desert", "sea", "island", "planet", "moon", "station", "star-system", "sector", "ruins", "other"]
+
+[[field]]
+key = "climate"
+name = "Climate"
+kind = "enum"
+allow_custom = true
+options = ["tropical", "arid", "mediterranean", "temperate", "continental", "oceanic", "alpine", "polar", "subterranean", "vacuum", "toxic", "artificial", "other"]
+
+[[field]]
+key = "sovereignty"
+name = "Sovereignty"
+kind = "enum"
+allow_custom = true
+options = ["sovereign", "part-of", "autonomous", "occupied", "disputed", "unclaimed"]
+
+[[field]]
 key = "within"
 kind = "ref"
 to = "location"
-help = "The larger location this one is part of."
+help = "The larger geographic location this one is part of (also supported via Located in facts)."
+
+[[field]]
+key = "coordinates"
+name = "Coordinates"
+kind = "text"
+help = "Optional coordinates (for example, 42.5, -71.2 or 120, 45 @ calder-map or 1.2, -3.4, 0.5 @ galaxy)."
 
 [[field]]
 key = "summary"
 kind = "longtext"
 
 [[field]]
+key = "geography"
+name = "Geography & borders"
+kind = "facts"
+category = "geography"
+help = "Where this place is located and what it borders."
+
+[[field]]
+key = "politics"
+name = "Polity & rule"
+kind = "facts"
+category = "politics"
+help = "Which polity this place belongs to, who rules it, and whether it is a capital."
+
+[[field]]
 key = "affiliations"
 name = "Residents & places"
 kind = "facts"
 category = "affiliations"
-help = "People who live or work here, and places located here."
+help = "People who live or work here, and institutions here."
+
+[[field]]
+key = "possessions"
+name = "Stored items"
+kind = "facts"
+category = "possessions"
+help = "Items stored at this location."
 
 [[field]]
 key = "facts"

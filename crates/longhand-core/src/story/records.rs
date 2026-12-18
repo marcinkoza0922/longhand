@@ -172,6 +172,14 @@ pub struct Fact {
     pub extra: toml::Table,
 }
 
+impl Fact {
+    /// The primary Codex entry this fact belongs to: the structured subject
+    /// when structured, otherwise the first entry listed in `subjects`.
+    pub fn primary_subject(&self) -> Option<&Slug> {
+        self.structure.as_ref().map(|s| &s.subject).or_else(|| self.subjects.first())
+    }
+}
+
 fn yes() -> bool {
     true
 }

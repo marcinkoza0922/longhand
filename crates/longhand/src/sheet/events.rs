@@ -72,6 +72,18 @@ pub enum EntitySheetEvent {
     },
     /// Delete a structured fact record.
     DeleteFact(Slug),
+    /// Add a raw distance or travel route directly from a Location sheet.
+    QuickAddRoute {
+        from: Slug,
+        to: Slug,
+        kind: longhand_core::world::RouteKind,
+        name: String,
+        length: longhand_core::world::Quantity,
+    },
+    /// Delete a route from a Location sheet.
+    DeleteRoute(Slug),
+    /// Open Project settings › Units & Travel.
+    OpenWorldSettings,
 }
 
 impl EntitySheetEvent {
@@ -96,7 +108,10 @@ impl EntitySheetEvent {
             | Self::QuickAddStructuredFact { .. }
             | Self::OpenFactBuilder { .. }
             | Self::EndOrChangeFact { .. }
-            | Self::DeleteFact(_) => true,
+            | Self::DeleteFact(_)
+            | Self::QuickAddRoute { .. }
+            | Self::DeleteRoute(_)
+            | Self::OpenWorldSettings => true,
         }
     }
 }

@@ -106,11 +106,12 @@ pub fn fact_properties() -> Value {
             "type": ["object", "null"],
             "description": "Optional structured Subject–Predicate–Target form so the fact projects by viewpoint onto Codex sections (Relationships, Likes & dislikes, Places & affiliations). null clears structure.",
             "properties": {
-                "predicate": { "type": "string", "description": "Predicate slug, e.g. \"friends-with\", \"sibling-of\", \"parent-of\", \"enemies-with\", \"likes\", \"dislikes\", \"lives-in\", \"lives-with\", \"works-at\", \"attends\", \"member-of\", \"leads\", \"owns\", \"located-in\"." },
+                "predicate": { "type": "string", "description": "Predicate slug, e.g. \"friends-with\", \"sibling-of\", \"parent-of\", \"enemies-with\", \"likes\", \"lives-in\", \"works-at\", \"member-of\", \"leads\", \"owns\", \"located-in\", \"borders\", \"part-of-polity\", \"ruled-by\", \"capital-of\", \"citizen-of\", \"operates-in\", \"vassal-of\", \"at-war-with\", \"carries\", \"stored-in\"." },
                 "subject": { "type": "string", "description": "Subject Codex entity id." },
                 "object_entity": { "type": "string", "description": "Target Codex entity id (use either object_entity or object_text)." },
                 "object_text": { "type": "string", "description": "Free-text target value (e.g. \"Burgers\")." },
                 "qualifier": { "type": "string", "description": "Optional role or nuance qualifier (e.g. \"father\", \"older sister\", \"secretly\")." },
+                "quantity": { "type": "string", "description": "Optional quantity/amount (e.g. \"50 gp\" or \"3\" for inventories)." },
                 "custom_statement": { "type": "boolean", "description": "Keep explicit statement instead of regenerating when entries are renamed." },
             },
         },
@@ -133,6 +134,7 @@ pub fn fact_group_properties() -> Value {
         "id": { "type": "string", "description": "Fact group id to update. Omit to create from name." },
         "name": { "type": "string", "description": "Group name, e.g. \"True nature of the villain\". Required when creating." },
         "description": nullable_text("Short description of what this group of facts covers."),
+        "subject": nullable_text("Optional primary Codex entity id this fact group belongs to in the Facts binder."),
     })
 }
 

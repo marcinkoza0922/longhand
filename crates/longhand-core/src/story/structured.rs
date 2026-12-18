@@ -53,6 +53,9 @@ pub struct FactStructure {
     /// Optional nuance/role qualifier (e.g. `"father"`, `"older sister"`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub qualifier: Option<String>,
+    /// Optional amount/quantity (e.g. `"50 gold"` or `"3 arrows"` for inventories).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quantity: Option<String>,
     /// When `false` (default), `Fact::statement` is kept in sync automatically
     /// from live entity names; when `true`, the writer's custom phrasing stays.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -61,7 +64,7 @@ pub struct FactStructure {
 
 impl FactStructure {
     pub fn new(predicate: Slug, subject: Slug, object: FactObject) -> Self {
-        Self { predicate, subject, object, qualifier: None, custom_statement: false }
+        Self { predicate, subject, object, qualifier: None, quantity: None, custom_statement: false }
     }
 
     /// Whether `entity` is either the subject or the entity object.
@@ -155,6 +158,7 @@ pub struct EntityFactView {
     pub target: FactObject,
     pub target_display: String,
     pub qualifier: Option<String>,
+    pub quantity: Option<String>,
     pub statement: String,
     pub truth: bool,
     pub validity: ValidityStatus,
@@ -180,9 +184,12 @@ pub fn render_third_person(
         }
     };
     let qualifier = structure.qualifier.as_deref().map(str::trim).filter(|q| !q.is_empty());
-    let mut out = match qualifier {
-        Some(q) => format!("{base} ({q})"),
-        None => base,
+    let quantity = structure.quantity.as_deref().map(str::trim).filter(|q| !q.is_empty());
+    let mut out = match (quantity, qualifier) {
+        (Some(qty), Some(q)) => format!("{base} ({qty}, {q})"),
+        (Some(qty), None) => format!("{base} ({qty})"),
+        (None, Some(q)) => format!("{base} ({q})"),
+        (None, None) => base,
     };
     if !out.ends_with(['.', '!', '?']) {
         out.push('.');
@@ -267,6 +274,7 @@ pub fn view_for_entity(
         target,
         target_display,
         qualifier: structure.qualifier.clone().filter(|q| !q.trim().is_empty()),
+        quantity: structure.quantity.clone().filter(|q| !q.trim().is_empty()),
         statement: fact.statement.clone(),
         truth: fact.truth,
         validity,

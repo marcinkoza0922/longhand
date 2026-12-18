@@ -280,9 +280,17 @@ max = 10
 The same page edits [Codex types](codex.md#the-type-editor). Each type has
 its own `codex/types/<id>.toml` file. Its fields use `[[field]]` and omit
 `target`. If you omit `name`, Longhand displays a label made from the key.
-Both formats support `min` and `max` for numbers and `multiple = true` for
+Both formats support `min` and `max` for numbers, `allow_custom = true` for
+flexible choices, `dimension` for quantities, and `multiple = true` for
 choices and references. Use `to` to limit a `ref` to a Codex type or a
 `section` to a manuscript level.
+
+### Units, coordinates and travel
+
+Use Project settings › Units & Travel › Units, coordinates and travel to manage
+custom measurement units and currencies (`codex/units.toml`), optional 2D,
+globe and 3D coordinate frames (`codex/travel/frames.toml`), and custom travel
+modes (`codex/travel/modes.toml`). See [Units and travel](codex.md#units-and-travel).
 
 ### [[manuscript.level]]
 <!-- keywords: parts, acts, levels, structure -->

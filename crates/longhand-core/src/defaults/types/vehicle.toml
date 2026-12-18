@@ -1,0 +1,97 @@
+name = "Vehicle"
+plural = "vehicles"
+icon = "ship"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names or call signs for this vehicle. Used for automatic links."
+
+[[field]]
+key = "kind"
+name = "Type"
+kind = "enum"
+allow_custom = true
+options = ["ship", "starship", "shuttle", "aircraft", "airship", "train", "carriage", "wagon", "car", "mount", "other"]
+
+[[field]]
+key = "medium"
+name = "Medium"
+kind = "enum"
+allow_custom = true
+options = ["land", "sea", "air", "space", "portal"]
+
+[[field]]
+key = "max_speed"
+name = "Max speed"
+kind = "quantity"
+dimension = "speed"
+help = "Fastest plausible speed, used for travel-time floors (for example, 14 kn or 0.1 c)."
+
+[[field]]
+key = "typical_speed"
+name = "Typical speed"
+kind = "quantity"
+dimension = "speed"
+help = "Sustained cruising speed for realistic estimates."
+
+[[field]]
+key = "max_hours_per_day"
+name = "Max hours / day"
+kind = "number"
+min = 1
+max = 24
+help = "Leave blank for continuous 24-hour travel."
+
+[[field]]
+key = "fixed_overhead"
+name = "Embark / launch overhead"
+kind = "text"
+help = "Minimum prep duration before departure (for example, 1h or 30m)."
+
+[[field]]
+key = "accel"
+name = "Acceleration (advanced)"
+kind = "quantity"
+dimension = "acceleration"
+help = "Optional constant flip-and-burn acceleration for brachistochrone travel (for example, 1 g)."
+
+[[field]]
+key = "length"
+name = "Length"
+kind = "quantity"
+dimension = "length"
+
+[[field]]
+key = "mass"
+name = "Mass / displacement"
+kind = "quantity"
+dimension = "mass"
+
+[[field]]
+key = "capacity"
+name = "Capacity"
+kind = "text"
+help = "Crew, passengers, or cargo capacity."
+
+[[field]]
+key = "summary"
+kind = "longtext"
+
+[[field]]
+key = "affiliations"
+name = "Owner, crew & home port"
+kind = "facts"
+category = "affiliations"
+
+[[field]]
+key = "possessions"
+name = "Cargo & stored items"
+kind = "facts"
+category = "possessions"
+
+[[field]]
+key = "facts"
+name = "Other facts"
+kind = "facts"
+help = "Canonical facts about this vehicle not shown above."

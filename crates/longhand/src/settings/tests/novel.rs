@@ -139,7 +139,11 @@ fn the_registry_names_every_key_longhand_toml_accepts() {
     accepted.retain(|k| !NOT_SETTINGS.contains(&k.as_str()));
 
     let settings = registry::settings(Scope::Novel);
-    let registered: Vec<&str> = settings.iter().flat_map(|s| s.keys()).filter(|k| *k != GIT_REMOTE).collect();
+    let registered: Vec<&str> = settings
+        .iter()
+        .flat_map(|s| s.keys())
+        .filter(|k| *k != GIT_REMOTE && *k != "world.travel")
+        .collect();
     for key in &accepted {
         assert!(registered.contains(&key.as_str()), "longhand.toml takes `{key}`, which has no entry in the settings registry");
     }
@@ -155,7 +159,7 @@ fn the_registry_names_every_key_longhand_toml_accepts() {
 
 #[test]
 fn defaults_choices_and_bounds_are_what_longhand_toml_takes() {
-    for s in registry::settings(Scope::Novel).iter().filter(|s| s.key != GIT_REMOTE) {
+    for s in registry::settings(Scope::Novel).iter().filter(|s| s.key != GIT_REMOTE && s.key != "world.travel") {
         // Writing the default is the same as leaving the key out.
         if let Some(default) = s.default.to_value() {
             let written = with_value(s.key, Some(default)).unwrap_or_else(|e| panic!("{}: the default isn't taken: {e}", s.key));
@@ -200,6 +204,7 @@ fn defaults_choices_and_bounds_are_what_longhand_toml_takes() {
                 let value = toml::Value::try_from(&templates).unwrap();
                 assert_eq!(with_value(s.key, Some(value)).unwrap().templates, templates);
             }
+            Control::World => {}
             Control::Levels => {
                 let value = toml::Value::try_from(levels()).unwrap();
                 assert_eq!(with_value(s.key, Some(value)).unwrap().manuscript.levels, levels());

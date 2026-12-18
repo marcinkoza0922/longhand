@@ -218,6 +218,12 @@ context = "EntitySheet"
 
 [[section]]
 # Escape leaves the form for the prose.
+context = "EntitySheetFields"
+
+[section.bindings]
+"escape" = "entity_sheet::FocusProse"
+
+[[section]]
 context = "EntitySheetFields > Input"
 
 [section.bindings]

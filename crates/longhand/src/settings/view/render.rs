@@ -163,6 +163,7 @@ impl SettingsView {
         let under = match setting.control {
             Control::Rules { .. } => Some(self.render_rules(setting, read_only, cx)),
             Control::Templates => if read_only { None } else { self.source.templates() },
+            Control::World => if read_only { None } else { self.source.world() },
             Control::Fields
             | Control::Levels
             | Control::Cover
@@ -244,7 +245,7 @@ impl SettingsView {
             Control::Choice(_) | Control::Theme { .. } | Control::Font { .. } | Control::Options { .. } => {
                 self.render_dropdown(setting, read_only)
             }
-            Control::Rules { .. } | Control::Templates => div().into_any_element(),
+            Control::Rules { .. } | Control::Templates | Control::World => div().into_any_element(),
             Control::Fields | Control::Levels => Button::new(("settings-open-schemas", ix))
                 .outline()
                 .small()
@@ -384,7 +385,7 @@ impl Render for SettingsView {
                 Control::Choice(_) | Control::Options { .. } | Control::Theme { .. } | Control::Font { .. } => {
                     self.sync_dropdown(setting, window, cx);
                 }
-                Control::Levels | Control::Fields | Control::Templates | Control::Cover | Control::Switch | Control::Key | Control::Rules { .. } => {}
+                Control::Levels | Control::Fields | Control::Templates | Control::World | Control::Cover | Control::Switch | Control::Key | Control::Rules { .. } => {}
             }
         }
         let searching = !self.query.trim().is_empty();

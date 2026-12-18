@@ -97,3 +97,11 @@ Fact Groups roll up atomic member facts per character into color + icon + label
 completeness states: Green (`Full`), Yellow (`Incomplete`), Orange (`Mixed`),
 Red (`Wrong`), plus `Forgot` and `Unaware`. Every state has a **color plus an
 icon**; color is never the only signal.
+
+A Fact Group can set an optional `subject = "<entity-id>"` when created for a
+specific Codex entry. In the binder, **Facts** live-mirrors the Codex
+`Type › Subtype › Entry` hierarchy (hiding empty folders and following renames
+or type changes automatically): each fact appears under its primary Codex entry
+(`structure.subject`, falling back to the first live entry in `subjects`), each
+Fact Group appears under its `subject` (or its members' unanimous primary
+entry), and world-level or cross-entity items stay directly under **Facts**.

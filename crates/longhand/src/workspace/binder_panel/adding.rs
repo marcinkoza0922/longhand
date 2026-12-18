@@ -120,6 +120,7 @@ fn in_row(
     match BinderRef::parse(row) {
         Some(BinderRef::EntityType(_)) => vec![addition("New entry…", NewEntity)],
         Some(BinderRef::FactGroup(_)) => vec![addition("New fact…", NewFact)],
+        Some(BinderRef::FactEntity(_)) => in_facts(),
         Some(BinderRef::NoteFolder(_)) => in_notes(),
         _ => Vec::new(),
     }

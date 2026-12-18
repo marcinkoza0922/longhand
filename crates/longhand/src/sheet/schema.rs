@@ -188,6 +188,14 @@ impl EntitySheet {
         let mut date_calendar = None;
         let placeholder: SharedString = match def.kind {
             FieldKind::Number => "Number".into(),
+            FieldKind::Quantity => match def.dimension.as_deref() {
+                Some("length") => "e.g. 12 km or 3 leagues".into(),
+                Some("mass") => "e.g. 5 kg or 12 lb".into(),
+                Some("speed") => "e.g. 14 kn or 0.1 c".into(),
+                Some("acceleration") => "e.g. 1 g or 9.8 m/s2".into(),
+                Some(d) if d.starts_with("currency") => "e.g. 50 gp".into(),
+                _ => "Number and unit (e.g. 12 km)".into(),
+            },
             FieldKind::Date => "Date".into(),
             FieldKind::Text | FieldKind::Longtext => {
                 if def.help.is_empty() {
@@ -230,6 +238,11 @@ impl EntitySheet {
         let (control, subscriptions) = match def.kind {
             FieldKind::Text | FieldKind::Number => line(
                 value.as_ref().map(fields::scalar_text).unwrap_or_default(),
+                window,
+                cx,
+            ),
+            FieldKind::Quantity => line(
+                value.as_ref().map(fields::quantity_text).unwrap_or_default(),
                 window,
                 cx,
             ),
@@ -294,16 +307,26 @@ impl EntitySheet {
                     .as_ref()
                     .filter(|c| !choices.iter().any(|o| o.value.as_ref() == Some(c)))
                 {
-                    choices.push(Choice::new(
-                        format!("{current} (not an option)"),
-                        Some(current.clone()),
-                    ));
+                    let label = if def.allow_custom {
+                        current.clone()
+                    } else {
+                        format!("{current} (not an option)")
+                    };
+                    choices.push(Choice::new(label, Some(current.clone())));
+                }
+                if def.allow_custom {
+                    choices.push(Choice::new("Custom…", Some("__custom__".into())));
                 }
                 let select = choice_state(choices, current, window, cx);
-                let subscription = cx.subscribe(
+                let subscription = cx.subscribe_in(
                     &select,
-                    move |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
+                    window,
+                    move |this, _, event: &SelectEvent<Vec<Choice>>, window, cx| {
                         let SelectEvent::Confirm(value) = event;
+                        if value.as_ref().and_then(|v| v.as_deref()) == Some("__custom__") {
+                            this.start_custom_enum(ix, window, cx);
+                            return;
+                        }
                         let value = value.clone().flatten().map(Value::String);
                         let Some(key) = this.fields.get(ix).map(|f| f.def.key.clone()) else {
                             return;
@@ -333,5 +356,20 @@ impl EntitySheet {
             },
             subscriptions,
         )
+    }
+
+    pub(super) fn start_custom_enum(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(field) = self.fields.get_mut(ix) else { return };
+        let initial = fields::get(&self.meta, &field.def.key).map(|v| fields::scalar_text(&v)).unwrap_or_default();
+        let placeholder: SharedString = format!("Custom {}", field.def.label().to_lowercase()).into();
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder).default_value(initial));
+        let sub = cx.subscribe_in(&input, window, move |this, _, event: &InputEvent, window, cx| match event {
+            InputEvent::Change => this.field_edited(ix, window, cx),
+            InputEvent::Focus | InputEvent::Blur | InputEvent::PressEnter { .. } => cx.notify(),
+        });
+        input.update(cx, |i, cx| i.focus(window, cx));
+        field.control = Control::Line(input);
+        self.form_subscriptions.push(sub);
+        cx.notify();
     }
 }

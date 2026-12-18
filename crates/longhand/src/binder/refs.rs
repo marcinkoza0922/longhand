@@ -29,6 +29,10 @@ pub enum BinderRef {
     Event(Slug),
     Fact(Slug),
     FactGroup(Slug),
+    /// A mirrored Codex type or subtype folder inside Facts.
+    FactType(Slug),
+    /// A mirrored Codex entry folder inside Facts.
+    FactEntity(Slug),
     Thread(Slug),
     /// A problem found in the story (`longhand_core::finding`).
     Finding(Slug),
@@ -200,6 +204,8 @@ impl BinderRef {
             Self::Event(id) => format!("event:{id}").into(),
             Self::Fact(id) => format!("fact:{id}").into(),
             Self::FactGroup(id) => format!("fact-group:{id}").into(),
+            Self::FactType(id) => format!("fact-type:{id}").into(),
+            Self::FactEntity(id) => format!("fact-entity:{id}").into(),
             Self::Thread(id) => format!("thread:{id}").into(),
             Self::Finding(id) => format!("finding:{id}").into(),
             Self::Manual => "manual:".into(),
@@ -229,6 +235,8 @@ impl BinderRef {
             "event" => Self::Event(slug()?),
             "fact" => Self::Fact(slug()?),
             "fact-group" => Self::FactGroup(slug()?),
+            "fact-type" => Self::FactType(slug()?),
+            "fact-entity" => Self::FactEntity(slug()?),
             "thread" => Self::Thread(slug()?),
             "finding" => Self::Finding(slug()?),
             "manual" => Self::Manual,
@@ -288,6 +296,8 @@ impl BinderRef {
             | Self::Note(_) => true,
             Self::Group(_)
             | Self::EntityType(_)
+            | Self::FactType(_)
+            | Self::FactEntity(_)
             | Self::Import
             | Self::NoteFolder(_)
             | Self::ResearchFolder(_) => false,

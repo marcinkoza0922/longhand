@@ -16,6 +16,7 @@ pub enum FieldKind {
     Text,
     Longtext,
     Number,
+    Quantity,
     Enum,
     List,
     Bool,
@@ -28,16 +29,16 @@ pub enum FieldKind {
 }
 
 impl FieldKind {
-    pub const ALL: [Self; 12] = [
-        Self::Text, Self::Longtext, Self::Number, Self::Enum, Self::List,
+    pub const ALL: [Self; 13] = [
+        Self::Text, Self::Longtext, Self::Number, Self::Quantity, Self::Enum, Self::List,
         Self::Bool, Self::Date, Self::Ref, Self::Scene, Self::Section,
         Self::Facts, Self::Knowledge,
     ];
 
     /// Field kinds valid on manuscript levels and scenes (excludes Codex-only
     /// knowledge-base projections).
-    pub const MANUSCRIPT: [Self; 10] = [
-        Self::Text, Self::Longtext, Self::Number, Self::Enum, Self::List,
+    pub const MANUSCRIPT: [Self; 11] = [
+        Self::Text, Self::Longtext, Self::Number, Self::Quantity, Self::Enum, Self::List,
         Self::Bool, Self::Date, Self::Ref, Self::Scene, Self::Section,
     ];
 
@@ -50,6 +51,7 @@ impl FieldKind {
             Self::Text => "text",
             Self::Longtext => "longtext",
             Self::Number => "number",
+            Self::Quantity => "quantity",
             Self::Enum => "enum",
             Self::List => "list",
             Self::Bool => "bool",
@@ -67,6 +69,7 @@ impl FieldKind {
             Self::Text => "Text",
             Self::Longtext => "Long text",
             Self::Number => "Number",
+            Self::Quantity => "Quantity",
             Self::Enum => "Choice",
             Self::List => "List",
             Self::Bool => "Yes / No",
@@ -96,6 +99,12 @@ pub struct Field {
     pub help: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
+    /// For `FieldKind::Enum`, allows custom values outside `options`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub allow_custom: bool,
+    /// For `FieldKind::Quantity`, optional unit dimension (e.g. `"length"`, `"mass"`, `"speed"`, `"currency"`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dimension: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<Slug>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -116,7 +125,8 @@ impl Field {
     pub fn new(target: impl Into<String>, key: impl Into<String>, name: impl Into<String>, kind: FieldKind) -> Self {
         Self {
             target: target.into(), key: key.into(), name: name.into(), kind,
-            help: String::new(), options: Vec::new(), to: None, multiple: false, category: None, min: None, max: None,
+            help: String::new(), options: Vec::new(), allow_custom: false, dimension: None,
+            to: None, multiple: false, category: None, min: None, max: None,
             extra: toml::Table::new(),
         }
     }
@@ -188,8 +198,9 @@ impl Field {
             let valid = match self.kind {
                 FieldKind::Ref => owner == Some(to) || project.entity_type(to).is_some(),
                 FieldKind::Section => project.levels().get(to).is_some(),
-                FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::List | FieldKind::Bool
-                | FieldKind::Date | FieldKind::Enum | FieldKind::Scene | FieldKind::Facts | FieldKind::Knowledge => false,
+                FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Quantity | FieldKind::List
+                | FieldKind::Bool | FieldKind::Date | FieldKind::Enum | FieldKind::Scene | FieldKind::Facts
+                | FieldKind::Knowledge => false,
             };
             if !valid {
                 return Err(Error::Invalid(format!("Unknown reference type “{to}”")));
@@ -233,9 +244,14 @@ impl Field {
             FieldKind::Number => {
                 self.check_number(value.as_f64().ok_or_else(error)?)?;
             }
+            FieldKind::Quantity => {
+                let qty = crate::world::Quantity::from_json(value)?;
+                project.units().to_base(&qty, self.dimension.as_deref(), project.default_hours_per_day())?;
+            }
             FieldKind::Bool => { value.as_bool().ok_or_else(error)?; }
             FieldKind::Enum => {
-                if !self.options.iter().any(|o| o == value) {
+                let s = value.as_str().ok_or_else(error)?;
+                if !self.allow_custom && !self.options.iter().any(|o| o == s) {
                     return Err(Error::Invalid(format!("Choose from {}", self.options.join(", "))));
                 }
             }
@@ -274,8 +290,8 @@ impl Field {
                 let section = project.structure.section(&id)?;
                 self.to.as_ref().is_none_or(|to| to == &section.level).then_some(&section.title)
             }
-            FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::List | FieldKind::Bool
-            | FieldKind::Date | FieldKind::Enum | FieldKind::Facts | FieldKind::Knowledge => None,
+            FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Quantity | FieldKind::List
+            | FieldKind::Bool | FieldKind::Date | FieldKind::Enum | FieldKind::Facts | FieldKind::Knowledge => None,
         }
     }
 
@@ -290,8 +306,8 @@ impl Field {
             FieldKind::Scene => project.scenes().filter_map(|(id, _)| refs(id)).collect(),
             FieldKind::Enum => self.options.iter().map(|s| (s.clone(), s.clone())).collect(),
             FieldKind::Bool => vec![("true".into(), "Yes".into()), ("false".into(), "No".into())],
-            FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::List | FieldKind::Date
-            | FieldKind::Facts | FieldKind::Knowledge => Vec::new(),
+            FieldKind::Text | FieldKind::Longtext | FieldKind::Number | FieldKind::Quantity | FieldKind::List
+            | FieldKind::Date | FieldKind::Facts | FieldKind::Knowledge => Vec::new(),
         }
     }
 
@@ -304,6 +320,7 @@ impl Field {
             match self.kind {
                 FieldKind::Number => serde_json::from_str::<serde_json::Number>(text)
                     .map(Value::Number).map_err(|_| Error::Invalid("Enter a finite number".into()))?,
+                FieldKind::Quantity => crate::world::Quantity::parse_text(text)?.to_json(),
                 FieldKind::Bool => match text.to_lowercase().as_str() {
                     "true" | "yes" => Value::Bool(true),
                     "false" | "no" => Value::Bool(false),
@@ -329,6 +346,11 @@ impl Field {
             }
             return items.iter().map(|v| self.display(project, v)).collect::<Vec<_>>().join(", ");
         }
+        if self.kind == FieldKind::Quantity
+            && let Ok(qty) = crate::world::Quantity::from_json(value)
+        {
+            return project.units().format(&qty);
+        }
         if matches!(self.kind, FieldKind::Ref | FieldKind::Scene | FieldKind::Section)
             && let Some(id) = value.as_str()
         {
@@ -344,6 +366,10 @@ impl Field {
             Value::Bool(b) => if *b { "Yes" } else { "No" }.into(),
             Value::Object(_) if let Some(at) = value.get("at").and_then(Value::as_str) => {
                 value.get("calendar").and_then(Value::as_str).map_or_else(|| at.to_owned(), |c| format!("{at} @ {c}"))
+            }
+            Value::Object(_) if value.get("value").is_some() && value.get("unit").is_some() => {
+                crate::world::Quantity::from_json(value)
+                    .map_or_else(|_| value.to_string(), |q| q.format_plain())
             }
             Value::Object(_) | Value::Number(_) | Value::Null => value.to_string(),
         }
@@ -390,6 +416,11 @@ impl Field {
         match self.kind {
             FieldKind::Date => Self::date_tick(project, value).ok().map(Order::Date),
             FieldKind::Number => Some(Order::Number(Number(value.as_f64()?))),
+            FieldKind::Quantity => {
+                let qty = crate::world::Quantity::from_json(value).ok()?;
+                let (_, base) = project.units().to_base(&qty, self.dimension.as_deref(), project.default_hours_per_day()).ok()?;
+                base.is_finite().then_some(Order::Number(Number(base)))
+            }
             FieldKind::Enum => {
                 let items = value.as_array().map_or(std::slice::from_ref(value), Vec::as_slice);
                 let mut ranks = items.iter().map(|v| {

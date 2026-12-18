@@ -4,23 +4,22 @@
 //! summary and what refers to it; and staleness, kept as a set so the views
 //! follow it without rebuilding on every save.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::rc::Rc;
 
-use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::project::{StoryReference, StoryTarget};
 use longhand_core::scene::SceneMeta;
 use longhand_core::story::records::RecordRef;
-use longhand_core::story::stale::StaleReason;
 use longhand_core::story::time::{Span, TimeRef, TimeSpec};
 use longhand_core::story::timeline::{Timeline, thread_members};
 use longhand_core::story::{Event, Fact, RecordKind, Thread};
 
 use super::{Doc, Workspace};
 use crate::binder::BinderRef;
-use crate::bottom_panel::StaleItem;
-use crate::inspector::{Link, RecordInfo, StaleScene, TimeShown};
+use crate::inspector::{Link, RecordInfo, TimeShown};
+
+mod stale;
 
 /// A scene's story parts, for [`crate::inspector::SceneInfo`].
 pub(super) struct SceneStory {
@@ -75,6 +74,8 @@ impl Workspace {
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
             | BinderRef::FactGroup(_)
+            | BinderRef::FactType(_)
+            | BinderRef::FactEntity(_)
             | BinderRef::Thread(_)
             | BinderRef::Editorial(_) | BinderRef::Manual
             | BinderRef::Settings
@@ -234,7 +235,8 @@ impl Workspace {
             }
             BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
             | BinderRef::Entity(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_)
-            | BinderRef::Calendar(_) | BinderRef::FactGroup(_) | BinderRef::Editorial(_) | BinderRef::Manual
+            | BinderRef::Calendar(_) | BinderRef::FactGroup(_) | BinderRef::FactType(_) | BinderRef::FactEntity(_)
+            | BinderRef::Editorial(_) | BinderRef::Manual
             | BinderRef::Settings | BinderRef::Import | BinderRef::Note(_) | BinderRef::Research(_)
             | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => return None,
         };
@@ -280,6 +282,9 @@ impl Workspace {
                 let (item, kind, field) = match reference {
                     StoryReference::Event { event, field } => (BinderRef::Event(event), "event", field.to_owned()),
                     StoryReference::Fact { fact, field } => (BinderRef::Fact(fact), "fact", field.to_owned()),
+                    StoryReference::FactGroup { group, field } => {
+                        (BinderRef::FactGroup(group), "fact group", field.to_owned())
+                    }
                     StoryReference::Thread { thread, field } => (BinderRef::Thread(thread), "thread", field.to_owned()),
                     StoryReference::Finding { finding, field } => (BinderRef::Finding(finding), "finding", field.to_owned()),
                     StoryReference::Scene { scene, field } => (BinderRef::Scene(scene), "scene", field.to_owned()),
@@ -294,142 +299,6 @@ impl Workspace {
                 Some((item, name, format!("{kind} · {}", field_label(&field))))
             })
             .collect()
-    }
-
-    // ---- Staleness ----------------------------------------------------------
-
-    /// Recompute the stale records; if the set changed, the binder's marks,
-    /// the inspector, Review and the open entity sheet follow. Cheap enough
-    /// to call after every save (a hash per source scene).
-    pub(super) fn update_stale(&mut self, cx: &mut Context<Self>) {
-        let stale = self.project.stale_records();
-        if stale == self.stale {
-            return;
-        }
-        let mut ids: HashMap<SharedString, usize> = HashMap::new();
-        for record in stale.iter().map(|s| &s.record) {
-            ids.insert(binder_ref(record).id(), 1);
-            // Its group in the binder counts it, to show when collapsed.
-            let group = match record {
-                RecordRef::Entity(id) => match self.project.entity(id) {
-                    Some(e) => Some(BinderRef::EntityType(e.meta().kind.clone())),
-                    None => continue,
-                },
-                RecordRef::Event(_) => Some(crate::binder::EVENTS),
-                RecordRef::Fact(id) => {
-                    if let Some(gid) = self.project.record::<Fact>(id).and_then(|f| f.group.as_ref()) {
-                        *ids.entry(BinderRef::FactGroup(gid.clone()).id()).or_default() += 1;
-                    }
-                    Some(crate::binder::FACTS)
-                }
-                RecordRef::Thread(_) => None,
-            };
-            if let Some(group) = group {
-                *ids.entry(group.id()).or_default() += 1;
-                *ids.entry(crate::binder::CODEX.id()).or_default() += 1;
-            }
-        }
-        self.stale_ids = Rc::new(ids);
-        self.stale = stale;
-        self.beside_dirty = true;
-        self.inspector_dirty = true;
-        self.review_dirty = true;
-        self.push_sheet_staleness(cx);
-        cx.notify();
-    }
-
-    /// Tell the open entity sheet whether it's stale.
-    pub(super) fn push_sheet_staleness(&mut self, cx: &mut Context<Self>) {
-        let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|open| &open.doc) else { return };
-        let sheet = sheet.clone();
-        let stale = self.stale_scenes(&RecordRef::Entity(sheet.read(cx).id().clone()));
-        sheet.update(cx, |sheet, cx| sheet.set_stale(stale, cx));
-    }
-
-    /// The scenes that make a record stale, by title.
-    pub(super) fn stale_scenes(&self, record: &RecordRef) -> Vec<StaleScene> {
-        let Some(stale) = self.stale.iter().find(|s| &s.record == record) else { return Vec::new() };
-        (stale.scenes.iter())
-            .map(|(id, reason)| StaleScene {
-                id: id.clone(),
-                title: self.scene_title(id),
-                missing: *reason == StaleReason::Missing,
-            })
-            .collect()
-    }
-
-    /// Review's Stale section: each stale record, entities first, then
-    /// events, facts and threads, each by id.
-    pub(super) fn stale_items(&self) -> Vec<StaleItem> {
-        (self.stale.iter())
-            .map(|stale| {
-                let (name, kind, target) = self.describe_record(&stale.record);
-                StaleItem {
-                    key: binder_ref(&stale.record).id().to_string(),
-                    name,
-                    kind,
-                    target,
-                    scenes: self.stale_scenes(&stale.record),
-                }
-            })
-            .collect()
-    }
-
-    /// A record's name, kind ("Event", or the entity's type) and binder
-    /// item, if it exists.
-    fn describe_record(&self, record: &RecordRef) -> (String, String, Option<BinderRef>) {
-        let target = binder_ref(record);
-        let name = self.title_of(&target).unwrap_or_else(|| record.id().to_string());
-        let kind = match record {
-            RecordRef::Entity(id) => (self.project.entity(id))
-                .and_then(|e| self.project.entity_type(&e.meta().kind))
-                .map_or_else(|| "Entry".to_owned(), |t| t.name.clone()),
-            RecordRef::Event(_) => RecordKind::Event.label().to_owned(),
-            RecordRef::Fact(_) => RecordKind::Fact.label().to_owned(),
-            RecordRef::Thread(_) => RecordKind::Thread.label().to_owned(),
-        };
-        (name, kind, self.exists(&target).then_some(target))
-    }
-
-    /// The record Mark up to date applies to: the binder's selection if it's
-    /// a record, else what the inspector shows.
-    pub(super) fn up_to_date_target(&self, cx: &App) -> Option<RecordRef> {
-        let selected = self.target(cx);
-        if self.context_row.is_some() || self.binder_active {
-            return selected.as_ref().and_then(record_ref);
-        }
-        [selected, self.inspected()].into_iter().flatten().find_map(|item| record_ref(&item))
-    }
-
-    /// Restamp a stale record's sources
-    /// (`docs/design/file-formats/story-records.md`, "Staleness"), saving
-    /// the open document first.
-    pub(super) fn mark_up_to_date(&mut self, record: RecordRef, cx: &mut Context<Self>) {
-        let (name, ..) = self.describe_record(&record);
-        if self.project.staleness(&record).is_none() {
-            return self.report(format!("“{name}” is up to date.").into(), cx);
-        }
-        if !self.save_for_continuity(cx) {
-            return;
-        }
-        match self.project.mark_up_to_date(&record) {
-            Ok(()) => {
-                self.notice = None;
-                self.update_stale(cx);
-                if matches!(record, RecordRef::Entity(_)) {
-                    self.inspector_dirty = true;
-                    cx.notify();
-                } else {
-                    self.story_changed(cx);
-                }
-                if matches!(record, RecordRef::Fact(_)) {
-                    self.commit(None, cx);
-                } else {
-                    self.schedule_commit(cx);
-                }
-            }
-            Err(e) => self.report_error(e, cx),
-        }
     }
 }
 
@@ -452,7 +321,8 @@ pub(super) fn record_ref(item: &BinderRef) -> Option<RecordRef> {
         BinderRef::Thread(id) => RecordRef::Thread(id.clone()),
         BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
         | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Calendar(_)
-        | BinderRef::FactGroup(_) | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings
+        | BinderRef::FactGroup(_) | BinderRef::FactType(_) | BinderRef::FactEntity(_)
+        | BinderRef::Editorial(_) | BinderRef::Manual | BinderRef::Settings
         | BinderRef::Import | BinderRef::Note(_) | BinderRef::Research(_)
         | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => return None,
     })

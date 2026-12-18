@@ -1,0 +1,65 @@
+name = "Polity"
+plural = "polities"
+icon = "flag"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names for this polity. Used for automatic links."
+
+[[field]]
+key = "kind"
+name = "Type"
+kind = "enum"
+allow_custom = true
+options = ["kingdom", "empire", "republic", "city-state", "federation", "duchy", "principality", "confederacy", "tribe", "colony", "alliance", "other"]
+
+[[field]]
+key = "sovereignty"
+name = "Sovereignty"
+kind = "enum"
+allow_custom = true
+options = ["sovereign", "vassal", "autonomous", "protectorate", "member-state", "occupied", "disputed", "dissolved"]
+
+[[field]]
+key = "government"
+name = "Government"
+kind = "text"
+help = "System of rule (for example, constitutional monarchy or merchant council)."
+
+[[field]]
+key = "currency"
+name = "Currency"
+kind = "text"
+help = "Currency name or unit dimension defined in Units."
+
+[[field]]
+key = "summary"
+kind = "longtext"
+
+[[field]]
+key = "geography"
+name = "Territory & borders"
+kind = "facts"
+category = "geography"
+help = "Bordering polities and regions."
+
+[[field]]
+key = "politics"
+name = "Jurisdiction & leadership"
+kind = "facts"
+category = "politics"
+help = "Capitals, territories, parent polities, rulers, citizens and institutions."
+
+[[field]]
+key = "relationships"
+name = "Diplomacy"
+kind = "facts"
+category = "relationships"
+help = "Allies, rivals and enemies."
+
+[[field]]
+key = "facts"
+name = "Other facts"
+kind = "facts"
+help = "Canonical facts about this polity not shown above."

@@ -127,3 +127,59 @@ fn section_threads_inherit_and_retarget() {
     project.change_record_id::<Thread>(&thread, &renamed).unwrap();
     assert_eq!(project.structure.section(&chapter_id).unwrap().threads, vec![renamed]);
 }
+
+#[test]
+fn primary_entity_resolution_and_fact_group_subject_retarget() {
+    use crate::project::{StoryReference, StoryTarget};
+    use crate::story::{FactObject, FactStructure};
+
+    let (_dir, mut project) = temp_project();
+    let mike = project.create_entity(&slug("character-main"), "Mike").unwrap();
+    let mary = project.create_entity(&slug("character-main"), "Mary").unwrap();
+
+    // Structured fact picks `structure.subject` even when two entries are involved.
+    let friends = project
+        .create_structured_fact(
+            FactStructure::new(slug("friends-with"), mike.clone(), FactObject::Entity(mary.clone())),
+            None,
+            None,
+            true,
+            None,
+            &[],
+        )
+        .unwrap();
+    assert_eq!(project.fact_primary_entity(project.record::<Fact>(&friends).unwrap()), Some(&mike));
+
+    // Freeform fact picks the first live entry in `subjects`.
+    let free = project.create_record::<Fact>("Likes Burgers").unwrap();
+    let mut fact = project.record::<Fact>(&free).unwrap().clone();
+    fact.subjects = vec![slug("deleted-character"), mary.clone()];
+    project.save_record(fact).unwrap();
+    assert_eq!(project.fact_primary_entity(project.record::<Fact>(&free).unwrap()), Some(&mary));
+
+    // Explicit FactGroup `subject` works even when the group has no member facts.
+    let explicit_group = project.create_fact_group_for("Mike's habits", "", Some(mike.clone())).unwrap();
+    assert_eq!(project.fact_group_primary_entity(&explicit_group), Some(mike.clone()));
+
+    // Unanimous member primary entity places an untagged group under that entity.
+    let inferred_group = project.create_fact_group("Mary's food", "").unwrap();
+    assert_eq!(project.fact_group_primary_entity(&inferred_group), None);
+    project.move_fact_to_group(&free, Some(inferred_group.clone())).unwrap();
+    assert_eq!(project.fact_group_primary_entity(&inferred_group), Some(mary.clone()));
+
+    // Mixed primary entities keep an untagged group at world level.
+    project.move_fact_to_group(&friends, Some(inferred_group.clone())).unwrap();
+    assert_eq!(project.fact_group_primary_entity(&inferred_group), None);
+
+    // Changing Mike's entity ID retargets `FactGroup.subject` and reports it as a reference.
+    assert!(project.story_references_to(&StoryTarget::Entity(mike.clone())).contains(&StoryReference::FactGroup {
+        group: explicit_group.clone(),
+        field: "subject",
+    }));
+    let michael = slug("michael");
+    project.change_entity_id(&mike, &michael).unwrap();
+    assert_eq!(project.fact_group(&explicit_group).unwrap().subject, Some(michael.clone()));
+
+    let reopened = Project::open(project.root()).unwrap();
+    assert_eq!(reopened.fact_group(&explicit_group).unwrap().subject, Some(michael));
+}

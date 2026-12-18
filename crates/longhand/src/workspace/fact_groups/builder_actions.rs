@@ -93,7 +93,7 @@ impl FactBuilderView {
             let q = self.qualifier.read(cx).value().trim().to_owned();
             (!q.is_empty()).then_some(q)
         };
-        Some(FactStructure { predicate: pred.id, subject, object, qualifier, custom_statement: false })
+        Some(FactStructure { predicate: pred.id, subject, object, qualifier, quantity: None, custom_statement: false })
     }
 
     pub(super) fn auto_statement(&self, cx: &App) -> Option<String> {

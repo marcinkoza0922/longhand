@@ -18,6 +18,7 @@ use crate::note::NotePath;
 use crate::project::fields::retarget;
 use crate::project::{no_entity, no_scene};
 use crate::scene::SceneMeta;
+use crate::story::fact_groups::FactGroup;
 use crate::story::records::{Event, Fact, RecordKind, Thread};
 use crate::{Project, Result, Slug};
 
@@ -34,6 +35,7 @@ pub(crate) struct Retarget {
     views: Option<Result<Vec<crate::views::references::Change>>>,
     pub events: Vec<Event>,
     pub facts: Vec<Fact>,
+    pub fact_groups: Vec<FactGroup>,
     pub threads: Vec<Thread>,
     /// Scenes' new frontmatter.
     pub scenes: Vec<SceneMeta>,
@@ -144,6 +146,15 @@ impl Project {
                 plan.facts.push(fact);
             }
         }
+        if let StoryTarget::Entity(old) = target {
+            for (id, group) in &self.story.fact_groups {
+                let mut group = group.clone();
+                if retarget_option(&mut group.subject, old, new) {
+                    plan.refs.insert(StoryReference::FactGroup { group: id.clone(), field: "subject" });
+                    plan.fact_groups.push(group);
+                }
+            }
+        }
         for (id, thread) in &self.story.threads {
             let mut thread = thread.clone();
             let fields = retarget_thread(&mut thread, target, new);
@@ -240,6 +251,9 @@ impl Project {
         for fact in &plan.facts {
             self.check_record_on_disk::<Fact>(&fact.id)?;
         }
+        for group in &plan.fact_groups {
+            self.check_fact_group_on_disk(&group.id)?;
+        }
         for thread in &plan.threads {
             self.check_record_on_disk::<Thread>(&thread.id)?;
         }
@@ -288,6 +302,10 @@ impl Project {
         }
         for fact in plan.facts {
             self.put_record(fact)?;
+            written += 1;
+        }
+        for group in plan.fact_groups {
+            self.put_fact_group(group)?;
             written += 1;
         }
         for thread in plan.threads {

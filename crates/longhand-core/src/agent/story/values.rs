@@ -112,8 +112,14 @@ impl Project {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(ToOwned::to_owned);
+        let quantity = map
+            .get("quantity")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToOwned::to_owned);
         let custom_statement = map.get("custom_statement").and_then(Value::as_bool).unwrap_or(false);
-        Ok(Some(FactStructure { predicate, subject, object, qualifier, custom_statement }))
+        Ok(Some(FactStructure { predicate, subject, object, qualifier, quantity, custom_statement }))
     }
 
     /// Check a fact's optional `valid` temporal span (`from`, `until`), or `null` to clear.

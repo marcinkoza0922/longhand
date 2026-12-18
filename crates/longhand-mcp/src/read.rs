@@ -13,7 +13,7 @@ use longhand_core::{Project, Slug};
 use serde::Serialize;
 
 mod annotations;
-mod codex;
+pub(crate) mod codex;
 mod manuscript;
 mod overview;
 

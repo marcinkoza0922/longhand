@@ -367,6 +367,7 @@ fn sheet_fields(ty: Option<&EntityType>, meta: &EntityMeta) -> Vec<(Field, Strin
                 | FieldKind::Longtext
                 | FieldKind::List
                 | FieldKind::Number
+                | FieldKind::Quantity
                 | FieldKind::Enum
                 | FieldKind::Ref
                 | FieldKind::Bool

@@ -351,11 +351,11 @@ impl Workspace {
     }
 
     pub(super) fn on_new_fact(&mut self, _: &NewFact, window: &mut Window, cx: &mut Context<Self>) {
-        let group = match self.target(cx) {
-            Some(BinderRef::FactGroup(gid)) => Some(gid),
-            _ => None,
+        let (subject, group) = match self.target(cx) {
+            Some(BinderRef::FactGroup(gid)) => (self.project.fact_group_primary_entity(&gid), Some(gid)),
+            Some(BinderRef::FactEntity(eid)) => (Some(eid), None),
+            _ => (self.target_entity(cx), None),
         };
-        let subject = self.target_entity(cx);
         let init = super::fact_groups::FactBuilderInit {
             subject,
             group,
@@ -366,11 +366,11 @@ impl Workspace {
     }
 
     pub(super) fn on_new_fact_group(&mut self, _: &NewFactGroup, window: &mut Window, cx: &mut Context<Self>) {
-        self.new_fact_group(window, cx);
-    }
-
-    pub(super) fn new_fact_group(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_fact_group_dialog(None, None, window, cx);
+        let entity_link = match self.target(cx) {
+            Some(BinderRef::FactEntity(eid)) => Some((eid, false)),
+            _ => None,
+        };
+        self.open_fact_group_dialog(entity_link, None, window, cx);
     }
 
     pub(super) fn delete_fact_group(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {

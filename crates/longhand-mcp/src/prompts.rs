@@ -131,9 +131,9 @@ How to work:
 1. Call `list_findings` with `status: \"all\"` first. Don't raise again what is listed, and above all not what \
 the writer dismissed; read their reasons, which tell you what they consider intended.
 2. Call `begin_task` with a short title such as \"Find problems in the story\".
-3. {reading} Keep `get_timeline`, `get_knowledge` and `get_threads` beside them: when things happen, who knows \
-what and from when, which threads are still open, and any time-spanned Codex `changes` (such as married names, \
-changing titles, roles, or item ownership; `read_entity` with `at_scene` shows resolved values). The manuscript is right where a record disagrees only \
+3. {reading} Keep `get_timeline`, `get_knowledge`, `get_threads`, and `audit_travel` beside them: when things happen, who knows \
+what and from when, which threads are still open, whether any character travels between locations faster than the travel-time floor allows (verify with `estimate_travel` when needed), and any time-spanned Codex `changes` (such as married names, \
+changing titles, climates, borders, polities, roles, or item ownership; `read_entity` with `at_scene` shows resolved values). The manuscript is right where a record disagrees only \
 because it is stale.
 4. For each problem, call `add_finding` with its kind, a summary of what is wrong (at most 400 characters) and \
 an exact quote from every passage involved, with a note on what each contributes. Name the records involved. \

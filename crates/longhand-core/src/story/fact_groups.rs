@@ -19,6 +19,9 @@ pub struct FactGroup {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
+    /// Optional primary Codex entry this group belongs to in the Facts binder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<Slug>,
     #[serde(default)]
     pub provenance: Provenance,
     /// Keys this version doesn't know, kept so they survive a save.
@@ -32,6 +35,7 @@ impl FactGroup {
             id,
             name: name.into(),
             description: String::new(),
+            subject: None,
             provenance: Provenance::Human,
             extra: toml::Table::new(),
         }
