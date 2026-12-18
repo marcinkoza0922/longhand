@@ -28,6 +28,25 @@ pub fn rows(cx: &mut VisualTestContext) -> Vec<String> {
     listed(cx).into_iter().flat_map(|(_, rows)| rows).collect()
 }
 
+/// The icon paths of every row the open picker lists, in order.
+pub fn icons(cx: &mut VisualTestContext) -> Vec<Option<String>> {
+    cx.update(|_, cx| {
+        let picker = cx.try_global::<Opened>().and_then(|opened| opened.0.upgrade());
+        picker
+            .map(|picker| {
+                cx.read_entity(&picker, |picker, _| {
+                    picker
+                        .groups
+                        .iter()
+                        .flat_map(|g| g.rows.iter())
+                        .map(|m| picker.items.get(m.item).and_then(|i| i.icon.as_ref()).map(ToString::to_string))
+                        .collect()
+                })
+            })
+            .unwrap_or_default()
+    })
+}
+
 impl Picker {
     fn listed(&self) -> Vec<(Option<String>, Vec<String>)> {
         let row = |m: &Match| match (self.items.get(m.item), &self.create) {

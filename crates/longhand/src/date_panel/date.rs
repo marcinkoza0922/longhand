@@ -1,5 +1,6 @@
 //! One date in the panel: a year, then as much more of it as is known: the
-//! month and the day from the calendar's own, and the hour.
+//! month and the day from the calendar's own (handling year-dependent months
+//! for lunisolar calendars like Chinese and Hebrew), and the hour.
 
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::select::SelectEvent;
@@ -15,6 +16,8 @@ pub(super) struct DateFields {
     pub month: Entity<ChoiceState>,
     pub day: Entity<ChoiceState>,
     pub hour: Entity<InputState>,
+    /// Month names currently offered, so year-dependent calendars refresh cleanly.
+    month_names: Vec<String>,
     /// How many days are offered.
     days: u32,
 }
@@ -27,16 +30,20 @@ impl DateFields {
         window: &mut Window,
         cx: &mut Context<DatePanel>,
     ) -> Self {
-        let year = date.map(|date| date.year.to_string()).unwrap_or_default();
+        let year_val = date.map(|d| d.year);
+        let year = year_val.map(|y| y.to_string()).unwrap_or_default();
         let hour = date.and_then(|date| date.time).map(|(hour, minute, second)| match second {
             Some(second) => format!("{hour:02}:{minute:02}:{second:02}"),
             None => format!("{hour:02}:{minute:02}"),
         });
-        let month = date.and_then(|date| date.month).filter(|month| calendar.months.len() >= index(*month));
+        let eff_year = year_val.unwrap_or(1);
+        let month_count = calendar.month_count(eff_year);
+        let month = date.and_then(|date| date.month).filter(|&m| m >= 1 && m <= month_count);
         let day = date.and_then(|date| date.day);
-        let days = days(calendar, date.map(|date| date.year), month, day);
+        let days = days(calendar, year_val, month, day);
+        let month_names: Vec<String> = calendar.months_of_year(eff_year).into_iter().map(|(n, _)| n).collect();
         let year = text_field(year, "Year", subscriptions, window, cx);
-        let month = choice_state(month_choices(calendar), month.map(|month| month.to_string()), window, cx);
+        let month = choice_state(month_choices(&month_names), month.map(|month| month.to_string()), window, cx);
         let day = choice_state(day_choices(days), day.map(|day| day.to_string()), window, cx);
         let hour = text_field(hour.unwrap_or_default(), "18:00", subscriptions, window, cx);
         for select in [&month, &day] {
@@ -47,7 +54,7 @@ impl DateFields {
                 cx.notify();
             }));
         }
-        Self { year, month, day, hour, days }
+        Self { year, month, day, hour, month_names, days }
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
@@ -57,18 +64,29 @@ impl DateFields {
     /// Offer another calendar's months and days, with the same ones chosen
     /// by number if it has them.
     pub fn set_calendar(&mut self, calendar: &Calendar, window: &mut Window, cx: &mut App) {
-        let month = chosen(&self.month, cx).filter(|month| calendar.months.len() >= index(*month));
-        set_choices(&self.month, month_choices(calendar), month, window, cx);
+        let eff_year = self.year.read(cx).value().trim().parse::<i64>().unwrap_or(1);
+        let names: Vec<String> = calendar.months_of_year(eff_year).into_iter().map(|(n, _)| n).collect();
+        let month = chosen(&self.month, cx).filter(|&m| usize::try_from(m).ok().is_some_and(|i| i <= names.len()));
+        self.month_names = names;
+        set_choices(&self.month, month_choices(&self.month_names), month, window, cx);
         self.refresh_days(calendar, window, cx);
     }
 
-    /// Offer the days the month has in that year. One chosen already stays,
+    /// Offer the months and days for that year. One chosen already stays,
     /// since a year is wrong while it's typed.
     pub fn refresh_days(&mut self, calendar: &Calendar, window: &mut Window, cx: &mut App) {
-        let day = chosen(&self.day, cx);
+        let year_val = self.year.read(cx).value().trim().parse::<i64>().ok();
+        let eff_year = year_val.unwrap_or(1);
+        let names: Vec<String> = calendar.months_of_year(eff_year).into_iter().map(|(n, _)| n).collect();
         let month = chosen(&self.month, cx);
-        let day = day.filter(|_| month.is_some());
-        let days = days(calendar, self.year.read(cx).value().trim().parse().ok(), month, day);
+        if self.month_names != names {
+            self.month_names = names;
+            let keep = month.filter(|&m| usize::try_from(m).ok().is_some_and(|i| i <= self.month_names.len()));
+            set_choices(&self.month, month_choices(&self.month_names), keep, window, cx);
+        }
+        let month = chosen(&self.month, cx);
+        let day = chosen(&self.day, cx).filter(|_| month.is_some());
+        let days = days(calendar, year_val, month, day);
         if self.days != days {
             self.days = days;
             set_choices(&self.day, day_choices(days), day, window, cx);
@@ -113,9 +131,8 @@ fn set_choices(
     });
 }
 
-fn month_choices(calendar: &Calendar) -> Vec<Choice> {
-    let months =
-        (1u32..).zip(&calendar.months).map(|(number, month)| Choice::new(month.name.clone(), Some(number.to_string())));
+fn month_choices(names: &[String]) -> Vec<Choice> {
+    let months = (1u32..).zip(names).map(|(number, name)| Choice::new(name.clone(), Some(number.to_string())));
     std::iter::once(Choice::new("No month", None)).chain(months).collect()
 }
 
@@ -128,8 +145,4 @@ fn day_choices(days: u32) -> Vec<Choice> {
 fn days(calendar: &Calendar, year: Option<i64>, month: Option<u32>, chosen: Option<u32>) -> u32 {
     let Some(month) = month else { return 0 };
     calendar.days_in_month(year.unwrap_or(1), month).max(chosen.unwrap_or(0))
-}
-
-fn index(month: u32) -> usize {
-    usize::try_from(month).unwrap_or(usize::MAX)
 }

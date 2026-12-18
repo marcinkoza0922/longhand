@@ -73,16 +73,22 @@ impl DatePanel {
             .child(form_row("By", cx).child(h_flex().gap_2().children(amounts)))
     }
 
-    /// What the fields come to, or what's missing or wrong.
+    /// What the fields come to, or what's missing or wrong, followed quietly by
+    /// synced calendar equivalents and any holiday on that date.
     fn render_shown(&self, cx: &App) -> Div {
         let theme = cx.theme();
+        let muted = theme.muted_foreground;
         let (color, text) = match self.shown(cx) {
             Ok(date) => (theme.foreground, date),
             Err(Problem::Missing(what)) if self.tried => (theme.danger, what.to_owned()),
-            Err(Problem::Missing(what)) => (theme.muted_foreground, what.to_owned()),
+            Err(Problem::Missing(what)) => (muted, what.to_owned()),
             Err(Problem::Wrong(why)) => (theme.danger, why),
         };
-        div().debug_selector(|| "date-shown".into()).min_h(px(20.)).text_sm().text_color(color).child(text)
+        let notes = self.context_notes(cx);
+        v_flex()
+            .gap_1()
+            .child(div().debug_selector(|| "date-shown".into()).min_h(px(20.)).text_sm().text_color(color).child(text))
+            .children(notes.into_iter().map(|n| div().text_xs().text_color(muted).child(n)))
     }
 }
 

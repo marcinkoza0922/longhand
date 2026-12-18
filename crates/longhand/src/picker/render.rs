@@ -35,9 +35,13 @@ impl Picker {
             let label = StyledText::new(item.label.clone()).with_highlights(ranges.iter().map(|r| (r.clone(), style)));
             h_flex()
                 .w_full()
+                .items_center()
                 .gap_3()
                 .when(item.dimmed, |this| this.opacity(0.5))
                 .when(creates, |this| this.child(Icon::new(IconName::Plus).small().text_color(muted)))
+                .when(!creates, |this| {
+                    this.children(item.icon.clone().map(|path| Icon::empty().path(path).small().text_color(muted)))
+                })
                 .child(div().min_w_0().when(!creates, |this| this.flex_none()).truncate().child(label))
                 .children(item.detail.clone().map(|d| div().flex_1().min_w_0().truncate().text_color(muted).child(d)))
                 .when(item.detail.is_none(), |this| this.child(div().flex_1()))

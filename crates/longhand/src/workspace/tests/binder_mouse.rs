@@ -464,6 +464,7 @@ fn codex_plus_offers_all_types_and_calendar_whatever_is_open(cx: &mut TestAppCon
     add_to("group:codex", cx);
     assert_eq!(rows(cx).first().unwrap(), "Ship");
     answer("Calendar", cx);
+    cx.simulate_keystrokes("enter"); cx.run_until_parked();
     answer("Tide Reckoning", cx);
     assert!(root.join("codex/calendars/tide-reckoning.toml").is_file());
     ws.update_in(cx, |ws, window, cx| {
@@ -486,8 +487,8 @@ fn codex_context_menu_starts_the_same_picker_in_a_blank_novel(cx: &mut TestAppCo
     assert!(cx.debug_bounds("menu-item-Show empty types").is_some());
     click("menu-item-New entry…", cx);
     assert_eq!(rows(cx), [
-        "Character", "Concept", "Faction", "Item", "Location",
-        "Character › Main", "Character › Minor", "Character › Supporting", "Calendar",
+        "Character", "Character › Main", "Character › Minor", "Character › Supporting",
+        "Concept", "Faction", "Item", "Location", "Calendar",
     ]);
     click("picker-create", cx);
     for (a, b, slug) in [("Spell", "The Fog", "the-fog"), ("Boat", "Ferry", "ferry")] {

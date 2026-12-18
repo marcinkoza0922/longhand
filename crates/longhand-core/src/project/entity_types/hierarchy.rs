@@ -89,6 +89,47 @@ impl Project {
         family
     }
 
+    /// All entity type IDs in depth-first tree order so every parent always
+    /// appears immediately before its child subtypes. When `prefer` is given,
+    /// its root family is listed first (and along its ancestor path, the
+    /// preferred branch comes first among siblings), without ever placing a
+    /// child ahead of its parent.
+    pub fn entity_types_in_tree_order(&self, prefer: Option<&Slug>) -> Vec<Slug> {
+        let preferred_chain: HashSet<Slug> = match prefer.filter(|id| self.entity_type(id).is_some()) {
+            Some(id) => std::iter::once(id.clone()).chain(self.entity_type_ancestors(id)).collect(),
+            None => HashSet::new(),
+        };
+        let mut out = Vec::with_capacity(self.entity_types.len());
+        let mut seen = HashSet::with_capacity(self.entity_types.len());
+        self.collect_tree_order(None, &preferred_chain, &mut seen, &mut out);
+        out
+    }
+
+    fn collect_tree_order(
+        &self,
+        parent: Option<&Slug>,
+        preferred_chain: &HashSet<Slug>,
+        seen: &mut HashSet<Slug>,
+        out: &mut Vec<Slug>,
+    ) {
+        let mut children: Vec<(Slug, String)> = self
+            .entity_type_children(parent)
+            .into_iter()
+            .map(|(id, ty)| (id.clone(), ty.name.to_lowercase()))
+            .collect();
+        children.sort_by(|(id_a, name_a), (id_b, name_b)| {
+            let pref_a = !preferred_chain.contains(id_a);
+            let pref_b = !preferred_chain.contains(id_b);
+            (pref_a, name_a, id_a).cmp(&(pref_b, name_b, id_b))
+        });
+        for (child, _) in children {
+            if seen.insert(child.clone()) {
+                out.push(child.clone());
+                self.collect_tree_order(Some(&child), preferred_chain, seen, out);
+            }
+        }
+    }
+
     /// Display path for a type, e.g. `"Character"` or `"Character › Main"`.
     pub fn entity_type_breadcrumb(&self, id: &Slug) -> String {
         let mut chain = self.entity_type_ancestors(id);

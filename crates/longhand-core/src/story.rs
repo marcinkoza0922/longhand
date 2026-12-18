@@ -19,7 +19,7 @@ pub mod stale;
 pub mod time;
 pub mod timeline;
 
-pub use calendar::{Calendar, Calendars};
+pub use calendar::{Calendar, CalendarSystem, Calendars, Holiday, ResolvedHoliday};
 pub use records::{Event, Fact, RecordKind, RecordRef, StoryRecord, Thread};
 pub use time::{Date, Span, TimeSpec};
 

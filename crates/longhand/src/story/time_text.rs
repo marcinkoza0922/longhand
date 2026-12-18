@@ -22,7 +22,7 @@ use longhand_core::story::time::{Date, DateText, Relative, TimeSpec, parse_offse
 /// A date to show how one can be written, with a month of the novel's own
 /// calendar.
 pub fn example(calendars: &Calendars) -> String {
-    let month = calendars.default_calendar().months.first().map_or("", |month| month.name.as_str());
+    let month = calendars.default_calendar().month_name(1182, 1);
     format!("14 {month} 1182")
 }
 

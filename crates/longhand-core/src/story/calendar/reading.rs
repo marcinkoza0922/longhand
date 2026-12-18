@@ -55,18 +55,19 @@ impl Calendars {
     /// [`Self::read`] doesn't read for something else.
     pub fn names_month(&self, text: &str) -> bool {
         let words: Vec<&str> = text.split([' ', ',']).filter(|w| !w.is_empty()).collect();
-        self.iter().any(|(_, calendar)| calendar.whole_month_in(&words).is_some())
+        self.iter().any(|(_, calendar)| calendar.whole_month_in(&words, 1).is_some())
     }
 }
 
 impl Calendar {
     fn read(&self, text: &str) -> Option<(Date, Option<Date>)> {
         let Some((from, to)) = split_range(text) else {
-            let parts = self.parts(text)?;
+            let parts = self.parts(text, None)?;
             // A year alone needs its era: without, it is `Date::parse`'s.
             return Some((date(parts)?, None));
         };
-        let (mut from, mut to) = (self.parts(from)?, self.parts(to)?);
+        let mut to = self.parts(to, None)?;
+        let mut from = self.parts(from, to.year)?;
         if to == (Parts { time: to.time, ..Parts::default() }) {
             // "14 Thaw 1182 AC, 18:00 – 21:00".
             from.time?;
@@ -88,7 +89,7 @@ impl Calendar {
     }
 
     /// "14 Thaw 1182 AC, 18:00", or less of it.
-    fn parts(&self, text: &str) -> Option<Parts> {
+    fn parts(&self, text: &str, hint_year: Option<i64>) -> Option<Parts> {
         let mut parts = Parts::default();
         let mut text = text.trim();
         let (before, last) = text.rsplit_once([' ', ',']).unwrap_or(("", text));
@@ -101,7 +102,8 @@ impl Calendar {
             None => (text, false),
         };
         let words: Vec<&str> = text.split([' ', ',']).filter(|w| !w.is_empty()).collect();
-        let Some((number, at, len)) = self.month_in(&words) else {
+        let guess_year = words.last().and_then(|w| w.parse::<i64>().ok()).or(hint_year).unwrap_or(1);
+        let Some((number, at, len)) = self.month_in(&words, guess_year) else {
             return match words.as_slice() {
                 [] if parts.time.is_some() && !era => Some(parts),
                 [year] if era => Some(Parts { year: Some(year.parse().ok()?), ..parts }),
@@ -133,9 +135,10 @@ impl Calendar {
 
     /// The month with its name in full in `words`: its index, and the words
     /// its name is.
-    fn whole_month_in(&self, words: &[&str]) -> Option<(usize, usize, usize)> {
-        let named = |name: &str| self.months.iter().position(|m| m.name.to_lowercase() == name);
-        let longest = self.months.iter().map(|m| m.name.split_whitespace().count()).max()?;
+    fn whole_month_in(&self, words: &[&str], year: i64) -> Option<(usize, usize, usize)> {
+        let months = self.months_of_year(year);
+        let named = |name: &str| months.iter().position(|(m, _)| m.to_lowercase() == name);
+        let longest = months.iter().map(|(m, _)| m.split_whitespace().count()).max()?;
         // The longest name first, for "High Summer" beside "Summer".
         (1..=longest).rev().find_map(|len| {
             words
@@ -147,16 +150,17 @@ impl Calendar {
 
     /// The month named in `words`, its name in full or cut short: its
     /// number, and the words its name is.
-    fn month_in(&self, words: &[&str]) -> Option<(u32, usize, usize)> {
-        let (month, at, len) = self.whole_month_in(words).or_else(|| {
+    fn month_in(&self, words: &[&str], year: i64) -> Option<(u32, usize, usize)> {
+        let (month, at, len) = self.whole_month_in(words, year).or_else(|| {
+            let months = self.months_of_year(year);
             words.iter().enumerate().find_map(|(at, word)| {
                 let word = word.trim_end_matches('.').to_lowercase();
                 if word.chars().count() < ABBREVIATION || !word.chars().all(char::is_alphabetic) {
                     return None;
                 }
-                let mut months =
-                    self.months.iter().enumerate().filter(|(_, m)| m.name.to_lowercase().starts_with(&word));
-                match (months.next(), months.next()) {
+                let mut found =
+                    months.iter().enumerate().filter(|(_, (m, _))| m.to_lowercase().starts_with(&word));
+                match (found.next(), found.next()) {
                     (Some((month, _)), None) => Some((month, at, 1)),
                     (None | Some(_), _) => None,
                 }
@@ -166,6 +170,9 @@ impl Calendar {
     }
 
     fn longest_month(&self) -> u32 {
+        if self.is_real_world() {
+            return 31;
+        }
         let extra = self.leap.as_ref().map_or(0, |leap| leap.extra_days);
         self.months.iter().map(|m| m.days).max().unwrap_or(0).saturating_add(extra)
     }

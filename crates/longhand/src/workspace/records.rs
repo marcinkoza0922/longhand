@@ -6,10 +6,11 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::Provenance;
 use longhand_core::project::StoryTarget;
-use longhand_core::story::{Event, Fact, RecordKind, StoryRecord as _, Thread};
+use longhand_core::story::{CalendarSystem, Event, Fact, RecordKind, StoryRecord as _, Thread};
 
 use super::{Doc, Workspace};
 use crate::binder::BinderRef;
+use crate::picker::{Picker, PickerItem};
 
 /// "event", "fact", "thread".
 fn noun(kind: RecordKind) -> &'static str {
@@ -51,9 +52,63 @@ impl Workspace {
     }
 
     pub(super) fn new_calendar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let detail = "Name (for example “Calder Reckoning”); it starts as twelve months of 30 days";
+        use gpui_kit::assets::IconName as LucideIcon;
+
+        let mut systems = vec![CalendarSystem::Custom];
+        systems.extend(CalendarSystem::REAL_WORLD);
+        let items: Vec<PickerItem> = systems
+            .iter()
+            .map(|&sys| {
+                let icon = match sys {
+                    CalendarSystem::Custom => LucideIcon::Sparkles.path(),
+                    CalendarSystem::Gregorian | CalendarSystem::Julian | CalendarSystem::FrenchRepublican => {
+                        LucideIcon::CalendarDays.path()
+                    }
+                    CalendarSystem::Chinese | CalendarSystem::Hebrew | CalendarSystem::Islamic => {
+                        LucideIcon::Moon.path()
+                    }
+                    CalendarSystem::Persian => LucideIcon::Sun.path(),
+                };
+                let label = if sys == CalendarSystem::Custom {
+                    "Fictional / custom calendar"
+                } else {
+                    sys.default_name()
+                };
+                PickerItem::new(label).icon(icon).detail(sys.summary())
+            })
+            .collect();
+        let this = cx.entity().downgrade();
+        Picker::open(
+            "Add calendar…",
+            items,
+            move |ix, window, cx| {
+                let Some(&sys) = systems.get(ix) else { return };
+                this.update(cx, |this, cx| {
+                    if sys == CalendarSystem::Custom {
+                        this.prompt_fictional_calendar(window, cx);
+                    } else {
+                        match this.project.create_calendar_with_system(sys.default_name(), sys) {
+                            Ok(id) => {
+                                this.story_changed(cx);
+                                this.schedule_commit(cx);
+                                this.open_calendar(id, false, window, cx);
+                                this.focus_open_later(window, cx);
+                            }
+                            Err(e) => this.report_error(e, cx),
+                        }
+                    }
+                })
+                .ok();
+            },
+            window,
+            cx,
+        );
+    }
+
+    fn prompt_fictional_calendar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let detail = "Name (for example “Calder Reckoning”); configure day length, weeks, months and festivals in the editor";
         self.prompt(
-            "New calendar",
+            "New fictional calendar",
             detail,
             String::new(),
             "Create",

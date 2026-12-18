@@ -1,11 +1,14 @@
 //! A project's calendars together: placing each on the tick line by its
-//! epoch, and finding one by id.
+//! real-world alignment or date-mapping `epoch`, enforcing the same-day-length
+//! rule for synced calendars, and converting dates across synced calendars.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use super::{Calendar, EpochAnchor, GREGORIAN, GREGORIAN_TOML};
+use super::{Calendar, DateTime, EpochAnchor, GREGORIAN, GREGORIAN_TOML, ResolvedHoliday};
 use crate::Slug;
 use crate::story::time::{Date, Span};
+
+const DAY_SECONDS: i64 = 86_400;
 
 /// Every calendar of a project, placed on the tick line.
 #[derive(Debug, Clone, PartialEq)]
@@ -14,6 +17,9 @@ pub struct Calendars {
     calendars: BTreeMap<Slug, Calendar>,
     /// The tick of each calendar's 1-01-01.
     offsets: BTreeMap<Slug, i64>,
+    /// Sync component ID for each calendar: two calendars are synced iff they
+    /// share the same component (which requires equal `hours_per_day`).
+    sync_groups: BTreeMap<Slug, usize>,
 }
 
 impl Default for Calendars {
@@ -25,7 +31,8 @@ impl Default for Calendars {
         Self {
             default: id.clone(),
             calendars: BTreeMap::from([(id.clone(), calendar)]),
-            offsets: BTreeMap::from([(id, 0)]),
+            offsets: BTreeMap::from([(id.clone(), 0)]),
+            sync_groups: BTreeMap::from([(id, 0)]),
         }
     }
 }
@@ -35,7 +42,7 @@ impl Calendars {
     /// its own), with `default` as the default calendar (`gregorian` if
     /// `None` or if it doesn't exist; that is a problem). Returns the
     /// problems found placing them on the tick line (a bad `epoch`, a
-    /// cycle), as `(calendar, message)`; such a calendar starts at tick 0.
+    /// day-length mismatch, a cycle), as `(calendar, message)`.
     pub fn new(default: Option<&Slug>, calendars: BTreeMap<Slug, Calendar>) -> (Self, Vec<(Slug, String)>) {
         let mut out = Self::default();
         let mut problems = Vec::new();
@@ -56,21 +63,28 @@ impl Calendars {
             None => {}
         }
         out.offsets = BTreeMap::from([(out.default.clone(), 0)]);
-        out.place_by_default_epoch(&mut problems);
+        let mut edges: Vec<(Slug, Slug)> = Vec::new();
+
+        out.place_by_default_epoch(&mut edges, &mut problems);
+        out.propagate_real_world(&mut edges);
+
         let ids: Vec<Slug> = out.calendars.keys().cloned().collect();
         for id in &ids {
-            out.place(id, &mut Vec::new(), &mut problems);
+            out.place(id, &mut Vec::new(), &mut edges, &mut problems);
+            out.propagate_real_world(&mut edges);
         }
+
+        out.sync_groups = compute_sync_groups(&out.calendars, &edges);
         (out, problems)
     }
 
-    /// The default calendar's `epoch` (where its 1-01-01 falls in another
-    /// calendar) places that other calendar, if it has no epoch of its own:
-    /// so a project in its own calendar can still say how it lines up with
-    /// the Gregorian.
-    fn place_by_default_epoch(&mut self, problems: &mut Vec<(Slug, String)>) {
+    /// The default calendar's `epoch` (mapping a date in the default calendar
+    /// to `at` in another calendar) places that other calendar if it has no
+    /// epoch of its own — provided both calendars have the same day length.
+    fn place_by_default_epoch(&mut self, edges: &mut Vec<(Slug, Slug)>, problems: &mut Vec<(Slug, String)>) {
         let default = self.default.clone();
-        let Some(epoch) = self.calendars.get(&default).and_then(|c| c.epoch.clone()) else { return };
+        let Some(default_cal) = self.calendars.get(&default).cloned() else { return };
+        let Some(epoch) = default_cal.epoch.clone() else { return };
         let Some(other) = self.calendars.get(&epoch.calendar) else {
             problems.push((
                 default,
@@ -85,19 +99,73 @@ impl Calendars {
         if epoch.calendar == default || other.epoch.is_some() {
             return;
         }
+        if default_cal.hours_per_day != other.hours_per_day {
+            problems.push((
+                default,
+                day_length_mismatch(&other.name, other.hours_per_day, default_cal.hours_per_day),
+            ));
+            return;
+        }
+        let self_local = match &epoch.date {
+            Some(d) => match Date::parse(d).and_then(|date| default_cal.local_span(&date)) {
+                Ok(span) => span.start,
+                Err(e) => {
+                    problems.push((default, format!("Its epoch date \"{d}\" isn't a date in {}: {e}", default_cal.name)));
+                    return;
+                }
+            },
+            None => 0,
+        };
         let span = Date::parse(&epoch.at).and_then(|date| other.local_span(&date));
         match span {
             Ok(span) => {
-                self.offsets.insert(epoch.calendar.clone(), -span.start);
+                if let Some(offset) = self_local.checked_sub(span.start) {
+                    self.offsets.insert(epoch.calendar.clone(), offset);
+                    edges.push((default, epoch.calendar));
+                } else {
+                    problems.push((default, "Its epoch is too far away to place.".into()));
+                }
             }
             Err(e) => problems.push((default, format!("Its epoch \"{}\" isn't a date in {}: {e}", epoch.at, other.name))),
         }
     }
 
-    /// Place a calendar on the tick line by its epoch, placing the calendar
-    /// that refers to first. `stack` is the calendars being placed, to
-    /// find a cycle.
-    fn place(&mut self, id: &Slug, stack: &mut Vec<Slug>, problems: &mut Vec<(Slug, String)>) -> i64 {
+    /// Place every unplaced real-world calendar that has no custom `epoch`
+    /// relative to any already-placed real-world calendar (using universal Rata Die).
+    fn propagate_real_world(&mut self, edges: &mut Vec<(Slug, Slug)>) {
+        let anchor = self
+            .offsets
+            .iter()
+            .find_map(|(id, &offset)| {
+                let cal = self.calendars.get(id)?;
+                let rd = cal.origin_rd()?;
+                Some((id.clone(), offset, rd))
+            });
+        let Some((anchor_id, anchor_offset, anchor_rd)) = anchor else { return };
+        let unplaced: Vec<(Slug, i64)> = self
+            .calendars
+            .iter()
+            .filter(|(id, cal)| !self.offsets.contains_key(*id) && cal.epoch.is_none())
+            .filter_map(|(id, cal)| Some((id.clone(), cal.origin_rd()?)))
+            .collect();
+        for (id, rd) in unplaced {
+            let diff = i128::from(rd) - i128::from(anchor_rd);
+            if let Ok(offset) = i64::try_from(i128::from(anchor_offset) + diff * i128::from(DAY_SECONDS)) {
+                self.offsets.insert(id.clone(), offset);
+                edges.push((anchor_id.clone(), id));
+            }
+        }
+    }
+
+    /// Place a calendar on the tick line by its epoch (or real-world alignment
+    /// / default start), placing referenced calendars first.
+    fn place(
+        &mut self,
+        id: &Slug,
+        stack: &mut Vec<Slug>,
+        edges: &mut Vec<(Slug, Slug)>,
+        problems: &mut Vec<(Slug, String)>,
+    ) -> i64 {
         if let Some(&offset) = self.offsets.get(id) {
             return offset;
         }
@@ -112,43 +180,77 @@ impl Calendars {
             }
             return 0;
         }
-        let Some(epoch) = self.calendars.get(id).and_then(|c| c.epoch.clone()) else {
+        let Some(cal) = self.calendars.get(id).cloned() else { return 0 };
+        let Some(epoch) = cal.epoch.clone() else {
             self.offsets.insert(id.clone(), 0);
+            if cal.origin_rd().is_some() {
+                // Real-world calendar placed first (e.g. when default has a non-24h day):
+                // link with default only if day lengths match.
+                if self.default_calendar().hours_per_day == cal.hours_per_day && id != &self.default {
+                    edges.push((self.default.clone(), id.clone()));
+                }
+                self.propagate_real_world(edges);
+            } else if self.default_calendar().hours_per_day == cal.hours_per_day && id != &self.default {
+                edges.push((self.default.clone(), id.clone()));
+            }
             return 0;
         };
         stack.push(id.clone());
-        let placed = self.place_epoch(&epoch, stack, problems);
+        let placed = self.place_epoch(&cal, &epoch, stack, edges, problems);
         stack.pop();
         if let Some(&offset) = self.offsets.get(id) {
             // Placed by the cycle it's in.
             return offset;
         }
-        let offset = placed.unwrap_or_else(|e| {
-            problems.push((id.clone(), format!("{e} So it starts where the default calendar does.")));
-            0
-        });
+        let offset = match placed {
+            Ok(offset) => {
+                edges.push((id.clone(), epoch.calendar));
+                offset
+            }
+            Err(e) => {
+                problems.push((id.clone(), format!("{e} So it starts where the default calendar does.")));
+                0
+            }
+        };
         self.offsets.insert(id.clone(), offset);
         offset
     }
 
-    /// The tick an epoch names.
+    /// The tick of `cal`'s `1-01-01` implied by its `epoch`.
     fn place_epoch(
         &mut self,
+        cal: &Calendar,
         epoch: &EpochAnchor,
         stack: &mut Vec<Slug>,
+        edges: &mut Vec<(Slug, Slug)>,
         problems: &mut Vec<(Slug, String)>,
     ) -> Result<i64, String> {
-        let Some(other) = self.calendars.get(&epoch.calendar) else {
+        let Some(other) = self.calendars.get(&epoch.calendar).cloned() else {
             return Err(format!(
                 "Its epoch is in the calendar \"{}\", which doesn't exist (the calendars are: {}).",
                 epoch.calendar,
                 self.list()
             ));
         };
+        if cal.hours_per_day != other.hours_per_day {
+            return Err(day_length_mismatch(&other.name, other.hours_per_day, cal.hours_per_day));
+        }
+        let self_local = match &epoch.date {
+            Some(d) => {
+                let date = Date::parse(d).map_err(|e| format!("Its epoch date: {e}"))?;
+                cal.local_span(&date).map_err(|e| format!("Its epoch date: {e}"))?.start
+            }
+            None => 0,
+        };
         let date = Date::parse(&epoch.at).map_err(|e| format!("Its epoch: {e}"))?;
         let local = other.local_span(&date).map_err(|e| format!("Its epoch: {e}"))?;
-        let base = self.place(&epoch.calendar, stack, problems);
-        base.checked_add(local.start).ok_or_else(|| "Its epoch is too far away to place.".to_owned())
+        let base = self.place(&epoch.calendar, stack, edges, problems);
+        let target_tick = base
+            .checked_add(local.start)
+            .ok_or_else(|| "Its epoch is too far away to place.".to_owned())?;
+        target_tick
+            .checked_sub(self_local)
+            .ok_or_else(|| "Its epoch is too far away to place.".to_owned())
     }
 
     /// The calendars' ids, for messages.
@@ -179,6 +281,46 @@ impl Calendars {
         self.offsets.get(id).copied()
     }
 
+    /// Whether two distinct calendars are synchronized with each other
+    /// (requires equal day length and a valid alignment path).
+    pub fn are_synced(&self, a: &Slug, b: &Slug) -> bool {
+        if a == b {
+            return false;
+        }
+        let (Some(ca), Some(cb)) = (self.calendars.get(a), self.calendars.get(b)) else {
+            return false;
+        };
+        ca.hours_per_day == cb.hours_per_day
+            && self.sync_groups.contains_key(a)
+            && self.sync_groups.get(a) == self.sync_groups.get(b)
+    }
+
+    /// All other calendars synchronized with `id`, default first.
+    pub fn synced_with(&self, id: &Slug) -> Vec<(&Slug, &Calendar)> {
+        self.iter().filter(|(other, _)| self.are_synced(id, other)).collect()
+    }
+
+    /// Convert a date in `from` to the corresponding date in `to` (if synced).
+    pub fn convert_date(&self, date: &Date, from: &Slug, to: &Slug) -> Result<DateTime, String> {
+        let (from_cal, from_off) = self.lookup(Some(from))?;
+        let (to_cal, to_off) = self.lookup(Some(to))?;
+        if from != to && !self.are_synced(from, to) {
+            return Err(format!(
+                "{} ({}-hour days) isn't synced with {} ({}-hour days).",
+                from_cal.name, from_cal.hours_per_day, to_cal.name, to_cal.hours_per_day
+            ));
+        }
+        let local = from_cal.local_span(date)?;
+        let tick = local.start.checked_add(from_off).ok_or_else(|| format!("{date} is too far away to place."))?;
+        Ok(to_cal.local_date(tick.saturating_sub(to_off)))
+    }
+
+    /// Holidays occurring at `tick` in `calendar` (or the default calendar).
+    pub fn holidays_at(&self, tick: i64, calendar: Option<&Slug>) -> Vec<ResolvedHoliday> {
+        let Ok((cal, offset)) = self.lookup(calendar) else { return Vec::new() };
+        cal.holidays_on(tick.saturating_sub(offset))
+    }
+
     /// A calendar (the default if `None`) and its offset; an error naming
     /// the calendars if there's no such calendar.
     pub(in crate::story) fn lookup(&self, calendar: Option<&Slug>) -> Result<(&Calendar, i64), String> {
@@ -197,4 +339,46 @@ impl Calendars {
         let tick = |t: i64| t.checked_add(offset).ok_or_else(|| format!("{date} is too far away to place."));
         Ok(Span { start: tick(local.start)?, end: tick(local.end)?, precision: local.precision })
     }
+}
+
+fn day_length_mismatch(other_name: &str, other_hours: u32, own_hours: u32) -> String {
+    format!(
+        "Cannot sync with {other_name} ({other_hours}-hour days): both calendars must have the same day length \
+         (this calendar has {own_hours}-hour days)."
+    )
+}
+
+/// Partition calendars into connected sync components (only along edges whose
+/// endpoints have the same `hours_per_day`).
+fn compute_sync_groups(calendars: &BTreeMap<Slug, Calendar>, edges: &[(Slug, Slug)]) -> BTreeMap<Slug, usize> {
+    let mut adj: BTreeMap<Slug, BTreeSet<Slug>> = BTreeMap::new();
+    for (a, b) in edges {
+        if let (Some(ca), Some(cb)) = (calendars.get(a), calendars.get(b))
+            && ca.hours_per_day == cb.hours_per_day
+        {
+            adj.entry(a.clone()).or_default().insert(b.clone());
+            adj.entry(b.clone()).or_default().insert(a.clone());
+        }
+    }
+    let mut groups = BTreeMap::new();
+    let mut next_group = 0usize;
+    for id in calendars.keys() {
+        if groups.contains_key(id) {
+            continue;
+        }
+        let mut queue = VecDeque::from([id.clone()]);
+        groups.insert(id.clone(), next_group);
+        while let Some(cur) = queue.pop_front() {
+            if let Some(neighbors) = adj.get(&cur) {
+                for next in neighbors {
+                    if !groups.contains_key(next) {
+                        groups.insert(next.clone(), next_group);
+                        queue.push_back(next.clone());
+                    }
+                }
+            }
+        }
+        next_group += 1;
+    }
+    groups
 }

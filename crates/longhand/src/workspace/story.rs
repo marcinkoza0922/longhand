@@ -105,6 +105,8 @@ impl Workspace {
             | StoryEvent::RenameSection { .. }
             | StoryEvent::AddItem { .. }
             | StoryEvent::DeleteItem(_)
+            | StoryEvent::SetDefaultCalendar(_)
+            | StoryEvent::CustomizeBuiltinCalendar(_)
             | StoryEvent::SaveFact(_)
             | StoryEvent::MarkUpToDate(_)
             | StoryEvent::ReviewFact(_)
@@ -148,6 +150,33 @@ impl Workspace {
             StoryEvent::DeleteItem(item) => {
                 if self.can_delete(item) {
                     self.ask_to_delete(item.clone(), window, cx);
+                }
+            }
+            StoryEvent::SetDefaultCalendar(id) => {
+                match self.project.set_default_calendar(Some(id)) {
+                    Ok(()) => {
+                        self.story_changed(cx);
+                        self.schedule_commit(cx);
+                    }
+                    Err(e) => self.report_error(e, cx),
+                }
+            }
+            StoryEvent::CustomizeBuiltinCalendar(id) => {
+                if self.project.calendar_text(id).is_none() {
+                    let name = self
+                        .project
+                        .calendars()
+                        .get(id)
+                        .map_or_else(|| "Gregorian".to_owned(), |c| c.name.clone());
+                    let text = longhand_core::story::CalendarSystem::Gregorian.toml_template(&name);
+                    match self.project.save_calendar_text(id, &text) {
+                        Ok(()) => {
+                            self.story_changed(cx);
+                            self.schedule_commit(cx);
+                            self.reopen(true, window, cx);
+                        }
+                        Err(e) => self.report_error(e, cx),
+                    }
                 }
             }
             StoryEvent::Selected(selection) => {

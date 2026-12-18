@@ -111,3 +111,32 @@ fn new_entry_on_the_codex_offers_every_type(cx: &mut TestAppContext) {
     let selected = workspace.read_with(cx, |ws, cx| ws.target(cx));
     assert!(matches!(selected, Some(BinderRef::Entity(id)) if id.as_str() == "the-tide"), "its row is in the list");
 }
+
+#[gpui::test]
+fn codex_new_entry_modal_shows_icons_and_keeps_parents_above_children(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = new_novel(dir.path());
+    let (workspace, cx) = open(cx, &root, UiStateStore::none());
+    workspace.update_in(cx, |ws, window, cx| {
+        // Even when the last-used type is a subtype ("character-supporting"),
+        // its parent ("Character") must still appear above it.
+        ws.last_type = Some(slug("character-supporting"));
+        let codex = CODEX.id();
+        ws.binder.update(cx, |tree, cx| {
+            let ix = tree.index_of(&codex);
+            tree.set_selected_index(ix, cx);
+        });
+        ws.on_new_entity(&NewEntity, window, cx);
+    });
+    cx.run_until_parked();
+    let rows = crate::picker::testing::rows(cx);
+    let icons = crate::picker::testing::icons(cx);
+    assert_eq!(rows.len(), icons.len());
+    assert!(icons.iter().all(|icon| icon.is_some()), "every Codex list item should have an icon: {icons:?}");
+    let pos = |label: &str| rows.iter().position(|r| r == label).unwrap_or_else(|| panic!("missing {label} in {rows:?}"));
+    assert!(pos("Character") < pos("Character › Supporting"), "parent above child: {rows:?}");
+    assert!(pos("Character") < pos("Character › Main"), "parent above child: {rows:?}");
+    assert!(pos("Character") < pos("Character › Minor"), "parent above child: {rows:?}");
+    assert_eq!(rows.last().map(String::as_str), Some("Calendar"));
+}

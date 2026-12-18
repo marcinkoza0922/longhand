@@ -381,7 +381,10 @@ fn calendars_are_edited_as_text_and_saved_while_valid(cx: &mut TestAppContext) {
     go_to(&workspace, BinderRef::Calendar(slug("calder")), cx);
     let editor = calendar_editor(&workspace, cx);
     assert!(editor.read_with(cx, |e, cx| e.can_save(cx)));
-    editor.update_in(cx, |e, window, cx| e.focus(window, cx));
+    editor.update_in(cx, |e, window, cx| {
+        e.set_mode(crate::story::calendar_editor::EditorMode::Toml, window, cx);
+        e.focus(window, cx);
+    });
     cx.simulate_keystrokes("ctrl-end");
     cx.simulate_input("\n[[month]]\nname = \"Frost\"\ndays = ");
     pause(cx);
@@ -395,7 +398,10 @@ fn calendars_are_edited_as_text_and_saved_while_valid(cx: &mut TestAppContext) {
     assert!(cx.update(gpui_kit::component::WindowExt::has_active_dialog));
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
-    editor.update_in(cx, |e, window, cx| e.focus(window, cx));
+    editor.update_in(cx, |e, window, cx| {
+        e.set_mode(crate::story::calendar_editor::EditorMode::Toml, window, cx);
+        e.focus(window, cx);
+    });
 
     cx.simulate_input("30\n");
     pause(cx);
@@ -412,7 +418,10 @@ fn the_built_in_gregorian_is_read_only(cx: &mut TestAppContext) {
     go_to(&workspace, BinderRef::Calendar(slug("gregorian")), cx);
     let editor = calendar_editor(&workspace, cx);
     assert!(editor.read_with(cx, |e, _| e.is_read_only()));
-    editor.update_in(cx, |e, window, cx| e.focus(window, cx));
+    editor.update_in(cx, |e, window, cx| {
+        e.set_mode(crate::story::calendar_editor::EditorMode::Toml, window, cx);
+        e.focus(window, cx);
+    });
     let before = editor.read_with(cx, |e, cx| e.text(cx));
     cx.simulate_input("x");
     pause(cx);
@@ -431,11 +440,23 @@ fn calendar_commands(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     cx.dispatch_action(super::super::NewCalendar);
     cx.run_until_parked();
+    // Pick "Fictional / custom calendar" (first option in the preset picker).
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     cx.simulate_input("Sea Reckoning");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert!(read(&root, "codex/calendars/sea-reckoning.toml").contains("name = \"Sea Reckoning\""));
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::Calendar(slug("sea-reckoning"))));
+
+    // Adding a real-world preset (Chinese) creates and syncs it automatically.
+    cx.dispatch_action(super::super::NewCalendar);
+    cx.run_until_parked();
+    cx.simulate_input("chinese");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(read(&root, "codex/calendars/chinese.toml").contains("system = \"chinese\""));
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Calendar(slug("chinese"))));
 
     // Rename keeps the rest of the text as typed.
     go_to(&workspace, BinderRef::Event(slug("the-letter")), cx);

@@ -16,17 +16,19 @@ impl Workspace {
             return self.report("Select an entry to change its type.".into(), cx);
         };
         let Some(meta) = self.project.entity(&id).map(|e| e.meta().clone()) else { return };
-        let family = self.project.entity_type_family(&meta.kind);
         let root = self.project.entity_type_root(&meta.kind);
-        let mut types: Vec<Slug> = family.into_iter().filter(|t| t != &meta.kind).collect();
-        for (other, _) in self.project.entity_types() {
-            if other != &meta.kind && !types.contains(other) {
-                types.push(other.clone());
-            }
-        }
+        let types: Vec<Slug> = self
+            .project
+            .entity_types_in_tree_order(Some(&meta.kind))
+            .into_iter()
+            .filter(|t| t != &meta.kind)
+            .collect();
         let items: Vec<PickerItem> = types
             .iter()
-            .map(|tid| PickerItem::new(self.project.entity_type_breadcrumb(tid)))
+            .map(|tid| {
+                let icon = crate::assets::type_icon(self.project.entity_type_effective_icon(tid));
+                PickerItem::new(self.project.entity_type_breadcrumb(tid)).icon(icon)
+            })
             .collect();
         let this = cx.entity().downgrade();
         Picker::open_or_create(

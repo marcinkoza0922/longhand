@@ -292,6 +292,47 @@ impl DatePanel {
         self.lookup.describe(&self.time(cx)?, self.own.as_ref()).map_err(Problem::Wrong)
     }
 
+    /// Quiet supplemental info for the chosen date: synced equivalent dates in
+    /// other calendars, plus any holidays falling on that date.
+    pub(super) fn context_notes(&self, cx: &App) -> Vec<String> {
+        let Ok(time) = self.time(cx) else { return Vec::new() };
+        let calendars = self.lookup.calendars();
+        let chosen_id = self.calendar_id(cx);
+        let Ok(span) = time.resolve(calendars, None) else { return Vec::new() };
+        let mut notes = Vec::new();
+        // Synced equivalents in other synced calendars (especially Gregorian when
+        // editing in a historical/lunar/fictional calendar).
+        let equivalents: Vec<String> = calendars
+            .synced_with(&chosen_id)
+            .into_iter()
+            .filter(|(other_id, _)| *other_id != calendars.default_id() || chosen_id == *calendars.default_id())
+            .map(|(other_id, other)| format!("{}: {}", other.name, calendars.format(&span, Some(other_id))))
+            .collect();
+        if !equivalents.is_empty() {
+            notes.push(equivalents.join(" · "));
+        }
+        // Holidays falling on the start day (when a day is chosen).
+        if matches!(
+            span.precision,
+            longhand_core::story::time::Precision::Day
+                | longhand_core::story::time::Precision::Minute
+                | longhand_core::story::time::Precision::Second
+        ) {
+            let holidays = calendars.holidays_at(span.start, Some(&chosen_id));
+            for h in holidays {
+                let mut line = format!("Holiday: {}", h.name);
+                if h.days > 1 {
+                    line.push_str(&format!(" ({} days)", h.days));
+                }
+                if !h.note.is_empty() {
+                    line.push_str(&format!(" — {}", h.note));
+                }
+                notes.push(line);
+            }
+        }
+        notes
+    }
+
     /// The time to put in the field, if it can be: an event or a scene can
     /// get its date later, and a date that isn't in the calendar can't.
     pub fn confirm(&mut self, cx: &mut Context<Self>) -> Option<TimeSpec> {
