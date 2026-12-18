@@ -39,16 +39,15 @@ that require highlighted prose.
   Windows, the letters are underlined only while Alt is held (without
   Ctrl or the platform key) or while a menu opened from the keyboard is
   open; at rest the menu bar is plain.
-- **The welcome screen** has File (New Project, New Project on Cards,
-  Open Project, Open Recent, Open Archive, Import Manuscript or Scrivener
-  Project, Settings, Quit), View (Color
-  Theme, Keymap) and Help.
+- **The welcome screen** has File (New Project, Open Project, Open Recent,
+  Open Archive, Import Manuscript or Scrivener Project, Settings, Quit), View
+  (Color Theme, Keymap) and Help.
 
 ## The menus
 
 Keys shown are Standard's. *(new)* marks a command this milestone adds.
 
-**File.** New Project (`Ctrl+Shift+N`), New Project on Cards…, Open Project… (`Ctrl+O`), Open
+**File.** New Project (`Ctrl+Shift+N`), Open Project… (`Ctrl+O`), Open
 Recent ▸ *(new)*, Open Archive…, Close Project *(new)* · New Scene
 (`Ctrl+N`), New Chapter (`Ctrl+Alt+N`; named after the
 novel's lowest level), New Section…, New in Notes ▸ Note…, Note from

@@ -6,9 +6,10 @@ as the binder. The three views share a control in each pane header.
 
 ## Ways in
 
-- **From the page.** Choose Corkboard, Outline or Read in the header. The
-  selected view stays marked. In a narrow pane the same choices are in
-  Views or the current view's dropdown. [Split pane](../side-by-side.md)
+- **From the page.** Prominent icon buttons for **Corkboard** and **Outline**
+  sit beside **Read** in the pane header. The selected view stays marked with
+  primary styling. In a narrow pane the same choices appear with their icons in
+  **Views** or the current view's dropdown. [Split pane](../side-by-side.md)
   opens a companion while keeping the original document in place.
 
 - **The binder.** A click on the name of the Project row opens the view

@@ -5,7 +5,6 @@
 /// when the command asks for something before it acts.
 pub(super) const TITLES: &[(&str, &str)] = &[
     ("longhand::NewProject", "New project…"),
-    ("longhand::NewProjectOnCards", "New project on cards…"),
     ("longhand::OpenProject", "Open project…"),
     ("longhand::OpenArchive", "Open project archive…"),
     ("longhand::ImportScrivener", "Import Scrivener project…"),
@@ -481,5 +480,4 @@ pub(super) const KEYWORDS: &[(&str, &[&str])] = &[
     ("workspace::ReplaceInProject", &["rename", "find and replace", "search and replace", "substitute"]),
     ("longhand::ImportScrivener", &["scrivx", "migrate"]),
     ("longhand::NewProject", &["start writing", "blank novel"]),
-    ("longhand::NewProjectOnCards", &["plan on cards", "corkboard"]),
 ];

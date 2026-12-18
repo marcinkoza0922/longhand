@@ -14,7 +14,7 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
 use super::sample::OpenSampleNovel;
-use super::{ImportScrivener, LonghandApp, NewProject, NewProjectOnCards, OpenArchive, OpenProject};
+use super::{ImportScrivener, LonghandApp, NewProject, OpenArchive, OpenProject};
 use crate::import::ImportManuscript;
 use crate::config::{Config, Launch};
 use crate::recent_projects::{self, OpenRecentProject, Recent};
@@ -134,12 +134,6 @@ fn render_actions(cx: &App) -> Div {
         .gap_2()
         .child(h_flex().h(px(22.)).font_semibold().child("New project"))
         .child(button("new-project", "Start writing…", "Create a project and open the first scene", &NewProject).primary())
-        .child(button(
-            "plan-on-cards",
-            "Plan on cards…",
-            "Create a project and describe the first scene on the corkboard",
-            &NewProjectOnCards,
-        ))
         .child(button(
             "import-manuscript",
             "Import a manuscript…",

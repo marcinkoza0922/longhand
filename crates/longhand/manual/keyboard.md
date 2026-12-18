@@ -263,7 +263,6 @@ Every command, with its key in your keymap.
 | **Open the sample novel** | {longhand::OpenSampleNovel} |
 | **Reset sample novel…** | {longhand::ResetSampleNovel} |
 | **New project…** | {longhand::NewProject} |
-| **New project on cards…** | {longhand::NewProjectOnCards} |
 | **Open project…** | {longhand::OpenProject} |
 | **Open recent project…** | {longhand::OpenRecent} |
 | **Close project** | {longhand::CloseProject} |

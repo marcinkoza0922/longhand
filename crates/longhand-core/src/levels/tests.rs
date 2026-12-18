@@ -129,3 +129,34 @@ fn plurals() {
     assert_eq!(levels.chapter_level().count(1), "1 chapter");
     assert_eq!(levels.chapter_level().count(0), "0 chapters");
 }
+
+#[test]
+fn presets_use_act_and_volume_and_attach_special_leaves() {
+    assert_eq!(ProjectPreset::ALL.len(), 4);
+    assert_eq!(
+        ProjectPreset::ActChapter.levels().iter().map(|l| l.name.as_str()).collect::<Vec<_>>(),
+        ["Act", "Chapter", "Scene"]
+    );
+    assert_eq!(
+        ProjectPreset::BookActChapter.levels().iter().map(|l| l.name.as_str()).collect::<Vec<_>>(),
+        ["Book", "Act", "Chapter", "Scene"]
+    );
+    let series = ProjectPreset::Series.levels();
+    assert_eq!(series.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Volume", "Act", "Chapter", "Scene"]);
+    assert_eq!(series.manuscript().map(|l| l.id.as_str()), Some("volume"));
+
+    // Special leaves attach at root for single-novel presets and inside Volume for Series.
+    let single = ProjectPreset::ActChapter.levels_with(&[SpecialLeaf::Epilogue, SpecialLeaf::Prologue]);
+    assert_eq!(single.chapter_level().id.as_str(), "chapter");
+    assert_eq!(single.lowest().id.as_str(), "scene");
+    assert!(single.is_leaf(&slug("prologue")));
+    assert!(single.is_leaf(&slug("epilogue")));
+    assert_eq!(single.get(&slug("prologue")).unwrap().parent, None);
+    assert!(single.get(&slug("prologue")).unwrap().in_book);
+
+    let series_special = ProjectPreset::Series.levels_with(&[SpecialLeaf::Foreword, SpecialLeaf::Denouement]);
+    assert_eq!(series_special.get(&slug("foreword")).unwrap().parent, Some(slug("volume")));
+    assert_eq!(series_special.get(&slug("denouement")).unwrap().parent, Some(slug("volume")));
+    assert_eq!(series_special.chapter_level().id.as_str(), "chapter");
+    assert_eq!(series_special.lowest().id.as_str(), "scene");
+}

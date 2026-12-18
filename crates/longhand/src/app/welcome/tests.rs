@@ -3,7 +3,7 @@
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
 use longhand_core::Project;
 
-use crate::app::{LonghandApp, NewProjectOnCards, Screen};
+use crate::app::{LonghandApp, Screen};
 use crate::config::{Config, Launch};
 use crate::recent_projects;
 
@@ -104,6 +104,7 @@ fn create_through_dialog(
     dir: &std::path::Path,
     name: &str,
     preset: Option<&'static str>,
+    specials: &[&'static str],
     cx: &mut VisualTestContext,
 ) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -121,6 +122,9 @@ fn create_through_dialog(
     if let Some(sel) = preset {
         click(sel, cx);
     }
+    for &sel in specials {
+        click(sel, cx);
+    }
     click("confirm-new-project", cx);
 }
 
@@ -132,11 +136,13 @@ fn start_writing_has_the_keyboard_and_a_rail_for_details(cx: &mut TestAppContext
     cx.update(|_, cx| cx.global_mut::<Config>().startup.open = longhand_core::manifest::StartupOpen::Timeline);
     cx.simulate_keystrokes("ctrl-shift-n");
     cx.run_until_parked();
-    create_through_dialog(dir.path(), "Quiet", None, cx);
+    create_through_dialog(dir.path(), "Quiet", None, &[], cx);
     cx.simulate_input("Mara waited.");
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
     let project = Project::open(&root).unwrap();
+    let names: Vec<&str> = project.levels().tree_order().into_iter().map(|l| l.name.as_str()).collect();
+    assert_eq!(names, ["Act", "Chapter", "Scene"]);
     let first = project.structure.scenes().next().unwrap();
     assert_eq!(project.scene(first).unwrap().prose(), "Mara waited.");
     assert_eq!(project.title(), "Quiet");
@@ -153,39 +159,41 @@ fn start_writing_has_the_keyboard_and_a_rail_for_details(cx: &mut TestAppContext
 }
 
 #[gpui::test]
-fn plan_on_cards_starts_in_the_synopsis_of_the_first_scene(cx: &mut TestAppContext) {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().join("Plans");
-    let (_app, cx) = welcome(&[], cx);
-    cx.dispatch_action(NewProjectOnCards);
-    cx.run_until_parked();
-    create_through_dialog(dir.path(), "Plans", None, cx);
-    assert!(cx.debug_bounds("card-untitled-scene").is_some());
-    cx.simulate_input("A letter comes.");
-    cx.simulate_keystrokes("escape ctrl-s");
-    cx.run_until_parked();
-    let project = Project::open(&root).unwrap();
-    assert_eq!(project.structure.scenes().count(), 1);
-    let first = project.scene(project.structure.scenes().next().unwrap()).unwrap();
-    assert_eq!(first.meta().synopsis, "A letter comes.");
-    assert_eq!(first.prose(), "");
-}
+fn new_project_dialog_uses_documents_dir_and_supports_presets_and_special_leaves(cx: &mut TestAppContext) {
+    if let Some(home) = std::env::var_os("HOME") {
+        let expected = std::path::PathBuf::from(home).join("Documents").join("Longhand Projects");
+        assert_eq!(crate::app::new_project::default_projects_dir(), expected);
+    }
 
-#[gpui::test]
-fn new_project_dialog_applies_chosen_structure_preset(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("Trilogy");
     let (_app, cx) = welcome(&[], cx);
     cx.simulate_keystrokes("ctrl-shift-n");
     cx.run_until_parked();
-    // Preset 4 is Series (Manuscript › Part › Chapter).
-    create_through_dialog(dir.path(), "Trilogy", Some("new-project-preset-4"), cx);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert!(cx.debug_bounds("new-project-preset-3").is_some(), "4 presets (0..=3)");
+    assert!(cx.debug_bounds("new-project-preset-4").is_none(), "redundant preset removed");
+
+    // Preset 3 is Series (Volume › Act › Chapter › Scene), plus Foreword, Prologue and Epilogue.
+    create_through_dialog(
+        dir.path(),
+        "Trilogy",
+        Some("new-project-preset-3"),
+        &[
+            "new-project-special-epilogue",
+            "new-project-special-foreword",
+            "new-project-special-prologue",
+        ],
+        cx,
+    );
     let project = Project::open(&root).unwrap();
     assert_eq!(project.manifest.format, 5);
     assert!(project.levels().has_manuscripts());
     let names: Vec<&str> = project.levels().tree_order().into_iter().map(|l| l.name.as_str()).collect();
-    assert_eq!(names, ["Manuscript", "Part", "Chapter", "Scene"]);
+    assert_eq!(names, ["Volume", "Act", "Chapter", "Scene", "Foreword", "Prologue", "Epilogue"]);
     assert_eq!(project.manuscripts().count(), 1);
+    let titles: Vec<&str> = project.structure.sections.iter().map(|s| s.title.as_str()).collect();
+    assert_eq!(titles, ["Trilogy", "Foreword", "Prologue", "Chapter 1", "Untitled scene", "Epilogue"]);
 }
 
 fn choose_file(path: &std::path::Path, cx: &mut VisualTestContext) {

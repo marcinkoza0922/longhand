@@ -91,6 +91,28 @@ impl Project {
         title: impl Into<String>,
         levels: crate::levels::Levels,
     ) -> Result<Self> {
+        Self::create_with_levels_and_specials(dir, title, levels, &[])
+    }
+
+    /// Create a new project in `dir` from a [`crate::levels::ProjectPreset`]
+    /// and optional front/back-matter [`crate::levels::SpecialLeaf`] nodes.
+    /// Front-matter leaf files are placed before the starter chapter, and
+    /// back-matter leaf files after it.
+    pub fn create_with_preset(
+        dir: impl AsRef<Path>,
+        title: impl Into<String>,
+        preset: crate::levels::ProjectPreset,
+        specials: &[crate::levels::SpecialLeaf],
+    ) -> Result<Self> {
+        Self::create_with_levels_and_specials(dir, title, preset.levels_with(specials), specials)
+    }
+
+    fn create_with_levels_and_specials(
+        dir: impl AsRef<Path>,
+        title: impl Into<String>,
+        levels: crate::levels::Levels,
+        specials: &[crate::levels::SpecialLeaf],
+    ) -> Result<Self> {
         let title = title.into();
         let root = dir.as_ref().to_path_buf();
         if root.exists() {
@@ -123,6 +145,11 @@ impl Project {
         } else {
             None
         };
+        for special in crate::levels::SpecialLeaf::FRONT {
+            if specials.contains(&special) {
+                project.create_leaf_item(&special.slug(), special.name(), ms_id.as_ref(), None, "", |_| {})?;
+            }
+        }
         let parent_chapter = if !leaf.in_book
             && let Some(parent_id) = leaf.parent.clone()
             && !project.levels().is_manuscript(&parent_id)
@@ -130,7 +157,7 @@ impl Project {
         {
             Some(project.create_section(&parent_level.id, &format!("{} 1", parent_level.name), ms_id.as_ref())?)
         } else {
-            ms_id
+            ms_id.clone()
         };
         if let Some(parent) = parent_chapter {
             if !leaf.in_book {
@@ -152,6 +179,11 @@ impl Project {
                 format!("{} 1", leaf.name)
             };
             project.create_leaf_item(&leaf.id, &first_title, None, None, "", |_| {})?;
+        }
+        for special in crate::levels::SpecialLeaf::BACK {
+            if specials.contains(&special) {
+                project.create_leaf_item(&special.slug(), special.name(), ms_id.as_ref(), None, "", |_| {})?;
+            }
         }
 
         let mut vcs = Vcs::open_or_init(&root)?;

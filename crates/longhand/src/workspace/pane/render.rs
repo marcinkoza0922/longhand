@@ -197,14 +197,15 @@ impl Workspace {
         } else {
             self.pane_title(pane)
         };
-        let compact = width < px(430.);
+        let compact = width < px(480.);
+        let divider_color = theme.border;
         let header = h_flex()
             .debug_selector(move || format!("pane-header-{side}"))
             .flex_none()
             .w_full()
-            .h(px(32.))
-            .px_1()
-            .gap_1()
+            .h(px(36.))
+            .px_1p5()
+            .gap_1p5()
             .bg(bg)
             .border_b_1()
             .border_color(line)
@@ -236,7 +237,8 @@ impl Workspace {
             .child(self.planning_buttons(pane, view, compact, cx));
         if self.beside.is_none() {
             return header.when(pane.open.is_some(), |this| {
-                this.child(self.split_button(cx))
+                this.child(div().flex_none().w(px(1.)).h(px(16.)).bg(divider_color))
+                    .child(self.split_button(cx))
             });
         }
         header.child(
@@ -286,16 +288,23 @@ impl Workspace {
     ) -> AnyElement {
         if compact {
             let focus = pane.focus.clone();
+            let icon = current.map_or(IconName::LayoutGrid, ManuscriptView::icon);
             return Button::new("pane-views")
-                .ghost()
-                .xsmall()
+                .outline()
+                .small()
+                .icon(icon)
                 .label(current.map_or("Views", ManuscriptView::label))
                 .dropdown_caret(true)
                 .dropdown_menu(move |menu, _, _| {
                     ManuscriptView::ALL.into_iter().fold(
                         menu.action_context(focus.clone()),
                         |menu, view| {
-                            menu.menu_with_check(view.label(), current == Some(view), view.open())
+                            menu.item(
+                                PopupMenuItem::new(view.label())
+                                    .icon(view.icon())
+                                    .checked(current == Some(view))
+                                    .action(view.open()),
+                            )
                         },
                     )
                 })
@@ -303,23 +312,32 @@ impl Workspace {
         }
         h_flex()
             .flex_none()
+            .items_center()
             .gap_1()
             .children(ManuscriptView::ALL.map(|view| {
                 let tip = crate::keys::tooltip(view.label(), view.open().as_ref(), cx);
+                let active = current == Some(view);
+                let prominent = matches!(view, ManuscriptView::Corkboard | ManuscriptView::Outline);
+                let button = Button::new(view.key())
+                    .small()
+                    .icon(view.icon())
+                    .label(view.label())
+                    .tooltip(tip)
+                    .selected(active)
+                    .toggled(active)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.switch_manuscript(view, window, cx)
+                    }));
+                let button = if active {
+                    button.primary()
+                } else if prominent {
+                    button.outline()
+                } else {
+                    button.ghost()
+                };
                 div()
                     .debug_selector(move || format!("pane-view-{}", view.key()))
-                    .child(
-                        Button::new(view.key())
-                            .ghost()
-                            .xsmall()
-                            .label(view.label())
-                            .tooltip(tip)
-                            .selected(current == Some(view))
-                            .toggled(current == Some(view))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.switch_manuscript(view, window, cx)
-                            })),
-                    )
+                    .child(button)
             }))
             .into_any_element()
     }
@@ -330,29 +348,35 @@ impl Workspace {
         let choices = [
             (
                 "Corkboard",
+                IconName::LayoutGrid,
                 BinderRef::Manuscript(ManuscriptView::Corkboard),
             ),
-            ("Outline", BinderRef::Manuscript(ManuscriptView::Outline)),
+            (
+                "Outline",
+                IconName::ListTree,
+                BinderRef::Manuscript(ManuscriptView::Outline),
+            ),
             (
                 "Style sheet",
+                IconName::FileText,
                 BinderRef::Editorial(Editorial::Guide(Guide::Style)),
             ),
         ];
         let button = Button::new("pane-split")
             .xsmall()
-            .outline()
+            .ghost()
             .icon(IconName::Columns2)
             .label("Split pane")
             .dropdown_caret(true)
             .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
                 menu = menu.label("Open in right pane");
-                for (label, target) in &choices {
+                for (label, icon, target) in &choices {
                     if current.as_ref() == Some(target) {
                         continue;
                     }
                     let ws = workspace.clone();
                     let target = target.clone();
-                    menu = menu.item(PopupMenuItem::new(*label).on_click(move |_, window, cx| {
+                    menu = menu.item(PopupMenuItem::new(*label).icon(*icon).on_click(move |_, window, cx| {
                         ws.update(cx, |ws, cx| ws.open_to_side(target.clone(), window, cx))
                             .ok(); // closing
                     }));

@@ -16,7 +16,7 @@ pub const MAX_LEVELS: usize = 5;
 
 mod presets;
 mod settings;
-pub use presets::ProjectPreset;
+pub use presets::{ProjectPreset, SpecialLeaf};
 pub use settings::{BookSettings, ManuscriptSettings};
 
 #[cfg(test)]

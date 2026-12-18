@@ -137,7 +137,7 @@ Saving templates or explicit assignments switches the project to
 ## Levels
 <!-- keywords: parts, acts, books, volumes, prologue, sequence, hierarchy, manuscript structure, schema -->
 
-What the project is divided into is up to you. Choose a starting structure preset when creating a [new project](getting-started.md#creating-or-opening-a-project) (**Part › Chapter › Scene** by default), or shape the levels at any time under **Project** on the **Schemas** page of [Project settings](settings.md#project-settings):
+What the project is divided into is up to you. Choose a starting structure preset when creating a [new project](getting-started.md#creating-or-opening-a-project) (**Act › Chapter › Scene** by default, with optional front- and back-matter leaf sections), or shape the levels at any time under **Project** on the **Schemas** page of [Project settings](settings.md#project-settings):
 
 - **Base levels are text files**: any level with no sublevels is a text file (shown with a file icon). Parent levels that have sublevels are folders; clicking a parent section in the binder opens all of its descendant text files on one editable page.
 - **Add levels like directories**: click **+** on **Project** (or **New level…**) to add a top-level item, or click **+** on any level to add a sublevel underneath it with any name you like. Giving a base text-file level a child automatically converts its existing text files into folders holding child text files with their prose intact.

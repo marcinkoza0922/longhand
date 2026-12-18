@@ -171,6 +171,14 @@ impl ManuscriptView {
     pub fn path(self) -> String {
         format!("Project › {}", self.label())
     }
+
+    pub fn icon(self) -> gpui_kit::assets::IconName {
+        match self {
+            Self::Corkboard => gpui_kit::assets::IconName::LayoutGrid,
+            Self::Outline => gpui_kit::assets::IconName::ListTree,
+            Self::Reading => gpui_kit::assets::IconName::BookOpen,
+        }
+    }
 }
 
 impl BinderRef {

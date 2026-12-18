@@ -1,34 +1,44 @@
-//! New Project dialog: choose the project name, folder location and initial
-//! structure preset (`Part › Chapter`, `Chapter`, `Act › Chapter`,
-//! `Book › Part › Chapter`, or `Series`).
+//! New Project dialog: choose the project name, folder location, initial
+//! structure preset (`Act › Chapter › Scene`, `Chapter › Scene`,
+//! `Book › Act › Chapter › Scene`, or `Series`) and optional special leaf
+//! sections (front and back matter).
 
 use std::cell::Cell;
 use std::path::PathBuf;
 
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Project;
-use longhand_core::levels::ProjectPreset;
+use longhand_core::levels::{ProjectPreset, SpecialLeaf};
 
 use super::LonghandApp;
 use crate::workspace::Start;
+
+/// Default parent folder for newly created projects (`~/Documents/Longhand Projects`).
+pub(crate) fn default_projects_dir() -> PathBuf {
+    std::env::var_os("HOME")
+        .map(|home| PathBuf::from(home).join("Documents").join("Longhand Projects"))
+        .unwrap_or_else(|| PathBuf::from("Longhand Projects"))
+}
 
 struct NewProjectForm {
     name: Entity<InputState>,
     location: PathBuf,
     preset: ProjectPreset,
+    specials: Vec<SpecialLeaf>,
     error: Option<String>,
     _sub: Subscription,
 }
 
 impl NewProjectForm {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let location = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
+        let location = default_projects_dir();
         let name = cx.new(|cx| InputState::new(window, cx).default_value("My Novel").placeholder("Project name"));
         let sub = cx.subscribe(&name, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
@@ -36,7 +46,14 @@ impl NewProjectForm {
                 cx.notify();
             }
         });
-        Self { name, location, preset: ProjectPreset::PartChapter, error: None, _sub: sub }
+        Self {
+            name,
+            location,
+            preset: ProjectPreset::ActChapter,
+            specials: Vec::new(),
+            error: None,
+            _sub: sub,
+        }
     }
 
     fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -45,6 +62,17 @@ impl NewProjectForm {
             input.set_selected_range(0..len, cx);
             input.focus(window, cx);
         });
+    }
+
+    fn toggle_special(&mut self, special: SpecialLeaf, checked: bool, cx: &mut Context<Self>) {
+        if checked {
+            if !self.specials.contains(&special) {
+                self.specials.push(special);
+            }
+        } else {
+            self.specials.retain(|s| *s != special);
+        }
+        cx.notify();
     }
 
     fn choose_location(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -77,10 +105,37 @@ impl NewProjectForm {
         }
         Ok((self.location.join(&title), title))
     }
+
+    fn render_special_column(&self, heading: &'static str, items: &[SpecialLeaf], cx: &mut Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let mut col = v_flex()
+            .flex_1()
+            .min_w_0()
+            .gap_1()
+            .child(div().text_xs().text_color(muted).child(heading));
+        for &special in items {
+            let checked = self.specials.contains(&special);
+            let selector = format!("new-project-special-{}", special.key());
+            col = col.child(
+                div().debug_selector(move || selector).child(
+                    Checkbox::new(SharedString::from(format!("special-{}", special.key())))
+                        .small()
+                        .label(special.name())
+                        .checked(checked)
+                        .on_click(cx.listener(move |this, value: &bool, _, cx| {
+                            this.toggle_special(special, *value, cx);
+                        })),
+                ),
+            );
+        }
+        col
+    }
 }
 
 impl Render for NewProjectForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let front = self.render_special_column("Front matter", &SpecialLeaf::FRONT, cx);
+        let back = self.render_special_column("Back matter", &SpecialLeaf::BACK, cx);
         let theme = cx.theme();
         let manuscript_color = crate::theme::manuscript_color(cx);
         let title = self.name.read(cx).value().trim().to_owned();
@@ -149,6 +204,17 @@ impl Render for NewProjectForm {
             );
         }
 
+        let specials = h_flex()
+            .gap_4()
+            .items_start()
+            .px_2p5()
+            .py_2()
+            .rounded_md()
+            .border_1()
+            .border_color(theme.border)
+            .child(front)
+            .child(back);
+
         v_flex()
             .debug_selector(|| "new-project-dialog".into())
             .gap_3()
@@ -177,6 +243,7 @@ impl Render for NewProjectForm {
                                     .border_color(theme.border)
                                     .text_sm()
                                     .truncate()
+                                    .debug_selector(|| "new-project-location".into())
                                     .child(self.location.display().to_string()),
                             )
                             .child(
@@ -202,6 +269,12 @@ impl Render for NewProjectForm {
                     .child(div().text_xs().font_semibold().text_color(theme.muted_foreground).child("STRUCTURE"))
                     .child(presets),
             )
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(div().text_xs().font_semibold().text_color(theme.muted_foreground).child("SPECIAL SECTIONS"))
+                    .child(specials),
+            )
             .children(self.error.clone().map(|e| {
                 div()
                     .px_2p5()
@@ -217,7 +290,7 @@ impl Render for NewProjectForm {
 }
 
 impl LonghandApp {
-    pub(super) fn open_new_project_dialog(&mut self, start: Start, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_new_project_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let form = cx.new(|cx| NewProjectForm::new(window, cx));
         let app = cx.entity().downgrade();
         let first = Cell::new(true);
@@ -228,7 +301,7 @@ impl LonghandApp {
             let (form_ok, app_ok) = (form.clone(), app.clone());
             dialog
                 .title("New project")
-                .w(px(480.))
+                .w(px(500.))
                 .child(form.clone())
                 .footer(
                     DialogFooter::new()
@@ -246,8 +319,8 @@ impl LonghandApp {
                         ),
                 )
                 .on_ok(move |_, window, cx| {
-                    let (path, title, preset) = match form_ok.read_with(cx, |f, cx| {
-                        f.target_path(cx).map(|(p, t)| (p, t, f.preset))
+                    let (path, title, preset, specials) = match form_ok.read_with(cx, |f, cx| {
+                        f.target_path(cx).map(|(p, t)| (p, t, f.preset, f.specials.clone()))
                     }) {
                         Ok(ok) => ok,
                         Err(e) => {
@@ -258,11 +331,11 @@ impl LonghandApp {
                             return false;
                         }
                     };
-                    match Project::create_with_levels(&path, title, preset.levels()) {
+                    match Project::create_with_preset(&path, title, preset, &specials) {
                         Ok(project) => {
                             let app_show = app_ok.clone();
                             window.defer(cx, move |window, cx| {
-                                app_show.update(cx, |app, cx| app.show_project(project, start, window, cx)).ok();
+                                app_show.update(cx, |app, cx| app.show_project(project, Start::Writing, window, cx)).ok();
                             });
                             true
                         }
