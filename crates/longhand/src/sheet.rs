@@ -170,6 +170,9 @@ struct Field {
     /// For a date stored as a map: the map, so its other keys (`calendar`)
     /// survive edits of `at`.
     date_base: Option<Map<String, Value>>,
+    /// For a date field: which calendar it is in (defaults to Gregorian when
+    /// no calendar has been added to the Codex).
+    date_calendar: Option<Entity<ChoiceState>>,
     targets: Vec<(String, String)>,
 }
 
@@ -195,6 +198,8 @@ pub struct EntitySheet {
     form_open: bool,
     /// Whether the writer collapsed the properties block above the prose.
     fields_collapsed: bool,
+    /// Project calendars changed since date fields built their dropdowns.
+    calendars_dirty: bool,
     /// For a note with fields, which isn't an entity: its template, as the
     /// file has it (`workspace/notes.rs`).
     note: Option<String>,
@@ -267,6 +272,7 @@ impl EntitySheet {
             stale: Vec::new(),
             form_open: false,
             fields_collapsed: false,
+            calendars_dirty: false,
             note: None,
             _subscriptions: subscriptions,
         };
@@ -318,6 +324,9 @@ impl EntitySheet {
 
     /// After the project's entities change (names for reference fields, links).
     pub fn set_cards(&mut self, cards: Cards, cx: &mut Context<Self>) {
+        if *self.cards.calendars != *cards.calendars {
+            self.calendars_dirty = true;
+        }
         self.cards = cards;
         cx.notify();
     }
@@ -402,6 +411,21 @@ pub(crate) fn form_row(label: impl Into<SharedString>, cx: &App) -> Div {
             .text_color(cx.theme().muted_foreground)
             .truncate()
             .child(label.into()),
+    )
+}
+
+/// A form row for a required field, marking its label with an asterisk.
+pub(crate) fn form_row_required(label: impl Into<SharedString>, cx: &App) -> Div {
+    let theme = cx.theme();
+    h_flex().items_start().gap_3().child(
+        h_flex()
+            .w(px(LABEL_WIDTH))
+            .flex_none()
+            .pt(px(5.))
+            .gap_0p5()
+            .text_sm()
+            .child(div().text_color(theme.muted_foreground).truncate().child(label.into()))
+            .child(div().flex_none().text_color(theme.danger).child("*")),
     )
 }
 

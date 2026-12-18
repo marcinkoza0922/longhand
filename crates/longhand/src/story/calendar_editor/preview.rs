@@ -352,8 +352,8 @@ month = "Deepwinter"
 
     #[test]
     fn chinese_preview_converts_to_gregorian() {
-        let text = CalendarSystem::Chinese.toml_template("Chinese");
-        let julian = Calendar::parse(&CalendarSystem::Julian.toml_template("Julian")).unwrap();
+        let text = CalendarSystem::Chinese.toml_template(CalendarSystem::Chinese.default_name());
+        let julian = Calendar::parse(&CalendarSystem::Julian.toml_template(CalendarSystem::Julian.default_name())).unwrap();
         let others = BTreeMap::from([(slug("julian"), julian)]);
         let p = preview(&slug("chinese"), &text, &others, None).unwrap();
         let conv = convert_date(&p.calendars, &slug("chinese"), 2024, 1, 1).unwrap();

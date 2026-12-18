@@ -97,7 +97,7 @@ impl DateFields {
         let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_owned();
         let (year, hour) = (text(&self.year), text(&self.hour));
         if year.is_empty() {
-            return Err(Problem::Missing("Write the year. The rest can be left out."));
+            return Err(Problem::Missing("Year is required."));
         }
         let year: i64 = year.parse().map_err(|_| Problem::Wrong(format!("“{year}” isn't a year: write a number.")))?;
         let date = Date { year, month: chosen(&self.month, cx), day: chosen(&self.day, cx), time: None };

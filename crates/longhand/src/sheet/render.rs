@@ -174,6 +174,9 @@ impl EntitySheet {
 
 impl Render for EntitySheet {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if std::mem::take(&mut self.calendars_dirty) {
+            self.refresh_date_calendars(window, cx);
+        }
         let focus_mode = self.body.read(cx).focus_mode();
         let width = crate::editor::prose_column_width(focus_mode, window, cx);
         let this = cx.entity().downgrade();

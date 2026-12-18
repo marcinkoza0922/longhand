@@ -82,7 +82,8 @@ impl Way {
 /// Why there is no time yet.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Problem {
-    /// Something isn't filled in: said quietly until the writer tries to go on.
+    /// Something required isn't filled in: shown as a validation error when
+    /// the writer tries to save.
     Missing(&'static str),
     Wrong(String),
 }
@@ -173,7 +174,7 @@ impl DatePanel {
             calendars.iter().map(|(id, c)| Choice::new(c.name.clone(), Some(id.to_string()))).collect();
         let mut subscriptions = Vec::new();
 
-        let calendar = (choices.len() > 1).then(|| choice_state(choices, Some(chosen.to_string()), window, cx));
+        let calendar = Some(choice_state(choices, Some(chosen.to_string()), window, cx));
         if let Some(select) = &calendar {
             subscriptions.push(cx.subscribe_in(select, window, |this, _, _: &SelectEvent<Vec<Choice>>, window, cx| {
                 let calendar = this.calendar(cx).clone();

@@ -78,25 +78,33 @@ impl CalendarEditor {
         let muted = cx.theme().muted_foreground;
         let ro = self.read_only;
         let is_real_world = self.visual.system.is_real_world();
-        let mut card = Self::section_card("GENERAL & DAY LENGTH", cx)
-            .child(
-                form_row("Name", cx)
-                    .child(div().flex_1().min_w_0().child(Input::new(&self.visual.name).small().disabled(ro))),
-            )
-            .child(
-                form_row("Era label", cx)
-                    .child(div().w(px(180.)).child(Input::new(&self.visual.epoch_label).small().disabled(ro)))
-                    .child(div().pl_2().text_xs().text_color(muted).child("Written after years (e.g. AC, AH, AM).")),
-            );
+        let mut card = Self::section_card("GENERAL & DAY LENGTH", cx);
         if is_real_world {
             card = card.child(
-                form_row("Day length", cx)
-                    .child(div().text_sm().child("24 hours"))
-                    .child(div().pl_2().text_xs().text_color(muted).child("(fixed for real-world calendars)")),
+                form_row("Name", cx)
+                    .child(div().pt(px(5.)).text_sm().child(self.visual.name.read(cx).value()))
+                    .child(div().pt(px(7.)).pl_2().text_xs().text_color(muted).child("(fixed for built-in calendars)")),
             );
         } else {
             card = card.child(
+                crate::sheet::form_row_required("Name", cx)
+                    .child(div().flex_1().min_w_0().child(Input::new(&self.visual.name).small().disabled(ro))),
+            );
+        }
+        card = card.child(
+            form_row("Era label", cx)
+                .child(div().w(px(180.)).child(Input::new(&self.visual.epoch_label).small().disabled(ro)))
+                .child(div().pl_2().text_xs().text_color(muted).child("Written after years (e.g. AC, AH, AM).")),
+        );
+        if is_real_world {
+            card = card.child(
                 form_row("Day length", cx)
+                    .child(div().pt(px(5.)).text_sm().child("24 hours"))
+                    .child(div().pt(px(7.)).pl_2().text_xs().text_color(muted).child("(fixed for real-world calendars)")),
+            );
+        } else {
+            card = card.child(
+                crate::sheet::form_row_required("Day length", cx)
                     .child(div().w(px(90.)).child(Input::new(&self.visual.hours_per_day).small().disabled(ro)))
                     .child(div().pl_2().text_xs().text_color(muted).child("hours per day (60 min/hour). Synced calendars must share the same day length.")),
             );

@@ -38,7 +38,7 @@ impl EntitySheet {
         cx.notify();
     }
 
-    pub(super) fn field_edited(&mut self, ix: usize, cx: &mut Context<Self>) {
+    pub(super) fn field_edited(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(field) = self.fields.get(ix) else { return };
         let text = match &field.control {
             Control::Line(input) => input.read(cx).value().to_string(),
@@ -48,7 +48,7 @@ impl EntitySheet {
         let (kind, key) = (field.def.kind, field.def.key.clone());
         let value = match kind {
             FieldKind::Number => fields::number(&field.def, &text),
-            FieldKind::Date => Ok(self.read_date(ix, &text)),
+            FieldKind::Date => Ok(self.read_date(ix, &text, window, cx)),
             FieldKind::Text | FieldKind::Longtext => Ok(fields::text_value(&text)),
             FieldKind::List | FieldKind::Enum | FieldKind::Ref | FieldKind::Bool | FieldKind::Scene | FieldKind::Section => {
                 return;

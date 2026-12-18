@@ -5,11 +5,12 @@ use gpui_kit::component::input::Input;
 use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::select::Select;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::date::DateFields;
 use super::{CONTEXT, DatePanel, Problem, Way};
-use crate::sheet::{form_row, tab_moves_focus};
+use crate::sheet::{form_row, form_row_required, tab_moves_focus};
 
 impl DatePanel {
     fn render_ways(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -39,10 +40,10 @@ impl DatePanel {
                 .flex_1()
                 .min_w_0()
                 .gap_2()
-                .child(small_field(year, 90., Input::new(&fields.year).small().aria_label("Year"), cx))
-                .child(small_field("Month", 150., select(&fields.month, "Month", 150.), cx))
-                .child(small_field("Day", 90., select(&fields.day, "Day", 90.), cx))
-                .child(small_field("Hour", 80., Input::new(&fields.hour).small().aria_label("Hour"), cx)),
+                .child(small_field(year, true, 90., Input::new(&fields.year).small().aria_label("Year"), cx))
+                .child(small_field("Month", false, 150., select(&fields.month, "Month", 150.), cx))
+                .child(small_field("Day", false, 90., select(&fields.day, "Day", 90.), cx))
+                .child(small_field("Hour", false, 80., Input::new(&fields.hour).small().aria_label("Hour"), cx)),
         )
     }
 
@@ -64,24 +65,25 @@ impl DatePanel {
         let amounts = self
             .offset
             .fields()
-            .map(|(name, input)| small_field(name, 70., Input::new(input).small().aria_label(name), cx));
+            .map(|(name, input)| small_field(name, false, 70., Input::new(input).small().aria_label(name), cx));
         let amounts: Vec<Div> = amounts.collect();
         v_flex()
             .gap_3()
             .child(form_row("It is", cx).child(way))
-            .child(form_row("This", cx).child(div().flex_1().min_w_0().child(place)))
+            .child(form_row_required("This", cx).child(div().flex_1().min_w_0().child(place)))
             .child(form_row("By", cx).child(h_flex().gap_2().children(amounts)))
     }
 
-    /// What the fields come to, or what's missing or wrong, followed quietly by
-    /// synced calendar equivalents and any holiday on that date.
+    /// What the fields come to, or what's missing (once the writer tries to
+    /// save) or wrong, followed quietly by synced calendar equivalents and any
+    /// holiday on that date.
     fn render_shown(&self, cx: &App) -> Div {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
         let (color, text) = match self.shown(cx) {
             Ok(date) => (theme.foreground, date),
             Err(Problem::Missing(what)) if self.tried => (theme.danger, what.to_owned()),
-            Err(Problem::Missing(what)) => (muted, what.to_owned()),
+            Err(Problem::Missing(_)) => (muted, String::new()),
             Err(Problem::Wrong(why)) => (theme.danger, why),
         };
         let notes = self.context_notes(cx);
@@ -92,13 +94,20 @@ impl DatePanel {
     }
 }
 
-/// A short field with its name over it.
-fn small_field(name: impl Into<SharedString>, width: f32, control: impl IntoElement, cx: &App) -> Div {
+/// A short field with its name over it, marking required fields with `*`.
+fn small_field(name: impl Into<SharedString>, required: bool, width: f32, control: impl IntoElement, cx: &App) -> Div {
+    let theme = cx.theme();
     v_flex()
         .w(px(width))
         .flex_none()
         .gap_0p5()
-        .child(div().text_xs().text_color(cx.theme().muted_foreground).child(name.into()))
+        .child(
+            h_flex()
+                .gap_0p5()
+                .text_xs()
+                .child(div().text_color(theme.muted_foreground).child(name.into()))
+                .when(required, |row| row.child(div().text_color(theme.danger).child("*"))),
+        )
         .child(control)
 }
 
@@ -123,7 +132,7 @@ impl Render for DatePanel {
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::on_help))
             // As tall as the tallest way, so the dialog doesn't jump.
-            .min_h(px(if self.only_date { 120. } else { 220. }))
+            .min_h(px(if self.only_date { 140. } else { 220. }))
             .gap_3()
             .children(ways)
             .children(calendar)

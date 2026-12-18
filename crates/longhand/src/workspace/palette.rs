@@ -235,12 +235,15 @@ impl Workspace {
     }
 
     pub(super) fn can_delete(&self, item: &BinderRef) -> bool {
+        if let BinderRef::Calendar(id) = item {
+            return self.project.calendar_text(id).is_some();
+        }
         matches!(item, BinderRef::Finding(_)) || self.can_be_renamed(item)
     }
 
     /// Whether an item of the binder is the writer's, with a name to change
     /// and a file or a place to delete, rather than one of its fixed rows.
-    fn can_be_renamed(&self, item: &BinderRef) -> bool {
+    pub(super) fn can_be_renamed(&self, item: &BinderRef) -> bool {
         match item {
             BinderRef::Scene(_)
             | BinderRef::Section(_)
@@ -251,7 +254,10 @@ impl Workspace {
             | BinderRef::Thread(_)
             | BinderRef::Note(_)
             | BinderRef::NoteFolder(_) => true,
-            BinderRef::Calendar(id) => self.project.calendar_text(id).is_some(),
+            BinderRef::Calendar(id) => {
+                self.project.calendar_text(id).is_some()
+                    && !self.project.calendars().get(id).is_some_and(longhand_core::story::Calendar::is_real_world)
+            }
             BinderRef::Group(_)
             | BinderRef::Editorial(_)
             | BinderRef::Research(_)

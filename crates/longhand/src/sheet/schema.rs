@@ -155,9 +155,10 @@ impl EntitySheet {
         def: FieldDef,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> (Field, Option<Subscription>) {
+    ) -> (Field, Vec<Subscription>) {
         let value = fields::get(&self.meta, &def.key);
         let mut date_base = None;
+        let mut date_calendar = None;
         let placeholder: SharedString = match def.kind {
             FieldKind::Number => "Number".into(),
             FieldKind::Date => "Date".into(),
@@ -181,14 +182,14 @@ impl EntitySheet {
                     .placeholder(placeholder.clone())
                     .default_value(text)
             });
-            let subscription = cx.subscribe(&input, move |this, _, event: &InputEvent, cx| match event {
-                InputEvent::Change => this.field_edited(ix, cx),
+            let subscription = cx.subscribe_in(&input, window, move |this, _, event: &InputEvent, window, cx| match event {
+                InputEvent::Change => this.field_edited(ix, window, cx),
                 InputEvent::Focus | InputEvent::Blur => cx.notify(),
                 InputEvent::PressEnter { .. } => {}
             });
-            (Control::Line(input), Some(subscription))
+            (Control::Line(input), vec![subscription])
         };
-        let (control, subscription) = match def.kind {
+        let (control, subscriptions) = match def.kind {
             FieldKind::Text | FieldKind::Number => line(
                 value.as_ref().map(fields::scalar_text).unwrap_or_default(),
                 window,
@@ -199,15 +200,28 @@ impl EntitySheet {
                     .into_iter()
                     .map(|text| self.build_list_item(ix, text, window, cx))
                     .collect();
-                (Control::List(items), None)
+                (Control::List(items), Vec::new())
             }
             FieldKind::Date => {
                 date_base = fields::date_base(value.as_ref());
-                line(
+                let stored_cal = dates::calendar(date_base.as_ref());
+                let choices = dates::calendar_choices(&self.cards.calendars, stored_cal.as_ref());
+                let selected = stored_cal
+                    .unwrap_or_else(|| self.cards.calendars.default_id().clone())
+                    .to_string();
+                let select = choice_state(choices, Some(selected), window, cx);
+                let cal_sub = cx.subscribe(&select, move |this, _, event: &SelectEvent<Vec<Choice>>, cx| {
+                    let SelectEvent::Confirm(value) = event;
+                    this.calendar_changed(ix, value.clone().flatten(), cx);
+                });
+                date_calendar = Some(select);
+                let (ctrl, mut subs) = line(
                     value.as_ref().map(fields::date_text).unwrap_or_default(),
                     window,
                     cx,
-                )
+                );
+                subs.push(cal_sub);
+                (ctrl, subs)
             }
             FieldKind::Longtext => {
                 let text = value.as_ref().map(fields::scalar_text).unwrap_or_default();
@@ -217,15 +231,15 @@ impl EntitySheet {
                         .placeholder(placeholder.clone())
                         .default_value(text)
                 });
-                let subscription = cx.subscribe(&input, move |this, _, event: &InputEvent, cx| match event {
-                    InputEvent::Change => this.field_edited(ix, cx),
+                let subscription = cx.subscribe_in(&input, window, move |this, _, event: &InputEvent, window, cx| match event {
+                    InputEvent::Change => this.field_edited(ix, window, cx),
                     InputEvent::Focus | InputEvent::Blur => cx.notify(),
                     InputEvent::PressEnter { .. } => {}
                 });
-                (Control::Long(input), Some(subscription))
+                (Control::Long(input), vec![subscription])
             }
-            FieldKind::Enum if def.multiple => (Control::Ref, None),
-            FieldKind::Bool => (Control::Bool, None),
+            FieldKind::Enum if def.multiple => (Control::Ref, Vec::new()),
+            FieldKind::Bool => (Control::Bool, Vec::new()),
             FieldKind::Enum => {
                 let current = value
                     .as_ref()
@@ -259,9 +273,9 @@ impl EntitySheet {
                         this.apply(&key, value, cx);
                     },
                 );
-                (Control::Choice(select), Some(subscription))
+                (Control::Choice(select), vec![subscription])
             }
-            FieldKind::Ref | FieldKind::Scene | FieldKind::Section => (Control::Ref, None),
+            FieldKind::Ref | FieldKind::Scene | FieldKind::Section => (Control::Ref, Vec::new()),
         };
         let targets = if def.kind == FieldKind::Enum && def.multiple {
             def.options.iter().map(|o| (o.clone(), o.clone())).collect()
@@ -274,9 +288,10 @@ impl EntitySheet {
                 control,
                 error: None,
                 date_base,
+                date_calendar,
                 targets,
             },
-            subscription,
+            subscriptions,
         )
     }
 }

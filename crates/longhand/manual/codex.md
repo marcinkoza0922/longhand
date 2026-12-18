@@ -231,8 +231,9 @@ Grew up above her father's chandlery. Speaks quickly when she lies.
 
 You can edit it in any text editor; Longhand picks up the change. A date can
 be a plain string or a table with `at` and `calendar` (see
-[Calendars](story.md#calendars)); the form edits its `at` and keeps the
-calendar.
+[Calendars](story.md#calendars)); each date field lets you choose its calendar
+beside the date (defaulting to Gregorian when no calendar has been added to
+the Codex).
 
 ## Renaming, changing IDs and deleting
 <!-- keywords: rename character, change name, remove -->

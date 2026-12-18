@@ -15,10 +15,15 @@ use crate::sheet::Choice;
 impl VisualState {
     /// Build a validated [`Calendar`] from the current graphical controls.
     pub fn build_calendar(&self, id: &Slug, cx: &App) -> Result<Calendar, String> {
-        let name = self.name.read(cx).value().trim().to_owned();
-        if name.is_empty() {
-            return Err("Give the calendar a name.".into());
-        }
+        let name = if self.system.is_real_world() {
+            self.system.default_name().to_owned()
+        } else {
+            let name = self.name.read(cx).value().trim().to_owned();
+            if name.is_empty() {
+                return Err("Give the calendar a name.".into());
+            }
+            name
+        };
         let epoch_label = self.epoch_label.read(cx).value().trim().to_owned();
         let hours_per_day = if self.system.is_real_world() {
             24

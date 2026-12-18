@@ -243,6 +243,13 @@ impl Calendar {
             return Err("hours_per_day is 0; a day needs at least 1 hour.".into());
         }
         if self.system.is_real_world() {
+            if self.name != self.system.default_name() {
+                return Err(format!(
+                    "The built-in {} calendar can't be renamed (keep name = \"{}\").",
+                    self.system.default_name(),
+                    self.system.default_name()
+                ));
+            }
             if self.hours_per_day != 24 {
                 return Err(format!(
                     "{} is a real-world calendar and must have 24 hours per day (not {}).",

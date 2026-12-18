@@ -61,6 +61,127 @@ impl CalendarEditor {
             return card;
         }
 
+        let has_list_below = !self.visual.holidays.is_empty() || self.visual.system.is_real_world();
+        if !ro {
+            let req = |text: &'static str| {
+                h_flex()
+                    .gap_0p5()
+                    .child(div().text_xs().text_color(muted).child(text))
+                    .child(div().text_xs().text_color(danger).child("*"))
+            };
+            let form = v_flex()
+                .gap_2()
+                .when(has_list_below, |f| f.pb_2().border_b_1().border_color(border))
+                .child(div().text_xs().font_semibold().text_color(muted).child("ADD IMPORTANT DATE OR FESTIVAL"))
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .items_end()
+                        .child(
+                            v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .gap_0p5()
+                                .child(req("Name"))
+                                .child(Input::new(&self.visual.new_holiday_name).small()),
+                        )
+                        .child(
+                            v_flex()
+                                .w(px(110.))
+                                .gap_0p5()
+                                .child(div().text_xs().text_color(muted).child("Year"))
+                                .child(Input::new(&self.visual.new_holiday_year).small()),
+                        ),
+                )
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(div().w(px(160.)).child(Select::new(&self.visual.new_holiday_month).small()))
+                        .child(req("Day"))
+                        .child(div().w(px(58.)).child(Input::new(&self.visual.new_holiday_day).small()))
+                        .child(req("Length (days)"))
+                        .child(div().w(px(58.)).child(Input::new(&self.visual.new_holiday_days).small())),
+                )
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .child(div().flex_1().min_w_0().child(Input::new(&self.visual.new_holiday_note).small()))
+                        .child(
+                            Button::new("cal-holiday-add")
+                                .outline()
+                                .small()
+                                .icon(IconName::Plus)
+                                .label("Add")
+                                .on_click(cx.listener(|this, _, window, cx| this.add_holiday(window, cx))),
+                        ),
+                )
+                .children(self.visual.holiday_error.clone().map(|e| div().text_xs().text_color(danger).child(e)));
+            card = card.child(form);
+        }
+
+        // Custom / fictional important dates & festivals.
+        if !self.visual.holidays.is_empty() {
+            let mut list = v_flex().gap_1p5();
+            for (i, h) in self.visual.holidays.iter().enumerate() {
+                let when = match (&cal_opt, h.year) {
+                    (Some(cal), Some(y)) => {
+                        let m = cal.month_name(y, h.month);
+                        format!("{} {m} {y}", h.day)
+                    }
+                    (Some(cal), None) => {
+                        let m = cal.month_name(sample_year, h.month);
+                        format!("{} {m} (annual)", h.day)
+                    }
+                    (None, Some(y)) => format!("{y}-{:02}-{:02}", h.month, h.day),
+                    (None, None) => format!("Month {}, Day {} (annual)", h.month, h.day),
+                };
+                let span_label = if h.days > 1 { format!("{when} · {} days", h.days) } else { when };
+                list = list.child(
+                    h_flex()
+                        .gap_2()
+                        .items_start()
+                        .py_1()
+                        .border_b_1()
+                        .border_color(border.opacity(0.5))
+                        .child(
+                            v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .gap_0p5()
+                                .child(
+                                    h_flex()
+                                        .gap_2()
+                                        .items_baseline()
+                                        .child(div().text_sm().font_medium().child(h.name.clone()))
+                                        .child(div().text_xs().text_color(muted).child(span_label)),
+                                )
+                                .children(
+                                    (!h.note.is_empty())
+                                        .then(|| div().text_xs().text_color(muted).child(h.note.clone())),
+                                ),
+                        )
+                        .when(!ro, |r| {
+                            r.child(
+                                Button::new(("cal-holiday-del", i))
+                                    .ghost()
+                                    .xsmall()
+                                    .icon(IconName::Delete)
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.remove_holiday(i, window, cx)
+                                    })),
+                            )
+                        }),
+                );
+            }
+            if self.visual.system.is_real_world() {
+                card = card.child(
+                    div().text_xs().font_semibold().text_color(muted).child("CUSTOM DATES & FESTIVALS"),
+                );
+            }
+            card = card.child(list);
+        }
+
         // Built-in holidays for real-world calendar presets (with synced Gregorian dates).
         if self.visual.system.is_real_world() {
             if !ro {
@@ -137,104 +258,6 @@ impl CalendarEditor {
                     )
                     .child(list);
             }
-        }
-
-        // Custom / fictional important dates & festivals.
-        if !self.visual.holidays.is_empty() {
-            let mut list = v_flex().gap_1p5();
-            for (i, h) in self.visual.holidays.iter().enumerate() {
-                let when = match (&cal_opt, h.year) {
-                    (Some(cal), Some(y)) => {
-                        let m = cal.month_name(y, h.month);
-                        format!("{} {m} {y}", h.day)
-                    }
-                    (Some(cal), None) => {
-                        let m = cal.month_name(sample_year, h.month);
-                        format!("{} {m} (annual)", h.day)
-                    }
-                    (None, Some(y)) => format!("{y}-{:02}-{:02}", h.month, h.day),
-                    (None, None) => format!("Month {}, Day {} (annual)", h.month, h.day),
-                };
-                let span_label = if h.days > 1 { format!("{when} · {} days", h.days) } else { when };
-                list = list.child(
-                    h_flex()
-                        .gap_2()
-                        .items_start()
-                        .py_1()
-                        .border_b_1()
-                        .border_color(border.opacity(0.5))
-                        .child(
-                            v_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .gap_0p5()
-                                .child(
-                                    h_flex()
-                                        .gap_2()
-                                        .items_baseline()
-                                        .child(div().text_sm().font_medium().child(h.name.clone()))
-                                        .child(div().text_xs().text_color(muted).child(span_label)),
-                                )
-                                .children(
-                                    (!h.note.is_empty())
-                                        .then(|| div().text_xs().text_color(muted).child(h.note.clone())),
-                                ),
-                        )
-                        .when(!ro, |r| {
-                            r.child(
-                                Button::new(("cal-holiday-del", i))
-                                    .ghost()
-                                    .xsmall()
-                                    .icon(IconName::Delete)
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        this.remove_holiday(i, window, cx)
-                                    })),
-                            )
-                        }),
-                );
-            }
-            card = card.child(list);
-        }
-
-        if !ro {
-            card = card.child(
-                v_flex()
-                    .gap_2()
-                    .pt_2()
-                    .border_t_1()
-                    .border_color(border)
-                    .child(div().text_xs().font_semibold().text_color(muted).child("ADD IMPORTANT DATE OR FESTIVAL"))
-                    .child(
-                        h_flex()
-                            .gap_2()
-                            .child(div().flex_1().min_w_0().child(Input::new(&self.visual.new_holiday_name).small()))
-                            .child(div().w(px(110.)).child(Input::new(&self.visual.new_holiday_year).small())),
-                    )
-                    .child(
-                        h_flex()
-                            .gap_2()
-                            .items_center()
-                            .child(div().w(px(160.)).child(Select::new(&self.visual.new_holiday_month).small()))
-                            .child(div().text_xs().text_color(muted).child("Day"))
-                            .child(div().w(px(58.)).child(Input::new(&self.visual.new_holiday_day).small()))
-                            .child(div().text_xs().text_color(muted).child("Length (days)"))
-                            .child(div().w(px(58.)).child(Input::new(&self.visual.new_holiday_days).small())),
-                    )
-                    .child(
-                        h_flex()
-                            .gap_2()
-                            .child(div().flex_1().min_w_0().child(Input::new(&self.visual.new_holiday_note).small()))
-                            .child(
-                                Button::new("cal-holiday-add")
-                                    .outline()
-                                    .small()
-                                    .icon(IconName::Plus)
-                                    .label("Add")
-                                    .on_click(cx.listener(|this, _, window, cx| this.add_holiday(window, cx))),
-                            ),
-                    )
-                    .children(self.visual.holiday_error.clone().map(|e| div().text_xs().text_color(danger).child(e))),
-            );
         }
 
         card

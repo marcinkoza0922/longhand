@@ -100,8 +100,10 @@ fn it_starts_from_the_time_there_is(cx: &mut TestAppContext) {
 fn a_date_is_filled_in_from_the_year_on(cx: &mut TestAppContext) {
     let (panel, cx) = open(cx, "");
     let missing = |text| Err(Problem::Missing(text));
-    assert_eq!(shows(&panel, cx), missing("Write the year. The rest can be left out."));
+    assert_eq!(shows(&panel, cx), missing("Year is required."));
+    assert!(!panel.read_with(cx, |panel, _| panel.tried), "no missing error before save");
     assert_eq!(panel.update(cx, |panel, cx| panel.confirm(cx)), None);
+    assert!(panel.read_with(cx, |panel, _| panel.tried), "save attempt triggers validation error");
     let (year, month, day, hour) = panel.read_with(cx, |panel, _| {
         let from = &panel.from;
         (from.year.clone(), from.month.clone(), from.day.clone(), from.hour.clone())
@@ -198,4 +200,20 @@ fn after_or_before_something_picked_by_name(cx: &mut TestAppContext) {
     pick(TimeRef::Scene(slug("untitled-scene")), cx);
     assert!(matches!(shows(&panel, cx), Err(Problem::Wrong(_))));
     assert!(panel.update(cx, |panel, cx| panel.confirm(cx)).is_some());
+}
+
+#[gpui::test]
+fn without_custom_calendars_panel_defaults_to_gregorian(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::app::init_with(crate::config::Config::default(), None, cx);
+    });
+    let dir = tempfile::tempdir().unwrap();
+    let project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let lookup = Lookup::new(&project, None);
+    let init = DatePanelInit { time: None, own: None, only_date: true, lookup };
+    let (panel, cx) = cx.add_window_view(|window, cx| DatePanel::new(init, window, cx));
+    let calendar = panel.read_with(cx, |panel, _| panel.calendar.clone()).expect("calendar selector shown");
+    let selected = calendar.read_with(cx, |select, _| select.selected_value().cloned().flatten());
+    assert_eq!(selected.as_deref(), Some("gregorian"));
 }

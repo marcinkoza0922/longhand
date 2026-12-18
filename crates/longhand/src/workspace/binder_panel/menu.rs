@@ -26,6 +26,8 @@ struct RowContext {
     section_level: Option<longhand_core::Slug>,
     scene_level_name: String,
     codex_type_name: Option<String>,
+    calendar_renamable: bool,
+    calendar_deletable: bool,
 }
 
 impl RowMenu {
@@ -58,13 +60,26 @@ impl RowMenu {
                 Some(BinderRef::EntityType(id)) => ws.project.entity_type(id).map(|t| t.name.clone()),
                 _ => None,
             };
-            RowContext { schema, section_level, scene_level_name, codex_type_name }
+            let (calendar_renamable, calendar_deletable) = match &parsed {
+                Some(item @ BinderRef::Calendar(_)) => (ws.can_be_renamed(item), ws.can_delete(item)),
+                _ => (false, false),
+            };
+            RowContext {
+                schema,
+                section_level,
+                scene_level_name,
+                codex_type_name,
+                calendar_renamable,
+                calendar_deletable,
+            }
         });
         let ctx = ctx.unwrap_or_else(|| RowContext {
             schema: "Edit schema…".into(),
             section_level: None,
             scene_level_name: levels.lowest().lower(),
             codex_type_name: None,
+            calendar_renamable: false,
+            calendar_deletable: false,
         });
         row_menu(self, &row, levels, empty_types, split, ctx).menu
     }
@@ -169,9 +184,17 @@ fn row_menu(
             .separator()
             .menu("Delete…", Box::new(DeleteItem)),
         _ if *row == binder::NOTES.id() => add_items(menu, &in_notes()),
-        Some(BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_) | BinderRef::Calendar(_)) => {
+        Some(BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_)) => {
             menu.menu("Rename…", Box::new(RenameItem)).separator().menu("Delete…", Box::new(DeleteItem))
         }
+        Some(BinderRef::Calendar(_)) => match (ctx.calendar_renamable, ctx.calendar_deletable) {
+            (true, true) => {
+                menu.menu("Rename…", Box::new(RenameItem)).separator().menu("Delete…", Box::new(DeleteItem))
+            }
+            (false, true) => menu.menu("Delete…", Box::new(DeleteItem)),
+            (true, false) => menu.menu("Rename…", Box::new(RenameItem)),
+            (false, false) => menu.menu("Open", Box::new(OpenItem)),
+        },
         Some(BinderRef::Finding(_)) => menu
             .menu("Dismiss…", Box::new(DismissFinding))
             .menu("Resolve", Box::new(ResolveFinding))
