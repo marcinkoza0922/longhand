@@ -50,6 +50,8 @@ pub struct EntityInput {
     /// Merged into the entity's fields: a key replaces that field, `null`
     /// removes it, keys not given stay. `aliases` is a field here.
     pub fields: BTreeMap<String, serde_json::Value>,
+    /// Replaces the entity's timed `changes` if given.
+    pub changes: Option<Vec<crate::entity::FieldChange>>,
     /// Replaces the body if given.
     pub prose: Option<String>,
     /// Scenes the write is based on: each is stamped in `source_hashes`

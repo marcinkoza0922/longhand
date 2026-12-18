@@ -199,6 +199,9 @@ impl CalendarEditor {
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
         match self.mode {
             EditorMode::Visual if self.read_only => self.focus.focus(window, cx),
+            EditorMode::Visual if self.visual.system.is_real_world() => {
+                self.visual.epoch_label.update(cx, |s, cx| s.focus(window, cx));
+            }
             EditorMode::Visual => self.visual.name.update(cx, |s, cx| s.focus(window, cx)),
             EditorMode::Toml => self.state.update(cx, |state, cx| state.focus(window, cx)),
         }

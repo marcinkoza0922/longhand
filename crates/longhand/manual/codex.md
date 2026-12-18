@@ -176,7 +176,12 @@ An entry has:
   an agent wrote it. The entry's ID and who wrote it ("Written by you",
   "Generated, reviewed", or "Generated, not reviewed": see
   [Provenance](agents.md#provenance)) are in the inspector.
-- **The name**, large below the type. Edit it in place.
+- **The name**, large below the type. Edit it in place, or click the clock
+  button beside it to track how the entry's name changes over story time
+  (for example, a city renamed after a war). Characters also come with
+  **First name** and **Last name** fields: creating a character splits its
+  initial name into both fields, and editing them keeps the main name in sync
+  unless you edit the main name directly.
 - If it was written from scenes that have changed since, a line naming them
   and a **Mark up to date** button: see [Staleness](story.md#staleness).
 - **Details**: the fields of its type, one per row, collapsible when you want
@@ -200,6 +205,37 @@ open the entry. A multiple reference shows a chip per entry (click to open,
 Clearing a field removes it from the file. Everything saves on its own
 after a pause, as scenes do.
 
+### Values that change over story time
+<!-- keywords: time-spanned, timeline, married name, maiden name, last name, history, changes, anachronism -->
+
+Any field on any Codex entry — or the entry's **Name** itself — can hold
+different values at different points in the story. For example, a character
+who marries mid-novel can keep her maiden **Last name** as the base value and
+switch to her married **Last name** from the wedding onward; an item's
+**Owner**, a character's **Role**, or a city's **Name** can change the same
+way.
+
+- Click the **clock** button at the right end of any field (or beside **Name**)
+  to add a timed change.
+- Choose **From** (`*`) as a **Date** (with its calendar), an **Event**, or a
+  **Scene**. Leave **Until** as **None (onward)** for permanent changes, or
+  pick an end date, event, or scene for temporary states (after which the
+  field reverts to its earlier or base value).
+- Enter the new **Value** (leave blank or choose **Clear (none)** to clear the
+  field during that span) and an optional **Note**, then click **Save**.
+- When an entry has timed changes, click **View as of…** in the header to
+  preview its resolved name and fields at any event or scene.
+
+Longhand uses timed changes across the app:
+
+- **Hover cards and the scene inspector** automatically show each entry's
+  resolved name and changed fields as of the scene you are writing.
+- **Automatic links** recognize every name variant across time (such as both
+  maiden and married full names).
+- **Timed name warnings** in the scene inspector's **Continuity** section flag
+  when a scene uses a name from the wrong part of the story (for example,
+  using a character's married name before the wedding).
+
 ### Moving around an entry
 
 The form and the prose are two stops:
@@ -220,9 +256,16 @@ frontmatter, then the prose.
 id: mara-voss
 type: character-main
 name: Mara Voss
+first_name: Mara
+last_name: Voss
 aliases: [Mara, Miss Voss, the Voss girl]
 role: protagonist
 born: { at: "1158-11-02", calendar: calder }
+changes:
+  - field: last_name
+    from: { event: the-wedding }
+    value: Kader
+    note: Married Tobin Kader
 provenance: human
 ---
 
@@ -231,8 +274,9 @@ Grew up above her father's chandlery. Speaks quickly when she lies.
 
 You can edit it in any text editor; Longhand picks up the change. A date can
 be a plain string or a table with `at` and `calendar` (see
-[Calendars](story.md#calendars)); the form edits its `at` and keeps the
-calendar.
+[Calendars](story.md#calendars)); each date field lets you choose its calendar
+beside the date (defaulting to Gregorian when no calendar has been added to
+the Codex).
 
 ## Renaming, changing IDs and deleting
 <!-- keywords: rename character, change name, remove -->

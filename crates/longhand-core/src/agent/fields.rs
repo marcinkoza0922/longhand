@@ -137,6 +137,85 @@ impl Project {
         }
         Ok(id.to_string())
     }
+
+    /// Validate a list of time-spanned [`crate::entity::FieldChange`] items
+    /// against `ty` and the project's calendars/events/scenes.
+    pub(super) fn check_entity_changes(
+        &self,
+        ty: &EntityType,
+        meta: &EntityMeta,
+        changes: &[crate::entity::FieldChange],
+    ) -> Result<Vec<crate::entity::FieldChange>, Vec<String>> {
+        let mut out = Vec::with_capacity(changes.len());
+        let mut errors = Vec::new();
+        for (i, change) in changes.iter().enumerate() {
+            let prefix = format!("changes[{}]", i + 1);
+            if let Err(msg) = self.check_change_anchor(&change.from) {
+                errors.push(format!("{prefix}.from: {msg}"));
+            }
+            if let Some(until) = &change.until
+                && let Err(msg) = self.check_change_anchor(until)
+            {
+                errors.push(format!("{prefix}.until: {msg}"));
+            }
+            let value = if change.field == crate::entity::NAME_KEY {
+                if change.value.is_null() {
+                    Value::Null
+                } else {
+                    match scalar_string(&change.value) {
+                        Some(s) if !s.trim().is_empty() => Value::String(s.trim().to_owned()),
+                        _ => {
+                            errors.push(format!("{prefix}: name takes non-empty text (or null)"));
+                            continue;
+                        }
+                    }
+                }
+            } else {
+                match self.check_field(ty, meta, &change.field, &change.value) {
+                    Ok(Some(v)) => v,
+                    Ok(None) => Value::Null,
+                    Err(FieldError::Unknown) => {
+                        errors.push(format!("{prefix}: {} has no field \"{}\"", ty.name, change.field));
+                        continue;
+                    }
+                    Err(FieldError::Invalid(msg)) => {
+                        errors.push(format!("{prefix}: {msg}"));
+                        continue;
+                    }
+                }
+            };
+            out.push(crate::entity::FieldChange {
+                field: change.field.clone(),
+                from: change.from.clone(),
+                until: change.until.clone(),
+                value,
+                note: change.note.trim().to_owned(),
+            });
+        }
+        if errors.is_empty() { Ok(out) } else { Err(errors) }
+    }
+
+    fn check_change_anchor(&self, anchor: &crate::entity::ChangeAnchor) -> Result<(), String> {
+        match anchor {
+            crate::entity::ChangeAnchor::Date { at, calendar } => {
+                self.calendars().span(at, calendar.as_ref()).map(|_| ())
+            }
+            crate::entity::ChangeAnchor::Event { event } => {
+                if self.record::<crate::story::Event>(event).is_some() {
+                    Ok(())
+                } else {
+                    Err(format!("there's no event {event}"))
+                }
+            }
+            crate::entity::ChangeAnchor::Scene { scene } => {
+                if self.scene(scene).is_some() {
+                    Ok(())
+                } else {
+                    Err(format!("there's no scene {scene}"))
+                }
+            }
+        }
+    }
 }
 
 const ALIASES: &str = "aliases";

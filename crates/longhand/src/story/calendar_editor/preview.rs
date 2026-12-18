@@ -185,10 +185,14 @@ pub fn preview_for_year(
     } else {
         let synced = calendars.synced_with(id);
         if synced.is_empty() {
-            placement.push(format!(
-                "Not synced with {} (day lengths differ: {}h vs {}h).",
-                default_calendar.name, placed.hours_per_day, default_calendar.hours_per_day
-            ));
+            if placed.hours_per_day != default_calendar.hours_per_day {
+                placement.push(format!(
+                    "Not synced with {} (day lengths differ: {}h vs {}h).",
+                    default_calendar.name, placed.hours_per_day, default_calendar.hours_per_day
+                ));
+            } else {
+                placement.push(format!("Not synced with {}.", default_calendar.name));
+            }
         } else {
             let names: Vec<&str> = synced.iter().map(|(_, c)| c.name.as_str()).collect();
             placement.push(format!("Synced with: {}.", names.join(", ")));
@@ -352,8 +356,8 @@ month = "Deepwinter"
 
     #[test]
     fn chinese_preview_converts_to_gregorian() {
-        let text = CalendarSystem::Chinese.toml_template("Chinese");
-        let julian = Calendar::parse(&CalendarSystem::Julian.toml_template("Julian")).unwrap();
+        let text = CalendarSystem::Chinese.toml_template(CalendarSystem::Chinese.default_name());
+        let julian = Calendar::parse(&CalendarSystem::Julian.toml_template(CalendarSystem::Julian.default_name())).unwrap();
         let others = BTreeMap::from([(slug("julian"), julian)]);
         let p = preview(&slug("chinese"), &text, &others, None).unwrap();
         let conv = convert_date(&p.calendars, &slug("chinese"), 2024, 1, 1).unwrap();

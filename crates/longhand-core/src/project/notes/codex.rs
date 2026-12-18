@@ -87,10 +87,8 @@ impl Project {
             let Some(meta) = note.meta() else { return false };
             let Some(ty) = meta.kind().and_then(|kind| self.resolved_entity_type(&kind)) else { return false };
             ty.fields.iter().filter(|f| f.kind == kind).any(|f| {
-                meta.extra.get(&f.key).is_some_and(|value| {
-                    value.as_str() == Some(id.as_str())
-                        || value.as_array().is_some_and(|items| items.iter().any(|v| v.as_str() == Some(id.as_str())))
-                })
+                meta.extra.get(&f.key).is_some_and(|value| crate::entity::changes::value_mentions_id(value, id))
+                    || meta.changes.iter().any(|c| c.field == f.key && crate::entity::changes::value_mentions_id(&c.value, id))
             })
         };
         self.notes().filter(|(_, note)| names(note)).map(|(path, _)| path.clone()).collect()
@@ -118,6 +116,7 @@ impl Project {
                     *value = retarget_value(value.take(), old, new);
                 }
             }
+            crate::entity::changes::retarget_changes(&mut meta.changes, ty.as_ref(), None, None, None, Some((kind, old)), new);
             let note = note.edited(Some(&meta), note.prose())?;
             self.write_note(path, note)?;
         }

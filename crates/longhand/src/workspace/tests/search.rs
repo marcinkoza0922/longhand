@@ -229,7 +229,7 @@ fn replacing_in_the_open_entity_sheet(cx: &mut TestAppContext) {
     find(&workspace, "", "calder", cx);
     workspace.update(cx, |ws, cx| ws.search.panel.update(cx, |p, cx| p.set_scope(Scope::Codex, cx)));
     settle(cx);
-    assert_eq!(summary(&workspace, cx), "3 matches in 1 document", "name, alias and prose");
+    assert_eq!(summary(&workspace, cx), "4 matches in 1 document", "name, last name, alias and prose");
     let panel = panel(&workspace, cx);
     cx.update(|window, cx| panel.update(cx, |p, cx| p.set_replacement("Kader", window, cx)));
     workspace.update_in(cx, |ws, window, cx| ws.replace_all(window, cx));
@@ -242,7 +242,7 @@ fn replacing_in_the_open_entity_sheet(cx: &mut TestAppContext) {
     assert_eq!(entity.prose().trim(), "Kader runs the harbour.");
     let shown = workspace.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap().read(cx).text(cx));
     assert_eq!(shown, "Kader runs the harbour.", "the open sheet shows it");
-    assert_eq!(head_summary(&root), "Replace “calder” with “Kader”: 3 in 1 document");
+    assert_eq!(head_summary(&root), "Replace “calder” with “Kader”: 4 in 1 document");
 }
 
 #[gpui::test]

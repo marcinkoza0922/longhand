@@ -378,9 +378,9 @@ impl SceneEditor {
         let muted = theme.muted_foreground;
         let card = match target {
             Target::Entity { id, range } => {
-                let (name, type_name, aliases, summary) = match links.links.cards.get(id) {
-                    Some(c) => (c.name.clone(), c.type_name.clone(), c.aliases.clone(), c.summary.clone()),
-                    None => (id.to_string(), String::new(), Vec::new(), String::new()),
+                let (name, type_name, aliases, summary, time_note) = match links.links.cards.get(id) {
+                    Some(c) => (c.name.clone(), c.type_name.clone(), c.aliases.clone(), c.summary.clone(), c.time_note.clone()),
+                    None => (id.to_string(), String::new(), Vec::new(), String::new(), None),
                 };
                 let id = id.clone();
                 card.cursor_pointer()
@@ -392,6 +392,7 @@ impl SceneEditor {
                             .child(div().font_semibold().child(name))
                             .child(div().text_xs().text_color(muted).child(type_name)),
                     )
+                    .children(time_note.map(|note| div().text_xs().text_color(theme.link).child(note)))
                     .when(!aliases.is_empty(), |card| {
                         card.child(div().text_xs().text_color(muted).child(format!("Also {}", aliases.join(", "))))
                     })

@@ -53,7 +53,7 @@ A note opens in the same editor as a scene, with [spelling and grammar](annotati
 
 It looks like a Codex entry but isn't one: the header says "Note · Character fields", its name and aliases aren't linked in the manuscript, and nothing can refer to it.
 
-**Choose note template…** (**Template…** in the binder's menu) gives a note a template, changes it, or takes it away with **No template**. The fields you filled in stay in the file either way.
+**Choose note template…** (**Template…** in the binder's menu) gives a note a template, changes it, or takes it away with **No template**. The fields you filled in — including any [time-spanned changes](codex.md#values-that-change-over-story-time) — stay in the file either way and move with the note if you move it to or from the Codex.
 
 ## To the Codex and back
 <!-- keywords: promote, demote, convert note, make character from note -->

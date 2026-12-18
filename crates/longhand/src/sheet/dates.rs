@@ -1,22 +1,31 @@
-//! Date fields: what is typed read as a date, the date as the app shows it
-//! under the field, and one chosen in the date panel (`crate::date_panel`).
+//! Date fields: what is typed read as a date, the calendar chosen for the
+//! field, the date as the app shows it under the field, and one chosen in the
+//! date panel (`crate::date_panel`).
 
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::FieldKind;
+use longhand_core::story::Calendars;
 use longhand_core::story::time::{Date, DateText, TimeSpec};
 use serde_json::{Map, Value};
 
-use super::{Control, EntitySheet, Field, fields};
+use super::{Choice, Control, EntitySheet, Field, fields};
 
 impl EntitySheet {
     /// The value of a date field with `text` in it: the date it says, with
     /// its calendar if that isn't the novel's, or the text as it is, since a
     /// field can say "around the war" too.
-    pub(super) fn read_date(&mut self, ix: usize, text: &str) -> Option<Value> {
-        let field = self.fields.get_mut(ix)?;
+    pub(super) fn read_date(
+        &mut self,
+        ix: usize,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Value> {
         let text = text.trim();
-        let calendars = &self.cards.calendars;
+        let calendars = self.cards.calendars.clone();
+        let default_id = calendars.default_id().clone();
+        let field = self.fields.get_mut(ix)?;
         if Date::parse(text).is_err() {
             let own = calendar(field.date_base.as_ref());
             let written = own.and_then(|own| calendars.read(text, Some(&own)).map(|date| (date, Some(own))));
@@ -25,12 +34,53 @@ impl EntitySheet {
                 let calendar = date.calendar.clone();
                 Some((date, calendar))
             });
-            if let Some((date, calendar)) = written.filter(|(date, _)| date.to.is_none()) {
-                field.date_base = with_calendar(field.date_base.take(), calendar.as_ref());
+            if let Some((date, cal)) = written.filter(|(date, _)| date.to.is_none()) {
+                field.date_base = with_calendar(field.date_base.take(), cal.as_ref());
+                let selected = cal.unwrap_or(default_id).to_string();
+                if let Some(select) = &field.date_calendar {
+                    select.update(cx, |s, cx| s.set_selected_value(&Some(selected), window, cx));
+                }
                 return fields::date_value(field.date_base.as_ref(), &date.from.to_string());
             }
         }
         fields::date_value(field.date_base.as_ref(), text)
+    }
+
+    /// The writer picked a calendar from a date field's dropdown.
+    pub(super) fn calendar_changed(&mut self, ix: usize, chosen: Option<String>, cx: &mut Context<Self>) {
+        let Some(id) = chosen.and_then(|s| Slug::new(s).ok()) else { return };
+        let default_id = self.cards.calendars.default_id().clone();
+        let stored = (id != default_id).then_some(id);
+        let (key, text, base) = {
+            let Some(field) = self.fields.get_mut(ix) else { return };
+            field.date_base = with_calendar(field.date_base.take(), stored.as_ref());
+            let Control::Line(input) = &field.control else { return };
+            let text = input.read(cx).value().to_string();
+            (field.def.key.clone(), text, field.date_base.clone())
+        };
+        if !text.trim().is_empty() {
+            let value = fields::date_value(base.as_ref(), &text);
+            self.apply(&key, value, cx);
+        } else {
+            cx.notify();
+        }
+    }
+
+    /// Refresh every date field's calendar dropdown after the project's
+    /// calendars change.
+    pub(super) fn refresh_date_calendars(&mut self, window: &mut Window, cx: &mut App) {
+        let calendars = &self.cards.calendars;
+        let default_id = calendars.default_id();
+        for field in &self.fields {
+            let Some(select) = &field.date_calendar else { continue };
+            let current = calendar(field.date_base.as_ref());
+            let choices = calendar_choices(calendars, current.as_ref());
+            let selected = Some(current.as_ref().unwrap_or(default_id).to_string());
+            select.update(cx, |s, cx| {
+                s.set_items(choices, window, cx);
+                s.set_selected_value(&selected, window, cx);
+            });
+        }
     }
 
     /// A date field's date, if what it says is one.
@@ -51,24 +101,45 @@ impl EntitySheet {
         Some(shown).filter(|shown| shown.as_deref() != Ok(input.read(cx).value().trim()))
     }
 
-    /// A date field's name and date, for the panel.
+    /// A date field's name and date (or chosen calendar), for the panel.
     pub fn date_field(&self, ix: usize) -> Option<(String, Option<TimeSpec>)> {
         let field = self.fields.get(ix)?;
-        Some((field.def.label(), self.date_in(field)))
+        let time = self.date_in(field).or_else(|| {
+            let cal = calendar(field.date_base.as_ref())?;
+            Some(TimeSpec { calendar: Some(cal), ..TimeSpec::default() })
+        });
+        Some((field.def.label(), time))
     }
 
     /// Put a date in a field, as if it was typed there.
     pub fn set_date(&mut self, ix: usize, time: &TimeSpec, window: &mut Window, cx: &mut Context<Self>) {
+        let default_id = self.cards.calendars.default_id().clone();
         let (Some(field), Some(at)) = (self.fields.get_mut(ix), &time.at) else { return };
         field.date_base = with_calendar(field.date_base.take(), time.calendar.as_ref());
+        if let Some(select) = &field.date_calendar {
+            let selected = Some(time.calendar.as_ref().unwrap_or(&default_id).to_string());
+            select.update(cx, |s, cx| s.set_selected_value(&selected, window, cx));
+        }
         let Control::Line(input) = &field.control else { return };
         let (input, text) = (input.clone(), at.as_str().to_owned());
         input.update(cx, |input, cx| input.replace_all(text, window, cx));
     }
 }
 
+/// Choices for a date field's calendar dropdown: the project's calendars
+/// (default first — Gregorian if none have been added), plus a missing stored
+/// calendar so it isn't silently lost.
+pub(super) fn calendar_choices(calendars: &Calendars, current: Option<&Slug>) -> Vec<Choice> {
+    let mut choices: Vec<Choice> =
+        calendars.iter().map(|(id, cal)| Choice::new(cal.name.clone(), Some(id.to_string()))).collect();
+    if let Some(id) = current.filter(|id| calendars.get(id).is_none()) {
+        choices.push(Choice::new(format!("{id} (missing)"), Some(id.to_string())));
+    }
+    choices
+}
+
 /// The calendar a date stored as a map names.
-fn calendar(base: Option<&Map<String, Value>>) -> Option<Slug> {
+pub(super) fn calendar(base: Option<&Map<String, Value>>) -> Option<Slug> {
     base?.get("calendar")?.as_str().and_then(|id| Slug::new(id).ok())
 }
 

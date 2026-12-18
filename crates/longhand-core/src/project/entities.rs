@@ -7,7 +7,10 @@ use super::{
     Problem, StoryTarget, check_file_unchanged, files_with_extension, markdown_files, no_entity, no_scene, no_type,
     read_toml, remove_file_if_exists,
 };
-use crate::entity::{self, EntityFile, EntityMeta, EntityType, Provenance, Reference};
+use crate::entity::{
+    self, EntityFile, EntityMeta, EntityType, NameAnachronism, Provenance, Reference, ResolvedEntity, StoryPoint,
+    link_names, populate_name_parts, resolve_entity_at, scene_anachronisms,
+};
 use crate::fsutil::{read_to_string, write_atomic};
 use crate::{Error, Project, Result, Slug};
 
@@ -42,10 +45,12 @@ impl Project {
         if name.is_empty() {
             return Err(Error::Invalid("an entry needs a name".into()));
         }
-        let plural = self.entity_type(kind).ok_or_else(|| no_type(kind))?.plural.clone();
+        let ty = self.resolved_entity_type(kind).ok_or_else(|| no_type(kind))?;
+        let plural = ty.plural.clone();
         let base = Slug::from_title(name).unwrap_or_else(|| Slug::new("entity").expect("valid"));
         let id = Slug::unique(base, |s| self.entity_id_taken(s));
-        let meta = EntityMeta::new(id.clone(), kind.clone(), name);
+        let mut meta = EntityMeta::new(id.clone(), kind.clone(), name);
+        populate_name_parts(&mut meta, &ty);
         let entity = EntityFile::new(meta, "")?;
         let dir = self.root.join(entity::CODEX_DIR).join(plural.as_str());
         std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
@@ -114,7 +119,7 @@ impl Project {
         if changed && old.provenance == Provenance::Agent && meta.provenance == Provenance::Agent {
             meta.provenance = Provenance::Human;
         }
-        let names_changed = old.name != meta.name || old.aliases != meta.aliases;
+        let names_changed = link_names(old) != link_names(&meta);
         let mut updated = entity.clone();
         updated.set_meta(meta)?;
         updated.set_prose(prose);
@@ -142,7 +147,7 @@ impl Project {
         let names_changed = self
             .entities
             .get(id)
-            .is_none_or(|old| old.meta().name != new.name || old.meta().aliases != new.aliases);
+            .is_none_or(|old| link_names(old.meta()) != link_names(new));
         self.entities.insert(id.clone(), entity);
         if names_changed {
             self.rebuild_mentions();
@@ -273,6 +278,11 @@ impl Project {
                     let mut meta = file.meta().clone();
                     let value = meta.field(field).map(|v| retarget_value(v, old, new));
                     meta.set_field(field, value);
+                    for change in &mut meta.changes {
+                        if change.field == *field {
+                            change.value = retarget_value(change.value.take(), old, new);
+                        }
+                    }
                     file.set_meta(meta)?;
                     write_atomic(&path, file.to_text().as_bytes())?;
                 }
@@ -298,6 +308,19 @@ impl Project {
             }
         }
         out.into_iter().collect()
+    }
+
+    /// Resolve an entity's time-spanned fields at `point`.
+    pub fn resolve_entity_at(&self, id: &Slug, point: &StoryPoint) -> Option<ResolvedEntity> {
+        let entity = self.entities.get(id)?;
+        Some(resolve_entity_at(self, entity.meta(), point))
+    }
+
+    /// Detect anachronistic Codex name mentions in `scene`.
+    pub fn scene_anachronisms(&self, scene: &Slug) -> Vec<NameAnachronism> {
+        let reading = self.reading_order();
+        let timeline = self.timeline();
+        scene_anachronisms(self, &timeline, &reading, scene)
     }
 
     /// Delete an entity's file. References to it, and `link` annotations to
@@ -357,6 +380,7 @@ impl Project {
                         aliases: Vec::new(),
                         provenance: Default::default(),
                         source_hashes: Default::default(),
+                        changes: Vec::new(),
                         extra: Default::default(),
                     }
                 };

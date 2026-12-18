@@ -86,7 +86,8 @@ A calendar opens in a **Visual** graphical editor (switch to **TOML** in the
 header at any time to edit the raw file by hand) beside an interactive
 **Date converter & sync** sidebar:
 
-- **General & day length**: set the calendar's name, era label (such as `AC`
+- **General & day length**: set the calendar's name (fictional calendars only;
+  built-in real-world calendars keep their fixed name), era label (such as `AC`
   or `AH`) and day length in hours.
 - **Week structure**: add or remove days in a week, name each weekday, and
   choose the weekday of year 1, month 1, day 1.
@@ -100,9 +101,10 @@ header at any time to edit the raw file by hand) beside an interactive
   calendars must share the **same day length**; calendars with a different
   number of hours per day cannot be synced.
 - **Important dates & holidays**: kept slightly out of sight in a collapsible
-  section. Expand it to view curated built-in holidays (with synced Gregorian
-  dates on non-Gregorian real-world calendars) or add your own annual or
-  one-time holidays and multi-day festivals (such as a 7-day festival).
+  section. Expand it to add your own annual or one-time holidays and multi-day
+  festivals (such as a 7-day festival) at the top, or view curated built-in
+  holidays (with synced Gregorian dates on non-Gregorian real-world calendars)
+  below.
 - **Date converter & sync** (sidebar): enter any date to see its weekday,
   equivalent dates in every synced calendar, and any holidays falling on that
   day, along with the month list for that year and timeline placement.
@@ -224,9 +226,9 @@ with it. An empty field means no time.
 The button with a calendar, beside a scene's or an event's **Time** and a
 Codex entry's dates, opens a panel where you choose instead of type:
 
-- **On a date**: the year, then the month and the day from your calendar's
-  own, and the hour. Only the year is needed: leave out what the story
-  doesn't say. With more than one calendar, choose which at the top.
+- **On a date**: the calendar (defaulting to Gregorian if no calendar has been
+  added to the Codex), the required year (`*`), and optionally the month, day
+  and hour from your calendar's own.
 - **Between**: the same for two dates, from the start of one to the end of
   the other.
 - **After or before**: an event or a scene, found by name, and by how many

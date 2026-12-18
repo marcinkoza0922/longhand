@@ -63,6 +63,7 @@ fn card(id: &str, name: &str, type_name: &str, aliases: &[&str], summary: &str) 
         type_name: type_name.into(),
         aliases: aliases.iter().map(|a| a.to_string()).collect(),
         summary: summary.into(),
+        time_note: None,
     };
     (slug(id), card)
 }

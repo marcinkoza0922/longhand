@@ -58,6 +58,7 @@ fn links() -> (Links, Rc<dyn Finder>) {
             type_name: "Character".into(),
             aliases: Vec::new(),
             summary: String::new(),
+            time_note: None,
         };
         (slug(id), card)
     };

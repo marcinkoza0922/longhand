@@ -66,3 +66,58 @@ fn plain_dates_stay_plain(cx: &mut TestAppContext) {
     retype(&sheet, BORN, "1159", cx);
     assert_eq!(meta(&sheet, cx).extra.get("born"), Some(&json!("1159")));
 }
+
+#[gpui::test]
+fn date_fields_select_a_calendar_defaulting_to_gregorian(cx: &mut TestAppContext) {
+    use std::collections::BTreeMap;
+    use std::rc::Rc;
+
+    use gpui_kit::component::select::SelectEvent;
+    use longhand_core::story::{Calendar, Calendars};
+
+    // With no calendars added to the Codex, the date field defaults to Gregorian.
+    let mut m = mara();
+    m.extra.remove("born");
+    let (sheet, _log, cx) = open(cx, m, character());
+    let cal_select = sheet.read_with(cx, |s, _| s.fields[BORN].date_calendar.clone().expect("calendar select"));
+    let selected = cal_select.read_with(cx, |s, _| s.selected_value().cloned().flatten());
+    assert_eq!(selected.as_deref(), Some("gregorian"));
+
+    // Adding another calendar to the project makes it selectable on the date field.
+    let calder = Calendar::parse("name = \"Calder\"\nepoch_label = \"AC\"\n[[month]]\nname = \"Thaw\"\ndays = 30\n").unwrap();
+    let (calendars, _) = Calendars::new(None, BTreeMap::from([(slug("calder"), calder)]));
+    sheet.update(cx, |s, cx| {
+        let mut cards = s.cards.clone();
+        cards.calendars = Rc::new(calendars);
+        s.set_cards(cards, cx);
+    });
+    cx.run_until_parked();
+
+    // Selecting Calder before typing remembers it for both the date panel and typing.
+    cx.update(|window, cx| {
+        cal_select.update(cx, |s, cx| {
+            let val = Some("calder".to_owned());
+            s.set_selected_value(&val, window, cx);
+            cx.emit(SelectEvent::Confirm(Some(val)));
+        });
+    });
+    cx.run_until_parked();
+    let (_, panel_init) = sheet.read_with(cx, |s, _| s.date_field(BORN).unwrap());
+    assert_eq!(panel_init.and_then(|t| t.calendar), Some(slug("calder")));
+
+    retype(&sheet, BORN, "1158-01-14", cx);
+    assert_eq!(meta(&sheet, cx).extra.get("born"), Some(&json!({ "at": "1158-01-14", "calendar": "calder" })));
+    assert_eq!(sheet.read_with(cx, |s, cx| s.date_shown(&s.fields[BORN], cx)), Some(Ok("14 Thaw 1158 AC".into())));
+
+    // Switching back to Gregorian (the default) stores a plain date string.
+    cx.update(|window, cx| {
+        cal_select.update(cx, |s, cx| {
+            let val = Some("gregorian".to_owned());
+            s.set_selected_value(&val, window, cx);
+            cx.emit(SelectEvent::Confirm(Some(val)));
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(meta(&sheet, cx).extra.get("born"), Some(&json!("1158-01-14")));
+    assert_eq!(sheet.read_with(cx, |s, cx| s.date_shown(&s.fields[BORN], cx)), Some(Ok("14 January 1158".into())));
+}

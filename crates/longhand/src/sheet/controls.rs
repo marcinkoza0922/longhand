@@ -18,13 +18,16 @@ const PROPERTY_LABEL_WIDTH: f32 = 100.;
 
 impl EntitySheet {
     fn field_focused(&self, field: &Field, window: &Window, cx: &App) -> bool {
-        match &field.control {
-            Control::Line(input) => input.read(cx).focus_handle(cx).is_focused(window),
-            Control::Long(input) => input.read(cx).focus_handle(cx).is_focused(window),
-            Control::Choice(select) => select.read(cx).focus_handle(cx).is_focused(window),
-            Control::List(items) => items.iter().any(|item| item.input.read(cx).focus_handle(cx).is_focused(window)),
-            Control::Bool | Control::Ref => false,
-        }
+        let cal_focused =
+            field.date_calendar.as_ref().is_some_and(|s| s.read(cx).focus_handle(cx).is_focused(window));
+        cal_focused
+            || match &field.control {
+                Control::Line(input) => input.read(cx).focus_handle(cx).is_focused(window),
+                Control::Long(input) => input.read(cx).focus_handle(cx).is_focused(window),
+                Control::Choice(select) => select.read(cx).focus_handle(cx).is_focused(window),
+                Control::List(items) => items.iter().any(|item| item.input.read(cx).focus_handle(cx).is_focused(window)),
+                Control::Bool | Control::Ref => false,
+            }
     }
 
     pub(super) fn render_field(
@@ -54,6 +57,22 @@ impl EntitySheet {
                 let choose = cx.listener(move |_, _, _, cx| cx.emit(EntitySheetEvent::ChooseDate(ix)));
                 let button = SharedString::from(format!("sheet-choose-{}", field.def.key));
                 let selector = button.to_string();
+                let cal_selector = format!("sheet-calendar-{}", field.def.key);
+                let cal_select = field.date_calendar.as_ref().map(|select| {
+                    div()
+                        .flex_none()
+                        .w(px(140.))
+                        .debug_selector(move || cal_selector.clone())
+                        .child(
+                            Select::new(select)
+                                .xsmall()
+                                .appearance(false)
+                                .px_1()
+                                .menu_width(px(200.))
+                                .text_color(muted)
+                                .accessibility_label(format!("{} calendar", field.def.label())),
+                        )
+                });
                 let row = h_flex()
                     .items_center()
                     .gap_1()
@@ -66,6 +85,7 @@ impl EntitySheet {
                                 .aria_label(field.def.label()),
                         ),
                     )
+                    .children(cal_select)
                     .child(
                         div().flex_none().pr_0p5().debug_selector(move || selector.clone()).child(
                             Button::new(button)
@@ -147,7 +167,14 @@ impl EntitySheet {
                 .flex_1()
                 .min_w_0()
                 .gap_0p5()
-                .child(control)
+                .child(
+                    h_flex()
+                        .items_start()
+                        .gap_1()
+                        .child(div().flex_1().min_w_0().child(control))
+                        .child(self.render_time_button(&field.def.key, cx)),
+                )
+                .children(self.render_field_preview_badge(&field.def.key, cx))
                 .children(self.date_shown(field, cx).map(|shown| match shown {
                     Ok(date) => div().px_2().text_xs().text_color(muted).child(date),
                     Err(why) => div().px_2().text_xs().text_color(danger).child(why),
@@ -155,7 +182,8 @@ impl EntitySheet {
                 .children(field.error.clone().map(|e| div().px_2().text_xs().text_color(danger).child(e)))
                 .when(show_inline_help, |this| {
                     this.child(div().px_2().text_xs().text_color(muted).child(field.def.help.clone()))
-                }),
+                })
+                .children(self.render_field_changes(&field.def.key, cx)),
         )
     }
 

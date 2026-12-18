@@ -73,6 +73,7 @@ fn agent_writes_are_own_writes_too() {
         id: id.map(slug),
         name: Some(name.into()),
         fields: Default::default(),
+        changes: None,
         prose: Some("From the agent.".into()),
         sources: Vec::new(),
         note: String::new(),

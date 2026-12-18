@@ -172,6 +172,7 @@ impl Workspace {
             EntitySheetEvent::AddAlias(id, name) => self.add_alias(id, name, window, cx),
             EntitySheetEvent::AddToDictionary(word) => self.add_to_dictionary(word, cx),
             EntitySheetEvent::ChooseDate(ix) => self.choose_field_date(sheet, *ix, window, cx),
+            EntitySheetEvent::PreviewAt(point) => self.preview_sheet_at(sheet, point.clone(), cx),
             // A note is based on no scene, so it is never stale.
             EntitySheetEvent::MarkUpToDate(_) | EntitySheetEvent::NamesFinished | EntitySheetEvent::ChangeType(_) => {}
         }

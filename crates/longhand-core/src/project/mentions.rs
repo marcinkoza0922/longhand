@@ -18,9 +18,12 @@ impl Project {
 
     /// Rebuild the linker from the Codex and the index from every scene.
     pub(super) fn rebuild_mentions(&mut self) {
-        self.linker = Linker::new(
-            self.entities.iter().map(|(id, e)| (id, e.meta().name.as_str(), e.meta().aliases.as_slice())),
-        );
+        let names: Vec<(&Slug, &str, Vec<String>)> = self
+            .entities
+            .iter()
+            .map(|(id, e)| (id, e.meta().name.as_str(), crate::entity::link_names(e.meta())))
+            .collect();
+        self.linker = Linker::new(names.iter().map(|(id, name, aliases)| (*id, *name, aliases.as_slice())));
         self.mentions = MentionIndex::default();
         if self.linker.is_empty() && self.annotations.is_empty() {
             return;

@@ -30,6 +30,7 @@ fn input(kind: &str, id: Option<&str>, name: Option<&str>, fields: Value) -> Ent
         id: id.map(slug),
         name: name.map(str::to_owned),
         fields: map.into_iter().collect(),
+        changes: None,
         prose: None,
         sources: Vec::new(),
         note: String::new(),

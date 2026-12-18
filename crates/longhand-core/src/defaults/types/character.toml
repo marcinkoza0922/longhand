@@ -3,6 +3,16 @@ plural = "characters"
 icon = "user"
 
 [[field]]
+key = "first_name"
+name = "First name"
+kind = "text"
+
+[[field]]
+key = "last_name"
+name = "Last name"
+kind = "text"
+
+[[field]]
 key = "aliases"
 kind = "list"
 help = "Other names the manuscript uses for this character. Used for automatic links."

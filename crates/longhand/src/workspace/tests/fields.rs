@@ -89,7 +89,7 @@ fn shared_schema_editor_changes_an_open_sheet_and_preserves_its_body(cx: &mut Te
     let p = Project::open(&root).unwrap();
     assert_eq!(p.manifest.format, 4);
     let ty = p.entity_type(&kind).unwrap();
-    assert_eq!((&*ty.fields[3].key, ty.fields[3].label()), ("home_town", "Birthplace".into()));
+    assert_eq!((&*ty.fields[5].key, ty.fields[5].label()), ("home_town", "Birthplace".into()));
     ws.read_with(cx, |ws, cx| {
         let Some(Doc::Entity(sheet)) = ws.pane.open.as_ref().map(|o| &o.doc) else { panic!() };
         assert_eq!(sheet.read(cx).entity_type(), Some(ty));
@@ -98,7 +98,7 @@ fn shared_schema_editor_changes_an_open_sheet_and_preserves_its_body(cx: &mut Te
     click(cx, "codex:character-home_town-Delete…");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert_eq!(Project::open(&root).unwrap().entity_type(&kind).unwrap().fields.len(), 4);
+    assert_eq!(Project::open(&root).unwrap().entity_type(&kind).unwrap().fields.len(), 6);
     click(cx, "schema-level:chapter");
     click(cx, "add-field-level:chapter");
     cx.simulate_input("Goal");

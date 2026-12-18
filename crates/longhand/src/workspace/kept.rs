@@ -236,7 +236,11 @@ impl Workspace {
 
     /// Links, annotations and revision passes, as the project has them now.
     fn refresh_scene_editor(&self, item: &BinderRef, editor: &Entity<SceneEditor>, cx: &mut Context<Self>) {
-        let links = self.links(None);
+        let links = if let BinderRef::Scene(id) = item {
+            self.links_for_scene(id)
+        } else {
+            self.links(None)
+        };
         let annotations = if let BinderRef::Scene(id) = item { Some(self.project.annotations(id)) } else { None };
         editor.update(cx, |editor, cx| {
             editor.set_styles(&self.project.manifest.styles, cx);

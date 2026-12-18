@@ -3,7 +3,7 @@
 
 use std::fmt::Write as _;
 
-use longhand_core::entity::{FieldDef, FieldKind};
+use longhand_core::entity::{FieldDef, FieldKind, StoryPoint};
 use longhand_core::proposal::{Proposal, Target};
 use longhand_core::story::RecordRef;
 
@@ -38,12 +38,15 @@ pub fn list_entity_types(server: &mut Server) -> ToolResult {
 
 pub fn list_entities(server: &mut Server, args: &Args) -> ToolResult {
     let only = args.slug("type")?;
+    let point = story_point_arg(&server.project, args)?;
     let project = &server.project;
     if let Some(kind) = &only
         && project.entity_type(kind).is_none()
     {
         return Err(format!("there's no entity type `{kind}`; the types are: {}", type_ids(project)));
     }
+    let reading = point.as_ref().map(|_| project.reading_order());
+    let timeline = point.as_ref().map(|_| project.timeline());
     let mut out = String::new();
     let mut total = 0;
     for (kind, ty) in project.entity_types() {
@@ -61,9 +64,18 @@ pub fn list_entities(server: &mut Server, args: &Args) -> ToolResult {
         }
         for entity in entities {
             let meta = entity.meta();
-            write!(out, "- `{}`: {}", meta.id, meta.name).ok();
+            let resolved = point.as_ref().zip(timeline.as_ref()).zip(reading.as_ref()).map(|((pt, tl), rd)| {
+                longhand_core::entity::resolve_entity_at_with(project, tl, rd, meta, pt)
+            });
+            match &resolved {
+                Some(r) if r.name_changed => write!(out, "- `{}`: {} (base: {})", meta.id, r.display_name, meta.name).ok(),
+                _ => write!(out, "- `{}`: {}", meta.id, meta.name).ok(),
+            };
             if !meta.aliases.is_empty() {
                 write!(out, " (aliases: {})", meta.aliases.join(", ")).ok();
+            }
+            if !meta.changes.is_empty() {
+                write!(out, " ({} timed change{})", meta.changes.len(), plural(meta.changes.len())).ok();
             }
             write!(out, "; provenance `{}`", provenance_key(meta.provenance)).ok();
             if let Some(stale) = project.staleness(&RecordRef::Entity(meta.id.clone())) {
@@ -87,6 +99,7 @@ pub fn list_entities(server: &mut Server, args: &Args) -> ToolResult {
 
 pub fn read_entity(server: &mut Server, args: &Args) -> ToolResult {
     let id = args.required_slug("id")?;
+    let point = story_point_arg(&server.project, args)?;
     let project = &server.project;
     let entity = find_entity(project, &id)?;
     let meta = entity.meta();
@@ -121,6 +134,39 @@ pub fn read_entity(server: &mut Server, args: &Args) -> ToolResult {
     }
 
     write!(out, "\n## Fields\n\n{}\n", toml_block(meta)).ok();
+    if let Some(point) = &point {
+        let resolved = longhand_core::entity::resolve_entity_at(project, meta, point);
+        writeln!(out, "\n## Resolved at {}\n", describe_point(project, point)).ok();
+        if resolved.name_changed {
+            writeln!(out, "- Display name: **{}** (base: {})", resolved.display_name, meta.name).ok();
+        } else {
+            writeln!(out, "- Display name: {}", resolved.display_name).ok();
+        }
+        for (key, fv) in resolved.changed_fields() {
+            let val = fv.value.as_ref().map_or_else(|| "(cleared)".to_owned(), ToString::to_string);
+            let why = fv
+                .change_index
+                .and_then(|i| meta.changes.get(i))
+                .map(|c| {
+                    let from = c.from.display(project);
+                    if c.note.is_empty() { format!(" (from {from})") } else { format!(" (from {from}: {})", c.note) }
+                })
+                .unwrap_or_default();
+            writeln!(out, "- `{key}`: {val}{why}").ok();
+        }
+        if !resolved.unplaced_changes.is_empty() {
+            writeln!(out, "- Unplaced timed changes: {}", resolved.unplaced_changes.len()).ok();
+        }
+    } else if !meta.changes.is_empty() {
+        writeln!(out, "\n## Time-spanned changes\n").ok();
+        for c in &meta.changes {
+            let from = c.from.display(project);
+            let until = c.until.as_ref().map(|u| format!(" until {}", u.display(project))).unwrap_or_default();
+            let val = if c.value.is_null() { "(cleared)".to_owned() } else { c.value.to_string() };
+            let note = if c.note.is_empty() { String::new() } else { format!(" — {}", c.note) };
+            writeln!(out, "- `{}` → {val} (from {from}{until}){note}", c.field).ok();
+        }
+    }
     let prose = entity.prose().trim();
     writeln!(out, "\n## Prose\n\n{}", if prose.is_empty() { "(empty)" } else { prose }).ok();
 
@@ -243,5 +289,47 @@ pub fn list_mentions(server: &mut Server, args: &Args) -> ToolResult {
             Ok(out)
         }
         _ => Err("give either `scene` (the entities it mentions) or `entity` (the scenes that mention it)".into()),
+    }
+}
+
+fn story_point_arg(project: &longhand_core::Project, args: &Args) -> Result<Option<StoryPoint>, String> {
+    let scene = args.slug("at_scene")?;
+    let event = args.slug("at_event")?;
+    let date = args.str("at_date")?.map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned);
+    let calendar = args.slug("calendar")?;
+    let count = usize::from(scene.is_some()) + usize::from(event.is_some()) + usize::from(date.is_some());
+    if count > 1 {
+        return Err("pass at most one of `at_scene`, `at_event`, or `at_date`".into());
+    }
+    if let Some(scene) = scene {
+        find_scene(project, &scene)?;
+        return Ok(Some(StoryPoint::Scene(scene)));
+    }
+    if let Some(event) = event {
+        if project.record::<longhand_core::story::Event>(&event).is_none() {
+            return Err(format!("there's no event `{event}`"));
+        }
+        return Ok(Some(StoryPoint::Event(event)));
+    }
+    if let Some(at) = date {
+        project.calendars().span(&at, calendar.as_ref())?;
+        return Ok(Some(StoryPoint::Date { at, calendar }));
+    }
+    Ok(None)
+}
+
+fn describe_point(project: &longhand_core::Project, point: &StoryPoint) -> String {
+    match point {
+        StoryPoint::Scene(id) => project
+            .scene(id)
+            .map_or_else(|| format!("scene `{id}`"), |s| format!("scene `{id}` ({})", s.meta().title)),
+        StoryPoint::Event(id) => project
+            .record::<longhand_core::story::Event>(id)
+            .map_or_else(|| format!("event `{id}`"), |e| format!("event `{id}` ({})", e.title)),
+        StoryPoint::Tick(t) => format!("tick {t}"),
+        StoryPoint::Date { at, calendar } => match project.calendars().span(at, calendar.as_ref()) {
+            Ok(span) => project.calendars().format(&span, calendar.as_ref()),
+            Err(_) => at.clone(),
+        },
     }
 }

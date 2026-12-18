@@ -219,3 +219,14 @@ fn syncing_maps_arbitrary_dates_and_enforces_same_day_length() {
     assert!(problems2[0].1.contains("same day length"), "{}", problems2[0].1);
     assert!(!c2.are_synced(&slug("imperial"), &slug("mismatched")));
 }
+
+#[test]
+fn builtin_real_world_calendars_cannot_be_renamed() {
+    for sys in CalendarSystem::REAL_WORLD {
+        let valid = sys.toml_template(sys.default_name());
+        assert!(Calendar::parse(&valid).is_ok(), "{sys:?} should parse with its default name");
+        let renamed = sys.toml_template("My Custom Name");
+        let err = Calendar::parse(&renamed).unwrap_err();
+        assert!(err.contains("can't be renamed"), "{sys:?}: {err}");
+    }
+}

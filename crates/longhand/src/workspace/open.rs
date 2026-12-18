@@ -119,7 +119,7 @@ impl Workspace {
             return;
         }
         let Some(scene) = self.project.scene(&id) else { return };
-        let links = self.links(None);
+        let links = self.links_for_scene(&id);
         let annotations = self.project.annotations(&id);
         let checker = self.checker.clone();
         let passes = self.pass_infos();
@@ -289,6 +289,11 @@ impl Workspace {
         Links { linker: self.linker.clone(), cards: self.cards.clone(), exclude }
     }
 
+    /// Link settings for a scene editor, resolving timed Codex entries at that scene.
+    pub(super) fn links_for_scene(&self, scene: &Slug) -> Links {
+        Links { linker: self.linker.clone(), cards: codex_data::cards_for_scene(&self.project, scene), exclude: None }
+    }
+
     /// After entities were added, removed or renamed: refresh links, cards,
     /// the binder and the inspector.
     pub(super) fn codex_changed(&mut self, cx: &mut Context<Self>) {
@@ -299,7 +304,11 @@ impl Workspace {
         if let Some(open) = &self.pane.open {
             match &open.doc {
                 Doc::Scene(editor) => {
-                    let links = self.links(None);
+                    let links = if let BinderRef::Scene(id) = &open.target {
+                        self.links_for_scene(id)
+                    } else {
+                        self.links(None)
+                    };
                     editor.update(cx, |editor, cx| editor.set_links(Some(links), cx));
                 }
                 Doc::Entity(sheet) => {

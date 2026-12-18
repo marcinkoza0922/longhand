@@ -61,8 +61,8 @@ Settled while building it (record sheets, calendar editor, commands):
 - **Commands** on events, facts, threads and calendars: New… asks for
   the title (statement, name), creates, opens and focuses the form (a new
   calendar is twelve months of 30 days); **Rename…** focuses the title of
-  an open sheet, else asks; renaming a calendar rewrites only its
-  `name`; **Change ID…** rewrites the references (`change_record_id`,
+  an open sheet, else asks; renaming a custom calendar rewrites only its
+  `name` (built-in real-world calendars can't be renamed); **Change ID…** rewrites the references (`change_record_id`,
   `change_calendar_id`) and reopens what's open; **Delete…** says how
   many references are left (`story_references_to`), commits first, and
   for the default calendar says the default falls back to Gregorian;

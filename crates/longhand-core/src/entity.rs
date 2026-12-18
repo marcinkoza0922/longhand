@@ -10,6 +10,19 @@ use crate::document::Document;
 use crate::fields::Field;
 pub use crate::fields::FieldKind;
 
+pub mod changes;
+pub mod resolve;
+
+pub use changes::{
+    CHANGES_KEY, ChangeAnchor, FIRST_NAME_KEY, FieldChange, LAST_NAME_KEY, NAME_KEY, compose_name,
+    entity_composed_name, entity_first_name, entity_last_name, is_name_field, link_names, populate_name_parts,
+    split_person_name, sync_name_from_parts, type_has_name_parts,
+};
+pub use resolve::{
+    NameAnachronism, ResolvedEntity, ResolvedFieldValue, StoryPoint, active_names_at, resolve_entity_at,
+    resolve_entity_at_with, scene_anachronisms,
+};
+
 pub const CODEX_DIR: &str = "codex";
 pub const TYPES_DIR: &str = "codex/types";
 /// Folders under `codex/` that aren't a type's: the type definitions and
@@ -181,13 +194,16 @@ pub struct EntityMeta {
     /// (`docs/design/file-formats/story-records.md`, "Staleness").
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub source_hashes: crate::story::records::SourceHashes,
+    /// Time-spanned values for fields (and `name`) across the story.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<FieldChange>,
     /// Type-specific fields (see [`EntityType::fields`]) and anything else.
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
 }
 
 /// Keys of [`EntityMeta`] that aren't type fields.
-pub const RESERVED_KEYS: &[&str] = &["id", "type", "name", "provenance", "source_hashes"];
+pub const RESERVED_KEYS: &[&str] = &["id", "type", "name", "provenance", "source_hashes", CHANGES_KEY];
 
 impl EntityMeta {
     pub fn new(id: Slug, kind: Slug, name: impl Into<String>) -> Self {
@@ -198,6 +214,7 @@ impl EntityMeta {
             aliases: Vec::new(),
             provenance: Provenance::Human,
             source_hashes: BTreeMap::new(),
+            changes: Vec::new(),
             extra: BTreeMap::new(),
         }
     }
@@ -260,12 +277,13 @@ impl EntityMeta {
                 }
             }
         }
+        out.extend(changes::change_refs(self, ty));
         out
     }
 }
 
 /// The field stored in [`EntityMeta::aliases`].
-const ALIASES_KEY: &str = "aliases";
+pub(crate) const ALIASES_KEY: &str = "aliases";
 
 fn is_empty_value(value: &serde_json::Value) -> bool {
     match value {
@@ -309,6 +327,9 @@ pub enum Reference {
     /// An entity whose `ref` field `field` points to the entity.
     EntityField { entity: Slug, field: String },
 }
+
+#[cfg(test)]
+mod tests_changes;
 
 #[cfg(test)]
 mod tests {

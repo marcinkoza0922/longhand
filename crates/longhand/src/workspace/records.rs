@@ -333,6 +333,10 @@ impl Workspace {
     /// truth.
     pub(super) fn rename_calendar(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
         let Some(text) = self.calendar_file(&id, "rename", cx) else { return };
+        if self.project.calendars().get(&id).is_some_and(longhand_core::story::Calendar::is_real_world) {
+            self.report("Built-in calendars can't be renamed.".into(), cx);
+            return;
+        }
         if self.is_open(&BinderRef::Calendar(id.clone())) {
             return self.focus_open(window, cx);
         }

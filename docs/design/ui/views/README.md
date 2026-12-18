@@ -74,16 +74,21 @@ before** an event or a scene, found by name, by so many weeks, days, hours
 and minutes. It shows the date it comes to, and writes the same text in the
 field, so there is nothing it does that typing can't.
 
-- Only the year is needed. A month or a day that isn't known is left out
-  rather than made up.
+- Required fields (`Year`, and `This` for relative dates) are marked with `*`;
+  attempting to save without filling them in shows a validation error. A month
+  or day that isn't known can be left out.
+- The calendar dropdown defaults to the project's default calendar (Gregorian
+  when no calendar has been added to the Codex).
 - It is in the scene's form, the event's sheet and a Codex entry's date
   fields, which have only On a date. The outline's cells are typed.
 - A label and a calendar the time had are kept.
 - An event or a scene without a date can be chosen, since it may get one
   later; the panel says so.
 
-A **Codex date field** reads the same dates, and shows the date under it. It
-isn't refused if it isn't one, since "after the war" is an answer too.
+A **Codex date field** includes a calendar selector beside the input
+(defaulting to Gregorian when no calendar has been added to the Codex), reads
+the same dates, and shows the resolved date under it. It isn't refused if it
+isn't one, since "after the war" is an answer too.
 
 `crates/longhand/src/date_panel.rs`, opened by `workspace/date_panel.rs`.
 Reading dates is `longhand-core`'s (`story/calendar/reading.rs`), tested

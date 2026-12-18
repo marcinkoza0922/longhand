@@ -28,6 +28,10 @@ writer will see.
 - Name the thing that changes. Prefer “the current draft” to “what it
   is now”. For destructive actions, say what will be lost, what can be
   undone and which items are affected. Name the action on the button.
+- Mark required fields with an asterisk (`*`) on their label rather than
+  explaining in prose which fields are required or optional. Don't show
+  missing-field messages before the writer acts; show a validation error
+  when they try to save or submit without filling them in.
 - Make optional fields consistent. Use a placeholder such as “None”
   or explain the effect of leaving a field blank, especially when it
   inherits a default.

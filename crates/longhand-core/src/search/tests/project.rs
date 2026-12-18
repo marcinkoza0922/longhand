@@ -74,14 +74,14 @@ fn scopes_cover_their_documents_in_order() {
     assert_eq!(
         titles(&codex),
         [
-            ("Mara Calder".into(), 4),
+            ("Mara Calder".into(), 5),
             ("Calder arrives".into(), 2),
             ("Calder is a smuggler".into(), 1),
             ("Calder’s debt".into(), 1),
         ]
     );
     let fields: Vec<String> = codex.docs[0].hits.iter().map(|h| h.field.label()).collect();
-    assert_eq!(fields, ["Name", "Aliases", "Summary", ""], "the enum field isn't text; prose last");
+    assert_eq!(fields, ["Name", "Aliases", "Last name", "Summary", ""], "the enum field isn't text; prose last");
 
     let everything = search(&Corpus::build(&project, Scope::Everything), &calder);
     assert_eq!(everything.total_docs, 3 + 4 + 1);

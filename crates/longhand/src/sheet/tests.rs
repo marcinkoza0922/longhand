@@ -14,6 +14,7 @@ use serde_json::json;
 use super::{Control, EntitySheet, EntitySheetEvent, FocusFields, FocusProse};
 use crate::codex::{Cards, EntityCard};
 
+mod changes;
 mod dates;
 mod extended;
 
@@ -81,6 +82,7 @@ fn card(id: &str, name: &str, ty: &str) -> (Slug, EntityCard) {
         type_name: if ty == "character" { "Character".into() } else { "Location".into() },
         aliases: Vec::new(),
         summary: String::new(),
+        time_note: None,
     };
     (slug(id), card)
 }
@@ -137,6 +139,7 @@ fn open(
                     EntitySheetEvent::ChooseDate(ix) => format!("choose {ix}"),
                     EntitySheetEvent::AddAlias(id, name) => format!("alias of {id} {name}"),
                     EntitySheetEvent::ChangeType(kind) => format!("type {kind}"),
+                    EntitySheetEvent::PreviewAt(pt) => format!("preview {pt:?}"),
                 });
             })
             .detach();

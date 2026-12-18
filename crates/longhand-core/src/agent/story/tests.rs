@@ -466,6 +466,7 @@ fn entities_take_sources_too() {
         id: id.map(slug),
         name: name.map(str::to_owned),
         fields: fields.as_object().unwrap().clone().into_iter().collect(),
+        changes: None,
         prose: None,
         sources: vec![dockside.clone()],
         note: String::new(),

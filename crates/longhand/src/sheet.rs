@@ -24,6 +24,7 @@ use crate::create::Create;
 use crate::editor::{SceneEditor, SceneEditorEvent, ProseKind};
 use crate::inspector::StaleScene;
 
+mod changes;
 mod controls;
 mod dates;
 mod edits;
@@ -77,6 +78,8 @@ pub enum EntitySheetEvent {
     ChooseDate(usize),
     /// Change this entry's Codex type (or subtype).
     ChangeType(Slug),
+    /// Resolve and preview this sheet as of a story point (`None` resets to base).
+    PreviewAt(Option<longhand_core::entity::StoryPoint>),
 }
 
 impl EntitySheetEvent {
@@ -91,7 +94,8 @@ impl EntitySheetEvent {
             | Self::AddToDictionary(_)
             | Self::MarkUpToDate(_)
             | Self::ChooseDate(_)
-            | Self::ChangeType(_) => true,
+            | Self::ChangeType(_)
+            | Self::PreviewAt(_) => true,
         }
     }
 }
@@ -170,6 +174,9 @@ struct Field {
     /// For a date stored as a map: the map, so its other keys (`calendar`)
     /// survive edits of `at`.
     date_base: Option<Map<String, Value>>,
+    /// For a date field: which calendar it is in (defaults to Gregorian when
+    /// no calendar has been added to the Codex).
+    date_calendar: Option<Entity<ChoiceState>>,
     targets: Vec<(String, String)>,
 }
 
@@ -179,6 +186,14 @@ pub struct EntitySheet {
     cards: Cards,
     name: Entity<InputState>,
     pub(crate) editing_names: bool,
+    /// Guard to avoid recursive `name_edited` when syncing `first_name` + `last_name` into `name`.
+    syncing_name: bool,
+    /// Project events and scenes for time-spanned change anchor pickers.
+    story: changes::StoryChoices,
+    /// Active inline editor for a time-spanned change, if open.
+    editing_change: Option<changes::ChangeDraft>,
+    /// Active "View as of…" preview state, if any.
+    preview: Option<changes::PreviewState>,
     /// Optional breadcrumb display name for the type (e.g. `"Character › Main"`).
     type_label: Option<String>,
     /// Optional family switcher when the entry's type has a parent or subtypes.
@@ -195,6 +210,8 @@ pub struct EntitySheet {
     form_open: bool,
     /// Whether the writer collapsed the properties block above the prose.
     fields_collapsed: bool,
+    /// Project calendars changed since date fields built their dropdowns.
+    calendars_dirty: bool,
     /// For a note with fields, which isn't an entity: its template, as the
     /// file has it (`workspace/notes.rs`).
     note: Option<String>,
@@ -257,6 +274,10 @@ impl EntitySheet {
             cards,
             name,
             editing_names: false,
+            syncing_name: false,
+            story: changes::StoryChoices::default(),
+            editing_change: None,
+            preview: None,
             type_label: None,
             type_picker: None,
             fields: Vec::new(),
@@ -267,6 +288,7 @@ impl EntitySheet {
             stale: Vec::new(),
             form_open: false,
             fields_collapsed: false,
+            calendars_dirty: false,
             note: None,
             _subscriptions: subscriptions,
         };
@@ -318,6 +340,9 @@ impl EntitySheet {
 
     /// After the project's entities change (names for reference fields, links).
     pub fn set_cards(&mut self, cards: Cards, cx: &mut Context<Self>) {
+        if *self.cards.calendars != *cards.calendars {
+            self.calendars_dirty = true;
+        }
         self.cards = cards;
         cx.notify();
     }
@@ -402,6 +427,21 @@ pub(crate) fn form_row(label: impl Into<SharedString>, cx: &App) -> Div {
             .text_color(cx.theme().muted_foreground)
             .truncate()
             .child(label.into()),
+    )
+}
+
+/// A form row for a required field, marking its label with an asterisk.
+pub(crate) fn form_row_required(label: impl Into<SharedString>, cx: &App) -> Div {
+    let theme = cx.theme();
+    h_flex().items_start().gap_3().child(
+        h_flex()
+            .w(px(LABEL_WIDTH))
+            .flex_none()
+            .pt(px(5.))
+            .gap_0p5()
+            .text_sm()
+            .child(div().text_color(theme.muted_foreground).truncate().child(label.into()))
+            .child(div().flex_none().text_color(theme.danger).child("*")),
     )
 }
 

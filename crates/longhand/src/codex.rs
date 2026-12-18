@@ -24,6 +24,9 @@ pub struct EntityCard {
     /// The `summary` field if set, else the first paragraph of the sheet's
     /// prose, trimmed to a few sentences. May be empty.
     pub summary: String,
+    /// When resolved in a scene's time context, a short note on what changed
+    /// (e.g. `"Was Mara Voss · from The Wedding"`).
+    pub time_note: Option<String>,
 }
 
 impl EntityCard {
@@ -89,10 +92,79 @@ pub fn cards(project: &Project) -> Cards {
                 type_name,
                 aliases: meta.aliases.clone(),
                 summary,
+                time_note: None,
             },
         );
     }
     Cards { calendars: Rc::new(project.calendars().clone()), ..Cards::new(out, Types::of(project)) }
+}
+
+/// Cards resolved as of `scene_id` (using story time when dated, else reading
+/// order). Entries without timed changes reuse their base card directly.
+pub fn cards_for_scene(project: &Project, scene_id: &Slug) -> Cards {
+    let base = cards(project);
+    let any_timed = project.entities().any(|(_, e)| !e.meta().changes.is_empty());
+    if !any_timed {
+        return base;
+    }
+    let reading = project.reading_order();
+    let timeline = project.timeline();
+    let point = longhand_core::entity::StoryPoint::Scene(scene_id.clone());
+    let mut out = BTreeMap::new();
+    for (id, card) in base.iter() {
+        let Some(entity) = project.entity(id) else {
+            out.insert(id.clone(), card.clone());
+            continue;
+        };
+        let meta = entity.meta();
+        if meta.changes.is_empty() {
+            out.insert(id.clone(), card.clone());
+            continue;
+        }
+        let resolved = longhand_core::entity::resolve_entity_at_with(project, &timeline, &reading, meta, &point);
+        let summary = resolved
+            .field_value("summary")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| card.summary.clone());
+        let mut notes = Vec::new();
+        if resolved.name_changed {
+            let from = resolved
+                .name_change_index
+                .and_then(|i| meta.changes.get(i))
+                .map(|c| format!(" · from {}", c.from.display(project)))
+                .unwrap_or_default();
+            notes.push(format!("Was {}{from}", meta.name));
+        }
+        for (key, fv) in resolved.changed_fields() {
+            if matches!(key, "name" | "first_name" | "last_name" | "aliases" | "summary") {
+                continue;
+            }
+            let label = longhand_core::entity::humanize(key);
+            let val = match &fv.value {
+                Some(serde_json::Value::String(s)) => s.clone(),
+                Some(serde_json::Value::Bool(b)) => if *b { "Yes".into() } else { "No".into() },
+                Some(other) => other.to_string(),
+                None => "cleared".into(),
+            };
+            notes.push(format!("{label}: {val}"));
+        }
+        let aliases = resolved.aliases();
+        let time_note = (!notes.is_empty()).then(|| notes.join(" · "));
+        out.insert(
+            id.clone(),
+            EntityCard {
+                name: resolved.display_name,
+                aliases,
+                summary,
+                time_note,
+                ..card.clone()
+            },
+        );
+    }
+    Cards { calendars: base.calendars.clone(), ..Cards::new(out, base.types.clone()) }
 }
 
 /// The first non-heading paragraph of `prose`, at most ~300 characters.

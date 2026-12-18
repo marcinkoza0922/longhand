@@ -247,9 +247,9 @@ fn subtypes_folders_and_sibling_uniqueness_are_checked() {
 fn subtypes_inherit_disable_add_fields_and_derive_ids_on_rename() {
     let (_dir, mut project) = temp_project();
     let main = slug("character-main");
-    // Inherits all 4 Character fields by default.
+    // Inherits all 6 Character fields by default.
     let inherited: Vec<String> = project.entity_type_effective_fields(&main).into_iter().map(|f| f.key).collect();
-    assert_eq!(inherited, ["aliases", "role", "born", "summary"]);
+    assert_eq!(inherited, ["first_name", "last_name", "aliases", "role", "born", "summary"]);
 
     // Disable an inherited field and add a subtype-only field.
     let mut main_ty = project.entity_type(&main).unwrap().clone();
@@ -257,7 +257,7 @@ fn subtypes_inherit_disable_add_fields_and_derive_ids_on_rename() {
     main_ty.fields.push(FieldDef::new("arc", FieldKind::Longtext));
     project.save_entity_type(&main, main_ty.clone()).unwrap();
     let effective: Vec<String> = project.entity_type_effective_fields(&main).into_iter().map(|f| f.key).collect();
-    assert_eq!(effective, ["aliases", "role", "summary", "arc"]);
+    assert_eq!(effective, ["first_name", "last_name", "aliases", "role", "summary", "arc"]);
 
     // Adding an own field with the same key as an inherited field is refused.
     let mut clash = main_ty.clone();

@@ -32,6 +32,7 @@ fn cards() -> Cards {
         type_name: ty_name.into(),
         aliases: Vec::new(),
         summary: String::new(),
+        time_note: None,
     };
     let all = [
         card("mara-voss", "Mara Voss", "character", "Character"),

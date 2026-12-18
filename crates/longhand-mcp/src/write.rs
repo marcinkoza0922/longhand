@@ -26,6 +26,22 @@ pub fn upsert_entity(server: &mut Server, args: &Args) -> ToolResult {
     let name = args.str("name")?.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty());
     let fields: BTreeMap<String, Value> =
         args.object("fields")?.map(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default();
+    let changes = match args.array("changes")? {
+        Some(items) => {
+            let mut out = Vec::with_capacity(items.len());
+            for (ix, item) in items.iter().enumerate() {
+                let change: longhand_core::entity::FieldChange = serde_json::from_value(item.clone()).map_err(|e| {
+                    format!(
+                        "changes[{}] isn't valid: {e}. Each change needs `field`, `from` ({{at, calendar?}} | {{event}} | {{scene}}), `value`, and optional `until` and `note`.",
+                        ix + 1
+                    )
+                })?;
+                out.push(change);
+            }
+            Some(out)
+        }
+        None => None,
+    };
     let prose = args.str("prose")?.map(str::to_owned);
     let note = args.str("note")?.unwrap_or_default().trim().to_owned();
 
@@ -48,7 +64,7 @@ pub fn upsert_entity(server: &mut Server, args: &Args) -> ToolResult {
     let current = id.as_ref().and_then(|id| server.project.entity(id)).cloned();
     let sources = story::sources_arg(&server.project, args, current.as_ref().map(|e| &e.meta().source_hashes))?;
     let before = own_proposals(server);
-    let input = EntityInput { kind: kind.clone(), id, name, fields, prose, sources: sources.clone(), note };
+    let input = EntityInput { kind: kind.clone(), id, name, fields, changes, prose, sources: sources.clone(), note };
     let outcome = server.project.agent_upsert_entity(&server.agent, input).map_err(refused)?;
     let sources_only = match (&outcome, &current) {
         (WriteOutcome::Updated { id, .. }, Some(old)) => {
