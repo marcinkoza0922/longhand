@@ -23,14 +23,18 @@ pub(super) enum ChangeOutcome {
 impl Page {
     pub(super) fn edit(&mut self, target: String, original: Option<Field>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(ws) = self.workspace.upgrade() else { return };
-        let (parent_title, types, levels) = {
+        let (parent_title, types, levels, fact_categories) = {
             let p = &ws.read(cx).project;
             let parent_title = self.target_title(&target, p);
             let mut types = vec![Choice::new("Any entry", None)];
             types.extend(p.entity_types().map(|(id, t)| Choice::new(t.name.clone(), Some(id.to_string()))));
             let mut levels = vec![Choice::new("Any section", None)];
             levels.extend(p.levels().iter().map(|l| Choice::new(l.name.clone(), Some(l.id.to_string()))));
-            (parent_title, types, levels)
+            let mut fact_categories = vec![Choice::new("Other / uncategorized facts", None)];
+            fact_categories.extend(
+                p.predicates().categories().into_iter().map(|(k, label)| Choice::new(label, Some(k))),
+            );
+            (parent_title, types, levels, fact_categories)
         };
         let title = if original.is_some() {
             format!("Edit field — {parent_title}")
@@ -38,7 +42,16 @@ impl Page {
             format!("New field — {parent_title}")
         };
         let editor = cx.new(|cx| {
-            FieldEditor::new(self.workspace.clone(), target, original.clone(), types, levels, window, cx)
+            FieldEditor::new(
+                self.workspace.clone(),
+                target,
+                original.clone(),
+                types,
+                levels,
+                fact_categories,
+                window,
+                cx,
+            )
         });
         let editor_for_dialog = editor.clone();
         let page = cx.entity().downgrade();

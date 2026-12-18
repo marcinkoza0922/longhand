@@ -1,0 +1,38 @@
+name = "Institution"
+plural = "institutions"
+icon = "landmark"
+
+[[field]]
+key = "aliases"
+kind = "list"
+help = "Other names for this institution. Used for automatic links."
+
+[[field]]
+key = "kind"
+kind = "enum"
+options = ["school", "university", "company", "government", "guild", "hospital", "religious", "military", "other"]
+
+[[field]]
+key = "summary"
+kind = "longtext"
+help = "What this institution is and what role it plays in the story."
+
+[[field]]
+key = "affiliations"
+name = "People & places"
+kind = "facts"
+category = "affiliations"
+help = "People who work at, attend, lead or belong to this institution, and where it is located."
+
+[[field]]
+key = "relationships"
+name = "Relationships"
+kind = "facts"
+category = "relationships"
+help = "Allies, rivals and other connections."
+
+[[field]]
+key = "facts"
+name = "Other facts"
+kind = "facts"
+help = "Canonical facts about this institution not shown above."

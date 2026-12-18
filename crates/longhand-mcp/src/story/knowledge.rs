@@ -81,6 +81,17 @@ pub fn get_knowledge(server: &mut Server, args: &Args) -> ToolResult {
             let label = project.fact_group(gid).map_or_else(|| gid.to_string(), |g| format!("{} (`{gid}`)", g.name));
             about.push(format!("group {label}"));
         }
+        if let Some(structure) = &fact.structure {
+            let obj = match &structure.object {
+                longhand_core::story::FactObject::Entity(id) => format!("`{id}`"),
+                longhand_core::story::FactObject::Text(text) => format!("\"{text}\""),
+            };
+            let qual = structure.qualifier.as_deref().map_or_else(String::new, |q| format!(" ({q})"));
+            about.push(format!("structured: `{}` {} {obj}{qual}", structure.subject, structure.predicate));
+        }
+        if let Some(span) = longhand_core::story::format_span_label(project, fact.valid.as_ref()) {
+            about.push(format!("valid {span}"));
+        }
         if !fact.subjects.is_empty() {
             let subs: Vec<String> = fact.subjects.iter().map(|s| format!("`{s}`")).collect();
             about.push(format!("about {}", subs.join(", ")));

@@ -42,9 +42,13 @@ impl Project {
         self.story.facts.values().filter(|f| f.group.as_ref() == group).collect()
     }
 
-    /// Facts whose `subjects` list includes `entity`.
+    /// Facts whose `subjects` list or structured participants include `entity`.
     pub fn facts_about_entity(&self, entity: &Slug) -> Vec<&Fact> {
-        self.story.facts.values().filter(|f| f.subjects.contains(entity)).collect()
+        self.story
+            .facts
+            .values()
+            .filter(|f| f.subjects.contains(entity) || f.structure.as_ref().is_some_and(|s| s.involves(entity)))
+            .collect()
     }
 
     /// Facts that have a knowledge history (`[[state]]`) for `who`.

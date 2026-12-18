@@ -43,7 +43,7 @@ pub enum StoryEvent {
     Changed,
     /// A view changed a fact (the knowledge matrix sets a cell's state):
     /// save it now.
-    SaveFact(Fact),
+    SaveFact(Box<Fact>),
     /// Mark a stale record up to date (a record sheet's header button):
     /// restamp the scenes that changed.
     MarkUpToDate(RecordRef),
@@ -101,7 +101,6 @@ pub enum ScenePicker {
 }
 
 /// An event, fact or thread, as a record sheet edits it.
-#[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum AnyRecord {
     Event(Event),

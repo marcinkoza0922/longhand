@@ -392,11 +392,15 @@ pub(super) fn render(sheet: &mut RecordSheet, _window: &mut Window, cx: &mut Con
     let people: Vec<AnyElement> = people.map(IntoElement::into_any_element).collect();
     let empty = people.is_empty();
     let split_hint = sheet.render_split_hint(cx);
+    let structure_row = sheet.render_structure_row(cx);
+    let valid_row = sheet.render_valid_span_row(cx);
     let group_row = sheet.render_group_row(cx);
     let subjects_row = sheet.render_subjects_row(cx);
     v_flex()
         .gap_2()
         .children(split_hint)
+        .children(structure_row)
+        .children(valid_row)
         .child(truth)
         .child(group_row)
         .child(subjects_row)

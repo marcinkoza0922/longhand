@@ -5,6 +5,7 @@ use crate::entity::{EntityMeta, EntityType, FieldKind};
 use crate::finding::Finding;
 use crate::scene::SceneMeta;
 use crate::story::records::{Change, CharacterStates, Event, Fact, RecordRef, SourceHashes, Thread};
+use crate::story::structured::{FactObject, SpanAnchor};
 use crate::story::time::TimeSpec;
 use crate::Slug;
 
@@ -87,14 +88,59 @@ pub(super) fn retarget_fact(fact: &mut Fact, target: &StoryTarget, new: &Slug) -
     fn changes(states: &mut [CharacterStates]) -> impl Iterator<Item = &mut Change> {
         states.iter_mut().flat_map(|s| s.changes.iter_mut())
     }
+    fn retarget_span_anchor(anchor: &mut Option<SpanAnchor>, target: &StoryTarget, new: &Slug) -> bool {
+        let Some(anchor) = anchor else { return false };
+        match anchor {
+            SpanAnchor::Start => false,
+            SpanAnchor::Scene(id) => match target {
+                StoryTarget::Scene(old) => retarget_slug(id, old, new),
+                StoryTarget::Entity(_)
+                | StoryTarget::Event(_)
+                | StoryTarget::Fact(_)
+                | StoryTarget::FactGroup(_)
+                | StoryTarget::Thread(_)
+                | StoryTarget::Calendar(_) => false,
+            },
+            SpanAnchor::Event(id) => match target {
+                StoryTarget::Event(old) => retarget_slug(id, old, new),
+                StoryTarget::Scene(_)
+                | StoryTarget::Entity(_)
+                | StoryTarget::Fact(_)
+                | StoryTarget::FactGroup(_)
+                | StoryTarget::Thread(_)
+                | StoryTarget::Calendar(_) => false,
+            },
+            SpanAnchor::Date { calendar, .. } => match target {
+                StoryTarget::Calendar(old) => retarget_option(calendar, old, new),
+                StoryTarget::Scene(_)
+                | StoryTarget::Entity(_)
+                | StoryTarget::Event(_)
+                | StoryTarget::Fact(_)
+                | StoryTarget::FactGroup(_)
+                | StoryTarget::Thread(_) => false,
+            },
+        }
+    }
     match target {
         StoryTarget::Scene(old) => {
             let hit = changes(&mut fact.states).fold(false, |hit, c| retarget_option(&mut c.at_scene, old, new) | hit);
             fields.hit("at_scene", hit);
+            if let Some(valid) = &mut fact.valid {
+                let vh = retarget_span_anchor(&mut valid.from, target, new)
+                    | retarget_span_anchor(&mut valid.until, target, new);
+                fields.hit("valid", vh);
+            }
             fields.hit("source_hashes", retarget_hashes(&mut fact.source_hashes, old, new));
         }
         StoryTarget::Entity(old) => {
             fields.hit("subjects", retarget_slugs(&mut fact.subjects, old, new));
+            if let Some(structure) = &mut fact.structure {
+                let mut sh = retarget_slug(&mut structure.subject, old, new);
+                if let FactObject::Entity(obj) = &mut structure.object {
+                    sh |= retarget_slug(obj, old, new);
+                }
+                fields.hit("structure", sh);
+            }
             let mut who = false;
             for states in &mut fact.states {
                 if states.who == old.as_str() {
@@ -117,6 +163,11 @@ pub(super) fn retarget_fact(fact: &mut Fact, target: &StoryTarget, new: &Slug) -
         StoryTarget::Event(old) => {
             let hit = changes(&mut fact.states).fold(false, |hit, c| retarget_option(&mut c.at_event, old, new) | hit);
             fields.hit("at_event", hit);
+            if let Some(valid) = &mut fact.valid {
+                let vh = retarget_span_anchor(&mut valid.from, target, new)
+                    | retarget_span_anchor(&mut valid.until, target, new);
+                fields.hit("valid", vh);
+            }
         }
         StoryTarget::FactGroup(old) => {
             fields.hit("group", retarget_option(&mut fact.group, old, new));
@@ -124,6 +175,11 @@ pub(super) fn retarget_fact(fact: &mut Fact, target: &StoryTarget, new: &Slug) -
         StoryTarget::Calendar(old) => {
             let hit = changes(&mut fact.states).fold(false, |hit, c| retarget_option(&mut c.calendar, old, new) | hit);
             fields.hit("calendar", hit);
+            if let Some(valid) = &mut fact.valid {
+                let vh = retarget_span_anchor(&mut valid.from, target, new)
+                    | retarget_span_anchor(&mut valid.until, target, new);
+                fields.hit("valid", vh);
+            }
         }
         StoryTarget::Fact(_) | StoryTarget::Thread(_) => {}
     }

@@ -226,9 +226,22 @@ impl RecordSheet {
         if text.is_empty() {
             return;
         }
+        let auto_statement = match &self.form {
+            Form::Fact(f) => f.record.structure.as_ref().map(|structure| {
+                longhand_core::story::render_third_person(structure, &self.lookup.predicates, |id| {
+                    self.lookup.get(Target::Entity, id.as_str()).map_or_else(|| id.to_string(), |n| n.name.clone())
+                })
+            }),
+            Form::Event(_) | Form::Thread(_) => None,
+        };
         self.modify(cx, |form| match form {
             Form::Event(f) => f.record.title = text,
-            Form::Fact(f) => f.record.statement = text,
+            Form::Fact(f) => {
+                if let (Some(structure), Some(auto)) = (&mut f.record.structure, auto_statement) {
+                    structure.custom_statement = text != auto;
+                }
+                f.record.statement = text;
+            }
             Form::Thread(f) => f.record.title = text,
         });
     }

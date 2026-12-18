@@ -147,6 +147,14 @@ fn open(
                     EntitySheetEvent::CreateFactGroupForEntity { entity, as_knowledge } => {
                         format!("create fact group {entity} {as_knowledge}")
                     }
+                    EntitySheetEvent::QuickAddStructuredFact { subject, predicate, .. } => {
+                        format!("quick structured {subject} {predicate}")
+                    }
+                    EntitySheetEvent::OpenFactBuilder { entity, category, as_knowledge } => {
+                        format!("fact builder {entity:?} {category:?} {as_knowledge}")
+                    }
+                    EntitySheetEvent::EndOrChangeFact { entity, fact } => format!("end fact {entity} {fact}"),
+                    EntitySheetEvent::DeleteFact(id) => format!("delete fact {id}"),
                 });
             })
             .detach();

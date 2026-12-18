@@ -313,7 +313,14 @@ fn templates_are_entity_types() {
 #[test]
 fn fields_follow_a_changed_id() {
     let (_dir, mut project) = temp_project();
-    let (faction, mara) = (slug("faction"), project.create_entity(&slug("character"), "Mara").unwrap());
+    let faction = slug("faction");
+    let mut fty = project.entity_type(&faction).unwrap().clone();
+    let mut members = crate::entity::FieldDef::new("members", crate::entity::FieldKind::Ref);
+    members.to = Some(slug("character"));
+    members.multiple = true;
+    fty.fields.push(members);
+    project.save_entity_type(&faction, fty).unwrap();
+    let mara = project.create_entity(&slug("character"), "Mara").unwrap();
     let guild = project.create_note(None, "Guild", Some(&faction)).unwrap();
     let mut meta = project.note(&guild).unwrap().meta().unwrap().clone();
     meta.extra.insert("members".into(), serde_json::json!(["mara", "tobin"]));

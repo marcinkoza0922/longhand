@@ -129,12 +129,6 @@ fn new_records_ask_for_a_title_and_open_their_sheet(cx: &mut TestAppContext) {
             "codex/events/tobin-leaves.toml",
             BinderRef::Event(slug("tobin-leaves")),
         ),
-        (
-            Box::new(super::super::NewFact),
-            "Tobin owes money.",
-            "codex/facts/tobin-owes-money.toml",
-            BinderRef::Fact(slug("tobin-owes-money")),
-        ),
         (Box::new(super::super::NewThread), "The Debt", "threads/the-debt.toml", BinderRef::Thread(slug("the-debt"))),
     ] {
         cx.update(|window, cx| window.dispatch_action(action, cx));
@@ -150,6 +144,21 @@ fn new_records_ask_for_a_title_and_open_their_sheet(cx: &mut TestAppContext) {
     assert!(read(&root, "threads/the-debt.toml").contains("color = \"thread-1\""));
     let focused = workspace.update_in(cx, |ws, window, cx| sheet_focused(ws, window, cx));
     assert!(focused);
+
+    // NewFact opens the visual structured-fact builder; Freeform creates a statement fact and opens its sheet.
+    cx.dispatch_action(super::super::NewFact);
+    cx.run_until_parked();
+    let freeform_tab = cx.debug_bounds("fb-tab-freeform").expect("freeform tab").center();
+    cx.simulate_click(freeform_tab, gpui::Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_input("Tobin owes money.");
+    cx.run_until_parked();
+    let create_btn = cx.debug_bounds("fact-builder-create").expect("create fact button").center();
+    cx.simulate_click(create_btn, gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert!(read(&root, "codex/facts/tobin-owes-money.toml").contains("Tobin owes money."));
+    assert_eq!(open_target(&workspace, cx), Some(BinderRef::Fact(slug("tobin-owes-money"))));
+    assert_eq!(notice(&workspace, cx), None);
 
     // A new event is typed into from its time field.
     cx.dispatch_action(super::super::NewEvent);
@@ -391,4 +400,59 @@ fn going_to_a_record_focuses_its_sheet(cx: &mut TestAppContext) {
         assert!(ws.project.record::<Thread>(&slug("the-inheritance")).is_some());
         assert!(ws.project.record::<Fact>(&slug("a-secret")).is_some());
     });
+}
+
+#[gpui::test]
+fn structured_facts_project_onto_codex_sheets_and_filter_knowledge_picker(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    let (mara, tobin, lira) = workspace.update(cx, |ws, cx| {
+        let tobin = ws.project.create_entity(&slug("character"), "Tobin").unwrap();
+        let lira = ws.project.create_entity(&slug("character"), "Lira").unwrap();
+        ws.quick_add_structured_fact(
+            slug("mara-voss"),
+            slug("friends-with"),
+            longhand_core::story::FactObject::Entity(tobin.clone()),
+            None,
+            cx,
+        );
+        ws.quick_add_structured_fact(
+            slug("mara-voss"),
+            slug("likes"),
+            longhand_core::story::FactObject::Text("Burgers".into()),
+            None,
+            cx,
+        );
+        (slug("mara-voss"), tobin, lira)
+    });
+    cx.run_until_parked();
+
+    // Mara's sheet groups relationships & likes separately and excludes them from Other facts.
+    workspace.read_with(cx, |ws, _| {
+        let mara_k = crate::sheet::SheetKnowledge::build(&ws.project, &mara, None);
+        assert_eq!(mara_k.structured_sections["relationships"].len(), 1);
+        assert_eq!(mara_k.structured_sections["relationships"][0].relation_label, "Friends with");
+        assert_eq!(mara_k.structured_sections["relationships"][0].target_display, "Tobin");
+        assert_eq!(mara_k.structured_sections["preferences"].len(), 1);
+        assert_eq!(mara_k.structured_sections["preferences"][0].target_display, "Burgers");
+        assert!(mara_k.subject_facts.is_empty(), "claimed structured facts stay out of Other facts");
+
+        // Tobin sees the mirrored relationship automatically.
+        let tobin_k = crate::sheet::SheetKnowledge::build(&ws.project, &tobin, None);
+        assert_eq!(tobin_k.structured_sections["relationships"].len(), 1);
+        assert_eq!(tobin_k.structured_sections["relationships"][0].target_display, "Mara Voss");
+    });
+
+    // Knowledge picker on Mara excludes her own relationship & preference; on Lira includes both.
+    workspace.update_in(cx, |ws, window, cx| ws.set_entity_knowledge(mara.clone(), None, window, cx));
+    cx.run_until_parked();
+    let mara_rows = crate::picker::testing::rows(cx);
+    assert!(!mara_rows.iter().any(|r| r.contains("friends") || r.contains("Burgers")), "{mara_rows:?}");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+
+    workspace.update_in(cx, |ws, window, cx| ws.set_entity_knowledge(lira, None, window, cx));
+    cx.run_until_parked();
+    let lira_rows = crate::picker::testing::rows(cx);
+    assert!(lira_rows.iter().any(|r| r == "Mara Voss and Tobin are friends."), "{lira_rows:?}");
+    assert!(lira_rows.iter().any(|r| r == "Mara Voss likes Burgers."), "{lira_rows:?}");
 }

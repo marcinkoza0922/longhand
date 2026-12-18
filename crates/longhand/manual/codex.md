@@ -17,14 +17,15 @@ scene that mentions them.
 <!-- keywords: entity types, categories, character template, custom fields, kinds -->
 
 Every entry has a type, and the type decides which fields it has. A new
-novel comes with five:
+novel comes with six:
 
 | Type | Fields |
 |---|---|
-| Character | aliases, role (protagonist, antagonist, ally, rival, mentor, other), born, summary |
-| Location | aliases, within (the larger location it is part of), summary |
-| Item | aliases, owner, summary |
-| Faction | aliases, members (characters), summary |
+| Character | first name, last name, aliases, role, born, summary, Relationships, Likes & dislikes, Places & affiliations, Other facts, Knowledge |
+| Location | aliases, within (the larger location it is part of), summary, Residents & places, Other facts |
+| Institution | aliases, kind (school, university, company, government, guild, hospital, religious, military, other), summary, People & places, Relationships, Other facts |
+| Item | aliases, summary, Ownership, Other facts |
+| Faction | aliases, summary, Members & leaders, Relationships, Other facts |
 | Concept | aliases, kind (theme, motif, magic, technology, custom, other), summary |
 
 You can change these and add your own: a ship, a spell, a family.
@@ -32,7 +33,7 @@ You can change these and add your own: a ship, a spell, a family.
 ### Types with no entries
 <!-- keywords: empty types, hidden types, where are items, factions, concepts, missing type -->
 
-Until a novel has items, factions or concepts, the binder doesn't list those
+Until a novel has institutions, items, factions or concepts, the binder doesn't list those
 types; Characters and Locations, and the types you made, are always there.
 Click **+** on **Codex** or right-click it and choose **New entry…**.
 Search all types (shown with their icons, parent types always above their
@@ -105,13 +106,16 @@ The kinds of field:
 | Scene reference | a scene | **Multiple** |
 | Section reference | a chapter, part or other section | optional level and **Multiple** |
 | Date | one line: a date such as `2 March 1158` or `1158-03-02`, or chosen with [the button beside it](story.md#choosing-a-date) | |
-| Facts | live list of [facts](story.md#events-facts-and-threads) linked to this entry (`Add fact…`, `New fact group…`) | Codex types only |
-| Knowledge | what this entry knows over time across facts and fact groups, color-coded by completeness | Codex types only (at most one per type) |
+| Facts | live list of [facts](story.md#events-facts-and-threads) about this entry — either a viewpoint-projected structured section (**Relationships**, **Likes & dislikes**, **Places & affiliations**) with inline **Add…** / **Detailed…**, or **Other facts** (`Link fact…`, `New fact…`, `New fact group…`) | Codex types only; optional Category |
+| Knowledge | what this entry knows over time across facts and fact groups, color-coded by completeness (self-known structured facts stay out unless tracked as a secret) | Codex types only (at most one per type) |
 
 **Facts** and **Knowledge** fields do not duplicate data into the entry's
-frontmatter: they read and edit the shared knowledge base in `codex/facts/`,
-and **Knowledge** follows the entry's **View as of…** preview point. Characters
-start with both fields enabled.
+frontmatter: they project directly from the shared knowledge base in
+`codex/facts/`, and both follow the entry's **View as of…** preview point.
+Structured facts appear automatically on both sides of a link (for example,
+adding *Works at Harbour Watch* on a character also shows them under **People &
+places** on that institution), while appearing as third-person statements
+elsewhere (such as another character's **Knowledge** picker).
 
 A **Codex reference** with **Multiple** holds several entries, as a faction's
 members do. The key `aliases` always takes a list. Its values are other names the

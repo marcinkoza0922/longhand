@@ -20,7 +20,7 @@ impl KnowledgeView {
         let (Some(fact), Some(who)) = (self.selected_fact(), self.selected_character()) else { return };
         let knowledge = &self.matrix.order(self.order).knowledge;
         if let Some(fact) = model::set_state(fact, &who.who, knowledge, self.step, state) {
-            cx.emit(StoryEvent::SaveFact(fact));
+            cx.emit(StoryEvent::SaveFact(Box::new(fact)));
         }
     }
 
@@ -30,7 +30,7 @@ impl KnowledgeView {
         let (Some(fact), Some(who)) = (self.selected_fact(), self.selected_character()) else { return };
         let knowledge = &self.matrix.order(self.order).knowledge;
         if let Some(fact) = model::remove_change(fact, &who.who, knowledge, self.step) {
-            cx.emit(StoryEvent::SaveFact(fact));
+            cx.emit(StoryEvent::SaveFact(Box::new(fact)));
         }
     }
 

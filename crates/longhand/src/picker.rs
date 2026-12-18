@@ -146,17 +146,27 @@ type OnCreate = Box<dyn Fn(String, &mut Window, &mut App)>;
 
 /// What a picker can make from the text typed, as its command is called:
 /// "New thread".
-struct Create(SharedString);
+struct Create {
+    label: SharedString,
+    hint: Option<SharedString>,
+}
 
 impl Create {
+    fn new(label: SharedString) -> Self {
+        Self { label, hint: None }
+    }
+
     /// The label of the row that makes it: `New thread “Smugglers”`.
     fn row(&self, typed: &str) -> String {
-        format!("{} “{typed}”", self.0)
+        format!("{} “{typed}”", self.label)
     }
 
     /// What says so before anything is typed.
     fn hint(&self) -> SharedString {
-        let mut chars = self.0.chars();
+        if let Some(hint) = &self.hint {
+            return hint.clone();
+        }
+        let mut chars = self.label.chars();
         let what: String = chars.next().map(|c| c.to_lowercase().chain(chars).collect()).unwrap_or_default();
         format!("Not listed? Type a name to make a {what}.").into()
     }
@@ -255,7 +265,7 @@ impl Picker {
         cx: &mut App,
     ) -> Entity<Picker> {
         let on_pick: OnPick = Box::new(on_pick);
-        Self::open_inner(placeholder.into(), items, Some(Create(create.into())), on_pick, None, None, window, cx)
+        Self::open_inner(placeholder.into(), items, Some(Create::new(create.into())), on_pick, None, None, window, cx)
     }
 
     #[expect(clippy::too_many_arguments, reason = "the one constructor behind the `open*` functions; window and context take two slots")]
@@ -363,6 +373,13 @@ impl Picker {
 
     pub fn set_create_prompt(&mut self, prompt: impl Fn(String, &mut Window, &mut App) + 'static) {
         self.on_create = Some(Box::new(prompt));
+    }
+
+    /// Override the footer hint shown before anything is typed in a create-enabled picker.
+    pub fn set_create_hint(&mut self, hint: impl Into<SharedString>) {
+        if let Some(create) = &mut self.create {
+            create.hint = Some(hint.into());
+        }
     }
 
     fn prompt_create(&mut self, _: &PromptCreate, window: &mut Window, cx: &mut Context<Self>) {

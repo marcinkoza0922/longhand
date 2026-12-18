@@ -194,7 +194,7 @@ impl Workspace {
                 }
             }
             StoryEvent::Changed => self.schedule_save(window, cx),
-            StoryEvent::SaveFact(fact) => match self.project.save_record(fact.clone()) {
+            StoryEvent::SaveFact(fact) => match self.project.save_record(fact.as_ref().clone()) {
                 Ok(()) => {
                     self.story_changed(cx);
                     self.schedule_commit(cx);
@@ -351,27 +351,18 @@ impl Workspace {
     }
 
     pub(super) fn on_new_fact(&mut self, _: &NewFact, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(BinderRef::FactGroup(gid)) = self.target(cx) {
-            let group_name = self.project.fact_group(&gid).map(|g| g.name.clone()).unwrap_or_else(|| gid.to_string());
-            self.prompt(
-                format!("New fact in {group_name}"),
-                "One atomic statement (e.g. “Mara is Tobin’s sister.”)",
-                String::new(),
-                "Create",
-                move |this, text, window, cx| {
-                    let id = this.project.create_record::<Fact>(&text).map_err(|e| e.to_string())?;
-                    this.project.move_fact_to_group(&id, Some(gid.clone())).map_err(|e| e.to_string())?;
-                    this.story_changed(cx);
-                    this.schedule_commit(cx);
-                    this.open_record(RecordKind::Fact, id, true, window, cx);
-                    Ok(())
-                },
-                window,
-                cx,
-            );
-            return;
-        }
-        self.new_record(RecordKind::Fact, window, cx);
+        let group = match self.target(cx) {
+            Some(BinderRef::FactGroup(gid)) => Some(gid),
+            _ => None,
+        };
+        let subject = self.target_entity(cx);
+        let init = super::fact_groups::FactBuilderInit {
+            subject,
+            group,
+            open_after_create: true,
+            ..super::fact_groups::FactBuilderInit::default()
+        };
+        self.open_fact_builder(init, window, cx);
     }
 
     pub(super) fn on_new_fact_group(&mut self, _: &NewFactGroup, window: &mut Window, cx: &mut Context<Self>) {

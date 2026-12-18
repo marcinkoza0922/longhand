@@ -1,0 +1,361 @@
+//! Visual Structured Fact Builder modal dialog (`FactBuilderView`): lets the
+//! writer compose a structured Subject–Predicate–Target fact (with optional
+//! qualifier, temporal span, participant-awareness tracking, and custom
+//! predicates) or a freeform statement, with live viewpoint previews.
+
+use std::cell::Cell;
+
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::select::SelectEvent;
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::*;
+use longhand_core::Slug;
+use longhand_core::story::{CAT_RELATIONSHIPS, Event, PredicateDef, TargetMode};
+
+use super::Workspace;
+use crate::sheet::{Choice, ChoiceState, choice_state};
+
+#[path = "builder_actions.rs"]
+mod actions;
+#[path = "builder_render.rs"]
+mod render;
+
+/// Initial context when launching the visual fact builder.
+#[derive(Debug, Clone, Default)]
+pub(in crate::workspace) struct FactBuilderInit {
+    pub subject: Option<Slug>,
+    pub category: Option<String>,
+    pub group: Option<Slug>,
+    pub initial_text: String,
+    pub for_knowledge_of: Option<Slug>,
+    pub open_after_create: bool,
+}
+
+#[derive(Clone)]
+pub(super) struct EntityOpt {
+    pub id: Slug,
+    pub name: String,
+    pub kind: Slug,
+    pub ancestors: Vec<Slug>,
+    pub type_name: String,
+}
+
+pub(super) struct AnchorControls {
+    pub kind: Entity<ChoiceState>,
+    pub scene: Entity<ChoiceState>,
+    pub event: Entity<ChoiceState>,
+    pub date: Entity<InputState>,
+    pub calendar: Entity<ChoiceState>,
+}
+
+pub(super) struct CustomPredDraft {
+    pub label: Entity<InputState>,
+    pub inverse: Entity<InputState>,
+    pub third_person: Entity<InputState>,
+    pub symmetric: bool,
+    pub entity_only: bool,
+}
+
+pub(super) struct FactBuilderView {
+    pub(super) workspace: WeakEntity<Workspace>,
+    pub(super) init: FactBuilderInit,
+    /// `None` = Freeform statement; `Some(cat)` = structured category key.
+    pub(super) mode: Option<String>,
+    pub(super) categories: Vec<(String, String)>,
+    pub(super) entities: Vec<EntityOpt>,
+    pub(super) subject: Entity<ChoiceState>,
+    pub(super) predicate: Entity<ChoiceState>,
+    pub(super) target_entity: Entity<ChoiceState>,
+    pub(super) target_text: Entity<InputState>,
+    pub(super) pick_entity: bool,
+    pub(super) qualifier: Entity<InputState>,
+    pub(super) custom_phrasing: Entity<InputState>,
+    pub(super) freeform: Entity<InputState>,
+    pub(super) truth: bool,
+    pub(super) track_subject: bool,
+    pub(super) track_object: bool,
+    pub(super) show_span: bool,
+    pub(super) from_anchor: AnchorControls,
+    pub(super) until_anchor: AnchorControls,
+    pub(super) custom_pred: Option<CustomPredDraft>,
+    pub(super) error: Option<String>,
+    pub(super) _subscriptions: Vec<Subscription>,
+}
+
+impl Workspace {
+    pub(in crate::workspace) fn open_fact_builder(
+        &mut self,
+        init: FactBuilderInit,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let ws_weak = cx.entity().downgrade();
+        let view = cx.new(|cx| FactBuilderView::new(ws_weak, &self.project, init, window, cx));
+        let view_for_dialog = view.clone();
+        let first = Cell::new(true);
+
+        window.open_dialog(cx, move |dialog, window, cx| {
+            let view = view_for_dialog.clone();
+            if first.replace(false) {
+                view.update(cx, |v, cx| v.focus_initial(window, cx));
+            }
+            let max_h = (window.viewport_size().height * 0.78).min(px(640.));
+            let view_ok = view.clone();
+            dialog
+                .title("New fact")
+                .w(px(640.))
+                .child(
+                    div()
+                        .debug_selector(|| "fact-builder-modal".into())
+                        .max_h(max_h)
+                        .pr_3()
+                        .child(view.clone())
+                        .overflow_y_scrollbar()
+                        .id("fact-builder-scroll"),
+                )
+                .footer(
+                    DialogFooter::new()
+                        .child(DialogClose::new().trigger(|b| b.label("Cancel")))
+                        .child(
+                            DialogAction::new().child(
+                                Button::new("fact-builder-create")
+                                    .debug_selector(|| "fact-builder-create".into())
+                                    .primary()
+                                    .label("Create fact"),
+                            ),
+                        ),
+                )
+                .on_ok(move |_, window, cx| {
+                    let ok = view_ok.update(cx, |v, cx| v.submit(window, cx));
+                    if ok {
+                        window.close_dialog(cx);
+                    }
+                    false
+                })
+        });
+    }
+}
+
+impl FactBuilderView {
+    fn new(
+        workspace: WeakEntity<Workspace>,
+        project: &longhand_core::Project,
+        init: FactBuilderInit,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let categories = project.predicates().categories();
+        let mut entities: Vec<EntityOpt> = project
+            .entities()
+            .map(|(id, e)| {
+                let meta = e.meta();
+                let type_name =
+                    project.entity_type(&meta.kind).map_or_else(|| meta.kind.to_string(), |t| t.name.clone());
+                let mut ancestors = Vec::new();
+                let mut cur = meta.kind.clone();
+                while let Some(parent) = project.entity_type(&cur).and_then(|t| t.parent.clone()) {
+                    if ancestors.contains(&parent) {
+                        break;
+                    }
+                    ancestors.push(parent.clone());
+                    cur = parent;
+                }
+                EntityOpt { id: id.clone(), name: meta.name.clone(), kind: meta.kind.clone(), ancestors, type_name }
+            })
+            .collect();
+        entities.sort_by_key(|e| e.name.to_lowercase());
+
+        let mode = if !init.initial_text.trim().is_empty() {
+            None
+        } else if let Some(cat) = init.category.clone() {
+            Some(cat)
+        } else if !entities.is_empty() {
+            Some(CAT_RELATIONSHIPS.to_owned())
+        } else {
+            None
+        };
+
+        let subject_choices: Vec<Choice> = std::iter::once(Choice::new("Choose entry…", None))
+            .chain(entities.iter().map(|e| Choice::new(format!("{} · {}", e.name, e.type_name), Some(e.id.to_string()))))
+            .collect();
+        let init_subject = init
+            .subject
+            .as_ref()
+            .map(Slug::to_string)
+            .or_else(|| entities.first().map(|e| e.id.to_string()));
+        let subject = choice_state(subject_choices, init_subject, window, cx);
+
+        let initial_cat = mode.as_deref().unwrap_or(CAT_RELATIONSHIPS);
+        let (pred_choices, first_pred) = Self::predicate_choices(project, initial_cat);
+        let predicate = choice_state(pred_choices, first_pred.as_ref().map(|p| p.id.to_string()), window, cx);
+
+        let target_choices = Self::target_choices_for(&entities, init.subject.as_ref(), first_pred.as_ref());
+        let target_entity = choice_state(target_choices, None, window, cx);
+        let target_text = cx.new(|cx| InputState::new(window, cx).placeholder("e.g. Burgers, Harbour Watch…"));
+        let pick_entity = first_pred.as_ref().is_none_or(|p| p.target_mode == TargetMode::EntityOnly);
+
+        let qualifier = cx.new(|cx| InputState::new(window, cx).placeholder("e.g. father, older sister, secretly"));
+        let custom_phrasing = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("Leave blank to generate automatically from live names")
+        });
+        let freeform = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("One atomic statement (e.g. “The lighthouse lamp was smashed.”)")
+                .default_value(init.initial_text.clone())
+        });
+
+        let from_anchor = Self::build_anchor_controls(project, true, window, cx);
+        let until_anchor = Self::build_anchor_controls(project, false, window, cx);
+
+        let mut subscriptions = vec![
+            cx.subscribe_in(&subject, window, |this, _, _: &SelectEvent<Vec<Choice>>, window, cx| {
+                this.refresh_target_choices(window, cx);
+            }),
+            cx.subscribe_in(&predicate, window, |this, _, _: &SelectEvent<Vec<Choice>>, window, cx| {
+                this.on_predicate_changed(window, cx);
+            }),
+            cx.subscribe(&target_entity, |this, _, _: &SelectEvent<Vec<Choice>>, cx| {
+                this.error = None;
+                cx.notify();
+            }),
+        ];
+        for input in [&target_text, &qualifier, &custom_phrasing, &freeform, &from_anchor.date, &until_anchor.date] {
+            subscriptions.push(cx.subscribe(input, |this, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.error = None;
+                    cx.notify();
+                }
+            }));
+        }
+        for sel in [
+            &from_anchor.kind,
+            &from_anchor.scene,
+            &from_anchor.event,
+            &from_anchor.calendar,
+            &until_anchor.kind,
+            &until_anchor.scene,
+            &until_anchor.event,
+            &until_anchor.calendar,
+        ] {
+            subscriptions.push(cx.subscribe(sel, |this, _, _: &SelectEvent<Vec<Choice>>, cx| {
+                this.error = None;
+                cx.notify();
+            }));
+        }
+
+        Self {
+            workspace,
+            init,
+            mode,
+            categories,
+            entities,
+            subject,
+            predicate,
+            target_entity,
+            target_text,
+            pick_entity,
+            qualifier,
+            custom_phrasing,
+            freeform,
+            truth: true,
+            track_subject: false,
+            track_object: false,
+            show_span: false,
+            from_anchor,
+            until_anchor,
+            custom_pred: None,
+            error: None,
+            _subscriptions: subscriptions,
+        }
+    }
+
+    fn build_anchor_controls(
+        project: &longhand_core::Project,
+        is_from: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnchorControls {
+        let kind_choices = if is_from {
+            vec![
+                Choice::new("From the start", Some("none".into())),
+                Choice::new("At a scene", Some("scene".into())),
+                Choice::new("At an event", Some("event".into())),
+                Choice::new("On a date", Some("date".into())),
+            ]
+        } else {
+            vec![
+                Choice::new("Ongoing (no end)", Some("none".into())),
+                Choice::new("At a scene", Some("scene".into())),
+                Choice::new("At an event", Some("event".into())),
+                Choice::new("On a date", Some("date".into())),
+            ]
+        };
+        let kind = choice_state(kind_choices, Some("none".into()), window, cx);
+        let scene_choices: Vec<Choice> = project
+            .reading_order()
+            .into_iter()
+            .filter_map(|id| project.scene(&id).map(|s| Choice::new(s.meta().title.clone(), Some(id.to_string()))))
+            .collect();
+        let default_scene = scene_choices.first().and_then(|c| c.value.clone());
+        let scene = choice_state(scene_choices, default_scene, window, cx);
+        let mut event_choices: Vec<Choice> = project
+            .records::<Event>()
+            .values()
+            .map(|e| Choice::new(e.title.clone(), Some(e.id.to_string())))
+            .collect();
+        event_choices.sort_by_key(|c| c.label.to_lowercase());
+        let default_event = event_choices.first().and_then(|c| c.value.clone());
+        let event = choice_state(event_choices, default_event, window, cx);
+        let date = cx.new(|cx| InputState::new(window, cx).placeholder("e.g. 1420-03-15"));
+        let cal_choices: Vec<Choice> = project
+            .calendars()
+            .iter()
+            .map(|(id, cal)| Choice::new(cal.name.clone(), Some(id.to_string())))
+            .collect();
+        let default_cal = Some(project.calendars().default_id().to_string());
+        let calendar = choice_state(cal_choices, default_cal, window, cx);
+        AnchorControls { kind, scene, event, date, calendar }
+    }
+
+    pub(super) fn predicate_choices(project: &longhand_core::Project, category: &str) -> (Vec<Choice>, Option<PredicateDef>) {
+        let preds = project.predicates().in_category(category);
+        let first = preds.first().map(|p| (*p).clone());
+        let choices = preds.into_iter().map(|p| Choice::new(p.label.clone(), Some(p.id.to_string()))).collect();
+        (choices, first)
+    }
+
+    pub(super) fn target_choices_for(
+        entities: &[EntityOpt],
+        subject: Option<&Slug>,
+        pred: Option<&PredicateDef>,
+    ) -> Vec<Choice> {
+        let mut out = vec![Choice::new("Choose entry…", None)];
+        let preferred = pred.map(|p| p.target_types.as_slice()).unwrap_or(&[]);
+        let (mut primary, mut secondary) = (Vec::new(), Vec::new());
+        for ent in entities {
+            if subject == Some(&ent.id) {
+                continue;
+            }
+            let choice = Choice::new(format!("{} · {}", ent.name, ent.type_name), Some(ent.id.to_string()));
+            if preferred.is_empty() || preferred.iter().any(|t| t == &ent.kind || ent.ancestors.contains(t)) {
+                primary.push(choice);
+            } else {
+                secondary.push(choice);
+            }
+        }
+        out.extend(primary);
+        out.extend(secondary);
+        out
+    }
+
+    pub(super) fn focus_initial(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.mode.is_none() {
+            self.freeform.update(cx, |i, cx| i.focus(window, cx));
+        } else if !self.pick_entity {
+            self.target_text.update(cx, |i, cx| i.focus(window, cx));
+        }
+    }
+}

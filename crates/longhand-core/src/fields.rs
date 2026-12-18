@@ -100,6 +100,10 @@ pub struct Field {
     pub to: Option<Slug>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub multiple: bool,
+    /// For `FieldKind::Facts`, optional predicate category (e.g. `"relationships"`,
+    /// `"preferences"`, `"affiliations"`). `None` shows uncategorized/other facts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -112,7 +116,7 @@ impl Field {
     pub fn new(target: impl Into<String>, key: impl Into<String>, name: impl Into<String>, kind: FieldKind) -> Self {
         Self {
             target: target.into(), key: key.into(), name: name.into(), kind,
-            help: String::new(), options: Vec::new(), to: None, multiple: false, min: None, max: None,
+            help: String::new(), options: Vec::new(), to: None, multiple: false, category: None, min: None, max: None,
             extra: toml::Table::new(),
         }
     }

@@ -120,6 +120,7 @@ impl Project {
             meta.provenance = Provenance::Human;
         }
         let names_changed = link_names(old) != link_names(&meta);
+        let display_name_changed = old.name != meta.name;
         let mut updated = entity.clone();
         updated.set_meta(meta)?;
         updated.set_prose(prose);
@@ -127,6 +128,9 @@ impl Project {
         *entity = updated;
         if names_changed {
             self.rebuild_mentions();
+        }
+        if display_name_changed {
+            self.refresh_structured_fact_statements(&id)?;
         }
         Ok(())
     }

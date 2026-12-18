@@ -8,6 +8,7 @@ use super::{MANIFEST_FILE, Problem, files_with_extension, read_if_exists, remove
 use crate::fsutil::read_to_string;
 use crate::story::calendar::{CALENDARS_DIR, Calendar, Calendars};
 use crate::story::fact_groups::FactGroup;
+use crate::story::predicates::PredicateCatalog;
 use crate::story::records::{self, Event, Fact, RecordKind, RecordRef, StoryRecord, THREAD_COLORS, Thread};
 use crate::{Error, Project, Slug};
 
@@ -16,6 +17,7 @@ mod fact_groups;
 mod ids;
 mod record_files;
 mod staleness;
+mod structured;
 mod timeline;
 
 /// The story records in memory. Each map holds what was last loaded or
@@ -29,6 +31,7 @@ pub struct StoryStore {
     pub(crate) events: BTreeMap<Slug, Event>,
     pub(crate) facts: BTreeMap<Slug, Fact>,
     pub(crate) fact_groups: BTreeMap<Slug, FactGroup>,
+    pub(crate) predicates: PredicateCatalog,
     pub(crate) threads: BTreeMap<Slug, Thread>,
     /// The problems [`Calendars::new`] found last time (in
     /// [`Project::problems`] too), to replace when the calendars change.
@@ -130,6 +133,7 @@ impl Project {
             }
         }
         self.load_records::<Event>(problems);
+        self.load_predicates(problems);
         self.load_records::<Fact>(problems);
         self.load_fact_groups(problems);
         self.load_records::<Thread>(problems);

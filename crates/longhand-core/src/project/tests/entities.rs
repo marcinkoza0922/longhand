@@ -137,6 +137,15 @@ fn set_entity_provenance_is_not_an_edit() {
 #[test]
 fn change_entity_id_updates_references() {
     let (_dir, mut project) = temp_project();
+    let mut fty = project.entity_type(&slug("faction")).unwrap().clone();
+    let mut members = entity::FieldDef::new("members", entity::FieldKind::Ref);
+    members.to = Some(slug("character"));
+    members.multiple = true;
+    fty.fields.push(members);
+    project.save_entity_type(&slug("faction"), fty).unwrap();
+    let mut ity = project.entity_type(&slug("item")).unwrap().clone();
+    ity.fields.push(entity::FieldDef::new("owner", entity::FieldKind::Ref));
+    project.save_entity_type(&slug("item"), ity).unwrap();
     let scene = first_scene(&project);
     let mara = project.create_entity(&slug("character"), "Mara").unwrap();
     let tobin = project.create_entity(&slug("character"), "Tobin").unwrap();

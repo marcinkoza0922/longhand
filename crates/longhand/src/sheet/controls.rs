@@ -148,7 +148,10 @@ impl EntitySheet {
                     .into_any_element()
             }
             Control::List(items) => self.render_list(ix, &field.def, items, window, cx).into_any_element(),
-            Control::Ref if field.def.kind == FieldKind::Facts => self.render_facts_field(cx),
+            Control::Ref if field.def.kind == FieldKind::Facts => match field.def.category.as_deref() {
+                Some(category) => self.render_structured_facts_field(category, cx),
+                None => self.render_facts_field(cx),
+            },
             Control::Ref if field.def.kind == FieldKind::Knowledge => self.render_knowledge_field(cx),
             Control::Ref => self.render_ref(ix, &field.def, cx).into_any_element(),
         };

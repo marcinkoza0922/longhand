@@ -7,6 +7,7 @@ use serde_json::Value;
 use crate::agent::FieldError;
 use crate::agent::fields::{scalar_string, value_kind};
 use crate::story::records::{self, Change, CharacterStates, Event, Fact, KnowledgeState, READER, Thread};
+use crate::story::structured::{FactObject, FactSpan, FactStructure, SpanAnchor};
 use crate::story::time::{TimeRef, TimeSpec};
 use crate::{Project, Slug};
 
@@ -60,6 +61,109 @@ impl Project {
             )));
         }
         Ok(id)
+    }
+
+    /// Check a structured fact's `structure` object (or `null` to clear).
+    pub(super) fn check_structure(&self, value: &Value) -> Result<Option<FactStructure>, FieldError> {
+        if value.is_null() {
+            return Ok(None);
+        }
+        let Value::Object(map) = value else {
+            return Err(FieldError::Invalid(format!(
+                "structure takes an object with predicate, subject, and object_entity or object_text, not {}",
+                value_kind(value)
+            )));
+        };
+        let pred_str = map
+            .get("predicate")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| FieldError::Invalid("structure.predicate is required (e.g. \"friends-with\", \"likes\")".into()))?;
+        let predicate = Slug::new(pred_str).map_err(|_| {
+            FieldError::Invalid(format!("structure.predicate: \"{pred_str}\" isn't a valid slug"))
+        })?;
+        let subj_val = map
+            .get("subject")
+            .ok_or_else(|| FieldError::Invalid("structure.subject (an entity id) is required".into()))?;
+        let subject = self.ref_one("structure.subject", subj_val, Ref::Entity, None)?;
+        let object = match (map.get("object_entity"), map.get("object_text")) {
+            (Some(ent), None) => FactObject::Entity(self.ref_one("structure.object_entity", ent, Ref::Entity, None)?),
+            (None, Some(txt)) => {
+                let s = txt
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| FieldError::Invalid("structure.object_text must be a non-empty string".into()))?;
+                FactObject::Text(s.to_owned())
+            }
+            (Some(_), Some(_)) => {
+                return Err(FieldError::Invalid(
+                    "structure takes either object_entity or object_text, not both".into(),
+                ));
+            }
+            (None, None) => {
+                return Err(FieldError::Invalid("structure needs object_entity (entity id) or object_text".into()));
+            }
+        };
+        let qualifier = map
+            .get("qualifier")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToOwned::to_owned);
+        let custom_statement = map.get("custom_statement").and_then(Value::as_bool).unwrap_or(false);
+        Ok(Some(FactStructure { predicate, subject, object, qualifier, custom_statement }))
+    }
+
+    /// Check a fact's optional `valid` temporal span (`from`, `until`), or `null` to clear.
+    pub(super) fn check_fact_span(&self, value: &Value) -> Result<Option<FactSpan>, FieldError> {
+        if value.is_null() {
+            return Ok(None);
+        }
+        let Value::Object(map) = value else {
+            return Err(FieldError::Invalid(format!(
+                "valid takes an object with optional from and until anchors, not {}",
+                value_kind(value)
+            )));
+        };
+        let parse_anchor = |key: &str, v: &Value| -> Result<Option<SpanAnchor>, FieldError> {
+            match v {
+                Value::Null => Ok(None),
+                Value::String(s) if s.trim().eq_ignore_ascii_case("start") => Ok(Some(SpanAnchor::Start)),
+                Value::Object(obj) => {
+                    if let Some(sc) = obj.get("scene") {
+                        return Ok(Some(SpanAnchor::Scene(self.ref_one(key, sc, Ref::Scene, None)?)));
+                    }
+                    if let Some(ev) = obj.get("event") {
+                        return Ok(Some(SpanAnchor::Event(self.ref_one(key, ev, Ref::Event, None)?)));
+                    }
+                    if let Some(dt) = obj.get("date").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) {
+                        let cal = obj
+                            .get("calendar")
+                            .and_then(Value::as_str)
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .map(|s| Slug::new(s).map_err(|_| FieldError::Invalid(format!("{key}.calendar: invalid slug"))))
+                            .transpose()?;
+                        self.calendars()
+                            .span(dt, cal.as_ref())
+                            .map_err(|e| FieldError::Invalid(format!("{key}: invalid date: {e}")))?;
+                        return Ok(Some(SpanAnchor::Date { at: dt.to_owned(), calendar: cal }));
+                    }
+                    Err(FieldError::Invalid(format!(
+                        "{key} anchor must be \"start\", {{\"scene\": \"<id>\"}}, {{\"event\": \"<id>\"}} or {{\"date\": \"YYYY-MM-DD\"}}"
+                    )))
+                }
+                Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => {
+                    Err(FieldError::Invalid(format!("{key} anchor must be \"start\" or an object")))
+                }
+            }
+        };
+        let from = map.get("from").map(|v| parse_anchor("valid.from", v)).transpose()?.flatten();
+        let until = map.get("until").map(|v| parse_anchor("valid.until", v)).transpose()?.flatten();
+        let span = FactSpan { from, until };
+        Ok((!span.is_empty()).then_some(span))
     }
 
     fn ref_exists(&self, to: Ref, id: &Slug) -> bool {

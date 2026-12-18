@@ -35,6 +35,7 @@ pub(super) struct FieldEditor {
     max: Entity<InputState>,
     codex: Entity<ChoiceState>,
     level: Entity<ChoiceState>,
+    fact_category: Entity<ChoiceState>,
     multiple: bool,
     sample: Entity<InputState>,
     error: Option<String>,
@@ -42,12 +43,14 @@ pub(super) struct FieldEditor {
 }
 
 impl FieldEditor {
+    #[expect(clippy::too_many_arguments, reason = "modal editor constructor receives prebuilt option lists")]
     pub(super) fn new(
         workspace: WeakEntity<Workspace>,
         target: String,
         original: Option<Field>,
         mut types: Vec<Choice>,
         mut levels: Vec<Choice>,
+        mut fact_categories: Vec<Choice>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -57,6 +60,11 @@ impl FieldEditor {
             if !choices.iter().any(|c| c.value.as_deref() == Some(to.as_str())) {
                 choices.push(Choice::new(format!("{to} (missing)"), Some(to.to_string())));
             }
+        }
+        if let Some(cat) = &f.category
+            && !fact_categories.iter().any(|c| c.value.as_deref() == Some(cat.as_str()))
+        {
+            fact_categories.push(Choice::new(longhand_core::story::category_label(cat), Some(cat.clone())));
         }
         let selected = |kind| (kind == f.kind).then(|| f.to.as_ref().map(Slug::to_string)).flatten();
         let is_codex = target.starts_with("codex:");
@@ -68,8 +76,14 @@ impl FieldEditor {
         let kind = choice_state(kinds, Some(f.kind.label().into()), window, cx);
         let codex = choice_state(types, selected(FieldKind::Ref), window, cx);
         let level = choice_state(levels, selected(FieldKind::Section), window, cx);
+        let fact_category = choice_state(
+            fact_categories,
+            (f.kind == FieldKind::Facts).then(|| f.category.clone()).flatten(),
+            window,
+            cx,
+        );
         let mut subscriptions = Vec::new();
-        for choice in [&kind, &codex, &level] {
+        for choice in [&kind, &codex, &level, &fact_category] {
             subscriptions.push(cx.subscribe(choice, |this: &mut Self, _, _: &SelectEvent<Vec<Choice>>, cx| {
                 this.error = None;
                 cx.notify();
@@ -95,6 +109,7 @@ impl FieldEditor {
             kind,
             codex,
             level,
+            fact_category,
             multiple: f.multiple,
             name,
             key: input(f.key, "Leave empty to use the name"),
@@ -213,6 +228,9 @@ impl FieldEditor {
             let choice = if kind == FieldKind::Ref { &self.codex } else { &self.level };
             field.to = choice.read(cx).selected_value().cloned().flatten().and_then(|id| Slug::new(id).ok());
         }
+        if kind == FieldKind::Facts {
+            field.category = self.fact_category.read(cx).selected_value().cloned().flatten();
+        }
         Ok(field)
     }
 }
@@ -282,13 +300,18 @@ impl Render for FieldEditor {
                 form = form
                     .child(form_row("Level", cx).child(div().flex_1().min_w_0().child(Select::new(&self.level).small())));
             }
+            FieldKind::Facts => {
+                form = form.child(
+                    form_row("Category", cx)
+                        .child(div().flex_1().min_w_0().child(Select::new(&self.fact_category).small())),
+                );
+            }
             FieldKind::Text
             | FieldKind::Longtext
             | FieldKind::List
             | FieldKind::Date
             | FieldKind::Bool
             | FieldKind::Scene
-            | FieldKind::Facts
             | FieldKind::Knowledge => {}
         }
         form = form.when(kind.supports_multiple(), |form| {

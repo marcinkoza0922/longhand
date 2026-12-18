@@ -214,7 +214,10 @@ impl Project {
             self.rebuild_calendars();
         }
         changes.events = self.refresh_records::<Event>();
-        changes.facts = self.refresh_records::<Fact>();
+        if self.refresh_predicates() {
+            changes.facts.extend(self.story.facts.keys().cloned());
+        }
+        changes.facts.extend(self.refresh_records::<Fact>());
         changes.fact_groups = self.refresh_fact_groups();
         changes.threads = self.refresh_records::<Thread>();
         self.refresh_findings(&mut changes);

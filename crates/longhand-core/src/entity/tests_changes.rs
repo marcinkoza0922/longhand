@@ -5,8 +5,8 @@
 use serde_json::json;
 
 use crate::entity::{
-    ChangeAnchor, FIRST_NAME_KEY, FieldChange, LAST_NAME_KEY, NAME_KEY, StoryPoint, compose_name, link_names,
-    split_person_name, sync_name_from_parts,
+    ChangeAnchor, FIRST_NAME_KEY, FieldChange, FieldDef, FieldKind, LAST_NAME_KEY, NAME_KEY, StoryPoint, compose_name,
+    link_names, split_person_name, sync_name_from_parts,
 };
 use crate::note::NotePath;
 use crate::story::time::DateText;
@@ -33,6 +33,10 @@ fn person_name_split_and_compose() {
 fn creating_character_populates_first_and_last_name_and_syncs() {
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let mut item_ty = project.entity_type(&slug("item")).unwrap().clone();
+    item_ty.fields.push(FieldDef::new("owner", FieldKind::Ref));
+    project.save_entity_type(&slug("item"), item_ty).unwrap();
+
     let mara = project.create_entity(&slug("character"), "Mara Voss").unwrap();
     let mut meta = project.entity(&mara).unwrap().meta().clone();
     assert_eq!(meta.field(FIRST_NAME_KEY), Some(json!("Mara")));
@@ -55,6 +59,10 @@ fn creating_character_populates_first_and_last_name_and_syncs() {
 fn timed_marriage_resolves_across_story_time_links_and_flags_anachronisms() {
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let mut item_ty = project.entity_type(&slug("item")).unwrap().clone();
+    item_ty.fields.push(FieldDef::new("owner", FieldKind::Ref));
+    project.save_entity_type(&slug("item"), item_ty).unwrap();
+
     let mara = project.create_entity(&slug("character"), "Mara Voss").unwrap();
     let mut meta = project.entity(&mara).unwrap().meta().clone();
     meta.aliases = vec!["Mara".into()];
@@ -142,6 +150,10 @@ fn timed_marriage_resolves_across_story_time_links_and_flags_anachronisms() {
 fn timed_changes_work_on_non_character_entries_and_typed_notes_and_retarget_ids() {
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let mut item_ty = project.entity_type(&slug("item")).unwrap().clone();
+    item_ty.fields.push(FieldDef::new("owner", FieldKind::Ref));
+    project.save_entity_type(&slug("item"), item_ty).unwrap();
+
     let mara = project.create_entity(&slug("character"), "Mara Voss").unwrap();
     let tobin = project.create_entity(&slug("character"), "Tobin Kader").unwrap();
     let key = project.create_entity(&slug("item"), "Iron Key").unwrap();

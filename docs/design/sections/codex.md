@@ -37,9 +37,9 @@ story, so it belongs here.
 ## Types with no entries
 
 A new novel's Codex is Characters and Locations (milestone 19). The other
-types it comes with (Items, Factions, Concepts) are listed once they have an
-entry, and Calendars once the novel has one of its own. The types stay on
-disk, so agents see no difference.
+types it comes with (Institutions, Items, Factions, Concepts) are listed once
+they have an entry, and Calendars once the novel has one of its own. The types
+stay on disk, so agents see no difference.
 
 - **New entry…** is the only creation command on the Codex row. Its **+**
   opens the picker directly, showing each type's icon with parent types always
@@ -51,7 +51,7 @@ disk, so agents see no difference.
 - **Show empty types**, in the Codex's menu and the palette, lists them all,
   and is kept in the UI state (`show_empty_types`).
 - A type the writer made is always listed, and a filter finds every type.
-- Any type, including the five defaults, can be deleted from **Project settings › Schemas**
+- Any type, including the six defaults, can be deleted from **Project settings › Schemas**
   (with a red **Delete type…** button) or the binder. When a type or its
   subtypes have entries, Longhand saves a snapshot in History
   first and lets the writer reassign them to another type, move them to Notes,
