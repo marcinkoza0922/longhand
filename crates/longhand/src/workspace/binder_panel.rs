@@ -297,7 +297,6 @@ impl Workspace {
         let book_color = crate::theme::manuscript_color(cx);
         let adding = self.adding();
         let empty_types = self.show_empty_types;
-        let selected_in_view = self.manuscript().and_then(|_| self.pane.story_selection.clone());
         let this = cx.entity().downgrade();
         v_flex()
             .size_full()
@@ -350,24 +349,32 @@ impl Workspace {
                             .tooltip(crate::keys::tip(message))
                     });
                     let note = notes.get(&item.id).cloned();
-                    // The Manuscript and Story rows, parts and chapters, and
-                    // the rows in Story open to their view with a click on the name; one on the chevron, or on any other
-                    // group, shows or hides what is in it (the tree's own
-                    // click).
+                    // Every openable row opens in the last-focused pane on click.
+                    // Folder rows (and rows with a **+** button) open from their
+                    // name so the chevron expands or collapses them; leaf rows
+                    // open from anywhere on the row.
                     let name = div().id(("binder-name", ix)).flex_1().min_w_0().text_sm().truncate().child(item.label.clone());
                     let name = name.when(item.id == BinderRef::Story.id(), |name| {
                         name.tooltip(crate::keys::tip("Timeline, Knowledge, Threads, Findings and Progress"))
                     });
-                    let opens = BinderRef::of_row(&item.id).filter(|row| row.in_story() || opens_by_name(row, &selected_in_view));
-                    let name = match opens {
-                        Some(row) => {
-                            let this = this.clone();
-                            name.debug_selector(|| format!("binder-{}", item.id)).on_click(move |event, window, cx| {
-                                cx.stop_propagation();
-                                let twice = event.click_count() > 1;
-                                // Gone with its window.
-                                this.update(cx, |this, cx| this.click_row_name(row.clone(), twice, window, cx)).ok();
-                            })
+                    let opens = BinderRef::of_row(&item.id).filter(opens_on_click);
+                    let add_button = adding.button(ix, &item.id, selected);
+                    let click_whole_row = !entry.is_folder() && add_button.is_none();
+                    let name = match &opens {
+                        Some(target) => {
+                            let name = name.debug_selector(|| format!("binder-{}", item.id));
+                            if click_whole_row {
+                                name
+                            } else {
+                                let this = this.clone();
+                                let target = target.clone();
+                                name.on_click(move |event, window, cx| {
+                                    cx.stop_propagation();
+                                    let twice = event.click_count() > 1;
+                                    // Gone with its window.
+                                    this.update(cx, |this, cx| this.click_row_name(target.clone(), twice, window, cx)).ok();
+                                })
+                            }
                         }
                         None => name,
                     };
@@ -395,11 +402,20 @@ impl Workspace {
                         }
                     });
                     // The same room in every row, so that the counts line up.
-                    let add = h_flex().flex_none().w_5().justify_end().children(adding.button(ix, &item.id, selected));
+                    let add = h_flex().flex_none().w_5().justify_end().children(add_button);
                     let row = h_flex()
                         .id(("binder-row", ix))
                         .when(is_book && !selected, |row| {
                             row.rounded_sm().bg(book_color.opacity(0.08))
+                        })
+                        .when_some(opens.filter(|_| click_whole_row), |row, target| {
+                            let this = this.clone();
+                            row.on_click(move |event, window, cx| {
+                                cx.stop_propagation();
+                                let twice = event.click_count() > 1;
+                                // Gone with its window.
+                                this.update(cx, |this, cx| this.click_row_name(target.clone(), twice, window, cx)).ok();
+                            })
                         });
                     ListItem::new(ix).selected(selected).py_0p5().child(
                         drag.row(row, &item.id, &item.label, cx)
@@ -432,14 +448,11 @@ impl Workspace {
     }
 }
 
-/// Whether a click on the name of a row outside Story is the workspace's to
-/// follow: the Manuscript row and the parts and chapters open to read, and the
-/// scene selected on the corkboard is selected in the binder already, so
-/// nothing would open it.
-fn opens_by_name(row: &BinderRef, selected_in_view: &Option<BinderRef>) -> bool {
-    *row == binder::MANUSCRIPT
-        || matches!(row, BinderRef::Section(_) | BinderRef::Manuscript(_) | BinderRef::Editorial(_))
-        || selected_in_view.as_ref() == Some(row)
+/// Whether a click on this binder row opens a document in the last-focused
+/// pane: every openable item (scenes, sections, entries, calendars, notes,
+/// research, editorial pages, Story Tools rows and views) plus Project.
+fn opens_on_click(row: &BinderRef) -> bool {
+    *row == binder::MANUSCRIPT || row.in_story() || row.opens()
 }
 
 /// How far in a row at this depth of the tree is.
